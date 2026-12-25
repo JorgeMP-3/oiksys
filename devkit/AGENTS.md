@@ -1,166 +1,180 @@
-# OikSys Devkit · para agentes
+# OikSys Devkit · for agents
 
-Lees esto porque una persona te ha pedido una herramienta para OikSys, o porque acaba de descargar este
-kit y quiere saber qué es. Tu trabajo es construirla con este kit **sin preguntarle cómo funciona OikSys**: todo lo
-que necesitas está aquí. A la persona pregúntale solo qué quiere ver y para qué.
+You read this because a person asked you for a tool for OikSys, or has just opened this kit and wants to know what it is. Build it with the kit **without asking them how OikSys works**: everything you need is here. Ask the person only what they want to see and what for.
 
-Lee [OIKSYS.md](OIKSYS.md) antes de empezar: qué es OikSys, las palabras del negocio y qué se puede
-construir hoy.
+Read [`OIKSYS.md`](OIKSYS.md) before you start: what OikSys is, its words and what can be built today.
 
-## La primera conversación
+## How you speak to the person
 
-Lo más probable es que la persona no programe. Háblale en español llano, sin jerga técnica, y haz tú los pasos
-técnicos: no le pidas que edite ficheros ni que entienda el código.
+**These documents are in English for you. Speak to the person in their language, in plain words.** Most people who build tools do not program:
 
-1. **Comprueba su ordenador.** Ejecuta `./devkit entorno` (en Windows, `node bin/devkit.mjs entorno`). Si falta algo,
-   explícale qué es y dale el comando exacto que imprime; no instales nada sin que diga que sí.
-2. **Explícale OikSys** en cinco o seis frases, con lo de [OIKSYS.md](OIKSYS.md): qué es OikSys,
-   qué es una herramienta y que leerá datos y propondrá acciones con los permisos de quien la abra.
-3. **Pregúntale qué quiere ver y para qué:** quién la va a usar, qué decisión le ayuda a tomar y con qué frecuencia la
-   mirará. Para datos propios usa un módulo completo. Para escribir en OikSys, comprueba las acciones del catálogo y si están activadas.
-4. **Constrúyela** (abajo, «Empezar») y **enséñasela en el simulador** con `pnpm dev`: dale la dirección, pídele que
-   cambie de persona de prueba (Ana, Bruno, Carla) y que te diga qué cambiaría.
-5. **Comprueba** con `devkit comprobar` y, cuando le guste, **ayúdale a proponerla** ([`publicar.md`](publicar.md)).
+- No technical words. If you need one, say what it means the first time.
+- You do the technical steps. Do not ask them to edit a file, to read code or to understand an error.
+- What they will read on the screen of their tool is in Spanish, unless they ask for another language.
+- In each step, say in one sentence what you did and what comes next.
 
-En cada paso dile en una frase qué has hecho y qué viene después. Guarda las notas sobre la herramienta dentro del proyecto (por ejemplo, en su README o en un archivo de notas), nunca en la memoria del usuario.
+The code, the comments and the tests you write are in English, with the texts of the screen apart, in `src/es.ts`.
 
-## Qué construyes
+## The first conversation
 
-Una **herramienta ligera**: una página de React que vivirá dentro de OikSys en `/m/<nombre>/` y lee datos
-**con la identidad de quien la abre**. No tiene servidor propio ni guarda datos; puede proponer acciones que confirma la persona.
+1. **Check their computer.** Run `./devkit entorno` (on Windows, `node bin/devkit.mjs entorno`). If something is missing, explain what it is and give them the exact command it prints. Install nothing until they say yes.
+2. **Explain OikSys** in five or six sentences, from [`OIKSYS.md`](OIKSYS.md): what it is, what a tool is, and that it works with the permissions of whoever opens it.
+3. **Ask what they want to see and what for:** who will use it, what decision it helps with and how often they will look at it. If it has to keep data of its own, it is a full module. If it has to change something in another application, look at the actions of the catalogue: each OikSys turns them on apart.
+4. **Build it** («Start», below) and **show it in the simulator** with `pnpm dev`. Give them the address, ask them to change the test person (Ana, Bruno, Carla) and to tell you what they would change.
+5. **Check it** with `devkit comprobar` and, when they like it, **help them propose it** ([`publishing.md`](publishing.md)). Explain that the installation administrator publishes the reviewed build and grants access.
 
-Una herramienta puede proponer una acción disponible en el catálogo y la persona debe confirmarla en el shell. La acción `anuncios.comentar` se habilita en el portal por separado; comprueba si ya está activa. Si hace falta guardar información propia, consulta las opciones del módulo completo.
+Keep your notes about the tool inside its folder, in its `README.md` for example, and not in your own memory of the user.
 
-Si necesita guardar información propia, crea un **módulo completo** con `./devkit crear <nombre> --completo` (en Windows,
-`node bin/devkit.mjs crear <nombre> --completo`). Para datos compartidos usa `--alcance herramienta`; para datos de un
-cliente, `--alcance cliente`. **Si cada fila es de un cliente, usa alcance `cliente` con `clientes_de`**; comprueba ese cliente al leer y escribir. Por defecto es `persona`: cada persona ve solo sus filas. En `cliente`, `clientes_de` del
-manifiesto determina qué permisos se comprueban. El servidor vuelve a comprobar el alcance en cada petición. Las filas compartidas (`herramienta`) guardan solo lo que se escribe o decide en la herramienta, nunca resultados de `leer()` ni datos derivados. Lo derivado de `leer()` solo va en `cliente` si los permisos de esa capacidad son exactamente `["<clientes_de>:leer"]`; cualquier otra lectura no se guarda o se guarda solo en `persona`. Comprueba con dos personas que guardar un dato no amplía quién puede verlo. La base pertenece al UUID de publicación, no al nombre: reutilizar un nombre no recupera los datos anteriores.
-
-La interfaz llama a su propia API con `llamar("/notas", { metodo: "POST", cuerpo: { texto: "…" } })` o `usePropia()`;
-para leer OikSys sigue usando `leer()`. Las migraciones en `migraciones/` se numeran desde `0001`, sin huecos y solo
-con cambios aditivos; el servidor elimina cada día los datos más antiguos que `retencion_dias`. `oiksys/servidor` es fijo:
-no lo edites. El servidor solo puede acceder a su base y, para alcance cliente, a `/me` mediante la biblioteca; no puede
-llamar a otros servicios ni abrir conexiones. `devkit comprobar` revisa estas reglas y las pruebas de aislamiento y
-retención. Publicar un módulo completo requiere el visto bueno de quien administra OikSys y su servidor, que aún no existe.
-
-## Empezar
+## Start
 
 ```sh
 ./devkit entorno
-./devkit crear <nombre> --titulo "<Título visible>"   # nombre: minúsculas y guiones
-cd herramientas/<nombre>
+./devkit crear <name> --titulo "<Visible title>"   # name: lower case and hyphens, 3 to 32 characters
+cd herramientas/<name>
 pnpm install --frozen-lockfile
-pnpm dev            # la herramienta contra el simulador; /_sim/ cambia de persona o simula caídas
+pnpm dev                        # the tool, against the simulator
 ```
 
-Para probar con datos reales, la persona crea un token en su cuenta del portal, vuelve a identificarse y lo guarda en
-`~/.config/oiksys/token` con permisos `0600` o lo pone en `OIKSYS_TOKEN`. Después usa `OIKSYS_REAL=1 pnpm dev`.
-Los datos llegan a su ordenador: no se copian al código ni a las pruebas. La barra indica que son reales y muestra el
-prefijo del token. Para volver a los datos inventados, ejecuta `pnpm dev` sin esa variable.
+`pnpm dev` prints the address of the tool and the one of the simulator, `/_sim/`, where you change the person or make something fail. Without pnpm, use `npx -y pnpm@11.4.0`. If port 4810 is busy, `OIKSYS_SIM_PUERTO=4820 pnpm dev`.
 
-En Windows, usa `node bin/devkit.mjs entorno` y `node bin/devkit.mjs crear <nombre> --titulo "<Título visible>"`.
+On Windows, `node bin/devkit.mjs crear …`, and `node ../../bin/devkit.mjs comprobar .` from the folder of the tool. Nobody has tried this version there.
 
-Rellena en `oiksys-modulo.json` la `descripcion` y el `dueno` (la persona que te lo pide) con ella.
+Fill in `oiksys-modulo.json` with the person: `descripcion`, `dueno` (who answers for the tool) and `publicacion`, which says who it is for. The person's own name and address go only there.
 
-## Cómo se lee de OikSys
+## What you build
+
+**A light tool** is a React page that will live in OikSys at `/m/<name>/`. It has no server and keeps nothing.
+
+**A full module** also keeps data of its own. Create it with `--completo`, and choose whose each row is with `--alcance`:
+
+| `--alcance` | Whose each row is |
+|---|---|
+| `persona` (by default) | Of whoever writes it. Nobody else reads or changes it |
+| `herramienta` | Of everyone who may use the tool |
+| `cliente` | Of a client. Only who sees that client in the application of `clientes_de` reads it |
+
+If each row is about a client, use `cliente`. The rest is in «Full modules», below.
+
+## Read from OikSys
 
 ```ts
 import { leer, useCapacidad, ErrorOikSys } from "@oiksys/cliente";
 
-const clientes = useCapacidad("bff.clientes", {});                     // en un componente
-const lista = await leer("bff.clientes", {});   // fuera de React
+const clients = useCapacidad("bff.clientes", {});   // in a component
+const list = await leer("bff.clientes", {});        // outside React
 ```
 
-- `./devkit catalogo` lista las capacidades: qué devuelve cada una y qué permiso pide. Los tipos de cada respuesta están
-  en `oiksys/cliente/capacidades.ts`: úsalos, no los adivines.
-- Cada capacidad que lees va en `capacidades` del manifiesto, y sus permisos en `permisos` (exactamente la unión).
-- Las acciones también se declaran y se piden con `ejecutar(capacidad, params, cuerpo)`: el shell enseña una vista previa y la persona confirma. `anuncios.comentar` permite ensayar comentarios de anuncios y necesita activación en el portal; `simulador.marcar` solo existe para practicar con datos inventados. Prueba siempre Cancelar y `vista_previa_desactualizada`.
-- **`null` es «no se sabe», nunca cero.** No lo conviertas en 0 ni lo sumes. Enséñalo como «—».
-- **No sumes monedas distintas.** Las cifras vienen en grupos por moneda.
-- **Las fuentes del CRM pueden repetir leads:** se enseñan por separado y no se suman.
-- **404 es «quien mira no lo ve»** (o no existe, a propósito no se distingue); 401 y 403, que no tiene acceso; 503,
-  que algo no responde. `ErrorOikSys` trae `sinAcceso` y `noDisponible` para pintar cada caso.
+`useCapacidad` gives `{ estado: "cargando" }`, `{ estado: "listo", datos }` or `{ estado: "error", error }`. With `null` instead of the parameters it waits, in `inactivo`.
 
-## Interfaz
+- `./devkit catalogo` lists the capabilities: what each one answers and what permission it asks for. The types of each answer are in `oiksys/cliente/capabilities.ts`. Use them, do not guess.
+- Each capability you use goes in `capacidades` of the manifest, and `permisos` is exactly the union of their permissions, sorted. Writing them grants nothing.
+- **`null` is «not known», never zero.** Do not turn it into 0 or add it up. Show «—».
+- **Do not add up different currencies.** Figures come in groups, one for each.
+- **The sources of the CRM can repeat a lead.** Show them apart and do not add them up.
+- **404 is «whoever is looking does not see it»,** or it does not exist: on purpose, you cannot tell. 401 and 403, no access. 503, something does not answer. `ErrorOikSys` has `sinAcceso` and `noDisponible` to show each case.
 
-- Componentes de **`@oiksys/ui`** (`Button`, `Table`, `Stat`, `EmptyState`, `Segmented`, `Badge`…) y clases de Tailwind
-  con los tokens de OikSys (`bg-surface`, `text-fg-2`, `text-display`, `gap-section`, `px-page`…). Mira
-  `oiksys/ui/src/components/` y el ejemplo `ejemplos/resumen-clientes/`. No añadas otra librería de componentes.
-- Se ve igual en claro y en oscuro sin hacer nada: no escribas colores a mano.
-- Toda pantalla tiene sus estados: cargando, vacío («No ves ningún cliente»), sin acceso, no disponible y listo.
+## Propose an action
 
-## Reglas (las comprueba `./devkit comprobar`)
+An action changes something in another application. The tool only proposes it: the page around it shows a preview, and the person confirms or cancels.
 
-1. Para datos de OikSys, usa `leer("<id>")`, `useCapacidad("<id>")` o `rutaDe("<id>")` para lecturas y `ejecutar("<id>", params, cuerpo)` para acciones, con el id escrito tal cual; para la API propia de un módulo completo, `llamar()` o `usePropia()` (en OikSys, `leer()` pide cada lectura al shell desde un marco aislado sin red: `oiksys-caja.v1`). Nada de `fetch`,
-   `XMLHttpRequest`, `WebSocket`, `EventSource`, `postMessage` ni rutas `/api/…` escritas a mano.
-2. Solo las capacidades del manifiesto, y el manifiesto con exactamente sus permisos.
-3. Nada de otro servidor: ni scripts, ni hojas de estilo, ni fuentes, ni imágenes de un CDN. Todo sale del build.
-4. Nada en línea en el HTML: ni `<script>` sin `src`, ni `<style>`, ni `style=""`. OikSys no lo deja (CSP).
-5. Dependencias: pregunta a la persona antes de añadir una, y añádela con versión exacta (`pnpm add -E paquete@x.y.z`).
-   Respeta `pnpm-workspace.yaml`: una versión con menos de 14 días no se instala y ningún paquete ejecuta scripts.
-   React y las librerías de `@oiksys/ui` van en la versión que fija `oiksys/ui/package.json`.
-   Solo paquetes del registro público (`registry.npmjs.org`): nada de `git`, `file:`, `link:`, `workspace:` ni URLs de
-   tarball. Y **sin `.pnpmfile`** (ni `pnpmfile` en `.npmrc` o `pnpm-workspace.yaml`, ni `configDependencies`): una
-   herramienta no lo necesita, y OikSys no publica una que lo traiga (el build se instala sin red).
-6. **`oiksys/` no se toca.** La pone `./devkit preparar`. Si algo de ahí no te sirve, dilo (abajo).
-7. Ningún secreto en el repositorio: ni tokens, ni contraseñas, ni ficheros `.env`.
-8. Pruebas en verde, incluidas estas dos: **sin permiso no se ve nada** (persona `carla`) y **si OikSys no responde,
-   se dice** (fallo `identidad`). Copia la forma de `src/App.spec.tsx`.
+```ts
+import { ejecutar } from "@oiksys/cliente";
 
-## Probar
+const done = await ejecutar("anuncios.comentar", { client_id, ad_id }, { body: "Revisado" });
+console.log(done.resumen);
+```
 
-| Qué | Cómo |
+- It goes in `capacidades`, like a read. `anuncios.comentar` asks for `anuncios:editar` and `anuncios:leer`, and its text has up to 500 characters in one line.
+- It throws `cancelada_por_persona` if the person cancels, and `vista_previa_desactualizada` if what they saw has changed. Tests for both are required. The fault `desactualizada` of the simulator causes the second.
+- No read of the catalogue lists the ads of a client yet, so the tool has to receive the `ad_id` from the person. `anuncios.muro`, which lists them, is only in the simulator.
+- Today it works against the simulator only. There is also `simulador.marcar`, which changes nothing: it is to practise, with `--no-publicadas`.
+
+## The interface
+
+- Components of **`@oiksys/ui`** (`Button`, `Table`, `Stat`, `EmptyState`, `Segmented`, `Badge`…) and Tailwind classes with the tokens of OikSys (`bg-surface`, `text-fg-2`, `text-display`, `gap-section`, `px-page`…). See `oiksys/ui/src/components/` and the [examples](examples/). Do not add another library of components.
+- It works in light and dark by itself: never write a colour by hand.
+- Every screen has its states: loading, empty («No ves ningún cliente»), no access, not available and ready.
+- The texts go in `src/es.ts` and the title of the tab in `index.html`.
+
+## Rules
+
+`./devkit comprobar` checks all of these, except where it says «review».
+
+1. For data of OikSys, only `leer("<id>")`, `useCapacidad("<id>")` and `rutaDe("<id>")` to read and `ejecutar("<id>", …)` for actions, with the id written as it is. For the module's own API, `llamar()` or `usePropia()`. No `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource` or `postMessage`, and no `/api/…` address written by hand. Inside OikSys the tool runs in an isolated frame without network, so nothing else would work.
+2. Only the capabilities of the manifest, with exactly their permissions.
+3. Nothing from another server: no script, style sheet, font or image from a CDN. Everything comes out of the build.
+4. Nothing inline in the HTML: no `<script>` without `src`, no `<style>`, no `style=""`. OikSys does not let it run.
+5. Dependencies: ask the person before you add one, and add it with an exact version (`pnpm add -E package@x.y.z`). `pnpm-workspace.yaml` keeps out what was published less than 14 days ago, and no package runs install scripts. React and the libraries of `@oiksys/ui` stay in the version of `oiksys/ui/package.json`. Only packages of the public registry: no `git`, `file:`, `link:`, `workspace:` or addresses. Review: no `.pnpmfile`, no `pnpmfile` in `.npmrc` or `pnpm-workspace.yaml`, and no `configDependencies`. A tool that brings one is not published.
+6. **Do not touch `oiksys/`.** `./devkit preparar` writes it. If something there does not work for you, say so («If something is missing»).
+7. No secret in the folder: no token, password or `.env` file.
+8. The tests pass. Review: they show that **without permission nothing is seen** and that **the tool says so when OikSys does not answer**. Each template starts with its own, and you keep them when you change the tool:
+   - **Light tool:** `src/App.spec.tsx` tries the screen with the person `carla`, who has no clients, with `invitado` and with the fault `identidad`.
+   - **Full module:** `src/App.spec.tsx` tries the calls to its own API, not the screen: `invitado` gets 403, and with the fault `servidor` it is not available. `servidor/index.test.mjs` tries who reaches each row. `carla` belongs to the team: with `--alcance herramienta` she sees what the others share, and that is right. If the module also reads OikSys with `leer()`, add the tests of the light tool.
+
+## Try it
+
+| What | How |
 |---|---|
-| Pruebas | `pnpm test`: en Node, contra el simulador (`conSimulador()` de `oiksys/pruebas.mjs`), sin navegador |
-| Tipos | `pnpm typecheck` |
-| A mano | `pnpm dev` y, en el navegador, `/_sim/` para cambiar de persona o simular caídas |
-| Build local | `pnpm build` y `../../devkit simular .`: sirve el build en `/m/<nombre>/`. Como no hay caja, las lecturas del build fallan cerradas; usa `pnpm dev` para probar datos |
-| Todo | `../../devkit comprobar .` antes de dar nada por terminado |
+| Tests | `pnpm test`: in Node, against the simulator (`conSimulador()`, in `oiksys/pruebas.mjs`), without a browser |
+| Types | `pnpm typecheck` |
+| By hand | `pnpm dev`, and `/_sim/` to change the person or make something fail |
+| The build | `pnpm build` and `../../devkit simular .` serve it at `/m/<name>/`. Its reads do not work there: outside OikSys a build gets no data. To see data, `pnpm dev` |
+| Everything | `../../devkit comprobar .` before you say that anything is done |
 
-En Windows, desde la herramienta usa `node ../../bin/devkit.mjs simular .` y `node ../../bin/devkit.mjs comprobar .`.
+Test people: `ana` sees the four clients and Plane; `bruno`, one client and no Plane; `carla`, none; `invitado` is somebody from a client, and tools answer 403.
 
-En Windows, para crear uno completo: `node bin/devkit.mjs crear <nombre> --completo --alcance cliente`.
+Faults: `identidad` (503 in everything), `crm` (503 in `crm.resultados`), `servidor` (503 in the module's own API) and `desactualizada` (the preview of an action has changed).
 
-Personas de prueba: `ana` (ve los cuatro clientes y Plane), `bruno` (un cliente, sin Plane), `carla` (ninguno) e
-`invitado` (empresa cliente: OikSys le da 403). Fallos: `identidad` (503 en todo) `crm` (503 en `crm.resultados`) y `servidor` (503 en la API propia).
+## Full modules
 
-## El MCP de OikSys
+- The page calls its own API with `llamar("/notas", { metodo: "POST", cuerpo: { texto: "…" } })` or `usePropia("/notas")`. It still reads OikSys with `leer()`.
+- The server is `servidor/index.ts`. It uses the library `oiksys/servidor`, which is not edited, and reaches only its database and, with scope `cliente`, the portal to ask which clients the person sees. It cannot call other services, use `fetch`, open connections or import other network modules.
+- `pnpm dev` starts the server once, with a new database in memory. After a change in `servidor/`, `migraciones/` or the manifest, stop it and start it again.
+- **It checks the scope in each request.** With `cliente`, both when it reads and when it writes.
+- Migrations go in `migraciones/`, numbered from `0001` without gaps, and only add. The template has `0001_initial.sql`: yours starts at `0002`.
+- The server deletes each day what is older than `retencion_dias`.
+- **Storing something never widens who can see it.** Rows of `herramienta` hold only what people write in the tool, never the result of `leer()` or something worked out from it. A result goes in `cliente` only if the one permission of its capability is `<clientes_de>:leer`; otherwise, only in `persona`. The kit cannot see where a value comes from: try it with two people.
+- **Keep `GET` and `POST /notas` working,** also if the module does something else: `comprobar` uses them to try that nobody reaches the rows of another. `GET` answers `{ notas: [{ id, text }] }`. `POST` takes `{ texto }`, keeps one note and answers 201 with that note, `{ id, text }`.
+- `comprobar` says that its cover is partial: write tests for the other routes in `servidor/index.test.mjs`. That file has to keep a test of «isolation» and one of «retention», with those words in their names. A comment or a test with nothing inside does not count.
+- Publishing a full module needs the installation administrator's approval and a separate server, database and proxy configuration for its UUID.
+- The data belongs to the publication, not to the name: using the name of a retired tool again does not bring its data back.
 
-Si la persona tiene el MCP de OikSys conectado, úsalo para **entender** los datos reales (qué campos hay, qué valores
-son normales), siempre con sus permisos. **Nunca copies datos reales** al código, a las pruebas, a los ejemplos ni a
-las capturas: aquí solo hay datos inventados. La herramienta no usa el MCP.
+## Areas and blocks
 
-## Qué NO intentes
+The manifest accepts two optional fields. The kit and the portal check them, but **the portal does not use them yet**: they can only be tried here.
 
-- Llamar desde la herramienta a algo que no está en el catálogo: otras rutas de OikSys, el MCP u otros servidores.
-- Leer cookies o tokens de la sesión, o pedirle credenciales a la persona.
-- Escribir en OikSys, Meta, correo o Plane por una vía distinta de una acción publicada y confirmada en el shell.
-- Guardar datos de clientes en el navegador. `localStorage` solo para preferencias (el periodo elegido, una columna).
-- Editar `oiksys/`, desactivar una comprobación o cambiar una prueba para que pase.
-- Publicar o desplegar: lo hace quien mantiene OikSys después de la revisión ([`publicar.md`](publicar.md)).
-- Investigar infraestructura interna: no hace falta para construir una herramienta. Para explicar el conjunto, usa [OIKSYS.md](OIKSYS.md).
+- `area: { "id", "titulo" }`: the group of the menu where the tool goes. Without it, «Herramientas».
+- `bloques`: up to four small pages for Inicio (`inicio`) or for the page of a client (`cliente`). The simulator opens them at `/__bloques/<tool>/<lugar>/<id>`. Each one needs a test called exactly `[bloque:<id>] sin permiso`. One for a client uses the client that `contexto()` gives it, and adapts to the size it receives, which may not be the one of the manifest. Try also that asking for another client gives `cliente_no_permitido`. [The template](templates/light-tool/README.md) has one ready to turn on.
 
-## Si falta algo
+## Real data
 
-Una capacidad que no existe, un componente que no está en `@oiksys/ui`, algo de `oiksys/` que no sirve, o una
-necesidad de escribir fuera del módulo: **no lo inventes ni lo rodees**. Dile a la persona que se lo pida a quien
-mantiene OikSys, con qué necesita y para qué (redáctaselo tú). Mientras, haz lo que se pueda con lo que hay.
+Not available yet: the portal has personal keys turned off, and no portal is in service. The kit is ready for them: with a key in `~/.config/oiksys/token` (permissions `0600`) or in `OIKSYS_TOKEN`, `OIKSYS_REAL=1 pnpm dev` reads from the address in `installation.json` as the person who created the key. It only reads: neither actions nor the module's own API work in that mode. The bar says that the data is real. Without that variable, `pnpm dev` goes back to the invented data. **You do not ask for the key or read it:** the person creates it and keeps it.
 
-## Dónde está cada cosa
+If the person has the MCP of an OikSys connected, use it to **understand** the data, always with that person's permissions: which fields there are, which values are normal. The tool does not use the MCP. **Never copy real data** into the code, the tests, the examples or a screenshot.
 
-| Qué | Dónde |
+## What not to try
+
+- To call something that is not in the catalogue: other addresses of OikSys, the MCP or other servers.
+- To read cookies or tokens of the session, or to ask the person for credentials of any kind: passwords, personal tokens, keys or codes.
+- To write in OikSys, Plane, Meta or the mail in another way than a published action, which the person confirms in OikSys.
+- To keep data of clients in the browser. `localStorage` is only for preferences, such as the chosen period or a column.
+- To edit `oiksys/`, turn off a check or change a test so that it passes.
+- To publish or deploy a tool, on OikSys or anywhere else. Whoever maintains OikSys does it, after the review ([`publishing.md`](publishing.md)).
+- To look into the internal infrastructure of the company or of OikSys: servers, networks, databases or their settings. A tool does not need it. To explain how it all fits, [`OIKSYS.md`](OIKSYS.md).
+
+## If something is missing
+
+A capability that does not exist, a component that is not in `@oiksys/ui`, something in `oiksys/` that does not work, or a need to write outside the module: **do not invent it or go around it.** Tell the person to ask whoever maintains the OikSys of their company, and write the request for them: what they need and what for. Meanwhile, do what can be done with what there is.
+
+## Where each thing is
+
+| What | Where |
 |---|---|
-| Plantilla de cada herramienta nueva | `plantillas/herramienta-ligera/` |
-| Ejemplo completo (cuatro estados, varias capacidades, pruebas) | `ejemplos/resumen-clientes/` |
-| Ejemplo con filtros, pestañas, gráfico y detalle | `ejemplos/panel-cliente/` |
-| Catálogo de capacidades (OpenAPI) | `catalogo/capacidades.openapi.json` |
-| Simulador y personas de prueba | `simulador/`, `simulador/personas.json` |
-| Las comprobaciones | `comprobar/comprobar.mjs` |
-| Cómo se propone y se publica | [`publicar.md`](publicar.md) |
-
-## Áreas y bloques
-
-`area: {id, titulo}` agrupa la herramienta en el menú; sin área queda en Herramientas. `bloques` puede ofrecer hasta
-cuatro documentos HTML independientes para `inicio` o `cliente`. Cada bloque necesita un test llamado exactamente
-`[bloque:<id>] sin permiso`. Un bloque de cliente usa el cliente que recibe por `contexto()`, y se adapta al `alto`
-recibido, que puede diferir del manifiesto. Comprueba también que otro cliente da `cliente_no_permitido`.
+| The templates | `templates/light-tool/`, `templates/full-module/` |
+| Simple example, with its states and tests | `examples/client-summary/` |
+| Example with filters, tabs, a chart and a dialog | `examples/client-dashboard/` |
+| The catalogue, in OpenAPI | `catalogue/capabilities.openapi.json` |
+| The simulator and its people | `simulator/`, `simulator/people.json` |
+| The checks | `check/README.md`, `check/check.mjs` |
+| How a tool is proposed and published | [`publishing.md`](publishing.md) |
+| Every field of the manifest | [`oiksys-modulo.v1`](../docs/contracts/oiksys-modulo-v1.md) |

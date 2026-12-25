@@ -1,7 +1,8 @@
 // OikSys frame v1 · Mi perfil, without the DOM. «Mi agente»: what the WhatsApp agent block shows, decided from
 // GET /api/whatsapp-binding with the rules of today's profile (whatsappControls in /profile.js). «Tu rol»: the
 // role and department a person proposes, kept in the same document as today's profile (GET/PUT /api/profile).
-import { DEPARTMENTS, ROLES, emptyProfile } from "../../profile-model.js";
+import { APPLICATIONS, BACKGROUNDS, BLOCKS, DEPARTMENTS, INTERESTS, ROLES, THEMES, emptyProfile } from "../../profile-model.js";
+import T from "./es.js";
 
 /**
  * The block for a binding, or null when there is nothing to show: only a verified number (the person may accept)
@@ -46,6 +47,21 @@ export function withProposal(profile, { role, department }) {
 }
 
 /**
+ * Everything the stored profile says of the person, in words: the proposal and what they chose in the previous
+ * interface. A choice this installation no longer names is shown by its ID: what is stored is never hidden.
+ * @param {object | null} profile  `profile` of GET /api/profile
+ * @returns {null | { id: string, values: string[] }[]}  null: nothing is stored. `values` empty: not chosen
+ */
+export function storedOf(profile) {
+  if (!profile || typeof profile !== "object") return null;
+  const name = (options, id) => (Object.hasOwn(options, id) ? options[id] : String(id));
+  const one = (options, id) => (typeof id === "string" && id ? [name(options, id)] : []), many = (options, ids) => (Array.isArray(ids) ? ids.map((id) => name(options, id)) : []);
+  return [["role", one(ROLES, profile.proposed_role)], ["department", one(DEPARTMENTS, profile.proposed_department)], ["theme", one(THEMES, profile.theme)], ["background", one(BACKGROUNDS, profile.background)],
+    ["apps", many(APPLICATIONS, profile.apps)], ["interests", many(INTERESTS, profile.interests)], ["blocks", many(BLOCKS, profile.block_order)], ["dismissed", Array.isArray(profile.dismissed) && profile.dismissed.length ? [String(profile.dismissed.length)] : []]]
+    .map(([id, values]) => ({ id, values }));
+}
+
+/**
  * What PATCH /api/profile takes for a new proposal: the two keys and nothing else, so the rest of the document
  * (changed, maybe, in another tab) is not written at all. An unknown option is no proposal.
  */
@@ -69,7 +85,7 @@ export const profileFailure = (status) => (status === 401 ? "ended" : "failed");
 // oiksys.bff-my-permissions.v1) and usable tools (GET /api/bff/v1/my-tools, oiksys.bff-my-tools.v1), with the client
 // names of GET /api/bff/v1/clientes (oiksys.bff-clientes.v1). Each read arrives as { status, body }; status 0 is
 // no answer. Nothing here guesses: what could not be read is "down", never «No».
-export const PERMISSION_APPS = ["plane", "anuncios", "crm", "tableros", "mcp"], PERMISSION_ACTIONS = ["leer", "editar", "borrar"];
+export const PERMISSION_APPS = Object.keys(T.permissions.apps), PERMISSION_ACTIONS = Object.keys(T.permissions.actions);
 const okRead = (read) => read?.status >= 200 && read.status < 300;
 
 /**
@@ -97,6 +113,19 @@ export function permissionRows(body, clients = null) {
     const cells = PERMISSION_ACTIONS.map((action) => permissionScope(app.per_client === true, app.actions?.[action], clients));
     if (typeof app.per_client !== "boolean" || cells.includes(null)) return null;
     rows.push({ id, perClient: app.per_client, cells: cells.map((cell, i) => ({ action: PERMISSION_ACTIONS[i], ...cell })) });
+  }
+  // A native application can define an entirely different set of actions.
+  for (const app of body.apps) {
+    if (!app?.label || PERMISSION_APPS.includes(app.id)) continue;
+    if (typeof app.label !== "string" || typeof app.per_client !== "boolean" || !app.actions || !app.action_labels) return null;
+    const cells = [];
+    for (const [action, grant] of Object.entries(app.actions)) {
+      const label = app.action_labels[action], scope = permissionScope(app.per_client, grant, clients);
+      if (typeof label !== "string" || !label || !scope) return null;
+      cells.push({ action, label, ...scope });
+    }
+    if (!cells.length || cells.length !== Object.keys(app.action_labels).length) return null;
+    rows.push({ id: app.id, label: app.label, perClient: app.per_client, cells });
   }
   return rows;
 }

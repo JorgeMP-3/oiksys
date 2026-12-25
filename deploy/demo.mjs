@@ -3,6 +3,9 @@ import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { PUBLIC_ORIGIN } from "../src/oauth-client.mjs";
 
+// Local examples only. A tab left open overnight is still usable the following day.
+export const DEMO_SESSION_MS = 48 * 3600_000;
+
 export function demoTransport(prefix, session) {
   // Ports share a cookie jar. A separate name per start also prevents reusing a previous demo's dead session.
   const COOKIE = prefix + "-" + randomUUID();

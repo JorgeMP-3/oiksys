@@ -158,7 +158,7 @@ class Installation(unittest.TestCase):
         self.assertFalse((portal / "brand/nexo").exists())
         self.assertIn("data-local", (portal / "equipo/index.html").read_text())
         self.assertIn("PLANE = null", (portal / "equipo/installation.js").read_text())
-        for page in ("tu-proyecto", "next/perfil"):
+        for page in ("next/invitado", "next/perfil"):
             html = (portal / page / "index.html").read_text()
             self.assertIn("/source/oiksys-" + revision + ".tar.gz", html)
             self.assertIn(self.args.name, html)

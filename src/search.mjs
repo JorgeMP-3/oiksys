@@ -7,23 +7,33 @@ export const SEARCH_LIMIT = 10;
 export const SEARCH_TIMEOUT_MS = 1000;
 export const SEARCH_SOURCES = ['clientes', 'herramientas'];
 
-export async function visibleClients(permisos, personId) {
+// The older bff.clientes capability is specific to Ads. Search can also open a directory entry on its own.
+async function clientRows(permisos, personId, includeDirectory) {
   return permisos.snapshot(async tx => {
     await permisos.comprobarCatalogo(personId, tx);
-    const scope = await permisos.clients(personId, 'anuncios', 'leer', tx);
+    const read = async app => {
+      const { clientes } = await permisos.clients(personId, app, 'leer', tx);
+      if (!Array.isArray(clientes)) throw new Error('permisos_invalidos');
+      return new Set(clientes);
+    };
+    const ads = await read('anuncios'), directory = includeDirectory ? await read('clientes') : null;
     const rows = await tx.query("SELECT id, name FROM oiksys_clients WHERE state = 'active' ORDER BY id");
-    return rows.filter(row => scope.clientes.includes(row.id)).map(({id, name}) => ({id, name}));
+    return rows.filter(row => ads.has(row.id) || directory?.has(row.id))
+      .map(({id, name}) => ({id, name, ads: ads.has(id)}));
   });
 }
 
+export async function visibleClients(permisos, personId) {
+  return (await clientRows(permisos, personId, false)).map(({id, name}) => ({id, name}));
+}
+
 export function searchAdapters({permisos, herramientas, permisoHerramienta}) {
-  const directory = identity => SERVICES.plane ? visibleClients(permisos, identity.id)
+  const directory = identity => SERVICES.plane ? clientRows(permisos, identity.id, true)
     : myClients(permisos, identity, false).then(result => result.clients);
-  const clientsPage = SERVICES.plane ? '/anuncios/' : '/next/clientes/';
   return [
     { fuente: 'clientes', capability: SERVICES.plane ? 'bff.clientes@1' : 'bff.my-clients@1', search: async ({identity, query}) =>
       (await directory(identity)).filter(c => c.name.toLocaleLowerCase().includes(query)).map(c =>
-        ({tipo:'cliente', id:c.id, titulo:c.name, url:`${clientsPage}?cliente=${encodeURIComponent(c.id)}`})) },
+        ({tipo:'cliente', id:c.id, titulo:c.name, url:`${c.ads ? '/anuncios/' : '/next/clientes/'}?cliente=${encodeURIComponent(c.id)}`})) },
     { fuente: 'herramientas', capability: null, search: async ({identity, session, query}) => {
       if (!herramientas) return [];
       const results = [];

@@ -1,0 +1,12 @@
+/* OikSys frame v1 · the page of a guest (src/render-frame-guest.mjs): one column with no rail. Only its own layout;
+   the pieces and the colours are those of frame.css and tokens.css. */
+.ok .ok-guest { display: flex; flex-direction: column; width: min(64rem, 100%); min-height: 100vh; min-height: 100dvh; margin: 0 auto; padding: 0 var(--ok-sp-3) var(--ok-sp-3); }
+.ok .ok-guest > .ok-top { justify-content: space-between; padding-block: var(--ok-sp-3); }
+.ok .ok-guest .ok-brand { padding-inline: 0; }
+.ok .ok-guest .ok-brandset { margin-bottom: 0; }
+.ok .ok-guest .ok-item-title { margin: 0; overflow-wrap: anywhere; }
+.ok .ok-guest .ok-section:last-child { margin-bottom: 0; }
+
+@media (max-width: 40rem) {
+  .ok .ok-guest { padding: 0 var(--ok-sp-2) var(--ok-sp-2); }
+}

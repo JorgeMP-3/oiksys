@@ -227,23 +227,13 @@ async function check() {
     assert.ok(saved.expires_at > Date.now() && saved.expires_at <= Date.now() + 86400000);
   }
   await invite("Sol Taller", "sol@workshop.test", "member");
-  const direct = await admin.locator('.adm-inv-form select option[value="client"]').count() === 1;
-  if (process.argv.includes("--direct-guest")) assert.ok(direct, "Guest invitations are missing");
-  await invite("Luz Visita", "luz@workshop.test", direct ? "client" : "member");
+  await invite("Luz Visita", "luz@workshop.test", "client");
   step = "check guest classification before enrolment";
   const membership = admin.getByLabel("Clasificación de Luz Visita", { exact: true });
-  if (!direct) {
-    // Older releases can only change the classification of an existing team member.
-    await membership.selectOption("client");
-    const changed = admin.waitForResponse(r => r.url() === origin + "/api/admin/membership" && r.request().method() === "PUT");
-    await membership.locator("..").getByRole("button").click();
-    assert.equal((await changed).status(), 200);
-    await admin.getByText("Clasificación actualizada.", { exact: true }).waitFor();
-  }
   assert.equal(await membership.inputValue(), "client");
   await admin.evaluate(() => document.fonts.ready);
   await admin.screenshot({ path: pictures + "/owner.png" });
-  console.log(direct ? "Owner invited a team member and a guest directly" : "Owner reclassified a test member as a guest");
+  console.log("Owner invited a team member and a guest directly");
   const employee = await enroll("sol@workshop.test");
   assert.deepEqual(await session(employee), { status: 200, owner: false, role: "member", guest: false });
   await employee.screenshot({ path: pictures + "/employee.png" });

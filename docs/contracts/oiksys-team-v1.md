@@ -1,116 +1,117 @@
-# oiksys-team.v1: the API of the module Equipo y Administración
+# People in OikSys and in Plane: `oiksys-team.v1`
 
-Module `modulos/equipo/` (#205). It is reached through the internal proxy with `forward_auth` (`aud=equipo`,
-`member_type=team`), and the module checks the assertion again in everything except `GET /api/equipo/salud`. Errors:
-`{"error":{"code":"…"}}`, `Cache-Control: private, no-store`.
+What Administración asks to match the people of OikSys with those of Plane, to remove somebody from both and to show
+its log. Sections 1 and 2 are answered by the service of the module Equipo, which exists only in an installation with
+Plane and **is not in this repository**: here are the pages that use it (`modulos/equipo/web/`), and they rely on this.
+Without Plane, Administración works with the portal alone.
 
-## `GET /api/equipo/v1/personas` (read-only)
+## Who answers and how
 
-Plane's directory for the screen Personas of the panel.
+Every route `/api/equipo/v1/*` arrives through the installation's proxy with the signed identity of
+[`oiksys.identity.v1`](oiksys-identity-v1.md) (`aud=equipo`, `member_type=team`). The service checks it, and asks `me`
+again on each request, because only that says whether the person still has `manage_people` and `see_clients`. Writes also
+need the CSRF protection of the proxy. Errors are `{"error": {"code": "…"}}`: 400 a request that is not valid, 401 no
+identity, 403 without permission, 404 no such person, 409 a state that does not allow it, 503 without a database or a
+source of identity. Answers are private and are not stored.
 
-- **Who:** only those with `capabilities.manage_people === true` in `me` of
-  [`oiksys.identity.v1`](oiksys-identity-v1.md), which the module asks for on each read with the same assertion. If they
-  do not have it (or the BFF does not give the field): 403 `forbidden`. `me` with 401: 401. `me` down, or not matching
-  the assertion (subject, `authorization_version`, `member_type`): 503 `identity_unavailable`.
-- **From where:** Plane, through `nexo-people.v1`, with the service principal `oiksys-equipo`. The person's assertion
-  never goes out to Plane. Plane not configured, down, refusing the credential, answering outside the contract (UUID,
-  role, state, repeated ids, a name with `@`) or slow: **424** `plane_unavailable`, with no more detail. It is 424 and not
-  503 because the proxy turns every 502/503/504 of a module into `module_unavailable`: the panel has to tell «Plane is
-  down» from «Equipo is down».
-- **Time:** the module answers before the 5 s that the proxy waits (`module_proxy`): `me`, 1.5 s; Plane, 2 s to connect
-  and 3 s in all. Otherwise the proxy would give `module_unavailable` and Personas would close as a whole.
-- No parameters (400). Another method: 404.
+## 1. `GET /api/equipo/v1/personas`
 
-- **Guest clients:** they are filtered **here, on the server**, with `capabilities.see_clients` of `me`
-  (`personas.incluir_clientes` in force, checked on each request). Without it, no Plane `guest` leaves the module.
-  `include_clients` says which one was applied.
+The directory of Plane, only for whoever has `manage_people`, without parameters:
 
 ```json
 {"schema_version": "oiksys-team.personas.v1", "include_clients": false,
- "plane": {"people": [{"id": "<UUID of User>", "display_name": "…|null", "first_name": "…|null",
-                       "last_name": "…|null", "role": "admin|member|guest|unknown", "active": true}]}}
+ "plane": {"people": [{"id": "<UUID in Plane>", "display_name": "…", "first_name": "…", "last_name": "…",
+                       "role": "admin", "active": true}]}}
 ```
 
-The panel reads the OikSys part from the BFF, with the session of whoever administers: `GET /api/admin/people`
-(`oiksys.people.v1`, reading), only `{id, display_name, role, is_guest}` for each person, with no proposals or flags, and
-a name with `@` comes out empty. 403 without `can_manage_roles`, 400 with parameters, 405 with another method. The guest
-clients, apart and always (they do not depend on `personas.incluir_clientes`), come from `GET /api/admin/clients`
-(`oiksys.clients.v1`, oiksys#133): `{"schema_version": "oiksys.clients.v1", "clients": [{"id", "display_name"}]}`, with
-the same rules of access, parameters and names. The two are matched in the browser (`web/panel-model.js`, `peopleView`
-and `compare`):
+- `role` is `admin`, `member`, `guest` or `unknown`. A name may be `null`.
+- Guests come only if the setting `personas.incluir_clientes` is on, and `include_clients` says so. The service leaves
+  them out; the browser does not hide them.
+- If Plane is down or its answer is not valid, **424** `plane_unavailable`. It is not a 5xx because the proxy turns those
+  into «the module is down», and then nothing would be seen. It answers within 5 seconds.
 
-| Mismatch | When |
+The page joins it with `GET /api/admin/people` (section 3) by the ID of the person, and says who is only in Plane, only
+in OikSys or deactivated in Plane. With the 424 it shows the people of OikSys and says that Plane is not available. With
+any other error it shows nobody.
+
+## 2. Removing somebody from OikSys and from Plane
+
+The two are separate systems, so the service keeps an **intention** that survives a failure in the middle:
+
+| Step | Request | What happens |
+|---|---|---|
+| 1 | `POST /api/equipo/v1/bajas` `{"user_id": "<UUID in OikSys>"}` | The intention is prepared, with the person's link to Plane as it is now. 409 if the person already has one in a state that blocks (below) |
+| 2 | `POST /api/admin/identities`, `desactivar` | The portal removes the person from OikSys and ends their sessions. It does not wait for Plane |
+| 3 | `POST /api/equipo/v1/bajas/<id>/confirmar` `{}` | Only whoever prepared it. The service checks that the person is removed and the link is the same, and removes them from Plane. If not, it cancels without touching Plane |
+
+`GET /api/equipo/v1/bajas` gives `{"schema_version": "oiksys-team.bajas.v1", "bajas": [{"id", "persona", "actor",
+"estado", "resultado"}]}`, the open ones. The other routes answer `{"schema_version": "oiksys-team.baja.v1", "baja"}`.
+All take `{}`:
+
+| `POST /api/equipo/v1/bajas/<id>/…` | For |
 |---|---|
-| `solo_plane` | Active in Plane and not in OikSys |
-| `solo_oiksys` | In OikSys and not in Plane |
-| `baja_plane` | In OikSys and deactivated in Plane |
+| `reintentar` | Trying again after Plane refused or did nothing. Person and link are checked again |
+| `cancelar` | Giving up, before activating the person again. If something was sent, the service first makes sure of its result |
+| `comprobar` | Repeating a check that is pending |
+| `recuperada` | Closing it when the person was activated again: only if their membership in Plane is active or does not exist |
 
-Only a 424 `plane_unavailable` lets the people of OikSys be seen unmatched, with a line of error (`.ox-error.is-line`)
-and «Reintentar». If OikSys has nobody, it does not say «Nadie en el directorio»: there may be people only in Plane, so
-the error «No se ha podido consultar Plane» appears with «Reintentar». Any other error of either read (401, 403,
-identity, schema) closes the block with no data.
+| `estado` | Meaning |
+|---|---|
+| `preparada` | Nothing has been sent to Plane |
+| `enviando`, `desconocida` | Sent, and it is not known yet whether it was done. The service goes on checking; it does not send it twice |
+| `no_aplicada`, `rechazada` | Plane did not do it. It can be tried again |
+| `verificar_bff` | Done in Plane; the person's state in OikSys is still to be checked |
+| `reactivada` | The person was activated again, or their link changed, after the removal from Plane. **Their membership is recovered by hand in Plane** |
+| `hecha`, `cancelada`, `resuelta` | Closed |
 
-Plane's guests (`guest`) already arrive filtered by the server according to `include_clients`. Whoever is deactivated in
-Plane and does not exist in OikSys is not shown.
+Only `preparada`, `enviando`, `desconocida`, `no_aplicada` and `rechazada` block: a person has one intention at most in
+those states. One in `verificar_bff` or `reactivada` stays open and visible, and another removal can be prepared beside
+it. An outage never counts as done.
 
-## Removing a person from OikSys and Plane
+## 3. What the portal's server answers
 
-The panel confirms the removal and calls `POST /api/equipo/v1/bajas` with `{"user_id":"<UUID of OikSys>"}` before it asks
-the BFF for `desactivar`. Equipo gets the target and the generation of the link from the BFF's identity service, stores
-an intention and returns `oiksys-team.baja.v1`. It accepts neither the Plane UUID nor the key from the browser. Only one
-intention per person may have a write pending; duplicates of that kind give 409. Checks and recoveries stay visible
-without preventing another removal from being prepared. The removal in OikSys is still the BFF's order.
+Only for whoever administers (`can_manage_roles`, otherwise 403), only `GET` (405) and without parameters (400), except
+those of the log.
 
-After the BFF's 200, `POST /api/equipo/v1/bajas/{id}/confirmar` with `{}` checks authorization, state and link again,
-after locking the intention, in the transaction that marks it to be sent. Only the actor who prepared the intention may
-confirm it. If the person is active or the link changed, it cancels without calling Plane; if the BFF does not answer, it
-fails closed and keeps the intention. If the person is removed and the link is the same, Equipo saves `enviando` and
-calls Plane with a unique key and the roles that the actor may touch. The BFF does not wait for Plane.
+| Route | Answer |
+|---|---|
+| `GET /api/admin/people` | `{"schema_version": "oiksys.people.v1", "users": [{"id", "display_name", "role", "is_guest"}]}`. Guests, only with `personas.incluir_clientes` |
+| `GET /api/admin/clients` | `{"schema_version": "oiksys.clients.v1", "clients": [{"id", "display_name"}]}`: the guests, always |
 
-`GET /api/equipo/v1/bajas` shows the open intentions to whoever keeps `manage_people`, with the filter of guests in
-force. `POST .../{id}/reintentar` needs a new confirmation and uses another key only after a definite result or a
-`closed` close; it checks the removal and the link again. `POST .../{id}/cancelar` first resolves with `close` a key that
-was sent or is uncertain, and cancels only if the result allows it. Recovering a Plane membership is manual. After a
-confirmed removal, Equipo keeps `verificar_bff` until it has checked the state and the link in the BFF; if it cannot read
-them, it stays pending and visible when the authorization returns. If it finds a reactivation or a change of link, it
-keeps `reactivada`, and Personas offers to recover the membership in Plane.
+A name that contains `@` comes out empty.
 
-`POST .../{id}/comprobar` repeats the pending check; `POST .../{id}/recuperada` only closes it as `resuelta` if the BFF
-says that the person is active and Plane confirms that the membership first affected is active or does not exist; it does
-not require the historical generation. A definite absence reported by Plane during the removal does not create an
-impossible recovery. Both actions need `manage_people` and respect `see_clients`. There is no lock between the BFF and
-Plane: a window remains between the read and the POST; the later check finds the changes that have already happened when
-it is made. Every path requires the assertion `aud=equipo` and asks for `me` again; the methods that change something need
-the CSRF protection of the proxy. With no database or source of identity, 503; with no permission, 403; with no person,
-404; an invalid request, 400; a conflict of state, 409.
+### The log: `GET /api/admin/audit` (`oiksys.audit.v1`)
 
-The states `preparada`, `enviando`, `desconocida`, `no_aplicada`, `rechazada`, `verificar_bff`, `reactivada`, `hecha`,
-`cancelada` and `resuelta` are kept in Equipo's own database. The intention and its transitions are audited. After an
-uncertain answer only `close` is repeated, not the write; the uncertain keys are reconciled at the start and then
-periodically. An absence or inactivity confirmed by Plane's answer under the contract counts as done; an outage or a 404
-of the path does not. See oiksys#424, oiksys#434 and oiksys#435.
-
-## The log of the panel (`oiksys.audit.v1`, oiksys#137)
-
-`GET /api/admin/audit[?limit=N][&before=<cursor>]`, from the BFF, read-only: it reads `role_audit`, `settings_audit`,
-`role_access_audit` (`kind: "acceso"`, with `role`, `section`, `before` and `after`; see
-[`oiksys.access.v1`](oiksys-access-v1.md)) and `oiksys_identity_audit`. It stores nothing new. The rules of access are
-those of `oiksys.clients.v1`: 403 without `can_manage_roles` and 405 with another method. It gives 400 with any parameter
-other than `limit` (1–200, 50 by default) or `before` (the `next` of the previous page), or with a repeated one.
+`limit`, from 1 to 200, 50 by default, and `before`, the `next` of the previous page. Anything else is 400.
 
 ```json
-{"schema_version": "oiksys.audit.v1", "next": "1761900000000:rol:12" | null, "entries": [
-  {"at": 1761900000000, "kind": "rol", "action": "role_confirmed", "actor": {"id", "display_name"}, "target": {"id", "display_name"}, "before": null, "after": "paid"},
-  {"at": …, "kind": "ajuste", "action": "setting_changed", "actor": {…}, "target": null, "key": "clientes.pueden_entrar", "before": true, "after": false},
-  {"at": …, "kind": "identidad", "action": "user_disabled", "actor": {…}, "target": {…}}]}
+{"schema_version": "oiksys.audit.v1", "next": "1761900000000:rol:12", "entries": [
+  {"at": 1761900000000, "kind": "rol", "action": "role_confirmed", "actor": {"id": "…", "display_name": "Ana"},
+   "target": {"id": "…", "display_name": "Luis"}, "before": null, "after": "paid"}]}
 ```
 
-- The entries go from the newest to the oldest, with `at` in milliseconds. `next` is opaque.
-- The `id` of a person is the one that was audited: for identity, that of OikSys, even if it is linked with Plane later.
-  `display_name` is the last known name for that id or, if there is none, for its Plane UUID; empty if it is not known or
-  if it has an `@`.
-- Mail addresses and the `issuer` or `subject` of the login never come out.
-- `action` of identity: `user_disabled`, `user_active`, `identity_linked`, `identity_unlinked`, `user_created`,
-  `user_created_from_plane`, `user_adopted`, `plane_linked`, `emergency_issued` and `emergency_login`. In the last two
-  the actor is `null`: the order is run from the host and identifies nobody; the target is the administrator. The panel
-  shows an action it does not know as it is.
+From the newest to the oldest, with `at` in milliseconds. `next` is opaque, and `null` on the last page. `actor` and
+`target` may be `null`; their name is the last one known, or empty.
+
+| `kind` | `action` | Fields of its own |
+|---|---|---|
+| `rol` | `role_confirmed` | `before`, `after` |
+| `ajuste` | `setting_changed` | `key`, `before`, `after` |
+| `acceso` | `access_changed` | `role`, `section`, `before`, `after` |
+| `permiso` | `permission_changed` | `scope`, `role?`, `app`, `operation`, `before`, `after` |
+| `cliente` | `client_created`, `client_renamed`, `client_archived`, `client_restored`, `plane_linked`, `plane_unlinked` | `client: {id, name}`, `before`, `after` |
+| `membresia` | `membership_changed` | `before`, `after` |
+| `mfa` | `mfa_required`, `mfa_by_role` | |
+| `identidad` | Below | |
+| `invitacion`, `adopted_resend` | The steps of an invitation, and sending an enrolment again | |
+
+The codes of `identidad` do not change:
+
+- Accounts: `user_created`, `user_created_from_plane`, `user_adopted`, `user_active`, `user_disabled`,
+  `identity_linked`, `identity_unlinked`, `plane_linked`, `email_set` and `email_cleared_<reason>`.
+- Emergency sign-in: `emergency_issued` and `emergency_login`. Their `actor` is `null`, because the order is run on the
+  host and identifies nobody; `target` is the administrator who gets in.
+- Probes of the modules: `probe_created`, `probe_expired` and `probe_revoked`.
+
+It never gives an email address or the identifier of the sign-in. The page shows an `action` it does not know as it is,
+and today leaves out the entries of `cliente`.

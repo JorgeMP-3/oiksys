@@ -1836,6 +1836,29 @@ test('adopted enrolment resend uses the invitations guard, durable UUID and acto
   assert.ok(!JSON.stringify(audit).includes('@'));
 });
 
+test('invitations and adopted resends refuse an administrator whose session proves no second factor', async t => {
+  const { map, db, config, planeAs, instance } = await fixture(t);
+  await map.linkPlaneUser(ISSUER, SUB, OWNER, ADMIN);
+  await db.run("INSERT INTO identities VALUES ($1,'Owner',false)", [OWNER]);
+  const person = '00000000-0000-4000-8000-0000000000d1';
+  await map.adopt(ISSUER, '00000000-0000-4000-8000-0000000000d2', person, 'synthetic', OWNER);
+  // A session that only comes from Plane: it administers, and nothing in it says there was a second factor.
+  Object.assign(planeAs, { on: true, meUser: OWNER, role: 20 }); planeAs.access.add('plane-only');
+  const session = await new SessionStore({ db, key: config.key }).create({ access_token: 'plane-only', refresh_token: 'r',
+    expires_at: Date.now() + 3600000, scope: 'nexo', user: { id: OWNER } });
+  const send = await instance({ altasResend: true, puertaAltas: { async orden() { throw new Error('must not be asked'); } } });
+  const cookie = '__Host-nexo=' + session.cookie, me = await (await send('/auth/session', { headers: { cookie } })).json();
+  assert.equal(me.user.can_manage_roles, true);
+  const headers = { cookie, origin: 'https://oiksys.example', 'x-csrf-token': me.csrf_token, 'content-type': 'application/json' };
+  const post = (path, body) => send(path, { method: 'POST', headers, body: JSON.stringify(body) });
+  assert.equal((await send('/api/admin/invitations', { headers })).status, 403);
+  assert.equal((await post('/api/admin/invitations', { nombre: 'Ana', correo: 'ana@example.test', role: 'paid' })).status, 403);
+  assert.equal((await send('/api/admin/adopted-enrollments', { headers })).status, 403);
+  assert.equal((await post(`/api/admin/adopted-enrollments/${person}/resend`, { request_id: '00000000-0000-4000-8000-0000000000d3' })).status, 403);
+  for (const table of ['invitations', 'adopted_resend_requests', 'adopted_resend_audit'])
+    assert.equal((await db.query(`SELECT count(*)::int AS n FROM ${table}`))[0].n, 0, table);
+});
+
 // #1433 and #1437: the proxy stops waiting for BFF response headers after 5 s and the IAM gate takes ~7 s, so the
 // route answers once the request is durable, the worker's IAM call blocks no other write, and it sends exactly once.
 test('adopted resend answers 202 before IAM answers, does not block during a send, and sends once', async t => {

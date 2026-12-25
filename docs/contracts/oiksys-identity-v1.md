@@ -15,6 +15,12 @@ The GET subrequest to `/internal/auth/v1/verify` keeps the original cookie, Orig
 from the path, and `X-Forwarded-Method` and `X-Forwarded-Uri` to the real method and path.
 The BFF authenticates with its session and asks `/nexo/me`; it does not authenticate with the header it receives.
 
+[Installation applications](../one-file-per-module.md) add team-only audiences when signing is configured.
+Each uses its own ID and the path in its manifest, including for its API. An API-only application has no page route.
+Verify and `/me` check a current grant and an eligible role, including on assertion reuse. An installed application
+receives no legacy Plane projects. Its `clientes` lists active registry clients in its `leer` scope and is empty
+without a per-client read action. The service checks its specific action and client independently.
+
 The first allowed list is **`anuncios`, `tableros`, `equipo`, `crm`, `issues`** (#205, #263, #280). The proxy assigns
 `anuncios` to `/anuncios/*` and `/api/anuncios/*`, `tableros` to `/tableros/*` and `/api/tableros/*`, `equipo` to
 `/equipo/*` and `/api/equipo/*`, `crm` to `/crm/*` and `/api/crm/*`, and `issues` (Incidencias) to `/issues/*` and
@@ -88,6 +94,9 @@ Modules must not turn `read` into a permission to edit because they hold an asse
 `401`: invalid session or assertion. `403`: module/path or Origin/CSRF denied. `404`: peer not authorized. `400`:
 parameters or format not allowed. `405`: a method other than GET. `503`: source or state unavailable. JSON
 `{"error":{"code":"…"}}`, private/no-store and with no diagnostic data.
+For a module page (`GET` or `HEAD` with a safe local return path), `verify` returns a private, no-store 302 to
+sign-in with that path in `next` when the session is missing or ends during verification. API calls keep the 401.
+
 The `verify` 403 of the `agente` audience has one distinct code, `second_factor_required` (#1544; approved for Hermes's
 panel only, oiksys#977): only on Hermes's panel (`/agentes/hermes`, `/agentes/hermes/*`), only when the session
 lacks the proof of the second factor that the panel asks, and only if that person holds `agente · administrar`. A request
@@ -169,13 +178,16 @@ The BFF makes that call before its public router, reusing `authenticated()`. **W
 and its table of snapshots are not created, no identity key is opened and those paths are not enabled.** The existing
 login, session, roles and paths keep their behaviour.
 
-To enable it, all these entries are required, with no default values for peers or key:
+The installation supplies the signing key and the proxy peer. Built-in audiences require an explicit policy
+and peer. Each [installed application](../one-file-per-module.md) gets a team-only policy and defaults to
+its ID as the DNS peer. Removing its key or folder disables it on restart. The portal reports and ignores
+stale policies and peer overrides for applications outside the active catalogue.
 
 | Setting | Content |
 | --- | --- |
-| `OIKSYS_IDENTITY_MODULES` | JSON of policies: `{"anuncios":["team"],"tableros":["team"],"equipo":["team"],"crm":["team"],"issues":["team"]}`. Absent, empty or `{}` turns the integration off. |
+| `OIKSYS_IDENTITY_MODULES` | JSON of policies: `{"anuncios":["team"],"tableros":["team"],"equipo":["team"],"crm":["team"],"issues":["team"]}`. Absent, empty or `{}` enables no built-in audience. |
 | `OIKSYS_IDENTITY_KEY_FILE`, `OIKSYS_IDENTITY_KID` | Path of an external private RSA key and its identifier; the modules receive only the matching public JWK. |
-| `OIKSYS_IDENTITY_PEERS` | JSON with exactly `proxy` and the enabled modules, each with a non-empty list of specific IPs or container names (`proxy`, `anuncios-a`, `anuncios-b`…). No CIDR, wildcards, URLs or listening IP. |
+| `OIKSYS_IDENTITY_PEERS` | JSON with `proxy`, the enabled built-ins and any application peer overrides, each with a non-empty list of specific IPs or container names (`proxy`, `anuncios-a`, `anuncios-b`…). No CIDR, wildcards, URLs or listening IP. |
 
 The peers are checked against `socket.remoteAddress`, normalizing mapped IPv4 and IPv6; a normalized IP or a name cannot
 belong to more than one purpose (proxy or module). `X-Forwarded-For`, Host and other headers grant no trust. **The only
@@ -225,6 +237,10 @@ owner to authorize using `clientes`.
 ## Own accounts in an installation without Plane
 
 When `installation.plane` is omitted, the own OIDC login must be open. The BFF enforces local membership and panel client scopes. A verified issuer and subject must resolve to an active, previously linked account. Successful login may add a display name to the directory. It never grants team membership. Administrators still need MFA. Setup of the first owner is an [offline operation](../without-plane.md#first-sign-in) on a fresh directory, outside the authentication routes.
+
+An emergency sign-in uses the same live membership as a regular request. Issuing a link, redeeming it and using
+the resulting session each require an active team administrator. The command only reads the current membership mode.
+It never changes the installation or falls back to the old guest flag when local membership is required.
 
 The current `local_membership` row is authoritative on each request. Only `team` can use team permissions. `client` is a guest. A missing row keeps the guest landing page and gives no module assertion, role grants, tools or client data, even for an owner identifier. The permissions API keeps its unknown value for that person. A missing or unreadable local membership mode fails closed. An old Plane identity or project list is never a fallback in this mode.
 

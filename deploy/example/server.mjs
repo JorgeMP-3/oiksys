@@ -14,7 +14,7 @@
 //   ?recepcion= ?planificador= ?departamento= ?aprobar= ?resultados= ?whatsapp= ?entrada=
 //                                     one source: ok, vacio, muchos, or a failure (401, 403, 503…)
 import { spawnSync } from "node:child_process";
-import { demoOrigin, demoTransport, listenDemo, respond } from "../demo.mjs";
+import { DEMO_SESSION_MS, demoOrigin, demoTransport, listenDemo, respond } from "../demo.mjs";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
@@ -25,13 +25,14 @@ import { catalogoEmpaquetado } from "../../src/capacidades.mjs";
 import { CSP } from "../../src/serve.mjs";
 import { bff, manifiesto, publicar, ANA, BEA, OWNER, GUEST } from "../../test-support/herramientas.mjs";
 import { appOf, appPage, withOwnPlane } from "./app-pages.mjs";
+import { exampleAdmin } from "./tool-admin.mjs";
 import { withNews } from "./news-preview.mjs";
 
 // The team's tools (/m/<name>/), served by the real BFF with tools on: the page of the shell with the tool in its
 // sandboxed frame, its CSP and the permission of who looks. ?herramientas=ok|ninguna|403: ok, the person may use
 // them; 403, the panel does not let them; ninguna, there is none for them. The last two give the same answers, as in
 // production: the BFF does not tell a tool the person may not use from one that is not there (404, and a menu with
-// no tools). /m/ejemplo/ is the example tool of the repository (ejemplo/dist/, which is not in git: `pnpm start` builds
+// no tools). /m/ejemplo/ is the example tool of the repository (example/dist/, which is not in git: `pnpm start` builds
 // it the first time); without that build it is the stand-in. /m/muestra/ is
 // always the stand-in (test-support/frame-tool/): buttons, filters, a form, a table and the empty and failing states.
 let publishedMode = "ok";
@@ -57,9 +58,9 @@ function tar(entries) {
 }
 // The tools of the team and one web with two versions, created as the owner would.
 async function publishExamples() {
-  const standIn = await bundle(new URL("../../test-support/frame-tool/", import.meta.url)), example = await bundle(new URL("../../ejemplo/dist/", import.meta.url)).catch(() => null);
+  const standIn = await bundle(new URL("../../test-support/frame-tool/", import.meta.url)), example = await bundle(new URL("../../example/dist/", import.meta.url)).catch(() => null);
   await publicar(f.raiz, manifiesto("muestra", { titulo: "Muestra", capacidades: [], permisos: [] }), standIn);
-  await publicar(f.raiz, example ? JSON.parse(await readFile(new URL("../../ejemplo/oiksys-modulo.json", import.meta.url), "utf8")) : manifiesto("ejemplo", { titulo: "Ejemplo", capacidades: [], permisos: [] }), example ?? standIn);
+  await publicar(f.raiz, example ? JSON.parse(await readFile(new URL("../../example/oiksys-modulo.json", import.meta.url), "utf8")) : manifiesto("ejemplo", { titulo: "Ejemplo", capacidades: [], permisos: [] }), example ?? standIn);
   const mine = { cookie: `__Host-nexo=${await f.sesion(OWNER)}` }, { csrf_token: csrf } = await (await fetch(f.base + "/auth/session", { headers: mine })).json();
   const created = await (await fetch(f.base + "/api/webs", { method: "POST", headers: { ...mine, origin: PUBLIC_ORIGIN, "x-csrf-token": csrf, "content-type": "application/json" },
     body: JSON.stringify({ slug: "ejemplo-marco", name: "Web de ejemplo", project_id: null, source: { type: "upload" } }) })).json();
@@ -236,7 +237,19 @@ function crmOfClient(id) {
 const MANY = ["Alba", "Brisa", "Cierzo", "Duero", "Ebro", "Faro", "Gredos", "Hispalis", "Ibérica", "Júcar", "Lumbre", "Miño"]
   .map((name, i) => [`cl_extra${i + 1}`, i === 2 ? LONG : `Concesionario ${name}`, 900 + 317.35 * i, 40 + 23 * i, 1000 + 290 * i, 38 + 25 * i]);
 const adsClients = () => (mode === "muchos" ? [...CLIENTS, ...MANY] : CLIENTS);
-function anuncios(path) {
+// The adverts of a client as Anuncios gives them by attention (oiksys-ads.ads.v1), with what Jev says of each. Motor
+// Ejemplo has none that asks for a look, and Talleres de Prueba has none being shown.
+const ADVERTS = { cl_sur: [["VN · Modelo compacto · Oferta de octubre", "bad", "210.00", "70.00", false], ["Taller · Revisión de invierno con un nombre bastante largo", "warn", "96.50", "48.25", true], ["VO · Seminuevos con garantía", "warn", "154.20", "38.55", false]],
+  cl_norte: [["VN · Todocamino · Entrega inmediata", "warn", "318.00", "35.33", false]] };
+function advertsOf(id) {
+  const rows = ADVERTS[id] ?? [], many = (verdict) => rows.filter((row) => row[1] === verdict).length, none = id === "cl_centro";
+  const by_verdict = { good: none ? 0 : 6, warn: many("warn"), bad: many("bad"), insufficient: none ? 0 : 2, unknown: none ? 0 : 1 }, count = Object.values(by_verdict).reduce((sum, n) => sum + n, 0);
+  return { schema: "oiksys-ads.ads.v1", client_id: id, periods: [], count, next_cursor: null, kpis: { ads: count, by_verdict },
+    results: rows.map(([name, verdict, spend, cpl, uncertain], i) => ({ id: `ad-${i + 1}`, name, verdict: { class: verdict, source: "jev", uncertain }, metrics: [{ currency: "EUR", definition_id: "leads", data_origin: "synthetic", current: { spend, cpl } }] })) };
+}
+// How many days a read of Anuncios asks for: `from` and `to`, the days of this month so far, or the 30 of the default.
+const daysAsked = (query) => (query.get("from") && query.get("to") ? (Date.parse(query.get("to")) - Date.parse(query.get("from"))) / 864e5 + 1 : query.get("period") === "month" ? new Date().getDate() : 30);
+function anuncios(path, query) {
   if (mode === "403") return [403, { error: "forbidden" }];
   if (mode === "503") return [503, { error: "unavailable" }];
   if (path === "/clients") return [200, { clients: mode === "vacio" ? [] : adsClients().map(([id, name]) => ({ id, name, wall_enabled: true })) }];
@@ -244,17 +257,22 @@ function anuncios(path) {
   if (path === "/clients/totals") {
     if (batchMode === "no") return [405, { error: "method_not_allowed" }];
     return [200, { schema: "oiksys-ads.clients-totals.v1", clients: adsClients().map(([client_id]) => {
-      const [status, totals] = anuncios(`/clients/${client_id}/totals`);
+      const [status, totals] = anuncios(`/clients/${client_id}/totals`, query);
       return status === 200 ? { client_id, totals } : { client_id, error: { code: "unavailable" } };
     }) }];
   }
   const crm = path.match(/^\/clients\/([^/]+)\/crm$/);
   if (crm) return crmOfClient(crm[1]);
+  const adverts = path.match(/^\/clients\/([^/]+)\/ads$/);
+  if (adverts) return adsClients().some(([id]) => id === adverts[1]) ? [200, advertsOf(adverts[1])] : [404, { error: "not_found" }];
   const row = adsClients().find(([id]) => path === `/clients/${id}/totals`);
   if (!row) return [404, { error: "not_found" }];
   if (mode === "parcial" && row[0] === "cl_norte") return [503, { error: "unavailable" }];
-  const [, , spend, leads, prevSpend, prevLeads] = row;
-  return [200, { groups: [{ currency: mode === "moneda" && row[0] === "cl_centro" ? "USD" : "EUR", definition_id: "leads", data_origin: "synthetic", current: { spend, leads }, previous: { spend: prevSpend, leads: prevLeads }, change: { leads_percent: (leads - prevLeads) / prevLeads * 100 } }] }];
+  const [, , spend, leads, prevSpend, prevLeads] = row, of = daysAsked(query), short = (missing) => ({ coverage: { requested_days: of, days_with_rows: Math.max(0, of - missing), failed_days: 0 } });
+  const group = { currency: mode === "moneda" && row[0] === "cl_centro" ? "USD" : "EUR", definition_id: "leads", data_origin: "synthetic", current: { spend, leads }, previous: { spend: prevSpend, leads: prevLeads }, change: { leads_percent: (leads - prevLeads) / prevLeads * 100 } };
+  if (row[0] !== "cl_sur") return [200, { groups: [group] }];
+  // One client's figures lack a day, and its page says so. With ?anuncios=moneda it also has an account in dollars that lacks five.
+  return [200, { groups: [{ ...group, ...short(1) }, ...(mode === "moneda" ? [{ ...group, currency: "USD", current: { spend: "120.00", leads: 4 }, previous: { spend: "96.00", leads: 3 }, change: { leads_percent: 100 / 3 }, ...short(5) }] : [])] }];
 }
 
 // The search of the top bar (oiksys-busqueda.v1), over the synthetic clients and two tools.
@@ -505,7 +523,7 @@ async function answer(req, res) {
     return res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body));
   }
   if (url.pathname.startsWith("/api/anuncios/v1/")) {
-    const [status, body] = anuncios(url.pathname.slice("/api/anuncios/v1".length));
+    const [status, body] = anuncios(url.pathname.slice("/api/anuncios/v1".length), url.searchParams);
     return res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body));
   }
   const { upstream, headers } = await transport.forward(req, f.base);
@@ -529,14 +547,18 @@ async function answer(req, res) {
  * @param {{ port?: number, host?: string, dist?: string, signIn?: boolean, frame?: "defecto"|"previa", person?: string, news?: string, views?: string, key?: Buffer }} [o]
  *   dist: a portal already built; without it, one is built with a synthetic recording for every guide video.
  */
-export async function startExample({ port = 4393, host = "127.0.0.1", dist = null, signIn = false, frame = "previa", person = ANA, news = "vacio", views = "no", names } = {}) {
+export async function startExample({ port = 4393, host = "127.0.0.1", dist = null, signIn = false, frame = "previa", person = ANA, news = "vacio", views = "no", names, adminDir } = {}) {
+  const examples = new Set();
   const closers = [], t = { after: (fn) => closers.push(fn) };
   f = await bff(t, { construir: !dist, dist, newFrame: true, frameDefault: frame === "defecto", buscador: true, views: true, marca: "OikSys", names,
-    permiso: () => publishedMode === "ok", catalogo: catalogoEmpaquetado });
+    permiso: (person, _name, id, tx) => publishedMode === "ok" && (examples.has(id)
+      || f.server.permisosStore.puedeUsarHerramienta(person, id, tx)), catalogo: catalogoEmpaquetado });
   Object.assign(options, { signIn, person });
   [frameMode, newsMode, viewsMode] = [frame, news, views];
   await publishExamples();
-  transport = demoTransport("oiksys-example", person => f.sesion(person));
+  for (const { id } of await f.server.db.query("SELECT id FROM tool_registry WHERE state='active'")) examples.add(id);
+  if (adminDir) closers.unshift(await exampleAdmin(adminDir, f));
+  transport = demoTransport("oiksys-example", person => f.sesion(person, { ttl: DEMO_SESSION_MS }));
   return listenDemo(answer, port, host, closers);
 }
 
@@ -545,14 +567,14 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   if (!existsSync(join(dist, "index.html"))) { console.error("The portal is not built yet. Run: pnpm build"); process.exit(1); }
   // The example tool has packages of its own and its build is not in git. Without it (no network, for instance) the rest
   // starts the same, with the stand-in in its place.
-  const tool = new URL("../../ejemplo/", import.meta.url);
+  const tool = new URL("../../example/", import.meta.url);
   if (!existsSync(new URL("dist/index.html", tool))) {
     console.log("Building the example tool. Only the first time…");
     const built = [["install", "--frozen-lockfile"], ["build"]].every(args => spawnSync("pnpm", args, { cwd: tool, stdio: ["ignore", "ignore", "inherit"] }).status === 0);
-    if (!built) console.error("The example tool could not be built: /m/ejemplo/ shows a stand-in. Try: pnpm install --frozen-lockfile && pnpm build, in ejemplo/");
+    if (!built) console.error("The example tool could not be built: /m/ejemplo/ shows a stand-in. Try: pnpm install --frozen-lockfile && pnpm build, in example/");
   }
   const port = Number(process.env.PORT ?? 4393), host = process.env.HOST ?? "127.0.0.1";
-  const example = await startExample({ port, host, dist, signIn: true, frame: "defecto", person: OWNER, views: "si",
+  const example = await startExample({ port, host, dist, adminDir: process.env.OIKSYS_EXAMPLE_ADMIN_DIR, signIn: true, frame: "defecto", person: OWNER, views: "si",
     names: { [OWNER]: "Olga Ejemplo", [ANA]: "Ana Ejemplo", [BEA]: "Bea Ejemplo", [GUEST]: "Cliente invitado" } });
   console.log(`OikSys is ready: ${example.address}/  (example company, invented data; stop with Ctrl+C)`);
   const stop = async () => { await example.close(); process.exit(0); };

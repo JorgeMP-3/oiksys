@@ -44,7 +44,7 @@ test("páginas: el menú de la persona y las fichas y guías con nombre, por pre
   const admin = menuOf({ role: "admin", can_manage_roles: true }).foot[0];
   assert.ok(admin && !paid.some((page) => page.url === admin.href) && owner.some((page) => page.url === admin.href));
   // Every sheet and guide of pages.js has a name today; one without a name is not found, and the rest of pages.js is not a result.
-  const bridged = Object.keys(PAGES).filter((key) => /^(app|guia)-/.test(key));
+  const bridged = Object.keys(PAGES).filter((key) => /^(app|guia|conectar)-/.test(key));
   assert.deepEqual(bridged.filter((key) => !T.pages[key]), []);
   const unnamed = pagesOf(null, { ...PAGES, "app-nueva": "/next/apps/nueva/" }, T, groups);
   assert.deepEqual([unnamed.length, unnamed.some((page) => page.url === "/next/apps/nueva/")], [bridged.length + 1, false]);
@@ -59,8 +59,13 @@ test("páginas: el menú de la persona y las fichas y guías con nombre, por pre
   assert.deepEqual([found("GUÍAS"), found("guias"), found("  guí ")], [["Guías"], ["Guías"], ["Guías"]]);
   // The start of any word of the title, never its middle; every word of the query has to find one.
   assert.deepEqual([found("plan"), found("Plan"), found("mes"), found("lan"), found("plan xx")], [["Plan", "Plane"], ["Plan", "Plane"], [], [], []]);
-  assert.deepEqual(found("co"), ["Cómo se conecta", "Correo para agentes"]);
+  assert.deepEqual(found("co"), ["Cómo se conecta", "Conectar el MCP de {marca}", "Conectar Correo para agentes", "Consultar datos de ClickUp", "Correo para agentes"]);
   assert.deepEqual([found("movil"), found("cuo")], [["{marca} en el móvil"], ["Motor de cuotas"]]);
+  // The guides of Guías, by their title and after everything else, each at its place in the page, with a recording or
+  // only in writing; none until they are known.
+  const guides = pagesOf(null, PAGES, T, {}, { plane: { title: "Encuentra tu proyecto", video: true }, avisos: { title: "Abre tus notificaciones", video: false }, roto: null });
+  assert.deepEqual(guides.slice(-2), [{ title: "Encuentra tu proyecto", url: "/next/guias/#v-plane", context: "Vídeo" }, { title: "Abre tus notificaciones", url: "/next/guias/#v-avisos", context: "Guía" }]);
+  assert.equal(guides.length, bridged.length + 3);
   // From two letters, and never more than five, in the order of the menu.
   assert.deepEqual([found(""), found("p"), found(" p ")], [[], [], []]);
   const many = Array.from({ length: 8 }, (_, i) => ({ title: `Página ${i}`, url: `/p/${i}/`, context: "" }));
@@ -152,10 +157,10 @@ test("el buscador en una página: oculto sin la señal, nada pedido hasta usarlo
   t.after(() => { for (const name of ["document", "matchMedia", "addEventListener", "localStorage", "location", "fetch"]) delete globalThis[name]; });
   t.mock.timers.enable({ apis: ["setTimeout"] });
   // A page with the frame started for this session; with `use`, the person is already in the box and its script is there.
-  async function started(session, { use = false, matrix = null } = {}) {
+  async function started(session, { use = false, matrix = null, titles } = {}) {
     const copy = await tempDir(t, "frame-search-");
     await cp(join(dist, "_frame/v1"), join(copy, "v1"), { recursive: true, filter: (source) => !/\.(woff2?|css|svg|json)$/.test(source) });
-    const page = fakePage({ matrix });
+    const page = fakePage({ matrix, titles });
     const shell = await import(pathToFileURL(join(copy, "v1/shell.js")).href);
     assert.ok(await shell.startFrame({ session: { user: { id: "1", role: "paid", display_name: "Ana Paid", is_guest: false }, capabilities: {}, ...session } }));
     await settled();
@@ -361,6 +366,60 @@ test("el buscador en una página: oculto sin la señal, nada pedido hasta usarlo
     // The button of narrow screens closes it too, and the focus goes back to where it came from.
     page.close.fire("click");
     assert.deepEqual([page.panel.hidden, page.active === page.outside], [true, true]);
+  });
+
+  await t.test("the titles of Guías arrive after the person typed: the open list gets them, and what was in hand stays in hand", async () => {
+    let arrive;
+    const late = () => new Promise((resolve) => { arrive = resolve; }), list = { avisos: { title: "Abre tus notificaciones de Plane", video: false } };
+    const seen = (page) => [page.options().map((option) => option.textContent), page.note.textContent, page.note.classes.has("ok-sr")];
+    const GUIDE = "Abre tus notificaciones de PlaneGuía";
+    // The BFF had already answered that there is nothing: the guide appears and the line counts it.
+    let page = await started({ search: true }, { use: true, titles: late() });
+    page.type("Abre tus notificaciones de Plane");
+    t.mock.timers.tick(200);
+    page.asked[0].answer(200, answer([], []));
+    await settled();
+    assert.deepEqual(seen(page), [[], T.empty, false]);
+    arrive(list);
+    await settled();
+    assert.deepEqual(seen(page), [[GUIDE], T.one, true]);
+    page.input.fire("keydown", { key: "Enter" });
+    assert.deepEqual(page.went, ["/next/guias/#v-avisos"]);
+
+    // While the BFF is still being asked: it is there at once, and stays when the answer comes under it.
+    page = await started({ search: true }, { use: true, titles: late() });
+    page.type("abre");
+    assert.deepEqual(seen(page), [[], T.searching, false]);
+    arrive(list);
+    await settled();
+    assert.deepEqual(seen(page), [[GUIDE], T.searching, true]);
+    t.mock.timers.tick(200);
+    page.asked[0].answer(200, answer([client("a", "Abrera Motor")], []));
+    await settled();
+    assert.deepEqual(seen(page), [[GUIDE, "Abrera Motor"], "2 resultados", true]);
+
+    // A result chosen with the arrows is still the one in hand after the list grew above it.
+    page = await started({ search: true }, { use: true, titles: late() });
+    page.type("abre");
+    t.mock.timers.tick(200);
+    page.asked[0].answer(200, answer([client("a", "Abrera Motor")], []));
+    await settled();
+    page.input.fire("keydown", { key: "ArrowDown" });
+    arrive(list);
+    await settled();
+    assert.deepEqual(page.options().map((option) => option.getAttribute("aria-selected")), ["false", "true"]);
+    page.input.fire("keydown", { key: "Enter" });
+    assert.deepEqual(page.went, ["/anuncios/?cliente=a"]);
+
+    // The search failed and the titles came later: they are shown, and the line still says that it failed.
+    page = await started({ search: true }, { use: true, titles: late() });
+    page.type("abre");
+    t.mock.timers.tick(200);
+    page.asked[0].fail();
+    await settled();
+    arrive(list);
+    await settled();
+    assert.deepEqual(seen(page), [[GUIDE], T.failed, false]);
   });
 
   await t.test("429: no es un fallo a la vista; un reintento tras Retry-After con los resultados en su sitio, y solo si repite, una línea", async () => {

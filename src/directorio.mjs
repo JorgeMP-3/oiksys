@@ -7,7 +7,7 @@
 // module writes to no log, and an error answers only with its code: never with the address or the message of the
 // database.
 import { createHash } from "node:crypto";
-import { APPS, ACTIONS, authenticatedService } from "./permisos.mjs";
+import { APPS, actionsFor, authenticatedService } from "./permisos.mjs";
 
 export const DIRECTORIO_SCHEMA = "oiksys.directorio.v1";
 const PREFIX = "/internal/directorio/v1/", PATH = PREFIX + "destinatarios", NOMBRES = PREFIX + "nombres";
@@ -79,7 +79,7 @@ export function createDirectorioService({ store, services, isProxy, issuer = () 
       const params = new URLSearchParams(url.slice(path.length + 1)), keys = [...params.keys()];
       if (keys.some(k => !allowedKeys.includes(k)) || new Set(keys).size !== keys.length || keys.length !== allowedKeys.length) fail(400, "invalid_request");
       const appId = params.get("app"), action = params.get("accion"), target = APPS.find(a => a.id === appId);
-      if (!target?.por_cliente || (path === PATH && !ACTIONS.includes(action))) fail(400, "invalid_request");
+      if (!target?.por_cliente || (path === PATH && !actionsFor(appId).includes(action))) fail(400, "invalid_request");
       if (!service.apps.includes(appId)) fail(403, "app_forbidden");
       const body = await store.snapshot(tx => path === PATH ? destinatarios(store, tx, appId, action, issuer()) : nombres(store, tx, appId));
       const text = JSON.stringify(body), etag = `"${createHash("sha256").update(text).digest("base64url")}"`;

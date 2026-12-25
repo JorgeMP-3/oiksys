@@ -25,7 +25,7 @@ test("the v1 shell only calls the bridge with the mark of the new frame, and if 
   assert.doesNotMatch(await text("public/_frame/v1/bridge.js"), /okFrame/, "el puente no toca data-ok-frame de <html>");
   assert.match(v1, /import\(new URL\("\.\.\/\.\.\/_frame\/v1\/bridge\.js", here\)\.href\)/);
   // The mark is kept only for the team, on a page of the frame; «Volver al de siempre» forgets it.
-  assert.match(frame, /if \(Boolean\(user\.is_guest\) !== guestPage\) \{ location\.replace\("\/"\); return null; \}\n  remember\(!guestPage\);/);
+  assert.match(frame, /if \(user\.is_guest\) \{ location\.replace\("\/"\); return null; \}\n  remember\(true\);/);
   assert.match(frame, /if \(event\.target\.closest\("\[data-ok-back\]"\)\) return remember\(false\);/);
 });
 

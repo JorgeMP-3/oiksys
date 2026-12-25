@@ -43,8 +43,8 @@ A contract says what one piece promises to another: the address, the fields, the
 | [`oiksys-bff-my-tools-v1`](oiksys-bff-my-tools-v1.md) | The tools I may open | In force |
 | [`oiksys-bff-administrators-v1`](oiksys-bff-administrators-v1.md) | Whom to ask for access | In force |
 | [`oiksys-capacidades-v1`](oiksys-capacidades-v1.md) | The catalogue of what can be read or done | Off: `OIKSYS_BFF_CAPACIDADES` |
-| [`oiksys-busqueda-v1`](oiksys-busqueda-v1.md) | The search | Off: `OIKSYS_BFF_BUSCADOR` |
-| [`oiksys-views-v1`](oiksys-views-v1.md) | The view each person arranges for themselves | Off: `OIKSYS_BFF_VIEWS` |
+| [`oiksys-busqueda-v1`](oiksys-busqueda-v1.md) | The search | On; `OIKSYS_BFF_BUSCADOR=0` turns it off |
+| [`oiksys-views-v1`](oiksys-views-v1.md) | The view each person arranges for themselves | On; `OIKSYS_BFF_VIEWS=0` turns it off |
 | [`nexo-webs-v1`](nexo-webs-v1.md) | Pages under preparation: versions and decisions | In force |
 | [`oiksys-jev-lectura-v1`](oiksys-jev-lectura-v1.md) | The settings of the automatic reading of ads | Whoever produces it is not here |
 
@@ -54,7 +54,7 @@ A contract says what one piece promises to another: the address, the fields, the
 |---|---|---|
 | [`oiksys-frame-v1`](oiksys-frame-v1.md) | The new interface: tokens, components and pages | `OIKSYS_BFF_NEW_FRAME` with Plane. Always on without Plane |
 | [`oiksys-shell-v1`](oiksys-shell-v1.md) | The previous interface, which tools and modules load | In force |
-| [`oiksys-modulo-v1`](oiksys-modulo-v1.md) | The file that describes a tool | In force |
+| [`oiksys-modulo-v1`](oiksys-modulo-v1.md) | The file that describes a tool or application | In force |
 | [`oiksys-caja-v1`](oiksys-caja-v1.md) | The box where a tool runs | Off: `OIKSYS_BFF_HERRAMIENTAS` |
 
 ## Agents and events

@@ -268,6 +268,81 @@ test("lost refresh response closes session and never retries consumed refresh",a
   assert.equal((await f.authenticated(login.cookie,"/auth/session")).status,401); assert.equal(f.counts.refresh,1);
 });
 
+test("a failed refresh takes the first page to sign-in while the API still answers 401", async t => {
+  const f = await fixture(t, { staticFiles: { "next/entrada/index.html": "entry" } });
+  f.config.newFrame = true;
+  for (const [path, status, result] of [
+    ["/", 200, "public homepage"], ["/next/", 200, "entry"],
+    ["/next/clientes/?untrusted=1", 302, "/next/?next=%2Fnext%2Fclientes%2F"],
+    ["/perfil/", 302, "/?next=%2Fperfil%2F"],
+  ]) {
+    f.control.tokenFailure = false;
+    const { cookie } = await f.login();
+    f.advance(3600_000);
+    f.control.tokenFailure = true;
+    const response = await f.authenticated(cookie, path);
+    assert.equal(response.status, status, path);
+    assert.equal(status === 302 ? response.headers.get("location") : await response.text(), result);
+    assert.ok(response.headers.getSetCookie().some(line => line.startsWith("__Host-nexo=;")));
+    assert.equal((await f.authenticated(cookie, "/auth/session")).status, 401);
+  }
+  f.control.tokenFailure = false;
+  const { cookie } = await f.login();
+  f.advance(3600_000);
+  f.control.unreachable = true;
+  assert.equal((await f.authenticated(cookie, "/next/")).status, 503);
+  f.control.unreachable = false;
+  assert.equal((await f.authenticated(cookie, "/auth/session")).status, 200);
+  f.advance(7 * 3600_000);
+  assert.equal((await f.authenticated(cookie, "/auth/session")).status, 401);
+});
+
+test("a failed refresh on the first module page returns to sign-in while module APIs keep the 401", async t => {
+  const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const f = await fixture(t, { identity: { signer: createIdentitySigner({ privateKey, kid: "test-key" }),
+    isInternalRequest: async (_req, peer) => peer === "proxy" } });
+  const verifyPage = (cookie, module, method, uri) => f.authenticated(cookie, "/internal/auth/v1/verify", {
+    headers: { "x-oiksys-module": module, "x-forwarded-method": method, "x-forwarded-uri": uri, accept: "text/html" },
+  });
+  for (const module of ["anuncios", "crm", "tableros", "equipo"]) {
+    const path = "/" + module + "/";
+    for (const [method, uri] of [["GET", path + "?untrusted=1"], ["HEAD", path], ["GET", "/api/" + module + "/data"]]) {
+      f.control.tokenFailure = false;
+      const { cookie } = await f.login();
+      f.advance(3600_000);
+      f.control.tokenFailure = true;
+      const response = await verifyPage(cookie, module, method, uri);
+      assert.equal(response.headers.get("x-oiksys-identity"), null);
+      assert.equal(response.headers.get("cache-control"), "private, no-store");
+      assert.ok(response.headers.getSetCookie().some(line => line.startsWith("__Host-nexo=;")));
+      if (uri.startsWith("/api/")) {
+        assert.equal(response.status, 401);
+        assert.equal(response.headers.get("location"), null);
+        assert.equal((await response.json()).error.code, "authentication_required");
+      } else {
+        assert.equal(response.status, 302);
+        assert.equal(response.headers.get("location"), "/?next=" + encodeURIComponent(path));
+        assert.equal(await response.text(), "");
+      }
+    }
+  }
+  f.control.tokenFailure = false;
+  const { cookie } = await f.login();
+  f.advance(3600_000);
+  f.control.unreachable = true;
+  const unavailable = await verifyPage(cookie, "crm", "GET", "/crm/");
+  assert.equal(unavailable.status, 503);
+  assert.equal(unavailable.headers.get("location"), null);
+  f.control.unreachable = false;
+  assert.equal((await verifyPage(cookie, "crm", "GET", "/crm/")).status, 204);
+});
+
+test("the agency session lasts through the next day", async t => {
+  const { checkDemoSession } = await import("../test-support/demo-session.mjs");
+  const { startExample } = await import("../deploy/example/server.mjs");
+  await checkDemoSession(t, startExample);
+});
+
 test("logout requires CSRF+Origin, deletes local session and retries only revocation",async t=>{
   const f=await fixture(t), login=await f.login(), session=await (await f.authenticated(login.cookie,"/auth/session")).json();
   assert.equal((await f.authenticated(login.cookie,"/auth/logout",{method:"POST"})).status,403);
@@ -1321,42 +1396,71 @@ test("CSP: public reports limited, normalized and visible only for administratio
   assert.equal((await (await f.authenticated(owner.cookie, admin)).json()).recientes.length, 100);
 });
 
+test("CSP: the report of Safari, the modern form under the older type, is counted like the others", async t => {
+  const f = await fixture(t), owner = await f.login();
+  const post = body => f.request("/api/bff/v1/csp-informes", { method: "POST", headers: { "content-type": "application/csp-report" }, body: JSON.stringify(body) });
+  const body = { documentURL: "https://oiksys.example/aplicaciones/usuario-privado?token=secreto", effectiveDirective: "script-src-elem", blockedURL: "https://cdn.example.test/ruta?token=secreto", sample: "secreto" };
+  const report = { type: "csp-violation", url: body.documentURL, body };
+  assert.equal((await post(report)).status, 200);
+  assert.equal((await post({ "csp-report": { "document-uri": body.documentURL, "effective-directive": body.effectiveDirective, "blocked-uri": body.blockedURL } })).status, 200);
+  const data = await (await f.authenticated(owner.cookie, "/api/admin/csp-informes")).json();
+  assert.deepEqual(data.agregados, [{ directiva: "script-src-elem", origen_bloqueado: "https://cdn.example.test", pagina: "https://oiksys.example/aplicaciones/", documento: "shell", total: 2 }]);
+  assert.doesNotMatch(JSON.stringify(data), /secreto|privado/);
+  for (const wrong of [{ ...report, type: "deprecation" }, { type: "csp-violation" }, { ...report, body: { ...body, effectiveDirective: "invented" } }, { ...report, body: { ...body, documentURL: "https://elsewhere.example/" } }, body, null, []])
+    assert.equal((await post(wrong)).status, 400, JSON.stringify(wrong));
+});
+
 test("CSP: after 413, 415 or 429 the BFF cuts the connection and does not go on reading a body in parts", async t => {
   const { connect } = await import("node:net");
-  const f = await fixture(t), port = f.server.address().port;
-  // Sends the header and a first block, and then goes on sending blocks until the server closes.
-  async function porPartes(type, first) {
-    const socket = connect(port, "127.0.0.1");
+  const f = await fixture(t), port = f.server.address().port, REPORT = "application/csp-report";
+  async function open(type, length = "Transfer-Encoding: chunked") {
+    const socket = connect(port, "127.0.0.1"), seen = { text: "", closed: false };
     await once(socket, "connect");
-    let text = "", closed = false, sentAfter = 0;
-    socket.on("data", chunk => { text += chunk; });
+    socket.on("data", chunk => { seen.text += chunk; });
     socket.on("error", () => {});
     // Not events.once: it rejects when the connection is cut with a reset, which is one of the ways to close it.
-    const done = new Promise(resolve => socket.once("close", () => { closed = true; resolve(); }));
-    const chunk = n => `${n.toString(16)}\r\n${"x".repeat(n)}\r\n`;
-    socket.write(`POST /api/bff/v1/csp-informes HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: ${type}\r\nTransfer-Encoding: chunked\r\n\r\n` + chunk(first));
-    for (let i = 0; i < 200 && !closed; i++) {
-      await new Promise(r => setTimeout(r, 5));
-      if (!closed && socket.writable) { socket.write(chunk(8192)); sentAfter++; }
-    }
-    await Promise.race([done, new Promise(r => setTimeout(r, 2000))]);
-    socket.destroy();
-    return { status: Number(text.match(/^HTTP\/1\.1 (\d{3})/)?.[1]), connectionClose: /\r\nconnection: close\r\n/i.test(text), closed, sentAfter };
+    const done = new Promise(resolve => socket.once("close", () => { seen.closed = true; resolve(); }));
+    socket.write(`POST /api/bff/v1/csp-informes HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: ${type}\r\n${length}\r\n\r\n`);
+    const end = async () => {
+      let timer; await Promise.race([done, new Promise(r => { timer = setTimeout(r, 10_000); })]); clearTimeout(timer);
+      socket.destroy();
+      return { status: Number(seen.text.match(/^HTTP\/1\.1 (\d{3})/)?.[1]), connectionClose: /\r\nconnection: close\r\n/i.test(seen.text), closed: seen.closed };
+    };
+    return { socket, seen, end };
   }
-  const tooLarge = await porPartes("application/csp-report", 16385);
-  assert.equal(tooLarge.status, 413);
-  assert.ok(tooLarge.connectionClose && tooLarge.closed, "el 413 cierra la conexión");
-  assert.ok(tooLarge.sentAfter < 200, "el servidor no se queda leyendo bloques después del 413");
-  const wrongType = await porPartes("application/json", 1024);
-  assert.equal(wrongType.status, 415);
-  assert.ok(wrongType.connectionClose && wrongType.closed && wrongType.sentAfter < 200, "el 415 no drena el cuerpo");
-  const declared = await f.request("/api/bff/v1/csp-informes", { method: "POST", headers: { "content-type": "application/csp-report" }, body: "x".repeat(20000) });
-  assert.equal(declared.status, 413);
+  // The answer is asked for with a body that stops halfway: the client never ends it, and it sends nothing the BFF will
+  // leave unread. Closing with unread bytes resets the connection, and then the client can lose an answer already sent.
+  async function refused(status, type, length, body = "") {
+    const { socket, end } = await open(type, length);
+    if (body) socket.write(body);
+    assert.deepEqual(await end(), { status, connectionClose: true, closed: true }, `${status}: answers and closes without waiting for the rest`);
+  }
+  // Whoever goes on sending is cut. It may or may not get to read the answer, so only the cut is asked for.
+  async function cut(status, type, first) {
+    const { socket, seen, end } = await open(type), chunk = n => `${n.toString(16)}\r\n${"x".repeat(n)}\r\n`;
+    socket.write(chunk(first));
+    let sentAfter = 0;
+    for (let i = 0; i < 200 && !seen.closed; i++) {
+      await new Promise(r => setTimeout(r, 5));
+      if (!seen.closed && socket.writable) { socket.write(chunk(8192)); sentAfter++; }
+    }
+    const result = await end();
+    assert.ok(result.closed && sentAfter < 200, `${status}: the server does not go on reading blocks`);
+    if (seen.text) assert.equal(result.status, status);
+  }
+  await refused(413, REPORT, undefined, "10000\r\n" + "x".repeat(16385));
+  await refused(415, "application/json");
+  await refused(413, REPORT, "Content-Length: 20000");
+  await cut(413, REPORT, 16385);
+  await cut(415, "application/json", 1024);
   const legacy = JSON.stringify({ "csp-report": { "document-uri": "https://oiksys.example/", "effective-directive": "img-src", "blocked-uri": "data" } });
-  for (let i = 0; i < 117; i++) await (await f.request("/api/bff/v1/csp-informes", { method: "POST", headers: { "content-type": "application/csp-report" }, body: legacy })).arrayBuffer();
-  const limited = await porPartes("application/csp-report", 1024);
-  assert.equal(limited.status, 429);
-  assert.ok(limited.connectionClose && limited.closed && limited.sentAfter < 200, "el 429 no drena el cuerpo");
+  // Five requests so far: these reach the 120 of a minute.
+  for (let i = 0; i < 115; i++) {
+    const response = await f.request("/api/bff/v1/csp-informes", { method: "POST", headers: { "content-type": REPORT }, body: legacy });
+    assert.equal(response.status, 200); await response.arrayBuffer();
+  }
+  await refused(429, REPORT);
+  await cut(429, REPORT, 1024);
 });
 
 test("Inicio read benchmark", async t => {

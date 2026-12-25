@@ -86,7 +86,7 @@ export async function bff(t, { rolesMatrix = matrix, herramientas = true, permis
     db, now, permisoHerramienta: permiso ? async (personId, toolId, tx) => {
       // Inside a write's transaction (views), the same handle: PGlite has one connection.
       const [tool] = await (tx ?? db).query("SELECT name FROM tool_registry WHERE id=$1", [toolId]);
-      return permiso(personId, tool?.name);
+      return permiso(personId, tool?.name, toolId, tx);
     } : undefined, catalogo: async () => catalogo(),
     fetchImpl: async (url, options) => {
       if (ownerFetch && String(url).startsWith('http://proxy:8081/')) return ownerFetch(url, options);
@@ -101,9 +101,11 @@ export async function bff(t, { rolesMatrix = matrix, herramientas = true, permis
   for (const [id, is_guest] of [[OWNER, false], [ANA, false], [BEA, false], [GUEST, true]]) await server.roleStore.seen({ id, display_name: names[id] ?? "Persona", is_guest });
   for (const id of [ANA, BEA]) await server.db.run("INSERT INTO role_assignments VALUES ($1, 'paid', $2, 0)", [id, OWNER]);
   const base = `http://127.0.0.1:${server.address().port}`;
-  async function sesion(id) {
+  async function sesion(id, { ttl } = {}) {
     const token = randomUUID(); tokens.set(token, id);
-    return (await server.sessionStore.create({ access_token: token, refresh_token: "r", expires_at: Date.now() + 3600_000, user: { id } })).cookie;
+    // The sample provider has no refresh endpoint. Keep its credentials valid through the last refresh window.
+    const expires_at = now() + (ttl ? ttl + 60_000 : 3600_000);
+    return (await server.sessionStore.create({ access_token: token, refresh_token: "r", expires_at, user: { id } }, ttl)).cookie;
   }
   const pedir = (ruta, cookie, opciones = {}) => fetch(base + ruta, { redirect: "manual", ...opciones, headers: { ...(cookie ? { cookie: `__Host-nexo=${cookie}` } : {}), ...opciones.headers } });
   return { server, raiz, base, sesion, pedir, dist };

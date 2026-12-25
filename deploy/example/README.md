@@ -28,11 +28,15 @@ OIKSYS_INSTALLATION_DIR=../my-company pnpm build
 OIKSYS_INSTALLATION_DIR=../my-company pnpm start
 ```
 
-The people, the clients and the figures come from [`server.mjs`](server.mjs), whichever folder you use. The first `pnpm start` also builds [the example tool](../../ejemplo/README.md), which is then at `/m/ejemplo/`; after changing it, build it again with `pnpm build` in its folder.
+The people, the clients and the figures come from [`server.mjs`](server.mjs), whichever folder you use. The first `pnpm start` also builds [the example tool](../../example/README.md), which is then at `/m/ejemplo/`; after changing it, build it again with `pnpm build` in its folder.
 
 ![The example tool inside the portal, with its three clients](../../docs/images/example-tool-desktop.png)
 
 On a phone: [the same page at 390 px](../../docs/images/example-tool-mobile.png). The rest of the table is reached by scrolling it sideways.
+
+## Try the publication command
+
+[Publish, update and withdraw a new kit tool](../herramientas/README.md#try-it-with-the-example-company) in this example with an optional, private Unix socket.
 
 ## Look at other situations
 

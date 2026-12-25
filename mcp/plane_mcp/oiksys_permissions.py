@@ -9,7 +9,7 @@ import httpx
 
 
 SCHEMA = 'oiksys.permisos.v1'
-APPS = frozenset({'plane', 'anuncios', 'crm', 'tableros', 'mcp'})
+APPS = frozenset({'plane', 'anuncios', 'crm', 'tableros', 'mcp', 'clientes'})
 ACTIONS = frozenset({'leer', 'editar', 'borrar'})
 AGENT_APPS = frozenset({'plane', 'anuncios', 'crm', 'tableros'})
 MAX_AGE = 15.0
@@ -26,10 +26,10 @@ def _uuid(value):
     return str(parsed) if str(parsed) == value.lower() else None
 
 
-def _client_id(value):
+def _client_id(value, *, directory=False):
     if isinstance(value, str) and re.fullmatch(r'cl_[0-9a-hjkmnp-tv-z]{26}', value):
         return value
-    return _uuid(value)
+    return None if directory else _uuid(value)
 
 
 @dataclass(frozen=True)
@@ -135,16 +135,20 @@ class PermissionClient:
                 raise ValueError('foto inválida o vencida')
             scopes = {}
             for app, actions in body['permisos'].items():
-                if app not in APPS or not isinstance(actions, dict):
+                # A wildcard service sees modules that this connector cannot use.
+                if app not in APPS:
+                    continue
+                if not isinstance(actions, dict):
                     raise ValueError('aplicación inválida')
                 scopes[app] = {}
                 for action, value in actions.items():
-                    if action not in ACTIONS:
-                        raise ValueError('acción inválida')
+                    if action not in ACTIONS or (app == 'clientes' and action != 'leer'):
+                        raise ValueError('invalid action')
                     if value == '*':
                         scopes[app][action] = '*'
                     elif (app != 'mcp' and isinstance(value, list) and 1 <= len(value) <= 500
-                          and all(_client_id(item) == item for item in value) and len(set(value)) == len(value)):
+                          and all(isinstance(item, str) and _client_id(item, directory=app == 'clientes') == item
+                                  for item in value) and len(set(value)) == len(value)):
                         scopes[app][action] = frozenset(value)
                     else:
                         raise ValueError('alcance inválido')
@@ -158,8 +162,8 @@ class PermissionClient:
     async def agent_snapshot(self, agent_id):
         """Fresh grants of an OikSys agent (oiksys.agents.v2 §3.5); None denies.
 
-        Agents only hold ``leer`` on the four data apps; anything else in the
-        answer is treated as a malformed snapshot, never ignored.
+        Keep only applications supported by this connector. For those,
+        an agent can hold only ``leer`` and malformed grants deny the snapshot.
         """
         from plane_mcp.agent_assertion import valid_agent_id
         if not valid_agent_id(agent_id):
@@ -181,7 +185,9 @@ class PermissionClient:
                 raise ValueError('etag inválido')
             scopes = {}
             for app, actions in body['permisos'].items():
-                if app not in AGENT_APPS or not isinstance(actions, dict) or set(actions) - {'leer'}:
+                if app not in AGENT_APPS:
+                    continue
+                if not isinstance(actions, dict) or set(actions) - {'leer'}:
                     raise ValueError('aplicación o acción inválida')
                 value = actions.get('leer')
                 if value is None:
@@ -208,9 +214,10 @@ class PermissionClient:
 
     async def check(self, person, app, action, client=None, generation=None):
         person = _uuid(person)
-        client_id = _client_id(client) if client is not None else None
+        client_id = _client_id(client, directory=app == 'clientes') if client is not None else None
         if (not person or not isinstance(app, str) or app not in APPS
                 or not isinstance(action, str) or action not in ACTIONS
+                or (app == 'clientes' and action != 'leer')
                 or (client is not None and not client_id)):
             return False
         if app == 'mcp' and client is not None:

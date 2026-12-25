@@ -9,24 +9,28 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-// herramientas/<nombre>/ inside the kit, or a folder next to devkit/ (ejemplo/).
+const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+// herramientas/<name>/ inside the kit, or a folder next to devkit/ (example/).
 const DEVKIT = process.env.OIKSYS_DEVKIT
-  ?? [path.resolve(RAIZ, "..", ".."), path.resolve(RAIZ, "..", "devkit")].find((dir) => existsSync(path.join(dir, "simulador", "servidor.mjs")))
-  ?? path.resolve(RAIZ, "..", "..");
+  ?? [path.resolve(ROOT, "..", ".."), path.resolve(ROOT, "..", "devkit")].find((dir) => existsSync(path.join(dir, "simulator", "server.mjs")))
+  ?? path.resolve(ROOT, "..", "..");
 
-export async function conSimulador({ fallo } = {}) {
-  const { arrancar } = await import(pathToFileURL(path.join(DEVKIT, "simulador", "servidor.mjs")).href);
-  const { createBlockRelay } = await import(pathToFileURL(path.join(DEVKIT, "simulador", "block-relay.mjs")).href);
-  const sim = await arrancar({ puerto: 0, silencioso: true, herramientas: [RAIZ] });
+/**
+ * The names are in Spanish because the tests of a tool use them. `carpeta` is the folder of the tool: this one, or a
+ * copy that a test prepares. `fallo` is a fault of the simulator for every person.
+ */
+export async function conSimulador({ fallo, carpeta = ROOT } = {}) {
+  const { start } = await import(pathToFileURL(path.join(DEVKIT, "simulator", "server.mjs")).href);
+  const { createBlockRelay } = await import(pathToFileURL(path.join(DEVKIT, "simulator", "block-relay.mjs")).href);
+  const sim = await start({ port: 0, silent: true, tools: [carpeta] });
   return {
     url: sim.url,
     createBlockRelay,
-    cerrar: sim.cerrar,
-    /** The @oiksys/cliente transport to read as a test person (the simulator's personas.json). */
-    como: (alias, { fallo: f = fallo } = {}) => ({
+    cerrar: sim.close,
+    /** The @oiksys/cliente transport to read as a test person (the simulator's people.json). */
+    como: (alias, { fallo: own = fallo } = {}) => ({
       base: sim.url,
-      cabeceras: { cookie: [`oiksys_sim_persona=${alias}`, f ? `oiksys_sim_fallo=${f}` : ""].filter(Boolean).join("; ") },
+      cabeceras: { cookie: [`oiksys_sim_persona=${alias}`, own ? `oiksys_sim_fallo=${own}` : ""].filter(Boolean).join("; ") },
     }),
   };
 }

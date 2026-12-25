@@ -117,6 +117,8 @@ test("an old link to a section of the v1 front page (/#plan) leads to its page; 
   assert.equal(pageOfFragment("#plan", pages), "/next/planificador/");
   assert.equal(pageOfFragment("#results", pages), "/next/resultados/");
   assert.equal(pageOfFragment("#perfil", pages), "/next/perfil/");
+  // The parts of the previous interface whose page is another now: a card of its Inicio, and the client of /movil/.
+  assert.deepEqual([pageOfFragment("#tus-incidencias", PAGES), pageOfFragment("#cliente", PAGES)], ["/next/incidencias/", "/next/clientes/"]);
   // Inicio itself, its own anchors, nothing, and names that are not pages (also inherited ones) stay on Inicio.
   for (const hash of ["", "#", "#home", "#por-clasificar", "#toString", "#__proto__", "#nada"]) assert.equal(pageOfFragment(hash, pages), null, hash);
   // The page asks before it starts anything: the jump replaces the address, so «back» does not return to the fragment.
@@ -488,6 +490,12 @@ test("the BFF with the flag serves Guías in the new frame, with its versioned s
   assert.notEqual((await f.pedir("/guias/videos.json")).status, 200);
   const videos = await (await f.pedir("/guias/videos.json", await f.sesion(ANA))).json();
   for (const id of [...html.matchAll(/data-ok-play="([a-z0-9-]+)"/g)].map((m) => m[1])) assert.ok(videos[id]?.src, id);
+  // The titles the search box finds: every guide of the page, recorded or only in writing, and only with a session.
+  assert.notEqual((await f.pedir("/guias/titles.json")).status, 200);
+  const titles = await (await f.pedir("/guias/titles.json", await f.sesion(ANA))).json(), cards = [...html.matchAll(/ id="v-([a-z0-9-]+)" data-ok-kind/g)].map((m) => m[1]);
+  assert.ok(cards.length && cards.length > Object.keys(videos).length, "the example has guides without a recording");
+  assert.deepEqual(Object.keys(titles).sort(), cards.sort());
+  for (const [id, { title, video }] of Object.entries(titles)) assert.deepEqual([Boolean(title.trim()), video], [true, Object.hasOwn(videos, id)], id);
   assert.doesNotMatch(await (await f.pedir("/next/guias/", await f.sesion(GUEST))).text(), /data-ok-menu/);
 });
 

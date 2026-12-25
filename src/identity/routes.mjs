@@ -1,4 +1,4 @@
-import { MODULE_PATHS, CLIENT_MODULES } from "../modules.mjs";
+import { MODULE_PATHS, CLIENT_MODULES, INSTALLED } from "../modules.mjs";
 import { posix } from 'node:path';
 import { createHash } from 'node:crypto';
 import { equalSecret, safeNext } from '../session-store.mjs';
@@ -104,13 +104,16 @@ function readIdentity(identity) {
 // session without deleting its row yet (a removal in the map of the own login, #153) counts on the next request.
 // `capabilities(userId)`, if given, returns the current capability reading only the BFF's database (#225): withdrawing
 // the administration counts on the next request, without waiting for the 15 s assertion to expire.
-export function createIdentityHandler({ sessions, signer, authenticate, isInternalRequest, revalidate, secondFactor, secondFactorHolder, capabilities, membership, membershipMode, clientesPanel = '0', panelClients, b2, personalTokenActive, now = Date.now }) {
+export function createIdentityHandler({ sessions, signer, authenticate, isInternalRequest, revalidate, secondFactor, secondFactorHolder, capabilities, membership, membershipMode, clientesPanel = '0', panelClients, applicationAllowed, b2, personalTokenActive, now = Date.now }) {
   // `secondFactor(session, userId, hermes)`: false when that person must not enter Agentes from that session without the
   // second factor (#1530). Asked on every assertion of the agente audience, fresh or cached; without it, Agentes stays
   // closed. `hermes`: Hermes's panel (/agentes/hermes/), where the proof is required whatever the grant says right now.
   // `secondFactorHolder(userId)`: true when that person holds what the factor protects (#1544). Asked only after a refusal
   // on verify, so the browser learns that the factor is what is missing (`second_factor_required`, same 403) only from the
   // MFA branch and only if the person holds the grant. A lookup error or anything else keeps the generic refusal.
+  const checkApplication = async (id, user) => {
+    if (INSTALLED.has(id) && await applicationAllowed?.(id, user) !== true) fail(403, 'module_forbidden');
+  };
   const agentesGate = async (session, userId, hermes = false, visible = false) => {
     if (typeof secondFactor !== 'function') fail(503, 'identity_unavailable');
     if (await secondFactor(session, userId, hermes) === true) return;
@@ -140,8 +143,11 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
     // see_clients comes from the setting in force (personas.incluir_clientes), and only for whoever administers (#225).
     if (capabilities) value.capabilities.see_clients = value.capabilities.manage_people && (await capabilities(value.user.id)).see_clients === true;
     if (!signer.allowsMember(module, value.user.member_type)) fail(403, 'module_forbidden');
+    await checkApplication(module, value.user.id);
+    // Installed applications only get registry IDs, never the person's Plane projects.
+    if (INSTALLED.has(module)) value.clients = [];
     let shadow;
-    if (clientesPanel !== '0' || tool?.datos_propios.alcance === 'cliente') {
+    if (INSTALLED.has(module) || clientesPanel !== '0' || tool?.datos_propios.alcance === 'cliente') {
       const mappedModule = tool?.datos_propios.alcance === 'cliente' ? tool.datos_propios.clientes_de : module;
       const mapped = CLIENT_MODULES.includes(mappedModule);
       const compute = async () => {
@@ -150,7 +156,7 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
         if (value.user.member_type === 'client') result.clientes = [];
         return result;
       };
-      if (clientesPanel === 'sombra' && !tool) {
+      if (clientesPanel === 'sombra' && !tool && !INSTALLED.has(module)) {
         if (mapped) shadow = compute;
       } else {
         const result = await compute();
@@ -185,7 +191,7 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
     const path = req.url?.split('?')[0];
     const target = path?.startsWith(PERSON) ? path.slice(PERSON.length) : null;
     if (![VERIFY, ME, PROBE].includes(path) && target === null) return false;
-    let forbiddenLocation;
+    let forbiddenLocation, signInNext;
     try {
       if (path === PROBE) {
         if (!LOOPBACK.has(req.socket.remoteAddress)) fail(404, 'not_found');
@@ -226,6 +232,8 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
         const toolName = own && rawPath === target.pathname && !rawPath.includes('//') && !rawPath.includes('%')
           ? /^\/api\/m\/([a-z][a-z0-9-]{1,30}[a-z0-9])\//.exec(rawPath)?.[1] : null;
         if (target.origin !== IDENTITY_ISSUER || (own ? !toolName || !b2 : !new RegExp(`^/(?:api/)?${Object.hasOwn(MODULE_PATHS, module) ? MODULE_PATHS[module] : module}(?:/|$)`).test(target.pathname))) fail(own ? 404 : 403, own ? 'not_found' : 'module_forbidden');
+        if (INSTALLED.has(module) && (rawPath !== target.pathname || /%|\/\//.test(rawPath)
+          || (!INSTALLED.get(module).page && !rawPath.startsWith('/api/')))) fail(403, 'module_forbidden');
         // The raw path first: the URL parser already resolved dot segments that the proxy cleans differently.
         if (module === 'agente' && (rawPath !== target.pathname || agentesPath(rawPath) === null)) fail(400, 'invalid_request');
         const cookies = (req.headers.cookie ?? '').split(';').filter(part => part.slice(0, part.indexOf('=')).trim() === '__Host-nexo');
@@ -234,16 +242,10 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
           if (method !== 'GET' || local.tokens.module !== module || !local.tokens.paths?.includes(uri)
             || !await probePerson(db, local, now())) fail(401, 'authentication_required');
         }
+        // forward_auth delivers this response directly. A session can also end while issuing or revalidating a pass.
+        if (['GET', 'HEAD'].includes(method) && !target.pathname.startsWith('/api/')) signInNext = safeNext(target.pathname);
         if (!local || local.expires <= now()) {
-          // Preserve the BFF's invalid-session cleanup; only its 401 continues, anything else (503) stays.
-          try { await authenticate(req, res); } catch (error) { if (error.status !== 401) throw error; }
-          // A page of the module with no session leads to the sign-in, which returns to it afterwards (#96).
-          // forward_auth delivers this answer as it is; the API stays with 401.
-          const next = ['GET', 'HEAD'].includes(method) && !target.pathname.startsWith('/api/') ? safeNext(target.pathname) : null;
-          if (next) {
-            res.writeHead(302, { location: '/?' + new URLSearchParams({ next }), 'cache-control': 'private, no-store' }).end();
-            return true;
-          }
+          await authenticate(req, res); // Run the BFF's invalid-session cleanup.
           fail(401, 'authentication_required');
         }
         if (Object.hasOwn(IDENTITY_MODULES, module) && ['GET', 'HEAD'].includes(method)
@@ -299,6 +301,7 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
         if (revalidate && !await revalidate(local)) { cache.delete(key); fail(401, 'authentication_required'); }
         // The reason is shown only on Hermes's panel: ordinary Agentes keeps the generic refusal.
         if (module === 'agente') { const hermes = agentesPath(rawPath) === 'hermes'; await agentesGate(local, entry.user, hermes, hermes); }
+        await checkApplication(module, entry.user);
         if (own && (entry.user !== toolUser || (await b2.resolve(toolName))?.id !== tool.id)) fail(404, 'not_found');
         res.writeHead(204, { 'x-oiksys-identity': entry.token, 'cache-control': 'private, no-store' }).end();
         if (entry.shadow) { const shadow = entry.shadow; entry.shadow = null; runShadow(shadow); }
@@ -326,6 +329,11 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
           if (!owner || !await revalidate(owner)) fail(401, 'invalid_identity');
         }
         const value = JSON.parse(row.body);
+        await checkApplication(claims.aud, claims.sub);
+        if (INSTALLED.has(claims.aud) && CLIENT_MODULES.includes(claims.aud)) {
+          const live = new Set((await panelClients(claims.sub, claims.aud, [], false, false)).clientes);
+          value.clientes = value.clientes.filter(client => live.has(client.id));
+        }
         if (claims.aud.startsWith('herramienta:')) {
           if (!b2 || !value._tool || claims.aud !== 'herramienta:' + value._tool.id) fail(503, 'identity_unavailable');
           const current = await b2.resolve(value._tool.nombre);
@@ -370,6 +378,10 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
         } else json(res, 200, value);
       }
     } catch (error) {
+      if (signInNext && (error.status === 401 || error.code === 'invalid_grant') && !res.headersSent) {
+        res.writeHead(302, { location: '/?' + new URLSearchParams({ next: signInNext }), 'cache-control': 'private, no-store' }).end();
+        return true;
+      }
       if (error.code === 'module_forbidden' && forbiddenLocation && !res.headersSent) {
         res.writeHead(302, { location: forbiddenLocation, 'cache-control': 'private, no-store' }).end();
         return true;
@@ -404,6 +416,7 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
     if (!attempt || attempt.person_status !== 'active' || !['en_curso', 'incierto'].includes(attempt.status)
       || typeof person.is_guest !== 'boolean'
       || (mode !== 'consultar' && (person.is_guest || !signer.allowsMember(row.owner, 'team')))) fail(401, 'invalid_identity');
+    await checkApplication(row.owner, person.id);
     const clients = CLIENT_MODULES.includes(row.owner)
       ? (await panelClients(person.id, row.owner, [], false, person.is_guest)).clientes : [];
     const live = !person.is_guest && capabilities ? await capabilities(person.id) : { manage_people: false, see_clients: false };

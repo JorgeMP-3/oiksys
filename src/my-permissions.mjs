@@ -1,4 +1,5 @@
 import { APPS, ACTIONS } from './permisos.mjs';
+import { INSTALLED } from './modules.mjs';
 
 export const MY_PERMISSIONS_SCHEMA = 'oiksys.bff-my-permissions.v1';
 
@@ -8,11 +9,13 @@ export const MY_PERMISSIONS_SCHEMA = 'oiksys.bff-my-permissions.v1';
 // role, nor where each grant comes from: only what a tool needs to show or hide things.
 export async function myPermissions(permisos, userId) {
   return permisos.snapshot(async tx => {
-    await permisos.comprobarCatalogo(userId, tx);
+    const person = await permisos.comprobarCatalogo(userId, tx);
     const apps = [];
     for (const app of APPS.filter(app => app.id !== 'agente')) {
+      const installed = INSTALLED.get(app.id);
+      if (installed && !installed.roles.includes(person?.role)) continue;
       const actions = {};
-      for (const action of ACTIONS) {
+      for (const action of installed?.actions ?? ACTIONS) {
         if (app.por_cliente) {
           const { todos, clientes } = await permisos.clients(userId, app.id, action, tx);
           if (typeof todos !== 'boolean' || !Array.isArray(clientes)
@@ -24,7 +27,8 @@ export async function myPermissions(permisos, userId) {
           actions[action] = { all: permitido, clients: [] };
         }
       }
-      apps.push({ id: app.id, per_client: app.por_cliente, actions });
+      apps.push({ id: app.id, per_client: app.por_cliente, actions,
+        ...(installed ? { label: app.label, action_labels: installed.labels } : {}) });
     }
     return { schema_version: MY_PERMISSIONS_SCHEMA, apps };
   });
