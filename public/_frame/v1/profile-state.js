@@ -56,6 +56,7 @@ export function createProfile({ read, send, session, address, about, ownName = "
     set({ menu: { kind: "ready", entries: catalogue.body.entries, view, mine, source: active.body.source, own, shared: all.body.shared ?? [], order: draft.menu, saved: draft.menu, inicio: draft.inicio } });
   }
   async function start() {
+    if (state.session?.down) set({ session: null });
     const known = session().then((value) => set({ session: value }), () => set({ session: { down: true } }));
     const rest = [readCan(), readMenu()];
     // The rows of the list are drawn once it is known which ones there are: one that is slow does not hold the others.
