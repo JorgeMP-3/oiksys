@@ -75,7 +75,8 @@ test("agency sessions, registry, work, restricted previews and browser-specific 
       hidden++;
     }
   }
-  assert.deepEqual([offered, hidden], [25, 10]);
+  // Five tasks and seven people: two are of a client that three of them do not see.
+  assert.deepEqual([offered, hidden], [22, 13]);
   const { view } = await paid.json("/api/views/v1", { name: "Mine", menu: ["home", "clients"] }, 201);
   await paid.json("/api/views/v1/active", { view_id: view.id }, 200, "PUT");
   const menu = async () => /<nav class="ok-menu"[^>]*>(.*?)<\/nav>/s.exec((await paid.page()).html)[1];

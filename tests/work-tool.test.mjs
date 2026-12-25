@@ -149,5 +149,66 @@ for (const { name, launch, context } of browsers()) {
       const user = await account(origin, "carpentry");
       assert.deepEqual((await user.json("/api/m/cortes/list")).rows.at(-1), ["35,5", "3"]);
     }));
+    test("whoever finds that another screen saved first sees both lists, and goes on with the one they choose", t => openOn(t, {
+      browser, context, origin: demo.address, path: "/m/cortes/?rol=admin", ready: "main iframe",
+    }, async ({ page, api }) => {
+      const tool = page.frameLocator("main iframe"), list = "/api/m/cortes/list";
+      const length = tool.getByLabel("Largo de cada pieza (cm)"), count = tool.getByLabel("Número de piezas");
+      const saved = tool.getByText("Lista guardada en el taller."), question = tool.getByRole("heading", { name: "¿Con cuál te quedas?" });
+      const version = name => tool.getByRole("article").filter({ has: tool.getByRole("heading", { name }) });
+      const stored = async () => (await api(list)).body.rows, elsewhere = async rows => assert.equal((await api(list, "PUT", { revision: (await api(list)).body.revision, rows })).status, 200);
+      while (await tool.getByRole("button", { name: "Eliminar medida" }).count() > 1) await tool.getByRole("button", { name: "Eliminar medida" }).last().click();
+      await length.fill("80");
+      await count.fill("6");
+      await tool.locator("#add").click();
+      await length.nth(1).fill("42");
+      await count.nth(1).fill("3");
+      await saved.waitFor();
+
+      // It is found out while somebody writes: what they are writing is not taken away.
+      await elsewhere([["80", "7"], ["42", "3"]]);
+      await count.first().fill("1");
+      await tool.getByText("Lo de esta no se ha guardado.").waitFor();
+      await count.first().pressSequentially("2");
+      assert.equal(await count.first().inputValue(), "12");
+      await tool.getByRole("button", { name: "Ver las dos" }).click();
+      await question.waitFor();
+      assert.match(await version("La guardada").innerText(), /80 cm × 7\s+Y una medida igual en las dos\.\s+Longitud total\s+6,86\s*m/);
+      assert.match(await version("La de esta pantalla").innerText(), /80 cm × 12\s+Y una medida igual en las dos\.\s+Longitud total\s+10,86\s*m/);
+      assert.equal(await tool.locator("html").evaluate(el => el.scrollWidth - el.clientWidth), 0);
+      assert.deepEqual(await stored(), [["80", "7"], ["42", "3"]]);
+
+      // Opening it again asks the same, and choosing ends it: the next edit is saved as always.
+      await page.reload();
+      await question.waitFor();
+      await tool.getByRole("button", { name: "Usar la guardada" }).click();
+      await saved.waitFor();
+      assert.equal(await count.first().inputValue(), "7");
+      await count.first().fill("9");
+      await saved.waitFor();
+      await page.waitForFunction(async url => (await (await fetch(url)).json()).rows[0][1] === "9", list);
+      await page.reload();
+      await saved.waitFor();
+      assert.equal(await count.first().inputValue(), "9");
+
+      // The other way round: the one on this screen is saved.
+      await elsewhere([]);
+      await count.first().fill("10");
+      await tool.getByRole("button", { name: "Ver las dos" }).click();
+      assert.match(await version("La guardada").innerText(), /Sin medidas\./);
+      await tool.getByRole("button", { name: "Usar la de esta pantalla" }).click();
+      await saved.waitFor();
+      assert.deepEqual(await stored(), [["80", "10"], ["42", "3"]]);
+
+      // Saved, and the answer never came. Nobody else changed anything, so there is nothing to ask.
+      await page.route("**/api/m/cortes/list", async route => { if (route.request().method() !== "PUT") return route.continue(); await route.fetch(); return route.abort(); });
+      await count.first().fill("11");
+      await tool.getByText("Los últimos cambios no se han guardado.").waitFor();
+      await page.unroute("**/api/m/cortes/list");
+      await count.first().fill("12");
+      await saved.waitFor();
+      assert.deepEqual(await stored(), [["80", "12"], ["42", "3"]]);
+      assert.equal(await question.isVisible(), false);
+    }));
   });
 }

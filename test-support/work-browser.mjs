@@ -35,3 +35,12 @@ export async function openOn(t, { browser, context, origin, path, ready }, use) 
     }, [url, method, body]) });
   assert.deepEqual(said, [], "the page has no errors");
 }
+
+/**
+ * The keyboard of an iPhone, as far as a page can know of it: it covers the page and does not make it shorter. No engine
+ * on Linux has one. `height` is what is left in sight and `top`, how far a finger has taken it down; without them, it closes.
+ */
+export const keyboard = (page, height = null, top = 0) => page.evaluate(([height, offsetTop]) => {
+  for (const [name, value] of Object.entries({ height, offsetTop })) height == null ? delete visualViewport[name] : Object.defineProperty(visualViewport, name, { configurable: true, get: () => value });
+  visualViewport.dispatchEvent(new Event("resize"));
+}, [height, top]);
