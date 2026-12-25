@@ -113,7 +113,8 @@ Each module is a section of the installation's `roles.json` ([`oiksys.access.v1`
 - **Who sees it:** the roles with that section.
 - **Which one is open:** the one whose `href` starts the address of the page, or `data-oiksys-module="<id>"` on `<body>`.
 - **If it is down:** the bar asks for `health`. With a 5xx, no answer in 5 seconds or no network, its link says «No
-  disponible». A 401 or a 403 is not being down.
+  disponible». Any other answer is not being down: neither a 401 or a 403, nor the 404 of a module that opens and has
+  nothing at that address. A module that declares no `health` is not asked.
 
 ## «No disponible»
 
