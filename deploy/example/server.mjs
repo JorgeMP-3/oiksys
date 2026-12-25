@@ -137,9 +137,9 @@ function clientBlocks(clients) {
       const group = { currency: mode === "moneda" && i === 2 ? "USD" : "EUR", definition_id: "leads",
         data_origin: "synthetic", period: { from, to }, current: { spend, leads }, previous: { spend: prevSpend, leads: prevLeads },
         change: { leads_percent: prevLeads ? (leads - prevLeads) / prevLeads * 100 : null } };
-      if (i !== 0) return { groups: [group] };
-      // The figures of the first client lack a day, and its page says so. With ?anuncios=moneda it also has an account in dollars that lacks five.
-      return { groups: [{ ...group, ...short(1) }, ...(mode === "moneda" ? [{ ...group, currency: "USD", current: { spend: "120.00", leads: 4 }, previous: { spend: "96.00", leads: 3 }, change: { leads_percent: 100 / 3 }, ...short(5) }] : [])] };
+      if (i !== 0 || mode !== "moneda") return { groups: [group] };
+      // With ?anuncios=moneda the first client lacks a day, and has an account in dollars that lacks five. Without it, no page doubts a figure that the others give for good.
+      return { groups: [{ ...group, ...short(1) }, { ...group, currency: "USD", current: { spend: "120.00", leads: 4 }, previous: { spend: "96.00", leads: 3 }, change: { leads_percent: 100 / 3 }, ...short(5) }] };
     };
     if (route === "/clients") return json(200, { clients: mode === "vacio" ? [] : own.map(({ id, name }) => ({ id, name, wall_enabled: true })) });
     if (route === "/clients/totals") {
