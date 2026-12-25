@@ -136,8 +136,8 @@ test("each block: what a failure of its owner does, and what it shows for each a
   for (const status of ["unlinked", "no_window", "not_in_crm"]) assert.deepEqual(crmBlockOf({ schema: "oiksys-ads.crm.v1", status, sources: [] }), { kind: "why", status });
   assert.deepEqual(crmBlockOf({ schema: "oiksys-ads.crm.v1", status: "ok", sources: [] }), { kind: "empty" });
   for (const body of [null, { schema: "x", status: "ok", sources: [] }, { schema: "oiksys-ads.crm.v1", status: "raro", sources: [] }, { schema: "oiksys-ads.crm.v1", status: "ok" }]) assert.deepEqual(crmBlockOf(body), { kind: "down" });
-  assert.deepEqual(crmBlockOf({ schema: "oiksys-ads.crm.v1", status: "ok", sources: [{ provider: "crm-uno", counts: { leads_total: 12, appointments_total: 0, sales_total: null } }, { source_name: "Web", complete: false, counts: { leads_total: -1 } }] }).sources,
-    [{ name: "crm-uno", leads: 12, appointments: 0, sales: null, complete: true }, { name: "Web", leads: null, appointments: null, sales: null, complete: false }]);
+  assert.deepEqual(crmBlockOf({ schema: "oiksys-ads.crm.v1", status: "ok", sources: [{ provider: "walcu", counts: { leads_total: 12, appointments_total: 0, sales_total: null } }, { source_name: "Web", complete: false, counts: { leads_total: -1 } }] }).sources,
+    [{ name: "walcu", leads: 12, appointments: 0, sales: null, complete: true }, { name: "Web", leads: null, appointments: null, sales: null, complete: false }]);
   // Plan del mes: the month's pieces, how many are published, how many carry an alert (active ads on an expired offer).
   const row = (group, extra = {}) => ({ work_item: { id: group }, state: { group }, ...extra });
   assert.deepEqual(planBlockOf({ schema_version: "nexo-planificador.v1", month: "2026-11", current: [row("completed"), row("started", { ads: { active: 2 }, offer: { state: "available", expired: true } }), row("backlog")] }),
@@ -211,7 +211,7 @@ test("client periods use only supported owner filters and handle closed months a
 
 const windowTotals = () => { const value = totals(1200, 40); value.groups[0].period = { from: "2026-10-01", to: "2026-10-31" }; return value; };
 const costCRM = () => ({ schema: "oiksys-ads.crm.v1", status: "ok", from: "2026-10-01", to: "2026-10-31", spend: { amount: "1200", currency: "EUR", reason: null }, sources: [
-  { provider: "crm-uno", complete: true, counts: { leads_total: 30, appointments_total: 10, sales_total: 2 }, cost: { lead: { value: "40.00", reason: null }, appointment: { value: "120.00", reason: null }, sale: { value: "600.00", reason: null } } }] });
+  { provider: "walcu", complete: true, counts: { leads_total: 30, appointments_total: 10, sales_total: 2 }, cost: { lead: { value: "40.00", reason: null }, appointment: { value: "120.00", reason: null }, sale: { value: "600.00", reason: null } } }] });
 
 test("CRM costs require the displayed spend, currency and dates and preserve every owner restriction", () => {
   assert.deepEqual(crmCostsOf(costCRM(), windowTotals()), { currency: "EUR", rows: [[40, 120, 600]] });
@@ -671,7 +671,7 @@ test("Clientes on a page: the requests it makes and what each block shows", asyn
     await page.answer(MINE, 200, MY);
     await page.answer(TOTALS, 200, totals(1200, 40));
     await page.answer(LOOK, 200, NO_ADS);
-    await page.answer(CRM, 200, { schema: "oiksys-ads.crm.v1", status: "ok", from: "2026-10-13", to: "2026-11-11", sources: [{ provider: "crm-uno", counts: { leads_total: 30, appointments_total: 9, sales_total: null } }, { provider: "hubspot", source_name: "Web", complete: false, counts: { leads_total: 4, appointments_total: 1, sales_total: 0 } }] });
+    await page.answer(CRM, 200, { schema: "oiksys-ads.crm.v1", status: "ok", from: "2026-10-13", to: "2026-11-11", sources: [{ provider: "walcu", counts: { leads_total: 30, appointments_total: 9, sales_total: null } }, { provider: "hubspot", source_name: "Web", complete: false, counts: { leads_total: 4, appointments_total: 1, sales_total: 0 } }] });
     await page.answer(PLAN, 200, { schema_version: "nexo-planificador.v1", month, current: [{ work_item: { id: "1" }, state: { group: "completed" } }, { work_item: { id: "2" }, state: { group: "started" }, ads: { active: 1 }, offer: { state: "available", expired: true } }], previous: [], next_cursor: {} });
     // The status line says «loading» until every block has answered, then whether something did not.
     assert.equal(page.say(), T.loaded("Grupo Sur"));
@@ -680,7 +680,7 @@ test("Clientes on a page: the requests it makes and what each block shows", asyn
     const ads = page.block("ads"), crm = page.block("crm"), plan = page.block("plan"), studio = page.block("studio");
     assert.match(ads.textContent, /Leads40\+100 % mejorGasto1\.200\s€\+100 %Coste por lead30,00\s€±0 %Abrir en Anuncios$/);
     assert.deepEqual(page.links(ads), [["/anuncios/?cliente=cl_sur", T.ads.open]]);
-    assert.ok(crm.textContent.includes("crm-uno309—" + T.crm.noValue) && crm.textContent.includes("hubspot · Web · " + T.crm.incomplete + "410") && crm.textContent.includes(T.crm.apart));
+    assert.ok(crm.textContent.includes("walcu309—" + T.crm.noValue) && crm.textContent.includes("hubspot · Web · " + T.crm.incomplete + "410") && crm.textContent.includes(T.crm.apart));
     assert.match(plan.textContent, new RegExp(`${T.plan.pieces}2${T.plan.published}1${T.plan.alerts}1`));
     // The CRM answer brings its dates: they are on the page (and on paper). Anuncios' totals bring none to show.
     assert.ok(crm.textContent.includes(T.readPeriod(T.periods.last_30_days, "13 oct – 11 nov 2026", T.crm.source)));
