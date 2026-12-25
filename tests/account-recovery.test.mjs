@@ -26,6 +26,19 @@ async function setup(t) {
     reset: (address = email) => recover(db, config, email, address) };
 }
 
+test("an unreadable session cannot block recovery or survive a return to the old key", async t => {
+  const { db, other, reset, sessions } = await setup(t);
+  const old = new SessionStore({ db, key: randomBytes(32) });
+  const unreadable = await old.create({ provider: "oidc", user: { id: other } });
+  const current = await sessions.create({ provider: "oidc", user: { id: other } });
+  await db.run("INSERT INTO identity_snapshots VALUES ($1,$2,$3,$4)", [randomUUID(), unreadable.id, unreadable.expires, "{}"]);
+  await reset();
+  assert.equal(await old.active(unreadable.id), false);
+  assert.equal(await sessions.active(current.id), true);
+  assert.deepEqual(await db.query("SELECT * FROM identity_snapshots"), []);
+  assert.deepEqual(await sessions.pendingRevocations(), []);
+});
+
 for (const damage of ["disabled", "unlinked", "both"]) {
   test("host recovery restores the original owner when " + damage, async t => {
     const { db, owner, other, subject, calls, map, reset } = await setup(t);
@@ -55,7 +68,7 @@ test("a missing or conflicting owner record never transfers somebody else's sign
   assert.equal(calls.length, 0);
 });
 
-test("a lost recovery response leaves a durable request, closes sessions and reuses the same delivery", async t => {
+test("a lost recovery response leaves one pending recovery and the retry replaces the old link", async t => {
   const { db, owner, other, config, reset, sessions, calls, map, subject } = await setup(t);
   const signIn = id => sessions.create({ provider: "oidc", user: { id } });
   const first = await signIn(owner), unrelated = await signIn(other);
@@ -75,7 +88,7 @@ test("a lost recovery response leaves a durable request, closes sessions and reu
   config.puertaAltas.orden = deliver;
   await reset();
   assert.equal(calls.length, 2);
-  assert.equal(calls[0], calls[1]);
+  assert.notEqual(calls[0], calls[1]);
   assert.equal(await sessions.active(between.id), false);
   assert.equal(await sessions.active(unrelated.id), true);
   assert.equal((await map.resolve(issuer, subject)).id, owner);
