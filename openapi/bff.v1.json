@@ -6640,7 +6640,7 @@
               "schema": {
                 "type": "object",
                 "additionalProperties": true,
-                "description": "Informe CSP del navegador; solo se conservan campos reducidos."
+                "description": "One report of the browser, in the older form ({\"csp-report\": {…}}) or, as Safari sends it, in the modern one ({\"type\": \"csp-violation\", \"body\": {…}}). Only reduced fields are kept."
               }
             },
             "application/reports+json": {
