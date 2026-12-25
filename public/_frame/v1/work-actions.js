@@ -10,7 +10,7 @@ const versioned = (row, body) => ({ revision: row.revision ?? null, ...body });
 // What each action needs that OikSys does not have today, by the source of the row (es-work.js → needs). None: it works.
 const NEEDS = {
   done: { tasks: "plane", todos: "todos" }, assign: { tasks: "plane", todos: "todos" }, seen: { notifications: "plane", agents: "agents", reception: "reception" },
-  later: { any: "later" }, back: { any: "later" }, changes: { any: "plane" }, classify: { any: "reception" }, unapprove: { any: "undo" },
+  edit: { any: "todos" }, delete: { any: "todos" }, later: { any: "later" }, back: { any: "later" }, changes: { any: "plane" }, classify: { any: "reception" }, unapprove: { any: "undo" },
 };
 export const needsOf = (action, row) => NEEDS[action]?.[row?.source] ?? NEEDS[action]?.any ?? null;
 
@@ -18,6 +18,9 @@ export const needsOf = (action, row) => NEEDS[action]?.[row?.source] ?? NEEDS[ac
 const REQUESTS = {
   done: (row, { undo = false } = {}) => [`${own(row)}/done`, versioned(row, { done: !undo })],
   assign: (row, { person }) => [`${own(row)}/assign`, versioned(row, { person_id: person })],
+  // Only a to-do of OikSys: its words, its client, its day and whose it is, in one go.
+  edit: (row, { title, due, client, person }) => [`${own(row)}/edit`, versioned(row, { title, due, client_id: client, assignee_id: person })],
+  delete: (row) => [`${own(row)}/delete`, versioned(row, {})],
   // The module of the agents has its own route for this, and it cannot be taken back.
   seen: (row, { undo = false } = {}) => (row.source === "agents" ? [`/api/agentes/v2/notices/${encodeURIComponent(row.id)}/read`, {}] : [`${own(row)}/seen`, { seen: !undo }]),
   later: (row, { until }) => [`${own(row)}/later`, { until }],
@@ -29,11 +32,14 @@ const REQUESTS = {
   unapprove: (row) => [`${own(row)}/undo`, {}],
 };
 // Which of them take the row off the list, and which can be taken back afterwards.
-export const LEAVES = new Set(["done", "seen", "later", "back", "classify", "changes", "approve"]);
+export const LEAVES = new Set(["done", "seen", "later", "back", "classify", "changes", "approve", "delete"]);
 // An approval, only when the server says until when: it may have gone out already.
-export const undoable = (action, row, body) => ["done", "later"].includes(action) || action === "classify" || (action === "approve" && Boolean(body?.results?.[0]?.undo_until)) || (action === "seen" && row.source !== "agents") || (action === "assign" && row.people.length < 2);
+export const undoable = (action, row, body) => ["done", "later", "edit", "delete"].includes(action) || action === "classify" || (action === "approve" && Boolean(body?.results?.[0]?.undo_until)) || (action === "seen" && row.source !== "agents") || (action === "assign" && row.people.length < 2);
 /** The action that takes back another one, as [action, input]. */
-export const undoOf = (action, row) => (action === "later" ? ["back", {}] : action === "approve" ? ["unapprove", {}] : action === "assign" ? ["assign", { person: row.people[0]?.id ?? null }] : action === "classify" ? ["classify", { client: null }] : [action, { undo: true }]);
+export const undoOf = (action, row) => (action === "later" ? ["back", {}] : action === "approve" ? ["unapprove", {}] : action === "assign" ? ["assign", { person: row.people[0]?.id ?? null }] : action === "edit" ? ["edit", { title: row.title, due: row.due, client: row.client?.id ?? null, person: row.people[0]?.id ?? null }] : action === "classify" ? ["classify", { client: null }] : [action, { undo: true }]);
+
+/** What a deleted to-do is written again with: the server keeps nothing of it, so taking it back makes another one like it. */
+export const copyOf = (row) => ({ title: row.title, note: row.body ?? "", client_id: row.client?.id ?? null, due: row.due ?? null, assignee_id: row.people[0]?.id ?? null });
 
 /** Why it was not done, from the status and the code of the answer. */
 export function problemOf(status, body) {

@@ -351,6 +351,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-todos li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.25rem 0.75rem; min-height: 3.25rem; padding: 0.375rem 0; border-bottom: 1px solid var(--ok-line); }
 .ok-todos li[data-busy] { opacity: 0.55; }
 .ok-todos li > .ok-problem { grid-column: 1 / -1; }
+.ok-todo-do { display: flex; align-items: center; gap: 0.25rem; }
 .ok-read { grid-column: 1 / -1; min-width: 0; }
 .ok-read > summary { position: relative; display: grid; align-content: center; min-height: 2.75rem; padding-right: 1.5rem; list-style: none; cursor: pointer; }
 .ok-read > summary::-webkit-details-marker { display: none; }

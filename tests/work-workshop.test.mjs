@@ -72,6 +72,19 @@ test("workshop home, client scope, concurrent changes and a guest with no menu",
   await manager.json(todos + "/d1/later", { until: "2099-12-01" });
   assert.equal((await manager.json(later)).items.length, 1);
   assert.equal((await worker.json(later)).items.length, 0);
+  // Put right, given and deleted by whoever wrote it; whoever cannot see it or did not write it, no.
+  const made = (await manager.json(todos, { title: "Hacer 5 patas", client_id: shared.id, due: null, assignee_id: manager.session.user.id }, 201)).item;
+  assert.deepEqual(made.can, ["done", "assign", "edit", "delete"]);
+  await worker.json(`${todos}/${made.id}/edit`, { revision: 1, title: "Nada" }, 403);
+  await manager.json(`${todos}/${made.id}/edit`, { revision: 1, title: " " }, 422);
+  await manager.json(`${todos}/${made.id}/edit`, { revision: 1, client_id: privateClient.id, assignee_id: mateo }, 403);
+  await manager.json(`${todos}/${made.id}/edit`, { revision: 1, title: "Hacer 4 patas", assignee_id: mateo });
+  await manager.json(`${todos}/${made.id}/edit`, { revision: 1, title: "Hacer 3 patas" }, 409);
+  const given = (await worker.json(todos)).items.find(one => one.id === made.id);
+  assert.deepEqual([given.title, given.client.id, given.revision], ["Hacer 4 patas", shared.id, 2]);
+  await manager.json(`${todos}/${made.id}/delete`, { revision: 1 }, 409);
+  await manager.json(`${todos}/${made.id}/delete`, { revision: 2 });
+  assert.equal((await worker.json(todos)).items.some(one => one.id === made.id), false);
   const { item } = await manager.json(todos, { title: "Pulir la mesa", client_id: shared.id, due: null,
     assignee_id: manager.session.user.id }, 201);
   const path = todos + "/" + item.id;
