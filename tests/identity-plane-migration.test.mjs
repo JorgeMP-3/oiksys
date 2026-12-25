@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { testDb } from '../test-support/pg.mjs';
 import { available, migrate, schemaVersion, splitStatements } from '../src/db.mjs';
 
-test('la migración 11 conserva el vínculo de Plane existente y le asigna generación', async t => {
+test('migration 11 keeps the existing link to Plane and gives it a generation', async t => {
   const db = await testDb(t, { empty: true }), all = await available();
   assert.equal(all.find(m => m.version === 10).name, '10_emergencia.sql');
   await db.tx(async tx => {
@@ -24,11 +24,11 @@ test('la migración 11 conserva el vínculo de Plane existente y le asigna gener
   assert.equal(row.id, person);
   assert.equal(row.plane_user_id, plane);
   assert.match(row.plane_link_generation, /^[0-9a-f-]{36}$/);
-  // 12 (#446): the address of the link, empty; an earlier BFF goes on inserting its five values.
+  // Migration 12: the address of the link, empty; an earlier BFF goes on inserting its five values.
   await db.run('INSERT INTO oiksys_identities VALUES ($1, $2, $3, $4, NULL)', ['https://id.test/', 'sub', person, 0]);
   const [link] = await db.query('SELECT email, email_verified_at, generation FROM oiksys_identities WHERE subject=$1', ['sub']);
   assert.deepEqual([link.email, link.email_verified_at], [null, null]);
   assert.match(link.generation, /^[0-9a-f-]{36}$/);
-  await assert.rejects(db.run("UPDATE oiksys_identities SET email='a@b.test' WHERE subject='sub'"), 'el correo va con su fecha');
-  await assert.rejects(db.run("UPDATE oiksys_identities SET email='A@b.test', email_verified_at=1 WHERE subject='sub'"), 'en minúsculas');
+  await assert.rejects(db.run("UPDATE oiksys_identities SET email='a@b.test' WHERE subject='sub'"), 'the address goes with its date');
+  await assert.rejects(db.run("UPDATE oiksys_identities SET email='A@b.test', email_verified_at=1 WHERE subject='sub'"), 'in lower case');
 });
