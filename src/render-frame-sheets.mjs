@@ -23,15 +23,14 @@ ${body}
  * its guides); then, two by two, what it is and what it is for, and how to get in and what it connects with.
  * @param {{ site: object, lockup: string, app: object, model: { apps: object[] }, guides: { guides: object[] } }} o
  *   model: the architecture model (src/architecture.mjs), for what the application draws on and how it connects, as
- *   «Cómo se conecta» says it. Not its public address: the host is in the heading, and for some (CRM) that address
- *   is the sheet itself.
+ *   «Cómo se conecta» says it. Not its public address: the host is in the heading.
  */
 export function appSheetPage({ site, lockup, app, model, guides }) {
   const t = T.sheets, a = T.apps, c = T.connections, key = `app-${app.id}`, address = PAGES[key];
   if (!address) throw new Error(`sheets: ${key} is not in pages.js`);
   const href = framed(app.url) === app.url ? resolveUrl(app.url, site) : framed(app.url), host = app.host ?? hostOf(resolveUrl(app.url, site));
   const video = guides.guides.find((g) => g.id === GUIDE_OF[app.id]), facts = model.apps.find((entry) => entry.id === app.id);
-  // A button that would only lead back to this sheet (CRM's «Ver estado») is left out.
+  // A button that would only lead back to this sheet is left out.
   const actions = [href === address ? "" : `<a class="ok-btn is-primary" href="${esc(href)}">${esc(app.action)}</a>`,
     app.guide ? `<a class="ok-btn" href="${esc(framed(app.guide))}">${esc(t.aiGuide)}</a>` : "",
     video ? `<a class="ok-link" href="${PAGES.guias}#v-${esc(video.id)}">${esc(video.video ? a.video : a.script)}</a>` : ""].filter(Boolean);

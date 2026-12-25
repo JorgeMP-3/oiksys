@@ -70,7 +70,8 @@ export function createClients({ reads, blocks, send, address, figures = false, d
     const show = () => state.together || set({ together: true }), limit = setTimeout(show, TOGETHER), next = async () => { for (const id of due) { if (hidden()) return; due.delete(id); await readOne(id); } };
     await Promise.all([next(), next()]);
     clearTimeout(limit);
-    if (!hidden()) show();
+    // With a client open too, when nothing is left to read: the list is then whole when they come back to it.
+    if (!due.size) show();
   }
   async function start() {
     if (state.list.kind === "down") set({ list: { kind: "loading", clients: [] } });
