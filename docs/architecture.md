@@ -55,7 +55,7 @@ Administering is apart: it lets a person change the permissions of others, not s
 
 What makes a copy belong to a company lives in one folder: name, logo, colours, addresses and news. `OIKSYS_INSTALLATION_DIR` points at it, and without it the invented company of [`deploy/example`](../deploy/example/README.md) is used. The server's settings arrive as environment variables, and passwords and keys as private files that never enter a repository. `src/config.mjs` reads and checks them all, and refuses to start if one is wrong.
 
-Two things that should belong to the installation are still in the program: the roles and sections of the menu (`content/roles.json`) and the addresses of Plane, mail and passwords, which are required. [Next steps](next-steps.md) says how that is corrected.
+The installation’s `roles.json` defines roles, the sections of the menu and default section access. Older installations without it keep the [example matrix](../deploy/example/roles.json). Plane, mail and the password manager still require addresses.
 
 ## The two interfaces
 

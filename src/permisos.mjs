@@ -335,7 +335,7 @@ export class PermisosStore {
       if (typeof own.permitido !== "boolean") throw new Error("permiso_herramienta_invalido");
       return own.permitido;
     }
-    if (!person.role) return false;
+    if (!this.editable.some(role => role.id === person.role)) return false;
     const [role] = await handle.query("SELECT permitido FROM permisos_herramientas_rol WHERE role=$1 AND herramienta=$2", [person.role, nombre]);
     if (!role) return false;
     if (typeof role.permitido !== "boolean") throw new Error("permiso_herramienta_invalido");

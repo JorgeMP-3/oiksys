@@ -15,10 +15,10 @@ test("what speaks of the usual one comes out hidden in the markup: no flash in t
   const site = { installation: { name: "Empresa Ejemplo", theme: "company" } }, lockup = "<svg></svg>";
   const { top } = frameChrome({ site, lockup, back: "/noticias/" });
   assert.match(top, /<p class="ok-meta ok-top-grow" data-ok-old hidden>[^<]*<a class="ok-link" data-ok-back href="\/noticias\/">Volver al de siempre<\/a><\/p>/);
-  // The person is in the bar too (#850): a link to Mi perfil that says so to a screen reader, after everything else
-  // of the bar, on the frame's pages and on a module's (frame.json has the same bar).
+  // The person is in the bar too (#850): a link to Mi perfil that says so to a screen reader, at the end of its row, on
+  // the frame's pages and on a module's (frame.json has the same bar). Only the preview line, a row of its own, follows.
   for (const bar of [top, frameChrome({ site, lockup }).top]) {
-    assert.match(bar, /<a class="ok-top-me" href="\/next\/perfil\/" title="Mi perfil" data-ok-top-me><span class="ok-avatar" aria-hidden="true" data-ok-top-initials><\/span><span class="ok-sr">Mi perfil<\/span><\/a>\n<\/div>$/);
+    assert.match(bar, /<a class="ok-top-me" href="\/next\/perfil\/" title="Mi perfil" data-ok-top-me><span class="ok-avatar" aria-hidden="true" data-ok-top-initials><\/span><span class="ok-sr">Mi perfil<\/span><\/a>\n(?:<p class="ok-meta ok-top-grow" data-ok-old hidden>.*<\/p>)?\n<\/div>$/);
     assert.equal(bar.split("data-ok-top-me").length, 2);
   }
   // A module's page has no page «de siempre»: its bar never had the line.

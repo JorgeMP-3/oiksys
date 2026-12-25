@@ -4,6 +4,10 @@ Base: `/api/webs`, private JSON with no cache. The NEXO session is verified on e
 `Origin: https://oiksys.example`, `X-CSRF-Token` and JSON. Errors are `{error:{code}}`
 (400/401/403/404/405/409/413/415/503).
 
+For a session, the installation must first expose the active `webs` section. An assigned role needs `full` or
+`partial`. Team members without a role keep the existing policy below. The menu, views, page and session API
+apply this gate. A publishing token and published Vista files have their own rules.
+
 Permissions are kept in the BFF's database (PostgreSQL) and only an owner UUID of the BFF can change them. The owner
 keeps every capability. Guests do not get in. By default, internal people read, and `workspace_admin` (Plane's native
 workspace.role=20) may create, publish and decide. Confirmed BFF roles and explicit UUIDs can be added or removed from

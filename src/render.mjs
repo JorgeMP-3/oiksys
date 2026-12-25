@@ -1,6 +1,6 @@
 // Pure functions: data → HTML. No I/O, so that they can be tested. Titles in two weights, chips, yellow buttons, cards
 // with a radius of 12 px, panels with a radius of 20 px and bands in NEXO's grey.
-import ROLES from "../content/roles.json" with { type: "json" };
+import { MATRIX as ROLES } from "./installation-roles.mjs";
 import { rail } from "./rail.mjs";
 import { INSTALLATION } from "./installation.mjs";
 

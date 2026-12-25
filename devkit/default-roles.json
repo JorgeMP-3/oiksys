@@ -1,0 +1,28 @@
+{
+  "roles": [
+    {
+      "id": "admin"
+    },
+    {
+      "id": "management"
+    },
+    {
+      "id": "studio"
+    },
+    {
+      "id": "paid"
+    },
+    {
+      "id": "accounts"
+    },
+    {
+      "id": "agile"
+    },
+    {
+      "id": "administration"
+    },
+    {
+      "id": "client"
+    }
+  ]
+}

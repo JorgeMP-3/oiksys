@@ -57,7 +57,7 @@ export function mountViews({ section, session, active }) {
       return;
     }
     state.list = list.body;
-    if (catalogue) Object.assign(state, { entries: titled(catalogue.body.entries, T.frame.entries), blocks: titled(catalogue.body.blocks, BLOCK_TITLES) });
+    if (catalogue) Object.assign(state, { entries: catalogue.body.entries ?? [], blocks: titled(catalogue.body.blocks, BLOCK_TITLES) });
     if (now.status === 200) { state.active = now.body; applyView(now.body); }
     draw();
   }

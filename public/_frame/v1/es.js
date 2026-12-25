@@ -17,11 +17,14 @@ export default {
     text: ["La dirección no lleva a ninguna página de {marca}: puede estar mal escrita o ser de algo que ya no está.", "Vuelve a Inicio y entra desde el menú."],
     home: "Ir a Inicio",
   },
-  // The written guide «La interfaz nueva» (/next/guias/interfaz/). The names in braces ({home}, {tray}, {plan}, {clients}, {studio},
-  // {paid}, {administration}, {help}, {ads}, {crm}, {boards}, {profile}, {look}, {role}, {permissions}, {agent},
-  // {session}, {logout}, {skip}, {issues}, {tools}, {prefs}, {views}, {found}: what the search box says it finds) are put in
-  // from the menu's and the pages' own texts
-  // (src/render-frame-guide.mjs): a name that changes there changes here.
+  menuGuide: (groups, count, modules, size, admin) => ({
+    grouping: count ? groups + (count === 1 ? " agrupa sus aplicaciones. " : " agrupan sus aplicaciones. ") : "",
+    areas: count ? groups + (count === 1 ? ", con sus aplicaciones. " : ", cada una con sus aplicaciones. ") : "",
+    footer: admin ? "; al pie, " + admin + ", si administras" : "",
+    foot: admin ? admin + ", si administras, y tu nombre, que abre " : "Tu nombre abre ",
+    applications: size ? modules + (size === 1 ? " lleva" : " llevan") + " ahora el mismo menú que el resto de {marca}." : "",
+  }),
+  // The written guide and the first-day guide share the installed names.
   interfaceGuide: {
     pageTitle: "La interfaz nueva · {marca}",
     title: "La interfaz nueva",
@@ -31,13 +34,13 @@ export default {
     // A third element says when the row is true: "search" (the session has the search box), "views" (Views are on),
     // "old" (today's shell is still beside the frame). Such a row comes hidden and shell.js shows it (data-ok-if).
     changes: [
-      ["El menú va por áreas de trabajo", "{studio} y {paid} agrupan sus aplicaciones. Arriba quedan {home}, {tray}, {plan} y {clients}; al pie, {administration}, si administras. Si tienes herramientas del equipo, salen en «{tools}». En {help} tienes las fichas de cada aplicación, las guías y las noticias."],
+      ["El menú va por áreas de trabajo", "{grouping}Arriba quedan {top}{footer}. Si tienes herramientas del equipo, salen en «{tools}». En {help} tienes las fichas de cada aplicación, las guías y las noticias."],
       ["{home} es tu panel", "De arriba abajo: los avisos de lo que espera, accesos rápidos a lo primero de tu menú, lo que te toca hoy, tus notificaciones, el trabajo abierto de tu organización, cómo van tus clientes en los últimos 30 días y lo que ha entrado por correo y WhatsApp y está por clasificar."],
       ["{tray}, nueva", "Lo que te espera, en un solo sitio: lo que ha entrado de los clientes por correo y WhatsApp, lo que pasa en tus piezas y los avisos. «Para mí» lo junta en una lista, lo más reciente primero; «Todo» lo separa por apartados. Desde {home}, «Ver todo en Bandeja» te lleva a cada uno."],
       ["{clients}, nuevo", "Todos los clientes que puedes ver, con sus anuncios de los últimos 30 días. Al entrar en uno ves lo suyo en cada aplicación: anuncios, resultados del CRM, el plan y las piezas abiertas. Desde {home}, el nombre de un cliente te lleva a su página."],
       ["Hay un buscador arriba", "Encuentra {found}. Escribe al menos dos letras, muévete con las flechas y pulsa Intro para abrir. En el móvil se abre con la lupa.", "search"],
       ["Lo tuyo está en {profile}", "Es tu nombre, al pie del menú. Ahí están tu rol, tus permisos, el aspecto, tu agente y la salida."],
-      ["El mismo menú en todas partes", "{ads}, {crm}, {boards} y {administration} llevan ahora el mismo menú que el resto de {marca}."],
+      ["El mismo menú en todas partes", "{applications}"],
     ],
     // What Mi perfil has, in the order of the page: [the name of its section, what it is for].
     profileTitle: "Qué hay en {profile}",
@@ -99,10 +102,10 @@ export default {
     ],
     menuTitle: "El menú",
     menu: [
-      ["Arriba", "{home}, {tray}, {plan} y {clients}."],
-      ["Las áreas", "{studio} y {paid}, cada una con sus aplicaciones. Si tienes herramientas del equipo, salen en «{tools}»."],
+      ["Arriba", "{top}."],
+      ["Las áreas", "{areas}Si tienes herramientas del equipo, salen en «{tools}»."],
       ["{help}", "Se despliega con {helpList}."],
-      ["Al pie", "{administration}, si administras, y tu nombre, que abre {profile}."],
+      ["Al pie", "{foot}{profile}."],
     ],
     menuNote: "En tu menú solo sale lo que tu rol incluye: no es raro que otra persona vea alguna entrada más o menos que tú.",
     homeTitle: "{home} y {views}",
@@ -176,10 +179,10 @@ export default {
     // Names of the landmarks around it: the rail as a whole, and the links at its foot when the person has any.
     rail: "Barra de {marca}",
     navFoot: "Administración de {marca}",
-    home: "{marca}, inicio",
+    // The brand is a link to Inicio: what it shows (the product and the company), and where it goes.
+    home: (company) => ["{marca}", company, "inicio"].filter(Boolean).join(", "),
     groups: { studio: "Estudio", paid: "Paid Media", tools: "Herramientas", help: "Ayuda" },
-    // Names in the menu that differ from the role matrix: they say what is inside, now that Estudio and Paid Media name areas.
-    entries: { tray: "Bandeja", plan: "Plan", clients: "Clientes", studio: "Piezas", paid: "Resumen", plane: "Plane", tools: "Galería" },
+    entries: { tray: "Bandeja", clients: "Clientes", plane: "Plane", tools: "Galería" },
     help: { aplicaciones: "Aplicaciones", guias: "Guías", noticias: "Noticias", incidencias: "Incidencias", conexiones: "Cómo se conecta" },
     menu: "Menú",
     closeMenu: "Cerrar el menú",

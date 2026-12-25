@@ -1,6 +1,6 @@
 // The server authenticates, validates Origin/CSRF and limits the JSON before it calls this module. The identity comes
 // only from the verified token, never from the body.
-import { validateProfile } from "../public/profile-model.js";
+import { DEPARTMENTS, ROLES, validateProfile } from "../public/profile-model.js";
 export { validateProfile, profileBlocks, recommendations, newsRecommendationId } from "../public/profile-model.js";
 
 // What is stored, as one object. A profile written by the old PATCH is an array: the object first, then each change
@@ -13,11 +13,20 @@ export function storedProfile(text) {
   return Object.assign({}, ...value.map(part).filter(item => item && typeof item === "object" && !Array.isArray(item)));
 }
 
+// A proposal never assigns the person a role. Forget only options the installation retired.
+function currentProfile(text) {
+  const value = storedProfile(text);
+  for (const [key, choices] of [["proposed_role", ROLES], ["proposed_department", DEPARTMENTS]]) {
+    if (typeof value?.[key] === "string" && !Object.hasOwn(choices, value[key])) value[key] = null;
+  }
+  return value;
+}
+
 export class ProfileStore {
   constructor(db) { this.db = db; }
   async getProfile(userId) {
     const [row] = await this.db.query("SELECT data FROM profiles WHERE user_id=$1", [userId]);
-    return row ? validateProfile(storedProfile(row.data)) : null;
+    return row ? validateProfile(currentProfile(row.data)) : null;
   }
   async putProfile(userId, data) {
     const profile = validateProfile(data);
@@ -34,7 +43,7 @@ export class ProfileStore {
       // The upsert creates the row or locks the existing one while returning its saved preferences.
       const [row] = await tx.query(`INSERT INTO profiles VALUES ($1, $2, $3)
         ON CONFLICT (user_id) DO UPDATE SET data=profiles.data RETURNING data`, [userId, JSON.stringify(initial), Date.now()]);
-      const profile = validateProfile({ ...storedProfile(row.data), ...changes });
+      const profile = validateProfile({ ...currentProfile(row.data), ...changes });
       await tx.run("UPDATE profiles SET data=$2, updated_at=$3 WHERE user_id=$1", [userId, JSON.stringify(profile), Date.now()]);
       return profile;
     });
