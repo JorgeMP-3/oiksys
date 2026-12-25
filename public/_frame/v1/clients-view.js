@@ -224,7 +224,6 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
   // ── The page ──────────────────────────────────────────────────────────────
   function draw() {
     const state = clients.state(), { list: all, chosen, done, focus } = state, one = clients.client(), side = chosen.kind !== "list" && all.kind === "ready", open = one && side ? one.id : null, opened = open !== seen.open;
-    if (opened && !seen.open) at.keep();
     if (opened) {
       Object.assign(ui, { text: open ? clients.draftOf() : "", problem: null, whole: false });
       clearTimeout(ui.limit);

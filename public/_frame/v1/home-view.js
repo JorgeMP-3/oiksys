@@ -214,7 +214,6 @@ export function mountHome(place, { home, data, read, notes = [] }) {
     const state = home.state(), { view, form, focus, done } = state, lists = home.lists(), found = state.open ? home.find(state.open) : null;
     const row = found && { ...found, ...[...flat(lists, "mine"), ...lists.later].find((one) => one.key === found.key) };
     const open = form ? NEW : row ? row.key : null, opened = open !== seen.open;
-    if (opened && !seen.open) at.keep();
     if (opened) Object.assign(ui, { writing: Boolean(row && home.draftOf(row.key)), client: "", saving: false, problem: "" });
     render(html`<div class="ok-split" ?data-side=${Boolean(open)}>
       ${list(view, state.open)}
