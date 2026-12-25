@@ -6,4 +6,5 @@ export default {
     actions: { usar: 'Usar', contexto: 'Contexto', crear: 'Crear', administrar: 'Administrar' },
     auditSubject: name => `los permisos del agente ${name}`,
   },
+  invitationCompleted: "Alta completada",
 };

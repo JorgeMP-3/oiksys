@@ -210,6 +210,7 @@ async function check() {
       await guest.reload();
       await source(guest);
       await admin.getByRole("row").filter({ hasText: "Sol Taller" }).getByText("De baja", { exact: true }).waitFor();
+      await admin.locator(".adm-inv-list li").filter({ hasText: "Sol Taller" }).getByText("Alta completada").waitFor();
       await admin.screenshot({ path: pictures + "/" + label + ".png" });
     });
   }

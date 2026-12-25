@@ -85,6 +85,8 @@ sudo deploy/server/oiksys update
 
 The image builds before the outage. A startup failure after the switch triggers a return to the previous release. Check sign-in, the revision in the source link and the account list. To return manually, run `sudo deploy/server/oiksys rollback`. This retains data and additive database migrations. Changes to pinned infrastructure images need a separate migration plan. For an incompatible data change, restore the pre-update archive on an empty server and account for work since the backup.
 
+If a migration differs from the recorded database history, setup names the changed SQL file and stops. Restore the original file in the release and put the intended change in a new migration. Leave the database fingerprints intact.
+
 ## Rehearse without public DNS or outgoing mail
 
 See the [measured installation, network checks and browser screenshots](installation-rehearsal.md).
