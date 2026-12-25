@@ -81,8 +81,10 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
   function restart() {
     world = (fixtures?.start ?? START[company])(i => clients[i]?.id ?? null);
     personal = new Map();
-    for (const kind of Object.values(world)) for (const item of kind ?? []) {
+    for (const [name, kind] of Object.entries(world)) for (const item of kind ?? []) {
       item.revision = 1;
+      // A to-do that does not say who wrote it is of whoever has it.
+      if (name === "todos") item.creator ??= item.who;
       for (const key of ["who", "author", "creator"]) if (item[key]) item[key] = ids[item[key]] ?? item[key];
       if (item.changes) item.changes = { ...item.changes, by: ids[item.changes.by] ?? item.changes.by };
     }
@@ -124,9 +126,10 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
     const rows = source => (lists[source] ?? []).filter(one => mine(source, one));
     const find = (source, id) => source === "ads" ? { id } : rows(source).find(one => (source === "pieces" ? uuid(one.n) : one.id) === id);
     // Whoever wrote it, has it or gave it last may correct it; and anybody who sees it, while it is nobody's.
+    // Only whoever wrote it deletes it.
     const manages = one => !one.who || [one.who, one.creator, one.changedBy].includes(me);
     const taskOf = one => ({ id: one.id, title: one.title, note: one.text ?? "", due: due(one.due), client: client(one.client),
-      assignee: one.who ? { id: one.who, name: people.get(one.who) } : null, done: Boolean(one.done), revision: one.revision, can: ["done", "assign", ...(manages(one) ? ["edit", "delete"] : [])] });
+      assignee: one.who ? { id: one.who, name: people.get(one.who) } : null, done: Boolean(one.done), revision: one.revision, can: ["done", "assign", ...(manages(one) ? ["edit"] : []), ...(one.creator === me ? ["delete"] : [])] });
     const approval = one => ({ project_id: projectOf(one.client) ?? uuid(1), work_item_id: uuid(100 + one.n),
       execution_id: uuid(one.n), expected_review_version: one.revision - 1, expected_issue_revision: "2026-12-01T00:00:00Z", artifact_sha256: "a".repeat(64) });
     const current = (one, value) => Object.entries(approval(one)).every(([key, expected]) => value?.[key] === expected);
@@ -295,7 +298,7 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
           if (next.client_id !== null && !directory.has(next.client_id)) return missing();
           if (body.assignee_id != null && !canReceive(next.client_id)) return error(403, "recipient_unavailable");
         } else if (action === "delete") {
-          if (!manages(one)) return forbidden();
+          if (one.creator !== me) return forbidden();
         } else if (action === "done" ? typeof body.done !== "boolean" : body.person_id !== null && !people.has(body.person_id)) return invalid();
         if (action === "assign" && !canReceive(one.client)) return error(403, "recipient_unavailable");
         if (context.conflict) {
