@@ -15,7 +15,7 @@ import { createServer } from "node:http";
 import { openBudget } from "./budget.mjs";
 import { openDesk } from "./desk.mjs";
 import { ACTIONS } from "./programs.mjs";
-import { ANSWERS, ASKS } from "./texts.mjs";
+import { ANSWERS, ASKS, self } from "./texts.mjs";
 
 const TURN = 5 * 60_000, TRIES = 2, WRITES = ["ask", "answer", "close"], ENDS = ["well", "timeout", "stopped", "failed"];
 const text = (description, maxLength) => ({ type: "string", description, maxLength });
@@ -121,7 +121,7 @@ export async function openDoor({ server, limit = 20, now = Date.now, budget = op
       const { turn: record, text } = desk.begin(area, errand, row), own = randomBytes(32).toString("base64url"), until = now() + TURN;
       if (row) tried.set(key(row), (tried.get(key(row)) ?? 0) + 1);
       turns.set(own, { credential, instance, area, id: row?.id ?? null, client: row?.client_id ?? null, key: row && key(row), kept, until, record });
-      return { status: 200, data: { turn: { credential: own, expires_at: new Date(until).toISOString(), kind: record.kind, id: row?.id ?? null, subject: row?.subject ?? null, text }, quota } };
+      return { status: 200, data: { turn: { credential: own, expires_at: new Date(until).toISOString(), kind: record.kind, id: row?.id ?? null, subject: row?.subject ?? null, text, self: self(area) }, quota } };
     } catch { return no(503, "unavailable"); } finally { choosing.delete(area); }
   }
 

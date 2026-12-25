@@ -177,8 +177,8 @@ suite("the agents of Peticiones", { concurrency: 5 }, () => {
     const { asks, mcp, next, end } = await open(t, { clock, budget, desk }), page = (clients, command) => desk.page({ area: ASKS, clients, command });
     await next(asks);
     const { turn } = await page([CLIENT], { text: "¿Qué hay?" });
-    const { credential, text } = (await next(asks)).data.turn;
-    assert.equal(text, "¿Qué hay?");
+    const { credential, text, self } = (await next(asks)).data.turn;
+    assert.deepEqual([text, self.agent, self.name], ["¿Qué hay?", AREAS[ASKS].agent, AREAS[ASKS].name]);
     await mcp(credential, "tools/call", { name: "pending" });
     // Until now it has read nothing of anybody.
     assert.equal((await page([])).turns.length, 1);

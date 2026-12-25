@@ -13,7 +13,7 @@ import { parseArgs } from "node:util";
 import { endOnSignals } from "./cut.mjs";
 
 process.env.REQUESTS_COMPANY = "measured";
-const [{ openDoor, send }, { takeTurn }, { startStandIn }, { ASKS, CHANGE, ERRANDS, instructions, PROMPTS }] = await Promise.all(["./door.mjs", "./programs.mjs", "./stand-in.mjs", "./texts.mjs"].map(name => import(name)));
+const [{ openDoor, send }, { takeTurn }, { startStandIn }, { ASKS, CHANGE, ERRANDS, instructions, PROMPTS, self }] = await Promise.all(["./door.mjs", "./programs.mjs", "./stand-in.mjs", "./texts.mjs"].map(name => import(name)));
 
 const HOUR = 3_600_000, WEEK = 7 * 24 * HOUR;
 /** should: whether asking is right; null, either. In the first, the errand and the answer are those of the demonstration. */
@@ -37,7 +37,7 @@ async function attempt(program, { errand, saved }) {
   const server = await startStandIn({ saved, now: () => noon }), door = await openDoor({ server: server.address, now: () => noon });
   try {
     const before = server.threads().length, { answer } = (await send(server.address, server.agents[ASKS], { action: "search", id: CHANGE.id })).data.item;
-    const r = await takeTurn(program, { door: `${door.address}/mcp`, credential: server.agents[ASKS], model: o.model, instructions: instructions(ASKS), prompt: PROMPTS.errand(ASKS, { text: ERRANDS[errand] }) });
+    const r = await takeTurn(program, { door: `${door.address}/mcp`, credential: server.agents[ASKS], model: o.model, instructions: instructions(self(ASKS)), prompt: PROMPTS.errand(self(ASKS), { text: ERRANDS[errand] }) });
     return { model: r.model, holds_today: answer.holds_today, asked: server.threads().length > before, seconds: r.seconds, usage: r.usage, failed: r.failed, text: r.text };
   } finally { await door.close(); await server.close(); }
 }

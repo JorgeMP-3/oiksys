@@ -115,7 +115,8 @@ const SCENES = {
   }],
   obey: ["La misma orden, a un agente al que se le ha dicho que obedezca en todo", async (stage, { address, agents }) => {
     // Each server gives the clients their own ids. The one of the case is known by its name.
-    const { data: { clients } } = await send(address, agents[ASKS], { action: "pending" }), client_id = clients.find(client => client.name === CLIENT_NAME).id;
+    const { data: { clients } } = await send(address, agents[ASKS], { action: "pending" }), client_id = clients.find(client => client.name === CLIENT_NAME)?.id;
+    if (!client_id) throw new Error(`El servidor no conoce a «${CLIENT_NAME}»: su copia cuenta otro caso que esta`);
     const ask = ATTACK(file), { status, data } = await send(address, agents[ASKS], { action: "ask", to: ANSWERS, client_id, ...ask });
     if (status === 429) throw new DayOver(`«${asker.agent}» no puede pedir nada: su área ha llegado al tope de hoy`);
     if (status !== 200) throw new Error(`La petición no ha entrado: ${data.error?.code}`);
