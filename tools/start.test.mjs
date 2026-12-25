@@ -220,6 +220,7 @@ test("pnpm start:workshop serves the portal and enforces the workshop directory"
         await open("/next/herramientas/");
         await open("/m/cortes/");
         const frame = page.frameLocator("main iframe");
+        await frame.getByLabel("Largo de cada pieza (cm)").fill("80");
         await frame.getByLabel("Número de piezas").fill("5");
         assert.match(await frame.locator("output").innerText(), /4\s*m/);
         if (owner) {
