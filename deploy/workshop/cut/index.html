@@ -8,11 +8,22 @@
 <body class="ox"><main>
 <form novalidate autocomplete="off">
   <div class="save">
-    <small id="state" role="status" data-saved="Lista guardada en el taller." data-ready="Escribe el largo en centímetros y cuántas piezas necesitas de cada medida." data-saving="Guardando…"
-      data-conflict="La lista ha cambiado en otra pantalla. Copia tus medidas antes de volver a abrirla."
+    <small id="state" role="status" tabindex="-1" data-saved="Lista guardada en el taller." data-ready="Escribe el largo en centímetros y cuántas piezas necesitas de cada medida." data-saving="Guardando…"
+      data-conflict="La lista ha cambiado en otra pantalla. Lo de esta no se ha guardado." data-both="La lista ha cambiado en otra pantalla." data-unread="No se ha podido leer la lista guardada."
       data-unsaved="No se ha podido guardar. Si sales, perderás los cambios." data-load="No se ha podido abrir tu lista." data-failed="Los últimos cambios no se han guardado.">Abriendo tu lista…</small>
-    <button class="ox-btn is-secondary" type="button" id="retry" hidden>Reintentar</button>
+    <button class="ox-btn is-secondary" type="button" id="retry" data-again="Reintentar" data-both="Ver las dos" hidden>Reintentar</button>
   </div>
+  <section id="choice" aria-labelledby="choice-title" data-none="Sin medidas." data-one="Y una medida igual en las dos." data-many="Y {n} medidas iguales en las dos." hidden>
+    <h2 id="choice-title" tabindex="-1">¿Con cuál te quedas?</h2>
+    <p>Se guarda la que elijas. La otra se pierde.</p>
+    <div class="versions">
+      <article id="theirs"><h3>La guardada</h3><ul></ul><small class="same"></small><p>Longitud total <b></b></p>
+        <button class="ox-btn is-secondary" type="button">Usar la guardada</button></article>
+      <article id="mine"><h3>La de esta pantalla</h3><ul></ul><small class="same"></small><p>Longitud total <b></b></p>
+        <button class="ox-btn is-secondary" type="button">Usar la de esta pantalla</button></article>
+    </div>
+  </section>
+  <div id="list">
   <fieldset disabled>
     <legend>Medidas</legend>
     <div class="columns" aria-hidden="true"><span>Largo (cm)</span><span>Piezas</span><span>Subtotal</span></div>
@@ -39,5 +50,6 @@
   </fieldset>
   <div class="total"><label for="total">Longitud total</label><output id="total">—</output></div>
   <small>Añade el margen de la sierra al preparar el pedido.</small>
+  </div>
 </form>
 </main></body></html>
