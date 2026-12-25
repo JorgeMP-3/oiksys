@@ -13,7 +13,7 @@ import { firstDayGuidePage } from "./render-frame-first-day.mjs";
 import { issuesPage } from "./render-frame-issues.mjs";
 import PAGES from "../public/_frame/v1/pages.js";
 import { appsPage, departmentPage, brandLockup, companyLogo, entryPage, frameManifest, framePage, guidesPage, installation, newsPage, notFoundPage, plannerPage, clientsPage, toolsPage, trayPage, profilePage, resultsPage, websPage } from "./render-frame.mjs";
-import { IDENTITY_MODULES } from "./identity/jwt.mjs";
+import { IDENTITY_MODULES, MODULE_PATHS, INSTALLED } from "./modules.mjs";
 import { firstPaintCss, firstPaintPre } from "./frame-first-paint.mjs";
 import { guideTitles, videosManifest } from "./guides.mjs";
 import { loadPlugins, DEFAULT_PLUGINS_FILE } from "./plugins-manifest.mjs";
@@ -23,10 +23,10 @@ import { connectClickupFramePage, connectCorreoFramePage, connectHubPage, connec
 import { NOMBRES, carpeta, marcar } from "./marca.mjs";
 import { withPreloads } from "./frame-preload.mjs";
 import { versionFrameAssets } from "./frame-asset-versions.mjs";
+import { MATRIX, PROFILE_OPTIONS, BASE_MATRIX, publicRoles } from "./installation-roles.mjs";
 import { guestPage } from "./render-frame-guest.mjs";
 import { localHomePage, localAdminPage } from "./render-local.mjs";
 import { INSTALLATION, SERVICES, INSTALLATION_DIR, SITE, installationFile, installationScript, installationText } from "./installation.mjs";
-import { MATRIX, PROFILE_OPTIONS } from "./installation-roles.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -125,7 +125,7 @@ export async function build(outDir = join(root, "dist"), { pluginsFile = process
     await writeFile(path, JSON.stringify({ ...manifest, start_url: "./next/", short_name: site.installation.name,
       description: site.installation.name }));
   }
-  await writeFile(join(outDir, "roles.json"), JSON.stringify({ ...matrix, sections: matrix.sections.map(({ preferences, ...section }) => section) }));
+  await writeFile(join(outDir, "roles.json"), publicRoles(BASE_MATRIX));
   await mkdir(join(outDir, "guias"), { recursive: true });
   await writeFile(join(outDir, "guias/videos.json"), JSON.stringify(videosManifest(guides)));
   // Every guide of the page by its title, recorded or not: what the search box finds.
@@ -182,7 +182,8 @@ export async function build(outDir = join(root, "dist"), { pluginsFile = process
   for (const section of matrix.sections.filter(s => s.status === "module"))
     pages[`_shell/no-disponible/${section.id}/index.html`] = unavailablePage({ ...common, section });
   for (const id of Object.keys(IDENTITY_MODULES)) {
-    const section = matrix.sections.find(s => s.status === "module" && s.href === `/${id}/`) ?? { id, label: id === "issues" ? "Incidencias" : id };
+    if (INSTALLED.get(id)?.page === false) continue;
+    const section = matrix.sections.find(s => s.status === "module" && s.href === `/${MODULE_PATHS[id] ?? id}/`) ?? { id, label: id === "issues" ? "Incidencias" : id };
     pages[`_shell/sin-acceso/${id}/index.html`] = forbiddenPage({ ...common, section });
     // What the BFF serves to a guest at that same address.
     pages[`next/invitado/sin-acceso/${id}/index.html`] = guestForbiddenPage({ ...common, section });

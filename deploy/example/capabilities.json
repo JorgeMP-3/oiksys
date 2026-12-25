@@ -701,7 +701,9 @@
                           "type": "object",
                           "properties": {
                             "id": {
-                              "enum": [
+                              "type": "string",
+                              "pattern": "^[a-z][a-z0-9-]{1,30}[a-z0-9]$",
+                              "examples": [
                                 "plane",
                                 "anuncios",
                                 "crm",
@@ -715,74 +717,43 @@
                             },
                             "actions": {
                               "type": "object",
-                              "properties": {
-                                "leer": {
-                                  "type": "object",
-                                  "properties": {
-                                    "all": {
-                                      "type": "boolean"
-                                    },
-                                    "clients": {
-                                      "type": "array",
-                                      "items": {
-                                        "type": "string",
-                                        "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
-                                      }
-                                    }
-                                  },
-                                  "required": [
-                                    "all",
-                                    "clients"
-                                  ],
-                                  "additionalProperties": false
-                                },
-                                "editar": {
-                                  "type": "object",
-                                  "properties": {
-                                    "all": {
-                                      "type": "boolean"
-                                    },
-                                    "clients": {
-                                      "type": "array",
-                                      "items": {
-                                        "type": "string",
-                                        "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
-                                      }
-                                    }
-                                  },
-                                  "required": [
-                                    "all",
-                                    "clients"
-                                  ],
-                                  "additionalProperties": false
-                                },
-                                "borrar": {
-                                  "type": "object",
-                                  "properties": {
-                                    "all": {
-                                      "type": "boolean"
-                                    },
-                                    "clients": {
-                                      "type": "array",
-                                      "items": {
-                                        "type": "string",
-                                        "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
-                                      }
-                                    }
-                                  },
-                                  "required": [
-                                    "all",
-                                    "clients"
-                                  ],
-                                  "additionalProperties": false
-                                }
+                              "minProperties": 1,
+                              "propertyNames": {
+                                "pattern": "^[a-z][a-z0-9-]{0,31}$"
                               },
-                              "required": [
-                                "leer",
-                                "editar",
-                                "borrar"
-                              ],
-                              "additionalProperties": false
+                              "additionalProperties": {
+                                "type": "object",
+                                "properties": {
+                                  "all": {
+                                    "type": "boolean"
+                                  },
+                                  "clients": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "all",
+                                  "clients"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "label": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 60
+                            },
+                            "action_labels": {
+                              "type": "object",
+                              "additionalProperties": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 60
+                              }
                             }
                           },
                           "required": [

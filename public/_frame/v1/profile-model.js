@@ -2,6 +2,7 @@
 // GET /api/whatsapp-binding with the rules of today's profile (whatsappControls in /profile.js). «Tu rol»: the
 // role and department a person proposes, kept in the same document as today's profile (GET/PUT /api/profile).
 import { APPLICATIONS, BACKGROUNDS, BLOCKS, DEPARTMENTS, INTERESTS, ROLES, THEMES, emptyProfile } from "../../profile-model.js";
+import T from "./es.js";
 
 /**
  * The block for a binding, or null when there is nothing to show: only a verified number (the person may accept)
@@ -84,7 +85,7 @@ export const profileFailure = (status) => (status === 401 ? "ended" : "failed");
 // oiksys.bff-my-permissions.v1) and usable tools (GET /api/bff/v1/my-tools, oiksys.bff-my-tools.v1), with the client
 // names of GET /api/bff/v1/clientes (oiksys.bff-clientes.v1). Each read arrives as { status, body }; status 0 is
 // no answer. Nothing here guesses: what could not be read is "down", never «No».
-export const PERMISSION_APPS = ["plane", "anuncios", "crm", "tableros", "mcp"], PERMISSION_ACTIONS = ["leer", "editar", "borrar"];
+export const PERMISSION_APPS = Object.keys(T.permissions.apps), PERMISSION_ACTIONS = Object.keys(T.permissions.actions);
 const okRead = (read) => read?.status >= 200 && read.status < 300;
 
 /**
@@ -112,6 +113,19 @@ export function permissionRows(body, clients = null) {
     const cells = PERMISSION_ACTIONS.map((action) => permissionScope(app.per_client === true, app.actions?.[action], clients));
     if (typeof app.per_client !== "boolean" || cells.includes(null)) return null;
     rows.push({ id, perClient: app.per_client, cells: cells.map((cell, i) => ({ action: PERMISSION_ACTIONS[i], ...cell })) });
+  }
+  // A native application can define an entirely different set of actions.
+  for (const app of body.apps) {
+    if (!app?.label || PERMISSION_APPS.includes(app.id)) continue;
+    if (typeof app.label !== "string" || typeof app.per_client !== "boolean" || !app.actions || !app.action_labels) return null;
+    const cells = [];
+    for (const [action, grant] of Object.entries(app.actions)) {
+      const label = app.action_labels[action], scope = permissionScope(app.per_client, grant, clients);
+      if (typeof label !== "string" || !label || !scope) return null;
+      cells.push({ action, label, ...scope });
+    }
+    if (!cells.length || cells.length !== Object.keys(app.action_labels).length) return null;
+    rows.push({ id: app.id, label: app.label, perClient: app.per_client, cells });
   }
   return rows;
 }

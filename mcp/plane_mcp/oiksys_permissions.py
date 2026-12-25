@@ -135,7 +135,10 @@ class PermissionClient:
                 raise ValueError('foto inválida o vencida')
             scopes = {}
             for app, actions in body['permisos'].items():
-                if app not in APPS or not isinstance(actions, dict):
+                # A wildcard service sees modules that this connector cannot use.
+                if app not in APPS:
+                    continue
+                if not isinstance(actions, dict):
                     raise ValueError('aplicación inválida')
                 scopes[app] = {}
                 for action, value in actions.items():
@@ -158,8 +161,8 @@ class PermissionClient:
     async def agent_snapshot(self, agent_id):
         """Fresh grants of an OikSys agent (oiksys.agents.v2 §3.5); None denies.
 
-        Agents only hold ``leer`` on the four data apps; anything else in the
-        answer is treated as a malformed snapshot, never ignored.
+        Keep only applications supported by this connector. For those,
+        an agent can hold only ``leer`` and malformed grants deny the snapshot.
         """
         from plane_mcp.agent_assertion import valid_agent_id
         if not valid_agent_id(agent_id):
@@ -181,7 +184,9 @@ class PermissionClient:
                 raise ValueError('etag inválido')
             scopes = {}
             for app, actions in body['permisos'].items():
-                if app not in AGENT_APPS or not isinstance(actions, dict) or set(actions) - {'leer'}:
+                if app not in AGENT_APPS:
+                    continue
+                if not isinstance(actions, dict) or set(actions) - {'leer'}:
                     raise ValueError('aplicación o acción inválida')
                 value = actions.get('leer')
                 if value is None:

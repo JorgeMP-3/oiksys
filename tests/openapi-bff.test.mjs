@@ -49,6 +49,7 @@ const LINEAS_ROUTER = {
     "const PREFIX = \"/internal/jev/v1/\", AJUSTES = PREFIX + \"ajustes\", ESTADO = PREFIX + \"estado\";": "Prefijo de servicio: extraído por rutasBff."
   },
   "identityRoutes": {
+    "|| (!INSTALLED.get(module).page && !rawPath.startsWith('/api/')))) fail(403, 'module_forbidden');": "Identity guard for API-only applications, without a new BFF endpoint.",
     "? /^\\/api\\/m\\/([a-z][a-z0-9-]{1,30}[a-z0-9])\\//.exec(rawPath)?.[1] : null;": "B2 module identity is an internal guard, not a capability.",
     "const VERIFY = '/internal/auth/v1/verify', ME = '/internal/identity/v1/me', PROBE = '/internal/identity/v1/sonda';": "Identidad firmada y guarda de navegación: pendiente de representación.",
     "const PERSON = '/internal/identity/v1/people/';": "Lectura interna de identidad firmada: pendiente de representación.",
@@ -203,6 +204,15 @@ const readRouters = async () => Object.fromEntries(await Promise.all([
   ['identityRoutes', 'src/identity/routes.mjs'], ['eventos', 'src/eventos.mjs'], ['eventosSalida', 'src/eventos-salida.mjs'], ['webs', 'src/webs.mjs'],
 ].map(async ([name, file]) => [name, await read(file)])));
 
+test('an installed application cannot claim an API prefix from the BFF routers or their specification', async () => {
+  const { availableName } = await import('../devkit/modules/application.mjs');
+  const spec = JSON.parse(await read('openapi/bff.v1.json'));
+  // Include routes outside OpenAPI and regex-based guards in the same inventory as rutasBff.
+  const sources = [...Object.keys(spec.paths), ...Object.values(await readRouters())];
+  const prefixes = new Set(sources.flatMap(source => [...source.replaceAll('\\/', '/').matchAll(/\/api\/([a-z][a-z0-9-]*)/g)].map(m => m[1])));
+  for (const prefix of prefixes) assert.equal(availableName(prefix), false, '/api/' + prefix + ' must be reserved');
+});
+
 test('OpenAPI BFF corresponde a los routers representados', async () => {
   const [spec, routers] = await Promise.all([read('openapi/bff.v1.json').then(JSON.parse), readRouters()]);
   assert.deepEqual(rutasBff(routers), operations(spec));
@@ -316,13 +326,32 @@ test('las rutas de Views están en la tabla de autorización (oiksys-views-v1 §
   assert.notDeepEqual(viewsDispatched(server.replace('route === "/active" ? ["GET", "PUT"]', 'route === "/active" ? ["GET", "PUT", "DELETE"]')), dispatched);
 });
 
-test('los enums de apps del BFF son las apps de permisos.v1', async () => {
+// The operations with a row under «Operations of the catalogue» of docs/capability-authorization.md.
+function documentedOperations(doc) {
+  const start = doc.indexOf('\n## Operations of the catalogue\n');
+  assert.ok(start >= 0, 'the section «Operations of the catalogue» is missing');
+  const section = doc.slice(start, doc.indexOf('\n## ', start + 4));
+  return section.split('\n').filter(line => line.startsWith('| `'))
+    .flatMap(line => [...line.split(' | ')[0].matchAll(/`([A-Z]+ \/[^`]*)`/g)].map(([, operation]) => operation)).sort();
+}
+
+test('every operation of the catalogue has exactly one row that says which check protects it', async () => {
+  const doc = await read('docs/capability-authorization.md');
+  const expected = [...operations(JSON.parse(await read('openapi/bff.v1.json')))].sort();
+  assert.deepEqual(documentedOperations(doc), expected);
+  assert.notDeepEqual(documentedOperations(doc.replace('`PUT /api/admin/mfa`', '')), expected, 'removing one is noticed');
+});
+
+test('OpenAPI shows the example catalogue without restricting installations to it', async () => {
   const { APPS } = await import('../src/permisos.mjs');
   const spec = JSON.parse(await read('openapi/bff.v1.json'));
   const ids = APPS.filter(app => app.id !== 'agente').map(app => app.id), perClient = APPS.filter(app => app.por_cliente).map(app => app.id);
-  const param = (path, name) => spec.paths[path].get.parameters.find(p => p.name === name).schema.enum;
-  assert.deepEqual(spec.paths['/api/bff/v1/my-permissions'].get.responses['200'].content['application/json']
-    .schema.properties.apps.items.properties.id.enum, ids);
+  const param = (path, name) => spec.paths[path].get.parameters.find(p => p.name === name).schema.examples;
+  const appSchema = doc => doc.paths['/api/bff/v1/my-permissions'].get.responses['200'].content['application/json']
+    .schema.properties.apps.items;
+  assert.deepEqual(appSchema(spec).properties.id.examples, ids);
+  assert.deepEqual(appSchema(JSON.parse(await read('devkit/catalogue/capabilities.openapi.json'))), appSchema(spec));
+  assert.deepEqual(appSchema(JSON.parse(await read('deploy/example/capabilities.json')).catalogo), appSchema(spec));
   assert.deepEqual(param('/internal/permisos/v1/comprobar', 'app'), APPS.map(a => a.id));
   // «clientes» only answers for per-client apps (src/permisos.mjs).
   assert.deepEqual(param('/internal/permisos/v1/clientes', 'app'), perClient);

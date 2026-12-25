@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile, writeFile, chmod, symlink, link, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { loadConfig, loadPermisosConfig } from "../src/config.mjs";
+import { loadConfig, loadPermisosConfig, loadClientRegistryConfig } from "../src/config.mjs";
 import { sectionParams } from "../src/sections.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 const OWNER="00000000-0000-4000-8000-000000000001";
@@ -59,6 +59,22 @@ test("permissions (#255): with no file there is no service API; with it, private
   await chmod(file,0o644); await assert.rejects(()=>loadPermisosConfig(env,identity),/privado/); await chmod(file,0o600);
   await writeFile(file,JSON.stringify({mcp:{token_sha256:"corta",apps:["*"]}})); await assert.rejects(()=>loadPermisosConfig(env,identity));
 });
+test("removed applications leave no credentials in either internal API and never block active services", async t => {
+  const file = join(await tempDir(t, "inactive-application-"), "services");
+  const env = { OIKSYS_PERMISOS_SERVICES_FILE: file };
+  const inactive = { cita: { token_sha256: "a".repeat(64), apps: ["cita"], client_registry: "read", directorio: "read" } };
+  await writeFile(file, JSON.stringify(inactive), { mode: 0o600 });
+  assert.equal(await loadPermisosConfig(env, undefined), null);
+  assert.equal(await loadClientRegistryConfig(env, undefined), null);
+  await writeFile(file, JSON.stringify({ ...inactive, mcp: { token_sha256: "b".repeat(64), apps: ["crm", "cita"] } }));
+  const identity = { isInternalRequest: () => true };
+  const { services } = await loadPermisosConfig(env, identity);
+  assert.deepEqual([...services.keys()], ["mcp"]);
+  assert.deepEqual(services.get("mcp").apps, ["crm"]);
+  assert.deepEqual([...(await loadClientRegistryConfig(env, identity)).services.keys()], ["mcp"]);
+  assert.equal(await loadPermisosConfig({ ...env, OIKSYS_IDENTITY_KEY_FILE: "unused" }, undefined), null);
+});
+
 test("section filters preserve opaque cursor and restrict dates, identity and granularity",()=>{
   const read=(section,query)=>sectionParams(section,new URLSearchParams(query));
   assert.deepEqual(read("studio","mine=1&cursor_pending=.opaque%3Asigned"),{mine:"1",cursor_pending:".opaque:signed"});

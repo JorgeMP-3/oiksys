@@ -10,6 +10,12 @@ The GET subrequest to `/internal/auth/v1/verify` keeps the original cookie, Orig
 from the path, and `X-Forwarded-Method` and `X-Forwarded-Uri` to the real method and path.
 The BFF authenticates with its session and asks `/nexo/me`; it does not authenticate with the header it receives.
 
+[Installation applications](../one-file-per-module.md) add team-only audiences when signing is configured.
+Each uses its own ID and the path in its manifest, including for its API. An API-only application has no page route.
+Verify and `/me` check a current grant and an eligible role, including on assertion reuse. An installed application
+receives no legacy Plane projects. Its `clientes` lists active registry clients in its `leer` scope and is empty
+without a per-client read action. The service checks its specific action and client independently.
+
 The first allowed list is **`anuncios`, `tableros`, `equipo`, `crm`, `issues`** (#205, #263, #280). The proxy assigns
 `anuncios` to `/anuncios/*` and `/api/anuncios/*`, `tableros` to `/tableros/*` and `/api/tableros/*`, `equipo` to
 `/equipo/*` and `/api/equipo/*`, `crm` to `/crm/*` and `/api/crm/*`, and `issues` (Incidencias) to `/issues/*` and
@@ -164,13 +170,16 @@ The BFF makes that call before its public router, reusing `authenticated()`. **W
 and its table of snapshots are not created, no identity key is opened and those paths are not enabled.** The existing
 login, session, roles and paths keep their behaviour.
 
-To enable it, all these entries are required, with no default values for peers or key:
+The installation supplies the signing key and the proxy peer. Built-in audiences require an explicit policy
+and peer. Each [installed application](../one-file-per-module.md) gets a team-only policy and defaults to
+its ID as the DNS peer. Removing its key or folder disables it on restart. The portal reports and ignores
+stale policies and peer overrides for applications outside the active catalogue.
 
 | Setting | Content |
 | --- | --- |
-| `OIKSYS_IDENTITY_MODULES` | JSON of policies: `{"anuncios":["team"],"tableros":["team"],"equipo":["team"],"crm":["team"],"issues":["team"]}`. Absent, empty or `{}` turns the integration off. |
+| `OIKSYS_IDENTITY_MODULES` | JSON of policies: `{"anuncios":["team"],"tableros":["team"],"equipo":["team"],"crm":["team"],"issues":["team"]}`. Absent, empty or `{}` enables no built-in audience. |
 | `OIKSYS_IDENTITY_KEY_FILE`, `OIKSYS_IDENTITY_KID` | Path of an external private RSA key and its identifier; the modules receive only the matching public JWK. |
-| `OIKSYS_IDENTITY_PEERS` | JSON with exactly `proxy` and the enabled modules, each with a non-empty list of specific IPs or container names (`proxy`, `anuncios-a`, `anuncios-b`…). No CIDR, wildcards, URLs or listening IP. |
+| `OIKSYS_IDENTITY_PEERS` | JSON with `proxy`, the enabled built-ins and any application peer overrides, each with a non-empty list of specific IPs or container names (`proxy`, `anuncios-a`, `anuncios-b`…). No CIDR, wildcards, URLs or listening IP. |
 
 The peers are checked against `socket.remoteAddress`, normalizing mapped IPv4 and IPv6; a normalized IP or a name cannot
 belong to more than one purpose (proxy or module). `X-Forwarded-For`, Host and other headers grant no trust. **The only

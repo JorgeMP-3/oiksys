@@ -1,0 +1,189 @@
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { generateKeyPairSync } from "node:crypto";
+import { cp, mkdir, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import test from "node:test";
+import { chromium } from "playwright-core";
+import { application, availableName, discover } from "../devkit/modules/application.mjs";
+import { tempDir } from "../test-support/tmp.mjs";
+
+const example = JSON.parse(await readFile("deploy/example/roles.json"));
+const policy = { roles: ["admin", "paid"], agents: true };
+const matrix = { ...example, applications: { cita: policy } };
+const manifest = {
+  schema: "oiksys-modulo.v1", nombre: "cita", titulo: "Citas", descripcion: "Las citas del día.",
+  tipo: "aplicacion", ruta: "/citas/", version: "1.0.0", dueno: { nombre: "Persona", correo: "persona@example.invalid" },
+  capacidades: [], permisos: [], datos_propios: null, publicacion: { nivel: "general" },
+  servidor: { salud: "/api/citas/salud", protegida: "/api/citas/v1/lista", timeout_s: 5 },
+  acceso: { por_cliente: true, acciones: { leer: "Leer", confirmar: "Confirmar" } },
+  interfaz: { menu: true, inicio: "/api/citas/v1/inicio", cliente: "/api/citas/v1/cliente", busqueda: ["confirmar"] },
+};
+
+async function put(dir, name, value) {
+  const folder = join(dir, "modules", name);
+  await mkdir(folder, { recursive: true });
+  const file = join(folder, "oiksys-modulo.json");
+  await writeFile(file, JSON.stringify(value));
+  return file;
+}
+
+test("only the installation admits applications, with isolated diagnostics for bad or conflicting files", async t => {
+  const dir = await tempDir(t, "applications-"), messages = [];
+  const file = await put(dir, "cita", manifest);
+  assert.deepEqual(discover(dir, example), []);
+  assert.deepEqual(discover(dir, { ...example, applications: [] }, m => messages.push(m)), []);
+  assert.ok(messages.at(-1).includes(join(dir, "roles.json") + " field applications"));
+  const api = { ...manifest, nombre: "avisador", ruta: "/avisador/", interfaz: { menu: false },
+    servidor: { salud: "/api/avisador/salud", protegida: "/api/avisador/v1/estado", timeout_s: 2 } };
+  const failed = await put(dir, "avisador", api);
+  const read = () => discover(dir, { ...matrix, applications: { cita: policy, avisador: policy } }, m => messages.push(m));
+  assert.deepEqual(read().map(m => m.page), [true, false]);
+  await writeFile(failed, "{");
+  assert.deepEqual(read().map(m => m.id), ["cita"]);
+  assert.ok(messages.at(-1).includes(failed + " field JSON"));
+  await put(dir, "avisador", { ...api, servidor: { ...api.servidor, salud: "https://example.invalid/" } });
+  assert.deepEqual(read().map(m => m.id), ["cita"]);
+  assert.ok(messages.at(-1).includes(failed + " field servidor.salud"));
+  await put(dir, "avisador", { ...manifest, nombre: "avisador" });
+  assert.deepEqual(read().map(m => m.id), ["cita"]);
+  assert.ok(messages.at(-1).includes(failed + " field ruta (already claimed by cita)"));
+  const reversed = discover(dir, { ...matrix, applications: { avisador: policy, cita: policy } }, m => messages.push(m));
+  assert.deepEqual(reversed.map(m => m.id), ["avisador"]);
+  assert.ok(messages.at(-1).includes(file + " field ruta (already claimed by avisador)"));
+  await put(dir, "avisador", { ...api, ruta: "/cita/", servidor: { ...api.servidor, salud: "/api/cita/salud", protegida: "/api/cita/estado" } });
+  assert.deepEqual(read().map(m => m.id), ["cita"]);
+  assert.ok(messages.at(-1).includes(failed + " field ruta (already claimed by cita)"));
+  await put(dir, "citas", { ...api, nombre: "citas" });
+  assert.deepEqual(discover(dir, { ...matrix, applications: { cita: policy, citas: policy } }, m => messages.push(m)).map(m => m.id), ["cita"]);
+  assert.ok(messages.at(-1).includes("field nombre (already claimed by cita)"));
+  await rm(failed);
+  await symlink(file, failed);
+  assert.deepEqual(read().map(m => m.id), ["cita"]);
+  for (const titulo of ["CRM", " Plane ", "Administración", "aNuNcIos"]) assert.throws(() => application({ ...manifest, titulo }), /titulo/);
+  for (const bad of [{ nombre: "crm" }, { nombre: "constructor" }, { ruta: "/api/" }, { ruta: "/next/" },
+    { ruta: "/citas/../" }, { roles: ["admin"] }, { interfaz: { menu: true, busqueda: ["editar"] } },
+    { acceso: { por_cliente: false, acciones: { constructor: "Texto" } } }, { servidor: { ...manifest.servidor, timeout_s: 0 } }])
+    assert.throws(() => application({ ...manifest, ...bad }));
+  for (const roles of [["client"], ["unknown"], ["admin", "admin"], true])
+    assert.deepEqual(discover(dir, { ...matrix, applications: { cita: { roles } } }, m => messages.push(m)), []);
+});
+
+test("one folder adds and removes a real menu entry, scoped grants, health and a signed audience", { timeout: 120000 }, async t => {
+  const dir = await tempDir(t, "one-application-");
+  await cp("deploy/example", dir, { recursive: true });
+  const rolesFile = join(dir, "roles.json");
+  await writeFile(rolesFile, JSON.stringify(matrix));
+  await put(dir, "cita", manifest);
+  process.env.OIKSYS_INSTALLATION_DIR = dir;
+  t.after(() => { delete process.env.OIKSYS_INSTALLATION_DIR; });
+  const { bff, OWNER, ANA, BEA } = await import("../test-support/herramientas.mjs");
+  const { createIdentitySigner } = await import("../src/identity/jwt.mjs");
+  const { ROUTES, RESERVED_NAMES } = await import("../src/modules.mjs");
+  const { installedModules } = await import("../devkit/installation.mjs");
+  const { PUBLIC_ORIGIN } = await import("../src/oauth-client.mjs");
+  const { loadInstallation } = await import("../src/installation-roles.mjs");
+  const { paginaDeInforme } = await import("../src/csp-informes.mjs");
+  const { parsePermisos } = await import("../modulos/equipo/web/admin-model.js");
+  const { permissionRows } = await import("../public/_frame/v1/profile-model.js");
+  assert.equal(paginaDeInforme("/citas/una-persona"), "/citas/");
+  assert.deepEqual(ROUTES, [{ id: "cita", page: true, path: "citas", health: "/api/citas/salud", protected: "/api/citas/v1/lista", timeout: 5 }]);
+  for (const name of ["cita", "citas"]) {
+    assert.ok(RESERVED_NAMES.has(name));
+    assert.ok(installedModules().reserved.has(name));
+  }
+  const signer = createIdentitySigner({ privateKey: generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey, kid: "example" });
+  const f = await bff(t, { construir: true, newFrame: true, frameDefault: true, views: true, signer });
+  const { db, permisosStore: store } = f.server;
+  const { APP_OF } = await import("../public/_frame/v1/menu-model.js");
+  for (const name of Object.keys(APP_OF)) assert.equal(availableName(name), false, "Menu alias " + name);
+  for (const entry of await readdir(f.dist, { withFileTypes: true })) {
+    if (entry.isDirectory()) assert.equal(availableName(entry.name), false, "Portal directory /" + entry.name + "/ must be reserved");
+  }
+  // Removing the policy too must not bring a stale menu entry back from an earlier build.
+  assert.equal(JSON.parse(await readFile(join(f.dist, "roles.json"))).sections.some(s => s.id === "cita"), false);
+  const clients = ["cl_00000000000000000000000000", "cl_00000000000000000000000001"];
+  for (const id of clients) await db.run("INSERT INTO oiksys_clients VALUES ($1,'Cliente','active',1,1,1)", [id]);
+  await db.run("UPDATE role_assignments SET role='studio' WHERE user_id=$1", [BEA]);
+  const owner = await f.sesion(OWNER), ana = await f.sesion(ANA), bea = await f.sesion(BEA);
+  const verify = (cookie, path = manifest.servidor.protegida) => f.pedir("/internal/auth/v1/verify", cookie, {
+    headers: { "x-oiksys-module": "cita", "x-forwarded-uri": path, "x-forwarded-method": "GET" },
+  });
+  assert.equal((await verify()).status, 401);
+  assert.equal((await verify(ana)).status, 403);
+  const csrf = (await (await f.pedir("/auth/session", owner)).json()).csrf_token;
+  const panel = async () => (await f.pedir("/api/admin/permisos", owner)).json();
+  const write = async changes => f.pedir("/api/admin/permisos", owner, { method: "PUT", headers: {
+    origin: PUBLIC_ORIGIN, "x-csrf-token": csrf, "content-type": "application/json",
+  }, body: JSON.stringify({ version: (await panel()).version, changes }) });
+  assert.deepEqual(parsePermisos(await panel()).apps.find(a => a.id === "cita").actions, ["leer", "confirmar"]);
+  const agent = "ag_aaaaaaaaaaaaaaaaaaaa";
+  await store.setAgent(agent, "Prueba", "active");
+  const grant = { kind: "persona", user_id: ANA, app: "cita", action: "leer", clients: [clients[0]] };
+  assert.equal((await write([{ ...grant, action: "borrar" }])).status, 400);
+  assert.equal((await write([grant, { ...grant, user_id: BEA }, { ...grant, user_id: OWNER, action: "confirmar", clients: "*" },
+    { kind: "agente", agent_id: agent, app: "cita", action: "leer", clients: [clients[0]] }])).status, 200);
+  assert.equal((await store.checkAgent(agent, "cita", "leer", clients[0])).permitido, true);
+  assert.equal((await store.check(ANA, "cita", "leer", clients[1])).permitido, false);
+  assert.equal((await store.check(BEA, "cita", "leer", clients[0])).permitido, false);
+  const own = await (await f.pedir("/api/bff/v1/my-permissions", ana)).json();
+  const excluded = await (await f.pedir("/api/bff/v1/my-permissions", bea)).json();
+  assert.equal(excluded.apps.some(app => app.id === "cita"), false);
+  assert.deepEqual(own.apps.find(app => app.id === "cita"), { id: "cita", per_client: true,
+    label: manifest.titulo, action_labels: manifest.acceso.acciones,
+    actions: { leer: { all: false, clients: [clients[0]] }, confirmar: { all: false, clients: [] } } });
+  const row = permissionRows(own).find(r => r.id === "cita");
+  assert.deepEqual(row.cells.map(cell => [cell.label, cell.scope]), [["Leer", "some"], ["Confirmar", "none"]]);
+  assert.equal((await verify(owner)).status, 204);
+  assert.equal((await verify(bea)).status, 403);
+  assert.equal((await verify(ana, "/api/cita/otro")).status, 403);
+  const allowed = await verify(ana);
+  assert.equal(allowed.status, 204);
+  const token = allowed.headers.get("x-oiksys-identity");
+  assert.equal(signer.verify(token).aud, "cita");
+  const me = () => f.pedir("/internal/identity/v1/me", null, { headers: { "x-oiksys-identity": token } });
+  assert.deepEqual((await (await me()).json()).clientes, [{ id: clients[0], nivel: "read" }]);
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  for (const [cookie, visible] of [[owner, true], [ana, true], [bea, false]]) {
+    const page = await browser.newPage();
+    await page.context().addCookies([{ name: "__Host-nexo", value: cookie, domain: "127.0.0.1", path: "/", secure: true, httpOnly: true }]);
+    await page.goto(f.base + "/next/");
+    await page.locator('a[href="/anuncios/"]').first().waitFor({ state: "attached", timeout: 10000 });
+    const menu = page.locator('a[href="/citas/"]');
+    if (visible) await menu.first().waitFor({ state: "visible", timeout: 10000 });
+    assert.equal(await menu.count() > 0, visible);
+    await page.close();
+  }
+  assert.equal((await write([{ ...grant, clients: [] }])).status, 200);
+  assert.equal((await verify(ana)).status, 403);
+  assert.equal((await me()).status, 403);
+  const restart = () => promisify(execFile)(process.execPath, ["--input-type=module", "-e", `
+    import assert from "node:assert/strict";
+    import { APPS, RESERVED_NAMES, ROUTES, IDENTITY_MODULES } from "./src/modules.mjs";
+    import { loadIdentityConfig } from "./src/identity/config.mjs";
+    import { parseServices } from "./src/permisos.mjs";
+    assert.equal(APPS.some(m => m.id === "cita"), false);
+    assert.equal(RESERVED_NAMES.has("citas"), false);
+    assert.equal(Object.hasOwn(IDENTITY_MODULES, "cita"), false);
+    assert.deepEqual(ROUTES, []);
+    assert.equal(await loadIdentityConfig({ OIKSYS_IDENTITY_MODULES: '{"cita":["team"]}',
+      OIKSYS_IDENTITY_PEERS: '{"proxy":["proxy"],"cita":["cita"]}', OIKSYS_IDENTITY_KEY_FILE: "unused" }), undefined);
+    const services = parseServices(JSON.stringify({ reader: { token_sha256: "a".repeat(64), apps: ["crm", "cita"] } }));
+    assert.deepEqual(services.get("reader").apps, ["crm"]);
+  `]);
+  for (const disabled of [example, { ...example, applications: [] }]) {
+    await writeFile(rolesFile, JSON.stringify(disabled));
+    const { stderr } = await restart();
+    assert.match(stderr, /OIKSYS_IDENTITY_MODULES.*cita/);
+    assert.match(stderr, /OIKSYS_PERMISOS_SERVICES_FILE.*cita/);
+  }
+  await writeFile(rolesFile, JSON.stringify(matrix));
+  await rm(join(dir, "modules", "cita"), { recursive: true });
+  const removed = loadInstallation(rolesFile, () => {});
+  assert.deepEqual(removed.applications, []);
+  assert.deepEqual(removed.matrix, example);
+  const { stderr } = await restart();
+  assert.ok(stderr.includes(join(dir, "modules/cita/oiksys-modulo.json") + " field ENOENT"));
+});

@@ -144,6 +144,10 @@ test("own login checks the directory, owner MFA, current classification and per-
   await db.run("DELETE FROM role_assignments WHERE user_id=$1", [worker]);
   assert.deepEqual(await clients(admin), [one.id]);
   assert.deepEqual(await clients(employee), [two.id]);
+  const permissions = await (await get("/api/bff/v1/my-permissions", employee)).json();
+  const directory = permissions.apps.find(app => app.id === "clientes");
+  assert.deepEqual(directory.actions.editar, { all: false, clients: [] });
+  assert.deepEqual(directory.actions.borrar, { all: false, clients: [] });
   const search = async text => (await (await get("/api/bff/v1/buscar?fuentes=clientes&q=" + text, employee)).json()).fuentes[0];
   assert.deepEqual((await search("First")).resultados, []);
   assert.equal((await search("Second")).resultados[0].url, "/next/clientes/?cliente=" + two.id);

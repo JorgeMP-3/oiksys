@@ -25,12 +25,26 @@ export async function privateFile(path) {
 // Service credentials to read the registry of clients (oiksys.client-registry.v1, #261): the same file as
 // oiksys.permisos.v1 (#255). With no file, the reading for services does not exist; it needs the peer «proxy» of the
 // identity.
-export async function loadClientRegistryConfig(env = process.env, identity, others = []) {
-  if (env.OIKSYS_PERMISOS_SERVICES_FILE === undefined) return null;
-  if (!identity) throw new Error("OIKSYS_PERMISOS_SERVICES_FILE sin la identidad de módulos");
+async function serviceConfig(env, identity, others) {
+  const off = { permisos: null, clientRegistry: null };
+  if (env.OIKSYS_PERMISOS_SERVICES_FILE === undefined) return off;
   const file = await privateFile(env.OIKSYS_PERMISOS_SERVICES_FILE);
   if (others.includes(file.identity)) throw new Error("Los externos no pueden compartir inode");
-  return { services: parseRegistryServices(file.data.toString("utf8")) };
+  const source = file.data.toString("utf8");
+  const services = parseServices(source);
+  if (!services.size) return off;
+  if (!identity) {
+    // Removing the last native audience also removes the authenticated proxy peer.
+    if (!env.OIKSYS_IDENTITY_KEY_FILE) throw new Error("OIKSYS_PERMISOS_SERVICES_FILE sin la identidad de módulos");
+    console.error("Ignoring OIKSYS_PERMISOS_SERVICES_FILE because no identity audience is active");
+    return off;
+  }
+  const registry = parseRegistryServices(source);
+  for (const name of registry.keys()) if (!services.has(name)) registry.delete(name);
+  return { permisos: { services }, clientRegistry: { services: registry } };
+}
+export async function loadClientRegistryConfig(env = process.env, identity, others = []) {
+  return (await serviceConfig(env, identity, others)).clientRegistry;
 }
 // Notices of Eventos in Inicio (oiksys.eventos.v1, #672): only with OIKSYS_BFF_EVENTOS=1, which requires the identity
 // of the modules (the peer «proxy») and the private file with the secrets of the BFF's subscriptions, apart from the
@@ -84,11 +98,7 @@ export async function loadOidcConfig(env = process.env, others = []) {
 // Credentials of the services that ask oiksys.permisos.v1 (#255): with no file, the API for services does not exist. It
 // needs the identity of the modules, which gives the peer «proxy».
 export async function loadPermisosConfig(env = process.env, identity, others = []) {
-  if (env.OIKSYS_PERMISOS_SERVICES_FILE === undefined) return null;
-  if (!identity) throw new Error("OIKSYS_PERMISOS_SERVICES_FILE sin la identidad de módulos");
-  const file = await privateFile(env.OIKSYS_PERMISOS_SERVICES_FILE);
-  if (others.includes(file.identity)) throw new Error("Los externos no pueden compartir inode");
-  return { services: parseServices(file.data.toString("utf8")) };
+  return (await serviceConfig(env, identity, others)).permisos;
 }
 // Link of the login with Plane (oidc-link.v1, #506): off without the token. It needs the own login (the subject comes
 // from it) and the CA of Equipo's TLS channel. The token is checked at the start and read again on each request.
@@ -210,8 +220,7 @@ export async function loadConfig(env = process.env) {
       throw new Error("Los externos no pueden compartir inode");
     puertaAltas = new PuertaAltas({ token: file.data.toString("utf8").trim(), origin: env.OIKSYS_BFF_IAM_ORIGIN });
   }
-  const clientRegistry = await loadClientRegistryConfig(env, identity, loaded.map(file => file.identity));
-  const permisos = await loadPermisosConfig(env, identity, loaded.map(file => file.identity));
+  const { clientRegistry, permisos } = await serviceConfig(env, identity, loaded.map(file => file.identity));
   const planeLink = await loadPlaneLinkConfig(env, { oidc, workspace }, loaded.map(file => file.identity));
   const mcpConsentBinding = await loadMcpConsentBindingConfig(env, { identity, permisos, planeLink, oidc });
   const whatsappBinding = await loadWhatsAppBindingConfig(env, { identity, others: loaded.map(file => file.identity) });
