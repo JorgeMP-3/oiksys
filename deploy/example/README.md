@@ -48,6 +48,8 @@ Add these to any address while it runs; they stay until you change them:
 | `/next/noticias/?noticias=ok` | Invented news of several kinds instead of those of `news.json` (`muchas`: forty) |
 | `/next/?plan=503` | One source that does not answer |
 
+**The strip at the top** of the pages of the application is only of the two example companies, while the owner chooses. «Probar» changes the type, where the main button is on a phone, whether what does not exist yet is marked, the role and what happens when saving. Each choice also goes in the address (`?letra=web`, `?boton=abajo`, `?falta=no`), so two can be compared side by side. It lives in [`deploy/choices`](../choices/choices.mjs), which the product does not know, and is deleted with the options that are not chosen.
+
 The role and write switches apply to this browser. The work and registry are shared across browsers.
 The [example accounts](directory.mjs) use the portal's actual directory and permissions.
 See the [work contract](../../docs/contracts/oiksys-work-v1.md#5-what-the-two-example-companies-answer) for the reset and [`server.mjs`](server.mjs) for other switches.

@@ -28,7 +28,14 @@ export function startSearch(box, { ended, from = null, menu = null, groups = {} 
   const waiting = () => Boolean(timer || flight);
   // Until the menu is known the box finds the sheets and the guides; with it, also what this person's menu has.
   let known = null, videos = null, pages = pagesOf(null, PAGES, t, groups);
-  const refresh = () => { pages = pagesOf(known, PAGES, t, groups, videos); };
+  // Whoever types fast has written before the pages are known: what they bring is looked up again for that text.
+  const refresh = () => {
+    pages = pagesOf(known, PAGES, t, groups, videos);
+    const query = queryOf(input.value), found = pagesFor(pages, query);
+    if (panel.hidden || !query || found.map((page) => page.url).join() === here.map((page) => page.url).join()) return;
+    here = found;
+    paint(there);
+  };
   menu?.then((mine) => { known = mine; refresh(); }, () => {});
   // The titles of the videos of Guías, once per page and only when the person comes to the box; without them, the rest.
   read("/guias/videos.json").then((list) => { videos = list; refresh(); }, () => {});

@@ -19,7 +19,8 @@ export async function openOn(t, { browser, context, origin, path, ready }, use) 
   const own = await browser.newContext(context), page = await own.newPage(), said = [], writes = [];
   t.after(() => own.close());
   page.setDefaultTimeout(8000);
-  page.on("pageerror", (error) => said.push(error.message));
+  // WebKit calls an error to a read that was cut because the page was left.
+  page.on("pageerror", (error) => / due to access control checks\.$/.test(error.message) || said.push(error.message));
   page.on("request", (request) => request.method() !== "GET" && writes.push(new URL(request.url()).pathname));
   await page.goto(origin + path);
   await page.waitForSelector(ready, { state: "attached" });
