@@ -107,7 +107,7 @@ Common optional fields: `client` (`{ id, name }`, the one of the registry, or `n
 | `pieces` | `GET /api/sections/studio` (`nexo-estudio.v1`), `to_review` | Yes | `can` (`approve`, `changes`), `blocked` (`author` or `annotations`, why it cannot be approved), `client`, `format`, `note`, `author`, `since`, `preview: { src, width, height }` |
 | `signals` | `GET /api/sections/paid` (`nexo-paid.v1`) | Yes | Optional `since` in an offer or an advert and `assignees` in an offer: since when, and who takes care of it. A row of offers is `offers:<id>`; the adverts that go badly are one row, `ads:<sign>`, made by the page from their names: with one more it is another row |
 | `notifications` | `GET /api/sections/notifications` (`nexo-notificaciones.v1`) | Yes | `id`, `can` (`seen`), `client`, `text` |
-| `reception` | `GET /api/reception/v1/summary` | With its application | `text`. The older ones are asked for with `?cursor=` and its `next_cursor`. With `?client=<id>`, every conversation of that client, also the ones already seen |
+| `reception` | `GET /api/reception/v1/summary`; when its first page answers 403 or 404, `GET /api/sections/inbox` (`nexo-recepcion.v1`), which Plane authorizes. Its rows only open in Plane | With its application; the intake, yes | `text`. The older ones are asked for with `?cursor=` and its `next_cursor`. With `?client=<id>`, every conversation of that client, also the ones already seen |
 | `agents` | `GET /api/agentes/v2/notices` | With its application | Nothing |
 | `clients` | `GET /api/inicio/avisos` | With its application | Nothing |
 | `todos` | `GET /api/work/v1/todos` | **New** | Below |

@@ -87,6 +87,30 @@ export function receptionRows(value) {
   }), { next: text(value.next_cursor) || null });
 }
 
+/**
+ * The same conversations where Recepción is not installed, from the intake of Plane: GET /api/sections/inbox
+ * (nexo-recepcion.v1). OikSys cannot classify them there, so each one opens where it can be done.
+ */
+export function inboxRows(value, { link }) {
+  if (value?.schema_version !== "nexo-recepcion.v1" || !Array.isArray(value.items)) invalid("inbox");
+  return Object.assign(value.items.map((item) => {
+    const channel = t.channels[item?.channel] ?? t.sources.reception, place = item?.unassigned === false ? clientOf(item.project) : null, sender = text(item?.sender), href = link(item?.href);
+    return row("reception", nameless(text(item?.id) || href, text(item?.received_at)), "decision", { title: text(item?.title) || channel, client: place && { id: null, name: place.name }, context: [place?.name ?? t.noClient, sender].filter(Boolean).join(" · "), body: text(item?.summary),
+      at: instant(item?.last_message_at) ?? instant(item?.received_at), channel, sender, waits: true, href, out: true, actions: ["openPlane"] });
+  }), { next: text(value.next_cursor?.items) || null });
+}
+/**
+ * Recepción first. When its first page says that it is not there (403 or 404), Plane, that checks its own permission; the
+ * next pages are of whoever gave the first one, and a failure is said, and not covered with the other.
+ */
+export function incomingReader({ read, link }) {
+  let plane = false;
+  return async (from) => {
+    if (!from) try { const rows = receptionRows(await read("/api/reception/v1/summary")); plane = false; return rows; } catch (error) { if (![403, 404].includes(error?.status)) throw error; plane = true; }
+    return plane ? inboxRows(await read("/api/sections/inbox" + (from ? "?cursor_items=" + encodeURIComponent(from) : "")), { link }) : receptionRows(await read("/api/reception/v1/summary?cursor=" + encodeURIComponent(from)));
+  };
+}
+
 // The adverts that go badly are one row without an identifier. This one changes when one more does, so what was put off is
 // never the news of today.
 const signOf = (names) => "alerts-" + [...names.sort().join("|")].reduce((sum, letter) => (sum * 31 + letter.codePointAt(0)) >>> 0, 7).toString(36);
