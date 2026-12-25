@@ -1,4 +1,5 @@
-// The preview harness (test-support/frame-dev.mjs) answers the module reads of Administración with
+// The example company as the tests start it (test-support/frame-dev.mjs) answers the module reads of Administración
+// with
 // synthetic data in the shapes of its API, with an empty and a failing mode each, and serves the team's
 // tools through its real BFF.
 import assert from "node:assert/strict";
@@ -24,20 +25,20 @@ test("the preview answers the reads of /equipo/ with the shape of its API, and s
   const cookie = entered.headers.getSetCookie().map((line) => line.split(";")[0]).join("; ");
   const get = async (path) => { const answer = await fetch(base + path, { headers: { cookie } }); return [answer.status, await answer.json()]; };
 
-  // Administración: Plane's side of Personas, crossed with the people of the harness's own BFF.
+  // Administración: Plane's side of Personas, crossed with the people of the example's own BFF.
   const ours = (await get("/api/admin/people"))[1].users;
   assert.ok(ours.length >= 2);
-  const [, personas] = await get("/api/equipo/v1/personas?equipo=ok");
-  assert.equal(personas.schema_version, "oiksys-team.personas.v1");
-  const people = personas.plane.people;
-  for (const user of ours) assert.ok(people.some((person) => person.id === user.id), "cada persona de OikSys está en Plane");
-  assert.equal(people.filter((person) => !person.active).length, 1, "una, desactivada en Plane");
-  assert.equal(people.filter((person) => !ours.some((user) => user.id === person.id)).length, 2, "dos, solo en Plane");
+  const [, planePeople] = await get("/api/equipo/v1/personas?equipo=ok");
+  assert.equal(planePeople.schema_version, "oiksys-team.personas.v1");
+  const people = planePeople.plane.people;
+  for (const user of ours) assert.ok(people.some((person) => person.id === user.id), "every person of OikSys is in Plane");
+  assert.equal(people.filter((person) => !person.active).length, 1, "one, deactivated in Plane");
+  assert.equal(people.filter((person) => !ours.some((user) => user.id === person.id)).length, 2, "two, only in Plane");
   for (const person of people) assert.deepEqual(Object.keys(person).sort(), ["active", "display_name", "first_name", "id", "last_name", "role"]);
   assert.deepEqual(await get("/api/equipo/v1/bajas"), [200, { schema_version: "oiksys-team.bajas.v1", bajas: [] }]);
   assert.deepEqual((await get("/api/equipo/v1/personas?equipo=vacio"))[1].plane.people, []);
   assert.deepEqual(await get("/api/equipo/v1/personas?equipo=plane"), [424, { error: { code: "plane_unavailable" } }]);
-  assert.equal((await get("/api/equipo/v1/bajas"))[0], 200, "con Plane caído, las bajas se leen");
+  assert.equal((await get("/api/equipo/v1/bajas"))[0], 200, "with Plane down, the deactivations are read");
   assert.deepEqual(await get("/api/equipo/v1/personas?equipo=503"), [503, { error: { code: "module_unavailable" } }]);
   assert.equal((await get("/api/equipo/v1/bajas"))[0], 503);
 
@@ -55,13 +56,13 @@ test("the preview answers the reads of /equipo/ with the shape of its API, and s
     assert.equal(inside, 200);
     assert.ok(document.includes('<script src="/herramientas/guarda.js"></script>') && document.includes("/_shell/v1/shell.css"));
     assert.ok(own.includes("sandbox allow-scripts") && own.includes(`${base}/_shell/v1/`) && !own.includes("oiksys.example"), own);
-    assert.equal((await page(`/m/${name}/index.html`))[0], 404, "el documento de la herramienta no se abre suelto");
+    assert.equal((await page(`/m/${name}/index.html`))[0], 404, "the document of the tool does not open on its own");
   }
   // The stand-in has the pieces a tool is made of, with classes the v1 shell really has.
   const [, standIn] = await page("/m/muestra/index.html", asFrame), { readFile } = await import("node:fs/promises"), shell = await readFile(join(root, "public/_shell/v1/shell.css"), "utf8");
   for (const piece of ["ox-btn is-primary", "ox-btn is-secondary", "ox-btn is-ghost", "ox-chip", "ox-seg", "ox-sel", "ox-table", "ox-card", "ox-empty", "ox-error"]) {
     assert.ok(standIn.includes(`class="${piece}`), piece);
-    for (const name of piece.split(" ")) assert.ok(shell.includes(`.${name}`), `${name} no está en shell.css`);
+    for (const name of piece.split(" ")) assert.ok(shell.includes(`.${name}`), `${name} is not in shell.css`);
   }
   assert.doesNotMatch(standIn, /<style|style=|<script(?! src=)/);
   const menu = async () => (await get("/api/herramientas/v1"))[1].herramientas.map((tool) => tool.nombre).sort();
@@ -78,5 +79,5 @@ test("the preview answers the reads of /equipo/ with the shape of its API, and s
   // The shapes are the modules': the names the harness answers with are the ones their code writes.
   const grep = async (dir, word) => { const { execFile } = await import("node:child_process"); return new Promise((resolve) => execFile("grep", ["-rlF", word, join(root, dir), "--include=*.mjs", "--include=*.js", "--include=*.jsx", "--include=*.ts", "--include=*.tsx", "--exclude-dir=node_modules", "--exclude-dir=app"], (error, out) => resolve(out.trim()))); };
   for (const [dir, word] of [["modulos/equipo", "oiksys-team.personas.v1"], ["modulos/equipo", "oiksys-team.bajas.v1"], ["modulos/equipo", "plane_unavailable"]])
-    assert.notEqual(await grep(dir, word), "", `${word} no está en ${dir}`);
+    assert.notEqual(await grep(dir, word), "", `${word} is not in ${dir}`);
 });

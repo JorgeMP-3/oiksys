@@ -255,14 +255,14 @@ async def _connection_credential(call):
     return credential
 
 
-async def call_api(call, method, path, *, params=None, json=None, image=False):
+async def call_api(call, method, path, *, params=None, json=None):
     if not path.startswith('/api/v1/') or '..' in path or urlsplit(path).netloc:
         raise ValueError('Plane API paths must be absolute /api/v1/ paths')
     from plane_mcp import agent_principal
     if call is not None and agent_principal.current_bot_call.get() is call:
         # An OikSys agent's read: the dedicated read-only bot (oiksys.agents.v2 §5.3 point 5).
         credential = agent_principal.bot_credential()
-        if method.upper() != 'GET' or image or not credential:
+        if method.upper() != 'GET' or not credential:
             raise PlaneError(403, 'Agent call unavailable')
         with Session(_engine) as session:
             permitted = take_limit(session, 'plane-agent-bot-minute', call.user_id, get_settings().limite_plane_min, 60)
@@ -273,22 +273,8 @@ async def call_api(call, method, path, *, params=None, json=None, image=False):
         credential = await _connection_credential(call)
     async with httpx.AsyncClient(base_url=get_settings().plane_base_url, transport=transport,
                                 timeout=30, trust_env=False, follow_redirects=False) as client:
-        if image:
-            # One bounded native read, with the same consent identity/rate bucket.
-            async with client.stream(method, path, params=params, json=json,
-                    headers={'X-Api-Key': credential}) as stream:
-                chunks, size = [], 0
-                async for chunk in stream.aiter_bytes(65536):
-                    size += len(chunk)
-                    if size > 1_000_000:
-                        raise PlaneError(502, 'Plane image exceeds the 1,000,000-byte limit')
-                    chunks.append(chunk)
-                # aiter_bytes has already decoded any HTTP content encoding.
-                headers = {k:v for k,v in stream.headers.items() if k.lower() not in {'content-encoding','content-length'}}
-                response = httpx.Response(stream.status_code, headers=headers, content=b''.join(chunks))
-        else:
-            response = await client.request(method, path, params=params, json=json,
-                                           headers={'X-Api-Key': credential})
+        response = await client.request(method, path, params=params, json=json,
+                                        headers={'X-Api-Key': credential})
     if response.status_code >= 400:
         error = _error_json(response)
         native_auth_failed = response.status_code == 403 and isinstance(error, dict) and error.get('detail') == 'Given API token is not valid'
@@ -303,13 +289,4 @@ async def call_api(call, method, path, *, params=None, json=None, image=False):
         raise _response_error(response, f'Plane API returned {response.status_code}',
                 private=[credential, get_settings().service_secret], inputs=(params, json),
                 fields={key for value in (params, json) if isinstance(value, dict) for key in value})
-    if image:
-        mime = response.headers.get('content-type', '').split(';', 1)[0].strip().lower()
-        raw = response.content
-        valid = ((mime == 'image/png' and raw.startswith(b'\x89PNG\r\n\x1a\n')) or
-                 (mime == 'image/jpeg' and raw.startswith(b'\xff\xd8\xff')) or
-                 (mime == 'image/webp' and raw.startswith(b'RIFF') and raw[8:12] == b'WEBP'))
-        if response.status_code != 200 or not valid:
-            raise PlaneError(502, 'Plane did not return a supported PNG, JPEG or WebP image')
-        return mime, raw
     return response.json() if response.content else {}

@@ -7,3 +7,10 @@ export const WRITTEN_GUIDES = [["webs", "Administrar Webs", "Permisos, decisione
 export function videosManifest(guides) {
   return Object.fromEntries(guides.guides.filter((g) => g.video).map((g) => [g.id, { title: g.title, src: `guias/video/${g.video}.mp4`, poster: `guias/video/${g.video}.webp`, track: `guias/video/${g.video}.vtt`, chapters: g.chapters, ...(g.captions_burned === true ? { captions_burned: true } : {}) }]));
 }
+
+/**
+ * The titles the search box of the frame finds (public/_frame/v1/search.js): every guide of the page, with a recording
+ * or only with its steps in writing. The ID is the anchor of its card in Guías (`#v-<id>`).
+ * @returns {Record<string, { title: string, video: boolean }>}
+ */
+export const guideTitles = (guides) => Object.fromEntries(guides.guides.map((guide) => [guide.id, { title: guide.title, video: Boolean(guide.video) }]));

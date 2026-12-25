@@ -22,10 +22,10 @@ def test_reader_flag_is_closed_and_modern_uses_the_most_restrictive(monkeypatch)
         session.add(c)
         session.commit()
         before = permissions.effective_permissions(session, 'person', c.id)
-        assert before.levels == {'work': 'write', 'structure': 'read', 'analysis': 'write', 'grapheus': 'write'}
+        assert before.levels == {'work': 'write', 'structure': 'read', 'analysis': 'write'}
         monkeypatch.setattr(get_settings(), 'consent_areas_v2_enabled', True)
         after = permissions.effective_permissions(session, 'person', c.id)
-        assert after.levels == {'work': 'none', 'structure': 'none', 'analysis': 'none', 'grapheus': 'none'}
+        assert after.levels == {'work': 'none', 'structure': 'none', 'analysis': 'none'}
         for area in permissions.AREAS:
             assert permissions.LEVELS.index(after.levels[area]) <= permissions.LEVELS.index(before.levels[area])
         with pytest.raises(permissions.PermissionDenied):
@@ -52,13 +52,13 @@ def test_mixed_legacy_levels_never_gain_access(work, structure, expected):
     assert migrated['plane'] == expected and migrated['anuncios'] == 'read'
     assert all(migrated[key] == val for key, val in json.loads(raw).items())
     parsed = permissions._parse(json.dumps(migrated), modern=True)
-    assert parsed == {'work': expected, 'structure': expected, 'analysis': 'read', 'grapheus': 'none'}
-    assert permissions._parse(json.dumps(migrated)) == json.loads(raw)
+    assert parsed == {'work': expected, 'structure': expected, 'analysis': 'read'}
+    assert permissions._parse(json.dumps(migrated)) == {'work': work, 'structure': structure, 'analysis': 'read'}
 
 
 def test_every_legacy_level_combination_is_never_widened():
     options = (None, 'none', 'read', 'write')
-    for values in product(options, repeat=4):
+    for values in product(options, repeat=len(permissions.AREAS)):
         original = {key: value for key, value in zip(permissions.AREAS, values) if value is not None}
         migrated = migration.migrate_levels(json.dumps(original))
         closed = permissions._parse(migrated)
@@ -72,7 +72,7 @@ def test_every_legacy_level_combination_is_never_widened():
 
 def test_conflicts_and_invalid_new_values_fail_closed():
     assert permissions._parse('{"plane":"write","work":"none","analysis":"write","anuncios":"read"}', modern=True) == {
-        'work': 'none', 'structure': 'none', 'analysis': 'read', 'grapheus': 'none'}
+        'work': 'none', 'structure': 'none', 'analysis': 'read'}
     assert permissions._parse('{"plane":"bad"}', modern=True)['work'] == 'none'
     for raw in ('{', '[]', '{"work":"bad"}', '{"work":"read","work":"write"}'):
         with pytest.raises(ValueError):
@@ -154,3 +154,19 @@ def test_restore_refuses_concurrent_consent_changes(tmp_path):
     with pytest.raises(ValueError, match='changed since migration'):
         migration.restore(path, backup)
     assert rows(path) == before
+
+
+@pytest.mark.parametrize('modern', [False, True])
+def test_old_grants_do_not_give_access_to_another_area(monkeypatch, modern):
+    monkeypatch.setattr(get_settings(), 'consent_areas_v2_enabled', modern)
+    with Session(_engine) as session:
+        session.add(AgentPolicy(user_id='person', levels='{"work":"read","analysis":"none","grapheus":"write"}'))
+        session.add(AgentConnection(id='old', user_id='person', client_id='agent', client_name='Synthetic',
+            levels='{"work":"none","structure":"read","analysis":"write","grapheus":"write"}'))
+        session.commit()
+        current = permissions.effective_permissions(session, 'person', 'old')
+        assert current.levels == {'work': 'none', 'structure': 'none' if modern else 'read', 'analysis': 'none'}
+        with pytest.raises(permissions.PermissionDenied):
+            permissions.check(current, 'grapheus', 'read')
+        with pytest.raises(ValueError):
+            permissions.validate_levels({'grapheus': 'write'})

@@ -45,7 +45,7 @@ function asksSearch(event) {
   if (typing(event.target) && event.target !== searchInput()) return false;
   return event.key === "/" ? !event.ctrlKey && !event.metaKey && !typing(event.target) : event.key.toLowerCase() === "k" && (event.ctrlKey || event.metaKey);
 }
-function showSearch() {
+function showSearch(session) {
   const box = $("[data-ok-search]");
   if (!box) return;
   search = box;
@@ -54,7 +54,7 @@ function showSearch() {
   box.querySelector("[data-ok-search-open]").addEventListener("click", openSearch);
   const input = searchInput();
   // A script that did not arrive is asked again the next time the person comes to the box.
-  const start = (event) => import("./search.js").then((module) => module.startSearch(box, { ended: sessionEnded, from: event.relatedTarget, menu: menuReady, groups: t.groups }), () => input.addEventListener("focus", start, { once: true }));
+  const start = (event) => import("./search.js").then((module) => module.startSearch(box, { ended: sessionEnded, from: event.relatedTarget, menu: menuReady, groups: t.groups, sheets: !Object.values(session.installed ?? {}).includes(false) }), () => input.addEventListener("focus", start, { once: true }));
   input.addEventListener("focus", start, { once: true });
 }
 
@@ -186,7 +186,7 @@ async function loadMenu(session) {
   let tools = [];
   if (session.capabilities?.herramientas) tools = await read("/api/herramientas/v1", { timeout: 10_000 }).then((r) => r?.herramientas ?? [], () => []);
   const plane = host.dataset.okPlane, workspace = session.workspace?.slug;
-  menuSource = { matrix, user, tools, issues: document.body.dataset.okIssues === "1", labels: { ...t.entries, ...t.help }, pages: PAGES,
+  menuSource = { matrix, user, tools, installed: session.installed, issues: document.body.dataset.okIssues === "1", labels: { ...t.entries, ...t.help }, pages: PAGES,
     plane: plane && workspace ? `${plane}/${encodeURIComponent(workspace)}/` : "", readable: await grants,
     gallery: session.capabilities?.herramientas === true };
   const menu = menuFor(menuSource);
@@ -207,12 +207,12 @@ export async function startFrame({ session: known, signal } = {}) {
   let session;
   try { session = known ?? await read("/auth/session"); } catch (error) { sessionProblem(error) === "ended" ? sessionEnded() : unavailable(); return null; }
   const user = session.user;
-  // A guest has no menu: «/» is where the BFF gives them the page of their project.
+  // A guest has a page of their own (guest.js), with none of this: the mark of the team is never left in their browser.
   if (user.is_guest) { location.replace("/"); return null; }
   // What a page says only where something is on for this session (the written guide: the search box, Mi vista).
   for (const [name, on] of [["search", session.search === true], ["views", session.views === true]]) if (on) for (const node of document.querySelectorAll(`[data-ok-if="${name}"]`)) node.hidden = false;
   // Search is on only when the session says so (oiksys-busqueda.v1 is behind a flag of the BFF).
-  if (session.search === true) showSearch();
+  if (session.search === true) showSearch(session);
 
   const name = user.display_name || user.name || "";
   $("[data-ok-name]").textContent = name;

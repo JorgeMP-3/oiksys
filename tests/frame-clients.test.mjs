@@ -4,6 +4,7 @@
 // makes and what each block shows for each answer.
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import test from "node:test";
 import { build } from "../test-support/build.mjs";
@@ -11,7 +12,7 @@ import { tempDir } from "../test-support/tmp.mjs";
 import { all, copyScripts, fakePage, settled } from "../test-support/frame-page.mjs";
 import ES from "../public/_frame/v1/es.js";
 import PAGES from "../public/_frame/v1/pages.js";
-import { CLIENT_PERIODS, clientPeriodOf, clientsAddress, listFilterOf, adsDatesOf, crmCostsOf, clientWebsOf, publishedWebOf, planClientPageOf, figureColumns, periodOf, adsBlockOf, adsOf, blockFailure, chosenOf, clientOf, clientPageOf, crmBlockOf, everyDenied, listFailure, listFigures, matching, membershipNotice, myClientsOf, planBlockOf, studioBlockOf } from "../public/_frame/v1/clients-model.js";
+import { ADS_SHOWN, CLIENT_PERIODS, attentionOf, commonPeriodOf, coverageOf, clientPeriodOf, clientsAddress, listFilterOf, adsDatesOf, crmCostsOf, clientWebsOf, publishedWebOf, planClientPageOf, figureColumns, periodOf, adsBlockOf, adsOf, blockFailure, chosenOf, clientOf, clientPageOf, crmBlockOf, everyDenied, listFailure, listFigures, matching, membershipNotice, myClientsOf, planBlockOf, studioBlockOf } from "../public/_frame/v1/clients-model.js";
 import { currentMonth, monthName } from "../public/planner-model.js";
 import { clientsPage } from "../src/render-frame.mjs";
 
@@ -25,6 +26,8 @@ const totals = (spend, leads) => ({ schema: "oiksys-ads.totals.v1", groups: [{ c
 // a client of Anuncios that is not on the person's list, and Zeta without a wall.
 const ADS = { clients: [{ id: P1, oiksys_id: "cl_sur", name: "Grupo Sur", wall_enabled: true }, { id: "cl_norte", oiksys_id: null, name: "Norte", wall_enabled: true },
   { id: OTHER, oiksys_id: "cl_ajeno", name: "Ajeno", wall_enabled: true }, { id: P2, oiksys_id: "cl_zeta", name: "Zeta", wall_enabled: false }] };
+// What the previous interface read on a phone (/movil/#cliente): the answers of Anuncios for one client.
+const PHONE = JSON.parse(await readFile(new URL("../test-support/fixtures/oiksys-ads-movil.json", import.meta.url), "utf8"));
 const fill = (text) => text.replaceAll("{marca}", "OikSys");
 
 test("?cliente=: the list, one well-formed client, or one answer for everything else", () => {
@@ -122,6 +125,30 @@ test("each block: what a failure of its owner does, and what it shows for each a
   assert.equal(studioBlockOf({ schema_version: "nexo-estudio.v1", pending: [{ work_item: {} }], to_review: [] }, link, "Sin nombre").pending.items[0].name, "Sin nombre");
 });
 
+test("the days without data are said, and what asks for a look: the verdicts of Jev and the adverts, never a zero nobody gave", () => {
+  assert.deepEqual(coverageOf(PHONE.totals), { days: 6, of: 7 });
+  const covered = (...groups) => coverageOf({ groups: groups.map(([days_with_rows, requested_days]) => ({ coverage: { days_with_rows, requested_days } })) });
+  // The group with most days missing; none when every day has data, or when Anuncios does not say.
+  assert.deepEqual([covered([30, 30]), covered([28, 30], [10, 30], [30, 30]), covered([null, 30]), covered(["28", 30])], [null, { days: 10, of: 30 }, null, null]);
+  for (const body of [null, {}, { groups: "x" }, { groups: [null, {}] }]) assert.equal(coverageOf(body), null);
+
+  const shown = attentionOf(PHONE.ads);
+  assert.deepEqual(shown.verdicts, [{ id: "bad", count: 1 }, { id: "warn", count: 2 }, { id: "insufficient", count: 2 }, { id: "good", count: 6 }, { id: "unknown", count: 1 }]);
+  assert.deepEqual(shown.ads, [{ name: "VN · Modelo compacto · Oferta octubre", verdict: "bad", doubt: false, figures: [{ currency: "EUR", spend: 210, cpl: 70 }] },
+    { name: "Taller · Revisión de invierno con un nombre bastante largo", verdict: "warn", doubt: true, figures: [{ currency: "EUR", spend: 96.5, cpl: 48.25 }] }], "only the expensive ones and the ones to watch");
+  assert.deepEqual([shown.kind, shown.extra], ["ready", 1], "three ask for a look and two are named");
+  const advert = (verdict, extra = {}) => ({ name: "A", verdict: { class: verdict }, metrics: [], ...extra }), answer = (by_verdict, results) => attentionOf({ schema: "oiksys-ads.ads.v1", kpis: { by_verdict }, results });
+  assert.deepEqual(answer({ good: 3, bad: 0 }, [advert("good")]), { kind: "ready", verdicts: [{ id: "good", count: 3 }], ads: [], extra: 0 });
+  assert.deepEqual(answer({}, []), { kind: "empty", verdicts: [], ads: [], extra: 0 });
+  assert.deepEqual([answer({ bad: 9 }, Array.from({ length: 9 }, () => advert("bad"))).ads.length, answer({ bad: 9 }, Array.from({ length: 9 }, () => advert("bad"))).extra], [ADS_SHOWN, 9 - ADS_SHOWN]);
+  // A cost Anuncios does not know (no leads) and an advert without a name are not made up.
+  assert.deepEqual(answer({ bad: 1 }, [advert("bad", { name: " ", metrics: [{ currency: "EUR", current: { spend: "5.00", cpl: null } }] })]).ads, [{ name: null, verdict: "bad", doubt: false, figures: [{ currency: "EUR", spend: 5, cpl: null }] }]);
+  for (const body of [null, {}, { ...PHONE.ads, schema: "x" }, { ...PHONE.ads, results: null }, { ...PHONE.ads, kpis: {} }]) assert.deepEqual(attentionOf(body), { kind: "down" });
+  // The dates are named only when every account was read for the same ones.
+  const dates = { from: "2026-10-22", to: "2026-10-28" };
+  assert.deepEqual([commonPeriodOf({ periods: [dates, { ...dates, timezone: "x" }] }), commonPeriodOf({ periods: [dates, { from: "2026-10-21", to: "2026-10-28" }] }), commonPeriodOf({ periods: [] }), commonPeriodOf(null)], [dates, null, null, null]);
+});
+
 test("the page: one h1, the status line, the frame's script; nothing of the address", () => {
   const html = clientsPage({ site: { installation: { plane: "https://plane.example" } }, lockup: "" });
   assert.equal(html.match(/<h1\b/g).length, 1);
@@ -206,6 +233,8 @@ test("Clientes on a page: the requests it makes and what each block shows", asyn
   const month = currentMonth();
   const PLAN = `/api/sections/planner?month=${month}&project_id=${P1}`, STUDIO = `/api/sections/studio?project_id=${P1}`;
   const TOTALS = `${API}/clients/cl_sur/totals?period=last_30_days`, CRM = `${API}/clients/cl_sur/crm?period=last_30_days`;
+  const looks = (client, query) => `${API}/clients/${client}/ads?${query}&order=attention&limit=5`, LOOK = looks("cl_sur", "period=last_30_days");
+  const NO_ADS = { schema: "oiksys-ads.ads.v1", periods: [], kpis: { by_verdict: {} }, results: [] };
   // Each page with its own copy of the scripts, as each page load has.
   async function opened(search = "", session = SESSION, webs = false) {
     const copy = await tempDir(t, "frame-clients-");
@@ -409,7 +438,7 @@ test("Clientes on a page: the requests it makes and what each block shows", asyn
     const page = await opened("?cliente=cl_sur&periodo=last_month");
     await page.answer(MINE, 200, MY);
     const old = page.urls().filter((url) => url.includes("period=custom"));
-    assert.equal(old.length, 2);
+    assert.equal(old.length, 3);
     const select = page.find((node) => node.tagName === "SELECT")[0];
     select.value = "month"; select.fire("change");
     await settled();
@@ -418,7 +447,8 @@ test("Clientes on a page: the requests it makes and what each block shows", asyn
     // The period chosen answers first; then the one before, late.
     await page.answer(`${API}/clients/cl_sur/totals?period=month`, 200, dated(totals(900, 30), "2026-11-01", "2026-11-17"));
     await page.answer(`${API}/clients/cl_sur/crm?period=month`, 200, crm("2026-11-01", "2026-11-17", "900"));
-    const shown = () => [page.block("ads").textContent, page.block("crm").textContent];
+    const shown = () => [page.block("ads").textContent, page.block("crm").textContent, page.block("attention").textContent];
+    await page.answer(looks("cl_sur", "period=month"), 200, NO_ADS);
     const current = shown();
     assert.match(current[0], /Este mes · 1 nov/);
     assert.match(current[0], /900,00\s€/);
@@ -430,7 +460,9 @@ test("Clientes on a page: the requests it makes and what each block shows", asyn
     assert.equal(loading, T.loading);
     await page.answer(old[0], 200, dated(totals(200, 10), "2026-10-01", "2026-10-31"));
     assert.equal(page.say(), loading, "one read is still out");
-    await page.answer(old[1], 200, crm("2026-10-01", "2026-10-31", "200"));
+    await page.answer(old[1], 200, PHONE.ads);
+    assert.equal(page.say(), loading, "one read is still out");
+    await page.answer(old[2], 200, crm("2026-10-01", "2026-10-31", "200"));
     assert.deepEqual(shown(), current);
     // The last read out was an overtaken one: the status is still decided, with the outcomes of the period chosen.
     const done = page.say();
@@ -441,15 +473,15 @@ test("Clientes on a page: the requests it makes and what each block shows", asyn
     // The same with a failure that arrives late: it does not take the block down.
     select.value = "last_90_days"; select.fire("change");
     await settled();
-    const older = page.urls().filter((url) => url.includes("period=custom")).slice(-2);
+    const older = page.urls().filter((url) => url.includes("period=custom")).slice(-3);
     location.search = "?cliente=cl_sur&periodo=month";
     page.window.popstate({ type: "popstate" });
     await settled();
     await page.answer(`${API}/clients/cl_sur/totals?period=month`, 200, dated(totals(900, 30), "2026-11-01", "2026-11-17"));
     await page.answer(`${API}/clients/cl_sur/crm?period=month`, 200, crm("2026-11-01", "2026-11-17", "900"));
+    await page.answer(looks("cl_sur", "period=month"), 200, NO_ADS);
     assert.equal(page.say(), loading);
-    await page.answer(older[0], 503, {});
-    await page.answer(older[1], 503, {});
+    for (const url of older) await page.answer(url, 503, {});
     assert.deepEqual(shown(), current);
     assert.equal(page.say(), done, "a late failure of an overtaken read is not «partly»");
     assert.equal(page.buttons(page.block("ads")).length, 0, "no «Reintentar» from the read that was overtaken");
@@ -472,42 +504,42 @@ test("Clientes on a page: the requests it makes and what each block shows", asyn
     const page = await opened("?cliente=cl_sur");
     assert.deepEqual(page.urls(), [MINE]);
     await page.answer(MINE, 200, MY);
-    assert.deepEqual(page.urls(), [MINE, TOTALS, CRM, "/api/webs", PLAN, STUDIO]);
+    assert.deepEqual(page.urls(), [MINE, TOTALS, LOOK, CRM, "/api/webs", PLAN, STUDIO]);
     assert.equal(page.h1(), "Grupo Sur");
     assert.equal(fill(document.title), "Grupo Sur · Clientes · OikSys");
     assert.equal(document.querySelector("[data-ok-clients-crumb]").hidden, false);
     const norte = await opened("?cliente=cl_norte");
     await norte.answer(MINE, 200, MY);
-    assert.deepEqual(norte.urls(), [MINE, `${API}/clients/cl_norte/totals?period=last_30_days`, `${API}/clients/cl_norte/crm?period=last_30_days`]);
+    assert.deepEqual(norte.urls(), [MINE, `${API}/clients/cl_norte/totals?period=last_30_days`, looks("cl_norte", "period=last_30_days"), `${API}/clients/cl_norte/crm?period=last_30_days`]);
     assert.ok(norte.body.textContent.includes(T.noPlane));
   });
 
-  await t.test("the period is shared in both owner queries; changing it writes the address and reads only those two again; Back returns", async () => {
+  await t.test("the period is shared by the owner queries; changing it writes the address and reads only those three again; Back returns", async () => {
     const page = await opened("?cliente=cl_sur&periodo=month");
     await page.answer(MINE, 200, MY);
     assert.ok(page.urls().includes(`${API}/clients/cl_sur/totals?period=month`));
-    assert.ok(page.urls().includes(`${API}/clients/cl_sur/crm?period=month`));
+    assert.ok(page.urls().includes(`${API}/clients/cl_sur/crm?period=month`) && page.urls().includes(looks("cl_sur", "period=month")));
     const select = page.find((node) => node.tagName === "SELECT")[0];
     assert.equal(select.value, "month");
     assert.equal(select.children.length, CLIENT_PERIODS.length);
     const before = page.urls().length;
     select.value = "last_month"; select.fire("change");
     await settled();
-    // One more entry in the history, no navigation, and only Anuncios and the CRM are asked again.
+    // One more entry in the history, no navigation, and only what follows the period is asked again.
     assert.deepEqual([written, page.went], [[["push", "/next/clientes/?cliente=cl_sur&periodo=last_month"]], []]);
     const again = page.urls().slice(before);
-    assert.equal(again.length, 2);
-    assert.ok(again[0].startsWith(`${API}/clients/cl_sur/totals?period=custom&from=`) && again[1].startsWith(`${API}/clients/cl_sur/crm?period=custom&from=`), again.join(" "));
+    assert.equal(again.length, 3);
+    for (const [i, read] of ["totals", "ads", "crm"].entries()) assert.ok(again[i].startsWith(`${API}/clients/cl_sur/${read}?period=custom&from=`), again.join(" "));
     assert.equal(page.say(), T.loading);
     // The same period again adds nothing.
     select.fire("change");
     assert.equal(written.length, 1);
-    // Back: the address of before, the selector as it was and the two reads of that period.
+    // Back: the address of before, the selector as it was and the reads of that period.
     location.search = "?cliente=cl_sur&periodo=month";
     page.window.popstate({ type: "popstate" });
     await settled();
     assert.equal(select.value, "month");
-    assert.deepEqual(page.urls().slice(before + 2), [`${API}/clients/cl_sur/totals?period=month`, `${API}/clients/cl_sur/crm?period=month`]);
+    assert.deepEqual(page.urls().slice(before + 3), [`${API}/clients/cl_sur/totals?period=month`, looks("cl_sur", "period=month"), `${API}/clients/cl_sur/crm?period=month`]);
     // The default period leaves the address; Back to the list or to another client reads the page whole.
     select.value = "last_30_days"; select.fire("change");
     assert.deepEqual(written.at(-1), ["push", "/next/clientes/?cliente=cl_sur"]);
@@ -578,6 +610,7 @@ test("Clientes on a page: the requests it makes and what each block shows", asyn
     const page = await opened("?cliente=cl_sur");
     await page.answer(MINE, 200, MY);
     await page.answer(TOTALS, 200, totals(1200, 40));
+    await page.answer(LOOK, 200, NO_ADS);
     await page.answer(CRM, 200, { schema: "oiksys-ads.crm.v1", status: "ok", from: "2026-10-13", to: "2026-11-11", sources: [{ provider: "walcu", counts: { leads_total: 30, appointments_total: 9, sales_total: null } }, { provider: "hubspot", source_name: "Web", complete: false, counts: { leads_total: 4, appointments_total: 1, sales_total: 0 } }] });
     await page.answer(PLAN, 200, { schema_version: "nexo-planificador.v1", month, current: [{ work_item: { id: "1" }, state: { group: "completed" } }, { work_item: { id: "2" }, state: { group: "started" }, ads: { active: 1 }, offer: { state: "available", expired: true } }], previous: [], next_cursor: {} });
     // The status line says «loading» until every block has answered, then whether something did not.
@@ -599,7 +632,7 @@ test("Clientes on a page: the requests it makes and what each block shows", asyn
     assert.equal(page.buttons().length, 1);
     page.buttons()[0].fire("click");
     await settled();
-    assert.deepEqual(page.urls().slice(6), [STUDIO]);
+    assert.deepEqual(page.urls().slice(7), [STUDIO]);
     await page.answer(STUDIO, 200, { schema_version: "nexo-estudio.v1", pending: [1, 2, 3, 4, 5, 6].map((n) => ({ work_item: { name: `P${n}`, href: `/demo/browse/${n}/` } })), to_review: [], next_cursor: {} });
     assert.equal(page.links(studio).length, 6, "five pieces and the way to Piezas");
     assert.deepEqual(page.links(studio)[0], ["https://plane.example/demo/browse/1/", "P1 " + T.studio.newTab]);
@@ -608,6 +641,8 @@ test("Clientes on a page: the requests it makes and what each block shows", asyn
     const quiet = await opened("?cliente=cl_sur");
     await quiet.answer(MINE, 200, MY);
     await quiet.answer(TOTALS, 200, { groups: [] });
+    await quiet.answer(LOOK, 200, NO_ADS);
+    assert.ok(quiet.block("attention").textContent.includes(T.attention.empty));
     await quiet.answer(CRM, 200, { schema: "oiksys-ads.crm.v1", status: "no_window", sources: [] });
     await quiet.answer(PLAN, 200, { schema_version: "nexo-planificador.v1", month, current: [], previous: [], next_cursor: {} });
     await quiet.answer(STUDIO, 200, { schema_version: "nexo-estudio.v1", pending: [], to_review: [], next_cursor: {} });
@@ -620,14 +655,41 @@ test("Clientes on a page: the requests it makes and what each block shows", asyn
     const some = await opened("?cliente=cl_sur");
     await some.answer(MINE, 200, MY);
     await some.answer(TOTALS, 403, {});
+    await some.answer(LOOK, 403, {});
     await some.answer(CRM, 404, {});
-    assert.deepEqual([some.block("ads").hidden, some.block("crm").hidden, some.block("plan").hidden], [true, true, false]);
+    assert.deepEqual([some.block("ads").hidden, some.block("attention").hidden, some.block("crm").hidden, some.block("plan").hidden], [true, true, true, false]);
+  });
+
+  await t.test("what /movil/#cliente said of a client: the days without data, the verdicts and the adverts that ask for a look", async () => {
+    const WEEK = clientPeriodOf("?periodo=last_7_days").query, page = await opened("?cliente=cl_sur&periodo=last_7_days");
+    await page.answer(MINE, 200, MY);
+    await page.answer(`${API}/clients/cl_sur/totals?${WEEK}`, 200, PHONE.totals);
+    await page.answer(looks("cl_sur", WEEK), 200, PHONE.ads);
+    const ads = page.block("ads"), look = page.block("attention");
+    assert.match(ads.textContent, /Leads37.*Gasto812,40\s€.*Coste por lead21,96\s€/);
+    assert.equal(page.find((node) => node.attrs?.has("data-ok-coverage"), ads)[0].textContent, "Cifras incompletas: con datos 6 de 7 días.");
+    assert.ok(look.textContent.includes("Cara1Vigilar2Pocos datos2En rumbo6Sin lectura de Jev1"));
+    const rows = page.find((node) => node.tagName === "LI", look).map((row) => row.textContent.replaceAll("\u00a0", " "));
+    assert.deepEqual(rows, ["VN · Modelo compacto · Oferta octubreCara 210,00 € de gasto · 70,00 € por lead",
+      "Taller · Revisión de invierno con un nombre bastante largoVigilar · Jev duda 96,50 € de gasto · 48,25 € por lead"]);
+    assert.ok(look.textContent.includes("Y 1 más en Anuncios."));
+    assert.deepEqual(page.links(look), [["/anuncios/?cliente=cl_sur", T.attention.open]]);
+    // It fails alone, with its own «Reintentar»; no advert to look at is said, not left empty.
+    page.find((node) => node.tagName === "SELECT")[0].value = "month"; page.find((node) => node.tagName === "SELECT")[0].fire("change");
+    await settled();
+    await page.answer(looks("cl_sur", "period=month"), 503, {});
+    assert.deepEqual([look.textContent.includes(T.ads.down), page.buttons(look).length, page.buttons(ads).length], [true, 1, 0]);
+    page.buttons(look)[0].fire("click");
+    await settled();
+    await page.answer(looks("cl_sur", "period=month"), 200, { ...NO_ADS, kpis: { by_verdict: { good: 4 } } });
+    assert.ok(look.textContent.includes("En rumbo4" + T.attention.none));
   });
 
   await t.test("a page whose blocks are all denied says so; a 401 of the BFF ends the session", async () => {
     const page = await opened("?cliente=cl_norte");
     await page.answer(MINE, 200, MY);
     await page.answer(`${API}/clients/cl_norte/totals?period=last_30_days`, 403, {});
+    await page.answer(looks("cl_norte", "period=last_30_days"), 403, {});
     await page.answer(`${API}/clients/cl_norte/crm?period=last_30_days`, 403, {});
     assert.equal(page.body.textContent, T.states.nothing.join("") + T.list);
     assert.equal(page.say(), T.states.nothing[0]);

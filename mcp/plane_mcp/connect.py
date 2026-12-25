@@ -15,7 +15,7 @@ from sqlalchemy import delete, update
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session
 
-from plane_mcp import marca, tokens
+from plane_mcp import branding, tokens
 from plane_mcp.config import get_settings
 from plane_mcp.installation import PORTAL_ORIGIN
 from plane_mcp.db import _engine
@@ -144,7 +144,7 @@ async def receive(request: Request):
             session.rollback()
             return error()
         data = json.loads(pending.request_data)
-    return JSONResponse({'marca': await marca.nombre(), 'client_name': data['client_name'], 'csrf': csrf}, headers=HEADERS)
+    return JSONResponse({'marca': await branding.product_name(), 'client_name': data['client_name'], 'csrf': csrf}, headers=HEADERS)
 
 
 @router.post('/oauth/connect/consent')

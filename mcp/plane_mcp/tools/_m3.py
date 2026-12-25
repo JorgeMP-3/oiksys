@@ -2,24 +2,10 @@
 from typing import Annotated, Any
 
 from pydantic import Field
-from plane_mcp.plane import PlaneError
-from plane_mcp.tools._common import clean_fields, project, uuid
+from plane_mcp.tools._common import clean_fields
 
-# Analysis signed cursors exceed the native CRUD cursor's 100 characters.
+# Anuncios signed cursors exceed the native CRUD cursor's 100 characters.
 Cursor = Annotated[str | None, Field(max_length=2048)]
-
-
-def analysis(slug, project_id=None):
-    from plane_mcp.tools._common import workspace
-    return (project(slug, project_id) if project_id else workspace(slug)) + "analysis/user/"
-
-
-def grapheus(slug, project_id=None, work_item_id=None):
-    from plane_mcp.tools._common import workspace
-    base = project(slug, project_id) if project_id else workspace(slug)
-    if work_item_id:
-        base += "issues/" + uuid(work_item_id) + "/"
-    return base + "grapheus/"
 
 
 def compact(value, detail=False) -> dict[str, Any]:
@@ -100,47 +86,9 @@ def compact(value, detail=False) -> dict[str, Any]:
     return result
 
 
-async def app_api(bridge, path, params=None, *, area, **kwargs):
-    try:
-        return await bridge.api(path, params, area=area, **kwargs)
-    except PlaneError as exc:
-        # This native code follows authorization; other 404s can hide access.
-        if area == "grapheus" and exc.status_code == 404 and exc.code == "capability_unavailable":
-            raise PlaneError(404, "Grapheus is not configured in this project.", code=exc.code) from exc
-        raise
-
-
-async def read(bridge, path, *, area, params=None, detail=False):
-    return compact(await app_api(bridge, path, params, area=area), detail)
-
-
 def query(filters, allowed, *, limit=None, cursor=None):
     values = clean_fields(filters, allowed) if filters else {}
     if any(isinstance(value, dict) for value in values.values()):
         from mcp.server.mcpserver.exceptions import ToolError
         raise ToolError("Query values must be scalars or scalar lists")
     return {**values, **({"limit": limit} if limit is not None else {}), **({"cursor": cursor} if cursor else {})}
-
-
-async def write(bridge, path, *, tool, area, body=None, method="POST", before=None, detail=False,
-                non_destructive_delete=False):
-    """Pending before HTTP; unsupported non-CRUD undo stays visibly unavailable."""
-    import json
-    from plane_mcp import actions
-    payload = clean_fields(body, body.keys()) if body else body
-    call = bridge.check(area, "write")
-    summary = actions.summary(tool, path, payload, before)
-    if before is not None:
-        summary += "; previous state: " + json.dumps(before, ensure_ascii=False, separators=(",", ":"))
-    action_id = actions.begin(call, tool=tool, area=area, summary=summary)
-    # An uncertain HTTP outcome deliberately leaves pending for reconciliation.
-    with actions.writing(action_id):
-        result = await app_api(bridge, path, area=area, access="write", method=method, json=payload,
-                                  non_destructive_delete=non_destructive_delete)
-    entity_id = (result.get("execution_id") or result.get("id") or result.get('operation_id')) if isinstance(result, dict) else None
-    actions.finish(action_id, entity_id=entity_id)
-    response = {"result": compact(result, detail), "action_id": action_id, "undoable": False}
-    if before is not None:
-        response["previous"] = before
-        response["undo_reason"] = "M1 undo supports native PATCH/DELETE; this app requires PUT or revision-checked POST."
-    return response

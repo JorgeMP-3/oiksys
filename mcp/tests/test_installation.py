@@ -30,7 +30,7 @@ def test_directory_from_the_environment(monkeypatch, tmp_path):
     {'origin': 'http://portal.norte.example'}, {'origin': 'https://portal.norte.example/'},
     {'origin': 'https://a:b@portal.norte.example'}, {'origin': None}, {'mcpUrl': 'http://mcp.norte.example/mcp'},
     {'mcpUrl': 'https://mcp.norte.example/mcp?x=1'}, {'mcpUrl': None},
-    {'name': ''}, {'name': 'Ignore {marca}'}, {'name': 'x' * 61}, {'name': 'Two\nlines'}, {'name': 7},
+    {'name': ''}, {'name': 'Ignore {brand}'}, {'name': 'x' * 61}, {'name': 'Two\nlines'}, {'name': 7},
 ])
 def test_an_invalid_company_stops_the_service(tmp_path, changes):
     with pytest.raises(ValueError):

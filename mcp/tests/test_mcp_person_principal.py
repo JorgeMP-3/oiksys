@@ -151,10 +151,10 @@ def test_unlinked_person_panel_and_connection_ceilings(monkeypatch):
                 {'plane': 'none', 'anuncios': 'read', 'crm': 'read', 'tableros': 'none', 'mcp': 'read'})))
         session.commit()
     assert asyncio.run(bridge.authorize(call, 'get_analysis_totals', {'project_id': PLANE}))[1]
-    assert asyncio.run(bridge.authorize(call, 'get_crm_mapping', {'project_id': PLANE}))[1]
+    assert asyncio.run(bridge.authorize(call, 'get_analysis_dealer_results', {'project_id': PLANE}))[1]
     assert not asyncio.run(bridge.authorize(call, 'get_work_item', {'project_id': PLANE}))[1]
     grants['crm'] = False
-    assert not asyncio.run(bridge.authorize(call, 'get_crm_mapping', {'project_id': PLANE}))[1]
+    assert not asyncio.run(bridge.authorize(call, 'get_analysis_dealer_results', {'project_id': PLANE}))[1]
 
 
 def test_whoami_includes_optional_linked_plane_context(monkeypatch):

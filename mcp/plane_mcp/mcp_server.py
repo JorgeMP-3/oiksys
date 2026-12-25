@@ -23,7 +23,7 @@ from mcp_types import CallToolResult, InputRequiredResult, TextContent, ToolAnno
 from sqlmodel import Session
 from starlette.concurrency import run_in_threadpool
 
-from plane_mcp import tokens, permissions, confirm, tools, marca, elicitation, apps, project_status
+from plane_mcp import tokens, permissions, confirm, tools, branding, elicitation, apps, project_status
 from plane_mcp.db import _engine
 from plane_mcp.identity import AgentCall
 from plane_mcp.models import AgentConnection, AgentAction, ToolAudit, DelegatedReadAudit
@@ -34,7 +34,7 @@ from plane_mcp.installation import COMPANY
 from plane_mcp.oiksys_identity import IdentityClient
 from plane_mcp.oiksys_permissions import PermissionClient, _uuid, _client_id
 from plane_mcp.oiksys_tool_policies import POLICIES, PROJECT_SCOPED, OPTIONAL_PROJECT, CRM_SERVICE_TOOLS, DYNAMIC_TOOLS
-from plane_mcp import oiksys_listings, anuncios, eventos, capacidades, delegated_plane, agent_principal, agent_assertion
+from plane_mcp import oiksys_listings, anuncios, events, capabilities, delegated_plane, agent_principal, agent_assertion
 from plane_mcp.action_scope import current_projects, action_projects, clickup_filter
 
 crm_person = ContextVar('crm_person', default=None)
@@ -46,7 +46,7 @@ _heavy_people = set()
 _heavy_tasks = set()
 
 INSTRUCTIONS = (
-    "{marca} is the {company} hub for Plane, Analysis, Grapheus and CRM. "
+    "{brand} is the {company} hub for Plane, Anuncios and CRM. "
     "Plane manages projects, work items, cycles and modules. Start with whoami; "
     "list_projects gives project UUIDs for whats_happening. An identifier like NORTE-12 "
     "can also be resolved with get_work_item_by_identifier to obtain the piece and project UUIDs. "
@@ -59,9 +59,8 @@ INSTRUCTIONS = (
     "use detail=true for full data and follow next_cursor. Writes apply immediately and return "
     "an action_id; when the reply says undoable=true, list_my_changes and undo_change let you "
     "undo it while the changed content still matches. Use only the user's requested changes. "
-    "CRM mapping edits require preview_crm_mapping first and update_crm_mapping only after the person approves "
-    "the native impact. CRM undo_change also returns a preview first: repeat with its confirm_token only after approval. "
-    "Deleting a Paso and unlinking relations, cycle/module memberships, links or Analysis ads "
+    "Use preview_crm_source_mapping before apply_crm_source_mapping. Show the impact and obtain approval first. "
+    "Deleting a Paso and unlinking relations, cycle/module memberships, links or ads "
     "require allow_delete. These destructive tools return a preview and confirm_token first: show it to the user, "
     "then call with identical arguments and the token only after approval. Native Plane "
     "permissions and the person's consent limits apply to every call. A 403 denies this "
@@ -81,8 +80,8 @@ REMOVE = ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHin
 UNDO = ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False)
 
 
-def instructions(nombre):
-    return INSTRUCTIONS.replace('{marca}', nombre).replace('{company}', COMPANY)
+def instructions(product_name):
+    return INSTRUCTIONS.replace('{brand}', product_name).replace('{company}', COMPANY)
 
 
 class TokenVerifier:
@@ -203,12 +202,16 @@ class CompactMCPServer(MCPServer):
         shared_clients = overlaps(*pairs[0])
         relation_scopes = dict(zip(('editar', 'borrar'), (overlaps(*pair) for pair in pairs[1:])))
 
+        enabled_ads = get_settings().anuncios_tool_set
+
         def visible(name):
+            if name in anuncios.READS | anuncios.WRITES and name not in enabled_ads:
+                return False
             # Undo gets its final permission from the record of the action, on each call.
             if name == 'undo_change':
                 return any(photo.scopes.get('mcp', {}).get(action) == '*'
                            and any(photo.scopes.get(app, {}).get(action) and bridge.connection_allows(call, app, 'editar')
-                                   for app in ('plane', 'crm', 'anuncios'))
+                                   for app in ('plane', 'anuncios'))
                            for action in ('editar', 'borrar'))
             policy = POLICIES.get(name)
             if not policy:
@@ -231,10 +234,10 @@ class CompactMCPServer(MCPServer):
             return bool(scope) if name in PROJECT_SCOPED or name in CRM_SERVICE_TOOLS or name in oiksys_listings.CATALOGS or name == 'get_analysis_workspace_wall' else scope == '*'
 
         result = [tool for tool in tools_available if visible(tool.name)]
-        if get_settings().capacidades == '1' and bridge._capacidades:
-            entries = await bridge._capacidades.available(person.user_id)
-            eligible = capacidades.eligible(entries, photo, capacidades.twins())
-            result.extend(capacidades.tool(name, *pair) for name, pair in eligible.items()
+        if get_settings().capacidades == '1' and bridge._capabilities:
+            entries = await bridge._capabilities.available(person.user_id)
+            eligible = capabilities.eligible(entries, photo, capabilities.twins())
+            result.extend(capabilities.tool(name, *pair) for name, pair in eligible.items()
                           if all(bridge.connection_allows(call, p.split(':')[0], 'leer') for p in pair[0]['permisos']))
         return result
 
@@ -255,7 +258,7 @@ class CompactMCPServer(MCPServer):
             re.fullmatch(r'cap_[a-z][a-z0-9_-]*\.[a-z][a-z0-9_-]*_v[1-9][0-9]*', name)) else 'invalid'
         targets = {}
         if isinstance(arguments, dict):
-            if name in ADS_CLIENT_READS and anuncios.enabled(name):
+            if name in ADS_CLIENT_READS:
                 client = arguments.get('project_id')
                 if isinstance(client, str) and re.fullmatch(r'cl_[0-9a-hjkmnp-tv-z]{26}', client):
                     targets['client_id'] = client
@@ -277,7 +280,7 @@ class CompactMCPServer(MCPServer):
                 if valid:
                     targets[key] = valid
             values = arguments.get('project_ids')
-            parse = _client_id if name == 'get_analysis_workspace_wall' and anuncios.enabled(name) else _uuid
+            parse = _client_id if name == 'get_analysis_workspace_wall' else _uuid
             if isinstance(values, list) and len(values) <= 20 and all(parse(value) for value in values):
                 targets['project_ids'] = [parse(value) for value in values]
         target = json.dumps(targets, separators=(',', ':'), sort_keys=True) if targets else None
@@ -299,7 +302,7 @@ class CompactMCPServer(MCPServer):
         registry_unavailable = False
         scope_token = None
         crm_token = None
-        actuante_token = None
+        acting_person_token = None
         confirmation_request = elicitation.request.set((name, arguments))
         confirmation_mode = elicitation.mode.set(None)
         try:
@@ -311,7 +314,7 @@ class CompactMCPServer(MCPServer):
                 result = await self._call_authorized(name, arguments, context)
                 result_status = 'ok'
                 return result
-            if name == 'get_project_status':
+            if name == 'get_project_status' or (name in anuncios.READS | anuncios.WRITES and not anuncios.enabled(name)):
                 result_status = 'denied'
                 raise ToolError('Permission denied')
             from plane_mcp.consent_binding import current as current_binding
@@ -331,9 +334,9 @@ class CompactMCPServer(MCPServer):
                             raise ToolError('Permission denied')
                         # These owned undo helpers historically require write
                         # consent; their native guards and confirmation remain.
-                        destructive = action.undo_kind in ('delete_created', 'month_campaign', 'crm_import', 'unlink_analysis_ad')
+                        destructive = action.undo_kind in ('delete_created', 'month_campaign', 'unlink_analysis_ad')
                         access = 'write'
-                        app = 'crm' if action.undo_kind in ('crm_mapping', 'crm_import') else {
+                        app = {
                             'work': 'plane', 'structure': 'plane', 'analysis': 'anuncios'}.get(action.area)
                         if not app:
                             raise ToolError('Permission denied')
@@ -354,13 +357,13 @@ class CompactMCPServer(MCPServer):
                 if name in ('get_analysis_dealer_results', 'get_analysis_crm_gap_alert'):
                     require_consent('crm', 'read')
             if get_settings().capacidades == '1' and isinstance(name, str) and name.startswith('cap_'):
-                if not call or not bridge._identity or not bridge._permissions or not bridge._capacidades:
+                if not call or not bridge._identity or not bridge._permissions or not bridge._capabilities:
                     result_status = 'denied'
                     raise ToolError('Permission denied')
                 person = await bridge.principal(call)
                 photo = await bridge._permissions.snapshot(person.user_id) if person else None
-                entries = await bridge._capacidades.available(person.user_id) if photo else []
-                selected = capacidades.eligible(entries, photo, capacidades.twins()).get(name) if photo else None
+                entries = await bridge._capabilities.available(person.user_id) if photo else []
+                selected = capabilities.eligible(entries, photo, capabilities.twins()).get(name) if photo else None
                 if selected and not all(bridge.connection_allows(call, p.split(':')[0], 'leer')
                                         for p in selected[0]['permisos']):
                     selected = None
@@ -376,8 +379,8 @@ class CompactMCPServer(MCPServer):
                     audit.person_id, audit.permission_etag = person.user_id, photo.etag
                     session.add(audit)
                     session.commit()
-                actuante_token = anuncios.actuante.set(person)
-                value = await capacidades.invoke(bridge, person, *selected, arguments)
+                acting_person_token = anuncios.acting_person.set(person)
+                value = await capabilities.invoke(bridge, person, *selected, arguments)
                 result_status = 'ok'
                 return CallToolResult(content=[TextContent(type='text', text=json.dumps(value, separators=(',', ':'), ensure_ascii=False))],
                                       structured_content=value)
@@ -418,7 +421,7 @@ class CompactMCPServer(MCPServer):
                     raise ToolError('indica project_id: tu acceso es por proyecto')
                 raise ToolError('Permission denied')
             # Anuncios receives as the acting person the one who has just passed this guard, never another.
-            actuante_token = anuncios.actuante.set(person)
+            acting_person_token = anuncios.acting_person.set(person)
             if not listing:
                 project = _uuid(arguments.get('project_id'))
                 target_project = _uuid(arguments.get('target_project_id'))
@@ -444,11 +447,11 @@ class CompactMCPServer(MCPServer):
                     audit.registry_revision = registry.revision
                     session.add(audit)
                     session.commit()
-                events_token = eventos.alcance.set((call, photo, registry))
+                events_token = events.scope.set((call, photo, registry))
                 try:
                     result = await self._call_authorized(name, arguments, context)
                 finally:
-                    eventos.alcance.reset(events_token)
+                    events.scope.reset(events_token)
             elif name in oiksys_listings.CATALOGS or listing and name in oiksys_listings.MULTI | oiksys_listings.CLICKUP:
                 registry = await bridge.registry_for_listing()
                 if registry is None:
@@ -475,7 +478,7 @@ class CompactMCPServer(MCPServer):
                     settings = get_settings()
                     if person.user_id in _heavy_people or len(_heavy_people) >= settings.analysis_pesada_concurrencia:
                         result_status = 'heavy_busy'
-                        raise ToolError('Heavy Analysis is busy. Retry later.')
+                        raise ToolError('Ad reporting is busy. Retry later.')
                     _heavy_people.add(person.user_id)
                     async def execute_heavy():
                         try:
@@ -493,7 +496,7 @@ class CompactMCPServer(MCPServer):
                         result = await asyncio.wait_for(asyncio.shield(task), settings.analysis_pesada_timeout_s)
                     except TimeoutError:
                         result_status = 'heavy_timeout'
-                        raise ToolError('Heavy Analysis timed out. Retry later.') from None
+                        raise ToolError('Ad reporting timed out. Retry later.') from None
                 else:
                     result = await self._call_authorized(name, arguments, context)
             if isinstance(result, InputRequiredResult):
@@ -513,8 +516,8 @@ class CompactMCPServer(MCPServer):
                 current_projects.reset(scope_token)
             if crm_token is not None:
                 crm_person.reset(crm_token)
-            if actuante_token is not None:
-                anuncios.actuante.reset(actuante_token)
+            if acting_person_token is not None:
+                anuncios.acting_person.reset(acting_person_token)
             with Session(_engine) as session:
                 audit = session.get(ToolAudit, audit_id)
                 audit.result = result_status
@@ -529,9 +532,6 @@ class CompactMCPServer(MCPServer):
             elicitation.mode.reset(confirmation_mode)
 
     async def _call_authorized(self, name, arguments, context=None):
-        if name == 'suggest_resources' and set(arguments) != {'workspace_slug', 'project_id', 'work_item_id'}:
-            # The SDK drops unknown top-level kwargs before calling a tool.
-            raise ToolError('suggest_resources accepts only workspace, project and work item identifiers.')
         if name in CRM_SERVICE_TOOLS:
             common = {'client_id', 'source'}
             mapping = common | {'expected'}
@@ -554,7 +554,7 @@ class CompactMCPServer(MCPServer):
                 raise ToolError('Invalid project status arguments.') from None
             # SDK argument errors include the rejected input value by default.
             # CRM captures may contain a mistakenly supplied contact field.
-            if (name in ('preview_crm_import', 'apply_crm_import') or name in CRM_SERVICE_TOOLS) and isinstance(exc.__cause__, ValidationError):
+            if name in CRM_SERVICE_TOOLS and isinstance(exc.__cause__, ValidationError):
                 raise ToolError('Invalid CRM import fields or limits; use the closed worker projection without personal data.') from None
             raise
         if not isinstance(result, CallToolResult) or result.structured_content is None:
@@ -589,14 +589,14 @@ class PlaneToolServer(CompactMCPServer):
 
 class PlaneMCP:
     def __init__(self):
-        self.server = PlaneToolServer(name=marca.DEFAULT, title=marca.DEFAULT, version='1.0.0',
-                instructions=instructions(marca.DEFAULT), log_level='WARNING', token_verifier=TokenVerifier(),
+        self.server = PlaneToolServer(name=branding.DEFAULT, title=branding.DEFAULT, version='1.0.0',
+                instructions=instructions(branding.DEFAULT), log_level='WARNING', token_verifier=TokenVerifier(),
                 extensions=[apps.extension()],
                 auth=AuthSettings(issuer_url=tokens.issuer(), resource_server_url=tokens.resource_url(),
                                   required_scopes=[tokens.SCOPE], validate_token_resource=True))
         self.server._oiksys_bridge = self
         self.server.middleware.append(elicitation.remember_capability)
-        self._identity = self._permissions = self._capacidades = None
+        self._identity = self._permissions = self._capabilities = None
         self._principal_counts = {'match': 0, 'mismatch': 0, 'unresolved': 0}
         self._crm_http = None
         self._target = None
@@ -620,7 +620,7 @@ class PlaneMCP:
             if settings.oiksys_bff_url and settings.oiksys_bff_token:
                 self._identity, self._permissions = IdentityClient(http), PermissionClient(http)
                 if settings.capacidades == '1':
-                    self._capacidades = capacidades.Client(http)
+                    self._capabilities = capabilities.Client(http)
             self._target = target
             try:
                 yield
@@ -629,7 +629,7 @@ class PlaneMCP:
                     await self._crm_http.aclose()
                     self._crm_http = None
                 self._target = None
-                self._identity = self._permissions = self._capacidades = None
+                self._identity = self._permissions = self._capabilities = None
 
     async def agent_call(self, server, access, name, arguments, context=None):
         """One OikSys agent call (oiksys.agents.v2 §5); every failure is one opaque denial."""
@@ -832,16 +832,14 @@ class PlaneMCP:
             with Session(_engine) as session:
                 action = session.get(AgentAction, action_id)
                 if action and action.user_id == call.user_id and action.connection_id == call.connection_id:
-                    if action.undo_kind in ('crm_mapping', 'crm_import'):
-                        app = 'crm'
-                    elif action.area in ('work', 'structure'):
+                    if action.area in ('work', 'structure'):
                         app = 'plane'
                     elif action.area == 'analysis':
                         app = 'anuncios'
                     else:
                         app = None
                     if app:
-                        operation = 'borrar' if action.undo_kind in ('delete_created', 'month_campaign', 'crm_import', 'unlink_analysis_ad') else 'editar'
+                        operation = 'borrar' if action.undo_kind in ('delete_created', 'month_campaign', 'unlink_analysis_ad') else 'editar'
                         policy = (app, operation)
                         undo_projects = action_projects(action)
         if not call or not policy or not self._identity or not self._permissions or not isinstance(arguments, dict):
@@ -858,7 +856,7 @@ class PlaneMCP:
             return person, await self._permissions.check(person.user_id, 'mcp', policy[1], generation=person.generation)
         targets = [None]
         if name in PROJECT_SCOPED:
-            parse = _client_id if name in ADS_CLIENT_READS and anuncios.enabled(name) else _uuid
+            parse = _client_id if name in ADS_CLIENT_READS else _uuid
             target = parse(arguments.get('project_id'))
             if arguments.get('project_id') is not None and not target or not target and name not in OPTIONAL_PROJECT:
                 return person, False
@@ -871,7 +869,7 @@ class PlaneMCP:
             values = arguments.get('project_ids')
             if not isinstance(values, list) or not 1 <= len(values) <= 20:
                 return person, False
-            parse = _client_id if anuncios.enabled(name) else _uuid
+            parse = _client_id
             targets = [parse(value) for value in values]
             if not all(targets):
                 return person, False
@@ -988,17 +986,17 @@ class PlaneMCP:
         except (ToolError, ValueError, TypeError):
             return None
 
-    def show_as(self, nombre):
+    def show_as(self, product_name):
         # Stateless HTTP builds each session's initialize from these three attributes
         # (create_initialization_options), so new sessions carry the current name.
         server = self.server._lowlevel_server
-        server.name = server.title = nombre
-        server.instructions = instructions(nombre)
+        server.name = server.title = product_name
+        server.instructions = instructions(product_name)
 
     async def __call__(self, scope, receive, send):
         if self._target is None:
             raise RuntimeError('MCP lifespan is not running')
-        self.show_as(await marca.nombre())
+        self.show_as(await branding.product_name())
         await self._target(scope, receive, send)
 
     def current_call(self):
@@ -1034,10 +1032,8 @@ class PlaneMCP:
             and (preview_route[1] == 'check' or isinstance(json, dict) and json.get('apply') is False))
         work_preview = work_preview or (area == 'work' and re.fullmatch(
             r'/api/v1/workspaces/[a-zA-Z0-9_-]+/projects/[0-9a-f-]{36}/month-campaign-offers/preview/', path))
-        grapheus_preview = (area == 'grapheus' and re.fullmatch(
-            r'/api/v1/workspaces/[a-zA-Z0-9_-]+/projects/[0-9a-f-]{36}/issues/[0-9a-f-]{36}/grapheus/external-masters/check/', path))
-        if read_only_post and not (method == 'POST' and access == 'read' and (work_preview or grapheus_preview)):
-            raise ToolError('Read-only POST is limited to the offer or external-master preview route')
+        if read_only_post and not (method == 'POST' and access == 'read' and work_preview):
+            raise ToolError('Read-only POST is limited to offer previews')
         if non_destructive_delete and method != 'DELETE':
             raise ToolError('A non-destructive DELETE declaration requires method DELETE')
         if area is None and (path not in ('/api/v1/users/me/', '/api/v1/users/me/context/') or method != 'GET'):
@@ -1071,10 +1067,6 @@ class PlaneMCP:
                                   entity_id=entity_id, undo_kind=kind, undo_data=data)
         actions.finish(action_id)
         return action_id
-
-    async def image(self, path):
-        """Trusted native Analysis bytes, always under Analysis read consent."""
-        return await call_api(self.check('analysis', 'read'), 'GET', path, image=True)
 
     async def structural(self, tool, args, confirm_token, *, area, access, preview, state, apply):
         call = self.check(area, access)

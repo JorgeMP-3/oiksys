@@ -97,7 +97,7 @@ async function fixture(t, modules = IDENTITY_MODULES, panel = {}) {
   async function instance() {
     const own = new SessionStore({ db, key, now: () => clock });
     const handler = createIdentityHandler({ sessions: own, signer, now: () => clock,
-      // Agentes' second-factor gate (#1530): open unless a test says otherwise; `panel` may remove it.
+      // Agentes' second-factor gate: open unless a test says otherwise; `panel` may remove it.
       secondFactor: async (session, userId) => source.secondFactor ? source.secondFactor(session, userId) : true,
       membership: source.membership ? id => source.membership(id) : undefined,
       membershipMode: source.membershipMode ? () => source.membershipMode() : undefined,
@@ -133,7 +133,7 @@ async function fixture(t, modules = IDENTITY_MODULES, panel = {}) {
   return { request, instance, authHeaders, signer, source, session, sessions, db, now: () => clock, advance: ms => { clock += ms; } };
 }
 
-test('Equipo consulta una baja y el vínculo solo con autorización vigente', async t => {
+test('Equipo asks about a deactivation and the link only with an authorization in force', async t => {
   const f = await fixture(t);
   let manage = true, seeClients = false;
   f.source.user.can_manage_roles = true;
@@ -143,10 +143,10 @@ test('Equipo consulta una baja y el vínculo solo con autorización vigente', as
   const token = (await request('/internal/auth/v1/verify', headers)).headers.get('x-oiksys-identity');
   await f.db.run("INSERT INTO oiksys_users (id,plane_user_id,status,created) VALUES ($1,$1,'disabled',0)", [CLIENT]);
   const path = '/internal/identity/v1/people/' + CLIENT, auth = { 'x-oiksys-identity': token };
-  assert.equal((await request(path, auth)).status, 404, 'sin identidad se considera invitado');
+  assert.equal((await request(path, auth)).status, 404, 'with no identity the person is taken as a guest');
   seeClients = true;
   const clientToken = (await request('/internal/auth/v1/verify', headers)).headers.get('x-oiksys-identity');
-  assert.equal((await request(path, { 'x-oiksys-identity': clientToken })).status, 200, 'con see_clients puede verlo');
+  assert.equal((await request(path, { 'x-oiksys-identity': clientToken })).status, 200, 'with see_clients they can see it');
   seeClients = false;
   await f.db.run("INSERT INTO identities (user_id,name,is_guest) VALUES ($1,'Sintética',false)", [CLIENT]);
   const response = await request(path, auth), person = await response.json();
@@ -341,7 +341,7 @@ test('forged headers, untrusted peers, wrong modules and unsafe methods cannot g
   assert.equal((await f.request('/internal/auth/v1/verify', f.authHeaders, 'POST')).status, 405);
 });
 
-test('sin sesión, una página del módulo lleva a la entrada y vuelve a ella; su API sigue con 401 (#96)', async t => {
+test('with no session, a page of the module leads to the sign-in and comes back to it; its API stays with 401', async t => {
   const f = await fixture(t);
   const anonymous = { ...f.authHeaders, cookie: '' };
   for (const [uri, method, location] of [['/anuncios/', 'GET', '/?next=%2Fanuncios%2F'], ['/anuncios/clientes/x1', 'HEAD', '/?next=%2Fanuncios%2Fclientes%2Fx1'],
@@ -377,7 +377,7 @@ test('module allowlist binds audience to its route and rejects reuse across modu
   assert.equal(extended.verify(issued.token).aud, 'otro');
 });
 
-test('CRM recibe su propia audiencia y no puede usar la de Anuncios', async t => {
+test('CRM gets its own audience and cannot use that of Anuncios', async t => {
   const f = await fixture(t);
   const headers = { ...f.authHeaders, 'x-oiksys-module': 'crm', 'x-forwarded-uri': '/api/crm/v1/clients' };
   const response = await f.request('/internal/auth/v1/verify', headers);
@@ -389,18 +389,18 @@ test('CRM recibe su propia audiencia y no puede usar la de Anuncios', async t =>
   assert.equal((await f.request('/internal/auth/v1/verify', { ...headers, 'x-forwarded-uri': '/api/anuncios/v1/clients' })).status, 403);
 });
 
-test('Incidencias (#289): su API en /api/issues/* recibe aud=issues, y sin sesión da 401, no la entrada', async t => {
+test('Incidencias: its API in /api/issues/* gets aud=issues, and with no session it gives 401, not the sign-in', async t => {
   const f = await fixture(t);
   const headers = { ...f.authHeaders, 'x-oiksys-module': 'issues', 'x-forwarded-uri': '/api/issues/me' };
   const response = await f.request('/internal/auth/v1/verify', headers);
-  assert.equal(response.status, 204, 'issues está en la lista por defecto: sin ella, 403 module_forbidden');
+  assert.equal(response.status, 204, 'issues is in the default list: without it, 403 module_forbidden');
   assert.equal(f.signer.verify(response.headers.get('x-oiksys-identity')).aud, 'issues');
   assert.equal((await f.request('/internal/auth/v1/verify', { ...headers, 'x-forwarded-uri': '/api/equipo/v1/' })).status, 403);
   const anonymous = await f.request('/internal/auth/v1/verify', { ...headers, cookie: '', 'x-forwarded-method': 'GET' });
   assert.equal(anonymous.status, 401); assert.equal((await anonymous.json()).error.code, 'authentication_required');
 });
 
-test('Agentes (F57): audience agente on /agentes and /api/agentes only; without a session its API gives 401', async t => {
+test('Agentes: audience agente on /agentes and /api/agentes only; without a session its API gives 401', async t => {
   const f = await fixture(t, { ...IDENTITY_MODULES, agente: ['team'] });
   const headers = { ...f.authHeaders, 'x-oiksys-module': 'agente', 'x-forwarded-uri': '/api/agentes/v2/agents' };
   for (const uri of ['/api/agentes/v2/agents', '/api/agentes', '/agentes/', '/agentes/x?y=1']) {
@@ -408,7 +408,8 @@ test('Agentes (F57): audience agente on /agentes and /api/agentes only; without 
     assert.equal(response.status, 204, uri);
     assert.equal(f.signer.verify(response.headers.get('x-oiksys-identity')).aud, 'agente');
   }
-  // The switch check of cambiar-upstream.py: anonymous, through the proxy, it must be 401, never 403.
+  // Anonymous, through the proxy, it must be 401, never 403: whoever puts a new version in use tells the module by
+  // that.
   const anonymous = await f.request('/internal/auth/v1/verify', { ...headers, cookie: '' });
   assert.equal(anonymous.status, 401); assert.equal((await anonymous.json()).error.code, 'authentication_required');
   // Only the module's own prefix: not the audience name, not a longer word, not another module's API.
@@ -419,10 +420,10 @@ test('Agentes (F57): audience agente on /agentes and /api/agentes only; without 
   // Without agente in the signer's modules the map grants nothing.
   const without = await fixture(t);
   assert.equal((await without.request('/internal/auth/v1/verify', headers)).status, 403);
-  // The second-factor gate (#1530): a refusal is 403, also on the cached assertion; without the gate, Agentes is closed.
+  // The second-factor gate: a refusal is 403, also on the cached assertion; without the gate, Agentes is closed.
   f.source.secondFactor = async (session, userId) => { assert.equal(userId, USER); return false; };
   assert.equal((await f.request('/internal/auth/v1/verify', headers)).status, 403);
-  f.source.secondFactor = async () => { throw new Error('permisos caídos'); };
+  f.source.secondFactor = async () => { throw new Error('permissions down'); };
   assert.equal((await f.request('/internal/auth/v1/verify', headers)).status, 503);
   const ungated = await fixture(t, { ...IDENTITY_MODULES, agente: ['team'] }, { secondFactor: undefined });
   assert.equal((await ungated.request('/internal/auth/v1/verify', { ...ungated.authHeaders, 'x-oiksys-module': 'agente',
@@ -459,7 +460,7 @@ test('native workspace guests cannot enter team modules regardless of project or
   assert.equal((await f.request('/internal/auth/v1/verify', f.authHeaders)).status, 503);
 });
 
-test('sin permiso solo las navegaciones van a sin-acceso de un módulo conocido (#428)', async t => {
+test('with no permission only the navigations go to sin-acceso, of a known module', async t => {
   const f = await fixture(t, { ...IDENTITY_MODULES, otro: ['team'] });
   f.source.user.plane_role = 5;
   for (const module of Object.keys(IDENTITY_MODULES)) {
@@ -517,7 +518,7 @@ test('invalid native scope fails closed, and revocations change the scope versio
   assert.deepEqual((await (await f.request('/internal/identity/v1/me', { 'x-oiksys-identity': second })).json()).clients, []);
 });
 
-test('manage_people follows can_manage_roles and its revocation changes the version (#205)', async t => {
+test('manage_people follows can_manage_roles and its revocation changes the version', async t => {
   const f = await fixture(t);
   const me = async token => (await f.request('/internal/identity/v1/me', { 'x-oiksys-identity': token })).json();
   f.source.user.can_manage_roles = true;
@@ -529,7 +530,7 @@ test('manage_people follows can_manage_roles and its revocation changes the vers
   assert.notEqual(f.signer.verify(admin, f.now() - 15_000).authorization_version, f.signer.verify(loose, f.now()).authorization_version);
 });
 
-test('revoking manage_people counts on the next request, with the same assertion (#225, R1 de cx4)', async t => {
+test('revoking manage_people counts on the next request, with the same assertion', async t => {
   const f = await fixture(t);
   let live = true; f.source.live = () => live;
   const request = await f.instance();
@@ -538,18 +539,18 @@ test('revoking manage_people counts on the next request, with the same assertion
   const token = (await request('/internal/auth/v1/verify', f.authHeaders)).headers.get('x-oiksys-identity');
   assert.deepEqual((await me(token)).capabilities, { manage_people: true, see_clients: false });
   live = false; f.advance(1_000);
-  assert.deepEqual((await me(token)).capabilities, { manage_people: false, see_clients: false }, 'la misma aserción, ya sin la capacidad');
+  assert.deepEqual((await me(token)).capabilities, { manage_people: false, see_clients: false }, 'the same assertion, now without the capability');
   f.source.user.can_manage_roles = false;
   const next = (await request('/internal/auth/v1/verify', f.authHeaders)).headers.get('x-oiksys-identity');
-  assert.notEqual(next, token, 'la aserción con la capacidad vieja no se reutiliza');
+  assert.notEqual(next, token, 'the assertion with the old capability is not used again');
   assert.deepEqual((await me(next)).capabilities, { manage_people: false, see_clients: false });
   live = true; f.source.user.can_manage_roles = true; f.advance(1_000);
-  assert.deepEqual((await me(next)).capabilities, { manage_people: false, see_clients: false }, 'lo vigente nunca sube una foto sin la capacidad');
+  assert.deepEqual((await me(next)).capabilities, { manage_people: false, see_clients: false }, 'what is in force never raises a snapshot without the capability');
   const again = (await request('/internal/auth/v1/verify', f.authHeaders)).headers.get('x-oiksys-identity');
   assert.deepEqual((await me(again)).capabilities, { manage_people: true, see_clients: false });
 });
 
-test('changing personas.incluir_clientes counts on the next request, both ways (#225, condición de cc1)', async t => {
+test('changing personas.incluir_clientes counts on the next request, both ways', async t => {
   const f = await fixture(t);
   let live = { manage_people: true, see_clients: false }; f.source.live = () => live;
   const request = await f.instance();
@@ -560,15 +561,15 @@ test('changing personas.incluir_clientes counts on the next request, both ways (
   assert.deepEqual(await me(first), { manage_people: true, see_clients: false });
   live = { manage_people: true, see_clients: true }; f.advance(1_000);
   const second = await verify();
-  assert.notEqual(second, first, 'activar el ajuste no espera a que caduque la aserción');
+  assert.notEqual(second, first, 'switching the setting on does not wait for the assertion to expire');
   assert.deepEqual(await me(second), { manage_people: true, see_clients: true });
   live = { manage_people: true, see_clients: false }; f.advance(1_000);
-  assert.deepEqual(await me(second), { manage_people: true, see_clients: false }, 'desactivarlo vale ya con la misma aserción');
+  assert.deepEqual(await me(second), { manage_people: true, see_clients: false }, 'switching it off already counts with the same assertion');
   const third = await verify();
   assert.notEqual(third, second);
   assert.deepEqual(await me(third), { manage_people: true, see_clients: false });
   live = { manage_people: false, see_clients: true }; f.advance(1_000);
-  assert.deepEqual(await me(third), { manage_people: false, see_clients: false }, 'sin administrar no hay clientes');
+  assert.deepEqual(await me(third), { manage_people: false, see_clients: false }, 'without administering there are no clients');
 });
 
 test('identity cache coalesces a burst, never extends exp, and refreshes permissions after its bound', async t => {
@@ -625,7 +626,7 @@ test('key loader accepts a private regular file and rejects shared permissions a
   await assert.rejects(loadIdentitySigner({ privateKeyFile: join(dir, 'link'), kid: 'test' }));
 });
 
-test('P2: /me encuentra en la otra instancia la aserción emitida por esta, y el logout la invalida en las dos', async t => {
+test('/me finds in the other instance the assertion issued by this one, and the logout invalidates it in both', async t => {
   const f = await fixture(t), other = await f.instance();
   const token = (await f.request('/internal/auth/v1/verify', f.authHeaders)).headers.get('x-oiksys-identity');
   const me = await other('/internal/identity/v1/me', { 'x-oiksys-identity': token });
@@ -635,7 +636,7 @@ test('P2: /me encuentra en la otra instancia la aserción emitida por esta, y el
   assert.equal((await other('/internal/auth/v1/verify', f.authHeaders)).status, 401);
 });
 
-test('#172: una aserción a punto de caducar no se reutiliza; se emite otra con vida suficiente', async t => {
+test('an assertion about to expire is not used again; another one is issued with life enough', async t => {
   const f = await fixture(t);
   const first = (await f.request('/internal/auth/v1/verify', f.authHeaders)).headers.get('x-oiksys-identity');
   const { exp } = f.signer.verify(first, f.now());
@@ -643,10 +644,10 @@ test('#172: una aserción a punto de caducar no se reutiliza; se emite otra con 
   const second = (await f.request('/internal/auth/v1/verify', f.authHeaders)).headers.get('x-oiksys-identity');
   assert.notEqual(second, first); assert.equal(f.source.calls, 2);
   assert.ok(f.signer.verify(second, f.now()).exp * 1000 - f.now() > 10_000);
-  assert.equal(f.signer.verify(first, f.now()).exp, exp, 'la vieja no se alarga');
+  assert.equal(f.signer.verify(first, f.now()).exp, exp, 'the old one is not extended');
 });
 
-test('#178 R5: con las ranuras b paradas, /me de Tableros funciona aunque anuncios-b no resuelva; un extraño sigue denegado', async t => {
+test('with the b slots stopped, /me of Tableros works even if anuncios-b does not resolve; a stranger stays denied', async t => {
   const db = await testDb(t), now = () => Date.now();
   const sessions = new SessionStore({ db, key: randomBytes(32), now });
   const session = await sessions.create({ user: { id: USER }, access_token: 'synthetic' });
@@ -664,19 +665,19 @@ test('#178 R5: con las ranuras b paradas, /me de Tableros funciona aunque anunci
     await handle({ url: '/internal/identity/v1/me', method: 'GET', socket: { remoteAddress: '10.0.0.2' }, headers: { 'x-oiksys-peer': peer, 'x-oiksys-identity': token } }, res);
     return res.status;
   };
-  assert.equal(await me('10.0.0.5'), 200, 'tableros-a vivo: la ranura parada de Anuncios no le afecta');
-  assert.equal(await me('10.0.0.9'), 503, 'un peer que no coincide con nadie mientras un nombre no resuelve: falla cerrado');
+  assert.equal(await me('10.0.0.5'), 200, 'tableros-a alive: the stopped slot of Anuncios does not affect it');
+  assert.equal(await me('10.0.0.9'), 503, 'a peer that matches nobody while a name does not resolve: it fails closed');
   table['anuncios-b'] = ['10.0.0.4']; table['tableros-b'] = ['10.0.0.6'];
   await new Promise(resolve => setTimeout(resolve, 1_100)); // the negative cache expires (1 s)
-  assert.equal(await me('10.0.0.9'), 404, 'todo resuelve y no coincide: denegado');
-  assert.equal(await me('10.0.0.3'), 404, 'anuncios-a con una aserción de Tableros: el aud no le corresponde (peer no autorizado)');
+  assert.equal(await me('10.0.0.9'), 404, 'everything resolves and it does not match: denied');
+  assert.equal(await me('10.0.0.3'), 404, 'anuncios-a with an assertion of Tableros: the aud is not theirs (peer not authorized)');
 });
 
-test('sonda (Tableros #24): solo desde el propio contenedor, firmada por el proceso y sin servir a ningún módulo', async t => {
+test('probe: only from the container itself, signed by the process and serving no module', async t => {
   const signer = createIdentitySigner({ privateKey: keys.privateKey, kid: 'test-key' });
   // If the probe touched the session, the database or the peer check, this would break it.
-  const handler = createIdentityHandler({ sessions: { db: null }, signer, authenticate: async () => assert.fail('sin sesión'),
-    isInternalRequest: async () => assert.fail('sin peer check') });
+  const handler = createIdentityHandler({ sessions: { db: null }, signer, authenticate: async () => assert.fail('no session'),
+    isInternalRequest: async () => assert.fail('no peer check') });
   const server = createServer(async (req, res) => { if (!await handler(req, res)) res.writeHead(404).end(); });
   server.listen(0, '127.0.0.1'); await once(server, 'listening');
   t.after(() => close(server));
@@ -712,7 +713,7 @@ test('sonda (Tableros #24): solo desde el propio contenedor, firmada por el proc
   assert.equal((await ask({ path: '/internal/identity/v1/sonda?aud=anuncios' })).status, 400);
 });
 
-test('B2 identity is bound to a published UUID and its own panel client scope', async t => {
+test('the identity of a tool with an API of its own is bound to a published UUID and its own panel client scope', async t => {
   const id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', other = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
   const tool = { id, nombre: 'notas', tipo: 'modulo-completo', datos_propios: { alcance: 'cliente', clientes_de: 'crm' } };
   let enabled = true, grant = true, failure = false, scope = null;
@@ -734,8 +735,8 @@ test('B2 identity is bound to a published UUID and its own panel client scope', 
   f.source.forbidden = 'herramienta:' + id;
   assert.equal((await f.request('/internal/identity/v1/me', { 'x-oiksys-identity': token })).status, 404);
   f.source.forbidden = null;
-  for (const alcance of ['persona', 'herramienta']) {
-    tool.datos_propios = { alcance };
+  for (const scope of ['persona', 'herramienta']) {
+    tool.datos_propios = { alcance: scope };
     const ownToken = (await f.request('/internal/auth/v1/verify', headers)).headers.get('x-oiksys-identity');
     const own = await (await f.request('/internal/identity/v1/me', { 'x-oiksys-identity': ownToken })).json();
     assert.deepEqual(own.clients, []); assert.deepEqual(own.clientes, []);

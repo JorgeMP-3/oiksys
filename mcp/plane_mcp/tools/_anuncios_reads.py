@@ -1,8 +1,7 @@
 """The analysis* reads served by Anuncios (`oiksys-ads.v1`), in the shape the agent already sees.
 
-Each function asks Anuncios for what the tool asked Analysis and translates the answer to the native Analysis shape that
-the usual projections consume (`project_report`, `summarize_heatmap`, `compact`). What Anuncios does not know is not
-invented: it stays absent or `null`, never zero. A filter Anuncios does not serve is an explicit error.
+Translate responses for the MCP projections. An unknown value stays absent or null.
+Reject unsupported filters explicitly so a read cannot silently expand its scope.
 """
 from datetime import date, timedelta
 from decimal import Decimal, ROUND_HALF_UP
@@ -21,7 +20,7 @@ TOTALS = PERIOD | {"account_id"}
 WALL = PERIOD | {"cohort", "account_id", "effective_status", "search", "verdict", "brand", "campaign_brand", "order",
                  "limit", "cursor", "campaign_id", "adset_id", "ai"}
 HEATMAP = WALL - {"order", "limit", "cursor"}
-PRIMARY_READER = "claude"  # as in Analysis and Anuncios: only the main reader gives the agreement with Jev
+PRIMARY_READER = "claude"  # only the main reader gives the agreement with Jev
 JEV_SCALE = {"good": "good", "warn": "watch", "bad": "bad"}
 MAX_ACCURACY_CLIENTS = 50
 
@@ -40,8 +39,6 @@ def client_ref(value):
 def params_for(values, allowed, tool):
     """The parameters Anuncios serves; one it does not serve is an error, never discarded in silence."""
     values = {k: v for k, v in (values or {}).items() if v is not None and v != ""}
-    if values.get("include") == "attention_history":
-        del values["include"]  # the connector adds it when `attention` is asked for; Anuncios does not publish it and it stays null
     if "brand" in values and "brand" in allowed:
         # «Brand» is the campaign's, like the portal's chip; the line's is still in `business_line`. This way the same
         # filter gives the same number in the portal and in the connector.
@@ -56,7 +53,7 @@ def params_for(values, allowed, tool):
 
 
 def window(group, periods):
-    """The period of a group, with its timezone if all its accounts share one (like the `period` of Analysis)."""
+    """The period of a group, with its timezone if all its accounts share one."""
     accounts = group.get("account_ids") or []
     own = [p for p in periods or [] if p.get("account_id") in accounts]
     period = dict(group.get("period") or {})
@@ -69,9 +66,9 @@ def window(group, periods):
 
 
 def metric_group(group, periods, verdict=None, *, card=False):
-    """MetricGroup of Anuncios → group of the Analysis wall (without `attention`: Anuncios does not publish it).
+    """MetricGroup of Anuncios → group of the MCP wall (without `attention`: Anuncios does not publish it).
 
-    In a card (`card`), the group is the one of the ad's account and, as in Analysis, it does not repeat `account_ids`.
+    In a card (`card`), the group is the one of the ad's account and it does not repeat `account_ids`.
     """
     period = window(group, periods)
     result = {k: v for k, v in group.items() if k != "period" and not (card and k == "account_ids")}
@@ -118,7 +115,7 @@ def wall_echo(value):
 
 
 def ad_row(row, periods):
-    """Ad of Anuncios → row of the Analysis wall: Jev's effective verdict, the main reader's `ai` and groups."""
+    """Ad of Anuncios → row of the MCP wall: Jev's effective verdict, the main reader's `ai` and groups."""
     verdict = {"cause": None, "trend": None, **(row.get("verdict") or {})}
     primary = next((a for a in row.get("advice") or [] if a.get("reader") == PRIMARY_READER), None)
     ai = None
@@ -152,15 +149,19 @@ def envelope(value, project_id):
     return {"project_id": client_ref(project_id), "mode": "ads"}
 
 
-# Herramientas -----------------------------------------------------------------------------------------------
+# Tools -----------------------------------------------------------------------------------------------
 
 
 async def winning_ads(bridge, workspace_slug, project_id, params):
     value = await anuncios.get(bridge, client_path(project_id, "winning-ads"), params)
+    images_enabled = anuncios.enabled("get_analysis_ad_image")
     for cohort in value.get("cohorts", []):
         for group in ("winners", "losers"):
             for ad in cohort.get(group, []):
                 for media in ad.get("media", []):
+                    if not images_enabled:
+                        media["image"] = None
+                        continue
                     index = media.get("index")
                     variant = (media.get("image") or {}).get("variant")
                     if type(index) is not int or not 0 <= index <= 49 or variant not in ("list", "detail"):
@@ -195,7 +196,7 @@ async def clients(bridge):
 async def ad(bridge, project_id, ad_id):
     value = await anuncios.get(bridge, client_path(project_id, "ads", uuid(ad_id)))
     row = ad_row(value.get("ad") or {}, value.get("periods"))
-    # As in Analysis, the single ad is inventory: its metrics and verdict are read with totals, series and wall. The
+    # The single ad is inventory: its metrics and verdict are read with totals, series and wall. The
     # brand stays: it is the campaign's, the one the portal's page shows.
     for key in ("metrics", "verdict", "effective_verdict", "ai", "advice", "cohort"):
         row.pop(key, None)
@@ -212,7 +213,7 @@ def totals_groups(groups, periods):
         period = window(group, periods)
         ids = group.get("account_ids") or []
         result.append({
-            # As in Analysis, a group of one account carries `account_id`; if Anuncios joins several, all are named.
+            # A group of one account carries `account_id`; if Anuncios joins several, all are named.
             **({"account_id": ids[0]} if len(ids) == 1 else {"account_ids": ids}), "currency": group.get("currency"),
             "data_origin": group.get("data_origin"), "timezone_name": period.get("timezone"),
             "definition": {"id": group.get("definition_id"), **({"timezone_name": period["timezone"]} if period.get("timezone") else {})},
@@ -286,7 +287,7 @@ async def totals(bridge, project_id, ad_id, filters, detail, utc_now):
     return compact({"period": period, **native} if period else native, detail)
 
 
-# Anuncios adds up ad rows. In a client's series, Analysis also gives the campaign and account levels: here they go as
+# Anuncios adds up ad rows. Campaign and account levels are
 # `unqueried`, never as zero or as the sum of the ads.
 UNQUERIED = {"metrics": None, "coverage": "unqueried"}
 
@@ -302,7 +303,7 @@ def series_groups(groups, periods, step, *, project):
         native["definition"] = {"id": group.get("definition_id"), **native.get("definition", {})}
         ids = native.pop("account_ids", None) or []
         native.update({"account_id": ids[0]} if len(ids) == 1 else {"account_ids": ids})
-        # With windows of 400 days or more Anuncios adds up by weeks, and that is said; by days, as in Analysis, there
+        # With windows of 400 days or more Anuncios adds up by weeks, and that is said; by days there
         # is no need.
         result.append({**native, **({"step_days": step} if step not in (None, 1) else {}), "series": days})
     return result
@@ -380,8 +381,7 @@ def _add(total, cell):
 
 
 async def accuracy(bridge, project_id, detail):
-    """How often Jev is right. Without project_id, one call for each client on the wall and the sum of their cases, as
-    in Analysis."""
+    """How often Jev is right. Without project_id, one call for each client on the wall and the sum of their cases."""
     if project_id:
         targets = [client_ref(project_id)]
     else:
@@ -452,7 +452,7 @@ async def image(bridge, project_id, ad_id, index, variant):
 # Series, health and proposals -----------------------------------------------------------------------------------------
 
 # The series of the Anuncios wall (`wall_series`): the wall's filters without paging, plus `by`. For one client there is
-# no `by=project` to split (Analysis only splits it with several); `by=concept` belongs to the work orders.
+# no `by=project` to split; `by=concept` belongs to the work orders.
 WALL_SERIES = (WALL - {"order", "limit", "cursor"}) | {"by"}
 READINGS_KEYS = ("id", "name", "account_id", "project_id", "cohort", "metrics", "verdict", "effective_verdict", "ai",
                  "comment_count", "external_ad_id", "brand", "campaign_brand_source")
@@ -472,7 +472,7 @@ async def wall_series(bridge, project_id, params):
         raise ToolError("get_analysis_wall_series reads from Anuncios, which does not split by concept yet "
                         "(the work-item link belongs to the encargos service). Remove by=concept and read again.")
     if params.get("by") in ("project", ""):
-        params.pop("by")  # a single client: the series by client is the summed series, as in Analysis
+        params.pop("by")  # a single client: the series by client is the summed series
     query = params_for(params, WALL_SERIES, "get_analysis_wall_series")
     value = wall_echo(await anuncios.get(bridge, client_path(project_id, "wall", "series"), query))
     periods = value.get("periods")
@@ -491,7 +491,7 @@ async def wall_series(bridge, project_id, params):
         ids = native.get("account_ids") or []
         if by == "account" and len(ids) == 1:
             native["account_id"] = ids[0]
-        # `rows` is a count of Analysis rows that Anuncios does not publish: absent, never zero.
+        # `rows` is a row count that Anuncios does not publish: absent, never zero.
         days = [{"date": p.get("date"), **{k: p.get(k) for k in ("spend", "leads", "cpl")}} for p in group.get("points") or []]
         groups.append({**native, **({"step_days": value["step_days"]} if value.get("step_days") not in (None, 1) else {}),
                        "days": days})
@@ -500,19 +500,19 @@ async def wall_series(bridge, project_id, params):
 
 
 async def wall_readings(bridge, project_id, params):
-    """«To review»: the same selection of the wall as in Analysis (`wall/readings/` is the wall with shortened cards).
+    """«To review»: the same selection as the wall (`wall/readings/` is the wall with shortened cards).
 
     Anuncios serves it in its wall (`/ads`), with the same filters; Anuncios's own `/readings` is another read (Jev's
     pass and each reader's plan), not this one."""
     value = await wall(bridge, project_id, params_for(params, WALL, "get_analysis_wall_readings"))
     for key in ("ai_summary", "facets"):
-        value.pop(key, None)  # Analysis does not give them in `readings`
+        value.pop(key, None)  # omit these from `readings`
     value["results"] = [{k: row[k] for k in READINGS_KEYS if k in row} for row in value.get("results") or []]
     return value
 
 
 async def ingestion_health(bridge, project_id, account_id, data_origin):
-    """The health of the Anuncios ingestion (`oiksys-ads.ingestion-health.v1`), which replaces the Analysis one.
+    """The health of the Anuncios ingestion (`oiksys-ads.ingestion-health.v1`).
 
     It is returned as it is, with its schema, to show where it comes from: counts, dates and states by account, without
     figures. Anuncios only keeps real data: another origin is an error, never an empty read."""
@@ -525,7 +525,7 @@ async def ingestion_health(bridge, project_id, account_id, data_origin):
 
 
 async def proposals(bridge, project_id, params):
-    """The shadow proposals of Anuncios (`oiksys-ads.propuestas.v1`), with the filters and cursor of Analysis.
+    """The shadow proposals of Anuncios (`oiksys-ads.propuestas.v1`), with the filters and cursor of the MCP contract.
 
     Read-only: deciding on a proposal is still up to the person in their session (`can_decide` is a hint)."""
     value = await anuncios.get(bridge, client_path(project_id, "proposals"), {k: str(v) for k, v in params.items()})
@@ -533,7 +533,7 @@ async def proposals(bridge, project_id, params):
 
 
 async def creative_patterns(bridge, project_id, params, *, examples):
-    """The creative patterns of Anuncios: `analysis.creative-patterns.v1`, the Analysis shape, returned as it is (the
+    """The creative patterns of Anuncios: `analysis.creative-patterns.v1`, returned as it is (the
     examples also bring `ad_name`). Anuncios checks `anuncios · leer` again.
 
     It does not serve `hard_cases` (the hard sample was not copied): that is an explicit error, never an empty read."""
@@ -551,10 +551,10 @@ VERDICT_FIELDS = ("cpl_target", "cpl_target_vn", "cpl_target_vo", "cpl_target_po
 
 
 async def verdict_settings(bridge, project_id):
-    """The verdict settings of Anuncios (`oiksys-ads.verdict-settings.v1`) in the Analysis shape.
+    """The verdict settings of Anuncios (`oiksys-ads.verdict-settings.v1`) in the MCP format.
 
     Anuncios keeps the client's, not each person's: `mine` is `null`. The effective one is the client's and, if there is
-    none, the rule's; `sources` says which, as in Analysis. The same translation serves the read and the write with an
+    none, the rule's; `sources` says which. The same translation serves the read and the write with an
     acting person."""
     value = await anuncios.get(bridge, client_path(project_id, "verdict-settings"))
     return verdict_settings_wire(value, project_id)
@@ -578,7 +578,7 @@ def verdict_settings_wire(value, project_id):
 
 
 async def comments(bridge, project_id, ad_id, limit, cursor):
-    """The comment thread of Anuncios (`oiksys-ads.comments.v1`) in the Analysis shape: `results`, an author with `id`
+    """The comment thread of Anuncios (`oiksys-ads.comments.v1`) in the MCP format: `results`, an author with `id`
     and `name`, `can_edit` for their own. Anuncios does not count the total: `count` is missing, never zero."""
     path = client_path(project_id, *(("ads", uuid(ad_id)) if ad_id else ()), "comments")
     value = await anuncios.get(bridge, path, {"limit": str(limit), **({"cursor": cursor} if cursor else {})})
@@ -588,7 +588,7 @@ async def comments(bridge, project_id, ad_id, limit, cursor):
 
 
 def comment_row(item):
-    """A comment of Anuncios in the Analysis shape (also the answer when creating or editing one)."""
+    """A comment of Anuncios in the MCP format (also the answer when creating or editing one)."""
     author = item.get("author") or {}
     return {**({"correction": item["correction"]} if item.get("correction") else {}),
             "id": item.get("id"), "ad_id": item.get("ad_id"),
@@ -597,9 +597,8 @@ def comment_row(item):
             "edited_at": item.get("edited_at"), "can_edit": item.get("mine") is True}
 
 
-# f122 -------------------------------------------------------------------------------------------
 
-# The Analysis inventory (`ads/`) over the Anuncios wall (`/ads`): the filters Anuncios serves. `view`, `group_by`,
+# The ad inventory (`ads/`) over the Anuncios wall (`/ads`): the filters Anuncios serves. `view`, `group_by`,
 # `inventory_state`, `definition_id` and `data_origin` have no equivalent in Anuncios: an error, never discarded.
 INVENTORY = frozenset({"from", "to", "account_id", "search", "effective_status", "campaign_id", "adset_id", "limit"})
 # The cohorts of the Anuncios wall (`lecturas.cohort`): each ad is in one and only one.
@@ -617,12 +616,11 @@ def _inventory_cursor(raw):
 
 
 async def inventory(bridge, project_id, params):
-    """`list_analysis_ads`: every ad of the client, like the Analysis inventory.
+    """`list_analysis_ads`: every ad of the client.
 
     The Anuncios wall shows one cohort at a time (by default, the one delivering). Together, the three are all the ads,
     so they are walked in order with a cursor of the connector that carries the cohort and the Anuncios cursor; a page
-    ends where its cohort ends. The order is by name. Without `from`/`to` Analysis gives no figures and neither does
-    this, even though Anuncios calculates them for its default period: they stay `null`, never zero."""
+    ends where its cohort ends. The order is by name. Without `from`/`to` the inventory omits figures, even though Anuncios calculates them for its default period: they stay `null`, never zero."""
     params = dict(params or {})
     if params.get("view") == "all":
         params.pop("view")  # all: what it already does
@@ -646,12 +644,12 @@ async def inventory(bridge, project_id, params):
     results = value.get("results") or []
     if not dated:
         results = [{**row, "metrics": []} for row in results]
-    # Like the Analysis inventory: without `mixed_timezones`, which belongs to the wall; the periods, only if there are
+    # The inventory omits `mixed_timezones`, which belongs to the wall; the periods, only if there are
     # figures.
     return {"schema": value.get("schema"), **envelope(value, project_id), "accounts": value.get("accounts"),
             **({"periods": value.get("periods")} if dated else {}),
             "count": sum(known) if all(type(n) is int for n in known) else None,
-            "group_count": None,  # without `group_by`, like Analysis
+            "group_count": None,  # no grouping was requested
             "next_cursor": f"{following[0]}.{following[1] or ''}" if following else None, "results": results}
 
 
@@ -669,7 +667,7 @@ async def _joint(bridge, path, ids, query):
 
 
 def _project(item):
-    """`client_id` of Anuncios → `project_id` of Analysis: the Anuncios client is the Plane project."""
+    """`client_id` of Anuncios → `project_id` of the MCP response: the Anuncios client is the Plane project."""
     result = {k: v for k, v in item.items() if k != "client_id"}
     if "client_id" in item:
         result["project_id"] = item["client_id"]
@@ -680,7 +678,7 @@ async def workspace_wall(bridge, project_ids, view, params):
     """`get_analysis_workspace_wall`: the Anuncios wall of several clients (`/wall`), with its rules.
 
     Anuncios validates the selection (from 1 to 20, no repeats) and asks for `anuncios · leer` for each client: one
-    without permission gives a 404 to the whole request, as in Analysis. `readings` is the same wall with shortened
+    without permission gives a 404 to the whole request. `readings` is the same wall with shortened
     cards; `series`, `/wall/series`, where `by=project` is called `by=client`."""
     ids = [client_ref(value) for value in project_ids]
     params = {k: v for k, v in (params or {}).items() if k != "project_id"}
@@ -727,6 +725,6 @@ async def workspace_wall(bridge, project_ids, view, params):
               "results": [_project(ad_row(row, periods)) for row in value.get("results") or []]}
     if view == "readings":
         for key in ("ai_summary", "facets"):
-            result.pop(key, None)  # Analysis does not give them in `readings`
+            result.pop(key, None)  # omit these from `readings`
         result["results"] = [{k: row[k] for k in READINGS_KEYS if k in row} for row in result["results"]]
     return result

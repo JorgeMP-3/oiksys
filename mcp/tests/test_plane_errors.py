@@ -113,19 +113,8 @@ def test_structured_error_code_is_independent_of_detail_and_respects_redaction(c
      {'relation_type':['unsupported relation type']},'relation_type: unsupported relation type'),
     ('archive_work_item',{'work_item_id':ITEM},'POST',ROOT+f'work-items/{ITEM}/archive/',400,
      {'detail':'Complete or cancel the work item before archiving'},'Complete or cancel the work item before archiving'),
-    ('link_analysis_ad',{'ad_id':AD,'work_item_id':ITEM,'expected_revision':0,'request_id':REQUEST},'POST',ROOT+f'analysis/user/ads/{AD}/link/',404,
-     {'detail':'Work item not found in this project'},'Work item not found in this project'),
-    ('link_analysis_ad',{'ad_id':AD,'work_item_id':ITEM,'expected_revision':0,'request_id':REQUEST},'POST',ROOT+f'analysis/user/ads/{AD}/link/',409,
-     {'detail':'Link revision conflict'},'Link revision conflict'),
-    ('update_analysis_verdict_settings',{'scope':'mine','values':{'warn_multiplier':-1}},'PUT',ROOT+'analysis/user/verdict-settings/',400,
-     {'warn_multiplier':['must be at least 1']},'warn_multiplier: must be at least 1'),
-    ('get_analysis_totals',{},'GET',ROOT+'analysis/user/totals/',409,
-     {'detail':'Mixed timezones require an account_id'},'Mixed timezones require an account_id'),
-    # A schema-valid input reaches the native error boundary; M3 covers invalid enums before HTTP.
-    ('get_analysis_workspace_wall',{'project_ids':[PROJECT],'filters':{'ai':'disagree'}},'GET','/api/v1/workspaces/synthetic/analysis/user/wall/',400,
-     {'ai':['unsupported filter value']},'ai: unsupported filter value'),
 ])
-def test_issue_525_causes_reach_all_eleven_tool_calls(client,monkeypatch,tool,args,method,path,status,body,cause):
+def test_plane_validation_errors_reach_tool_calls(client,monkeypatch,tool,args,method,path,status,body,cause):
     previous = plane.transport.handler
     seen = []
     def respond(request):

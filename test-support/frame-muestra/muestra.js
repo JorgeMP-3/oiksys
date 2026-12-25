@@ -1,4 +1,4 @@
-// Sample page of the frame (#945): theme and mode switches, the drawer and the dialog. Not shipped.
+// Sample page of the frame: theme and mode switches, the drawer and the dialog. Not shipped.
 // ?theme=company&mode=dark forces a palette, for screenshots.
 const forced = new URLSearchParams(location.search);
 if (forced.has("theme") || forced.has("mode")) globalThis.oiksysTheme.set({ ...(forced.has("theme") && { theme: forced.get("theme") }), ...(forced.has("mode") && { mode: forced.get("mode") }) });

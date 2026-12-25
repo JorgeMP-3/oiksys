@@ -1,4 +1,4 @@
-// Herramientas, the gallery of the new frame (#1240): what the page says from the menu's own read, and the entry
+// Herramientas, the gallery of the frame: what the page says from the menu's own read, and the entry
 // that leads the tools group. Models only; no DOM and no build.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -6,8 +6,8 @@ import PAGES from "../public/_frame/v1/pages.js";
 import { galleryFailure, galleryOf } from "../public/_frame/v1/tools-model.js";
 import { menuFor } from "../public/_frame/v1/menu-model.js";
 
-const answer = (herramientas) => ({ schema_version: "oiksys-herramientas.menu.v1", herramientas });
-const tool = (nombre, titulo, descripcion = "") => ({ nombre, titulo, descripcion, ruta: `/m/${nombre}/` });
+const answer = (tools) => ({ schema_version: "oiksys-herramientas.menu.v1", herramientas: tools });
+const tool = (name, title, description = "") => ({ nombre: name, titulo: title, descripcion: description, ruta: `/m/${name}/` });
 
 test("the gallery lists the tools of the answer by title, with their own address and nothing else", () => {
   const gallery = galleryOf(answer([tool("resumen", "Resumen de clientes", " Lo de cada cliente "), tool("informes", "Informes comerciales")]));

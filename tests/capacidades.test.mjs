@@ -16,7 +16,7 @@ const SHA = 'a'.repeat(40), OWNER = '00000000-0000-4000-8000-000000000001', USER
 const MCP_TOKEN = 'mcp-token-para-prueba-123', OTHER_TOKEN = 'otro-token-para-prueba-123';
 const P1 = '11111111-1111-4111-8111-111111111111', P2 = '22222222-2222-4222-8222-222222222222';
 const matrix = JSON.parse(await readFile(new URL('../content/roles.json', import.meta.url), 'utf8'));
-function foto() {
+function snapshot() {
   const cap = { id:'anuncios.totales', version:'1', dueno:'anuncios', contrato:'oiksys-ads.totals.v1', documento:'https://example.test/contrato',
     tipo:'lectura', acceso:'persona', visibilidad:'equipo', estabilidad:'estable', datos_personales:false,
     por_cliente:true, permisos:['anuncios:leer','plane:leer'], puertas:[{ruta:'/internal/secreto'}] };
@@ -26,12 +26,12 @@ function foto() {
 }
 
 test('the snapshot included in the build is valid and has a complete SHA', async () => {
-  const empaquetado = await catalogoEmpaquetado();
-  assert.match(leerCatalogo(empaquetado).sha, /^[0-9a-f]{40}$/);
+  const packaged = await catalogoEmpaquetado();
+  assert.match(leerCatalogo(packaged).sha, /^[0-9a-f]{40}$/);
 });
 
 test('snapshot: rejects forms that are not public and never copies internal doors', () => {
-  const f = foto();
+  const f = snapshot();
   assert.doesNotMatch(JSON.stringify(leerCatalogo(f)), /\/internal\/secreto/);
   const cap = f.catalogo.paths['/api/anuncios/v1/clients/{client_id}/totals'].get['x-oiksys-capacidad'];
   for (const [key,value] of [['visibilidad','servicio'], ['datos_personales',true], ['permisos',[]], ['version',1], ['dueno','crm']]) {
@@ -42,7 +42,7 @@ test('snapshot: rejects forms that are not public and never copies internal door
 });
 
 test('team actions are validated but excluded from the read catalogue', () => {
-  const f = foto(), cap = { id: 'anuncios.probar', version: '1', dueno: 'anuncios', contrato: 'synthetic.v1',
+  const f = snapshot(), cap = { id: 'anuncios.probar', version: '1', dueno: 'anuncios', contrato: 'synthetic.v1',
     documento: 'https://example.test/contract', tipo: 'accion', acceso: 'persona', visibilidad: 'equipo', estabilidad: 'estable',
     datos_personales: false, por_cliente: false, permisos: ['anuncios:editar'], consumidores: [],
     accion: { vista_previa: true, confirmacion: 'confirm_token', idempotencia: 'Idempotency-Key', deshacer: false,
@@ -50,9 +50,9 @@ test('team actions are validated but excluded from the read catalogue', () => {
   const operation = { operationId: cap.id, summary: 'Probar', 'x-oiksys-capacidad': cap };
   f.catalogo.paths['/api/anuncios/v1/demo'] = { post: operation };
   assert.equal(leerCatalogo(f).capacidades.length, 1);
-  const caja = catalogoDeCaja(f);
-  assert.equal(caja.get('anuncios.probar@1').tipo, 'accion');
-  const config = configDeCaja({ id: USER, nombre: 'demo', titulo: 'Demo', version: '1.0.0', capacidades: [{ id: 'anuncios.probar', version: '1' }] }, caja, { accionesHabilitadas: true });
+  const box = catalogoDeCaja(f);
+  assert.equal(box.get('anuncios.probar@1').tipo, 'accion');
+  const config = configDeCaja({ id: USER, nombre: 'demo', titulo: 'Demo', version: '1.0.0', capacidades: [{ id: 'anuncios.probar', version: '1' }] }, box, { accionesHabilitadas: true });
   assert.equal(peticion(config, { v: 1, id: '1', capacidad: 'anuncios.probar' }, 'https://example.test').respuesta.code, 'caja_fuera_del_manifiesto');
   for (const [key, invalid] of [['vista_previa', false], ['confirmacion', null], ['idempotencia', 'other'], ['auditoria', '']]) {
     const old = cap.accion[key]; cap.accion[key] = invalid;
@@ -71,17 +71,17 @@ test('filters by the intersection of permissions in a single snapshot and fails 
   const store={ snapshot: async fn => fn(tx), comprobarCatalogo: async (_id, received) => assert.equal(received, tx), clients: async (_id, app, _action, received) => {
     assert.equal(received, tx); return scopes[app];
   }};
-  const output=await disponibles(foto(),store,USER);
+  const output=await disponibles(snapshot(),store,USER);
   assert.deepEqual(output.capacidades[0].alcance,{todos:false,clientes:[B]});
   assert.doesNotMatch(JSON.stringify(output),/\/internal\/secreto/);
-  scopes.plane={todos:false,clientes:[]}; assert.deepEqual((await disponibles(foto(),store,USER)).capacidades,[]);
+  scopes.plane={todos:false,clientes:[]}; assert.deepEqual((await disponibles(snapshot(),store,USER)).capacidades,[]);
   scopes.plane={todos:true,clientes:[A,B]}; scopes.anuncios={todos:true,clientes:[A,B]};
-  assert.deepEqual((await disponibles(foto(),store,USER)).capacidades[0].alcance,{todos:true,clientes:[A,B]});
-  scopes.plane={todos:true,clientes:['no-es-cliente']}; await assert.rejects(disponibles(foto(),store,USER));
-  store.snapshot=async()=>{throw new Error('sin base');}; await assert.rejects(disponibles(foto(),store,USER));
+  assert.deepEqual((await disponibles(snapshot(),store,USER)).capacidades[0].alcance,{todos:true,clientes:[A,B]});
+  scopes.plane={todos:true,clientes:['no-es-cliente']}; await assert.rejects(disponibles(snapshot(),store,USER));
+  store.snapshot=async()=>{throw new Error('sin base');}; await assert.rejects(disponibles(snapshot(),store,USER));
 });
 
-async function bff(t, enabled, getCatalog = async()=>foto()) {
+async function bff(t, enabled, getCatalog = async()=>snapshot()) {
   const db=await testDb(t), tokens=new Map(), now=Date.parse('2026-11-06T10:00:00Z');
   const services = new Map([['mcp', MCP_TOKEN], ['otro', OTHER_TOKEN]].map(([name, token]) => [name, {name, hash:Buffer.from(tokenHash(token),'hex')}]));
   const server=createBffServer({key:randomBytes(32),secret:'s'.repeat(40),ownerIds:[OWNER],matrix,workspace:'demo',dist:await tempDir(t,'catalogo-bff-'),capacidades:enabled,
@@ -116,7 +116,7 @@ test('BFF over HTTP: flag, session, guest, scope, revocation and permissions err
   const body=await response.json(); assert.equal(body.catalogo_sha,SHA); assert.deepEqual(body.capacidades[0].alcance,{todos:false,clientes:[f.B]});
   await f.put([{kind:'persona',user_id:USER,app:'plane',action:'leer',clients:[]}]);
   assert.deepEqual((await (await f.as(USER)).json()).capacidades,[]);
-  f.server.permisosStore.clients=async()=>{throw new Error('sin registro');};
+  f.server.permisosStore.clients=async()=>{throw new Error('no registry');};
   assert.equal((await f.as(USER)).status,503);
 });
 
@@ -139,16 +139,16 @@ test('internal discovery shares the computation and only admits MCP', async t =>
 });
 
 
-test('empty catalogue: the base of permissions and register are read and fail closed', async t => {
-  const empty=()=>{const f=foto();f.catalogo.paths={};return f;};
+test('empty catalogue: the permissions and the registry are read all the same, and fail closed', async t => {
+  const empty=()=>{const f=snapshot();f.catalogo.paths={};return f;};
   const ok=await bff(t,true,async()=>empty());
   assert.deepEqual((await (await ok.as(USER)).json()).capacidades,[]);
-  const badPermisos=await bff(t,true,async()=>empty());
-  await badPermisos.db.run('ALTER TABLE permisos_persona RENAME TO permisos_persona_inaccesible');
-  assert.equal((await badPermisos.as(USER)).status,503);
-  const badRegistro=await bff(t,true,async()=>empty());
-  await badRegistro.db.run('ALTER TABLE oiksys_client_registry RENAME TO oiksys_client_registry_inaccesible');
-  assert.equal((await badRegistro.as(USER)).status,503);
+  const badPermissions=await bff(t,true,async()=>empty());
+  await badPermissions.db.run('ALTER TABLE permisos_persona RENAME TO permisos_persona_inaccesible');
+  assert.equal((await badPermissions.as(USER)).status,503);
+  const badRegistry=await bff(t,true,async()=>empty());
+  await badRegistry.db.run('ALTER TABLE oiksys_client_registry RENAME TO oiksys_client_registry_inaccesible');
+  assert.equal((await badRegistry.as(USER)).status,503);
 });
 
 test('an unreadable scope answers 503 without changing the denial of permisos.v1', async t => {
@@ -156,7 +156,7 @@ test('an unreadable scope answers 503 without changing the denial of permisos.v1
   await f.db.run("UPDATE permisos_persona SET clients=$1 WHERE user_id=$2 AND app='plane' AND action='leer'", ['["no-es-un-id"]',USER]);
   assert.equal((await f.server.permisosStore.check(USER,'plane','leer')).permitido,false);
   assert.equal((await f.as(USER)).status,503);
-  const empty=()=>{const doc=foto();doc.catalogo.paths={};return doc;};
+  const empty=()=>{const doc=snapshot();doc.catalogo.paths={};return doc;};
   const g=await bff(t,true,async()=>empty());
   await g.db.run("UPDATE permisos_persona SET clients=$1 WHERE user_id=$2 AND app='plane' AND action='leer'", ['["no-es-un-id"]',USER]);
   assert.equal((await g.as(USER)).status,503);
@@ -187,7 +187,7 @@ test('clients of the BFF: permission by person, revocation and closed failure', 
 test('the capability of the BFF goes through the catalogue of the box and its relay', async () => {
   const spec=JSON.parse(await readFile(new URL('../openapi/bff.v1.json',import.meta.url),'utf8'));
   const path='/api/bff/v1/clientes';
-  const doc=foto(); doc.catalogo.paths={ [path]:spec.paths[path] };
+  const doc=snapshot(); doc.catalogo.paths={ [path]:spec.paths[path] };
   assert.equal(leerCatalogo(doc).capacidades[0].id,'bff.clientes');
   const config=configDeCaja({nombre:'ejemplo',version:'1',capacidades:[{id:'bff.clientes',version:'1'}]},catalogoDeCaja(doc));
   assert.equal(peticion(config,{v:1,id:'1',capacidad:'bff.clientes'},'https://oiksys.example').url,'https://oiksys.example'+path);
@@ -195,50 +195,50 @@ test('the capability of the BFF goes through the catalogue of the box and its re
 
 
 // The catalogue of the example installation is a sample: it is not pinned to any commit.
-const OIKSYS_SHA = '0'.repeat(40);
+const SAMPLE_SHA = '0'.repeat(40);
 
-test('the snapshot includes encargos and the box builds its two requests', async () => {
-  const foto = await catalogoEmpaquetado();
-  assert.equal(foto.oiksys_sha, OIKSYS_SHA);
-  const caja = catalogoDeCaja(foto), ids = ['plane.encargos', 'plane.encargo'];
-  const alcance = { anuncios: {todos:true,clientes:[]}, plane: {todos:false,clientes:[]} };
-  const store = { snapshot: fn => fn({}), comprobarCatalogo: async () => {}, clients: async (_id, app) => alcance[app] };
-  assert.ok(!(await disponibles(foto, store, USER)).capacidades.some(cap => ids.includes(cap.id)));
-  alcance.plane = {todos:true,clientes:[]};
-  assert.deepEqual((await disponibles(foto, store, USER)).capacidades.filter(cap => ids.includes(cap.id)).map(cap => cap.id), ids);
-  const config = configDeCaja({nombre:'ejemplo', version:'1', capacidades:ids.map(id => ({id,version:'1'}))}, caja);
+test('the snapshot includes the work requests of Plane (plane.encargos) and the box builds its two requests', async () => {
+  const snapshot = await catalogoEmpaquetado();
+  assert.equal(snapshot.oiksys_sha, SAMPLE_SHA);
+  const box = catalogoDeCaja(snapshot), ids = ['plane.encargos', 'plane.encargo'];
+  const scope = { anuncios: {todos:true,clientes:[]}, plane: {todos:false,clientes:[]} };
+  const store = { snapshot: fn => fn({}), comprobarCatalogo: async () => {}, clients: async (_id, app) => scope[app] };
+  assert.ok(!(await disponibles(snapshot, store, USER)).capacidades.some(cap => ids.includes(cap.id)));
+  scope.plane = {todos:true,clientes:[]};
+  assert.deepEqual((await disponibles(snapshot, store, USER)).capacidades.filter(cap => ids.includes(cap.id)).map(cap => cap.id), ids);
+  const config = configDeCaja({nombre:'ejemplo', version:'1', capacidades:ids.map(id => ({id,version:'1'}))}, box);
   const client_id = 'cl_00000000000000000000000001', work_item_id = '00000000-0000-4000-8000-000000000001';
   for (const id of ids) {
-    assert.ok(leerCatalogo(foto).capacidades.some(cap => cap.id === id));
-    const parametros = id === 'plane.encargo' ? {client_id,work_item_id} : {client_id};
-    const result = peticion(config, {v:1,id:'1',capacidad:id, params:parametros}, 'https://oiksys.example');
+    assert.ok(leerCatalogo(snapshot).capacidades.some(cap => cap.id === id));
+    const parameters = id === 'plane.encargo' ? {client_id,work_item_id} : {client_id};
+    const result = peticion(config, {v:1,id:'1',capacidad:id, params:parameters}, 'https://oiksys.example');
     assert.equal(result.url, `https://oiksys.example/api/anuncios/v1/clients/${client_id}/encargos${id === 'plane.encargo' ? `/${work_item_id}` : ''}`);
-    assert.equal(peticion(config, {v:1,id:'2',capacidad:id,params:{...parametros,client_id:'../interno'}}, 'https://oiksys.example').respuesta.status, 400);
+    assert.equal(peticion(config, {v:1,id:'2',capacidad:id,params:{...parameters,client_id:'../interno'}}, 'https://oiksys.example').respuesta.status, 400);
   }
 });
 
 
-test('the snapshot offers the Ads team reads only with anuncios:leer, and the box calls the person routes (#843)', async () => {
-  const foto = await catalogoEmpaquetado();
+test('the snapshot offers the Ads team reads only with anuncios:leer, and the box calls the person routes', async () => {
+  const snapshot = await catalogoEmpaquetado();
   const ids = ['anuncios.totales', 'crm.resultados'];
-  const alcance = { anuncios: {todos:false,clientes:[]}, plane: {todos:true,clientes:[]} };
-  const store = { snapshot: fn => fn({}), comprobarCatalogo: async () => {}, clients: async (_id, app) => alcance[app] };
-  assert.ok(!(await disponibles(foto, store, USER)).capacidades.some(cap => ids.includes(cap.id)));
-  alcance.anuncios = {todos:false,clientes:['cl_00000000000000000000000001']};
-  assert.deepEqual((await disponibles(foto, store, USER)).capacidades.filter(cap => ids.includes(cap.id)).map(cap => cap.id).sort(), ids);
-  const config = configDeCaja({nombre:'ejemplo', version:'1', capacidades:ids.map(id => ({id,version:'1'}))}, catalogoDeCaja(foto));
+  const scope = { anuncios: {todos:false,clientes:[]}, plane: {todos:true,clientes:[]} };
+  const store = { snapshot: fn => fn({}), comprobarCatalogo: async () => {}, clients: async (_id, app) => scope[app] };
+  assert.ok(!(await disponibles(snapshot, store, USER)).capacidades.some(cap => ids.includes(cap.id)));
+  scope.anuncios = {todos:false,clientes:['cl_00000000000000000000000001']};
+  assert.deepEqual((await disponibles(snapshot, store, USER)).capacidades.filter(cap => ids.includes(cap.id)).map(cap => cap.id).sort(), ids);
+  const config = configDeCaja({nombre:'ejemplo', version:'1', capacidades:ids.map(id => ({id,version:'1'}))}, catalogoDeCaja(snapshot));
   const client_id = 'cl_00000000000000000000000001';
-  for (const [id, ruta] of [['anuncios.totales', 'totals'], ['crm.resultados', 'crm']]) {
-    assert.ok(leerCatalogo(foto).capacidades.some(c => c.id === id));
-    const cap = foto.catalogo.paths[`/api/anuncios/v1/clients/{client_id}/${ruta}`].get['x-oiksys-capacidad'];
+  for (const [id, path] of [['anuncios.totales', 'totals'], ['crm.resultados', 'crm']]) {
+    assert.ok(leerCatalogo(snapshot).capacidades.some(c => c.id === id));
+    const cap = snapshot.catalogo.paths[`/api/anuncios/v1/clients/{client_id}/${path}`].get['x-oiksys-capacidad'];
     assert.deepEqual([cap.id, cap.visibilidad, cap.acceso, cap.estabilidad, cap.permisos], [id, 'equipo', 'persona', 'estable', ['anuncios:leer']]);
     assert.equal(peticion(config, {v:1,id:'1',capacidad:id,params:{client_id}}, 'https://oiksys.example').url,
-      `https://oiksys.example/api/anuncios/v1/clients/${client_id}/${ruta}`);
+      `https://oiksys.example/api/anuncios/v1/clients/${client_id}/${path}`);
   }
 });
 
 
-test('my permissions over HTTP: own data only, guests 403, fails closed with 503 (#749)', async t => {
+test('my permissions over HTTP: own data only, guests 403, fails closed with 503', async t => {
   const f = await bff(t, true), path = '/api/bff/v1/my-permissions', OTHER = '00000000-0000-4000-8000-000000000004';
   assert.equal((await fetch(f.base + path)).status, 401);
   assert.equal((await f.as(GUEST, path)).status, 403);
@@ -272,17 +272,17 @@ test('my permissions over HTTP: own data only, guests 403, fails closed with 503
 });
 
 
-test('the self-reads are team reads in the catalogue and the box builds their requests (#749)', async () => {
+test('the self-reads are team reads in the catalogue and the box builds their requests', async () => {
   const spec = JSON.parse(await readFile(new URL('../openapi/bff.v1.json', import.meta.url), 'utf8'));
   const own = { 'bff.my-tools': '/api/bff/v1/my-tools', 'bff.my-permissions': '/api/bff/v1/my-permissions' };
-  const doc = foto(); doc.catalogo.paths = Object.fromEntries(Object.values(own).map(path => [path, spec.paths[path]]));
+  const doc = snapshot(); doc.catalogo.paths = Object.fromEntries(Object.values(own).map(path => [path, spec.paths[path]]));
   assert.deepEqual(leerCatalogo(doc).capacidades.map(c => [c.id, c.permisos, c.por_cliente]), Object.keys(own).map(id => [id, [], false]));
   // Listed for any team person, with no permission at all, and with no client scope to intersect.
   const store = { snapshot: fn => fn({}), comprobarCatalogo: async () => {}, clients: async () => assert.fail('no permission to check'),
     check: async () => assert.fail('no permission to check') };
   const listed = (await disponibles(doc, store, USER)).capacidades;
   assert.deepEqual(listed.map(c => [c.id, c.alcance]), Object.keys(own).map(id => [id, { todos: true, clientes: [] }]));
-  store.comprobarCatalogo = async () => { throw new Error('sin permisos'); };
+  store.comprobarCatalogo = async () => { throw new Error('no permissions'); };
   await assert.rejects(disponibles(doc, store, USER));
   const config = configDeCaja({ nombre: 'ejemplo', version: '1', capacidades: Object.keys(own).map(id => ({ id, version: '1' })) }, catalogoDeCaja(doc));
   for (const [id, path] of Object.entries(own))
@@ -298,20 +298,20 @@ test('the self-reads are team reads in the catalogue and the box builds their re
 });
 
 
-test('the snapshot offers the self-reads to any team person with no permission, and the box calls them (#749)', async () => {
-  const foto = await catalogoEmpaquetado();
+test('the snapshot offers the self-reads to any team person with no permission, and the box calls them', async () => {
+  const snapshot = await catalogoEmpaquetado();
   const own = { 'bff.my-tools': '/api/bff/v1/my-tools', 'bff.my-permissions': '/api/bff/v1/my-permissions', 'bff.my-clients': '/api/bff/v1/my-clients', 'bff.my-pieces': '/api/bff/v1/my-pieces' };
   for (const [id, path] of Object.entries(own)) {
-    const cap = foto.catalogo.paths[path].get['x-oiksys-capacidad'];
+    const cap = snapshot.catalogo.paths[path].get['x-oiksys-capacidad'];
     assert.deepEqual([cap.id, cap.acceso, cap.permisos, cap.por_cliente, cap.visibilidad, cap.datos_personales], [id, 'propio', [], false, 'equipo', false]);
   }
   // No grant at all: the self-reads are still listed, the permission reads are not.
   const store = { snapshot: fn => fn({}), comprobarCatalogo: async () => {},
     clients: async () => ({ todos: false, clientes: [] }), check: async () => ({ permitido: false }) };
-  const listed = (await disponibles(foto, store, USER)).capacidades;
+  const listed = (await disponibles(snapshot, store, USER)).capacidades;
   assert.deepEqual(listed.map(c => c.id).sort(), Object.keys(own).sort());
   assert.ok(listed.every(c => c.alcance.todos === true && c.alcance.clientes.length === 0));
-  const config = configDeCaja({ nombre: 'ejemplo', version: '1', capacidades: Object.keys(own).map(id => ({ id, version: '1' })) }, catalogoDeCaja(foto));
+  const config = configDeCaja({ nombre: 'ejemplo', version: '1', capacidades: Object.keys(own).map(id => ({ id, version: '1' })) }, catalogoDeCaja(snapshot));
   for (const [id, path] of Object.entries(own))
     assert.equal(peticion(config, { v: 1, id: '1', capacidad: id }, 'https://oiksys.example').url, 'https://oiksys.example' + path);
 });

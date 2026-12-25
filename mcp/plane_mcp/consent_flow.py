@@ -99,9 +99,9 @@ async def authorize(request, csrf, levels, allow_delete):
                 areas = json.loads(current.areas)['areas']
                 chosen = {area: value['level'] for area, value in areas.items()}
                 # Write both old and new keys. The old reader never widens if a
-                # rollback closes v2; Grapheus is never granted by this flow.
+                # rollback closes v2.
                 chosen.update(work=chosen['plane'], structure=chosen['plane'],
-                              analysis=chosen['anuncios'], grapheus='none')
+                              analysis=chosen['anuncios'])
                 connection = AgentConnection(id=connection_id, user_id=user.id,
                     person_id=person_id if profile else None, plane_generation=profile.generation if profile else None,
                     client_id=data['client_id'],

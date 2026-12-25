@@ -168,7 +168,8 @@ A parallel entry, so the new frame can be tried in production without touching t
 frame answers `302` to that page, with the query string kept and `Cache-Control: no-store`, with or without a
 session. The addresses are the paths of the one table `src/frame-pages.mjs` (also as `…/index.html` or without the
 final slash); the pages that today are sections of the v1 home (`/#plan`, `/#results`…) have no path: the redirect
-of `/` adds no fragment, the browser keeps the one it had, and Inicio sends it to its page (`/#tus-incidencias`, a card of that home, to Incidencias). Five addresses that
+of `/` adds no fragment, the browser keeps the one it had, and Inicio sends it to its page (`MOVED` in `menu-model.js`: `/#tus-incidencias`, a card of that home, to Incidencias, and
+`/movil/#cliente`, the summary of a client on a phone, to Clientes). Five addresses that
 are no page's canonical one follow, so nobody keeps the old look by a saved link:
 - `/shell/` (today's Inicio with a session; also `/shell/index.html`) answers the same `302`, to Inicio (`ALIASES` in `src/frame-pages.mjs`); `/shell/#webs` then goes on from Inicio like any fragment of `/`.
 - `/bienvenida/` answers the same `302`, to Guías (`ALIASES`): the welcome page is not ported, its videos are in Guías and the notice about the role is in Inicio. With either setting off the file is served as today.
@@ -332,8 +333,19 @@ guests): the frame hides its link back to today's shell on that signal, since th
 - **«Ver como»** is for who administers (`user.can_manage_roles`). Choosing a role draws the menu that role has
   (`previewMenu` in `shell.js`, with the same `menuFor`), its preferences and its plugins, and a line says whose view it
   is. It asks for nothing, changes neither the person nor their permissions, lasts while they stay on the page and is
-  not kept. Administración is there for the roles the matrix gives the whole section to; the team tools of another
+  not kept. Administración is there for the roles that administer (`administrators` of the matrix, which comes from
+  the installation), whatever the row of the section says, and for no other; the team tools of another
   person are not known, so only the gallery is shown. The role of a client is not offered: a guest has a page of their own.
+- **«Quién ve qué»** is a table to read, for anybody of the team: the sections each role has in the installation's
+  matrix (`whoSeesWhat` in `src/render-frame.mjs`). The build writes it, folded (`[data-ok-who-sees]`), and it asks for
+  nothing. Administración follows `administrators`, as in the menu. A section that is still to come (`soon`) is not a
+  column, Inicio is for all and is not one either, and a client is not a row: they have a page of their own. It is the
+  distribution the installation starts with, and it says so: what Administración changed later is read in its panel.
+- **«Lo que {marca} guarda de tu perfil»** shows everything the stored profile holds of the person (`storedOf` in the
+  frame's `profile-model.js`), from the same `GET /api/profile` as Tu rol: the proposal, and what they chose in the
+  previous interface. «Borrar lo guardado» asks first and then sends `DELETE /api/profile`, with the CSRF token. The
+  proposal goes with it and Tu rol starts again; the confirmed role, the permissions and the views do not change. A
+  `new` document says that nothing is stored; one that cannot be read says so, and there is nothing to delete.
 - **Tu rol** opens Mi perfil. It shows the role who administers confirmed (`user.role` of the session:
   «Confirmado», or «Sin confirmar» when there is none) and what the person proposes, and lets them propose a role
   and, optionally, a department. The proposal lives where it always did: `GET`/`PUT /api/profile`, the document
@@ -346,7 +358,8 @@ guests): the frame hides its link back to today's shell on that signal, since th
   with only the two fields changed (`withProposal`); if that read fails nothing is written, and a document that
   was `new` is saved as `complete`. Any other failure of PATCH (400, 403, 5xx, no answer) is the save's failure:
   it says so, keeps what was chosen and leaves the button, without falling back. One save at a time; a 401 is
-  the end of the session. Theme, blocks, applications and interests of that document are not ported.
+  the end of the session. Theme, blocks, applications and interests of that document are shown and can be deleted, as
+  above, and are not used.
 - **Profile proposal API.** `PATCH /api/profile` accepts a nonempty JSON object containing only
   `proposed_role` and/or `proposed_department`, with the same allowed values and nulls as PUT. It atomically
   changes only the supplied fields, creating a default profile if needed, and returns `{ profile }` like PUT.
@@ -410,9 +423,13 @@ own (404). Served only with both settings of the switch on; otherwise a guest ge
 | `client_access: false` | «Acceso no activo», with whom to ask, and nothing else |
 | `client_access: false`, and Plane can still be connected | «Termina de entrar», with the button that connects it |
 | Not a guest | Their own Inicio: their role in Plane has just changed |
+| `installed.plane: false` | «Acceso de invitado», with whom to ask, or «Tu acceso no está activo» with `client_access: false`. No project, no guide and nothing to connect |
+| 401, or `authenticated: false` | «Tu sesión ha terminado», with the way to sign in |
+| Any other failure, or an answer without the exact values: `authenticated`, `is_guest` and `client_access` as booleans, `projects` as a list and, with Plane, `workspace.slug` | That it could not be read, with «Reintentar». No project is shown: what cannot be read is a no |
 
-«Salir» is always there. A session that ended, or that cannot be read, takes the place of everything else, and a page the
-browser kept is asked again on «Back».
+«Salir» is there while the session is. An ended or unreadable session takes the place of everything else, and a page the
+browser kept is asked again on «Back». It is the same page in a company without Plane; `startFrame` never runs in it, so
+the mark of the frame (`ok:frame`) is not left in the browser of a guest.
 
 ## Views
 
@@ -506,8 +523,11 @@ The top bar carries a search box for clients and tools the person may see. It is
   tools, foot and Help, so only what the person may see; a link that leaves the portal is not one) and the
   application sheets, written guides and connection guides of `pages.js` that have a name in `es.js` (`search.pages`), Mi
   perfil, which is not an entry of the menu and every person has (`search.profile`), and the videos of Guías by their
-  title, each at its place in that page. The titles are the one thing read for this: `/guias/videos.json`, once per
-  page, when the person comes to the box. A page is
+  title, each at its place in that page. A guide of Guías that is not recorded yet is found too: its place has the steps
+  in writing («Guía»; the recorded ones say «Vídeo»). The titles are the one thing read for this: `/guias/titles.json`
+  (`{ "<id>": { "title", "video" } }`, `src/guides.mjs`), once per page, when the person comes to the box; where the
+  installation has no guides (an incomplete service set) they are not read, and no sheet is offered. The menu and the
+  titles may arrive after somebody typed: the open list is then painted again, with the option in hand kept. A page is
   found when every word typed starts a word of its name, whatever the accents and the case, from 2 letters; at
   most 5, in the order of the menu. They are the first group, «Ir a», painted at the key, before the 200 ms wait:
   what the BFF answers goes under them and never moves them, and a result with the address of a page already
@@ -669,7 +689,8 @@ shell: it is in `FRAME_OWN` of `src/frame-pages.mjs`, never in `CANONICAL` or `A
 
   | Block | Read | Shows |
   |---|---|---|
-  | Anuncios | `GET /api/anuncios/v1/clients/<cl_>/totals?<period query>` | spend, leads, cost per lead and the change against the previous equivalent period; «Abrir en Anuncios» → `/anuncios/?cliente=<cl_>` |
+  | Anuncios | `GET /api/anuncios/v1/clients/<cl_>/totals?<period query>` | spend, leads, cost per lead and the change against the previous equivalent period; «Cifras incompletas: con datos X de Y días» when `coverage` of an account has fewer `days_with_rows` than `requested_days`; «Abrir en Anuncios» → `/anuncios/?cliente=<cl_>` |
+  | Lo que pide una mirada | `GET /api/anuncios/v1/clients/<cl_>/ads?<period query>&order=attention&limit=5` (`oiksys-ads.ads.v1`) | how many adverts Jev has in each verdict (one that Anuncios did not count is left out, never a zero), and up to five that are expensive or to be watched, each with its spend and cost per lead, «Jev duda» when Jev is not sure, and how many more there are |
   | Resultados del CRM | `GET /api/anuncios/v1/clients/<cl_>/crm?<period query>` (`oiksys-ads.crm.v1`) | `ok`: the dates of its `from` and `to`, then leads, appointments and sales of each source apart (a total the CRM did not give is «sin dato»); `unlinked`, `no_window`, `not_in_crm`: one sentence each; labelled «según el CRM, leído por Anuncios» |
   | Plan | `GET /api/sections/planner?month=<YYYY-MM>&project_id=<plane_project_id>`, following its cursors | the month's pieces, how many are published and how many carry an alert of Plan |
   | Piezas abiertas | `GET /api/sections/studio?project_id=<plane_project_id>` | up to five pending and five in review, each a link into the installation's Plane, and how many more |
@@ -677,11 +698,11 @@ shell: it is in `FRAME_OWN` of `src/frame-pages.mjs`, never in `CANONICAL` or `A
   - **Shared period (#1238, decision 5 of #1233, 17-11).** `&periodo=last_7_days|last_30_days|month|last_month|last_90_days`
     selects «Últimos 7 días», «Últimos 30 días», «Este mes», «Mes pasado» or «Últimos 90 días». Missing, unknown or repeated values
     select the last 30 days. Choosing a period writes the address with `history.pushState` (the first one leaves it) and
-    reads again only the two blocks that depend on it, without loading the page; Back and Forward return to the
-    period of before, and to another client or the list by reading the page whole. Both reads receive exactly the same query: `last_30_days` and `month` directly; the other three
+    reads again only the three blocks that depend on it, without loading the page; Back and Forward return to the
+    period of before, and to another client or the list by reading the page whole. The three reads receive exactly the same query: `last_30_days` and `month` directly; the other three
     use the existing `period=custom&from=YYYY-MM-DD&to=YYYY-MM-DD`. Last month is the whole preceding calendar
     month; 7 and 90 days end yesterday. Custom bounds use the browser's calendar, once per page load; presets resolve
-    in the account's timezone. A change navigates to that address, replacing both blocks together. The period
+    in the account's timezone. A change navigates to that address, replacing the three blocks together. The period
     does not change the current month's Plan or open pieces. Each Ads/CRM block names the choice, the dates returned by its owner and its source
     in one metadata line; absent or incompatible dates say «Fechas no disponibles en esta lectura».
   - **CRM costs.** Each source stays separate. Show the owner's `cost.lead`, `cost.appointment`, `cost.sale`
@@ -1182,3 +1203,20 @@ and always render the three areas, including their explicit empty states. Each a
 
 Deployment order: BFF image, grouped interface release; no migration or interruption required by this
 change. Rollback: restore the previous BFF image. cc1 reviews and merges; this PR does not deploy.
+
+## Installations with optional services
+
+`GET /auth/session` may add `installed: {plane: boolean, correo: boolean, vault: boolean}`. The BFF takes these values from `site.json` at startup. The object is omitted for a fully configured installation, preserving the original v1 response. Its absence keeps the original menu and link rules. A network failure, missing session or denied request never changes these flags.
+
+| State | Evidence | Behaviour |
+|---|---|---|
+| Absent | `installed.plane === false` | No Plane navigation, credentials, project queries, missing-link notices or retry controls. Plane sign-in, project sections and my-pieces return 404 |
+| Denied | A current permission check refuses the person | Keep the restricted section out of navigation. The protected call denies access |
+| Disconnected | Plane is installed and the BFF reports `plane_connected: false` or `409 plane_link_required` | Offer the connection only when the BFF allows it |
+| Temporarily unavailable | A configured source fails or returns 503 | The source remains installed. Data is unknown, and a retry is possible |
+
+Without Plane, `GET /auth/metodos` returns `{"plane":false,"propio":true,"unico":true}`. The frame is the default even when the legacy frame flags are unset. Inicio shows the team's available shortcuts and [their clients](oiksys-bff-my-clients-v1.md). Clientes uses that same list to resolve a client reference. A guest receives [the page of a guest](#the-page-of-a-guest), with sign-out and no internal reads. The BFF serves the administration page at `/equipo/` when it is a section of the installation. The page and all writes require the current session’s management capability. The additive `capabilities.invitations` boolean in this mode indicates whether the invitation gateway is configured.
+
+Under Administración → Permisos, a local administrator can add a client to the registry and grant the `clientes · leer` permission to a role or person. A global grant includes new clients. Reading a directory entry grants no application data. The panel keeps existing grants editable even when a module was removed.
+
+With an incomplete service set, the frame omits the combined application guides and connection catalogue. The remaining links come from the installed sections, current session and permitted tools. A missing `correoUrl` suppresses mail preferences. A missing `vaultUrl` removes password manager instructions. No link is inferred from an error.

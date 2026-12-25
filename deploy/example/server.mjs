@@ -14,14 +14,14 @@
 //   ?recepcion= ?planificador= ?departamento= ?aprobar= ?resultados= ?whatsapp= ?entrada=
 //                                     one source: ok, vacio, muchos, or a failure (401, 403, 503…)
 import { spawnSync } from "node:child_process";
-import { createServer } from "node:http";
+import { demoOrigin, demoTransport, listenDemo, respond } from "../demo.mjs";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { existsSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { catalogoEmpaquetado } from "../../src/capacidades.mjs";
 import { PUBLIC_ORIGIN } from "../../src/oauth-client.mjs";
+import { catalogoEmpaquetado } from "../../src/capacidades.mjs";
 import { CSP } from "../../src/serve.mjs";
 import { bff, manifiesto, publicar, ANA, BEA, OWNER, GUEST } from "../../test-support/herramientas.mjs";
 import { appOf, appPage, withOwnPlane } from "./app-pages.mjs";
@@ -236,6 +236,16 @@ function crmOfClient(id) {
 const MANY = ["Alba", "Brisa", "Cierzo", "Duero", "Ebro", "Faro", "Gredos", "Hispalis", "Ibérica", "Júcar", "Lumbre", "Miño"]
   .map((name, i) => [`cl_extra${i + 1}`, i === 2 ? LONG : `Concesionario ${name}`, 900 + 317.35 * i, 40 + 23 * i, 1000 + 290 * i, 38 + 25 * i]);
 const adsClients = () => (mode === "muchos" ? [...CLIENTS, ...MANY] : CLIENTS);
+// The adverts of a client as Anuncios gives them by attention (oiksys-ads.ads.v1), with what Jev says of each. Motor
+// Ejemplo has none that asks for a look, and Talleres de Prueba has none being shown.
+const ADVERTS = { cl_sur: [["VN · Modelo compacto · Oferta de octubre", "bad", "210.00", "70.00", false], ["Taller · Revisión de invierno con un nombre bastante largo", "warn", "96.50", "48.25", true], ["VO · Seminuevos con garantía", "warn", "154.20", "38.55", false]],
+  cl_norte: [["VN · Todocamino · Entrega inmediata", "warn", "318.00", "35.33", false]] };
+function advertsOf(id) {
+  const rows = ADVERTS[id] ?? [], many = (verdict) => rows.filter((row) => row[1] === verdict).length, none = id === "cl_centro";
+  const by_verdict = { good: none ? 0 : 6, warn: many("warn"), bad: many("bad"), insufficient: none ? 0 : 2, unknown: none ? 0 : 1 }, count = Object.values(by_verdict).reduce((sum, n) => sum + n, 0);
+  return { schema: "oiksys-ads.ads.v1", client_id: id, periods: [], count, next_cursor: null, kpis: { ads: count, by_verdict },
+    results: rows.map(([name, verdict, spend, cpl, uncertain], i) => ({ id: `ad-${i + 1}`, name, verdict: { class: verdict, source: "jev", uncertain }, metrics: [{ currency: "EUR", definition_id: "leads", data_origin: "synthetic", current: { spend, cpl } }] })) };
+}
 function anuncios(path) {
   if (mode === "403") return [403, { error: "forbidden" }];
   if (mode === "503") return [503, { error: "unavailable" }];
@@ -250,11 +260,15 @@ function anuncios(path) {
   }
   const crm = path.match(/^\/clients\/([^/]+)\/crm$/);
   if (crm) return crmOfClient(crm[1]);
+  const adverts = path.match(/^\/clients\/([^/]+)\/ads$/);
+  if (adverts) return adsClients().some(([id]) => id === adverts[1]) ? [200, advertsOf(adverts[1])] : [404, { error: "not_found" }];
   const row = adsClients().find(([id]) => path === `/clients/${id}/totals`);
   if (!row) return [404, { error: "not_found" }];
   if (mode === "parcial" && row[0] === "cl_norte") return [503, { error: "unavailable" }];
   const [, , spend, leads, prevSpend, prevLeads] = row;
-  return [200, { groups: [{ currency: mode === "moneda" && row[0] === "cl_centro" ? "USD" : "EUR", definition_id: "leads", data_origin: "synthetic", current: { spend, leads }, previous: { spend: prevSpend, leads: prevLeads }, change: { leads_percent: (leads - prevLeads) / prevLeads * 100 } }] }];
+  return [200, { groups: [{ currency: mode === "moneda" && row[0] === "cl_centro" ? "USD" : "EUR", definition_id: "leads", data_origin: "synthetic", current: { spend, leads }, previous: { spend: prevSpend, leads: prevLeads }, change: { leads_percent: (leads - prevLeads) / prevLeads * 100 },
+    // One client's figures lack two days, and its page says so.
+    ...(row[0] === "cl_sur" ? { coverage: { requested_days: 30, days_with_rows: 28, failed_days: 0 } } : {}) }] }];
 }
 
 // The search of the top bar (oiksys-busqueda.v1), over the synthetic clients and two tools.
@@ -308,18 +322,7 @@ let newsMode = "vacio", viewsMode = "no";
 const options = { signIn: false, person: ANA };
 const PEOPLE = { ana: ANA, dueno: OWNER, invitado: GUEST };
 
-// The BFF's session cookie (__Host-nexo) needs https or a browser that takes http://localhost for it. This server is
-// plain http, so the browser keeps the same value under another name, without Secure.
-// Each start has a name of its own (startExample). The ports of one host share their cookies, so two examples open at
-// once would sign each other out; and a session ends with its server, so after a restart the browser would bring one
-// that nobody knows and see the sign-in instead of the home page.
-let COOKIE = "oiksys-example";
-const OUT = "out", signedOut = () => `${COOKIE}=${OUT}; Path=/; HttpOnly; SameSite=Lax`;
-const cookieOf = (header) => new RegExp(`(?:^|;\\s*)${COOKIE}=([^;]*)`).exec(header ?? "")?.[1] ?? "";
-const upstreamCookie = (header) => (header ?? "").replace(`${COOKIE}=`, "__Host-nexo=");
-const browserCookie = (line) => (!line.startsWith("__Host-nexo=") ? line : /^__Host-nexo=(?:;|$)/.test(line) ? signedOut()
-  : line.replace("__Host-nexo=", `${COOKIE}=`).replace(/;\s*Secure/i, ""));
-const signedIn = async (person) => `${COOKIE}=${await f.sesion(person)}; Path=/; HttpOnly; SameSite=Lax`;
+let transport;
 
 async function answer(req, res) {
   const url = new URL(req.url, "http://localhost");
@@ -474,13 +477,7 @@ async function answer(req, res) {
   // Both logins end in the synthetic session: there is no identity provider here.
   if (url.searchParams.has("entrada")) entryMode = url.searchParams.get("entrada");
   if (url.pathname === "/auth/metodos") return res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify({ plane: true, propio: entryMode !== "plane", unico: entryMode === "unico" }));
-  if (url.pathname === "/auth/oidc/login" || url.pathname === "/auth/login") return res.writeHead(302, { location: "/__entrar" }).end();
-  // A new session each time: «Salir» in the page ends the session for real, and the next visit must still get in.
-  if (url.pathname === "/__entrar") return res.writeHead(302, { "set-cookie": await signedIn(PEOPLE[url.searchParams.get("quien")] ?? options.person), location: "/next/" }).end();
-  if (url.pathname === "/__salir") return res.writeHead(302, { "set-cookie": signedOut(), location: "/next/" }).end();
-  // The first visit is already signed in; after «Salir» it is not, until the person enters again.
-  if (options.signIn && req.method === "GET" && !cookieOf(req.headers.cookie) && (req.headers.accept ?? "").includes("text/html"))
-    return res.writeHead(302, { "set-cookie": await signedIn(options.person), location: req.url }).end();
+  if (await transport.enter(req, res, url, options, PEOPLE)) return;
   // A page as a module would serve it: its own content, and the frame put around it by mount.js.
   if (url.pathname === "/__modulo/") return res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-security-policy": "default-src 'self'; style-src 'self'; script-src 'self'" }).end(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Módulo de ejemplo</title>
@@ -511,7 +508,7 @@ async function answer(req, res) {
   const app = appOf(url.pathname);
   if (app) return res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": CSP }).end(appPage(app));
   if (url.pathname.startsWith("/api/equipo/v1/")) {
-    const [status, body] = await equipo(url.pathname.slice("/api/equipo/v1".length), upstreamCookie(req.headers.cookie));
+    const [status, body] = await equipo(url.pathname.slice("/api/equipo/v1".length), transport.upstreamCookie(req.headers.cookie));
     return res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body));
   }
   if (url.searchParams.has("incidencias")) issuesMode = url.searchParams.get("incidencias");
@@ -525,16 +522,9 @@ async function answer(req, res) {
     const [status, body] = anuncios(url.pathname.slice("/api/anuncios/v1".length));
     return res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body));
   }
-  // A write reaches the BFF as the browser would send it in production: with its body and the portal's origin.
-  const writes = !["GET", "HEAD"].includes(req.method), chunks = [];
-  if (writes) for await (const chunk of req) chunks.push(chunk);
-  const upstream = await fetch(f.base + req.url, { method: req.method, redirect: "manual", ...(writes ? { body: Buffer.concat(chunks) } : {}),
-    headers: { cookie: upstreamCookie(req.headers.cookie), ...(writes ? { origin: PUBLIC_ORIGIN } : {}), ...Object.fromEntries(["x-csrf-token", "content-type", "range", "if-range", "accept", "sec-fetch-mode", "sec-fetch-dest", "sec-fetch-site"].filter((name) => req.headers[name]).map((name) => [name, req.headers[name]])) } });
-  const headers = Object.fromEntries([...upstream.headers].filter(([name]) => !["content-encoding", "content-length", "transfer-encoding", "connection", "set-cookie"].includes(name)));
-  const cookies = upstream.headers.getSetCookie().map(browserCookie);
-  if (cookies.length) headers["set-cookie"] = cookies;
+  const { upstream, headers } = await transport.forward(req, f.base);
   // This address, as the browser wrote it: the proxy in front, if there is one, says whether it came by https.
-  const here = `${req.headers["x-forwarded-proto"] === "https" ? "https" : "http"}://${req.headers.host}`, mine = (text) => withOwnPlane(text, here);
+  const mine = text => withOwnPlane(text, demoOrigin(req));
   if (url.pathname === "/next/noticias/" && upstream.status === 200) return res.writeHead(200, headers).end(mine(await withNews(await upstream.text(), newsMode, "OikSys")));
   // The synthetic person has no Plane behind: their projects are put into the session the page reads.
   if (url.pathname === "/auth/session" && upstream.ok) {
@@ -545,10 +535,7 @@ async function answer(req, res) {
       projects: projectsKnown && projectsMode !== "ninguno" ? PROJECTS : [] };
     return res.writeHead(200, headers).end(JSON.stringify({ ...session, search: searchMode !== "no", views: viewsMode === "si" || undefined, ...(frameMode === "defecto" ? { frame_default: true } : {}), ...(linkMode === "ok" ? {} : { plane_connected: false, plane_connectable: linkMode === "falta" }), capabilities: { ...session.capabilities, format_approvals: approveMode !== "sin" }, user }));
   }
-  // The BFF writes its public origin in the policy of a tool and of the page that frames it; here that is this address.
-  if (headers["content-security-policy"] && /^\/m\//.test(url.pathname)) headers["content-security-policy"] = headers["content-security-policy"].replaceAll(PUBLIC_ORIGIN, here);
-  if (/^text\/html/.test(headers["content-type"]) || url.pathname === "/_frame/v1/frame.json") return res.writeHead(upstream.status, headers).end(mine(await upstream.text()));
-  res.writeHead(upstream.status, headers).end(Buffer.from(await upstream.arrayBuffer()));
+  return respond(req, res, url, upstream, headers, mine);
 }
 
 /**
@@ -563,17 +550,8 @@ export async function startExample({ port = 4393, host = "127.0.0.1", dist = nul
   Object.assign(options, { signIn, person });
   [frameMode, newsMode, viewsMode] = [frame, news, views];
   await publishExamples();
-  const front = createServer((req, res) => answer(req, res).catch((error) => {
-    console.error(req.method, req.url.split("?")[0], error);
-    if (!res.headersSent) res.writeHead(500, { "content-type": "text/plain" });
-    res.end();
-  }));
-  await new Promise((resolve, reject) => front.once("error", reject).listen(port, host, resolve));
-  COOKIE = `oiksys-example-${front.address().port}-${Date.now().toString(36)}`;
-  return { address: `http://localhost:${front.address().port}`, close: async () => {
-    front.closeAllConnections(); await new Promise((resolve) => front.close(resolve));
-    for (const close of closers.reverse()) await close();
-  } };
+  transport = demoTransport("oiksys-example", person => f.sesion(person));
+  return listenDemo(answer, port, host, closers);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {

@@ -1,4 +1,4 @@
-"""Only filters understood by each native Analysis reader; MCP enums are explicit."""
+"""Only filters understood by each Anuncios reader; MCP enums are explicit."""
 from typing import Annotated, Literal
 from datetime import date
 from uuid import UUID
@@ -9,8 +9,8 @@ from plane_mcp.tools._analysis_totals import Period
 
 AdField = Literal["id", "name", "client", "status", "spend", "leads", "cpl", "cpl_change_pct", "verdict",
                   "ai.judgement", "ai.action", "ai.reason", "ai.confidence", "coverage", "work_item", "thumbnail",
-                  "account_id", "project_id", "campaign_id", "adset_id", "link_state", "cohort", "external_ad_id", "attention", "ad_url", "grapheus", "brand"]
-AdFields = Annotated[list[AdField] | None, Field(min_length=1, max_length=27)]
+                  "account_id", "project_id", "campaign_id", "adset_id", "link_state", "cohort", "external_ad_id", "attention", "ad_url", "brand"]
+AdFields = Annotated[list[AdField] | None, Field(min_length=1, max_length=26)]
 MetricField = Literal["spend", "leads", "cpl", "ctr", "impressions", "clicks", "cpm", "coverage"]
 MetricFields = Annotated[list[MetricField] | None, Field(min_length=1, max_length=8)]
 
@@ -39,9 +39,8 @@ class WallFilters(SelectionFilters):
     effective_status: Annotated[str | None, Field(max_length=128)] = None
     cohort: Literal["delivering", "not_delivering", "rejected"] | None = None
     brand: Annotated[str | None, Field(max_length=255, description=(
-        "Brand key (seat, cupra, toyota…) or none for «Sin marca». When Anuncios serves the read it is the campaign "
-        "brand shown on the portal wall (campaign_brand_source says where it comes from); with Analysis, the business "
-        "line brand."))] = None
+        "Campaign brand key shown on the portal wall, or none for «Sin marca». "
+        "campaign_brand_source identifies its origin."))] = None
     link_state: Literal["", "linked", "unlinked", "unavailable"] | None = None
     order: Literal["spend", "attention", "name", "leads", "cpl", "cpl_desc"] | None = None
     ai: Literal["", "disagree", "agree", "missing"] | None = None

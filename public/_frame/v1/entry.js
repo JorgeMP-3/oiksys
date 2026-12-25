@@ -11,7 +11,7 @@ const next = query.get("next");
 const back = next === PAGES.tray + TRAY_ALL_QUERY || (next && /^\/(?:[a-z0-9-]+\/)*[a-z0-9-]+\/?$/.test(next))
   ? next : pageOfFragment(location.hash, PAGES) ?? "/next/";
 const plane = document.querySelector("[data-ok-login-plane]"), own = document.querySelector("[data-ok-login]");
-plane.href = "/auth/login?" + new URLSearchParams({ next: back });
+if (plane) plane.href = "/auth/login?" + new URLSearchParams({ next: back });
 
 const notice = query.get("aviso");
 if (["sin-vinculo", "segundo-factor", "cuenta-lista"].includes(notice)) say(notice);
@@ -30,6 +30,7 @@ fetch("/auth/metodos", { credentials: "same-origin" }).then((r) => (r.ok ? r.jso
   if (methods?.propio !== true) return;
   own.href = notice === "segundo-factor" ? "/auth/oidc/login?reauth=1" : "/auth/oidc/login?" + new URLSearchParams({ next: back });
   own.hidden = false;
+  if (!plane) return;
   plane.classList.remove("is-primary", "is-lg");
   plane.classList.add("is-quiet");
   if (methods.unico === true) plane.hidden = true;

@@ -1,5 +1,5 @@
-// Mi perfil → «Tu rol» (oiksys-frame.v1): the role and department a person proposes, written to the document of
-// today's profile without losing the rest of it, and the notice of Inicio for who has no confirmed role.
+// Mi perfil → «Tu rol» (oiksys-frame.v1): the role and department a person proposes, written to their
+// profile without losing the rest of it, and the notice of Inicio for who has no confirmed role.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
@@ -15,10 +15,10 @@ import { ROLE_OPTIONS, patchMissing, profileFailure, proposalPatch, roleNotice, 
 
 // The texts as the build publishes them, with the visible name in.
 const R = JSON.parse(JSON.stringify(ES.role).replaceAll("{marca}", "OikSys"));
-// A profile as today's page leaves it: everything but the proposal must survive a save.
+// A profile as the previous interface leaves it: everything but the proposal must survive a save.
 const KEPT = { version: 1, status: "skipped", proposed_role: null, proposed_department: null, theme: "dark", background: "warm", apps: ["plane", "crm"], interests: ["resultados"], block_order: ["today", "alerts"], dismissed: ["app:plane"] };
 
-test("el estado del rol: lo confirmado es de la sesión, lo propuesto del perfil", () => {
+test("the state of the role: what is confirmed is of the session, what is proposed is of the profile", () => {
   assert.deepEqual(roleState({ role: null }, null), { confirmed: null, role: null, department: null, pending: false });
   assert.deepEqual(roleState({ role: null }, { proposed_role: "studio", proposed_department: "paid" }), { confirmed: null, role: "studio", department: "paid", pending: true });
   assert.deepEqual(roleState({ role: "paid" }, { proposed_role: "paid", proposed_department: null }), { confirmed: "paid", role: "paid", department: null, pending: false });
@@ -29,7 +29,7 @@ test("el estado del rol: lo confirmado es de la sesión, lo propuesto del perfil
   assert.deepEqual([401, 403, 503, 0].map(profileFailure), ["ended", "failed", "failed", "failed"]);
 });
 
-test("lo que se guarda: solo cambia la propuesta; el resto del perfil vuelve tal cual, y «new» pasa a «complete»", () => {
+test("what is saved: only the proposal changes; the rest of the profile comes back as it was, and «new» becomes «complete»", () => {
   assert.deepEqual(withProposal(KEPT, { role: "studio", department: "paid" }), { ...KEPT, proposed_role: "studio", proposed_department: "paid" });
   assert.deepEqual(withProposal(null, { role: "paid", department: "" }), { ...emptyProfile(), status: "complete", proposed_role: "paid", proposed_department: null });
   assert.deepEqual(["new", "skipped", "complete"].map((status) => withProposal({ ...KEPT, status }, { role: "paid", department: "paid" }).status), ["complete", "skipped", "complete"]);
@@ -38,19 +38,19 @@ test("lo que se guarda: solo cambia la propuesta; el resto del perfil vuelve tal
   for (const doc of [withProposal(KEPT, { role: "studio", department: "paid" }), withProposal(null, { role: "", department: "" })]) assert.deepEqual(validateProfile(doc), doc);
 });
 
-test("lo que lleva el PATCH: las dos claves de la propuesta y nada más; solo un 405 es «no hay PATCH»", () => {
+test("what the PATCH carries: the two keys of the proposal and nothing more; only a 405 is «there is no PATCH»", () => {
   assert.deepEqual(proposalPatch({ role: "studio", department: "paid" }), { proposed_role: "studio", proposed_department: "paid" });
   assert.deepEqual(proposalPatch({ role: "", department: "" }), { proposed_role: null, proposed_department: null });
   assert.deepEqual(proposalPatch({ role: "jefe", department: "constructor", theme: "dark", status: "complete" }), { proposed_role: null, proposed_department: null });
   assert.deepEqual([405, 400, 401, 403, 404, 500, 503, 0, undefined].map(patchMissing), [true, false, false, false, false, false, false, false, false]);
 });
 
-test("el aviso de Inicio: solo sin rol confirmado, con dos textos; ni el dueño ni un invitado", () => {
+test("the notice of Inicio: only without a confirmed role, with two texts; neither the owner nor a guest", () => {
   assert.deepEqual([roleNotice({ role: null }, null), roleNotice({ role: null }, emptyProfile()), roleNotice({ role: null }, { proposed_role: "studio" })], ["propose", "propose", "pending"]);
   assert.deepEqual([roleNotice({ role: "paid" }, null), roleNotice({ role: "paid" }, { proposed_role: "studio" }), roleNotice({ role: null, is_owner: true }, null), roleNotice({ role: null, is_guest: true }, null), roleNotice(null, null)], [null, null, null, null, null]);
 });
 
-test("el marcado: «Tu rol» abre Mi perfil y el aviso de Inicio sale oculto", () => {
+test("the markup: «Tu rol» opens Mi perfil and the notice of Inicio comes out hidden", () => {
   const site = { installation: { name: "Empresa Ejemplo", theme: "company" } }, lockup = "<svg></svg>";
   const profile = profilePage({ site, lockup });
   assert.match(profile, /<section class="ok-section" aria-labelledby="ok-s-role">\s*<h2 class="ok-h2" id="ok-s-role">Tu rol<\/h2>\s*<div class="ok-card ok-block" data-ok-role-form aria-busy="true">/);
@@ -64,7 +64,7 @@ test("el marcado: «Tu rol» abre Mi perfil y el aviso de Inicio sale oculto", (
   assert.match(profile, /<p class="ok-meta" data-ok-permissions-lede>Los permisos los da quien administra/);
 });
 
-test("Tu rol en una página: leer, proponer con PATCH y CSRF, la caída a GET+PUT con 405, error, sesión caducada y doble envío", async (t) => {
+test("Tu rol in a page: reading, proposing with PATCH and CSRF, the fallback to GET+PUT with 405, an error, a session expired and a double send", async (t) => {
   const dist = await tempDir(t, "frame-role-dist-");
   await build(dist, { marca: "OikSys" });
   t.after(() => { for (const name of ["document", "matchMedia", "addEventListener", "localStorage", "location", "fetch"]) delete globalThis[name]; });
@@ -89,7 +89,7 @@ test("Tu rol en una página: leer, proponer con PATCH y CSRF, la caída a GET+PU
     return page;
   }
 
-  await t.test("sin rol ni propuesta: «Sin confirmar», y el formulario con los roles y departamentos de hoy", async () => {
+  await t.test("with no role or proposal: «Sin confirmar», and the form with the roles and departments of the installation", async () => {
     const page = await opened(person());
     assert.equal(page.calls().length, 1);
     assert.deepEqual([page.calls()[0].options.method ?? "GET", page.calls()[0].options.credentials, page.calls()[0].options.cache], ["GET", "same-origin", "no-store"]);
@@ -100,7 +100,7 @@ test("Tu rol en una página: leer, proponer con PATCH y CSRF, la caída a GET+PU
     assert.deepEqual([page.button().textContent, page.button().getAttribute("type"), page.host.hasAttribute("aria-busy"), page.alerts()], [R.save, "submit", false, []]);
   });
 
-  await t.test("con rol confirmado y otra propuesta: las dos cosas, y la propuesta elegida en el formulario", async () => {
+  await t.test("with a confirmed role and another proposal: both things, and the proposal chosen in the form", async () => {
     const page = await opened(person({ role: "paid" }), (request) => request.answer(200, { profile: { ...KEPT, proposed_role: "studio", proposed_department: "accounts" } }));
     assert.ok(page.text().startsWith(`${R.confirmed} Paid Media${R.proposed} Estudio. ${R.change}`), page.text());
     assert.deepEqual(page.selects().map((select) => select.children.filter((option) => option.hasAttribute("selected")).map((option) => option.getAttribute("value"))), [["studio"], ["accounts"]]);
@@ -124,14 +124,14 @@ test("Tu rol en una página: leer, proponer con PATCH y CSRF, la caída a GET+PU
     return page.calls().length;
   }
 
-  await t.test("una propuesta pendiente nombra a quien administra cuando el BFF lo sabe; si no, la frase de hoy y ningún error", async () => {
+  await t.test("a pending proposal names who administers when the BFF knows; if not, the general sentence and no error", async () => {
     const pending = (request) => request.answer(200, { profile: { ...KEPT, proposed_role: "studio" } });
     const admins = (page) => page.asked.filter((request) => request.url === "/api/bff/v1/administrators");
     const body = (...names) => ({ schema_version: "oiksys.bff-administrators.v1", administrators: names.map((name) => ({ name })) });
     const today = `${R.unconfirmed}${R.proposed} Estudio. ${R.waits}`;
     async function named(user, respond) {
       const page = await opened(person(user), pending);
-      // Today's sentence is painted first, while the names are on their way.
+      // The general sentence is painted first, while the names are on their way.
       assert.ok(page.text().includes(user.role ? R.change : R.waits), page.text());
       assert.deepEqual([admins(page).length, admins(page)[0].options.credentials, admins(page)[0].options.cache], [1, "same-origin", "no-store"]);
       respond(admins(page)[0]);
@@ -146,7 +146,7 @@ test("Tu rol en una página: leer, proponer con PATCH y CSRF, la caída a GET+PU
     const markup = await named({}, (request) => request.answer(200, body("<b>Ana</b>")));
     assert.ok(markup.text().includes("Lo confirma <b>Ana</b>; hasta"));
     assert.equal(all(markup.host, (node) => node.tagName === "B").length, 0);
-    // No names, an older BFF, not allowed, a failure, no answer, not the contract: today's sentence, no alert.
+    // No names, an older BFF, not allowed, a failure, no answer, not the contract: the general sentence, no alert.
     for (const respond of [(request) => request.answer(200, body()), (request) => request.answer(404, {}), (request) => request.answer(403, {}), (request) => request.answer(401, {}), (request) => request.answer(503, {}),
       (request) => request.fail(), (request) => request.answer(200, { administrators: [{ name: "Ana" }] }), (request) => request.answer(200, { schema_version: "oiksys.bff-administrators.v1", administrators: [{ id: 1 }] })]) {
       const page = await named({}, respond);
@@ -157,12 +157,13 @@ test("Tu rol en una página: leer, proponer con PATCH y CSRF, la caída a GET+PU
     assert.equal(admins(await opened(person({ role: "paid" }), (request) => request.answer(200, { profile: { ...KEPT, proposed_role: "paid" } }))).length, 1);
   });
 
-  await t.test("el primer día: arriba, qué falta (la cuenta de Plane) y a quién pedirlo; los permisos nombran a quien los da; una sola lectura", async () => {
+  await t.test("the first day: at the top, what is missing (the Plane account) and whom to ask for it; the permissions name who gives them; a single read", async () => {
     const admins = (page) => page.asked.filter((request) => request.url === "/api/bff/v1/administrators");
     const body = (...names) => ({ schema_version: "oiksys.bff-administrators.v1", administrators: names.map((name) => ({ name })) });
     const link = () => document.querySelector("[data-ok-profile-plane]"), lede = () => document.querySelector("[data-ok-permissions-lede]");
     const P = ES.planeLink;
-    // No Plane link and the person cannot connect it: the state before everything else, with today's sentence first.
+    // No Plane link and the person cannot connect it: the state before everything else, with the general sentence
+    // first.
     const pending = (request) => request.answer(200, { profile: { ...KEPT, proposed_role: "studio" } });
     const page = await opened({ ...person(), plane_connected: false, plane_connectable: false }, pending);
     assert.deepEqual([link().hidden, link().textContent], [false, P.title + P.ask.replace("{marca}", "OikSys")]);
@@ -195,7 +196,7 @@ test("Tu rol en una página: leer, proponer con PATCH y CSRF, la caída a GET+PU
     }
   });
 
-  await t.test("guardar: un PATCH con solo las dos claves y el CSRF de la sesión, sin leer ni escribir el resto", async () => {
+  await t.test("saving: one PATCH with only the two keys and the CSRF of the session, without reading or writing the rest", async () => {
     const page = await opened(person());
     assert.equal(page.submit("studio", "paid").prevented, true);
     await settled();
@@ -215,7 +216,7 @@ test("Tu rol en una página: leer, proponer con PATCH y CSRF, la caída a GET+PU
     assert.deepEqual([methods(page, 2), JSON.parse(page.calls()[2].options.body)], [["PATCH"], { proposed_role: null, proposed_department: null }]);
   });
 
-  await t.test("405 en el PATCH: lee justo antes y escribe el documento entero con PUT, y no vuelve a probar PATCH en esta carga", async () => {
+  await t.test("405 to the PATCH: it reads just before and writes the whole document with PUT, and does not try PATCH again in this load", async () => {
     const page = await opened(person());
     page.submit("studio", "paid");
     await settled();
@@ -224,7 +225,8 @@ test("Tu rol en una página: leer, proponer con PATCH y CSRF, la caída a GET+PU
     // The read just before the write, and no write until it answers.
     assert.deepEqual(methods(page), ["GET", "PATCH", "GET"]);
     assert.deepEqual([page.button().disabled, page.alerts()], [true, []]);
-    // The document changed since the page was opened (another tab, today's page): what is saved is the fresh one.
+    // The document changed since the page was opened (another tab, the previous interface): what is saved is the fresh
+    // one.
     page.calls()[2].answer(200, { profile: KEPT });
     await settled();
     const put = page.calls()[3];
@@ -238,13 +240,14 @@ test("Tu rol en una página: leer, proponer con PATCH y CSRF, la caída a GET+PU
     page.submit("paid", "");
     await settled();
     assert.deepEqual(methods(page, 4), ["GET"]);
-    // Without a profile yet, the save starts from the empty one and closes today's first-time assistant.
+    // Without a profile yet, the save starts from the empty one and closes the first-time assistant of the previous
+    // interface.
     page.calls()[4].answer(200, { profile: null });
     await settled();
     assert.deepEqual([methods(page, 4), JSON.parse(page.calls()[5].options.body)], [["GET", "PUT"], { ...emptyProfile(), status: "complete", proposed_role: "paid", proposed_department: null }]);
   });
 
-  await t.test("doble envío: mientras un guardado va de camino, el segundo no pide ni escribe nada", async () => {
+  await t.test("double send: while a save is on its way, the second neither asks for nor writes anything", async () => {
     const page = await opened(person());
     page.submit("studio", "");
     page.submit("paid", "");
@@ -264,7 +267,7 @@ test("Tu rol en una página: leer, proponer con PATCH y CSRF, la caída a GET+PU
     assert.equal(JSON.parse(page.calls()[3].options.body).proposed_role, "paid");
   });
 
-  await t.test("el PATCH falla sin ser un 405: se dice, lo elegido sigue en el formulario, no hay GET ni PUT, y un 401 es el fin de la sesión", async () => {
+  await t.test("the PATCH fails without being a 405: it is said, what was chosen stays in the form, there is no GET or PUT, and a 401 is the end of the session", async () => {
     const page = await opened(person());
     for (const respond of [(request) => request.answer(400, { error: "invalid_profile" }), (request) => request.answer(403, { error: "csrf_failed" }), (request) => request.answer(500, {}), (request) => request.answer(503, {}), (request) => request.answer(404, {}), (request) => request.fail()]) {
       const before = page.calls().length;
@@ -286,7 +289,7 @@ test("Tu rol en una página: leer, proponer con PATCH y CSRF, la caída a GET+PU
     assert.deepEqual([page.alerts(), page.form(), all(page.host, (node) => node.tagName === "A").map((link) => [link.textContent, link.getAttribute("href")])], [[ES.frame.noSession + ES.frame.again], undefined, [[ES.frame.again, "/next/"]]]);
   });
 
-  await t.test("sin PATCH: si la lectura previa falla no se escribe; un fallo deja el botón para reintentar y un 401 es el fin de la sesión", async () => {
+  await t.test("without PATCH: if the read before fails nothing is written; a failure leaves the button to try again and a 401 is the end of the session", async () => {
     const page = await opened(person());
     await withoutPatch(page);
     const attempt = async (...answers) => {
@@ -323,7 +326,7 @@ test("Tu rol en una página: leer, proponer con PATCH y CSRF, la caída a GET+PU
     assert.deepEqual([methods(other, before), other.alerts(), other.form()], [["GET"], [ES.frame.noSession + ES.frame.again], undefined]);
   });
 
-  await t.test("si la propuesta no se puede leer al abrir: se dice, con reintento, y sin formulario sobre un estado desconocido", async () => {
+  await t.test("if the proposal cannot be read on opening: it is said, with a retry, and with no form over an unknown state", async () => {
     const page = await opened(person(), (request) => request.answer(503, {}));
     assert.deepEqual([page.alerts(), page.form(), page.button().textContent, page.host.hasAttribute("aria-busy")], [[R.unread + ES.frame.retry], undefined, ES.frame.retry, false]);
     page.button().fire("click");
@@ -335,8 +338,8 @@ test("Tu rol en una página: leer, proponer con PATCH y CSRF, la caída a GET+PU
     assert.deepEqual([ended.alerts(), ended.form()], [[ES.frame.noSession + ES.frame.again], undefined]);
   });
 
-  await t.test("Inicio avisa solo a quien no tiene rol confirmado, y no pide nada por los demás", async () => {
-    async function inicio(user, respond) {
+  await t.test("Inicio warns only who has no confirmed role, and asks for nothing about the rest", async () => {
+    async function home(user, respond) {
       const copy = await tempDir(t, "frame-role-");
       await copyScripts(dist, copy);
       const page = fakePage({ session: person(user) });
@@ -350,14 +353,14 @@ test("Tu rol en una página: leer, proponer con PATCH y CSRF, la caída a GET+PU
       return [calls.length, page.notice.hidden, page.notice.textContent, link?.getAttribute("href") ?? null];
     }
     const [propose, proposeAction] = R.notice.propose, [pending, pendingAction] = R.notice.pending;
-    assert.deepEqual(await inicio({}, (request) => request.answer(200, { profile: null })), [1, false, propose + proposeAction, "/next/perfil/#ok-s-role"]);
-    assert.deepEqual(await inicio({}, (request) => request.answer(200, { profile: { ...KEPT, proposed_role: "studio" } })), [1, false, pending + pendingAction, "/next/perfil/#ok-s-role"]);
+    assert.deepEqual(await home({}, (request) => request.answer(200, { profile: null })), [1, false, propose + proposeAction, "/next/perfil/#ok-s-role"]);
+    assert.deepEqual(await home({}, (request) => request.answer(200, { profile: { ...KEPT, proposed_role: "studio" } })), [1, false, pending + pendingAction, "/next/perfil/#ok-s-role"]);
     // Without an answer the notice would be a guess: nothing is said.
-    assert.deepEqual(await inicio({}, (request) => request.answer(503, {})), [1, true, "", null]);
-    assert.deepEqual(await inicio({}, (request) => request.fail()), [1, true, "", null]);
+    assert.deepEqual(await home({}, (request) => request.answer(503, {})), [1, true, "", null]);
+    assert.deepEqual(await home({}, (request) => request.fail()), [1, true, "", null]);
     // A confirmed role and the owner: no notice, no request and no script.
-    assert.deepEqual(await inicio({ role: "paid" }), [0, true, "", null]);
-    assert.deepEqual(await inicio({ role: null, is_owner: true }), [0, true, "", null]);
+    assert.deepEqual(await home({ role: "paid" }), [0, true, "", null]);
+    assert.deepEqual(await home({ role: null, is_owner: true }), [0, true, "", null]);
     const frame = await readFile(join(dist, "_frame/v1/frame.js"), "utf8");
     assert.match(frame, /if \(!session\.user\.role && !session\.user\.is_owner\) import\("\.\/role-notice\.js\?v=[0-9a-f]{16}"\)/);
     assert.equal(frame.split("./role-notice").length - 1, 1);

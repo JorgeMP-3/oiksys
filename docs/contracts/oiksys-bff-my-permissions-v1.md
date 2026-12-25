@@ -19,7 +19,7 @@ on every request: this read grants nothing.
 ```
 
 - One entry per app of `permisos.v1` (`plane`, `anuncios`, `crm`, `tableros`, `mcp`, `reception`) and per action (`leer`, `editar`,
-  `borrar`). Adding an app or an action is additive within v1.
+  `borrar`). Without Plane an additional `clientes` entry reports directory access. Only `leer` can be granted and both write scopes stay empty. Adding an app or an action is additive within v1.
 - For a per-client app, `all` is a global grant and `clients` holds the **active** OikSys client ids (`cl_…`) the grant
   opens. The scope is computed as in `GET /internal/permisos/v1/clientes`, including the Plane UUID bridge. With no
   grant, it is `{"all": false, "clients": []}`. For an app without client scope, `all` says whether the action is

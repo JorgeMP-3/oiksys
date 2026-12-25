@@ -15,7 +15,7 @@ import PAGES from "../public/_frame/v1/pages.js";
 import { appsPage, departmentPage, brandLockup, companyLogo, entryPage, frameManifest, framePage, guidesPage, installation, newsPage, notFoundPage, plannerPage, clientsPage, toolsPage, trayPage, profilePage, resultsPage, websPage } from "./render-frame.mjs";
 import { IDENTITY_MODULES } from "./identity/jwt.mjs";
 import { firstPaintCss, firstPaintPre } from "./frame-first-paint.mjs";
-import { videosManifest } from "./guides.mjs";
+import { guideTitles, videosManifest } from "./guides.mjs";
 import { loadPlugins, DEFAULT_PLUGINS_FILE } from "./plugins-manifest.mjs";
 import { architectureModel } from "./architecture.mjs";
 import { architectureText } from "./render-architecture.mjs";
@@ -24,7 +24,8 @@ import { NOMBRES, carpeta, marcar } from "./marca.mjs";
 import { withPreloads } from "./frame-preload.mjs";
 import { versionFrameAssets } from "./frame-asset-versions.mjs";
 import { guestPage } from "./render-frame-guest.mjs";
-import { INSTALLATION_DIR, SITE, installationFile, installationScript, installationText } from "./installation.mjs";
+import { localHomePage, localAdminPage } from "./render-local.mjs";
+import { INSTALLATION, SERVICES, INSTALLATION_DIR, SITE, installationFile, installationScript, installationText } from "./installation.mjs";
 import { MATRIX, PROFILE_OPTIONS } from "./installation-roles.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -64,7 +65,9 @@ export async function build(outDir = join(root, "dist"), { pluginsFile = process
   // The installation's addresses in the prose too, from the same site.json.
   const contentText = (text) => installationText(marcar(text, marca)), readContent = async (path) => JSON.parse(contentText(await readFile(join(root, path), "utf8")));
   // Validate before deleting dist: a missing or invalid input cancels the whole build.
-  const plugins = await loadPlugins(pluginsFile), matrix = MATRIX;
+  // An installation without Plane, mail or the password manager has neither the catalogue of applications nor its guides.
+  const complete = SERVICES.plane && SERVICES.correo && SERVICES.vault;
+  const plugins = complete ? await loadPlugins(pluginsFile) : null, matrix = MATRIX;
   const [apps, news, allGuides, issuesApp, websApp] = await Promise.all([
     readContent("content/apps.json"),
     loadNews(),
@@ -85,8 +88,8 @@ export async function build(outDir = join(root, "dist"), { pluginsFile = process
   const extra = [...(site.issuesEnabled ? [issuesApp] : []), websApp];
   const architectureFile = apps[0]?.architecture;
   if (!/^[a-z0-9-]+\.json$/.test(architectureFile ?? "") || apps.some(app => app.architecture !== architectureFile)) throw new Error("Catalog must link one architecture file");
-  const architecture = architectureModel(await readContent(`content/${architectureFile}`), [...apps,issuesApp,websApp], site);
-  if (!site.issuesEnabled) {
+  const architecture = complete ? architectureModel(await readContent(`content/${architectureFile}`), [...apps,issuesApp,websApp], site) : null;
+  if (architecture && !site.issuesEnabled) {
     architecture.apps = architecture.apps.filter(app => app.id !== "issues");
     architecture.nodes = architecture.nodes.filter(node => !["issues","github"].includes(node.id));
     architecture.edges = architecture.edges.filter(edge => ![edge.from,edge.to].some(id => ["issues","github"].includes(id)));
@@ -116,52 +119,73 @@ export async function build(outDir = join(root, "dist"), { pluginsFile = process
     if (/\{(?:marca|MARCA|company|COMPANY)\}/.test(own)) await writeFile(join(outDir, file), marcar(own, marca));
     else if (file === "profile-model.js" || own !== source) await writeFile(join(outDir, file), own);
   }
+  if (!SERVICES.plane) {
+    // The company's own name for the icon of a phone, and Inicio as the page it opens.
+    const path = join(outDir, "manifest.webmanifest"), manifest = JSON.parse(await readFile(path, "utf8"));
+    await writeFile(path, JSON.stringify({ ...manifest, start_url: "./next/", short_name: site.installation.name,
+      description: site.installation.name }));
+  }
   await writeFile(join(outDir, "roles.json"), JSON.stringify({ ...matrix, sections: matrix.sections.map(({ preferences, ...section }) => section) }));
   await mkdir(join(outDir, "guias"), { recursive: true });
   await writeFile(join(outDir, "guias/videos.json"), JSON.stringify(videosManifest(guides)));
+  // Every guide of the page by its title, recorded or not: what the search box finds.
+  await writeFile(join(outDir, "guias/titles.json"), JSON.stringify(guideTitles(guides)));
 
+  const common = { site, lockup: frameBrand };
+  // The pages of any installation, and those that need a service or the whole set.
   const pages = {
-    "next/index.html": framePage({ site, lockup: frameBrand }),
-    "next/entrada/index.html": entryPage({ site, lockup: frameBrand, mark: frameMark, company: frameCompany }),
+    "404.html": notFoundPage(common),
+    "next/entrada/index.html": entryPage({ ...common, mark: frameMark, company: frameCompany, ownOnly: !SERVICES.plane }),
+    "next/index.html": SERVICES.plane ? framePage(common) : localHomePage(common),
     // Not an address: the BFF serves it to a guest at whatever page they ask for.
-    "next/invitado/index.html": guestPage({ site, lockup: frameBrand, guides }),
-    "next/noticias/index.html": newsPage({ site, lockup: frameBrand, news, apps }),
-    "next/guias/index.html": guidesPage({ site, lockup: frameBrand, guides }),
-    "next/guias/interfaz/index.html": interfaceGuidePage({ site, lockup: frameBrand, matrix }),
-    "next/guias/primer-dia/index.html": firstDayGuidePage({ site, lockup: frameBrand, matrix }),
-    "next/planificador/index.html": plannerPage({ site, lockup: frameBrand }),
-    "next/clientes/index.html": clientsPage({ site, lockup: frameBrand }),
-    "next/herramientas/index.html": toolsPage({ site, lockup: frameBrand }),
-    "next/bandeja/index.html": trayPage({ site, lockup: frameBrand }),
-    "next/estudio/index.html": departmentPage({ site, lockup: frameBrand, section: "studio" }),
-    "next/paid-media/index.html": departmentPage({ site, lockup: frameBrand, section: "paid" }),
-    "next/webs/index.html": websPage({ site, lockup: frameBrand }),
-    "next/perfil/index.html": profilePage({ site, lockup: frameBrand, matrix, plugins }),
-    "next/resultados/index.html": resultsPage({ site, lockup: frameBrand }),
-    "next/aplicaciones/index.html": appsPage({ site, lockup: frameBrand, apps: [...apps, ...extra], guides }),
-    "next/conexiones/index.html": connectionsPage({ site, lockup: frameBrand, model: architecture, text: architectureSource }),
-    "next/conectar/index.html": connectHubPage({ site, lockup: frameBrand }),
-    "next/conectar/plane/index.html": connectPlaneFramePage({ site, lockup: frameBrand }),
-    "next/conectar/correo/index.html": connectCorreoFramePage({ site, lockup: frameBrand }),
-    "next/conectar/clickup/index.html": connectClickupFramePage({ site, lockup: frameBrand }),
-    "404.html": notFoundPage({ site, lockup: frameBrand }),
-    ...(site.issuesEnabled ? { "next/incidencias/index.html": issuesPage({ site, lockup: frameBrand }) } : {}),
+    "next/invitado/index.html": guestPage({ ...common, guides }),
+    "next/clientes/index.html": clientsPage(common),
+    "next/herramientas/index.html": toolsPage(common),
+    "next/noticias/index.html": newsPage({ ...common, news, apps: complete ? apps : [] }),
+    "next/perfil/index.html": profilePage({ ...common, matrix, plugins, local: !SERVICES.plane, guides: complete }),
+    ...(site.issuesEnabled ? { "next/incidencias/index.html": issuesPage(common) } : {}),
+    ...(complete || matrix.sections.some((section) => section.id === "webs") ? { "next/webs/index.html": websPage(common) } : {}),
+    ...(SERVICES.plane ? {
+      "next/planificador/index.html": plannerPage(common),
+      "next/bandeja/index.html": trayPage(common),
+      "next/estudio/index.html": departmentPage({ ...common, section: "studio" }),
+      "next/paid-media/index.html": departmentPage({ ...common, section: "paid" }),
+      "next/resultados/index.html": resultsPage(common),
+      "next/conectar/plane/index.html": connectPlaneFramePage(common),
+    } : {}),
+    ...(SERVICES.correo ? { "next/conectar/correo/index.html": connectCorreoFramePage(common) } : {}),
+    ...(complete ? {
+      "next/guias/index.html": guidesPage({ ...common, guides }),
+      "next/guias/interfaz/index.html": interfaceGuidePage({ ...common, matrix }),
+      "next/guias/primer-dia/index.html": firstDayGuidePage({ ...common, matrix }),
+      "next/aplicaciones/index.html": appsPage({ ...common, apps: [...apps, ...extra], guides }),
+      "next/conexiones/index.html": connectionsPage({ ...common, model: architecture, text: architectureSource }),
+      "next/conectar/index.html": connectHubPage(common),
+      "next/conectar/clickup/index.html": connectClickupFramePage(common),
+    } : {}),
   };
+  if (!SERVICES.plane && matrix.sections.some(section => section.id === "administration")) {
+    const team = join(outDir, "equipo");
+    await cp(join(root, "modulos/equipo/web"), team, { recursive: true });
+    await writeFile(join(team, "installation.js"), `export const LOGIN = ${JSON.stringify(INSTALLATION.login)}, PLANE = null;\n`);
+    await writeFile(join(team, "marca.js"), marcar('export const MARCA = "{marca}";\n', marca));
+    pages["equipo/index.html"] = localAdminPage({ ...common, matrix });
+  }
   // The sheet of each application and the written guides (src/render-frame-sheets.mjs), one for each of pages.js.
-  const sheets = { "guia-webs": () => websGuidePage({ site, lockup: frameBrand }), "guia-movil": () => mobileGuidePage({ site, lockup: frameBrand }),
-    ...Object.fromEntries([...apps, websApp].map((app) => [`app-${app.id}`, () => appSheetPage({ site, lockup: frameBrand, app, model: architecture, guides })])) };
-  for (const [key, address] of Object.entries(PAGES)) {
+  const sheets = { "guia-webs": () => websGuidePage(common), "guia-movil": () => mobileGuidePage(common),
+    ...Object.fromEntries([...apps, websApp].map((app) => [`app-${app.id}`, () => appSheetPage({ ...common, app, model: architecture, guides })])) };
+  if (complete) for (const [key, address] of Object.entries(PAGES)) {
     if (!/^(app|guia)-/.test(key)) continue;
     if (!sheets[key]) throw new Error(`pages.js: ${key} has no sheet`);
     pages[`${address.slice(1)}index.html`] = sheets[key]();
   }
   for (const section of matrix.sections.filter(s => s.status === "module"))
-    pages[`_shell/no-disponible/${section.id}/index.html`] = unavailablePage({ site, lockup: frameBrand, section });
+    pages[`_shell/no-disponible/${section.id}/index.html`] = unavailablePage({ ...common, section });
   for (const id of Object.keys(IDENTITY_MODULES)) {
     const section = matrix.sections.find(s => s.status === "module" && s.href === `/${id}/`) ?? { id, label: id === "issues" ? "Incidencias" : id };
-    pages[`_shell/sin-acceso/${id}/index.html`] = forbiddenPage({ site, lockup: frameBrand, section });
+    pages[`_shell/sin-acceso/${id}/index.html`] = forbiddenPage({ ...common, section });
     // What the BFF serves to a guest at that same address.
-    pages[`next/invitado/sin-acceso/${id}/index.html`] = guestForbiddenPage({ site, lockup: frameBrand, section });
+    pages[`next/invitado/sin-acceso/${id}/index.html`] = guestForbiddenPage({ ...common, section });
   }
 
   // The two stylesheets that the modules link besides the shell's (oiksys-shell.v1).
@@ -172,7 +196,7 @@ export async function build(outDir = join(root, "dist"), { pluginsFile = process
   const frameDir = join(outDir, "_frame/v1");
   await writeFile(join(frameDir, "icons.js"), `export default ${JSON.stringify(ICONS)};\n`);
   // What a module's page needs to put the frame around itself (mount.js), with this output's visible name.
-  await writeFile(join(frameDir, "frame.json"), marcar(JSON.stringify(frameManifest({ site, lockup: frameBrand })), marca));
+  await writeFile(join(frameDir, "frame.json"), marcar(JSON.stringify(frameManifest(common)), marca));
   // pre.js runs before the first paint on every page, also on pages the build does not render: the installation's
   // default theme travels with it, so a module's page does not flash the other theme.
   await writeFile(join(frameDir, "pre.js"), `document.documentElement.dataset.okThemeDefault ||= ${JSON.stringify(installation(site).theme)};\n${await readFile(join(frameDir, "pre.js"), "utf8")}`);
