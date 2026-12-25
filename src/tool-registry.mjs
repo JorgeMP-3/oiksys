@@ -3,7 +3,7 @@ import { lstat, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { UUID } from "./roles.mjs";
 
-const RESERVED_NAMES = new Set(["anuncios", "crm", "equipo", "tableros", "issues", "api", "internal", "m", "admin", "auth", "nexo", "_shell"]);
+import { RESERVED_NAMES } from "./modules.mjs";
 
 // A digest covers paths and file bytes, including the manifest. Symlinks and special files are never accepted.
 export async function bundleDigest(dir) {

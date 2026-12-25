@@ -12,13 +12,13 @@ import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { RESERVED as RESERVADOS, CLIENT_MODULES } from "../modules/catalogue.mjs";
 import { teamRoles } from "../installation.mjs";
 import { cargarCatalogo } from "../catalogo/catalogo.mjs";
 import { diferenciasOiksys } from "../bin/preparar.mjs";
 
 const DEVKIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const NOMBRE = /^[a-z][a-z0-9-]{1,30}[a-z0-9]$/;
-const RESERVADOS = new Set(["anuncios", "crm", "equipo", "tableros", "issues", "api", "internal", "m", "admin", "auth", "nexo", "_shell"]);
 const SEMVER = /^(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})$/;
 const EXACTA = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
 const CAMPOS = ["schema", "nombre", "titulo", "descripcion", "tipo", "ruta", "version", "dueno", "capacidades", "permisos", "datos_propios", "publicacion"];
@@ -100,7 +100,7 @@ export function comprobarManifiesto(dir, catalogo = cargarCatalogo()) {
   if (m.tipo === "modulo-completo") {
     const d = m.datos_propios;
     const fields = ["base", "que", "datos_personales", "retencion_dias", "alcance", ...(d?.alcance === "cliente" ? ["clientes_de"] : [])];
-    if (!exactas(d, fields) || d.base !== "postgres" || typeof d.que !== "string" || !d.que.trim() || d.que.length > 280 || typeof d.datos_personales !== "boolean" || !Number.isInteger(d.retencion_dias) || d.retencion_dias < 1 || d.retencion_dias > 3650 || !["persona", "herramienta", "cliente"].includes(d.alcance) || (d.alcance === "cliente" && !["anuncios", "crm", "tableros"].includes(d.clientes_de))) errores.push("datos_propios: campos, alcance o retención inválidos");
+    if (!exactas(d, fields) || d.base !== "postgres" || typeof d.que !== "string" || !d.que.trim() || d.que.length > 280 || typeof d.datos_personales !== "boolean" || !Number.isInteger(d.retencion_dias) || d.retencion_dias < 1 || d.retencion_dias > 3650 || !["persona", "herramienta", "cliente"].includes(d.alcance) || (d.alcance === "cliente" && !CLIENT_MODULES.includes(d.clientes_de))) errores.push("datos_propios: campos, alcance o retención inválidos");
     if (!exactas(m.servidor, ["memoria_mb"]) || !Number.isInteger(m.servidor.memoria_mb) || m.servidor.memoria_mb < 64 || m.servidor.memoria_mb > 512) errores.push("servidor.memoria_mb: entero entre 64 y 512");
   }
   if (m.ruta !== `/m/${m.nombre}/`) errores.push(`ruta tiene que ser /m/${m.nombre}/`);
