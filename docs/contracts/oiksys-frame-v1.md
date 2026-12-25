@@ -446,6 +446,7 @@ own (404).
 | `client_access: false` | «Acceso no activo», with whom to ask, and nothing else |
 | `client_access: false`, and Plane can still be connected | «Termina de entrar», with the button that connects it |
 | Not a guest | Their own Inicio: their role in Plane has just changed |
+| `installed.plane: false` and `member_type: null` | «Tu alta está pendiente»: their account works and somebody has to confirm it |
 | `installed.plane: false` | A greeting with their name, and whom to ask («Acceso de invitado» when the session has no name), or «Tu acceso no está activo» with `client_access: false`. No project, no guide and nothing to connect |
 | 401, or `authenticated: false` | «Tu sesión ha terminado», with the way to sign in |
 | Any other failure, or an answer without the exact values: `authenticated`, `is_guest` and `client_access` as booleans, `projects` as a list and, with Plane, `workspace.slug` | That it could not be read, with «Reintentar». No project is shown: what cannot be read is a no |

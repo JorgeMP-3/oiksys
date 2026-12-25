@@ -32,6 +32,7 @@ test("what a guest sees: their projects, the way to connect Plane, or why there 
   const alone = (extra) => guestView(session({ projects: [{ id: P1, name: "Uno" }] }, { workspace: { slug: null }, installed: { plane: false, correo: false, vault: false }, ...extra }));
   assert.deepEqual(alone({}), { kind: "alone", connect: null, failed: false, projects: [] });
   assert.equal(alone({ client_access: false }).kind, "aloneClosed");
+  assert.deepEqual([alone({ member_type: "client" }).kind, alone({ member_type: null }).kind, alone({ member_type: null, client_access: false }).kind], ["alone", "pending", "pending"], "who is waiting to be confirmed is not a client");
   assert.throws(() => alone({ client_access: null }), { status: 502 });
 });
 

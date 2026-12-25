@@ -1192,6 +1192,8 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         }
         if (path === "/auth/session" && req.method === "GET") return json(res, 200, { authenticated: true, user: identity, workspace: { slug: config.workspace }, csrf_token: session.csrf, client_access: clientAccess,
           ...(!SERVICES.plane || !SERVICES.correo || !SERVICES.vault ? { installed: SERVICES } : {}),
+          // A guest of a company without Plane is a client, or somebody whose account nobody has confirmed yet (null).
+          ...(!SERVICES.plane && identity.is_guest ? { member_type: (await db.query("SELECT member_type FROM local_membership WHERE user_id=$1", [identity.id]))[0]?.member_type ?? null } : {}),
           plane_connected: planeConnected(session),
           plane_connectable: SERVICES.plane && Boolean(identities) && !await connectRefusal(session),
           // The frame shows its search box on this signal: present only while the search route is on and open to this person.
