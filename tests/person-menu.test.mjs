@@ -172,6 +172,11 @@ test("the first document uses this session and the current panel, even with a ch
   assert.equal(module.search, true);
   assert.ok(module.catalogue.some(group => group.items.some(item => item.id === "tool:propia")));
   await write(admin, "/api/admin/access", "PUT", { version: 0, changes: [{ role: "paid", section: "studio", level: "none" }] });
+  const publication = data(await open(ana));
+  assert.deepEqual(publication.catalogue.flatMap(group => group.items).find(item => item.id === "studio").reads, ["paid"]);
+  assert.ok(!publication.blocks.some(block => block.id === "studio"));
+  assert.equal((await f.pedir("/api/sections/studio", ana)).status, 403);
+  await write(admin, "/api/admin/access", "PUT", { version: 1, changes: [{ role: "paid", section: "paid", level: "none" }] });
   await db.run("UPDATE permisos_herramientas_persona SET permitido=false WHERE user_id=$1", [ANA]);
   await db.run("INSERT INTO permisos_persona VALUES ($1,'anuncios','leer','[]',$2,0)", [ANA, OWNER]);
   const closed = await open(ana, "/next/clientes/", { headers: { range: "bytes=0-9", "if-none-match": "*" } });
@@ -192,7 +197,7 @@ test("the first document uses this session and the current panel, even with a ch
   failLevels.mock.restore();
   const own = await open(bea);
   assert.equal(data(own).person.id, BEA);
-  assert.deepEqual(links(own), ["/next/", "/next/resultados/", "/crm/", "/next/estudio/", "/next/paid-media/", "/next/webs/"]);
+  assert.deepEqual(links(own), ["/next/", "/next/resultados/", "/crm/", "/next/estudio/", "/next/webs/", "/next/clientes/"]);
   assert.doesNotMatch(own, /Ana|propia|administration|"ads"|"boards"/);
   const { permissions } = await f.server.websStore.settings();
   permissions.read = { all_internal: false, roles: [], user_ids: [] };

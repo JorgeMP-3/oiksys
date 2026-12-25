@@ -17,7 +17,7 @@ const order = {
   accounts: ["Inicio", "Clientes", "Plan", "Piezas", "Resultados", "CRM"],
   agile: ["Inicio", "Clientes", "Resultados", "CRM", "Webs"],
   administration: ["Inicio", "Clientes", "CRM", "Webs"],
-  sin: ["Inicio", "Resultados", "Anuncios", "Piezas", "Resumen", "Webs"],
+  sin: ["Inicio", "Resultados", "Anuncios", "Piezas", "Webs", "Clientes"],
 };
 
 test("agency sessions, registry, work, restricted previews and browser-specific failures", { timeout: 120000 }, async t => {

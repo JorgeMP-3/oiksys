@@ -46,8 +46,8 @@ for (const { name, launch, context } of browsers(["computer"])) {
     open("the search finds a page of the whole list and a client", "/next/", async ({ page }) => {
       await page.waitForSelector(".ok-row");
       await page.keyboard.press("/");
-      await page.keyboard.type("bandeja");
-      await page.getByRole("option", { name: /Bandeja/ }).waitFor();
+      await page.keyboard.type("ayuda");
+      await page.getByRole("option", { name: /Ayuda/ }).waitFor();
       await page.locator("[data-ok-search-input]").fill("motor");
       await page.getByRole("option", { name: /Motor Ejemplo/ }).click();
       await page.waitForFunction(() => document.querySelector("#ok-client-title")?.textContent === "Motor Ejemplo");
@@ -57,9 +57,9 @@ for (const { name, launch, context } of browsers(["computer"])) {
       const input = page.getByRole("searchbox", { name: "Filtrar" });
       await input.fill("zzz");
       await page.getByText("Nada con ese nombre").waitFor();
-      await input.fill("guia");
+      await input.fill("ayuda");
       assert.ok(await page.locator(".ok-all li:visible").count() < 5);
-      await input.fill("clientes trabajo");
+      await input.fill("clientes pendientes");
       await input.press("Enter");
       await page.waitForURL(/\/next\/clientes\/$/);
     });
