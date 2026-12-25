@@ -63,24 +63,24 @@ export function createHelp({ read, send, address, drafts, offered, projects = {}
 
   // ── Telling one ──
   // The same request id goes with each try until it arrives, so that trying again never makes a second one.
-  function tell({ title = "", page = null } = {}) {
-    const kept = JSON.parse(drafts.get("problem") ?? "null");
-    set({ form: { title, body: "", repo: state.me?.createRepos[0] ?? null, page, withPage: Boolean(page), id: uuid(), ...(title ? {} : kept), problem: null, sending: false }, done: null });
+  function tell({ title = "", page = null, kind = null } = {}) {
+    const kept = JSON.parse(drafts.get(kind ?? "problem") ?? "null");
+    set({ form: { title, body: "", repo: state.me?.createRepos[0] ?? null, kind, page: kind ? null : page, withPage: Boolean(page) && !kind, id: uuid(), ...(title ? {} : kept), problem: null, sending: false }, done: null });
   }
   function write(change) {
     const form = { ...state.form, ...change, problem: null };
-    drafts.set("problem", form.title || form.body ? JSON.stringify({ title: form.title, body: form.body, repo: form.repo, id: form.id }) : null);
+    drafts.set(form.kind ?? "problem", form.title || form.body ? JSON.stringify({ title: form.title, body: form.body, repo: form.repo, id: form.id }) : null);
     set({ form });
   }
-  async function submit(line) {
-    const { form } = state, title = form.title.trim();
+  async function submit(line, named = (title) => title) {
+    const { form } = state, own = form.title.trim(), title = own && named(own).slice(0, 200);
     if (form.sending) return;
     if (!title) return set({ form: { ...form, problem: "missing" } });
     set({ form: { ...form, sending: true, problem: null } });
     const body = [form.body.trim(), form.withPage && line].filter(Boolean).join("\n\n");
     const answer = await send(API + "create", { repo: form.repo ?? state.me?.createRepos[0], title, body, requestId: form.id }).catch(() => null);
     if (!answer || answer.status < 200 || answer.status > 299) return set({ form: { ...state.form, sending: false, problem: !answer ? "unknown" : answer.status === 403 ? "denied" : "failed" } });
-    drafts.set("problem", null);
+    drafts.set(form.kind ?? "problem", null);
     set({ form: null, done: { action: "tell", title, needs: installed ? "problemOwn" : "problems", key: keyOf(answer.body) } });
     await load({ quiet: true });
     if (state.view !== "problems") go({ ver: "problemas", abrir: null, buscar: null, tipo: null });

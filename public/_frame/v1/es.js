@@ -236,7 +236,7 @@ export default {
     // The brand is a link to Inicio: what it shows (the product and the company), and where it goes.
     home: (company) => ["{marca}", company, "inicio"].filter(Boolean).join(", "),
     groups: { studio: "Estudio", paid: "Paid Media", tools: "Herramientas", help: "Ayuda" },
-    entries: { tray: "Bandeja", clients: "Clientes", plane: "Plane", tools: "Galería" },
+    entries: { tray: "Bandeja", clients: "Clientes", plane: "Plane", tools: "Herramientas" },
     help: { aplicaciones: "Aplicaciones", guias: "Guías", noticias: "Noticias", incidencias: "Incidencias", conexiones: "Cómo se conecta" },
     menu: "Menú",
     closeMenu: "Cerrar el menú",
@@ -963,8 +963,8 @@ export default {
   },
   gallery: {
     pageTitle: "Herramientas · {marca}",
-    area: "Herramientas",
-    title: "Galería",
+    area: "Del equipo",
+    title: "Herramientas",
     lede: "Lo que ha creado el equipo con su agente. Cada herramienta lee con tus permisos: en ella ves lo mismo que puedes ver en {marca}.",
     loading: "Cargando tus herramientas…",
     listName: "Herramientas que puedes usar",
@@ -978,7 +978,8 @@ export default {
       retry: "Reintentar",
     },
     make: {
-      title: "Crea la tuya",
+      title: "¿Necesitas otra?",
+      ask: "Pedirla con un ejemplo", askText: "Cuenta qué haces hoy a mano y te contestan en Ayuda.", own: "O créala tú, con un agente",
       lede: "No hace falta saber programar: tu agente (Claude, ChatGPT o Codex) hace los pasos técnicos con el kit de {marca}.",
       steps: [
         ["Abre el kit con tu agente", "Descarga el kit, abre tu agente en su carpeta y dile qué quieres ver o calcular."],

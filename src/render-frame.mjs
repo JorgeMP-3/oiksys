@@ -647,6 +647,8 @@ export function toolsPage({ site, lockup }) {
 <section class="ok-section" aria-labelledby="ok-g-make" data-ok-gallery-make hidden>
 <h2 class="ok-h2" id="ok-g-make">${esc(t.make.title)} <span class="ok-meta">${esc(t.make.note)}</span></h2>
 <div class="ok-card ok-app-card">
+<p>${esc(t.make.askText)} <a class="ok-link" href="${PAGES.guias}#pedir">${esc(t.make.ask)}</a></p>
+<h3 class="ok-label">${esc(t.make.own)}</h3>
 <p>${esc(t.make.lede)}</p>
 <ol class="ok-prose">
 ${t.make.steps.map(([title, text]) => `<li><strong>${esc(title)}.</strong> ${esc(text)}</li>`).join("\n")}

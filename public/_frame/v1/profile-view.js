@@ -60,7 +60,9 @@ export function mountProfile(place, { profile, about, data, who, inMenu, source 
   function area(state) {
     const { oiksysTheme: theme } = globalThis, look = theme?.get() ?? {}, { session, ready } = state, mode = look.mode ?? document.documentElement.dataset.okMode;
     const prefs = about.preferences.filter((one) => data.catalogue?.some((own) => own.items.some((item) => item.id === one.id)));
+    const free = session?.user && !session.user.role && !roleState(session.user, state.profile.value).role && !session.user.is_owner;
     return html`
+      <h2 class="ok-sr">${T.me}</h2><ul class="ok-rows is-me">${row({ key: "puesto", sign: "profile", title: data.person?.name || r.title, now: ready ? postNow(state) || r.title : "", late: free, does: free ? button({ label: r.choose, variant: "primary", click: () => go("puesto") }) : html`<button class="ok-btn" type="button" data-ok-logout>${T.out}</button>` })}</ul>
       ${group("look", html`
         ${set(mode === "dark" ? "moon" : "sun", T.look.title, T.look.mode, [["light", T.look.light, "sun"], ["dark", T.look.dark, "moon"]], mode, (id) => theme.set({ mode: id }))}
         ${about.themes ? set("piece", T.look.theme, T.look.theme, about.themes.map((id) => [id, T.look.themes[id]]), look.theme, (id) => theme.set({ theme: id })) : nothing}
@@ -69,17 +71,16 @@ export function mountProfile(place, { profile, about, data, who, inMenu, source 
       ${!ready ? loading() : html`
       ${session?.down ? problemLine(T.unreadLong, retry(profile.start)) : nothing}
       ${group("can", html`
-        ${row({ key: "puesto", sign: "profile", title: r.title, now: postNow(state), does: session?.user && !session.user.role && !roleState(session.user, state.profile.value).role && !session.user.is_owner ? button({ label: r.choose, click: () => go("puesto") }) : nothing })}
         ${row({ key: "permisos", sign: "task", title: c.title, now: canNow(state) })}
+        ${about.roles.length ? row({ key: "puestos", sign: "team", title: T.posts.title, now: T.posts.about }) : nothing}
         ${about.local || !session || session.down ? nothing : row({ key: "plane", sign: "plane", title: T.plane.title, now: linked(state) ? T.plane.on(planeProjectCount(session)) : T.plane.off, late: !linked(state), does: !linked(state) && session.plane_connectable ? linkButton({ label: T.plane.connect, href: connectHref("/auth/plane/connect"), variant: "primary" }) : nothing })}`)}
       ${state.keys.kind === "off" && !about.guides ? nothing : group("connected", html`
         ${about.guides ? row({ key: "asistente", sign: "agent", title: g.title, now: state.whatsapp?.action === "opt_in" ? g.asks : g.about }) : nothing}
         ${state.keys.kind === "off" ? nothing : row({ key: "claves", sign: "vault", title: k.title, now: keysNow(state) })}`)}
       ${group("more", html`
         ${session?.login_propio === true && about.second ? row({ key: "segundo", sign: "vault", title: T.second.title, now: T.second.about, href: about.second }) : nothing}
-        ${about.roles.length ? row({ key: "puestos", sign: "team", title: T.posts.title, now: T.posts.about }) : nothing}
         ${row({ key: "guardado", sign: "source", title: T.stored.title, now: storedNow(state) })}`)}
-      <p class="ok-profile-out"><button class="ok-btn" type="button" data-ok-logout>${T.out}</button>${source ?? nothing}</p>`}`;
+      ${free ? html`<p class="ok-profile-out"><button class="ok-btn" type="button" data-ok-logout>${T.out}</button></p>` : nothing}${source ? html`<p class="ok-profile-out">${source}</p>` : nothing}`}`;
   }
   const chosen = ({ profile: own }) => (storedOf(own.value) ?? []).filter((one) => one.values.length);
   const storedNow = (state) => (state.profile.kind === "ready" ? (chosen(state).length ? T.stored.some(chosen(state).length) : T.stored.nothing) : state.profile.kind === "down" ? T.unread : "");
@@ -107,7 +108,7 @@ export function mountProfile(place, { profile, about, data, who, inMenu, source 
       ${wrong(state, ["menu", "reset", "use", "copy", "rename", "share", "unshare", "remove"], m.problems, state.problem?.kind === "conflict" ? html`<button type="button" @click=${() => profile.saveMenu(needs, { over: own.now })}>${m.problems.over}</button>` : nothing)}
       ${own.mine && own.view.shared ? html`<p class="ok-note">${m.team}</p>` : nothing}
       <ol class="ok-order" aria-label=${m.order}>${repeat(on, (one) => one.id, (one, i) => html`
-        ${i === IN_BAR ? html`<li class="ok-order-line" aria-hidden="true">${m.bar}</li>` : i === IN_MENU ? html`<li class="ok-order-line" aria-hidden="true">${m.rail}</li>` : nothing}
+        ${i === IN_BAR ? html`<li class="ok-order-line" aria-hidden="true">${m.bar}</li>` : i === IN_MENU ? html`<li class="ok-order-line" aria-hidden="true">${m.rail(W.frame.all)}</li>` : nothing}
         <li data-menu=${one.id}><b>${one.title}</b>${one.id === "home" ? quiet(m.fixed) : html`<span>
           <button type="button" class="ok-btn is-icon is-quiet is-up" data-key="up" aria-label=${m.up(one.title)} ?disabled=${i < 2} @click=${(event) => step(one.id, -1, event)}>${icon("down")}</button>
           <button type="button" class="ok-btn is-icon is-quiet" data-key="down" aria-label=${m.lower(one.title)} ?disabled=${i === on.length - 1} @click=${(event) => step(one.id, 1, event)}>${icon("down")}</button>
@@ -136,13 +137,14 @@ export function mountProfile(place, { profile, about, data, who, inMenu, source 
     ui.post ??= { role: now.role ?? now.confirmed ?? "", department: now.department ?? "" };
     const mine = ui.post, same = mine.role === (now.role ?? now.confirmed ?? "") && mine.department === (now.department ?? "");
     const select = (name, options, key) => html`<label><span>${name}</span><select @change=${(event) => { mine[key] = event.target.value; draw(); }}><option value="" .selected=${!mine[key]}>${r.empty}</option>${options.map(([id, text]) => html`<option value=${id} .selected=${id === mine[key]}>${text}</option>`)}</select></label>`;
+    const form = html`<form class="ok-fill" @submit=${async (event) => { event.preventDefault(); if (await profile.askPost(mine, labelOf(ROLE_OPTIONS, mine.role) || r.none)) { ui.post = null; draw(); } }}>
+        ${select(r.role, ROLE_OPTIONS, "role")}${select(r.department, DEPARTMENT_OPTIONS, "department")}
+        <div>${button({ label: now.confirmed ? r.save : r.saveFirst, type: "submit", variant: "primary", disabled: same || state.busy === "post" })}</div>
+      </form>`;
     return panel({ sign: "profile", title: r.title }, html`
       <p class="ok-panel-text">${now.confirmed ? r.now(roleName(now.confirmed)) : ""} ${now.pending ? asked(r.waits(labelOf(ROLE_OPTIONS, now.role))) : now.confirmed ? "" : asked(r.asks)}</p>
       ${wrong(state, ["post"], r)}
-      <form class="ok-fill" @submit=${async (event) => { event.preventDefault(); if (await profile.askPost(mine, labelOf(ROLE_OPTIONS, mine.role) || r.none)) { ui.post = null; draw(); } }}>
-        ${select(r.role, ROLE_OPTIONS, "role")}${select(r.department, DEPARTMENT_OPTIONS, "department")}
-        <div>${button({ label: now.confirmed ? r.save : r.saveFirst, type: "submit", variant: "primary", disabled: same || state.busy === "post" })}</div>
-      </form>
+      ${now.confirmed ? html`<details class="ok-more-of" ?open=${now.pending}><summary>${r.other}</summary>${form}</details>` : form}
       ${quiet(r.note)}`);
   }
 
