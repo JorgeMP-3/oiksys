@@ -33,3 +33,16 @@ ages are approximate.
 
 Errors, `{"error": {"code": "…"}}`: 400 `invalid_request`, 401 `invalid_service`, 404 `not_found`, 405
 `invalid_request`, 410 `cursor_expired` and 503 `unavailable`.
+
+## Recovery
+
+The [installer's cold backup](../install.md#back-up-and-restore) preserves the PostgreSQL cluster and its
+transaction counter. Resume with the opaque cursor saved at the backup point, subject to the same retention
+limit. If the reader advanced after that point, reconcile it with the restored registry before resuming.
+
+The outbox orders events by transaction ID and then by sequence within a transaction. It waits until the
+transaction ID is below the snapshot's oldest open transaction. A sequence alone can advance past a writer
+that commits late. A logical dump cannot preserve this transaction history on a new cluster. Since migration
+34 the outbox records the cluster identifier even when all events have been pruned. If that record is absent
+or belongs to another cluster, the portal refuses startup and an active reader gets 503 `unavailable`.
+Discarding the cursor cannot repair this condition.
