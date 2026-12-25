@@ -7,7 +7,6 @@ import T from "./es.js";
 import { el, read } from "./dom.js";
 import PAGES from "./pages.js";
 import { PAGES_GROUP, TIMEOUT, WAIT, noteOf, pagesFor, pagesOf, queryOf, resultsOf, retryDelay, searchUrl, step, withMore, withoutPages, SOURCES } from "./search-model.js";
-import { moreOf } from "./search-more.js";
 
 const t = T.search;
 
@@ -55,16 +54,22 @@ export function startSearch(box, { ended, from = null, menu = null, groups = {},
   // The pieces and the people: asked for once, with the first search. What comes later joins what is on screen.
   let extra = null;
   function askMore() {
-    extra ??= moreOf(catalogue, t).map((one) => {
-      const kept = { id: one.id };
-      one.rows().then((rows) => { kept.rows = rows ?? []; }, () => { kept.failed = true; }).then(() => {
-        if (panel.hidden || !answered || waiting()) return;
-        const inHand = options[active]?.getAttribute("href");
-        showAnswer();
-        if (inHand) mark(options.findIndex((option) => option.getAttribute("href") === inHand));
+    if (extra || !catalogue.length) return;
+    const joined = () => {
+      if (panel.hidden || !answered || waiting()) return;
+      const inHand = options[active]?.getAttribute("href");
+      showAnswer();
+      if (inHand) mark(options.findIndex((option) => option.getAttribute("href") === inHand));
+    };
+    // Until it is known what else there is, something is on its way.
+    extra = [{ id: "" }];
+    import("./search-more.js").then(({ moreOf }) => {
+      extra = moreOf(catalogue, t).map((one) => {
+        const kept = { id: one.id };
+        one.rows().then((rows) => { kept.rows = rows ?? []; }, () => { kept.failed = true; }).then(joined);
+        return kept;
       });
-      return kept;
-    });
+    }).catch(() => { extra = []; }).then(joined);
   }
 
   function mark(index) {
@@ -162,6 +167,7 @@ export function startSearch(box, { ended, from = null, menu = null, groups = {},
       if (flight !== mine) return;
       // The server does not answer: what the lists of this person find is still shown, and the line says what is missing.
       shown = null;
+      eager = false;
       answered = { groups: [], failed: SOURCES, more: [], total: 0, down: true };
       showAnswer();
     } finally {

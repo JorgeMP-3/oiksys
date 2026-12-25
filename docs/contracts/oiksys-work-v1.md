@@ -140,6 +140,10 @@ Common optional fields: `client` (`{ id, name }`, the one of the registry, or `n
 | `clients` | `GET /api/inicio/avisos` | With its application | Nothing |
 | `todos` | `GET /api/work/v1/todos` | **New** | Below |
 
+**`pieces` is for whoever has Piezas.** With `approve` in `can`, Inicio reads what waits for a review. For everybody it also
+reads `?mine=1` and brings from `pending` the pieces of this person that cannot wait: late, for today, or sent back
+(`changes`). They open in Piezas. One that is also in `tasks`, with the same `href`, is said once, as the task.
+
 **What Piezas, and Inicio when a piece is approved there, add to it** (new, answered only by the example; without each field the page does not mention it):
 
 - `version: { n, at, by }`: which version is the one read. `approval` still carries what the server compares.

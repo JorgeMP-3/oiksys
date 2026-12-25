@@ -282,7 +282,7 @@ export default catalogue({
     projectsUnavailable: "Tu cuenta está conectada. Ahora no podemos comprobar qué proyectos puedes abrir.",
   },
   search: {
-    hint: "Buscar páginas, clientes, piezas y personas",
+    hint: "Buscar páginas, clientes y herramientas",
     open: "Buscar",
     close: "Cerrar la búsqueda",
     results: "Resultados de la búsqueda",

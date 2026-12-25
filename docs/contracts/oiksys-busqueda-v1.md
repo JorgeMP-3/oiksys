@@ -39,3 +39,11 @@ There is no index: each search looks at the permissions of the moment, and the p
 
 The answer is private and is not stored. `GET /auth/session` carries `search: true` when the search is on and the person
 is of the team, and nothing otherwise. A page shows its box only then.
+
+## What the box adds by itself
+
+Pieces and people are not sources of this read. The box takes them from the lists the person already reads, once, with the
+first search (`search-more.js`): the pieces of `GET /api/sections/studio`, when the menu has Piezas, and the people of
+`GET /api/work/v1/people`. A person leads to their pieces or, without Piezas, to their record in Administración; whoever has
+neither does not find people. A 403, a 404 or a 409 says nothing; any other failure is named, like that of a source, in the
+line under the results. Accents and capitals do not count, here or in the sources of the server.

@@ -155,7 +155,7 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
       <div class="pz-head" aria-hidden="true">${["person", "open", "late", "review"].map((id) => html`<span>${m.cols[id]}</span>`)}</div>
       <ul class="ok-rows" aria-label=${m.about}>${own.people.map((one) => { const who = one.id?.toLowerCase(), place_ = { view: "flow", step: "", filters: { ...EVERY, who } };
         return html`<li class="pz-person">${who ? html`<a class="ok-row-main" href=${pieces.href({ ...place_, open: null })} @click=${open(null, place_)}>${line({ ...one, name: one.name ?? m.nameless })}</a>` : html`<div class="ok-row-main">${line({ ...one, name: one.name ?? m.nameless })}</div>`}</li>`; })}
-        ${own.unassigned ? html`<li class="pz-person"><div class="ok-row-main">${line({ name: m.unassigned, ...own.unassigned, review: null })}</div></li>` : nothing}</ul>
+        ${own.unassigned ? html`<li class="pz-person"><div class="ok-row-main">${line({ name: m.unassigned, ...own.unassigned, review: own.unassigned.review || null })}</div></li>` : nothing}</ul>
       <div class="ok-list-foot"><span>${[["open", own.totals.open], ["late", own.totals.late], ["review", own.totals.review]].filter(([, n]) => n != null).map(([id, n]) => m.said[id](n)).join(", ")}</span></div>`);
   }
   function performance({ performance: own }) {

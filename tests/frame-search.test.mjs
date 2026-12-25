@@ -11,7 +11,7 @@ import { frameChrome } from "../src/render-frame.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 import { fakePage, settled } from "../test-support/frame-page.mjs";
 import ES from "../public/_frame/v1/es.js";
-import { MIN, PAGES_GROUP, PAGES_MAX, RATE_PER_SECOND, RETRY_DEFAULT, RETRY_MAX, WAIT, fold, noteOf, pagesFor, pagesOf, queryOf, resultsOf, retryDelay, searchUrl, step, withoutPages } from "../public/_frame/v1/search-model.js";
+import { MIN, PAGES_GROUP, PAGES_MAX, RATE_PER_SECOND, RETRY_DEFAULT, RETRY_MAX, WAIT, fold, noteOf, pagesFor, pagesOf, queryOf, resultsOf, retryDelay, searchUrl, step, withMore, withoutPages } from "../public/_frame/v1/search-model.js";
 import { menuFor } from "../public/_frame/v1/menu-model.js";
 import PAGES from "../public/_frame/v1/pages.js";
 
@@ -618,4 +618,19 @@ test("el buscador en una página: oculto sin la señal, nada pedido hasta usarlo
     admin.type("adm");
     assert.deepEqual(admin.list.children.map((group) => group.children.slice(1).map((option) => option.getAttribute("href"))), [["/equipo/", "/next/apps/administracion/", "/next/guias/webs/"]]);
   });
+});
+
+test("the pieces and the people of this person join the answer, and what could not be read is said after them", async () => {
+  const { moreOf, piecesOf } = await import("../public/_frame/v1/search-more.js"), ID = "00000000-0000-4000-8000-000000000001", catalogue = (...ids) => [{ id: "pages", items: ids.map((id) => ({ id })) }];
+  const studio = { schema_version: "nexo-estudio.v1", to_review: [{ work_item: { id: "p1", name: "Vídeo de la terraza" }, approval: { execution_id: ID }, client: { name: "Hotel" } }], pending: { items: [{ work_item: { id: "p1", name: "Vídeo de la terraza" } }, { work_item: { id: "p2", name: "Cartel" } }] } };
+  assert.deepEqual(piecesOf(studio, "/p/"), [{ title: "Vídeo de la terraza", url: `/p/?abre=${ID}`, context: "Hotel" }, { title: "Cartel", url: "/p/?abre=p2", context: "" }]);
+  const get = async (url) => { if (url.includes("studio")) throw Object.assign(new Error(), { status: 503 }); return { people: [{ id: ID, name: "Álvaro Gil" }, { id: "x", name: "Nadie" }] }; };
+  const [pieces, people] = moreOf(catalogue("studio"), ES.search, { get }), rows = await people.rows();
+  await assert.rejects(pieces.rows());
+  assert.deepEqual(rows, [{ title: "Álvaro Gil", url: `${PAGES.studio}?persona=${ID}`, context: ES.search.theirs }]);
+  assert.equal((await moreOf(catalogue("administration"), ES.search, { get })[0].rows())[0].url, `/equipo/?abre=${ID}`);
+  assert.deepEqual([moreOf(catalogue("home"), ES.search), await moreOf(catalogue("studio"), ES.search, { get: async () => { throw Object.assign(new Error(), { status: 404 }); } })[1].rows()], [[], null], "whoever has no such list is not told about it");
+  const none = { groups: [], failed: [], more: [], total: 0, down: false }, found = withMore(none, [{ id: "piezas", failed: true }, { id: "personas", rows }], "alvaro");
+  assert.deepEqual([found.groups.map((group) => group.id), noteOf(found, ES.search).text], [["personas"], `${ES.search.one}. ${ES.search.failedIn} ${ES.search.groups.piezas}.`]);
+  assert.equal(withMore(none, [{ id: "personas", rows }], "alvaro", [{ title: "Álvaro Gil" }]).total, 0, "what the page already says is not said twice");
 });

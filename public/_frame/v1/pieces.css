@@ -106,6 +106,7 @@
 .pz-n :is(i, em) { font-style: normal; }
 .pz-n:not(:last-child)::after { content: " ·"; color: var(--ok-fg-3); }
 .pz-n[data-null] { display: none; }
+.pz-n:has(+ .pz-n[data-null]:last-child)::after { content: none; }
 .is-performance .pz-n:is(.is-ctr, .is-leads) { display: none; }
 .pz-n.is-verdict { font-weight: 500; }
 .pz-n[data-verdict="bien"] { color: var(--ok-good); }
