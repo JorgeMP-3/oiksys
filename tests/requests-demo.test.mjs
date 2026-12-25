@@ -1,12 +1,89 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { checkChange, checkConcurrentQuestions, checkReturns, connect } from "../test-support/requests-change.mjs";
+import { createBoard, validate } from "../deploy/example/requests/board.mjs";
 import { startRequests } from "../deploy/example/requests/start.mjs";
 
 const root = "/api/requests/v1/";
 const sur = "cl_00000000000000000000000001", north = "cl_00000000000000000000000002";
 const ask = { action: "ask", client_id: sur, to: "paid", kind: "question", subject: "Duración de la pieza Boreal",
   text: "¿Cuánto debe durar el vídeo vertical de invierno?", due: "2027-01-03" };
+
+// Exercise the clock and a wider set of eligible routes than the example roster.
+function boardActors(now) {
+  const run = createBoard({ rows: [], guides: [] }, {}, now);
+  const clients = [sur, north];
+  const grants = { leer: clients, ask: clients, answer: clients, approve: clients, close: clients };
+  function as(person_id, area, agent = false) {
+    const actor = { id: agent ? "agent-" + person_id : person_id, person_id, area, agent };
+    return command => run({ actor, grants }, validate(command, agent));
+  }
+  return { lucia: as("lucia", "video"), video: as("lucia", "video", true), other: as("ines", "video", true),
+    marta: as("marta", "paid"), paid: as("marta", "paid", true) };
+}
+
+test("reaffirmed answers track Madrid midnight and corrections within the original thread", () => {
+  let time = Date.parse("2026-12-25T22:59:59Z");
+  const { lucia, video, marta, paid } = boardActors(() => time);
+  const { id } = lucia(ask).item;
+  const reply = { action: "answer", id, text: "Veinte segundos.", source: "Pauta inicial" };
+  const reaffirm = () => {
+    const followUp = video({ ...ask, previous_id: id }).item;
+    return marta({ action: "answer", id: followUp.id, confirms: id }).item;
+  };
+  assert.equal(marta(reply).item.answer.holds_today, true);
+  const first = reaffirm();
+  const detail = () => video({ action: "search", id: first.id }).item;
+  assert.equal(first.answer.holds_today, true);
+  time += 1000;
+  assert.equal(detail().answer.holds_today, null);
+  assert.equal(detail().reference.answer.holds_today, null);
+  assert.equal(video({ action: "search" }).items[0].answer.holds_today, null);
+  const second = reaffirm();
+  assert.equal(detail().answer.holds_today, true);
+  assert.equal(detail().answer.last_confirmed_at, new Date(time).toISOString());
+  assert.deepEqual(detail().answer, second.answer);
+
+  const back = lucia({ action: "answer", id, feedback: "¿Y en vertical?" }).item;
+  assert.equal(back.rounds[0].answer.holds_today, true);
+  // Approval and reaffirmation share a timestamp and thread ID, but refer to different versions.
+  const draft = paid({ ...reply, text: "Quince en vertical.", source: "Pauta corregida" }).item.draft;
+  const approved = marta({ action: "approve", id, draft_id: draft.id }).item;
+  assert.equal(approved.answer.holds_today, true);
+  assert.equal(approved.rounds[0].answer.holds_today, false);
+  for (const expected of [true, null]) {
+    const { items, changes } = video({ action: "pending" });
+    for (const alias of [first, second]) {
+      const saved = items.find(row => row.id === alias.id);
+      assert.equal(saved.answer.holds_today, false);
+      assert.equal(saved.current.answer.text, draft.text);
+      assert.equal(saved.current.answer.holds_today, expected);
+    }
+    for (const row of [changes[0], video({ action: "search" }).items[0], video({ action: "search", id }).item]) {
+      assert.equal(row.answer.holds_today, expected);
+      assert.equal(row.rounds[0].answer.holds_today, false);
+    }
+    time += 86400000;
+  }
+});
+
+test("a human handoff only pauses the opening agent for that client and destination", () => {
+  const { lucia, video, marta, other } = boardActors();
+  function handoff(requester) {
+    const { id } = requester(ask).item;
+    for (let i = 0; i < 2; i++) {
+      marta({ action: "answer", id, text: "Veinte segundos.", source: "Pauta" });
+      lucia({ action: "answer", id, feedback: "Falta el formato." });
+    }
+    return id;
+  }
+  handoff(lucia);
+  const id = handoff(video);
+  assert.throws(() => video(ask), { status: 409, body: { error: { code: "human_required" }, request_id: id } });
+  assert.equal(other(ask).item.state, "open");
+  assert.equal(video({ ...ask, client_id: north }).item.state, "open");
+  assert.equal(video({ ...ask, to: "accounts" }).item.state, "open");
+});
 
 test("Peticiones through the example portal", { timeout: 120000 }, async t => {
   const demo = await startRequests({ port: 0 });

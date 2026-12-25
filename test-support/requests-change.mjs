@@ -73,7 +73,7 @@ export async function checkChange(demo, company, { show = () => {}, followUp = f
   assert.equal(approved.answer.author.id, lead.id);
   assert.equal(approved.replaces.answer.text, c.previous);
   assert.equal(approved.replaces.answer.holds_today, false);
-  assert.equal(approved.answer.holds_today, null);
+  assert.equal(approved.answer.holds_today, true);
   assert.equal(approved.answer.last_confirmed_at, approved.answer.created_at);
   show(approved.answer.author.name, approved.answer.created_at, approved.answer.text);
   const notice = (await original.call(pending)).changes.find(r => r.id === id);
@@ -121,8 +121,9 @@ export async function checkReturns(demo, show = () => {}) {
   const marta = await login("paid"), lucia = await login("video"), ines = await login("colleague");
   const pending = { action: "pending" };
   const client_id = (await video(pending)).clients[0].id;
-  const { item } = await video({ action: "ask", kind: "question", subject: "Piezas afectadas",
-    text: "¿Qué piezas tenemos que revisar?", client_id, to: "paid" });
+  const ask = { action: "ask", kind: "question", subject: "Piezas afectadas",
+    text: "¿Qué piezas tenemos que revisar?", client_id, to: "paid" };
+  const { item } = await video(ask);
   const { id } = item;
   const answer = { action: "answer", id, text: "Las de la última oferta.", source: "Lista de piezas · 3" };
   const first = { action: "answer", id, feedback: "¿También los anuncios verticales?" };
@@ -153,16 +154,23 @@ export async function checkReturns(demo, show = () => {}) {
   assert.equal((await marta.call(pending)).items.find(r => r.id === id).next_action, "answer");
   const blocked = await paid(answer, 409);
   assert.equal(blocked.error.code, "human_required");
+  assert.equal(blocked.request_id, id);
   show(corrected.answer.text, second.feedback, blocked.error.code);
   await video({ action: "close", id }, 409);
+  const { quota } = await video(pending);
+  assert.deepEqual(await video({ ...ask, previous_id: id }, 409), blocked);
+  assert.deepEqual(await lucia.simulate(ask, 409), blocked);
+  assert.equal((await lucia.call(ask)).item.requester.agent, false);
   const direct = (await marta.call({ ...answer, text: "Sí, revisad las portadas y los anuncios verticales." })).item;
   assert.equal(direct.answer.revision, 3);
   assert.equal(direct.draft, null);
   assert.equal(direct.rounds[0].draft.text, answer.text);
-  for (const command of [first, { action: "close", id }])
-    assert.equal((await video(command, 409)).error.code, "human_required");
+  for (const command of [first, { action: "close", id }, { ...ask, kind: "problem", subject: "Otro asunto" }])
+    assert.deepEqual(await video(command, 409), blocked);
+  assert.deepEqual((await video(pending)).quota, quota);
   assert.ok(!(await video(pending)).items.some(r => r.id === id));
   assert.equal((await lucia.call({ action: "close", id })).item.state, "closed");
+  assert.equal((await video(ask)).item.state, "open");
   show(direct.answer.author.name, direct.answer.text);
 }
 
@@ -183,7 +191,7 @@ export async function checkConcurrentQuestions(demo, company) {
   const file = company === "workshop" ? "../deploy/workshop/requests.json" : "../deploy/example/requests/agency.json";
   const { areas, change: c } = JSON.parse(await readFile(new URL(file, import.meta.url)));
   const owner = await login(areas[c.from].lead), lead = await login(areas[c.to].lead);
-  const other = await login(c.previousRequester), responder = agent(c.to);
+  const other = await login(c.previousRequester), responder = agent(c.to), asker = agent(c.from);
   const client_id = (await owner.board()).clients[0].id;
   const ask = { action: "ask", kind: "question", subject: "Revisión paralela", text: c.followUp, client_id, to: c.to };
   const lookup = { action: "search", q: ask.subject };
@@ -191,7 +199,7 @@ export async function checkConcurrentQuestions(demo, company) {
   const reply = { action: "answer", text: c.current, source: c.source };
   await lead.call({ ...reply, id: original.id, text: c.previous, source: c.previousSource });
   const a = (await owner.call({ ...ask, previous_id: original.id })).item;
-  const b = (await other.call({ ...ask, previous_id: original.id })).item;
+  const b = (await asker({ ...ask, previous_id: original.id })).item;
   const d = (await other.call({ ...ask, previous_id: original.id })).item;
   const draft = (await responder({ ...reply, id: b.id })).item.draft;
   await lead.call({ ...reply, id: a.id }, 409);
@@ -212,10 +220,24 @@ export async function checkConcurrentQuestions(demo, company) {
   const later = (await other.call({ ...ask, previous_id: a.id })).item;
   const value = company === "workshop" ? "110 cm" : "210 €";
   await lead.call({ ...reply, id: later.id, text: value, source: "Revisión 3", replaces: a.id });
+  const pending = await asker({ action: "pending" }), board = await owner.board();
+  for (const row of [(await owner.get(b.id)).item, (await asker({ action: "search", id: b.id })).item,
+    pending.items.find(r => r.id === b.id), board.items.find(r => r.id === b.id)]) {
+    assert.equal(row.answer.text, c.current);
+    assert.equal(row.answer.holds_today, false);
+    assert.equal(row.reference.answer.text, value);
+    assert.equal(row.reference.answer.holds_today, true);
+    assert.deepEqual(row.current, row.reference);
+  }
+  for (const list of [pending.changes, board.changes, (await asker(lookup)).items]) {
+    const row = list.find(r => r.id === later.id);
+    assert.equal(row.answer.holds_today, true);
+    assert.equal(row.replaces.answer.holds_today, false);
+  }
   const lateDraft = (await responder({ ...reply, id: d.id })).item.draft;
   await lead.call({ action: "approve", id: d.id, draft_id: lateDraft.id, confirms: later.id });
-  for (const id of [original.id, b.id, d.id, later.id]) await other.call({ action: "close", id });
-  await owner.call({ action: "close", id: a.id });
+  for (const id of [original.id, d.id, later.id]) await other.call({ action: "close", id });
+  for (const id of [a.id, b.id]) await owner.call({ action: "close", id });
   assert.deepEqual((await other.call(lookup)).items.map(r => r.answer.text), [value]);
   assert.equal((await other.get(original.id)).item.current.id, later.id);
 }

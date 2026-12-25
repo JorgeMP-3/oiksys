@@ -75,11 +75,16 @@ export function validate(data, agent) {
 
 const normalize = text => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 const day = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid" });
-const latest = row => row.updated_at ?? row.closed_at ?? row.answer?.created_at ?? row.draft?.created_at ?? row.created_at;
+const latest = row => row.updated_at ?? row.closed_at ?? row.answer?.decision.created_at ?? row.draft?.created_at ?? row.created_at;
 const needsHuman = row => row.rounds.length >= 2 && row.state !== "closed";
+function requireHuman(row) {
+  throw new Rejection(409, "human_required", { request_id: row.id });
+}
 
+// Revision numbers belong to a thread. Every reaffirmation of the same
+// decision shares the decision object, even across threads and past rounds.
 function confirmed(reply, revision) {
-  return { ...reply, revision, last_confirmed_at: reply.created_at, holds_today: null };
+  return { revision, decision: { ...reply, last_confirmed_at: reply.created_at } };
 }
 
 function initialThread(row) {
@@ -121,7 +126,7 @@ function receipts() {
       readers.set(updated.id, people);
       outstanding.delete(old.id);
       outstanding.set(updated.id, new Set(people));
-      outstanding.get(updated.id).delete(updated.answer.author.person_id);
+      outstanding.get(updated.id).delete(updated.answer.decision.author.person_id);
     },
     pending(id, person) { return outstanding.get(id)?.has(person) === true; },
     acknowledge(id, person) {
@@ -168,20 +173,24 @@ export function createBoard({ rows: initial, guides }, areas, now = Date.now) {
     function actionable(row) {
       return !(actor.agent && needsHuman(row)) && allowed(scope, row, next(row));
     }
-    function validity(answer) {
-      if (!answer?.confirmed_by || answer.holds_today === false) return answer;
-      const sameDay = day.format(new Date(answer.last_confirmed_at)) === today;
-      return { ...answer, holds_today: sameDay ? true : null };
-    }
     function view(row) {
       const review = allowed(scope, row, "approve") || actor.id === row.draft?.author.id;
       const current = currentOf(row);
+      function validity(answer) {
+        if (!answer) return null;
+        const { decision, revision } = answer;
+        const currentVersion = decision === current?.answer.decision;
+        const confirmedToday = day.format(new Date(decision.last_confirmed_at)) === today;
+        const holds_today = currentVersion ? confirmedToday || null : false;
+        return { ...decision, revision, holds_today };
+      }
       if (current) notices.delivered(current, actor.person_id);
       const reference = current && current.id !== row.id ? { ...summary(current), answer: validity(current.answer) } : null;
       return { ...row, answer: validity(row.answer), draft_by: row.draft?.author ?? null, draft: review ? row.draft : null,
+        ...(row.replaces && { replaces: { ...row.replaces, answer: validity(row.replaces.answer) } }),
         reference, current: reference,
         needs_human: needsHuman(row), next_action: actionable(row) ? next(row) : null,
-        rounds: row.rounds.map(round => ({ ...round, draft_by: round.draft?.author ?? null,
+        rounds: row.rounds.map(round => ({ ...round, answer: validity(round.answer), draft_by: round.draft?.author ?? null,
           draft: review || round.draft?.author.id === actor.id ? round.draft : null })) };
     }
 
@@ -203,9 +212,11 @@ export function createBoard({ rows: initial, guides }, areas, now = Date.now) {
       const result = { ...row, state: "answered" };
       if (command.confirms) {
         if (old.id === row.id) conflict();
-        const answer = { ...old.answer, last_confirmed_at: at, confirmed_by: actor };
-        rows.set(old.id, { ...old, answer, updated_at: at });
-        result.answer = { ...answer, revision: row.rounds.length + 1 };
+        const { decision } = old.answer;
+        decision.last_confirmed_at = at;
+        decision.confirmed_by = actor;
+        rows.set(old.id, { ...old, updated_at: at });
+        result.answer = { decision, revision: row.rounds.length + 1 };
         result.confirms = old.id;
         notices.delivered(old, row.requester.person_id);
       } else {
@@ -213,7 +224,7 @@ export function createBoard({ rows: initial, guides }, areas, now = Date.now) {
         delete result.confirms;
         delete result.replaced_by;
         if (old && old.id !== row.id) {
-          const historical = { ...old, replaced_by: row.id, answer: { ...old.answer, holds_today: false } };
+          const historical = { ...old, replaced_by: row.id };
           result.replaces = summary(historical);
           rows.set(old.id, historical);
         }
@@ -234,7 +245,8 @@ export function createBoard({ rows: initial, guides }, areas, now = Date.now) {
       active.sort((a, b) => latest(b).localeCompare(latest(a)));
       let items = active;
       if (action === "search") items = active.filter(r => currentOf(r)?.id === r.id
-        && match([r.subject, r.text, r.answer.text, r.answer.source, r.replaces?.subject, r.replaces?.answer.text]));
+        && match([r.subject, r.text, r.answer.decision.text, r.answer.decision.source,
+          r.replaces?.subject, r.replaces?.answer.decision.text]));
       if (action === "pending") items = active.filter(actionable);
       // Route incoming evidence with the work. Once a person cites it,
       // every reader of that answer receives the sheet itself.
@@ -245,11 +257,17 @@ export function createBoard({ rows: initial, guides }, areas, now = Date.now) {
         guides: material };
     }
 
-    if (actor.agent && row && needsHuman(row)) throw new Rejection(409, "human_required");
+    if (actor.agent && row && needsHuman(row)) requireHuman(row);
     let updated;
     if (action === "ask") {
       if (!grants.ask.includes(client_id)) missing();
       if (actor.area === command.to) deny();
+      if (actor.agent) {
+        for (const waiting of rows.values()) {
+          if (waiting.client_id === client_id && waiting.to === command.to && waiting.requester.agent
+            && waiting.requester.id === actor.id && needsHuman(waiting)) requireHuman(waiting);
+        }
+      }
       if (command.previous_id) previous(command.previous_id, client_id, command.to);
       const { action: _, ...request } = command;
       updated = initialThread({ ...request, id: randomUUID(), state: "open", created_at: at, requester: actor,

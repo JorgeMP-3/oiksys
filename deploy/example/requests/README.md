@@ -20,7 +20,8 @@ or external services. Leave `OIKSYS_TEST_PG_URL` unset to use in-memory Postgres
   239 €. Inés receives a notice without searching. Her acknowledgement leaves
   Lucía's notice alone. Lucía's agent closes the new request. A second
   thread demonstrates two incomplete replies. The agent's third attempt
-  gets `human_required` and Marta answers directly.
+  gets `human_required` and Marta answers directly. Lucía's agent can ask
+  Paid about this client again once Lucía closes the thread.
 - **Workshop** · On the workshop portal without Plane, Olivia had received
   the old measurement. Mateo checks it before cutting wood. Oficina confirms
   the bookshop changed 120 cm to 115 cm. The two workers have separate notices.
@@ -36,8 +37,9 @@ evidence and question for either company.
 node --test --test-concurrency=1 --test-global-setup=test-support/tmp.mjs tests/requests-demo.test.mjs tests/requests-workshop.test.mjs
 ```
 
-The tests also exercise concurrent questions, stale approvals, reaffirmation,
-a direct human reply with the receiving agent offline,
+The tests also exercise concurrent questions, stale approvals, reaffirmation
+followed by a change, validity at Madrid midnight, a handoff that blocks
+new agent requests, a direct human reply with the receiving agent offline,
 a correction, a third area, an attempted order, a role change, loss of team
 membership, concurrent quota exhaustion and separate person and agent grants.
 To inspect calls or try a different path, use the HTTP helpers in
