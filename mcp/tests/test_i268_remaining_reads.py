@@ -15,7 +15,7 @@ WINDOW = {'from': '2026-10-01', 'to': '2026-10-02'}
 
 
 def test_winning_ads_switch_preserves_policy_and_exposes_callable_image(client, token, native, fake):
-    fake['switch']('get_winning_ads')
+    fake['switch']('get_winning_ads', 'get_analysis_ad_image')
     fake['routes'][f'{PREFIX}/{CLIENT}/winning-ads'] = {
         'schema': 'analysis.winning-ads.v1', 'project_id': PROJECT, 'policy': {'version': 'synthetic'},
         'cohorts': [{'winners': [{'id': AD, 'creative_attribution': 'unconfirmed', 'media': [
@@ -34,6 +34,10 @@ def test_winning_ads_switch_preserves_policy_and_exposes_callable_image(client, 
         request = fake['calls'][-1]
         assert request.url.path == f'{PREFIX}/{CLIENT}/winning-ads'
         assert dict(request.url.params) == {'format': 'all', 'period': 'last_30_closed_days', 'brand': 'brumela'}
+
+    fake['switch']('get_winning_ads')
+    result = _call(client, token, 'get_winning_ads', BASE)
+    assert result['cohorts'][0]['winners'][0]['media'][0]['image'] is None
 
 
 def test_campaign_history_routes_and_rejects_unsupported_filters(client, token, native, fake):

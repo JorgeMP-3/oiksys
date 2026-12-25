@@ -149,15 +149,19 @@ def envelope(value, project_id):
     return {"project_id": client_ref(project_id), "mode": "ads"}
 
 
-# Herramientas -----------------------------------------------------------------------------------------------
+# Tools -----------------------------------------------------------------------------------------------
 
 
 async def winning_ads(bridge, workspace_slug, project_id, params):
     value = await anuncios.get(bridge, client_path(project_id, "winning-ads"), params)
+    images_enabled = anuncios.enabled("get_analysis_ad_image")
     for cohort in value.get("cohorts", []):
         for group in ("winners", "losers"):
             for ad in cohort.get(group, []):
                 for media in ad.get("media", []):
+                    if not images_enabled:
+                        media["image"] = None
+                        continue
                     index = media.get("index")
                     variant = (media.get("image") or {}).get("variant")
                     if type(index) is not int or not 0 <= index <= 49 or variant not in ("list", "detail"):
