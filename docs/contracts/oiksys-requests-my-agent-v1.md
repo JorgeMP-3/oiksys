@@ -103,6 +103,16 @@ Three, for each area and Madrid day, and all of them have to have room before a 
 - **Writes**, 20: what the agent asks, answers and closes. A turn that starts has one kept for it.
 - **Errands**, 10: what a person writes here. They are also starts. The page has no password, and this way whoever writes cannot use up what the area needs to answer.
 
+## What the guide of the demonstration can do
+
+Two methods of the desk, for a page that lets somebody see each state. They only take away: they do not connect a program that nobody started, and do not give back what the day has spent.
+
+- **`await desk.set(area, mode)`.** Another area or mode rejects with `invalid_request`.
+  - `off`: no program starts for that area and its agent is `off`. What was under way ends as `stopped`: it writes nothing more, and its program is closed within some seconds.
+  - `spent`: no program starts, its agent is `spent` and `quota` shows no starts and no errands. An errand that was waiting ends as `daily_limit`. A turn under way ends as usual.
+  - `on`: as before, and it takes up the requests that wait. An errand that ended is not repeated: its person writes it again.
+- **`await desk.restart()`**, when the requests start again. It forgets the turns, puts every agent `on` and ends what was under way. When it ends, no turn of before can write. So wait for it and start the requests right after, with nothing asynchronous in between: `await desk.restart(); begin();`. What the day has spent stays spent, and the page says so.
+
 ## What is lost, and what comes back by itself
 
 Turns live in the memory of the server. When it is restarted the list comes back empty, with the requests as in their first day, and an errand that was under way is gone: the page finds that its `id` is no longer there and says so. The agents come back by themselves within some seconds, and until then they are `off`. The count of the day is kept by the command that starts the programs, so restarting the server does not give the day back.

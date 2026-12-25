@@ -194,6 +194,76 @@ suite("the agents of Peticiones", { concurrency: 5 }, () => {
     assert.equal(later.agent.name, AREAS[ASKS].agent);
   });
 
+  test("the guide leaves an agent off, or without anything for today, and on again it takes up what waited", async t => {
+    const now = () => Date.UTC(2026, 11, 25, 9), budget = openBudget({ now }), desk = openDesk({ budget, now });
+    const { asks, answers, ask, call, next, end } = await open(t, { budget, desk }), read = area => desk.page({ area, clients: [CLIENT, OTHER] }), refused = code => error => error.body.error.code === code;
+    await next(asks); await next(answers);
+    const id = await ask();
+    // More times than a program that breaks has: whoever switches it off is not the program.
+    for (let i = 0; i < 3; i++) {
+      const { turn } = (await next(answers)).data;
+      assert.equal(turn.id, id);
+      await desk.set(ANSWERS, "off");
+      assert.deepEqual([(await call(turn.credential, { action: "answer", id, text: "x", source: "x" })).status, (await call(turn.credential, { alive: true }, "turns")).status, (await next(answers)).data], [401, 401, { turn: null }]);
+      const page = await read(ANSWERS);
+      assert.deepEqual([page.agent.state, page.code, page.quota, page.turns[0].state, page.turns[0].code, "switched" in page.turns[0]], ["off", "agent_off", null, "failed", "stopped", false]);
+      await assert.rejects(desk.write(ANSWERS, "¿Hola?"), refused("agent_off"));
+      await desk.set(ANSWERS, "on");
+    }
+    // Without anything for today: what has started ends, and what was going to start does not.
+    const { turn } = (await next(answers)).data;
+    await desk.write(ANSWERS, "¿Qué hay?");
+    await desk.set(ANSWERS, "spent");
+    assert.deepEqual([(await read(ANSWERS)).agent.state, (await read(ANSWERS)).turns[0].code], ["busy", "daily_limit"]);
+    assert.equal((await call(turn.credential, { action: "answer", id, text: CURRENT, source: CHANGE.source })).status, 200);
+    await end(turn.credential);
+    const another = await ask({ previous_id: undefined, subject: "Otra cosa" });
+    assert.deepEqual((await next(answers)).data, { turn: null });
+    const page = await read(ANSWERS);
+    assert.deepEqual([page.agent.state, page.code, page.quota.starts.remaining, page.quota.errands.remaining], ["spent", "daily_limit", 0, 0]);
+    await assert.rejects(desk.write(ANSWERS, "¿Hola?"), refused("daily_limit"));
+    // The other agent goes on, and the switch gives nothing back.
+    assert.equal((await read(ASKS)).agent.state, "ready");
+    await desk.set(ANSWERS, "on");
+    assert.deepEqual([(await read(ANSWERS)).quota.starts.remaining, (await next(answers)).data.turn.id], [16, another]);
+    for (const wrong of [[ANSWERS, "maybe"], ["toString", "on"]]) await assert.rejects(desk.set(...wrong), refused("invalid_request"));
+  });
+
+  test("when the requests start again the turns are forgotten, what was running writes nothing, and the day goes on", async t => {
+    const now = () => Date.UTC(2026, 11, 25, 9), budget = openBudget({ now });
+    // The count can be made to wait, to be in the middle of something.
+    let gate = null;
+    const slowly = name => async (...args) => { const answer = budget[name](...args); await gate; return answer; };
+    const desk = openDesk({ budget, now }), { answers, ask, call, next, thread } = await open(t, { budget: { ...budget, start: slowly("start"), write: slowly("write") }, desk });
+    const id = await ask(), { turn } = (await next(answers)).data, wait = () => new Promise(done => setTimeout(done, 60));
+    await desk.set(ANSWERS, "spent");
+    let open_, sent;
+    gate = new Promise(done => { open_ = done; });
+    const late = call(turn.credential, { action: "answer", id, text: "x", source: "x" });
+    await wait();
+    // One write is on its way to the server: nothing starts again until it arrives, and meanwhile nobody starts.
+    desk.hold(new Promise(done => { sent = done; }));
+    let over = false;
+    const restarted = desk.restart().then(() => { over = true; });
+    open_();
+    assert.equal((await late).status, 401);
+    assert.deepEqual((await next(answers)).data, { turn: null });
+    assert.equal(over, false);
+    sent();
+    await restarted;
+    assert.equal(thread(id).state, "open");
+    const page = await desk.page({ area: ANSWERS, clients: [CLIENT, OTHER] });
+    assert.deepEqual([page.turns, page.agent.state, page.quota.starts.remaining, page.quota.writes.remaining], [[], "ready", 19, 20]);
+    // Somebody was about to start with what they had read before.
+    gate = new Promise(done => { open_ = done; });
+    const starting = next(answers);
+    await wait();
+    await desk.restart();
+    open_();
+    assert.deepEqual((await starting).data, { turn: null });
+    assert.deepEqual([(await next(answers)).data.turn.id, budget.look(ANSWERS).starts.remaining], [id, 17]);
+  });
+
   // agent.mjs, the program that watches, with one that is not Claude but answers as it does.
   const INIT = tools => `echo '{"type":"system","subtype":"init","model":"stub","tools":[${tools.map(tool => `"${tool}"`)}]}'`;
   const RESULT = `echo '{"type":"result","result":"done","is_error":false,"usage":{}}'`;

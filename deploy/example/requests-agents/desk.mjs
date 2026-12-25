@@ -5,25 +5,27 @@ import { randomBytes } from "node:crypto";
 import { Rejection } from "../requests/board.mjs";
 import { AREAS, ERRANDS } from "./texts.mjs";
 
-const SILENCE = 15_000, SHOWN = 20;
+const SILENCE = 15_000, SHOWN = 20, MODES = ["on", "off", "spent"];
 const refuse = (status, code, extra) => { throw new Rejection(status, code, extra); };
 
 export function openDesk({ budget, now = Date.now }) {
-  const at = () => new Date(now()).toISOString(), stations = new Map(), turns = [];
-  const station = area => { if (!stations.has(area)) stations.set(area, { program: null, model: null, seen: -Infinity, left: Infinity }); return stations.get(area); };
+  const at = () => new Date(now()).toISOString(), stations = new Map(), turns = [], writing = new Set();
+  // How many times the requests have begun or ended starting again. It is odd meanwhile, and then nobody starts.
+  let round = 0;
+  const station = area => { if (!stations.has(area)) stations.set(area, { program: null, model: null, seen: -Infinity, left: Infinity, mode: "on" }); return stations.get(area); };
   const ofArea = area => turns.filter(turn => turn.area === area);
-  const off = area => now() - station(area).seen > SILENCE;
+  const silent = area => now() - station(area).seen > SILENCE, off = area => station(area).mode === "off" || silent(area);
   const underWay = area => ofArea(area).find(turn => turn.state === "working");
 
-  /** What an agent that has gone silent had under way, or was about to start, has ended there. */
+  /** What an agent that is off had under way, or was about to start, has ended there. */
   function tidy(area) { if (off(area)) for (const turn of ofArea(area)) desk.end(turn, { code: "stopped" }); }
 
   /** What is left today, with what the server's own limit leaves. Null when nobody can say. */
   async function quota(area) {
     if (off(area)) return null;
     try {
-      const all = await budget.look(area);
-      return { day: all.day, errands: all.errands, starts: all.starts, writes: { ...all.writes, remaining: Math.min(all.writes.remaining, station(area).left) } };
+      const all = await budget.look(area), none = station(area).mode === "spent" && { remaining: 0 };
+      return { day: all.day, errands: { ...all.errands, ...none }, starts: { ...all.starts, ...none }, writes: { ...all.writes, remaining: Math.min(all.writes.remaining, station(area).left) } };
     } catch { return null; }
   }
   function agent(area, left, clients) {
@@ -39,7 +41,7 @@ export function openDesk({ budget, now = Date.now }) {
     return null;
   }
   function add(area, fields) {
-    const turn = { area, client: null, clients: new Set(), id: `t_${randomBytes(8).toString("hex")}`, kind: "errand", text: null, request_id: null, errand_id: null, state: "waiting", code: null,
+    const turn = { area, client: null, clients: new Set(), id: `t_${randomBytes(8).toString("hex")}`, kind: "errand", text: null, request_id: null, errand_id: null, state: "waiting", code: null, switched: false,
       created_at: at(), started_at: null, ended_at: null, steps: [], answer: null, usage: null, ...fields };
     turns.push(turn);
     // Only what can still be shown is kept.
@@ -47,7 +49,7 @@ export function openDesk({ budget, now = Date.now }) {
     for (const one of old) turns.splice(turns.indexOf(one), 1);
     return turn;
   }
-  const shown = ({ area: _, client: _client, clients: _clients, ...turn }) => structuredClone(turn);
+  const shown = ({ area: _, client: _client, clients: _clients, switched: _switched, ...turn }) => structuredClone(turn);
 
   const desk = {
     // --- the page ---
@@ -72,12 +74,44 @@ export function openDesk({ budget, now = Date.now }) {
       if (no) refuse(...no);
       return shown(add(area, { text: text.trim() }));
     },
+    // --- the guide of the demonstration ---
+    /**
+     * `off`: nobody starts for that area, and what was under way ends there. `spent`: nobody starts, as when its day is used
+     * up. `on`: as before, and it takes up what waits. When it answers, a turn it has ended writes nothing more. It only
+     * takes away: it neither connects a program nor gives back what the day has spent.
+     */
+    async set(area, mode) {
+      if (!Object.hasOwn(AREAS, area) || !MODES.includes(mode)) refuse(400, "invalid_request");
+      station(area).mode = mode;
+      if (mode === "on") return;
+      for (const turn of ofArea(area)) if (mode === "off" || turn.state === "waiting") {
+        if (turn.state === "working") turn.switched = true;
+        desk.end(turn, { code: mode === "off" ? "stopped" : "daily_limit" });
+      }
+      await Promise.allSettled(writing);
+    },
+    /**
+     * Before the requests start again, and with nothing between its end and theirs. It forgets the turns, and when it ends no
+     * turn of before can write. All the agents are on again. What the day has spent stays spent.
+     */
+    async restart() {
+      const mine = round += round % 2 ? 2 : 1;
+      for (const turn of turns.splice(0)) desk.end(turn, { code: "stopped" });
+      await Promise.allSettled(writing);
+      for (const one of stations.values()) one.mode = "on";
+      if (round === mine) round++;
+    },
     // --- the door ---
+    /** Which requests these are. What was read in another round starts nobody. */
+    round: () => round,
+    goes: (area, since) => since === round && round % 2 === 0 && station(area).mode === "on",
+    /** A write of a turn, on its way to the server. */
+    hold(write) { writing.add(write); return write.finally(() => writing.delete(write)); },
     /** An agent has asked what there is. `left`: what the server's own limit of writes leaves. */
     seen(area, { program, left } = {}) { Object.assign(station(area), { seen: now(), ...(program && { program }), ...(left !== undefined && { left }) }); },
     /** It has said that it leaves. */
     gone(area) { station(area).seen = -Infinity; },
-    silent: off,
+    silent,
     tidy,
     waiting: area => ofArea(area).find(turn => turn.state === "waiting"),
     begin(area, turn, row) {
