@@ -213,6 +213,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
           <label><span>${w.who}</span>${choose("assignee_id", t.nobody, people, unable || missing.who, away.who && w.chosen.who)}</label>
         </div>
         ${wrong ? problemLine(wrong, nothing, "ok-new-problem") : nothing}
+        ${data.plane ? html`<p class="ok-fill-note">${w.stays}</p>` : nothing}
         <div class="ok-fill-end">${button({ label: T.cancel, click: () => { home.draft(NEW, ""); close(); } })}${button({ label: w.save, type: "submit", variant: "primary", needs: "todos", disabled: ui.saving })}</div>
       </form>
     </article>`;
