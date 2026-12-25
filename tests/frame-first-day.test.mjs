@@ -25,7 +25,7 @@ test("filtersChosen: the filters as they start and the next page of a list are n
 
 test("First day in a page: what is seen and what is removed", async (t) => {
   const dist = await tempDir(t, "frame-first-day-dist-");
-  await build(dist, { marca: "OikSys" });
+  await build(dist);
   t.after(() => { for (const name of GLOBALS) delete globalThis[name]; });
   const person = (extra = {}) => ({ user: { id: "1", role: "paid", display_name: "Ana Nueva", is_guest: false, projects: [], ...extra.user }, capabilities: {}, csrf_token: "csrf", workspace: { slug: "demo" }, ...extra.session });
   // A page with its own copy of the scripts; `prepare` sets up its parts before its script is imported.

@@ -29,7 +29,7 @@ const html='<h1>Vista</h1><script>window.demo=1;</script><script src="./app.js">
 const artifact=()=>gzipSync(tar([{name:"./",type:"5"},{name:"./index.html",data:html},{name:"assets/",type:"5"},{name:"assets/test.css",data:"body{color:red}"},{name:"app.js",data:"export const example=1"},{name:"sub/index.html",data:"subpage"},{name:"contacto.html",data:"contact page"}]));
 async function fixture(t) {
   const dir=await tempDir(t, "cx6-webs-"); const identities=new Map();let calls=0;
-  await mkdir(join(dir,"shell"));await writeFile(join(dir,"index.html"),"portal");await writeFile(join(dir,"shell/index.html"),"shell");
+  await mkdir(join(dir,"next/entrada"),{recursive:true});await writeFile(join(dir,"next/entrada/index.html"),"portal");
   const config={websDir:join(dir,"webs"),dist:dir,key:randomBytes(32),secret:"synthetic-secret-for-webs-test-only",ownerIds:[OWNER],matrix,workspace:"demo"};
   const options={db:await testDb(t),fetchImpl:async (url,options)=>{
     calls++;assert.equal(url,INTERNAL_ORIGIN+"/nexo/me?workspace=demo");
@@ -180,7 +180,7 @@ test("Vista Host serves only registered static versions, ignores NEXO cookies an
   }
   assert.equal((await f.request("/auth/session",{session:owner,headers:{"x-forwarded-host":"vista.oiksys.example"}})).status,200);
   for(const host of ["vista.oiksys.example.evil.test","evil.test","vista.oiksys.example:9999"]) assert.equal((await f.request("/auth/login",{host})).status,404);
-  assert.equal((await f.request("/",{host:"oiksys.example"})).bytes.toString(),"portal");
+  assert.equal((await f.request("/next/",{host:"oiksys.example"})).bytes.toString(),"portal");
 });
 
 test("session binary uploads require Origin/CSRF and publishing permission; bearer is limited to its web",async t=>{

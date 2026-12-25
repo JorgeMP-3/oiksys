@@ -8,10 +8,10 @@ import test from "node:test";
 import { build } from "../test-support/build.mjs";
 import { framePage, profilePage } from "../src/render-frame.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
-import { all, copyScripts, fakePage, settled } from "../test-support/frame-page.mjs";
+import { all, copyScripts, fakePage, settled, signIn } from "../test-support/frame-page.mjs";
 import ES from "../public/_frame/v1/es.js";
 import { emptyProfile, validateProfile } from "../public/profile-model.js";
-import { ROLE_OPTIONS, patchMissing, profileFailure, proposalPatch, roleNotice, roleState, withProposal } from "../public/_frame/v1/profile-model.js";
+import { ROLE_OPTIONS, patchMissing, proposalPatch, roleNotice, roleState, withProposal } from "../public/_frame/v1/profile-model.js";
 
 // The texts as the build publishes them, with the visible name in.
 const R = JSON.parse(JSON.stringify(ES.role).replaceAll("{marca}", "OikSys"));
@@ -26,7 +26,6 @@ test("the state of the role: what is confirmed is of the session, what is propos
   // What is not one of the options is no proposal.
   assert.deepEqual(roleState({ role: "" }, { proposed_role: "toString", proposed_department: 7 }), { confirmed: null, role: null, department: null, pending: false });
   assert.deepEqual(ROLE_OPTIONS.map(([id]) => id), ["admin", "management", "studio", "paid", "accounts", "agile", "administration"]);
-  assert.deepEqual([401, 403, 503, 0].map(profileFailure), ["ended", "failed", "failed", "failed"]);
 });
 
 test("what is saved: only the proposal changes; the rest of the profile comes back as it was, and «new» becomes «complete»", () => {
@@ -66,7 +65,7 @@ test("the markup: «Tu rol» opens Mi perfil and the notice of Inicio comes out 
 
 test("Tu rol in a page: reading, proposing with PATCH and CSRF, the fallback to GET+PUT with 405, an error, a session expired and a double send", async (t) => {
   const dist = await tempDir(t, "frame-role-dist-");
-  await build(dist, { marca: "OikSys" });
+  await build(dist);
   t.after(() => { for (const name of ["document", "matchMedia", "addEventListener", "localStorage", "location", "fetch"]) delete globalThis[name]; });
   const person = (user = {}) => ({ user: { id: "1", role: null, display_name: "Ana Nueva", is_guest: false, ...user }, capabilities: {}, csrf_token: "csrf-de-la-sesion" });
   // Mi perfil with its script started for this person; `profile` is what the first read answers.
@@ -283,10 +282,10 @@ test("Tu rol in a page: reading, proposing with PATCH and CSRF, the fallback to 
     page.submit("studio", "paid");
     await settled();
     assert.equal(page.calls().at(-1).options.method, "PATCH");
-    // The session ended while writing: the form goes, and the way to sign in again is there.
+    // The session ended while writing: the page goes, and the way to sign in again is there.
     page.calls().at(-1).answer(401, {});
     await settled();
-    assert.deepEqual([page.alerts(), page.form(), all(page.host, (node) => node.tagName === "A").map((link) => [link.textContent, link.getAttribute("href")])], [[ES.frame.noSession + ES.frame.again], undefined, [[ES.frame.again, "/next/"]]]);
+    assert.deepEqual(page.ended(), signIn());
   });
 
   await t.test("without PATCH: if the read before fails nothing is written; a failure leaves the button to try again and a 401 is the end of the session", async () => {
@@ -312,10 +311,10 @@ test("Tu rol in a page: reading, proposing with PATCH and CSRF, the fallback to 
     await settled();
     page.calls().at(-1).answer(200, { profile: KEPT });
     await settled();
-    // The session ended while writing: the form goes, and the way to sign in again is there.
+    // The session ended while writing: the page goes, and the way to sign in again is there.
     page.calls().at(-1).answer(401, {});
     await settled();
-    assert.deepEqual([page.alerts(), page.form(), all(page.host, (node) => node.tagName === "A").map((link) => [link.textContent, link.getAttribute("href")])], [[ES.frame.noSession + ES.frame.again], undefined, [[ES.frame.again, "/next/"]]]);
+    assert.deepEqual(page.ended(), signIn());
     // And while reading before the write.
     const other = await opened(person());
     const before = await withoutPatch(other);
@@ -323,7 +322,7 @@ test("Tu rol in a page: reading, proposing with PATCH and CSRF, the fallback to 
     await settled();
     other.calls()[before].answer(401, {});
     await settled();
-    assert.deepEqual([methods(other, before), other.alerts(), other.form()], [["GET"], [ES.frame.noSession + ES.frame.again], undefined]);
+    assert.deepEqual([methods(other, before), other.ended()], [["GET"], signIn()]);
   });
 
   await t.test("if the proposal cannot be read on opening: it is said, with a retry, and with no form over an unknown state", async () => {
@@ -335,7 +334,7 @@ test("Tu rol in a page: reading, proposing with PATCH and CSRF, the fallback to 
     await settled();
     assert.ok(page.text().startsWith(`${R.unconfirmed}${R.proposed} Agile Coach.`), page.text());
     const ended = await opened(person(), (request) => request.answer(401, {}));
-    assert.deepEqual([ended.alerts(), ended.form()], [[ES.frame.noSession + ES.frame.again], undefined]);
+    assert.deepEqual([ended.ended(), ended.form()], [signIn(), undefined]);
   });
 
   await t.test("Inicio warns only who has no confirmed role, and asks for nothing about the rest", async () => {

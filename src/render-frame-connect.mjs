@@ -1,20 +1,11 @@
-// «Cómo se conecta» and the connector guides inside the new frame (#946): the content of today's pages
-// (/conexiones/, /conectar/…), re-laid with the frame's components. Today's pages stay as they are.
-// The drawing of the map and the steps for Claude and ChatGPT are today's own (src/render.mjs), with the frame's
-// classes; the rest of the guides' copy is written here, build-side like today's, so it is not shipped to every
-// page inside es.js. tests/frame-entry.test.mjs compares each page with today's, text by text.
+// «Cómo se conecta» (/next/conexiones/) and the connector guides (/next/conectar/…). Their copy is written here, on
+// the build's side, so it is not shipped to every page inside es.js.
 import T from "../public/_frame/v1/es.js";
 import PAGES from "../public/_frame/v1/pages.js";
 import { frameDocument } from "./render-frame.mjs";
-import { chatgptSteps, claudeSteps, diagramWide, esc, hostOf } from "./render.mjs";
-import { architectureText } from "./render-architecture.mjs";
-
-// Today's markup with the frame's classes. A class that is not known here stops the build: nothing unstyled.
-function reclass(html, names) {
-  return html.replace(/class="([^"]+)"/g, (_, list) => `class="${list.split(/\s+/).map((name) => names[name] ?? (() => { throw new Error(`frame: class without a frame name: ${name}`); })()).join(" ")}"`);
-}
-const DIAGRAM = { diagram: "ok-dg", "diagram-wide": "ok-dg-wide", "nx-edge-legend": "ok-dg-legend", "nx-edge-number": "ok-dg-n",
-  ...Object.fromEntries(["node", "center", "core", "label", "sub", "core-label", "start", "edge", "dashed", "head", "flow-number"].map((name) => [`dg-${name}`, `ok-dg-${name}`])) };
+import { appIcon } from "./icons.mjs";
+import { esc, hostOf } from "./render.mjs";
+import { architectureText, diagramWide } from "./render-architecture.mjs";
 
 // The same graph in words, for a narrow screen: each layer, its boxes and, under each box, where it connects.
 function mapInWords(model) {
@@ -34,7 +25,7 @@ function mapInWords(model) {
 export function connectionsPage({ site, lockup, model, text }) {
   const t = T.connections;
   const tool = (app) => `<article class="ok-card ok-app-card" id="app-${esc(app.id)}" aria-labelledby="app-${esc(app.id)}-t">
-<header class="ok-app-head"><img src="/brand/apps/${esc(app.id)}.svg" alt="" width="40" height="40"><h3 class="ok-item-title" id="app-${esc(app.id)}-t">${esc(app.name)}</h3></header>
+<header class="ok-app-head">${appIcon(app.id)}<h3 class="ok-item-title" id="app-${esc(app.id)}-t">${esc(app.name)}</h3></header>
 <dl class="ok-facts"><dt>${esc(t.address)}</dt><dd><a class="ok-link" href="${esc(app.public_url)}">${esc(hostOf(app.public_url) || app.public_url)}</a></dd><dt>${esc(t.data)}</dt><dd>${app.data_sources.map(esc).join(" · ")}</dd><dt>${esc(t.how)}</dt><dd>${app.connections.map(esc).join(" · ")}</dd></dl>
 <a class="ok-link" href="${PAGES.aplicaciones}#app-${esc(app.id)}">${esc(t.sheet)}</a>
 </article>`;
@@ -43,22 +34,19 @@ export function connectionsPage({ site, lockup, model, text }) {
   // A table is named by the heading above it, and so is the box that scrolls it: in one pass, in the text's order.
   let headings = 0, above = "";
   const where = architectureText(text)
-    .replace(/<h2>([\s\S]*?)<\/h2>|<div class="nx-ownership"><table role="table">/g, (table, inner) => {
+    .replace(/<h2>([\s\S]*?)<\/h2>|<div><table role="table">/g, (table, inner) => {
       if (inner === undefined) return `<div class="ok-table-wrap" tabindex="0" role="group" aria-labelledby="${above}"><table class="ok-table is-rows is-text" role="table" aria-labelledby="${above}">`;
       above = `ok-c-where-${headings}`;
       return headings++ ? `<h3 class="ok-item-title" id="${above}">${inner}</h3>` : `<h2 class="ok-h2" id="${above}">${inner}</h2>`;
     })
-    // The phone form of the frame's data table (frame.css, `.ok-table.is-rows.is-text`): the text already brings the
-    // roles and the name of each cell's column, under today's attribute.
-    .replaceAll(' data-label="', ' data-ok-label="')
     .replaceAll("<p>", '<div class="ok-prose"><p>').replaceAll("</p>", "</p></div>").replaceAll("<ul>", '<ul class="ok-prose">');
-  return frameDocument({ site, lockup, title: t.pageTitle, current: "conexiones", back: "/conexiones/", script: "/_frame/v1/page.js", main: `<header class="ok-ph">
+  return frameDocument({ site, lockup, title: t.pageTitle, current: "conexiones", script: "/_frame/v1/page.js", main: `<header class="ok-ph">
 <div class="ok-ph-main"><h1 class="ok-h1">${esc(t.title)}</h1><p class="ok-lede">${esc(model.intro)}</p></div>
 <a class="ok-link" href="#que-vive-donde">${esc(t.where)}</a>
 </header>
 <section class="ok-section" aria-labelledby="ok-c-map">
 <h2 class="ok-sr" id="ok-c-map">${esc(t.map)}</h2>
-<figure class="ok-map">${reclass(diagramWide(model), DIAGRAM)}${mapInWords(model)}<figcaption class="ok-meta">${esc(t.caption)}</figcaption></figure>
+<figure class="ok-map">${diagramWide(model)}${mapInWords(model)}<figcaption class="ok-meta">${esc(t.caption)}</figcaption></figure>
 </section>
 <section class="ok-section" aria-labelledby="ok-c-tools">
 <h2 class="ok-h2" id="ok-c-tools">${esc(t.tools)}</h2>
@@ -79,8 +67,34 @@ ${where}
 
 // --- The connector guides -------------------------------------------------------------------------------
 
-// Today's steps (an ordered list and its notes), as prose of the frame.
-const steps = (html) => `<div class="ok-prose">${html.replaceAll(' class="steps"', "").replace(/ class="aside(?: untested)?"/g, "")}</div>`;
+function claudeSteps(name, url, after) {
+  return `<ol>
+  <li>En <b>claude.ai</b>, abre <b>Customize → Connectors</b> (Personalizar → Conectores).</li>
+  <li>Pulsa <b>+ Add → Add custom connector</b>. Si tu organización ya lo ofrece, elígelo y pulsa <b>Connect</b>.</li>
+  <li>Nombre: <code>${esc(name)}</code>. URL: ${url}. Pulsa <b>Continue</b> y revisa la autenticación.</li>
+  <li>Termina de añadirlo y pulsa <b>Connect</b>. ${after}</li>
+</ol>
+<p>En Team y Enterprise debe estar habilitado antes por una persona con permisos para gestionar conectores. Después, cada persona conecta su propia cuenta.</p>
+<p>Ruta contrastada con la <a href="https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp" rel="noopener">ayuda de Claude</a>, consultada el 23 oct 2026. Aún no se han probado con una cuenta real.</p>`;
+}
+
+// The way given by OpenAI's help «Connecting custom MCP servers in ChatGPT», looked up on 23 Oct 2026: it is added from
+// Plugins and the developer mode is no longer needed.
+const OPENAI_HELP = "https://developers.openai.com/api/docs/guides/custom-mcp-server";
+
+function chatgptSteps(name, url, after, { dcr = true } = {}) {
+  return `<ol>
+  <li>En <b>chatgpt.com</b>, en la web, abre <b>Plugins</b>, pulsa <b>+</b> y elige <b>Add custom MCP server</b>.</li>
+  <li>Nombre: <code>${esc(name)}</code>. En <b>Connection → Server URL</b>, la URL: ${url}.</li>
+  <li>Autenticación: <b>OAuth</b>.${dcr ? " Si pregunta por el registro del cliente, elige el automático (DCR)." : ""}</li>
+  <li>Lee el aviso de riesgo, marca <b>I understand and want to continue</b> y pulsa <b>Create as a plugin</b>.</li>
+  <li>Instala el plugin. ${after} Para usarlo, escribe <b>@</b> en el chat y elígelo.</li>
+</ol>
+<p>Se configura desde ChatGPT en la web. Añadir y usar el conector depende de los permisos y restricciones del espacio de trabajo. Si no ves la opción, avisa a quien administra {marca}.</p>
+<p>Pasos sacados de la <a href="${OPENAI_HELP}" rel="noopener">documentación de OpenAI</a>, consultada el 23 oct 2026. Aún no se han probado con una cuenta real.</p>`;
+}
+
+const steps = (html) => `<div class="ok-prose">${html}</div>`;
 const checks = (items) => `<ul class="ok-prose">${items.map((item) => `<li>${item}</li>`).join("")}</ul>`;
 const card = (title, body, { id = "", level = 3 } = {}) => `<article class="ok-card"${id ? ` id="${id}"` : ""}><h${level} class="ok-item-title">${title}</h${level}>${body}</article>`;
 const pair = (...cards) => `<div class="ok-grid is-pairs">${cards.join("\n")}</div>`;
@@ -89,9 +103,9 @@ const clients = (label, title, claude, chatgpt) => `<section class="ok-section">
 <p class="ok-label">${label}</p><h2 class="ok-h2">${title}</h2>
 ${pair(card("Claude", claude, { id: "claude" }), card("ChatGPT", chatgpt, { id: "chatgpt" }))}
 </section>`;
-function guide({ site, lockup, key, back, crumb, title, lede, extra = "", body }) {
+function guide({ site, lockup, crumb, title, lede, extra = "", body }) {
   const t = T.connect;
-  return frameDocument({ site, lockup, title: `${crumb ?? t.hub} · {marca}`, current: "guias", back, script: "/_frame/v1/connect.js", main: `<header class="ok-ph">
+  return frameDocument({ site, lockup, title: `${crumb ?? t.hub} · {marca}`, current: "guias", script: "/_frame/v1/connect.js", main: `<header class="ok-ph">
 <div class="ok-ph-main">${crumb ? `<ol class="ok-crumbs"><li><a href="${PAGES.guias}">${esc(t.guides)}</a></li><li><a href="${PAGES.conectar}">${esc(t.hub)}</a></li><li aria-current="page">${crumb}</li></ol>` : `<p class="ok-label">${esc(t.hub)}</p>`}
 <h1 class="ok-h1">${title}</h1><p class="ok-lede">${lede}</p></div>
 </header>
@@ -102,12 +116,12 @@ ${body}` });
 export function connectHubPage({ site, lockup }) {
   const t = T.connect;
   const sheet = (icon, title, text, points, href) => `<article class="ok-card ok-app-card">
-<header class="ok-app-head"><img src="/brand/apps/${icon}.svg" alt="" width="40" height="40"><h2 class="ok-item-title">${title}</h2></header>
+<header class="ok-app-head">${appIcon(icon)}<h2 class="ok-item-title">${title}</h2></header>
 <p>${text}</p>
 ${checks(points)}
 <div class="ok-app-actions"><a class="ok-btn is-sm" href="${href}">${esc(t.open)}</a></div>
 </article>`;
-  return guide({ site, lockup, back: "/conectar/", title: "Conecta tu asistente con {company}.",
+  return guide({ site, lockup, title: "Conecta tu asistente con {company}.",
     lede: "Claude y ChatGPT pueden trabajar con Plane, con tu correo y con los datos de ClickUp durante la migración a través de tres conectores. Cada uno se añade una vez, con tu cuenta, y tú eliges qué puede hacer.",
     body: `<section class="ok-section">
 <div class="ok-grid is-fill">
@@ -128,7 +142,7 @@ ${card("Lo que conviene saber", checks([
 
 export function connectPlaneFramePage({ site, lockup }) {
   const t = T.connect, url = esc(site.mcpUrl), after = "Se abre Plane: entra con tu cuenta y aprueba los permisos.";
-  return guide({ site, lockup, back: "/conectar/plane/", crumb: "MCP de {marca}", title: "Plane, dentro de Claude y ChatGPT.",
+  return guide({ site, lockup, crumb: "MCP de {marca}", title: "Plane, dentro de Claude y ChatGPT.",
     lede: "Con el MCP de {marca}, tu asistente trabaja en Plane con tu cuenta y solo con los permisos que tú apruebes. Esta es la dirección que vas a necesitar:",
     extra: `<div class="ok-copy"><code id="ok-mcp-url">${url}</code><button class="ok-btn is-sm" type="button" data-ok-copy="ok-mcp-url">${esc(t.copy)}</button></div>`,
     body: `${clients("Paso a paso", "Añádelo una vez. Elige tu asistente.", steps(claudeSteps("Plane", `<code>${url}</code>`, after)), steps(chatgptSteps("Plane", `<code>${url}</code>`, after)))}
@@ -153,7 +167,7 @@ export function connectCorreoFramePage({ site, lockup }) {
   const correo = esc(site.correoUrl), host = esc(hostOf(site.correoUrl));
   const yourUrl = `<code>${correo}/mcp/…</code> (la tuya, la que copiaste)`;
   const after = "Entra con el código que te llega al correo, comprueba que es tu buzón y pulsa <b>Autorizar</b>.";
-  return guide({ site, lockup, back: "/conectar/correo/", crumb: "Correo para agentes", title: "Tu correo, en Claude y ChatGPT, con tus reglas.",
+  return guide({ site, lockup, crumb: "Correo para agentes", title: "Tu correo, en Claude y ChatGPT, con tus reglas.",
     lede: `Lo preparas tú en ${host}: conectas tu buzón, eliges qué puede leer el asistente y a quién puede escribir, y copias tu dirección de conector.`,
     extra: `<p><a class="ok-btn" href="${correo}">Abrir ${host}</a></p>`,
     body: `<section class="ok-section">
@@ -182,7 +196,7 @@ ${card("Para cortar el acceso", `<div class="ok-prose"><p>En la ficha de tu buz�
 
 export function connectClickupFramePage({ site, lockup }) {
   const t = T.connect, url = "https://mcp.clickup.com/mcp";
-  return guide({ site, lockup, back: "/conectar/clickup/", crumb: "ClickUp (origen temporal)", title: "Las campañas anteriores, a mano en tu asistente.",
+  return guide({ site, lockup, crumb: "ClickUp (origen temporal)", title: "Las campañas anteriores, a mano en tu asistente.",
     lede: "ClickUp es origen de datos durante la migración. El trabajo de diseño está en Plane. Conecta el conector oficial de ClickUp para consultar esos datos.",
     extra: `<div class="ok-alert is-warn"><p><b>Solo para consultar.</b> El conector de ClickUp también puede crear y editar tareas. Desactiva sus herramientas de escritura si tu plan lo permite y, si no, no le pidas que cree, mueva, comente ni cambie nada en ClickUp.</p></div>`,
     body: `${clients("Paso a paso", "Añádelo una vez. Elige tu asistente.", `<ol class="ok-prose">

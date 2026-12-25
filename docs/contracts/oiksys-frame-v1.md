@@ -1,18 +1,17 @@
 # OikSys frame · `oiksys-frame.v1`
 
-The design foundation of the new interface (#945): tokens, two themes, fonts and components that the
-shell publishes at runtime under `/_frame/v1/`. A page links them; it does not bundle them, so a compatible change
+The interface of the portal: tokens, two themes, fonts and components that the
+portal publishes at runtime under `/_frame/v1/`. A page links them; it does not bundle them, so a compatible change
 reaches every page on reload without rebuilding a module.
 Versioned JavaScript imports use a content hash in `?v=`, so a changed importer requests the new version on reload.
 Every frame document names in its `<head>`, as `<link rel="modulepreload">`, each module its entry script imports
 statically, with the address the import itself carries, so a first visit asks for them at once instead of one
 level of imports after another (`src/frame-preload.mjs`). A module asked with `import()` (the search box, the role
-notice) is not named, and neither are the pages under the bridge, whose entry is the v1 shell script.
+notice) is not named, and neither are the pages of the modules, whose entry is their own.
 
-**Status:** published as static files. Two pages link them: the new frame and the entry page at `/next/`
-(#946), only when the BFF runs with `OIKSYS_BFF_NEW_FRAME=1`.
-The flag is off by default, and then `/next/` answers 404. `oiksys-shell.v1` is unchanged and keeps serving today's
-frame and modules.
+**Status:** the only interface of the portal. Every page the portal builds is under `/next/`, and a page of a module
+takes the same rail, tokens and look, whether it links the frame (`mount.js`) or the shell of the modules
+(`oiksys-shell.v1`, see «The bridge»).
 
 ## What a page links
 
@@ -31,36 +30,35 @@ frame and modules.
 | `/_frame/v1/pre.js` | Classic script, before the stylesheets. Sets `data-ok-theme` and `data-ok-mode` on `<html>` before the first paint and exposes `oiksysTheme` |
 | `/_frame/v1/tokens.css` | The `--ok-*` custom properties for every theme and mode, and the `@font-face` rules |
 | `/_frame/v1/frame.css` | Base and components. Every selector starts at the `.ok` element and goes down from it |
-| `/_frame/v1/fonts/` | Archivo and JetBrains Mono (SIL OFL), versioned in the file name. Rubik comes from `/brand/` |
-
-**Installing.** Every document the shell builds under `/next/` (the pages of the frame and the entry page) also
-links `/manifest.webmanifest`, the same file today's pages link, so the browser keeps offering
-«Instalar aplicación» once the usual addresses lead to the frame. The manifest is unchanged (it opens `/movil/`);
-`tests/frame-install.test.mjs` walks every built document. A page a module serves does not link it, as today.
-Inicio registers `/sw.js` when it runs as the installed application (`display-mode: standalone`): that worker keeps
-only files with a fingerprint in their address and is emptied on signing out. A browser tab does not register it.
+| `/_frame/v1/fonts/` | Archivo and JetBrains Mono (SIL OFL), versioned in the file name |
 | `/_frame/v1/brand/` | `oiksys-mark-small.svg` (the mark as drawn for less than 48 px, that of the favicon) and `oiksys-wordmark.svg` (the name), which the build puts together in the corner of the frame (`brandLockup`); `oiksys-mark.svg` (the mark for larger sizes) and `oiksys-lockup.svg` (mark and name in one line). All with classes, so an inlined copy follows light and dark. And the OikSys favicons |
 | `/_frame/v1/mount.js` | Module script for a page the shell does not render (a module, a team tool): it puts the frame around the page's content. See «A page of a module» |
-| `/_frame/v1/bridge.js`, `pre-run.js`, `bridge.all.css` | The new rail on a page that still links the v1 shell: `bridge.js` imports the frame's modules and `pre-run.js` (the build's `pre.js` as a function, so it is a module of the graph and not a script asked apart), and asks for one stylesheet, `bridge.all.css`, in which the build puts `tokens.css`, `frame.css` and `bridge.css`. Loaded by `/_shell/v1/shell.js`, never linked by a page. See «The bridge» |
-| `/_frame/v1/frame.json` | What `mount.js` reads: `{ version: 1, theme, issues, rail, top }`, the frame's markup with this output's visible name. Served with the person's session, like `nav.json` in v1 |
+| `/_frame/v1/bridge.js`, `bridge.all.css` | The rail on a page that links the shell of the modules: `bridge.js` imports the frame's modules and asks for one stylesheet, `bridge.all.css`, in which the build puts `tokens.css`, `frame.css` and `bridge.css`. Loaded by `/_shell/v1/shell.js`, never linked by a page. See «The bridge» |
+| `/_frame/v1/frame.json` | What `mount.js` reads: `{ version: 1, theme, issues, rail, top }`, the frame's markup with the visible name. Served with the person's session |
 | `/_frame/v1/shell.js` | What every page inside the frame shares: drawer, theme and mode, who the person is, sign-out and the menu. Exports `startFrame()` and `menuReady`, a promise of the person's menu (`menuFor` of `menu-model.js`) for the pages that draw from it |
-| `/_frame/v1/pages.js` | The pages of the shell already in the new frame: menu entry → address (Inicio, Plan, Resultados, the pieces of Estudio, the summary of Paid Media, Mi perfil, Noticias, Guías and Aplicaciones). An entry that is not there opens today's page |
+| `/_frame/v1/pages.js` | The pages of the portal: menu entry → address |
 | `/_frame/v1/clients.js`, `clients-model.js` | Clientes (`/next/clientes/`): the person's clients and the page of one. See «Clientes» |
-| `/_frame/v1/plan.js` | Plan (the page called Planificador in v1): the board of the month, from `GET /api/sections/planner` and today's grouping and labels (`/planner-model.js`) |
-| `/_frame/v1/dept.js`, `dept-model.js` | The page of a department (Paid Media): its lists, from `GET /api/sections/paid` with the person's filters and today's rules. `dept-model.js` also holds the rules of a list and a row that Estudio keeps |
-| `/_frame/v1/pieces.js`, `pieces-model.js` | Estudio › Piezas as the flow of a piece (see «Estudio › Piezas»): its columns from `GET /api/sections/studio` and, for who may read Paid Media, `ready_to_publish` of `GET /api/sections/paid`. The formats in review are approved through today's `/format-approvals.js` (`POST /api/sections/studio/format-approvals`), which receives the frame's classes and nothing else |
-| `/_frame/v1/report.js`, `report-model.js` | Resultados: the form, the report and its chart, from `GET /api/sections/results` and today's comparison rules (`/results-model.js`) |
-| `/_frame/v1/profile.js`, `profile-model.js` | Mi perfil: `page.js` and, in «Mi agente», the person's access to the WhatsApp agent, read from `GET /api/whatsapp-binding` and changed with `POST` (`{ action, binding_id, version }`, `X-CSRF-Token`), with the rules and texts of today's profile |
-| `/_frame/v1/guides.js` | Guías: `page.js` and the video player, which reads `/guias/videos.json` as today's page does |
-| `/_frame/v1/outside.js` and `/404.html` | «Not found»: what the BFF answers, with 404, to a navigation (`Sec-Fetch-Mode: navigate` or `Accept: text/html`, GET or HEAD) that leads nowhere, under `/next/` or anywhere else, with or without a session and whatever the flag. A static page in the frame's look with no rail; `outside.js` points «Ir a Inicio» to the frame's Inicio when the browser has the mark and `HEAD /next/` is ok. Anything that is not a navigation still gets the plain text |
-| `/_frame/v1/admins-model.js` | Who to ask for access: the names of `GET /api/bff/v1/administrators` and the sentence that names them, for `denied.js`, `profile.js`, `plane-link.js` and `clients.js`: see «Who administers» |
-| `/_frame/v1/denied.js` | «Sin acceso» (`/_shell/sin-acceso/<module>/`) for a person who uses the new frame: see «The stand-in pages». One file with no imports until the mark is found |
-| `/_frame/v1/page.js` | The script of a ported page with no data of its own: the frame and the page's filters (`data-ok-filter`, `data-ok-filter-value`, `data-ok-kind`, `data-ok-filter-group`). After a filter is pressed it writes how many items are shown in the page's status line, if it has one: `<p class="ok-sr" role="status" data-ok-filter-status data-ok-one="{n} …" data-ok-many="{n} …">`, empty until then. The chosen kind lives in the address, `?tipo=<kind>` («Todas» is the bare address): a press is a step of the history, Back shows the kind before, a copied address opens filtered and a kind the page does not offer is «Todas». It also calls `tableBoxes()` for a table the build wrote |
-| `/_frame/v1/webs.js`, `webs-classes.js`, `webs.css` | Webs (`/next/webs/`): today's `/webs.js` with the same views, requests and checks, given the frame's session, the class names of the frame's components and its own stylesheet. Not part of what a module links |
-| `/_frame/v1/frame.js`, `entry.js`, `entry.css` | The scripts and the extra styles of the two pages at `/next/`. Not part of what a module links |
+| `/_frame/v1/plan.js` | Plan: the board of the month, from `GET /api/sections/planner`, grouped and labelled by `/planner-model.js` |
+| `/_frame/v1/dept.js`, `dept-model.js` | The page of a department (Paid Media): its lists, from `GET /api/sections/paid` with the person's filters. `dept-model.js` also holds the rules of a list and a row that Estudio keeps |
+| `/_frame/v1/pieces.js`, `pieces-model.js` | Estudio › Piezas as the flow of a piece (see «Estudio › Piezas»): its columns from `GET /api/sections/studio` and, for who may read Paid Media, `ready_to_publish` of `GET /api/sections/paid`. The formats in review are approved through `/format-approvals.js` (`POST /api/sections/studio/format-approvals`), which receives the frame's classes and nothing else |
+| `/_frame/v1/report.js`, `report-model.js` | Resultados: the form, the report and its chart, from `GET /api/sections/results` and the comparison rules of `/results-model.js` |
+| `/_frame/v1/profile.js`, `profile-model.js` | Mi perfil: `page.js` and, in «Mi agente», the person's access to the WhatsApp agent, read from `GET /api/whatsapp-binding` and changed with `POST` (`{ action, binding_id, version }`, `X-CSRF-Token`) |
+| `/_frame/v1/guides.js` | Guías: `page.js` and the video player, which reads `/guias/videos.json` |
+| `/404.html`, `/403.html` | «Not found»: what the BFF answers, with 404, to a navigation (`Sec-Fetch-Mode: navigate` or `Accept: text/html`, GET or HEAD) that leads nowhere, under `/next/` or anywhere else, with or without a session. «No access»: the same for a page of the portal the person may not open (see «Saved addresses»). Static pages with no rail and no script but `pre.js`. Anything that is not a navigation still gets the plain text |
+| `/_frame/v1/admins-model.js` | Who to ask for access: the names of `GET /api/bff/v1/administrators` and the sentence that names them, for `page.js`, `profile.js`, `plane-link.js` and `clients.js`: see «Who administers» |
+| `/_frame/v1/page.js` | The script of a page with no data of its own: the frame and the page's filters (`data-ok-filter`, `data-ok-filter-value`, `data-ok-kind`, `data-ok-filter-group`). After a filter is pressed it writes how many items are shown in the page's status line, if it has one: `<p class="ok-sr" role="status" data-ok-filter-status data-ok-one="{n} …" data-ok-many="{n} …">`, empty until then. The chosen kind lives in the address, `?tipo=<kind>` («Todas» is the bare address): a press is a step of the history, Back shows the kind before, a copied address opens filtered and a kind the page does not offer is «Todas». It also calls `tableBoxes()` for a table the build wrote, and puts the names of who administers in a sentence marked `data-ok-admins-named` («Who administers») |
+| `/_frame/v1/webs.js`, `webs-classes.js`, `webs.css` | Webs (`/next/webs/`): `/webs.js` with its views, requests and checks, given the frame's session, the class names of the frame's components and its own stylesheet. Not part of what a module links |
+| `/_frame/v1/frame.js`, `entry.js`, `entry.css` | The scripts and the extra styles of Inicio and of the entry page, both at `/next/`. Not part of what a module links |
 | `/_frame/v1/guest.js`, `guest-model.js`, `guest.css` | The page of a guest. See «The page of a guest» |
 | `/_frame/v1/client-notices.js` | «Avisos de tus clientes» in Inicio, asked for only by who has them |
-| `/_frame/v1/menu-model.js`, `session-model.js`, `inicio.js`, `inicio-model.js`, `work-model.js`, `notices-model.js`, `org-model.js`, `day-model.js`, `dom.js`, `es.js`, `icons.js` | What those import: the menu decision, the session decisions, the first Inicio, DOM helpers, the Spanish strings and the icon set the build copies from `src/rail.mjs` |
+| `/_frame/v1/menu-model.js`, `session-model.js`, `inicio.js`, `inicio-model.js`, `work-model.js`, `notices-model.js`, `org-model.js`, `day-model.js`, `dom.js`, `es.js`, `icons.js` | What those import: the menu decision, the session decisions, the first Inicio, DOM helpers, the Spanish strings and the icon set the build copies from `src/icons.mjs` |
+
+**Installing.** Every document the portal builds under `/next/` (the pages of the frame and the entry page) also
+links `/manifest.webmanifest`, so the browser offers «Instalar aplicación». The manifest opens `/movil/`, the address
+of the phones that already have the application, which leads to Inicio («Usual addresses»);
+`tests/frame-install.test.mjs` walks every built document. A page a module serves does not link it.
+Inicio registers `/sw.js` when it runs as the installed application (`display-mode: standalone`): that worker keeps
+only files with a fingerprint in their address and is emptied on signing out. A browser tab does not register it.
 
 Everything is same-origin and CSP-safe: no inline styles or scripts, no `@import`, no third-party URL.
 
@@ -81,7 +79,9 @@ A theme is one set of values for the tokens; structure, markup and components ar
 | `data-ok-theme-default` | The installation's default theme. The build writes it into the published `pre.js` (and into the pages it renders), so a module's page gets it without knowing the installation | `oiksys` |
 
 - `oiksys` is the product's own look: blue (cyan in dark), Archivo, JetBrains Mono for figures and labels, square
-  corners. The alternate installation theme uses Rubik, ink primary actions, yellow markers and round corners.
+  corners. It is what a person sees unless they or their installation choose another.
+- `company` is the look of the company that installs OikSys: its colours, type and shape are only in the `theme.css` of
+  the installation, never in the product, and its own fonts go in the installation's public files, under `/brand/`.
 - `pre.js` applies, in this order: the person's choice in this browser (`localStorage` `ok:theme`, `ok:mode`), then
   the installation default, then the system colour scheme for the mode. Unknown values are ignored.
 - Every time theme or mode is applied (a choice, `oiksysTheme.set()` from anywhere, the system changing its colour
@@ -89,12 +89,11 @@ A theme is one set of values for the tokens; structure, markup and components ar
   (`data-ok-theme-set`, `data-ok-mode-set`) on it, so they always show what is applied.
 - `oiksysTheme.get()` returns `{ theme, mode, chosen }`. `oiksysTheme.set({ theme, mode })` applies a choice and
   stores it; `null` returns that part to the default or to the system. Where the browser blocks storage the choice
-  still applies to the current document and is lost on reload. `oiksysTheme.release()` takes the script back (its
-  listener and the object itself); only the bridge uses it, when it cannot put the rail.
+  still applies to the current document and is lost on reload.
 - The three pieces of the OikSys mark (`--ok-piece-people`, `--ok-piece-agents`, `--ok-piece-apps`) and its wordmark
   (`--ok-wordmark`) are blue and ink in light, cyan and white in dark, in every theme. A theme never recolours the mark.
 
-Adding a theme means adding its two blocks to `tokens.css` and its name to `pre.js`. `test/frame-tokens.test.mjs`
+Adding a theme means adding its two blocks to `tokens.css` and its name to `pre.js`. `tests/frame-tokens.test.mjs`
 reads the themes from `tokens.css`, so the new one must define every colour token, reach WCAG 2.2 AA in the pairs the
 components paint, and be known to `pre.js`.
 
@@ -131,7 +130,7 @@ Each is plain HTML with the class named here; the sample page shows the markup o
 | Text field | `.ok-field` (`.is-inline`: label beside the control; on a phone a text box goes under its label and takes the row), `.ok-field-label`, `.ok-input`, `.ok-hint`, `.ok-field-error` | An invalid field carries `aria-invalid="true"` and `aria-describedby` to its error text |
 | Select and filters | `.ok-select` around a native `<select>`, `.ok-seg`, `.ok-filters` (`.is-bar`: a row of filters above what they filter) | Segments use `aria-pressed` or `aria-checked` |
 | Tabs | `.ok-tabs`, `.ok-tab` | Links between pages inside a `<nav>`, the current one with `aria-current="page"`. Tabs that swap panels in place use `role="tab"` with `aria-selected`, and then the page must implement the whole pattern (panels, arrow keys, roving `tabindex`). Scrolls sideways when it does not fit |
-| Card and section | `.ok-section`, `.ok-card` (`.is-sunk`), `.ok-cols`, `.ok-grid` (cards side by side, as many as fit; `.is-pairs`: an even number of cards, two by two and of one height, an `.ok-app-card` there with what it holds from its top; `.is-fill`: the cards there are share the whole row, at one height), `.ok-app-card` with `.ok-app-head`, `.ok-app-more` and `.ok-app-actions`, `.ok-org` (the content of «Mi organización»: the area's name, the figures and the table under them), `.ok-block` (a card that holds one list), `.ok-area` (on a card: a work area with its counters flush to the card's edges and its applications as buttons; no page draws one since #1234) | A section inside the sheet needs no card; cards are never nested |
+| Card and section | `.ok-section`, `.ok-card` (`.is-sunk`), `.ok-cols`, `.ok-grid` (cards side by side, as many as fit; `.is-pairs`: an even number of cards, two by two and of one height, an `.ok-app-card` there with what it holds from its top; `.is-fill`: the cards there are share the whole row, at one height), `.ok-app-card` with `.ok-app-head`, `.ok-app-ic` (the icon of the application, in the accent), `.ok-app-more` and `.ok-app-actions`, `.ok-org` (the content of «Mi organización»: the area's name, the figures and the table under them), `.ok-block` (a card that holds one list), `.ok-area` (on a card: a work area with its counters flush to the card's edges and its applications as buttons; no page draws one since #1234) | A section inside the sheet needs no card; cards are never nested |
 | Metric and comparison | `.ok-metrics` (`.is-strip`: the strip of notices of Inicio, as many across as fit and two on a phone; the last row shares the whole width, so an odd notice out takes both columns and no cell is empty), `.ok-metric`, `.ok-figure` (`.is-unknown`), `.ok-delta` (`.is-good`, `.is-bad`), `.ok-pace` on `<progress>` (`.is-over`), `.ok-num`, `.ok-notice` (`.is-hot`: a metric that is a link to something waiting) | An unknown value is «—» with `.is-unknown`, never zero. A delta painted as good or bad also says so in words (visible, or `.ok-sr` in a dense table) |
 | Data table | `.ok-table-wrap`, `.ok-table` (`.is-dense`), `.is-num` | Row and column headers with `scope`. The wrapper scrolls sideways and is focusable. A heading much longer than its figures shows a short text at every width and on paper, and keeps the whole one for screen readers, read once (the short one `aria-hidden`, the whole one `.ok-sr`). On a phone (≤30rem) the column headings and the badges in cells wrap and cells keep half the room, so a table of a few columns fits before it scrolls. The wrapper is `tableBox(attrs, table)` of `dom.js`: it is a keyboard stop (`tabindex="0"`) while it can scroll, and not on a phone when its table is in its phone form, where there is nothing to scroll. A table of figures per row takes its **phone form** with `.is-rows` (`phoneRows(table)` of `dom.js`): on a phone each row is a block, its row heading on top and each figure on its own line beside the name of its column (`data-ok-label` on the cell, taken from the column heading; drawn with `::before` and silent for a screen reader, which keeps the column headings off screen). `phoneRows` also writes the table roles (`table`, `rowgroup`, `row`, `columnheader`, `rowheader`, `cell`), which a table drawn as blocks would lose. A cell that spans columns stands alone; a row held behind «Ver N más» stays held; wider than a phone, and on paper, the table is a table. With `.is-text` beside `.is-rows` the cells are sentences, not figures: the name of the column goes above its text, both from the left («Qué vive dónde» of «Cómo se conecta», which the build writes with the roles and labels already in place; `tableBoxes()` of `dom.js`, called by `page.js`, treats the box of such a table as `tableBox` does). `dom.js` listens to the width only from the first table box on: a page without tables, as the bridge on a v1 page, gets no listener |
 | The path and the line | `.ok-track` (its steps: `.is-done`, `.is-now`, `.is-stopped`), `.ok-spark` on an inline `<svg>` (a `polyline` and a `circle` for the last day) | The steps of a piece or a campaign, drawn; always with the step in words beside it, and the drawing itself `aria-hidden`. A line only where a daily series exists. Widths come from the number of steps and from SVG attributes: never an inline style |
@@ -146,22 +145,21 @@ Each is plain HTML with the class named here; the sample page shows the markup o
 | Choice and approval | `label.ok-check` around a checkbox, `.ok-approval-actions`, `dialog.ok-dialog.ok-approval` | What is chosen is listed again in the dialog before anything is sent |
 | Dialog | `dialog.ok-dialog`, `.ok-dialog-h`, `.ok-dialog-b`, `.ok-dialog-f` | A native `<dialog>` opened with `showModal()` |
 | Work list and feed | `.ok-list` (`.is-plain`: rows without the marker column), `.ok-item` (`.is-now`: on now, the marker filled with the accent; `.is-late`: late, the marker in the bad tone, as the `.ok-label` of its group; `.is-link`: the row is one link, the title's link covers it and `.ok-item-go` is its chevron, `aria-hidden`), `.ok-item-title`, `.ok-feed` (`.is-people`: who did what, with an `.ok-avatar`, an `.ok-feed-link`, and `.is-unread` on the row with an `.ok-dot` when the person has not read it), `.ok-prose` | `.is-now` marks what asks something of the person today. `.ok-prose` holds published text (paragraphs, lists, links, code) |
-| States | `.ok-skel` (`.is-figure`), `.ok-loading` (a list on its way: lines of `.ok-skel`, its text for screen readers), `.ok-state` (`.is-center`), `.ok-outside` with `.ok-outside-title` (a whole page with no rail: «not found»), `.ok-standin` with `.ok-standin-actions` (the `<main>` of a stand-in page under the bridge: «The stand-in pages») | Loading, empty, failed and denied are different states with their own text |
+| States | `.ok-skel` (`.is-figure`), `.ok-loading` (a list on its way: lines of `.ok-skel`, its text for screen readers), `.ok-state` (`.is-center`), `.ok-outside` with `.ok-outside-title` (a whole page with no rail: «not found»), `.ok-standin-actions` (the ways out of a page that stands in for a module: «The stand-in pages») | Loading, empty, failed and denied are different states with their own text |
 | Helpers | `.ok-sr`, `.ok-ic`, `.ok-label`, `.ok-skip` | Visually hidden text, line icons, small labels; «skip to content», the first link of the rail (`data-ok-skip`), shown only with the focus: it moves the focus to the page's `<main>` |
 
 No text lives in the CSS. Interface strings stay in the page that renders them.
 
-## The frame and the entry page at `/next/`
+## The pages and the entry page at `/next/`
 
-A parallel entry, so the new frame can be tried in production without touching today's shell
-(`src/frame-entry.mjs`, one hook in `src/server.mjs`).
+The BFF decides which built file answers an address (`src/frame-entry.mjs`, called from `src/server.mjs`).
 
-| Request | `OIKSYS_BFF_NEW_FRAME` unset or `0` | `1`, no session | `1`, with a session |
-|---|---|---|---|
-| `GET /next/` | 404 | The entry page | The frame with Inicio (a guest gets the page of a guest) |
-| `GET /next` | 404 | 302 to `/next/` | 302 to `/next/` |
-| `GET /next/<page>/` of a ported page (`pages.js`: `/next/planificador/`, `/next/resultados/`, `/next/estudio/`, `/next/paid-media/`, `/next/webs/`, `/next/noticias/`, `/next/guias/`, `/next/aplicaciones/`) | 404 | 302 to `/next/?next=/next/<page>/`: the entry page, which brings the person back after signing in | The page inside the frame, after the same session checks as today's page (a guest gets the page of a guest) |
-| Anything else under `/next/` | 404 | 404 | 404 |
+| Request | No session | With a session |
+|---|---|---|
+| `GET /next/` | The entry page | Inicio (a guest gets the page of a guest) |
+| `GET /next` | 302 to `/next/` | 302 to `/next/` |
+| `GET /next/<page>/` of a page of `pages.js`, or of one of the two written guides that are not in it | 302 to `/next/?next=/next/<page>/`: the entry page, which brings the person back after signing in | The page, after the checks of the session (a guest gets the page of a guest) |
+| Anything else under `/next/` | 404 | 404 |
 
 If authentication ends a session during a page request, the same request follows the signed-out route,
 including the checked return path. This applies to portal, tool and module pages, including Administración.
@@ -169,25 +167,24 @@ API calls keep their 401.
 A temporary outage that leaves the session valid still reports a failure. The two local examples issue
 48-hour sessions. The default lifetime of a real portal session remains eight hours.
 
-**The switch** (#952). With `OIKSYS_BFF_NEW_FRAME=1` and
-`OIKSYS_BFF_FRAME_DEFAULT=1`, a `GET` or `HEAD` of a canonical address of today's shell that has a page in the new
-frame answers `302` to that page, with the query string kept and `Cache-Control: no-store`, with or without a
-session. The addresses are the paths of the one table `src/frame-pages.mjs` (also as `…/index.html` or without the
-final slash); the pages that today are sections of the v1 home (`/#plan`, `/#results`…) have no path: the redirect
-of `/` adds no fragment, the browser keeps the one it had, and Inicio sends it to its page (`MOVED` in `menu-model.js`: `/#tus-incidencias`, a card of that home, to Incidencias, and
-`/movil/#cliente`, the summary of a client on a phone, to Clientes). Five addresses that
-are no page's canonical one follow, so nobody keeps the old look by a saved link:
-- `/shell/` (today's Inicio with a session; also `/shell/index.html`) answers the same `302`, to Inicio (`ALIASES` in `src/frame-pages.mjs`); `/shell/#webs` then goes on from Inicio like any fragment of `/`.
-- `/bienvenida/` answers the same `302`, to Guías (`ALIASES`): the welcome page is not ported, its videos are in Guías and the notice about the role is in Inicio. With either setting off the file is served as today.
-- `/movil/` answers the same `302`, to Inicio (`ALIASES`): it is where the installed mobile app opens (the `start_url` of `/manifest.webmanifest`, which stays as it is), and Inicio of the frame is the mobile view now. With either setting off it is today's page.
-- `/tu-proyecto/` answers the same `302`, to Inicio (`ALIASES`): it was the address of the page of a guest, which the BFF now serves at whatever address a guest asks for.
+**Usual addresses.** People keep addresses in bookmarks, in messages and in the texts of the portal: `/noticias/`,
+`/apps/plane/`, `/incidencias/`… A `GET` or `HEAD` of one answers `302` to its page, with the query string kept and
+`Cache-Control: no-store`, with or without a session. The addresses are the paths of the one table
+`src/frame-pages.mjs` (also as `…/index.html` or without the final slash), and `/` itself, which leads to `/next/`.
+A section of Inicio (`/#plan`, `/#results`…) is no path: the redirect
+of `/` adds no fragment, the browser keeps the one it had, and Inicio sends it to its page (`MOVED` in
+`menu-model.js` holds two more: `/#tus-incidencias` leads to Incidencias and `/movil/#cliente` to Clientes). Five
+addresses that no page has any more go on working:
+- `/shell/` (also `/shell/index.html`) leads to Inicio (`ALIASES` in `src/frame-pages.mjs`); `/shell/#webs` then goes on from Inicio like any fragment of `/`.
+- `/bienvenida/` leads to Guías (`ALIASES`): the videos of that page are there, and the notice about the role is in Inicio.
+- `/movil/` leads to Inicio (`ALIASES`): it is where the application installed on a phone opens (the `start_url` of `/manifest.webmanifest`, which stays as it is).
+- `/tu-proyecto/` leads to Inicio (`ALIASES`): the BFF serves the page of a guest at whatever address a guest asks for.
 - `/next/aplicaciones/#conexiones` (what `/aplicaciones/#conexiones` becomes) is replaced by `/next/conexiones/` when the page loads (`page.js`, before the frame starts).
 
 Nothing else is
-redirected (`/api/*`, `/auth/*`, `/_shell/*`, `/_frame/*`, the modules, `/m/*`, `/next/*`), and with either setting
-off the canonical addresses answer exactly as before. A test fails if `pages.js` and the table differ. While both
-settings are on, `GET /auth/session` carries `frame_default: true` for a team session (absent otherwise, and for
-guests): the frame hides its link back to today's shell on that signal, since the link would only redirect back.
+redirected (`/api/*`, `/auth/*`, `/_shell/*`, `/_frame/*`, the modules, `/m/*`, `/next/*`). A test fails if `pages.js`
+and the table differ. The settings `OIKSYS_BFF_NEW_FRAME` and `OIKSYS_BFF_FRAME_DEFAULT`, which turned this interface
+on beside the previous one, are not read any more: an installation that still has them starts as any other.
 
 - **No new session, cookie, token or header.** The pages use what the BFF already serves: `/auth/metodos` and the
   sign-in routes on the entry page; `/auth/session`, `/roles.json`, `/api/herramientas/v1`, `/auth/logout` and, for a
@@ -196,21 +193,20 @@ guests): the frame hides its link back to today's shell on that signal, since th
   `menuLabels` described in [the access contract](oiksys-access-v1.md#installation-matrix). An area with no visible
   entries disappears. Ungrouped sections go above the areas, except for administration at the foot. The external
   Plane link belongs in the area that contains `studio`, or the first area otherwise. With a flat menu it goes at
-  the top. The interface and first-day guides use those same names and groups. Signing out is in Mi perfil.
+  the top. A module whose `health` answers with a 5xx, not at all or after 5 s has «No disponible» beside its name
+  ([the shell's contract](oiksys-shell-v1.md#how-the-module-appears-in-the-menu)); its link stays. The interface and first-day guides use those same names and groups. Signing out is in Mi perfil.
   The server decides access on every request.
-  One exception to v1: a team member **without a role** also gets Anuncios, CRM and Tableros when their own grants
+  A team member **without a role** also gets Anuncios, CRM and Tableros when their own grants
   let them read that app (`leer` with `all: true` or with some client in `GET /api/bff/v1/my-permissions`,
   `readableApps` of `menu-model.js`). Only that person asks, with a 4 s limit; a failure, a late or a malformed answer
-  leaves today's menu without them. Inicio's «Áreas» follows the same menu. With a role, or for a guest, nothing changes.
-- **The menu and the person are always in view** (oiksys-app#850). On
+  leaves the menu without them. Inicio's «Áreas» follows the same menu. With a role, or for a guest, nothing changes.
+- **The menu and the person are always in view**. On
   a wide screen the rail shows both. Where the rail is a drawer (up to 960 px), the bar that stays at the top has
   the menu button, the brand (`.ok-top-brand`, a link to Inicio) and, at its end, the person: `.ok-top-me`, the
   avatar with the person's initials as a link to Mi perfil (`[data-ok-top-me]`, `[data-ok-top-initials]`; its name
   for a screen reader is «Mi perfil»; 44 px to touch; `aria-current="page"` in Mi perfil). Both are part of the bar's
   markup (`frameChrome`, so `frame.json` and the bridge carry them into every module with no change to the module) and
-  are not shown on a wide screen, where the rail has them. A page built before they existed has no such links and
-  `shell.js` does not need them. The bar is drawn in the order of the document; the preview line, while it shows, has
-  a row of its own under the others.
+  are not shown on a wide screen, where the rail has them. The bar is drawn in the order of the document.
 - **An old link to a section, without a session.** `/#results` and the like reach the entry page with their fragment
   (the redirect of `/` keeps it), and signing in would lose it. `entry.js` reads it: the way back it gives the
   sign-in routes is that section's page (`pageOfFragment`, the same rule Inicio uses with a session). A `next` in the
@@ -227,13 +223,13 @@ guests): the frame hides its link back to today's shell on that signal, since th
   - **«Avisos»** (`work.notices`) is one strip (`.ok-metrics.is-strip`) with what waits in the departments the
     person sees (`GET /api/sections/notices`, `nexo-avisos.v1`), **the most important first**: Jev's alerts, offers
     with ads still running, pieces in review, pieces ready to publish, conversations to classify (the order of
-    `NOTICES` in `notices-model.js`). Each notice is a link: to its page in the frame when that page is ported, and
+    `NOTICES` in `notices-model.js`). Each notice is a link: to its page, and
     Reception's to «Por clasificar» below. Nothing is shown at zero; with nothing waiting the block says «Nada espera
     ahora»; when the notices do not answer it says so in one line with «Reintentar». The cards per area of the first
     panel are gone.
-  - **«Accesos rápidos»** (`quick.access`, #1257) is a block of its own under the strip: a row of small buttons, each
-    with the icon and the name of its entry, **the first entries of the person's view** (`view.menu`, oiksys →
-    `contratos/oiksys-views-v1.md` §7), in the view's order and without Inicio: at most six (`QUICK_MAX`), sections,
+  - **«Accesos rápidos»** (`quick.access`) is a block of its own under the strip: a row of small buttons, each
+    with the icon and the name of its entry, **the first entries of the person's view** (`view.menu` of
+    [`oiksys-views.v1`](oiksys-views-v1.md)), in the view's order and without Inicio: at most six (`QUICK_MAX`), sections,
     modules and team tools alike. `quickAccess` in `views-model.js` decides them from the entries `menuFor` returned
     for this person, so one they may not see takes no place and the row and the rail always agree. Without a view
     that arranges (the built-in one, Views off, a failed read) they are the first of the frame's own menu: the top,
@@ -264,8 +260,8 @@ guests): the frame hides its link back to today's shell on that signal, since th
   offers a retry on the selected source. The first page shows six
   conversations and keeps the rest of that page (Plane returns up to fifty) behind «Ver N más», which reveals them
   without another request and then offers «Más antiguos»; a page asked for with «Más antiguos» is shown whole. «Te toca hoy»
-  is the daily plan the BFF already builds (`GET /api/sections/plan`, `nexo-plan.v1`) with the rules of today's
-  Inicio: at most seven actions, Jev and offers only for who sees Paid Media, and the sources that did not answer
+  is the daily plan the BFF already builds (`GET /api/sections/plan`, `nexo-plan.v1`):
+  at most seven actions, Jev and offers only for who sees Paid Media, and the sources that did not answer
   named. Those seven are grouped **by urgency**, from the date each one brings, against the plan's own day and zone
   (`day`, `timezone`; the browser's without them): «Con retraso» (before today), «Hoy», «Esta semana» (up to
   Sunday), «Más adelante» and «Sin fecha», each group in the order the BFF gave (`urgencyOf` and `groups` in
@@ -278,7 +274,7 @@ guests): the frame hides its link back to today's shell on that signal, since th
   is named as not read, a client the answer omits is not shown. Only when that read answers 404 or 405 (an Anuncios
   image without it) does Inicio ask `/clients/<id>/totals` once per client, as before, for the rest of the page load;
   any other failure of the batch read is the block's failure, never zeros. Each block fails alone; loading, empty, denied, incomplete and failed are separate states.
-- **Plane section connection.** GET `results`, `studio`, `studio-orientation`, `studio-ai`, `paid`, `today`,
+- **Plane section connection.** GET `results`, `studio`, `paid`, `today`,
   `inbox`, `notifications`, `notices`, `plan` and `planner` under `/api/sections/` require Plane. After authentication
   and section permission checks, an OikSys session without Plane credentials receives 409 with
   `{"error":{"code":"plane_link_required","connect":"/auth/plane/connect"}}` and `Cache-Control: private, no-store`.
@@ -301,34 +297,33 @@ guests): the frame hides its link back to today's shell on that signal, since th
   person was on. Resultados does not read until a project is chosen, and a session without Plane has none: there
   the state comes from the session (`plane_connected: false`, with the link only when `plane_connectable` is true)
   instead of «No tienes proyectos a la vista». Mi perfil reads no section, so it takes the state from the session too
-  and shows it whole above «Tu rol»: a person on their first day reads there what is missing and who to ask. A 409 with another code, and every other status, keep their meaning. The v1 pages (`/shell.js`, `/movil.js`) do not know this answer and show
-  their generic failure.
+  and shows it whole above «Tu rol»: a person on their first day reads there what is missing and who to ask. A 409 with another code, and every other status, keep their meaning.
 - **«Avisos de tus clientes».** Where the session says `capabilities.eventos_avisos`, Inicio asks once for
   `GET /api/inicio/avisos` (`oiksys.bff.avisos.v1`) and shows, under the agents' notices and outside the person's view,
   one line per notice: the client, what happened, how many times, in which application and when, with the link the BFF
   gives (only a path of this site). With no notices, an application it does not know or a read that fails, there is
   nothing: neither the title.
-- **«Tus aplicaciones»** (#1441). Inicio shows, above the notices and outside the person's view, one card per
+- **«Tus aplicaciones»**. Inicio shows, above the notices and outside the person's view, one card per
   application the person signs in to with their OikSys account, from the list in `/_frame/v1/apps-model.js` (Plane
   only, for now). The state comes from the session already read, with no other request: «Conectada» when
   `plane_connected` is true (with «Abrir Plane»), «Conectar» when `plane_connected` is false and `plane_connectable`
   is true. «Conectar» is the BFF's `/auth/plane/connect` with `?next=` set to Inicio, so the person comes back there.
   An application with neither state is not listed, and with nothing to list the card stays hidden. With this card,
-  the automatic hop through Plane at sign-in (`OIKSYS_BFF_PLANE_AUTOLINK`, #878) is switched off.
+  the automatic hop through Plane at sign-in (`OIKSYS_BFF_PLANE_AUTOLINK`) is switched off.
   `plane_connectable` is the decision of `/auth/plane/connect` for this session: true only for an OIDC-only session
   (never one already connected to Plane, also while Plane is down), linked to a Plane user by the identity map, and not
   a known client while clients are switched off. Before enforcement (membership modes `0` and `sombra`), only Plane's
   last answer (`identities`) classifies: a person who has never entered through Plane stays a guest for data, whatever
   Administración says, and Administración's classification only denies the connection (a client there is a known
-  client). Otherwise the person may connect, and Plane's answer then classifies them (#1436). The guest page
+  client). Otherwise the person may connect, and Plane's answer then classifies them. The guest page
   offers the same connection instead of «Acceso no activo» in that case.
-- **Mi perfil** (`/next/perfil/`) holds what is personal: Aspecto, then **Mi agente**, then the link to today's
-  preferences and signing out. Mi agente has three parts. «Conecta tu asistente» is static: what the connector is
+- **Mi perfil** (`/next/perfil/`) holds what is personal: Aspecto, then **Mi agente**, then the rest of what this
+  section names, and signing out. Mi agente has three parts. «Conecta tu asistente» is static: what the connector is
   and a link to each written guide (`/conectar/`, `/conectar/plane/`, `/conectar/correo/`, `/conectar/clickup/`).
   «Agente de WhatsApp» is drawn by `profile.js` only when `GET /api/whatsapp-binding` answers with `state`
   `verified` («Aceptar acceso», `opt_in`) or `opted_in` («Revocar acceso», `revoke`) (`whatsappBlock` in
   `profile-model.js`); otherwise the part is omitted. After a write that works the state is read again and the
-  page says what happened; a failure says so and leaves the button usable; a 401 says the session ended.
+  page says what happened; a failure says so and leaves the button usable.
   «Plugins para tu rol» is written by the build, one card per role (`data-ok-plugins="<role>"`), from the installation's
   `roles-plugins.json`: what to install, with the link to its instructions, and what is on its way. A role with neither
   has no card.
@@ -356,16 +351,14 @@ guests): the frame hides its link back to today's shell on that signal, since th
 - **Tu rol** opens Mi perfil. It shows the role who administers confirmed (`user.role` of the session:
   «Confirmado», or «Sin confirmar» when there is none) and what the person proposes, and lets them propose a role
   and, optionally, a department. The proposal lives where it always did: `GET`/`PUT /api/profile`, the document
-  of today's profile, with the same options (`ROLES` and `DEPARTMENTS` of `/profile-model.js`) and no change to
-  the API; Administración reads it from there. `profile.js` saves with `PATCH /api/profile` and only
+  of the person's profile, with the options of `/profile-model.js` (`ROLES` and `DEPARTMENTS`); Administración reads it from there. `profile.js` saves with `PATCH /api/profile` and only
   `proposed_role` and `proposed_department` (`proposalPatch` in the frame's `profile-model.js`), so what another
   tab changed in the rest of the document is not overwritten; a document that was `new` stays `new`. **Only when
   PATCH answers 405** (a BFF image without it) does it do what it did before, for the rest of that page load:
   because `PUT` replaces the whole document, it reads it again just before the save and sends it back as it is
   with only the two fields changed (`withProposal`); if that read fails nothing is written, and a document that
   was `new` is saved as `complete`. Any other failure of PATCH (400, 403, 5xx, no answer) is the save's failure:
-  it says so, keeps what was chosen and leaves the button, without falling back. One save at a time; a 401 is
-  the end of the session. Theme, blocks, applications and interests of that document are shown and can be deleted, as
+  it says so, keeps what was chosen and leaves the button, without falling back. One save at a time. Theme, blocks, applications and interests of that document are shown and can be deleted, as
   above, and are not used.
 - **Profile proposal API.** `PATCH /api/profile` accepts a nonempty JSON object containing only
   `proposed_role` and/or `proposed_department`, with the same allowed values and nulls as PUT. It atomically
@@ -387,7 +380,7 @@ guests): the frame hides its link back to today's shell on that signal, since th
   names cannot be read the counts stay and a line says so. «Tus herramientas» lists the tools with a link to each
   `path` (only a path inside the site); with none, one line; with 404 (tools off) the block is not shown; if it
   cannot be read it says so alone. Permissions that cannot be read are «no se han podido leer» with «Reintentar»,
-  never «No»; a 401 of any of the three reads is the end of the session; a 403 (a guest) hides the section. No
+  never «No»; a 403 (a guest) hides the section. No
   names of other people and no source of a grant: the reads carry neither.
   The table is a data table in its box (`tableBox`) and takes the phone form (`phoneRows`): at 390 px each
   application is a block with «Ver», «Editar» and «Borrar» named beside their answers, and nothing scrolls sideways.
@@ -406,21 +399,13 @@ guests): the frame hides its link back to today's shell on that signal, since th
   gives the focus to the page; past the day it is never shown, closed or not. Where the browser keeps nothing it
   shows, and closing lasts the visit. Paper does not carry it. Nothing is asked of the BFF. The line and its
   setting are removed once the day has passed.
-- Every other link of the menu opens today's page: screens move to the new frame one by one.
-- **When the frame is the default** (`GET /auth/session` answers `frame_default: true`; absent means no), it is
-  no longer a preview and nothing in it points at «el de siempre», which would only come back to the frame: the
-  line of the top bar («Vista previa del marco nuevo. Volver al de siempre»), the link «Ir al Inicio de siempre»
-  of the menu's error state and the section «Preferencias» of Mi perfil (a link to `/#perfil`) are not shown.
-  The first and the last are marked `data-ok-old` and come `hidden` in the markup; `shell.js` shows every
-  `[data-ok-old]` only when the session does not say `frame_default === true`, so the default state never
-  flashes them.
 
 ## The page of a guest
 
 The client of a project who signs in with their own account. The BFF serves this one document
 (`src/render-frame-guest.mjs`, built as `next/invitado/index.html`) at any address they ask for that is a page, so
 nothing of the team is loaded: it has no rail, no search and no link to another page, and its file is no address of its
-own (404). Served only with both settings of the switch on; otherwise a guest gets today's page (`/tu-proyecto/`).
+own (404).
 
 `guest.js` reads the session and nothing else, and `guestView` in `guest-model.js` decides from it:
 
@@ -436,12 +421,11 @@ own (404). Served only with both settings of the switch on; otherwise a guest ge
 | Any other failure, or an answer without the exact values: `authenticated`, `is_guest` and `client_access` as booleans, `projects` as a list and, with Plane, `workspace.slug` | That it could not be read, with «Reintentar». No project is shown: what cannot be read is a no |
 
 «Salir» is there while the session is. An ended or unreadable session takes the place of everything else, and a page the
-browser kept is asked again on «Back». It is the same page in a company without Plane; `startFrame` never runs in it, so
-the mark of the frame (`ok:frame`) is not left in the browser of a guest.
+browser kept is asked again on «Back». It is the same page in a company without Plane. `startFrame` never runs in it.
 
 ## Views
 
-The person's view (`oiksys-views.v1`, oiksys → `contratos/oiksys-views-v1.md`; cut D2 of #946) arranges the menu
+The person's view ([`oiksys-views.v1`](oiksys-views-v1.md)) arranges the menu
 and Inicio. **A view never grants or removes access:** everything the person may see stays reachable; the frame
 only arranges. The rules live in `public/_frame/v1/views-model.js` (no DOM); `shell.js`, `frame.js`,
 `inicio-view.js` and `views.js` apply them.
@@ -450,20 +434,20 @@ only arranges. The rules live in `public/_frame/v1/views-model.js` (no DOM); `sh
   of the team (as `search: true`); absent or anything else means no view. Without it no page asks for anything.
 - **The read.** With the signal, `shell.js` asks `GET /api/views/v1/active` once per page, beside the role matrix
   (`activeView()`). With `source: "builtin"`, a 404, a failed read or an answer that is not the contract's, the
-  menu is exactly `menuFor` (the same object) and Inicio is today's panel. Only a 200 turns Mi vista on.
+  menu is exactly `menuFor` (the same object) and Inicio is the whole panel. Only a 200 turns Mi vista on.
 - **The menu** (rule 2). With any other source, the entries of `view.menu` go first, at the top, in the view's
   order, `home` always first; an ID that `menuFor` did not return for this person adds nothing. Every other entry
-  stays where `menuFor` put it, in today's order: an entry of the top group not listed (`plan`) stays in the top
+  stays where `menuFor` put it, in its order: an entry of the top group not listed (`plan`) stays in the top
   group after the view's entries; the rest in their area (Estudio, Paid Media, Herramientas). An area left without
   entries is not shown. `more` is not rendered as a group. Administration (the foot), Ayuda, the person and Plane's
   link stay where they are: Estudio keeps Plane's link even when its entries went to the top. «Clientes» (D3) is
   the frame's own entry, not one of the catalogue: no view moves or removes it, and it stays at the end of the top
   group, after the view's entries and `plan`. A team tool is named
   by its stable ID (`tool:<id>`); only then the frame reads `GET /api/views/v1/catalogue` to learn its address.
-  `menuReady` (Inicio's «Áreas», search) stays today's menu: the cards of «Áreas» are the work areas, not the rail.
+  `menuReady` (Inicio's «Áreas», search) stays the whole menu: the cards of «Áreas» are the work areas, not the rail.
 - **Inicio** (rule 3). The built page marks each block `data-ok-block` (`work.notices`, `work.today`,
   `plane.notifications`, `org.work`, `ads.clients`, `reception.inbox`: the keys of `BLOCKS` in `views-model.js`, in
-  the order of the page) and today's two rows `data-ok-row`. `org.work` is offered to who sees Estudio
+  the order of the page) and its two rows `data-ok-row`. `org.work` is offered to who sees Estudio
   (`GET /catalogue`: owner route `GET /api/sections/studio`). With a view, `inicio-view.js`
   keeps only the blocks of `view.inicio`, in that order; a wide block (`work.today`, `ads.clients`) followed by a
   narrow one (`plane.notifications`, `reception.inbox`) share a `.ok-cols` row, anything else (`work.notices` and
@@ -480,18 +464,18 @@ only arranges. The rules live in `public/_frame/v1/views-model.js` (no DOM); `sh
   with a checkbox and «Subir» / «Bajar» (`aria-disabled` at the ends, so focus stays; after a move focus returns
   to the button used); `home` is fixed and first. Every write sends `X-CSRF-Token`, a change the `revision` it read;
   one write at a time. 409 `revision_conflict` shows the current view and «Guardar mis cambios encima» (the same
-  draft with the current revision); 400, 403, 404, other 409s and a failure say what happened and keep the form;
-  401 is the frame's «Tu sesión ha terminado». After a write the list and the menu (`applyView`) show the result
+  draft with the current revision); 400, 403, 404, other 409s and a failure say what happened and keep the form.
+  After a write the list and the menu (`applyView`) show the result
   without a reload. Every action draws the list again, so the focus is placed where the person goes on: on the
   message after a write (it takes the focus: `tabindex="-1"`), on «Sí, borrar» after «Borrar» and back on «Borrar»
-  after «Cancelar», on «Editar» or «Nueva vista» when the editor closes, on the problem (or the current view) when a
-  save fails, and on «Entrar de nuevo» when the session ends on a write. Names and descriptions go in as text. The defaults per role and installation (`PUT /defaults`)
+  after «Cancelar», on «Editar» or «Nueva vista» when the editor closes, and on the problem (or the current view) when a
+  save fails. Names and descriptions go in as text. The defaults per role and installation (`PUT /defaults`)
   belong to Administración, not here. No new class: the section uses `.ok-item`, `.ok-form`, `.ok-form-row`,
   `.ok-check`, `.ok-field`, `.ok-badge`, `.ok-alert` and `.ok-state`.
 - **Checked by** `tests/views-model.test.mjs` (every role of `deploy/example/roles.json`: no view, built-in, 404 and
-  malformed answers give today's menu byte for byte; no view adds or removes a destination; the rows of Inicio; the
+  malformed answers give the menu of `menuFor` byte for byte; no view adds or removes a destination; the rows of Inicio; the
   editor's moves; what each write answer means) and `tests/frame-views.test.mjs` (the built scripts on a fake page:
-  every write, 409, 401, failures, the double click, the menu after «Usar», where the focus lands after each action, and Inicio mounting only the view's blocks).
+  every write, 409, the end of the session, failures, the double click, the menu after «Usar», where the focus lands after each action, and Inicio mounting only the view's blocks).
   `?vistas=no|si` in `test-support/frame-dev.mjs` (no, the default: no `views` in the session and 404; si: `views: true` and the real BFF with Views on).
 
 ## Search
@@ -517,7 +501,7 @@ The top bar carries a search box for clients and tools the person may see. It is
   never asks with fewer than 2 characters. The line says «Escribe al menos dos letras», «Buscando…»,
   «Sin resultados» or «No se pudo buscar»; a source that failed while the other answered is named («No se pudo
   buscar en Herramientas»), and so is one with more results than fit. A list is never left empty without its
-  reason. A 401 is the end of the session, as everywhere in the frame; any other failure is «No se pudo buscar».
+  reason: a failure is «No se pudo buscar».
 - **The request limit.** The BFF answers 429 past 10 searches at once and 5 a second per session
   (`oiksys-busqueda-v1.md`). One box asks at most once every 200 ms, so it stays within that alone; several tabs
   may not. A 429 is not a failure to show: the results on screen stay, the list stays `aria-busy` and the last
@@ -548,6 +532,36 @@ The top bar carries a search box for clients and tools the person may see. It is
   combobox (`role="combobox"`, `aria-expanded`, `aria-controls`, `aria-activedescendant`) over a
   `role="listbox"` whose options carry `aria-selected`; focus never leaves the input.
 
+## The end of the session
+
+One rule for every page of the frame, in `/_frame/v1/session.js` and `sessionEnded` of `shell.js`. No page, block or
+button has one of its own.
+
+- **What ends it.** A 401 of the portal, from any request made while the person works: a read, a button, the search
+  box. The addresses the portal answers itself are listed in `session.js`. A 401 from any other address may be the
+  portal's, which stands in front of the modules, or the module's own, so `GET /auth/session` is asked, once for all
+  the requests that are waiting, and only its 401 ends the session. If it cannot answer, the session goes on and the
+  401 is the failure of whoever asked. A 503, any other status and no answer never end it: the block says so, with
+  «Reintentar» where there was one.
+- **What stays on screen.** The brand, «Tu sesión ha terminado» and «Entrar de nuevo», which gets the focus. The menu
+  and its button, the name, the initials, the role, the search box, the content of the page, its title and an open dialog go. On the page of
+  a module or a tool, what it had drawn is taken out of the document too, so a module that draws again does it where
+  nobody sees it.
+- **What comes late is not used.** A request that was on its way gives no answer and no failure, and one made later is not
+  sent.
+- **The same place.** «Entrar de nuevo» leads to the address of the page. The sign-in brings back only its path, so
+  the query and the fragment (the client, the month) wait in `sessionStorage` as `ok:place`, for that path and for one
+  return, and `pre.js` puts them back. Another person who signs in in that tab gets the address and their own
+  permissions.
+- **A script asks with `ask(url, options)`** of `session.js`, with the arguments and the answer of `fetch`, or with
+  `read` of `dom.js`, which uses it. `credentials: "same-origin"` and `cache: "no-store"` are its defaults. A module
+  mounted by `mount.js` may import `/_frame/v1/session.js` for its own requests: until then its 401 is its own business
+  and the frame hears of the end by its own requests. `oiksys:session-ended`, an event of `document`, comes just
+  before the page is cleared, for whoever keeps something personal elsewhere (the publishing key of Webs).
+- **Checked by** `tests/frame-session.test.mjs`, a test per rule and, in a browser, every page of `pages.js`,
+  Administración, a tool and the two kinds of module page. No script of the frame calls `fetch` by itself, except the
+  pages without a session and the start of the frame, which that test names.
+
 ## A page of the shell
 
 A page the build renders inside the frame (`src/render-frame.mjs`):
@@ -566,10 +580,9 @@ frameDocument({ site, lockup, title, current: "plan", main: "<header class=\"ok-
   if (session) { /* the page's own content */ }
   ```
 
-- The page is built under `/next/<page>/` (`frameDocument` in `src/render-frame.mjs`, with `back` pointing at
-  today's page), and one line in `pages.js` makes `src/frame-entry.mjs` serve it behind the flag and sends the menu
-  there. Until then the entry opens today's page. Noticias is the first (`newsPage`, with `page.js`); Guías adds a script of its own (`guidesPage`, `guides.js`).
-- Data, API routes and permissions do not change with the port: only the document and its styles.
+- The page is built under `/next/<page>/` (`src/build.mjs`), and one line in `pages.js` makes `src/frame-entry.mjs`
+  serve it and sends the menu there. The simplest is Noticias (`newsPage`, with `page.js`); Guías adds a script of its
+  own (`guidesPage`, `guides.js`).
 - **A long list folds** (`fold` in `dom.js`). Plan and the pages of Estudio and Paid Media show the first rows
   of each group and keep the rest of what the page already has behind one button «Ver N más» (`frame.rest`,
   `data-ok-rest`): N is what that group holds after the page's filters, it asks for nothing, and it moves the focus
@@ -594,7 +607,7 @@ frameDocument({ site, lockup, title, current: "plan", main: "<header class=\"ok-
 
 ## Estudio › Piezas
 
-The page of Estudio (`/next/estudio/`) is the path of a piece, not three lists (oiksys-app#1236). It reads and
+The page of Estudio (`/next/estudio/`) is the path of a piece, not three lists. It reads and
 asks for nothing new: `GET /api/sections/studio` (`nexo-estudio.v1`/`v2`) and, only for who may read Paid Media by
 the role matrix, `GET /api/sections/paid` (`nexo-paid.v1`). It writes nothing new either: approving formats in
 review stays as it was. Every piece opens in the installation's Plane, in a new tab.
@@ -649,17 +662,18 @@ review stays as it was. Every piece opens in the installation's Plane, in a new 
 
 Decided on 12-11. One address,
 `/next/clientes/` (`clientsPage` in `src/render-frame.mjs`, `clients.js`, `clients-model.js`): the list, and with
-`?cliente=<cl_…>` the page of that client. The same document; the script decides. It has no address in today's
-shell: it is in `FRAME_OWN` of `src/frame-pages.mjs`, never in `CANONICAL` or `ALIASES`. It writes nothing.
+`?cliente=<cl_…>` the page of that client. The same document; the script decides. It has no usual address:
+it is in `FRAME_OWN` of `src/frame-pages.mjs`, never in `CANONICAL` or `ALIASES`. It writes nothing.
 
 - **Menu.** «Clientes» goes at the top, after Inicio and Plan, for the team and never for a guest. It is the
   frame's own entry, like Ayuda: `menuFor` adds it when `pages.js` has the page; it is not a section of the role
   matrix and no view moves it. The search box finds it under «Ir a» with the other entries of the menu, and a client
   it finds opens that client's page («Search»). In Inicio, «Tus clientes» carries «Ver todos» to the list beside
   «Abrir Anuncios», `hidden` in the markup until the menu (`menuReady`) has the entry.
-- **Everything waits for the list:** `GET /api/bff/v1/my-clients` (`oiksys.bff-my-clients.v1`). 401 is the frame's
-  «sesión terminada»; 403 «esta página es del equipo», which says who to ask as every denial does («Who
-  administers»: today's sentence, then the names); 404 (an older BFF), 503 or an answer of another shape, the
+- **Everything waits for the list:** `GET /api/bff/v1/my-clients` (`oiksys.bff-my-clients.v1`).
+  403 is «esta página es del equipo», which says who to ask as every denial does («Who
+  administers»: a sentence,
+  then the names); 404 (an older BFF), 503 or an answer of another shape, the
   page's failure with «Reintentar». An empty list is a state («Todavía no ves ningún cliente»), not an error: it
   says who to ask for a client that is missing, as every denial does («Who administers»), and its lede does not
   promise ads («Los clientes que puedes ver en alguna aplicación.»).
@@ -683,8 +697,8 @@ shell: it is in `FRAME_OWN` of `src/frame-pages.mjs`, never in `CANONICAL` or `A
   - **no figures** (Anuncios answers and no client of the list has any): one line, «Ninguno de tus clientes tiene
     anuncios a la vista en estos 30 días»;
   - **denied** (403 to `GET /clients`, the batch read leaving every client out, or 403 to every client read one by
-    one): one notice says the person has no access to Anuncios and whom to ask («Who administers»: today's
-    sentence, then the names), and the lede and the table's name stop promising ads.
+    one): one notice says the person has no access to Anuncios and whom to ask («Who administers»: a sentence,
+  then the names), and the lede and the table's name stop promising ads.
 
   The last two remove the figure columns and the line of the period; each row is then only its name, in a cell
   (not a row header with nothing to head) and in the table's own form at every width. Anuncios down is a failure,
@@ -705,7 +719,7 @@ shell: it is in `FRAME_OWN` of `src/frame-pages.mjs`, never in `CANONICAL` or `A
   | Plan | `GET /api/sections/planner?month=<YYYY-MM>&project_id=<plane_project_id>`, following its cursors | the month's pieces, how many are published and how many carry an alert of Plan |
   | Piezas abiertas | `GET /api/sections/studio?project_id=<plane_project_id>` | up to five pending and five in review, each a link into the installation's Plane, and how many more |
 
-  - **Shared period (#1238, decision 5 of #1233, 17-11).** `&periodo=last_7_days|last_30_days|month|last_month|last_90_days`
+  - **Shared period.** `&periodo=last_7_days|last_30_days|month|last_month|last_90_days`
     selects «Últimos 7 días», «Últimos 30 días», «Este mes», «Mes pasado» or «Últimos 90 días». Missing, unknown or repeated values
     select the last 30 days. Choosing a period writes the address with `history.pushState` (the first one leaves it) and
     reads again only the three blocks that depend on it, without loading the page; Back and Forward return to the
@@ -728,7 +742,7 @@ shell: it is in `FRAME_OWN` of `src/frame-pages.mjs`, never in `CANONICAL` or `A
     check; a malformed slug cannot become an API path. The existing catalog and write controls are preserved.
   - **Reception deferred.** No read per client exists: `/api/reception/v1/items` accepts only `state`, `cursor`,
     `limit` and rejects other filters; the summary is also global. No Reception request or block in this cut.
-    The minimum owner read is recorded in #1238; no global inbox is fetched to filter in the browser.
+    No global inbox is fetched to filter in the browser.
   - **List alerts deferred.** The list only reads my-clients and Anuncios, never the planner. Reading alerts
     would add requests, so this cut preserves the list's existing read budget.
   - **Plan links.** Plan independently reads my-clients once. Every client name in a board row links through
@@ -736,7 +750,7 @@ shell: it is in `FRAME_OWN` of `src/frame-pages.mjs`, never in `CANONICAL` or `A
     failure, an absent/ambiguous match stays text. A Plane UUID never becomes the client-page address.
 
   The two Plane blocks exist only when `plane_project_id` is not null; otherwise one line says why they are not
-  there. A 401 of a BFF read ends the session as everywhere; a 401 of Anuncios is the module's failure.
+  there. A 401 of Anuncios alone is the module's failure («The end of the session»).
   `409 plane_link_required` puts `planeLinkState` once on the page, above the blocks, and takes the Plane blocks out.
 - **An unknown `?cliente=`** (not in `my-clients`, malformed, repeated or empty) gives one state, «No encontramos ese
   cliente», with a link to the list: the same words for «does not exist» and «not yours». The ID of the address is
@@ -750,7 +764,7 @@ shell: it is in `FRAME_OWN` of `src/frame-pages.mjs`, never in `CANONICAL` or `A
 
 Decided on 17-11. One
 address, `/next/bandeja/` (`trayPage` in `src/render-frame.mjs`, `tray.js`, `tray-model.js`): what is waiting for the
-person, from the sources Inicio already reads. It has no address in today's shell: it is in `FRAME_OWN` of
+person, from the sources Inicio already reads. It has no usual address: it is in `FRAME_OWN` of
 `src/frame-pages.mjs`. It adds no API route.
 
 - **Menu.** «Bandeja» is the second entry, right after Inicio, for whoever sees Inicio: `menuFor` adds it when
@@ -799,7 +813,7 @@ person, from the sources Inicio already reads. It has no address in today's shel
 ## Herramientas (the gallery)
 
 Decided on 17-11. One address, `/next/herramientas/` (`toolsPage` in `src/render-frame.mjs`, `tools.js`,
-`tools-model.js`): the team tools this person may use, and how to make one. It has no address in today's shell: it
+`tools-model.js`): the team tools this person may use, and how to make one. It has no usual address: it
 is in `FRAME_OWN` of `src/frame-pages.mjs`. It writes nothing.
 
 - **Menu.** «Galería» is the first entry of the group «Herramientas», for the team and never for a guest, wherever
@@ -808,8 +822,8 @@ is in `FRAME_OWN` of `src/frame-pages.mjs`. It writes nothing.
   a person finds out how to make one; it is not a section of the role matrix and no view moves it.
 - **One read, the menu's own:** `GET /api/herramientas/v1` (`oiksys-herramientas.menu.v1`). The BFF decides which
   tools the person may use; the page lists those by title, each with its description and «Abrir». A tool whose
-  address is not a tool's (`/m/<name>/`) or that has no title is left out, as in the menu. 401 is the frame's
-  «sesión terminada»; 404 says the installation has no team tools; any other failure says so with «Reintentar».
+  address is not a tool's (`/m/<name>/`) or that has no title is left out, as in the menu.
+  404 says the installation has no team tools; any other failure says so with «Reintentar».
   With no tool the page says who gives them; it never lists a tool the person may not use.
   Each tool's title is an `h2` (`.ok-item-title` keeps its size), as «Crea la tuya» is: the page has one `h1` and
   no heading level is skipped.
@@ -839,179 +853,129 @@ A module or a team tool keeps serving its own page, and links the frame instead 
 - **The host is any element.** It is `<main>` only when the content brings no `<main>` of its own; a module whose
   screens each render theirs (Anuncios) uses a `<div data-ok-frame>`, so the page keeps one `<main>`.
 - **The module does not depend on the frame.** If `frame.json` or the session cannot be read, the content stays, the
-  host gets `data-ok-frame-error` and a plain link to Inicio; a notice about the session goes above the content,
-  never in its place.
+  host gets `data-ok-frame-error` and a plain link to Inicio; a notice that the session was not there or cannot be read
+  goes above the content, never in its place. A session that ends while the person works in the page is another matter
+  («The end of the session»): what the module had drawn goes with it.
 - **No module logic enters the shell, and no shell logic enters the module.** The module adopts the frame in its own
-  release; its previous slot keeps the v1 page (`oiksys-shell.v1`), so it rolls back alone. Both frames link to the
-  same addresses, so a person can cross from one to the other while screens are ported.
+  release; its previous slot keeps the page that links `oiksys-shell.v1`, so it rolls back alone.
 - The module's own styles use the tokens and the `.ok-*` components; they do not redefine either.
 
 ## The bridge
 
-Until a module is released with `mount.js`, its page links the v1 shell (`oiksys-shell.v1`). So that a person who
-is using the new frame does not fall back to the v1 rail every time they open a module, `/_shell/v1/shell.js`
-hands the page to `bridge.js` when this browser carries the mark of the new frame:
+A module that does not link `mount.js` links the shell of the modules (`oiksys-shell.v1`), which stays: tools and
+modules that already exist load it while they run. The rail beside its content is the frame's:
+`/_shell/v1/shell.js` hands the page to `bridge.js`.
 
-- **The mark** is `localStorage["ok:frame"] = "next"` (`FRAME_MARK` in `shell.js`). `startFrame()` sets it for a
-  person of the team wherever the frame starts: a page of the frame or a bridged page. Two things remove it: a
-  click on «Volver al de siempre» (`[data-ok-back]`), and a module page finding that `/next/` does not exist (below).
-  No mark, no bridge: the page is exactly the v1 page.
-- **The mark is a preference of the browser, not of the person, and no boundary of identity or permission.**
-  Signing out and a guest being sent back leave it stored, and a second person who shares the browser inherits it.
-  That is safe: every page asks again, and a guest gets the v1 rail. Removing it by mistake is safe too: the person
-  sees the v1 rail until they open `/next/` again.
-- **`/_shell/v1/shell.js` asks first whether the frame is on:** `HEAD /next/`, one request, before anything of the
-  frame is loaded. With `OIKSYS_BFF_NEW_FRAME` off it answers 404: the mark is stale, `shell.js` removes it and
-  paints the v1 rail, so the first page costs one request more than the v1 page and the following ones the same.
-  Any other failure paints the v1 rail and keeps the mark. Turning the flag off is therefore the whole rollback.
-  The question assumes what `oiksys-shell.v1` already does: module pages are served from the portal's own origin
-  and root path. A 404 from something else in front (a proxy, a missing file) is read as «off» as well; that only
-  forgets a preference.
-- **`bridge(host)` asks before it touches the page:** `frame.json` (the rail, with the person's session) and
-  `/auth/session` (a person of the team, not a guest). If either fails it rejects, nothing has changed, and
-  `shell.js` paints the v1 rail as always. Its caller has already asked whether the frame is on: `frame.json`
-  answers to a signed-in person whatever the flag, so nothing else may call the bridge.
-- **The rail goes in whole or not at all.** A failure after the page was touched (an asset that does not load,
-  markup that cannot be put, `startFrame()` rejecting) takes everything back before the bridge rejects: its
-  elements and stylesheets, `data-ok-bridge`, the attributes on `<html>` and `<body>`, the stored light or dark of
-  the v1 page, `pre.js` (`oiksysTheme.release()`) and the page-wide listeners of `startFrame()` (its `signal`).
-  The v1 rail is then painted alone.
-- **Weight.** Nothing of the bridge is requested without the mark, and nothing it requests holds back the module's
-  own content. Requests started by `/_shell/v1/shell.js` for a person of the team, not counting the module's own:
-  8 with the v1 rail; 14 with the bridge (`HEAD /next/`, `bridge.js` and the eight modules it imports,
-  `frame.json`, the session, the one stylesheet and `roles.json`; a person with tools of the team adds
-  `/api/herramientas/v1`, where the v1 rail adds that and `/herramientas/menu.js`); 9 with a stale mark and the
-  flag off, once, and 8 from then on. Before this it was 16, and 19 with the flag off on every page. The nine
-  scripts are small and revalidated (304); joining them in one file needs a bundler, which is left for a change
-  of its own (oiksys-app#1004 has the attempt and its reviews).
-- **What it changes:** it loads `bridge.all.css`, runs `pre.js` (inside its own file, not as a request), puts
-  `<div class="ok ok-bridge">` with the rail and the top bar (the menu button of the drawer) where the v1 rail
-  would go, marks the host with `data-ok-bridge`, sets `data-ok-current` from the module's `data-oiksys-module`,
-  and calls `startFrame()`. A notice about the session goes in `.ok-bridge-notice`, above the module's content.
-  The v1 rail and `/chrome.js` are not loaded.
+- **What it changes:** it loads `bridge.all.css`, puts `<div class="ok ok-bridge">` with the rail and the top bar (the
+  menu button of the drawer) beside the module's content, marks the host with `data-ok-bridge`, sets `data-ok-current`
+  from the module's `data-oiksys-module`, and calls `startFrame()`. In a page that names no entry (a module without that
+  attribute, a team tool) the open one is that whose address the page's own starts with. A notice about the session
+  (not there when the page opens, or that cannot be read) goes in `.ok-bridge-notice`, above the module's content, never
+  in its place. When the session ends later, that content goes («The end of the session»).
 - **What it does not change:** the module's content, its styles and scripts, its release and its rollback.
-- **The content takes the frame's palette and type, from its first paint.** The v1 properties the module's
-  stylesheets paint with (`--ox-*` of the v1 `shell.css` and the older names of `/styles.css` and `/nexo-ui.css`:
-  grounds, surfaces, lines, text, the main action, states, focus, shadows, the font, and what a chart draws besides
-  its series: grid, axis, reference, cursor and the one-series line and area) get the values of the frame's tokens,
-  on `<body>`, in the person's theme and mode. There is one mapping, `src/frame-first-paint.css`, and it is not in
-  `bridge.css`: the build (`src/frame-first-paint.mjs`) appends to the served `/_shell/v1/shell.css` a block with
+- **The rail goes in whole or not at all.** If `frame.json` cannot be read, the stylesheet does not load, the markup
+  cannot be put or `startFrame()` rejects, the bridge takes back what it put (its elements and stylesheet,
+  `data-ok-bridge` and, by its `signal`, the page-wide listeners of `startFrame()`) and rejects. `/_shell/v1/shell.js`
+  then marks the host with `data-shell-error` and puts a plain link to Inicio above the content: the module goes on
+  without the rail.
+- **Weight.** Nothing it requests holds back the module's own content. `bridge.js` and the modules it imports,
+  `frame.json`, the session, the one stylesheet and `roles.json`; a person with tools of the team adds
+  `/api/herramientas/v1`. The scripts are small and revalidated (304).
+- **The content takes the look of the frame, from its first paint.** The properties the module's
+  stylesheets paint with (`--ox-*` of `/_shell/v1/shell.css` and the older names of `/styles.css` and `/nexo-ui.css`:
+  grounds, surfaces, lines, text, the main action, states, focus, shadows, corners, the font, and what a chart draws
+  besides its series: grid, axis, reference, cursor and the one-series line and area) get the values of the frame's
+  tokens, on `<body>`, in the person's theme and mode. There is one mapping, `src/frame-first-paint.css`: the build
+  (`src/frame-first-paint.mjs`) appends to the served `/_shell/v1/shell.css` a block with
   `tokens.css` itself, every rule keyed on `:root[data-ok-look="next"]`, and then the mapping, on
-  `:root:root:root[data-ok-look="next"] body` (it outweighs `:root[data-theme="dark"] body.ox`, in the v1 sheet
+  `:root:root:root[data-ok-look="next"] body` (it outweighs `:root[data-theme="dark"] body.ox`, in that sheet
   and in the copy a tool brings in its own stylesheet). To the served `/_shell/v1/pre.js` it appends the frame's own
-  built `pre.js`, run only with the mark (it then sets `data-ok-look="next"`): `data-ok-theme` and `data-ok-mode` are set by the same code as on a
+  built `pre.js`: `data-ok-theme` and `data-ok-mode` are set by the same code as on a
   page of the frame, and the module's light or dark follows (`data-theme` takes the value of `data-ok-mode`, there
-  and again on every `oiksys:theme`; the bridge also keeps it for the next load, and does not run `pre.js` again).
-  So nothing changes colour or font when `bridge.all.css` arrives.
-  Sizes, spacing, radii, the colours of a chart's series (`--ox-chart-1` to `-5`) and any colour a module writes
-  as a literal stay v1 until that module's own release.
-- **Pairs the mapping alone would break.** v1 writes its yellow as ink on its grey (`--nexo`: `.chip`, `.tag`, the
-  labels of the vignettes) and on the dark band; mapped, that is the action on the text colour or on the hero
-  ground, the same colour in some palettes. `src/frame-first-paint.css` has rules for them after the mapping, each
-  starting with the mark and weighing only the mark (`:where`): chips, tags and labels take `--ok-surface-2` and
-  `--ok-fg-2`; on `.band` and `.foot` (and `.band-hero` under 721 px, where it is a band) `--yellow` is
-  `--ok-on-hero` and `--on-yellow` is `--ok-hero`; above 721 px `.band-hero` is a plain header and its `--on-band`
-  is `--ok-fg`. A test computes every pair in the four palettes (4.5:1) and fails on a new v1 use of `--nexo` as a
-  ground.
-- **Without the mark the v1 shell is the v1 shell.** The served `shell.css` is the source, byte for byte, plus a
-  block in which every selector needs `data-ok-look="next"` (besides rules it only has the frame's `@font-face`,
-  names nothing else uses); the served `pre.js` is the source plus code that writes nothing unless the mark is there
-  (or the box's name, below): no attribute, no listener, no object.
-- **Two attributes, two meanings.** `data-ok-frame="next"` says «the new rail is coming»: the v1 `shell.css` keeps
-  its place and `shell.js` removes it on the way to the v1 rail. `data-ok-look="next"` says «paint with the frame's
-  look»: the appended `pre.js` sets it together with theme and mode, the first-paint block is keyed on it, and it is
-  taken back with them when the page ends as a v1 page. The bridge sets it too (an older cached `pre.js` did not)
-  and gives it back if it fails. The one rule that needs both is the place of the search bar.
-- **Inside a team tool.** A tool's document runs in a frame of opaque origin (`oiksys-caja.v1`): no storage, so no
-  mark. The box's script gives that frame the name `ok:frame=next;theme=<id>;mode=light|dark` when its own page
-  carries the mark, and the appended `pre.js` reads `window.name` only in a framed document whose storage is closed, and only if
+  and again on every `oiksys:theme`). So nothing changes colour or font when `bridge.all.css` arrives.
+  Sizes, spacing, the colours of a chart's series (`--ox-chart-1` to `-5`) and any colour a module writes
+  as a literal are the module's.
+- **A module that says nothing of its looks is born with that of OikSys.** The own values of `/_shell/v1/shell.css`,
+  the ones that count where the build puts nothing after them (the kit, a tool on its own, the pages of the
+  connector), are those of the theme `oiksys`, light and dark: `tests/frame-tokens.test.mjs` compares them one by one.
+  **One exception, on purpose: the letters of the connector's three widgets** (`mcp/web/widgets`). Inside Claude or
+  ChatGPT a widget is a guest. It takes the font the chat gives it (`--font-sans`) and, if the chat gives none, the
+  one of the device. Archivo and JetBrains Mono do not travel in it: they would weigh more than they add.
+- **Two attributes, two meanings.** `data-ok-frame="next"` says «the rail is coming»: `/_shell/v1/pre.js` sets it on a
+  page that is not inside another. `data-ok-look="next"` says «paint with the frame's
+  look»: the appended `pre.js` sets it together with theme and mode, and the first-paint block is keyed on it.
+- **Inside a team tool.** A tool's document runs in a frame of opaque origin (`oiksys-caja.v1`): no storage and no
+  rail. The box's script gives that frame the name `ok:frame=next;theme=<id>;mode=light|dark` with the look of its own
+  page, and the appended `pre.js` reads `window.name` only in a framed document whose storage is closed, and only if
   it is exactly that form with a theme of the frame's list: it then sets the look, that theme and that mode, and no
-  `data-ok-frame` (no rail comes inside a box, so no place is kept, and nothing is taken back). Any other name: the
-  tool paints as before. The name is read once, so a tool that writes its own `window.name` changes nothing.
+  `data-ok-frame`. Any other name: the tool paints with the own values of the shell, in light unless the device is in
+  dark. The name is read once, so a tool that writes its own `window.name` changes nothing.
   **Limit:** a change of theme or mode made while the tool is open reaches it when the page is loaded again.
-- **`/_shell/v1/pre.default.js`** is written by the build and linked by no page: one first line that sets the mark
-  (`try { localStorage.setItem("ok:frame", "next"); } catch {}`) and then the served `pre.js`, identical. The BFF
-  serves it in the place of `/_shell/v1/pre.js` only when the usual addresses lead to the new frame, so whoever
-  lands first on a module page is marked and gets the new rail at once. `pre.js` itself never sets the mark.
-- **If the v1 rail is what the page gets after all** (frame off, bridge failed, guest), `shell.js` removes
-  `data-ok-frame` and the page is the v1 page whole: `pre.js`, which watches that attribute, removes `data-ok-look`
-  (no rule of the block matches any more), puts `data-theme` back as it was, removes `data-ok-theme`, `data-ok-mode`
-  and `data-ok-theme-default`, and releases `oiksysTheme`, before the v1 rail is painted.
-- **Nothing moves when it arrives.** With the mark, the v1 `pre.js` sets `data-ok-frame="next"` on `<html>` before
-  the first paint and the v1 `shell.css` keeps the bridge's place (the rail's width, or the bar's height under the
-  drawer's width; literals there, checked against `--ok-rail-w` and `frame.css` by a test). The bridge and its
-  `undo()` never touch that attribute: `/_shell/v1/shell.js` removes it, in one place, whenever the v1 rail is
-  what the page gets. Under the drawer's width the bar is sticky at the top, on the frame's own pages (`.ok-top`,
+- **Nothing moves when the rail arrives.** `/_shell/v1/shell.css` keeps its place: the rail's width, or the bar's
+  height under the drawer's width (literals there, checked against `--ok-rail-w` and `frame.css` by a test). Under the
+  drawer's width the bar is sticky at the top, on the frame's own pages (`.ok-top`,
   opaque, under the drawer and its scrim) and on the bridge.
 - With search on (the box of «Search» is not `hidden`), `bridge.css` shows the top bar on wide screens too, above
-  the module's content, which moves down by the bar's height (3.5 rem); with search off the bar stays hidden there
-  and the page is as before. Up to 960 px the bar is the fixed one, as always.
+  the module's content, which moves down by the bar's height (3.5 rem); with search off the bar stays hidden there.
+  Up to 960 px the bar is the fixed one, as always.
   The bridge remembers it in the browser: `localStorage["ok:search"] = "1"` when the session says `search: true`,
-  removed when it does not. With the mark and that key, the appended part of the v1 `pre.js` sets
+  removed when it does not. With that key, the appended part of `/_shell/v1/pre.js` sets
   `data-ok-search-bar` on `<html>` before the first paint and one rule of the first-paint block keeps the bar's
   height above the content (same media query and declarations as the rule of `bridge.css`), so the content does
-  not move when the bar arrives. Without the mark or the key nothing changes; on the way back to the v1 rail the
-  attribute is removed with the rest.
-- `bridge.css` only has rules for `.ox-app[data-ok-bridge]` and `.ok.ok-bridge`: a page without the bridge gets
-  nothing from it.
-- **The v1 button.** Under the mark, `.btn` inside `.ox-main` (an app's sheet, a guide) takes the declarations of the
-  frame's button (`.ok .ok-btn`: height, pill, type, colours): `.btn` is the primary one; `.btn-outline` and the
-  button that repeats on every card, the plain one; on a band, the band's ink. The rules are in the first-paint
-  block and outweigh `paginas.css`; no v1 sheet changes.
-- **Incidencias is a page of the frame** (`/next/incidencias/`, `src/render-frame-issues.mjs`; listed in `pages.js`,
-  behind the flag and with a session like every ported page, and built only where the installation has
-  Incidencias). The document is the frame's (`data-ok-current="incidencias"`) with one host, `[data-ok-ix]`;
+  not move when the bar arrives.
+- `bridge.css` only has rules for `.ox-app[data-ok-bridge]` and `.ok.ok-bridge`.
+- **The button of `/styles.css`.** `.btn` inside `.ox-main` takes the declarations of the
+  frame's button (`.ok .ok-btn`: height, shape, type, colours): `.btn` is the primary one and `.btn-outline` the plain
+  one. The rules are in the first-paint block.
+- The bridge is removed with `oiksys-shell.v1`: a module that links `mount.js` does not use it.
+
+## Pages with something of their own
+
+- **Incidencias is a page of the frame** (`/next/incidencias/`, `src/render-frame-issues.mjs`; listed in `pages.js`
+  and built only where the installation has Incidencias). The document is the frame's (`data-ok-current="incidencias"`) with one host, `[data-ok-ix]`;
   `/_frame/v1/issues.js` builds everything else there with the frame's components (no class of its own), and
-  `issues-model.js` holds what it decides without the DOM. It uses the API of the module `issues` exactly as
-  today's `/incidencias/` does (`/api/issues/me`, `issues`, `issue`, `create`, `admin`, `admin/grant`, `admin/user`,
-  `admin/pending`, and `/api/admin/people` for the team), with the CSRF token of the frame's session; nothing of
-  that API changed. A send goes once, with the same `requestId` until it works; a failure keeps what was typed and
-  offers to send it again; only a 401 ends the page (`T.frame.noSession`, nothing left to use and nothing asked
-  again), a 403 says why and names who to ask (the names of `admins-model.js`, read before the alert is painted, so it is
-  said once; today's sentence when there are no names) and no answer or a 5xx offers to retry. The 30 s refresh
+  `issues-model.js` holds what it decides without the DOM. It uses the API of the module `issues`
+  (`/api/issues/me`, `issues`, `issue`, `create`, `admin`, `admin/grant`, `admin/user`,
+  `admin/pending`, and `/api/admin/people` for the team), with the CSRF token of the session. A send goes once, with the same `requestId` until it works; a failure keeps what was typed and
+  offers to send it again; a 403 says why and names who to ask (the names of `admins-model.js`, read before the alert is painted, so it is
+  said once; the sentence without names when there are none) and no answer, a 5xx or a 401 of the module alone offers to retry. The 30 s refresh
   does not repaint a state already on the screen; a «Reintentar» that fails again answers once and keeps the
   focus on its button. What an action did is said in the page (or in
-  the open dialog), not in a toast. The links `#ver=<owner>/<repo>/<number>`, `#admin` and `#crear` work as today.
-  Today's `/incidencias/` is untouched.
-- **The sheets of the applications and the written guides are pages of the frame** (#950,
-  `src/render-frame-sheets.mjs`): the sheet of each application (`/next/apps/<id>/`, from `/apps/<id>/`) and the two
+  the open dialog), not in a toast. The links `#ver=<owner>/<repo>/<number>`, `#admin` and `#crear` open that issue, the
+  administration and the form.
+- **The sheets of the applications and the written guides are pages of the frame** (`src/render-frame-sheets.mjs`): the sheet of each application (`/next/apps/<id>/`, from `/apps/<id>/`) and the two
   written guides (`/next/guias/webs/`, `/next/guias/movil/`). Each is listed in `pages.js` (`app-<id>`,
-  `guia-<slug>`), so it exists only with the frame on and with a session; the build fails if `pages.js` names one
-  with no page of today or no renderer. Each is a `frameDocument` with `page.js` and menu entry Aplicaciones or
-  Guías, and the words are today's: a sheet reads `content/apps.json` (and `content/webs.json`), with its headings in
-  `es.js` (`sheets`, and `apps.steps` and `apps.connects`); the copy of the two guides is written in the renderer,
-  build-side like today's, and `tests/frame-sheets.test.mjs` compares each page with today's, block of text by block
-  of text. One exception, listed there as `REWORDED`: the mobile guide says in the frame's own words what changed
-  with the frame as the default — the installed app opens Inicio of the frame (not today's `/movil/`), and it is
-  installed from any page of `oiksys.example`. A sheet is: the crumbs back to Aplicaciones, the icon, name, tagline and host as the heading, and beside
+  `guia-<slug>`); the build fails if `pages.js` names one
+  with no renderer. Each is a `frameDocument` with `page.js` and menu entry Aplicaciones or
+  Guías: a sheet reads `content/apps.json` (and `content/webs.json`), with its headings in
+  `es.js` (`sheets`, and `apps.steps` and `apps.connects`); the copy of the two guides is written in the renderer, on
+  the build's side. `tests/frame-sheets.test.mjs` checks that a sheet says all that the catalogue says of its
+  application. A sheet is: the crumbs back to Aplicaciones, the icon, name, tagline and host as the heading, and beside
   it what opens the application (`.ok-btn.is-primary`, left out when it would only lead back to the sheet, as CRM's
   «Ver estado»), its guide for Claude and ChatGPT and its video or script in Guías; then four cards two by two
   (`.ok-grid.is-pairs` of `.ok-app-card`): «Qué es», «Para qué sirve», «Cómo se entra» and «Con qué se conecta»,
   the last with what it draws on and how it connects (the facts of «Cómo se conecta», from the architecture model)
   and «Ver el mapa completo», which leads to the application on `/next/conexiones/#app-<id>`. A guide is the crumbs
   back to Guías, its title, lede and the button that opens what it explains (Administrar Webs opens
-  `/next/webs/?webs=admin`), then its parts. Every link that has a page in the frame leads to it.
-  `/next/aplicaciones/` and `/next/guias/` link these addresses, and `/next/aplicaciones/` opens Webs and Incidencias
-  at their frame pages.
-- **«La interfaz nueva»** (`/next/guias/interfaz/`, `src/render-frame-guide.mjs`) is a written guide that exists
-  only in the frame: a native page (`frameDocument`, `page.js`, menu entry Guías), served like a ported page (the
-  flag and a session) though it is not in `pages.js`: it has no page of today, is no entry of the menu and does not
-  enter the table of the switch (`INTERFACE_GUIDE` in `src/frame-entry.mjs`). It is the first of the written guides
-  of `/next/guias/` and is not in today's `/guias/`. Its table «Antes → Ahora» is built from the menu itself
-  (`TOP`, `AREAS`, `FOOT` and `HELP` of `menu-model.js`, with the names of `es.js`) beside the groups of the v1
-  rail, so an entry added to the menu is a row of the guide; `tests/frame-interface-guide.test.mjs` fails if one
+  `/next/webs/?webs=admin`), then its parts. Every link to a page of the portal is its final address, not the
+  usual one.
+- **«La interfaz nueva»** (`/next/guias/interfaz/`, `src/render-frame-guide.mjs`) is a written guide for who knew the
+  interface of before: where each thing is now. A page like the others (`frameDocument`, `page.js`, menu entry Guías)
+  though it is not in `pages.js`: it has no usual address and is no entry of the menu (`INTERFACE_GUIDE` in
+  `src/frame-entry.mjs`). It is the first of the written guides
+  of `/next/guias/`. Its table «Antes → Ahora» is built from the menu itself
+  (`TOP`, `AREAS`, `FOOT` and `HELP` of `menu-model.js`, with the names of `es.js`) beside the groups of the menu of
+  before, so an entry added to the menu is a row of the guide; `tests/frame-interface-guide.test.mjs` fails if one
   is missing.
   **It says only what the session has.** A row that is true only for some sessions comes `hidden` in the markup
   and `shell.js` shows it: `data-ok-if="search"` (the search box and its key) when the session says
-  `search === true`, `data-ok-if="views"` («Mi vista» in Mi perfil) when it says `views === true`, and
-  `data-ok-old` («Preferencias») while today's shell is beside the frame, as in Mi perfil itself. `data-ok-if` is
+  `search === true`, and `data-ok-if="views"` («Mi vista» in Mi perfil) when it says `views === true`. `data-ok-if` is
   open to any page of the frame; only `true` shows a row. Nothing outside those rows names the search box, Mi
-  vista or the interface of before as if it were there.
+  vista as if it were there.
 - **A video recorded with the interface of before says so.** `content/guides.json` marks it (`"old_interface":
   true`: the tour of the app, Incidencias and the three of Webs) and `/next/guias/` puts one line under its text,
   «Grabado con la interfaz anterior. Dónde está ahora cada cosa: La interfaz nueva», with the link to the written
-  guide. Today's `/guias/` ignores the mark. A video recorded again loses it.
-- The bridge is temporary. A module that links `mount.js` does not use it, and it is removed with `oiksys-shell.v1`.
+  guide. A video recorded again loses it.
 
 ### Saved addresses
 
@@ -1023,47 +987,34 @@ The Webs checks also apply to `/webs/` and the page's `index.html` address.
 ### The stand-in pages
 
 «No disponible» (`/_shell/no-disponible/<section>/`, what the proxy serves with 503 when a module does not answer)
-and «sin acceso» (`/_shell/sin-acceso/<module>/`, where the BFF sends a navigation without the permission) are
-pages of `oiksys-shell.v1`: their addresses, status codes and v1 content do not change. For a person who uses the
-new frame they read as the frame, through the bridge:
+and «sin acceso» (`/_shell/sin-acceso/<module>/`, where the BFF sends a navigation without the permission) keep the
+addresses and status codes of `oiksys-shell.v1`. They are documents of the frame (`frameDocument` with `page.js`), so
+the person keeps the menu:
 
-- **One mechanism, `.ok-standin`.** The page's `<main>` is `class="ok ok-standin"` and holds two things: a sheet of
-  the frame (`<section class="ok-sheet">` with an `.ok-state`: one sentence as `.ok-outside-title`, what to
-  do, and the ways out in `.ok-standin-actions`) and the v1 notice (`.ox-down`). Without `frame.css` the sheet is
-  not shown (in the built page the v1 `/paginas.css` hides it with one rule, `.ok-standin > .ok-sheet`; the one
-  `denied.js` builds is `hidden` until the bridge is done) and the classes mean nothing. `frame.css` arrives only with the bridge (`bridge.all.css`): it shows the
-  sheet and hides the v1 notice. If the bridge takes its stylesheet back, the page is the v1 page again.
-- **«No disponible»** is a document shaped like a module page (`data-oiksys-shell`, `/_shell/v1/pre.js`,
-  `/_shell/v1/shell.js`, no rail in the markup), with both in its markup. Without the mark, `shell.js` paints the
-  v1 rail and the person sees the v1 notice. With it: the frame's rail with the module's entry as current, the
-  sentence, «Reintentar» (the module's address) and «Volver a Inicio» (`pages.js`, `home`), and the link to
-  Incidencias of the frame where the installation has it.
-- **«Sin acceso»** is today's document, which a guest sees too (the public header, no rail), plus
-  `<script type="module" src="/_frame/v1/denied.js">`. The script reads the mark first: without it, it asks for
-  nothing and changes nothing. With it, it asks `HEAD /next/` and `/auth/session`, and only for a person of the
-  team (not a guest) it imports `es.js`, `dom.js` and `bridge.js`, gives the page the shape of a module page (the
-  v1 `shell.css`, `<body class="… ox">`, the host and its column around `<main>`, the public header removed), puts
-  the sheet (who gives the permission and «Volver a Inicio»; the module's name is the first part of `<title>`)
-  and calls `bridge(host)`. If the bridge rejects, every one of those changes is taken back. The public header
-  shows until the rail is put: accepted, the page is rare.
+- **«No disponible»**: the module's entry as current, one sentence as `.ok-outside-title`, «Reintentar» (the module's
+  address) and «Volver a Inicio» in `.ok-standin-actions`, and the link to Incidencias where the installation has it.
+- **«Sin acceso»**, for a person of the team: no entry of the menu is current, who gives the permission («Who
+  administers») and «Volver a Inicio».
+- **«Sin acceso» for a guest** is another file, `next/invitado/sin-acceso/<module>/`, that the BFF serves at the same
+  address: with no rail, no script but `pre.js` and no link to a page of the team. Its file is no address of its own.
 - Text: `es.js`, `standIn`. Renderers: `src/render-stand-in.mjs`. Tests: `tests/frame-stand-in.test.mjs`.
 
 ### Who administers
 
 Seven places tell a person to ask who administers. In Clientes (`clients.js`): the list denied
 (`clients.states.deniedNamed`), the empty list (`clients.states.emptyNamed`) and Anuncios denied
-(`clients.adsDeniedNamed`); `clients.js` asks only when it draws one of them. Then the sheet of «sin acceso» (`denied.js`), in Mi perfil → Tu
+(`clients.adsDeniedNamed`); `clients.js` asks only when it draws one of them. Then «sin acceso» (`page.js`, in the sentence marked `data-ok-admins-named`), in Mi perfil → Tu
 rol, the sentence under a proposal that waits (`profile.js`), in Mi perfil → «Lo que puedes ver y hacer», the line
 that says who gives the permissions (`profile.js`), and the state «Falta conectar tu cuenta de Plane» when
-the answer brings no `connect` (`plane-link.js`). All paint today's sentence, with no names, and then
+the answer brings no `connect` (`plane-link.js`). All paint the sentence with no names, and then
 read `GET /api/bff/v1/administrators` (`oiksys.bff-administrators.v1`) through one model, `admins-model.js`:
 
 - A 2xx answer that follows the contract and has names changes the sentence to one that names them (`standIn.denied.named`,
   `role.waitsNamed`, `role.changeNamed`, `permissions.ledeNamed`, `planeLink.askNamed`; `{who}` from `admins`): one name, «A o B», «A, B o C», and with more
   than three the first three «u otra persona que administra {marca}». Names go in as text.
 - Anything else (404 of an older BFF, 401, 403, an empty list, a failure, an answer that is not the contract)
-  leaves today's sentence and shows no error. A 401 is not treated here: each page already handles its session.
-- `denied.js` imports the model only after the bridge is done; `profile.js` asks once per page load, and the
+  leaves that sentence and shows no error.
+- `profile.js` asks once per page load, and the
   places of Mi perfil that name them (the permissions line, a proposal that waits, the missing Plane link) share
   that one answer; `plane-link.js` asks only when it draws the state without `connect` (never for the one-line blocks).
 - Tests: `tests/frame-admins.test.mjs`, `tests/frame-role.test.mjs`, `tests/frame-first-day.test.mjs`, `tests/frame-clients.test.mjs`.
@@ -1089,7 +1040,7 @@ What a screen reader gets, kept by `tests/frame-semantics.test.mjs`:
 Every page of the frame prints as a document: one `@media print` block at the end of `frame.css` (only the rule
 that makes `hidden` win comes after it), and nothing in JavaScript.
 
-- **Not printed:** the rail, its scrim, the top bar (search and the preview line), «skip to content», every button
+- **Not printed:** the rail, its scrim, the top bar, «skip to content», every button
   and `<form>`, filters (`.ok-filters`, `.ok-chips`, `.ok-seg`, `.ok-select`, a field that holds only a control),
   the way back to the list and the «Abrir …» line of each block on a client's page (`[data-ok-clients-crumb]`,
   `[data-ok-client-open]`),
@@ -1097,7 +1048,7 @@ that makes `hidden` win comes after it), and nothing in JavaScript.
   the links beside a heading of Inicio («Ver todas en Plane», «Abrir Anuncios», «Ver todos»: `.ok-h2 > .ok-link`),
   an action repeated on every row («Llevar a proyecto en Plane ↗» of Por clasificar, «Ver entrega en Plane ↗» of Paid
   Media: the paragraph that holds it carries `data-ok-row-action`),
-  skeletons, dialogs and a section whose card is a form of switches (the look of Mi perfil). Under the bridge, `bridge.css` keeps the new rail and its
+  skeletons, dialogs and a section whose card is a form of switches (the look of Mi perfil). On a page of a module, `bridge.css` keeps the rail and its
   bar off the paper (`.ok.ok-bridge`); a module's own content and a team tool's frame are theirs.
 - **Printed:** the page heading and the content, whole: a row held behind «Ver N más» (`data-ok-held`) is hidden by a
   `@media screen` rule only, so paper prints every row of Plan, Estudio and Paid Media and not the button. What the hidden filters chose is said by the page itself:
@@ -1120,7 +1071,7 @@ that makes `hidden` win comes after it), and nothing in JavaScript.
   than a sheet that could not break was pushed whole to the next page, leaving the first with only the heading. A unit of a report (`.ok-report-unit`) is a block too, so the reading of a metric stays
   with its chart. Checked with a real PDF from Chromium, not with the print rules applied on screen, which does
   not paginate.
-- **The area cards** (`.ok-area`; no page draws one since #1234, the rules stay until the redesign of #1239) end after their figures, or their one line: the buttons to the
+- **The area cards** (`.ok-area`; no page draws one today) end after their figures, or their one line: the buttons to the
   applications do not print, so a card keeps neither their room nor the line above them, the figures reach the
   card's edge, and a card is not stretched to the height of the one beside it.
 - **Folded parts** (`.ok-more`) print open (`::details-content`, where the browser supports it), except a chart's
@@ -1139,33 +1090,30 @@ that makes `hidden` win comes after it), and nothing in JavaScript.
 
 ## How it is checked
 
-- `test/frame-tokens.test.mjs`: the four palettes define the same colours and reach AA; fonts exist and are same-origin.
-- `test/frame-css.test.mjs`: the print block (one, the last, hiding the frame and the controls, setting the light
+- `tests/frame-tokens.test.mjs`: the four palettes define the same colours and reach AA; fonts exist and are same-origin.
+- `tests/frame-css.test.mjs`: the print block (one, the last, hiding the frame and the controls, setting the light
   tokens, adding no class), tried against mutations; every selector of `frame.css` stays inside `.ok` and `tokens.css` only touches the root
   (the check is tried against selectors that escape); components name no theme and no colour; every token used is
   defined; every class and token is named in this document; the sample uses only existing classes and nothing
   inline; `pre.js` resolves theme and mode, also with storage blocked.
 - `tests/static-cache.test.mjs`: the frame's scripts and stylesheets revalidate on every load.
-- `tests/frame-entry.test.mjs`: the routes with the flag off and on, menu parity with v1 for every role, the real
-  BFF serving the entry page, the frame and its versioned assets, and `frame.json` carrying the same rail as the
-  page.
-- `tests/frame-bridge.test.mjs`: from the built scripts, a v1 page without the mark makes one request, paints the
-  published rail and has no static import; with a stale mark and the flag off it asks once, forgets the mark and
-  paints the same v1 rail; the bridge asks for one stylesheet and no script besides its own modules, and puts the rail
-  whole with five fetches; and a frame that does not start, or a stylesheet that fails, leaves the page as it was
-  with one v1 rail. From the build: the served v1 `shell.css` minus the block is the source and no selector of
-  the block matches without the mark; the served `pre.js` writes nothing without it; with it, theme and mode are the
-  frame's; and when the attribute is removed `<html>` is what the v1 `pre.js` alone leaves.
+- `tests/frame-entry.test.mjs`: the routes with a session and without one, the menu of every role against the role
+  matrix, the real BFF serving the entry page, the pages and their versioned assets, and `frame.json` carrying the same
+  rail as a page. `tests/frame-pages.test.mjs`: the usual addresses.
+- `tests/frame-bridge.test.mjs`, from the built scripts: the bridge asks for one stylesheet and no script besides its
+  own modules, and puts the rail whole; a frame that does not start, or a stylesheet that fails, leaves the module's
+  content with the link to Inicio. From the build: `shell.css` minus the block is the source, and no selector of
+  the block matches without the look. `tests/tool-frame-look.test.mjs`: the look inside the box of a tool.
+- `tests/previous-look.test.mjs`: nothing the portal, the kit, the modules, the connector or this documentation shows
+  carries the look the product had before; `tools/start.test.mjs` looks at it in a browser.
 - The two pages against a real BFF with synthetic data: `node --import ./test-support/tmp.mjs
   test-support/frame-dev.mjs 4879`, then `http://localhost:4879/next/` (`/__entrar` and `/__salir` switch the session;
   `/__modulo/` is a page as a module would serve it, with the frame mounted by `mount.js`).
 - By eye: `node test-support/frame-preview.mjs 4392`, then `http://127.0.0.1:4392/?theme=oiksys&mode=dark`. The
   preview serves a strict same-origin CSP.
-- Keyboard, screen reader, 200 % zoom and the browser suite run with the frame in
-  #952.
 
 
-## Plan: campaign chain and area queues (#1235)
+## Plan: campaign chain and area queues
 
 The entry ID `plan` and `/next/planificador/` stay unchanged. All visible labels, including guides,
 search and the client page's link, call the page **Plan**. `Mes` is the default; `?vista=areas` shows
@@ -1232,7 +1180,7 @@ change. Rollback: restore the previous BFF image. cc1 reviews and merges; this P
 | Disconnected | Plane is installed and the BFF reports `plane_connected: false` or `409 plane_link_required` | Offer the connection only when the BFF allows it |
 | Temporarily unavailable | A configured source fails or returns 503 | The source remains installed. Data is unknown, and a retry is possible |
 
-Without Plane, `GET /auth/metodos` returns `{"plane":false,"propio":true,"unico":true}`. The frame is the default even when the legacy frame flags are unset. Inicio shows the team's available shortcuts and [their clients](oiksys-bff-my-clients-v1.md). Clientes uses that same list to resolve a client reference. A guest receives [the page of a guest](#the-page-of-a-guest), with sign-out and no internal reads. The BFF serves the administration page at `/equipo/` when it is a section of the installation. The page and all writes require the current session’s management capability. The additive `capabilities.invitations` boolean in this mode indicates whether the invitation gateway is configured.
+Without Plane, `GET /auth/metodos` returns `{"plane":false,"propio":true,"unico":true}`. Inicio shows the team's available shortcuts and [their clients](oiksys-bff-my-clients-v1.md). Clientes uses that same list to resolve a client reference. A guest receives [the page of a guest](#the-page-of-a-guest), with sign-out and no internal reads. The BFF serves the administration page at `/equipo/` when it is a section of the installation. The page and all writes require the current session’s management capability. The additive `capabilities.invitations` boolean in this mode indicates whether the invitation gateway is configured.
 
 Under Administración → Permisos, a local administrator can add a client to the registry and grant the `clientes · leer` permission to a role or person. A global grant includes new clients. Reading a directory entry grants no application data. The panel keeps existing grants editable even when a module was removed.
 

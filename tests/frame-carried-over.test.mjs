@@ -49,7 +49,7 @@ test("Mi perfil: what depends on the person comes hidden, and each role has the 
 test("in a browser: what each person sees of all that", { skip: !browserModule && "needs the pinned browser", timeout: 180_000 }, async (t) => {
   const { chromium } = await import(browserModule);
   const dist = await tempDir(t, "frame-carried-"), browser = await chromium.launch({ headless: true });
-  await build(dist, { marca: "OikSys" });
+  await build(dist);
   const server = createPortalServer({ dist }); server.listen(0, "127.0.0.1"); await once(server, "listening");
   t.after(async () => { await browser.close(); server.closeAllConnections(); await new Promise((resolve) => server.close(resolve)); });
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -105,7 +105,10 @@ test("in a browser: what each person sees of all that", { skip: !browserModule &
     for (const name of ["Anuncios", "Administración"]) assert.equal(await link(page, name).count(), 1, name);
     // It only changes what is drawn: the name, the role of the person and the session stay, and nothing is asked.
     assert.equal(await page.locator("[data-ok-role]").textContent(), "Administrador");
-    assert.deepEqual(asked.slice(before).filter((url) => !/personal-tokens|whatsapp|profile|my-|clientes|administrators|herramientas/.test(url)), []);
+    assert.deepEqual(asked.slice(before).filter((url) => !/personal-tokens|whatsapp|profile|my-|clientes|administrators|herramientas|\/salud$/.test(url)), []);
+    // Whether each module is up is asked once, however many menus are drawn.
+    const health = asked.filter((url) => url.endsWith("/salud"));
+    assert.equal(new Set(health).size, health.length, String(health));
     // And it is not kept: the page opens with the person's own menu.
     await choice.selectOption("agile"); await notice.waitFor(); await page.reload(); await choice.waitFor();
     assert.deepEqual([await choice.inputValue(), await link(page, "Anuncios").count()], ["", 1]);

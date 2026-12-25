@@ -1,4 +1,4 @@
-// Estudio › Piezas in the new frame (/next/estudio/, #946; the flow of a piece, #1236): its columns, its second
+// Estudio › Piezas in the new frame (/next/estudio/; the flow of a piece): its columns, its second
 // view and the one thing the page writes, approving formats in review.
 // The built scripts (pieces.js, with /format-approvals.js) run here on a small fake page, with no browser: what is
 // painted, what is asked, what is sent and what is left after the session ends are checked by executing them.
@@ -172,6 +172,8 @@ async function openEstudio(t, dist, { approvals, post = () => [500, {}], lists =
     dialogs: () => all("dialog"),
     content: (key) => page.host.querySelector(`[data-ok-block="${key}"] [data-ok-block-content]`),
     alerts: () => all("[data-ok-dept-error]"),
+    // What the frame says of the whole page: here, that the session ended.
+    notices: () => page.html.querySelector("#ok-main").children.filter((node) => node.getAttribute?.("role") === "alert"),
     hold() { let release; const promise = new Promise((resolve) => { release = resolve; }); held = { promise }; return (status, body) => release([status, body]); },
     async until(done, what) { for (let i = 0; i < 400 && !done(); i++) await new Promise((resolve) => setTimeout(resolve, 5)); assert.ok(done(), `no ha llegado: ${what}`); },
     settle: () => new Promise((resolve) => setTimeout(resolve, 60)),
@@ -185,7 +187,7 @@ function pending() { let release; const promise = new Promise((resolve) => { rel
 const results = (body) => [200, { schema_version: "nexo-format-approvals.v1", request_id: body.request_id, results: body.items.map((item) => ({ execution_id: item.execution_id, status: "approved", review_version: 1 })) }];
 
 test("Estudio en el marco nuevo: aprobar formatos, ejecutando los guiones construidos", async (t) => {
-  const f = await bff(t, { construir: true, newFrame: true });
+  const f = await bff(t, { construir: true });
   // The fake page has the hooks of the real one: if the built page loses one, this test must be looked at again.
   const built = await readFile(join(f.dist, "next/estudio/index.html"), "utf8");
   for (const hook of ['data-ok-dept="studio"', "data-ok-dept-filters", "data-ok-dept-scope", ...KEYS.flatMap((key) => [`data-ok-block="${key}"`, `data-ok-next="${key}"`]), "data-ok-block-content", "data-ok-count",
@@ -241,28 +243,61 @@ test("Estudio en el marco nuevo: aprobar formatos, ejecutando los guiones constr
     assert.deepEqual(page.alerts(), []);
   });
 
+  await t.test("at most 20 at once, and each format says what happened to it", async (t) => {
+    const many = () => ({ ...studio(), to_review: Array.from({ length: 21 }, (_, i) => ({ what: "format", work_item: { name: `Formato ${i + 1}` }, approval: approval(i + 1) })) });
+    const mixed = (body) => [200, { schema_version: "nexo-format-approvals.v1", request_id: body.request_id, results: body.items.map((item, i) => i
+      ? { execution_id: item.execution_id, status: "failed", error: { code: "author_cannot_approve", status: 403 } } : { execution_id: item.execution_id, status: "approved", review_version: 1 }) }];
+    const page = await openEstudio(t, f.dist, { approvals: true, lists: many, rows: 21, post: mixed });
+    const [button] = page.approveButtons(), [, confirm] = page.dialogs()[0].querySelectorAll("button"), choices = page.choices();
+    await page.choose(...Array.from({ length: 20 }, (_, i) => i + 1));
+    assert.equal(choices[20].disabled, true, "with 20 chosen, one more cannot be");
+    choices[0].checked = false;
+    await choices[0].fire("change");
+    assert.equal(choices[20].disabled, false);
+    await page.choose(21);
+    await button.fire("click");
+    await confirm.fire("click");
+    await page.until(() => /Aprobado · revisión 1/.test(page.content("review").textContent), "the results");
+    assert.equal(page.posts()[0].body.items.length, 20);
+    assert.match(page.content("review").textContent, /No puedes aprobar un formato de tu autoría\./);
+    assert.deepEqual([choices[0].disabled, choices[1].disabled, choices[1].checked], [false, true, false], "only what was not sent can be chosen again");
+  });
+
+  await t.test("an answer that does not say what happened is unknown: said so, and never sent again", async (t) => {
+    const page = await openEstudio(t, f.dist, { approvals: true, post: () => [503, { error: { code: "approval_unavailable" } }] });
+    const [button] = page.approveButtons(), [, confirm] = page.dialogs()[0].querySelectorAll("button");
+    await page.choose(1, 2);
+    await button.fire("click");
+    await confirm.fire("click");
+    await page.until(() => /Resultado desconocido/.test(page.content("review").textContent), "the unknown result");
+    await page.settle();
+    assert.equal(page.posts().length, 1);
+    assert.deepEqual(page.choices().map((input) => input.disabled), [true, true, false]);
+  });
+
   await t.test("el POST responde 401: las listas se vacían, el aviso de sesión terminada sale una vez y ya no se envía nada", async (t) => {
     const page = await openEstudio(t, f.dist, { approvals: true, post: () => [401, { error: { code: "invalid_token" } }] });
     const [button] = page.approveButtons(), [dialog] = page.dialogs(), [, confirm] = dialog.querySelectorAll("button"), held = page.choices();
     await page.choose(1);
     await button.fire("click");
-    await confirm.fire("click");
-    await page.until(() => page.alerts().length > 0, "el aviso de sesión terminada");
+    // Nothing is waited for: a request the end of the session cuts never answers.
+    confirm.fire("click");
+    await page.until(() => page.notices().length > 0, "el aviso de sesión terminada");
     await page.settle();
-    assert.equal(page.alerts().length, 1);
-    assert.match(page.alerts()[0].textContent, /Tu sesión ha terminado\./);
-    assert.equal(page.alerts()[0].querySelector("a").getAttribute("href"), "/next/estudio/");
-    for (const key of ["todo", "doing", "review"]) assert.deepEqual([page.content(key).children, page.count(key)], [[], ""], `la columna ${key} sigue pintada`);
+    assert.equal(page.notices().length, 1);
+    assert.match(page.notices()[0].textContent, /Tu sesión ha terminado\./);
+    assert.equal(page.notices()[0].querySelector("a").getAttribute("href"), "/next/estudio/");
+    assert.equal(page.html.querySelectorAll("[data-ok-block]").length, 0, "the columns are gone from the page");
     assert.deepEqual([page.choices().length, page.approveButtons().length, page.dialogs().length], [0, 0, 0]);
     // What was on screen is gone from the page, and pressing it again (a click already on its way) sends nothing.
     assert.deepEqual([button.isConnected, dialog.isConnected, held.some((input) => input.isConnected)], [false, false, false]);
     for (const input of held) { input.checked = true; await input.fire("change"); }
     dialog.open = true;
-    await button.fire("click");
-    await confirm.fire("click");
+    button.fire("click");
+    confirm.fire("click");
     await page.settle();
     assert.equal(page.posts().length, 1);
-    assert.equal(page.alerts().length, 1);
+    assert.equal(page.notices().length, 1);
   });
 
   await t.test("una lectura que llega tarde, después del 401, no vuelve a pintar las casillas", async (t) => {
@@ -280,12 +315,12 @@ test("Estudio en el marco nuevo: aprobar formatos, ejecutando los guiones constr
     assert.equal(page.reads[1], "?cursor_to_review=c2");
     // The 401 arrives first; then the late read answers with formats.
     write.answer(401, { error: { code: "invalid_token" } });
-    await page.until(() => page.alerts().length > 0, "el aviso de sesión terminada");
+    await page.until(() => page.notices().length > 0, "el aviso de sesión terminada");
     late(200, studio());
     await page.settle();
-    assert.equal(page.alerts().length, 1);
+    assert.equal(page.notices().length, 1);
     assert.deepEqual([page.choices().length, page.approveButtons().length, page.dialogs().length], [0, 0, 0]);
-    for (const key of ["todo", "doing", "review"]) assert.deepEqual(page.content(key).children, [], `la columna ${key} se ha vuelto a pintar`);
+    assert.equal(page.html.querySelectorAll("[data-ok-block]").length, 0, "the columns are not back");
     assert.equal(page.posts().length, 1);
   });
 
@@ -372,7 +407,7 @@ test("Estudio en el marco nuevo: aprobar formatos, ejecutando los guiones constr
     assert.deepEqual([rowsOf(page, "todo").length, page.paidReads], [6, [""]]);
   });
 
-  // The flow (#1236): each piece in its column, in order, with counts that are true and what a card says.
+  // The flow: each piece in its column, in order, with counts that are true and what a card says.
   const flowLists = (search) => {
     const more = search.includes("cursor_pending");
     return { schema_version: "nexo-estudio.v2", performance: [], next_cursor: { pending: more ? null : "p2", to_review: null },

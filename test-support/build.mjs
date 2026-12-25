@@ -4,16 +4,15 @@ import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { build as buildPortal, buildAll as buildPortals } from "../src/build.mjs";
+import { build as buildPortal } from "../src/build.mjs";
 import { INSTALLATION_DIR } from "../src/installation.mjs";
-import { NOMBRES, carpeta } from "../src/marca.mjs";
 
 export const pluginsFixture = new URL("./plugins-fixture.json", import.meta.url);
 const recording = fileURLToPath(new URL("./recording/", import.meta.url));
 const { guides } = JSON.parse(await readFile(new URL("../content/guides.json", import.meta.url), "utf8"));
 const TRACK = "WEBVTT\n\n00:00.000 --> 00:04.000\nGrabación de prueba\n";
 
-// The poster of «Así funciona» shows the visible name, so it has one file per name. Each poster is different.
+// Each poster is different. The one of «Así funciona» has a file for each name the product has had.
 const poster = await readFile(join(recording, "poster.webp"));
 export const posterOf = (name) => Buffer.concat([poster, Buffer.from(name)]);
 
@@ -26,7 +25,7 @@ export async function installationWithRecordings(directory) {
     await cp(join(recording, "recording.mp4"), join(videos, `${video}.mp4`));
     await writeFile(join(videos, `${video}.vtt`), TRACK);
     for (const name of [video, `${video}-mini`]) {
-      const files = video === "nexo" ? NOMBRES.map((marca) => `${name}.${carpeta(marca)}.webp`) : [`${name}.webp`];
+      const files = video === "nexo" ? [`${name}.oiksys.webp`, `${name}.nexo.webp`] : [`${name}.webp`];
       for (const file of files) await writeFile(join(videos, file), posterOf(file));
     }
   }
@@ -43,5 +42,3 @@ async function withRecordings(run, options) {
 }
 export const build = (directory, options = {}) =>
   withRecordings((all) => buildPortal(directory, { pluginsFile: pluginsFixture, ...all }), options);
-export const buildAll = (directory, options = {}) =>
-  withRecordings((all) => buildPortals(directory, { pluginsFile: pluginsFixture, ...all }), options);

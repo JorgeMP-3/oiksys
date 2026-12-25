@@ -5,6 +5,7 @@
 // (?vista=rendimiento): the same read, its own list. Every piece opens in Plane. The one thing the page writes is
 // what it wrote before: approving formats in review, with today's steps and checks (/format-approvals.js).
 import { session } from "./page.js";
+import { ask } from "./session.js";
 import { roles } from "./shell.js";
 import T from "./es.js";
 import { el, fold, read, loadingRows } from "./dom.js";
@@ -70,25 +71,16 @@ if (host) {
     return el("li", { class: "ok-item", "data-ok-piece": card.key ?? "" }, body);
   }
 
-  // Approving formats (the review column): the BFF checks every format in Plane. A session that ended in the
-  // middle is said as such, and the columns leave with it.
+  // Approving formats (the review column): the BFF checks every format in Plane.
   const UI = { choice: "ok-check", result: "ok-meta", actions: "ok-approval-actions", button: "ok-btn is-primary is-sm", count: "ok-meta", dialog: "ok-dialog ok-approval", cancel: "ok-btn", confirm: "ok-btn is-primary" };
   async function approve(body) {
-    const response = await fetch("/api/sections/studio/format-approvals", { method: "POST", credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(65_000),
+    const response = await ask("/api/sections/studio/format-approvals", { method: "POST", signal: AbortSignal.timeout(65_000),
       headers: { "content-type": "application/json", "x-csrf-token": session.csrf_token }, body: JSON.stringify(body) });
-    if (response.status === 401) ended();
     if (!response.ok) throw Object.assign(new Error("http_" + response.status), { status: response.status });
     return response.json();
   }
   const alertBox = (...children) => el("div", { class: "ok-alert is-warn", role: "alert", "data-ok-dept-error": "" }, ...children);
   const clearAlert = () => document.querySelector("[data-ok-dept-error]")?.remove();
-  function ended() {
-    run++;
-    for (const key of shown) { content(key).replaceChildren(); nextOf(key).hidden = true; }
-    for (const count of host.querySelectorAll("[data-ok-count]")) count.textContent = "";
-    clearAlert();
-    host.before(alertBox(el("div", {}, el("b", { text: T.frame.noSession })), el("a", { class: "ok-btn is-sm is-primary", href: location.pathname, text: T.frame.again })));
-  }
   function busy() {
     for (const key of shown) { const target = content(key); target.setAttribute("aria-busy", "true"); target.replaceChildren(loadingRows(t.loading)); const next = nextOf(key); next.hidden = true; next.disabled = true; }
     for (const count of host.querySelectorAll("[data-ok-count]")) count.textContent = "";
@@ -98,7 +90,6 @@ if (host) {
   // The whole read failed: each column says so, and above them what happened and, if it can help, «Reintentar».
   function failed(error, again) {
     const need = planeLinkNeeded(error), failure = sectionFailure(error);
-    if (failure === "ended") return ended();
     for (const key of shown) { const target = content(key); target.setAttribute("aria-busy", "false"); target.replaceChildren(el("p", { class: "ok-meta", text: need ? T.planeLink.line : failure === "denied" ? t.blockDenied : t.blockFailed })); }
     if (need) {
       const box = planeLinkState(need);
@@ -168,7 +159,6 @@ if (host) {
     // Paid Media's read is only for the last column: without access the column is not shown, and a failure of
     // its own is said in the column, not as a failure of the page.
     const denied = paid.status === "rejected" && sectionFailure(paid.reason) === "denied";
-    if (paid.status === "rejected" && sectionFailure(paid.reason) === "ended") return ended();
     if (denied) drop("approved");
     lists = {
       pending: addPage(emptyList(), studio.value.pending, studio.value.next_cursor?.pending),
@@ -189,9 +179,9 @@ if (host) {
     let value;
     try { value = SECTION[source] === "paid" ? await read("/api/sections/paid?" + params, { timeout: 65_000 }) : await studioRead(params.toString()); } catch (error) {
       if (mine !== run) return;
-      // No session or no Plane link any more: the page says so, as on its first read. Anything else keeps what
-      // is already in view and offers to ask again.
-      if (sectionFailure(error) === "ended" || planeLinkNeeded(error)) return failed(error);
+      // No Plane link any more: the page says so, as on its first read. Anything else keeps what is already in view
+      // and offers to ask again.
+      if (planeLinkNeeded(error)) return failed(error);
       for (const column of shown) nextOf(column).disabled = false;
       const [head, text] = own.moreFailed, retry = el("button", { class: "ok-btn is-sm", type: "button", text: T.frame.retry });
       retry.addEventListener("click", () => more(key));

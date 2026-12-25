@@ -15,7 +15,7 @@ const tray = (count, next = null, from = 1) => ({ schema_version: "nexo-recepcio
 
 test("Por clasificar: six conversations in view and the rest of the page behind a button", async (t) => {
   const dist = await tempDir(t, "frame-inbox-dist-");
-  await build(dist, { marca: "OikSys" });
+  await build(dist);
   t.after(() => { for (const name of ["document", "matchMedia", "addEventListener", "localStorage", "location", "fetch"]) delete globalThis[name]; });
   async function opened() {
     const copy = await tempDir(t, "frame-inbox-");

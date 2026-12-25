@@ -88,7 +88,7 @@ async function abrir(t, permitidos) {
         return route.fulfill({ json: { schema: "oiksys-ads.totals.v1", gasto: 12.5 } });
       }
       if (url.pathname.startsWith("/api/sections/")) return route.fulfill({ json: { items: [], today: { items: [], total: 0 }, total: 0, next_cursor: {} } });
-      if (url.pathname.startsWith("/api/issues/") || url.pathname.startsWith("/api/inicio/")) return route.fulfill({ status: 401, json: {} });
+      if (url.pathname.startsWith("/api/issues/") || url.pathname.startsWith("/api/inicio/")) return route.fulfill({ status: 404, json: {} });
       delete headers[":authority"];
       // With the request intercepted, Playwright does not give the Sec-Fetch-* that Chromium does send: the harness
       // puts them the same as the browser (navigation of a child frame → iframe and its site; of the tab → document,
@@ -120,7 +120,7 @@ test("caja: la herramienta no ve la sesión, no sale a la red y solo lee por el 
   const { page, registro, errores } = await como(ANA);
   await page.goto(PUBLIC_ORIGIN + "/m/prueba/");
   // The usual menu brings its link, in the group «Herramientas», marked as open.
-  const enlace = page.locator('[data-chrome] nav[aria-label="Herramientas"] a[data-herramienta="prueba"]');
+  const enlace = page.locator('[data-ok-menu] ul[aria-labelledby="ok-g-tools"] a[href="/m/prueba/"]');
   await enlace.waitFor();
   assert.equal(await enlace.getAttribute("href"), "/m/prueba/");
   assert.equal(await enlace.getAttribute("aria-current"), "page");
@@ -169,23 +169,23 @@ test("caja: la herramienta no ve la sesión, no sale a la red y solo lee por el 
 test("caja: quien no tiene permiso no la ve en el menú ni la abre; abierta fuera del marco, tampoco tiene sesión", { skip: !browserModule && "falta PROFILE_BROWSER_MODULE", timeout: 120_000 }, async t => {
   const { como } = await abrir(t, new Set([`${ANA}:prueba`]));
   const bea = await como(BEA);
-  await bea.page.goto(PUBLIC_ORIGIN + "/");
-  await bea.page.locator("[data-view=home]").waitFor({ state: "visible" });
+  await bea.page.goto(PUBLIC_ORIGIN + "/next/");
+  await bea.page.locator("[data-ok-menu]:not([aria-busy])").waitFor();
   for (let i = 0; i < 50 && !bea.registro.menu; i++) await bea.page.waitForTimeout(100);
   await bea.page.waitForTimeout(300);
-  assert.equal(bea.registro.menu, 1, "el shell pidió el menú");
-  assert.equal(await bea.page.locator("[data-herramienta]").count(), 0);
+  assert.equal(bea.registro.menu, 1, "el marco pidió el menú");
+  assert.equal(await bea.page.locator('[data-ok-menu] a[href^="/m/"]').count(), 0);
   const directa = await bea.page.goto(PUBLIC_ORIGIN + "/m/prueba/");
   assert.equal(directa.status(), 404);
   assert.equal((await bea.page.goto(PUBLIC_ORIGIN + "/m/prueba/index.html")).status(), 404);
 
-  // Ana does see it in the menu of the shell. Opened loose in a tab, the document of the tool does not exist (it does
+  // Ana does see it in the menu. Opened loose in a tab, the document of the tool does not exist (it does
   // not run outside the box: neither a script nor a meta refresh that takes it away), and an SVG of the bundle is
   // inert.
   const ana = await como(ANA);
-  await ana.page.goto(PUBLIC_ORIGIN + "/");
-  await ana.page.locator('[data-chrome] nav[aria-label="Herramientas"] a[data-herramienta="prueba"]').waitFor();
-  ana.registro.anuncios.length = 0; // what the shell's Inicio asked for does not count
+  await ana.page.goto(PUBLIC_ORIGIN + "/next/");
+  await ana.page.locator('[data-ok-menu] a[href="/m/prueba/"]').waitFor();
+  ana.registro.anuncios.length = 0; // what Inicio asked for does not count
   for (const ruta of ["/m/prueba/index.html", "/m/prueba/fuga.html"]) {
     assert.equal((await ana.page.goto(PUBLIC_ORIGIN + ruta)).status(), 404, ruta);
     await ana.page.waitForTimeout(500);

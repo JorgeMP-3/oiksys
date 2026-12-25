@@ -57,8 +57,8 @@ test("in a browser: somebody of the team reads who sees what, and sees and delet
   const { chromium } = await import(browserModule), browser = await chromium.launch({ headless: true });
   t.after(() => browser.close());
   const dist = await tempDir(t, "frame-profile-stored-");
-  await build(dist, { marca: "OikSys" });
-  const f = await bff(t, { dist, newFrame: true, frameDefault: true }), cookie = await f.sesion(ANA);
+  await build(dist);
+  const f = await bff(t, { dist }), cookie = await f.sesion(ANA);
   const { csrf_token: csrf } = await (await f.pedir("/auth/session", cookie)).json();
   const write = { origin: PUBLIC_ORIGIN, "x-csrf-token": csrf, "content-type": "application/json" };
   const stored = async () => (await (await f.pedir("/api/profile", cookie)).json()).profile;
@@ -116,12 +116,12 @@ test("in a browser: somebody of the team reads who sees what, and sees and delet
     await page.getByRole("button", { name: T.role.save }).click();
     await button(T.stored.remove).waitFor();
     assert.equal(await box.locator("dd").first().textContent(), "Agile Coach");
-    // The session ends while deleting: said once, and nothing is left to press.
+    // The session ends while deleting: the page says it, and nothing of the person stays in it.
     failing = 401;
     await button(T.stored.remove).click();
     await button(T.stored.confirm).click();
-    await page.locator("[data-ok-role-form]").getByText(T.frame.noSession).waitFor();
-    assert.equal(await box.isVisible(), false);
+    await page.locator("#ok-main").getByText(T.frame.noSession).waitFor();
+    assert.deepEqual([await box.count(), await page.locator("[data-ok-role-form]").count(), await page.locator("[data-ok-name]").textContent()], [0, 0, ""]);
     assert.deepEqual(errors, []);
     await context.close();
   }

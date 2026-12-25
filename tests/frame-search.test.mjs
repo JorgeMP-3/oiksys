@@ -9,7 +9,7 @@ import test from "node:test";
 import { build } from "../test-support/build.mjs";
 import { frameChrome } from "../src/render-frame.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
-import { fakePage, settled } from "../test-support/frame-page.mjs";
+import { fakePage, settled, signIn } from "../test-support/frame-page.mjs";
 import ES from "../public/_frame/v1/es.js";
 import { MIN, PAGES_GROUP, PAGES_MAX, RATE_PER_SECOND, RETRY_DEFAULT, RETRY_MAX, WAIT, fold, noteOf, pagesFor, pagesOf, queryOf, resultsOf, retryDelay, searchUrl, step, withoutPages } from "../public/_frame/v1/search-model.js";
 import { menuFor } from "../public/_frame/v1/menu-model.js";
@@ -164,7 +164,6 @@ test("el buscador en una página: oculto sin la señal, nada pedido hasta usarlo
     const shell = await import(pathToFileURL(join(copy, "v1/shell.js")).href);
     assert.ok(await shell.startFrame({ session: { user: { id: "1", role: "paid", display_name: "Ana Paid", is_guest: false }, capabilities: {}, ...session } }));
     await settled();
-    page.ended = () => page.parts.get("[data-ok-menu]").children.length === 0 && page.parts.get("#ok-main").children.some((child) => child.textContent.includes(ES.frame.noSession));
     if (use) {
       page.key("/");
       for (let i = 0; i < 100 && !page.input.listeners.has("input"); i++) await settled();
@@ -259,7 +258,7 @@ test("el buscador en una página: oculto sin la señal, nada pedido hasta usarlo
     page.type("grupos");
     page.asked[2].answer(401, { error: { code: "invalid_token" } });
     await settled();
-    assert.deepEqual([page.ended(), page.panel.hidden, page.options().length], [false, false, 2]);
+    assert.deepEqual([page.ended(), page.panel.hidden, page.options().length], [null, false, 2]);
     // Nor is one whose answer had started to arrive when the next key came.
     t.mock.timers.tick(200);
     let arrive;
@@ -297,9 +296,9 @@ test("el buscador en una página: oculto sin la señal, nada pedido hasta usarlo
     await settled();
     assert.deepEqual([page.asked.at(-1).signal.aborted, page.options().length, page.note.textContent], [true, 0, T.failed]);
     // 401 is the end of the session, as the frame says it everywhere.
-    assert.equal(page.ended(), false);
-    assert.deepEqual((await ask("sur", (request) => request.answer(401, { error: { code: "invalid_token" } }))).slice(3), [true]);
-    assert.equal(page.ended(), true);
+    assert.equal(page.ended(), null);
+    await ask("sur", (request) => request.answer(401, { error: { code: "invalid_token" } }));
+    assert.deepEqual([page.ended(), page.box.hidden], [signIn(), true]);
   });
 
   await t.test("teclado: ↓ y ↑ mueven, Enter va, Escape cierra y devuelve el foco; salir del buscador lo cierra", async () => {
@@ -545,7 +544,7 @@ test("el buscador en una página: oculto sin la señal, nada pedido hasta usarlo
     t.mock.timers.tick(1000);
     page.asked[8].answer(401, { error: { code: "invalid_token" } });
     await settled();
-    assert.equal(page.ended(), true);
+    assert.deepEqual(page.ended(), signIn());
   });
 
   await t.test("páginas: salen al teclear bajo «Ir a», sin esperar a la red; lo que el BFF responde va debajo y sus fallos no las quitan", async () => {

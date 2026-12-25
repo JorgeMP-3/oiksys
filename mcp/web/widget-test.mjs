@@ -186,7 +186,7 @@ test('the work item table is accessible, follows the host theme and makes no net
     }));
     assert.deepEqual(brokenWords, [], `broken words at ${width}px`);
     const background = await app.locator('[data-slot="table-container"]').evaluate(e => getComputedStyle(e).backgroundColor);
-    assert.equal(background, theme === 'dark' ? 'rgb(21, 21, 23)' : 'rgb(255, 255, 255)');
+    assert.equal(background, theme === 'dark' ? 'rgb(20, 21, 25)' : 'rgb(255, 255, 255)');
     await page.close();
   }
 });

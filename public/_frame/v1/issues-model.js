@@ -1,5 +1,5 @@
 // OikSys frame v1 · Incidencias, without the DOM: what the page decides from the answers of the module `issues`
-// (/api/issues/*), with the rules of today's page (/incidencias.js). Names of projects come from the page's texts.
+// (/api/issues/*). Names of projects come from the page's texts.
 
 // The project of a repository as the team names it; an unknown one is the repository's own name.
 export const project = (repo, names = {}) => (Object.hasOwn(names, repo) ? names[repo] : String(repo ?? "").split("/")[1] ?? "");
@@ -7,13 +7,12 @@ export const project = (repo, names = {}) => (Object.hasOwn(names, repo) ? names
 export const ref = (item, names) => `${project(item.repo, names)} #${item.number}`;
 
 /**
- * What an answer that is not ok means for the page: only a 401 ends the session and only a 403 is «no access»;
- * no answer or a 5xx is the service being down; the rest is a refusal of that one operation.
+ * What an answer that is not ok means for the page: only a 403 is «no access»; no answer, a 5xx or a 401 of the module
+ * alone (the portal's session is still there) is the service being down; the rest is a refusal of that one operation.
  */
 export function failure(status) {
-  if (status === 401) return "ended";
   if (status === 403) return "denied";
-  return !status || status >= 500 ? "down" : "failed";
+  return !status || status >= 500 || status === 401 ? "down" : "failed";
 }
 
 /**

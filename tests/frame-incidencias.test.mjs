@@ -1,4 +1,4 @@
-// Incidencias as a page of the new frame: /next/incidencias/ (oiksys-frame.v1, #952). The document is the frame's
+// Incidencias as a page of the new frame: /next/incidencias/ (oiksys-frame.v1). The document is the frame's
 // and the built issues.js runs here on a fake page, with no browser: what is asked, what is sent and what is said
 // are checked by executing it. Today's /incidencias/ and the API of the module `issues` do not change.
 import assert from "node:assert/strict";
@@ -9,7 +9,7 @@ import test from "node:test";
 import { build } from "../test-support/build.mjs";
 import { bff, ANA } from "../test-support/herramientas.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
-import { all, copyScripts, fakePage, settled } from "../test-support/frame-page.mjs";
+import { all, copyScripts, fakePage, settled, signIn } from "../test-support/frame-page.mjs";
 import { issuesPage } from "../src/render-frame-issues.mjs";
 import ES from "../public/_frame/v1/es.js";
 import PAGES from "../public/_frame/v1/pages.js";
@@ -19,7 +19,7 @@ const PLANE = "empresa-ejemplo/plane", PORTAL = "empresa-ejemplo/portal";
 const TEXTS = { down: "No responde.", failed: "No se pudo." };
 
 test("el modelo: fallos, frases, filtro, paginador, pie del cuerpo y Markdown como bloques", () => {
-  assert.deepEqual([401, 403, 0, undefined, 500, 503, 400, 409, 422].map(failure), ["ended", "denied", "down", "down", "down", "down", "failed", "failed", "failed"]);
+  assert.deepEqual([401, 403, 0, undefined, 500, 503, 400, 409, 422].map(failure), ["down", "denied", "down", "down", "down", "down", "failed", "failed", "failed"]);
   // Only a sentence of the module is shown; a code or nothing gets the page's own text.
   assert.equal(said(422, { error: "El título es obligatorio." }, TEXTS), "El título es obligatorio.");
   assert.deepEqual([said(503, { error: "unavailable" }, TEXTS), said(0, {}, TEXTS), said(400, { error: "bad_request" }, TEXTS), said(400, { error: { code: "x y" } }, TEXTS), said(502, null, TEXTS)],
@@ -61,15 +61,14 @@ test("el marcado: el documento del marco, sin estilos en línea ni el nombre a m
 
 test("/next/incidencias/ existe solo con el marco encendido y con sesión; /incidencias/ no cambia", async (t) => {
   assert.equal(PAGES.incidencias, "/next/incidencias/");
-  const on = await bff(t, { construir: true, newFrame: true }), off = await bff(t, { construir: true });
+  const on = await bff(t, { construir: true });
   const cookie = await on.sesion(ANA);
-  assert.equal((await off.pedir("/next/incidencias/", await off.sesion(ANA))).status, 404, "con el marco apagado no existe");
   const noSession = await on.pedir("/next/incidencias/", undefined, { redirect: "manual" });
   assert.deepEqual([noSession.status, noSession.headers.get("location")], [302, "/next/?next=%2Fnext%2Fincidencias%2F"]);
   const served = await on.pedir("/next/incidencias/", cookie);
   assert.equal(served.status, 200);
-  const html = await served.text(), canonical = await (await on.pedir("/incidencias/", cookie)).text();
-  // A page of the frame: its document and its own versioned script, nothing of today's page.
+  const html = await served.text();
+  // A page of the frame: its document and its own versioned script.
   assert.match(html, /<body class="ok" data-ok-issues="1" data-ok-current="incidencias">/);
   assert.doesNotMatch(html, /\{marca\}|\{MARCA\}|data-oiksys-shell|_shell\/v1|incidencias\.(?:js|css)|\sstyle=|<style/i);
   const src = /<script type="module" src="(\/_frame\/v1\/issues\.js\?v=[0-9a-f]{16})"/.exec(html)?.[1];
@@ -78,9 +77,9 @@ test("/next/incidencias/ existe solo con el marco encendido y con sesión; /inci
   for (const path of ["./page.js", "./es.js", "./dom.js", "./issues-model.js"]) assert.ok(new RegExp(`from "${path.replaceAll(".", "\\.")}\\?v=[0-9a-f]{16}"`).test(script), path);
   assert.equal((await on.pedir("/_frame/v1/issues-model.js", cookie)).status, 200);
   assert.doesNotMatch(script, /innerHTML|insertAdjacentHTML|outerHTML/, "el texto entra como texto");
-  // Today's page is today's page: its rail in the markup, its script and its own addresses.
-  assert.match(canonical, /data-chrome/);
-  assert.ok(canonical.includes('href="/?next=%2Fincidencias%2F"') && canonical.includes('href="/#home"') && canonical.includes("/incidencias.js"));
+  // The usual address leads here, with whatever the person wrote after it.
+  const usual = await on.pedir("/incidencias/?repo=x", cookie, { redirect: "manual" });
+  assert.deepEqual([usual.status, usual.headers.get("location")], [302, "/next/incidencias/?repo=x"]);
 });
 
 // ── The built script on a fake page ─────────────────────────────────────────────────────────────────────────
@@ -91,7 +90,7 @@ const ITEMS = [{ repo: PLANE, number: 12, title: "El tablero <b>no</b> guarda", 
 
 test("Incidencias en una página: la lista, enviar con CSRF, cada fallo, la sesión terminada y el doble envío", async (t) => {
   const dist = await tempDir(t, "frame-issues-dist-");
-  await build(dist, { marca: "OikSys" });
+  await build(dist);
   assert.ok((await readFile(join(dist, "next/incidencias/index.html"), "utf8")).includes("data-ok-ix"), "la página construida trae el sitio del guion");
   const before = globalThis.setInterval;
   t.after(() => { globalThis.setInterval = before; for (const name of ["document", "matchMedia", "addEventListener", "localStorage", "location", "fetch"]) delete globalThis[name]; });
@@ -201,14 +200,14 @@ test("Incidencias en una página: la lista, enviar con CSRF, cada fallo, la sesi
     assert.deepEqual([sent.length, new Set(sent.map((one) => one.requestId)).size, sent.at(-1).title], [4, 1, "No se pierde"]);
   });
 
+  // The module's 401 is its own or the portal's: the page asks which (session.js) before it says that the session ended.
   await t.test("la sesión termina al enviar: se dice, no queda nada que usar y nada se vuelve a pedir", async () => {
     const page = await opened();
     const form = page.tags("FORM")[0];
     page.write("Algo", "");
+    page.signedOut = true;
     await page.answer("create", 401, {});
-    assert.equal(page.text(), `${ES.frame.noSession} | ${ES.frame.again}`);
-    assert.deepEqual(page.tags("A").map((node) => node.getAttribute("href")), [location.pathname]);
-    assert.deepEqual([page.tags("FORM").length, page.tags("BUTTON").length], [0, 0]);
+    assert.deepEqual(page.ended(), signIn());
     const asked = page.asked.length;
     form.fire("submit");
     page.tick();
@@ -216,9 +215,9 @@ test("Incidencias en una página: la lista, enviar con CSRF, cada fallo, la sesi
     assert.equal(page.asked.length, asked);
   });
 
-  await t.test("la lectura: 401 es la sesión terminada, 403 dice por qué, sin respuesta se puede reintentar; el refresco no repite la lista si nada cambió", async () => {
-    const ended = await opened({ me: [401, {}] });
-    assert.equal(ended.text(), `${ES.frame.noSession} | ${ES.frame.again}`);
+  await t.test("la lectura: un 401 solo del módulo no termina la sesión, 403 dice por qué, sin respuesta se puede reintentar; el refresco no repite la lista si nada cambió", async () => {
+    const alone = await opened({ me: [401, {}] });
+    assert.deepEqual([alone.ended(), alone.text()], [null, `${T.down[0]} | ${T.down[1]} | ${ES.frame.retry}`]);
     // Without names (an older BFF answers 404), the module's own sentence stays.
     const denied = await opened({ me: [403, { error: "Tu cuenta no tiene acceso. Pídelo." }] });
     await denied.answer("/api/bff/v1/administrators", 404, { error: { code: "not_found" } });

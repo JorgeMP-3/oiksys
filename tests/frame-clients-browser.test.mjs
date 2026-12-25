@@ -18,7 +18,7 @@ const crm = { schema: "oiksys-ads.crm.v1", status: "ok", ...dates, spend: { amou
 test("client page in both themes and modes at 360 px: shared period, real costs, Webs and printable dates", { skip: !browserModule && "needs the pinned browser", timeout: 120_000 }, async t => {
   const { chromium } = await import(browserModule);
   const dist = await tempDir(t, "client-browser-"), browser = await chromium.launch({ headless: true });
-  await build(dist, { marca: "OikSys" });
+  await build(dist);
   const server = createPortalServer({ dist }); server.listen(0, "127.0.0.1"); await once(server, "listening");
   t.after(async () => { await browser.close(); server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); });
   for (const theme of ["oiksys", "company"]) for (const mode of ["light", "dark"]) {

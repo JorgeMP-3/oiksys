@@ -1,19 +1,18 @@
 export const CSP_INFORMES = "; report-uri /api/bff/v1/csp-informes; report-to csp";
 export const REPORTING_ENDPOINTS = 'csp="/api/bff/v1/csp-informes"';
 
-// Local preview of the same artifact and CSP used by Plane's Caddy.
+// The built files and their headers, for the portal (server.mjs), and a server of those files alone, with the CSP of the
+// portal and no session, which is what the tests of a page open. To see the portal, `pnpm start`.
 import { createServer } from "node:http";
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
+import { readdirSync, readFileSync, realpathSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { basename, dirname, extname, join, normalize, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { normalizeBasePath } from "./build.mjs";
 import { ASSET_VERSION_LENGTH } from "./asset-hash.mjs";
-import { POR_DEFECTO, carpeta } from "./marca.mjs";
 import { INSTALLATION } from "./installation.mjs";
 
-const defaultDist = join(dirname(fileURLToPath(import.meta.url)), "..", "dist");
+const defaultDist = join(dirname(fileURLToPath(import.meta.url)), "..", "dist", "oiksys");
 // A single range of bytes (bytes=a-b, a- or -n), as a <video> asks for it to jump to a chapter.
 export function byteRange(header, size) {
   const m = /^bytes=(\d*)-(\d*)$/.exec(header ?? "");
@@ -92,8 +91,8 @@ const types = {
   ".webmanifest": "application/manifest+json",
 };
 
-export function createPortalServer({ dist = defaultDist, basePath = process.env.PORTAL_BASE_PATH ?? "/" } = {}) {
-  const base = normalizeBasePath(basePath), assets = publicAssets(dist), realDist = realpathSync(resolve(dist));
+export function createPortalServer({ dist = defaultDist } = {}) {
+  const assets = publicAssets(dist), realDist = realpathSync(resolve(dist));
   return createServer(async (req, res) => {
     res.setHeader("Cache-Control", "private, no-store");
     res.setHeader("Content-Security-Policy", CSP);
@@ -103,9 +102,7 @@ export function createPortalServer({ dist = defaultDist, basePath = process.env.
     let path;
     try { path = decodeURIComponent(new URL(req.url, "http://localhost").pathname); }
     catch { return res.writeHead(400).end(); }
-    if (base !== "/" && path === base.slice(0, -1)) return res.writeHead(302, { location: base }).end();
-    if (!path.startsWith(base)) return res.writeHead(404).end();
-    let file = join(dist, normalize(path.slice(base.length)));
+    let file = join(dist, normalize(path));
     if (file !== dist && !file.startsWith(dist + sep)) return res.writeHead(403).end();
     try {
       if ((await stat(file)).isDirectory()) file = join(file, "index.html");
@@ -115,13 +112,4 @@ export function createPortalServer({ dist = defaultDist, basePath = process.env.
       res.writeHead(404, { "content-type": "text/plain; charset=utf-8" }).end("No encontrado");
     }
   });
-}
-
-if (import.meta.url === `file://${process.argv[1]}`) {
-  const port = Number(process.env.PORT ?? 4321);
-  const base = normalizeBasePath(process.env.PORTAL_BASE_PATH ?? "/");
-  // With the two outputs of buildAll, that of the name asked for (oiksys#10): PORTAL_MARCA=Nexo to see the other.
-  const branded = join(defaultDist, carpeta(process.env.PORTAL_MARCA ?? POR_DEFECTO));
-  const dist = existsSync(branded) ? branded : defaultDist;
-  createPortalServer({ dist, basePath: base }).listen(port, "127.0.0.1", () => console.log(`Portal en http://localhost:${port}${base} (${dist})`));
 }

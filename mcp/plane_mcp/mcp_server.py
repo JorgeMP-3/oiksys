@@ -80,8 +80,8 @@ REMOVE = ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHin
 UNDO = ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False)
 
 
-def instructions(product_name):
-    return INSTRUCTIONS.replace('{brand}', product_name).replace('{company}', COMPANY)
+def instructions():
+    return INSTRUCTIONS.replace('{brand}', branding.NAME).replace('{company}', COMPANY)
 
 
 class TokenVerifier:
@@ -589,8 +589,8 @@ class PlaneToolServer(CompactMCPServer):
 
 class PlaneMCP:
     def __init__(self):
-        self.server = PlaneToolServer(name=branding.DEFAULT, title=branding.DEFAULT, version='1.0.0',
-                instructions=instructions(branding.DEFAULT), log_level='WARNING', token_verifier=TokenVerifier(),
+        self.server = PlaneToolServer(name=branding.NAME, title=branding.NAME, version='1.0.0',
+                instructions=instructions(), log_level='WARNING', token_verifier=TokenVerifier(),
                 extensions=[apps.extension()],
                 auth=AuthSettings(issuer_url=tokens.issuer(), resource_server_url=tokens.resource_url(),
                                   required_scopes=[tokens.SCOPE], validate_token_resource=True))
@@ -986,17 +986,9 @@ class PlaneMCP:
         except (ToolError, ValueError, TypeError):
             return None
 
-    def show_as(self, product_name):
-        # Stateless HTTP builds each session's initialize from these three attributes
-        # (create_initialization_options), so new sessions carry the current name.
-        server = self.server._lowlevel_server
-        server.name = server.title = product_name
-        server.instructions = instructions(product_name)
-
     async def __call__(self, scope, receive, send):
         if self._target is None:
             raise RuntimeError('MCP lifespan is not running')
-        self.show_as(await branding.product_name())
         await self._target(scope, receive, send)
 
     def current_call(self):

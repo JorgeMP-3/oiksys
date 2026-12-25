@@ -50,7 +50,7 @@
       "connections": [
         "API"
       ],
-      "connection_text": "Consulta los anuncios de Meta, sus resultados, los veredictos y las propuestas por cliente. Anuncios sustituye a Analysis."
+      "connection_text": "Consulta los anuncios de Meta, sus resultados, los veredictos y las propuestas por cliente."
     },
     {
       "id": "mcp",
