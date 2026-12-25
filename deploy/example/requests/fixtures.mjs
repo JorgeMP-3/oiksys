@@ -74,8 +74,9 @@ export function samples({ change, work = [], guides = [], clients }, { actor, le
   const start = now - 7 * 86400000, requester = actor(change.previousRequester);
   rows.push({ id: change.id, client_id, to: change.to, kind: "question", subject: change.subject,
     text: change.question, due: null, state: "closed", requester, created_at: time(start), draft: null,
-    answer: { text: change.previous, source: change.previousSource, author: lead(change.to), created_at: time(start + 900000) },
+    answer: { text: change.previous, source: change.previousSource, author: lead(change.to), created_at: time(start + 900000),
+      sheet: { client_id, source: change.previousSource, text: change.previous, created_at: time(start) } },
     closed_by: requester, closed_at: time(start + 1800000), sample: true });
-  return { rows, guides: [{ client_id, source: change.source, text: change.current, created_at: time(now) },
+  return { rows, guides: [{ client_id, to: change.to, source: change.source, text: change.current, created_at: time(now) },
     ...guides.map(({ client, ...g }) => ({ client_id: clients[client].id, ...g }))] };
 }

@@ -38,7 +38,15 @@ export async function checkChange(demo, company, { show = () => {}, followUp = f
   const owner = await login(areas[c.from].lead), lead = await login(areas[c.to].lead);
   const original = await login(c.previousRequester);
   const lookup = { action: "search", q: c.subject }, pending = { action: "pending" };
-  const [old] = (await asker(lookup)).items;
+  const first = await asker(lookup);
+  const [old] = first.items;
+  assert.equal(first.guides.length, 0);
+  for (const response of [first, await asker(pending), await owner.board(), await original.call({ action: "search" })]) {
+    assert.ok(!JSON.stringify(response).includes(c.source));
+    assert.ok(!JSON.stringify(response).includes(c.current));
+  }
+  assert.equal(old.answer.holds_today, null);
+  assert.equal(old.answer.last_confirmed_at, old.answer.created_at);
   assert.equal(old.id, c.id);
   assert.equal(old.requester.person_id, original.id);
   assert.equal(old.answer.text, c.previous);
@@ -57,12 +65,16 @@ export async function checkChange(demo, company, { show = () => {}, followUp = f
   show(draft.draft.author.name, draft.draft.text, draft.draft.source);
   assert.equal((await asker(lookup)).items[0].id, old.id);
   assert.equal((await original.call(pending)).changes.length, 0);
+  assert.ok(!JSON.stringify(await owner.get(id)).includes(c.source));
   const approval = { action: "approve", id, replaces: old.id };
   await responder(approval, 403);
   await owner.call(approval, 403);
   const approved = (await lead.call(approval)).item;
   assert.equal(approved.answer.author.id, lead.id);
   assert.equal(approved.replaces.answer.text, c.previous);
+  assert.equal(approved.replaces.answer.holds_today, false);
+  assert.equal(approved.answer.holds_today, null);
+  assert.equal(approved.answer.last_confirmed_at, approved.answer.created_at);
   show(approved.answer.author.name, approved.answer.created_at, approved.answer.text);
   const notice = (await original.call(pending)).changes.find(r => r.id === id);
   assert.equal(notice.answer.text, c.current);
@@ -82,6 +94,7 @@ export async function checkChange(demo, company, { show = () => {}, followUp = f
     assert.deepEqual(items.map(row => row.id), [id]);
     assert.equal(items[0].answer.text, c.current);
     assert.equal(items[0].answer.source, c.source);
+    assert.deepEqual(items[0].answer.sheet, evidence);
     assert.equal(items[0].answer.author.name, approved.answer.author.name);
     assert.equal(items[0].answer.created_at, approved.answer.created_at);
     assert.equal(items[0].replaces.id, old.id);
@@ -102,9 +115,57 @@ export async function checkChange(demo, company, { show = () => {}, followUp = f
   show(direct.answer.author.name, direct.state, direct.answer.text);
 }
 
+export async function checkReturns(demo, show = () => {}) {
+  const { agent, login } = connect(demo);
+  const video = agent("video"), paid = agent("paid");
+  const marta = await login("paid"), lucia = await login("video"), ines = await login("colleague");
+  const pending = { action: "pending" };
+  const client_id = (await video(pending)).clients[0].id;
+  const { item } = await video({ action: "ask", kind: "question", subject: "Piezas afectadas",
+    text: "¿Qué piezas tenemos que revisar?", client_id, to: "paid" });
+  const { id } = item;
+  const answer = { action: "answer", id, text: "Las de la última oferta.", source: "Lista de piezas · 3" };
+  const first = { action: "answer", id, feedback: "¿También los anuncios verticales?" };
+  await paid(answer);
+  await video(first, 409);
+  await marta.call({ action: "approve", id });
+  await paid(first, 403);
+  await ines.call(first, 403);
+  const back = (await video(first)).item;
+  assert.equal(back.state, "open");
+  assert.equal(back.rounds[0].draft, null);
+  assert.equal(back.rounds[0].feedback.author.id, item.requester.id);
+  assert.equal(back.rounds[0].answer.text, answer.text);
+  assert.equal((await paid(pending)).items.find(r => r.id === id).rounds[0].feedback.text, first.feedback);
+  show(back.rounds[0].answer.text, first.feedback);
+  await paid({ ...answer, text: "También los verticales." });
+  const corrected = (await marta.call({ action: "approve", id })).item;
+  assert.equal(corrected.answer.revision, 2);
+  const second = { ...first, feedback: "Falta saber si hay que revisar las portadas." };
+  const handed = (await lucia.call(second)).item;
+  assert.equal(handed.needs_human, true);
+  assert.equal(handed.rounds.length, 2);
+  assert.equal(handed.rounds[1].feedback.author.id, lucia.id);
+  assert.equal((await paid(pending)).items.some(r => r.id === id), false);
+  assert.equal((await marta.call(pending)).items.find(r => r.id === id).next_action, "answer");
+  const blocked = await paid(answer, 409);
+  assert.equal(blocked.error.code, "human_required");
+  show(corrected.answer.text, second.feedback, blocked.error.code);
+  await video({ action: "close", id }, 409);
+  const direct = (await marta.call({ ...answer, text: "Sí, revisad las portadas y los anuncios verticales." })).item;
+  assert.equal(direct.answer.revision, 3);
+  assert.equal(direct.draft, null);
+  assert.equal(direct.rounds[0].draft.text, answer.text);
+  assert.equal((await video({ action: "close", id })).item.state, "closed");
+  show(direct.answer.author.name, direct.answer.text);
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const company = process.argv[2] ?? "agency";
   const demo = await startRequests({ port: 0, company });
-  try { await checkChange(demo, company, { show: console.log }); }
+  try {
+    await checkChange(demo, company, { show: console.log });
+    if (company === "agency") await checkReturns(demo, console.log);
+  }
   finally { await demo.close(); }
 }
