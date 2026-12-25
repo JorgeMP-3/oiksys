@@ -140,6 +140,25 @@ export function band({ onAction, onView, onBack } = {}) {
   };
 }
 
+// On a phone an offline navigation can leave the page in place without any feedback.
+// Keep the current work visible and explain what the menu needs, including in a module.
+function menuConnection(root, signal) {
+  let notice, timer;
+  const clear = () => { clearTimeout(timer); notice?.remove(); };
+  root.addEventListener("click", event => {
+    if (navigator.onLine !== false || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (!event.target.closest(".ok-menu a[href], .ok-bar a[href], .ok-all-group a[href], a.ok-brand[href], .ok-who a[href]")) return;
+    event.preventDefault();
+    clear();
+    notice = Object.assign(document.createElement("div"), { className: "ok-done-place", role: "alert" });
+    notice.append(Object.assign(document.createElement("p"), { className: "ok-done", textContent: T.frame.offline }));
+    (root === document ? document.body : root).append(notice);
+    timer = setTimeout(clear, 6000);
+  }, { signal });
+  addEventListener("online", clear, { signal });
+  signal?.addEventListener("abort", clear, { once: true });
+}
+
 // A module is another application behind the same proxy: when it does not answer (a 5xx, no network or more than five
 // seconds) its entry says so. A 401 or a 403 is not being down. Each one is asked once on each page.
 function health(root) {
@@ -154,6 +173,7 @@ export function startFrame({ root = document, source = data, signal, own } = {})
   person(root, signal);
   search(root, source, signal, own);
   if (root === document) guard(signal);
+  menuConnection(root, signal);
   health(root);
 }
 export { PAGES, T };
