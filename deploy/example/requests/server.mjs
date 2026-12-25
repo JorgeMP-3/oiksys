@@ -120,7 +120,7 @@ export function createExtension(config, { desk: plugged = null, other = null } =
       if (req.headers.authorization !== undefined) deny();
       const get = req.method === "GET", detail = /^\/api\/requests\/v1\/threads\/([a-z0-9-]{1,80})$/.exec(path), name = path.startsWith(root) ? path.slice(root.length) : "";
       if (get ? !(detail || reads.has(name)) : !writes.has(name)) missing();
-      const input = get ? null : await body(req);
+      const input = get ? undefined : await body(req);
       const session = await fetch(base + "/auth/session", { redirect: "error",
         headers: { cookie: transport.upstreamCookie(req.headers.cookie) } });
       if (session.status === 401) unauthorized();
@@ -163,9 +163,9 @@ export function createExtension(config, { desk: plugged = null, other = null } =
     async function mine(key, who, input) {
       if (!desk) missing();
       const { grants } = await scoped(who, { action: "board" }), own = areas[who.area].lead === key && Object.hasOwn(agents, who.area) ? who.area : null;
-      const answer = await desk.page({ area: own, clients: grants.leer, ...(input && { command: input }) });
+      const answer = await desk.page({ area: own, clients: grants.leer, command: input });
       // The errand to offer starts the case, so it is only of whoever starts it.
-      return input || own === config.change.from ? answer : { ...answer, example: null };
+      return input !== undefined || own === config.change.from ? answer : { ...answer, example: null };
     }
 
     /** What the agents are doing, for the guide: it says nothing of any request. */

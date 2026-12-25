@@ -267,7 +267,8 @@ export function createBoard({ rows: initial, guides, leads = {} }, areas, now = 
         r.client_id === g.client_id && r.to === actor.area && r.to === g.to && ["open", "waiting"].includes(r.state))) : [];
       const changes = action === "search" ? [] : active.filter(r => notices.pending(r.id, actor.person_id)).map(view);
       // Only the page says who is responsible for each area. The adapters keep the two fields they were tried with.
-      const listed = actor.agent ? directory : directory.map(area => ({ ...area, ...leads[area.id] }));
+      // Of the clients an area works for, only the ones this person also may read.
+      const listed = actor.agent ? directory : directory.map(area => ({ ...area, ...leads[area.id], clients: (leads[area.id]?.clients ?? []).filter(id => grants.leer.includes(id)) }));
       return { ...result, clients, grants, areas: listed, items: items.map(view), changes,
         guides: material };
     }

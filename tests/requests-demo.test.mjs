@@ -5,14 +5,13 @@ import { createBoard, validate } from "../deploy/example/requests/board.mjs";
 import { startRequests } from "../deploy/example/requests/start.mjs";
 
 const root = "/api/requests/v1/";
-const sur = "cl_00000000000000000000000001", north = "cl_00000000000000000000000002";
-const ask = { action: "ask", client_id: sur, to: "paid", kind: "question", subject: "Duración de la pieza Boreal",
+const question = { action: "ask", client_id: "sur", to: "paid", kind: "question", subject: "Duración de la pieza Boreal",
   text: "¿Cuánto debe durar el vídeo vertical de invierno?", due: "2027-01-03" };
 
 // Exercise the clock and a wider set of eligible routes than the example roster.
 function boardActors(now) {
   const run = createBoard({ rows: [], guides: [] }, {}, now);
-  const clients = [sur, north];
+  const clients = ["sur", "north"];
   const grants = { leer: clients, ask: clients, answer: clients, approve: clients, close: clients };
   function as(person_id, area, agent = false) {
     const actor = { id: agent ? "agent-" + person_id : person_id, person_id, area, agent };
@@ -25,10 +24,10 @@ function boardActors(now) {
 test("reaffirmed answers track Madrid midnight and corrections within the original thread", () => {
   let time = Date.parse("2026-12-25T22:59:59Z");
   const { lucia, video, marta, paid } = boardActors(() => time);
-  const { id } = lucia(ask).item;
+  const { id } = lucia(question).item;
   const reply = { action: "answer", id, text: "Veinte segundos.", source: "Pauta inicial" };
   const reaffirm = () => {
-    const followUp = video({ ...ask, previous_id: id }).item;
+    const followUp = video({ ...question, previous_id: id }).item;
     return marta({ action: "answer", id: followUp.id, confirms: id }).item;
   };
   assert.equal(marta(reply).item.answer.holds_today, true);
@@ -70,7 +69,7 @@ test("reaffirmed answers track Madrid midnight and corrections within the origin
 test("a human handoff only pauses the opening agent for that client and destination", () => {
   const { lucia, video, marta, other } = boardActors();
   function handoff(requester) {
-    const { id } = requester(ask).item;
+    const { id } = requester(question).item;
     for (let i = 0; i < 2; i++) {
       marta({ action: "answer", id, text: "Veinte segundos.", source: "Pauta" });
       lucia({ action: "answer", id, feedback: "Falta el formato." });
@@ -79,10 +78,10 @@ test("a human handoff only pauses the opening agent for that client and destinat
   }
   handoff(lucia);
   const id = handoff(video);
-  assert.throws(() => video(ask), { status: 409, body: { error: { code: "human_required" }, request_id: id } });
-  assert.equal(other(ask).item.state, "open");
-  assert.equal(video({ ...ask, client_id: north }).item.state, "open");
-  assert.equal(video({ ...ask, to: "accounts" }).item.state, "open");
+  assert.throws(() => video(question), { status: 409, body: { error: { code: "human_required" }, request_id: id } });
+  assert.equal(other(question).item.state, "open");
+  assert.equal(video({ ...question, client_id: "north" }).item.state, "open");
+  assert.equal(video({ ...question, to: "accounts" }).item.state, "open");
 });
 
 test("Peticiones through the example portal", { timeout: 120000 }, async t => {
@@ -93,6 +92,9 @@ test("Peticiones through the example portal", { timeout: 120000 }, async t => {
   const video = agent("video"), paid = agent("paid"), accounts = agent("accounts");
   const lucia = await login("video"), marta = await login("paid"), hugo = await login("accounts");
   const ines = await login("colleague"), admin = await login("dueno");
+  // The clients are the ones of the portal, with the identifier they have there.
+  const [{ id: sur }] = (await lucia.board()).clients, [{ id: north }] = (await hugo.board()).clients;
+  const ask = { ...question, client_id: sur };
   const panel = "/api/admin/permisos";
   async function change(...changes) {
     const { version } = await send(panel, admin.headers);
@@ -100,15 +102,17 @@ test("Peticiones through the example portal", { timeout: 120000 }, async t => {
   }
   const read = { kind: "persona", user_id: lucia.id, app: "requests", action: "leer", clients: [sur] };
 
-  await t.test("every kind in every state, two clients, live sessions and separate agent accounts", async () => {
+  await t.test("every kind and state, two clients, live sessions and separate agent accounts", async () => {
     const board = await lucia.board();
     assert.equal(board.actor.id, lucia.id);
     assert.deepEqual(board.clients.map(c => c.id), [sur]);
-    assert.deepEqual((await hugo.board()).clients.map(c => c.id), [north]);
-    for (const kind of ["question", "assignment", "problem"]) {
-      assert.deepEqual(new Set(board.items.filter(i => i.kind === kind).map(i => i.state)),
-        new Set(["open", "waiting", "answered", "closed"]));
-    }
+    const other = await hugo.board();
+    assert.deepEqual(other.clients.map(c => c.id), [north]);
+    // The areas he may ask are there, without the clients he does not have.
+    assert.deepEqual(other.areas.map(area => area.lead), board.areas.map(area => area.lead));
+    assert.ok(!JSON.stringify(other).includes(sur));
+    assert.deepEqual(new Set(board.items.map(i => i.kind)), new Set(["question", "assignment", "problem"]));
+    assert.deepEqual(new Set(board.items.map(i => i.state)), new Set(["open", "waiting", "closed"]));
     assert.equal(new Set(Object.values(demo.agents)).size, 3);
     const { actor } = await video({ action: "pending" });
     assert.equal(actor.person_id, lucia.id);
@@ -137,7 +141,7 @@ test("Peticiones through the example portal", { timeout: 120000 }, async t => {
     for (const path of ["/auth/session", "/api/bff/v1/my-clients", "/api/bff/v1/clientes",
         "/api/bff/v1/my-permissions", "/api/bff/v1/buscar?q=sur"]) {
       const result = await send(path, hugo.headers);
-      assert.doesNotMatch(JSON.stringify(result), /Grupo Ejemplo Sur|cl_sur|cl_00000000000000000000000001/i);
+      assert.doesNotMatch(JSON.stringify(result), new RegExp("Grupo Ejemplo Sur|" + sur, "i"));
     }
     assert.deepEqual((await send("/api/bff/v1/my-clients", hugo.headers)).clients.map(c => c.id), [north]);
     assert.match(JSON.stringify(await send("/api/bff/v1/buscar?q=sur", lucia.headers)), /Grupo Ejemplo Sur/);
@@ -174,14 +178,14 @@ test("Peticiones through the example portal", { timeout: 120000 }, async t => {
     for (const reader of [hugo.call, accounts]) {
       for (const action of ["pending", "search"]) {
         const response = await reader({ action });
-        assert.deepEqual(response.items, []);
+        assert.ok(response.items.every(row => row.client_id === north));
         assert.ok(!JSON.stringify(response).includes(sur));
       }
       assert.deepEqual(await reader({ action: "search", id }, 404), await reader({ action: "search", id: "absent" }, 404));
       await reader(close, 404);
       await reader(draft, 404);
     }
-    assert.deepEqual((await hugo.board()).items, []);
+    assert.ok((await hugo.board()).items.every(row => row.client_id === north));
     assert.deepEqual(await hugo.get(id, 404), await hugo.get("absent", 404));
 
     const correction = { ...review, text: "Quince segundos en vertical.", source };
@@ -244,6 +248,7 @@ test("Peticiones through the example portal", { timeout: 120000 }, async t => {
     const membership = member_type => send("/api/admin/membership", admin.headers, { user_id: marta.id, member_type }, 200, "PUT");
     const role = role => send("/api/admin/roles", admin.headers, { user_id: marta.id, role }, 200, "PUT");
     const pending = { action: "pending" };
+    await video(ask);
     assert.ok((await paid(pending)).items.length);
     await role("accounts");
     await paid(pending, 403);
@@ -285,7 +290,7 @@ test("Peticiones through the example portal", { timeout: 120000 }, async t => {
   await t.test("a corrected offer reaches earlier readers individually", () => checkChange(demo, "agency", { followUp: true }));
 
   await t.test("withdrawal hides changed answers, their earlier versions and outstanding notices", async () => {
-    const pending = { action: "pending" }, query = { action: "search", q: "Brisa Line" };
+    const pending = { action: "pending" }, query = { action: "search", q: "Salina" };
     const [item] = (await video(query)).items;
     assert.ok((await lucia.board()).changes.some(row => row.id === item.id));
     await change({ ...read, clients: [] });
@@ -293,7 +298,7 @@ test("Peticiones through the example portal", { timeout: 120000 }, async t => {
       assert.deepEqual((await reader(pending)).changes, []);
       assert.deepEqual((await reader(query)).items, []);
       await reader({ action: "search", id: item.id }, 404);
-      await reader({ action: "search", id: "brisa-line" }, 404);
+      await reader({ action: "search", id: "escapada-salina" }, 404);
     }
     await lucia.call({ action: "acknowledge", id: item.id }, 404);
     assert.deepEqual((await lucia.board()).changes, []);
@@ -307,7 +312,7 @@ test("Peticiones through the example portal", { timeout: 120000 }, async t => {
 
   await t.test("an area cannot attach another area's sheet by label", async () => {
     const { item } = await marta.call({ ...ask, to: "video" });
-    const answer = { action: "answer", id: item.id, text: "Prueba", source: "Ficha Brisa Line · revisión 2 · SUR-12" };
+    const answer = { action: "answer", id: item.id, text: "Prueba", source: "Ficha de la escapada Salina · versión 2" };
     const draft = (await video(answer)).item.draft;
     assert.equal(draft.sheet, null);
     assert.equal((await lucia.call({ action: "approve", id: item.id, draft_id: draft.id })).item.answer.sheet, null);

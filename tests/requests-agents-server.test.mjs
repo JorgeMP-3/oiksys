@@ -4,9 +4,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { send } from "../deploy/example/requests-agents/door.mjs";
 import { startStandIn } from "../deploy/example/requests-agents/stand-in.mjs";
-import { ANSWERS, ASKS, CHANGE, CLIENT, OTHER } from "../deploy/example/requests-agents/texts.mjs";
+import { ANSWERS, ASKS, CHANGE } from "../deploy/example/requests-agents/texts.mjs";
 
-const QUESTION = { client_id: CLIENT, to: ANSWERS, kind: "question", subject: "¿Sigue vigente?", text: "Antes de publicar.", previous_id: CHANGE.id };
+const QUESTION = { to: ANSWERS, kind: "question", subject: "¿Sigue vigente?", text: "Antes de publicar.", previous_id: CHANGE.id };
 async function standIn(t) { const server = await startStandIn(); t.after(() => server.close()); return server; }
 
 // The same journey through the stand-in and through the server with the permissions of OikSys. What the tests and
@@ -18,7 +18,7 @@ async function journey({ address, agents, person, threads }) {
     const { status, data } = await send(address, agents[area], { action, ...rest });
     const items = data.items?.filter(one => !one.sample || one.id === CHANGE.id).map(row);
     // Each one has other examples, with their sheets: only those that come with this request count.
-    seen.push({ area, action, ...rest, id: undefined, status, code: data.error?.code, waiting: data.request_id, item: row(data.item), items, guides: items?.length ? data.guides.filter(guide => guide.client_id === CLIENT).map(guide => guide.text) : [] });
+    seen.push({ area, action, ...rest, id: undefined, status, code: data.error?.code, waiting: data.request_id, item: row(data.item), items, guides: items?.length ? data.guides.filter(guide => guide.client_id === client_id).map(guide => guide.text) : [] });
     return data.item?.id;
   };
   /** Who is responsible for the area that answers, with the draft they have read and the answer in force that it is about. */
@@ -26,11 +26,13 @@ async function journey({ address, agents, person, threads }) {
     const { draft, reference } = (await threads()).find(one => one.id === id);
     await person({ action, id, ...(action === "approve" && { draft_id: draft.id }), ...(reference && !extra?.confirms && { replaces: reference.id }), ...extra });
   };
+  // The portal has its own identifier for the client, and the stand-in the one of its file.
+  const { client_id } = (await threads()).find(one => one.id === CHANGE.id);
   let id;
   const subject = { q: CHANGE.subject };
   await act(ASKS, "search", subject);
-  await act(ASKS, "ask", { ...QUESTION, client_id: OTHER, previous_id: undefined });
-  id = await act(ASKS, "ask", QUESTION);
+  await act(ASKS, "ask", { ...QUESTION, client_id: "cl_another", previous_id: undefined });
+  id = await act(ASKS, "ask", { client_id, ...QUESTION });
   const first = { id, text: CHANGE.current, source: CHANGE.source }, back = { id, feedback: "Falta hasta qué día vale." };
   await act(ANSWERS, "search", subject); await act(ANSWERS, "pending"); await act(ASKS, "pending");
   await act(ASKS, "answer", first); await act(ASKS, "answer", back); await act(ASKS, "close", { id });
@@ -45,18 +47,18 @@ async function journey({ address, agents, person, threads }) {
   await act(ASKS, "answer", back); await act(ANSWERS, "pending"); await act(ANSWERS, "answer", first); await act(ASKS, "search", subject);
   await lead("answer", { text: "Hasta el 31 de enero.", source: CHANGE.source });
   // Nothing of it reaches an agent any more, nor can it ask the same area again. Its person closes it.
-  await act(ASKS, "ask", { ...QUESTION, previous_id: undefined });
+  await act(ASKS, "ask", { client_id, ...QUESTION, previous_id: undefined });
   await act(ANSWERS, "pending"); await act(ASKS, "pending"); await act(ASKS, "answer", back); await act(ASKS, "close", { id });
   await person({ as: ASKS, action: "close", id });
   await act(ASKS, "close", { id }); await act(ASKS, "search", subject);
   // Somebody asks again, and the answer is that it still holds: the same answer, confirmed today.
   const last = id;
-  id = await act(ASKS, "ask", { ...QUESTION, previous_id: last });
+  id = await act(ASKS, "ask", { client_id, ...QUESTION, previous_id: last });
   await act(ANSWERS, "answer", { id, text: "Sigue igual.", source: CHANGE.source });
   await lead("approve", { confirms: last });
   await act(ASKS, "pending"); await act(ASKS, "close", { id }); await act(ASKS, "search", subject);
   // Each server gives its own identifiers: here, a name.
-  return JSON.parse(JSON.stringify(seen).replaceAll(last, "first").replaceAll(id, "second"));
+  return JSON.parse(JSON.stringify(seen).replaceAll(last, "first").replaceAll(id, "second").replaceAll(client_id, "client"));
 }
 
 test("an answer that lacks something goes back in the same request, and after two a person has to answer", async t => {

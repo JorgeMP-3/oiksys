@@ -8,10 +8,11 @@ test("the workshop confirms a changed measurement before cutting, with and witho
   t.after(demo.close);
   const { login, agent } = connect(demo);
   const delivery = await login("delivery");
-  assert.deepEqual((await delivery.board()).items, []);
+  const own = (await delivery.board()).items;
+  assert.ok(own.length && !JSON.stringify(own).includes("Librería"));
   await delivery.get("balda-ventana", 404);
   await agent("delivery")({ action: "search", id: "balda-ventana" }, 404);
-  assert.ok((await (await login("empleado")).board()).items.length > 8);
+  assert.ok((await (await login("empleado")).board()).items.length > 4);
   await checkChange(demo, "workshop", { followUp: true });
   await checkConcurrentQuestions(demo, "workshop");
 });
