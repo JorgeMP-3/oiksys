@@ -8,6 +8,19 @@ import T from "./es-work.js";
 // nobody waits longer: what comes later says that it is there, or takes the place that it had.
 export const TOGETHER = 2000;
 
+/**
+ * Two questions cross, and the first may be answered the last. `last(what)`: whether nobody has asked for it again since.
+ * `track(work)`: the same work, noted while it lasts. `ended()`: when all that was on its way has its answer.
+ */
+export function onTheWay() {
+  const going = new Set(), turns = new Map();
+  return {
+    last(what) { const mine = (turns.get(what) ?? 0) + 1; turns.set(what, mine); return () => turns.get(what) === mine; },
+    track: (work) => (...asked) => { const doing = work(...asked); going.add(doing); const over = () => { going.delete(doing); }; doing.then(over, over); return doing; },
+    ended: () => Promise.allSettled([...going]),
+  };
+}
+
 const own = (row) => `/api/work/v1/${row.source}/${encodeURIComponent(row.id)}`;
 const versioned = (row, body) => ({ revision: row.revision ?? null, ...body });
 

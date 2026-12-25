@@ -69,6 +69,8 @@ for (const { name, launch, context } of browsers(["computer"])) {
       if (path === "/next/resultados/") await page.waitForSelector(".ok-rs-seg");
       await page.waitForTimeout(800);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0);
+      // Nor is a title cut, or left with a few letters in each line.
+      assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll(".ok-row-main b")].filter((one) => one.offsetParent && (one.clientWidth < 150 || one.scrollWidth > one.clientWidth + 1)).map((one) => `${one.clientWidth} ${one.textContent.trim()}`)), []);
     });
 
     open("after «Hecho» with the keyboard, the next rows are not behind the line that says it", { width: 720, height: 450 }, "/next/?rol=admin", ".ok-row", async ({ page }) => {
