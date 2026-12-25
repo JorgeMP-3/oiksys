@@ -66,7 +66,7 @@ export async function checkChange(demo, company, { show = () => {}, followUp = f
   assert.equal((await asker(lookup)).items[0].id, old.id);
   assert.equal((await original.call(pending)).changes.length, 0);
   assert.ok(!JSON.stringify(await owner.get(id)).includes(c.source));
-  const approval = { action: "approve", id, replaces: old.id };
+  const approval = { action: "approve", id, draft_id: draft.draft.id, replaces: old.id };
   await responder(approval, 403);
   await owner.call(approval, 403);
   const approved = (await lead.call(approval)).item;
@@ -126,9 +126,11 @@ export async function checkReturns(demo, show = () => {}) {
   const { id } = item;
   const answer = { action: "answer", id, text: "Las de la última oferta.", source: "Lista de piezas · 3" };
   const first = { action: "answer", id, feedback: "¿También los anuncios verticales?" };
-  await paid(answer);
+  const draft1 = (await paid(answer)).item.draft;
   await video(first, 409);
-  await marta.call({ action: "approve", id });
+  await marta.call({ action: "approve", id }, 400);
+  const review = { action: "approve", id, draft_id: draft1.id };
+  await marta.call(review);
   await paid(first, 403);
   await ines.call(first, 403);
   const back = (await video(first)).item;
@@ -138,8 +140,9 @@ export async function checkReturns(demo, show = () => {}) {
   assert.equal(back.rounds[0].answer.text, answer.text);
   assert.equal((await paid(pending)).items.find(r => r.id === id).rounds[0].feedback.text, first.feedback);
   show(back.rounds[0].answer.text, first.feedback);
-  await paid({ ...answer, text: "También los verticales." });
-  const corrected = (await marta.call({ action: "approve", id })).item;
+  const draft2 = (await paid({ ...answer, text: "También los verticales." })).item.draft;
+  await marta.call(review, 409);
+  const corrected = (await marta.call({ ...review, draft_id: draft2.id })).item;
   assert.equal(corrected.answer.revision, 2);
   const second = { ...first, feedback: "Falta saber si hay que revisar las portadas." };
   const handed = (await lucia.call(second)).item;
@@ -156,7 +159,10 @@ export async function checkReturns(demo, show = () => {}) {
   assert.equal(direct.answer.revision, 3);
   assert.equal(direct.draft, null);
   assert.equal(direct.rounds[0].draft.text, answer.text);
-  assert.equal((await video({ action: "close", id })).item.state, "closed");
+  for (const command of [first, { action: "close", id }])
+    assert.equal((await video(command, 409)).error.code, "human_required");
+  assert.ok(!(await video(pending)).items.some(r => r.id === id));
+  assert.equal((await lucia.call({ action: "close", id })).item.state, "closed");
   show(direct.answer.author.name, direct.answer.text);
 }
 
@@ -168,4 +174,48 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     if (company === "agency") await checkReturns(demo, console.log);
   }
   finally { await demo.close(); }
+}
+
+// Multiple open requests can refer to the same decision. One has a draft
+// when the fee or measurement changes, another is still waiting for one.
+export async function checkConcurrentQuestions(demo, company) {
+  const { agent, login } = connect(demo);
+  const file = company === "workshop" ? "../deploy/workshop/requests.json" : "../deploy/example/requests/agency.json";
+  const { areas, change: c } = JSON.parse(await readFile(new URL(file, import.meta.url)));
+  const owner = await login(areas[c.from].lead), lead = await login(areas[c.to].lead);
+  const other = await login(c.previousRequester), responder = agent(c.to);
+  const client_id = (await owner.board()).clients[0].id;
+  const ask = { action: "ask", kind: "question", subject: "Revisión paralela", text: c.followUp, client_id, to: c.to };
+  const lookup = { action: "search", q: ask.subject };
+  const original = (await other.call(ask)).item;
+  const reply = { action: "answer", text: c.current, source: c.source };
+  await lead.call({ ...reply, id: original.id, text: c.previous, source: c.previousSource });
+  const a = (await owner.call({ ...ask, previous_id: original.id })).item;
+  const b = (await other.call({ ...ask, previous_id: original.id })).item;
+  const d = (await other.call({ ...ask, previous_id: original.id })).item;
+  const draft = (await responder({ ...reply, id: b.id })).item.draft;
+  await lead.call({ ...reply, id: a.id }, 409);
+  await lead.call({ ...reply, id: a.id, replaces: original.id });
+  const approve = { action: "approve", id: b.id, draft_id: draft.id };
+  await lead.call(approve, 409);
+  await lead.call({ ...approve, replaces: original.id }, 409);
+  const updated = (await lead.get(b.id)).item;
+  assert.equal(updated.reference.id, a.id);
+  const unchanged = (await lead.call({ ...approve, confirms: updated.reference.id })).item;
+  assert.equal(unchanged.confirms, a.id);
+  const current = (await other.call(lookup)).items;
+  assert.deepEqual(current.map(r => r.id), [a.id]);
+  assert.equal(current[0].answer.confirmed_by.id, lead.id);
+  assert.equal(current[0].answer.holds_today, true);
+  assert.equal(current[0].answer.last_confirmed_at, unchanged.answer.last_confirmed_at);
+  assert.ok(!(await lead.board()).changes.some(r => r.id === a.id));
+  const later = (await other.call({ ...ask, previous_id: a.id })).item;
+  const value = company === "workshop" ? "110 cm" : "210 €";
+  await lead.call({ ...reply, id: later.id, text: value, source: "Revisión 3", replaces: a.id });
+  const lateDraft = (await responder({ ...reply, id: d.id })).item.draft;
+  await lead.call({ action: "approve", id: d.id, draft_id: lateDraft.id, confirms: later.id });
+  for (const id of [original.id, b.id, d.id, later.id]) await other.call({ action: "close", id });
+  await owner.call({ action: "close", id: a.id });
+  assert.deepEqual((await other.call(lookup)).items.map(r => r.answer.text), [value]);
+  assert.equal((await other.get(original.id)).item.current.id, later.id);
 }

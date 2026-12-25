@@ -36,7 +36,8 @@ evidence and question for either company.
 node --test --test-concurrency=1 --test-global-setup=test-support/tmp.mjs tests/requests-demo.test.mjs tests/requests-workshop.test.mjs
 ```
 
-The tests also drive a direct human reply with the receiving agent offline,
+The tests also exercise concurrent questions, stale approvals, reaffirmation,
+a direct human reply with the receiving agent offline,
 a correction, a third area, an attempted order, a role change, loss of team
 membership, concurrent quota exhaustion and separate person and agent grants.
 To inspect calls or try a different path, use the HTTP helpers in
@@ -74,6 +75,7 @@ The normal start commands remain unchanged. This branch adds no screen.
 | Workshop | empleado | Mateo Lino | Carpintería, Librería Papel de Río |
 | Workshop | dueno | Lucía Roble | Oficina and workshop owner |
 | Workshop | colleague | Olivia Pino | Carpintería, no agent |
+| Workshop | delivery | Leo Fresno | Reparto, Café de la Plazuela only |
 
 Use the [people endpoints and simulation labels](../../../docs/contracts/oiksys-requests-demo-v1.md#people-and-the-example-screen).
 A new answer changes the request history and personal notices only. It never
@@ -88,4 +90,5 @@ A real trial needs durable storage and auditing, revocable delegation,
 persistent usage accounting, a delivery mechanism, reviewed retention and
 a handover rule. If someone leaves, outstanding notices stay with that
 identity and their requests can wait indefinitely for closure. A successor
-inherits neither. Nothing survives a demo restart.
+inherits neither. Before a multi-client trial, isolate each client’s pending
+work and evidence in separate model contexts. Nothing survives a demo restart.

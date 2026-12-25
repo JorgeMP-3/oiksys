@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { checkChange, checkReturns, connect } from "../test-support/requests-change.mjs";
+import { checkChange, checkConcurrentQuestions, checkReturns, connect } from "../test-support/requests-change.mjs";
 import { startRequests } from "../deploy/example/requests/start.mjs";
 
 const root = "/api/requests/v1/";
@@ -56,6 +56,16 @@ test("Peticiones through the example portal", { timeout: 120000 }, async t => {
     await paid({ ...ask, to: "paid" }, 403);
   });
 
+  await t.test("the agency portal uses the live directory instead of global clients and search", async () => {
+    for (const path of ["/auth/session", "/api/bff/v1/my-clients", "/api/bff/v1/clientes",
+        "/api/bff/v1/my-permissions", "/api/bff/v1/buscar?q=sur"]) {
+      const result = await send(path, hugo.headers);
+      assert.doesNotMatch(JSON.stringify(result), /Grupo Ejemplo Sur|cl_sur|cl_00000000000000000000000001/i);
+    }
+    assert.deepEqual((await send("/api/bff/v1/my-clients", hugo.headers)).clients.map(c => c.id), [north]);
+    assert.match(JSON.stringify(await send("/api/bff/v1/buscar?q=sur", lucia.headers)), /Grupo Ejemplo Sur/);
+  });
+
   await t.test("Video asks, Paid drafts with a source, Marta corrects, Lucía closes, Inés reuses", async () => {
     const lookup = { action: "search", q: "boreal" };
     assert.deepEqual((await video(lookup)).items, []);
@@ -72,8 +82,9 @@ test("Peticiones through the example portal", { timeout: 120000 }, async t => {
     await paid({ ...draft, source: " " }, 400);
     await video(close, 409);
     await paid(review, 403);
-    await lucia.call(review, 403);
+    await lucia.call({ ...review, draft_id: "missing" }, 403);
     const waiting = (await paid(draft)).item;
+    review.draft_id = waiting.draft.id;
     assert.equal(waiting.state, "waiting");
     assert.equal(waiting.draft.author.id, pending.actor.id);
     assert.equal((await lucia.get(id)).item.draft, null);
@@ -103,7 +114,7 @@ test("Peticiones through the example portal", { timeout: 120000 }, async t => {
     assert.equal(approved.state, "answered");
     await marta.call(review, 409);
     assert.equal((await video({ action: "pending" })).items[0].answer.text, correction.text);
-    assert.deepEqual((await ines.call(lookup)).items, []);
+    assert.equal((await ines.call(lookup)).items[0].id, id);
     await paid(close, 403);
     await ines.call(close, 403);
     const closed = (await lucia.call(close)).item;
@@ -185,9 +196,9 @@ test("Peticiones through the example portal", { timeout: 120000 }, async t => {
       await paid({ action, id }, 400);
     assert.equal((await lucia.get(id)).item.state, "open");
     const reply = { action: "answer", id, text: "Solo puedo preparar una respuesta.", source: "Alcance del agente" };
-    await marta.simulate(reply);
+    const draft = (await marta.simulate(reply)).item.draft;
     await marta.simulate({ action: "approve", id }, 403);
-    const approved = (await marta.call({ action: "approve", id })).item;
+    const approved = (await marta.call({ action: "approve", id, draft_id: draft.id })).item;
     assert.equal(approved.answer.text, reply.text);
     assert.equal(approved.answer.source, reply.source);
     assert.equal(approved.draft.author.simulated, true);
@@ -214,6 +225,16 @@ test("Peticiones through the example portal", { timeout: 120000 }, async t => {
   });
 
   await t.test("return twice in one thread and hand the third answer to a human", () => checkReturns(demo));
+
+  await t.test("concurrent questions do not block replacement or confirmation", () => checkConcurrentQuestions(demo, "agency"));
+
+  await t.test("an area cannot attach another area's sheet by label", async () => {
+    const { item } = await marta.call({ ...ask, to: "video" });
+    const answer = { action: "answer", id: item.id, text: "Prueba", source: "Ficha Brisa Line · revisión 2 · SUR-12" };
+    const draft = (await video(answer)).item.draft;
+    assert.equal(draft.sheet, null);
+    assert.equal((await lucia.call({ action: "approve", id: item.id, draft_id: draft.id })).item.answer.sheet, null);
+  });
 
   await t.test("last daily slot is atomic, failed writes cost nothing and reads and people remain available", async () => {
     const { quota } = await video({ action: "pending" });

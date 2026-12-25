@@ -53,7 +53,7 @@ Success is HTTP 200 with `{actor, quota, items}` for lists or
 
 | action | fields | result |
 |---|---|---|
-| search | optional `q` and `client_id`, or just `id` | list of current answers (closed or approved replacements), or a single visible thread in any state by ID |
+| search | optional `q` and `client_id`, or just `id` | list of current human-confirmed answers, or a single visible thread in any state by ID |
 | ask | `client_id`, `to` (destination area ID), `kind` (question, assignment, problem), `subject`, `text`, optional `due` (YYYY-MM-DD) and `previous_id` | open thread |
 | pending | none | list of open incoming threads and answered ones awaiting the requester, newest activity first |
 | answer | `id` with `text` and `source`, or `id` with `feedback` | destination drafts for human review, or requester returns an incomplete answer |
@@ -69,7 +69,7 @@ No automatic wake-up. Every list also returns these fields.
   Asking must cross areas and the destination lead must be able to review it.
 - `guides` delivers working material with incoming work on `pending` only.
   It is empty on search and board. Use the exact `source` label of the
-  relevant excerpt (`client_id`, `source`, `text`, `created_at`). When a human
+  responding area’s excerpt (`client_id`, `source`, `text`, `created_at`). When a human
   confirms, all readers of the answer get the cited excerpt in `answer.sheet`,
   including via search. The client controls visibility. Routing material
   to the incoming queue creates no separate area permission. Free-text
@@ -80,8 +80,9 @@ States are `open`, `waiting`, `answered`, `closed`. Absent fields are null.
 A draft or answer contains `{text, source, author, created_at}`. A confirmed
 answer also has `last_confirmed_at`, `holds_today` and `revision`. Treat it as
 what was true on that date. `holds_today: null` means nobody has confirmed
-continued validity since. An explicitly replaced answer has `holds_today: false`.
-Do not infer present validity from the author or closure date. An actor is
+continued validity since. An explicit reaffirmation adds `confirmed_by` and
+sets `holds_today: true` for that Madrid day. An explicitly replaced answer
+has `holds_today: false`. Do not infer validity from closure. An actor is
 `{id, name, area, agent, person_id}`, where agent is a boolean. Dates with
 times are ISO UTC. Text limits in UTF-16 units are 160 subject, 4000 text,
 300 source and 160 q. IDs are opaque strings. A thread also has these fields.
@@ -127,9 +128,14 @@ parameters on the following routes.
 Render thread fields as plain text. Show the person, the agent if involved,
 the human approver, the source and any simulation label. Show the quota
 separately from pending work. A zero quota still permits human work.
-To approve as written, submit `{"action":"approve","id":"…"}`. To correct,
-supply both `text` and `source` too. Only the requester or their agent can
-close. A duplicate draft, review or closure in the same round conflicts.
+To approve as written, submit `{"action":"approve","id":"…","draft_id":"…"}`.
+Use the displayed `draft.id` and keep it bound to the review form. To correct,
+supply both `text` and `source` too. Missing draft IDs give 400. An outdated
+one gives 409. Reload and show the draft again, never retry with an unseen ID.
+A referenced answer also requires a decision as described below.
+
+Closing records that the requester's problem was solved. It has no effect on
+which answer is current. No other person can close the request.
 
 ### Return an incomplete answer
 
@@ -141,11 +147,12 @@ The same thread returns to `open`, with each prior round in `rounds` as
 Draft visibility stays restricted. The last confirmed answer remains
 available during clarification. Only a human can change it.
 
-`agent_rounds` counts drafts from the receiving agent. After two returned
-agent drafts, `needs_human` is true on the open request. It appears in the
-lead's pending work and drops out of the agent's. A third agent draft
-returns 409 `human_required`. The lead answers directly. Reviewing a draft
-does not reset the cap. This limit is independent of the daily quota.
+`agent_rounds` counts drafts from the receiving agent. The limit uses
+`rounds.length`, the number of returns, even if a human answered directly.
+After two returns, `needs_human` is true until closure. Only people can
+continue, including the requester. The thread drops out of both agents’
+pending work. Further agent writes return 409 `human_required`, even after
+the lead answers by hand. This is independent of the daily quota.
 
 ## Authority and lifetime
 
@@ -165,8 +172,10 @@ endpoint is enabled. Never publish this passwordless demo on a public host.
 
 Threads, quotas and credentials last for one server process. Restarting
 clears them. The real registry and permissions live in the example's
-disposable PostgreSQL database. The example's unrelated simulated feeds,
-global search, notifications and client pickers do not contain this board.
+disposable PostgreSQL database. The opt-in demo uses the real portal session,
+permissions, client directory and search endpoints. Directory grants are
+separate from request grants. The old Ads-specific client list can be empty.
+Unrelated sample feeds remain synthetic and do not contain request threads.
 
 ## Change scenario for adapters
 
@@ -176,29 +185,37 @@ to get the old closed thread `brisa-line`. Ask as `video` with the optional
 `previous_id` set to that ID, same client and destination `paid`. This is a
 reference only. Paid reads the revised source from `pending.guides` and
 calls `answer` as before. Only the human lead submits `replaces: "brisa-line"`
-with `approve` or a direct human `answer`. An agent cannot supersede a reply.
+with `approve` (including `draft_id`) or a direct human `answer`. An agent cannot
+supersede or reaffirm a reply.
 
 ## Revisions and personal notices
 
-- An optional `previous_id` on a question must identify a visible, closed,
-  current answer for the same client and destination. Stale references
-  conflict. Only the responsible human can declare a replacement, by
-  submitting `replaces` with the exact previous ID on `approve` or `answer`.
-  It must match the reference if there is one. Sending a reference alone
-  never invalidates an answer.
-- The replacement takes effect on confirmation, even before the requester
-  closes. Search and board omit obsolete threads. The new one includes
-  `replaces: {id, subject, answer}`, with the old text, source, author and
-  date. The new `answer` carries the same fields. A historical detail lookup
-  includes `replaced_by` (next ID) and `current` (latest summary). Display
-  the old amount only as history. Search also matches the previous subject
-  and value.
+- An optional `previous_id` on a question identifies a visible current
+  answer for the same client and destination. Stale IDs on a new question
+  conflict. Existing questions retain their history and can still be
+  answered. Each returns `reference` with the current ID, subject and answer,
+  even when someone else has already replaced the original.
+- On a question with a reference, the lead must explicitly choose **one**
+  of `confirms` or `replaces` on `answer` or `approve`. Use the displayed
+  `reference.id` as its value. A stale choice gives 409. Refresh before
+  choosing again. Drafting alone has no effect on the decision.
+- `{"action":"answer","id":"…","confirms":"…"}` reaffirms the exact
+  referenced answer. Supply no new text or source. Its confirmation date
+  advances. The requester gets a reply, search keeps one entry and readers
+  get no change notice. For a draft use `approve` and its `draft_id`.
+- `replaces` publishes a new answer with a `replaces: {id, subject, answer}`
+  summary of the old one. Search shows only the current answer from human
+  confirmation onward. The board keeps unfinished requests visible for
+  their own follow-up and closure. An earlier detail includes `replaced_by`
+  and `current` (latest summary). Display old amounts only as history.
+  Search matches the previous subject and value too.
 - The server remembers which people received an answer in a response,
   including through their agents, plus the original requester. Serving
   a list counts as delivery, without assuming that anyone read it.
   `pending` and `board` include a separate `changes` array of current threads
   awaiting that person's acknowledgement. Later revisions carry the audience
-  forward. An unread earlier notice points to the latest revision.
+  forward. The person confirming the change does not get their own notice.
+  An unread earlier notice points to the latest revision.
 - A person sends `{"action":"acknowledge","id":"<new thread id>"}` to
   `person`. Include `revision` from the displayed `answer.revision` (defaults
   to 1). Re-confirming a published change after feedback advances that
