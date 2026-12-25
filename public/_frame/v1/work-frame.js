@@ -101,7 +101,7 @@ function search(root, source, signal, own) {
 export function guard(signal) {
   addEventListener("pagehide", (event) => { if (event.persisted) document.body.hidden = true; }, { signal });
   addEventListener("pageshow", (event) => { if (event.persisted) { document.body.hidden = true; location.reload(); } }, { signal });
-  addEventListener("storage", (event) => { if (event.key === SIGNED_OUT && event.newValue) { document.body.hidden = true; location.reload(); } }, { signal });
+  addEventListener("storage", (event) => { if (event.key === SIGNED_OUT && event.newValue) { forget(); document.body.hidden = true; location.reload(); } }, { signal });
   const others = "BroadcastChannel" in globalThis && data.person?.id ? new BroadcastChannel("ok:person") : null;
   others?.addEventListener("message", (event) => { if (event.data !== data.person.id) ended(); }, { signal });
   others?.postMessage(data.person.id);

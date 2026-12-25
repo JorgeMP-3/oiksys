@@ -53,6 +53,41 @@ function insert([cm, count] = ["", ""]) {
 // Only the port handed over by the box can read or save this person's list. Serialise
 // writes and keep the latest edits while one is in flight.
 let port, revision, pending = false, inFlight = null, serial = 0;
+let stored, localId, localCopy = false, conflict = false;
+function snapshot() {
+  const list = values();
+  return { revision, rows: list.length === 1 && blank(list[0]) ? [] : list };
+}
+// Keep the latest keystroke with the host even during an older, slow write. The
+// tool has no storage or session of its own inside the box.
+function remember(value) {
+  localId = "draft-" + ++serial;
+  localCopy = false;
+  port.postMessage({ v: 1, id: localId, borrador: value });
+}
+function openList(saved, text) {
+  let draft;
+  try { draft = JSON.parse(text); } catch { /* No usable local copy. */ }
+  if (typeof draft?.revision !== "string" || !Array.isArray(draft.rows) || draft.rows.length > 100 || !draft.rows.every(row => Array.isArray(row) && row.length === 2 && row.every(v => typeof v === "string"))) draft = null;
+  const list = draft?.rows ?? saved.rows;
+  if (list.length) list.forEach(insert);
+  else insert();
+  calculate();
+  $("fieldset").disabled = false;
+  revision = saved.revision;
+  if (draft && JSON.stringify(draft.rows) !== JSON.stringify(saved.rows)) {
+    // An interrupted save might already have reached the server. Never overwrite
+    // somebody's newer edit just because this tab has come back online.
+    if (draft.revision !== revision) {
+      conflict = true;
+      revision = draft.revision;
+      return notice("conflict", true);
+    }
+    return changed();
+  }
+  if (draft) remember("");
+  notice(list.length ? "saved" : "ready");
+}
 function notice(key, failed = false) {
   state.textContent = state.dataset[key];
   state.toggleAttribute("data-error", failed);
@@ -62,8 +97,7 @@ function ask() {
   if (inFlight || !port) return;
   const propia = { metodo: revision ? "PUT" : "GET", ruta: "/list" };
   if (revision) {
-    const list = values();
-    propia.cuerpo = { revision, rows: list.length === 1 && blank(list[0]) ? [] : list };
+    propia.cuerpo = snapshot();
     notice("saving");
   }
   pending = false;
@@ -71,24 +105,40 @@ function ask() {
   port.postMessage({ v: 1, id: inFlight, propia });
 }
 function receive({ data }) {
-  if (!inFlight || data?.id !== inFlight || data.v !== 1) return;
+  if (data?.v !== 1) return;
+  if (data.id === "restore" && stored) {
+    if (!data.ok && data.code === "network") return notice("load", true);
+    openList(stored, data.ok ? data.datos : null);
+    stored = null;
+    return;
+  }
+  if (data.id === localId) {
+    localCopy = data.ok;
+    return;
+  }
+  if (!inFlight || data.id !== inFlight) return;
   inFlight = null;
   if (!data.ok || !data.datos?.revision) {
-    notice(data.status === 409 ? "conflict" : revision ? "failed" : "load", true);
+    conflict = data.status === 409;
+    if (conflict) notice("conflict", true);
+    else if (!revision) notice("load", true);
+    else notice(localCopy ? "failed" : "unsaved", true);
     return;
   }
   if (!revision) {
-    if (data.datos.rows.length) data.datos.rows.forEach(insert);
-    else insert();
-    calculate();
-    $("fieldset").disabled = false;
+    stored = data.datos;
+    port.postMessage({ v: 1, id: "restore", borrador: null });
+    return;
   }
   revision = data.datos.revision;
-  if (pending) ask();
-  else notice(values().some(row => !blank(row)) ? "saved" : "ready");
+  if (pending) return changed();
+  remember("");
+  notice(values().some(row => !blank(row)) ? "saved" : "ready");
 }
 function changed() {
   calculate();
+  remember(JSON.stringify(snapshot()));
+  if (conflict) return;
   pending = true;
   ask();
 }
@@ -103,5 +153,6 @@ add.addEventListener("click", () => {
   changed();
 });
 retry.addEventListener("click", ask);
+window.addEventListener("online", () => { if (!retry.hidden) ask(); });
 form.addEventListener("input", changed);
 form.addEventListener("submit", event => event.preventDefault());

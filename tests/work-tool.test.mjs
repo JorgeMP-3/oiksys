@@ -40,6 +40,16 @@ for (const { name, launch, context } of browsers()) {
       const length = tool.getByLabel("Largo de cada pieza (cm)"), count = tool.getByLabel("Número de piezas");
       assert.equal(await length.inputValue(), "");
       assert.equal(await count.inputValue(), "");
+      const sheet = await tool.locator("body").evaluate(node => ({
+        background: getComputedStyle(node).backgroundColor,
+        left: node.querySelector("input").getBoundingClientRect().left,
+        right: innerWidth - node.querySelector(".total").getBoundingClientRect().right,
+      }));
+      const band = await page.locator(".ok-band").evaluate(node => ({
+        background: getComputedStyle(node).backgroundColor,
+        left: parseFloat(getComputedStyle(node).paddingLeft),
+      }));
+      assert.deepEqual(sheet, { ...band, right: band.left });
       await length.fill("80");
       await count.fill("5");
       assert.match(await tool.locator("output").innerText(), /^4\s*m$/);
@@ -90,6 +100,41 @@ for (const { name, launch, context } of browsers()) {
       await tool.getByText("Lista guardada en el taller.").waitFor();
       await page.reload();
       assert.equal(await count.inputValue(), "3");
+    }));
+    test("offline changes stay visible and return from the same tab, only to their author", t => openOn(t, {
+      browser, context: { ...context, locale: "en-US" }, origin: demo.address, path: "/m/cortes/?rol=carpentry", ready: "main iframe",
+    }, async ({ page, origin }) => {
+      const tool = page.frameLocator("main iframe");
+      const length = tool.getByLabel("Largo de cada pieza (cm)"), count = tool.getByLabel("Número de piezas");
+      const saved = tool.getByText("Lista guardada en el taller.");
+      const cuts = [["73,5", "4"], ["120", "2"], ["42", "6"], ["35,5", "2"]];
+      for (const [i, [cm, pieces]] of cuts.entries()) {
+        if (i) await tool.locator("#add").click();
+        await length.nth(i).fill(cm);
+        await count.nth(i).fill(pieces);
+      }
+      await saved.waitFor();
+      assert.match(await tool.locator("output").innerText(), /^8,57\s*m$/);
+      // A lost connection with no online event. The first retry is after leaving.
+      await page.route("**/api/m/cortes/list", route => route.request().method() === "PUT" ? route.abort() : route.continue());
+      await count.nth(3).fill("3");
+      await tool.getByText("Los últimos cambios no se han guardado.").waitFor();
+      assert.match(await tool.locator("output").innerText(), /^8,925\s*m$/);
+      assert.ok(await tool.locator("#retry").evaluate(button => {
+        const { top, bottom } = button.getBoundingClientRect();
+        return top >= 0 && bottom <= innerHeight;
+      }));
+      await page.goto(origin + "/next/");
+      await page.unroute("**/api/m/cortes/list");
+      await page.goto(origin + "/m/cortes/?rol=admin");
+      assert.equal(await count.first().evaluate(input => input.closest("#rows").childElementCount), 1);
+      await page.goto(origin + "/m/cortes/?rol=carpentry");
+      await saved.waitFor();
+      assert.equal(await count.nth(3).inputValue(), "3");
+      assert.match(await tool.locator("output").innerText(), /^8,925\s*m$/);
+      // Once the server confirms the edit, even a fresh tab has it.
+      const user = await account(origin, "carpentry");
+      assert.deepEqual((await user.json("/api/m/cortes/list")).rows.at(-1), ["35,5", "3"]);
     }));
   });
 }

@@ -72,3 +72,34 @@ test('own calls and reads share the eight-request limit', async () => {
   assert.equal(denied.status, 429); assert.equal(denied.code, 'caja_demasiadas');
   release(); await Promise.all(pending);
 });
+
+test("only a full tool can leave a local draft, with fresh access and the same account needed to read it", async () => {
+  const config = { id: "cut", nombre: "cortes", version: "1.0.0", propia: true };
+  const writes = [], requests = [];
+  let user = "one";
+  const draft = { person: "one", save(value) {
+    if (value === null) return writes.at(-1) || null;
+    writes.push(value);
+    return null;
+  } };
+  const fetchImpl = async url => {
+    requests.push(new URL(url).pathname);
+    return Response.json(url.endsWith("/auth/session") ? { user: { id: user } } : config);
+  };
+  const origin = "https://workshop.example";
+  const relay = crearRele(config, { origen: origin, fetchImpl, draft });
+  const put = { v: 1, id: "d", borrador: "72,5" }, read = { ...put, borrador: null };
+  assert.equal(peticion({ ...config, propia: false }, put, origin).respuesta.status, 403);
+  assert.equal((await relay.atender({ ...put, borrador: "ñ".repeat(8193) })).status, 400);
+  assert.equal((await relay.atender({ ...put, key: "another" })).status, 400);
+  assert.equal((await relay.atender(put)).datos, null);
+  assert.deepEqual(requests, []);
+  assert.equal((await relay.atender(read)).datos, "72,5");
+  assert.deepEqual(requests, ["/api/herramientas/v1/cortes", "/auth/session"]);
+  assert.equal((await relay.atender({ ...put, borrador: "" })).ok, true);
+  assert.equal((await relay.atender(read)).datos, null);
+  user = "two";
+  assert.equal((await relay.atender(read)).code, "caja_revocada");
+  assert.equal((await relay.atender(put)).code, "caja_revocada");
+  assert.deepEqual(writes, ["72,5", ""]);
+});

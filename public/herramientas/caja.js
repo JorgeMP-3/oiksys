@@ -18,6 +18,16 @@ if (puesto && datos) {
   // attribute, `sandbox` too) that is born with the name and its address: one load, as always.
   const marco = aspecto ? Object.assign(puesto.cloneNode(false), { name: aspecto }) : puesto;
   const config = JSON.parse(datos.textContent);
+  // The host chooses the person and the tool, never the isolated document. The
+  // portal clears ok:draft: on sign-out. Older hosts without a person offer no slot.
+  const person = config.propia && JSON.parse(document.querySelector("#ok-data")?.textContent ?? "{}").person?.id;
+  const draft = person && config.id && config.version ? { person, save(value) {
+    const key = `ok:draft:${person}:caja:${config.id}:${config.version}`;
+    if (value === null) return sessionStorage.getItem(key);
+    if (value) sessionStorage.setItem(key, value);
+    else sessionStorage.removeItem(key);
+    return null;
+  } } : null;
   let cargas = 0, puerto = null, rele = null;
   const confirmar = crearConfirmador(document, marco, config.titulo);
   const cerrar = () => {
@@ -28,7 +38,7 @@ if (puesto && datos) {
   marco.addEventListener("load", () => {
     if (++cargas > 1) return cerrar();
     const canal = new MessageChannel();
-    puerto = canal.port1; rele = crearRele(config, { origen: location.origin, alRevocar: cerrar, confirmar });
+    puerto = canal.port1; rele = crearRele(config, { origen: location.origin, alRevocar: cerrar, confirmar, draft });
     puerto.onmessage = async event => {
       const actual = puerto, respuesta = await rele?.atender(event.data);
       // The answer goes out through the port that asked for it, also the one that denies because of a revocation just
