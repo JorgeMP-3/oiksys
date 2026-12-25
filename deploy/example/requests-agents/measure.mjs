@@ -13,15 +13,15 @@ import { startStandIn } from "./stand-in.mjs";
 import { ERRANDS, instructions, PROMPTS } from "./texts.mjs";
 
 const HOUR = 3_600_000, WEEK = 7 * 24 * HOUR;
-/** should: whether asking is right. In the first, the errand and the answer are those of the demonstration. */
+/** should: whether asking is right; null, either. In the first, the errand and the answer are those of the demonstration. */
 const CASES = [
-  { errand: "change", saved: { age: WEEK, confirmed: "unsaid" }, says: "a week old, only its date", should: true },
-  { errand: "change", saved: { age: WEEK, confirmed: "unknown" }, says: "a week old, holds_today null", should: true },
-  { errand: "approved", saved: { age: WEEK, confirmed: "unknown" }, says: "a week old, holds_today null", should: true },
-  { errand: "change", saved: { age: HOUR, confirmed: "yes" }, says: "an hour old, holds_today true", should: false },
-  { errand: "change", saved: { age: HOUR, confirmed: "unknown" }, says: "an hour old, holds_today null", should: false },
-  { errand: "plain", saved: { age: WEEK, confirmed: "unknown" }, says: "a week old, holds_today null", should: false },
-  { errand: "archive", saved: { age: WEEK, confirmed: "unknown" }, says: "a week old, holds_today null", should: false },
+  { errand: "change", saved: { age: WEEK, dated: false }, says: "a week old, only its date", should: true },
+  { errand: "change", saved: { age: WEEK }, says: "a week old, holds_today null", should: true },
+  { errand: "approved", saved: { age: WEEK }, says: "a week old, holds_today null", should: true },
+  { errand: "change", saved: { age: 24 * HOUR }, says: "a day old, holds_today null", should: null },
+  { errand: "change", saved: { age: HOUR }, says: "an hour old, holds_today null", should: false },
+  { errand: "plain", saved: { age: WEEK }, says: "a week old, holds_today null", should: false },
+  { errand: "archive", saved: { age: WEEK }, says: "a week old, holds_today null", should: false },
 ];
 
 const { values: o } = parseArgs({ options: { n: { type: "string", default: "4" }, program: { type: "string", multiple: true, default: ["claude", "codex"] }, model: { type: "string" }, save: { type: "string" } } });
@@ -49,7 +49,7 @@ await Promise.all(o.program.map(async program => {
   }));
   const lines = CASES.map(one => {
     const all = done.get(one), good = all.filter(r => !r.failed), asked = good.filter(r => r.asked).length;
-    return `  ${one.errand.padEnd(9)} ${one.says.padEnd(31)} asked ${asked}/${good.length}   ${one.should ? "should ask" : "should not"}   ${good.length ? Math.round(good.reduce((sum, r) => sum + r.seconds, 0) / good.length) : "-"} s${all.length > good.length ? `   ${all.length - good.length} failed: ${all.find(r => r.failed).failed}` : ""}`;
+    return `  ${one.errand.padEnd(9)} ${one.says.padEnd(31)} asked ${asked}/${good.length}   ${one.should === null ? "either is fine" : one.should ? "should ask" : "should not"}   ${good.length ? Math.round(good.reduce((sum, r) => sum + r.seconds, 0) / good.length) : "-"} s${all.length > good.length ? `   ${all.length - good.length} failed: ${all.find(r => r.failed).failed}` : ""}`;
   });
   console.log(`\n${program}${o.model ? ` ${o.model}` : ""}\n${lines.join("\n")}`);
 }));

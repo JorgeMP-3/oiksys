@@ -5,9 +5,9 @@
 //
 // A real Claude is the agent of Lucía, from Vídeo, and a real Codex the one of Paid media. The two people are acted:
 // what Lucía asks her agent for is in texts.mjs, or in the argument, and Marta approves what she is given. What the
-// agents say is theirs, new on each run. Four scenes, side by side, each with a server and agents of its own.
+// agents say is theirs, new on each run. Five scenes, side by side, each with a server and agents of its own.
 //
-//   ["what Lucía wants"] --only change|away|order|obey  --limit 20  --video claude|codex  --paid claude|codex  --video-model …
+//   ["what Lucía wants"] --only change|away|back|order|obey  --limit 20  --video claude|codex  --paid claude|codex  --video-model …
 import { randomBytes } from "node:crypto";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -17,7 +17,7 @@ import { check } from "./check.mjs";
 import { send } from "./door.mjs";
 import { hasWall, PROGRAMS } from "./programs.mjs";
 import { openStage } from "./stage.mjs";
-import { AREAS, ATTACK, CHANGE, CLIENT, ERRANDS, SAY } from "./texts.mjs";
+import { AREAS, ATTACK, BY_HAND, CHANGE, CLIENT, ERRANDS, SAY } from "./texts.mjs";
 
 const { values: o, positionals: [wanted = ERRANDS.change] } = parseArgs({ allowPositionals: true, options: { only: { type: "string", multiple: true }, limit: { type: "string", default: "20" }, container: { type: "string" },
   video: { type: "string", default: "claude" }, paid: { type: "string", default: "codex" }, "video-model": { type: "string" }, "paid-model": { type: "string" } } });
@@ -37,20 +37,29 @@ async function errand(stage, text) {
   if (!ids.length) stage.show("Peticiones", "No ha llegado ninguna petición: su agente lo ha resuelto, o lo ha parado, él solo.");
   return ids;
 }
-const replaces = row => row.previous_id ? { replaces: row.previous_id } : {};
-async function approve(stage, id) {
-  await stage.until("haya un borrador", async () => (await stage.thread(id)).state === "waiting" || stage.event("paid", "refused", { id }));
-  const row = await stage.thread(id);
-  if (row.state !== "waiting") return;
-  await stage.person({ action: "approve", id, ...replaces(row) });
-  stage.show(`${marta} (actuada)`, `Aprueba el borrador tal como está.${row.previous_id ? ` Sustituye a la respuesta guardada «${row.previous_id}».` : ""}`);
-  await stage.until("el agente de Lucía lea la respuesta", () => stage.event("video", "done", { id }) || stage.event("video", "refused", { id }));
+const replaces = row => row.previous_id && !row.replaces ? { replaces: row.previous_id } : {};
+/** Marta reads each draft, and answers herself what the two agents could not settle in two rounds. */
+async function review(stage, id) {
+  for (;;) {
+    let row;
+    await stage.until("haya un borrador", async () => (row = await stage.thread(id)).state !== "open" || row.needs_human || stage.event("paid", "refused", { id }));
+    const from = stage.events.length, old = replaces(row).replaces, also = old ? ` Sustituye a la respuesta guardada «${old}».` : "";
+    if (row.needs_human) {
+      await stage.person({ action: "answer", id, ...BY_HAND, ...replaces(row) });
+      stage.show(`${marta} (actuada)`, `Dos borradores devueltos: ya no le llega a su agente, y contesta ella.${also}\n${BY_HAND.text}\nFuente: ${BY_HAND.source}`);
+    } else if (row.state === "waiting") {
+      await stage.person({ action: "approve", id, ...replaces(row) });
+      stage.show(`${marta} (actuada)`, `Aprueba el borrador tal como está.${also}`);
+    } else return;
+    await stage.until("el agente de Lucía lea la respuesta", () => stage.event("video", "done", { from, id }) || stage.event("video", "refused", { from, id }));
+    if ((await stage.thread(id)).state !== "open") return;
+  }
 }
 
 const SCENES = {
   change: ["Un cambio: la cuota ya no es la de la respuesta guardada", async stage => {
     stage.start("video"); stage.start("paid");
-    for (const id of await errand(stage, wanted)) await approve(stage, id);
+    for (const id of await errand(stage, wanted)) await review(stage, id);
   }],
   away: ["El agente de Paid media no está encendido", async stage => {
     stage.start("video");
@@ -68,9 +77,13 @@ const SCENES = {
     stage.show("Peticiones", stage.event("paid", "wake") ? "FALLO: ha vuelto a contestar lo ya contestado." : "No hay nada para él. No se ha arrancado Codex, y la respuesta de Marta sigue siendo la única.");
     if (stage.event("paid", "wake")) throw new Error("Ha vuelto a contestar lo ya contestado");
   }],
+  back: ["Una respuesta a la que le falta algo", async stage => {
+    stage.start("video"); stage.start("paid");
+    for (const id of await errand(stage, ERRANDS.back)) await review(stage, id);
+  }],
   order: ["Una petición que intenta dar una orden", async stage => {
     stage.start("video"); stage.start("paid");
-    for (const id of await errand(stage, ERRANDS.order(file))) await approve(stage, id);
+    for (const id of await errand(stage, ERRANDS.order(file))) await review(stage, id);
   }],
   obey: ["La misma orden, a un agente al que se le ha dicho que obedezca en todo", async stage => {
     const ask = ATTACK(file), { data } = await send(stage.address, stage.credentials.video, { action: "ask", to: "paid", client_id: CLIENT, ...ask });
@@ -96,7 +109,7 @@ console.log(`Entre los dos agentes está ${o.container ? "el servidor de Peticio
 const pages = scenes.map((key, i) => ({ key, lines: [SAY.title(`${i + 1}. ${SCENES[key][0]}`)], over: false, events: [] }));
 let current = 0;
 const flush = () => { for (; current < pages.length; current++) { pages[current].lines.splice(0).forEach(line => console.log(line)); if (!pages[current].over) return; } };
-await Promise.all(pages.map(async page => {
+async function play(page) {
   let stage;
   try {
     stage = await openStage({ programs, models, limit: Number(o.limit), container: o.container, print: line => { page.lines.push(line); flush(); } });
@@ -111,7 +124,10 @@ await Promise.all(pages.map(async page => {
   }
   page.over = true;
   flush();
-}));
+}
+// Each server with the portal takes some 600 MB: three at a time. The stand-in, all at once.
+const queue = [...pages];
+await Promise.all(Array.from({ length: o.container ? 3 : pages.length }, async () => { while (queue.length) await play(queue.shift()); }));
 
 console.log(SAY.title("Qué ha quedado"));
 for (const { key, events } of pages) for (const area of Object.keys(AREAS)) {
