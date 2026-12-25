@@ -21,10 +21,18 @@ test("the workshop pages use persisted work through the portal", async t => {
           await page.getByRole("button", { name: "Nuevo pendiente" }).click();
           await page.getByLabel("Qué hay que hacer").fill(title);
           await page.locator(".ok-fill").getByLabel("Cliente").selectOption({ label: "Librería Papel de Río" });
+          // Lose only the first response. The second send must use the original receipt.
+          await page.route("**/api/work/v1/todos", async route => {
+            if (route.request().method() !== "POST") return route.fallback();
+            await route.fetch();
+            await route.abort();
+          }, { times: 1 });
+          await page.getByRole("button", { name: "Guardar pendiente" }).click();
+          await page.getByText("No se sabe si se ha guardado.").waitFor();
           const saved = page.waitForResponse(response => response.url().endsWith("/api/work/v1/todos") && response.request().method() === "POST");
           await page.getByRole("button", { name: "Guardar pendiente" }).click();
           const response = await saved;
-          assert.equal(response.status(), 201);
+          assert.equal(response.status(), 200);
           const { item } = await response.json();
           const row = page.locator('[data-key="todos:' + item.id + '"]');
           await row.waitFor();
@@ -43,6 +51,7 @@ test("the workshop pages use persisted work through the portal", async t => {
           await page.getByRole("button", { name: "Deshacer" }).click();
           await row.waitFor();
           const read = await api("/api/work/v1/todos?client=" + item.client.id);
+          assert.equal(read.body.items.filter(entry => entry.title === title).length, 1);
           assert.equal(read.body.items.find(entry => entry.id === item.id).revision, 3);
           await page.goto(demo.address + "/next/clientes/");
           await page.locator(".ok-client", { hasText: "Librería Papel de Río" }).getByRole("link").click();
