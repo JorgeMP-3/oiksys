@@ -68,10 +68,11 @@ Only whoever administers (`can_manage_roles`).
 
 ```json
 {"schema_version": "oiksys.permisos.v1", "version": 4,
- "apps": [{"id": "anuncios", "label": "Anuncios", "por_cliente": true}],
+ "apps": [{"id": "anuncios", "label": "Anuncios", "por_cliente": true},
+          {"id": "citas", "label": "Citas", "por_cliente": true, "roles": ["paid"]}],
  "actions": ["leer", "editar", "borrar"],
- "app_actions": {"agente": ["usar", "contexto", "crear", "administrar"], "clientes": ["leer"]},
- "action_labels": {},
+ "app_actions": {"agente": ["usar", "contexto", "crear", "administrar"], "clientes": ["leer"], "citas": ["leer", "confirmar"]},
+ "action_labels": {"citas": {"leer": "Ver citas", "confirmar": "Confirmar citas"}},
  "agent_apps": ["plane", "anuncios", "crm", "tableros"],
  "roles": [{"id": "paid", "label": "Paid"}],
  "templates": {"paid": {"anuncios": {"leer": "*", "editar": ["cl_…"]}}},
@@ -83,6 +84,9 @@ Only whoever administers (`can_manage_roles`).
 
 - `app_actions` replaces `actions` for the applications it names. `action_labels` has the names of the actions of the
   applications of the installation.
+- `roles`, only in an application of the installation, are the roles that `roles.json` admits in it. A permission of that
+  application for another role, or for a person who has another one or none, is accepted, saved and listed, and gives
+  nothing until the role is admitted. Whoever shows permissions says so and does not offer it.
 - `invalid` lists the exceptions that cannot be read. They deny until somebody saves them again.
 - With tools on it also carries [their permissions](oiksys-permisos-herramientas-v1.md#administration-apiadminpermisos).
 
@@ -185,8 +189,8 @@ GET /internal/permisos/v1/clientes?persona=<user_id>&app=<app>&accion=<action>
 
 The three answers, and that of an agent, carry a strong `ETag`, `"<hash of the body>"`, and are 304 with the same
 `If-None-Match`. Whatever is between the portal and the service leaves it as it is: with a weak one (`W/"…"`) the connector
-denies everything. **A service keeps an answer 15 seconds at most.**
-If the portal does not answer, or answers something it does not understand, it denies: it never uses an old one.
+rejects the answer about everything a person or an agent may do. **A service keeps an answer 15 seconds at most.** If the
+portal does not answer, or answers something it does not understand, it denies: it never uses an old one.
 
 | Answer | When |
 |---|---|

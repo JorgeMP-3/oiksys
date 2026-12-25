@@ -20,7 +20,7 @@ const browserModule = process.env.PROFILE_BROWSER_MODULE;
 const OWNER="00000000-0000-4000-8000-000000000001", MEMBER="00000000-0000-4000-8000-000000000002";
 const owner={id:OWNER,is_owner:true,is_guest:false,plane_role:20,projects:[]};
 
-test("Webs: URLs del visor fijadas a web y versión, incluidas páginas internas",()=>{
+test("Webs: URLs of the viewer fixed to a website and a version, inside pages included",()=>{
   const web={slug:"demo"},version={label:"v1",preview_url:"https://vista.oiksys.example/demo/v1/"};
   assert.equal(previewUrl(web,version,"/contacto"),version.preview_url+"contacto");
   for(const url of ["https://evil.test/demo/v1/","https://vista.oiksys.example.evil.test/demo/v1/","https://user@vista.oiksys.example/demo/v1/",version.preview_url+"?x=1",version.preview_url+"../v2/"])
@@ -50,7 +50,7 @@ async function fixture(t) {
     const errors=[];
     await context.route("**/*",async route=>{
       const request=route.request(),url=new URL(request.url());
-      assert.ok([PUBLIC_ORIGIN,"https://vista.oiksys.example"].includes(url.origin),"sin red externa");
+      assert.ok([PUBLIC_ORIGIN,"https://vista.oiksys.example"].includes(url.origin),"no external network");
       const headers={...await request.allHeaders(),host:url.host};delete headers[":authority"];
       const body=request.postDataBuffer();
       if(!["GET","HEAD"].includes(request.method()))writes.push({path:url.pathname,method:request.method(),headers,body});

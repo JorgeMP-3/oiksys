@@ -93,7 +93,7 @@ test("without a role, the menu only grows with what their permissions let them r
   for (const role of matrix.roles.map((r) => r.id)) assert.deepEqual(menuOf(role, all), MENU[role], role);
 });
 
-test("who administers by default: Administrador, Gerencia / CEO and Administración, and nobody else", () => {
+test("who administers by default: «Administrador», «Gerencia / CEO» and «Administración», and nobody else", () => {
   assert.deepEqual([...DEFAULT_ADMIN_ROLES].sort(), [...ADMINISTER].sort());
   for (const role of [...matrix.roles.map((r) => r.id), null]) {
     const team = effectiveRole({ id: "x", is_guest: false }, role, new Set());

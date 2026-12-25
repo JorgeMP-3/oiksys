@@ -115,7 +115,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
   function changes(row) {
     // Whoever may not ask for changes any more can still copy what they had written.
     const text = home.draftOf(row.key), may = row.actions.includes("changes"), submit = (event) => { event.preventDefault(); if (text.trim()) home.act("changes", row.key, { text: text.trim() }); else event.currentTarget.querySelector("textarea").focus(); };
-    return html`<form class="ok-fill" @submit=${submit}>
+    return html`<form class="ok-fill ok-writes-in" @submit=${submit}>
       <label><span>${t.draft}</span><textarea rows="4" maxlength="2000" ?readonly=${!may || home.state().busy.has(row.key)} .value=${text} @input=${(event) => home.draft(row.key, event.target.value)}></textarea></label>
       <p class="ok-fill-note">${may ? t.draftHint : t.draftKept}</p>
       <div class="ok-fill-end">${button({ label: may ? T.cancel : t.discard, click: () => { home.draft(row.key, ""); set({ writing: false }); } })}${may ? button({ label: a.changes, type: "submit", variant: "primary", needs: needsOf("changes", row) }) : nothing}</div>
@@ -144,7 +144,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
     const own = [
       main ? button({ label: row.completion?.label ?? a[main], variant: "primary", needs: needsOf(main, row), disabled: busy, click: main === "approve" ? approve : main === "classify" ? () => classifyAs(row) : () => home.act(main, row.key) }) : nothing,
       has("changes") && !ui.writing ? button({ label: a.changes, needs: needsOf("changes", row), disabled: busy, click: write }) : nothing,
-      has("see") && page ? linkButton({ label: a.openClient, href: page, variant: "primary" }) : has("see") && !row.ads?.some((ad) => ad.client) ? linkButton({ label: a.open, href: row.href, variant: "primary" }) : nothing,
+      has("see") && page ? linkButton({ label: a.openClient, href: page, variant: "primary" }) : has("see") && (row.source === "ready" || !row.ads?.some((ad) => ad.client)) ? linkButton({ label: a.open, href: row.href, variant: "primary" }) : nothing,
       has("open") && row.href ? linkButton({ label: a.open, href: row.href }) : nothing,
       !later && has("later") ? menu({ title: a.later, items: laterItems(row), trigger: { label: a.later, needs: needsOf("later", row), disabled: busy } }) : nothing,
     ];
@@ -210,7 +210,8 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
     };
     const missing = { who: away.who && ui.people !== null, client: away.client && ui.clients !== null };
     const wrong = unable ? w.unable(chosen.name) : missing.who ? w.away.who : missing.client ? w.away.client : ui.problem;
-    return html`<article class="ok-panel" aria-labelledby="ok-new-title" @keydown=${(event) => { if (event.key === "Escape") close(); }}>
+    const drop = button({ label: T.cancel, click: () => { home.draft(NEW, ""); close(); } });
+    return html`<article class="ok-panel ok-writes" aria-labelledby="ok-new-title" @keydown=${(event) => { if (event.key === "Escape") close(); }}>
       <header class="ok-panel-top"><h2 class="ok-panel-title" id="ok-new-title">${w.new}</h2>${closeButton(close)}</header>
       <form class="ok-fill ok-new" novalidate @submit=${save}>
         <label><span>${w.title}</span><input type="text" maxlength="200" enterkeyhint="done" .value=${form.title} @input=${change("title")} aria-invalid=${ui.problem === w.missing ? "true" : nothing} aria-describedby=${ui.problem ? "ok-new-problem" : nothing}></label>
@@ -221,7 +222,8 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
         </div>
         ${wrong ? problemLine(wrong, nothing, "ok-new-problem") : nothing}
         ${data.plane ? html`<p class="ok-fill-note">${w.stays}</p>` : nothing}
-        <div class="ok-fill-end">${button({ label: T.cancel, click: () => { home.draft(NEW, ""); close(); } })}${button({ label: w.save, type: "submit", variant: "primary", needs: "todos", disabled: ui.saving })}</div>
+        <div class="ok-fill-end"><span class="ok-writes-phone ok-writes-back">${button({ label: T.titles.home, icon: "back", variant: "quiet", click: close })}</span><span class="ok-writes-wide">${drop}</span>${button({ label: w.save, type: "submit", variant: "primary", needs: "todos", disabled: ui.saving })}</div>
+        <p class="ok-writes-phone">${drop}</p>
       </form>
     </article>`;
   }

@@ -7,6 +7,7 @@ import { account } from "../test-support/work-pages.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 
 process.env.OIKSYS_INSTALLATION_DIR = fileURLToPath(new URL("../deploy/clinic/", import.meta.url));
+const { noBrowser, sameWork } = await import("../test-support/same-work.mjs");
 const { startClinic } = await import("../deploy/clinic/server.mjs");
 const { applicationRows } = await import("../public/_frame/v1/home-model.js");
 const { createHome } = await import("../public/_frame/v1/home-state.js");
@@ -139,15 +140,15 @@ test("five people, four jobs, one directory and separate appointment and clinica
     assert.deepEqual(details.items.map(item => item.label), ["Paciente", "Última cita", "Próxima cita"]);
     assert.ok(details.items.every(item => item.text && !item.text.includes("Sin cita")));
   }
-  const pipo = clients.find(client => client.name.startsWith("Pipo"));
-  await assistant.json(record(pipo), undefined, 404);
+  const dog = clients.find(client => client.name.startsWith("Pipo"));
+  await assistant.json(record(dog), undefined, 404);
   await vet.json(summary, undefined, 403);
   const { people: recipients } = await admin.json("/api/work/v1/people");
   assert.equal(recipients.length, 5);
   const other = await account(demo.address, "vet");
   await other.request("/__entrar?quien=hugo");
   assert.equal((await other.json(registry)).clients.length, 4);
-  assert.ok((await other.json(visits)).items.some(item => item.client.id === pipo.id));
+  assert.ok((await other.json(visits)).items.some(item => item.client.id === dog.id));
 
   const message = (await reception.json(summary)).items.find(item => item.unassigned);
   const kira = clients.find(client => client.name.startsWith("Kira"));
@@ -155,7 +156,7 @@ test("five people, four jobs, one directory and separate appointment and clinica
   assert.equal((await admin.json(summary)).items.some(item => item.unassigned), false);
   const inbox = clientReads({ read: reception.json }).block("reception");
   assert.equal((await inbox.read(kira)).rows[0].body, message.text);
-  assert.equal((await inbox.read(pipo)).kind, "empty");
+  assert.equal((await inbox.read(dog)).kind, "empty");
   await vet.json(summary + "?client=" + kira.id, undefined, 403);
   await assistant.json(summary + "?client=" + kira.id, undefined, 403);
   await admin.json("/demo/restart", {});
@@ -170,4 +171,31 @@ test("five people, four jobs, one directory and separate appointment and clinica
   assert.doesNotMatch((await assistant.page()).html, /href="\/citas\/"/);
   for (const path of [visits, "/citas/", "/api/citas/v1/inicio", record(clients[0])])
     assert.equal((await assistant.request(path)).status, 403);
+});
+
+test("whoever opens an agenda they may not read, or a patient who is not theirs, gets a page and never a code", async (t) => {
+  const demo = await startClinic({ port: 0 });
+  t.after(demo.close);
+  const [admin, reception, assistant] = await Promise.all(["admin", "reception", "assistant"].map(role => account(demo.address, role))), grants = "/api/admin/permisos";
+  const open = (person, path) => person.request(path, undefined, undefined, "text/html,application/xhtml+xml");
+  const stranger = await open(assistant, "/citas/?client=cl_00000000000000000000000000"), page = await stranger.text();
+  assert.equal(stranger.status, 404);
+  assert.match(page, /Ese paciente no está entre los que puedes ver\./);
+  assert.match(page, /href="\/citas\/">Ver toda la agenda/);
+  assert.doesNotMatch(page, /class="visit"/);
+
+  // Without «Ver citas» and with «Registrar llegadas» the entry is still in the menu, and the page is refused by the application.
+  const { version } = await admin.json(grants);
+  await admin.json(grants, { version, changes: [{ kind: "persona", user_id: reception.session.user.id, app: "appointments", action: "leer", clients: [] }] }, 200, "PUT");
+  const refused = await open(reception, "/citas/");
+  assert.deepEqual([refused.status, refused.headers.get("location")], [302, "/_shell/sin-acceso/appointments/"]);
+  const denied = await open(reception, refused.headers.get("location"));
+  assert.match(await denied.text(), /No tienes permiso para entrar en Citas/);
+  assert.equal((await reception.request("/api/citas/v1/lista")).status, 403);
+});
+
+test("Inicio and the list of patients say the same to each person of the clinic", { skip: noBrowser, timeout: 120_000 }, async (t) => {
+  const demo = await startClinic({ port: 0 });
+  t.after(demo.close);
+  await sameWork(t, demo.address, ["admin", "vet", "assistant", "reception"]);
 });

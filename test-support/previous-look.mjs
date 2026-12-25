@@ -20,8 +20,25 @@ const reviewed = new Map([
   ["146eb781de2cddf85a4f1d5f36645ce543c7df69a15159fc129236a300d50928", "Maskable app icon"],
   ["472e1cf310edccf553717623c774c3b74e73c33c93063fa49c774a61e2df50ac", "Example company, green touch icon"],
   ["3bea6d9e3fd6f730267e59f595489d6e64f0177f0f3218df132239407bebf5df", "Example company, green tab icon"],
+  // The clinic's own mark, a paw on plum, viewed one by one on 2026-12-25.
+  ["c1440b34553d546c0b8d7d30439094b1e8f0499c60c4bacbc800cff4b312f9fb", "Clinic, touch icon"],
+  ["f359bb577cc2bf9ec6bd60241c3a2a771109879a7eb64d7d1ae29dfe27c76cf2", "Clinic, tab icon"],
+  ["6fb6f782f72e2dbc2372be6b066b23b9943a87c038078f6b4d89e88aced6f39b", "Clinic, tab icon as a drawing"],
+  ["78e8dfe73f71a26a31428804ff747bbca414cd3a9ff059512ba5f47288a8b4ae", "Clinic, 192 px app icon"],
+  ["b436e3ea3d675a583fcac28ab7be2baf4b85acd25337e80f819f1d0f581be39b", "Clinic, 512 px app icon"],
+  ["e7914c86a11a55876e9a40fc1e40170c74499b3816b2ebbf61325fad50c9138d", "Clinic, maskable app icon"],
   ["3fcb46435498fd8bc9af9207487cf9a255c734c6d788d5d27f92dedd4b5eea15", "Example tool on desktop"],
   ["9876af9dc48a9d1cd02395bdd165a50d9aff1f71b2efd5df7bc2fba0eba45601", "Example tool on mobile"],
+  // The screenshots of the installer's guide (docs/images/install/), viewed one by one on 2026-12-25 by the agent that
+  // coordinates integration: only the blue design.
+  ["0f0932d225ee4174137b423f32983fe58cc5c960c7d522fbd07489b7e4ece785", "install/owner.png"],
+  ["52044ee3a9045f45ceed0082dd39a3c295ca82b942f0f99bad74fcdc0f5af788", "install/employee.png"],
+  ["bf2468d93a5dd2eb0560d0583832ac5ecb7302961a7664398951c6f1334a438f", "install/guest.png (also failed-update.png, rolled-back.png)"],
+  ["9ddc6de53149ed4620ab59d87f15c6f5f49ba25f21797ba63b1d131b72f12d1c", "install/login.png (also signed-out.png)"],
+  ["f0edb3659347c0d4cbe0bdb5332c6b532ab063cded22708c38b71e3d479ff7a5", "install/removed.png"],
+  ["5340f1343efe0ffa8049f795030ea8a22520bd6fc8106d7d2bd5b0bf08951bc2", "install/restarted.png"],
+  ["2bb608fc8b33fcb414c7f7bf9c53fde7551af22f4c9228ca552bb3fd6e5b5967", "install/source.png"],
+  ["0b21f103dc86ffa651ca01f348c0ac10b5307191178b5824799f745aaf81d84d", "install/updated.png"],
   // Workshop screenshots from tools/start.test.mjs, reviewed in both modes with the OikSys theme.
   ["5d0a8555733d5b61fc34048464b925e86f5a1d5bee6e91817f5392ddb365b8d9", "workshop-admin-desktop-dark.png"],
   ["8f07528b8f3cc8c47b317ec985e14bf0c779c8556abb21e283d18c89c54661de", "workshop-admin-desktop-light.png"],
@@ -92,9 +109,9 @@ export function companyRules(theme) {
 export function previousLook(file, bytes, withoutCompany = text => text) {
   const found = new Set();
   if (/rubik/i.test(file)) found.add("Rubik");
-  if (bytes.includes(0) || /\.(?:png|webp|jpe?g|gif|ico|avif|mp4|webm|mov|woff2?|ttf|otf)$/i.test(file)) {
-    if (!reviewed.has(createHash("sha256").update(bytes).digest("hex"))) found.add("unreviewed media or font");
-  } else {
+  if (reviewed.has(createHash("sha256").update(bytes).digest("hex"))) return [...found];
+  if (bytes.includes(0) || /\.(?:png|webp|jpe?g|gif|ico|avif|mp4|webm|mov|woff2?|ttf|otf)$/i.test(file)) found.add("unreviewed media or font");
+  else {
     const text = bytes.toString();
     if (mark.test(text)) found.add("retired symbol");
     if (/rubik/i.test(text)) found.add("Rubik");

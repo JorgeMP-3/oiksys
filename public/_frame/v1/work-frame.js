@@ -3,6 +3,7 @@
 // are already in the document (src/frame-person.mjs); nothing here draws them again.
 import PAGES from "./pages.js";
 import { read as get } from "./dom.js";
+import { ask, keepPlace, openSession } from "./session.js";
 import { signedOut } from "./session-model.js";
 import { sender } from "./work-actions.js";
 import T from "./es-work.js";
@@ -11,7 +12,7 @@ const $ = (selector, from = document) => from.querySelector(selector), $$ = (sel
 /** What the server wrote for this person and this page. An answer of an older server has none: the page then asks. */
 export const data = (() => { try { return JSON.parse($("#ok-data")?.textContent ?? "{}"); } catch { return {}; } })();
 
-let over;
+let asking;
 /**
  * Whether the page is still of whoever is signed in. When the session has ended, or it is another person's now, nothing
  * this page had read stays on screen, and the server answers the same address with the sign in or with their own page.
@@ -20,15 +21,20 @@ let over;
  */
 export const ended = () => theirs().catch(() => false);
 // The same, for whoever needs to know that nobody could answer.
-const theirs = () => (over ??= fetch("/auth/session", { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(10_000) }).then(async (response) => {
-  if (!response.ok && response.status !== 401) throw new Error(String(response.status));
-  if (response.ok && !another(await response.json())) return (over = null, false);
-  // The sign-in says why they are there (entry.js), and the other tabs find out.
-  if (response.status === 401) { try { sessionStorage.setItem("ok:ended", "1"); } catch { /* private mode */ } sign(ENDED); }
-  document.body.replaceChildren();
-  blank();
+const theirs = () => (asking ??= ask("/auth/session", { signal: AbortSignal.timeout(10_000) }).then(async (response) => {
+  if (!response.ok) throw new Error(String(response.status));
+  if (!another(await response.json())) return (asking = null, false);
+  empty();
   return true;
-}).catch((error) => { over = null; throw error; }));
+}).catch((error) => { asking = null; throw error; }));
+const empty = () => { document.body.replaceChildren(); blank(); };
+/** The session ended by itself (session.js says when): the sign-in tells why they are there (entry.js), and the other tabs find out. */
+function over() {
+  keepPlace();
+  try { sessionStorage.setItem("ok:ended", "1"); } catch { /* private mode */ }
+  sign(ENDED);
+  empty();
+}
 const another = (session) => Boolean(data.person?.id && session?.user?.id && session.user.id !== data.person.id);
 const closed = new Promise(() => {});
 // Safari cuts what a page is still reading as soon as a link to another one is pressed, and this one stays on screen until
@@ -109,7 +115,7 @@ function search(root, source, signal, own) {
   if (/Mac|iPhone|iPad/.test(navigator.platform)) $("[data-ok-search-keys]", box).textContent = "⌘K";
   const open = () => { box.setAttribute("data-open", ""); input.focus(); };
   $("[data-ok-search-open]", box).addEventListener("click", open);
-  const start = (event) => import("./search.js").then((module) => module.startSearch(box, { from: event.relatedTarget, ended, own, catalogue: source.catalogue ?? [], sheets: (source.catalogue ?? []).some((group) => group.items.some((item) => item.id === "guias")), menu: Promise.resolve({ catalogue: source.catalogue ?? [] }), groups: T.all.groups }), () => input.addEventListener("focus", start, { once: true }));
+  const start = (event) => import("./search.js").then((module) => module.startSearch(box, { from: event.relatedTarget, own, catalogue: source.catalogue ?? [], sheets: (source.catalogue ?? []).some((group) => group.items.some((item) => item.id === "guias")), menu: Promise.resolve({ catalogue: source.catalogue ?? [] }), groups: T.all.groups }), () => input.addEventListener("focus", start, { once: true }));
   input.addEventListener("focus", start, { once: true });
   addEventListener("keydown", (event) => {
     if (event.defaultPrevented || event.altKey || (typing(event.target) && event.target !== input)) return;
@@ -226,6 +232,26 @@ export function band({ onAction, onView, onBack } = {}) {
   };
 }
 
+// The keyboard of a phone covers the page and does not make it shorter, so what is at the bottom stays under it, and what
+// is at the top can be dragged out of sight. While it is open the document says which part is seen, for work.css.
+const KEYBOARD = 120;
+function keyboard(signal) {
+  const seen = globalThis.visualViewport, root = document.documentElement;
+  if (!seen) return;
+  const tell = () => {
+    // Brought closer with two fingers, less is seen as well: there the browser moves the page by itself.
+    const open = seen.scale < 1.05 && root.clientHeight - seen.height > KEYBOARD, opens = open && !root.hasAttribute("data-ok-keyboard");
+    root.toggleAttribute("data-ok-keyboard", open);
+    for (const [name, value] of [["--ok-seen", seen.height], ["--ok-seen-top", Math.max(0, seen.offsetTop)]]) open ? root.style.setProperty(name, `${value}px`) : root.style.removeProperty(name);
+    if (opens && document.activeElement?.closest(".ok-writes")) document.activeElement.scrollIntoView({ block: "nearest" });
+  };
+  for (const change of ["resize", "scroll"]) seen.addEventListener(change, tell, { signal });
+  // The filter of a list has already filtered: there its key only puts the keyboard away.
+  addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.isComposing && !event.defaultPrevented && root.hasAttribute("data-ok-keyboard") && event.target.matches?.('input[type="search"]')) { event.preventDefault(); event.target.blur(); }
+  }, { signal });
+}
+
 // On a phone an offline navigation can leave the page in place without any feedback.
 // Keep the current work visible and explain what the menu needs, including in a module.
 function menuConnection(root, signal) {
@@ -256,9 +282,10 @@ function health(root) {
 /** @param {{ own?: () => { title: string, url: string, context: string }[] }} [o]  what this page has in its own list, for the search box */
 // A module brings the same menu and search catalogue after its document, through the bridge.
 export function startFrame({ root = document, source = data, signal, own } = {}) {
+  openSession(over);
   person(root, signal);
   search(root, source, signal, own);
-  if (root === document) { guard(signal); returned(renew); }
+  if (root === document) { guard(signal); returned(renew); keyboard(signal); }
   menuConnection(root, signal);
   health(root);
 }

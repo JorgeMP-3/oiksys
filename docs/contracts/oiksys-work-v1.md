@@ -8,7 +8,7 @@ the person is, what they may open and what they may do with each row, and the pa
 
 1. [the page the server writes](#1-the-page-the-server-writes): menu, name and what the scripts read;
 2. [the rows of Inicio](#2-the-rows-of-inicio) and [what their buttons ask for](#3-what-a-button-asks-for);
-3. [Clientes](#4-clientes).
+3. [Clientes](#4-clientes) and [the other screens](#5-the-other-screens).
 
 Four rules hold everywhere:
 
@@ -79,7 +79,7 @@ The optional reads (tools, active view) have a time limit of 1 second between th
 |---|---|---|
 | `plane`, `workspace` | Where links to Plane may lead, or `null`. A link to anywhere else is not shown | All |
 | `sources` | Which reads of Inicio exist for this person. The page asks for no other | Inicio |
-| `can` | What this person may do that does not depend on a row: `approve` (the session's `format_approvals`), `later`, `done` (reading what they have finished), `todos` (creating a to-do), `clients` (the registry: create, rename, archive), `tools` (creating a tool) | All |
+| `can` | What this person may do that does not depend on a row: `approve` (the session's `format_approvals`), `later` (without it no row offers «Más tarde»), `done` (reading what they have finished), `todos` (creating a to-do), `clients` (the registry: create, rename, archive), `tools` (creating a tool) | All |
 | `blocks` | The blocks of a client's page, in order: `todos`, `ads`, `crm`, `studio`, `plan`, `webs` or `tool:<name>`. `href` is `null` if there is nowhere to open it. `simulated`: its figures are invented and the page says so | Clientes |
 | `notes` | Lines above the list of Inicio: `connect_plane` (the account has no link with Plane), `choose_role` (it can propose its role) | Inicio |
 | `catalogue` | **The whole list, not the six of the menu**, in three groups: `pages`, `applications` and `tools`. Todo and the search box use it | All |
@@ -88,8 +88,9 @@ The id is `ok-data` and the type, `application/json`: the browser never runs it.
 
 ### Installed applications
 
-A [manifest](oiksys-modulo-v1.md#installation-applications) with a page and a current per-client
-`leer` grant can contribute two optional reads. Each is independent. A missing grant, failed discovery
+A [manifest](oiksys-modulo-v1.md#installation-applications) with a page can contribute two optional reads for whoever has
+its `leer` grant now: the rows of Inicio, also when its permissions are not by client, as in holidays, shifts or stock, and the
+block on a client's page, only when they are. Each is independent. A missing grant, failed discovery
 or a missing endpoint leaves it out. Use the same portal origin and check each action and client again
 inside the application. No HTML or arbitrary link is accepted from a row.
 
@@ -116,12 +117,19 @@ inside the application. No HTML or arbitrary link is accepted from a row.
   like any other row. Without one it only offers to open the application. The
   application checks the permission on every read and every action, also for a notice about a client
   that this person no longer sees: that row is not in the answer.
+  **Inicio takes at most 200 items of one application.** Of a longer answer it keeps those for the soonest day, then the
+  ones without a day in the order they came, and adds one row, «Hay 40 más en Citas», that opens the application. What is
+  longer than this is cut with «…»: 200 characters for `title`, for the name of the client and for `past`, 120 for
+  `context`, 60 for `label` and 2,000 for `text`.
   An item of the first two kinds can also supply `completion: {label, past}` and a non-negative integer `revision`.
   This offers a reversible action in the list and the detail. `label` names the button and `past`
   is the full, short confirmation shown next to Undo, without repeating the row title.
   It posts `{id, revision, done: true}` to **the very same installed home endpoint**.
   No URL is read from the item. On success the application returns `{revision, done}` with the
-  new version and omits the row on the next read. Undo posts `done: false` with that new version,
+  new version and omits the row on the next read. `done` is the one it was asked for and `revision` an integer: the page
+  looks at both before it says that it is done. A `200` with the opposite `done` is «No se ha guardado». One without them,
+  an empty body or a page of a proxy is «No se sabe si se ha guardado», and the person can check. In both the row stays.
+  What went wrong is said with [the same answers as any other button](#3-what-a-button-asks-for). Undo posts `done: false` with that new version,
   then refreshes the source. The application checks both read and write scopes, version and
   permission to undo. Without the explicit action the row only offers to open the application.
 - `interfaz.cliente` becomes `endpoint` on a block with ID `app:<nombre>`. A GET with `?client=<cl_…>`
@@ -130,10 +138,53 @@ inside the application. No HTML or arbitrary link is accepted from a row.
   `ruta` with the same query. A directory-only entry may also have an independent grant from the
   installation's module. The directory itself grants no access to the block.
 
+- **A row leaves Inicio when the application stops sending it,** and only then: after its `completion`, or because it was
+  solved inside the application. Inicio keeps nothing of it, asks again each time somebody comes back to the tab, and
+  offers neither «Visto» nor «Más tarde» of its own.
+- **The name of a client is written by the application,** in `client: {id, name}`: the `cl_…` and the current name of
+  [the registry](oiksys-client-registry-v1.md#reading-for-services-modules-and-mcp), which its server reads with its own
+  credential and `client_registry: "read"`. Reading a name is not a permission to show it.
+- **Whoever opens its page without permission gets a page.** The menu has the application for anybody with one of its
+  permissions, also without `leer`. An application that does not let them read sends whoever is opening its page to
+  [«Sin acceso»](oiksys-shell-v1.md#sin-acceso), `/_shell/sin-acceso/<nombre>/`, with a 302. Any other request gets the 403 in JSON.
+- **Whoever operates the installation puts it in front:** they run it and make the proxy ask
+  [`verify`](oiksys-identity-v1.md) before each request, [in these steps](../one-file-per-module.md#what-the-installer-reads).
+  The portal only announces it. The [standalone server](../install.md) has no modules behind its proxy yet: there an
+  application would be in the menu and nothing would answer its addresses.
+
 The [clinic](../../deploy/clinic/README.md) exercises both reads. Menu order never grants access.
 
 The link with Plane comes from the same session signal as `/auth/session`. If Plane is down, a linked account
 keeps its sources. Each failed read reports an error. Project membership remains unknown during the outage.
+
+### The frame around it
+
+A document of the build has marks (`<!--ok:menu-->`, `foot`, `tabs`, `name`, `role`, `initials`, `catalogue`, `data`) and
+`<body class="ok ok-work">`. On each request `src/server.mjs` gets what this person may open (`src/person-menu.mjs`) and
+`writeFrame` (`src/frame-person.mjs`) fills the marks.
+
+- **It is of one person.** The answer is always the whole document, `Cache-Control: private, no-store`, also to a
+  conditional or a range request. A guest never gets it.
+- **Nothing of it is asked again.** The menu, the name and Todo are on screen before any script. The scripts start what is
+  pressed (`work-frame.js`), and a page that has not changed yet goes on calling `startFrame()` of `shell.js`, which on a
+  written page draws neither the menu nor the person.
+- **The end of the session** is the rule of [`oiksys-frame.v1`](oiksys-frame-v1.md#the-end-of-the-session), the same in a page
+  of a module, and `session.js` is the only one that applies it. What was half written waits in the tab. After a 401 of a
+  module with the session open, only the part that failed says so.
+- **Signing out** empties what was half written in the tab, and a page the browser kept is asked again before it is seen.
+  When it cannot be done, the button says so and can be pressed again.
+- **Who is signed in in this browser** is in `localStorage`, in `ok:person`: each written page puts the identifier of its
+  person there, signing out leaves it empty, and a session that ended by itself, `ended`. A page that sees another value
+  there, because the browser tells it or because somebody comes back to it, empties itself at once, its title included,
+  without waiting for the server. Where the browser keeps nothing, it shows nothing until `/auth/session` answers.
+  A page inside another one, the preview of «Tu empresa», writes nothing there: who is signed in is still who looks.
+- **Coming back to the tab** reads again what the page gives to `returned(tell)`, and the document. Until a minute out of
+  sight, what was there stays and is put right. After more, `<body data-ok-covered>` hides all but the frame until `tell(true)`
+  ends; what cannot be read then does not come back, and the page offers to try again. `tell` returns its promise. The page of
+  a guest does the same.
+- **An entry whose module does not answer** has `data-ok-health` with its address, and gets «No disponible» beside its name.
+- **«Ver como» and Mi vista** change the written menu in its place: the entries of the role, or the page asked again to the
+  server. The person, the session and the permissions stay the same.
 
 ## 2. The rows of Inicio
 
@@ -151,9 +202,9 @@ Common optional fields: `client` (`{ id, name }`, the one of the registry, or `n
 |---|---|---|---|
 | `tasks` | `GET /api/sections/plan` (`nexo-plan.v1`), the items of `hoy` | Yes | `id`, `revision`, `can` (`done`, `assign`), `client`, `assignees: [{ id, display_name }]` |
 | `pieces` | `GET /api/sections/studio` (`nexo-estudio.v1`), `to_review` | Yes | `can` (`approve`, `changes`), `blocked` (`author` or `annotations`, why it cannot be approved), `client`, `format`, `note`, `author`, `since`, `preview: { src, width, height }` |
-| `signals` | `GET /api/sections/paid` (`nexo-paid.v1`) | Yes | Optional `since` in an offer or an advert and `assignees` in an offer: since when, and who takes care of it. A row of offers is `offers:<id>`; the adverts that go badly are one row, `ads:<sign>`, made by the page from their names: with one more it is another row |
+| `signals` | `GET /api/sections/paid` (`nexo-paid.v1`) | Yes | Optional `client` in each piece ready to publish. Optional `since` in an offer or an advert and `assignees` in an offer: since when, and who takes care of it. A row of offers is `offers:<id>`; the adverts that go badly are one row, `ads:<sign>`, made by the page from their names: with one more it is another row |
 | `notifications` | `GET /api/sections/notifications` (`nexo-notificaciones.v1`) | Yes | `id`, `can` (`seen`), `client`, `text` |
-| `reception` | `GET /api/reception/v1/summary`; when its first page answers 403 or 404, `GET /api/sections/inbox` (`nexo-recepcion.v1`), which Plane authorizes. Its rows only open in Plane | With its application; the intake, yes | `text`. The older ones are asked for with `?cursor=` and its `next_cursor`. With `?client=<id>`, every conversation of that client, also the ones already seen |
+| `reception` | `GET /api/reception/v1/summary`; when its first page answers 403 or 404, `GET /api/sections/inbox` (`nexo-recepcion.v1`), which Plane authorizes. Its rows only open in Plane | With its application; the intake, yes | `text`, and `client` (`{ id, name }`): without it, the name of `client_name` counts only when one client alone is called so. The older ones are asked for with `?cursor=` and its `next_cursor`. With `?client=<id>`, every conversation of that client, also the ones already seen |
 | `agents` | `GET /api/agentes/v2/notices` | With its application | Nothing |
 | `clients` | `GET /api/inicio/avisos` | With its application | Nothing |
 | `todos` | `GET /api/work/v1/todos` | **New** | Below |
@@ -270,17 +321,44 @@ It did not. The permission is checked **again** on each request, whatever `can` 
 | What | Read or write | Exists |
 |---|---|---|
 | The list | `GET /api/bff/v1/my-clients` | Yes |
+| What waits for this person, beside each client | The same `sources` as Inicio, and what they put off | As each source |
 | The version of a client, only with `clients` in `can` | `GET /api/admin/client-registry` | Yes |
 | «Nuevo cliente», «Cambiar nombre», «Archivar» | `POST` and `PATCH` of `/api/admin/client-registry` | Yes |
 | The figures and each block | The reads of today: Anuncios, CRM, `/api/sections/studio`, `/api/sections/planner`, `/api/webs` | Yes |
 | The to-dos of a client | `GET /api/work/v1/todos?client=<id>` | New |
 | The conversations of a client, only with Recepción installed, with their whole `text`, also once somebody has said whose they are | `GET /api/reception/v1/summary?client=<id>`. `answered` is `true` or `false`, and the page says it; `null` when the server cannot know, because it was done by phone or in another mailbox, and then nothing is said | New |
 
+**The list says what Inicio says.** Each client carries the first thing Inicio has for this person about it, of any source, in
+the order of Inicio, and how many more there are: what is theirs to do, what waits for another person, what has arrived and,
+last, what they put off. A client with nothing says nothing. A source that fails is said once above the list, with «Reintentar».
+Both pages read through `home-reads.js`, so a new source is in the two.
+
 **A client has one identifier**, that of the registry (`cl_` and 26 characters), in the list, in the rows of Inicio and in each block.
 After creating or renaming, the list gives the new name on its next read. The `409` of the registry gives the version and not who
 changed it, so the page says «Alguien».
 
-## 5. What the example companies answer
+## 5. The other screens
+
+They read what exists today, each part with its own permission: a part that is refused leaves the page, and one that fails says
+so in its place. Their addresses are in [`oiksys-frame.v1`](oiksys-frame-v1.md#addresses). What is new is optional: without it,
+what depends on it is not offered.
+
+| Screen | Reads | New, and only the examples answer it |
+|---|---|---|
+| Piezas, `/next/estudio/` | `GET /api/sections/studio` for the steps, the people and the performance; `ready_to_publish` of `GET /api/sections/paid` for «Por publicar» | `version`, `news` and `undo_until`, [as in Inicio](#new-reads). Approving is [the same request](#3-what-a-button-asks-for), up to twenty at once |
+| Plan, `/next/planificador/` | `GET /api/sections/planner?month=YYYY-MM` and its cursors, up to 20 pages | In each campaign, `due_date` (the day it is to be published, or `null`) and `assignees: [{ id, display_name }]`. Without them no date and nobody is made up |
+| Resultados, `/next/resultados/` | `GET /api/sections/results` and `GET /api/sections/paid` | |
+| Webs, `/next/webs/` | [`nexo-webs.v1`](nexo-webs-v1.md) | The decision `cambios`, `actor_name` in each decision, and `vista` in `data`: where the preview is served |
+| Mi perfil, `/next/perfil/` | The session, the [views](oiksys-views-v1.md), the permissions and the keys of the person | The order of the menu where the installation has one application only. The keys of the examples live in memory |
+| Ayuda, `/next/guias/` | The module of issues, only with it installed | |
+| «Tu empresa», `/next/empresa/` | [`oiksys-company.v1`](oiksys-company-v1.md) | All of it |
+
+- **A count is true.** A list that is not read to its end says «al menos N», and what cannot be counted has no figure.
+- **An entry of the catalogue may have `reads`:** which of `studio` and `paid` this person may read, for the pages that join
+  the two. It opens nothing: the server checks each read.
+- **What this browser remembers** of Resultados is the last client and period, in `ok:results:<person>`, with no name and no figure.
+
+## 6. What the example companies answer
 
 `deploy/work-demo.mjs` has it written, in memory and with the dates counted from today: the rows of the examples, the actions
 above with their errors, and `restart()`, that leaves everything as at the beginning. An example server only has to call it before its own routes.

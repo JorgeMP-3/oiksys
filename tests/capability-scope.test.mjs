@@ -435,7 +435,7 @@ for (const { id, path, method, cap, kind } of DECLARED) {
 // The panel decision (`GET /internal/permisos/v1/comprobar`, oiksys.permisos.v1): what every module asks.
 const decide = async (person, client, { app = 'anuncios', accion: action = 'leer', token = TOKENS.mcp } = {}) => {
   const response = await f.service(token, 'GET', '/internal/permisos/v1/comprobar' + query({ persona: person, app, accion: action, ...(client === undefined ? {} : { cliente: client }) }));
-  assert.equal(response.status, 200, `comprobar answers: ${JSON.stringify(await f.json(response.clone()))}`);
+  assert.equal(response.status, 200, `/comprobar answers: ${JSON.stringify(await f.json(response.clone()))}`);
   return (await response.json()).permitido;
 };
 

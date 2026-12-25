@@ -1,4 +1,4 @@
-// «Without a Plane link» (oiksys-frame.v1): a session of the team whose account has no Plane link gets 409
+// A person with no Plane link (oiksys-frame.v1, «What the server says»): a session of the team whose account has no Plane link gets 409
 // plane_link_required from every read of /api/sections/*. The blocks that read Plane then say what is missing and
 // how to fix it, with no «Reintentar». The built script of Inicio runs against a fake page.
 import assert from "node:assert/strict";

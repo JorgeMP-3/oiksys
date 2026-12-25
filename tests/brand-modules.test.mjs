@@ -8,7 +8,7 @@ import vm from "node:vm";
 import { withNames } from "../src/product-name.mjs";
 
 const repo = new URL("..", import.meta.url).pathname;
-const ATRIBUTO = "data-oiksys-marca";
+const ATTRIBUTE = "data-oiksys-marca";
 
 // Just the part of the DOM that marca.js uses. The observer also delivers the mutations that marca.js causes, like a
 // browser: if a write caused another without end, flush() would say so.
@@ -25,9 +25,9 @@ function dom() {
     set textContent(value) { this.writes++; const text = new Text(value); this.childNodes = [text]; queue.push({ type: "childList", addedNodes: [text] }); }
     append(child) { this.childNodes.push(child); queue.push({ type: "childList", addedNodes: [child] }); }
     querySelectorAll(selector) {
-      assert.equal(selector, `[${ATRIBUTO}]`);
+      assert.equal(selector, `[${ATTRIBUTE}]`);
       const found = [];
-      const walk = n => n.childNodes?.forEach(c => { if (c.nodeType === 1) { if (c.hasAttribute(ATRIBUTO)) found.push(c); walk(c); } });
+      const walk = n => n.childNodes?.forEach(c => { if (c.nodeType === 1) { if (c.hasAttribute(ATTRIBUTE)) found.push(c); walk(c); } });
       walk(this);
       return found;
     }
@@ -41,36 +41,36 @@ async function page(root, { queue }) {
   context.window = context;
   // As the build publishes it.
   vm.runInNewContext(withNames(await readFile(join(repo, "public/_shell/v1/marca.js"), "utf8")), context);
-  const flush = () => { for (let i = 0; queue.length; i++) { assert.ok(i < 20, "las mutaciones no terminan"); observed(queue.splice(0)); } };
+  const flush = () => { for (let i = 0; queue.length; i++) { assert.ok(i < 20, "the mutations do not end"); observed(queue.splice(0)); } };
   flush();
   return { flush, marcar: context.window.oiksysMarcar };
 }
 
-test("marca.js pone el nombre solo en las plantillas, nunca en los datos del módulo", async () => {
+test("marca.js puts the name only in the templates, never in the module's data", async () => {
   const d = dom(), { El, Text } = d;
-  const title = new El({ [ATRIBUTO]: "Anuncios · Empresa Ejemplo {MARCA}" }, [new Text("Anuncios · Empresa Ejemplo")]);
-  const span = new El({ [ATRIBUTO]: "{marca}" });
-  const persona = new El({}, [new Text("Ana {marca}")]); // A piece of data that arrives from the API with braces.
-  const root = new El({}, [title, new El({}, [span, new Text(" y Plane"), persona])]);
+  const title = new El({ [ATTRIBUTE]: "Anuncios · Empresa Ejemplo {MARCA}" }, [new Text("Anuncios · Empresa Ejemplo")]);
+  const span = new El({ [ATTRIBUTE]: "{marca}" });
+  const person = new El({}, [new Text("Ana {marca}")]); // A piece of data that arrives from the API with braces.
+  const root = new El({}, [title, new El({}, [span, new Text(" y Plane"), person])]);
   const p = await page(root, d);
   assert.equal(title.textContent, "Anuncios · Empresa Ejemplo OIKSYS");
   assert.equal(span.textContent, "OikSys");
-  assert.equal(persona.textContent, "Ana {marca}");
+  assert.equal(person.textContent, "Ana {marca}");
 
   // What arrives later: a new template yes, a piece of data no.
-  const late = new El({ [ATRIBUTO]: "Rol en {marca}" }), dato = new El({}, [new Text("Cliente {MARCA}")]);
-  root.append(new El({}, [late, dato])); p.flush();
+  const late = new El({ [ATTRIBUTE]: "Rol en {marca}" }), datum = new El({}, [new Text("Cliente {MARCA}")]);
+  root.append(new El({}, [late, datum])); p.flush();
   assert.equal(late.textContent, "Rol en OikSys");
-  assert.equal(dato.textContent, "Cliente {MARCA}");
+  assert.equal(datum.textContent, "Cliente {MARCA}");
   assert.equal(p.marcar("Desactivar en {marca}"), "Desactivar en OikSys");
 
-  // Escribir lo mismo otra vez no provoca nada.
+  // Writing the same again causes nothing.
   const writes = span.writes;
-  span.setAttribute(ATRIBUTO, "{marca}"); p.flush();
-  assert.equal(span.writes, writes, "sin cambios no se escribe");
+  span.setAttribute(ATTRIBUTE, "{marca}"); p.flush();
+  assert.equal(span.writes, writes, "with no changes nothing is written");
 });
 
-test("Equipo pone el nombre en la plantilla antes que los datos, y sin marca.js no se rompe", async () => {
+test("Equipo puts the name in the template before the data, and does not break without marca.js", async () => {
   const source = (await readFile(join(repo, "modulos/equipo/web/marca.js"), "utf8")).replace(/^export /m, "");
   // Shell not deployed: there is no oiksysMarcar and the marker stays in view, with no exception.
   assert.equal(vm.runInNewContext(source + "\nMARCA", {}), "{marca}");
@@ -85,33 +85,33 @@ test("Equipo pone el nombre en la plantilla antes que los datos, y sin marca.js 
 // What a person sees in a module never carries the name by hand: if it goes back to Nexo, it would say OikSys. And in
 // the HTML a marker is only valid inside data-oiksys-marca: outside, nobody replaces it. Nobody reads the comments; the
 // identifiers (parseOikSys, solo_oiksys) are not the name.
-test("ningún módulo escribe el nombre del producto a mano ni deja un marcador suelto en el HTML", async () => {
-  const NOMBRE = /\b(?:OikSys|OIKSYS|Nexo|NEXO)\b/, SUELTO = /\{(?:marca|MARCA)\}/;
-  const sinComentarios = text => text.replace(/<!--[\s\S]*?-->/g, "").replace(/\/\*[\s\S]*?\*\//g, "")
+test("no module writes the product's name by hand or leaves a loose marker in the HTML", async () => {
+  const NAME = /\b(?:OikSys|OIKSYS|Nexo|NEXO)\b/, LOOSE = /\{(?:marca|MARCA)\}/;
+  const withoutComments = text => text.replace(/<!--[\s\S]*?-->/g, "").replace(/\/\*[\s\S]*?\*\//g, "")
     .replace(/^\s*\/\/.*$/gm, "").replace(/\s\/\/ .*$/gm, "");
   const found = [];
-  for (const modulo of await readdir(join(repo, "modulos"))) {
-    const web = join(repo, "modulos", modulo, "web");
+  for (const module of await readdir(join(repo, "modulos"))) {
+    const web = join(repo, "modulos", module, "web");
     for (const file of await readdir(web, { recursive: true }).catch(() => [])) {
       if (!/\.(?:html|js|css|json)$/.test(file)) continue;
-      sinComentarios(await readFile(join(web, file), "utf8")).split("\n").forEach((line, i) => {
+      withoutComments(await readFile(join(web, file), "utf8")).split("\n").forEach((line, i) => {
         const html = file.endsWith(".html") ? line.replace(/data-oiksys-marca="[^"]*"/g, "") : "";
-        if (NOMBRE.test(line) || SUELTO.test(html)) found.push(`modulos/${modulo}/web/${file}:${i + 1}: ${line.trim().slice(0, 80)}`);
+        if (NAME.test(line) || LOOSE.test(html)) found.push(`modulos/${module}/web/${file}:${i + 1}: ${line.trim().slice(0, 80)}`);
       });
     }
   }
-  assert.deepEqual(found, [], "plantillas con data-oiksys-marca o MARCA (docs/contracts/oiksys-shell-v1.md)");
+  assert.deepEqual(found, [], "templates with data-oiksys-marca or MARCA (docs/contracts/oiksys-shell-v1.md)");
 });
 
 // The script has to be before those of the module: its JavaScript takes the name when it is imported.
-test("cada página de módulo carga /_shell/v1/marca.js antes que sus scripts de módulo", async () => {
-  for (const modulo of await readdir(join(repo, "modulos"))) {
-    const web = join(repo, "modulos", modulo, "web");
+test("each module page loads /_shell/v1/marca.js before its module scripts", async () => {
+  for (const module of await readdir(join(repo, "modulos"))) {
+    const web = join(repo, "modulos", module, "web");
     for (const file of (await readdir(web, { recursive: true }).catch(() => [])).filter(f => f.endsWith(".html"))) {
       const html = await readFile(join(web, file), "utf8");
       // With free spaces: the build of Vite (web/app/ of a module in React) leaves two where it removes `vite-ignore`.
-      const marca = html.search(/<script\s+src="\/_shell\/v1\/marca\.js"><\/script>/), modulos = html.search(/<script\s+type="module"/);
-      assert.ok(marca >= 0 && (modulos < 0 || marca < modulos), `modulos/${modulo}/web/${file}`);
+      const brandAt = html.search(/<script\s+src="\/_shell\/v1\/marca\.js"><\/script>/), modulesAt = html.search(/<script\s+type="module"/);
+      assert.ok(brandAt >= 0 && (modulesAt < 0 || brandAt < modulesAt), `modulos/${module}/web/${file}`);
     }
   }
 });

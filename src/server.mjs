@@ -255,7 +255,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     issuer: config.oidc.client.issuer, now }) : null;
   const mfa = identities ? new MfaSync({ db, puerta: config.puertaAltas, roles, issuer: config.oidc.client.issuer, now }) : null;
   settings.mfa = roles.mfa = mfa;
-  // With the sign-in closed (NEXO_OIDC_ENTRADA=0), the links are administered but nobody starts an own sign-in.
+  // With the sign-in closed (OIKSYS_OIDC_ENTRADA=0), the links are administered but nobody starts an own sign-in.
   const entrada = Boolean(identities) && config.oidc.entrada === true;
   let revoking = null;
   // Tokens that the AS already gave but could not be stored or queued (database down): they are retried here, first by
@@ -717,9 +717,10 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   async function pageFor({ user, plane_connected, capabilities, search, views: useViews }) {
     if (user?.is_guest !== false || user.role === "client") return null;
     const levels = user.role ? (await sectionAccess.matrix())[user.role] ?? {} : null;
-    // Match the scope in identity.v1. In shadow mode modules still receive only the Plane project list.
-    const readable = config.clientesPanel === "1" ? await permisos.readableModules(user.id).catch(() => new Set())
-      : new Set(user.projects?.length ? CLIENT_MODULES : []);
+    // Match the scope in identity.v1. In shadow mode the built-in modules still receive only the Plane project list. An
+    // installed application always goes by its own grant.
+    const panel = config.clientesPanel === "1", granted = panel || INSTALLED.size ? await permisos.readableModules(user.id).catch(() => new Set()) : new Set();
+    const readable = panel ? granted : new Set([...user.projects?.length ? CLIENT_MODULES.filter(id => !INSTALLED.has(id)) : [], ...[...granted].filter(id => INSTALLED.has(id))]);
     // An application of a manifest is seen with its own grant, as its pages ask (applicationAllowed). It never uses Plane.
     const applications = !INSTALLED.size ? new Set() : await permisos.snapshot(async tx => {
       const person = await permisos.person(user.id, tx);
@@ -1846,8 +1847,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     // It does not listen with a schema older than its own: the migrations go first, with `node src/db.mjs migrar`.
     if (!await ready(server.db) || !await server.membershipReady) { await server.db.close(); throw new Error("esquema"); }
     installLastResort();
-    server.listen(config.port, config.host, () => console.log("Nexo BFF listo"));
+    server.listen(config.port, config.host, () => console.log("OikSys portal ready"));
     const stop = () => server.close(() => process.exit(0));
     process.on("SIGTERM", stop); process.on("SIGINT", stop);
-  }).catch(() => { console.error("No se pudo iniciar Nexo: revisar configuración externa"); process.exitCode = 1; });
+  }).catch(() => { console.error("OikSys could not start: check its settings and private files"); process.exitCode = 1; });
 }

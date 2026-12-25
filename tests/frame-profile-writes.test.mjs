@@ -85,7 +85,9 @@ async function openProfile(t, dist, { get, post = () => [500, {}] }) {
   const roles = JSON.parse(await readFile(join(copy, "roles.json"), "utf8"));
   const page = profilePage(), requests = [];
   const session = { authenticated: true, workspace: { slug: "demo" }, csrf_token: CSRF, capabilities: {}, user: { id: "00000000-0000-4000-8000-000000000001", role: "studio", display_name: "Persona de Prueba", projects: [] } };
-  const answer = (status, body) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
+  // The portal's 401 is a session that has ended, and it says so when asked.
+  let over = false;
+  const answer = (status, body) => { over ||= status === 401; return { ok: status >= 200 && status < 300, status, json: async () => body }; };
   const previous = Object.fromEntries(["document", "localStorage", "fetch", "matchMedia", "addEventListener", "location"].map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
   t.after(() => { for (const [name, descriptor] of Object.entries(previous)) descriptor ? Object.defineProperty(globalThis, name, descriptor) : delete globalThis[name]; });
   const set = (name, value) => Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
@@ -100,7 +102,7 @@ async function openProfile(t, dist, { get, post = () => [500, {}] }) {
     const headers = Object.fromEntries(Object.entries(options.headers ?? {}).map(([name, value]) => [name.toLowerCase(), value]));
     const request = { method, path: pathname, headers, credentials: options.credentials, body: options.body === undefined ? undefined : JSON.parse(options.body) };
     requests.push(request);
-    if (pathname === "/auth/session") return answer(200, session);
+    if (pathname === "/auth/session") return answer(over ? 401 : 200, session);
     if (pathname === "/roles.json") return answer(200, roles);
     if (pathname === "/api/whatsapp-binding") return answer(...await (method === "POST" ? post(request.body) : method === "GET" ? get() : [405, {}]));
     return answer(404, { error: { code: "not_found" } });
@@ -109,24 +111,25 @@ async function openProfile(t, dist, { get, post = () => [500, {}] }) {
   const view = { ...page, requests,
     sent: (method) => requests.filter((request) => request.path === "/api/whatsapp-binding" && request.method === method),
     buttons: () => page.host.querySelectorAll("button"),
-    text: () => page.host.textContent,
-    async until(done, what) { for (let i = 0; i < 400 && !done(); i++) await new Promise((resolve) => setTimeout(resolve, 5)); assert.ok(done(), `no ha llegado: ${what}`); },
+    // Once the session ends the whole page is the notice, and the part is no longer in it.
+    main: page.html.querySelector("#ok-main"), text: () => (page.host.isConnected ? page.host : view.main).textContent,
+    async until(done, what) { for (let i = 0; i < 400 && !done(); i++) await new Promise((resolve) => setTimeout(resolve, 5)); assert.ok(done(), `it has not arrived: ${what}`); },
     settle: () => new Promise((resolve) => setTimeout(resolve, 60)),
   };
-  await view.until(() => view.sent("GET").length > 0, "la lectura del vínculo");
+  await view.until(() => view.sent("GET").length > 0, "the read of the link");
   await view.settle();
   return view;
 }
 // An answer that waits until the test gives it.
 function pending() { let release; const promise = new Promise((resolve) => { release = resolve; }); return { wait: () => promise, answer: (status, body) => release([status, body]) }; }
 
-test("Mi perfil en el marco nuevo: el acceso al agente de WhatsApp, ejecutando el guion construido", { skip: "the page of before; the one of the proposal is tested in profile-state, profile-rows and frame-entry" }, async (t) => {
+test("Mi perfil in the frame: access to the WhatsApp agent, running the built script", { skip: "the page of before; the one of the proposal is tested in profile-state, profile-rows and frame-entry" }, async (t) => {
   const f = await bff(t, { construir: true });
   // The fake page has the hooks of the real one.
   const built = await readFile(join(f.dist, "next/perfil/index.html"), "utf8");
-  for (const hook of ["data-ok-whatsapp hidden", "data-ok-logout", 'data-ok-current="perfil"', 'src="/_frame/v1/profile.js']) assert.ok(built.includes(hook), `la página construida ya no trae ${hook}`);
+  for (const hook of ["data-ok-whatsapp hidden", "data-ok-logout", 'data-ok-current="perfil"', 'src="/_frame/v1/profile.js']) assert.ok(built.includes(hook), `the built page no longer brings ${hook}`);
 
-  await t.test("aceptar envía un solo POST con el vínculo, su versión y el CSRF de la sesión; después se vuelve a leer y se dice", async (t) => {
+  await t.test("accepting sends a single POST with the link, its version and the CSRF of the session; then it is read again and it is said", async (t) => {
     const write = pending();
     let state = "verified";
     const page = await openProfile(t, f.dist, { get: () => [200, binding(state)], post: write.wait });
@@ -136,7 +139,7 @@ test("Mi perfil en el marco nuevo: el acceso al agente de WhatsApp, ejecutando e
     assert.deepEqual([page.buttons().length, button.textContent, button.disabled], [1, "Aceptar acceso", false]);
     assert.deepEqual(page.sent("POST"), []);
     button.fire("click");
-    await page.until(() => page.sent("POST").length === 1, "el POST");
+    await page.until(() => page.sent("POST").length === 1, "the POST");
     // A second click while the first is on its way sends nothing.
     // (Not awaited: a click that did send would wait for the answer this test has not given yet.)
     assert.equal(button.disabled, true);
@@ -146,52 +149,52 @@ test("Mi perfil en el marco nuevo: el acceso al agente de WhatsApp, ejecutando e
       headers: { "content-type": "application/json", "x-csrf-token": CSRF }, body: { action: "opt_in", binding_id: BINDING, version: 2 } }]);
     state = "opted_in";
     write.answer(200, { ok: true });
-    await page.until(() => /Acceso al agente aceptado\./.test(page.text()), "el resultado");
-    assert.equal(page.sent("GET").length, 2, "el estado se vuelve a leer después de escribir");
+    await page.until(() => /Acceso al agente aceptado\./.test(page.text()), "the result");
+    assert.equal(page.sent("GET").length, 2, "the state is read again after writing");
     assert.deepEqual(page.buttons().map((b) => [b.textContent, b.disabled]), [["Revocar acceso", false]]);
     assert.doesNotMatch(page.text(), /Si aceptas/);
     assert.equal(page.sent("POST").length, 1);
   });
 
-  await t.test("revocar envía revoke; sin vínculo después, queda dicho lo que pasó y ningún botón", async (t) => {
+  await t.test("revoking sends revoke; with no link afterwards, what happened is said and there is no button", async (t) => {
     let state = "opted_in";
     const page = await openProfile(t, f.dist, { get: () => [200, binding(state)], post: () => { state = "none"; return [200, { ok: true }]; } });
     await page.buttons()[0].fire("click");
-    await page.until(() => /Acceso al agente revocado\./.test(page.text()), "el resultado");
+    await page.until(() => /Acceso al agente revocado\./.test(page.text()), "the result");
     assert.deepEqual(page.sent("POST").map((request) => request.body), [{ action: "revoke", binding_id: BINDING, version: 2 }]);
     assert.deepEqual([page.buttons().length, page.host.hidden], [0, false]);
   });
 
-  await t.test("el POST responde 401: se dice que la sesión ha terminado y no queda ninguna acción que usar", async (t) => {
+  await t.test("the POST answers 401: it is said that the session has ended and no action is left to use", async (t) => {
     const page = await openProfile(t, f.dist, { get: () => [200, binding("verified")], post: () => [401, { error: { code: "invalid_token" } }] });
     const [button] = page.buttons();
-    await button.fire("click");
-    await page.until(() => /Tu sesión ha terminado\./.test(page.text()), "el aviso de sesión terminada");
-    assert.deepEqual([page.buttons().length, page.host.hidden, button.isConnected], [0, false, false]);
+    button.fire("click");
+    await page.until(() => /Tu sesión ha terminado\./.test(page.text()), "the notice of the ended session");
+    assert.deepEqual([page.host.isConnected, button.isConnected], [false, false]);
     assert.doesNotMatch(page.text(), /Aceptar acceso|Número terminado|No se pudo actualizar/);
-    const again = page.host.querySelectorAll("a");
+    const again = page.main.querySelectorAll("a");
     assert.deepEqual(again.map((a) => [a.textContent, a.getAttribute("href")]), [["Entrar de nuevo", "/next/perfil/"]]);
     // A click that was already on its way to the old button sends nothing, and nothing is read again.
-    await button.fire("click");
+    button.fire("click");
     await page.settle();
     assert.deepEqual([page.sent("POST").length, page.sent("GET").length], [1, 1]);
   });
 
-  await t.test("el POST falla sin ser un 401: se dice, el botón vuelve a servir y la sesión sigue", async (t) => {
+  await t.test("the POST fails without being a 401: it is said, the button works again and the session goes on", async (t) => {
     const page = await openProfile(t, f.dist, { get: () => [200, binding("verified")], post: () => [503, { error: { code: "request_failed" } }] });
     const [button] = page.buttons();
     await button.fire("click");
-    await page.until(() => /No se pudo actualizar el acceso\./.test(page.host.querySelectorAll("p").filter((p) => !p.hidden).map((p) => p.textContent).join(" ")), "el aviso del fallo");
+    await page.until(() => /No se pudo actualizar el acceso\./.test(page.host.querySelectorAll("p").filter((p) => !p.hidden).map((p) => p.textContent).join(" ")), "the notice of the failure");
     assert.deepEqual([button.isConnected, button.disabled], [true, false]);
     assert.doesNotMatch(page.text(), /Tu sesión ha terminado/);
     await button.fire("click");
     assert.equal(page.sent("POST").length, 2);
   });
 
-  await t.test("la lectura responde 401: sesión terminada, sin botón; sin vínculo o sin respuesta, la parte no se pinta", async (t) => {
+  await t.test("the read answers 401: session ended, no button; with no link or no answer, the part is not painted", async (t) => {
     const ended = await openProfile(t, f.dist, { get: () => [401, { error: { code: "invalid_token" } }] });
-    assert.match(ended.text(), /Agente de WhatsApp.*Tu sesión ha terminado\./s);
-    assert.deepEqual([ended.buttons().length, ended.host.hidden], [0, false]);
+    assert.equal(ended.text(), "Tu sesión ha terminado.Entrar de nuevo");
+    assert.equal(ended.host.isConnected, false);
     for (const nothing of [[200, binding("none")], [200, binding("pending")], [404, { error: { code: "not_found" } }], [503, {}]]) {
       const page = await openProfile(t, f.dist, { get: () => nothing });
       assert.deepEqual([page.host.hidden, page.host.children.length, page.sent("POST").length], [true, 0, 0], JSON.stringify(nothing));

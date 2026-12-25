@@ -129,7 +129,6 @@ async function load(query) {
   host.setAttribute("aria-busy", "false");
   if (!failure) return render(value, query, weekly);
   if (need) return host.replaceChildren(planeLinkState(need));
-  if (failure === "ended") return host.replaceChildren(state(T.frame.noSession, null, el("a", { class: "ok-btn is-primary", href: location.pathname, text: T.frame.again })));
   const retry = el("button", { class: "ok-btn is-sm", type: "button", text: T.frame.retry });
   retry.addEventListener("click", () => load(query));
   host.replaceChildren(el("div", { class: "ok-state", role: "alert" }, el("b", { text: t.failed[failure][0] }), el("p", { text: t.failed[failure][1] }), failure !== "denied" && retry));

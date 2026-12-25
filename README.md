@@ -110,7 +110,7 @@ To run only some parts, name them. Without Docker, `pnpm test start portal kit e
 |---|---|
 | `owned … harness`, `fixture` or `real MinIO required`, in the connector | A real Plane with the additions the connector uses. It is not in this repository |
 | `overlay`, in the connector | The source code of that Plane |
-| `needs web/` and `needs Node and web/`, in the connector | Nothing: the same checks run in another place of the same part |
+| `needs Node and web/`, in the connector | Nothing: `mcp/web/widget-test.mjs` makes those checks, in the same part |
 | `previous BFF source fixture` | A copy of an older version of the server |
 | `Python jsonschema package is not available` | The package `python3-jsonschema`, in Ubuntu |
 

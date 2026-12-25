@@ -102,9 +102,9 @@ used by the portal into this terminal.
 | Setting | What to use |
 |---|---|
 | `OIKSYS_INSTALLATION_DIR` | Directory containing this company's `site.json` and `roles.json` |
-| `NEXO_PG_HOST`, `NEXO_PG_PORT` | PostgreSQL server and port, normally `oiksys-db` and `5432` |
-| `NEXO_PG_DATABASE`, `NEXO_PG_USER` | Portal database and user, both `bff` by default |
-| `NEXO_PG_PASSWORD_FILE` | Path to the private file supplied by the database operator, readable only by its owner |
+| `OIKSYS_PG_HOST`, `OIKSYS_PG_PORT` | PostgreSQL server and port, normally `oiksys-db` and `5432` |
+| `OIKSYS_PG_DATABASE`, `OIKSYS_PG_USER` | Portal database and user, both `bff` by default |
+| `OIKSYS_PG_PASSWORD_FILE` | Path to the private file supplied by the database operator, readable only by its owner |
 | `OIKSYS_BFF_HERRAMIENTAS` | `1` |
 | `OIKSYS_BFF_HERRAMIENTAS_DIR` | Absolute path to the publication directory. The administrator needs write access and the portal needs read and directory traversal access. Mount it read-only for the portal |
 

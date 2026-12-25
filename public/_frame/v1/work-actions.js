@@ -2,6 +2,7 @@
 // needs, and each way it can fail. One list for the row, the panel, the menu and, later, ⌘K. No DOM and no React here
 // (tests/home-state.test.mjs). A request is sent once: when nobody knows whether it was saved, it says so and the
 // person checks; it is never sent again by itself.
+import { ask } from "./session.js";
 import T from "./es-work.js";
 
 // Each source answers when it can. What arrives in this time is shown at once, so that nothing moves under a finger, and
@@ -80,6 +81,12 @@ function approvalProblem(body, request) {
 }
 
 /**
+ * An installed application says itself what it did (oiksys-work.v1): `done` as it was asked, and the new version. If it says
+ * the opposite, it was not saved. Anything else, a page of a proxy for instance, is not a yes: nobody knows.
+ */
+const completionProblem = (body, asked) => (body?.done === asked && Number.isSafeInteger(body.revision) && body.revision >= 0 ? null : { kind: body?.done === !asked ? "down" : "unknown" });
+
+/**
  * @param {(url: string, body: object) => Promise<{ status: number, body: any }>} send  rejects when no answer came
  * @returns {Promise<{ ok: true, body: any } | { ok: false, problem: { kind: string, who?: string, item?: object } }>}
  */
@@ -87,7 +94,7 @@ export async function perform(send, action, row, input = {}, { uuid = () => cryp
   const request = action === "approve" ? uuid() : undefined, [url, body] = REQUESTS[action](row, { ...input, request });
   let answer;
   try { answer = await send(url, body); } catch { return { ok: false, problem: { kind: "unknown" } }; }
-  const problem = answer.status >= 200 && answer.status < 300 ? (action === "approve" ? approvalProblem(answer.body, request) : null) : action === "unapprove" && answer.status === 409 ? { kind: "taken" } : problemOf(answer.status, answer.body);
+  const problem = answer.status >= 200 && answer.status < 300 ? (action === "approve" ? approvalProblem(answer.body, request) : row.completion ? completionProblem(answer.body, body.done) : null) : action === "unapprove" && answer.status === 409 ? { kind: "taken" } : problemOf(answer.status, answer.body);
   return problem ? { ok: false, problem } : { ok: true, body: answer.body };
 }
 
@@ -122,7 +129,7 @@ export const problemText = (problem) => (problem.kind === "changed" ? T.problems
 
 /** A write of the browser: the session's token, JSON both ways, and an answer that is not JSON is an empty one. */
 export const sender = (csrf, { timeout = 15_000 } = {}) => async (url, body, method = "POST") => {
-  const response = await fetch(url, { method, credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(timeout),
+  const response = await ask(url, { method, signal: AbortSignal.timeout(timeout),
     headers: { "content-type": "application/json", "x-csrf-token": await csrf() }, body: JSON.stringify(body) });
   return { status: response.status, body: await response.json().catch(() => null) };
 };

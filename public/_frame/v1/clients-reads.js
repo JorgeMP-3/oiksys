@@ -2,7 +2,7 @@
 // exists today, and each owner checks its own permission. What the answers mean is in clients-model.js. No DOM here.
 import { batchAnswers, batchMissing } from "./inicio-model.js";
 import { ADS_SHOWN, adsBlockOf, adsDatesOf, adsOf, attentionOf, clientWebsOf, commonPeriodOf, crmBlockOf, crmCostsOf, currentMonth, everyDenied, listFigures, merge, monthName, myClientsOf, membershipNotice, periodOf, planBlockOf, publishedWebOf, studioBlockOf } from "./clients-model.js";
-import { laterOf, receptionRows, todoRows } from "./home-model.js";
+import { receptionRows, todoRows } from "./home-model.js";
 import T from "./es-work.js";
 
 const ADS = "/api/anuncios/v1", ADS_PERIOD = "last_30_days", PLAN_PAGES = 20, SLOW = 65_000;
@@ -12,8 +12,9 @@ const failed = (status, code) => Object.assign(new Error(code), { status, code }
  * @param {(url: string, o?: object) => Promise<any>} read  rejects with `status` and `code`
  * @param {(href: unknown) => string | null} link  a link inside this person's Plane, or none
  * @param {object[]} [blocks]  blocks available to this person, including the installation's modules
+ * @param {ReturnType<typeof import("./home-reads.js").homeReads>} [work]
  */
-export function clientReads({ read, link, blocks = [], session = null }) {
+export function clientReads({ read, link, blocks = [], work = { sources: {} }, session = null }) {
   const id = (client) => encodeURIComponent(client.id);
   // The figures of every client in one read; an Anuncios without it (404 or 405) gets one read per client.
   async function figures(clients) {
@@ -62,9 +63,9 @@ export function clientReads({ read, link, blocks = [], session = null }) {
     crm: { periodic: true, read: async (client, period) => { const body = await read(`${ADS}/clients/${id(client)}/crm?${period.query}`); return { ...crmBlockOf(body), body, dates: periodOf(body?.from, body?.to) }; } },
     // What people outside the company have said about this client, also what has already been seen.
     reception: { read: async (client) => { const rows = receptionRows(await read(`/api/reception/v1/summary?client=${id(client)}`)); return { kind: rows.length ? "ready" : "empty", rows }; } },
-    studio: { plane: true, bff: true, read: async (client) => studioBlockOf(await read("/api/sections/studio?" + new URLSearchParams({ project_id: client.plane }), { timeout: SLOW }), link, T.clients.untitled) },
-    plan: { plane: true, bff: true, read: plan },
-    webs: { plane: true, bff: true, read: webs },
+    studio: { plane: true, read: async (client) => studioBlockOf(await read("/api/sections/studio?" + new URLSearchParams({ project_id: client.plane }), { timeout: SLOW }), link, T.clients.untitled) },
+    plan: { plane: true, read: plan },
+    webs: { plane: true, read: webs },
   };
   for (const { id: key, endpoint } of blocks) {
     if (!key.startsWith("app:") || !endpoint) continue;
@@ -79,10 +80,9 @@ export function clientReads({ read, link, blocks = [], session = null }) {
   return {
     clients: async () => { const body = await read("/api/bff/v1/my-clients"); return { clients: myClientsOf(body), missing: membershipNotice(body, session) }; },
     figures,
-    // The next thing this person has to do for each client, where the to-dos are of OikSys.
-    todos: async () => todoRows(await read("/api/work/v1/todos")),
     people: async () => ((await read("/api/work/v1/people")).people ?? []).map((one) => ({ ...one, client_ids: Array.isArray(one.client_ids) ? one.client_ids : [] })),
-    later: async () => laterOf(await read("/api/work/v1/later")),
+    // What waits for this person, read as Inicio reads it (home-reads.js).
+    work: work.sources, later: work.later,
     registry: async () => (await read("/api/admin/client-registry"))?.clients ?? [],
     block: (name) => BLOCKS[name] ?? null,
     /** What each result of the CRM cost, only beside the same money and days that Anuncios shows. */

@@ -75,7 +75,7 @@ test("schema 20 grants become visible orphans until a verified link moves them",
   }
   await db.run("INSERT INTO permisos_herramientas_rol VALUES ('paid',$1,true,'admin',0)", [bundle.name]);
   await db.run("INSERT INTO permisos_herramientas_persona VALUES ('person',$1,false,'admin',0)", [bundle.name]);
-  assert.deepEqual(await migrate(db), [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33]);
+  assert.deepEqual(await migrate(db), [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34]);
   assert.equal((await db.query("SELECT count(*)::int AS n FROM permisos_herramientas_rol"))[0].n, 0);
   assert.equal((await db.query("SELECT count(*)::int AS n FROM legacy_tool_role_grants"))[0].n, 1);
   assert.equal((await db.query("SELECT count(*)::int AS n FROM legacy_tool_person_grants"))[0].n, 1);
@@ -100,8 +100,8 @@ test("legacy linking refuses a reviewed bundle unless it is the active publicati
   await publicar(root, second);
   const registry = new ToolRegistry(db), id = await registry.register({ name: first.nombre, title: first.titulo, version: first.version, digest: await bundleDigest(path) });
   await db.run("INSERT INTO legacy_tool_role_grants VALUES ('paid',$1,true,'admin',0)", [first.nombre]);
-  const env = { ...process.env, OIKSYS_BFF_HERRAMIENTAS_DIR: root, NEXO_PG_HOST: pg.hostname, NEXO_PG_PORT: pg.port,
-    NEXO_PG_DATABASE: name, NEXO_PG_USER: pg.username, NEXO_PG_PASSWORD_FILE: passwordFile };
+  const env = { ...process.env, OIKSYS_BFF_HERRAMIENTAS_DIR: root, OIKSYS_PG_HOST: pg.hostname, OIKSYS_PG_PORT: pg.port,
+    OIKSYS_PG_DATABASE: name, OIKSYS_PG_USER: pg.username, OIKSYS_PG_PASSWORD_FILE: passwordFile };
   const run = () => spawnSync(process.execPath, ["src/tool-registry-cli.mjs", "link-legacy", first.nombre, first.version, id], { env, encoding: "utf8" });
   assert.notEqual(run().status, 0);
   assert.equal((await db.query("SELECT count(*)::int AS n FROM permisos_herramientas_rol"))[0].n, 0);

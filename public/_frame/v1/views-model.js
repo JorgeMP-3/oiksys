@@ -140,10 +140,9 @@ export function bodyOf(draft) {
   return draft.id ? { ...body, revision: draft.revision } : body;
 }
 
-// What a write's answer means for the person. Only 401 ends the session.
+// What a write's answer means for the person.
 export function writeOutcome(status, code) {
   if (status >= 200 && status < 300) return "ok";
-  if (status === 401) return "ended";
   if (status === 409) return { revision_conflict: "conflict", name_exists: "name", view_limit: "limit", view_is_default: "default" }[code] ?? "down";
   return { 400: "invalid", 403: "forbidden", 404: "gone" }[status] ?? "down";
 }

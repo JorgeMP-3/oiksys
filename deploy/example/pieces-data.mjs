@@ -2,6 +2,7 @@
 // GET /api/sections/studio with its filters, and the approved ones of GET /api/sections/paid. It is only for the example.
 // What Plane does not say today and the page would like to know (the image, whose it is, what was asked to change) is
 // marked «new» in docs/contracts/oiksys-work-v1.md and answered here, never in the page.
+import { advertsOf } from "./results-data.mjs";
 
 // `due` is counted in days from today and `ago` in hours before now, as in ../work-demo.mjs.
 const image = (name, width, height) => ({ src: `/pieces/${name}.webp`, width, height });
@@ -19,15 +20,6 @@ export const morePieces = (client) => [
   { n: 17, name: "Banner Nova, entrega en 48 h", format: "1200 × 628", client: client(0), author: "marta", approvedAgo: 22, preview: image("entrega-48", 1200, 628), state: "approved" },
   { n: 18, name: "Vídeo de cita previa en el taller", format: "1080 × 1920", client: client(1), author: "marta", approvedAgo: 47, preview: image("cita-previa", 1080, 1920), state: "approved" },
   { n: 19, name: "Carrusel de renting para autónomos", format: "1080 × 1350", client: client(2), author: "luis", approvedAgo: 74, preview: image("autonomos", 1080, 1350), state: "approved" },
-];
-
-// How the pieces that are already running went: null is «no reading», never zero.
-const PERFORMANCE = [
-  ["Carrusel Nova de otoño", 0, "bien", { spend: "612.40", impressions: 84210, ctr: "2.31", leads: 58, cpl: "10.56" }],
-  ["Vídeo de entrega inmediata, versión corta", 0, "vigilar", { spend: "318.00", impressions: 51020, ctr: "1.12", leads: 17, cpl: "18.71" }],
-  ["Banner del cambio de aceite", 1, "bien", { spend: "204.90", impressions: 39870, ctr: "1.94", leads: 21, cpl: "9.76" }],
-  ["Historia de seminuevos con garantía", 1, "mal", { spend: "210.00", impressions: 44310, ctr: "0.48", leads: 3, cpl: "70.00" }],
-  ["Carrusel Lumen, gama completa", 2, "sin_datos", { spend: "41.20", impressions: 6120, ctr: null, leads: null, cpl: null }],
 ];
 
 // What there is to know of a piece before deciding (what the client asked for and nobody has answered, and what changed after
@@ -54,19 +46,21 @@ function chosen({ rows, query, me, at }) {
 // Reviews and approvals follow the dates of the read, or the last thirty days without them; what is open does not.
 const inside = (query, instant) => { const day = instant.slice(0, 10), from = query.get("from"), to = query.get("to"); return from && to ? day >= from && day <= to : Date.now() - Date.parse(instant) < 30 * 86400_000; };
 const pieceOf = (one, at) => ({ work_item: { id: `p${one.n}`, name: one.name, href: at.link("browse", `p${one.n}`) }, project: { id: at.projectOf(one.client), name: at.client(one.client)?.name }, client: at.client(one.client),
-  format: one.format, due_date: at.day(one.due), kind: kindOf(one), assignees: one.author ? [at.person(one.author)] : [], preview: one.preview ?? null });
+  format: one.format, due_date: at.due(one.due), kind: kindOf(one), assignees: one.author ? [at.person(one.author)] : [], preview: one.preview ?? null });
 
 export function studioAnswer({ rows, query, me, approve, at }) {
   // Olga reviews what the others make, and Luis what Olga makes.
   const own = chosen({ rows, query, me, at }), [olga, luis] = ["olga", "luis"].map(at.id);
   return { schema_version: "nexo-estudio.v1", next_cursor: {},
-    performance: PERFORMANCE.filter(([, i]) => at.clients[i] && (!query.has("project_id") || at.projectOf(at.clients[i]) === query.get("project_id"))).map(([name, i, verdict, metrics], n) => ({ creative: { name }, client: at.client(at.clients[i]),
-      project: { id: at.projectOf(at.clients[i]), name: at.client(at.clients[i])?.name }, verdict, metrics, currency: "EUR", href: at.link("browse", `r${n + 1}`), period: { from: at.day(-30), to: at.day(-1) } })),
+    // The adverts of the last thirty days, as Resultados and the page of each client say them.
+    performance: at.clients.flatMap((id, i) => (id && (!query.has("project_id") || at.projectOf(id) === query.get("project_id")) ? advertsOf(i, at.day(-30), at.day(-1)).map((one) => ({ creative: { name: one.name }, client: at.client(id),
+      project: { id: at.projectOf(id), name: at.client(id)?.name }, verdict: one.verdict, metrics: { spend: one.spend, impressions: one.impressions, ctr: one.ctr, leads: one.leads, cpl: one.cpl }, currency: "EUR",
+      period: { from: at.day(-30), to: at.day(-1) } })) : [])).map((one, n) => ({ ...one, href: at.link("browse", `r${n + 1}`) })),
     pending: own.filter((one) => PHASE[one.state]).map((one) => ({ ...pieceOf(one, at), phase: one.changes ? "needs_attention" : one.phase ?? PHASE[one.state],
       ...(one.changes ? { changes: { text: one.changes.text, by: at.person(one.changes.by), at: one.changes.at ?? at.ago(one.changes.ago) } } : {}) })),
     to_review: own.filter((one) => one.state === "review" && inside(query, at.ago(one.ago))).map((one) => ({
       ...pieceOf(one, at), ...extras(one, at), what: one.what ?? "format", note: one.note, author: at.person(one.author), reviewers: [at.person(one.author === olga ? luis : olga)], since: at.ago(one.ago),
-      ...(one.what ? {} : { can: approve && one.author !== me ? ["approve", "changes"] : [], ...(approve ? { approval: at.approval(one) } : {}), ...(one.author === me ? { blocked: "author" } : {}) }),
+      ...(one.what ? {} : { can: approve && one.author !== me ? ["approve", "changes"] : [], ...(approve ? { approval: at.approval(one) } : {}) }), ...(one.author === me ? { blocked: "author" } : {}),
     })) };
 }
 

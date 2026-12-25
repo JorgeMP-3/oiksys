@@ -4,6 +4,7 @@ import { once } from "node:events";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { daysAgo } from "../calendar.mjs";
 import { DEMO_SESSION_MS, demoTransport, listenDemo, respond } from "../demo.mjs";
 import { companyDemo, companyFrame } from "../example/company-data.mjs";
 import { workRoutes } from "../work-routes.mjs";
@@ -32,7 +33,7 @@ const people = {
 };
 
 async function directory(db, directoryPeople) {
-  const identities = new IdentityMap({ db });
+  const identities = new IdentityMap({ db, now: daysAgo(40) });
   for (const [subject, { id, name, membership }] of Object.entries(directoryPeople)) {
     if (id === OWNER) await identities.firstOwner(issuer, subject, OWNER);
     else {
@@ -43,7 +44,7 @@ async function directory(db, directoryPeople) {
     if (membership && id !== OWNER) await db.run("INSERT INTO local_membership VALUES ($1,$2)", [id, membership]);
   }
   await db.run("INSERT INTO role_assignments VALUES ($1, 'carpentry', $2, 0)", [ANA, OWNER]);
-  const clients = new ClientRegistry(db);
+  const clients = new ClientRegistry(db, daysAgo(39));
   const first = await clients.create(OWNER, { name: "Librería Papel de Río" }, async () => true);
   const second = await clients.create(OWNER, { name: "Café de la Plazuela" }, async () => true);
   const third = await clients.create(OWNER, { name: "Hostal Las Balconadas" }, async () => true);

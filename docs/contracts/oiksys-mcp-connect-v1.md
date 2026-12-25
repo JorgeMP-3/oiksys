@@ -24,6 +24,8 @@ Open them in this order: Plane, the portal, the connector.
 1. The connector checks the OAuth request (client, redirect, PKCE), stores it and makes an opaque `request` of 256 bits
    that lasts 15 minutes at most. It ties it to its own cookie, `__Host-mcp-connect`: `Secure`, `HttpOnly`,
    `SameSite=Lax`, `Path=/`, without `Domain`. The client's `state` and the PKCE verifier never go in the address.
+   When the client or its redirect cannot be trusted there is nowhere to send the person back to: the connector answers
+   400 with a page that says why, in Spanish and with the styles of the consent page.
 2. The browser goes to `PORTAL/auth/mcp/connect?request=<request>`. The portal uses its own session, or asks the person
    to sign in and comes back. It takes no return address, identity, role or permission from the request.
 3. The portal signs an assertion and redirects only to `CONNECTOR/oauth/connect/receive#assertion=<JWT>`. The fragment

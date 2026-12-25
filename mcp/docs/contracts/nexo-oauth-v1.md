@@ -11,7 +11,7 @@ origin of `mcpUrl`. With the example they are `https://oiksys.example` and `http
 - Fixed `client_id=nexo`, confidential (`client_secret_basic`), PKCE S256 required. It cannot be registered with DCR or
   CIMD: a client that copies its name or callback gets the ordinary consent, not this profile.
 - The secret (32 characters or more) is a file on each side: `PLANE_MCP_NEXO_CLIENT_SECRET_FILE` here and
-  `NEXO_OAUTH_CLIENT_SECRET_FILE` in the portal. Without it the profile is off.
+  `OIKSYS_OAUTH_CLIENT_SECRET_FILE` in the portal. Without it the profile is off.
 - Exact callback: `PORTAL/auth/callback`. For tests, `PLANE_MCP_NEXO_LOOPBACK_REDIRECT_URI` admits one exact loopback
   callback, for example `http://127.0.0.1:8787/auth/callback`. No wildcards and no variable port.
 - There is no consent screen: it uses the person's Plane session, or goes through Plane's sign-in.
@@ -50,8 +50,9 @@ the portal does not close the Plane session.
 
 ## Approving formats
 
-Off by default, here and in Plane: `NEXO_FORMAT_APPROVALS_ENABLED=0` (this exact name, without the `PLANE_MCP_`
-prefix). While off, `nexo.approve` is neither announced nor issued and the POST answers 404 `not_found`.
+Off by default. The portal and the connector read `OIKSYS_FORMAT_APPROVALS_ENABLED` (this exact name, without the
+`PLANE_MCP_` prefix); Plane reads `NEXO_FORMAT_APPROVALS_ENABLED`, which in the other two is the old name and works for
+one version. While off, `nexo.approve` is neither announced nor issued and the POST answers 404 `not_found`.
 
 When on, only the `nexo` client may ask for `scope=nexo nexo.approve offline_access`. A refresh keeps the scope it was
 granted, neither more nor less; to change it, authorize again. Earlier credentials do not gain it.

@@ -54,7 +54,7 @@ Administering is apart: it lets a person change the permissions of others, not s
 
 ## The product and the installation
 
-What makes a copy belong to a company lives in one folder: name, logo, colours, addresses and news. `OIKSYS_INSTALLATION_DIR` points at it, and without it the invented company of [`deploy/example`](../deploy/example/README.md) is used. The server's settings arrive as environment variables, and passwords and keys as private files that never enter a repository. `src/config.mjs` reads and checks them all, and refuses to start if one is wrong.
+What makes a copy belong to a company lives in one folder: name, logo, colours, addresses and news. `OIKSYS_INSTALLATION_DIR` points at it, and without it the invented company of [`deploy/example`](../deploy/example/README.md) is used. The server's settings arrive as environment variables, and passwords and keys as private files that never enter a repository. `src/config.mjs` reads and checks them all, and refuses to start if one is wrong. The settings whose name began with `NEXO_` begin now with `OIKSYS_`: this version is the last one that reads the old names, and the log says which ones it found (`src/settings.mjs`).
 
 The installation’s `roles.json` defines roles, the sections of the menu and default section access. Older installations without it keep the [example matrix](../deploy/example/roles.json). [Installations without Plane](without-plane.md) use the portal’s own account links, the local team directory and the permissions of each person on each client. The portal serves Administración itself. Omitting the mail or password manager address also removes the corresponding links. An outage never changes which services are installed.
 
@@ -73,7 +73,7 @@ The code is moving from Spanish to English. Identifiers that other pieces depend
 | Name | What it is |
 |---|---|
 | `BFF` | The server of the portal, `src/server.mjs` |
-| `nexo`, `NEXO_…`, `__Host-nexo` | The first name of OikSys, kept in settings, cookies and contracts |
+| `nexo`, `__Host-nexo` | The first name of OikSys, kept in cookies, contracts and the settings of the connector and Plane |
 | `frame`, `shell`, `rail` | The interface, what tools and modules load around their page, and the side bar |
 | `cl_…` | The identifier of a client in OikSys. `ag_…` is that of an agent |
 | `caja` | The box: the isolated frame where a tool runs, without session or network |

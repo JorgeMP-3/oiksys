@@ -2,7 +2,8 @@
 // went wrong. No DOM and no React: whoever draws it subscribes (tests/clients-state.test.mjs). The open client, the
 // filter and the period live in the address, so Back, a refresh and a copied link lead to the same place.
 import { blockFailure, chosenOf, clientOf, clientPeriodOf, clientsAddress, listFailure, listFilterOf, matching } from "./clients-model.js";
-import { copyOf, onTheWay, perform, problemOf, todoMaker, undoOf } from "./work-actions.js";
+import { byClient, listsOf } from "./home-model.js";
+import { copyOf, onTheWay, perform, problemOf, todoMaker, undoOf, TOGETHER } from "./work-actions.js";
 
 const REGISTRY = "/api/admin/client-registry";
 const today = () => new Intl.DateTimeFormat("sv-SE").format(new Date());
@@ -13,16 +14,22 @@ const today = () => new Intl.DateTimeFormat("sv-SE").format(new Date());
  * @param {{ id: string }[]} o.blocks  what the server says this person has in a client's page, in order
  * @param {(url: string, body: object, method?: string) => Promise<{ status: number, body: any }>} o.send
  * @param {{ search: () => string, push: (query: string) => void, replace: (query: string) => void }} o.address
- * @param {{ figures?: boolean, todos?: boolean, later?: boolean }} [o.beside]  what the list says of each client beside its name
+ * @param {boolean} [o.figures]  whether the list has the figures of Anuncios. What waits for this person is in `reads.work`
  * @param {{ get: (key: string) => string | null, set: (key: string, value: string | null) => void }} [o.drafts]
  */
-export function createClients({ reads, blocks, send, address, beside = {}, drafts }) {
+export function createClients({ reads, blocks, send, address, figures = false, drafts }) {
   const { last, track, ended } = onTheWay();
   const listeners = new Set(), answers = new Map(), runs = new Map(), make = todoMaker(send, drafts);
   const place = () => { const search = address.search(); return { chosen: chosenOf(search), period: clientPeriodOf(search) }; };
-  let state = { ...place(), filter: listFilterOf(address.search()), list: { kind: "loading", clients: [] }, figures: { kind: beside.figures ? "loading" : "absent", of: new Map() }, todos: { kind: beside.todos ? "loading" : "absent", rows: [] }, later: new Map(), archived: null,
+  const WORK = Object.keys(reads.work ?? {}), unread = () => Object.fromEntries(WORK.map((id) => [id, { kind: "loading", rows: [] }]));
+  let beside = new Map();
+  let state = { ...place(), filter: listFilterOf(address.search()), list: { kind: "loading", clients: [] }, figures: { kind: figures ? "loading" : "absent", of: new Map() }, work: unread(), together: false, later: new Map(), archived: null,
     busy: new Set(), problems: new Map(), form: null, done: null, focus: null };
-  const set = (change) => { state = { ...state, ...change }; for (const tell of listeners) tell(); };
+  const set = (change) => {
+    state = { ...state, ...change };
+    if (change.work || change.later || change.list) beside = byClient(listsOf(Object.values(state.work).flatMap((source) => source.rows), state.later), state.list.clients);
+    for (const tell of listeners) tell();
+  };
   const query = (changes) => { const params = new URLSearchParams(address.search()); for (const [name, value] of Object.entries(changes)) value ? params.set(name, value) : params.delete(name); const text = params.toString(); return text ? "?" + text : ""; };
   const client = () => clientOf(state.list.clients, state.chosen);
   const keyOf = (one, id) => `${one.id} ${id} ${reads.block(id)?.periodic ? state.period.key : ""}`;
@@ -40,23 +47,25 @@ export function createClients({ reads, blocks, send, address, beside = {}, draft
       const kind = listFailure(error);
       if (sure || kind === "denied" || state.list.kind !== "ready") {
         answers.clear();
-        set({ list: { kind, clients: [] }, figures: { kind: "absent", of: new Map() }, todos: { kind: "absent", rows: [] }, archived: null, form: null, done: null, problems: new Map() });
+        set({ list: { kind, clients: [] }, figures: { kind: "absent", of: new Map() }, work: unread(), archived: null, form: null, done: null, problems: new Map() });
       }
       return false;
     }
   }
-  // Only the last one that was asked for counts: what was read before something was saved does not cover it.
-  async function readTodos(failed = {}) {
-    const still = last("todos"), change = await reads.todos().then((rows) => ({ todos: { kind: "ready", rows } }), () => failed);
-    if (still()) set(change);
-  }
+  // What waits for this person, each source alone, as in Inicio. Only the last answer that was asked for counts: what was
+  // read before something was saved does not cover it.
+  const readWork = (ids = WORK) => Promise.all(ids.map(async (id) => {
+    const still = last("work " + id), answer = await reads.work[id]().then((rows) => ({ kind: "ready", rows }), (error) => ([403, 404].includes(error?.status) ? { kind: "absent", rows: [] } : { kind: "down", rows: strict ? [] : state.work[id].rows }));
+    if (still()) set({ work: { ...state.work, [id]: answer } });
+  }));
   async function readBeside() {
-    const still = last("beside");
+    const still = last("beside"), show = () => state.together || set({ together: true }), limit = setTimeout(show, TOGETHER);
     await Promise.all([
-      beside.figures && reads.figures(state.list.clients.filter((one) => !one.directoryOnly)).then((of) => still() && set({ figures: { kind: of.size ? "ready" : "absent", of } }), (error) => still() && set({ figures: { kind: error?.status === 403 ? "absent" : "down", of: new Map() } })),
-      beside.todos && readTodos({ todos: { kind: "absent", rows: [] } }),
-      beside.later && reads.later().then((later) => still() && set({ later }), () => {}),
+      figures && reads.figures(state.list.clients.filter((one) => !one.directoryOnly)).then((of) => still() && set({ figures: { kind: of.size ? "ready" : "absent", of } }), (error) => still() && set({ figures: { kind: error?.status === 403 ? "absent" : "down", of: new Map() } })),
+      // All at once the first time: the lines do not come in one by one under the finger.
+      Promise.all([readWork(), reads.later?.().then((later) => still() && set({ later }), () => {})]).then(show),
     ]);
+    clearTimeout(limit);
   }
   async function start() {
     if (state.list.kind === "down") set({ list: { kind: "loading", clients: [] } });
@@ -218,7 +227,7 @@ export function createClients({ reads, blocks, send, address, beside = {}, draft
   }
 
   // ── The to-dos of the open client, where they are of OikSys ──
-  const again = (one) => Promise.all([readBlock(one, "todos"), beside.todos && readTodos()]);
+  const again = (one) => Promise.all([readBlock(one, "todos"), reads.work?.todos && readWork(["todos"])]);
   /** A no because of who asks: they may no longer see this client, and then nothing of it stays here, going back included. */
   const refused = async ({ kind }) => { if (["denied", "gone"].includes(kind)) await readList(true); };
   async function finish(row) {
@@ -302,8 +311,10 @@ export function createClients({ reads, blocks, send, address, beside = {}, draft
     state: () => state, shown: () => matching(state.list.clients, state.filter),
     answer: (id) => { const one = client(); return one ? answers.get(keyOf(one, id)) ?? null : null; },
     retry: (id) => readBlock(client(), id),
-    // What was put off comes last, and says when it comes back.
-    todosOf: (id) => state.todos.rows.filter((row) => row.client?.id === id).map(back).sort((a, b) => Boolean(a.until) - Boolean(b.until)),
+    /** What Inicio has for this person about a client, in its order. */
+    workOf: (id) => (state.together ? beside.get(id) ?? [] : []),
+    /** Whether something of that could not be read: what is missing is not said to be nothing. */
+    workDown: () => WORK.some((id) => state.work[id].kind === "down"), readWork: () => readWork(WORK.filter((id) => state.work[id].kind === "down")),
     back,
     href: (id) => query({ cliente: id }) || "?",
     // For another person: the client and its period, and not what this one was filtering.
