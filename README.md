@@ -126,7 +126,7 @@ To run only some parts, name them. Without Docker, `pnpm test start portal kit e
 | `deploy/workshop/` | The invented carpentry workshop with its own roles, clients and cutting calculator |
 | `mcp/` | The connector for agents |
 | `devkit/` | The kit to build tools |
-| `ejemplo/` | A tool made with the kit, kept as a person would keep theirs |
+| `example/` | A tool made with the kit, kept as a person would keep theirs |
 | `openapi/` | The interface of the portal's server, in OpenAPI |
 | `docs/` | [The documentation](docs/README.md): how it is built, what each piece promises and what is missing |
 | `tests/`, `test-support/` | The tests of the portal and what they share. The connector and the kit keep theirs in their folders |

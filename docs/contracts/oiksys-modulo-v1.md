@@ -54,6 +54,8 @@ A field that is not here is an error. Within v1 only optional fields are added.
 4. A pnpm lockfile, exact versions, `minimumReleaseAge` of 14 days or more and no install scripts.
 5. No secrets.
 6. The tests pass, including «without permission nothing is shown», against the simulator.
+   A B2 also needs, in `servidor/`, a test with «isolation» in its name and one with «retention». A comment, or a test
+   with nothing inside, does not count.
 
 A change in `capacidades`, `permisos`, `datos_propios` or `tipo` gets a full review. One in the page, the texts, `area`
 or `bloques` gets a light one, unless it brings a new capability. Going from `personal` to `grupo` or `general` is a
