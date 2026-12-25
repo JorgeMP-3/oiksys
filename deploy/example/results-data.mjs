@@ -28,9 +28,9 @@ const STORIES = [
 const SOURCE = { web: { name: "Formularios de la web", provider: "CRM Web" }, teléfono: { name: "Centralita", provider: "CRM Ejemplo" } };
 const silent = (story, ago) => ago < 0 || Boolean(story.silent && ago >= story.silent[0] && ago <= story.silent[1]);
 const counted = new Map();
-/** The count of a day, made once: every table and every series of a report adds up the same ones. */
+/** The count of a day of one client, made once: every table and every series of its report adds up the same ones. */
 function countOf(story, line, unit, day) {
-  const key = `${day} ${unit} ${line.slice(0, 4).join("/")}`;
+  const key = `${STORIES.indexOf(story)} ${day} ${unit} ${line.slice(0, 4).join("/")}`;
   if (!counted.has(key)) counted.set(key, countNow(story, line, unit, day));
   return counted.get(key);
 }

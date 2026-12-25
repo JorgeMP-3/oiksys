@@ -79,7 +79,7 @@ export function mountResults(place, { results, ads: application }) {
   function wrongRow(row, whose) {
     const what = row.offer ? [{ ended: R.now.ended(row.until && dayOf(row.until)), undated: R.now.undated, unknown: R.now.validity }[row.offer]] : [row.value ?? R.unknown, ...(row.since ? [R.now.since(dayOf(row.since))] : [])];
     const running = row.offer && R.now.running(row.running);
-    return html`<li><span><b>${row.name ?? (row.offer ? R.now.offer : R.now.ad)}</b><small>${whose ? html`<span>${whose}</span>` : nothing}${row.offer ? nothing : html`<span ?data-late=${row.verdict === "mal"}>${R.now.verdicts[row.verdict] ?? R.now.verdicts.sin_datos}</span>`}${what.map((text) => html`<span>${text}</span>`)}</small>
+    return html`<li><span><b>${row.name ?? (row.offer ? R.now.offer : R.now.ad)}</b><small>${whose ? html`<span>${whose.id ? html`<a href=${results.href({ client: whose.id, source: null })} @click=${(event) => { if (plain(event)) { event.preventDefault(); open(whose.id); } }}>${whose.name}</a>` : whose.name}</span>` : nothing}${row.offer ? nothing : html`<span ?data-late=${row.verdict === "mal"}>${R.now.verdicts[row.verdict] ?? R.now.verdicts.sin_datos}</span>`}${what.map((text) => html`<span>${text}</span>`)}</small>
       ${!row.offer ? nothing : row.ads.length ? html`<details><summary>${running}${icon("down")}</summary><ul>${row.ads.map((ad) => html`<li>${ad.href ? html`<a href=${ad.href} target="_blank" rel="noopener">${ad.name ?? R.now.ad}</a>` : ad.name ?? R.now.ad}</li>`)}</ul></details>` : html`<small>${running}</small>`}</span>
       ${row.href ? linkButton({ label: T.actions.openPlane, href: row.href, out: true }) : nothing}</li>`;
   }
@@ -87,7 +87,7 @@ export function mountResults(place, { results, ads: application }) {
     const { wrong, clients } = results.state(), own = wrongOfClient(client);
     if (wrong.kind === "absent") return nothing;
     if (wrong.kind !== "ready") return block("now", R.now.name, wrong.kind === "loading" ? waiting : problemLine(R.now.down, html`<button type="button" @click=${results.retry}>${T.retry}</button>`));
-    return block("now", R.now.name, html`${own.length ? html`<ul class="ok-todos ok-rs-wrong">${own.map((row) => wrongRow(row, client ? null : clients.find((one) => isOf(row.item, one))?.name ?? row.item.project?.name))}</ul>` : wrong.lost.length < 2 ? quiet(R.now.none) : nothing}
+    return block("now", R.now.name, html`${own.length ? html`<ul class="ok-todos ok-rs-wrong">${own.map((row) => wrongRow(row, client ? null : clients.find((one) => isOf(row.item, one)) ?? (row.item.project?.name ? { name: row.item.project.name } : null)))}</ul>` : wrong.lost.length < 2 ? quiet(R.now.none) : nothing}
       ${wrong.lost.map((part) => quiet(R.now.part[part]))}${wrong.more ? quiet(R.now.more) : nothing}`, own.length ? html`<span>${own.length}</span>` : nothing);
   }
 
@@ -111,8 +111,8 @@ export function mountResults(place, { results, ads: application }) {
   }
   function whenBlock(segment, weekly) {
     const { place: seen, hover } = results.state(), { series } = segment, how = weekly && seen.series === "day" ? "week" : seen.series ?? "sum", parted = series && how === "sum" ? partedOf(series) : null;
-    return block("when", R.when.name, html`${series ? chart({ series, how, unit: segment.unit, hover, onHover: results.hover }) : quiet(R.when.none)}${weekly && how !== "sum" ? quiet(R.when.weekly) : nothing}`,
-      html`${parted?.day ? html`<span>${R.when.parted(parted.behind, dayOf(parted.day))}</span>` : nothing}${choices({ name: R.when.name, list: Object.entries(R.when.by), chosen: how, choose: (id) => results.go({ series: id === "sum" ? null : id }, { quiet: true }) })}`);
+    return block("when", R.when.name, html`${series ? chart({ series, how, unit: segment.unit, hover, onHover: results.hover, note: parted && R.when.parted(dayOf(parted)) }) : quiet(R.when.none)}${weekly && how !== "sum" ? quiet(R.when.weekly) : nothing}`,
+      choices({ name: R.when.name, list: Object.entries(R.when.by), chosen: how, choose: (id) => results.go({ series: id === "sum" ? null : id }, { quiet: true }) }));
   }
   /** Every figure the report brings, for whoever needs one of them: folded, because it is not what people come for. */
   function restOf(report, segments, segment, unavailable) {
@@ -122,8 +122,8 @@ export function mountResults(place, { results, ads: application }) {
     const { then, now, change: moved } = R.rest;
     return html`<details class="ok-block-of ok-rs-rest" data-block="rest"><summary><h3>${R.rest.name}</h3>${icon("down")}</summary>
       ${sources.length ? html`<h4>${R.rest.sources}</h4>${table([R.rest.source, then, now, moved], sources.flatMap((source) => (source.tables ?? []).filter((one) => one.unit === segment.unit).map((one) => [only(source), ...compared(totalOf(one), !doubtful(one))])))}` : quiet(R.rest.noSource)}
-      ${detail.length ? html`<h4>${R.rest.detail}</h4>${table([R.rest.detail, then, now, moved], detail.map((row) => [row.label, ...compared(row.comparison ?? {}, sure)]))}` : nothing}
-      ${series ? html`<h4>${R.rest.values}</h4><div class="ok-rs-values">${table([then, R.unit(segment.unit)], points(series.previous))}${table([now, R.unit(segment.unit)], points(series.current))}</div>` : nothing}
+      ${detail.length ? html`<h4>${R.rest.detail}</h4>${table([R.rest.row, then, now, moved], detail.map((row) => [row.label, ...compared(row.comparison ?? {}, sure)]))}${segment.table.rows.some((row) => row.meta) ? quiet(R.rest.meta) : nothing}` : nothing}
+      ${series ? html`<h4>${R.rest.values[series.granularity] ?? R.rest.values.day}</h4><div class="ok-rs-values">${table([then, R.unit(segment.unit)], points(series.previous))}${table([now, R.unit(segment.unit)], points(series.current))}</div>` : nothing}
       ${unavailable ? quiet(R.rest.noSalespeople) : nothing}</details>`;
   }
 
@@ -141,7 +141,7 @@ export function mountResults(place, { results, ads: application }) {
     const said = segments.length ? verdictOf(segments) : answer?.kind === "loading" ? null : own.kind === "ready" ? adsVerdictOf(own.groups[0]) : null;
     const why = segments.length && ["good", "bad", "mixed"].includes(said.kind) ? whyOf(segments[0], R.rows) : null, lost = segments.length ? missing(segments) : null;
     const none = !answer || answer.kind === "loading" ? null : answer.kind !== "ready" ? answer.kind : segments.length ? null : "none";
-    return html`<div class="ok-rs-says">${said ? says(said) : !answer || answer.kind === "loading" || own.kind === "loading" ? waiting : nothing}${why ? html`<p>${R.why(why)}</p>` : nothing}${lost ? html`<p class="ok-note">${lost}</p>` : nothing}
+    return html`<div class="ok-rs-says">${said ? says(said) : !answer || answer.kind === "loading" || own.kind === "loading" ? waiting : nothing}${why ? html`<p>${R.why(why)}</p>` : said && !segments.length ? html`<p>${R.byAds}</p>` : nothing}${lost ? html`<p class="ok-note">${lost}</p>` : nothing}
         ${none ? html`<p class="ok-note"><b>${R.report[none][0]}.</b> ${R.report[none][1]}${none === "down" ? html` <button type="button" @click=${results.retry}>${T.retry}</button>` : nothing}</p>` : nothing}</div>
       <div class="ok-blocks" ?data-wide=${wide}>
         ${answer?.kind === "loading" ? block("crm", R.crm.name, waiting) : segments.length ? block("crm", R.crm.name, figures(segments.map((one) => ({ name: R.unit(one.unit), comparison: totalOf(one), write: reading, sure: !doubtful(one) }))),
@@ -179,7 +179,7 @@ export function mountResults(place, { results, ads: application }) {
   }
   function askDates() {
     const { dates, before } = results.state().place, form = { dates: { ...dates }, own: Boolean(before), before: { ...results.before() }, wrong: false };
-    const pair = (name, range) => html`<fieldset><legend>${name}</legend><div class="ok-fill-pair">${["from", "to"].map((key) => html`<label><span>${R.other[key]}</span><input type="date" required .value=${range[key]} aria-invalid=${form.wrong ? "true" : nothing} @input=${(event) => { range[key] = event.target.value; form.wrong = false; question.draw(); }}></label>`)}</div></fieldset>`;
+    const pair = (name, range, shown = true) => html`<fieldset><legend class=${shown ? nothing : "ok-sr"}>${name}</legend><div class="ok-fill-pair">${["from", "to"].map((key) => html`<label><span>${R.other[key]}</span><input type="date" required .value=${range[key]} aria-invalid=${form.wrong ? "true" : nothing} @input=${(event) => { range[key] = event.target.value; form.wrong = false; question.draw(); }}></label>`)}</div></fieldset>`;
     const see = (event, close) => {
       event.preventDefault();
       if (!beforeOf(form.dates) || (form.own && !beforeOf(form.before))) { form.wrong = true; return question.draw(); }
@@ -187,9 +187,9 @@ export function mountResults(place, { results, ads: application }) {
       close();
       results.go({ dates: form.dates, before: own ? form.before : null });
     };
-    question = ask({ title: R.other.title, body: (close) => html`<form class="ok-fill" novalidate @submit=${(event) => see(event, close)}>${pair(R.other.now, form.dates)}
+    question = ask({ title: R.other.title, body: (close) => html`<form class="ok-fill ok-rs-fill" novalidate @submit=${(event) => see(event, close)}>${pair(R.other.now, form.dates)}
       <fieldset><legend>${R.other.then}</legend>${[[false, R.other.same], [true, R.other.own]].map(([own, text]) => html`<label class="ok-pick"><input type="radio" name="ok-then" .checked=${form.own === own} @change=${() => { form.own = own; question.draw(); }}><span>${text}</span></label>`)}</fieldset>
-      ${form.own ? pair(R.other.then, form.before) : nothing}${form.wrong ? problemLine(R.other.invalid) : nothing}${askEnd(close, button({ label: R.other.see, type: "submit", variant: "primary" }))}</form>` });
+      ${form.own ? pair(R.other.then, form.before, false) : nothing}${form.wrong ? problemLine(R.other.invalid) : nothing}${askEnd(close, button({ label: R.other.see, type: "submit", variant: "primary" }))}</form>` });
   }
 
   // ── The page ──────────────────────────────────────────────────────────────

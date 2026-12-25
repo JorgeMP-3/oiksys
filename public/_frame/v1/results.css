@@ -4,12 +4,15 @@
 .ok-work[data-ok-current="results"] .ok-views { overscroll-behavior-x: contain; }
 @media (max-width: 44.99rem) { .ok-work[data-ok-current="results"] .ok-views { gap: 1.25rem; } }
 
+/* Lines that are read, not a whole wide screen. */
+.ok-work .ok-panel.is-results > * { max-width: 55rem; }
+
 /* The clients. */
 @media (min-width: 45rem) { .ok-split.is-results[data-side] { grid-template-columns: minmax(13rem, 17rem) minmax(0, 1fr); } }
 :is(.is-results > .ok-list-area, .ok-rs-pick) .ok-client:has(.ok-client-n) { min-height: 3.5rem; }
 .ok-work :is(.is-results > .ok-list-area, .ok-rs-pick) .ok-row-main { column-gap: 0.5rem; }
 .ok-client-n.ok-rs-look { color: var(--ok-fg); }
-.ok-client-n + .ok-rs-look::before { content: "· "; color: var(--ok-fg-3); }
+.ok-client-n + .ok-rs-look::before { content: "· "; margin-left: -0.25rem; color: var(--ok-fg-3); }
 .ok-rs-pick { margin-inline: calc(-1 * var(--ok-gutter)); }
 .ok-rs-pick .ok-rows { border-top: 1px solid var(--ok-line); }
 .ok-rs-pick .ok-client[data-open] { background: var(--ok-surface-2); }
@@ -46,6 +49,7 @@
 .ok-rs-rest .ok-sources .ok-change, .ok-rs-rest .ok-rs-was { font-size: var(--ok-t-small); }
 
 /* What is wrong now. */
+.ok-work .ok-rs-wrong small a { color: var(--ok-link); }
 .ok-work .ok-rs-wrong li { align-items: start; padding-block: 0.625rem; }
 .ok-work .ok-rs-wrong small { display: block; }
 .ok-work .ok-rs-wrong small > span + span::before { margin: 0 0.375rem; }
@@ -80,12 +84,16 @@
 .ok-rs-bar path { stroke: var(--ok-line-strong); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .ok-rs-causes .ok-change { grid-row: 1 / 3; grid-column: 3; text-align: right; }
 
+/* Other dates. */
+.ok-rs-fill legend { padding: 0; }
+
 /* When it changed. */
 .ok-rs-chart { display: grid; gap: 0.5rem; min-width: 0; }
 .ok-rs-chart figcaption { display: flex; flex-wrap: wrap; gap: 0 1.25rem; min-height: 1.25rem; color: var(--ok-fg-2); font-size: var(--ok-t-small); font-variant-numeric: tabular-nums; }
 .ok-rs-chart figcaption span::before { content: ""; display: inline-block; width: 1rem; margin-right: 0.375rem; border-top: 2px solid var(--ok-accent); vertical-align: 0.25rem; }
 .ok-rs-chart figcaption .is-before::before { border-top: 2px dashed var(--ok-line-strong); }
 .ok-rs-chart figcaption b { color: var(--ok-fg); font-weight: var(--ok-strong); }
+.ok-rs-chart figcaption em { color: var(--ok-fg-3); font-style: normal; }
 .ok-rs-chart figcaption i { color: var(--ok-fg-3); font-style: normal; }
 .ok-rs-plot { position: relative; touch-action: pan-y; }
 .ok-rs-plot > span { position: absolute; inset: 0.125rem auto auto 0; color: var(--ok-fg-3); font-size: var(--ok-t-caption); line-height: 1; font-variant-numeric: tabular-nums; }

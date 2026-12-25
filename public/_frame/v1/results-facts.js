@@ -72,12 +72,15 @@ export function addedUp({ current, previous, ...series }) {
   const add = (points) => { let sum = 0; return (points ?? []).map((point) => (hasReading(point.metrics?.total) ? { ...point, metrics: { total: (sum += point.metrics.total) } } : point)); };
   return { ...series, current: add(current), previous: add(previous) };
 }
-/** From when one period is always on the same side of the other: null when that is from the first day, or something is missing. */
+/**
+ * The day the difference begins: the last one with less than a tenth of what it is at the end. Null when it is small,
+ * when it was there from the start, or when something is missing.
+ */
 export function partedOf(series) {
-  const { current, previous } = addedUp(series), sides = current.map((point, i) => Math.sign(point.metrics?.total - previous[i]?.metrics?.total)), last = sides.at(-1);
-  if (!last || gapOf(current) || gapOf(previous)) return null;
-  const from = sides.findLastIndex((side) => side !== last) + 1, point = current[from];
-  return from > 0 ? { behind: last < 0, day: point.date ?? point.period?.from ?? null } : null;
+  const { current, previous } = addedUp(series), at = (points, i) => points[i]?.metrics?.total, last = current.length - 1, end = at(current, last) - at(previous, last);
+  if (gapOf(current) || gapOf(previous) || !(Math.abs(end) >= 0.05 * at(previous, last))) return null;
+  const from = current.findLastIndex((_, i) => (at(current, i) - at(previous, i)) / end < 0.1) + 1;
+  return from >= current.length / 5 ? current[from].date ?? current[from].period?.from ?? null : null;
 }
 /**
  * Whether the change of a unit can be believed. What is missing can only add: with days missing now, more is still more,
@@ -107,17 +110,19 @@ export function whyOf(segment, labels) {
   const channel = most(Object.entries(top.row.channels).filter(([name]) => name !== "total").map(([name, comparison]) => ({ name, diff: diffOf(comparison) })));
   return { name: label(top.row, labels), unit: segment.unit, diff: top.diff, channel: channel && Math.abs(channel.diff) >= Math.abs(top.diff) / 2 ? channel.name : null };
 }
-// The channels of every brand together. With one reading missing the sum is not known.
-function channelsOf(segment) {
+// The channels of every brand together. With one reading missing the sum is not known. Meta is counted in its channel too:
+// it goes last and says so, or it would look like one more to add.
+const META = Symbol("meta");
+function channelsOf(segment, labels) {
   const all = new Map(), add = (name, comparison) => all.set(name, [...(all.get(name) ?? []), comparison]);
-  for (const row of segment.table?.rows ?? []) { for (const [name, comparison] of Object.entries(row.channels ?? {})) if (name !== "total") add(name, comparison); if (row.meta) add("Meta", row.meta); }
+  for (const row of segment.table?.rows ?? []) { for (const [name, comparison] of Object.entries(row.channels ?? {})) if (name !== "total") add(name, comparison); if (row.meta) add(META, row.meta); }
   const sum = (list, key) => (list.every((one) => hasReading(one?.[key])) ? list.reduce((n, one) => n + one[key], 0) : null);
-  return [...all].map(([name, list]) => ({ label: name.charAt(0).toUpperCase() + name.slice(1), comparison: { current: sum(list, "current"), previous: sum(list, "previous") } }));
+  return [...all].map(([name, list]) => ({ label: name === META ? labels.meta : name.charAt(0).toUpperCase() + name.slice(1), inside: name === META, comparison: { current: sum(list, "current"), previous: sum(list, "previous") } }));
 }
 /** What explains the change, from what moved most to what is not known. `by`: brands, channels or models. */
 export function causesOf(segment, by, labels) {
-  const rows = by === "channels" ? channelsOf(segment) : by === "models" ? reportRows(segment, labels).models : (segment.table?.rows ?? []).map((row) => ({ label: label(row, labels), comparison: row.channels?.total ?? {} }));
-  return rows.map((row) => ({ ...row, comparison: row.comparison ?? {}, diff: diffOf(row.comparison ?? {}) })).sort((a, b) => (b.diff === null ? -1 : Math.abs(b.diff)) - (a.diff === null ? -1 : Math.abs(a.diff)));
+  const rows = by === "channels" ? channelsOf(segment, labels) : by === "models" ? reportRows(segment, labels).models : (segment.table?.rows ?? []).map((row) => ({ label: label(row, labels), comparison: row.channels?.total ?? {} }));
+  return rows.map((row) => ({ ...row, comparison: row.comparison ?? {}, diff: diffOf(row.comparison ?? {}) })).sort((a, b) => Boolean(a.inside) - Boolean(b.inside) || (b.diff === null ? -1 : Math.abs(b.diff)) - (a.diff === null ? -1 : Math.abs(a.diff)));
 }
 
 // ── The ads (nexo-paid.v1) ──

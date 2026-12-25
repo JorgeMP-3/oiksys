@@ -14,7 +14,7 @@ export const nameOf = (point) => (point?.period ? `${shortDay(point.period.from)
 export const bar = (diff, most, good) => html`<svg class="ok-rs-bar" viewBox="-50 0 100 8" preserveAspectRatio="none" aria-hidden="true">${diff ? svg`<rect x=${diff > 0 ? 0 : -50 * Math.abs(diff) / most} y="0" width=${50 * Math.abs(diff) / most} height="8" data-good=${good}></rect>` : nothing}<path d="M0 -3V11"></path></svg>`;
 
 /** Both periods on one scale, laid over each other from their first day. A gap is a reading that is missing, never a zero. */
-export function chart({ series: read, how, unit, hover, onHover }) {
+export function chart({ series: read, how, unit, hover, onHover, note }) {
   const series = how === "sum" ? addedUp(read) : read, { lines, slots, max, hasReadings } = comparisonSeries(series), now = series.current ?? [];
   if (!hasReadings) return html`<p class="ok-quiet">${t.none}</p>`;
   const x = (slot) => LEFT + slot * WIDE / Math.max(slots - 1, 1), step = WIDE / Math.max(slots - 1, 1), points = lines.map((segments) => new Map(segments.flat().map((point) => [point.slot, point])));
@@ -23,7 +23,7 @@ export function chart({ series: read, how, unit, hover, onHover }) {
   const move = (event) => { const box = event.currentTarget.getBoundingClientRect(); onHover(Math.max(0, Math.min(slots - 1, Math.round((event.clientX - box.left) / box.width * (slots - 1))))); };
   const said = (list, name) => { const point = hover !== null ? list?.[hover] : how === "sum" ? list?.findLast((one) => typeof one.metrics?.total === "number") : null; return html`<span class=${name === t.now ? "is-now" : "is-before"}>${name}${point ? html` <b>${reading(point.metrics?.total)}</b>${hover === null ? nothing : html` <i>${nameOf(point)}</i>`}` : nothing}</span>`; };
   return html`<figure class="ok-rs-chart">
-    <figcaption>${said(now, t.now)}${said(series.previous, t.then)}</figcaption>
+    <figcaption>${said(now, t.now)}${said(series.previous, t.then)}${note && hover === null ? html`<em>${note}</em>` : nothing}</figcaption>
     <div class="ok-rs-plot" @pointermove=${move} @pointerdown=${move} @pointerleave=${() => onHover(null)}>
       <span aria-hidden="true">${reading(max)}</span>
       <svg viewBox="${LEFT} ${TOP} ${WIDE} ${HIGH}" preserveAspectRatio="none" role="img" aria-label=${t.about(unit, how)}>
