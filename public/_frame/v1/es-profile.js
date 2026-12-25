@@ -7,7 +7,7 @@ export default {
   title: "Mi perfil", anyone: "quien administra", unread: "No se ha podido leer", unreadLong: "No se ha podido leer ahora.", list, many,
   groups: { look: "Cómo lo ves", can: "Tu acceso", connected: "Conexiones", more: "Tu cuenta" },
   unknown: ["Eso no está en tu perfil", "Elige otra cosa de la lista."],
-  look: { title: "Aspecto", mode: "Claro u oscuro", light: "Claro", dark: "Oscuro", theme: "Colores", opens: (name) => `Se abre en ${name}`, themes: { oiksys: "{marca}", company: "{company}" } },
+  look: { title: "Aspecto", mode: "Claro u oscuro", light: "Claro", dark: "Oscuro", theme: "Colores", opens: (name) => `Se abre en ${name}`, themes: { oiksys: "{marca}", company: "Tu empresa" } },
   menu: {
     title: "Tu menú", more: (names, n) => (n ? `${names} y ${n} más` : names), save: "Guardar", saved: "Tu menú, guardado", reset: "Volver al de tu puesto", did: { reset: "Vuelves al menú de tu puesto", use: "Ahora usas este menú", copy: "Copiado a los tuyos", rename: "Nombre guardado", share: "Compartido con el equipo", unshare: "Ya no está compartido", remove: "Menú borrado" },
     order: "En tu menú", rest: "Sin poner", bar: "Hasta aquí, en la barra del teléfono", rail: (all) => `Desde aquí, solo en «${all}»`, up: (name) => `Subir ${name}`, lower: (name) => `Bajar ${name}`, put: "Poner", putOne: (name) => `Poner ${name} en el menú`, drop: (name) => `Quitar ${name} del menú`, fixed: "Siempre el primero",
@@ -21,7 +21,7 @@ export default {
     role: "Puesto", department: "Departamento", empty: "Ninguno", save: "Pedir el cambio", saveFirst: "Pedir este puesto", other: "Pedir otro puesto", note: "De tu puesto sale tu menú y lo que puedes abrir.", did: "Pedido. Falta que lo confirmen", failed: "No se ha guardado.",
   },
   can: {
-    title: "Qué puedes ver", clients: (n, label) => `${n} en ${label}`, places: (n) => many(n, "sitio", "sitios"), ask: "¿Te falta algo?", askWho: "Pídeselo a {who}.",
+    title: "Qué puedes ver", clients: (n, label) => `${n} en ${label}`, places: (n) => many(n, "sitio", "sitios"), ask: "¿Te falta algo?", askWho: "Pídeselo a {who}.", askYou: "Administras tú: cámbialo en", 
     noClients: "Nada todavía.", moreClients: (n) => `Ver los ${n}`, open: "Lo que puedes abrir", tools: "Herramientas del equipo", not: "Lo que no tienes", apps: { plane: "Plane", anuncios: "Anuncios", crm: "CRM", tableros: "Tableros", mcp: "Asistentes conectados" }, actions: { leer: "ver", editar: "editar", borrar: "borrar" },
     all: "todo", some: (n, of) => (of > n ? `${n} de ${of}` : many(n, "ficha", "fichas")), which: "Cuáles", unnamed: (n) => many(n, "sin nombre aquí", "sin nombre aquí"), down: "No se ha podido leer lo que puedes hacer en cada aplicación.", toolsDown: "No se han podido leer tus herramientas.",
   },

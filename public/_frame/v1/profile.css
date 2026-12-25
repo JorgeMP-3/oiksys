@@ -4,8 +4,13 @@
 .is-me .ok-row-main b { font-weight: var(--ok-strong); }
 /* A choice of two that is made in the row itself. */
 .ok-row.is-set .ok-set-name { font-size: 1rem; font-weight: 500; line-height: 1.3; letter-spacing: -0.005em; }
-.ok-row.is-set .ok-modes { min-width: 12.5rem; margin: 0; }
-.ok-row.is-set .ok-modes button { min-width: 0; padding: 0 0.625rem; white-space: nowrap; }
+.ok-row.is-set .ok-modes { min-width: min(12.5rem, 100%); margin: 0; }
+/* The name of a row is never under its choice: when both do not fit (a long name, large letters), the choice goes below. */
+.ok-row.is-set { display: flex; flex-wrap: wrap; row-gap: 0.5rem; }
+.ok-row.is-set > .ok-row-source { flex: none; width: 1.125rem; }
+.ok-row.is-set > .ok-set-name { flex: 1 0 max-content; }
+.ok-row.is-set > .ok-modes { max-width: 100%; margin-left: auto; }
+.ok-row.is-set .ok-modes button { min-width: 0; padding: 0 0.625rem; overflow-wrap: anywhere; }
 .ok-row.is-set:hover { background: none; }
 /* With nothing to say of it, the name is in the middle of its row. */
 .is-profile .ok-row-context:empty { display: none; }
@@ -32,6 +37,7 @@
 .is-places a:hover { color: var(--ok-link); }
 .is-places small { display: block; overflow: hidden; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
 .is-profile .ok-about small { display: block; color: var(--ok-fg-3); font-size: var(--ok-t-small); }
+.is-profile .ok-panel-text a { color: var(--ok-link); }
 .is-profile .ok-fill { max-width: 26rem; }
 
 /* A key that is shown once. */
@@ -46,6 +52,6 @@
   .ok-more-of > summary { min-height: 2rem; }
 }
 @container ok-list (min-width: 46rem) {
-  .ok-row.is-set { grid-template-columns: 1.125rem minmax(0, 1fr) minmax(0, 19rem) 13.25rem; }
-  .ok-row.is-set .ok-modes { justify-self: start; }
+  .ok-row.is-set { display: grid; grid-template-columns: 1.125rem minmax(0, 1fr) minmax(0, 19rem) 13.25rem; }
+  .ok-row.is-set .ok-modes { justify-self: start; margin-left: 0; }
 }
