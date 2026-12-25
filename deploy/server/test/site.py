@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import runpy
+import secrets
 import subprocess
 import tarfile
 import tempfile
@@ -71,6 +72,27 @@ class Installation(unittest.TestCase):
         self.setup(self.args)
         with self.assertRaisesRegex(SystemExit, "private inbox"):
             self.ops["change_relay"](self.args)
+
+    @patch("os.chown")
+    @patch("sys.stdin.isatty", return_value=True)
+    @patch("getpass.getpass")
+    def test_correcting_only_the_smtp_password_reopens_the_secret_and_resumes(self, prompt, _tty, _chown):
+        self.args.lab = False
+        self.args.smtp_host, self.args.smtp_port = "smtp.workshop.test", 587
+        self.args.smtp_user = self.args.sender = "sender@workshop.test"
+        prompt.side_effect = [secrets.token_urlsafe(), secrets.token_urlsafe()]
+        self.setup(self.args)
+        settings = (self.state / "settings.json").read_bytes()
+        secret = self.state / "secrets/smtp"
+        calls = []
+        self.setup.__globals__.update(compose=lambda *args: calls.append(args), start=lambda: calls.append(("start",)))
+        with secret.open("rb") as old:
+            self.ops["change_relay"](self.args)
+            self.assertNotEqual(os.fstat(old.fileno()).st_ino, secret.stat().st_ino)
+            self.assertFalse(old.read() == secret.read_bytes())
+        self.assertEqual(secret.stat().st_mode & 0o777, 0o400)
+        self.assertEqual(calls, [("rm", "-sf", "invitations"), ("start",)])
+        self.assertEqual((self.state / "settings.json").read_bytes(), settings)
 
     def test_incomplete_restore_does_not_claim_the_server(self):
         source = self.state.parent / "empty.tgz"
