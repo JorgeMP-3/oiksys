@@ -38,7 +38,7 @@ function viewEntries(menu, view, toolPaths) {
 export const QUICK_MAX = 6;
 
 /**
- * «Accesos rápidos» (block `quick.access`, §7 of the contract): the first entries of the person's view, in its
+ * «Accesos rápidos» (block `quick.access`, «A view» in the contract): the first entries of the person's view, in its
  * order, without Inicio (the person is there): at most QUICK_MAX, tools included. They are entries menuFor returned
  * for this person, so one they may not see is left out and the next takes its place. Without a view that arranges
  * (the built-in one, Views off, a failed read) they are the first of the frame's own menu: the top, the work areas
@@ -58,7 +58,7 @@ export function quickAccess(menu, active, toolPaths = {}) {
 }
 
 /**
- * The menu with the person's view (§4 of the contract, rule 2 of D2). Without a view that arranges, `menu` itself.
+ * The menu with the person's view («Which one applies» in the contract). Without a view that arranges, `menu` itself.
  * The entries of the view go first, at the top, in its order (`home` always first); every other entry stays where
  * menuFor put it, and an area left without entries is not shown. Plane's link, the foot and Help stay as they are.
  * An ID that menuFor did not return for this person adds nothing.

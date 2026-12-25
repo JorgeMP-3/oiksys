@@ -27,7 +27,7 @@ Whoever brings a piece brings its tests, and also these, which cross it with wha
 | Piece | Not checked today |
 |---|---|
 | Incidencias | The page of the module: that text sent by a person cannot run, and what it does when the session or the permission ends |
-| Any module with a page | Its own link to Inicio, which only shows if the bar of the portal does not load |
+| A module of another repository with a page | Its own link to Inicio, which only shows if the bar of the portal does not load |
 | Anuncios | The names of people it receives, without their email; that a search result opens its client there; its wall of ads at 360 px |
 | CRM | The page of the frame that reads from it, with invented answers in the shape of its API |
 | Proxy | That it lets in only who may deliver an event (`POST`, 16 KiB, without a cookie) and who may read the settings of Jev and write its state |
