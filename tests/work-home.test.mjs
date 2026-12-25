@@ -185,6 +185,18 @@ for (const { name, wide, launch, context } of browsers()) {
       await row.waitFor();
     });
 
+    open("a correction that is refused keeps what was written, and is not offered again", "workshop", "/next/", async ({ page }) => {
+      await page.route("**/api/work/v1/todos/*/edit", (route) => route.fulfill({ status: 403, json: { error: "forbidden" } }));
+      await page.locator(".ok-row-main").first().click();
+      await page.getByRole("button", { name: "Más acciones" }).click();
+      await page.getByRole(wide ? "menuitem" : "button", { name: "Editar" }).click();
+      const box = page.getByRole("dialog"), title = box.getByLabel("Qué hay que hacer");
+      await title.fill("Hacer 5 patas");
+      await box.getByRole("button", { name: "Guardar" }).click();
+      await box.getByText("Ya no tienes permiso para esto.").waitFor();
+      assert.deepEqual([await title.inputValue(), await title.isEditable(), await box.getByRole("button", { name: "Guardar" }).count()], ["Hacer 5 patas", false, 0]);
+    });
+
     open("what is given to another person leaves the list, and can be taken back", "workshop", "/next/", async ({ page }) => {
       const first = page.locator(".ok-row").first(), key = await first.getAttribute("data-key");
       await first.locator(".ok-row-main").click();

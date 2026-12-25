@@ -16,34 +16,36 @@ export function editTodo(row, { people, clients, save }) {
   // As in «Nuevo pendiente»: whoever does not see the client may not have it, and the one who was chosen stays, said.
   const sees = (one) => !form.client || (one.client_ids ? one.client_ids.includes(form.client) : form.client === (own?.id ?? ""));
   const chosenOf = () => all.find((one) => one.id === form.person), unable = () => { const one = chosenOf(); return one && !sees(one) ? w.unable(one.name) : ""; };
-  let problem = "", saving = false;
+  // `still`: nothing else can be written, because it is being saved or because it is no longer theirs to change.
+  let problem = "", still = false, refused = false;
   const change = (name) => (event) => { form[name] = event.target.value; problem = ""; box.draw(); };
   const send = async (event, close) => {
     event.preventDefault();
-    if (saving) return;
+    if (still) return;
     const title = form.title.trim(), due = form.due || null, client = form.client || null, chosen = chosenOf();
     if (!title) { problem = w.missing; box.draw(); return document.querySelector(".ok-ask input")?.focus(); }
     if (unable()) return document.querySelector(".ok-ask select[aria-invalid]")?.focus();
     if (title === row.title && due === row.due && client === (own?.id ?? null) && form.person === (now?.id ?? "")) return close();
     // What is on its way is what will be there when it closes: nothing else can be written until it is known.
-    saving = true;
+    still = true;
     problem = "";
     box.draw();
     const why = await save({ title, due, client, at: places.find((one) => one.id === client) ?? null, person: chosen?.id ?? null, people: chosen ? [chosen] : [], name: chosen?.name });
-    saving = false;
     if (!why) return close();
+    // After a no it is not offered again; what was written stays, to be copied.
+    refused = still = why.kind === "denied";
     problem = problemText(why);
     box.draw();
   };
-  const choose = (name, nobody, list, bad = false) => html`<span class="ok-select"><select ?disabled=${saving} @change=${change(name)} aria-invalid=${bad ? "true" : nothing} aria-describedby=${bad ? "ok-edit-problem" : nothing}><option value="" .selected=${!form[name]}>${nobody}</option>${list.map((one) => html`<option value=${one.id} .selected=${one.id === form[name]}>${one.name}</option>`)}</select></span>`;
+  const choose = (name, nobody, list, bad = false) => html`<span class="ok-select"><select ?disabled=${still} @change=${change(name)} aria-invalid=${bad ? "true" : nothing} aria-describedby=${bad ? "ok-edit-problem" : nothing}><option value="" .selected=${!form[name]}>${nobody}</option>${list.map((one) => html`<option value=${one.id} .selected=${one.id === form[name]}>${one.name}</option>`)}</select></span>`;
   const box = ask({ title: w.edit, body: (close) => { const wrong = unable() || problem; return html`<form class="ok-fill" novalidate @submit=${(event) => send(event, close)}>
-      <label><span>${w.title}</span><input type="text" maxlength="200" autocomplete="off" enterkeyhint="done" ?readonly=${saving} .value=${form.title} @input=${change("title")} aria-invalid=${problem === w.missing ? "true" : nothing} aria-describedby=${wrong ? "ok-edit-problem" : nothing}></label>
+      <label><span>${w.title}</span><input type="text" maxlength="200" autocomplete="off" enterkeyhint="done" ?readonly=${still} .value=${form.title} @input=${change("title")} aria-invalid=${problem === w.missing ? "true" : nothing} aria-describedby=${wrong ? "ok-edit-problem" : nothing}></label>
       <label><span>${w.client}</span>${choose("client", w.none, places)}</label>
       <div class="ok-fill-pair">
-        <label><span>${w.due}</span>${dayField(form.due, change("due"), saving)}</label>
+        <label><span>${w.due}</span>${dayField(form.due, change("due"), still)}</label>
         <label><span>${w.who}</span>${choose("person", T.home.nobody, all.filter((one) => sees(one) || one.id === form.person), Boolean(unable()))}</label>
       </div>
       ${wrong ? problemLine(wrong, nothing, "ok-edit-problem") : nothing}
-      ${askEnd(close, button({ label: w.keep, type: "submit", variant: "primary", needs: "todos", disabled: saving }))}
+      ${askEnd(close, refused ? nothing : button({ label: w.keep, type: "submit", variant: "primary", needs: "todos", disabled: still }))}
     </form>`; } });
 }

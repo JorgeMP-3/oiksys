@@ -96,14 +96,15 @@ function search(root, source, signal, own) {
 /**
  * Nothing of one person is left for the next. A page the browser keeps to go back to is kept empty, and asked again
  * when somebody comes back to it; so is the one of somebody who has signed out in another tab, and the one that is still
- * open when another person has signed in: their page tells the others, and each one asks again when it is looked at.
+ * open when another person has signed in: their page tells the others. Each one also asks when it is looked at.
  */
 export function guard(signal) {
+  const again = () => { document.body.hidden = true; location.reload(); };
   addEventListener("pagehide", (event) => { if (event.persisted) document.body.hidden = true; }, { signal });
-  addEventListener("pageshow", (event) => { if (event.persisted) { document.body.hidden = true; location.reload(); } }, { signal });
-  addEventListener("storage", (event) => { if (event.key === SIGNED_OUT && event.newValue) { forget(); document.body.hidden = true; location.reload(); } }, { signal });
+  addEventListener("pageshow", (event) => { if (event.persisted) again(); }, { signal });
+  addEventListener("storage", (event) => { if (event.key === SIGNED_OUT && event.newValue) { forget(); again(); } }, { signal });
   const others = "BroadcastChannel" in globalThis && data.person?.id ? new BroadcastChannel("ok:person") : null;
-  others?.addEventListener("message", (event) => { if (event.data !== data.person.id) ended(); }, { signal });
+  others?.addEventListener("message", (event) => { if (event.data !== data.person.id) { forget(); again(); } }, { signal });
   others?.postMessage(data.person.id);
   for (const [on, what] of [[globalThis, "focus"], [document, "visibilitychange"]]) on.addEventListener(what, () => { if (!document.hidden) ended(); }, { signal });
   if (others) signal?.addEventListener("abort", () => others.close(), { once: true });
