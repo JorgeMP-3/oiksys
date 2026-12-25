@@ -34,6 +34,10 @@ The people, the clients and the figures come from [`server.mjs`](server.mjs), wh
 
 On a phone: [the same page at 390 px](../../docs/images/example-tool-mobile.png). The rest of the table is reached by scrolling it sideways.
 
+## Try the publication command
+
+[Publish, update and withdraw a new kit tool](../herramientas/README.md#try-it-with-the-example-company) in this example with an optional, private Unix socket.
+
 ## Look at other situations
 
 Add these to any address while it runs; they stay until you change them:

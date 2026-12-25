@@ -21,7 +21,7 @@ The code, the comments and the tests you write are in English, with the texts of
 2. **Explain OikSys** in five or six sentences, from [`OIKSYS.md`](OIKSYS.md): what it is, what a tool is, and that it works with the permissions of whoever opens it.
 3. **Ask what they want to see and what for:** who will use it, what decision it helps with and how often they will look at it. If it has to keep data of its own, it is a full module. If it has to change something in another application, look at the actions of the catalogue: each OikSys turns them on apart.
 4. **Build it** («Start», below) and **show it in the simulator** with `pnpm dev`. Give them the address, ask them to change the test person (Ana, Bruno, Carla) and to tell you what they would change.
-5. **Check it** with `devkit comprobar` and, when they like it, **help them propose it** ([`publishing.md`](publishing.md)). Tell them that it cannot be published yet.
+5. **Check it** with `devkit comprobar` and, when they like it, **help them propose it** ([`publishing.md`](publishing.md)). Explain that the installation administrator publishes the reviewed build and grants access.
 
 Keep your notes about the tool inside its folder, in its `README.md` for example, and not in your own memory of the user.
 
@@ -136,7 +136,7 @@ Faults: `identidad` (503 in everything), `crm` (503 in `crm.resultados`), `servi
 - **Storing something never widens who can see it.** Rows of `herramienta` hold only what people write in the tool, never the result of `leer()` or something worked out from it. A result goes in `cliente` only if the one permission of its capability is `<clientes_de>:leer`; otherwise, only in `persona`. The kit cannot see where a value comes from: try it with two people.
 - **Keep `GET` and `POST /notas` working,** also if the module does something else: `comprobar` uses them to try that nobody reaches the rows of another. `GET` answers `{ notas: [{ id, text }] }`. `POST` takes `{ texto }`, keeps one note and answers 201 with that note, `{ id, text }`.
 - `comprobar` says that its cover is partial: write tests for the other routes in `servidor/index.test.mjs`. That file has to keep a test of «isolation» and one of «retention», with those words in their names. A comment or a test with nothing inside does not count.
-- Publishing one needs the approval of whoever administers OikSys, and a server that does not exist yet.
+- Publishing a full module needs the installation administrator's approval and a separate server, database and proxy configuration for its UUID.
 - The data belongs to the publication, not to the name: using the name of a retired tool again does not bring its data back.
 
 ## Areas and blocks
