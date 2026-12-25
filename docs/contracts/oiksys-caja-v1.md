@@ -116,7 +116,7 @@ frame: `ok:frame=next;theme=<id>;mode=light|dark`, and nothing else: no person, 
 | 403 `caja_fuera_del_manifiesto` | Something the manifest or the catalogue does not have |
 | 429 `caja_demasiadas` | Too many at once |
 | 403 `caja_revocada` | The person may no longer use the tool. The page closes the box, and nothing else is answered |
-| 409 `caja_desactualizada` | Another version is in use now. The same |
+| 409 `caja_desactualizada` | Another version is in use now, or another tool: a name published again has another `id`, even with the same version. The same |
 | `acceso_no_disponible`, with its `status` | It could not be checked. Nothing was read |
 | 0 `network`, `cancelada`, `respuesta_invalida`, `respuesta_demasiado_grande` | No connection; cancelled; not JSON; over 4 MiB |
 | Any other | The `status` and the `error.code` of the owner, or `unknown` |

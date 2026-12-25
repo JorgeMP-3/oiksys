@@ -40,7 +40,7 @@ The two are separate systems, so the service keeps an **intention** that survive
 
 | Step | Request | What happens |
 |---|---|---|
-| 1 | `POST /api/equipo/v1/bajas` `{"user_id": "<UUID in OikSys>"}` | The intention is prepared, with the person's link to Plane as it is now. One open intention for each person; another is 409 |
+| 1 | `POST /api/equipo/v1/bajas` `{"user_id": "<UUID in OikSys>"}` | The intention is prepared, with the person's link to Plane as it is now. 409 if the person already has one in a state that blocks (below) |
 | 2 | `POST /api/admin/identities`, `desactivar` | The portal removes the person from OikSys and ends their sessions. It does not wait for Plane |
 | 3 | `POST /api/equipo/v1/bajas/<id>/confirmar` `{}` | Only whoever prepared it. The service checks that the person is removed and the link is the same, and removes them from Plane. If not, it cancels without touching Plane |
 
@@ -64,7 +64,9 @@ All take `{}`:
 | `reactivada` | The person was activated again, or their link changed, after the removal from Plane. **Their membership is recovered by hand in Plane** |
 | `hecha`, `cancelada`, `resuelta` | Closed |
 
-The first five stop another removal of the same person. An outage never counts as done.
+Only `preparada`, `enviando`, `desconocida`, `no_aplicada` and `rechazada` block: a person has one intention at most in
+those states. One in `verificar_bff` or `reactivada` stays open and visible, and another removal can be prepared beside
+it. An outage never counts as done.
 
 ## 3. What the portal's server answers
 
@@ -100,8 +102,16 @@ From the newest to the oldest, with `at` in milliseconds. `next` is opaque, and 
 | `cliente` | `client_created`, `client_renamed`, `client_archived`, `client_restored`, `plane_linked`, `plane_unlinked` | `client: {id, name}`, `before`, `after` |
 | `membresia` | `membership_changed` | `before`, `after` |
 | `mfa` | `mfa_required`, `mfa_by_role` | |
-| `identidad` | Creating, linking, disabling and activating accounts, and the emergency sign-in | |
+| `identidad` | Below | |
 | `invitacion`, `adopted_resend` | The steps of an invitation, and sending an enrolment again | |
+
+The codes of `identidad` do not change:
+
+- Accounts: `user_created`, `user_created_from_plane`, `user_adopted`, `user_active`, `user_disabled`,
+  `identity_linked`, `identity_unlinked`, `plane_linked`, `email_set` and `email_cleared_<reason>`.
+- Emergency sign-in: `emergency_issued` and `emergency_login`. Their `actor` is `null`, because the order is run on the
+  host and identifies nobody; `target` is the administrator who gets in.
+- Probes of the modules: `probe_created`, `probe_expired` and `probe_revoked`.
 
 It never gives an email address or the identifier of the sign-in. The page shows an `action` it does not know as it is,
 and today leaves out the entries of `cliente`.
