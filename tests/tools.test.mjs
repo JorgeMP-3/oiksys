@@ -85,15 +85,14 @@ test("registry: no link but «actual», and «actual» only to a sibling version
   // The root itself may be a link (a mount): what counts is what is below it.
   await symlink(root, join(base, "raiz-enlace"));
   for (const r of [registry, new RegistroHerramientas({ dir: join(base, "raiz-enlace"), db, ttl: 0 })]) {
-    await assert.rejects(r.publicadas(), /invalid_bundle_entry/);
-    for (const n of ["ajena", "hermana", "absoluta", "relativa", "manifiesto-enlace"]) {
+    assert.deepEqual((await r.publicadas()).map(tool => tool.nombre), ["buena"]);
+    for (const n of ["ajena", "hermana", "absoluta", "relativa", "manifiesto-enlace", "enlace-dentro"]) {
       assert.equal(await r.activa(n), null, n);
       assert.equal(await r.fichero(n, "index.html"), null, n);
       assert.equal(await r.fichero(n, "assets/app-AbCd1234.js"), null, n);
     }
-    await assert.rejects(r.fichero("enlace-dentro", "assets/fuera.js"), /invalid_bundle_entry/);
-    await assert.rejects(r.fichero("enlace-dentro", "otra.html"), /invalid_bundle_entry/);
-    await assert.rejects(r.fichero("enlace-dentro", "index.html"), /invalid_bundle_entry/);
+    assert.equal(await r.fichero("enlace-dentro", "assets/fuera.js"), null);
+    assert.equal(await r.fichero("enlace-dentro", "otra.html"), null);
   }
 });
 

@@ -46,6 +46,20 @@ test("block document must exist in the build and not be linked from the page", t
   assert.match(checkBuild(dir, { bloques: [block] }).errors.join(), /enlaza/);
 });
 
+test("build checks include folders normally ignored in the source tree", t => {
+  const dir = mkdtempSync(path.join(tmpdir(), "build-tree-")); t.after(() => rmSync(dir, { recursive: true }));
+  const dist = path.join(dir, "dist");
+  mkdirSync(dist);
+  writeFileSync(path.join(dist, "index.html"), "<!doctype html>");
+  for (const folder of ["oiksys", "dist", "node_modules"]) {
+    mkdirSync(path.join(dist, folder));
+    const file = path.join(dist, folder, "app.js");
+    writeFileSync(file, 'import "https://other.invalid/app.js";');
+    assert.match(checkBuild(dir).errors.join(), new RegExp(folder));
+    rmSync(file);
+  }
+});
+
 test("client block relay restricts per-client reads and permits self-reads", async () => {
   const { createBlockRelay } = await import("../simulator/block-relay.mjs");
   const capabilities = [
@@ -79,6 +93,14 @@ test("bundle validates each block document as a served HTML file", coreOnly, asy
   assert.match(check().stderr, /missing_document/);
   const file = path.join(dir, "dist", block.documento);
   writeFileSync(file, "<p>Bien</p>"); assert.equal(check().status, 0);
+  for (const html of ['<link rel="stylesheet" href="../lost.css">', '<script SRC=../lost.js></script>',
+    '<img srcset="a.png 1x, b.png 2x">', '<img src="/m/demo-test/lost.png">']) {
+    writeFileSync(file, html);
+    assert.match(check().stderr, /missing_asset/);
+  }
+  writeFileSync(path.join(dir, "dist", "ok.css"), "");
+  writeFileSync(file, '<!-- <img src="lost.png"> --><link rel="stylesheet" href="../ok.css?v=1">');
+  assert.equal(check().status, 0);
   for (const bad of ["<script>alert(1)</script>", '<script src="https://evil.invalid/x.js"></script>', '<template shadowrootmode="open"></template>', Buffer.from([0xff])]) {
     writeFileSync(file, bad); assert.notEqual(check().status, 0);
   }

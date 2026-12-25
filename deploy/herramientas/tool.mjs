@@ -26,12 +26,13 @@ function example(directory, operation) {
 async function main(args) {
   const command = args.shift();
   if (command === "check" && args.length === 1)
-    return withBundle(tmpdir(), resolve(args[0]), true, ({ manifest }) => ({ name: manifest.nombre, version: manifest.version }));
+    return withBundle(tmpdir(), resolve(args[0]), true, ({ manifest, digest }) => ({ name: manifest.nombre, version: manifest.version, digest }));
   const id = command === "publish" ? undefined : args.shift();
   const source = command === "withdraw" ? undefined : args.shift();
+  const digest = command === "withdraw" ? undefined : args.shift();
   if (!["publish", "update", "withdraw"].includes(command) || args.length !== 1 || !["--example", "--installation"].includes(args[0]))
-    throw new Error("usage: tool.mjs check DIR | (publish DIR | update UUID DIR | withdraw UUID) (--example | --installation)");
-  const operation = { command, id, source: source && resolve(source) };
+    throw new Error("usage: tool.mjs check DIR | (publish DIR DIGEST | update UUID DIR DIGEST | withdraw UUID) (--example | --installation)");
+  const operation = { command, id, source: source && resolve(source), digest };
   if (args[0] === "--example") {
     if (!process.env.OIKSYS_EXAMPLE_ADMIN_DIR) throw new Error("set OIKSYS_EXAMPLE_ADMIN_DIR");
     return example(process.env.OIKSYS_EXAMPLE_ADMIN_DIR, operation);
