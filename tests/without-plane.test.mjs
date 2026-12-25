@@ -63,7 +63,7 @@ test("own login checks the directory, owner MFA, current classification and per-
   const one = await registry.create(owner, { name: "First" }, async () => true);
   const two = await registry.create(owner, { name: "Second" }, async () => true);
   for (const [person, client] of [[owner, one], [worker, two]])
-    await db.run("INSERT INTO permisos_persona VALUES ($1,'crm','leer',$2,$3,0)", [person, JSON.stringify([client.id]), owner]);
+    await db.run("INSERT INTO permisos_persona VALUES ($1,'clientes','leer',$2,$3,0)", [person, JSON.stringify([client.id]), owner]);
 
   // The fake issuer supplies the claims. Flow state, cookies, callback and permissions use the production BFF.
   let claims;
@@ -71,7 +71,7 @@ test("own login checks the directory, owner MFA, current classification and per-
   config.buscador = true;
   const credential = randomBytes(32).toString("hex");
   config.identity = { signer: {}, isInternalRequest: async (req, purpose) => purpose === "proxy" };
-  config.permisos = { services: parseServices(JSON.stringify({ mcp: { token_sha256: tokenHash(credential), apps: ["crm"] } })) };
+  config.permisos = { services: parseServices(JSON.stringify({ mcp: { token_sha256: tokenHash(credential), apps: ["clientes"] } })) };
   const external = [];
   const server = createBffServer(config, { db, fetchImpl: async url => { external.push(url); throw new Error("external request"); } });
   server.listen(0, "127.0.0.1");
@@ -122,7 +122,7 @@ test("own login checks the directory, owner MFA, current classification and per-
   assert.deepEqual((await search("First")).resultados, []);
   assert.equal((await search("Second")).resultados[0].url, "/next/clientes/?cliente=" + two.id);
   const connector = async (persona, cliente) => {
-    const params = new URLSearchParams({ persona, app: "crm", accion: "leer", cliente });
+    const params = new URLSearchParams({ persona, app: "clientes", accion: "leer", cliente });
     const answer = await fetch(base + "/internal/permisos/v1/comprobar?" + params, { headers: { authorization: "Bearer " + credential } });
     assert.equal(answer.status, 200);
     return (await answer.json()).permitido;

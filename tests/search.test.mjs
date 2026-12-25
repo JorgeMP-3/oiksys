@@ -108,6 +108,14 @@ test('HTTP search checks current permissions and publication', async t => {
   assert.equal(grant.status,200);
   const visible=await (await f.pedir(PATH,cookie)).json();
   assert.deepEqual(visible.fuentes[0].resultados.map(x=>x.url),[`/anuncios/?cliente=${client.id}`]);
+  const role = tx => f.server.roleStore.effective({id:OWNER,is_guest:false}, tx);
+  const scope = {kind:'persona', user_id:ANA, action:'leer'};
+  const direct = await permissions.update(owner, {version:grant.body.version, changes:[
+    {...scope, app:'anuncios', clients:[]}, {...scope, app:'clientes', clients:[client.id]}
+  ]}, role);
+  assert.equal(direct.status, 200);
+  const found = await (await f.pedir(PATH, cookie)).json();
+  assert.deepEqual(found.fuentes[0].resultados.map(item => item.url), [`/next/clientes/?cliente=${client.id}`]);
   for (const path of ['/api/bff/v1/buscar?q=x','/api/bff/v1/buscar?q='+ 'a'.repeat(101),PATH+'&fuentes=clientes,clientes',PATH+'&bad=1'])
     assert.equal((await f.pedir(path,cookie)).status,400);
   f.server.permisosStore.clients=async()=>{throw Error('private');};

@@ -559,7 +559,7 @@ async function access(section, me, notice = "", pending = false) {
 // clients. Several changes (of several roles or people) can be prepared and are saved together with their version. An
 // uncertain write leaves the block read-only until «Comprobar», like the others.
 const KIND_LABEL = { none: "Nada", all: "Todos los clientes", some: "Algunos clientes" };
-const APP_NOTE = { mcp: "Lo que su agente puede hacer por el MCP, además de lo que dé cada aplicación. Sin esto, su agente no hace nada." };
+const APP_NOTE = { mcp: ES.connectorPermission, clientes: local ? null : ES.directoryPermission };
 let permisosGeneration = 0;
 const permisosView = { mode: "rol", role: null, person: null, agent: null };
 async function permisos(section, me, session, notice = "", pending = false) {

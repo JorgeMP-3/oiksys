@@ -253,7 +253,7 @@ test("bff.my-permissions: only the caller's own grants, no person data, same ids
   for (const r of [ana, bruno, carla]) {
     assert.equal(r.status, 200);
     assert.equal(r.cuerpo.schema_version, "oiksys.bff-my-permissions.v1");
-    assert.deepEqual(r.cuerpo.apps.map((a) => a.id), ["plane", "anuncios", "crm", "tableros", "mcp"]);
+    assert.deepEqual(r.cuerpo.apps.map((a) => a.id), ["plane", "anuncios", "crm", "tableros", "mcp", "clientes"]);
     assert.doesNotMatch(JSON.stringify(r.cuerpo), /00000000-0000-4000|prueba|alias|rol/i);
   }
   const deAna = (await get("/api/bff/v1/clientes", "ana")).cuerpo.clients.map((c) => c.id).sort();
@@ -299,6 +299,15 @@ test("bff.my-pieces: simulated Plane connection and pieces belong to each person
   assert.equal(bruno.vinculado, false); assert.deepEqual(bruno.pending, []); assert.deepEqual(bruno.to_review, []);
   assert.equal(carla.vinculado, true); assert.deepEqual(carla.pending, []); assert.deepEqual(carla.to_review, []);
   assert.doesNotMatch(JSON.stringify([bruno, carla]), /DEMO-1/);
+});
+
+test('the directory alone opens the client reference but leaves application data closed', async () => {
+  const { cuerpo } = await get('/api/bff/v1/my-clients', 'ines');
+  const client = CLIENTES.find(c => c.alias === 'sur');
+  assert.deepEqual(cuerpo.clients, [{ id: client.oiksys_id, name: client.name, plane_project_id: null, directory_only: true }]);
+  const { apps } = (await get('/api/bff/v1/my-permissions', 'ines')).cuerpo;
+  assert.deepEqual(apps.find(a => a.id === 'clientes').actions.leer, { all: false, clients: [client.oiksys_id] });
+  assert.deepEqual((await get('/api/bff/v1/clientes', 'ines')).cuerpo.clients, []);
 });
 
 test('bff.my-clients: synthetic client visibility follows the viewer', async () => {

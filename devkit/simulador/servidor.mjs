@@ -39,8 +39,12 @@ const MODULOS = {
   "bff.my-clients": ({ persona, busqueda }) => {
     if ([...busqueda].length) throw new ErrorApi(400, "invalid_request");
     const linked = planeLinked(persona);
-    const clients = CLIENTES.filter(c => linked && persona.clientes.includes(c.alias) || puede(persona, "anuncios", "leer", c) || puede(persona, "crm", "leer", c))
-      .map(c => ({ id: idDe(c), name: c.name, plane_project_id: linked && persona.clientes.includes(c.alias) ? c.id : null }))
+    const clients = CLIENTES.flatMap(c => {
+      const member = linked && persona.clientes.includes(c.alias);
+      const throughApp = member || puede(persona, "anuncios", "leer", c) || puede(persona, "crm", "leer", c);
+      if (!throughApp && !puede(persona, "clientes", "leer", c)) return [];
+      return [{ id: idDe(c), name: c.name, plane_project_id: member ? c.id : null, ...(!throughApp ? { directory_only: true } : {}) }];
+    })
       .sort((a, b) => a.name.toLocaleLowerCase("es").localeCompare(b.name.toLocaleLowerCase("es")) || a.id.localeCompare(b.id));
     return { schema_version: "oiksys.bff-my-clients.v1", plane_membership_known: linked, clients };
   },
@@ -68,7 +72,7 @@ const MODULOS = {
 // The OikSys client id the simulator gives each synthetic client (bff.clientes and bff.my-permissions agree).
 const idDe = (c) => c.oiksys_id ?? `cl_${"0".repeat(25)}3`;
 // The apps and actions of oiksys.permisos.v1, as the BFF lists them in bff.my-permissions.
-const APPS = [{ id: "plane", per_client: true }, { id: "anuncios", per_client: true }, { id: "crm", per_client: true }, { id: "tableros", per_client: true }, { id: "mcp", per_client: false }];
+const APPS = [{ id: "plane", per_client: true }, { id: "anuncios", per_client: true }, { id: "crm", per_client: true }, { id: "tableros", per_client: true }, { id: "mcp", per_client: false }, { id: "clientes", per_client: true }];
 const ACCIONES = ["leer", "editar", "borrar"];
 
 const TIPOS = {

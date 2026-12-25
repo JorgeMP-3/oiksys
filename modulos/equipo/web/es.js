@@ -17,6 +17,8 @@ export default {
       ? `¿Dar de baja a ${name}? Se cerrarán sus sesiones.`
       : `¿Reactivar a ${name}? Podrá volver a entrar con su cuenta.`,
   },
+  directoryPermission: "Permite ver el nombre y la referencia del cliente. El acceso a sus aplicaciones y proyectos se decide por separado.",
+  connectorPermission: "Lo que su agente puede hacer por el MCP, además de lo que dé cada aplicación. Sin esto, su agente no hace nada.",
   agentPermissions: {
     mode: 'Por agente', agent: 'Agente', paused: ' · pausado', none: 'No hay agentes.',
     summary: 'Permisos propios del agente para consultar datos.',

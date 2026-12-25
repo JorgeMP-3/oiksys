@@ -33,6 +33,16 @@
       "explica": "Del equipo, pero sin ningún cliente: listas vacías y 404. Sirve para probar «sin permiso no se ve nada»."
     },
     {
+      "alias": "ines",
+      "id": "00000000-0000-4000-8000-00000000a005",
+      "nombre": "Inés (prueba)",
+      "member_type": "team",
+      "rol": null,
+      "clientes": [],
+      "permisos": { "clientes": { "leer": ["sur"] } },
+      "explica": "Ve el nombre y la referencia de Sur en Clientes. No tiene acceso a sus aplicaciones."
+    },
+    {
       "alias": "invitado",
       "id": "00000000-0000-4000-8000-00000000a004",
       "nombre": "Empresa invitada (prueba)",

@@ -1,5 +1,4 @@
-// bff.my-clients@1 (oiksys-app#948): the clients a person of the team may see, through Ads · read, CRM · read or
-// membership of the client's current Plane project. Synthetic people, clients and projects; a fake Plane `/me`.
+// Synthetic people, clients and projects exercise all four visibility rules with a fake Plane /me.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -83,6 +82,29 @@ test('my clients: each rule alone lists a client, nothing else does, and two peo
   assert.ok(all.every(x => x.plane_project_id === null));
 });
 
+test('a directory grant adds a client without disclosing its project or granting any application access', async t => {
+  const { c, grant, list, as, projects } = await bff(t);
+  projects.set(ANA, [P(3)]);
+  await grant(ANA, 'crm', [c.crm]);
+  await grant(ANA, 'anuncios', [c.ads]);
+  const before = await list(ANA);
+  await grant(ANA, 'clientes', [c.moved, c.ads, c.archived]);
+  await grant(BEA, 'clientes', [c.bare]);
+  const after = await list(ANA);
+  assert.deepEqual(after.map(row => row.name), ['Ads', 'Crm', 'Moved', 'Plane']);
+  assert.deepEqual(after.filter(row => row.id !== c.moved), before, 'a duplicate grant leaves application visibility intact');
+  assert.deepEqual(after.find(row => row.id === c.moved), { id: c.moved, name: 'Moved', plane_project_id: null, directory_only: true });
+  assert.deepEqual(await list(BEA), [{ id: c.bare, name: 'Bare', plane_project_id: null, directory_only: true }]);
+  assert.deepEqual((await (await as(BEA, '/api/bff/v1/clientes')).json()).clients, [], 'the Ads capability stays separate');
+  const { apps } = await (await as(BEA, '/api/bff/v1/my-permissions')).json();
+  assert.deepEqual(apps.find(app => app.id === 'clientes').actions, {
+    leer: { all: false, clients: [c.bare] }, editar: { all: false, clients: [] }, borrar: { all: false, clients: [] }
+  });
+  assert.ok(apps.filter(app => app.id !== 'clientes').every(app => !app.actions.leer.all && !app.actions.leer.clients.length));
+  await grant(ANA, 'clientes', []);
+  assert.deepEqual(await list(ANA), before, 'revocation leaves all three pre-existing sources intact');
+});
+
 test('my clients: plane_project_id only with membership of the current link, never through plane_history', async t => {
   const f = await bff(t), { c } = f;
   await f.grant(ANA, 'anuncios', [c.ads, c.moved]); await f.grant(ANA, 'crm', [c.crm]);
@@ -128,11 +150,11 @@ test('my clients: 401, 403 guest, probe session refused, 400 with a parameter, 4
   assert.equal((await fetch(f.base + PATH, { headers: { cookie: `__Host-nexo=${probe.cookie}` } })).status, 401);
 });
 
-test('my clients: 503 when any of the three readings fails, never a partial list', async t => {
+test('my clients: 503 when any reading fails, never a partial list', async t => {
   const f = await bff(t), { c } = f, store = f.server.permisosStore, clients = store.clients.bind(store);
   await f.grant(ANA, 'anuncios', [c.ads]); await f.grant(ANA, 'crm', [c.crm]); f.projects.set(ANA, [P(3)]);
   assert.equal((await f.list(ANA)).length, 3);
-  for (const failing of ['anuncios', 'crm']) {
+  for (const failing of ['anuncios', 'crm', 'clientes']) {
     store.clients = async (id, app, action, tx) => { if (app === failing) throw new Error('unreadable'); return clients(id, app, action, tx); };
     const r = await f.as(ANA);
     assert.equal(r.status, 503, failing); assert.doesNotMatch(await r.text(), /cl_/);

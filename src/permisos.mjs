@@ -1,9 +1,8 @@
-// Each person's permissions by application, client and action (oiksys.permisos.v1, oiksys-app#255). The role is the
+// Each person's permissions by application, client and action (oiksys.permisos.v1). The role is the
 // template and each person may have exceptions; what is not given is denied. The MCP and the modules ask for them
 // through the internal listener of the proxy, with their service credential; each destination API checks them again.
 import { createHash, timingSafeEqual } from "node:crypto";
 import { UUID } from "./roles.mjs";
-import { SERVICES } from "./installation.mjs";
 import T from "../public/_frame/v1/es.js";
 import { CLIENT_ID, allowedClients, clientAllowed, registryIndex } from "./clientes.mjs";
 
@@ -11,8 +10,6 @@ export const PERMISOS_SCHEMA = "oiksys.permisos.v1";
 // A fixed catalogue: adding an app is additive within v1. The MCP has no areas of its own: what an agent may do in P is
 // what its person may in P and in «mcp».
 export const APPS = [
-  // A standalone company can share a directory entry without granting any business application's data.
-  ...(SERVICES.plane ? [] : [{ id: "clientes", label: T.clients.title, por_cliente: true }]),
   { id: "plane", label: "Plane", por_cliente: true },
   { id: "anuncios", label: "Anuncios", por_cliente: true },
   { id: "crm", label: "CRM", por_cliente: true },
@@ -21,9 +18,10 @@ export const APPS = [
   // oiksys.reception.v1 §6: not per client; an item has no client until a person decides.
   { id: "reception", label: "Recepción", por_cliente: false },
   { id: "agente", label: "Agentes", por_cliente: false },
+  { id: "clientes", label: T.clients.title, por_cliente: true },
 ];
 export const ACTIONS = ["leer", "editar", "borrar"];
-export const APP_ACTIONS = { ...(SERVICES.plane ? {} : { clientes: ["leer"] }), agente: ["usar", "contexto", "crear", "administrar"] };
+export const APP_ACTIONS = { clientes: ["leer"], agente: ["usar", "contexto", "crear", "administrar"] };
 const actionsFor = id => APP_ACTIONS[id] ?? ACTIONS;
 export const MAX_CLIENTS = 500;
 const AGENT_ID = /^ag_[a-z2-7]{20}$/;
@@ -37,8 +35,10 @@ async function publicadas(registro) {
 }
 
 
-// "*", [] or a sorted, duplicate-free list of registry IDs and legacy Plane project UUIDs.
-// Devuelve el alcance normalizado o undefined si no vale.
+// The directory has always used registry IDs. Older applications still receive Plane project UUIDs.
+const validClient = (appId, id) => typeof id === "string" && (CLIENT_ID.test(id) || (appId !== "clientes" && UUID.test(id)));
+
+// Return a normalized scope or undefined if the grant is invalid.
 export function scope(appId, clients) {
   const target = app(appId);
   if (!target) return undefined;
@@ -47,7 +47,7 @@ export function scope(appId, clients) {
   // and denies; null, instead, returns to the template.
   if (Array.isArray(clients) && clients.length === 0) return [];
   if (!target.por_cliente || !Array.isArray(clients) || clients.length > MAX_CLIENTS
-    || clients.some(c => typeof c !== "string" || !(UUID.test(c) || CLIENT_ID.test(c)))) return undefined;
+    || clients.some(c => !validClient(appId, c))) return undefined;
   const out = [...new Set(clients.map(c => c.toLowerCase()))].sort();
   return out.length === clients.length ? out : undefined;
 }
@@ -433,19 +433,21 @@ export class PermisosStore {
     await tx.query(REGISTRY);
     await tx.query("SELECT count(*)::int AS n FROM permisos_cambios");
   }
-  // «May X do A on the client C in the app P?». With no client, only with "*". C is the UUID of a Plane project or a
-  // client ID `cl_` (bridge of time 1, oiksys-app#297): both, and each element of the stored list, are reduced to the
+  // A global check requires "*". For legacy applications a Plane project and a client ID both resolve to the
   // canonical key of the registry of clients (oiksys.client-registry.v1, «Bridge of permissions») with `plane_history`,
   // read in the same snapshot as the permissions. A `cl_` that does not exist denies, also with "*"; a UUID that is of
   // no client only matches itself, as before. With a client, the registry is always read, and before anything else: if
   // it cannot be, it fails (503) even if the answer was going to be «no».
   async check(userId, appId, action, client = null, tx = null) {
     const read = async tx => {
-      const index = client === null ? null : registryIndex(await tx.query(REGISTRY));
+      const registry = client === null ? null : await tx.query(REGISTRY);
       const found = await this.person(userId, tx), granted = found?.permisos[appId]?.[action];
       let permitido = false;
-      if (found?.member_type === "team" && granted !== undefined)
-        permitido = client === null ? granted === "*" : clientAllowed(granted, client, index);
+      if (found?.member_type === "team" && granted !== undefined) {
+        if (client === null) permitido = granted === "*";
+        else if (appId === "clientes") permitido = allowedClients(granted, registry).clientes.includes(client);
+        else permitido = clientAllowed(granted, client, registryIndex(registry));
+      }
       return { permitido, fuente: found?.sources[appId]?.[action] ?? "ninguna" };
     };
     return tx ? read(tx) : this.snapshot(read);
@@ -575,7 +577,7 @@ export function createPermisosService({ store, services, isProxy }) {
       const params = new URLSearchParams(url.slice(path.length + 1)), keys = [...params.keys()];
       if (keys.some(k => !["persona", "app", "accion", ...list ? [] : ["cliente", "agente"]].includes(k)) || new Set(keys).size !== keys.length) fail(400, "invalid_request");
       const persona = params.get("persona"), agent = params.get("agente"), appId = params.get("app"), action = params.get("accion"), client = params.get("cliente");
-      if ((agent === null ? !UUID.test(persona ?? "") : persona !== null || !AGENT_ID.test(agent)) || !app(appId) || !actionsFor(appId).includes(action) || (client !== null && (!(UUID.test(client) || CLIENT_ID.test(client)) || !app(appId).por_cliente)))
+      if ((agent === null ? !UUID.test(persona ?? "") : persona !== null || !AGENT_ID.test(agent)) || !app(appId) || !actionsFor(appId).includes(action) || (client !== null && (!validClient(appId, client) || !app(appId).por_cliente)))
         fail(400, "invalid_request");
       // «clientes» only makes sense in an app by client: in the MCP, the question is «comprobar» with no client.
       if (list && !app(appId).por_cliente) fail(400, "invalid_request");
