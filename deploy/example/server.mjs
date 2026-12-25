@@ -395,13 +395,6 @@ async function answer(req, res) {
 <h1>Anuncios</h1><p>Contenido de un módulo que no dice nada de su aspecto: el menú y los colores son los de OikSys.</p>
 <p><button class="ox-btn is-primary" type="button">Acción del módulo</button> <button class="ox-btn is-secondary" type="button">Otra acción</button></p>
 </div></main></div></div></body></html>`);
-  // Administración is the page of the module Equipo, as its container serves it: the static files of its web folder.
-  if (url.pathname.startsWith("/equipo/") && !url.pathname.includes("..")) {
-    const file = url.pathname.slice("/equipo/".length) + (url.pathname.endsWith("/") ? "index.html" : "");
-    const type = { html: "text/html; charset=utf-8", css: "text/css", js: "text/javascript", json: "application/json", svg: "image/svg+xml" }[file.split(".").pop()];
-    const body = type && await readFile(new URL("../../modulos/equipo/web/" + file, import.meta.url)).catch(() => null);
-    if (body) return res.writeHead(200, { "content-type": type, "cache-control": "no-store" }).end(body);
-  }
   // Plane and the modules that are not in this repository: a page of the frame that says so (app-pages.mjs).
   const app = appOf(url.pathname);
   if (app) return res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": CSP }).end(appPage(app));

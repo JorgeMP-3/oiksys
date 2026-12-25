@@ -28,6 +28,7 @@ import { guestPage } from "./render-frame-guest.mjs";
 import { frameLibraries } from "./frame-libraries.mjs";
 import { allPage, clientsPage, homePage, toolPage } from "./render-layout.mjs";
 import { localAdminPage } from "./render-local.mjs";
+import { agencyAdminPage } from "./render-admin.mjs";
 import { COMPANY_THEME, INSTALLATION, SERVICES, INSTALLATION_DIR, SITE, installationFile, installationScript, installationText } from "./installation.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -166,12 +167,14 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
       "next/conectar/clickup/index.html": connectClickupFramePage(common),
     } : {}),
   };
-  if (!SERVICES.plane && matrix.sections.some(section => section.id === "administration")) {
+  if (matrix.sections.some(section => section.id === "administration")) {
     const team = join(outDir, "equipo");
     await cp(join(root, "modulos/equipo/web"), team, { recursive: true });
-    await writeFile(join(team, "installation.js"), `export const LOGIN = ${JSON.stringify(INSTALLATION.login)}, PLANE = null;\n`);
-    await writeFile(join(team, "marca.js"), withNames('export const MARCA = "{marca}";\n'));
-    pages["equipo/index.html"] = localAdminPage({ ...common, matrix });
+    await writeFile(join(team, "installation.js"), `export const LOGIN = ${JSON.stringify(INSTALLATION.login)}, PLANE = ${JSON.stringify(SERVICES.plane ? INSTALLATION.plane : null)};\n`);
+    await writeFile(join(team, "marca.js"), 'export const MARCA = "{marca}";\n');
+    for (const file of await readdir(team)) if (file.endsWith(".js")) await writeFile(join(team, file), withNames(await readFile(join(team, file), "utf8")));
+    await rm(join(team, "index.html"));
+    pages["equipo/index.html"] = (SERVICES.plane ? agencyAdminPage : localAdminPage)({ ...common, matrix });
   }
   // The sheet of each application and the written guides (src/render-frame-sheets.mjs), one for each of pages.js.
   const sheets = { "guia-webs": () => websGuidePage(common), "guia-movil": () => mobileGuidePage(common),
