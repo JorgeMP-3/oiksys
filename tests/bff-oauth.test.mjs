@@ -1323,40 +1323,55 @@ test("CSP: public reports limited, normalized and visible only for administratio
 
 test("CSP: after 413, 415 or 429 the BFF cuts the connection and does not go on reading a body in parts", async t => {
   const { connect } = await import("node:net");
-  const f = await fixture(t), port = f.server.address().port;
-  // Sends the header and a first block, and then goes on sending blocks until the server closes.
-  async function porPartes(type, first) {
-    const socket = connect(port, "127.0.0.1");
+  const f = await fixture(t), port = f.server.address().port, REPORT = "application/csp-report";
+  async function open(type, length = "Transfer-Encoding: chunked") {
+    const socket = connect(port, "127.0.0.1"), seen = { text: "", closed: false };
     await once(socket, "connect");
-    let text = "", closed = false, sentAfter = 0;
-    socket.on("data", chunk => { text += chunk; });
+    socket.on("data", chunk => { seen.text += chunk; });
     socket.on("error", () => {});
     // Not events.once: it rejects when the connection is cut with a reset, which is one of the ways to close it.
-    const done = new Promise(resolve => socket.once("close", () => { closed = true; resolve(); }));
-    const chunk = n => `${n.toString(16)}\r\n${"x".repeat(n)}\r\n`;
-    socket.write(`POST /api/bff/v1/csp-informes HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: ${type}\r\nTransfer-Encoding: chunked\r\n\r\n` + chunk(first));
-    for (let i = 0; i < 200 && !closed; i++) {
-      await new Promise(r => setTimeout(r, 5));
-      if (!closed && socket.writable) { socket.write(chunk(8192)); sentAfter++; }
-    }
-    await Promise.race([done, new Promise(r => setTimeout(r, 2000))]);
-    socket.destroy();
-    return { status: Number(text.match(/^HTTP\/1\.1 (\d{3})/)?.[1]), connectionClose: /\r\nconnection: close\r\n/i.test(text), closed, sentAfter };
+    const done = new Promise(resolve => socket.once("close", () => { seen.closed = true; resolve(); }));
+    socket.write(`POST /api/bff/v1/csp-informes HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: ${type}\r\n${length}\r\n\r\n`);
+    const end = async () => {
+      let timer; await Promise.race([done, new Promise(r => { timer = setTimeout(r, 10_000); })]); clearTimeout(timer);
+      socket.destroy();
+      return { status: Number(seen.text.match(/^HTTP\/1\.1 (\d{3})/)?.[1]), connectionClose: /\r\nconnection: close\r\n/i.test(seen.text), closed: seen.closed };
+    };
+    return { socket, seen, end };
   }
-  const tooLarge = await porPartes("application/csp-report", 16385);
-  assert.equal(tooLarge.status, 413);
-  assert.ok(tooLarge.connectionClose && tooLarge.closed, "el 413 cierra la conexión");
-  assert.ok(tooLarge.sentAfter < 200, "el servidor no se queda leyendo bloques después del 413");
-  const wrongType = await porPartes("application/json", 1024);
-  assert.equal(wrongType.status, 415);
-  assert.ok(wrongType.connectionClose && wrongType.closed && wrongType.sentAfter < 200, "el 415 no drena el cuerpo");
-  const declared = await f.request("/api/bff/v1/csp-informes", { method: "POST", headers: { "content-type": "application/csp-report" }, body: "x".repeat(20000) });
-  assert.equal(declared.status, 413);
+  // The answer is asked for with a body that stops halfway: the client never ends it, and it sends nothing the BFF will
+  // leave unread. Closing with unread bytes resets the connection, and then the client can lose an answer already sent.
+  async function refused(status, type, length, body = "") {
+    const { socket, end } = await open(type, length);
+    if (body) socket.write(body);
+    assert.deepEqual(await end(), { status, connectionClose: true, closed: true }, `${status}: answers and closes without waiting for the rest`);
+  }
+  // Whoever goes on sending is cut. It may or may not get to read the answer, so only the cut is asked for.
+  async function cut(status, type, first) {
+    const { socket, seen, end } = await open(type), chunk = n => `${n.toString(16)}\r\n${"x".repeat(n)}\r\n`;
+    socket.write(chunk(first));
+    let sentAfter = 0;
+    for (let i = 0; i < 200 && !seen.closed; i++) {
+      await new Promise(r => setTimeout(r, 5));
+      if (!seen.closed && socket.writable) { socket.write(chunk(8192)); sentAfter++; }
+    }
+    const result = await end();
+    assert.ok(result.closed && sentAfter < 200, `${status}: the server does not go on reading blocks`);
+    if (seen.text) assert.equal(result.status, status);
+  }
+  await refused(413, REPORT, undefined, "10000\r\n" + "x".repeat(16385));
+  await refused(415, "application/json");
+  await refused(413, REPORT, "Content-Length: 20000");
+  await cut(413, REPORT, 16385);
+  await cut(415, "application/json", 1024);
   const legacy = JSON.stringify({ "csp-report": { "document-uri": "https://oiksys.example/", "effective-directive": "img-src", "blocked-uri": "data" } });
-  for (let i = 0; i < 117; i++) await (await f.request("/api/bff/v1/csp-informes", { method: "POST", headers: { "content-type": "application/csp-report" }, body: legacy })).arrayBuffer();
-  const limited = await porPartes("application/csp-report", 1024);
-  assert.equal(limited.status, 429);
-  assert.ok(limited.connectionClose && limited.closed && limited.sentAfter < 200, "el 429 no drena el cuerpo");
+  // Five requests so far: these reach the 120 of a minute.
+  for (let i = 0; i < 115; i++) {
+    const response = await f.request("/api/bff/v1/csp-informes", { method: "POST", headers: { "content-type": REPORT }, body: legacy });
+    assert.equal(response.status, 200); await response.arrayBuffer();
+  }
+  await refused(429, REPORT);
+  await cut(429, REPORT, 1024);
 });
 
 test("Inicio read benchmark", async t => {
