@@ -22,8 +22,8 @@ export const FRAME_OWN = Object.freeze(["clients", "tools", "tray"]);
 // like /shell/#webs, go on to Inicio of the frame, which sends each to its page). /bienvenida/ is not ported: its
 // videos are in Guías and the notice about the role is in Inicio. /movil/ is where the installed mobile app opens (its
 // manifest's start_url, which cannot be changed in a phone that already has it): Inicio of the new frame is the mobile
-// view now.
-export const ALIASES = Object.freeze({ "/shell/": "home", "/bienvenida/": "guias", "/movil/": "home" });
+// view now. /tu-proyecto/ was the address of the page of a guest, which the BFF serves at any address of theirs.
+export const ALIASES = Object.freeze({ "/shell/": "home", "/bienvenida/": "guias", "/movil/": "home", "/tu-proyecto/": "home" });
 
 /** Canonical path → key of pages.js, only for the pages that have a path of their own today. */
 export const CANONICAL_PATHS = Object.freeze(Object.fromEntries(Object.entries(CANONICAL)

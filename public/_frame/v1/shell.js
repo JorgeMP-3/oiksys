@@ -137,7 +137,7 @@ const frameIsDefault = (session) => session.frame_default === true;
 // The person's view (oiksys-views.v1), read once per page and only when the session says Views are on
 // (`views: true`, as `search`): with them off no page asks for it. `on`: the read answered. Without them, or when the
 // read fails, the menu and Inicio are the frame's own.
-let viewRead, viewsOn = false, ownMenu;
+let viewRead, viewsOn = false, ownMenu, menuSource, previewed = "";
 export const activeView = () => (viewRead ??= !viewsOn ? Promise.resolve({ on: false, active: null })
   : read("/api/views/v1/active", { timeout: 8_000 }).then((active) => ({ on: true, active }), () => ({ on: false, active: null })));
 // A view that puts a team tool on top names it by its stable ID: the catalogue says its address.
@@ -151,11 +151,31 @@ function drawMenu(menu) {
   const help = el("details", { class: "ok-nav-more", open: menu.help.some((item) => item.id === current) }, el("summary", {}, icon(ICONS.guides), el("span", { id: "ok-g-help", text: t.groups.help })), list(menu.help, "ok-g-help"));
   host.replaceChildren(list(menu.top), ...menu.areas.flatMap((area) => group(area.id, area.items)), ...group("tools", menu.tools), help);
   host.removeAttribute("aria-busy");
+  // The links at the foot are a navigation of their own, named; with none (most people) there is no empty landmark.
+  const foot = $("[data-ok-menu-foot]");
+  foot.replaceChildren(list(menu.foot));
+  for (const [name, value] of [["role", "navigation"], ["aria-label", t.navFoot]]) menu.foot.length ? foot.setAttribute(name, value) : foot.removeAttribute(name);
 }
 // After Mi perfil → Mi vista changed which view applies: the menu follows it without a reload.
 export async function applyView(active) {
   viewRead = Promise.resolve({ on: true, active });
-  if (ownMenu) drawMenu(await withView(ownMenu, active));
+  if (ownMenu && !previewed) drawMenu(await withView(ownMenu, active));
+}
+
+/**
+ * Draws the menu of another role («Ver como» in Mi perfil), or the person's own again with an empty `role`. It changes
+ * what this page shows and nothing else: the person, their session and their permissions stay the same.
+ * @returns {Promise<object | null>} the menu now on screen, or null while the person's own is not known
+ */
+export async function previewMenu(role) {
+  if (!ownMenu) return null;
+  previewed = role;
+  if (!role) { const { active } = await activeView(); if (!previewed) drawMenu(await withView(ownMenu, active)); return ownMenu; }
+  // Who administers is a setting the page does not know for another role: the matrix gives those roles the whole section.
+  const access = menuSource.matrix.roles.find(({ id }) => id === role)?.access;
+  const menu = menuFor({ ...menuSource, user: { is_guest: false, role, can_manage_roles: access?.administration === "full" }, tools: [], readable: undefined });
+  drawMenu(menu);
+  return menu;
 }
 
 // A person without a role sees Anuncios, CRM and Tableros when their own grants let them read them. Only they ask,
@@ -176,15 +196,12 @@ async function loadMenu(session) {
   let tools = [];
   if (session.capabilities?.herramientas) tools = await read("/api/herramientas/v1", { timeout: 10_000 }).then((r) => r?.herramientas ?? [], () => []);
   const plane = host.dataset.okPlane, workspace = session.workspace?.slug;
-  const menu = menuFor({ matrix, user, tools, issues: document.body.dataset.okIssues === "1", labels: { ...t.entries, ...t.help }, pages: PAGES,
+  menuSource = { matrix, user, tools, issues: document.body.dataset.okIssues === "1", labels: { ...t.entries, ...t.help }, pages: PAGES,
     plane: plane && workspace ? `${plane}/${encodeURIComponent(workspace)}/` : "", readable: await grants,
-    gallery: session.capabilities?.herramientas === true });
+    gallery: session.capabilities?.herramientas === true };
+  const menu = menuFor(menuSource);
   ownMenu = menu;
   drawMenu(await withView(menu, (await activeView()).active));
-  // The links at the foot are a navigation of their own, named; with none (most people) there is no empty landmark.
-  const foot = $("[data-ok-menu-foot]");
-  foot.replaceChildren(list(menu.foot));
-  for (const [name, value] of [["role", "navigation"], ["aria-label", t.navFoot]]) menu.foot.length ? foot.setAttribute(name, value) : foot.removeAttribute(name);
   menuKnown(menu);
   $("[data-ok-role]").textContent = matrix.roles.find((role) => role.id === user.role)?.label ?? "";
 }

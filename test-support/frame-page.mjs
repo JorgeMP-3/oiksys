@@ -3,7 +3,8 @@
 // built scripts (modules are cached by address). `asked` holds every request but the role matrix and the person's
 // view; each one stays in the air until the test answers it. `old` are the elements marked data-ok-old and `when`
 // the ones marked data-ok-if, by its value ("search", "views"); with
-// `rolesDown`, the role matrix does not answer.
+// `rolesDown`, the role matrix does not answer. The videos of Guías, which the search box reads once, are answered
+// and not recorded either.
 import { cp } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -97,6 +98,7 @@ export function fakePage({ rolesDown = false, session = null, matrix = null, vie
     // A page that starts the frame by itself (page.js, frame.js) reads the session: `session` is what it gets.
     if (path === "/auth/session" && session) return Promise.resolve({ ok: true, status: 200, json: async () => session });
     if (path === "/api/views/v1/active") return Promise.resolve({ ok: views[0] === 200, status: views[0], json: async () => views[1] });
+    if (path === "/guias/videos.json") return Promise.resolve({ ok: true, status: 200, json: async () => ({ plane: { title: "Encuentra tu proyecto" } }) });
     if (path === "/roles.json" && rolesDown) return Promise.resolve({ ok: false, status: 503, json: async () => ({}) });
     if (path === "/roles.json") return Promise.resolve({ ok: true, status: 200, json: async () => matrix ?? { sections: [{ id: "home", label: "Inicio", icon: "home" }], roles: [{ id: "paid", label: "Paid Media", access: { home: "full" } }] } });
     const request = { url: path, signal: options.signal, options };

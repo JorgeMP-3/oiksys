@@ -47,8 +47,9 @@ export const HELP = [["aplicaciones", "/aplicaciones/", "apps"], ["guias", "/gui
 // The v1 home kept its sections behind a fragment (/#plan, /#results, /#perfil…). Once the canonical addresses lead
 // to the new frame (the switch, oiksys → planes/2026-11-interfaz-nueva/direccion.md), such a link lands on Inicio
 // with its fragment: this says which page it meant, or null when the fragment is Inicio's own or unknown.
+const MOVED = { "tus-incidencias": "incidencias" }; // A card of that home whose page is another now.
 export const pageOfFragment = (hash, pages) => {
-  const id = String(hash).replace(/^#/, "");
+  const fragment = String(hash).replace(/^#/, ""), id = Object.hasOwn(MOVED, fragment) ? MOVED[fragment] : fragment;
   return id && id !== "home" && Object.hasOwn(pages, id) ? pages[id] : null;
 };
 

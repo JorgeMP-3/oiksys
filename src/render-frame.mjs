@@ -8,6 +8,8 @@ import { INBOX_ANCHOR } from "../public/_frame/v1/notices-model.js";
 import { GROUPS, hostOf, renderMarkdown, resolveUrl, sortNews } from "./render.mjs";
 import { WRITTEN_GUIDES, clock } from "./pages.mjs";
 import { FIRST_DAY_GUIDE, INTERFACE_GUIDE } from "./frame-entry.mjs";
+import { INSTALLATION } from "./installation.mjs";
+import { installationUrl } from "./plugins-manifest.mjs";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const THEMES = ["oiksys", "company"];
@@ -62,6 +64,8 @@ const head = ({ title, theme, styles = [], script, logo = "" }, icons = logo ? "
 ${styles.map((href) => `<link rel="stylesheet" href="${href}">`).join("\n")}
 <script type="module" src="${script}"></script>
 </head>`;
+
+export { head as documentHead };
 
 // The company's name in its chip. With the company's logo in the brand (brandLockup) the chip would say it twice.
 const chip = (name, logo = "") => (name && !logo ? `<div class="ok-inst"><span class="ok-inst-mark" aria-hidden="true"></span><span>${esc(name)}</span></div>` : "");
@@ -219,6 +223,10 @@ ${fresh}<div data-ok-role-notice hidden></div>
 <div class="ok-grid is-pairs" data-ok-apps data-ok-plane="${esc(plane)}"></div>
 </section>
 <section class="ok-section" aria-labelledby="ok-agent-notices-title" data-agent-notices hidden><div class="ok-h2"><h2 class="ok-h2" id="ok-agent-notices-title">${esc(T.agentNotices.title)}</h2><a class="ok-link" href="${esc(PAGES.tray)}?ver=todo#avisos">${esc(i.tray)}</a></div><ul class="ok-list is-plain" data-agent-notices-list></ul></section>
+<section class="ok-section" aria-labelledby="ok-s-client-notices" data-ok-client-notices hidden>
+<h2 class="ok-h2" id="ok-s-client-notices">${esc(i.clientNotices.title)}</h2>
+<ul class="ok-list" data-ok-client-notices-list></ul>
+</section>
 <section class="ok-section" aria-labelledby="ok-s-notices" data-ok-block="work.notices">
 <div class="ok-h2"><h2 class="ok-h2" id="ok-s-notices">${esc(i.notices.title)} <span class="ok-meta">${esc(i.notices.text)}</span></h2><a class="ok-link" href="${esc(PAGES.tray)}?ver=todo#avisos">${esc(i.tray)}</a></div>
 <div data-ok-notices aria-busy="true"><div class="ok-card is-sunk"><span class="ok-skel is-figure"></span><br><span class="ok-skel"></span></div></div>
@@ -392,11 +400,26 @@ ${GROUPS.filter((g) => apps.some((a) => a.group === g.id)).map(group).join("\n")
 /**
  * Mi perfil inside the frame: how the person wants to see the portal. Theme and mode live here, not in the rail:
  * /_frame/v1/shell.js wires the two switches wherever they are, and pre.js keeps the choice in
- * this browser. The rest of today's profile (proposed role, applications, the WhatsApp agent) stays on today's page.
- * @param {{ site: object, lockup: string }} o
+ * this browser. What depends on the person or on their role comes hidden and /_frame/v1/profile.js shows it.
+ * @param {{ site: object, lockup: string, matrix?: object, plugins?: object }} o
+ *   `matrix`: content/roles.json, with the preferences of each application; `plugins`: what loadPlugins returns.
  */
-export function profilePage({ site, lockup }) {
+export function profilePage({ site, lockup, matrix = { roles: [], sections: [] }, plugins = null }) {
   const t = T.profile, f = T.frame, a = T.agent;
+  // A client has a page of their own, with no menu (render-frame-guest.mjs): their role is not one to look at here.
+  const team = matrix.roles.filter((role) => role.id !== "client");
+  const preferences = matrix.sections.filter((section) => section.preferences)
+    .map(({ id, preferences: { label, href } }) => `<li class="ok-item" data-ok-app-prefs="${esc(id)}" hidden><a class="ok-item-title" href="${esc(href)}">${esc(label)}</a></li>`).join("\n");
+  const pluginsCard = ({ id }) => {
+    const { install = [], pending = [] } = plugins?.manifest.roles[id] ?? {}, [before, link, after] = a.plugins.text;
+    if (!install.length && !pending.length) return "";
+    const list = (names) => `<ul class="ok-list is-plain">${names.map((name) => `<li class="ok-item"><b>${esc(name)}</b></li>`).join("")}</ul>`;
+    return `<div class="ok-card ok-block" data-ok-plugins="${esc(id)}" hidden>
+<h3 class="ok-label">${esc(a.plugins.title)}</h3>
+${install.length ? `<p>${esc(before)}<a class="ok-link" href="${esc(installationUrl(plugins.source))}" target="_blank" rel="noopener">${esc(link)}</a>${esc(after)}</p>${id === "studio" ? `<p class="ok-hint">${esc(a.plugins.studio)}</p>` : ""}${list(install)}` : ""}
+${pending.length ? `<h4 class="ok-label">${esc(a.plugins.pending)}</h4>${list(pending)}` : ""}
+</div>`;
+  };
   const field = (label, attr, values) => `<div class="ok-field"><span class="ok-field-label">${esc(label)}</span>${seg(label, attr, values)}</div>`;
   return frameDocument({ site, lockup, title: t.pageTitle, current: "perfil", back: "/#perfil", script: "/_frame/v1/profile.js", main: `<header class="ok-ph">
 <div class="ok-ph-main"><h1 class="ok-h1">${esc(t.title)}</h1><p class="ok-lede">${esc(t.lede)}</p></div>
@@ -422,6 +445,12 @@ ${field(f.mode, "data-ok-mode-set", f.modes)}
 <p class="ok-hint">${esc(t.lookHint)}</p>
 </div>
 </section>
+${preferences && `<section class="ok-section" aria-labelledby="ok-s-app-prefs" data-ok-app-prefs-section hidden>
+<h2 class="ok-h2" id="ok-s-app-prefs">${esc(t.apps)}</h2>
+<ul class="ok-list is-plain">
+${preferences}
+</ul>
+</section>`}
 <section class="ok-section" id="mi-vista" aria-labelledby="ok-s-views" data-ok-views-section hidden>
 <h2 class="ok-h2" id="ok-s-views">${esc(T.views.title)}</h2>
 <p class="ok-meta">${esc(T.views.lede)}</p>
@@ -437,13 +466,27 @@ ${field(f.mode, "data-ok-mode-set", f.modes)}
 ${a.guides.map(([href, title, text]) => `<li class="ok-item"><div><a class="ok-item-title" href="${esc(framed(href))}">${esc(title)}</a><p>${esc(text)}</p></div></li>`).join("\n")}
 </ul>
 </div>
+${team.map(pluginsCard).join("")}
 <div class="ok-card ok-block" data-ok-whatsapp hidden></div>
 </div>
 </section>
+${team.length ? `<section class="ok-section" aria-labelledby="ok-s-view-as" data-ok-view-as-section hidden>
+<h2 class="ok-h2" id="ok-s-view-as">${esc(t.viewAs.title)}</h2>
+<p class="ok-meta">${esc(t.viewAs.text)}</p>
+<div class="ok-card ok-form">
+<div class="ok-form-row"><div class="ok-field"><label for="ok-view-as">${esc(t.viewAs.label)}</label><span class="ok-select"><select id="ok-view-as" data-ok-view-as><option value="">${esc(t.viewAs.self)}</option>${team.map((role) => `<option value="${esc(role.id)}">${esc(role.label)}</option>`).join("")}</select></span></div></div>
+<p class="ok-alert" role="status" data-ok-view-as-notice hidden></p>
+</div>
+</section>` : ""}
 <section class="ok-section" aria-labelledby="ok-s-prefs" data-ok-old hidden>
 <h2 class="ok-h2" id="ok-s-prefs">${esc(t.prefs)}</h2>
 <p class="ok-meta">${esc(t.prefsText)}</p>
 <p><a class="ok-btn" href="/#perfil">${esc(t.prefsOpen)}</a></p>
+</section>
+<section class="ok-section" aria-labelledby="ok-s-second" data-ok-second-factor hidden>
+<h2 class="ok-h2" id="ok-s-second">${esc(t.secondFactor.title)}</h2>
+<p class="ok-meta">${esc(t.secondFactor.text)}</p>
+<p><a class="ok-btn" href="${esc(INSTALLATION.secondFactor)}">${esc(t.secondFactor.open)}</a></p>
 </section>
 <section class="ok-section" aria-labelledby="ok-s-session">
 <h2 class="ok-h2" id="ok-s-session">${esc(t.session)}</h2>
@@ -465,6 +508,7 @@ export function resultsPage({ site, lockup }) {
 <div class="ok-form-row">
 <div class="ok-field"><label for="ok-r-project">${esc(t.project)}</label><span class="ok-select"><select id="ok-r-project" name="project_id" required><option value="">${esc(t.choose)}</option></select></span></div>
 <div class="ok-field"><span class="ok-field-label" id="ok-r-presets">${esc(t.presets)}</span><div class="ok-seg" role="group" aria-labelledby="ok-r-presets">${[7, 28, 90].map((days) => `<button type="button" data-ok-preset="${days}" aria-pressed="${days === 7}">${esc(t.days(days))}</button>`).join("")}</div></div>
+<div class="ok-field"><label for="ok-r-series">${esc(t.series)}</label><span class="ok-select"><select id="ok-r-series" name="granularity">${Object.entries(t.granularity).map(([value, text]) => `<option value="${value}">${esc(text)}</option>`).join("")}</select></span></div>
 </div>
 <div class="ok-form-row">
 <fieldset class="ok-fieldset"><legend>${esc(t.now)}</legend>${date("from", t.from)}${date("to", t.to)}</fieldset>

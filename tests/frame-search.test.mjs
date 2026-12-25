@@ -44,7 +44,7 @@ test("páginas: el menú de la persona y las fichas y guías con nombre, por pre
   const admin = menuOf({ role: "admin", can_manage_roles: true }).foot[0];
   assert.ok(admin && !paid.some((page) => page.url === admin.href) && owner.some((page) => page.url === admin.href));
   // Every sheet and guide of pages.js has a name today; one without a name is not found, and the rest of pages.js is not a result.
-  const bridged = Object.keys(PAGES).filter((key) => /^(app|guia)-/.test(key));
+  const bridged = Object.keys(PAGES).filter((key) => /^(app|guia|conectar)-/.test(key));
   assert.deepEqual(bridged.filter((key) => !T.pages[key]), []);
   const unnamed = pagesOf(null, { ...PAGES, "app-nueva": "/next/apps/nueva/" }, T, groups);
   assert.deepEqual([unnamed.length, unnamed.some((page) => page.url === "/next/apps/nueva/")], [bridged.length + 1, false]);
@@ -59,8 +59,12 @@ test("páginas: el menú de la persona y las fichas y guías con nombre, por pre
   assert.deepEqual([found("GUÍAS"), found("guias"), found("  guí ")], [["Guías"], ["Guías"], ["Guías"]]);
   // The start of any word of the title, never its middle; every word of the query has to find one.
   assert.deepEqual([found("plan"), found("Plan"), found("mes"), found("lan"), found("plan xx")], [["Plan", "Plane"], ["Plan", "Plane"], [], [], []]);
-  assert.deepEqual(found("co"), ["Cómo se conecta", "Correo para agentes"]);
+  assert.deepEqual(found("co"), ["Cómo se conecta", "Conectar el MCP de {marca}", "Conectar Correo para agentes", "Consultar datos de ClickUp", "Correo para agentes"]);
   assert.deepEqual([found("movil"), found("cuo")], [["{marca} en el móvil"], ["Motor de cuotas"]]);
+  // The videos of Guías, by their title and after everything else, each at its place in the page; none until they are known.
+  const videos = pagesOf(null, PAGES, T, {}, { plane: { title: "Encuentra tu proyecto" }, roto: null });
+  assert.deepEqual(videos.at(-1), { title: "Encuentra tu proyecto", url: "/next/guias/#v-plane", context: "Vídeo" });
+  assert.equal(videos.length, bridged.length + 2);
   // From two letters, and never more than five, in the order of the menu.
   assert.deepEqual([found(""), found("p"), found(" p ")], [[], [], []]);
   const many = Array.from({ length: 8 }, (_, i) => ({ title: `Página ${i}`, url: `/p/${i}/`, context: "" }));
