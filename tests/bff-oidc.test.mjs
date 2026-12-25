@@ -810,7 +810,6 @@ for (const [name, cut] of Object.entries(ACTOR_CUTS)) test(`halfway through a PO
 
 for (const down of ["red", "nexo"]) test("the first document keeps the connected sources during an outage: " + down, async t => {
   const f = await fixture(t, { identity: true, configExtra: { clientesPanel: "1" } });
-  await mkdir(join(f.config.dist, "next"));
   await writeFile(join(f.config.dist, "next/index.html"), "<!--ok:menu--><!--ok:data-->");
   await f.map.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
   await f.db.run("INSERT INTO identities VALUES ($1, 'Persona', false)", [PLANE]);

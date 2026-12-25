@@ -660,7 +660,7 @@ export default {
   // Names and descriptions of views are typed by people and go in as text.
   views: {
     title: "Mi vista",
-    lede: "Ordena tu menú y elige qué ves en Inicio. Una vista no da ni quita acceso: lo que puedes ver sigue en su área.",
+    lede: "Ordena tu menú. Una vista no da ni quita acceso: lo que no pongas en ella sigue en Todo.",
     applies: "Se aplica",
     builtinName: "Vista por defecto",
     sources: { chosen: "La has elegido tú.", role: "Es la vista de tu rol.", installation: "Es la vista de {marca} para todo el equipo.", builtin: "Es la vista de siempre de {marca}." },
@@ -707,7 +707,7 @@ export default {
       description: "Descripción (opcional)",
       shared: "Compartirla con el equipo: otras personas podrán usarla o copiarla",
       menu: "Arriba en el menú",
-      menuHint: "Lo que marques va arriba, en este orden. Lo demás sigue en su área. Las seis primeras después de Inicio son tus «Accesos rápidos» de Inicio.",
+      menuHint: "Lo que marques es tu menú, en este orden. Se ven las seis primeras, y las cuatro primeras en la barra del teléfono. Lo demás sigue en Todo.",
       quick: "Acceso rápido",
       inicio: "Bloques de Inicio",
       inicioHint: "Inicio mostrará solo los que marques, en este orden.",

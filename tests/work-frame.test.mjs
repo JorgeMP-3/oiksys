@@ -81,7 +81,9 @@ for (const { name, launch, context } of browsers(["computer"])) {
 
     open("an older page of the frame keeps nothing when the session has ended", "/next/planificador/", async ({ page }) => {
       await page.route("**/auth/session", (route) => route.fulfill({ status: 401, json: { error: "authentication_required" } }));
-      await page.route("**/next/planificador/", (route) => (route.request().isNavigationRequest() && page.url().includes("planificador") ? route.fulfill({ contentType: "text/html", body: "<h1>Entrar</h1>" }) : route.fallback()));
+      // The page as it was once more, and then what the server answers to who has no session.
+      let asked = 0;
+      await page.route(/\/next\/planificador\//, (route) => (asked++ ? route.fulfill({ contentType: "text/html", body: "<h1>Entrar</h1>" }) : route.fallback()));
       await page.reload();
       await page.getByRole("heading", { name: "Entrar" }).waitFor();
       assert.equal(await page.locator(".ok-who-name").count(), 0);

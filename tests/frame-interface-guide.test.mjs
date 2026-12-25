@@ -130,7 +130,7 @@ test("la guía dice lo que hay: apartados, nombres del menú y de Mi perfil, el 
   // the guide's row follows the same signal of the session; what it says is what the section says.
   assert.match(profile, /id="mi-vista" aria-labelledby="ok-s-views" data-ok-views-section hidden>/);
   assert.match(section, /<li class="ok-item" data-ok-if="views" hidden><div><b class="ok-item-title">Mi vista<\/b><p>Ordenas tu menú y eliges qué ves en Inicio\. No da ni quita acceso: lo que puedes ver sigue en su área\.<\/p>/);
-  assert.ok(T.views.lede.startsWith("Ordena tu menú y elige qué ves en Inicio.") && T.views.lede.includes("no da ni quita acceso"));
+  assert.ok(T.views.lede.startsWith("Ordena tu menú.") && T.views.lede.includes("no da ni quita acceso"));
   // Mi agente also has the WhatsApp agent, for whoever has it (the page keeps that block hidden until it knows).
   assert.match(profile, /data-ok-whatsapp hidden>/);
   // So does the card of the plugins of each role, hidden until the page knows the role.

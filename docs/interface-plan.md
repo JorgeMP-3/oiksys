@@ -322,13 +322,23 @@ Resumen, Aplicaciones and Galería also go as pages.
 
 ### What decided it
 
-The plan kept the kit only if three things were true once Inicio and Clientes were drawn with it, whole and working (commit `07c107a`). The first was not. The third still has to be measured side by side.
+The plan kept the kit only if three things were true once Inicio and Clientes were drawn with it, whole and working (commit `07c107a`). The first was not.
 
 | What had to be true | With the kit | With `lit-html` and Basecoat's menu | |
 |---|---|---|---|
 | **It leaves less code to maintain**: what is written for the shared controls, their styles and their packaging, without blank lines or comments | 134 lines | 104 lines | **No** |
 | **It works**: the same checks of both pages and the frame, in Chromium and WebKit, on a computer and a phone | All pass | All pass | Yes |
-| **It is not slower**: from the first byte to the first row, on a warm visit | Pending | Pending | Both versions are to be measured by turns on the same machine |
+| **It is not slower**: from the first byte to the first row, on a warm visit, in Inicio and in Clientes | 588 and 82 ms | 508 and 88 ms | Alike. See below |
+
+The times are the middle of twelve visits to each version, by turns, on the same shared machine, with the agency's data at 390 × 844:
+
+| From the first byte to the first row (ms) | Inicio, kit | Inicio, `lit-html` | Clientes, kit | Clientes, `lit-html` |
+|---|---|---|---|---|
+| Chromium | 588 | 508 | 82 | 88 |
+| Chromium, processor four times slower | 817 | 754 | 354 | 389 |
+| WebKit | 721 | 648 | 156 | 156 |
+
+In Inicio nearly all of it is the wait for the invented data, which the example reads slowly. Clientes is the same on this machine, and 35 ms later with the slow processor: the kit's version came in one file and this one in several modules. It is no reason to choose either.
 
 Besides, the two pages are 366 lines instead of 467, the browser downloads 10 kB of libraries instead of 123 (compressed), and the lockfile of the repository grows by 23 lines instead of 2,577. The models, the state, the actions and the reads did not change: only the drawing was written again.
 
