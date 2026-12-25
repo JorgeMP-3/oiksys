@@ -61,6 +61,8 @@
 }
 @media (min-width: 45rem) {
   .ok-split.is-admin[data-side] { grid-template-columns: minmax(15rem, 20rem) minmax(0, 1fr); }
+  /* The selected person joins the dismissible panel, which has a different ground from a permanent client page. */
+  .ok-split.is-admin[data-side] .adm-row[data-open] { background: var(--ok-surface-2); }
   .ok-split.is-admin[data-side] .ok-client-head { display: none; }
   .ok-split.is-admin[data-side] :is(.adm-sees, .adm-apart:not(.is-ask)) { display: none; }
   .ok-panel.is-admin > * { max-width: 46rem; }

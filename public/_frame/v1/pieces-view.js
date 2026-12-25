@@ -32,36 +32,43 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
   const open = (key, more = {}) => (event) => { if (plain(event)) { event.preventDefault(); pieces.go({ open: key, ...more }); } };
 
   // ── The path and the filters ──────────────────────────────────────────────
+  // The tabs live outside the list. A person with only Paid Media has no tabs and keeps the inline filters.
+  const tabs = document.querySelector(".ok-views"), trigger = document.createElement("span");
+  trigger.className = "pz-trigger";
+  tabs?.append(trigger);
+  const active = ({ filters: f, step }) => [f.who !== "0", f.project_id, f.kind !== "all", f.from, step].filter(Boolean).length;
   function path(groups, step) {
     const of = new Map(groups.map((group) => [group.key, group]));
     return html`<div class="pz-path" role="group" aria-label=${P.path}>${COLUMNS.filter((id) => of.has(id)).map((id) => { const { count: own } = of.get(id), some = own && own.bound !== "inView";
       return html`<button type="button" aria-pressed=${String(step === id)} @click=${() => pieces.go({ step: step === id ? "" : id })}><span>${P.steps[id]}</span>${some ? html`<b>${own.n}${own.bound === "atLeast" ? html`<i aria-hidden="true">+</i>` : nothing}</b>` : nothing}</button>`; })}</div>`;
   }
-  function filters(state) {
+  function filters(state, compact = false) {
     const { filters: own, people } = state, mine = own.who === "1", all = projects() ?? [], extra = (own.kind !== "all" ? 1 : 0) + (own.from ? 1 : 0), person = !["0", "1"].includes(own.who);
     const everyone = [...people].filter(([id]) => id !== pieces.me).sort((x, y) => x[1].localeCompare(y[1], "es"));
     if (person && !people.has(own.who)) everyone.push([own.who, P.someone]);
-    const choose = (name, value, options, change) => html`<label class="pz-choose" ?data-on=${value !== options[0][0]}><span class="ok-sr">${name}</span><select @change=${(event) => change(event.target.value)}>${options.map(([id, text]) => html`<option value=${id} .selected=${id === value}>${text}</option>`)}</select>${icon("down")}</label>`;
+    const choose = (name, value, options, change) => html`<label class=${compact ? nothing : "pz-choose"} ?data-on=${value !== options[0][0]}><span class=${compact ? nothing : "ok-sr"}>${name}</span><select @change=${(event) => change(event.target.value)}>${options.map(([id, text]) => html`<option value=${id} .selected=${id === value}>${text}</option>`)}</select>${compact ? nothing : icon("down")}</label>`;
     return html`<div class="pz-filters" role="group" aria-label=${P.filters}>
       ${sees.studio ? html`<button class="pz-mine" type="button" aria-pressed=${String(mine)} @click=${() => pieces.filter({ who: mine ? "0" : "1" })}>${P.mine}</button>
       ${choose(P.who, own.who, [["0", P.everybody], ["1", P.me], ...everyone], (who) => pieces.filter({ who }))}` : nothing}
       ${choose(P.client, own.project_id, [["", P.clients], ...all.map((one) => [one.id, one.name || one.identifier])], (project_id) => pieces.filter({ project_id }))}
-      <button class="pz-mine pz-others" type="button" aria-haspopup="dialog" aria-label=${P.others.open} ?data-on=${extra > 0} @click=${moreFilters}>${FUNNEL}${extra ? html`<b>${extra}</b>` : nothing}</button>
+      ${compact ? choose(P.facts.step, state.step, [["", P.whole], ...pieces.groups().map(({ key }) => [key, P.steps[key]])], (step) => pieces.go({ step }))
+        : html`<button class="pz-mine pz-others" type="button" aria-haspopup="dialog" aria-label=${P.others.open} ?data-on=${extra > 0} @click=${() => moreFilters()}>${FUNNEL}${extra ? html`<b>${extra}</b>` : nothing}</button>`}
     </div>`;
   }
   // The filters used now and then, each applied when it is chosen, with the list changing behind.
-  function moreFilters() {
+  function moreFilters(compact = false) {
     const o = P.others, body = (close) => {
       const { filters: own } = pieces.state(), period = pieces.period(), day = (name) => (event) => { const next = { from: own.from, to: own.to, ...ui.dates, [name]: event.target.value }, good = pieces.chooseDates(next); set({ dates: good ? null : next, wrong: !good }); };
       return html`<form class="ok-fill" @submit=${(event) => { event.preventDefault(); close(); }}>
+        ${compact ? filters(pieces.state(), true) : nothing}
         ${sees.studio ? html`<fieldset><legend>${o.kind}</legend><div class="pz-kinds">${["all", "design", "video"].map((id) => html`<button type="button" aria-pressed=${String(own.kind === id)} @click=${() => pieces.filter({ kind: id })}>${P.kinds[id] ?? o.all}</button>`)}</div></fieldset>` : nothing}
         <label><span>${o.period}</span><select @change=${(event) => { set({ dates: null, wrong: false }); pieces.choosePeriod(event.target.value); }}>${Object.entries(o.periods).sort(([x], [y]) => (x === "own") - (y === "own") || x - y).map(([id, text]) => html`<option value=${id} .selected=${id === period}>${text}</option>`)}</select></label>
         ${period === "own" ? html`<div class="ok-fill-pair">${["from", "to"].map((name) => html`<label><span>${o[name]}</span><input type="date" .value=${ui.dates?.[name] ?? own[name]} @change=${day(name)} aria-invalid=${ui.wrong ? "true" : nothing} aria-describedby=${ui.wrong ? "pz-dates" : nothing}></label>`)}</div>` : nothing}
         ${ui.wrong ? problemLine(o.days, nothing, "pz-dates") : nothing}
-        <div class="ok-fill-end">${button({ label: o.done, type: "submit", variant: "primary" })}</div>
+        <div class="ok-fill-end">${compact && active(pieces.state()) ? clear() : nothing}${button({ label: o.done, type: "submit", variant: "primary" })}</div>
       </form>`;
     };
-    others = ask({ title: o.open, body, closed: () => { others = null; Object.assign(ui, { dates: null, wrong: false }); } });
+    others = ask({ title: compact ? P.filters : o.open, body, closed: () => { others = null; Object.assign(ui, { dates: null, wrong: false }); } });
   }
 
   // ── The list ──────────────────────────────────────────────────────────────
@@ -212,6 +219,8 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
     const gone = view === "flow" && state.open && !row && !waiting && state.flow.kind === "ready", key = row?.key ?? null, opened = key !== seen.open, turned = state.sheet !== seen.sheet;
     if (opened) ui.writing = Boolean(row && pieces.draftOf(row.key));
     const asked = done && done.many;
+    if (tabs) render(view === "flow" && !state.sheet && state.flow.kind === "ready"
+      ? button({ label: P.filter(active(state)), popup: "dialog", click: () => moreFilters(true) }) : nothing, trigger);
     render(html`<div class="ok-split is-pieces" ?data-side=${Boolean(key)}>
       ${view === "team" ? team(state) : view === "performance" ? performance(state) : state.sheet && state.flow.kind === "ready" ? sheet(state) : flow({ ...state, gone })}
       ${keyed(key, row ? panel(row, newer) : nothing)}

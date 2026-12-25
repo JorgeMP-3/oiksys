@@ -17,6 +17,7 @@ export default {
   // The filters. Whose, of which client, and the ones used now and then.
   filters: "Filtros", mine: "Mías", who: "De quién", everybody: "Equipo", me: "Las mías", someone: "La persona del enlace", client: "Cliente", clients: "Clientes",
   others: { open: "Más filtros", kind: "Tipo de pieza", all: "Todas", period: "En revisión y por publicar", periods: { 30: "Últimos 30 días", 90: "Últimos 90 días", 180: "Últimos 180 días", own: "Elegir fechas" }, from: "Desde", to: "Hasta", days: "Elige las dos fechas, con 180 días como mucho entre ellas.", done: "Ver las piezas" },
+  filter: (n) => n ? `Filtrar · ${n}` : "Filtrar",
   clear: "Quitar filtros", whole: "Ver todos los pasos",
   empty: { flow: ["No hay piezas", "Aparecen aquí cuando alguien las crea en Plane."], step: (step) => [`Nada ${{ todo: "por hacer", doing: "en curso", review: "en revisión", approved: "por publicar" }[step]}`, ""],
     filtered: ["Ninguna pieza con estos filtros", ""], sheet: ["No queda ninguna por aprobar", "Las que haces tú las aprueba otra persona."], team: ["Nadie tiene piezas abiertas", ""], performance: ["Aún no hay resultados de ninguna pieza", ""] },
