@@ -208,7 +208,7 @@ def register(server, bridge):
 
     @server.tool(annotations=READ, structured_output=True)
     async def get_analysis_dealer_results(workspace_slug: Slug, project_id: ClientRef, month: Month = None, detail: bool = False, fields: MetricFields = None) -> dict[str, Any]:
-        """Read dealer orders and separate account/ad/campaign metrics. Campaign and account totals, connector and reconciliation are unavailable; orders_status describes CRM availability. Example: month="2026-10", fields=["spend","leads","cpl"]."""
+        """Read client orders and separate account/ad/campaign metrics. Campaign and account totals, connector and reconciliation are unavailable; orders_status describes CRM availability. Example: month="2026-10", fields=["spend","leads","cpl"]."""
         params = {"month": month} if month else None
         async def fetch(query):
             return await from_anuncios.dealer_results(bridge, project_id, query)
@@ -216,7 +216,7 @@ def register(server, bridge):
 
     @server.tool(annotations=READ, structured_output=True)
     async def get_analysis_crm_gap_alert(workspace_slug: Slug, project_id: ClientRef, from_date: date, to_date: date) -> dict[str, Any]:
-        """Read the «Meta ≠ CRM» alert: paid Meta leads missing from the CRM's RRSS channel, per brand × VN/VO line and for the project, judged against the project's absolute and relative thresholds. Every figure comes from the canonical CRM report's rrss_minus_meta; nothing is recalculated. status is alert, clear or not_calculable with its reason (partial CRM cohort, incomplete Meta coverage, timezone mismatch, several CRM sources); a missing value stays null, never zero. Nothing is sent by email or Telegram. Example: from_date="2026-10-14", to_date="2026-10-20"."""
+        """Read the «Meta ≠ CRM» alert: paid Meta leads missing from the CRM's RRSS channel, for each brand and business line and for the project as a whole. The alert uses the project's absolute and relative thresholds. Every figure comes from the canonical CRM report's rrss_minus_meta; nothing is recalculated. status is alert, clear or not_calculable with its reason (partial CRM cohort, incomplete Meta coverage, timezone mismatch, several CRM sources); a missing value stays null, never zero. Nothing is sent by email or Telegram. Example: from_date="2026-10-14", to_date="2026-10-20"."""
         if not 0 <= (to_date - from_date).days < 366:
             raise ToolError('Use a closed window of at most 366 days')
         return await anuncios.get(bridge, from_anuncios.client_path(project_id, "crm", "gap-alert"),

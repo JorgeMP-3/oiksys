@@ -80,12 +80,12 @@ def anuncios_ad():
     group = {"currency": "EUR", "definition_id": DEFINITION, "data_origin": "real",
              "period": {"from": "2026-10-03", "to": "2026-11-01"}, "account_ids": [ACCOUNT], "current": CURRENT,
              "previous": PREVIOUS, "change": CHANGE, "coverage": {"requested_days": 30, "days_with_rows": 28, "failed_days": 0}}
-    return {"id": AD, "external_ad_id": "120210", "name": "VN · Roble", "account_id": ACCOUNT,
+    return {"id": AD, "external_ad_id": "120210", "name": "Curso · Roble", "account_id": ACCOUNT,
             "campaign_id": "120201", "adset_id": "120203", "effective_status": "ACTIVE",
             "created_time": "2026-05-06T10:11:12Z", "cohort": "delivering",
             "creative": {"format": "single", "image_count": 1},
-            "business_line": {"status": "recognized", "key": "dravia:vn", "brand": {"key": "dravia", "name": "Dravia"},
-                              "activity": {"key": "vn", "name": "VN"}},
+            "business_line": {"status": "recognized", "key": "dravia:cursos", "brand": {"key": "dravia", "name": "Dravia"},
+                              "activity": {"key": "cursos", "name": "Cursos"}},
             "thumbnail": {"list": {"url": f"/api/anuncios/v1/clients/{PROJECT}/ads/{AD}/images/0/list?v=1", "width": 320, "height": 320},
                           "detail": {"url": f"/api/anuncios/v1/clients/{PROJECT}/ads/{AD}/images/0/detail?v=1", "width": 1080, "height": 1080}},
             "metrics": [group], "verdict": anuncios_verdict(),
@@ -311,13 +311,13 @@ def test_workspace_accuracy_with_an_unmeasured_client_is_partial_never_ok(client
 
 
 def test_clients_projection(client, token, native, fake):
-    ours = {"schema": "oiksys-ads.clients.v1", "clients": [{"id": PROJECT, "oiksys_id": None, "name": "Motor Ejemplo", "level": "read",
+    ours = {"schema": "oiksys-ads.clients.v1", "clients": [{"id": PROJECT, "oiksys_id": None, "name": "Estudio Brumela", "level": "read",
             "wall_enabled": True, "accounts": [ANUNCIOS_ACCOUNT]}, {"id": OTHER, "oiksys_id": None, "name": "Sombra",
             "level": "read", "wall_enabled": False, "accounts": []}]}
     after = read_ads(client, token, native, fake, "list_analysis_clients", {"workspace_slug": "synthetic"},
                      {PREFIX: ours})
     # Anuncios does not know Plane's identifier or tell `shadow` from `legacy`: no `mode` outside the wall.
-    assert after["results"] == [{"id": PROJECT, "name": "Motor Ejemplo", "mode": "ads"}, {"id": OTHER, "name": "Sombra"}]
+    assert after["results"] == [{"id": PROJECT, "name": "Estudio Brumela", "mode": "ads"}, {"id": OTHER, "name": "Sombra"}]
 
 
 @pytest.mark.parametrize("index", [0, "cover"])
