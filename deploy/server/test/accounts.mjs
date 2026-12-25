@@ -21,9 +21,11 @@ async function invitation(email) {
     const { messages } = await api("messages");
     const latest = messages.find(message => message.To.some(person => person.Address === email));
     if (latest) {
-      const { Text } = await api("message/" + latest.ID);
+      const { Text, HTML } = await api("message/" + latest.ID);
       const url = new URL(Text.match(/https:\/\/\S+/)[0]);
       assert.ok(url.origin === login && url.pathname === "/if/flow/company-start/");
+      assert.ok(HTML.includes("#0047ff") && HTML.includes(url.href));
+      assert.ok(!/<img\b|\bsrc=|url\(/i.test(HTML));
       return url.href;
     }
     await wait(500);
@@ -97,7 +99,22 @@ async function enroll(email) {
   await otp.first().fill(code(seed));
   await submit(page);
   step = "sign in";
-  await page.locator('input[name="uidField"]:visible, input[name="uid_field"]:visible, input[autocomplete="username"]:visible').first().fill(email);
+  const username = page.locator('input[name="uidField"]:visible, input[name="uid_field"]:visible, input[autocomplete="username"]:visible').first();
+  await username.waitFor();
+  if (email === settings.FIRST_ADMIN) {
+    // The enrolment has finished. Capture only the empty login form.
+    assert.ok(!(await username.inputValue()) && !(await passwords.first().inputValue()));
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path: pictures + "/login.png" });
+    const style = await page.locator('button[type="submit"]:visible').last().evaluate(button => {
+      const css = getComputedStyle(button);
+      return [css.backgroundColor, css.borderRadius, css.fontFamily];
+    });
+    assert.equal(style[0], "rgb(0, 71, 255)");
+    assert.equal(style[1], "0px");
+    assert.match(style[2], /Archivo/);
+  }
+  await username.fill(email);
   await passwords.first().fill(password);
   await submit(page);
   step = "verify factor";

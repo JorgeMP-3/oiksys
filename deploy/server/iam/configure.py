@@ -105,7 +105,9 @@ def apply():
     brand.flow_recovery = activate
     brand.branding_title = COMPANY
     brand.branding_logo = brand.branding_favicon = "/static/brand/logo.svg"
-    brand.attributes = {"settings": {"locale": "es"}}
+    brand.branding_default_flow_background = ""
+    brand.branding_custom_css = Path("/app/theme.css").read_text()
+    brand.attributes = {"settings": {"locale": "es", "theme": "light"}}
     brand.save()
     provider, _ = OAuth2Provider.objects.update_or_create(name=CLIENT, defaults=dict(
         client_id=CLIENT, client_secret=Path("/run/secrets/oidc").read_text(), client_type="confidential",

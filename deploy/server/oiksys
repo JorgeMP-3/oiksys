@@ -153,8 +153,7 @@ def start():
             os.chown(folder, 1000, 1000)
             run("docker", "run", "--rm", "--network=none", "-e", "OIKSYS_SOURCE_REVISION=" + revision(),
                 "-v", f"{SITE}:/site:ro",
-                "-v", f"{folder}:/output", "oiksys-local:" + revision(), "node", "--input-type=module", "-e",
-                "import {buildAll} from './src/build.mjs'; await buildAll('/output/dist')")
+                "-v", f"{folder}:/output", "oiksys-local:" + revision(), "node", "deploy/server/build-site.mjs", "/output/dist")
             (Path(folder) / "dist").rename(dist)
     compose("run", "--rm", "--no-deps", "-T", "-e", "FIRST_ADMIN", "portal", "node", "bootstrap.mjs")
     compose("up", "-d", "--wait", "--wait-timeout", "120")

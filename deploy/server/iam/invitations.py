@@ -1,6 +1,7 @@
 """Private Authentik adapter for the four operations of PuertaAltas."""
 from datetime import timedelta
 from email.message import EmailMessage
+from html import escape
 import hmac
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from importlib import import_module
@@ -29,7 +30,7 @@ from authentik.flows.views.executor import QS_KEY_TOKEN
 from authentik.stages.authenticator_totp.models import TOTPDevice
 
 sys.path.insert(0, "/app")
-from configure import configure, TEXT
+from configure import COMPANY, configure, TEXT
 
 CREDENTIAL = "Bearer " + Path("/run/secrets/door").read_text()
 if not re.fullmatch("Bearer [0-9a-f]{80}", CREDENTIAL):
@@ -57,8 +58,17 @@ def send(address, url):
     message = EmailMessage()
     message["From"] = os.environ["SMTP_FROM"]
     message["To"] = address
-    message["Subject"] = TEXT["subject"]
-    message.set_content(TEXT["body"].format(link=url))
+    message["Subject"] = TEXT["subject"].format(company=COMPANY)
+    message.set_content(f'{message["Subject"]}\n\n{TEXT["body"]}\n\n{url}\n')
+    # Keep a plain text alternative. No images, fonts or tracking requests leave the mail reader.
+    message.add_alternative(f"""
+<html lang="es"><body style="margin:0;padding:24px;background:#eceef2;color:#0b0b0f">
+<main style="max-width:480px;margin:auto;padding:28px;background:white;border-top:4px solid #0047ff;font:16px/1.5 Archivo,Arial,sans-serif">
+<strong style="font-family:'JetBrains Mono',monospace;color:#0047ff">OikSys</strong>
+<h1 style="font-size:24px">{escape(message['Subject'])}</h1>
+<p>{escape(TEXT['body'])}</p>
+<a href="{escape(url)}" style="display:inline-block;padding:10px 18px;background:#0047ff;color:white;font-weight:600;text-decoration:none">{escape(TEXT['button'])}</a>
+</main></body></html>""", subtype="html")
     with smtplib.SMTP(os.environ["SMTP_HOST"], int(os.environ["SMTP_PORT"]), timeout=8) as smtp:
         if os.environ["LAB"] != "1":
             smtp.starttls(context=ssl.create_default_context())

@@ -76,7 +76,7 @@
 {$LOGIN} {
 	import public
 	header Cache-Control "private, no-store"
-	@brand path /static/brand/logo.svg
+	@brand path /static/brand/logo.svg /static/fonts/archivo-latin-standard-5.3.0.woff2 /static/fonts/jetbrains-mono-latin-wght-5.3.0.woff2
 	handle @brand {
 		uri strip_prefix /static
 		root * /

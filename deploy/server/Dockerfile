@@ -25,6 +25,7 @@ COPY modulos/equipo/web modulos/equipo/web
 RUN --mount=type=bind,source=devkit,target=/kit,readonly \
     if [ -d /kit/modules ]; then mkdir -p devkit && cp -R /kit/modules /kit/LICENSE devkit/; fi
 COPY deploy/server/bootstrap.mjs .
+COPY deploy/server/build-site.mjs deploy/server/
 COPY deploy/server/iam/es.json .
 ENV OIKSYS_INSTALLATION_DIR=/site
 USER node

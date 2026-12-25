@@ -145,6 +145,7 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ${STATE}/caddy:/data
       - ${STATE}/site/public/brand:/brand:ro
+      - ../../public/_frame/v1/fonts:/fonts:ro
       - ${STATE}/release/source.tar.gz:/source/oiksys-${REVISION}.tar.gz:ro
     networks: [edge, front, login]
     ports: ["80:80", "443:443"]

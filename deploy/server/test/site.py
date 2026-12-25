@@ -93,11 +93,14 @@ class Installation(unittest.TestCase):
         self.assertFalse({"mcpUrl", "correoUrl", "vaultUrl", "workspaceSlug"}.intersection(site))
         revision = "a" * 40
         out = self.state / "dist"
-        subprocess.run(["node", "--input-type=module", "-e",
-                        "import {buildAll} from './src/build.mjs'; await buildAll(process.argv[1])", str(out)],
+        subprocess.run(["node", str(SERVER / "build-site.mjs"), str(out)],
                        check=True, cwd=REPO, env={**os.environ, "OIKSYS_INSTALLATION_DIR": str(self.site),
                                                 "OIKSYS_SOURCE_REVISION": revision})
-        portal = out / "oiksys"
+        portal = out
+        self.assertFalse((portal / "nexo").exists())
+        self.assertFalse((portal / "_shell/v1/nav.json").exists())
+        self.assertFalse((portal / "brand/oiksys/logo-oiksys-horizontal.svg").exists())
+        self.assertFalse((portal / "brand/nexo").exists())
         self.assertIn("data-local", (portal / "equipo/index.html").read_text())
         self.assertIn("PLANE = null", (portal / "equipo/installation.js").read_text())
         for page in ("tu-proyecto", "next/perfil"):
