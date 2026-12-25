@@ -23,7 +23,7 @@ const reserved = new Set([...RESERVED, ...BUILT_INS.flatMap(m => [m.id, m.path])
   "bff", "proxy", "oiksys", "oiksys-sonda", "oiksys-mcp-connect", "oiksys-plane-mcp-credential", "herramienta",
   "next", "apps", "clients", "clientes", "sections", "views", "conectar", "conexiones", "brand", "vendor", "webs",
   "login", "logout", "healthz", "herramientas", "shell", "aplicaciones", "guias", "noticias", "incidencias", "tu-proyecto",
-  "profile", "roles", "tools", "tray", "home", "plan", "administration", "permisos", "identity", "auth", "admin", "administracion"]);
+  "profile", "roles", "tools", "tray", "home", "plan", "administration", "permisos", "identity", "auth", "admin", "administracion", "studio", "results", "paid"]);
 
 export const availableName = name => id(name) && !reserved.has(name);
 
@@ -92,7 +92,7 @@ function readApplication(dir, name, policy, matrix) {
   check(unique(policy.roles, r => r !== "client" && matrix.roles.some(role => role.id === r)), field + ".roles");
   check(!("agents" in policy) || typeof policy.agents === "boolean", field + ".agents");
   const folder = join(dir, "modules", name), file = join(folder, "oiksys-modulo.json");
-  check(lstatSync(folder).isDirectory(), "folder");
+  check(lstatSync(join(dir, "modules")).isDirectory() && lstatSync(folder).isDirectory(), "folder");
   const stat = lstatSync(file);
   check(stat.isFile() && stat.size <= 65536, "file");
   let manifest;
@@ -109,7 +109,7 @@ function readApplication(dir, name, policy, matrix) {
 // name. A missing, ambiguous or malformed entry never admits a partial application.
 export function discover(dir, matrix, report = console.error) {
   if (matrix.applications === undefined) return [];
-  check(object(matrix.applications), "roles.json applications");
+  if (!object(matrix.applications)) { report("Invalid " + join(dir, "roles.json") + " field applications"); return []; }
   const result = [], conflicts = new Set(), owners = new Map();
   const invalid = (name, field) => report("Invalid " + join(dir, "modules", name, "oiksys-modulo.json") + " field " + field);
   for (const [name, policy] of Object.entries(matrix.applications)) {

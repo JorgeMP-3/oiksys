@@ -31,7 +31,7 @@ import { NOMBRES, carpeta, marcar } from "./marca.mjs";
 import { withPreloads } from "./frame-preload.mjs";
 import { versionFrameAssets } from "./frame-asset-versions.mjs";
 import { INSTALLATION_DIR, SITE, installationFile, installationScript, installationText } from "./installation.mjs";
-import { MATRIX, PROFILE_OPTIONS } from "./installation-roles.mjs";
+import { MATRIX, PROFILE_OPTIONS, BASE_MATRIX, publicRoles } from "./installation-roles.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -163,7 +163,7 @@ export async function build(outDir = join(root, "dist"), { basePath = process.en
     else if (file === "profile-model.js" || own !== source) await writeFile(join(outDir, file), own);
   }
   await writeFile(join(outDir, "art.css"), (await Promise.all(artCss.map(f => readFile(join(root, "public/art", f), "utf8")))).join("\n"));
-  await writeFile(join(outDir, "roles.json"), JSON.stringify({ ...matrix, sections: matrix.sections.map(({ preferences, ...section }) => section) }));
+  await writeFile(join(outDir, "roles.json"), publicRoles(BASE_MATRIX));
   // Contract v1 of the shell for the modules: the bar already painted, with the visible name of this output.
   await writeFile(join(outDir, "_shell/v1/nav.json"), JSON.stringify({ version: 1, rail: withBase(marcar(rail({ logo, site, matrix }), marca), basePath) }));
   await writeFile(join(outDir, "build-metadata.json"), JSON.stringify({ plugins: plugins.source }));

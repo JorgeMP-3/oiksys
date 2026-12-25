@@ -33,7 +33,7 @@ import { CSP, REPORTING_ENDPOINTS, publicAssets, staticResponse } from "./serve.
 import { NOMBRES, carpeta, nombreVisible } from "./marca.mjs";
 import { existsSync } from "node:fs";
 import { createIdentityHandler, withdrawClients } from './identity/routes.mjs';
-import { CONFIGURED } from "./installation-roles.mjs";
+import { CONFIGURED, publicRoles } from "./installation-roles.mjs";
 import { IDENTITY_MODULES, CLIENT_MODULES } from './modules.mjs';
 import { connect, ready } from "./db.mjs";
 import { OidcError } from "./auth-oidc/client.mjs";
@@ -718,8 +718,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       const found = assets.get(file), asset = found && team ? { ...found, cache: found.cache.endsWith("no-cache") ? "private, no-cache" : "private, max-age=3600, must-revalidate" } : found;
       // A restart can change the set of installed modules since the static build.
       const dynamicRoles = path === "/roles.json" && CONFIGURED.length;
-      const data = dynamicRoles ? Buffer.from(JSON.stringify({ ...config.matrix,
-        sections: config.matrix.sections.map(({ preferences, ...section }) => section) })) : asset?.data ?? await readFile(file);
+      const data = dynamicRoles ? Buffer.from(publicRoles(config.matrix)) : asset?.data ?? await readFile(file);
       if (path === "/roles.json" && req.method === "GET") {
         res.setHeader("Content-Type", MIME[".json"]);
         res.setHeader("Accept-Ranges", "bytes");

@@ -54,17 +54,20 @@ export function loadInstallation(file = installationFile("roles.json"), report) 
   const applications = discover(dirname(file), matrix, report);
   const configured = Object.keys(matrix.applications ?? {}).filter(availableName);
   delete matrix.applications;
+  // A static build can outlive every application and even the policy itself.
+  const base = applications.length ? structuredClone(matrix) : matrix;
   for (const app of applications) {
     if (!app.page) continue;
     matrix.sections.push({ id: app.id, label: app.label, group: "applications", status: "module", icon: "apps",
       description: app.manifest.descripcion, href: app.manifest.ruta, health: app.health });
     for (const role of matrix.roles) role.access[app.id] = app.roles.includes(role.id) ? "full" : "none";
   }
-  return { matrix, applications, configured };
+  return { matrix, base, applications, configured };
 }
 
 export const loadMatrix = file => loadInstallation(file).matrix;
-export const { matrix: MATRIX, applications: APPLICATIONS, configured: CONFIGURED } = loadInstallation();
+export const publicRoles = matrix => JSON.stringify({ ...matrix, sections: matrix.sections.map(({ preferences, ...section }) => section) });
+export const { matrix: MATRIX, base: BASE_MATRIX, applications: APPLICATIONS, configured: CONFIGURED } = loadInstallation();
 export const PROFILE_OPTIONS = {
   roles: Object.fromEntries(MATRIX.roles.filter(r => r.id !== "client").map(r => [r.id, r.label])),
   departments: Object.fromEntries(MATRIX.departments.map(id => [id, MATRIX.departmentLabels?.[id] ?? MATRIX.roles.find(r => r.id === id).label])),

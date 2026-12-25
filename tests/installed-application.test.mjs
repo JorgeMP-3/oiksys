@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { generateKeyPairSync } from "node:crypto";
 import { cp, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -31,6 +33,8 @@ test("only the installation admits applications, with isolated diagnostics for b
   const dir = await tempDir(t, "applications-"), messages = [];
   const file = await put(dir, "cita", manifest);
   assert.deepEqual(discover(dir, example), []);
+  assert.deepEqual(discover(dir, { ...example, applications: [] }, m => messages.push(m)), []);
+  assert.ok(messages.at(-1).includes(join(dir, "roles.json") + " field applications"));
   const api = { ...manifest, nombre: "avisador", ruta: "/avisador/", interfaz: { menu: false },
     servidor: { salud: "/api/avisador/salud", protegida: "/api/avisador/v1/estado", timeout_s: 2 } };
   const failed = await put(dir, "avisador", api);
@@ -81,6 +85,8 @@ test("one folder adds and removes a real menu entry, scoped grants, health and a
   const signer = createIdentitySigner({ privateKey: generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey, kid: "example" });
   const f = await bff(t, { construir: true, newFrame: true, frameDefault: true, views: true, signer });
   const { db, permisosStore: store } = f.server;
+  // Removing the policy too must not bring a stale menu entry back from an earlier build.
+  assert.equal(JSON.parse(await readFile(join(f.dist, "roles.json"))).sections.some(s => s.id === "cita"), false);
   const clients = ["cl_00000000000000000000000000", "cl_00000000000000000000000001"];
   for (const id of clients) await db.run("INSERT INTO oiksys_clients VALUES ($1,'Cliente','active',1,1,1)", [id]);
   await db.run("UPDATE role_assignments SET role='studio' WHERE user_id=$1", [BEA]);
@@ -100,10 +106,14 @@ test("one folder adds and removes a real menu entry, scoped grants, health and a
   await store.setAgent(agent, "Prueba", "active");
   const grant = { kind: "persona", user_id: ANA, app: "cita", action: "leer", clients: [clients[0]] };
   assert.equal((await write([{ ...grant, action: "borrar" }])).status, 400);
-  assert.equal((await write([grant, { ...grant, user_id: OWNER, action: "confirmar", clients: "*" },
+  assert.equal((await write([grant, { ...grant, user_id: BEA }, { ...grant, user_id: OWNER, action: "confirmar", clients: "*" },
     { kind: "agente", agent_id: agent, app: "cita", action: "leer", clients: [clients[0]] }])).status, 200);
   assert.equal((await store.checkAgent(agent, "cita", "leer", clients[0])).permitido, true);
   assert.equal((await store.check(ANA, "cita", "leer", clients[1])).permitido, false);
+  assert.equal((await store.check(BEA, "cita", "leer", clients[0])).permitido, false);
+  const own = await (await f.pedir("/api/bff/v1/my-permissions", ana)).json();
+  assert.deepEqual(own.apps.find(app => app.id === "cita"), { id: "cita", per_client: true,
+    actions: { leer: { all: false, clients: [clients[0]] }, confirmar: { all: false, clients: [] } } });
   assert.equal((await verify(owner)).status, 204);
   assert.equal((await verify(bea)).status, 403);
   assert.equal((await verify(ana, "/api/cita/otro")).status, 403);
@@ -119,7 +129,7 @@ test("one folder adds and removes a real menu entry, scoped grants, health and a
     const page = await browser.newPage();
     await page.context().addCookies([{ name: "__Host-nexo", value: cookie, domain: "127.0.0.1", path: "/", secure: true, httpOnly: true }]);
     await page.goto(f.base + "/next/");
-    await page.locator('a[href="/next/"]').first().waitFor({ state: "attached", timeout: 10000 });
+    await page.locator('a[href="/anuncios/"]').first().waitFor({ state: "attached", timeout: 10000 });
     const menu = page.locator('a[href="/citas/"]');
     if (visible) await menu.first().waitFor({ state: "visible", timeout: 10000 });
     assert.equal(await menu.count() > 0, visible);
@@ -132,4 +142,15 @@ test("one folder adds and removes a real menu entry, scoped grants, health and a
   const removed = loadInstallation(rolesFile, () => {});
   assert.deepEqual(removed.applications, []);
   assert.deepEqual(removed.matrix, example);
+  const { stderr } = await promisify(execFile)(process.execPath, ["--input-type=module", "-e", `
+    import assert from "node:assert/strict";
+    import { APPS, RESERVED_NAMES, ROUTES, IDENTITY_MODULES } from "./src/modules.mjs";
+    import { loadIdentityConfig } from "./src/identity/config.mjs";
+    assert.equal(APPS.some(m => m.id === "cita"), false);
+    assert.equal(RESERVED_NAMES.has("citas"), false);
+    assert.equal(Object.hasOwn(IDENTITY_MODULES, "cita"), false);
+    assert.deepEqual(ROUTES, []);
+    assert.equal(await loadIdentityConfig({ OIKSYS_IDENTITY_MODULES: '{"cita":["team"]}' }), undefined);
+  `]);
+  assert.ok(stderr.includes(join(dir, "modules/cita/oiksys-modulo.json") + " field ENOENT"));
 });

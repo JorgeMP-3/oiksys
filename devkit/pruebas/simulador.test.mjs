@@ -253,7 +253,7 @@ test("bff.my-permissions: only the caller's own grants, no person data, same ids
   for (const r of [ana, bruno, carla]) {
     assert.equal(r.status, 200);
     assert.equal(r.cuerpo.schema_version, "oiksys.bff-my-permissions.v1");
-    assert.deepEqual(r.cuerpo.apps.map((a) => a.id), ["plane", "anuncios", "crm", "tableros", "mcp"]);
+    assert.deepEqual(r.cuerpo.apps.map((a) => a.id), ["plane", "anuncios", "crm", "tableros", "mcp", "reception"]);
     assert.doesNotMatch(JSON.stringify(r.cuerpo), /00000000-0000-4000|prueba|alias|rol/i);
   }
   const deAna = (await get("/api/bff/v1/clientes", "ana")).cuerpo.clients.map((c) => c.id).sort();
