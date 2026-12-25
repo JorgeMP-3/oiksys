@@ -31,18 +31,19 @@ export async function recover(db, config, firstAdmin, email) {
     await tx.query("SELECT pg_advisory_xact_lock(hashtext('oiksys.identity-map'))");
     return fn(tx, await target(tx, issuer, owner, firstAdmin, email));
   });
-  // Commit the request and retire old access before contacting IAM. A crash or
-  // lost response leaves the same delivery ID for the operator's next attempt.
+  // Keep one pending recovery, but each explicit operator retry needs a fresh
+  // delivery. An earlier link may have expired, been consumed or lost its flow.
   const request = await locked(async (tx, { user_id, subject }) => {
     const [pending] = await tx.query("SELECT * FROM pending_recoveries WHERE user_id=$1", [user_id]);
+    const id = randomUUID();
     if (pending) {
       if (pending.issuer !== issuer || pending.subject !== subject) throw new IdentityError("recovery_conflict");
-      return pending.request_id;
+      await tx.run("UPDATE pending_recoveries SET request_id=$1 WHERE user_id=$2", [id, user_id]);
+    } else {
+      await tx.run("INSERT INTO pending_recoveries VALUES ($1,$2,$3,$4,$5)", [user_id, issuer, subject, id, Date.now()]);
+      await map.audit(tx, "host", "recovery_requested", user_id, issuer, subject);
     }
-    const id = randomUUID();
-    await tx.run("INSERT INTO pending_recoveries VALUES ($1,$2,$3,$4,$5)", [user_id, issuer, subject, id, Date.now()]);
     await new SessionStore({ db: tx, key: config.key }).revokePerson(user_id);
-    await map.audit(tx, "host", "recovery_requested", user_id, issuer, subject);
     return id;
   });
   await locked(async (tx, { user_id, subject }) => {

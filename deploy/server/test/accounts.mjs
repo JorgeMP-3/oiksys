@@ -294,9 +294,12 @@ async function recover(admin, guest, id) {
     };
     assert.ok(status());
     const sent = await invitation(settings.FIRST_ADMIN);
+    cli("stop");
+    cli("start");
+    assert.ok(status());
     reset(settings.FIRST_ADMIN);
     assert.ok(!status());
-    assert.ok(sent === await invitation(settings.FIRST_ADMIN));
+    assert.ok(sent !== await invitation(settings.FIRST_ADMIN));
   } else reset(settings.FIRST_ADMIN);
   assert.equal((await session(admin)).status, 401);
   assert.equal((await session(guest)).status, 200);
@@ -305,7 +308,7 @@ async function recover(admin, guest, id) {
   let again = await enroll(settings.FIRST_ADMIN);
   assert.equal((await session(again)).owner, true);
   if (process.argv.includes("--recovery")) {
-    console.log("Interrupted recovery finished with the same invitation and restored the original owner link");
+    console.log("Interrupted recovery sent a fresh invitation after restart and restored the original owner link");
     step = "restore the disabled owner after restart";
     database(`UPDATE oiksys_users SET status='disabled' WHERE id='${id}'`);
     cli("stop");
