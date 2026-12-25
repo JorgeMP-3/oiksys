@@ -29,6 +29,7 @@ export default {
     ana: { name: "Ana (prueba)", explanation: "Ve los cuatro clientes y sus piezas de Plane; puede editar Anuncios en Norte y en CRM ve Norte." },
     bruno: { name: "Bruno (prueba)", explanation: "Ve un solo cliente y no tiene permiso de Plane: plane.encargos le da 403." },
     carla: { name: "Carla (prueba)", explanation: "Del equipo, pero sin ningún cliente: listas vacías y 404. Sirve para probar «sin permiso no se ve nada»." },
+    ines: { name: "Inés (prueba)", explanation: "Ve el nombre y la referencia de Sur en Clientes. No tiene acceso a sus aplicaciones." },
     invitado: { name: "Empresa invitada (prueba)", explanation: "Una empresa cliente invitada: las herramientas y Anuncios solo atienden al equipo, así que le dan 403." },
   },
 

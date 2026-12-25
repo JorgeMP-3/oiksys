@@ -42,7 +42,7 @@ pnpm dev                        # it prints two addresses
 
 The commands and what they print are in Spanish, because the people who build tools read them. `herramientas/` holds your tools and Git ignores it: each tool ends up in a repository of its own.
 
-`pnpm dev` prints two addresses. **«Tu herramienta»** opens your tool inside a **simulated OikSys** with **invented data**. The one that ends in `/_sim/` is the simulator's own page: there you change the test person (Ana sees every client, Bruno one, Carla none, and a guest company is not let in) and make something fail. The bar beside the tool links to it.
+`pnpm dev` prints two addresses. **«Tu herramienta»** opens your tool inside a **simulated OikSys** with **invented data**. The one that ends in `/_sim/` is the simulator's own page: there you change the test person (Ana sees every client, Bruno one, Carla none, Inés only the name and reference of Sur, and a guest company is not let in) and make something fail. The bar beside the tool links to it.
 
 Change `src/App.tsx` and the texts in `src/es.ts`: the page updates by itself.
 
