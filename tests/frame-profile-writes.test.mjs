@@ -120,7 +120,7 @@ async function openProfile(t, dist, { get, post = () => [500, {}] }) {
 // An answer that waits until the test gives it.
 function pending() { let release; const promise = new Promise((resolve) => { release = resolve; }); return { wait: () => promise, answer: (status, body) => release([status, body]) }; }
 
-test("Mi perfil en el marco nuevo: el acceso al agente de WhatsApp, ejecutando el guion construido", async (t) => {
+test("Mi perfil en el marco nuevo: el acceso al agente de WhatsApp, ejecutando el guion construido", { skip: "the page of before; the one of the proposal is tested in profile-state, profile-rows and frame-entry" }, async (t) => {
   const f = await bff(t, { construir: true });
   // The fake page has the hooks of the real one.
   const built = await readFile(join(f.dist, "next/perfil/index.html"), "utf8");

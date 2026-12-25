@@ -107,3 +107,39 @@ test("a menu changed in another tab is not written over without saying it", asyn
   assert.equal(await profile.saveMenu(null, { over: 4 }), true);
   assert.deepEqual(sent.map(([method, url, body]) => [method, url, body.revision]), [["PUT", "/api/views/v1/v1", 3], ["PUT", "/api/views/v1/v1", 4]]);
 });
+
+test("a refusal that is not a missing PATCH writes nothing else, and what was chosen is not taken for saved", async () => {
+  const { profile, sent } = page({ write: () => ({ status: 503, body: null }) });
+  await profile.start();
+  assert.equal(await profile.askPost({ role: "studio", department: "" }), false);
+  assert.deepEqual([sent.map(([method]) => method), profile.state().problem, profile.state().profile.value, profile.state().busy], [["PATCH"], { action: "post", kind: "failed" }, null, null]);
+});
+
+test("the permission of WhatsApp: one write with its link and its version, then it is read again; a failure keeps the button", async () => {
+  const link = (state) => ({ state, last_four: "4821", binding_id: "b1", version: 2 });
+  let now = link("verified"), status = 503;
+  const { profile, sent } = page({ answers: { "/api/whatsapp-binding": () => now }, write: () => { if (status === 200) now = link("opted_in"); return { status, body: {} }; } });
+  await profile.start();
+  assert.equal(await profile.whatsapp(profile.state().whatsapp), false);
+  assert.deepEqual([profile.state().problem.kind, profile.state().whatsapp.action], ["failed", "opt_in"]);
+  status = 200;
+  assert.equal(await profile.whatsapp(profile.state().whatsapp), true);
+  assert.deepEqual(sent[1], ["POST", "/api/whatsapp-binding", { action: "opt_in", binding_id: "b1", version: 2 }]);
+  assert.equal(profile.state().whatsapp.action, "revoke");
+  // With no link, or with one that cannot be read, there is nothing to press.
+  for (const answer of [{ state: "none" }, 503]) { const other = page({ answers: { "/api/whatsapp-binding": answer } }).profile; await other.start(); assert.equal(other.state().whatsapp, null); }
+});
+
+test("the saved menus: use one, go back to the one of the role, copy and delete, each with one write; a refusal says which", async () => {
+  const { profile, sent, menus } = page(), one = { ...VIEW, id: "v2", name: "La de Ana", revision: 5 };
+  await profile.start();
+  for (const work of [() => profile.useMenu("v2", one.name), () => profile.useMenu(null), () => profile.copyMenu(one), () => profile.removeMenu(one)]) assert.equal(await work(), true);
+  assert.deepEqual(sent, [["PUT", "/api/views/v1/active", { view_id: "v2" }], ["PUT", "/api/views/v1/active", { view_id: null }], ["POST", "/api/views/v1/v2/copy", {}], ["DELETE", "/api/views/v1/v2", undefined]]);
+  assert.equal(menus(), 4);
+  for (const [status, code, kind] of [[409, "name_exists", "name"], [409, "view_limit", "limit"], [409, "view_is_default", "default"], [400, "", "invalid"], [403, "", "forbidden"], [404, "", "gone"], [503, "", "down"]]) {
+    const other = page({ write: () => ({ status, body: { error: { code } } }) });
+    await other.profile.start();
+    assert.equal(await other.profile.changeMenu("rename", one, { name: "Otra" }), false);
+    assert.deepEqual([other.profile.state().problem.kind, other.menus()], [kind, 0]);
+  }
+});
