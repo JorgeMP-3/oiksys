@@ -151,6 +151,13 @@ async function check() {
     await form.locator("button").click();
     assert.equal((await created).status(), 202);
     await admin.locator(".adm-inv-list li").filter({ hasText: email }).waitFor();
+    const saved = await admin.evaluate(async email => {
+      const { invitations } = await (await fetch("/api/admin/invitations")).json();
+      return invitations.find(row => row.email === email);
+    }, email);
+    assert.equal(saved.role, role);
+    assert.equal(saved.state, "sent");
+    assert.ok(saved.expires_at > Date.now() && saved.expires_at <= Date.now() + 86400000);
   }
   await invite("Sol Taller", "sol@workshop.test", "member");
   const direct = await admin.locator('.adm-inv-form select option[value="client"]').count() === 1;

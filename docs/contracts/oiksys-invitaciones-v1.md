@@ -55,14 +55,16 @@ matching verified OikSys email. A retry of the existing invitation keeps its ori
 The list can include `sent_at` (epoch milliseconds from the latest recorded send confirmation), `expires_at`
 (epoch milliseconds when supplied by IAM and the row is sent), and `reason` (`rejected` or `unavailable` for
 a recorded terminal IAM result). Older rows retain their existing fields and show only confirmed delivery data.
-IAM currently supplies no expiry timestamp or progress inside its enrolment flow. An unconfirmed response can be
+The standalone adapter supplies `expires_at` on delivery and resend. It reports no progress inside the
+enrolment flow. Other providers may omit the timestamp. An unconfirmed response can be
 reconciled through the existing operation ID. SMTP acceptance followed by an IAM transaction failure can still
 produce a duplicate delivery and needs operator reconciliation if observed.
 
-While IAM enrolment enforcement (#1354) is pending, the BFF records `enrollment_factor_optional_by_role` in the audit
+The BFF records `enrollment_factor_optional_by_role` in the audit
 when the role policy permits deferring the factor at creation or when issuing the invitation. The invitation row
-then includes `enrollment_factor_optional_by_role: true`. This records the known policy gap. It contains no claim about
-what the invitee did and no factor material. Historic rows without that evidence omit the field.
+then includes `enrollment_factor_optional_by_role: true`. This describes the role policy. The standalone
+server still requires TOTP. The field contains no claim about what the invitee did and no factor material.
+Historic rows without that evidence omit the field.
 
 Omitting `plane` requests OikSys admission. `plane: {}` records an explicit Plane intent and the corresponding row
 includes `plane: {state: "pending"}`. This is independent of email delivery and first sign-in. A new seat still requires
