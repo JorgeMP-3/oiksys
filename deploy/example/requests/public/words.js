@@ -6,6 +6,12 @@ const COMMON = new Set(("para que con los las del una uno por como esta este est
 export const wordsOf = text => new Set((String(text ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().match(/[a-z0-9]{3,}/g) ?? [])
   .filter(word => !COMMON.has(word)).map(word => word.replace(/(es|s)$/, "")));
 
+/** Whether a text speaks about the very same thing as a title: it has half of its words. Two words in common are little to say so. */
+export const same = (text, title) => {
+  const asked = wordsOf(text), own = [...wordsOf(title)];
+  return own.length > 0 && own.filter(word => asked.has(word)).length * 2 >= own.length;
+};
+
 /** The rows that share the most words with a text, best first. One shared word is little: it takes two, or half of the title. */
 export function related(text, rows, say) {
   const asked = wordsOf(text);

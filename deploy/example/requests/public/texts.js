@@ -133,6 +133,6 @@ export default {
     truth: "Qué es de verdad y qué no",
     real: ["De verdad", "Los permisos, las respuestas guardadas y los avisos. Los comprueba el servidor en cada paso."],
     acted: ["Simulado", "Los agentes. Dan los mismos pasos que uno de verdad, pero no hay un modelo detrás."], actedNot: ["De verdad", "Los agentes. Son programas en marcha, con un modelo, y cada uno tiene su cuenta en Peticiones."],
-    made: ["Inventado", "La empresa, las personas, los clientes y las cifras. Nada sale de aquí."], dots: ["Con puntos debajo", "En otras pantallas, lo que aún no existe."],
+    made: ["Inventado", "La empresa, las personas, los clientes y las cifras."], stays: " Nada sale de aquí.", leaves: " Lo que escribes en una petición o a tu agente lo lee un modelo de fuera: que sea inventado también.", dots: ["Con puntos debajo", "En otras pantallas, lo que aún no existe."],
   },
 };

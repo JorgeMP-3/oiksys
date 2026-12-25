@@ -57,7 +57,7 @@ function guide() {
       ${other ? html`<li><div><b>${t.other}</b></div><a class="rq-do" href=${other}>${t.openOther}</a></li>` : nothing}
       <li><div><b>${t.restart}</b><p>${t.restartAbout}${acted === false ? " " + t.restartQuota : ""}</p></div><button type="button" class="rq-do" ?disabled=${busy} @click=${restart}>${t.restart}</button></li></ul>
     <h3>${t.people}</h3><ul class="rq-people">${people.map((one) => html`<li><a href=${home + "?rol=" + one.key} aria-current=${one.key === me ? "true" : nothing}><span>${one.name}</span><small>${one.key === me ? t.isYou : one.area}</small></a></li>`)}</ul>
-    <h3>${t.truth}</h3><dl class="rq-truth">${truth(t.real)}${acted == null ? nothing : truth(acted ? t.acted : t.actedNot)}${truth(t.made)}${truth(t.dots, true)}</dl>`;
+    <h3>${t.truth}</h3><dl class="rq-truth">${truth(t.real)}${acted == null ? nothing : truth(acted ? t.acted : t.actedNot)}${truth([t.made[0], t.made[1] + (acted == null ? "" : acted ? t.stays : t.leaves)])}${truth(t.dots, true)}</dl>`;
 }
 function draw() { render(next(), place); if (box.open || !box.firstChild) render(guide(), box); }
 

@@ -61,7 +61,13 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     assert.equal(await page.locator(".ok-panel-do").count(), 0, "the buttons are not twice");
     assert.ok(await field.evaluate((node) => node === document.activeElement));
     await own.getByRole("button", { name: "Cancelar" }).click();
-    await page.locator(".ok-panel-do").getByRole("button", { name: "Aprobar" }).waitFor();
+    await page.locator(".ok-panel-do").getByRole("button", { name: "Corregir" }).click();
+    await own.locator("textarea").fill("Reserva tu mesa");
+    await own.getByRole("button", { name: "Aprobar con los cambios" }).click();
+    // Once it is sent, one sees from its beginning how it is now.
+    await page.locator(".ok-done", { hasText: "aprobada" }).waitFor();
+    await whole(page, "how it is now", page.locator(".rq-ball"), 0, SEEN);
+    await whole(page, "what has been approved", page.locator(".rq-card").getByText("Reserva tu mesa"), 0, SEEN);
   });
 
   open("each answer that is kept says what it is about", "/requests/?rol=video&ver=respondidas", ".ok-row", async ({ page }) => {

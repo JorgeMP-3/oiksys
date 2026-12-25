@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import T from "../deploy/example/requests/public/texts.js";
-import { answers, asking, backWords, ballWords, before, doing, events, groups, matching, rowWords, search } from "../deploy/example/requests/public/model.js";
+import { alike, answers, asking, backWords, ballWords, before, doing, events, groups, matching, rowWords, search } from "../deploy/example/requests/public/model.js";
 
 const at = (hour) => `2026-12-25T${String(hour).padStart(2, "0")}:00:00.000Z`;
 const lucia = { id: "1", person_id: "1", name: "Lucía Prado", area: "video", agent: false }, marta = { id: "2", person_id: "2", name: "Marta Gil", area: "paid", agent: false };
@@ -79,6 +79,13 @@ test("only the answer in force is found, with the words of whoever searches or w
   assert.deepEqual(ids(matching(all, "precio de la escapada", { client_id: "sur", to: "paid" })), ["now"]);
   assert.deepEqual(ids(matching(all, "precio de la escapada", { client_id: "north" })), []);
   assert.equal(asking(all, "now").id, "again");
+  // What a new answer may take the place of: with two words in common it is not the same thing yet, and an order is another thing.
+  const asks = (subject, more = {}) => alike(all, row("new", { subject, text: "", ...more }))?.id ?? null;
+  assert.equal(asks("Precio de la escapada"), "now");
+  assert.equal(asks("Precio de la escapada", { kind: "assignment" }), null);
+  assert.equal(asks("Precio de la escapada", { reference: { id: "now", answer: saved.answer } }), null);
+  const long = board([row("page", { subject: "El anuncio de la terraza abría la página de verano", state: "closed", answer: reply("Corregido.") })]);
+  assert.equal(alike(long, row("new", { subject: "Texto del botón en el anuncio de la terraza", text: "" })), null);
 });
 
 test("what is read on screen is in its file, and nothing there is of one company", async () => {

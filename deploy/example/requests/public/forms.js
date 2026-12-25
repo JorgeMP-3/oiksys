@@ -85,6 +85,7 @@ export function newRequest({ close, ask }) {
       ${areas.length ? pick("to", t.to, areas.map((area) => [area.id, `${area.name} · ${area.lead}`]), to) : html`<p class="rq-only"><span>${t.to}</span>${t.noArea}</p>`}
       <label><span>${t.subject}</span><input name="subject" maxlength="160" autocomplete="off" aria-invalid=${bad("subject")} aria-describedby=${why("subject")} .value=${now.subject ?? ""} @input=${(event) => put({ subject: event.target.value })}>${fault("subject")}</label>
       <label><span>${t.text}</span><textarea name="text" rows="4" maxlength="4000" aria-invalid=${bad("text")} aria-describedby=${why("text")} .value=${now.text ?? ""} @input=${(event) => put({ text: event.target.value })}></textarea>${fault("text")}</label>
+      ${state.mine?.acted === false ? html`<p class="ok-fill-note">${T.agent.real}</p>` : nothing}
       <div role="status">${found.length ? html`<section class="rq-found"><h3>${t.found}</h3><ul>${found.map((one) => html`<li><p><b>${one.subject}</b> ${validity(one.answer)}</p>${quote(one.answer.text)}
         ${one.answer.holds_today === null && one.to !== board.actor.area ? button({ label: T.still.button, click: () => ask(one) }) : button({ label: T.row.open, about: one.subject, click: () => go({ view: "saved", open: one.id }) })}</li>`)}</ul></section>` : nothing}</div>
       <label><span>${t.due}</span>${dayField(now.due ?? "", (event) => put({ due: event.target.value }))}</label>

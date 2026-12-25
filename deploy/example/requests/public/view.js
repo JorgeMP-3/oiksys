@@ -1,7 +1,7 @@
 // The screen of Peticiones: the shared list, the answers already given and one request read as a thread.
 import { ask, askEnd, because, button, clientPageOf, detailPanel, detailRow, doneLine, empty, enter, facts, focusRow, heights, html, icon, keyed, loading, longDay, longMoment, nothing, onNarrow, PAGES, problemLine, reach, render, repeat, shortDay, shortMoment, walk } from "./frame.js";
 import { again, act, current, draw, go, hrefOf, readGuides, state } from "./store.js";
-import { answers, areaOf, asking, ballWords, before, clientName, doing, events, first, groups, matching, rowWords, search } from "./model.js";
+import { alike, answers, areaOf, asking, ballWords, before, clientName, doing, events, first, groups, rowWords, search } from "./model.js";
 import { draftOf, forget, newRequest, replyForm } from "./forms.js";
 import { agentView } from "./my-agent.js";
 import T from "./texts.js";
@@ -54,14 +54,12 @@ const answerCard = (answer, { title, old = false, more = nothing, about = nothin
   <p class="rq-by">${T.said(first(answer.author.name), day(answer.created_at))}${answer.confirmed_by && answer.last_confirmed_at !== answer.created_at ? html` ${T.confirmedBy(first(answer.confirmed_by.name), day(answer.last_confirmed_at))}` : nothing}</p>
   ${sourceOf(answer)}${more}</section>`;
 
-/** A saved answer that speaks about the same, when the request points to none. */
-const alike = (one) => (one.reference ? null : matching(state.board, one.subject + " " + one.text, one).find((other) => other.id !== one.id) ?? null);
 /**
  * Whoever approves has in front what they approve and what it takes the place of, in the same sight as the buttons: it is
  * the first thing of the request, and the thread below does not repeat it.
  */
 function proposalCard(one, { correcting }) {
-  const t = T.decide, like = alike(one), old = one.reference?.answer ?? one.rounds.at(-1)?.answer ?? like?.answer;
+  const t = T.decide, like = alike(state.board, one), old = one.reference?.answer ?? one.rounds.at(-1)?.answer ?? like?.answer;
   return html`<section class="rq-card rq-proposal" data-proposal><h3>${ballWords(one, state.board, state.mine)}</h3>
     ${correcting ? replyForm(one, { correcting: true }) : html`${quote(one.draft.text)}${sourceOf(one.draft)}`}
     ${old ? html`<div class="rq-instead"><p class="rq-by">${old === like?.answer ? t.alike : t.instead} · ${T.said(first(old.author.name), day(old.created_at))}</p>${quote(old.text)}${one.reference ? stillHolds(one, one.reference) : nothing}</div>` : nothing}</section>`;
@@ -97,8 +95,8 @@ const stillHolds = (one, cited) => html`<div class="rq-card-do">${button({ label
  * match, the person says which of the two it is: nobody loses an answer because two texts look alike.
  */
 export function decide(one, command, how) {
-  const found = alike(one);
-  const run = (replaces) => act({ ...command, ...(replaces ? { replaces } : {}) }, how).then((value) => { if (value) draftOf("answer:" + one.id).clear(); return value; });
+  const found = alike(state.board, one);
+  const run = (replaces) => act({ ...command, ...(replaces ? { replaces } : {}) }, how).then((value) => { if (value) { draftOf("answer:" + one.id).clear(); fromTheTop(); } return value; });
   if (!found) return run(one.reference?.id);
   const sent = (shut, id) => async () => { shut(); await run(id); };
   ask({ title: T.decide.swapTitle, text: T.decide.swapNote, body: (shut) => html`${answerCard(found.answer, { title: found.subject })}
@@ -125,6 +123,9 @@ function stillLine(one) {
   return other && other.id !== one.id ? html`<p class="ok-note rq-already">${T.still.waiting} <a href=${hrefOf({ view: "open", open: other.id })} @click=${(event) => { event.preventDefault(); go({ view: "open", open: other.id }); }}>${T.still.see}</a></p>` : nothing;
 }
 
+const inPanel = () => document.querySelector(".ok-panel")?.scrollTo?.(0, 0);
+/** What has just been written is far down: how the request is now is said at its beginning. */
+const fromTheTop = () => { inPanel(); if (matchMedia("(max-width: 44.99rem)").matches) scrollTo(0, 0); };
 /** The buttons of whoever has the ball. The rest only reads. */
 function actionsOf(one, { changed, saved, forms }) {
   const { busy } = state, t = T.decide;
@@ -188,7 +189,7 @@ function moreForm(one) {
     event.preventDefault();
     const text = event.target.elements.text.value.trim();
     if (!text) return event.target.elements.text.focus();
-    if (await act({ action: "answer", id: one.id, feedback: text }, { done: "returned" })) { draft.clear(); put(one, null); }
+    if (await act({ action: "answer", id: one.id, feedback: text }, { done: "returned" })) { draft.clear(); put(one, null); fromTheTop(); }
   }}><label><span>${T.close.moreTitle}</span><textarea name="text" rows="4" maxlength="4000" .value=${draft.get().text ?? ""} @input=${(event) => draft.put({ text: event.target.value })}></textarea></label>${formEnd(one, T.close.moreSend)}</form>`;
 }
 
@@ -219,6 +220,6 @@ export function mountPage(root) {
     if (now === shown) return;
     const from = shown;
     shown = now;
-    if (now) { place.opened(); document.querySelector(".ok-panel")?.scrollTo?.(0, 0); if (now !== "new") document.querySelector(".ok-panel-title")?.focus({ preventScroll: true }); } else { place.closed(); focusRow(from, true); }
+    if (now) { place.opened(); inPanel(); if (now !== "new") document.querySelector(".ok-panel-title")?.focus({ preventScroll: true }); } else { place.closed(); focusRow(from, true); }
   } };
 }
