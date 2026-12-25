@@ -47,7 +47,7 @@ In another folder, or on another computer, the tool looks for the kit where `OIK
 ## 3. Review and publication (not available yet)
 
 1. Somebody who did not write the tool reviews it and runs `devkit comprobar` again. They look above all at whether it shows nothing without permission, and whether it says so when OikSys does not answer.
-2. **Merging does not publish.** Whoever maintains OikSys approves a `grupo` tool. Whoever administers it approves a `general` one, any full module and any tool with personal data.
+2. **Merging neither approves nor publishes.** Whoever maintains OikSys approves a `grupo` tool. Whoever administers it approves a `general` one, any full module and any tool with personal data.
 3. The reviewed version appears at `/m/<name>/`, and an administrator gives the permission `herramientas:<name>:usar` to whoever should open it. In a `grupo` tool they also need one of its roles, and in all of them, the permissions of the data it reads.
 
 The portal gives each tool an identity when it is first published. It is not written in the manifest: `id`, `uuid` and `identidad` are refused.
@@ -57,4 +57,4 @@ The portal gives each tool an identity when it is first published. It is not wri
 Raise `version` in the manifest, try it and open another pull request.
 
 - **If the kit has changed,** `devkit preparar .` renews `oiksys/`, and `devkit comprobar .` says whether the tool still passes.
-- **Changing `nombre` or `ruta` does not keep the tool:** its permissions and its data stay with the old one. `comprobar` refuses the change against `origin/main`; `--renombrar` lets you see the rest of the checks, and warns. Ask whoever maintains OikSys.
+- **Changing `nombre` or `ruta`, or using the name of a retired tool, does not keep the tool:** its permissions and its data stay with the old one. `comprobar` refuses the change against `origin/main`; `--renombrar` lets you see the rest of the checks, and warns. Ask whoever maintains OikSys.

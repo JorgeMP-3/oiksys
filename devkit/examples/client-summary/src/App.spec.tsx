@@ -21,6 +21,12 @@ describe("resumen-clientes against the simulator", () => {
     expect(html).toContain(datos.clients[0].name);
   });
 
+  it("shows neither clients nor an empty list while it loads", () => {
+    const html = renderToString(<View state={{ estado: "cargando" }} />);
+    expect(html).toContain('data-slot="skeleton"');
+    expect(html).not.toContain(es.none.title);
+  });
+
   it("shows nothing without permission", async () => {
     configurarTransporte(sim.como("carla"));
     const datos = await leer("bff.clientes");

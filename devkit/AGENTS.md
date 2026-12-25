@@ -19,7 +19,7 @@ The code, the comments and the tests you write are in English, with the texts of
 
 1. **Check their computer.** Run `./devkit entorno` (on Windows, `node bin/devkit.mjs entorno`). If something is missing, explain what it is and give them the exact command it prints. Install nothing until they say yes.
 2. **Explain OikSys** in five or six sentences, from [`OIKSYS.md`](OIKSYS.md): what it is, what a tool is, and that it works with the permissions of whoever opens it.
-3. **Ask what they want to see and what for:** who will use it, what decision it helps with and how often they will look at it. If it has to keep data of its own, it is a full module. If it has to change something in another application, look at the actions of the catalogue.
+3. **Ask what they want to see and what for:** who will use it, what decision it helps with and how often they will look at it. If it has to keep data of its own, it is a full module. If it has to change something in another application, look at the actions of the catalogue: each OikSys turns them on apart.
 4. **Build it** («Start», below) and **show it in the simulator** with `pnpm dev`. Give them the address, ask them to change the test person (Ana, Bruno, Carla) and to tell you what they would change.
 5. **Check it** with `devkit comprobar` and, when they like it, **help them propose it** ([`publishing.md`](publishing.md)). Tell them that it cannot be published yet.
 
@@ -87,7 +87,7 @@ console.log(done.resumen);
 - It goes in `capacidades`, like a read. `anuncios.comentar` asks for `anuncios:editar` and `anuncios:leer`, and its text has up to 500 characters in one line.
 - It throws `cancelada_por_persona` if the person cancels, and `vista_previa_desactualizada` if what they saw has changed. Tests for both are required. The fault `desactualizada` of the simulator causes the second.
 - No read of the catalogue lists the ads of a client yet, so the tool has to receive the `ad_id` from the person. `anuncios.muro`, which lists them, is only in the simulator.
-- Today it works against the simulator only.
+- Today it works against the simulator only. There is also `simulador.marcar`, which changes nothing: it is to practise, with `--no-publicadas`.
 
 ## The interface
 
@@ -104,10 +104,12 @@ console.log(done.resumen);
 2. Only the capabilities of the manifest, with exactly their permissions.
 3. Nothing from another server: no script, style sheet, font or image from a CDN. Everything comes out of the build.
 4. Nothing inline in the HTML: no `<script>` without `src`, no `<style>`, no `style=""`. OikSys does not let it run.
-5. Dependencies: ask the person before you add one, and add it with an exact version (`pnpm add -E package@x.y.z`). `pnpm-workspace.yaml` keeps out what was published less than 14 days ago, and no package runs install scripts. React and the libraries of `@oiksys/ui` stay in the version of `oiksys/ui/package.json`. Only packages of the public registry: no `git`, `file:`, `link:` or addresses. Review: no `.pnpmfile` and no `configDependencies`.
+5. Dependencies: ask the person before you add one, and add it with an exact version (`pnpm add -E package@x.y.z`). `pnpm-workspace.yaml` keeps out what was published less than 14 days ago, and no package runs install scripts. React and the libraries of `@oiksys/ui` stay in the version of `oiksys/ui/package.json`. Only packages of the public registry: no `git`, `file:`, `link:`, `workspace:` or addresses. Review: no `.pnpmfile`, no `pnpmfile` in `.npmrc` or `pnpm-workspace.yaml`, and no `configDependencies`. A tool that brings one is not published.
 6. **Do not touch `oiksys/`.** `./devkit preparar` writes it. If something there does not work for you, say so («If something is missing»).
 7. No secret in the folder: no token, password or `.env` file.
-8. The tests pass. Review: there is one where **without permission nothing is shown** (the person `carla`) and one where **the tool says that OikSys does not answer** (the fault `identidad`). `src/App.spec.tsx` already has both: keep them when you change the screen.
+8. The tests pass. Review: they show that **without permission nothing is seen** and that **the tool says so when OikSys does not answer**. Each template starts with its own, and you keep them when you change the tool:
+   - **Light tool:** `src/App.spec.tsx` tries the screen with the person `carla`, who has no clients, with `invitado` and with the fault `identidad`.
+   - **Full module:** `src/App.spec.tsx` tries the calls to its own API, not the screen: `invitado` gets 403, and with the fault `servidor` it is not available. `servidor/index.test.mjs` tries who reaches each row. `carla` belongs to the team: with `--alcance herramienta` she sees what the others share, and that is right. If the module also reads OikSys with `leer()`, add the tests of the light tool.
 
 ## Try it
 
@@ -126,39 +128,43 @@ Faults: `identidad` (503 in everything), `crm` (503 in `crm.resultados`), `servi
 ## Full modules
 
 - The page calls its own API with `llamar("/notas", { metodo: "POST", cuerpo: { texto: "…" } })` or `usePropia("/notas")`. It still reads OikSys with `leer()`.
-- The server is `servidor/index.ts`. It uses the library `oiksys/servidor`, which is not edited, and reaches only its database and, with scope `cliente`, the portal to ask which clients the person sees. It cannot use `fetch` or import other network modules.
+- The server is `servidor/index.ts`. It uses the library `oiksys/servidor`, which is not edited, and reaches only its database and, with scope `cliente`, the portal to ask which clients the person sees. It cannot call other services, use `fetch`, open connections or import other network modules.
 - `pnpm dev` starts the server once, with a new database in memory. After a change in `servidor/`, `migraciones/` or the manifest, stop it and start it again.
 - **It checks the scope in each request.** With `cliente`, both when it reads and when it writes.
 - Migrations go in `migraciones/`, numbered from `0001` without gaps, and only add. The template has `0001_initial.sql`: yours starts at `0002`.
 - The server deletes each day what is older than `retencion_dias`.
 - **Storing something never widens who can see it.** Rows of `herramienta` hold only what people write in the tool, never the result of `leer()` or something worked out from it. A result goes in `cliente` only if the one permission of its capability is `<clientes_de>:leer`; otherwise, only in `persona`. The kit cannot see where a value comes from: try it with two people.
-- **Keep `GET` and `POST /notas` working,** with the body `{ texto }` and the answer `{ notas: [{ id, text }] }`, also if the module does something else. `comprobar` uses them to try that nobody reaches the rows of another. It says that its cover is partial: write tests for the other routes in `servidor/index.test.mjs`. That file has to keep a test of «isolation» and one of «retention», with those words in their names.
+- **Keep `GET` and `POST /notas` working,** also if the module does something else: `comprobar` uses them to try that nobody reaches the rows of another. `GET` answers `{ notas: [{ id, text }] }`. `POST` takes `{ texto }`, keeps one note and answers 201 with that note, `{ id, text }`.
+- `comprobar` says that its cover is partial: write tests for the other routes in `servidor/index.test.mjs`. That file has to keep a test of «isolation» and one of «retention», with those words in their names. A comment or a test with nothing inside does not count.
+- Publishing one needs the approval of whoever administers OikSys, and a server that does not exist yet.
 - The data belongs to the publication, not to the name: using the name of a retired tool again does not bring its data back.
 
 ## Areas and blocks
 
 The manifest accepts two optional fields. The kit and the portal check them, but **the portal does not use them yet**: they can only be tried here.
 
-- `area: { "id", "titulo" }`: the group of the menu where the tool goes.
-- `bloques`: up to four small pages for Inicio (`inicio`) or for the page of a client (`cliente`). The simulator opens them at `/__bloques/<tool>/<lugar>/<id>`. Each one needs a test called exactly `[bloque:<id>] sin permiso`. One for a client uses the client that `contexto()` gives it, and adapts to the size it receives. [The template](templates/light-tool/README.md) has one ready to turn on.
+- `area: { "id", "titulo" }`: the group of the menu where the tool goes. Without it, «Herramientas».
+- `bloques`: up to four small pages for Inicio (`inicio`) or for the page of a client (`cliente`). The simulator opens them at `/__bloques/<tool>/<lugar>/<id>`. Each one needs a test called exactly `[bloque:<id>] sin permiso`. One for a client uses the client that `contexto()` gives it, and adapts to the size it receives, which may not be the one of the manifest. Try also that asking for another client gives `cliente_no_permitido`. [The template](templates/light-tool/README.md) has one ready to turn on.
 
 ## Real data
 
-Not available yet: the portal has personal keys turned off, and no portal is in service. The kit is ready for them: with a key in `~/.config/oiksys/token` (permissions `0600`) or in `OIKSYS_TOKEN`, `OIKSYS_REAL=1 pnpm dev` reads from the address in `installation.json` as the person who created the key. It only reads: neither actions nor the module's own API work in that mode.
+Not available yet: the portal has personal keys turned off, and no portal is in service. The kit is ready for them: with a key in `~/.config/oiksys/token` (permissions `0600`) or in `OIKSYS_TOKEN`, `OIKSYS_REAL=1 pnpm dev` reads from the address in `installation.json` as the person who created the key. It only reads: neither actions nor the module's own API work in that mode. The bar says that the data is real. Without that variable, `pnpm dev` goes back to the invented data. **You do not ask for the key or read it:** the person creates it and keeps it.
 
-If the person has the MCP of an OikSys connected, use it to **understand** the data: which fields there are, which values are normal. The tool does not use the MCP. **Never copy real data** into the code, the tests, the examples or a screenshot.
+If the person has the MCP of an OikSys connected, use it to **understand** the data, always with that person's permissions: which fields there are, which values are normal. The tool does not use the MCP. **Never copy real data** into the code, the tests, the examples or a screenshot.
 
 ## What not to try
 
 - To call something that is not in the catalogue: other addresses of OikSys, the MCP or other servers.
-- To read cookies or tokens of the session, or to ask the person for their password.
-- To write in Plane, in an ad or in the mail in another way than an action of the catalogue.
-- To keep data of clients in the browser. `localStorage` is only for preferences, such as the chosen period.
+- To read cookies or tokens of the session, or to ask the person for credentials of any kind: passwords, personal tokens, keys or codes.
+- To write in OikSys, Plane, Meta or the mail in another way than a published action, which the person confirms in OikSys.
+- To keep data of clients in the browser. `localStorage` is only for preferences, such as the chosen period or a column.
 - To edit `oiksys/`, turn off a check or change a test so that it passes.
+- To publish or deploy a tool, on OikSys or anywhere else. Whoever maintains OikSys does it, after the review ([`publishing.md`](publishing.md)).
+- To look into the internal infrastructure of the company or of OikSys: servers, networks, databases or their settings. A tool does not need it. To explain how it all fits, [`OIKSYS.md`](OIKSYS.md).
 
 ## If something is missing
 
-A capability that does not exist, a component that is not in `@oiksys/ui`, something in `oiksys/` that does not work: **do not invent it or go around it.** Tell the person to ask whoever maintains the OikSys of their company, and write the request for them: what they need and what for. Meanwhile, do what can be done with what there is.
+A capability that does not exist, a component that is not in `@oiksys/ui`, something in `oiksys/` that does not work, or a need to write outside the module: **do not invent it or go around it.** Tell the person to ask whoever maintains the OikSys of their company, and write the request for them: what they need and what for. Meanwhile, do what can be done with what there is.
 
 ## Where each thing is
 

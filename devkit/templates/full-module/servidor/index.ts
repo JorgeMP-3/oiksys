@@ -4,8 +4,9 @@ import { readFile } from 'node:fs/promises';
 import { ApiError, clientScope, createRouter, dailyRetention, migrate, postgresDatabase, readJson, scopeKey } from '../oiksys/servidor/index.mjs';
 
 // The server of the module. The simulator and OikSys give it a database, the key of the identity and the address that
-// answers which clients the person sees. `devkit comprobar` tries the isolation through GET and POST /notas, with a body
-// { texto } and an answer { notas: [{ id, text }] }: keep both routes, also when the module does something else.
+// answers which clients the person sees. `devkit comprobar` tries the isolation through GET /notas, which answers
+// { notas: [{ id, text }] }, and POST /notas, which takes { texto } and answers { id, text }: keep both routes, also when
+// the module does something else.
 export async function start({ db, manifest, identity, meUrl, port = 0, host = '127.0.0.1' }) {
   const directory = fileURLToPath(new URL('../migraciones/', import.meta.url));
   await migrate(db, directory);

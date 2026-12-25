@@ -88,7 +88,7 @@ export default {
   migrationNumber: (file) => `migración ${file}: numeración sin huecos`,
   migrationAdditive: (file) => `migración ${file}: solo cambios aditivos`,
   noServerCode: "falta código del servidor",
-  noServerTests: "faltan pruebas de aislamiento y retención del servidor",
+  noServerTests: "faltan pruebas de aislamiento y retención del servidor: una con «isolation» en su nombre y otra con «retention», con algo dentro",
   skippedServerTests: "servidor: no se permiten pruebas omitidas",
   serverForbiddenCall: (file) => `servidor/${file}: no se permiten fetch, require ni import dinámico`,
   serverForbiddenImport: (file, name) => `servidor/${file}: importación no permitida ${name}`,
@@ -107,7 +107,7 @@ export default {
   buildImportsOther: (file, what) => `dist/${file}: importa código de otro servidor (${what})`,
 
   // Blocks
-  blockTestMissing: (id, testName) => `bloque ${id}: falta un test llamado ${testName}`,
+  blockTestMissing: (id, testName) => `bloque ${id}: falta un test, con algo dentro, llamado ${testName}`,
   blockDocumentMissing: (id, document) => `bloque ${id}: no existe dist/${document} como fichero`,
   blockLinked: (id, file) => `bloque ${id}: ${file} enlaza su documento`,
 
@@ -121,6 +121,7 @@ export default {
   releaseAge: (minutes) => `pnpm-workspace.yaml: minimumReleaseAge de al menos ${minutes} (14 días)`,
   noBuildScripts: "pnpm-workspace.yaml: ningún paquete ejecuta scripts de instalación",
   allowBuilds: (name) => `pnpm-workspace.yaml: allowBuilds.${name} tiene que ser false`,
+  allowBuildsInline: "pnpm-workspace.yaml: escribe allowBuilds con un paquete en cada línea, y todos con false",
   uiVersion: (name, version) => `dependencies.${name} tiene que ser ${version}, la de @oiksys/ui`,
 
   // Secrets

@@ -7,7 +7,7 @@ This tool was made with the OikSys kit and lives in its `herramientas/` folder. 
 - Read from OikSys only with `leer("<id>")` or `useCapacidad("<id>")` of `@oiksys/cliente`, and only what `oiksys-modulo.json` lists, with its exact permissions. `../../devkit catalogo` says what there is.
 - The interface, with `@oiksys/ui`. Nothing from a CDN and nothing inline.
 - Ask before you add a dependency. An exact version, from the public registry, and no `.pnpmfile`.
-- Do not touch `oiksys/`. No secrets and no real data.
+- Do not touch `oiksys/`. No secrets and no real data. Never ask the person for credentials, and never publish or deploy the tool.
 - Before you say that something is done, `../../devkit comprobar .` has to pass.
 
-In the manifest, do not write an identity (`id`, `uuid` or `identidad`). For `grupo` or `general`, change the sample name, title, description and email. Changing `nombre` or `ruta` of a published tool does not keep it: `../../publishing.md`, «After the first version».
+In the manifest, do not write an identity (`id`, `uuid` or `identidad`). For `grupo` or `general`, change the sample name, title, description and email. Changing `nombre` or `ruta` of a published tool, or using the name of a retired one, does not keep it: `../../publishing.md`, «After the first version».

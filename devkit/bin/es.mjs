@@ -30,6 +30,10 @@ Más en README.md y AGENTS.md.`,
 
 Rellena oiksys-modulo.json (descripción y dueño) antes de proponerla.`,
   createdButEnvironment: "Aviso: puedes crear la herramienta, pero necesitas corregir el entorno para probarla.",
+  // installation.json
+  installationUnreadable: "installation.json: no existe o no es JSON",
+  installationOrigin: "installation.json: origin tiene que ser una dirección https sin ruta",
+  installationProposals: "installation.json: proposals tiene que ser dueño/repositorio o null",
   // simular
   noManifest: (folder) => `${folder}: no tiene oiksys-modulo.json`,
   noBuildYet: (folder) => `${folder}: sin build todavía (pnpm build); la sirvo cuando lo tenga.`,

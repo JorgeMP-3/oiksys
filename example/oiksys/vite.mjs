@@ -17,6 +17,7 @@ const SIMULATOR_ROUTES = ["/api", "/_shell", "/_sim", "/__bloques", "/styles.css
 
 export function herramienta({ puertoSimulador = Number(process.env.OIKSYS_SIM_PUERTO ?? 4810) } = {}) {
   const manifest = JSON.parse(readFileSync(path.join(ROOT, "oiksys-modulo.json"), "utf8"));
+  if (!/^\/m\/[a-z0-9-]+\/$/.test(manifest.ruta)) throw new Error(es.route);
   const real = process.env.OIKSYS_REAL === '1' && !process.env.VITEST;
   const simulatorUrl = `http://127.0.0.1:${puertoSimulador}`;
   return [
@@ -32,7 +33,7 @@ export function herramienta({ puertoSimulador = Number(process.env.OIKSYS_SIM_PU
         resolve: { alias: [{ find: /^@oiksys\/cliente$/, replacement: path.join(OIKSYS, "cliente", "index.ts") }] },
         build: { outDir: path.join(ROOT, "dist"), emptyOutDir: true,
           ...(manifest.bloques?.length ? { rollupOptions: { input: [path.join(ROOT, "index.html"), ...manifest.bloques.map(b => {
-            if (typeof b.documento !== "string" || b.documento.split("/").some(x => !/^[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}$/.test(x) || x === "." || x === "..")) throw new Error("oiksys-modulo.json: the document of a block is not a path inside the tool");
+            if (typeof b.documento !== "string" || b.documento.split("/").some(x => !/^[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}$/.test(x) || x === "." || x === "..")) throw new Error(es.blockDocument(b.documento));
             return path.join(ROOT, b.documento);
           })] } } : {}) },
         server: { host: '127.0.0.1', cors: { origin: 'null' }, proxy: Object.fromEntries(SIMULATOR_ROUTES.map((r) => [r, { target: simulatorUrl }])) },

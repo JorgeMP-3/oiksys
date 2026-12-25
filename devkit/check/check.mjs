@@ -22,6 +22,7 @@ import { teamRoles } from "../installation.mjs";
 import { loadCatalogue } from "../catalogue/catalogue.mjs";
 import { oiksysDifferences } from "../bin/prepare.mjs";
 import es from "./es.mjs";
+import { stripComments, testCode, testsOf } from "./source.mjs";
 
 const DEVKIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const NAME = /^[a-z][a-z0-9-]{1,30}[a-z0-9]$/;
@@ -38,39 +39,16 @@ const TEST_FILE = /\.(spec|test)\.[mc]?[jt]sx?$/;
 const BLOCK_TEST = (id) => `[bloque:${id}] sin permiso`;
 const IGNORED = new Set(["node_modules", "dist", ".git", "oiksys"]);
 
-function listFiles(dir, filter = () => true, base = dir, ignorar = IGNORED) {
+function listFiles(dir, filter = () => true, base = dir, ignored = IGNORED) {
   if (!existsSync(dir)) return [];
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const p = path.join(dir, e.name);
-    if (e.isDirectory()) return ignorar.has(e.name) ? [] : listFiles(p, filter, base, ignorar);
+    if (e.isDirectory()) return ignored.has(e.name) ? [] : listFiles(p, filter, base, ignored);
     return filter(p) ? [path.relative(base, p)] : [];
   });
 }
 const read = (dir, rel) => readFileSync(path.join(dir, rel), "utf8");
 const line = (text, i) => text.slice(0, i).split("\n").length;
-
-/** Remove JS/TS comments without touching strings or templates (this does not need a parser). */
-export function stripComments(t) {
-  let out = "";
-  for (let i = 0; i < t.length; i++) {
-    const c = t[i];
-    if (c === '"' || c === "'" || c === "`") {
-      let j = i + 1;
-      while (j < t.length && t[j] !== c) j += t[j] === "\\" ? 2 : 1;
-      out += t.slice(i, j + 1);
-      i = j;
-    } else if (c === "/" && t[i + 1] === "/") {
-      while (i < t.length && t[i] !== "\n") i++;
-      out += "\n";
-    } else if (c === "/" && t[i + 1] === "*") {
-      const end = t.indexOf("*/", i + 2);
-      const chunk = t.slice(i, end < 0 ? t.length : end + 2);
-      out += chunk.replace(/[^\n]/g, " ");
-      i = end < 0 ? t.length : end + 1;
-    } else out += c;
-  }
-  return out;
-}
 
 // 1 · Manifest ----------------------------------------------------------------------------------------------------
 
@@ -224,7 +202,7 @@ export function checkReads(dir, manifest) {
     }
   }
   if (usesActions) {
-    const tests = listFiles(path.join(dir, 'src'), f => TEST_FILE.test(f)).map(f => stripComments(read(dir, path.join('src', f)))).join('\n');
+    const tests = listFiles(path.join(dir, 'src'), f => TEST_FILE.test(f)).map(f => testCode(read(dir, path.join('src', f)))).join('\n');
     if (!/(?:expect|assert)[\s\S]{0,500}cancelada_por_persona/.test(tests)) errors.push(es.testCancelled);
     if (!/(?:expect|assert)[\s\S]{0,500}vista_previa_desactualizada/.test(tests)) errors.push(es.testStale);
   }
@@ -245,14 +223,16 @@ export function checkServer(dir) {
   if (!files.length) errors.push(es.noMigrations);
   for (const [i, file] of files.entries()) {
     if (!new RegExp(`^${String(i + 1).padStart(4, "0")}_[a-z0-9_]+\\.sql$`).test(file)) { errors.push(es.migrationNumber(file)); continue; }
-    const sql = readFileSync(path.join(migrationDir, file), "utf8").replace(/--[^\n]*|\/\*[\s\S]*?\*\//g, " ");
+    const sql = readFileSync(path.join(migrationDir, file), "utf8")
+      .replace(/'(?:[^']|'')*'|--[^\n]*|\/\*[\s\S]*?\*\//g, (m) => m[0] === "'" ? m : " "); // «--» inside a text is not a comment
     if (/\b(?:DROP|RENAME|TRUNCATE)\b|\bALTER\b[\s\S]*?\bTYPE\b/i.test(sql)) errors.push(es.migrationAdditive(file));
   }
   const sources = listFiles(path.join(dir, "servidor"), (f) => CODE.test(f));
   if (!sources.some((f) => !TEST_FILE.test(f))) errors.push(es.noServerCode);
-  const tests = sources.filter((f) => TEST_FILE.test(f)).map((f) => read(dir, path.join("servidor", f))).join("\n");
-  if (!/isolation/i.test(tests) || !/retention/i.test(tests)) errors.push(es.noServerTests);
-  if (/\b(?:test|it|describe)\s*\.\s*(?:skip|todo)|\b(?:t|context)\s*\.\s*skip\s*\(/.test(stripComments(tests))) errors.push(es.skippedServerTests);
+  const testFiles = sources.filter((f) => TEST_FILE.test(f)).map((f) => read(dir, path.join("servidor", f)));
+  const names = testFiles.flatMap(testsOf).map((t) => t.fullName);
+  if (![/isolation/i, /retention/i].every((word) => names.some((name) => word.test(name)))) errors.push(es.noServerTests);
+  if (/\b(?:test|it|describe)\s*\.\s*(?:skip|todo)|\b(?:t|context)\s*\.\s*skip\s*\(/.test(testFiles.map(testCode).join("\n"))) errors.push(es.skippedServerTests);
   for (const file of sources.filter((f) => !TEST_FILE.test(f))) {
     const source = stripComments(read(dir, path.join("servidor", file)));
     if (/\b(?:fetch|require)\s*\(|\bimport\s*\(/.test(source)) errors.push(es.serverForbiddenCall(file));
@@ -365,10 +345,11 @@ export function checkDependencies(dir) {
       if (!EXACT.test(v)) errors.push(es.exactVersion(section, n, v));
   }
   for (const s of ["preinstall", "install", "postinstall", "prepare", "prepublish"]) if (pkg.scripts?.[s]) errors.push(es.installScript(s));
-  const ws = existsSync(path.join(dir, "pnpm-workspace.yaml")) ? read(dir, "pnpm-workspace.yaml") : "";
+  const ws = existsSync(path.join(dir, "pnpm-workspace.yaml")) ? read(dir, "pnpm-workspace.yaml").replace(/(^|\s)#[^\n]*/g, "$1") : "";
   const age = Number(ws.match(/^minimumReleaseAge:\s*(\d+)\s*$/m)?.[1]);
   if (!(age >= MIN_RELEASE_AGE)) errors.push(es.releaseAge(MIN_RELEASE_AGE));
   if (/^\s*dangerouslyAllowAllBuilds:\s*true/m.test(ws) || /^\s*onlyBuiltDependencies:/m.test(ws)) errors.push(es.noBuildScripts);
+  if (/^allowBuilds:[ \t]*(?!\{\s*\}\s*$)\S/m.test(ws)) errors.push(es.allowBuildsInline);
   const builds = ws.match(/^allowBuilds:\s*\n((?:[ \t]+.*\n?)*)/m)?.[1] ?? "";
   for (const m of builds.matchAll(/^\s+([^:\s]+):\s*(\S+)/gm)) if (m[2] !== "false") errors.push(es.allowBuilds(m[1]));
   // The same versions @oiksys/ui asks for: a single React, and what was tried with the design system.
@@ -462,8 +443,7 @@ export async function check(dir, { quick = false, rename = false, report = () =>
     step("server", server);
   }
   if (Array.isArray(manifest?.bloques) && manifest.bloques.length) {
-    const tests = listFiles(dir, f => TEST_FILE.test(f)).map(f => stripComments(read(dir, f))).join("\n");
-    const names = [...tests.matchAll(/\b(?:it|test)\s*\(\s*(["'])([^\n]*?)\1/g)].map(m => m[2]);
+    const names = listFiles(dir, f => TEST_FILE.test(f)).flatMap(f => testsOf(read(dir, f))).map(t => t.name);
     const missing = manifest.bloques.filter(b => typeof b?.id === "string" && !names.some(name => name.includes(BLOCK_TEST(b.id))));
     step("block-tests", { errors: missing.map(b => es.blockTestMissing(b.id, BLOCK_TEST(b.id))) });
   }

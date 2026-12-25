@@ -7,7 +7,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { check, checkReads, stripComments } from "../check/check.mjs";
+import { check, checkReads } from "../check/check.mjs";
+import { stripComments, testsOf } from "../check/source.mjs";
 import { prepare } from "../bin/prepare.mjs";
 
 const DEVKIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -78,6 +79,11 @@ test('actions must be declared and tests must check cancellation and stale previ
   manifest.capacidades.push({ id: 'simulador.marcar', version: '1' });
   let errors = checkReads(dir, manifest).errors.join(' ');
   assert.match(errors, /cancelada_por_persona/); assert.match(errors, /vista_previa_desactualizada/);
+  const spec = readFileSync(path.join(dir, 'src', 'App.spec.tsx'), 'utf8');
+  appendFileSync(path.join(dir, 'src', 'App.spec.tsx'), '\nit("cancelada_por_persona", () => { expect(1).toBe(1); });\nit("vista_previa_desactualizada", () => { expect(1).toBe(1); }); // cancelada_por_persona\n');
+  errors = checkReads(dir, manifest).errors.join(' ');
+  assert.match(errors, /cancelada_por_persona/); assert.match(errors, /vista_previa_desactualizada/);
+  writeFileSync(path.join(dir, 'src', 'App.spec.tsx'), spec);
   appendFileSync(path.join(dir, 'src', 'App.spec.tsx'), '\nexpect(result.code).toBe("cancelada_por_persona");\nexpect(result.code).toBe("vista_previa_desactualizada");\n');
   errors = checkReads(dir, manifest).errors.join(' ');
   assert.doesNotMatch(errors, /cancelada_por_persona|vista_previa_desactualizada/);
@@ -88,6 +94,31 @@ test("a comment that says fetch() does not count", async () => {
   appendFileSync(path.join(dir, "src", "data.ts"), `\n// there was a fetch("/api/x") here before\n/* and a WebSocket */\n`);
   assert.deepEqual(await errorsOf(dir), {});
   assert.equal(stripComments(`const a = "http://x"; // fetch(\n`), `const a = "http://x"; \n`);
+});
+
+test("only a test counts as one: not a comment, a text or a test with nothing inside", () => {
+  const names = (source) => testsOf(source).map((t) => t.fullName);
+  for (const nothing of [
+    "// test('isolation', () => { check(); })", "/* it('isolation', () => { check(); }) */", `const x = "test('isolation', () => { check(); })";`,
+    "/isolation/.test('isolation');", "test('isolation');", "test('isolation', () => {});", "test('isolation', async (t) => { /* later */ });",
+    "it('isolation', function () {\n  // later\n});", "it('isolation', { timeout: 5 }, () => {});", "it('isolation', () => {}, 3000);",
+    "test.skip('isolation', () => { check(); });", "test.todo('isolation');", "describe('isolation', () => {});",
+  ]) assert.deepEqual(names(nothing), [], nothing);
+  for (const real of [
+    "test('isolation', () => { check(); });", "it(`isolation`, async () => check());", 'test("isolation", check);', "it.only('isolation', () => { check(); }, 3000);",
+    "const a = /it's/; // don't\ntest('isolation', () => { check(); });", "const a = <p>don't</p>;\ntest('isolation', () => { check(')'); });",
+    "const a = `${b ? `'` : '}'}`; test('isolation', () => { check(); });",
+  ]) assert.deepEqual(names(real), ["isolation"], real);
+  assert.deepEqual(names("describe('isolation', () => { it('of a client', () => { check(); }); });\nit('other', () => { check(); });"), ["isolation of a client", "other"]);
+  assert.equal(stripComments("a.match(/x\\//); b(); // c"), "a.match(/x\\//); b(); ");
+});
+
+test("a comment does not hide what allowBuilds lets through, nor does writing it in one line", async () => {
+  for (const text of ["allowBuilds: # packages\n  # one\n  esbuild: true # needed", "allowBuilds: { esbuild: true }"]) {
+    copyExample();
+    edit("pnpm-workspace.yaml", (t) => t.replace(/allowBuilds:\n\s+esbuild: false/, text));
+    assert.match((await errorsOf(dir)).dependencies, /allowBuilds/, text);
+  }
 });
 
 test("nothing from a CDN and nothing inline", async () => {

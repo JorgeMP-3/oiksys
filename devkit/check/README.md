@@ -8,7 +8,7 @@ What is looked at before a tool is proposed, and again when it is reviewed. It p
 | `continuidad` | `continuity` | The name and the address are the ones of `origin/main`. `--renombrar` lets a change pass, with a warning |
 | `oiksys` | `oiksys` | The `oiksys/` folder is the one of this kit, untouched |
 | `lecturas` | `reads` | It only uses `leer`, `useCapacidad`, `rutaDe` and `ejecutar`, with the id written as it is and present in the manifest. No other network and no address by hand. A tool with actions has the tests of a cancelled one and of a preview that has changed |
-| `servidor` | `server` | Full module only: migrations numbered and that only add, tests of isolation and retention, and no forbidden import or call |
+| `servidor` | `server` | Full module only: migrations numbered and that only add, a test of isolation and one of retention (by their names; a comment or an empty test does not count), and no forbidden import or call |
 | `sin-cdn` | `no-cdn` | Nothing from another server in the code, the page or the styles, and nothing inline in the HTML |
 | `dependencias` | `dependencies` | `pnpm-lock.yaml`, exact versions, a fixed `packageManager`, `minimumReleaseAge` of 14 days or more, no install scripts, and the versions of `@oiksys/ui` |
 | `secretos` | `secrets` | Keys, tokens, passwords written in the code and `.env` files |

@@ -55,6 +55,11 @@ export default {
     done: (ad) => `Comentario creado en «${ad}»`,
   },
 
+  // The server of a full module, when `comprobar` starts it apart
+  moduleLate: "el módulo no arrancó a tiempo",
+  moduleEnded: "el módulo terminó antes de arrancar",
+  moduleStateLate: "el módulo no dio su estado a tiempo",
+
   // Real data (real.mjs)
   realData: (token) => `Datos reales con los permisos de quien creó este token (${token}…)`,
   tokenFile: "El fichero del token debe ser tuyo y tener permisos 0600.",

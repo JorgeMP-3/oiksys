@@ -43,12 +43,26 @@ test('B2 manifest fields and B1 rejection', (t) => {
     manifest(dir, edit); assert.ok(checkManifest(dir).errors.length); writeFileSync(path.join(dir, 'oiksys-modulo.json'), value);
   }
 });
+test('the server needs a real test of isolation and one of retention', (t) => {
+  const dir = fixture(t);
+  const file = path.join(dir, 'servidor/index.test.mjs');
+  const original = readFileSync(file, 'utf8');
+  const errors = (source) => { writeFileSync(file, source); return checkServer(dir).errors.join(' '); };
+  assert.equal(errors(original), '');
+  const withoutRetention = original.replace(/test\('retention [\s\S]*?\n}\);\n/, '');
+  assert.notEqual(withoutRetention, original);
+  assert.match(errors(withoutRetention), /aislamiento y retención/);
+  const header = original.split('\n').slice(0, 2).join('\n');
+  assert.match(header, /isolation[\s\S]*retention/);
+  assert.match(errors(header + '\n'), /aislamiento y retención/);
+  assert.match(errors(original.replace(/(test\('retention [^\n]*{)[\s\S]*?\n}\);\n/, '$1});\n')), /aislamiento y retención/);
+});
 test('migrations and forbidden network imports fail', (t) => {
   const dir = fixture(t);
   assert.deepEqual(checkServer(dir).errors, []);
   const file = path.join(dir, 'migraciones/0001_initial.sql');
   const original = readFileSync(file, 'utf8');
-  for (const sql of ['DROP TABLE notes', 'ALTER TABLE notes RENAME TO x', 'ALTER TABLE notes ALTER COLUMN text TYPE int', 'TRUNCATE notes']) {
+  for (const sql of ['DROP TABLE notes', 'ALTER TABLE notes RENAME TO x', 'ALTER TABLE notes ALTER COLUMN text TYPE int', 'TRUNCATE notes', "COMMENT ON TABLE notes IS '--'; DROP TABLE notes;"]) {
     writeFileSync(file, original + '\n' + sql); assert.match(checkServer(dir).errors.join(' '), /aditivos/);
   }
   writeFileSync(file, original);

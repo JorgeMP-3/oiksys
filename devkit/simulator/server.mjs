@@ -402,16 +402,16 @@ export async function start({ port = 4810, host = "127.0.0.1", tools = [], defau
       if (isolateServers) {
         const child = fork(path.join(DEVKIT, 'check/isolation-module.mjs'), [], { stdio: ['ignore', 'ignore', 'ignore', 'ipc'] });
         const port = await new Promise((resolve, reject) => {
-          const timer = setTimeout(() => { child.kill(); reject(new Error('the module took too long to start')); }, 60000);
+          const timer = setTimeout(() => { child.kill(); reject(new Error(es.moduleLate)); }, 60000);
           child.once('error', (error) => { clearTimeout(timer); reject(error); });
-          child.once('exit', () => { clearTimeout(timer); reject(new Error('the module ended before starting')); });
+          child.once('exit', () => { clearTimeout(timer); reject(new Error(es.moduleEnded)); });
           child.once('message', (message) => { clearTimeout(timer); resolve(message.port); });
           child.send({ dir: tool.dir, manifest: tool.manifest, identity: { jwk: signer.jwks.keys[0], issuer: ISS, toolId: TOOL_ID }, meUrl: `${url}/internal/identity/v1/me` });
         });
         tool.local = {
           port,
           state: () => new Promise((resolve, reject) => {
-            const timer = setTimeout(() => reject(new Error('the module took too long to give its state')), 10000);
+            const timer = setTimeout(() => reject(new Error(es.moduleStateLate)), 10000);
             child.once('message', (message) => { clearTimeout(timer); message.error ? reject(new Error(message.error)) : resolve(message.state); });
             child.send('state');
           }),

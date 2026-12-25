@@ -44,18 +44,18 @@ export function configurarTransporte(t: Partial<Transport>): void {
 /** The path of a capability with its parameters. A parameter the capability does not have is an error. */
 export function rutaDe<I extends IdCapacidad>(id: I, params?: Parametros[I]): string {
   const cap = CAPACIDADES[id];
-  if (!cap) throw new Error(`unknown capability: ${String(id)}`);
+  if (!cap) throw new Error(es.unknownCapability(String(id)));
   const rest: Record<string, unknown> = { ...(params ?? {}) };
   const route = cap.ruta.replace(/\{([^}]+)\}/g, (_, k: string) => {
     const v = rest[k];
     delete rest[k];
-    if (v === undefined || v === null || v === "") throw new Error(`${id}: ${k} is missing`);
+    if (v === undefined || v === null || v === "") throw new Error(es.missingParameter(id, k));
     return encodeURIComponent(String(v));
   });
   const q = new URLSearchParams();
   for (const [k, v] of Object.entries(rest)) {
     if (v === undefined) continue;
-    if (!(cap.query as readonly string[]).includes(k)) throw new Error(`${id}: unknown parameter ${k}`);
+    if (!(cap.query as readonly string[]).includes(k)) throw new Error(es.unknownParameter(id, k));
     q.set(k, String(v));
   }
   const s = q.toString();

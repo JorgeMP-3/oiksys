@@ -15,5 +15,5 @@ export function clientFixture(t) {
   prepare(tool);
   return tool;
 }
-export const dummyServerTests = (tool) => writeFileSync(path.join(tool, 'servidor/index.test.mjs'), "import { test } from 'node:test'; test('isolation and retention', () => {});\n");
+export const dummyServerTests = (tool) => writeFileSync(path.join(tool, 'servidor/index.test.mjs'), "import { test } from 'node:test'; import assert from 'node:assert/strict'; test('isolation and retention', () => { assert.ok(true); });\n");
 export const removeClientCheck = (source) => source.replace("const clientOwner = scope === 'cliente' || clientId !== null ? await clientScope({ meUrl, token: req.headers['x-oiksys-identity'], claims, clientId }) : null;", 'const clientOwner = null;');
