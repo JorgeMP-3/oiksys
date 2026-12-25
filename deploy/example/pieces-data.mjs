@@ -1,7 +1,7 @@
 // The pieces of the invented agency that Piezas needs to look like a working day, and what Plane would answer about them:
 // GET /api/sections/studio with its filters, and the approved ones of GET /api/sections/paid. It is only for the example.
 // What Plane does not say today and the page would like to know (the image, whose it is, what was asked to change) is
-// marked «new» in docs/interface-plan.md and answered here, never in the page.
+// marked «new» in docs/contracts/oiksys-work-v1.md and answered here, never in the page.
 
 // `due` is counted in days from today and `ago` in hours before now, as in ../work-demo.mjs.
 const image = (name, width, height) => ({ src: `/pieces/${name}.webp`, width, height });
