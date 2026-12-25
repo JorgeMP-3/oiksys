@@ -1,4 +1,4 @@
-// OikSys frame v1 · who to ask for access (docs/contracts/oiksys-frame-v1.md, «Who administers»): the names of
+// OikSys frame v1 · who to ask for access: the names of
 // the people who administer, from GET /api/bff/v1/administrators (oiksys.bff-administrators.v1), and the sentence
 // that names them. One model for the two places that say «ask who administers»: the «sin acceso» page (denied.js)
 // and Mi perfil → Tu rol (profile.js). Both paint the general sentence first; it changes only when names arrive.

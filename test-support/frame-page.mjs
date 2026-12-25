@@ -33,10 +33,10 @@ export function fakePage({ rolesDown = false, session = null, matrix = null, vie
       getAttribute: (name) => attrs.get(name) ?? null, removeAttribute: (name) => attrs.delete(name), hasAttribute: (name) => attrs.has(name),
       toggleAttribute: (name, on) => (on ? attrs.set(name, "") : attrs.delete(name)),
       // A string is appended as text, as in a browser.
-      append: (...kids) => { for (const kid of kids.map(asNode)) { kid.parent = self; self.children.push(kid); } }, prepend: (kid) => { kid.parent = self; self.children.unshift(kid); },
+      append: (...kids) => { for (const kid of kids.map(asNode)) { kid.parent = self; kid.isConnected = true; self.children.push(kid); } }, prepend: (kid) => { kid.parent = self; kid.isConnected = true; self.children.unshift(kid); },
       replaceChildren: (...kids) => { self.children = []; self.text = ""; self.append(...kids); },
       contains: (other) => { for (let at = other; at; at = at.parent) if (at === self) return true; return false; },
-      remove: () => { if (self.parent) self.parent.children = self.parent.children.filter((child) => child !== self); },
+      remove: () => { self.isConnected = false; if (self.parent) self.parent.children = self.parent.children.filter((child) => child !== self); },
       // A part of the page has no parent here: what is put before it goes to `page.before`, in order.
       before: (...kids) => { for (const kid of kids.map(asNode)) { if (self.parent) { kid.parent = self.parent; self.parent.children.splice(self.parent.children.indexOf(self), 0, kid); } else page.before.push(kid); } },
       // And what is put after it, to `page.after`.

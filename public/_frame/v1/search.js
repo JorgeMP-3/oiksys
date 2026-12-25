@@ -1,4 +1,4 @@
-// OikSys frame v1 · the search box of the top bar (docs/contracts/oiksys-frame-v1.md, «Search»): the pages the
+// OikSys frame v1 · the search box of the top bar: the pages the
 // person can open, found here without the network and shown first, then clients and tools the person may see,
 // from GET /api/bff/v1/buscar (oiksys-busqueda.v1). shell.js asks for this file the
 // first time the person uses the box, so a page that is only read never requests it. The box follows the WAI-ARIA

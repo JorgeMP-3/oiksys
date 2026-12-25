@@ -57,7 +57,6 @@ read, 503.
   report-uri /api/bff/v1/csp-informes
   ```
 
-
 - Every other file of the tool carries `default-src 'none'; sandbox`, so that opened by itself it does nothing, and all
   carry `X-Content-Type-Options: nosniff`. Files that are not documents carry `Access-Control-Allow-Origin: *`, because
   the frame has an opaque origin.

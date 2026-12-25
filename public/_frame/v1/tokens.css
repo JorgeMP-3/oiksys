@@ -4,7 +4,7 @@
    Theme and mode are attributes of <html>, set before paint by /_frame/v1/pre.js:
      data-ok-theme="oiksys" | "company"      (no attribute: oiksys)
      data-ok-mode="light" | "dark"           (no attribute: light)
-   test/frame-tokens.test.mjs checks that every palette defines every colour token and that the
+   tests/frame-tokens.test.mjs checks that every palette defines every colour token and that the
    text, control and status pairs reach WCAG 2.2 AA.
    Dark is a screen mode: its blocks sit in `@media screen`, so paper always gets the light palette of the theme. */
 

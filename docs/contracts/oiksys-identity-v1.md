@@ -117,8 +117,9 @@ a server that is a peer of the module of `aud` gets an answer.
   module and with `intento`, which always have it. Absent is «not known», not «none».
 - `user.id` and `authorization_version` have to be those of the pass. If they are not, the module uses nothing of the
   answer.
-- **The same `authorization_version` does not mean the same rights.** What is withdrawn after the pass was signed leaves the
-  answer, and the version stays. A module does not keep an answer by its version: to know what is in force, it asks again.
+- **The same `authorization_version` does not mean the same rights.** What is withdrawn after the pass was signed, as said
+  two points below, leaves the answer, and the version stays. A module does not keep an answer by its version: to know
+  what is in force, it asks again.
 - `read` never becomes a permission to change something.
 - Within the 15 seconds, `capabilities` can go down and never up. In an application of the installation and in a full
   module, a client that is withdrawn disappears at once.

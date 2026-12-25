@@ -1,4 +1,4 @@
-// The search box of the top bar (oiksys-frame.v1, «Search»): what it decides (search-model.js) and what the built
+// The search box of the top bar: what it decides (search-model.js) and what the built
 // scripts do in a page: hidden until the session says search is on, nothing asked until it is used, the wait
 // after the last key, the request taken back, the states it names and the keyboard.
 import assert from "node:assert/strict";
@@ -295,10 +295,10 @@ test("el buscador en una página: oculto sin la señal, nada pedido hasta usarlo
     t.mock.timers.tick(10_000);
     await settled();
     assert.deepEqual([page.asked.at(-1).signal.aborted, page.options().length, page.note.textContent], [true, 0, T.failed]);
-    // 401 is the end of the session, as the frame says it everywhere.
+    // 401 is the end of the session, as the frame says it everywhere, and what was typed leaves the document with the box.
     assert.equal(page.ended(), null);
     await ask("sur", (request) => request.answer(401, { error: { code: "invalid_token" } }));
-    assert.deepEqual([page.ended(), page.box.hidden], [signIn(), true]);
+    assert.deepEqual([page.ended(), page.box.isConnected], [signIn(), false]);
   });
 
   await t.test("teclado: ↓ y ↑ mueven, Enter va, Escape cierra y devuelve el foco; salir del buscador lo cierra", async () => {

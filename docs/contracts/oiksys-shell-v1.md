@@ -57,8 +57,7 @@ module does not set, remove or rely on them.
 
 The browser asks again for the sheet and the scripts on each load (`no-cache`) and does not store the rest: a change
 reaches the modules on their next load. What a module may count on is what this page says; removing or renaming any of
-it is `/_shell/v2/`, and `v1` stays while a module uses it. `/_shell/v1/nav.json`, the bar of the previous interface, was
-withdrawn on 2026-12-25: only that interface's `shell.js` asked for it, and today's takes the menu from the frame.
+it is `/_shell/v2/`, and `v1` stays while a module uses it.
 
 ## Visible name
 
@@ -113,7 +112,9 @@ Each module is a section of the installation's `roles.json` ([`oiksys.access.v1`
  "href":"/anuncios/","health":"/api/anuncios/salud"}
 ```
 
-- **Who sees it:** the roles with that section.
+- **Who sees it:** the roles with that section. Somebody of the team without a role sees Anuncios, CRM and Tableros if a
+  permission of their own lets them `leer` some client there. Administración is only for who administers, whatever the
+  role says. A guest has no menu of the team.
 - **Which one is open:** the one whose `href` starts the address of the page, or `data-oiksys-module="<id>"` on `<body>`.
 - **If it is down:** the bar asks for `health`. With a 5xx, no answer in 5 seconds or no network, its link says «No
   disponible». Any other answer is not being down: neither a 401 or a 403, nor the 404 of a module that opens and has

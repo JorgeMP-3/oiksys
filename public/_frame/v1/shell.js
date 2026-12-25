@@ -132,8 +132,11 @@ function stop(title, text, action) {
 function sessionEnded() {
   if (rail.hasAttribute("data-open")) drawer(false, { focus: false });
   for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
+  // What the person typed or read is taken out, not hidden: the search box with its results, and the dialogs, which keep
+  // their text when they are closed. Before anybody was working the dialogs are of the module, whose content stays.
+  for (const node of document.querySelectorAll(working ? "[data-ok-search], dialog" : "[data-ok-search]")) node.remove();
   for (const node of document.querySelectorAll("[data-ok-menu], [data-ok-menu-foot], [data-ok-name], [data-ok-role], [data-ok-initials], [data-ok-top-initials]")) node.replaceChildren();
-  for (const node of document.querySelectorAll("[data-ok-search], [data-ok-me], [data-ok-top-me], [data-ok-rail-open]")) node.hidden = true;
+  for (const node of document.querySelectorAll("[data-ok-me], [data-ok-top-me], [data-ok-rail-open]")) node.hidden = true;
   if (pageTitle) document.title = pageTitle;
   const { pathname, search: query = "", hash = "" } = location;
   try { if (pathname !== HOME && query + hash) sessionStorage.setItem("ok:place", JSON.stringify({ path: pathname, rest: query + hash })); } catch { /* private mode: it comes back to the page alone */ }
