@@ -1,19 +1,14 @@
-# Administrator names: `oiksys.bff-administrators.v1`
+# Who administers: `oiksys.bff-administrators.v1`
 
-`GET /api/bff/v1/administrators` lets a team member see whom to ask for access.
-It requires a team session and no additional app permission. It is not a catalogue
-capability (`x-oiksys-sin-capacidad`): it contains personal data (names).
+`GET /api/bff/v1/administrators` tells a person of the team whom to ask for access. It needs only a session of the team.
+It is not a capability of the catalogue, because it gives names of people.
 
 ```json
-{"schema_version":"oiksys.bff-administrators.v1","administrators":[{"name":"Ana"}]}
+{"schema_version": "oiksys.bff-administrators.v1", "administrators": [{"name": "Ana"}]}
 ```
 
-Only active team members whose effective role can manage roles are listed. The
-response contains only their display names, sorted by name, capped at ten; a
-missing or email-shaped display name is omitted. An empty list is valid. No
-email, person identifier, role or separate count is returned. Changes to roles,
-status and membership take effect on the next request.
-
-No session returns 401, guests 403, query parameters 400, unsupported methods 405,
-and an unavailable source 503. Successful responses have `Cache-Control: private,
-no-store`.
+- Active people of the team whose role administers, only by their visible name, in alphabetical order and ten at most.
+  Somebody without a name, or whose name contains `@`, is left out. The list may be empty.
+- It never gives an address, an identifier, a role or a count. A change counts from the next request.
+- 401 without a session, 403 for a guest, 400 with parameters, 405 with another method and 503 if it cannot be read.
+  `Cache-Control: private, no-store`.

@@ -1,3 +1,13 @@
-# Clients a person can see: `oiksys.bff-clientes.v1`
+# Clients whose ads a person can see: `oiksys.bff-clientes.v1`
 
-`GET /api/bff/v1/clientes`, capability `bff.clientes@1`, needs a session of the team. It returns `{"schema_version":"oiksys.bff-clientes.v1","clients":[{"id":"cl_…","name":"Trade name"}]}` with the active clients of the registry that the person may read in Anuncios (`anuncios:leer` of `oiksys.permisos.v1`). The IDs are OikSys's. With no grant it returns an empty list; guests get 403. If the permissions or the registry cannot be read it answers 503. The check and the read happen in the same transaction. No parameters; a private answer with no cache.
+`GET /api/bff/v1/clientes` is the capability `bff.clientes@1`: the active clients of the registry that this person of the
+team may read in Anuncios (`anuncios:leer` of [`oiksys.permisos.v1`](oiksys-permisos-v1.md)). For every client they may
+see, whatever the reason, there is [`oiksys.bff-my-clients.v1`](oiksys-bff-my-clients-v1.md).
+
+```json
+{"schema_version": "oiksys.bff-clientes.v1", "clients": [{"id": "cl_…", "name": "Nombre comercial"}]}
+```
+
+Without any permission the list is empty. 401 without a session, 403 for a guest, 400 with parameters, 405 with another
+method, and 503 if the permissions or the registry cannot be read: never a part of the list. The answer is private and
+is not stored.
