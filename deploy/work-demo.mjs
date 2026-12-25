@@ -63,12 +63,13 @@ const PHASE = { doing: "producing", todo: "briefing" };
 
 // Each company shares its work. A request brings the signed-in person, today's visible clients and allowed sources.
 // Cast the short names in the fixtures to the very same IDs the session and the directory return.
-export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], now = () => new Date(), ids = {} }) {
-  const people = new Map(PEOPLE[company].map(([key, name]) => [ids[key] ?? key, name]));
+export function workDemo({ company, clients, fixtures, me: first, now = () => new Date(), ids = {} }) {
+  const people = new Map((fixtures?.people ?? PEOPLE[company]).map(([key, name]) => [ids[key] ?? key, name]));
+  first ??= people.keys().next().value;
   const person = id => people.has(id) ? { id, display_name: people.get(id) } : null;
   let world, personal;
   function restart() {
-    world = START[company](i => clients[i]?.id ?? null);
+    world = (fixtures?.start ?? START[company])(i => clients[i]?.id ?? null);
     personal = new Map();
     for (const kind of Object.values(world)) for (const item of kind ?? []) {
       item.revision = 1;
@@ -83,7 +84,7 @@ export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], 
   const work = (own) => ({ schema_version: "oiksys-work.v1", ...own }), error = (status, code, more = {}) => [status, { error: { code, ...more } }];
   const missing = () => error(404, "not_found"), invalid = () => error(422, "invalid_request");
   const forbidden = () => error(403, "forbidden");
-  const sources = company === "workshop" ? ["todos"] : ["tasks", "pieces", "signals", "notifications", "reception", "agents"];
+  const sources = fixtures?.sources ?? (company === "workshop" ? ["todos"] : ["tasks", "pieces", "signals", "notifications", "reception", "agents"]);
   function answer(method, url, body, context = {}) {
     const { me = first, visible = clients, allowed = sources, approve = true, results = true } = context;
     const directory = new Map(visible.map(c => [c.id, c]));
@@ -182,7 +183,7 @@ export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], 
       return null;
     }
     if (method !== "POST") return null;
-    const other = company === "agency" ? ids.luis : ids.mateo;
+    const other = fixtures ? [...people.keys()].find(id => id !== me) : company === "agency" ? ids.luis : ids.mateo;
     function conflict(one) {
       const owner = one.who ?? one.author;
       const by = one.changedBy ?? (context.conflict ? other : null);

@@ -1,0 +1,13 @@
+{
+  "title": "{company} · {MARCA}",
+  "issuesEnabled": false,
+  "installation": {
+    "name": "Veterinaria Tres Sauces",
+    "logo": "/brand/company/logo.svg",
+    "theme": "company",
+    "clientNoun": { "singular": "paciente", "plural": "pacientes", "gender": "m" },
+    "origin": "https://tres-sauces.example",
+    "login": "https://cuentas.tres-sauces.example"
+  },
+  "news": { "notices": { "repo": "tres-sauces/portal" }, "apps": [] }
+}

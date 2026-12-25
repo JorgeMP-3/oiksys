@@ -2,7 +2,7 @@
 // draws it (home-view.js). Which sources there are, the server says it in the page.
 import { data, session, read, send, drafts, band, startFrame, PAGES } from "./work-frame.js";
 import { createHome } from "./home-state.js";
-import { agentRows, clientRows, laterOf, notificationRows, pieceRows, planeLink, receptionRows, signalRows, taskRows, todoRows } from "./home-model.js";
+import { agentRows, applicationRows, clientRows, laterOf, notificationRows, pieceRows, planeLink, receptionRows, signalRows, taskRows, todoRows } from "./home-model.js";
 import { connectHref } from "./plane-link.js";
 import { readAgentNotices } from "../../agent-notices.js";
 import { mountHome } from "./home-view.js";
@@ -27,7 +27,11 @@ const READS = {
   clients: async () => clientRows(await read("/api/inicio/avisos")),
   todos: async () => todoRows(await read("/api/work/v1/todos")),
 };
-const sources = Object.fromEntries(Object.entries(READS).filter(([id]) => (data.sources ?? []).includes(id)));
+const applications = data.catalogue?.find(group => group.id === "applications")?.items ?? [];
+for (const app of applications) {
+  if (app.home) READS["app:" + app.id] = async () => applicationRows(await read(app.home), app);
+}
+const sources = Object.fromEntries((data.sources ?? []).filter(id => Object.hasOwn(READS, id)).map(id => [id, READS[id]]));
 const address = { search: () => location.search, push: (query) => history.pushState(null, "", location.pathname + query), replace: (query) => history.replaceState(null, "", location.pathname + query) };
 const home = createHome({ sources, later: !may("later") ? undefined : () => read("/api/work/v1/later").then(laterOf), send, address, drafts });
 

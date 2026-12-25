@@ -16,13 +16,14 @@ const SOURCE_ICON = { tasks: "task", todos: "task", pieces: "piece", reception: 
 // The first of these a row admits is its button in the list; the panel has them all.
 const FIRST = ["done", "review", "classify", "seen", "see", "back", "open", "openPlane"];
 const names = (people) => people.map((person) => person.name).join(", ");
-const missingName = (id) => (id === "signals" ? t.missingNames.ads : t.missingNames[id]);
 
 /**
  * @param {Element} place
  * @param {{ home: object, data: object, read: (url: string) => Promise<any>, send: Function, notes?: { id: string, href?: string }[] }} o
  */
 export function mountHome(place, { home, data, read, send, notes = [] }) {
+  const missingName = id => t.missingNames[id === "signals" ? "ads" : id] ??
+    data.catalogue?.flatMap(group => group.items).find(item => "app:" + item.id === id)?.label;
   // What is only of this screen: who there is to assign to, and what is half chosen in the open item.
   const ui = { people: [], clients: [], older: false, writing: false, client: "", saving: false, problem: "" }, seen = { open: null, focus: null, together: false };
   const set = (change) => { Object.assign(ui, change); draw(); };
@@ -48,7 +49,7 @@ export function mountHome(place, { home, data, read, send, notes = [] }) {
     const state = home.state(), busy = state.busy.has(row.key), problem = state.problems.get(row.key), late = row.urgency === "late";
     const when = view === "later" ? shortDay(row.until) : row.due ? shortDay(row.due) : row.at ? shortMoment(row.at) : "";
     return html`<li class="ok-row" data-key=${row.key} ?data-open=${open} ?data-busy=${busy} ?data-new=${row.unread}>
-      <span class="ok-row-source" title=${t.sources[row.source]}>${icon(SOURCE_ICON[row.source])}</span>
+      <span class="ok-row-source" title=${row.label ?? t.sources[row.source]}>${icon(SOURCE_ICON[row.source] ?? "apps")}</span>
       <a class="ok-row-main" href=${addressOf(location.search, { view, open: row.key }) || location.pathname} aria-current=${open ? "true" : nothing} @click=${(event) => { if (plain(event)) { event.preventDefault(); home.go({ view, open: open ? null : row.key }); } }}>
         <b>${row.title}</b>
         <span class="ok-row-context">${row.context ? html`<span>${row.context}</span>` : nothing}${when ? html`<span class="ok-row-when-in" ?data-late=${late}>${when}</span>` : nothing}</span>
@@ -111,7 +112,7 @@ export function mountHome(place, { home, data, read, send, notes = [] }) {
       ...(has("assign") ? able(row.client?.id).filter((person) => !row.people.some((one) => one.id === person.id)).map((person) => ({ id: "to-" + person.id, label: `${a.assign} a ${person.name}`, icon: "profile", needs: needsOf("assign", row), run: () => home.act("assign", row.key, { person: person.id, people: [person] }) })) : []),
     ];
     return html`<article class="ok-panel" aria-labelledby="ok-panel-title" @keydown=${(event) => { if (event.key === "Escape" && !event.defaultPrevented) close(); }}>
-      <header class="ok-panel-top"><p class="ok-panel-kind">${icon(SOURCE_ICON[row.source])}${t.sources[row.source]}</p>${closeButton(close)}</header>
+      <header class="ok-panel-top"><p class="ok-panel-kind">${icon(SOURCE_ICON[row.source] ?? "apps")}${row.label ?? t.sources[row.source]}</p>${closeButton(close)}</header>
       <h2 class="ok-panel-title" id="ok-panel-title" tabindex="-1">${row.title}</h2>
       <div class="ok-panel-do">
         ${main ? button({ label: a[main], variant: "primary", needs: needsOf(main, row), disabled: busy, click: main === "approve" ? approve : () => home.act(main, row.key) }) : nothing}

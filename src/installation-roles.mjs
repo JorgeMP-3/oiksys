@@ -33,7 +33,8 @@ export function validateMatrix(matrix) {
   }
   const destinations = new Set(["clients", ...matrix.sections.filter(s => s.status !== "soon" && s.id !== "administration").map(s => s.id)]);
   // Published tools change without a rebuild. Validate their names here and resolve them against the live registry.
-  const destination = id => typeof id === "string" && (destinations.has(id)
+  // An installed application's place is a preference. Discovery and live grants still decide whether it appears.
+  const destination = id => typeof id === "string" && (destinations.has(id) || (availableName(id) && Object.hasOwn(matrix.applications ?? {}, id))
     || (/^tool:[a-z][a-z0-9-]{1,30}[a-z0-9]$/.test(id) && availableName(id.slice(5))));
   for (const role of matrix.roles) {
     if (role.menu !== undefined && (!Array.isArray(role.menu) || !role.menu.every(destination)

@@ -11,8 +11,9 @@ const failed = (status, code) => Object.assign(new Error(code), { status, code }
 /**
  * @param {(url: string, o?: object) => Promise<any>} read  rejects with `status` and `code`
  * @param {(href: unknown) => string | null} link  a link inside this person's Plane, or none
+ * @param {object[]} [blocks]  blocks available to this person, including the installation's modules
  */
-export function clientReads({ read, link, session = null }) {
+export function clientReads({ read, link, blocks = [], session = null }) {
   const id = (client) => encodeURIComponent(client.id);
   // The figures of every client in one read; an Anuncios without it (404 or 405) gets one read per client.
   async function figures(clients) {
@@ -63,6 +64,16 @@ export function clientReads({ read, link, session = null }) {
     plan: { plane: true, bff: true, read: plan },
     webs: { plane: true, bff: true, read: webs },
   };
+  for (const { id: key, endpoint } of blocks) {
+    if (!key.startsWith("app:") || !endpoint) continue;
+    BLOCKS[key] = { read: async client => {
+      const body = await read(endpoint + "?client=" + id(client));
+      if (body?.schema_version !== "oiksys-work.v1" || body.client_id !== client.id || !Array.isArray(body.items)
+        || body.items.some(item => typeof item?.label !== "string" || typeof item.text !== "string"))
+        throw failed(502, "application_invalid");
+      return body.items.length ? { kind: "ready", items: body.items } : { kind: "omit" };
+    } };
+  }
   return {
     clients: async () => { const body = await read("/api/bff/v1/my-clients"); return { clients: myClientsOf(body), missing: membershipNotice(body, session) }; },
     figures,
