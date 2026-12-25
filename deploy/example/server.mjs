@@ -31,7 +31,7 @@ import { withNews } from "./news-preview.mjs";
 // sandboxed frame, its CSP and the permission of who looks. ?herramientas=ok|ninguna|403: ok, the person may use
 // them; 403, the panel does not let them; ninguna, there is none for them. The last two give the same answers, as in
 // production: the BFF does not tell a tool the person may not use from one that is not there (404, and a menu with
-// no tools). /m/ejemplo/ is the example tool of the repository (ejemplo/dist/, which is not in git: `pnpm start` builds
+// no tools). /m/ejemplo/ is the example tool of the repository (example/dist/, which is not in git: `pnpm start` builds
 // it the first time); without that build it is the stand-in. /m/muestra/ is
 // always the stand-in (test-support/frame-tool/): buttons, filters, a form, a table and the empty and failing states.
 let publishedMode = "ok";
@@ -57,9 +57,9 @@ function tar(entries) {
 }
 // The tools of the team and one web with two versions, created as the owner would.
 async function publishExamples() {
-  const standIn = await bundle(new URL("../../test-support/frame-tool/", import.meta.url)), example = await bundle(new URL("../../ejemplo/dist/", import.meta.url)).catch(() => null);
+  const standIn = await bundle(new URL("../../test-support/frame-tool/", import.meta.url)), example = await bundle(new URL("../../example/dist/", import.meta.url)).catch(() => null);
   await publicar(f.raiz, manifiesto("muestra", { titulo: "Muestra", capacidades: [], permisos: [] }), standIn);
-  await publicar(f.raiz, example ? JSON.parse(await readFile(new URL("../../ejemplo/oiksys-modulo.json", import.meta.url), "utf8")) : manifiesto("ejemplo", { titulo: "Ejemplo", capacidades: [], permisos: [] }), example ?? standIn);
+  await publicar(f.raiz, example ? JSON.parse(await readFile(new URL("../../example/oiksys-modulo.json", import.meta.url), "utf8")) : manifiesto("ejemplo", { titulo: "Ejemplo", capacidades: [], permisos: [] }), example ?? standIn);
   const mine = { cookie: `__Host-nexo=${await f.sesion(OWNER)}` }, { csrf_token: csrf } = await (await fetch(f.base + "/auth/session", { headers: mine })).json();
   const created = await (await fetch(f.base + "/api/webs", { method: "POST", headers: { ...mine, origin: PUBLIC_ORIGIN, "x-csrf-token": csrf, "content-type": "application/json" },
     body: JSON.stringify({ slug: "ejemplo-marco", name: "Web de ejemplo", project_id: null, source: { type: "upload" } }) })).json();
@@ -545,11 +545,11 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   if (!existsSync(join(dist, "index.html"))) { console.error("The portal is not built yet. Run: pnpm build"); process.exit(1); }
   // The example tool has packages of its own and its build is not in git. Without it (no network, for instance) the rest
   // starts the same, with the stand-in in its place.
-  const tool = new URL("../../ejemplo/", import.meta.url);
+  const tool = new URL("../../example/", import.meta.url);
   if (!existsSync(new URL("dist/index.html", tool))) {
     console.log("Building the example tool. Only the first time…");
     const built = [["install", "--frozen-lockfile"], ["build"]].every(args => spawnSync("pnpm", args, { cwd: tool, stdio: ["ignore", "ignore", "inherit"] }).status === 0);
-    if (!built) console.error("The example tool could not be built: /m/ejemplo/ shows a stand-in. Try: pnpm install --frozen-lockfile && pnpm build, in ejemplo/");
+    if (!built) console.error("The example tool could not be built: /m/ejemplo/ shows a stand-in. Try: pnpm install --frozen-lockfile && pnpm build, in example/");
   }
   const port = Number(process.env.PORT ?? 4393), host = process.env.HOST ?? "127.0.0.1";
   const example = await startExample({ port, host, dist, signIn: true, frame: "defecto", person: OWNER, views: "si",

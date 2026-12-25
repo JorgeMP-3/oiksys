@@ -1,0 +1,46 @@
+{
+  "note": "The simulator's test people. Invented: nobody of a team, no real client. Their names on the screen are in es.mjs.",
+  "default": "ana",
+  "people": [
+    {
+      "alias": "ana",
+      "id": "00000000-0000-4000-8000-00000000a001",
+      "member_type": "team",
+      "role": "paid",
+      "clients": ["norte", "sur", "levante", "centro"],
+      "permissions": { "anuncios": { "leer": "*", "editar": ["norte"] }, "crm": { "leer": ["norte"] }, "plane": { "leer": "*" } }
+    },
+    {
+      "alias": "bruno",
+      "id": "00000000-0000-4000-8000-00000000a002",
+      "member_type": "team",
+      "role": "accounts",
+      "clients": ["norte"],
+      "permissions": { "anuncios": { "leer": ["norte"] } }
+    },
+    {
+      "alias": "carla",
+      "id": "00000000-0000-4000-8000-00000000a003",
+      "member_type": "team",
+      "role": "studio",
+      "clients": [],
+      "permissions": {}
+    },
+    {
+      "alias": "ines",
+      "id": "00000000-0000-4000-8000-00000000a005",
+      "member_type": "team",
+      "role": null,
+      "clients": [],
+      "permissions": { "clientes": { "leer": ["sur"] } }
+    },
+    {
+      "alias": "invitado",
+      "id": "00000000-0000-4000-8000-00000000a004",
+      "member_type": "client",
+      "role": null,
+      "clients": ["sur"],
+      "permissions": {}
+    }
+  ]
+}

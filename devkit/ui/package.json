@@ -2,7 +2,7 @@
   "name": "@oiksys/ui",
   "private": true,
   "type": "module",
-  "description": "OikSys design system: the components and tokens the interfaces share. ORIGEN.md says how it reaches a tool.",
+  "description": "OikSys design system: the components and tokens the interfaces share. README.md says how it reaches a tool.",
   "license": "AGPL-3.0-only",
   "engines": {
     "node": ">=24"

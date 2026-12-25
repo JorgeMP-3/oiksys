@@ -1,0 +1,26 @@
+<!doctype html>
+<!-- @oiksys/ui · the page of a React module, to start one by hand (./devkit crear already brings it).
+     The shell's files (contract oiksys-shell.v1) load at run time and vite-ignore leaves them as they are. Change
+     "ads", the title and src/main.tsx; the rest stays. Nothing inline (CSP). -->
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title data-oiksys-marca="Anuncios · {MARCA}">Anuncios · OikSys</title>
+    <link vite-ignore rel="stylesheet" href="/styles.css">
+    <link vite-ignore rel="stylesheet" href="/nexo-ui.css">
+    <link vite-ignore rel="stylesheet" href="/_shell/v1/shell.css">
+    <link vite-ignore rel="manifest" href="/manifest.webmanifest">
+    <script vite-ignore src="/_shell/v1/pre.js"></script>
+    <script vite-ignore src="/_shell/v1/marca.js"></script>
+    <script vite-ignore type="module" src="/_shell/v1/shell.js"></script>
+    <script type="module" src="/src/main.tsx"></script>
+  </head>
+  <body class="nx ox" data-oiksys-module="ads">
+    <div class="ox-app" data-oiksys-shell>
+      <div class="ox-main">
+        <main id="root"></main>
+      </div>
+    </div>
+  </body>
+</html>
