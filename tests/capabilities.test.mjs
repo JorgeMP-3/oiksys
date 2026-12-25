@@ -5,7 +5,7 @@ import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { availableCapabilities, readCatalogue, packagedCatalogue } from '../src/capabilities.mjs';
 import { readBoxCatalogue, boxConfig } from '../src/tools.mjs';
-import { peticion } from '../public/herramientas/rele.js';
+import { readRequest } from '../public/herramientas/rele.js';
 import { createBffServer } from '../src/server.mjs';
 import { ClientRegistry } from '../src/clients.mjs';
 import { tokenHash } from '../src/permissions.mjs';
@@ -53,7 +53,7 @@ test('team actions are validated but excluded from the read catalogue', () => {
   const box = readBoxCatalogue(f);
   assert.equal(box.get('anuncios.probar@1').tipo, 'accion');
   const config = boxConfig({ id: USER, nombre: 'demo', titulo: 'Demo', version: '1.0.0', capacidades: [{ id: 'anuncios.probar', version: '1' }] }, box, { actionsEnabled: true });
-  assert.equal(peticion(config, { v: 1, id: '1', capacidad: 'anuncios.probar' }, 'https://example.test').respuesta.code, 'caja_fuera_del_manifiesto');
+  assert.equal(readRequest(config, { v: 1, id: '1', capacidad: 'anuncios.probar' }, 'https://example.test').answer.code, 'caja_fuera_del_manifiesto');
   for (const [key, invalid] of [['vista_previa', false], ['confirmacion', null], ['idempotencia', 'other'], ['auditoria', '']]) {
     const old = cap.accion[key]; cap.accion[key] = invalid;
     assert.throws(() => readCatalogue(f)); assert.equal(readBoxCatalogue(f).size, 0); cap.accion[key] = old;
@@ -190,7 +190,7 @@ test('the capability of the BFF goes through the catalogue of the box and its re
   const doc=snapshot(); doc.catalogo.paths={ [path]:spec.paths[path] };
   assert.equal(readCatalogue(doc).capacidades[0].id,'bff.clientes');
   const config=boxConfig({nombre:'ejemplo',version:'1',capacidades:[{id:'bff.clientes',version:'1'}]},readBoxCatalogue(doc));
-  assert.equal(peticion(config,{v:1,id:'1',capacidad:'bff.clientes'},'https://oiksys.example').url,'https://oiksys.example'+path);
+  assert.equal(readRequest(config,{v:1,id:'1',capacidad:'bff.clientes'},'https://oiksys.example').url,'https://oiksys.example'+path);
 });
 
 
@@ -211,9 +211,9 @@ test('the snapshot includes the work requests of Plane (plane.encargos) and the 
   for (const id of ids) {
     assert.ok(readCatalogue(snapshot).capacidades.some(cap => cap.id === id));
     const parameters = id === 'plane.encargo' ? {client_id,work_item_id} : {client_id};
-    const result = peticion(config, {v:1,id:'1',capacidad:id, params:parameters}, 'https://oiksys.example');
+    const result = readRequest(config, {v:1,id:'1',capacidad:id, params:parameters}, 'https://oiksys.example');
     assert.equal(result.url, `https://oiksys.example/api/anuncios/v1/clients/${client_id}/encargos${id === 'plane.encargo' ? `/${work_item_id}` : ''}`);
-    assert.equal(peticion(config, {v:1,id:'2',capacidad:id,params:{...parameters,client_id:'../interno'}}, 'https://oiksys.example').respuesta.status, 400);
+    assert.equal(readRequest(config, {v:1,id:'2',capacidad:id,params:{...parameters,client_id:'../interno'}}, 'https://oiksys.example').answer.status, 400);
   }
 });
 
@@ -232,7 +232,7 @@ test('the snapshot offers the Ads team reads only with anuncios:leer, and the bo
     assert.ok(readCatalogue(snapshot).capacidades.some(c => c.id === id));
     const cap = snapshot.catalogo.paths[`/api/anuncios/v1/clients/{client_id}/${path}`].get['x-oiksys-capacidad'];
     assert.deepEqual([cap.id, cap.visibilidad, cap.acceso, cap.estabilidad, cap.permisos], [id, 'equipo', 'persona', 'estable', ['anuncios:leer']]);
-    assert.equal(peticion(config, {v:1,id:'1',capacidad:id,params:{client_id}}, 'https://oiksys.example').url,
+    assert.equal(readRequest(config, {v:1,id:'1',capacidad:id,params:{client_id}}, 'https://oiksys.example').url,
       `https://oiksys.example/api/anuncios/v1/clients/${client_id}/${path}`);
   }
 });
@@ -286,7 +286,7 @@ test('the self-reads are team reads in the catalogue and the box builds their re
   await assert.rejects(availableCapabilities(doc, store, USER));
   const config = boxConfig({ nombre: 'ejemplo', version: '1', capacidades: Object.keys(own).map(id => ({ id, version: '1' })) }, readBoxCatalogue(doc));
   for (const [id, path] of Object.entries(own))
-    assert.equal(peticion(config, { v: 1, id: '1', capacidad: id }, 'https://oiksys.example').url, 'https://oiksys.example' + path);
+    assert.equal(readRequest(config, { v: 1, id: '1', capacidad: id }, 'https://oiksys.example').url, 'https://oiksys.example' + path);
   // persona still needs a permission; propio can have neither a permission nor a client scope.
   const cap = doc.catalogo.paths[own['bff.my-tools']].get['x-oiksys-capacidad'];
   for (const change of [{ permisos: ['anuncios:leer'] }, { por_cliente: true }, { acceso: 'persona' }, { datos_personales: true }]) {
@@ -313,5 +313,5 @@ test('the snapshot offers the self-reads to any team person with no permission, 
   assert.ok(listed.every(c => c.alcance.todos === true && c.alcance.clientes.length === 0));
   const config = boxConfig({ nombre: 'ejemplo', version: '1', capacidades: Object.keys(own).map(id => ({ id, version: '1' })) }, readBoxCatalogue(snapshot));
   for (const [id, path] of Object.entries(own))
-    assert.equal(peticion(config, { v: 1, id: '1', capacidad: id }, 'https://oiksys.example').url, 'https://oiksys.example' + path);
+    assert.equal(readRequest(config, { v: 1, id: '1', capacidad: id }, 'https://oiksys.example').url, 'https://oiksys.example' + path);
 });

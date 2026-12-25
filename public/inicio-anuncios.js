@@ -17,7 +17,7 @@ const pct = (now, before) => before > 0 ? (now - before) / before * 100 : null;
 // Joins the totals of each client without mixing what the contract separates: only groups with the same currency, the
 // same way of counting leads and the same source of data are added up. The group with most spending wins; the others
 // are counted, to say that they exist.
-export function resumenPaid(clients, totals) {
+export function paidSummary(clients, totals) {
   const groups = new Map();
   for (const client of clients) {
     for (const g of totals.get(client.id)?.groups ?? []) {

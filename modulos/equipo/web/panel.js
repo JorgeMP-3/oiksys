@@ -1,7 +1,7 @@
 // Administration panel (#205): a block per owner of settings, read and saved with oiksys.config.v1. If an owner fails,
 // only its block says so. Everything with DOM and textContent: nothing inline (CSP).
-import { MARCA } from "./marca.js?v=asset-cache-1411";
-import { BAJAS_URL, bajaMessage, parseBajas, PLANE_HOME } from "./admin-model.js?v=asset-cache-1411";
+import { BRAND } from "./marca.js?v=asset-cache-1411";
+import { DEPARTURES_URL, departureMessage, parseDepartures, PLANE_HOME } from "./admin-model.js?v=asset-cache-1411";
 import { IDENTITIES_URL, ISSUES, OWNERS, PEOPLE_URLS, PLANE_ROLES, adoptionMessage, adoptionOrders, changes, message, parseAdoption, parseConfig,
   peopleView, putBody, toggleRole } from "./panel-model.js?v=asset-cache-1411";
 
@@ -102,11 +102,11 @@ async function people() {
   const note = document.querySelector("[data-people-note]"), table = document.querySelector("[data-people-table]");
   const tbody = document.querySelector("[data-people-rows]"), cell = document.querySelector("[data-people-load]");
   const failed = { status: 503, body: null };
-  const [oiksys, plane, bajas] = await Promise.all([PEOPLE_URLS.oiksys, PEOPLE_URLS.plane, BAJAS_URL].map(url => getJson(url).catch(() => failed)));
+  const [oiksys, plane, departures] = await Promise.all([PEOPLE_URLS.oiksys, PEOPLE_URLS.plane, DEPARTURES_URL].map(url => getJson(url).catch(() => failed)));
   if (mine !== peopleGeneration) return;
   const { rows, note: notice, planeDown } = peopleView(oiksys, plane);
   let pending = null;
-  try { if (bajas.status === 200) pending = parseBajas(bajas.body); } catch {}
+  try { if (departures.status === 200) pending = parseDepartures(departures.body); } catch {}
   cell.querySelector("[data-plane-down]")?.remove();
   tbody.replaceChildren();
   note.hidden = false;
@@ -137,7 +137,7 @@ async function people() {
       ? PLANE_ROLES[row.plane.role] + (row.plane.active ? "" : " · desactivada") : "—"));
     const cell = el("td"); if (row.issue) cell.append(el("span", "adm-issue", ISSUES[row.issue]));
     for (const open of pending?.get(row.id) ?? []) {
-      cell.append(el("span", "adm-issue", bajaMessage(open)));
+      cell.append(el("span", "adm-issue", departureMessage(open)));
       if (open.estado === "reactivada") {
         const link = el("a", "ok-btn is-sm", "Recuperar en Plane");
         link.href = PLANE_HOME; link.target = "_blank"; link.rel = "noopener noreferrer";
@@ -179,7 +179,7 @@ function adoption() {
   });
   for (const button of runs) button.addEventListener("click", async () => {
     const mode = button.dataset.adoptionRun;
-    const what = mode === "enlazar" ? "Enlazar el login de" : `Retirar el login y desactivar en ${MARCA} a`;
+    const what = mode === "enlazar" ? "Enlazar el login de" : `Retirar el login y desactivar en ${BRAND} a`;
     if (!links || !window.confirm(`${what} ${links.length} ${links.length === 1 ? "persona" : "personas"}. ¿Seguro?`)) return;
     set(false); note.textContent = "Enviando…";
     const items = [...list.children], orders = adoptionOrders(links, mode);

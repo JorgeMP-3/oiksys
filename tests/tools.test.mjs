@@ -8,7 +8,7 @@ import { createIdentitySigner } from '../src/identity/jwt.mjs';
 import { mkdir, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { PublishedTools, validateManifest, mayUse, readBoxCatalogue, boxConfig, withGuard, admissibleDocument, toolCsp, toolPageCsp, toolPage } from "../src/tools.mjs";
-import { peticion, crearRele } from "../public/herramientas/rele.js";
+import { readRequest, createRelay } from "../public/herramientas/rele.js";
 import { loadToolsConfig } from "../src/config.mjs";
 import { CSP } from "../src/serve.mjs";
 import { PUBLIC_ORIGIN } from "../src/oauth-client.mjs";
@@ -130,10 +130,10 @@ test("catalogue of the box: only reads of the team, stable, of a person and with
 
 const CONFIG = boxConfig({ ...validateManifest(manifiesto()), id: "11111111-1111-4111-8111-111111111111" }, readBoxCatalogue(fotoCatalogo()));
 test("relay: builds the URL of a declared read; everything else, denied without asking for anything", () => {
-  assert.deepEqual(peticion(CONFIG, { v: 1, id: "a1", capacidad: "anuncios.totales", params: { client_id: "cl_01h8x.v2", since: "2026-11-01" } }, APP_ORIGIN),
+  assert.deepEqual(readRequest(CONFIG, { v: 1, id: "a1", capacidad: "anuncios.totales", params: { client_id: "cl_01h8x.v2", since: "2026-11-01" } }, APP_ORIGIN),
     { id: "a1", url: `${APP_ORIGIN}/api/anuncios/v1/clients/cl_01h8x.v2/totals?since=2026-11-01` });
-  assert.deepEqual(peticion(CONFIG, { v: 1, id: "a2", capacidad: "clientes.listar" }, APP_ORIGIN), { id: "a2", url: `${APP_ORIGIN}/api/anuncios/v1/clients` });
-  const refuses = (message, status, code) => assert.deepEqual(peticion(CONFIG, message, APP_ORIGIN).respuesta,
+  assert.deepEqual(readRequest(CONFIG, { v: 1, id: "a2", capacidad: "clientes.listar" }, APP_ORIGIN), { id: "a2", url: `${APP_ORIGIN}/api/anuncios/v1/clients` });
+  const refuses = (message, status, code) => assert.deepEqual(readRequest(CONFIG, message, APP_ORIGIN).answer,
     { v: 1, id: message?.id && /^[A-Za-z0-9_-]{1,64}$/.test(message.id) && typeof message === "object" ? message.id : null, ok: false, status, code }, JSON.stringify(message));
   // Outside the manifest, or it is not a capability.
   refuses({ v: 1, id: "b", capacidad: "crm.resultados" }, 403, "caja_fuera_del_manifiesto");
@@ -154,15 +154,15 @@ test("relay: builds the URL of a declared read; everything else, denied without 
   refuses({ v: 1, id: "g", capacidad: "clientes.listar", params: JSON.parse('{"__proto__": {"x": 1}}') }, 400, "caja_parametros_invalidos");
   // A catalogue that pointed outside the public API of a module does not get out either.
   for (const path of ["https://fuera.invalid/api/x/v1/y", "//fuera.invalid/api/x/v1", "/internal/permisos/v1/x", "/api/x/v1/internal/y", "/auth/logout"])
-    assert.equal(peticion({ capacidades: { "x.y": { ruta: path, query: [] } } }, { v: 1, id: "h", capacidad: "x.y" }, APP_ORIGIN).respuesta?.code, "caja_fuera_del_manifiesto", path);
+    assert.equal(readRequest({ capacidades: { "x.y": { ruta: path, query: [] } } }, { v: 1, id: "h", capacidad: "x.y" }, APP_ORIGIN).answer?.code, "caja_fuera_del_manifiesto", path);
 });
 
 test("relay: a path parameter does not leave the declared template (.., encodings, slashes, unicode, empty)", async () => {
-  const requested = [], relay = crearRele(CONFIG, { origen: APP_ORIGIN, fetchImpl: async url => { requested.push(url); return new Response("{}"); } });
+  const requested = [], relay = createRelay(CONFIG, { origin: APP_ORIGIN, fetchImpl: async url => { requested.push(url); return new Response("{}"); } });
   const hostile = ["..", ".", "...", ".x", "%2e%2e", "%2E%2E", ".%2e", "%2F", "a%2Fb", "%5c", "%", "%00", "a/b", "/", "//", "//fuera.invalid", "a//b",
     "\\", "\\..", "a\\b", "..\\..", "?x", "a?b", "#a", "a#b", "a b", " ", "", "\u2025", "\uff0e\uff0e", "\u00e9", "cl_\u0131", "a\u0000b", "a\nb", "x".repeat(257)];
   for (const client_id of hostile) {
-    const r = await relay.atender({ v: 1, id: "p", capacidad: "anuncios.totales", params: { client_id } });
+    const r = await relay.attend({ v: 1, id: "p", capacidad: "anuncios.totales", params: { client_id } });
     assert.deepEqual(r, { v: 1, id: "p", ok: false, status: 400, code: "caja_parametros_invalidos" }, JSON.stringify(client_id));
   }
   assert.deepEqual(requested, [], "none of this is ever asked for");
@@ -172,14 +172,14 @@ test("relay: a path parameter does not leave the declared template (.., encoding
     Periodo: { name: "period", in: "query", schema: { type: "string", enum: ["month"] } } } };
   totals.parameters = [{ $ref: "#/components/parameters/ClienteId" }, { $ref: "#/components/parameters/Periodo" }];
   const config = boxConfig(validateManifest(manifiesto()), readBoxCatalogue(snapshot));
-  assert.deepEqual(config.capabilities["anuncios.totales"].query, ["period"]);
-  const ask = client_id => peticion(config, { v: 1, id: "q", capacidad: "anuncios.totales", params: { client_id, period: "month" } }, APP_ORIGIN);
+  assert.deepEqual(config.capacidades["anuncios.totales"].query, ["period"]);
+  const ask = client_id => readRequest(config, { v: 1, id: "q", capacidad: "anuncios.totales", params: { client_id, period: "month" } }, APP_ORIGIN);
   assert.equal(ask("cl_ab12").url, `${APP_ORIGIN}/api/anuncios/v1/clients/cl_ab12/totals?period=month`);
   assert.equal(ask("0f8e4b9a-1c2d-4e5f-8a9b-0c1d2e3f4a5b").url, `${APP_ORIGIN}/api/anuncios/v1/clients/0f8e4b9a-1c2d-4e5f-8a9b-0c1d2e3f4a5b/totals?period=month`);
-  for (const v of ["cl_ab12x", "xcl_ab12", "cl_AB12", "cl_ab1"]) assert.equal(ask(v).respuesta?.code, "caja_parametros_invalidos", v);
+  for (const v of ["cl_ab12x", "xcl_ab12", "cl_AB12", "cl_ab1"]) assert.equal(ask(v).answer?.code, "caja_parametros_invalidos", v);
   totals.parameters = [{ name: "client_id", in: "path", schema: { format: "uuid" } }];
   const uuid = boxConfig(validateManifest(manifiesto()), readBoxCatalogue(snapshot));
-  assert.equal(peticion(uuid, { v: 1, id: "u", capacidad: "anuncios.totales", params: { client_id: "cl_ab12" } }, APP_ORIGIN).respuesta?.code, "caja_parametros_invalidos");
+  assert.equal(readRequest(uuid, { v: 1, id: "u", capacidad: "anuncios.totales", params: { client_id: "cl_ab12" } }, APP_ORIGIN).answer?.code, "caja_parametros_invalidos");
   // A $ref that does not resolve, a pattern that does not compile or a literal «.» in the path invalidate the whole
   // snapshot.
   for (const broken of [[{ $ref: "#/components/parameters/NoEsta" }], [{ $ref: "https://fuera.invalid/p" }], [{ name: "client_id", in: "path", schema: { pattern: "(" } }]]) {
@@ -191,7 +191,7 @@ test("relay: a path parameter does not leave the declared template (.., encoding
   // And if the built path were still normalized to another one, it is denied: what is asked for is exactly the
   // template.
   for (const path of ["/api/x/v1/a/../b", "/api/x/v1/./b", "/api/x/v1/%2e%2e/b"])
-    assert.equal(peticion({ capacidades: { "x.y": { ruta: path, query: [] } } }, { v: 1, id: "n", capacidad: "x.y" }, APP_ORIGIN).respuesta?.code, "caja_fuera_del_manifiesto", path);
+    assert.equal(readRequest({ capacidades: { "x.y": { ruta: path, query: [] } } }, { v: 1, id: "n", capacidad: "x.y" }, APP_ORIGIN).answer?.code, "caja_fuera_del_manifiesto", path);
 });
 
 test("relay: GET with the cookie of whoever is looking, following no redirects; errors with their code; a limit in flight and cancelling", async () => {
@@ -207,22 +207,22 @@ test("relay: GET with the cookie of whoever is looking, following no redirects; 
     if (url.includes("cl_html")) return new Response("<html>", { status: 200 });
     return Response.json({ ok: 1 });
   };
-  const relay = crearRele(CONFIG, { origen: APP_ORIGIN, fetchImpl, maxEnVuelo: 2 });
-  assert.deepEqual(await relay.atender({ v: 1, id: "1", capacidad: "clientes.listar" }), { v: 1, id: "1", ok: true, status: 200, datos: { ok: 1 } });
+  const relay = createRelay(CONFIG, { origin: APP_ORIGIN, fetchImpl, maxInFlight: 2 });
+  assert.deepEqual(await relay.attend({ v: 1, id: "1", capacidad: "clientes.listar" }), { v: 1, id: "1", ok: true, status: 200, datos: { ok: 1 } });
   assert.deepEqual(calls[0], { url: `${APP_ORIGIN}/api/anuncios/v1/clients`, method: "GET", credentials: "same-origin", redirect: "error", cache: "no-store",
     headers: { Accept: "application/json" }, signal: undefined });
-  assert.deepEqual(await relay.atender({ v: 1, id: "2", capacidad: "anuncios.totales", params: { client_id: "cl_404" } }), { v: 1, id: "2", ok: false, status: 404, code: "not_found" });
-  assert.equal((await relay.atender({ v: 1, id: "3", capacidad: "anuncios.totales", params: { client_id: "cl_raro" } })).code, "unknown");
-  assert.equal((await relay.atender({ v: 1, id: "4", capacidad: "anuncios.totales", params: { client_id: "cl_html" } })).code, "respuesta_invalida");
+  assert.deepEqual(await relay.attend({ v: 1, id: "2", capacidad: "anuncios.totales", params: { client_id: "cl_404" } }), { v: 1, id: "2", ok: false, status: 404, code: "not_found" });
+  assert.equal((await relay.attend({ v: 1, id: "3", capacidad: "anuncios.totales", params: { client_id: "cl_raro" } })).code, "unknown");
+  assert.equal((await relay.attend({ v: 1, id: "4", capacidad: "anuncios.totales", params: { client_id: "cl_html" } })).code, "respuesta_invalida");
   const before = calls.length;
-  assert.equal((await relay.atender({ v: 1, id: "5", capacidad: "crm.resultados" })).status, 403);
+  assert.equal((await relay.attend({ v: 1, id: "5", capacidad: "crm.resultados" })).status, 403);
   assert.equal(calls.length, before, "what is denied is never asked for");
   // Two in flight at most; the third, 429; an id repeated in flight, 400; cancelling cuts its own.
-  const p1 = relay.atender({ v: 1, id: "l1", capacidad: "anuncios.totales", params: { client_id: "lenta" } });
-  const p2 = relay.atender({ v: 1, id: "l2", capacidad: "anuncios.totales", params: { client_id: "lenta" } });
-  assert.equal((await relay.atender({ v: 1, id: "l1", capacidad: "clientes.listar" })).status, 400);
-  assert.equal((await relay.atender({ v: 1, id: "l3", capacidad: "clientes.listar" })).status, 429);
-  assert.equal(await relay.atender({ v: 1, id: "l1", cancelar: true }), null);
+  const p1 = relay.attend({ v: 1, id: "l1", capacidad: "anuncios.totales", params: { client_id: "lenta" } });
+  const p2 = relay.attend({ v: 1, id: "l2", capacidad: "anuncios.totales", params: { client_id: "lenta" } });
+  assert.equal((await relay.attend({ v: 1, id: "l1", capacidad: "clientes.listar" })).status, 400);
+  assert.equal((await relay.attend({ v: 1, id: "l3", capacidad: "clientes.listar" })).status, 429);
+  assert.equal(await relay.attend({ v: 1, id: "l1", cancelar: true }), null);
   release();
   assert.deepEqual(await p1, { v: 1, id: "l1", ok: false, status: 0, code: "cancelada" });
   assert.equal((await p2).ok, true);
@@ -239,8 +239,8 @@ test("relay: before each read it asks again whether the tool may be used; with t
         : Response.json({ error: { code: "x" } }, { status: access.status });
     return Response.json({ ok: 1 });
   };
-  const open = () => crearRele(CONFIG, { origen: APP_ORIGIN, fetchImpl, alRevocar: () => warnings++ });
-  const readWith = (relay, id = "a") => relay.atender({ v: 1, id, capacidad: "clientes.listar" });
+  const open = () => createRelay(CONFIG, { origin: APP_ORIGIN, fetchImpl, onRevoke: () => warnings++ });
+  const readWith = (relay, id = "a") => relay.attend({ v: 1, id, capacidad: "clientes.listar" });
   let relay = open();
   assert.equal((await readWith(relay)).ok, true);
   assert.deepEqual(requested.splice(0), [`${APP_ORIGIN}/api/herramientas/v1/resumen`, `${APP_ORIGIN}/api/anuncios/v1/clients`], "first the access, then the read");
@@ -279,16 +279,16 @@ test('action relay keeps confirmation identifiers outside the frame and honours 
     throw new Error('unexpected URL');
   };
   const message = { v: 1, id: 'a', ejecutar: { capacidad: 'anuncios.probar', params: { client_id: 'uno' }, cuerpo: { valor: 1 } } };
-  const deny = crearRele(config, { origen: APP_ORIGIN, fetchImpl, confirmar: async () => false });
-  assert.equal((await deny.atender(message)).code, 'cancelada_por_persona');
+  const deny = createRelay(config, { origin: APP_ORIGIN, fetchImpl, confirm: async () => false });
+  assert.equal((await deny.attend(message)).code, 'cancelada_por_persona');
   assert.equal(calls.some(([url]) => url.endsWith('/confirmar')), false);
-  const allow = crearRele(config, { origen: APP_ORIGIN, fetchImpl, confirmar: async value => {
+  const allow = createRelay(config, { origin: APP_ORIGIN, fetchImpl, confirm: async value => {
     assert.deepEqual(value, { titulo: 'Probar', resumen: 'Texto', detalles: [] }); return true;
   } });
-  const result = await allow.atender(message);
+  const result = await allow.attend(message);
   assert.deepEqual(result, { v: 1, id: 'a', ok: true, status: 200, datos: { resumen: 'Hecho' } });
   assert.doesNotMatch(JSON.stringify(result), /shell-only|owner-only/);
-  assert.equal(peticion({ ...config, acciones: {} }, message, APP_ORIGIN).respuesta.code, 'caja_fuera_del_manifiesto');
+  assert.equal(readRequest({ ...config, acciones: {} }, message, APP_ORIGIN).answer.code, 'caja_fuera_del_manifiesto');
 });
 
 test('action dialog is cancelled when the session changes or the box closes', async () => {
@@ -302,12 +302,12 @@ test('action dialog is cancelled when the session changes or the box closes', as
     confirmCalls++; return Response.json({ resumen: 'unexpected' });
   };
   const waitForAbort = (_value, signal) => new Promise(resolve => signal.addEventListener('abort', () => resolve(false), { once: true }));
-  const relay = crearRele(config, { origen: APP_ORIGIN, fetchImpl, confirmar: waitForAbort });
-  assert.equal((await relay.atender(message)).code, 'caja_revocada'); assert.equal(confirmCalls, 0);
+  const relay = createRelay(config, { origin: APP_ORIGIN, fetchImpl, confirm: waitForAbort });
+  assert.equal((await relay.attend(message)).code, 'caja_revocada'); assert.equal(confirmCalls, 0);
   sessionReads = 0;
-  const second = crearRele(config, { origen: APP_ORIGIN, fetchImpl, confirmar: waitForAbort });
-  const pending = second.atender(message);
-  await new Promise(resolve => setTimeout(resolve, 20)); second.cerrar();
+  const second = createRelay(config, { origin: APP_ORIGIN, fetchImpl, confirm: waitForAbort });
+  const pending = second.attend(message);
+  await new Promise(resolve => setTimeout(resolve, 20)); second.close();
   assert.equal((await pending).ok, false); assert.equal(confirmCalls, 0);
 });
 

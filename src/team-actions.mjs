@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { peticion } from '../public/herramientas/rele.js';
+import { readRequest } from '../public/herramientas/rele.js';
 import { mayUse } from './tools.mjs';
 
 const fail = (status, code) => { throw Object.assign(new Error(code), { status, code }); };
@@ -75,8 +75,8 @@ export class TeamActions {
       || !UUID.test(input.herramienta ?? '') || typeof input.version !== 'string' || typeof input.capacidad !== 'string') fail(400, 'invalid_request');
     const { tool, cap, capVersion } = await this.context(person, name, input.herramienta, input.version, input.capacidad);
     const config = { capacidades: { [input.capacidad]: cap } };
-    const parsed = peticion(config, { v: 1, id: 'preview', capacidad: input.capacidad, params: input.params }, this.proxyOrigin);
-    if (parsed.respuesta) fail(parsed.respuesta.status, parsed.respuesta.code);
+    const parsed = readRequest(config, { v: 1, id: 'preview', capacidad: input.capacidad, params: input.params }, this.proxyOrigin);
+    if (parsed.answer) fail(parsed.answer.status, parsed.answer.code);
     let body; try { body = JSON.stringify({ modo: 'vista_previa', cuerpo: input.cuerpo }); } catch { fail(400, 'invalid_request'); }
     if (!body || Buffer.byteLength(body) > 65536) fail(400, 'invalid_request');
     await this.rate(person.id, tool.id);

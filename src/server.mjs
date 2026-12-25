@@ -23,7 +23,7 @@ import { Invitations, InvitationError } from "./invitations.mjs";
 import { AdoptedResends, AdoptedResendError } from "./adopted-resends.mjs";
 import { MfaSync } from "./mfa-sync.mjs";
 import { OAuthClient, OAuthError, ISSUER, PUBLIC_ORIGIN, CALLBACK, RESOURCE, loginScope, APPROVAL_SCOPE } from "./oauth-client.mjs";
-import { peticion as boxRequest } from '../public/herramientas/rele.js';
+import { readRequest as boxRequest } from '../public/herramientas/rele.js';
 import { handleProfile } from "./profile.mjs";
 import { loadConfig } from "./config.mjs";
 import { Membership } from "./membership.mjs";
@@ -582,7 +582,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         params[key] = value;
       }
       const checked = boxRequest({ capacidades: { [cap.id]: rules } }, { v: 1, id: 'kit', capacidad: cap.id, params }, 'http://proxy:8081');
-      if (checked.respuesta) { status = checked.respuesta.status; return send(status, checked.respuesta.code); }
+      if (checked.answer) { status = checked.answer.status; return send(status, checked.answer.code); }
       const identity = await tokenPerson(token.person_id);
       if (!identity) { status = await membership.current() !== '1' ? 503 : 401; return send(status, status === 503 ? 'token_no_disponible' : 'authentication_required'); }
       if (cap.dueno === 'bff') {

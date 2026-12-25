@@ -18,7 +18,7 @@ export function resolveUrl(template, site) {
     .replaceAll("{planeUrl}", site.planeUrl)
     .replaceAll("{vaultUrl}", site.vaultUrl)
     .replaceAll("{mcpUrl}", site.mcpUrl)
-    .replaceAll("{correoUrl}", site.mailUrl)
+    .replaceAll("{correoUrl}", site.correoUrl)
     .replaceAll("{workspace}", encodeURIComponent(site.workspaceSlug ?? ""));
 }
 

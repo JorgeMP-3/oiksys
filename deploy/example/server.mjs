@@ -209,13 +209,13 @@ const CLIENTS = [["cl_sur", "Grupo Ejemplo Sur", 4212.4, 318, 3890, 287], ["cl_n
 // ?equipo=ok|vacio|plane|503: Plane's side of Personas (oiksys-team.personas.v1) crossed with the people of the BFF:
 // ok has one person who matches, one deactivated in Plane and one only in Plane; vacio, nobody in Plane; plane, Plane
 // down (424 plane_unavailable: only the BFF's people show); 503, the module down. Bajas (oiksys-team.bajas.v1): none.
-let equipoMode = "ok";
-async function equipo(path, cookie) {
-  if (equipoMode === "503") return [503, { error: { code: "module_unavailable" } }];
+let teamMode = "ok";
+async function teamModule(path, cookie) {
+  if (teamMode === "503") return [503, { error: { code: "module_unavailable" } }];
   if (path === "/bajas") return [200, { schema_version: "oiksys-team.bajas.v1", bajas: [] }];
   if (path !== "/personas") return [404, { error: { code: "not_found" } }];
-  if (equipoMode === "plane") return [424, { error: { code: "plane_unavailable" } }];
-  const ours = equipoMode === "vacio" ? [] : (await (await fetch(f.base + "/api/admin/people", { headers: { cookie } })).json()).users ?? [];
+  if (teamMode === "plane") return [424, { error: { code: "plane_unavailable" } }];
+  const ours = teamMode === "vacio" ? [] : (await (await fetch(f.base + "/api/admin/people", { headers: { cookie } })).json()).users ?? [];
   const people = ours.map((user, i) => ({ id: user.id, display_name: user.display_name, first_name: "", last_name: "", role: i === 0 ? "admin" : "member", active: i !== 1 }));
   if (ours.length) people.push({ id: "00000000-0000-4000-8000-0000000000aa", display_name: "", first_name: "Solo", last_name: "en Plane", role: "member", active: true },
     { id: "00000000-0000-4000-8000-0000000000ab", display_name: "Cliente invitado", first_name: "", last_name: "", role: "guest", active: true });
@@ -249,7 +249,7 @@ function advertsOf(id) {
 }
 // How many days a read of Anuncios asks for: `from` and `to`, the days of this month so far, or the 30 of the default.
 const daysAsked = (query) => (query.get("from") && query.get("to") ? (Date.parse(query.get("to")) - Date.parse(query.get("from"))) / 864e5 + 1 : query.get("period") === "month" ? new Date().getDate() : 30);
-function anuncios(path, query) {
+function adsModule(path, query) {
   if (mode === "403") return [403, { error: "forbidden" }];
   if (mode === "503") return [503, { error: "unavailable" }];
   if (path === "/clients") return [200, { clients: mode === "vacio" ? [] : adsClients().map(([id, name]) => ({ id, name, wall_enabled: true })) }];
@@ -257,7 +257,7 @@ function anuncios(path, query) {
   if (path === "/clients/totals") {
     if (batchMode === "no") return [405, { error: "method_not_allowed" }];
     return [200, { schema: "oiksys-ads.clients-totals.v1", clients: adsClients().map(([client_id]) => {
-      const [status, totals] = anuncios(`/clients/${client_id}/totals`, query);
+      const [status, totals] = adsModule(`/clients/${client_id}/totals`, query);
       return status === 200 ? { client_id, totals } : { client_id, error: { code: "unavailable" } };
     }) }];
   }
@@ -291,9 +291,9 @@ async function searchAnswer(query) {
   if (searchMode === "lento") await new Promise((resolve) => setTimeout(resolve, 3000));
   const q = query.trim().toLocaleLowerCase(), has = ([, name]) => searchMode !== "vacio" && name.toLocaleLowerCase().includes(q);
   return [200, { schema_version: "oiksys-busqueda.v1", fuentes: [
-    { fuente: "clientes", estado: searchMode === "parcial" ? "parcial" : "ok", resultados: CLIENTS.filter(has).map(([id, titulo]) => ({ tipo: "cliente", id, titulo, url: `/anuncios/?cliente=${id}` })) },
+    { fuente: "clientes", estado: searchMode === "parcial" ? "parcial" : "ok", resultados: CLIENTS.filter(has).map(([id, title]) => ({ tipo: "cliente", id, titulo: title, url: `/anuncios/?cliente=${id}` })) },
     searchMode === "parcial" ? { fuente: "herramientas", estado: "error", resultados: [] }
-      : { fuente: "herramientas", estado: "ok", resultados: TOOLS.filter(has).map(([id, titulo]) => ({ tipo: "herramienta", id, titulo, url: `/m/${id}/`, contexto: "Herramienta del equipo" })) }] }];
+      : { fuente: "herramientas", estado: "ok", resultados: TOOLS.filter(has).map(([id, title]) => ({ tipo: "herramienta", id, titulo: title, url: `/m/${id}/`, contexto: "Herramienta del equipo" })) }] }];
 }
 
 // Incidencias (/api/issues/*, the module `issues`, which is not here): a synthetic person with two incidences
@@ -332,7 +332,7 @@ async function answer(req, res) {
   const url = new URL(req.url, "http://localhost");
   if (url.searchParams.has("datos")) {
     const all = { vacio: "vacio", muchos: "muchos" }[url.searchParams.get("datos")] ?? "ok";
-    mode = planMode = noticesMode = feedMode = inboxMode = plannerMode = deptMode = myClientsMode = adminsMode = equipoMode = all;
+    mode = planMode = noticesMode = feedMode = inboxMode = plannerMode = deptMode = myClientsMode = adminsMode = teamMode = all;
     newsMode = all === "muchos" ? "muchas" : all;
     resultsMode = toolsMode = issuesMode = all === "vacio" ? "vacio" : "ok";
   }
@@ -408,7 +408,7 @@ async function answer(req, res) {
   if (url.searchParams.has("anuncios")) mode = url.searchParams.get("anuncios");
   if (url.searchParams.has("lote")) batchMode = url.searchParams.get("lote");
   if (url.searchParams.has("herramientas")) publishedMode = url.searchParams.get("herramientas");
-  if (url.searchParams.has("equipo")) equipoMode = url.searchParams.get("equipo");
+  if (url.searchParams.has("equipo")) teamMode = url.searchParams.get("equipo");
   if (url.searchParams.has("plan")) planMode = url.searchParams.get("plan");
   // The notices of the departments (nexo-avisos.v1). ?avisos=ok|vacio|503.
   if (url.searchParams.has("avisos")) noticesMode = url.searchParams.get("avisos");
@@ -513,7 +513,7 @@ async function answer(req, res) {
   // The menu asks each module whether it is up. The modules are pretended here, so they all are.
   if (MATRIX.sections.some(section => section.health === url.pathname)) return res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end('{"ok":true}');
   if (url.pathname.startsWith("/api/equipo/v1/")) {
-    const [status, body] = await equipo(url.pathname.slice("/api/equipo/v1".length), transport.upstreamCookie(req.headers.cookie));
+    const [status, body] = await teamModule(url.pathname.slice("/api/equipo/v1".length), transport.upstreamCookie(req.headers.cookie));
     return res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body));
   }
   if (url.searchParams.has("incidencias")) issuesMode = url.searchParams.get("incidencias");
@@ -524,7 +524,7 @@ async function answer(req, res) {
     return res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body));
   }
   if (url.pathname.startsWith("/api/anuncios/v1/")) {
-    const [status, body] = anuncios(url.pathname.slice("/api/anuncios/v1".length), url.searchParams);
+    const [status, body] = adsModule(url.pathname.slice("/api/anuncios/v1".length), url.searchParams);
     return res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body));
   }
   const { upstream, headers } = await transport.forward(req, f.base);

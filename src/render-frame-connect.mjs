@@ -126,7 +126,7 @@ ${checks(points)}
     body: `<section class="ok-section">
 <div class="ok-grid is-fill">
 ${sheet("mcp", "MCP de {marca}", "Tu asistente consulta y crea tareas en Plane y accede a las herramientas conectadas según tus permisos.", ["Una dirección para todo el equipo", "Entras con tu cuenta de Plane", "Eliges los permisos por áreas"], PAGES["conectar-plane"])}
-${sheet("correo", "Correo para agentes", "Tu asistente busca y lee tu correo y escribe a las personas que tú permitas.", ["Una dirección por buzón", "Lo preparas tú en " + hostOf(site.mailUrl), "El envío empieza apagado"], PAGES["conectar-correo"])}
+${sheet("correo", "Correo para agentes", "Tu asistente busca y lee tu correo y escribe a las personas que tú permitas.", ["Una dirección por buzón", "Lo preparas tú en " + hostOf(site.correoUrl), "El envío empieza apagado"], PAGES["conectar-correo"])}
 ${sheet("clickup", "ClickUp (origen temporal)", "Tu asistente consulta los datos de ClickUp durante la migración.", ["El conector oficial de ClickUp", "Entras con tu cuenta de ClickUp", "Solo para consultar"], PAGES["conectar-clickup"])}
 </div>
 </section>
@@ -164,7 +164,7 @@ codex mcp login plane</code></pre>
 }
 
 export function connectMailFramePage({ site, lockup }) {
-  const mail = esc(site.mailUrl), host = esc(hostOf(site.mailUrl));
+  const mail = esc(site.correoUrl), host = esc(hostOf(site.correoUrl));
   const yourUrl = `<code>${mail}/mcp/…</code> (la tuya, la que copiaste)`;
   const after = "Entra con el código que te llega al correo, comprueba que es tu buzón y pulsa <b>Autorizar</b>.";
   return guide({ site, lockup, crumb: "Correo para agentes", title: "Tu correo, en Claude y ChatGPT, con tus reglas.",
