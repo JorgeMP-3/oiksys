@@ -116,7 +116,7 @@
   .ok-page { min-height: 0; height: 100%; box-shadow: -1px 0 0 var(--ok-line); }
   .ok-stage { overflow: auto; }
   .ok-band { padding-right: 1rem; }
-  .ok-work .ok-search-box { flex: none; width: 17.5rem; }
+  .ok-work .ok-search-box { flex: none; width: clamp(17.5rem, 50vw - 14rem, 26rem); }
   .ok-work .ok-search { border-color: transparent; background: var(--ok-surface-2); }
   .ok-work .ok-search:hover { border-color: var(--ok-line); }
   .ok-work .ok-search-panel { right: 0; left: auto; width: 26rem; }
