@@ -12,6 +12,7 @@ export const COMMENT_MAX = 1000, NOTE_MAX = 200, NAME_MAX = 120;
  */
 export function previewUrl(web, version, path = "", vista = VISTA) {
   if (!vista || !SLUG.test(web?.slug ?? "") || !LABEL.test(version?.label ?? "")) return null;
+  if (!/^https?:\/\//.test(vista)) return null;
   const base = `${vista}/${web.slug}/${version.label}/`;
   if (version.preview_url !== base || typeof path !== "string" || /[%\\?#\s]/.test(path)) return null;
   try {
@@ -53,13 +54,16 @@ export const matching = (webs, text) => { const wanted = plainText(text.trim());
 export const slugOf = (name) => plainText(name).replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 63).replace(/-+$/, "");
 export function nextLabel(versions) {
   const used = new Set(versions.map(({ label }) => label)), [, stem = "v", n = String(versions.length)] = /^(.*?)(\d{1,6})$/.exec(versions[0]?.label ?? "") ?? [];
-  for (let i = Number(n) + 1; ; i++) if (!used.has(stem + i)) return stem + i;
+  for (let i = Number(n) + 1; ; i++) {
+    const next = stem.slice(0, 80 - String(i).length) + i;
+    if (!used.has(next)) return next;
+  }
 }
 
 /** What is missing in a form before it is sent, or null. The server checks all of it again. */
-export const newWebProblem = ({ name, slug, source, repository }) => (!name.trim() ? "name" : !SLUG.test(slug) ? "slug" : source === "github" && !REPOSITORY.test(repository.trim()) ? "repository" : null);
+export const newWebProblem = ({ name, slug, source, repository }) => (!name.trim() ? "name" : !SLUG.test(slug) || ["api", "auth", "shell", "aplicaciones", "healthz", "admin"].includes(slug) ? "slug" : source === "github" && !REPOSITORY.test(repository.trim()) ? "repository" : null);
 export function uploadProblem({ files, label, source, ref }, versions) {
-  if (!files) return "file";
+  if (!files?.length) return "file";
   if (!LABEL.test(label)) return "label";
   if (versions.some((version) => version.label === label)) return "exists";
   return (source === "commit" && !COMMIT.test(ref.trim().toLowerCase())) || (source === "branch" && !ref.trim()) ? "ref" : null;

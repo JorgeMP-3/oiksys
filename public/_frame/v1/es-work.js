@@ -90,6 +90,7 @@ export default {
   // What a button needs that does not exist yet. The proposal says it when the button is pressed.
   needs: {
     title: "Aún no existe",
+    websChanges: "Webs aún no guarda las peticiones de cambios. Solo las aprobaciones y los descartes.",
     plane: "Necesita que OikSys pueda escribir en Plane. Hoy solo lo lee.",
     preview: "Ver la pieza aquí necesita que Plane se la deje a OikSys. Hoy se aprueba por el nombre.",
     later: "Necesita que OikSys guarde lo que aplazas. Hoy no tiene dónde.",

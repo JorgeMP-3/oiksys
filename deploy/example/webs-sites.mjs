@@ -1,51 +1,48 @@
-// The invented websites that Webs shows in the example company: small pages of one style sheet, with a drawing of their
-// own, that look different enough in each version to be worth comparing.
-const car = (body, wheel, glass) => `<svg class="car" viewBox="0 0 926 272" role="img" aria-label="Dibujo de un coche"><path fill="${body}" d="M22 228C8 228 0 219 0 206v-30c0-34 26-55 62-62l136-24C262 34 336 0 424 0h118c84 0 150 34 214 93l106 18c40 8 64 33 64 66v29c0 14-9 22-23 22z"/><path fill="${glass}" d="M243 96C300 50 350 34 418 34h23v62zM470 34h70c68 0 114 24 156 64l-226-2z"/><g fill="${wheel}"><circle cx="212" cy="206" r="64"/><circle cx="728" cy="206" r="64"/></g><g fill="${body}"><circle cx="212" cy="206" r="28"/><circle cx="728" cy="206" r="28"/></g></svg>`;
-const base = `*{box-sizing:border-box;margin:0}html{-webkit-text-size-adjust:100%}body{font:400 17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:var(--paper)}
-h1,h2,h3{line-height:1.02;letter-spacing:-.035em;font-weight:800;text-wrap:balance}h1{font-size:clamp(46px,8.4vw,120px)}h2{font-size:clamp(28px,3.6vw,48px)}h3{font-size:20px;letter-spacing:-.015em;line-height:1.2}
-a{color:inherit}.wrap{max-width:1240px;margin:0 auto;padding:0 24px}header .wrap{display:flex;align-items:center;gap:28px;min-height:72px}header b{margin-right:auto;font-size:18px;letter-spacing:-.02em}header nav{display:flex;gap:22px;font-size:15px}header nav a{text-decoration:none}
-.go{display:inline-block;padding:15px 26px;background:var(--strong);color:var(--on);font-weight:700;text-decoration:none}.car{display:block;width:100%;height:auto}.lead{max-width:34em;font-size:clamp(17px,1.5vw,21px)}
-.three{display:grid;grid-template-columns:repeat(3,1fr);gap:32px}.three p{margin-top:8px}section{padding:72px 0}footer{padding:32px 0 48px;font-size:14px}input,select{display:block;width:100%;min-height:50px;margin-top:6px;padding:0 14px;border:1px solid var(--ink);background:#fff;color:var(--ink);font:inherit}label{display:block;font-weight:600}
-@media(max-width:700px){section{padding:44px 0}.three{grid-template-columns:1fr;gap:24px}header .wrap{min-height:60px;gap:16px}}`;
-const page = (title, css, body) => ({ html: `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title><link rel="stylesheet" href="estilos.css"></head><body>${body}</body></html>`, css: base + css });
+// The example's previews are small, self-contained sites, uploaded through the same endpoint as a person's files.
+const base = `*{box-sizing:border-box;margin:0}body{font:400 18px/1.45 Arial,sans-serif;background:var(--paper);color:var(--ink);-webkit-text-size-adjust:100%}
+h1,h2{line-height:.98;letter-spacing:-.06em}h1{font-size:clamp(54px,8vw,130px)}h2{font-size:clamp(32px,4vw,62px)}
+a{color:inherit}header,section,footer{padding:5vw}header,footer,.line{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header,footer{font-weight:bold;font-size:clamp(15px,1.3vw,20px);padding-block:26px}header{border-bottom:2px solid}footer{border-top:2px solid}
+.go{display:inline-block;background:var(--ink);color:var(--paper);padding:16px 28px;font-weight:bold;text-decoration:none}
+.line{border-top:1px solid;padding-block:22px;font-size:clamp(18px,2.2vw,34px)}section>*+*{margin-top:24px}.line+.line{margin:0}
+@media(max-width:700px){section{padding-block:36px}header,footer{padding-block:18px}.go{text-align:center}.line{flex-wrap:wrap}}`;
+const page = (title, body) => `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title><link rel="stylesheet" href="estilos.css"></head><body>${body}</body></html>`;
 
-const BRISA = { ink: "#14302b", soft: "#dde9e6", strong: "#1c7a69" }, brisaCar = car(BRISA.strong, BRISA.ink, "#eef6f3");
-const brisaCss = `:root{--ink:#14302b;--paper:#dde9e6;--strong:#14302b;--on:#fff}.facts{background:#fff}`;
-const brisaFacts = `<section class="facts"><div class="wrap three"><div><h3>Cinco plazas de verdad</h3><p>Y 480 litros de maletero sin doblar ningún asiento.</p></div><div><h3>540 km entre cargas</h3><p>Diez minutos de carga rápida dan para 160 km más.</p></div><div><h3>Mantenimiento incluido</h3><p>Durante cuatro años, en cualquiera de nuestros talleres.</p></div></div></section>`;
-const brisaFoot = `<footer><div class="wrap">Grupo Ejemplo Sur. <a href="condiciones.html">Condiciones de la oferta</a></div></footer>`;
-const SITES = {
-  "brisa-line": {
-    v1: () => page("Brisa Line", brisaCss + `header nav a:last-child{border:1px solid;padding:8px 14px}.hero{padding:56px 0 64px}.hero .car{margin:40px 0 44px}@media(max-width:700px){header nav a:not(:last-child){display:none}}`,
-      `<header><div class="wrap"><b>Grupo Ejemplo Sur</b><nav><a href="#">Modelos</a><a href="#">Ofertas</a><a href="#">Taller</a><a href="#">Noticias</a><a href="#">Empresa</a><a href="#">Entrada de clientes</a></nav></div></header>
-<section class="hero"><div class="wrap"><p>Nuevo</p><h1>Brisa Line</h1>${brisaCar}<p class="lead">El Brisa Line llega para quien quiere un coche eléctrico sin renunciar a nada. Silencioso en la ciudad, cómodo en la carretera y con espacio para toda la familia. Diseñado para durar y pensado para el día a día, con todo lo que esperas de nosotros desde hace treinta años. Desde 239 € al mes con una entrada de 2.900 €.</p></div></section>${brisaFacts}
-<section><div class="wrap"><h2>¿Quieres probarlo?</h2><p class="lead">Déjanos tus datos y te llamamos para darte día y hora.</p><p><a class="go" href="#">Pedir una prueba</a></p></div></section>${brisaFoot}`),
-    v2: () => page("Brisa Line", brisaCss + `:root{--strong:#1c7a69}.hero{padding:40px 0 0}.hero .wrap{display:grid;grid-template-columns:1fr 1fr;gap:12px 48px;align-items:end}.price{justify-self:end;text-align:right}.price strong{display:block;font-size:clamp(64px,9vw,136px);line-height:.9;letter-spacing:-.05em;font-weight:800}.price small{font-size:.32em;letter-spacing:-.02em}.hero .car{grid-column:1/-1;margin-top:20px;transform:translateY(12%)}.hero .go{margin-top:22px}.facts{padding-top:104px}
-@media(max-width:700px){.hero{padding-top:20px}.hero .wrap{grid-template-columns:1fr}.price{justify-self:start;text-align:left}.hero .price .go{position:fixed;z-index:2;inset:auto 16px 16px;margin:0;text-align:center}footer{padding-bottom:104px}}`,
-      `<header><div class="wrap"><b>Grupo Ejemplo Sur</b><nav><a href="#">Dónde estamos</a></nav></div></header>
-<section class="hero"><div class="wrap"><div><p>Nuevo</p><h1>Brisa Line</h1></div><div class="price"><strong>239<small> €/mes</small></strong><p>Entrega en enero. Entrada de 2.900 €</p><a class="go" href="#">Pide tu prueba</a></div>${brisaCar}</div></section>${brisaFacts}${brisaFoot}`),
-  },
-  "cita-taller": {
-    v1: () => page("Cita de taller", `:root{--ink:#f4f1fb;--paper:#241f36;--strong:#b9a6ff;--on:#241f36}.steps{background:#2f2947}blockquote{margin:0;font-size:clamp(30px,4.6vw,64px);font-weight:800;line-height:1.05;letter-spacing:-.035em}cite{display:block;margin-top:18px;font:400 17px/1.4 system-ui;letter-spacing:0;opacity:.75}form{display:grid;gap:18px;max-width:520px;margin-top:28px}input{color:#241f36}.key{width:min(320px,60vw);margin-bottom:36px}`,
-      `<header><div class="wrap"><b>Taller Concesionario Norte</b></div></header>
-<section><div class="wrap"><svg class="key" viewBox="0 0 330 122" aria-hidden="true"><path fill="none" stroke="#b9a6ff" stroke-width="22" d="M330 61H119a49 49 0 1 1-98 0 49 49 0 0 1 98 0"/></svg><h1>Pide cita en el taller</h1><p class="lead">Tres pasos y te confirmamos la hora el mismo día.</p></div></section>
-<section class="steps"><div class="wrap three"><div><h3>1. Tu coche</h3><p>La matrícula basta: buscamos nosotros la ficha.</p></div><div><h3>2. Qué necesita</h3><p>Revisión, neumáticos, frenos o lo que te preocupe.</p></div><div><h3>3. Cuándo</h3><p>Eliges día y te guardamos la hora.</p></div></div></section>
-<section><div class="wrap"><blockquote>«Entré por el aceite. Me quedé por el trato.»<cite>Elena, clienta del taller desde 2019</cite></blockquote></div></section>
-<section class="steps"><div class="wrap"><h2>Reserva</h2><form><label>Matrícula<input placeholder="0000 AAA"></label><label>Día<input placeholder="Martes por la tarde"></label><p><a class="go" href="#">Pedir cita</a></p></form></div></section>
-<footer><div class="wrap">Concesionario Norte, taller oficial.</div></footer>`),
-  },
-};
-const lumen = (extra, css = "") => page("Renting Lumen", `:root{--ink:#20252f;--paper:#f3f4ef;--strong:#20252f;--on:#fff}.hero{padding:0}.hero .wrap{display:grid;grid-template-columns:1fr 1.1fr;gap:0;max-width:none;padding:0}.hero .say{padding:88px 24px 88px max(24px,calc((100vw - 1192px)/2))}.hero .see{display:grid;align-items:center;overflow:hidden;background:#afbfe0}.hero .car{width:120%;margin-left:9%}.hero p{margin:22px 0 28px}@media(max-width:700px){.hero .wrap{grid-template-columns:1fr}.hero .say{padding:28px 24px 36px}.hero .see{padding:36px 0}}` + css,
-  `<header><div class="wrap"><b>Motor Ejemplo</b><nav><a href="#">Empresas</a></nav></div></header><section class="hero"><div class="wrap"><div class="say"><h1>Lumen, todo incluido</h1><p class="lead">Renting para empresas. Seguro, taller y ruedas en una sola factura.</p><a class="go" href="#">Pedir oferta</a></div><div class="see">${car("#20252f", "#0d0e13", "#e2e7f5")}</div></div></section>${extra}<footer><div class="wrap">Motor Ejemplo, división de empresas.</div></footer>`);
-SITES["renting-lumen"] = {
-  v1: () => lumen(`<section class="calc"><div class="wrap"><h2>Calcula tu cuota</h2><div class="three"><label>Coches<input value="5"></label><label>Meses<input value="48"></label><label>Kilómetros al año<input value="20.000"></label></div><p class="big">312 € <small>al mes por coche</small></p></div></section>`,
-    `.calc{background:#afbfe0}.calc .three{margin-top:28px}.big{margin-top:32px;font-size:clamp(48px,7vw,96px);font-weight:800;letter-spacing:-.04em;line-height:1}.big small{font-size:18px;letter-spacing:0;font-weight:500}`),
-  v2: () => lumen(`<section><div class="wrap"><h2>Una factura. Cero sorpresas.</h2><div class="three list"><div><h3>Seguro a todo riesgo</h3><p>Sin franquicia y con coche de sustitución.</p></div><div><h3>Taller y ruedas</h3><p>Vamos a por el coche y lo devolvemos listo.</p></div><div><h3>Cambio a los tres años</h3><p>O te lo quedas al precio que fijamos hoy.</p></div></div></div></section>`,
-    `.list{margin-top:36px}.list>div{padding-top:18px;border-top:3px solid var(--ink)}`),
-};
-
-/** The files of a version, as its tar.gz carries them. */
-export function site(slug, label) {
-  const { html, css } = SITES[slug][label]();
-  return { "index.html": html, "estilos.css": css,
-    ...(slug === "brisa-line" ? { "condiciones.html": page("Condiciones", "", `<header><div class="wrap"><b>Grupo Ejemplo Sur</b></div></header><section><div class="wrap"><h1>Condiciones</h1><p class="lead">Oferta para particulares hasta fin de enero, con 48 cuotas y 15.000 km al año. Sujeta a la aprobación de la financiera.</p><p><a href="index.html">Volver a Brisa Line</a></p></div></section>`).html } : {}) };
+// A two-ink festival poster. The first layout leads with the print, the second keeps the tickets beside it.
+const print = `<svg viewBox="0 0 640 620" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
+<path fill="#f3a5bd" d="M0 0h640v620H0z"/><circle fill="#fa4b21" cx="376" cy="228" r="189"/>
+<path fill="#171c97" d="M0 108c144 86 199 296 382 282 121-9 196-116 258-227v457H0Z"/>
+<g fill="none" stroke="#f3a5bd" stroke-width="7">${Array.from({ length: 16 }, (_, i) => `<path d="M-20 ${145 + i * 19}Q${105 + i * 8} ${232 + i * 27} 290 ${400 + i * 19}T670 ${220 + i * 28}"/>`).join("")}</g>
+<path fill="#fffae8" d="M36 115q139 10 238 120Q370 95 619 81 454 125 312 278l-26 40-28-58Q161 148 36 115Z"/>
+<path fill="#171c97" d="M24 50q75 4 131 53 53-51 152-74-103 43-151 112Q104 80 24 50Z"/></svg>`;
+function festival(revised) {
+  const title = "<p>Festival de artes gráficas</p><h1>Tinta</h1>";
+  const tickets = `<p class="date">17 y 18 de abril<br>Pabellón del Río</p><a class="go" href="entradas.html">Entradas · 18 € &nbsp; ↗</a>`;
+  return {
+    "estilos.css": base + `:root{--ink:#171c97;--paper:#fffae8}header b{font-size:1.35em;letter-spacing:-.055em}header a{text-decoration:none}
+    main{display:grid;grid-template-columns:1fr 1fr;border-bottom:2px solid}main section{align-self:center;font-weight:bold;font-size:clamp(18px,2.3vw,38px)}main svg{width:100%;height:100%;min-height:0}h1{font-size:clamp(130px,17vw,310px);margin:0 0 0 -.045em;letter-spacing:-.09em}
+    .date{font-size:clamp(24px,3vw,60px);letter-spacing:-.045em;line-height:1.08}.go{font-size:clamp(19px,1.85vw,38px)}.old{display:block;text-align:center}.old svg{display:block;height:38vw}
+    @media(max-width:700px){main{grid-template-columns:1fr}main section{padding-block:26px}.date{margin-top:16px}.go{width:100%}.old svg{height:64vw}}`,
+    "index.html": page("Tinta", `<header><b>Tinta® 07</b><a href="#programa">Programa ↓</a></header>
+    ${revised ? `<main><section>${title}${tickets}</section>${print}</main>` : `<main class="old"><section>${title}</section>${print}</main>`}
+    <section id="programa"><h2>Programa</h2><p class="line"><b>Serigrafía en directo</b> Sábado · 11 h</p><p class="line"><b>Feria de autoedición</b> Sábado · 16 h</p><p class="line"><b>Grabado en madera</b> Domingo · 10 h</p></section>
+    ${revised ? "" : `<section>${tickets}</section>`}<footer>Tinta · Séptima edición<a href="entradas.html">Entradas ↗</a></footer>`),
+    "entradas.html": page("Entradas de Tinta", `<header><b>Tinta® 07</b><a href="index.html">Volver</a></header><section><h2>Entradas</h2><p class="line"><b>Abono de dos días</b>18 €</p><p>El abono incluye todos los talleres y la feria. Recógelo en la taquilla del pabellón.</p></section>`),
+  };
 }
+const classes = {
+  "estilos.css": base + `:root{--paper:#53251c;--ink:#ffd0ad}h1{font-family:Georgia,serif;font-weight:400}blockquote{max-width:28em;font-size:clamp(22px,3vw,54px);line-height:1.15}section+section{background:var(--ink);color:var(--paper)}`,
+  "index.html": page("Forma", `<header><b>Forma. Estudio de cerámica</b><a href="#grupos">Grupos</a></header>
+  <section><h1>Aprende a<br>modelar el barro</h1><p>Torno y modelado a mano en grupos de seis.</p><blockquote>«Pensé que me llevaría una taza. Me llevé toda una vajilla.»</blockquote><p>Elena, alumna del curso de otoño</p></section>
+  <section id="grupos"><h2>Horarios</h2><p class="line">Iniciación <b>Martes · 18 h</b></p><p class="line">Torno <b>Jueves · 19 h</b></p></section>`),
+};
+function offices(revised) {
+  return {
+    "estilos.css": base + `:root{--paper:#e2edda;--ink:#143329}section+section{background:#fff}h1{max-width:9em}section p{font-size:clamp(18px,2.1vw,38px)}`,
+    "index.html": page("Oficinas Lumen", `<header><b>Lumen</b><a href="#visita">Pedir visita</a></header>
+    <section><h1>Un espacio para tu equipo.</h1><p>Oficinas compartidas junto al parque.</p><a class="go" href="#visita">Pedir visita</a></section>
+    <section>${revised ? '<h2>Incluido con tu oficina</h2><p class="line">Sala de reuniones</p><p class="line">Acceso las 24 horas</p><p class="line">Cocina y terraza</p>' : '<h2>Calcula tu cuota</h2><p>4 puestos × 150 € = 600 € al mes</p>'}</section><footer id="visita">Visítanos de lunes a viernes de 9 a 18 h.</footer>`),
+  };
+}
+
+export const site = (slug, label) => slug === "festival-tinta" ? festival(label === "v2") : slug === "ceramica" ? classes : offices(label === "v2");

@@ -19,14 +19,14 @@ const api = /^\/api\/webs(?:\/([a-z0-9-]+)(?:\/versions\/([a-z0-9-]+)(\/decision
 
 // `ago`: hours before now. `said`: what somebody decided of that version, and when. The first web is the newest.
 const WEBS = [
-  { slug: "brisa-line", name: "Lanzamiento Brisa Line", project: 0, versions: [
-    { label: "v1", ago: 77, note: "Primera propuesta.", said: { who: "luis", state: CHANGES, ago: 52, comment: "El precio casi no se ve y en el teléfono hay que bajar demasiado para pedir la prueba. Sube los dos, y quita la entrada de la cabecera." } },
-    { label: "v2", ago: 3, note: "El precio y la prueba, arriba. En el teléfono el botón va siempre a mano." }] },
-  { slug: "cita-taller", name: "Cita de taller", project: 1, versions: [
-    { label: "v1", ago: 28, note: "Cita en tres pasos, con el testimonio de Elena.", said: { who: "bea", state: CHANGES, ago: 5, comment: "Falta el teléfono del taller: la mitad de la gente llama. Y el cliente quiere el horario antes que el testimonio." } }] },
-  { slug: "renting-lumen", name: "Renting Lumen para empresas", project: 2, versions: [
-    { label: "v1", ago: 220, note: "Con calculadora de cuota.", said: { who: "luis", state: "descartada", ago: 196, comment: "La calculadora promete cuotas que no podemos sostener. Mejor explicar qué incluye y que pidan la oferta." } },
-    { label: "v2", ago: 150, note: "Sin calculadora: qué incluye y un formulario corto.", said: { who: "luis", state: "aprobada", ago: 126, comment: "Así sí. Se entiende a la primera." } }] },
+  { slug: "festival-tinta", name: "Festival Tinta", project: 0, versions: [
+    { label: "v1", ago: 77, note: "Primera propuesta con el programa por días.", said: { who: "luis", state: CHANGES, ago: 52, comment: "Que se vean las fechas y el precio sin bajar. En el teléfono cuesta encontrar dónde comprar la entrada." } },
+    { label: "v2", ago: 3, note: "Fechas y precio en portada. Las entradas ya se pueden comprar desde el móvil." }] },
+  { slug: "ceramica", name: "Clases de cerámica", project: 1, versions: [
+    { label: "v1", ago: 28, note: "Grupos y horarios del curso.", said: { who: "bea", state: CHANGES, ago: 5, comment: "Pon los horarios antes del testimonio y añade un teléfono para reservar plaza." } }] },
+  { slug: "espacios-lumen", name: "Oficinas Lumen", project: 2, versions: [
+    { label: "v1", ago: 220, note: "Con calculadora de cuota.", said: { who: "luis", state: "descartada", ago: 196, comment: "La tarifa depende del espacio. Mejor explicar qué incluye y que pidan una visita." } },
+    { label: "v2", ago: 150, note: "Sustituimos la calculadora por una lista de servicios.", said: { who: "luis", state: "aprobada", ago: 126, comment: "Así sí. Se entiende a la primera." } }] },
   { slug: "empresa-ejemplo", name: "Nuestra web", project: null, versions: [] },
 ];
 // Estudio prepares and Gerencia and Cuentas decide, besides whoever administers.
