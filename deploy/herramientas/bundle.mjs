@@ -18,18 +18,21 @@ async function regularFile(path) {
   } finally { await file.close(); }
 }
 
-// Resolve direct resource references as a browser would, including those in block
-// documents. The frame supplies its own assets. Ordinary navigation is not a fetch.
-function checkDocument(html, path, route, files) {
+// Resolve each reference against the file containing it. The frame supplies its own assets.
+function resources(path, route, files) {
   const origin = "https://portal.invalid";
   const base = new URL(route + path, origin);
-  const resource = value => {
+  return value => {
     const url = new URL(value, base);
     if (url.protocol === "data:") return;
     check(url.origin === origin, "invalid_build");
     if (/^\/(?:_shell\/v1\/|_frame\/v1\/|brand\/|(?:styles\.css|nexo-ui\.css|manifest\.webmanifest)$)/.test(url.pathname)) return;
     check(url.pathname.startsWith(route) && files.has(url.pathname.slice(route.length)), "missing_asset");
   };
+}
+
+// Ordinary navigation is not a fetch.
+function checkDocument(html, resource) {
   const nodes = [parse(html)];
   while (nodes.length) {
     const node = nodes.pop();
@@ -44,6 +47,25 @@ function checkDocument(html, path, route, files) {
       }
     }
   }
+}
+
+// Parse the built JavaScript without loading it. Checking every script once covers
+// nested imports, cycles and lazy chunks without following a graph recursively.
+async function checkScript(bytes, path, resource) {
+  const { default: ts } = await import("typescript");
+  const source = ts.createSourceFile(path, bytes.toString("utf8"), ts.ScriptTarget.Latest, false, ts.ScriptKind.JS);
+  check(!source.parseDiagnostics.length, "invalid_build");
+  function visit(node) {
+    let specifier;
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) specifier = node.moduleSpecifier;
+    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) specifier = node.arguments[0];
+    if (specifier && ts.isStringLiteralLike(specifier)) {
+      check(/^(?:\.\.?\/|\/|[a-z][a-z0-9+.-]*:)/i.test(specifier.text), "invalid_build");
+      resource(specifier.text);
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(source);
 }
 
 async function copyBuild(source, target, files, documents, prefix = "") {
@@ -70,8 +92,10 @@ async function copyBuild(source, target, files, documents, prefix = "") {
   }
 }
 
-export async function withBundle(root, source, b2, use) {
+export async function stageBundle(root, source, b2) {
   const stage = await mkdtemp(join(root, ".incoming-"));
+  // Cleanup cannot undo a successful activation or replace its result.
+  const cleanup = () => rm(stage, { recursive: true, force: true }).catch(() => console.error("staging_cleanup_failed"));
   try {
     await chmod(stage, 0o700);
     const dist = join(stage, "dist");
@@ -89,14 +113,16 @@ export async function withBundle(root, source, b2, use) {
     for (const name of ["index.html", ...(manifest.bloques ?? []).map(b => b.documento)]) {
       check(documents.has(name), "missing_document");
     }
-    for (const [path, html] of documents) checkDocument(html, path, manifest.ruta, files);
+    for (const [path, html] of documents) checkDocument(html, resources(path, manifest.ruta, files));
+    for (const path of files) if (extname(path).toLowerCase() === ".js")
+      await checkScript(await regularFile(join(dist, path)), path, resources(path, manifest.ruta, files));
     check(!checkSecrets(stage).errors.length, "secret_in_bundle");
     check(!checkBuild(stage, manifest).errors.length, "invalid_build");
     await rename(join(stage, FILE), join(dist, FILE));
-    return await use({ manifest, dist, digest: await bundleDigest(dist) });
-  } finally {
-    // Cleanup cannot undo a successful activation or replace its result.
-    await rm(stage, { recursive: true, force: true }).catch(() => console.error("staging_cleanup_failed"));
+    return { manifest, dist, digest: await bundleDigest(dist), cleanup };
+  } catch (error) {
+    await cleanup();
+    throw error;
   }
 }
 

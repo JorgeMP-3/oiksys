@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { lstat, mkdir, readdir, readFile, readlink, rmdir, symlink, unlink, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { lstat, mkdir, mkdtemp, readdir, readFile, readlink, rmdir, symlink, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { startExample } from "../deploy/example/server.mjs";
@@ -150,6 +151,128 @@ test("a failed commit can be retried without losing the active version, identity
   await assert.rejects(fail({ command: "withdraw", id }, true), /after_commit/);
   assert.deepEqual(await reader.published(), []);
   assert.deepEqual(await readdir(root), [".retired-" + id]);
+});
+
+test("withdrawal can be repeated after a lost reply and an unavailable database", async t => {
+  const root = await tempDir(t, "withdraw-"), src = await tempDir(t, "review-"), db = await testDb(t);
+  const save = await source(src);
+  await save("1.0.0", "Primera");
+  const first = { command: "publish", source: src, digest: await review(src) };
+  const { id } = await publish({ db, root }, first);
+  const reader = new PublishedTools({ db, dir: root });
+  const operation = { command: "withdraw", id };
+  const down = { ...db, async tx(callback) {
+    await db.tx(callback);
+    this.tx = async () => { throw new Error("offline"); };
+    throw new Error("lost_reply");
+  } };
+  await assert.rejects(publish({ db: down, root }, operation), /lost_reply/);
+  assert.deepEqual(await reader.published(), []);
+  const archive = join(root, ".retired-" + id);
+  assert.equal(await readlink(join(root, "libreta", "actual")), "1.0.0");
+  const page = join(root, "libreta", "1.0.0", "index.html");
+  await writeFile(page, "Unrelated");
+  await assert.rejects(publish({ db, root }, operation), /tool_identity_mismatch/);
+  assert.equal(await readFile(page, "utf8"), "Unrelated");
+  await writeFile(page, "Primera");
+  assert.equal((await publish({ db, root }, operation)).state, "retired");
+  assert.equal(await readlink(join(archive, "actual")), "1.0.0");
+  assert.equal((await publish({ db, root }, operation)).state, "retired");
+  const replacement = await publish({ db, root }, first);
+  assert.notEqual(replacement.id, id);
+  await assert.rejects(publish({ db, root }, operation), /tool_identity_mismatch/);
+  assert.equal((await reader.active("libreta")).manifest.id, replacement.id);
+});
+
+test("the next publication cleans up after a publisher killed before commit", {
+  skip: !process.env.OIKSYS_TEST_PG_URL && "requires PostgreSQL shared with a child process",
+}, async t => {
+  const root = await tempDir(t, "killed-"), src = await tempDir(t, "review-"), db = await testDb(t);
+  const save = await source(src);
+  await save("1.0.0", "Primera");
+  const first = { command: "publish", source: src, digest: await review(src) };
+  const [{ name }] = await db.query("SELECT current_database() AS name");
+  await assert.rejects(promisify(execFile)(process.execPath, ["--input-type=module", "-e", `
+    import postgres from "postgres";
+    import { fromPostgres } from "./src/db.mjs";
+    import { publish } from "./deploy/herramientas/publish.mjs";
+    const [name, root, operation] = process.argv.slice(1);
+    const url = new URL(process.env.OIKSYS_TEST_PG_URL);
+    url.pathname = "/" + name;
+    const connection = fromPostgres(postgres(url.href));
+    const db = { ...connection, tx: callback => connection.tx(async tx => {
+      await callback(tx);
+      process.kill(process.pid, "SIGKILL");
+    }) };
+    await publish({ db, root }, JSON.parse(operation));
+  `, name, root, JSON.stringify(first)], { timeout: 30000 }), { signal: "SIGKILL" });
+  assert.ok((await readdir(root)).some(name => name.startsWith(".incoming-")));
+  assert.ok((await readdir(root)).some(name => name.startsWith(".pending-")));
+  await publish({ db, root }, first);
+  assert.deepEqual(await readdir(root), ["libreta"]);
+});
+
+test("another publisher between registration and activation cannot break a reviewed publication", async t => {
+  const root = await tempDir(t, "concurrent-"), src = await tempDir(t, "review-"), db = await testDb(t);
+  const save = await source(src);
+  await save("1.0.0", "Primera");
+  const first = { command: "publish", source: src, digest: await review(src) };
+  const interleaved = { ...db, async tx(callback) {
+    const result = await db.tx(callback);
+    this.tx = db.tx;
+    await assert.rejects(publish({ db, root }, { ...first, digest: "a".repeat(64) }), /review_digest_mismatch/);
+    return result;
+  } };
+  const { id } = await publish({ db: interleaved, root }, first);
+  assert.deepEqual(await readdir(root), ["libreta"]);
+  assert.equal((await new PublishedTools({ db, dir: root }).active("libreta")).manifest.id, id);
+});
+
+test("a later publication collects abandoned staging directories and keeps resumable registrations", async t => {
+  const root = await tempDir(t, "cleanup-"), src = await tempDir(t, "review-"), db = await testDb(t);
+  const save = await source(src);
+  await save("1.0.0", "Primera");
+  const first = { command: "publish", source: src, digest: await review(src) };
+  await assert.rejects(publish({ db: interrupted(db, true), root }, first), /after_commit/);
+  const [{ id }] = await db.query("SELECT id FROM tool_registry");
+  // On abrupt process exit the staging copy can be partial and the first registration can roll back.
+  const abandoned = await mkdtemp(join(root, ".incoming-"));
+  await mkdir(join(abandoned, "dist"));
+  await writeFile(join(abandoned, "dist/index.html"), "partial");
+  await mkdir(join(root, ".pending-" + randomUUID()));
+  const other = ".pending-" + randomUUID();
+  await mkdir(join(root, other));
+  await writeFile(join(root, other, "keep"), "unknown");
+  await symlink(src, join(root, ".incoming-ABC123"));
+  await mkdir(join(root, ".incoming-unrelated"));
+  assert.equal((await publish({ db, root }, first)).id, id);
+  assert.deepEqual((await readdir(root)).sort(), [".incoming-ABC123", ".incoming-unrelated", other, "libreta"]);
+  assert.equal(await review(src), first.digest);
+});
+
+test("check and publish resolve imports from the importing script without running it", async t => {
+  const src = await tempDir(t, "imports-"), root = await tempDir(t, "publish-"), db = await testDb(t);
+  const save = await source(src), assets = join(src, "dist/assets");
+  await save("1.0.0", '<script type="module" src="./assets/main.js"></script>');
+  await mkdir(assets);
+  await writeFile(join(assets, "main.js"), 'import "./other.js?v=1"; throw new Error("never executed");');
+  const script = join(assets, "other.js");
+  for (const code of ['import "./missing.js";', 'import { x } from "./missing.js";',
+    'export * from "./missing.js";', 'import( /* chunk */ "./missing.js");', 'import(`./missing.js`);']) {
+    await writeFile(script, code);
+    await assert.rejects(review(src), /missing_asset/);
+    await assert.rejects(publish({ db, root }, { command: "publish", source: src, digest: "a".repeat(64) }), /missing_asset/);
+  }
+  await writeFile(script, [
+    'import "/m/libreta/assets/main.js#cycle";',
+    'export { x } from "../shared.js";',
+    'import("./main.js");',
+    '// import "./missing.js";',
+    'const note = "import \'./missing.js\'";',
+  ].join("\n"));
+  await writeFile(join(src, "dist/shared.js"), "export const x = 1;");
+  const digest = await review(src);
+  assert.equal((await publish({ db, root }, { command: "publish", source: src, digest })).digest, digest);
 });
 
 test("strict publisher umask does not limit the portal reader", async t => {
