@@ -40,6 +40,7 @@
 /* ── A row: the piece itself, small, and what matters of its step ───────── */
 .is-pieces .ok-row { grid-template-columns: 3.5rem minmax(0, 1fr) auto; min-height: 5rem; }
 .is-pieces .ok-row-main { grid-template-columns: minmax(0, 1fr); gap: 0.1875rem; }
+@media (min-width: 60rem) { .is-pieces .ok-row-main b { -webkit-line-clamp: 2; } }
 .is-pieces .ok-row-do { grid-column: auto; }
 .pz-thumb { display: grid; place-items: center; width: 3.5rem; height: 3.5rem; overflow: hidden; background: var(--ok-surface-2); color: var(--ok-fg-3); }
 .ok-row[data-open] .pz-thumb:not(:has(img)) { background: var(--ok-surface); }
@@ -137,8 +138,8 @@
   .pz-person:has(a):hover { background: var(--ok-surface-2); }
   .is-pieces .ok-row { min-height: 4.5rem; }
 }
-/* A row in one line only when the title still has room; whose it is comes right after it. */
-@container ok-list (min-width: 56.25rem) {
+/* A row in one line only when its title still has room; whose the piece is comes right after it. */
+@container ok-list (min-width: 70rem) {
   .is-pieces .ok-row, .is-pieces .ok-row:has(.ok-row-do:empty) { grid-template-columns: 2rem minmax(0, 1fr) 6rem; min-height: 2.75rem; padding-block: 0.25rem; }
   .pz-thumb { width: 2rem; height: 2rem; }
   .is-pieces .ok-row .ok-row-main { grid-template-columns: minmax(0, 35rem) minmax(0, 11rem) minmax(0, 8rem) minmax(17rem, 1fr); align-items: baseline; gap: 1.25rem; }
@@ -147,14 +148,17 @@
   .is-pieces .ok-row .ok-row-context > span + span::before { content: none; }
   .pz-when { justify-content: flex-end; }
   .is-pieces .ok-row-do { grid-column: 3; }
+  .is-pieces .ok-row-main b { -webkit-line-clamp: 1; }
 }
-@container ok-list (min-width: 46rem) {
+@container ok-list (min-width: 56.25rem) {
   .pz-tools { grid-template-columns: auto minmax(0, 1fr); align-items: center; min-height: 3.75rem; padding-block: 0.875rem 0; }
   .pz-path { justify-self: start; }
   .pz-path button { display: flex; align-items: center; gap: 0.5rem; min-height: calc(var(--ok-h) - 2px); padding: 0 0.875rem; font-size: var(--ok-t-small); }
   .pz-path b { order: 0; color: inherit; font-size: var(--ok-t-small); font-weight: 400; }
   .pz-filters { justify-content: flex-end; }
   .pz-choose { flex: 0 1 11.5rem; }
+}
+@container ok-list (min-width: 46rem) {
   .pz-head { display: grid; padding: 0.875rem var(--ok-gutter) 0.5rem; border-bottom: 1px solid var(--ok-line); color: var(--ok-fg-3); font-size: var(--ok-t-small); }
   .pz-head, .pz-person .ok-row-main { display: grid; grid-template-columns: minmax(0, 24rem) 7rem 7rem 7rem; gap: 0 1rem; align-items: baseline; }
   .pz-head.is-performance, .pz-person.is-performance .ok-row-main { grid-template-columns: minmax(0, 1fr) 11rem 6rem 4rem 7rem 5rem 6rem; }
