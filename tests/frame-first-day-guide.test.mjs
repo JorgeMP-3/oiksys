@@ -16,6 +16,7 @@ import { firstDayApps, firstDayGuidePage } from "../src/render-frame-first-day.m
 import { WRITTEN_GUIDES } from "../src/guides.mjs";
 import { menuFor } from "../public/_frame/v1/menu-model.js";
 import PAGES from "../public/_frame/v1/pages.js";
+import H from "../public/_frame/v1/es-help.js";
 import T from "../public/_frame/v1/es.js";
 
 const root = new URL("..", import.meta.url).pathname;
@@ -24,7 +25,7 @@ const site = { ...JSON.parse(await readFile(join(root, "deploy/example/site.json
 const mainOf = (html) => html.slice(html.indexOf("<main"), html.indexOf("</main>"));
 const textOf = (html) => html.replace(/<[^>]+>/g, "");
 
-test("the guide needs a session and is the first of the written ones in Guías", async (t) => {
+test("the guide needs a session, and Ayuda answers it by itself instead of leading to it", async (t) => {
   assert.equal(FIRST_DAY_GUIDE, "/next/guias/primer-dia/");
   assert.ok(!Object.values(PAGES).includes(FIRST_DAY_GUIDE), "it is not an entry of the menu nor in the table of the change");
   assert.deepEqual(frameRoute("/next/guias/primer-dia", { live: true }), { location: FIRST_DAY_GUIDE });
@@ -44,7 +45,9 @@ test("the guide needs a session and is the first of the written ones in Guías",
 
   const guides = await (await on.pedir("/next/guias/", cookie)).text();
   const { guides: written } = JSON.parse(/data-ok-help="([^"]*)"/.exec(guides)[1].replaceAll("&quot;", '"').replaceAll("&amp;", "&"));
-  assert.deepEqual(written.filter((one) => one.group === "first").map((one) => [one.href, one.title])[0], [FIRST_DAY_GUIDE, "Tu primer día"]);
+  // Its page teaches the menu of before (public/_frame/v1/es-help.js answers with the one of today).
+  assert.ok(!written.some((one) => one.href === FIRST_DAY_GUIDE));
+  assert.equal(H.answers["primer-dia"][1], "Tu primer día");
 });
 
 test("the parts of the first day, in their order, with the names of the menu and of the pages", () => {

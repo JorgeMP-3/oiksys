@@ -406,6 +406,17 @@ test("what waits for the list to be back does not keep what it said, whatever th
   await tick();
   assert.deepEqual([said(), clients.state().work.pieces.kind], [[], "down"]);
 });
+test("what arrives with a client open is there when they come back to the list, though nothing is left to read", async () => {
+  let answer;
+  const { clients } = setup({ work: { todos: () => new Promise((done) => { answer = () => done([{ key: "todos:a", source: "todos", client: { id: ID(1), name: "Uno" }, title: "Entregar la barra", action: "done" }]); }) } });
+  const started = clients.start();
+  await tick();
+  clients.open(ID(1));
+  answer();
+  await started;
+  clients.open(null);
+  assert.deepEqual(clients.workOf(ID(1)).map((row) => row.title), ["Entregar la barra"]);
+});
 test("with a client open nothing is asked for what goes beside the names, and the list asks for it two at a time", async () => {
   const asked = [], waits = [], ask = (id) => () => { asked.push(id); return new Promise((done) => waits.push(() => done([]))); };
   const { clients } = setup({ search: "?cliente=" + ID(1), work: { tasks: ask("tasks"), pieces: ask("pieces"), todos: ask("todos") }, later: () => ask("later")().then(() => new Map()) });

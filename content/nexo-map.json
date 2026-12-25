@@ -40,7 +40,7 @@
       "connections": [
         "API"
       ],
-      "connection_text": "CRM reúne los contactos y resultados de los clientes. El módulo está en pruebas antes de abrirse al equipo."
+      "connection_text": "CRM reúne los contactos y resultados de los clientes."
     },
     {
       "id": "anuncios",
