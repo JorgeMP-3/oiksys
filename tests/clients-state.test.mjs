@@ -7,7 +7,7 @@ const ID = (n) => "cl_" + String(n).padStart(26, "0"), tick = () => new Promise(
 function setup({ search = "", blocks = ["ads", "studio"], block = {}, registry = [{ id: ID(1), name: "Uno", state: "active", version: 3 }], answers = [], send } = {}) {
   let query = search, list = [{ id: ID(1), name: "Uno", plane: "p1" }, { id: ID(2), name: "Dos", plane: null }];
   const asked = [], sent = [], history = [], kept = new Map();
-  const BLOCKS = { ads: { periodic: true, read: async (one, period) => { asked.push(["ads", one.id, period.key]); return block.ads ? block.ads(one, period) : { kind: "ready" }; } }, studio: { plane: true, bff: true, read: async (one) => { asked.push(["studio", one.id]); return { kind: "empty" }; } } };
+  const BLOCKS = { ads: { periodic: true, read: async (one, period) => { asked.push(["ads", one.id, period.key]); return block.ads ? block.ads(one, period) : { kind: "ready" }; } }, studio: { plane: true, bff: true, read: async (one) => { asked.push(["studio", one.id]); return { kind: "empty" }; } }, todos: { read: async () => block.todos() } };
   const clients = createClients({ blocks: blocks.map((id) => ({ id })), beside: {},
     drafts: { get: (key) => kept.get(key) ?? null, set: (key, value) => (value ? kept.set(key, value) : kept.delete(key)) },
     reads: { clients: async () => { if (!Array.isArray(list)) throw list; return { clients: list, missing: null }; }, figures: async () => new Map(), todos: async () => [], registry: async () => registry, block: (id) => BLOCKS[id] ?? null },
@@ -166,6 +166,20 @@ test("a no that cannot be checked leaves nothing of the client on screen, and wh
     await clients.start();
     assert.equal(clients.client().name, "Uno", "and it comes back when it can be read");
   }
+});
+
+test("a to-do that nobody knows whether it was saved is looked at before it is sent again", async () => {
+  const row = { id: "d1", key: "todos:d1", source: "todos", title: "Medir", revision: 1, people: [] };
+  let rows = [row];
+  const { clients, sent } = setup({ search: "?cliente=" + ID(1), blocks: ["todos"], block: { todos: async () => ({ kind: rows.length ? "ready" : "empty", rows }) } });
+  await clients.start();
+  await clients.finish(row);
+  await clients.finish(row);
+  assert.deepEqual([sent.length, clients.state().problems.get("todos:d1").kind], [1, "notSaved"]);
+  await clients.finish(row);
+  rows = [];
+  await clients.finish(row);
+  assert.deepEqual([sent.length, clients.state().problems.size, clients.state().done.action], [2, 0, "left"]);
 });
 
 test("the draft that goes is the one of the client it was saved for", async () => {

@@ -17,11 +17,12 @@ const TOGETHER = 900;
  * @param {(url: string, body: object, method?: string) => Promise<{ status: number, body: any }>} o.send
  * @param {{ search: () => string, push: (query: string) => void, replace: (query: string) => void }} o.address
  * @param {{ get: (key: string) => string | null, set: (key: string, value: string | null) => void }} [o.drafts]
+ * @param {boolean} [o.writes]  whether this person may write a to-do: without it, its form is not there, also when the address asks for it
  * @param {string} [o.me]  who this list is of: what is given to somebody else leaves it
  */
-export function createHome({ sources, later, send, address, me, drafts = { get: () => null, set() {} }, now = () => new Date() }) {
-  const listeners = new Set(), make = todoMaker(send, drafts);
-  let state = { ...placeOf(address.search()), sources: Object.fromEntries(Object.keys(sources).map((id) => [id, { kind: "loading", rows: [] }])), later: new Map(), together: false,
+export function createHome({ sources, later, send, address, me, writes = true, drafts = { get: () => null, set() {} }, now = () => new Date() }) {
+  const listeners = new Set(), make = todoMaker(send, drafts), place = () => { const asked = placeOf(address.search()); return { ...asked, form: asked.form && writes }; };
+  let state = { ...place(), sources: Object.fromEntries(Object.keys(sources).map((id) => [id, { kind: "loading", rows: [] }])), later: new Map(), together: false,
     busy: new Set(), problems: new Map(), done: null, gone: null, focus: null, drafts: {}, read: null };
   let lists = listsOf([], state.later, { now: now() });
   const set = (change) => {
@@ -70,8 +71,8 @@ export function createHome({ sources, later, send, address, me, drafts = { get: 
     show();
   }
 
-  function go(place, { replace = false } = {}) {
-    const next = { view: state.view, open: null, form: false, ...place }, query = addressOf(address.search(), next);
+  function go(to, { replace = false } = {}) {
+    const next = { view: state.view, open: null, form: false, ...to }, query = addressOf(address.search(), next);
     if (query !== address.search()) address[replace ? "replace" : "push"](query);
     // What was said of the last thing goes when the next one opens: it would cover its buttons.
     const said = { gone: null, ...(next.open || next.form ? { done: null } : {}) };
@@ -83,6 +84,8 @@ export function createHome({ sources, later, send, address, me, drafts = { get: 
   async function act(action, key, input = {}) {
     const row = find(key);
     if (!row || state.busy.has(key)) return false;
+    // Nobody knows whether the last one was saved: it is looked at before anything else is sent.
+    if (state.problems.get(key)?.kind === "unknown") { await check(key); return false; }
     set({ busy: new Set([...state.busy, key]), problems: with_(state.problems, key, null), done: null, gone: null });
     const result = await perform(send, action, row, input), busy = new Set(state.busy);
     busy.delete(key);
@@ -99,8 +102,16 @@ export function createHome({ sources, later, send, address, me, drafts = { get: 
       if (problem.kind === "denied") {
         const refuse = () => find(key) && put(key, { actions: row.actions.filter((one) => one !== action && !(DECIDES.has(action) && DECIDES.has(one))) });
         refuse();
-        await load(sourceOf(key));
+        const source = sourceOf(key);
+        await load(source);
         refuse();
+        // Nor could it be read whether they may still see it: until it can, it is not on screen.
+        if (state.sources[source].kind === "down" && find(key)) {
+          const gone = { ...goneWith(key), unsure: true };
+          put(key, null);
+          if (state.open === key) go({ open: null }, { replace: true });
+          set({ problems: with_(state.problems, key, null), gone });
+        }
       }
       return false;
     }
@@ -180,7 +191,7 @@ export function createHome({ sources, later, send, address, me, drafts = { get: 
     state: () => state, lists: () => lists,
     subscribe(tell) { listeners.add(tell); return () => listeners.delete(tell); },
     /** The address changed under the page (Back, Forward). */
-    moved: () => { set({ ...placeOf(address.search()), done: null, gone: null }); stillThere(); },
+    moved: () => { set({ ...place(), done: null, gone: null }); stillThere(); },
     dismiss: () => set({ done: null, gone: null }),
     /** The network is back: what could not be read is asked for again. */
     back: () => Promise.all(Object.keys(state.sources).filter((id) => state.sources[id].kind === "down").map((id) => load(id))),
