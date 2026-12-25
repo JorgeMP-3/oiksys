@@ -54,6 +54,9 @@ export async function websDemo({ server, base, transport, ids, names, projects, 
   const at = async (hours, write) => { store.now = () => new Date(atWork(Date.now() - hours * HOUR)).toISOString(); try { return await write(); } finally { store.now = clock; } };
   const askChanges = (version, who, comment, q = db) => q.run("INSERT INTO webs_decisions(actor_id,created_at,version_id,from_state,to_state,comment) VALUES($1,$2,$3,$4,$5,$6)", [who, store.now(), version.id, version.state, CHANGES, comment]);
 
+  // A key of publication does what whoever made it may do now, and the server knows their projects from their last visit.
+  await db.run(`INSERT INTO identities (user_id, name, is_guest, plane_role, plane_projects) VALUES ($1,$2,false,15,$3)
+    ON CONFLICT (user_id) DO UPDATE SET plane_role=excluded.plane_role, plane_projects=excluded.plane_projects`, [ids.marta, names[ids.marta], JSON.stringify(projects.map(one => one.id))]);
   const initial = await store.settings();
   async function restart() {
     await db.run("TRUNCATE webs_decisions, webs_versions, webs, webs_admin_audit");
