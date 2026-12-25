@@ -32,3 +32,13 @@ export function atWork(time) {
   const [hour, minute] = clock.format(time).split(":").map(Number), since = (hour >= 18 ? hour - 18 : hour + 6) * 60 + minute;
   return hour >= 9 && hour < 18 ? time : time - (since - since / 15) * MINUTE;
 }
+
+const date = new Intl.DateTimeFormat("sv-SE", { timeZone: ZONE });
+/**
+ * The clock of who did something `days` ago, for a store of the portal: that day or the day of work before it, at an hour of
+ * work. With the clock of now, a company that has been working for weeks says that everything in it was made a minute ago.
+ */
+export const daysAgo = (days) => () => {
+  const now = atWork(Date.now()), today = date.format(now);
+  return now - (Date.parse(today) - Date.parse(workday(today, -days)));
+};
