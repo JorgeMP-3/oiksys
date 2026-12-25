@@ -258,11 +258,13 @@ export const returned = (tell) => { returns.add(tell); };
 // because somebody has changed what this person may open, the page is loaded again: where it was is in its address, and
 // what was half written, in the tab.
 const written = (from) => from.querySelector("#ok-data")?.textContent;
+// With the server slow the page comes without the tools or the order of this person, and says so: only alike ones are compared.
+const without = (data) => (data ? String(JSON.parse(data).partial ?? "") : "");
 async function renew() {
   const now = await fetch(location.pathname, { credentials: "same-origin", cache: "no-store" }).then((response) => (response.ok && !response.redirected ? response.text() : ""), () => "");
   const next = now && written(new DOMParser().parseFromString(now, "text/html"));
   // It does not end: nothing is to be seen again before it is loaded.
-  if (next && next !== written(document)) { location.reload(); return closed; }
+  if (next && next !== written(document) && without(next) === without(written(document))) { location.reload(); return closed; }
 }
 
 /** The band of the page: the number beside the title, the numbers of the views, the main action and the way back. */

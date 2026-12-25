@@ -12,15 +12,17 @@ import about from "./person-menu.es.mjs";
 export async function preferences(tools, order, ms = 1000) {
   let timer;
   const deadline = new Promise(resolve => { timer = setTimeout(resolve, ms); });
-  const read = fn => Promise.race([Promise.resolve().then(fn).catch(() => undefined), deadline]);
+  // What fails or comes late is named: that page is not to be taken for another one of this person (`renew`, work-frame.js).
+  const LATE = Symbol(), read = fn => Promise.race([Promise.resolve().then(fn).catch(() => LATE), deadline.then(() => LATE)]);
   try {
     const [published, menu] = await Promise.all([read(tools), read(order)]);
-    return { tools: published ?? [], order: menu };
+    const partial = [["tools", published], ["order", menu]].filter(([, answer]) => answer === LATE).map(([name]) => name);
+    return { tools: published === LATE ? [] : published ?? [], order: menu === LATE ? undefined : menu, partial };
   } finally { clearTimeout(timer); }
 }
 
 // OikSys owns the pages. A module comes from its installed path and the shared catalogue, never from a saved view.
-export function personMenu({ matrix, user, see, readable, applications: granted = new Set(), connected, workspace, search, approve, events, gallery, tools, order }) {
+export function personMenu({ matrix, user, see, readable, applications: granted = new Set(), connected, workspace, search, approve, events, gallery, tools, order, partial = [] }) {
   if (user?.is_guest !== false || user.role === "client") return null;
   const role = matrix.roles.find(r => r.id === user.role);
   const pages = [], applications = [], published = [], daily = [], stable = new Map();
@@ -110,5 +112,5 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   const name = user.display_name ?? "";
   return { person: { name, role: role?.label ?? "", roleId: role?.id ?? null }, menu, foot, search: search === true,
     data: { schema_version: "oiksys-page.v1", person: { id: user.id, name }, plane, workspace: plane ? workspace : null,
-      sources, can, notes, blocks, catalogue: [{ id: "pages", items: pages }, { id: "applications", items: applications }, { id: "tools", items: published }] } };
+      sources, can, notes, blocks, catalogue: [{ id: "pages", items: pages }, { id: "applications", items: applications }, { id: "tools", items: published }], ...(partial.length ? { partial } : {}) } };
 }

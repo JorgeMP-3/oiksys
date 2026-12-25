@@ -31,7 +31,7 @@ import { SITE } from "../../src/installation.mjs";
 import { withNews } from "./news-preview.mjs";
 import { adminRoutes, adminServices, agencyAdmin, anchorOf } from "./admin-data.mjs";
 import { answerHelp, helpDesk } from "./help-data.mjs";
-import { adsOf, advertsOf, crmOf, FIGURES, paidOf, reportOf } from "./results-data.mjs";
+import { adsOf, advertsOf, crmOf, FIGURES, paidOf, reportOf, windowOf } from "./results-data.mjs";
 import { previousPeriod } from "../../public/results-model.js";
 import { planAnswer } from "./plan-data.mjs";
 import { websDemo } from "./webs-data.mjs";
@@ -102,15 +102,6 @@ let batchMode = "si";
 // The CRM results of a client as Anuncios reads them (GET /clients/<id>/crm, oiksys-ads.crm.v1). ?crm-cliente=ok|unlinked|no_window|not_in_crm|404|503:
 // ok has two sources, one without sales yet, with the same leads as Resultados; Academia Trazal is never in the CRM.
 let crmClientMode = "ok";
-// The days a read asks for, as Anuncios takes them (period=last_30_days|month, or custom with from and to), and how
-// much of thirty days they are: the invented figures grow with them, so that changing the period changes something.
-function windowOf(query) {
-  const iso = date => date.toISOString().slice(0, 10), DAY = 86400_000, now = new Date();
-  const today = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())), yesterday = new Date(today - DAY);
-  const custom = query?.get("period") === "custom", month = query?.get("period") === "month";
-  const from = custom ? query.get("from") : iso(month ? new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1)) : new Date(today - 30 * DAY)), to = custom ? query.get("to") : iso(month ? today : yesterday);
-  return { from, to, share: ((Date.parse(to) - Date.parse(from)) / DAY + 1) / 30 };
-}
 function crmOfClient(id, index, query) {
   if (crmClientMode === "404" || crmClientMode === "503") return [Number(crmClientMode), { error: crmClientMode === "404" ? "not_found" : "unavailable" }];
   const status = (index < 0 || index >= 3) ? "not_in_crm" : crmClientMode;
