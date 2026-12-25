@@ -14,5 +14,6 @@ export default catalogue({
   noticias: "Novedades del equipo y de sus aplicaciones.",
   incidencias: "Cuenta un problema y consulta cómo va.",
   conexiones: "Cómo se comunican las aplicaciones.",
+  company: "Su nombre, su marca, sus palabras y lo que ve cada puesto.",
   perfil: "Tu cuenta, aspecto y preferencias.",
 });

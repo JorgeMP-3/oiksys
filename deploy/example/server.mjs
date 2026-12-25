@@ -24,10 +24,12 @@ import { catalogoEmpaquetado } from "../../src/capacidades.mjs";
 import { CSP } from "../../src/serve.mjs";
 import { bff, manifiesto, publicar, ANA, BEA, OWNER, GUEST } from "../../test-support/herramientas.mjs";
 import { accounts, directory, ids, members, names as directoryNames, projects, PROJECTS } from "./directory.mjs";
-import { renderWork, workRoutes } from "../work-routes.mjs";
+import { workRoutes } from "../work-routes.mjs";
 import { MATRIX } from "../../src/installation-roles.mjs";
 import { appOf, appPage, withOwnPlane } from "./app-pages.mjs";
 import { exampleAdmin } from "./tool-admin.mjs";
+import { companyDemo, laterPage } from "./company-data.mjs";
+import { SITE } from "../../src/installation.mjs";
 import { withNews } from "./news-preview.mjs";
 
 // The team's tools (/m/<name>/), served by the real BFF with tools on: the page of the shell with the tool in its
@@ -277,7 +279,8 @@ function configure(page) {
   return page;
 }
 
-const writePage = renderWork("agency", MATRIX, configure);
+// Each page is written on its way out, with the company of that moment (company-data.mjs).
+const writePage = laterPage;
 const sourceMode = path => ({
   "/api/sections/plan": planMode, "/api/sections/studio": deptMode, "/api/sections/paid": deptMode,
   "/api/sections/notifications": feedMode, "/api/reception/v1/summary": inboxMode, "/api/sections/studio/format-approvals": approveMode,
@@ -471,9 +474,10 @@ export async function startExample({ port = 4393, host = "127.0.0.1", dist = nul
   if (adminDir) closers.unshift(await exampleAdmin(adminDir, f));
   transport = demoTransport("oiksys-example", person => f.sesion(person, { ttl: DEMO_SESSION_MS }));
   const clients = await directory(f.server);
+  const company = companyDemo({ kind: "agency", site: SITE, matrix: MATRIX, server: f.server, base: f.base, transport, accounts, session: person => f.sesion(person, { ttl: DEMO_SESSION_MS }), configure });
   work = workRoutes({ company: "agency", server: f.server, base: f.base, transport, clients, ids, owner: OWNER,
-    configure, mode: sourceMode, extra: clientBlocks(clients), projects: personProjects });
-  return listenDemo(answer, port, host, closers);
+    configure: company.configure, mode: sourceMode, extra: clientBlocks(clients), projects: personProjects });
+  return listenDemo(company.around(answer), port, host, closers);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {

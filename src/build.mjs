@@ -27,6 +27,7 @@ import { MATRIX, PROFILE_OPTIONS, BASE_MATRIX, publicRoles } from "./installatio
 import { guestPage } from "./render-frame-guest.mjs";
 import { frameLibraries } from "./frame-libraries.mjs";
 import { allPage, clientsPage, homePage, toolPage } from "./render-layout.mjs";
+import { companyPage } from "./render-company.mjs";
 import { localAdminPage } from "./render-local.mjs";
 import { CLIENT_NOUN, COMPANY_THEME, INSTALLATION, SERVICES, INSTALLATION_DIR, SITE, installationFile, installationScript, installationText } from "./installation.mjs";
 
@@ -50,7 +51,7 @@ export function guidesWithVideos(guides, hasVideo) {
 
 // The files that the HTML links by a fixed name carry ?v=<hash of their content>: if they change, the browser and
 // Cloudflare ask for the new one instead of serving their cached one.
-export const VERSIONED = ["pre.js", "home.js", "all.js", "tool.js", "tokens.css", "frame.css", "work.css", "entry.css", "guest.css", "webs.css", "frame.js", "page.js", "guides.js", "connect.js", "report.js", "dept.js", "pieces.js", "webs.js", "plan.js", "clients.js", "profile.js", "issues.js", "entry.js", "guest.js"].map((file) => `/_frame/v1/${file}`)
+export const VERSIONED = ["pre.js", "home.js", "all.js", "tool.js", "tokens.css", "frame.css", "work.css", "entry.css", "guest.css", "webs.css", "frame.js", "page.js", "guides.js", "connect.js", "report.js", "dept.js", "pieces.js", "webs.js", "plan.js", "clients.js", "company.js", "company.css", "profile.js", "issues.js", "entry.js", "guest.js"].map((file) => `/_frame/v1/${file}`)
   .concat("/brand/favicon.svg", "/brand/favicon-32.png", "/brand/apple-touch-icon.png");
 
 // A poster that shows the name of the product: an installation made for the versions with two names has one for each.
@@ -143,6 +144,7 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
     "next/entrada/index.html": entryPage({ ...common, mark: frameMark, company: frameCompany, ownOnly: !SERVICES.plane }),
     "next/index.html": homePage(common),
     "next/todo/index.html": allPage(common),
+    "next/empresa/index.html": companyPage(common),
     "_frame/v1/tool.html": toolPage(common), // half a page: the BFF puts the tool in it
     // Not an address: the BFF serves it to a guest at whatever page they ask for.
     "next/invitado/index.html": guestPage({ ...common, guides }),
@@ -215,7 +217,7 @@ export { catalogue } from "../_frame/v1/client-words.js";\n`);
   // Without a theme of the company there is only one to choose, also for a browser that kept the other.
   const pre = await readFile(join(frameDir, "pre.js"), "utf8");
   await writeFile(join(frameDir, "pre.js"), `document.documentElement.dataset.okThemeDefault ||= ${JSON.stringify(installation(site).theme)};\n${COMPANY_THEME ? pre : pre.replace('["oiksys", "company"]', '["oiksys"]')}`);
-  for (const css of ["tokens.css", "frame.css", "entry.css", "guest.css", "webs.css", "bridge.css", "work.css"]) assertCspSafeCss(await readFile(join(frameDir, css), "utf8"), `_frame/v1/${css}`);
+  for (const css of ["tokens.css", "frame.css", "entry.css", "guest.css", "webs.css", "bridge.css", "work.css", "company.css", "company-brand.css"]) assertCspSafeCss(await readFile(join(frameDir, css), "utf8"), `_frame/v1/${css}`);
   // The frame's own fonts are linked with the hash of their bytes, like its scripts and stylesheets, so the BFF
   // serves them as immutable (src/serve.mjs). Done before anything else reads tokens.css: the one stylesheet of the
   // bridge and the first paint of the v1 shell are made from it and carry the same addresses.

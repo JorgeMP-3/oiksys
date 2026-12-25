@@ -10,7 +10,7 @@ export default catalogue({
     all: "Todo", help: "Ayuda", profile: "Mi perfil", logout: "Salir", logoutFailed: "No se pudo salir. Reintenta", light: "Claro", dark: "Oscuro", mode: "Aspecto", person: "Tu cuenta",
     notice: "Aviso", unchanged: "Esta pantalla aún no ha cambiado.", back: (page) => `Volver a ${page}`, views: "Vistas", entryDown: "No disponible",
   },
-  titles: { home: "Inicio", clients: "Clientes", all: "Todo", help: "Ayuda" },
+  titles: { home: "Inicio", clients: "Clientes", all: "Todo", help: "Ayuda", company: "Tu empresa" },
   retry: "Reintentar", close: "Cerrar", cancel: "Cancelar", undo: "Deshacer", loading: "Cargando…", more: "Más acciones",
   home: {
     views: { mine: "Te toca", arrived: "Ha llegado", later: "Más tarde" },
@@ -97,6 +97,7 @@ export default catalogue({
     later: "Necesita que OikSys guarde lo que aplazas. Hoy no tiene dónde.",
     todos: "Necesita la lista de pendientes de OikSys, que aún no está hecha.",
     agents: "Funciona cuando la empresa tiene instalados los agentes.",
+    company: "Necesita que el servidor de OikSys guarde los datos de la empresa. Hoy están en archivos de quien lo instala.",
     reception: "Funciona cuando la empresa tiene instalada Recepción.",
     toolAlone: "Se abre sin este cliente", toolClient: "La herramienta necesita la referencia del cliente. Hoy se abre sin ella.",
   },
