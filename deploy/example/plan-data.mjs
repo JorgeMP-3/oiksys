@@ -51,13 +51,6 @@ const CAMPAIGNS = [
 ];
 const idOf = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
-/** A total shared out by weight, one after the other: the last one takes what is left, and the parts add up to it to the cent. */
-export function sharedOut(total, weights, digits) {
-  const whole = weights.reduce((a, b) => a + b, 0);
-  let sum = 0, before = 0;
-  return weights.map((weight) => { sum += weight; const until = Math.round(total * sum / whole * digits) / digits, part = until - before; before = until; return part; });
-}
-
 /**
  * The answer of GET /api/sections/planner. ?planificador=ok|vacio|muchos|403|404|grande|503.
  * `spent`: the spend and leads of a client between two days, so that the campaigns of a month add up to what Resultados says.
@@ -73,13 +66,15 @@ export function planAnswer({ query, mode, projects, visible, names = {}, ids = {
   const previous = shift(month, -1);
   const clients = projects.map((project, i) => ({ i, project, client: visible.find((client) => client.plane_project_id === project.id) })).filter(({ project, client }) => client && (!only || project.id === only));
   const of = (one) => clients.find(({ i }) => i === one.client), reference = (one) => one && { id: idOf(one.n), key: `${projects[one.client].identifier}-${one.n}`, href: `/demo/browse/${projects[one.client].identifier}-${one.n}/` };
+  // Shared out one after the other: the last one takes what is left, and nothing is lost in the rounding.
   const shared = new Map();
   const resultOf = (one) => {
     if (!one.result || !spent) return one.result;
     const own = shift(present, one.at), key = `${one.client} ${one.at}`, end = lastDay(own);
     if (!shared.has(key)) {
       const all = spent(one.client, own + "-01", end < today ? end : today), rest = CAMPAIGNS.filter((other) => other.client === one.client && other.at === one.at && other.result);
-      const cut = (total, i, digits) => sharedOut(total, rest.map((other) => other.result[i]), digits), spend = cut(all.spend, 0, 100), leads = cut(all.leads, 1, 1);
+      const cut = (total, i, digits) => { const whole = rest.reduce((sum, other) => sum + other.result[i], 0); let sum = 0, before = 0; return rest.map((other) => { sum += other.result[i]; const until = Math.round(total * sum / whole * digits) / digits, part = until - before; before = until; return part; }); };
+      const spend = cut(all.spend, 0, 100), leads = cut(all.leads, 1, 1);
       shared.set(key, new Map(rest.map((other, i) => [other.n, [spend[i], leads[i]]])));
     }
     return shared.get(key).get(one.n);

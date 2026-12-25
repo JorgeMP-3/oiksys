@@ -1,7 +1,7 @@
 // The invented results of the example company: what Plane answers to Resultados (nexo-resultados.v1 and nexo-paid.v1).
 // One client gets better, one gets worse and one has days that its CRM never gave. Every figure is counted from the same
 // days, so a period, its breakdown and its series always agree, and the same address gives the same figures all day.
-import { dayOf, expiredDays, sharedOut } from "./plan-data.mjs";
+import { dayOf, expiredDays } from "./plan-data.mjs";
 
 const DAY = 86400_000, iso = (ms) => new Date(ms).toISOString().slice(0, 10);
 const midnight = (now = new Date()) => Date.parse(dayOf(now));
@@ -111,11 +111,11 @@ const ADVERTS = [
 ];
 /** The adverts of a client, by its place in the example, with what each one spent and brought in those dates. */
 export function advertsOf(index, from, to) {
-  const all = FIGURES[index] && adsOf(index, FIGURES[index], from, to);
-  const own = ADVERTS.filter((one) => one.client === index), cut = (total, i, digits) => sharedOut(total, own.map((one) => one.share[i]), digits);
-  const money = all ? cut(all.spend, 0, 100) : [], people = all ? cut(all.leads, 1, 1) : [];
-  return own.map(({ share, ...one }, i) => {
-    const spend = money[i], leads = one.verdict === "sin_datos" ? null : people[i];
+  const all = FIGURES[index] && adsOf(index, FIGURES[index], from, to), taken = [0, 0];
+  // Rounded on what has been shared out up to each one, and not one by one: they add up to the total to the cent.
+  const part = (total, which, share, digits) => { const until = () => Math.round(total * taken[which] * digits), before = until(); taken[which] += share; return (until() - before) / digits; };
+  return ADVERTS.filter((one) => one.client === index).map(({ share: [money, people], ...one }) => {
+    const spend = part(all.spend, 0, money, 100), brought = part(all.leads, 1, people, 1), leads = one.verdict === "sin_datos" ? null : brought;
     return { ...one, spend: spend.toFixed(2), leads, cpl: leads ? (spend / leads).toFixed(2) : null, impressions: Math.round(spend * 137) };
   });
 }
