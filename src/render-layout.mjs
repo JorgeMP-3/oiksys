@@ -92,7 +92,7 @@ ${fresh ? `<h1 class="ok-band-title" tabindex="-1">${esc(title)}</h1>` : `<p cla
 ${views.length ? `<nav class="ok-views" aria-label="${esc(t.views)}">${views.map(({ id, label, href }, i) => `<a href="${esc(href)}" data-ok-view="${esc(id)}"${i ? "" : ' aria-current="true"'}>${esc(label)}<span class="ok-views-n" data-ok-view-count></span></a>`).join("")}</nav>` : ""}
 ${fresh ? `<main class="ok-stage" id="ok-main" tabindex="-1">
 ${main}
-</main>` : `<div class="ok-stage is-old"><p class="ok-old-note">${esc(t.unchanged)}</p>
+</main>` : `<div class="ok-stage is-old"><aside class="ok-old-note" aria-label="${esc(t.notice)}">${esc(t.unchanged)}</aside>
 ${main}
 </div>`}
 </div>
