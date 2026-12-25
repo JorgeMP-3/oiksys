@@ -15,7 +15,7 @@ async function files(dir) {
 
 test("no test creates folders in tmpdir() without tempDir(t, prefix), which removes them in its own after", async () => {
   const offenders = [];
-  for (const file of await files("tests")) if (file !== "tests/tmp-limpieza.test.mjs")
+  for (const file of await files("tests")) if (file !== "tests/tmp-cleanup.test.mjs")
     if (/\btmpdir\(\)/.test(await readFile(join(root, file), "utf8"))) offenders.push(file);
   assert.deepEqual(offenders, []);
 });
