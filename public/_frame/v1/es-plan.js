@@ -14,7 +14,7 @@ export default catalogue({
   state: {
     offer: { available: "Lista", undated: "Sin fecha de fin", missing: "Falta la ficha" }, until: (day) => `Hasta el ${day}`, expired: (day) => (day ? `Caducó el ${day}` : "Caducada"),
     legal: { generado: "Generados", aportado: "Aportados", descuadre: "No cuadran", faltan_datos: "Faltan datos", sin_plantilla: "Sin plantilla", condicion_no_cumplida: "No cumple la condición", waiting: "Esperan la oferta", unknown: "Sin dato" },
-    piece: { approved: "Aprobada", completed: "Terminada", review: "En revisión", producing: "En producción", ready_for_design: "Por diseñar", briefing: "En briefing", needs_information: "Faltan datos", needs_attention: "Necesita atención", cancelled: "Cancelada", unknown: "Sin estado" },
+    piece: { approved: "Aprobada", completed: "Terminada", review: "En revisión", producing: "En curso", ready_for_design: "Lista para diseñar", briefing: "En briefing", needs_information: "Falta información", needs_attention: "Necesita atención", cancelled: "Cancelada", unknown: "Sin estado" },
     ads: { missing: "Sin publicar", paused: "Anuncios parados", unknown: "Sin dato" }, running: (n) => plural(n, "anuncio en marcha", "anuncios en marcha"), runningShort: (n) => plural(n, "anuncio", "anuncios"),
   },
   standing: { late: "Con retraso", tight: "Va justa", preparing: "En preparación", live: "En marcha", paused: "Parada", finished: "Terminada", cancelled: "Cancelada", unknown: "Publicación sin confirmar" },
