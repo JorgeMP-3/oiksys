@@ -170,7 +170,7 @@ export function companyDemo({ kind, site, matrix, server, base, transport, accou
     if (problem) return companyOf({ ...sent, [problem.part]: versions[0].company[problem.part] }, entries);
     return company;
   }
-  const keep = (company, by) => { const parts = changedParts(versions[0].company, company); versions = [{ id: ++revision, company, at: new Date().toISOString(), by, parts }, ...versions].slice(0, VERSIONS); };
+  const keep = (company, by, request) => { const parts = changedParts(versions[0].company, company); versions = [{ id: ++revision, company, at: new Date().toISOString(), by, parts, request }, ...versions].slice(0, VERSIONS); };
 
   async function answerApi(req, path) {
     const me = await personOf(transport.upstreamCookie(req.headers.cookie)), write = req.method !== "GET";
@@ -192,12 +192,13 @@ export function companyDemo({ kind, site, matrix, server, base, transport, accou
     const failure = transport.failure(req);
     if (failure === "403") throw refused(403, "forbidden");
     if (failure === "503") throw refused(503, "unavailable");
+    if (sent.request_id && sent.request_id === versions[0].request) return body();
     if (sent.revision !== revision || failure === "409") throw refused(409, "version_conflict", { by: failure === "409" ? "" : versions[0].by ?? "" });
-    if (path === API) keep(companyOf(sent.company, entries), me.user.display_name);
+    if (path === API) keep(companyOf(sent.company, entries), me.user.display_name, sent.request_id);
     else if (path === API + "/back") {
       const to = versions.find((one) => one.id === sent.version);
       if (!to) throw refused(404, "not_found");
-      keep(to.company, me.user.display_name);
+      keep(to.company, me.user.display_name, sent.request_id);
     } else throw refused(404, "not_found");
     if (failure === "perdido") throw refused(0, "lost");
     return body();
