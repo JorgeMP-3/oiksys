@@ -115,6 +115,38 @@ def test_unregistered_redirect_is_never_followed(client):
     assert r.status_code == 400
 
 
+def test_the_error_the_browser_keeps_wears_the_consent_page(client, monkeypatch, tmp_path):
+    """Nobody can be sent back to an application that is not known: the page stays, in Spanish and dressed."""
+    from plane_mcp import main, pages
+    from plane_mcp.config import get_settings
+
+    assets = tmp_path / 'assets'
+    assets.mkdir()
+    (assets / 'index-abc.css').write_text('.page{}')
+    (assets / 'index-abc.js').write_text('1')
+    link = '<link rel="stylesheet" crossorigin href="/oauth/connect/assets/index-abc.css">'
+    (tmp_path / 'index.html').write_text('<!doctype html><head>' + link + '</head>', 'utf-8')
+    monkeypatch.setattr(pages, 'BUILT', tmp_path)
+    mounted = next(route.app for route in main.app.routes if getattr(route, 'name', '') == 'connect-assets')
+    monkeypatch.setattr(mounted, 'all_directories', [assets])
+    pages.stylesheet.cache_clear()
+    try:
+        r = client.get('/oauth/authorize')
+        assert r.status_code == 400 and r.headers['content-type'] == 'text/html; charset=utf-8'
+        for part in ('<html lang="es">', 'name="viewport"', '<title>Conectar asistente</title>', link,
+                     '<main class="page"><h1>No se ha podido conectar</h1><p role="alert">Falta el client_id</p>'):
+            assert part in r.text
+        assert r.headers['x-frame-options'] == 'DENY' and "style-src 'self'" in r.headers['content-security-policy']
+        # Its styles are there also without the new consent; the script of that page is not.
+        assert not get_settings().connect_enabled
+        assert client.get('/oauth/connect/assets/index-abc.css').status_code == 200
+        assert client.get('/oauth/connect/assets/index-abc.js').status_code == 404
+        # What the request brings is text, never markup.
+        assert '<b>' not in client.get('/oauth/authorize', params={'client_id': '<b>x</b>'}).text
+    finally:
+        pages.stylesheet.cache_clear()
+
+
 @pytest.mark.parametrize('redirect_uri',[
     'http://localhost:12345/callback#unregistered',
     'http://localhost:12345/callback#',
