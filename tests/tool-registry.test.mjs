@@ -51,14 +51,14 @@ test("concurrent first registrations for one name produce exactly one identity",
 });
 
 test("a reused name and version cannot keep an old browser relay authorized", async () => {
-  const { crearRele } = await import("../public/herramientas/rele.js");
+  const { createRelay } = await import("../public/herramientas/rele.js");
   const oldId = "11111111-1111-4111-8111-111111111111", newId = "22222222-2222-4222-8222-222222222222";
   const config = { id: oldId, nombre: "example-tool", version: "1.0.0", capacidades: { "example.read": { ruta: "/api/example/v1/items", query: [], patrones: {} } } };
   let calls = 0;
-  const relay = crearRele(config, { origen: "https://example.invalid", fetchImpl: async () => {
+  const relay = createRelay(config, { origin: "https://example.invalid", fetchImpl: async () => {
     calls++; return Response.json({ id: newId, nombre: config.nombre, version: config.version });
   } });
-  const result = await relay.atender({ v: 1, id: "request", capacidad: "example.read" });
+  const result = await relay.attend({ v: 1, id: "request", capacidad: "example.read" });
   assert.equal(result.code, "caja_desactualizada");
   assert.equal(calls, 1);
 });

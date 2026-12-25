@@ -7,14 +7,14 @@
 // - removes what would create DOM without going through there (setHTMLUnsafe, parseHTMLUnsafe) and document.open/write.
 // Only the review stops what escapes it: it is in the «Known limit» of the contract.
 (() => {
-  const quitar = (o, k) => { try { Object.defineProperty(o, k, { value: undefined, writable: false, configurable: false }); } catch {} };
-  for (const k of Object.getOwnPropertyNames(globalThis)) if (/^(webkit|moz)?RTC/.test(k)) quitar(globalThis, k);
-  const MARCOS = "iframe, frame, frameset, object, embed, portal, fencedframe";
-  const fuera = n => { if (n.nodeType !== 1) return; if (n.matches(MARCOS)) return n.remove(); for (const m of n.querySelectorAll(MARCOS)) m.remove(); };
-  const mo = new MutationObserver(rs => { for (const r of rs) for (const n of r.addedNodes) fuera(n); });
-  const observar = raiz => mo.observe(raiz, { childList: true, subtree: true });
-  observar(document);
-  const adjuntar = Element.prototype.attachShadow;
-  Object.defineProperty(Element.prototype, "attachShadow", { value: function (...a) { const r = adjuntar.apply(this, a); observar(r); return r; }, writable: false, configurable: false });
-  for (const [o, k] of [[Element.prototype, "setHTMLUnsafe"], [ShadowRoot.prototype, "setHTMLUnsafe"], [Document, "parseHTMLUnsafe"], [Document.prototype, "write"], [Document.prototype, "writeln"], [Document.prototype, "open"]]) quitar(o, k);
+  const removeProperty = (o, k) => { try { Object.defineProperty(o, k, { value: undefined, writable: false, configurable: false }); } catch {} };
+  for (const k of Object.getOwnPropertyNames(globalThis)) if (/^(webkit|moz)?RTC/.test(k)) removeProperty(globalThis, k);
+  const FRAMES = "iframe, frame, frameset, object, embed, portal, fencedframe";
+  const dropFrames = n => { if (n.nodeType !== 1) return; if (n.matches(FRAMES)) return n.remove(); for (const m of n.querySelectorAll(FRAMES)) m.remove(); };
+  const mo = new MutationObserver(rs => { for (const r of rs) for (const n of r.addedNodes) dropFrames(n); });
+  const observe = root => mo.observe(root, { childList: true, subtree: true });
+  observe(document);
+  const attach = Element.prototype.attachShadow;
+  Object.defineProperty(Element.prototype, "attachShadow", { value: function (...a) { const r = attach.apply(this, a); observe(r); return r; }, writable: false, configurable: false });
+  for (const [o, k] of [[Element.prototype, "setHTMLUnsafe"], [ShadowRoot.prototype, "setHTMLUnsafe"], [Document, "parseHTMLUnsafe"], [Document.prototype, "write"], [Document.prototype, "writeln"], [Document.prototype, "open"]]) removeProperty(o, k);
 })();

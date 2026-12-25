@@ -1,5 +1,5 @@
 // Display roles; they never change the token or the memberships of Plane.
-import { DEFAULT_ADMIN_ROLES } from "./ajustes.mjs";
+import { DEFAULT_ADMIN_ROLES } from "./admin-settings.mjs";
 import { forgetPerson } from "./views.mjs";
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function effectiveRole(identity, assigned, owners, adminRoles = DEFAULT_ADMIN_ROLES) {
@@ -8,9 +8,9 @@ export function effectiveRole(identity, assigned, owners, adminRoles = DEFAULT_A
   return { role, is_owner: owner, can_manage_roles: owner || adminRoles.includes(role) };
 }
 export class RoleStore {
-  // settings: the settings of the platform (src/ajustes.mjs). Who administers comes from there (#205).
+  // settings: the settings of the platform (src/admin-settings.mjs). Who administers comes from there.
   constructor(db, matrix, ownerIds, now = Date.now, settings = null) {
-    if (!Array.isArray(ownerIds) || !ownerIds.length || ownerIds.some(id => !UUID.test(id))) throw new Error("Lista fija de propietarios inválida");
+    if (!Array.isArray(ownerIds) || !ownerIds.length || ownerIds.some(id => !UUID.test(id))) throw new Error("Invalid fixed list of owners");
     this.db = db; this.matrix = matrix; this.owners = new Set(ownerIds); this.now = now; this.settings = settings;
   }
   async setting(key, fallback, handle = this.db) { return this.settings ? (await this.settings.values(handle))[key] : fallback; }
@@ -25,11 +25,11 @@ export class RoleStore {
     const row = [identity.id, identity.display_name ?? "", Boolean(identity.is_guest)];
     const upsert = `INSERT INTO identities VALUES ($1, $2, $3)
       ON CONFLICT (user_id) DO UPDATE SET name=excluded.name, is_guest=excluded.is_guest`;
-    // Whoever first signs in as a guest does not keep what was seeded in advance (#328): with no row in identities,
+    // Whoever first signs in as a guest does not keep what was seeded in advance: with no row in identities,
     // their exceptions could only come from the seeding, and if one day they became team they would revive without
     // anybody giving them. They are withdrawn through permisos (the same lock, audit and version as a PUT): either the
     // exception comes in first and is withdrawn here, or permisos.update sees the row and gives 400.
-    const fresh = (localGuest === undefined ? identity.is_guest : localGuest === true) && this.permisos
+    const fresh = (localGuest === undefined ? identity.is_guest : localGuest === true) && this.permissions
       && !(await this.db.query("SELECT 1 FROM identities WHERE user_id=$1", [identity.id])).length;
     const legacyGuest = localGuest === undefined && identity.is_guest === true;
     if (!fresh && !legacyGuest) await this.db.run(upsert, row);
@@ -38,12 +38,12 @@ export class RoleStore {
       const [known] = await tx.query("SELECT is_guest FROM identities WHERE user_id=$1 FOR UPDATE", [identity.id]);
       if (legacyGuest && known?.is_guest === false) await forgetPerson(tx, [identity.id]);
       await tx.run(upsert, row);
-      if (fresh && !known) await this.permisos.retirarLatentes(tx, identity.id);
+      if (fresh && !known) await this.permissions.withdrawSeeded(tx, identity.id);
     });
     const effectiveIdentity = localGuest === undefined ? identity : { ...identity, is_guest: localGuest, local_membership: true };
     return { ...effectiveIdentity, ...await this.effective(effectiveIdentity) };
   }
-  // levels: the access of the role given by the database (src/acceso.mjs); without it, the installation matrix.
+  // levels: the access of the role given by the database (src/access.mjs); without it, the installation matrix.
   canSee(identity, section, levels = null) {
     if (!this.matrix.sections.some(item => item.id === section && item.status !== "soon")) return false;
     if (!identity.role) return ["home", "results", "studio", "paid", "webs"].includes(section) && !identity.is_guest;
@@ -68,21 +68,21 @@ export class RoleStore {
     }
     return resolved;
   }
-  // Current capability of a person by their OikSys id, only with the database (#225): with no row, nobody administers.
+  // Current capability of a person by their OikSys id, only with the database: with no row, nobody administers.
   async canManage(userId) {
     const mode = await this.membership?.current();
     const [row] = mode === '1' ? [] : await this.db.query("SELECT is_guest FROM identities WHERE user_id=$1", [userId]);
     const guest = mode === '1' ? await this.membership.resolve(userId, null, this.db, false, mode) : row ? Boolean(row.is_guest) : null;
     return guest === false && (await this.effective({ id: userId, is_guest: false })).can_manage_roles;
   }
-  // oiksys.people.v1, reading (#205): just enough to match with Plane. A name with @ (a guest's address used as a name)
+  // oiksys.people.v1, reading: just enough to match with Plane. A name with @ (a guest's address used as a name)
   // does not come out.
   async directory(actor) {
     const users = await this.list(actor);
     return users && users.map(u => ({ id: u.id, display_name: typeof u.display_name === "string" && !u.display_name.includes("@") ? u.display_name : "",
       role: u.role ?? null, is_guest: u.is_guest === true }));
   }
-  // oiksys.clients.v1 (#205, oiksys#133): the guest clients apart from the team, always and only for whoever
+  // oiksys.clients.v1: the guest clients apart from the team, always and only for whoever
   // administers. The minimum: id and name; a name with @ (the address used as a name) comes out empty.
   async clients(actor) {
     if (!actor.can_manage_roles) return null;

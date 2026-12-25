@@ -32,7 +32,7 @@ test("the build writes one output, which says only the name of the product, with
     assert.ok((await readFile(join(dist, `guias/video/${video}.webp`))).equals(posterOf(`${video}.oiksys.webp`)), video);
   assert.deepEqual((await readdir(join(dist, "guias/video"))).filter((file) => /\.(?:oiksys|nexo)\.webp$/.test(file)), []);
   // The modules take the name from /_shell/v1/marca.js (oiksys-shell.v1).
-  assert.match(await readFile(join(dist, "_shell/v1/marca.js"), "utf8"), /const nombre = "OikSys";/);
+  assert.match(await readFile(join(dist, "_shell/v1/marca.js"), "utf8"), /const name = "OikSys";/);
 });
 
 test("Guías and Conexiones name the product as the rest of the portal does, not in capitals", async () => {

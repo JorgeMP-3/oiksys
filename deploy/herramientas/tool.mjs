@@ -2,7 +2,7 @@
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { loadDatabaseConfig, loadHerramientasConfig } from "../../src/config.mjs";
+import { loadDatabaseConfig, loadToolsConfig } from "../../src/config.mjs";
 import { connect, ready } from "../../src/db.mjs";
 import { withBundle } from "./bundle.mjs";
 import { publish } from "./publish.mjs";
@@ -37,7 +37,7 @@ async function main(args) {
     if (!process.env.OIKSYS_EXAMPLE_ADMIN_DIR) throw new Error("set OIKSYS_EXAMPLE_ADMIN_DIR");
     return example(process.env.OIKSYS_EXAMPLE_ADMIN_DIR, operation);
   }
-  const config = loadHerramientasConfig();
+  const config = loadToolsConfig();
   if (!config) throw new Error("tools_disabled");
   const db = connect(await loadDatabaseConfig());
   try {
