@@ -6,7 +6,8 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { DEMO_SESSION_MS, demoTransport, listenDemo, respond } from "../demo.mjs";
 import { renderWork, workRoutes } from "../work-routes.mjs";
-import { answerHelp, helpDesk } from "../example/help-data.mjs";
+import { helpDesk } from "../example/help-data.mjs";
+import { localDesks } from "../example/local-desks.mjs";
 import { menuDesk } from "../example/profile-data.mjs";
 import { build } from "../../src/build.mjs";
 import { createBffServer } from "../../src/server.mjs";
@@ -16,7 +17,7 @@ import { INSTALLATION, SERVICES } from "../../src/installation.mjs";
 import { MATRIX } from "../../src/installation-roles.mjs";
 import { tempDir } from "../../test-support/tmp.mjs";
 import { testDb } from "../../test-support/pg.mjs";
-import { adminRoutes, workshopAdmin } from "../example/admin-data.mjs";
+import { workshopAdmin } from "../example/admin-data.mjs";
 import { attachToolFixtures, manifiesto, publicar, OWNER, ANA, BEA, GUEST } from "../../test-support/herramientas.mjs";
 
 const issuer = INSTALLATION.loginIssuer;
@@ -86,20 +87,14 @@ export async function startWorkshop({ port = 4394, host = "127.0.0.1", dist: bui
     return (await server.sessionStore.create({ provider: "oidc", issuer, subject, user: { id }, name, mfa: true }, DEMO_SESSION_MS)).cookie;
   });
   await workshopAdmin(server);
-  const admin = adminRoutes({ transport, base });
   const problems = helpDesk("workshop", { lucia: people.dueno, mateo: people.empleado });
+  const desks = localDesks({ transport, base, menus, problems });
   const roles = { admin: people.dueno, carpentry: people.empleado, client: people.invitado, pendiente: people.pendiente };
   const work = workRoutes({ company: "workshop", server, base, transport, clients, owner: OWNER, ids: { lucia: OWNER, mateo: ANA } });
   return listenDemo(async (req, res) => {
     const url = new URL(req.url, "http://localhost");
     if (await transport.enter(req, res, url, { roles, signIn: true, plane: false, person: people.dueno }, people)) return;
-    if (await work(req, res, url) || await admin(req, res, url)) return;
-    const who = () => fetch(base + "/auth/session", { headers: { cookie: transport.upstreamCookie(req.headers.cookie) } }).then((response) => (response.ok ? response.json() : null));
-    // The menu each person puts in order: OikSys keeps it only with Plane (profile-data.mjs).
-    if (url.pathname.startsWith("/api/views/v1") && await menus.answer(req, res, url, await who())) return;
-    // The problems people tell: nothing of OikSys does it yet without Incidencias (help-data.mjs).
-    if (url.pathname.startsWith("/api/issues/"))
-      return answerHelp(problems, req, res, url, await who());
+    if (await work(req, res, url) || await desks(req, res, url)) return;
     const { upstream, headers } = await transport.forward(req, base);
     return respond(req, res, url, upstream, headers);
   }, port, host, closers);

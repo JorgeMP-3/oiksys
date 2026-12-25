@@ -1,4 +1,4 @@
-// What the two invented companies answer about the problems people tell. In the agency it is the module Incidencias
+// What the invented companies answer about the problems people tell. In the agency it is the module Incidencias
 // (/api/issues/*), which is not in this repository, with the answers it gives; in the workshop, what OikSys would do by
 // itself. Three things do not exist today in the module and are only here, and the page says so (es-help.js → needs):
 // that a person reads what they told, the reply, and closing a problem from OikSys. Kept in memory until it stops.
@@ -7,11 +7,11 @@ const ago = (hours) => new Date(Date.now() - hours * 3_600_000).toISOString();
 const foot = (name, id) => `\n\n---\nCreada desde OikSys por ${name} · ${id}.`;
 
 /**
- * @param {"agency" | "workshop"} company
+ * @param {"agency" | "workshop" | "clinic"} company
  * @param {Record<string, { id: string, name: string }>} people  by a short name: in the agency ana, luis and marta; in the workshop lucia and mateo
  */
-export function helpDesk(company, people) {
-  const agency = company === "agency", repos = agency ? Object.values(AGENCY) : [WORKSHOP];
+export function helpDesk(company, people, repository = WORKSHOP) {
+  const agency = company === "agency", repos = agency ? Object.values(AGENCY) : [repository];
   let last = 40;
   const one = (repo, number, title, state, who, hours, text, reply = null) => ({ repo, number, title, state, who, updatedAt: ago(hours), text, reply });
   const { ana, luis, marta, lucia, mateo } = people;
@@ -21,7 +21,7 @@ export function helpDesk(company, people) {
     one(AGENCY.portal, 24, "El correo de un aviso me llega dos veces", "open", marta, 1, "Desde el martes."),
     one(AGENCY.portal, 7, "Falta el botón de exportar en Resultados", "closed", ana, 50, "Lo necesito para la reunión de los lunes.", { by: "Luis Pardo", at: ago(50), text: "Ya está: en Resultados, arriba a la derecha, «Imprimir» lo guarda en PDF." }),
     one(AGENCY.portal, 5, "No puedo cambiar el nombre de un cliente", "closed", luis, 190, "Pone que no tengo permiso.", { by: "Olga Ejemplo", at: ago(190), text: "Solo lo cambia quien administra. Lo he cambiado yo." }),
-  ] : [
+  ] : company !== "workshop" ? [] : [
     one(WORKSHOP, 3, "La lista de cortes no suma los de 40 × 20", "open", mateo, 5, "Pongo doce metros y salen diez."),
     one(WORKSHOP, 1, "No veo el Hostal Las Balconadas", "closed", mateo, 98, "En Clientes solo me sale la librería.", { by: lucia?.name, at: ago(98), text: "Es a propósito: ese lo llevo yo." }),
   ];
