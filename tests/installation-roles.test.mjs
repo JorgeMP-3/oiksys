@@ -129,8 +129,10 @@ test("custom names, a new area and a module without a description are consistent
   assert.deepEqual(menu.areas[0].items.map(item => item.label), ["Publicidad", "Recambios", "Plane"]);
   for (const render of [firstDayGuidePage, interfaceGuidePage]) {
     const html = render({ site: SITE, matrix: custom, lockup: "" });
-    assert.match(html, /Ventas/);
-    assert.match(html, /Agenda/);
+    // The guide of the first day names the applications; the one that says where each thing was, every page. The menu a
+    // person has now has no areas, and none of them names one.
+    for (const name of ["Agenda", "Publicidad"]) assert.equal(html.includes(name), render === interfaceGuidePage, name);
+    assert.doesNotMatch(html, /Ventas/);
     assert.match(html, /Recambios/);
     assert.doesNotMatch(html, /Estudio y Paid Media|undefined|\{(?:ads|boards|crm|administration|plan|paid|studio)\}/);
   }

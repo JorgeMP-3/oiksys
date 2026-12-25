@@ -1,14 +1,15 @@
 // The written guide «La interfaz nueva» (/next/guias/interfaz/): for the team.
 // What changes, where each thing is now, and what to do if something is missing. The table «Antes → Ahora» is
-// not written by hand: its rows are the entries of the frame's menu (menu-model.js: TOP, AREAS, FOOT, HELP) with
-// the names the menu shows (es.js: frame.groups, frame.entries, frame.help), beside where the menu of the
-// previous interface had them (BEFORE and the role matrix). A new entry of the menu is a new row. After them, the addresses of
+// not written by hand: its rows are what «Menú completo» can have (the sections of the role matrix, the frame's own pages and those of Ayuda)
+// with the names the menu shows, beside where the menu of the previous interface had them (BEFORE and the role matrix).
+// A new section is a new row. After them, the blocks of the Inicio of before (es.js: interfaceGuide.blocks) and the addresses of
 // before that lead to a page of the frame without being one of the menu (src/frame-pages.mjs: ALIASES).
 // The names the texts mention are never written by hand: they are the menu's and the pages' own (es.js).
 import T from "../public/_frame/v1/es.js";
+import W from "../public/_frame/v1/es-work.js";
 import PAGES from "../public/_frame/v1/pages.js";
 import { guideMenu } from "./render-frame-menu.mjs";
-import { menuAreas, planeArea, sectionName, FOOT, HELP, TOP } from "../public/_frame/v1/menu-model.js";
+import { sectionName, FOOT, HELP } from "../public/_frame/v1/menu-model.js";
 import { ALIASES } from "./frame-pages.mjs";
 import { WRITTEN_GUIDES } from "./guides.mjs";
 import { INSTALLATION } from "./installation.mjs";
@@ -20,32 +21,24 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 const BEFORE = { general: "General", departments: "Departamentos", applications: "Herramientas" };
 
 /**
- * The rows of «Antes → Ahora», in the order of the menu.
+ * The rows of «Antes → Ahora»: Inicio, the frame's own pages, the sections in the order of the matrix, Plane, the pages of
+ * Ayuda and what is at the foot of the menu. Which ones each person has in their menu depends on their role, so they are said to
+ * be in «Menú completo», where everybody finds what they may open.
  * @returns {{ id: string, before: string[], place: string, label: string, href: string, out?: boolean }[]}
- *   `before` and `place` are the steps of a path («General», «Planificador»); `label` is the linked name.
+ *   `before` is the steps of a path («General», «Planificador»); `label` is the linked name.
  */
 export function interfaceRows({ matrix, site }) {
-  const t = T.interfaceGuide, f = T.frame;
-  const sections = Object.fromEntries((matrix?.sections ?? []).filter((s) => s.status !== "soon").map((s) => [s.id, s]));
-  const entry = (place) => (id) => {
-    const s = sections[id];
-    return s && { id, before: [BEFORE[s.group], s.label].filter(Boolean), place, label: sectionName(matrix, s), href: s.status === "module" ? s.href : PAGES[id] };
-  };
-  const plane = installation(site).plane;
-  // As in menuFor: a section that is in none of the lists goes to the top of the menu.
-  const areas = menuAreas(matrix);
-  const placed = new Set([...TOP, ...FOOT, ...areas.flatMap((area) => area.entries)]);
-  // Clientes is the frame's own entry, right after TOP (menuFor): nothing of the previous menu led to it.
-  const own = { id: "clients", before: [t.fresh], place: t.top, label: f.entries.clients, href: PAGES.clients };
-  // «Bandeja» too, right after «Inicio» (menuFor).
-  const tray = { id: "tray", before: [t.fresh], place: t.top, label: f.entries.tray, href: PAGES.tray };
-  const rows = [...TOP.slice(0, 1).map(entry(t.top)), tray, ...TOP.slice(1).map(entry(t.top)), own, ...Object.keys(sections).filter((id) => !placed.has(id)).map(entry(t.top)),
-    !areas.length && plane ? { id: "plane", before: [t.plane], place: t.top, label: f.entries.plane, href: plane, out: true } : null,
-    ...areas.flatMap((area) => [...area.entries.map(entry(area.label ?? f.groups[area.id])),
-      area === planeArea(areas) && plane ? { id: "plane", before: [t.plane], place: area.label ?? f.groups[area.id], label: f.entries.plane, href: plane, out: true } : null]),
-    ...FOOT.map(entry(t.foot)),
-    ...HELP.filter(([id]) => id !== "incidencias" || site?.issuesEnabled).map(([id]) => ({ id, before: [t.portal, f.help[id]], place: f.groups.help, label: f.help[id], href: PAGES[id] }))];
-  return rows.filter(Boolean);
+  const t = T.interfaceGuide, f = T.frame, all = W.frame.all, plane = installation(site).plane;
+  const tools = [["correo", INSTALLATION.correo], ["vault", INSTALLATION.vault]].filter(([, address]) => address);
+  const sections = (matrix?.sections ?? []).filter((s) => s.status !== "soon");
+  const entry = (place) => (s) => ({ id: s.id, before: [BEFORE[s.group], s.label].filter(Boolean), place, label: sectionName(matrix, s), href: s.status === "module" ? s.href : PAGES[s.id] });
+  const own = (id) => ({ id, before: [t.fresh], place: all, label: f.entries[id], href: PAGES[id] }), of = (id) => sections.filter((s) => s.id === id);
+  return [...of("home").map(entry(t.own)), own("tray"), own("clients"),
+    ...sections.filter(({ id }) => id !== "home" && !FOOT.includes(id)).map(entry(all)),
+    ...(plane ? [{ id: "plane", before: [t.plane], place: all, label: f.entries.plane, href: plane, out: true }] : []),
+    ...tools.map(([id, address]) => ({ id, before: [t.plane], place: all, label: T.search.pages["app-" + id], href: address + "/", out: true })),
+    ...HELP.filter(([id]) => id !== "incidencias" || site?.issuesEnabled).map(([id]) => ({ id, before: [t.portal, f.help[id]], place: all, label: f.help[id], href: PAGES[id] })),
+    ...FOOT.flatMap(of).map(entry(t.foot))];
 }
 
 /**
@@ -64,19 +57,22 @@ export function aliasRows({ matrix }) {
 }
 
 export function interfaceGuidePage({ site, lockup, matrix }) {
-  const t = T.interfaceGuide, f = T.frame, g = T.guides;
-  // The names the texts mention are the menu's own.
-  const names = { ...guideMenu(matrix), tray: f.entries.tray, clients: f.entries.clients, help: f.groups.help,
-    profile: f.profile, look: T.profile.look, logout: f.logout,
+  const t = T.interfaceGuide, f = T.frame, g = T.guides, i = T.inicio;
+  // The names the texts mention are the menu's own, and those of the blocks, the ones they had.
+  const names = { ...guideMenu(matrix), look: T.profile.look,
+    notices: i.notices.title, quick: i.quick.title, work: i.work.title, notifications: i.notifications.title, org: i.org.title, ownClients: i.clients, inbox: i.inbox.title,
     role: T.role.title, permissions: T.permissions.title, agent: T.agent.title, session: T.profile.session, skip: f.skip, issues: f.help.incidencias,
-    tools: f.groups.tools, views: T.views.title, apps: T.profile.apps, viewAs: T.profile.viewAs.title, whoSees: T.whoSees.title, stored: T.stored.title, secondFactor: T.profile.secondFactor.title,
+    views: T.views.title, apps: T.profile.apps, viewAs: T.profile.viewAs.title, whoSees: T.whoSees.title, stored: T.stored.title, secondFactor: T.profile.secondFactor.title,
     // What the search finds is what its own box says («Buscar clientes y herramientas»): if that grows, so does this.
     found: T.search.hint.replace(/^Buscar /, "") };
   if (names.found === T.search.hint) throw new Error("interface guide: the hint of the search box no longer starts with «Buscar »");
   const say = (text) => esc(text.replace(/\{([a-zA-Z]+)\}/g, (mark, name) => names[name] ?? mark));
   const path = (steps) => steps.map(esc).join(" › ");
   const row = ({ before, place, label: name, href, out }) => `<tr><td>${path(before)}</td><td>${esc(place)} › <a class="ok-link" href="${esc(href)}"${out ? ' target="_blank" rel="noopener"' : ""}>${esc(name)}</a>${out ? esc(t.outside) : ""}</td></tr>`;
-  const extra = t.extra.map(([before, after]) => `<tr><td>${say(before)}</td><td><a class="ok-link" href="${PAGES.perfil}">${esc(f.profile)}</a>${say(after)}</td></tr>`);
+  // The blocks of the Inicio of before that this installation can have: each one, in the page that has it now.
+  const pages = { all: [W.frame.all, PAGES.all], ...Object.fromEntries(interfaceRows({ matrix, site }).map(({ id, label, href }) => [id, [label, href]])) };
+  const blocks = t.blocks.filter(([, id]) => pages[id]).map(([before, id, after]) => `<tr><td>${esc(names.home)} › ${say(before)}</td><td><a class="ok-link" href="${esc(pages[id][1])}${id === "studio" ? "?vista=equipo" : ""}">${esc(pages[id][0])}</a>${say(after)}</td></tr>`);
+  const extra = t.extra.map(([before, after]) => `<tr><td>${say(before)}</td><td><a class="ok-link" href="${PAGES.perfil}">${esc(names.profile)}</a>${say(after)}</td></tr>`);
   const alias = aliasRows({ matrix }).map(({ before: was, label: name, href }) => `<tr><td>${esc(was)}</td><td><a class="ok-link" href="${esc(href)}">${esc(name)}</a></td></tr>`);
   const [before, link, after] = t.missing;
   // The guide of the mobile app is the written guide of Guías, with the title Guías gives it.
@@ -101,12 +97,12 @@ ${items(t.profile.filter(([title]) => title !== "{secondFactor}" || INSTALLATION
 </section>
 <section class="ok-section" aria-labelledby="ok-s-where">
 <h2 class="ok-h2" id="ok-s-where">${esc(t.whereTitle)}</h2>
-<p class="ok-meta">${esc(t.whereLede)}</p>
+<p class="ok-meta">${say(t.whereLede)}</p>
 <div class="ok-table-wrap" tabindex="0" role="group" aria-labelledby="ok-s-where">
 <table class="ok-table" aria-labelledby="ok-s-where">
 <thead><tr>${t.columns.map((name) => `<th scope="col">${esc(name)}</th>`).join("")}</tr></thead>
 <tbody>
-${[...interfaceRows({ matrix, site }).map(row), ...extra, ...alias].join("\n")}
+${[...interfaceRows({ matrix, site }).map(row), ...blocks, ...extra, ...alias].join("\n")}
 </tbody>
 </table>
 </div>

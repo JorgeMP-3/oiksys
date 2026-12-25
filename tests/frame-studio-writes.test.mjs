@@ -94,15 +94,16 @@ function studioPage() {
   form.elements = { project_id: Object.assign(make("select"), { value: "" }), mine: Object.assign(make("select"), { value: "0" }), kind: Object.assign(make("select"), { value: "all" }),
     from: Object.assign(make("input"), { value: "" }), to: Object.assign(make("input"), { value: "" }) };
   const scope = make("p", { "data-ok-dept-scope": "" }, "Por hacer y En curso salen siempre.");
-  const views = make("nav", { "data-ok-pieces-views": "" }, make("a", { "data-ok-view": "performance" }), Object.assign(make("a", { "data-ok-view": "flow" }), { hidden: true }));
+  const views = make("nav", { "data-ok-pieces-views": "" }, make("a", { "data-ok-view": "performance" }), make("a", { "data-ok-view": "team" }), Object.assign(make("a", { "data-ok-view": "flow" }), { hidden: true }));
   const host = make("div", { "data-ok-dept": "studio", "data-ok-plane": "https://plane.example.invalid" }, ...KEYS.map(block));
-  const sheet = make("main", { id: "ok-main" }, views, form, scope, host);
+  const org = Object.assign(make("section", { "data-ok-org-section": "" }, make("div", { "data-ok-org": "", "aria-busy": "true" })), { hidden: true });
+  const sheet = make("main", { id: "ok-main" }, views, form, scope, host, org);
   const rail = make("aside", { id: "ok-rail" }, make("nav", { "data-ok-menu": "", "data-ok-plane": "https://plane.example.invalid" }), make("div", { "data-ok-menu-foot": "" }),
     make("a", { "data-ok-me": "" }, make("span", { "data-ok-initials": "" }), make("span", { "data-ok-name": "" }), make("span", { "data-ok-role": "" })));
   const body = make("body", { "data-ok-current": "studio", "data-ok-issues": "0" }, rail, make("button", { class: "ok-scrim" }),
     make("div", { class: "ok-main" }, make("button", { "data-ok-rail-open": "" }), sheet));
   const html = make("html", {}, body);
-  return { html, body, host, form, scope, views };
+  return { html, body, host, form, scope, views, org };
 }
 
 /**
@@ -115,7 +116,7 @@ function studioPage() {
  *   With `gate`, /roles.json waits for it and the page is returned at once, still starting (`view.started`).
  */
 const EMPTY_PAID = () => [200, { schema_version: "nexo-paid.v1", ready_to_publish: [], stats: [], alerts: [], offer_alerts: [], next_cursor: {} }];
-async function openStudio(t, dist, { approvals, post = () => [500, {}], lists = studio, rows = 5, paid = EMPTY_PAID, role = "studio", search: opened = "", wait = "review", gate = null }) {
+async function openStudio(t, dist, { approvals, post = () => [500, {}], lists = studio, status = 200, rows = 5, paid = EMPTY_PAID, role = "studio", search: opened = "", wait = "review", gate = null }) {
   const copy = await tempDir(t, "frame-studio-");
   await cp(join(dist, "_frame"), join(copy, "_frame"), { recursive: true });
   // What the frame's scripts import from the portal's root (/format-approvals.js, /display-dates.js …), whatever those import.
@@ -152,7 +153,7 @@ async function openStudio(t, dist, { approvals, post = () => [500, {}], lists = 
     if (pathname === "/api/sections/studio" && method === "GET") {
       reads.push(search);
       if (held) { const wait = held; held = null; return answer(...await wait.promise); }
-      return answer(200, lists(search));
+      return answer(status, lists(search));
     }
     if (pathname === "/api/sections/paid" && method === "GET") { paidReads.push(search); return answer(...paid(search)); }
     if (pathname === "/api/sections/studio/format-approvals" && method === "POST") return answer(...await post(requests.at(-1).body));
@@ -181,7 +182,7 @@ async function openStudio(t, dist, { approvals, post = () => [500, {}], lists = 
     settle: () => new Promise((resolve) => setTimeout(resolve, 60)),
     async choose(...numbers) { for (const n of numbers) { const input = view.choices()[n - 1]; input.checked = true; await input.fire("change"); } },
   };
-  if (!gate) await view.until(() => view.content(wait)?.querySelectorAll("li").length === rows, `the ${rows} rows of ${wait}`);
+  if (!gate && wait) await view.until(() => view.content(wait)?.querySelectorAll("li").length === rows, `the ${rows} rows of ${wait}`);
   return view;
 }
 // A POST that waits until the test answers it.
@@ -193,7 +194,7 @@ test("Estudio in the frame: approving formats, running the built scripts", async
   // The fake page has the hooks of the real one: if the built page loses one, this test must be looked at again.
   const built = await readFile(join(f.dist, "next/estudio/index.html"), "utf8");
   for (const hook of ['data-ok-dept="studio"', "data-ok-dept-filters", "data-ok-dept-scope", ...KEYS.flatMap((key) => [`data-ok-block="${key}"`, `data-ok-next="${key}"`]), "data-ok-block-content", "data-ok-count",
-    'data-ok-view="performance"', 'data-ok-view="flow"', 'name="mine"', 'name="project_id"', 'name="kind"', 'name="from"', 'name="to"', 'src="/_frame/v1/pieces.js'])
+    'data-ok-view="performance"', 'data-ok-view="team"', "data-ok-org-section hidden", 'data-ok-org aria-busy="true"', 'data-ok-view="flow"', 'name="mine"', 'name="project_id"', 'name="kind"', 'name="from"', 'name="to"', 'src="/_frame/v1/pieces.js'])
     assert.ok(built.includes(hook), `the built page no longer brings ${hook}`);
 
   await t.test("without the capability to approve: the list is painted, with no checkboxes or button, and nothing can be sent", async (t) => {
@@ -559,7 +560,7 @@ test("Estudio in the frame: approving formats, running the built scripts", async
     assert.deepEqual(page.host.children.map((node) => [node.getAttribute("data-ok-block"), node.hidden]), [["performance", false]]);
     assert.deepEqual([page.reads, page.paidReads], [[""], []]);
     // The link of the page now leads back to the pieces.
-    assert.deepEqual(page.views.children.map((link) => [link.getAttribute("data-ok-view"), link.hidden]), [["performance", true], ["flow", false]]);
+    assert.deepEqual(page.views.children.map((link) => [link.getAttribute("data-ok-view"), link.hidden]), [["performance", true], ["team", false], ["flow", false]]);
     assert.deepEqual([page.choices().length, page.approveButtons().length], [0, 0]);
     // Five rows, «Ver 2 más», and «Siguiente página» replaces the list once they are in view.
     const next = page.next("performance");
@@ -569,6 +570,26 @@ test("Estudio in the frame: approving formats, running the built scripts", async
     await next.fire("click");
     await page.until(() => page.reads.length === 2 && next.hidden, "the next page of the performance");
     assert.equal(page.reads[1], "?cursor_performance=f2");
+  });
+
+  await t.test("Mi organización: the third view, with the open pieces of each person of the whole team, whatever the filters say", async (t) => {
+    const who = (n, display_name) => ({ id: uuid(n), display_name }), late = { due_date: "2020-01-01" };
+    const lists = (search) => (search.includes("cursor_pending") ? { schema_version: "nexo-estudio.v1", pending: [{ work_item: { id: "p4" }, phase: "producing", assignees: [who(50, "Marta")] }], to_review: [], next_cursor: {} }
+      : { schema_version: "nexo-estudio.v1", next_cursor: { pending: "p2" }, pending: [{ work_item: { id: "p1" }, phase: "producing", assignees: [who(50, "Marta")], ...late }, { work_item: { id: "p2" }, phase: "briefing", assignees: [who(51, "Luis")] }, { work_item: { id: "p3" }, phase: "briefing", assignees: [], ...late }],
+        to_review: [{ what: "format", work_item: { id: "r1" }, reviewers: [who(51, "Luis")] }] });
+    const page = await openStudio(t, f.dist, { approvals: true, lists, search: "?vista=equipo&mias=1", wait: null }), rows = () => page.org.querySelectorAll("tr").map((row) => row.children.map((cell) => cell.textContent));
+    await page.until(() => rows().length > 1, "the table of the team");
+    assert.deepEqual(rows().slice(1), [["Marta", "2", "1", "0"], ["Luis", "1", "0", "1"], ["Sin asignar", "1", "1", "—"]]);
+    assert.deepEqual([page.org.hidden, page.form.hidden, page.scope.hidden, page.host.children.length], [false, true, true, 0]);
+    // It reads the whole team, page after page, and nothing of Paid Media. A name leads to the pieces of that person.
+    assert.deepEqual([page.reads, page.paidReads], [["", "?cursor_pending=p2"], []]);
+    assert.deepEqual(page.org.querySelectorAll("a").map((link) => link.getAttribute("href")), [`/next/estudio/?persona=${uuid(50)}`, `/next/estudio/?persona=${uuid(51)}`]);
+    assert.deepEqual(page.views.children.map((link) => [link.getAttribute("data-ok-view"), link.hidden]), [["performance", false], ["team", true], ["flow", false]]);
+    // The other views do not have the block; without the permission, the page says it and shows no figure.
+    assert.equal((await openStudio(t, f.dist, { approvals: true })).org.isConnected, false);
+    const denied = await openStudio(t, f.dist, { approvals: true, status: 403, search: "?vista=equipo", wait: null });
+    await denied.until(() => denied.alerts().length === 1, "the refusal");
+    assert.equal(denied.org.hidden, true);
   });
 
   await t.test("En revisión folded: approving only takes what the person sees and has marked", async (t) => {

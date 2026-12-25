@@ -1,5 +1,5 @@
 import T from "./es.js";
-const fields = ["project_id", "work_item_id", "execution_id", "expected_review_version", "expected_issue_revision", "artifact_sha256"];
+import { approvalsOf } from "./format-candidates.js";
 const node = (tag, text) => { const n = document.createElement(tag); if (text !== undefined) n.textContent = text; return n; };
 const failure = code => ({
   author_cannot_approve: T.formatApprovals.failures.author_cannot_approve,
@@ -10,15 +10,14 @@ const failure = code => ({
   approval_unavailable: T.formatApprovals.failures.approval_unavailable,
 }[code] ?? T.formatApprovals.failed);
 
-// The candidates come only from approval in to_review: never from href/id or from siblings. `ui`: the classes of what
+// Which of the candidates can be approved, format-candidates.js says. `ui`: the classes of what
 // it paints, which are the page's; what is selected, confirmed and sent does not depend on them.
 export function mountFormatApprovals({ content, candidates, session, send, isCurrent, ui: cls }) {
   if (!session?.capabilities?.format_approvals) return;
-  const seen = new Set(), choices = [];
-  for (const { item, row, name } of candidates) {
-    const approval = item.approval;
-    if (item.what !== "format" || !approval || !fields.every(key => Object.hasOwn(approval, key)) || seen.has(approval.execution_id)) continue;
-    seen.add(approval.execution_id);
+  const choices = [], approvals = approvalsOf(candidates.map(({ item }) => item));
+  for (const [i, { row, name }] of candidates.entries()) {
+    const approval = approvals[i];
+    if (!approval) continue;
     const label = node("label"), input = node("input"), result = node("p");
     input.type = "checkbox"; input.dataset.formatChoice = ""; input.setAttribute("aria-label", "Seleccionar " + name);
     result.setAttribute("role", "status"); result.className = cls.result;

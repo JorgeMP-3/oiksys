@@ -1,0 +1,51 @@
+// A company without Plane nor any of the applications, with the real server behind: what each person of the workshop
+// receives, and that nobody is offered what this company does not have.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { fileURLToPath } from "node:url";
+
+process.env.OIKSYS_INSTALLATION_DIR = fileURLToPath(new URL("../deploy/workshop/", import.meta.url));
+const { account, checkGuest } = await import("../test-support/work-pages.mjs");
+const { noBrowser, sameWork } = await import("../test-support/same-work.mjs");
+const { startWorkshop } = await import("../deploy/workshop/server.mjs");
+
+test("workshop home, client scope, the registry and a guest with no menu", { timeout: 120000 }, async t => {
+  const demo = await startWorkshop({ port: 0 });
+  t.after(demo.close);
+  const list = "/api/bff/v1/my-clients", registry = "/api/admin/client-registry";
+  const manager = await account(demo.address, "admin"), worker = await account(demo.address, "carpentry");
+  for (const person of [manager, worker]) {
+    const { html, data } = await person.page();
+    const nav = /<nav class="ok-menu"[^>]*>(.*?)<\/nav>/s.exec(html)[1];
+    assert.deepEqual([...nav.matchAll(/<span>([^<]+)<\/span>/g)].map(m => m[1]), ["Inicio", "Clientes", "Lista de cortes"]);
+    assert.deepEqual(data.can, person === manager ? ["clients", "tools"] : ["tools"]);
+    assert.deepEqual([data.sources, data.blocks, data.notes, data.plane], [[], [], [], null], "nothing is asked for, nor said about it");
+    assert.equal(data.person.id, person.session.user.id);
+    assert.equal(person.session.views, undefined);
+    assert.doesNotMatch(html, /\bPlane\b|connect_plane|\/next\/bandeja\//);
+    await person.checkLinks({ html, data });
+  }
+  for (const role of ["client", "pendiente"]) {
+    const person = await account(demo.address, role);
+    await checkGuest(person);
+    assert.equal((await person.request(list)).status, 403);
+  }
+  const [shared] = (await worker.json(list)).clients;
+  assert.equal((await manager.json(list)).clients.length, 3);
+  const first = (await manager.json(registry)).clients.find(c => c.id === shared.id);
+  await manager.json(registry + "/" + shared.id, { version: first.version, name: "Río Claro" }, 200, "PATCH");
+  assert.deepEqual((await worker.json(list)).clients.map(c => c.name), ["Río Claro"]);
+  await manager.json(registry + "/" + shared.id, { version: first.version, name: "Río Verde" }, 409, "PATCH");
+  const created = await manager.json(registry, { name: "Café de Alba" }, 201);
+  assert.ok((await manager.json(list)).clients.some(c => c.id === created.id));
+  assert.equal((await worker.json(list)).clients.length, 1);
+  await worker.json(registry, { name: "No" }, 403);
+  await manager.json(registry + "/" + shared.id, { version: first.version + 1, state: "archived" }, 200, "PATCH");
+  assert.deepEqual((await worker.json(list)).clients, []);
+});
+
+test("Inicio and the list of clients say the same to each person of the workshop", { skip: noBrowser, timeout: 120_000 }, async (t) => {
+  const demo = await startWorkshop({ port: 0 });
+  t.after(demo.close);
+  await sameWork(t, demo.address, ["admin", "carpentry"]);
+});

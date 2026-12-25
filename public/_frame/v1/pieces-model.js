@@ -16,16 +16,19 @@ const PHASE_COLUMN = { briefing: "todo", needs_information: "todo", ready_for_de
 /** A phase this page does not know is open work: it is shown in progress, never dropped. */
 export const columnOfPhase = (phase) => PHASE_COLUMN[phase] ?? "doing";
 
+// The views that are not the flow, each with the word that names it in the address.
+const VIEW_IN_ADDRESS = [["performance", "rendimiento"], ["team", "equipo"]];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * How a link opens the page: `?mias=1` (the person's own pieces), `?persona=<id>` (one person's) and
- * `?vista=rendimiento` (the second view). Anything else is ignored: the page opens as usual.
- * @returns {{ view: "flow" | "performance", who: string }}  who: "0" the team, "1" mine, or a person's id
+ * How a link opens the page: `?mias=1` (the person's own pieces), `?persona=<id>` (one person's),
+ * `?vista=rendimiento` (creative performance) and `?vista=equipo` («Mi organización»). Anything else is ignored: the
+ * page opens as usual.
+ * @returns {{ view: "flow" | "performance" | "team", who: string }}  who: "0" the team, "1" mine, or a person's id
  */
 export function opening(search) {
   const params = new URLSearchParams(search), person = params.get("persona") ?? "";
-  return { view: params.get("vista") === "rendimiento" ? "performance" : "flow",
+  return { view: VIEW_IN_ADDRESS.find(([, name]) => name === params.get("vista"))?.[0] ?? "flow",
     who: params.get("mias") === "1" ? "1" : UUID.test(person) ? person.toLowerCase() : "0" };
 }
 
@@ -47,12 +50,13 @@ export function filtersOf(search) {
 /**
  * The address of a view with its filters: the query string that `opening` and `filtersOf` read back, in one order,
  * and "" for the page as it opens. A filter that says nothing is not written.
- * @param {"flow" | "performance"} view
+ * @param {"flow" | "performance" | "team"} view
  * @param {{ who?: string, project_id?: string, kind?: string, from?: string, to?: string }} filters
  */
 export function pieceAddress(view, { who = "0", project_id = "", kind = "all", from = "", to = "" } = {}) {
   const params = new URLSearchParams();
-  if (view === "performance") params.set("vista", "rendimiento");
+  const vista = VIEW_IN_ADDRESS.find(([id]) => id === view)?.[1];
+  if (vista) params.set("vista", vista);
   if (who === "1") params.set("mias", "1");
   else if (UUID.test(who)) params.set("persona", who.toLowerCase());
   if (UUID.test(project_id)) params.set("proyecto", project_id.toLowerCase());

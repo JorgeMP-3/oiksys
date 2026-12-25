@@ -3,7 +3,8 @@ import { mountAgentNotices } from "../../agent-notices.js";
 // OikSys frame v1 · the Inicio page: the shared frame, then the panel: the notices, the person's
 // day, the work of their organisation, their clients and what has come in.
 import { startFrame, roles, menuReady, activeView, toolPathsFor } from "./shell.js";
-import { mountInbox, mountHome, mountNotices, mountNotifications, mountOrg, mountQuick, mountWork } from "./inicio.js";
+import { mountInbox, mountHome, mountNotices, mountNotifications, mountQuick, mountWork } from "./inicio.js";
+import { mountOrg } from "./org.js";
 import { pageOfFragment, sectionVisible } from "./menu-model.js";
 import PAGES from "./pages.js";
 import { homeRows, quickAccess } from "./views-model.js";

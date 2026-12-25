@@ -702,7 +702,7 @@ ${studio ? track(key) : ""}<h2 class="ok-h2" id="ok-b-${key}">${count ? `<span>$
     : blocks.map((key) => block(key, own.blocks[key]));
   return frameDocument({ site, lockup, title: own.pageTitle, current: section, script: studio ? "/_frame/v1/pieces.js" : "/_frame/v1/dept.js", panel: true, main: `<header class="ok-ph">
 <div class="ok-ph-main"><p class="ok-label">${esc(own.area)}</p><h1 class="ok-h1">${esc(own.title)}</h1><p class="ok-lede">${esc(own.lede)}</p></div>${studio ? `
-<nav class="ok-app-actions" data-ok-pieces-views aria-label="${esc(own.views)}"><a class="ok-btn is-sm" href="?vista=rendimiento" data-ok-view="performance">${esc(own.performanceLink)}</a><a class="ok-btn is-sm" href="./" data-ok-view="flow" hidden>${esc(own.flowLink)}</a></nav>` : ""}
+<nav class="ok-app-actions" data-ok-pieces-views aria-label="${esc(own.views)}"><a class="ok-btn is-sm" href="?vista=rendimiento" data-ok-view="performance">${esc(own.performanceLink)}</a><a class="ok-btn is-sm" href="?vista=equipo" data-ok-view="team">${esc(T.inicio.org.title)}</a><a class="ok-btn is-sm" href="./" data-ok-view="flow" hidden>${esc(own.flowLink)}</a></nav>` : ""}
 </header>
 <form class="ok-filters is-bar" data-ok-dept-filters aria-label="${esc(t.filters)}">
 ${select("project_id", t.project, [["", t.allProjects]])}
@@ -714,5 +714,9 @@ ${studio ? select("kind", t.kind, Object.entries(t.kinds)) : ""}
 <p class="ok-hint" data-ok-dept-scope>${esc(studio ? own.scope : t.scope)}</p>
 <div class="ok-grid${studio || blocks.length % 2 ? "" : " is-pairs"}" data-ok-dept="${section}" data-ok-plane="${esc(plane)}">
 ${cards.join("\n")}
-</div>` });
+</div>${studio ? `
+<section class="ok-section" aria-labelledby="ok-s-org" data-ok-org-section hidden>
+<h2 class="ok-h2" id="ok-s-org">${esc(T.inicio.org.title)} <span class="ok-meta">${esc(T.inicio.org.text)}</span></h2>
+<div class="ok-card ok-org" data-ok-org aria-busy="true"></div>
+</section>` : ""}` });
 }
