@@ -57,7 +57,7 @@ export const chartTheme = {
   /** Series i of several, as a line. */
   line: (i: number) => ({ type: "monotone" as const, stroke: seriesColor(i), strokeWidth: 2, dot: false, activeDot, isAnimationActive: false }),
   /** Series i of several, as a bar: 4 px corners at the top and a contained width. */
-  bar: (i: number) => ({ fill: seriesColor(i), radius: [4, 4, 0, 0] as [number, number, number, number], maxBarSize: 28, isAnimationActive: false }),
+  bar: (i: number) => ({ fill: seriesColor(i), radius: [2, 2, 0, 0] as [number, number, number, number], maxBarSize: 28, isAnimationActive: false }),
 } as const;
 
 /** What Recharts passes to the `content` of <Tooltip>, without importing its types. */

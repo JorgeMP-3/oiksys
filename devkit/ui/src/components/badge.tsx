@@ -19,7 +19,7 @@ export function Badge({ className, tone = "neutral", dot = false, children, ...p
   return (
     <span
       data-slot="badge"
-      className={cn("inline-flex h-5 w-fit items-center gap-1.5 rounded-full border px-2 text-xs leading-none font-medium whitespace-nowrap tabular-nums [&_svg]:size-3", tones[tone], className)}
+      className={cn("inline-flex h-5 w-fit items-center gap-1.5 rounded-pill border px-2 text-xs leading-none font-medium whitespace-nowrap tabular-nums [&_svg]:size-3", tones[tone], className)}
       {...props}
     >
       {dot && <span aria-hidden data-slot="badge-dot" className="size-1.5 shrink-0 rounded-full bg-current" />}

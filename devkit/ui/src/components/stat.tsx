@@ -60,7 +60,7 @@ export function Delta({
     <span
       data-slot="delta"
       data-tone={t}
-      className={cn("inline-flex h-5 w-fit items-center gap-0.5 rounded-full pr-1.5 pl-1 text-s leading-none font-semibold whitespace-nowrap tabular-nums", tones[t], className)}
+      className={cn("inline-flex h-5 w-fit items-center gap-0.5 rounded-pill pr-1.5 pl-1 text-s leading-none font-semibold whitespace-nowrap tabular-nums", tones[t], className)}
       {...props}
     >
       <Icon aria-hidden className="size-3.5 shrink-0" strokeWidth={2.25} />

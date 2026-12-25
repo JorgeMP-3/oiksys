@@ -7,6 +7,7 @@ const twMerge = extendTailwindMerge({
   extend: {
     theme: {
       text: ["xs", "s", "m", "b", "card", "lead", "h1", "kpi", "hero", "display", "title", "subtitle", "body", "small", "caps"],
+      radius: ["pill"],
       shadow: ["1", "2", "pop", "seg"],
       spacing: ["control", "control-sm", "control-lg", "row", "row-dense", "row-head", "card", "grid", "section", "page"],
     },
