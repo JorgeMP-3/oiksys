@@ -54,13 +54,15 @@ export function actedDesk({ config, team, perform, pace = 2600 }) {
     return record;
   }
 
-  /** What it would answer to a request that waits for its area, from the sheets of that area or from what is already saved. */
+  /** What it would answer to a request that waits for its area, from the sheets of that area or from what is already saved.
+   * If it is about a saved answer, where that one came from says which sheet to look at, and the answer itself is no news. */
   function prepare(item, guides, answers, area) {
     if (item.kind === "assignment") return item.text === order?.text ? { text: order.reply, source: order.source }
       : { text: t.notMine(team.lead(area).name), source: t.notMineSource };
-    const [sheet] = related(item.subject + " " + item.text, guides, guide => [guide.source, guide.text]);
+    const cited = item.reference, about = [item.subject, item.text, cited?.answer.source].join(" ");
+    const [sheet] = related(about, guides, guide => [guide.source, guide.text]);
     if (sheet) return { text: sheet.text, source: sheet.source };
-    const [old] = related(item.subject + " " + item.text, answers.filter(row => row.id !== item.id), saved);
+    const [old] = related(about, answers.filter(row => ![item.id, cited?.id].includes(row.id)), saved);
     return old ? { text: old.answer.text, source: t.savedSource(old.subject) } : null;
   }
   function asked(item) {

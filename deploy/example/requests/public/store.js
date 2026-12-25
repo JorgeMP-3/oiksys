@@ -71,6 +71,7 @@ setInterval(() => {
   if (now - last.board >= EVERY.board) readBoard();
   if (now - last.mine >= (working() ? EVERY.busy : EVERY.mine)) readMine();
 }, 1000);
+addEventListener("requests:moved", again);
 
 // ── Moving ──
 export function go(place, { replace = false } = {}) {
@@ -94,13 +95,13 @@ async function post(route, body) {
   dispatchEvent(new Event("requests:changed"));
   return answer.status === 200 ? { value: answer.body } : { problem: kindOf(answer.status, answer.body?.error?.code), code: answer.body?.error?.code };
 }
-export async function act(command, { done, title = "", undo = null, open, view } = {}) {
+export async function act(command, { done, more = "", undo = null, open, view } = {}) {
   if (state.busy) return false;
   set({ busy: true, problem: null, done: null });
   const { value, problem } = await post("person", command);
   state.busy = false;
   if (problem) { set({ problem }); await readBoard(); return false; }
-  state.done = done ? { name: T.done[done], title, undo } : null;
+  state.done = done ? { name: T.done[done], more, undo } : null;
   if (open !== undefined || view) go({ view: view ?? state.place.view, open: open === true ? value.item.id : open ?? null, keep: true });
   await again();
   return value;

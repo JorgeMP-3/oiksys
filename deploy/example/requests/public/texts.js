@@ -79,7 +79,7 @@ export default {
     human: "Esta petición ya ha vuelto dos veces. La sigue una persona.",
   },
   done: { asked: "Petición enviada", approved: "Respuesta aprobada", corrected: "Respuesta corregida y aprobada", answered: "Respuesta enviada", confirmed: "Confirmado que sigue valiendo", returned: "Devuelta", closed: "Petición cerrada", seen: "Cambio visto",
-    told: "Quien tenía la de antes recibe un aviso", kept: "La respuesta queda guardada para los demás" },
+    kept: "Queda guardada para todos" },
 
   // ── Tu agente ──
   agent: {

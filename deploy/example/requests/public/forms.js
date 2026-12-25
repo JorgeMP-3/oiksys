@@ -67,7 +67,7 @@ export function newRequest({ close, ask }) {
     event.preventDefault();
     const subject = (now.subject ?? "").trim(), text = (now.text ?? "").trim();
     if (lacking(event.target, Object.fromEntries(Object.entries({ client_id: client, to, subject, text }).filter(([, value]) => !value).map(([name]) => [name, t.missing[name]])))) return;
-    const sent = await act({ action: "ask", client_id: client, to, kind, subject, text, ...(now.due ? { due: now.due } : {}) }, { done: "asked", title: subject, open: true, view: "open" });
+    const sent = await act({ action: "ask", client_id: client, to, kind, subject, text, ...(now.due ? { due: now.due } : {}) }, { done: "asked", open: true, view: "open" });
     if (sent) draft.clear();
   };
   const pick = (name, label, options, value) => html`<label><span>${label}</span><span class="ok-select"><select name=${name} aria-invalid=${bad(name)} aria-describedby=${why(name)} .value=${value} @change=${(event) => put({ [name]: event.target.value })}>

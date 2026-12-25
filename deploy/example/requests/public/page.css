@@ -39,6 +39,9 @@
 .rq-change dl > div { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr); gap: 0.5rem; align-items: baseline; }
 .rq-change dt { color: var(--ok-fg-3); font-size: var(--ok-t-small); }
 
+/* On a phone, what has been done shows over the buttons of the request. Without buttons, at the foot. */
+@media (max-width: 44.99rem) { .ok-work[data-ok-open] .ok-split:not(:has(.ok-panel-do)) .ok-done-place { bottom: env(safe-area-inset-bottom); } }
+
 /* The thread. One line joins what each one did. */
 .rq-thread { padding-top: 0.25rem; }
 .rq-thread ol { display: grid; margin: 0; padding: 0; list-style: none; }
@@ -53,7 +56,7 @@
 .rq-mark .ok-ic { width: 1rem; height: 1rem; }
 .rq-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.3125rem; padding-top: 0.25rem; color: var(--ok-fg-2); line-height: 1.4; }
 .rq-line b { color: var(--ok-fg); font-weight: var(--ok-strong); }
-.rq-line .ok-simulated { margin-left: 0.25rem; color: var(--ok-fg-3); font-size: var(--ok-t-small); }
+.rq-line .ok-simulated { color: var(--ok-fg-3); font-size: var(--ok-t-small); }
 .rq-line .ok-simulated > summary, .rq-agent-top .ok-simulated > summary, .rq-order .ok-simulated > summary { text-decoration: underline dotted; text-underline-offset: 0.25em; }
 .rq-line .ok-simulated[open], .rq-agent-top .ok-simulated[open] { flex-basis: 100%; }
 .rq-said { display: grid; gap: 0.5rem; }

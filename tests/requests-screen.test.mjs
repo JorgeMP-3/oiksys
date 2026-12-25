@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { setTimeout as wait } from "node:timers/promises";
 import { actedDesk } from "../deploy/example/requests/acted.mjs";
+import T from "../deploy/example/requests/public/texts.js";
 import { startRequests } from "../deploy/example/requests/start.mjs";
 import { connect } from "../test-support/requests-change.mjs";
 
@@ -160,8 +161,10 @@ test("the screen of Peticiones", { timeout: 120_000 }, async t => {
     await api(lucia, "demo", { restart: true });
     assert.equal(await step("ask"), "/requests/?rol=video&item=escapada-salina&ver=respondidas");
     assert.equal(await step("decide"), "/requests/?rol=paid");
-    const { item } = await lucia.call(ask);
+    const { item } = await lucia.call({ ...ask, text: T.still.text });
     assert.equal(await step("decide"), "/requests/?rol=paid&item=" + item.id);
+    const { draft } = await until(async () => { const { item: one } = await marta.get(item.id); return one.state === "waiting" && one; }, "it is prepared with the words of the page");
+    assert.equal(draft.text, change.current);
     const said = JSON.stringify(await api(hugo, "guide"));
     assert.ok(!said.includes(item.id) && !said.includes(sur));
     await fetch(demo.address + "/requests/?rol=accounts").then(answer => answer.text());

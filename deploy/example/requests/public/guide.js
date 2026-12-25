@@ -62,10 +62,14 @@ function guide() {
 function draw() { render(next(), place); if (box.open || !box.firstChild) render(guide(), box); }
 
 let last = 0;
+const reached = () => story?.steps.map((one) => one.done).join();
 async function again() {
   last = Date.now();
+  const before = reached();
   try { story = await read(API + "guide"); failed = false; } catch { if (!story) failed = true; }
   draw();
+  // The page below reads again then too, so that both say the same.
+  if (before !== undefined && before !== reached()) dispatchEvent(new Event("requests:moved"));
 }
 returned(again);
 addEventListener("requests:changed", again);

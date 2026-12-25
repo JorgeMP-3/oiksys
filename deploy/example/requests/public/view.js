@@ -42,7 +42,7 @@ function savedList() {
   return html`<p class="ok-filter"><label><span class="ok-sr">${T.search}</span><input type="search" .value=${q} maxlength="80" placeholder=${T.search} autocomplete="off" spellcheck="false" enterkeyhint="search" @input=${(event) => { state.q = event.target.value; draw(); }}></label></p>
     <p class="ok-sr" role="status">${q ? T.found(found.length) : ""}</p>
     ${found.length ? split.filter(([, rows]) => rows.length).map(([id, rows]) => html`<section aria-label=${T.savedGroups[id]}><h2 class="ok-group">${T.savedGroups[id]} <span>${rows.length}</span></h2>
-      <ul class="ok-rows">${repeat(rows, (one) => one.id, (one) => detailRow({ key: one.id, sign: SIGNS[one.kind], title: one.subject, href: rowHref(one), open: state.place.open === one.id, toggle: openRow(one), context: one.answer.text, when: day(one.answer.last_confirmed_at) }))}</ul></section>`)
+      <ul class="ok-rows">${repeat(rows, (one) => one.id, (one) => detailRow({ key: one.id, sign: SIGNS[one.kind], href: rowHref(one), open: state.place.open === one.id, toggle: openRow(one), context: one.answer.text, when: day(one.answer.last_confirmed_at) }))}</ul></section>`)
       : empty(T.empty.none, noneMore())}`;
 }
 
@@ -76,7 +76,7 @@ function citedCard(one, cited) {
   return answerCard(cited.answer, { title: can ? T.decide.saved : T.thread.cites, old: cited.answer.holds_today === false,
     more: can ? html`<div class="rq-card-do">${button({ label: T.decide.still, disabled: state.busy, click: () => confirmSaved(one, cited) })}</div>` : nothing });
 }
-const confirmSaved = (one, cited) => act({ action: one.next_action, id: one.id, ...(one.next_action === "approve" ? { draft_id: one.draft.id } : {}), confirms: cited.id }, { done: "confirmed", title: one.subject });
+const confirmSaved = (one, cited) => act({ action: one.next_action, id: one.id, ...(one.next_action === "approve" ? { draft_id: one.draft.id } : {}), confirms: cited.id }, { done: "confirmed" });
 
 /**
  * What a decision does to the answer there was. When the request points to it, it takes its place. When only the words
@@ -84,7 +84,7 @@ const confirmSaved = (one, cited) => act({ action: one.next_action, id: one.id, 
  */
 export function decide(one, command, how) {
   const found = one.reference ? null : matching(state.board, one.subject + " " + one.text, one).find((other) => other.id !== one.id);
-  const run = (replaces) => act({ ...command, ...(replaces ? { replaces } : {}) }, { title: one.subject, ...how }).then((value) => { if (value) draftOf("answer:" + one.id).clear(); return value; });
+  const run = (replaces) => act({ ...command, ...(replaces ? { replaces } : {}) }, how).then((value) => { if (value) draftOf("answer:" + one.id).clear(); return value; });
   if (!found) return run(one.reference?.id);
   const sent = (shut, id) => async () => { shut(); await run(id); };
   ask({ title: T.decide.swapTitle, text: T.decide.swapNote, body: (shut) => html`${answerCard(found.answer, { title: found.subject })}
@@ -100,7 +100,7 @@ export function askStill(saved) {
     if (!text.trim() || sending) return;
     sending = true; box.draw();
     shut();
-    await act({ action: "ask", client_id: saved.client_id, to: saved.to, kind: "question", subject: saved.subject, text: text.trim(), previous_id: saved.id, due: today() }, { done: "asked", title: saved.subject, open: true, view: "open" });
+    await act({ action: "ask", client_id: saved.client_id, to: saved.to, kind: "question", subject: saved.subject, text: text.trim(), previous_id: saved.id, due: today() }, { done: "asked", open: true, view: "open" });
   }}><label><span>${T.form.text}</span><textarea rows="4" maxlength="4000" .value=${text} @input=${(event) => { text = event.target.value; }}></textarea></label>
     ${askEnd(shut, button({ label: T.send, variant: "primary", type: "submit", disabled: sending }))}</form>` });
 }
@@ -125,11 +125,11 @@ function actionsOf(one, { changed, saved, forms }) {
 }
 const submit = (name) => document.querySelector(`[data-rq-form="${name}"]`)?.requestSubmit();
 const acknowledge = (one, undo) => ({ action: "acknowledge", id: one.id, revision: one.answer.revision, ...(undo ? { undo } : {}) });
-const seen = (one) => act(acknowledge(one), { done: "seen", title: one.subject, undo: () => act(acknowledge(one, true)) });
+const seen = (one) => act(acknowledge(one), { done: "seen", undo: () => act(acknowledge(one, true)) });
 /** Whoever closes has read the answer: the notice about it leaves with it. */
 async function finish(one, changed) {
   if (changed && !await act(acknowledge(one))) return;
-  await act({ action: "close", id: one.id }, { done: "closed", title: T.done.kept });
+  await act({ action: "close", id: one.id }, { done: "closed", more: T.done.kept });
 }
 
 // The form that is open in a request: { id, name }. What is written in it is in its draft.
@@ -154,7 +154,7 @@ function requestPanel() {
   const settled = ["answered", "closed"].includes(one.state), saved = settled && one.answer && !one.reference && !superseded, own = form?.id === one.id && (form.name === "more" ? one.next_action === "close" : ["answer", "approve"].includes(one.next_action)) ? form.name : null;
   const forms = { reply: own === "reply", more: own === "more" }, old = before(one), now = superseded ? one.reference.answer : one.answer;
   const href = clientPageOf(one.client_id, PAGES.clients), name = clientName(board, one.client_id);
-  return detailPanel({ section: "request", kind: T.kinds[one.kind], sign: SIGNS[one.kind], title: one.subject, close, actions: actionsOf(one, { changed, saved, forms }), body: html`
+  return detailPanel({ section: "request", kind: T.kinds[one.kind], sign: SIGNS[one.kind], close, actions: actionsOf(one, { changed, saved, forms }), body: html`
     ${problemOf()}
     ${superseded || (saved && one.state === "closed") ? nothing : html`<p class="rq-ball" ?data-mine=${Boolean(one.next_action)} data-doing=${doing(one, mine) ?? nothing}>${ballWords(one, board, mine)}</p>`}
     ${changed && old ? html`<section class="rq-change"><h3>${T.changed.title}</h3>${one.next_action ? nothing : html`<p class="rq-by">${T.changed.why}</p>`}
@@ -174,7 +174,7 @@ function moreForm(one) {
     event.preventDefault();
     const text = event.target.elements.text.value.trim();
     if (!text) return event.target.elements.text.focus();
-    if (await act({ action: "answer", id: one.id, feedback: text }, { done: "returned", title: one.subject })) { draft.clear(); put(one, null); }
+    if (await act({ action: "answer", id: one.id, feedback: text }, { done: "returned" })) { draft.clear(); put(one, null); }
   }}><label><span>${T.close.moreTitle}</span><textarea name="text" rows="4" maxlength="4000" .value=${draft.get().text ?? ""} @input=${(event) => draft.put({ text: event.target.value })}></textarea></label></form>`;
 }
 
@@ -191,7 +191,7 @@ export function mountPage(root) {
     return html`<div class="ok-split" ?data-side=${Boolean(beside)}>
       <div class="ok-list-area" @keydown=${walk}>${stale ? html`<div class="ok-problem is-list" role="status"><span>${T.offline}</span><button type="button" @click=${again}>${T.retry}</button></div>` : nothing}${!beside ? problemOf() : nothing}${keyed(view, html`${list()}`)}</div>
       ${beside ? keyed(open ?? "new", html`${beside}`) : nothing}
-      ${doneLine({ done: state.done && { title: state.done.title }, name: state.done?.name, undo: state.done?.undo, dismiss: () => { state.done = null; draw(); } })}
+      ${doneLine({ done: state.done && { title: state.done.more }, name: state.done?.name, undo: state.done?.undo, dismiss: () => { state.done = null; draw(); } })}
     </div>`;
   }
   enter(root);
