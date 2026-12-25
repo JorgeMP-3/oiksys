@@ -24,8 +24,12 @@ export function validate(data, agent) {
   const id = () => string(data.id, 80);
   const reply = () => ({ text: string(data.text, 4000), source: string(data.source, 300) });
   const replacement = () => {
-    if (data.replaces === undefined) return {};
+    if (data.replaces === undefined && data.confirms === undefined) return {};
     if (agent) deny();
+    if (data.confirms !== undefined) {
+      if (data.replaces !== undefined || data.text !== undefined || data.source !== undefined) invalid();
+      return { confirms: string(data.confirms, 80) };
+    }
     return { replaces: string(data.replaces, 80) };
   };
   const { action, to, kind, due } = data;
@@ -51,8 +55,8 @@ export function validate(data, agent) {
         only("id", "feedback");
         return { action, id: id(), feedback: string(data.feedback, 4000) };
       }
-      only("id", "text", "source", "replaces");
-      return { action, id: id(), ...replacement(), ...reply() };
+      only("id", "text", "source", "replaces", "confirms");
+      return { action, id: id(), ...replacement(), ...(data.confirms === undefined ? reply() : {}) };
     case "acknowledge":
       if (agent) deny();
       only("id", "revision");
@@ -63,8 +67,8 @@ export function validate(data, agent) {
       return { action, id: id() };
     case "approve":
       if (agent) deny();
-      only("id", "text", "source", "replaces");
-      return { action, id: id(), ...replacement(), ...(data.text === undefined && data.source === undefined ? {} : reply()) };
+      only("id", "draft_id", "text", "source", "replaces", "confirms");
+      return { action, id: id(), draft_id: string(data.draft_id, 80), ...replacement(), ...(data.text === undefined && data.source === undefined ? {} : reply()) };
     default: invalid();
   }
 }
@@ -72,14 +76,14 @@ export function validate(data, agent) {
 const normalize = text => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 const day = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid" });
 const latest = row => row.updated_at ?? row.closed_at ?? row.answer?.created_at ?? row.draft?.created_at ?? row.created_at;
-const needsHuman = row => row.state === "open" && row.agent_rounds >= 2;
+const needsHuman = row => row.rounds.length >= 2 && row.state !== "closed";
 
 function confirmed(reply, revision) {
   return { ...reply, revision, last_confirmed_at: reply.created_at, holds_today: null };
 }
 
 function initialThread(row) {
-  return { ...row, rounds: [], agent_rounds: row.draft?.author.agent ? 1 : 0,
+  return { ...row, draft: row.draft ? { ...row.draft, id: randomUUID() } : null, rounds: [], agent_rounds: row.draft?.author.agent ? 1 : 0,
     answer: row.answer ? confirmed(row.answer, 1) : null };
 }
 
@@ -117,6 +121,7 @@ function receipts() {
       readers.set(updated.id, people);
       outstanding.delete(old.id);
       outstanding.set(updated.id, new Set(people));
+      outstanding.get(updated.id).delete(updated.answer.author.person_id);
     },
     pending(id, person) { return outstanding.get(id)?.has(person) === true; },
     acknowledge(id, person) {
@@ -129,6 +134,14 @@ function receipts() {
 // the current revision, replacing it, issuing notices and charging quota.
 export function createBoard({ rows: initial, guides }, areas, now = Date.now) {
   const rows = new Map(initial.map(row => [row.id, initialThread(row)])), notices = receipts();
+  // A decision has a single current answer, independent of how many
+  // requesters are still waiting for a reply or have closed their threads.
+  const lineage = new Map(), currentIds = new Map();
+  for (const row of rows.values()) if (row.answer) {
+    lineage.set(row.id, row.id);
+    currentIds.set(row.id, row.id);
+  }
+  const currentOf = row => rows.get(currentIds.get(lineage.get(row.id)));
   const usage = new Map();
   const directory = Object.entries(areas).map(([id, area]) => ({ id, name: area.name }));
 
@@ -149,22 +162,66 @@ export function createBoard({ rows: initial, guides }, areas, now = Date.now) {
     function previous(key, client, to) {
       const old = find(key);
       if (old.client_id !== client || old.to !== to) missing();
-      if (old.state !== "closed" || old.replaced_by) conflict();
+      if (!old.answer || currentOf(old)?.id !== key) conflict();
       return old;
     }
     function actionable(row) {
       return !(actor.agent && needsHuman(row)) && allowed(scope, row, next(row));
     }
+    function validity(answer) {
+      if (!answer?.confirmed_by || answer.holds_today === false) return answer;
+      const sameDay = day.format(new Date(answer.last_confirmed_at)) === today;
+      return { ...answer, holds_today: sameDay ? true : null };
+    }
     function view(row) {
       const review = allowed(scope, row, "approve") || actor.id === row.draft?.author.id;
-      let current = row;
-      while (current.replaced_by) current = find(current.replaced_by);
-      notices.delivered(current, actor.person_id);
-      return { ...row, draft_by: row.draft?.author ?? null, draft: review ? row.draft : null,
-        current: current === row ? null : summary(current),
+      const current = currentOf(row);
+      if (current) notices.delivered(current, actor.person_id);
+      const reference = current && current.id !== row.id ? { ...summary(current), answer: validity(current.answer) } : null;
+      return { ...row, answer: validity(row.answer), draft_by: row.draft?.author ?? null, draft: review ? row.draft : null,
+        reference, current: reference,
         needs_human: needsHuman(row), next_action: actionable(row) ? next(row) : null,
         rounds: row.rounds.map(round => ({ ...round, draft_by: round.draft?.author ?? null,
           draft: review || round.draft?.author.id === actor.id ? round.draft : null })) };
+    }
+
+    function compose(row, command) {
+      const source = command.source ?? row.draft.source;
+      const sheet = guides.find(g => g.client_id === row.client_id && g.to === row.to && g.source === source) ?? null;
+      return { author: actor, created_at: at, text: command.text ?? row.draft.text, source, sheet };
+    }
+
+    function decide(row, command) {
+      const current = currentOf(row);
+      const target = command.confirms ?? command.replaces;
+      // Concurrent questions keep their own draft. Only the person can
+      // resolve it against the decision now in force, after seeing its ID.
+      if (current && current.id !== row.id && target !== current.id) conflict();
+      const old = target ? previous(target, row.client_id, row.to) : current;
+      if (current && old.id !== current.id) conflict();
+      const group = old ? lineage.get(old.id) : row.id;
+      const result = { ...row, state: "answered" };
+      if (command.confirms) {
+        if (old.id === row.id) conflict();
+        const answer = { ...old.answer, last_confirmed_at: at, confirmed_by: actor };
+        rows.set(old.id, { ...old, answer, updated_at: at });
+        result.answer = { ...answer, revision: row.rounds.length + 1 };
+        result.confirms = old.id;
+        notices.delivered(old, row.requester.person_id);
+      } else {
+        result.answer = confirmed(compose(row, command), row.rounds.length + 1);
+        delete result.confirms;
+        delete result.replaced_by;
+        if (old && old.id !== row.id) {
+          const historical = { ...old, replaced_by: row.id, answer: { ...old.answer, holds_today: false } };
+          result.replaces = summary(historical);
+          rows.set(old.id, historical);
+        }
+        if (old) notices.replace(old, result);
+        currentIds.set(group, row.id);
+      }
+      lineage.set(row.id, group);
+      return result;
     }
 
     const row = id ? find(id) : null;
@@ -172,11 +229,11 @@ export function createBoard({ rows: initial, guides }, areas, now = Date.now) {
     if (["search", "pending", "board"].includes(action)) {
       const match = fields => normalize(fields.join(" ")).includes(normalize(command.q ?? ""));
       const selected = row => visible(row) && (!client_id || row.client_id === client_id);
-      const active = [...rows.values()].filter(r => selected(r) && !r.replaced_by);
+      const active = [...rows.values()].filter(r => selected(r)
+        && (r.state !== "closed" || currentOf(r)?.id === r.id));
       active.sort((a, b) => latest(b).localeCompare(latest(a)));
       let items = active;
-      // A replacement takes effect on human approval. Closure can come later.
-      if (action === "search") items = active.filter(r => (r.state === "closed" || r.replaces)
+      if (action === "search") items = active.filter(r => currentOf(r)?.id === r.id
         && match([r.subject, r.text, r.answer.text, r.answer.source, r.replaces?.subject, r.replaces?.answer.text]));
       if (action === "pending") items = active.filter(actionable);
       // Route incoming evidence with the work. Once a person cites it,
@@ -188,6 +245,7 @@ export function createBoard({ rows: initial, guides }, areas, now = Date.now) {
         guides: material };
     }
 
+    if (actor.agent && row && needsHuman(row)) throw new Rejection(409, "human_required");
     let updated;
     if (action === "ask") {
       if (!grants.ask.includes(client_id)) missing();
@@ -211,26 +269,14 @@ export function createBoard({ rows: initial, guides }, areas, now = Date.now) {
       updated = { ...row, state: "open", draft: null, rounds: [...row.rounds, round] };
     } else {
       if (!allowed(scope, row, action)) deny();
-      if (actor.agent && needsHuman(row) && action === "answer") throw new Rejection(409, "human_required");
       if (action !== next(row)) conflict();
-      if (action !== "close" && row.previous_id && !row.replaces) previous(row.previous_id, row.client_id, row.to);
       if (action === "close") updated = { ...row, state: "closed", closed_at: at, closed_by: actor };
-      else {
-        const reply = { author: actor, created_at: at, text: command.text ?? row.draft.text,
-          source: command.source ?? row.draft.source };
-        reply.sheet = guides.find(g => g.client_id === row.client_id && g.source === reply.source) ?? null;
-        if (actor.agent) updated = { ...row, state: "waiting", draft: reply, agent_rounds: row.agent_rounds + 1 };
-        else {
-          updated = { ...row, state: "answered", answer: confirmed(reply, row.rounds.length + 1) };
-          if (command.replaces) {
-            if (row.replaces || (row.previous_id && command.replaces !== row.previous_id)) conflict();
-            const old = previous(command.replaces, row.client_id, row.to);
-            const historical = { ...old, replaced_by: updated.id, answer: { ...old.answer, holds_today: false } };
-            updated.replaces = summary(historical);
-            rows.set(old.id, historical);
-            notices.replace(old, updated);
-          } else if (row.replaces) notices.replace(row, updated);
-        }
+      else if (actor.agent) {
+        const draft = { ...compose(row, command), id: randomUUID() };
+        updated = { ...row, state: "waiting", draft, agent_rounds: row.agent_rounds + 1 };
+      } else {
+        if (action === "approve" && command.draft_id !== row.draft.id) conflict();
+        updated = decide(row, command);
       }
     }
     if (actor.agent) {
@@ -238,6 +284,7 @@ export function createBoard({ rows: initial, guides }, areas, now = Date.now) {
       quota.remaining--;
       usage.set(actor.area, quota);
     }
+    if (action === "ask" && command.previous_id) lineage.set(updated.id, lineage.get(command.previous_id));
     updated.updated_at = at;
     rows.set(updated.id, updated);
     return { ...result, item: view(updated) };

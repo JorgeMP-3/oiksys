@@ -40,6 +40,7 @@ export async function seed({ db, roleStore, permisosStore: store }, { people, ar
     if (legacy) await roleStore.seen({ id: user_id, display_name: name, is_guest: false });
     const assignment = await roleStore.confirm(owner, user_id, team.role);
     if (assignment.status !== 200) throw new Error("Cannot seed request roles");
+    if (user_id !== OWNER) changes.push({ kind: "persona", user_id, app: "clientes", action: "leer", clients: scope });
     const actions = ["leer", "ask", "close"];
     if (key === team.lead) actions.push("answer", "approve");
     for (const action of actions) changes.push({ kind: "persona", user_id, app: "requests", action, clients: scope });

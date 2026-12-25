@@ -1,14 +1,28 @@
 {
   "areas": {
     "carpentry": { "name": "Carpintería", "role": "carpentry", "lead": "empleado", "agent": "Agente de Mateo", "agent_id": "ag_mmmmmmmmmmmmmmmmmmmm" },
+    "delivery": { "name": "Reparto", "role": "carpentry", "lead": "delivery", "agent": "Agente de Reparto", "agent_id": "ag_dddddddddddddddddddd" },
     "office": { "name": "Oficina", "role": "admin", "lead": "dueno", "agent": "Agente de Oficina", "agent_id": "ag_oooooooooooooooooooo" }
   },
   "people": {
     "empleado": { "id": "00000000-0000-4000-8000-000000000002", "name": "Mateo Lino", "area": "carpentry", "client": "bookshop" },
     "dueno": { "id": "00000000-0000-4000-8000-000000000001", "name": "Lucía Roble", "area": "office", "client": "bookshop" },
+    "delivery": { "id": "00000000-0000-4000-8000-000000000008", "name": "Leo Fresno", "area": "delivery", "client": "cafe" },
     "colleague": { "id": "00000000-0000-4000-8000-000000000007", "name": "Olivia Pino", "area": "carpentry", "client": "bookshop" }
   },
-  "clients": { "bookshop": { "name": "Librería Papel de Río" } },
+  "clients": { "cafe": { "name": "Café de la Plazuela" }, "bookshop": { "name": "Librería Papel de Río" } },
+  "work": [
+    ["question", "Altura del mostrador", "¿Qué altura dejamos para atender de pie?"],
+    ["assignment", "Preparar tres muestras de barniz", "La librería elige acabado mañana."],
+    ["problem", "Falta una bisagra", "La puerta del armario no se puede montar todavía."],
+    ["question", "¿Cabe el módulo por la escalera?", "Está listo para salir del taller.", "Por la puerta lateral, desmontando el zócalo.", "Visita de obra · Accesos"],
+    ["assignment", "Confirmar la entrega", "Podemos cargar las estanterías el martes.", "La librería abre a las ocho para recibirnos.", "Agenda de entregas · Martes"],
+    ["problem", "Una tabla tiene una veta abierta", "No sirve para la tapa.", "Tenemos una tabla de repuesto de la misma partida.", "Inventario · Roble"],
+    ["question", "¿Qué acabado lleva el banco?", "Tenemos dos muestras.", "Roble mate, igual que el mostrador.", "Muestrario firmado · Banco"],
+    ["assignment", "Numerar las cajas", "Cada estante va en una planta distinta.", "Las cajas llevan número y planta.", "Lista de carga · Estantes"],
+    ["problem", "La pared está desnivelada", "Hace falta corregir el apoyo.", "La librería acepta patas regulables.", "Medición · Planta alta"],
+    ["question", "¿Dónde guardamos los tiradores?", "Para el montaje del viernes.", "En el cajón de herrajes de latón.", "Inventario · Herrajes"]
+  ],
   "change": {
     "id": "balda-ventana", "client": "bookshop", "from": "carpentry", "to": "office", "previousRequester": "colleague",
     "subject": "Medida de la balda de la ventana",

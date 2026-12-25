@@ -1,9 +1,13 @@
 import { allowedClients } from "../../../src/clientes.mjs";
 import { equalSecret, randomToken } from "../../../src/session-store.mjs";
-import { demoOrigin } from "../../demo.mjs";
+import { demoOrigin, respond } from "../../demo.mjs";
 import { roster, samples, seed } from "./fixtures.mjs";
 import { createBoard, deny, missing, Rejection, validate } from "./board.mjs";
 
+// Use the BFF's real directory and session instead of the agency's global
+// sample lists. The workshop already uses those endpoints directly.
+const directoryPaths = new Set(["/auth/session", "/api/bff/v1/clientes", "/api/bff/v1/my-clients",
+  "/api/bff/v1/my-permissions", "/api/bff/v1/buscar"]);
 const root = "/api/requests/v1/";
 const agentPath = root + "agent";
 
@@ -107,6 +111,11 @@ export function createExtension(config) {
 
     return async (req, res) => {
       const url = new URL(req.url, "http://localhost");
+      if (req.method === "GET" && req.headers.authorization === undefined && directoryPaths.has(url.pathname)) {
+        const { upstream, headers } = await transport.forward(req, f.base);
+        await respond(req, res, url, upstream, headers);
+        return true;
+      }
       if (!url.pathname.startsWith("/api/requests/") && req.headers.authorization === undefined) return false;
       try {
         if (url.pathname !== req.url) invalid();
