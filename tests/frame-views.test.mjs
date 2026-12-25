@@ -132,7 +132,9 @@ async function open(t, dist, { body, script, views = viewsServer(), answer = () 
   const html = make("html", {}, body), requests = [];
   page = { html, body, requests, focused: null };
   const session = { authenticated: true, workspace: { slug: "demo" }, csrf_token: CSRF, capabilities: {}, ...(on ? { views: true } : {}), user: { id: ME, role: "admin", display_name: "Persona de Prueba", projects: [], ...who } };
-  const reply = (status, json) => ({ ok: status >= 200 && status < 300, status, json: async () => json });
+  // The portal's 401 is a session that has ended, and it says so when asked.
+  let over = false;
+  const reply = (status, json) => { over ||= status === 401; return { ok: status >= 200 && status < 300, status, json: async () => json }; };
   const previous = Object.fromEntries(["document", "localStorage", "fetch", "matchMedia", "addEventListener", "location"].map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
   t.after(() => { for (const [name, descriptor] of Object.entries(previous)) descriptor ? Object.defineProperty(globalThis, name, descriptor) : delete globalThis[name]; });
   const set = (name, value) => Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
@@ -147,7 +149,7 @@ async function open(t, dist, { body, script, views = viewsServer(), answer = () 
     const headers = Object.fromEntries(Object.entries(options.headers ?? {}).map(([name, value]) => [name.toLowerCase(), value]));
     const request = { method, path: pathname, headers, body: options.body === undefined ? undefined : JSON.parse(options.body) };
     requests.push(request);
-    if (pathname === "/auth/session") return reply(200, session);
+    if (pathname === "/auth/session") return reply(over ? 401 : 200, session);
     if (pathname === "/roles.json") return reply(200, roles);
     const first = await answer(method, pathname, request.body);
     if (first) return reply(...first);

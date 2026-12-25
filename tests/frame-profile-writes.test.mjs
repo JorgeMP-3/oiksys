@@ -85,7 +85,9 @@ async function openProfile(t, dist, { get, post = () => [500, {}] }) {
   const roles = JSON.parse(await readFile(join(copy, "roles.json"), "utf8"));
   const page = profilePage(), requests = [];
   const session = { authenticated: true, workspace: { slug: "demo" }, csrf_token: CSRF, capabilities: {}, user: { id: "00000000-0000-4000-8000-000000000001", role: "studio", display_name: "Persona de Prueba", projects: [] } };
-  const answer = (status, body) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
+  // The portal's 401 is a session that has ended, and it says so when asked.
+  let over = false;
+  const answer = (status, body) => { over ||= status === 401; return { ok: status >= 200 && status < 300, status, json: async () => body }; };
   const previous = Object.fromEntries(["document", "localStorage", "fetch", "matchMedia", "addEventListener", "location"].map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
   t.after(() => { for (const [name, descriptor] of Object.entries(previous)) descriptor ? Object.defineProperty(globalThis, name, descriptor) : delete globalThis[name]; });
   const set = (name, value) => Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
@@ -100,7 +102,7 @@ async function openProfile(t, dist, { get, post = () => [500, {}] }) {
     const headers = Object.fromEntries(Object.entries(options.headers ?? {}).map(([name, value]) => [name.toLowerCase(), value]));
     const request = { method, path: pathname, headers, credentials: options.credentials, body: options.body === undefined ? undefined : JSON.parse(options.body) };
     requests.push(request);
-    if (pathname === "/auth/session") return answer(200, session);
+    if (pathname === "/auth/session") return answer(over ? 401 : 200, session);
     if (pathname === "/roles.json") return answer(200, roles);
     if (pathname === "/api/whatsapp-binding") return answer(...await (method === "POST" ? post(request.body) : method === "GET" ? get() : [405, {}]));
     return answer(404, { error: { code: "not_found" } });
