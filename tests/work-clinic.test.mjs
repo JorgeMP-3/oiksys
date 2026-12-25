@@ -171,3 +171,24 @@ test("five people, four jobs, one directory and separate appointment and clinica
   for (const path of [visits, "/citas/", "/api/citas/v1/inicio", record(clients[0])])
     assert.equal((await assistant.request(path)).status, 403);
 });
+
+test("whoever opens an agenda they may not read, or a patient who is not theirs, gets a page and never a code", async (t) => {
+  const demo = await startClinic({ port: 0 });
+  t.after(demo.close);
+  const [admin, reception, assistant] = await Promise.all(["admin", "reception", "assistant"].map(role => account(demo.address, role))), grants = "/api/admin/permisos";
+  const open = (person, path) => person.request(path, undefined, undefined, "text/html,application/xhtml+xml");
+  const stranger = await open(assistant, "/citas/?client=cl_00000000000000000000000000"), page = await stranger.text();
+  assert.equal(stranger.status, 404);
+  assert.match(page, /Ese paciente no está entre los que puedes ver\./);
+  assert.match(page, /href="\/citas\/">Ver toda la agenda/);
+  assert.doesNotMatch(page, /class="visit"/);
+
+  // Without «Ver citas» and with «Registrar llegadas» the entry is still in the menu, and the page is refused by the application.
+  const { version } = await admin.json(grants);
+  await admin.json(grants, { version, changes: [{ kind: "persona", user_id: reception.session.user.id, app: "appointments", action: "leer", clients: [] }] }, 200, "PUT");
+  const refused = await open(reception, "/citas/");
+  assert.deepEqual([refused.status, refused.headers.get("location")], [302, "/_shell/sin-acceso/appointments/"]);
+  const denied = await open(reception, refused.headers.get("location"));
+  assert.match(await denied.text(), /No tienes permiso para entrar en Citas/);
+  assert.equal((await reception.request("/api/citas/v1/lista")).status, 403);
+});
