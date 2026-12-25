@@ -95,7 +95,7 @@ function search(root, source, signal) {
 export function guard(signal) {
   addEventListener("pagehide", (event) => { if (event.persisted) document.body.hidden = true; }, { signal });
   addEventListener("pageshow", (event) => { if (event.persisted) { document.body.hidden = true; location.reload(); } }, { signal });
-  addEventListener("storage", (event) => { if (event.key === SIGNED_OUT && event.newValue) { document.body.hidden = true; location.reload(); } }, { signal });
+  addEventListener("storage", (event) => { if (event.key === SIGNED_OUT && event.newValue) { forget(); document.body.hidden = true; location.reload(); } }, { signal });
 }
 
 /** The band of the page: the number beside the title, the numbers of the views, the main action and the way back. */

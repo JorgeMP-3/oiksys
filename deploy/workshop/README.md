@@ -22,7 +22,11 @@ To capture these views again, run `OIKSYS_WORKSHOP_SCREENSHOTS=/tmp/workshop-pic
 
 Start with an empty list. Enter 80 cm and 6 pieces, then add a second row with 72,5 cm and 2 pieces.
 The result is 6.25 metres before waste. A comma or a dot works regardless of the browser language.
-An incomplete or invalid row prevents a total. Wait for the saved notice and open another page.
+An incomplete or invalid row prevents a total. If a write fails, the warning and retry action stay above the inputs.
+This full module also leaves a copy of pending edits with the box in this tab, if session storage is available.
+When the network returns, or the person opens the tool again, the tool retries against the last known revision.
+An edit by somebody else cannot be overwritten by this draft. Closing the tab or signing out clears the local copy.
+Wait for the saved notice before closing the tab.
 Return to the list or switch accounts to check that each person has their own draft.
 
 This example uses [the tool’s own API](../../docs/contracts/oiksys-caja-v1.md#its-own-api-full-modules)
