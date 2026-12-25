@@ -3,6 +3,7 @@
 // and shared by whoever opens the example, dates are counted from today, and `restart()` leaves it as at the beginning.
 import { randomUUID } from "node:crypto";
 import { approvalRequest } from "../src/format-approvals.mjs";
+import { morePieces, readyPieces, studioAnswer } from "./example/pieces-data.mjs";
 
 const ZONE = "Europe/Madrid", DAY_MS = 86400_000;
 const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -29,6 +30,7 @@ const START = {
       { n: 4, name: "Carrusel Nova de invierno", format: "1080 × 1350", client: client(0), author: "luis", due: 5, state: "doing" },
       { n: 5, name: "Vídeo de entrega inmediata", format: "1080 × 1920", client: client(0), author: "marta", due: -3, state: "doing" },
       { n: 6, name: "Historia de seminuevos", format: "1080 × 1920", client: client(1), author: "luis", due: 9, state: "todo" },
+      ...morePieces(client),
     ],
     conversations: [
       { id: "rcp_1", channel: "whatsapp", title: "«Quiero la oferta del mes»", text: "Hola, buenos días. He visto el anuncio del Brisa y quiero la oferta del mes. ¿Sigue en pie si paso el sábado?", from: "Teléfono acabado en 123", client: null, ago: 2 },
@@ -59,8 +61,6 @@ const START = {
 const validDay = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
   && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
 
-const PHASE = { doing: "producing", todo: "briefing" };
-
 // Each company shares its work. A request brings the signed-in person, today's visible clients and allowed sources.
 // Cast the short names in the fixtures to the very same IDs the session and the directory return.
 export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], now = () => new Date(), ids = {} }) {
@@ -73,6 +73,7 @@ export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], 
     for (const kind of Object.values(world)) for (const item of kind ?? []) {
       item.revision = 1;
       for (const key of ["who", "author"]) if (item[key]) item[key] = ids[item[key]] ?? item[key];
+      if (item.changes) item.changes = { ...item.changes, by: ids[item.changes.by] ?? item.changes.by };
     }
   }
   restart();
@@ -106,10 +107,10 @@ export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], 
     const approval = one => ({ project_id: projectOf(one.client) ?? uuid(1), work_item_id: uuid(100 + one.n),
       execution_id: uuid(one.n), expected_review_version: one.revision - 1, expected_issue_revision: "2026-12-01T00:00:00Z", artifact_sha256: "a".repeat(64) });
     const current = (one, value) => Object.entries(approval(one)).every(([key, expected]) => value?.[key] === expected);
-    const path = url.pathname, query = url.searchParams;
+    const path = url.pathname, query = url.searchParams, at = { client, clients: clients.map(c => directory.has(c.id) ? c.id : null), day, ago, link, person, projectOf, approval, id: name => ids[name] ?? name };
     if (path.startsWith("/pieces/")) {
-      const match = rows("pieces").find(one => one.preview?.src === path && one.state === "review");
-      return may("pieces") && match && method === "GET" ? [200, match.preview] : missing();
+      const match = rows("pieces").find(one => one.preview?.src === path && (may("pieces") || (may("signals") && one.state === "approved")));
+      return match && method === "GET" ? [200, match.preview] : missing();
     }
     const route = {
       "/api/sections/plan": "tasks", "/api/sections/studio": "pieces", "/api/sections/paid": "signals",
@@ -141,17 +142,7 @@ export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], 
           client: client(one.client), assignees: [person(one.who)], href: link("browse", one.id), urgent: false, scope: "own", source: { section: "hoy" },
         })) }];
       if (route === "pieces") {
-        const own = rows("pieces").filter(one => !query.has("project_id") || projectOf(one.client) === query.get("project_id"));
-        const piece = one => ({ work_item: { id: `p${one.n}`, name: one.name, href: link("browse", `p${one.n}`) },
-          project: { id: projectOf(one.client), name: client(one.client)?.name }, client: client(one.client),
-          format: one.format, due_date: day(one.due), assignees: [person(one.author)] });
-        return [200, { schema_version: "nexo-estudio.v1", performance: [], next_cursor: {},
-          pending: own.filter(one => PHASE[one.state]).map(one => ({ ...piece(one), phase: PHASE[one.state], kind: "design" })),
-          to_review: own.filter(one => one.state === "review").map(one => ({
-            ...piece(one), what: "format", note: one.note, author: person(one.author), since: ago(one.ago), preview: one.preview,
-            can: approve && one.author !== me ? ["approve", "changes"] : [],
-            ...(approve ? { approval: approval(one) } : {}), ...(one.author === me ? { blocked: "author" } : {}),
-          })) }];
+        return [200, studioAnswer({ rows: rows("pieces"), query, me, approve, at })];
       }
       if (route === "notifications") {
         const items = rows(route).map(one => ({ id: one.id, created_at: ago(one.ago), read: read(route, one), can: ["seen"],
@@ -175,7 +166,7 @@ export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], 
           title: one.title, body: one.body, read: read(route, one), created_at: ago(one.ago), link: results ? one.link : null }));
         return [200, { schema_version: "oiksys.agents.v2", unread: notices.filter(one => !one.read).length, notices }];
       }
-      if (route === "signals") return [200, { schema_version: "nexo-paid.v1", ready_to_publish: { items: [] }, stats: { items: [] }, next_cursor: {},
+      if (route === "signals") return [200, { schema_version: "nexo-paid.v1", ready_to_publish: { items: readyPieces({ rows: rows("pieces"), query, me, at }) }, stats: { items: [] }, next_cursor: {},
         alerts: { items: world.alerts.filter(visibleToMe).map(one => ({ ad: { name: one.ad }, client: client(one.client), verdict: "vigilar", value: one.value })) },
         offer_alerts: { items: world.offers.filter(visibleToMe).map(one => ({ work_item: { id: one.id, name: one.name },
           client: client(one.client), state: one.state, active_ads: one.ads.length, ads: one.ads.map(name => ({ name })) })) } }];
@@ -204,7 +195,7 @@ export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], 
         if (!one) return no("not_found", 404);
         if (one.author === me) return no("author_cannot_approve", 403);
         if (one.state !== "review" || !current(one, item)) return no("changed", 409);
-        one.state = "approved";
+        Object.assign(one, { state: "approved", approvedAt: now().toISOString() });
         return { execution_id, status: "approved", review_version: one.revision++ };
       }) }];
     }
@@ -270,7 +261,7 @@ export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], 
         if (typeof body?.text !== "string" || !body.text.trim() || body.text.length > 2000) return invalid();
         if (one.state !== "review" || !current(one, body.approval)) return conflict(one);
         one.state = "doing";
-        one.note = body.text;
+        one.changes = { text: body.text, by: me, at: now().toISOString() };
       } else return invalid();
       one.revision++;
       one.changedBy = me;

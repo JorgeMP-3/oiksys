@@ -63,7 +63,7 @@ const person = (place) => `<details class="ok-who is-${place}" data-ok-who>
  * @param {string} o.current  the entry of the menu it belongs to
  * @param {string} o.title  the name of the page: the only text of its band
  * @param {{ id: string, label: string, href: string }[]} [o.views]  the second band, only where there are views
- * @param {{ id: string, label: string }} [o.action]  the main action; hidden until the page says this person has it
+ * @param {{ id: string, label: string, icon?: string }} [o.action]  the main action; hidden until the page says this person has it
  * @param {boolean} [o.fresh]  false on a page that has not changed yet: the band says so
  * @param {string} o.main  the content, already escaped; of a page that has not changed, its whole <main>
  */
@@ -87,7 +87,7 @@ ${person("top")}
 <header class="ok-band">
 <a class="ok-band-back" href="?" data-ok-back hidden>${glyph("back")}<span>${esc(title)}</span></a>
 ${fresh ? `<h1 class="ok-band-title" tabindex="-1">${esc(title)}</h1>` : `<p class="ok-band-title" aria-hidden="true">${esc(title)}</p>`}<span class="ok-band-count" data-ok-count></span>
-<div class="ok-band-end">${search()}${action ? `<button class="ok-btn is-primary ok-band-action" type="button" data-ok-action="${esc(action.id)}" hidden>${glyph("plus")}<span>${esc(action.label)}</span></button>` : ""}</div>
+<div class="ok-band-end">${search()}${action ? `<button class="ok-btn is-primary ok-band-action" type="button" data-ok-action="${esc(action.id)}" hidden>${glyph(action.icon ?? "plus")}<span>${esc(action.label)}</span></button>` : ""}</div>
 </header>
 ${views.length ? `<nav class="ok-views" aria-label="${esc(t.views)}">${views.map(({ id, label, href }, i) => `<a href="${esc(href)}" data-ok-view="${esc(id)}"${i ? "" : ' aria-current="true"'}>${esc(label)}<span class="ok-views-n" data-ok-view-count></span></a>`).join("")}</nav>` : ""}
 ${fresh ? `<main class="ok-stage" id="ok-main" tabindex="-1">
