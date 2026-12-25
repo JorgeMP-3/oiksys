@@ -7,7 +7,7 @@ import { SERVICES } from "./installation.mjs";
 import T from "../public/_frame/v1/es.js";
 import { CLIENT_ID, allowedClients, clientAllowed, registryIndex } from "./clientes.mjs";
 
-import { APPS as modules, ACTIONS, APP_ACTIONS as actions, AGENT_APPS } from "./modules.mjs";
+import { CLIENT_MODULES, APPS as modules, ACTIONS, APP_ACTIONS as actions, AGENT_APPS } from "./modules.mjs";
 
 export const PERMISOS_SCHEMA = "oiksys.permisos.v1";
 export { ACTIONS };
@@ -453,6 +453,19 @@ export class PermisosStore {
     };
     return tx ? read(tx) : this.snapshot(read);
   }
+  // One snapshot for the menu, using the same scope reduction as clients(). An unreadable exception denies access.
+  async readableModules(userId) {
+    return this.snapshot(async tx => {
+      const person = await this.person(userId, tx);
+      if (person?.member_type !== "team") return new Set();
+      const registry = await tx.query(REGISTRY);
+      return new Set(CLIENT_MODULES.filter(id => {
+        const { todos, clientes } = allowedClients(person.permisos[id]?.leer, registry);
+        return todos || clientes.length > 0;
+      }));
+    });
+  }
+
   async identityClients(userId, appId, legacyClients, compare, guest = false) {
     return this.snapshot(async tx => {
       const result = await this.clients(userId, appId, "leer", tx);

@@ -43,6 +43,14 @@ the order is applied: the active view of the person if the session offers views,
 `roles.json`. An order never adds an entry. Without a role, the order is that of the installation's file. A guest, or an
 account nobody has classified, does not get this page.
 
+An installed role may specify `menu` as a list of distinct section IDs, `clients` and `tool:<name>`. It includes
+`home` and excludes future sections and the fixed foot. A bad name or unknown section stops startup. A valid tool
+name is resolved when the person opens the page, because publishing and retiring tools do not require a rebuild.
+Personal views refer to tools by stable ID. A reused tool name cannot revive a previous tool's place in a saved view.
+The server checks the current section levels without the legacy fallback to the build. Client applications also
+need an effective read grant for all clients or at least one active client. A team member without a role may use
+personal grants. The foot and the full catalogue are independent of the order.
+
 The optional reads (tools, active view) have a time limit of 1 second between them. Without them the menu comes out with the rest.
 
 ### `data`
