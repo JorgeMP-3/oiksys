@@ -28,7 +28,7 @@ test("pre.js announces the rail outside a frame, and shell.css keeps its place w
   const { selectors } = await import("../src/frame-first-paint.mjs");
   const rules = selectors(bridge);
   assert.ok(rules.length > 10);
-  for (const selector of rules) assert.match(selector, /^(\.ok\.ok-bridge|\.ok \[data-ok-frame\]|:root\[data-ok-frame="next"\] \.ox-app\[data-(?:oiksys-shell|shell-error)\])/, selector);
+  for (const selector of rules) assert.match(selector, /^(body\.ok:not\(\[hidden\]\):has\(> \[data-ok-frame\]\)$|\.ok\.ok-bridge|\.ok \[data-ok-frame\]|:root\[data-ok-frame="next"\] \.ox-app\[data-(?:oiksys-shell|shell-error)\])/, selector);
 });
 
 test("the content of the module paints with the tokens of the frame: each property of its shell, to its token", async () => {
