@@ -1,4 +1,4 @@
-// Closed internal HTTP boundary for the proposed #631 BFF binding.
+// Closed internal HTTP boundary for the proposed consent binding of the BFF.
 import { authenticatedService } from './permisos.mjs';
 import { parseFlat, verifyConsentReceipt } from './mcp-consent-receipt.mjs';
 

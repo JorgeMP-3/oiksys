@@ -7,7 +7,7 @@ import { staticResponse } from "./serve.mjs";
 import { OAuthError } from "./oauth-client.mjs";
 import { INSTALLATION } from "./installation.mjs";
 
-// Vista is the installation's own host for previews, framed only by the installation's pages (oiksys#612 row 39).
+// Vista is the installation's own host for previews, framed only by the installation's pages.
 export const VISTA_HOST = INSTALLATION.vistaHost;
 export const VISTA_CSP = "default-src 'none'; script-src 'self'; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors " + INSTALLATION.origin;
 const fail = (status, code) => { throw new OAuthError(status,code); };

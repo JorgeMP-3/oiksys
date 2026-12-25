@@ -55,7 +55,7 @@ export async function fetchNews(site) {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const { items, errors } = await fetchNews(SITE);
-  for (const e of errors) console.error(`aviso: no se pudieron leer las releases de ${e}`);
+  for (const e of errors) console.error(`warning: could not read the releases of ${e}`);
   await writeFile(installationFile("news.json"), JSON.stringify({ items }, null, 2) + "\n");
-  console.log(`${items.length} noticias en ${installationFile("news.json")}`);
+  console.log(`${items.length} news items in ${installationFile("news.json")}`);
 }

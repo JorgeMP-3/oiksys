@@ -1,10 +1,10 @@
-// The log of the Administration panel (oiksys.audit.v1, oiksys#137): it reads, without writing anything, the audit
-// tables kept by the BFF (also that of the access by role×section, oiksys#140). With no addresses or subject of the
+// The log of the Administration panel (oiksys.audit.v1): it reads, without writing anything, the audit
+// tables kept by the BFF (also that of the access by role×section). With no addresses or subject of the
 // login: who, when, what and about whom.
 export const AUDIT_LIMIT = 50, AUDIT_MAX = 200;
 const CURSOR = /^(\d{1,16}):(acceso|adopted_resend|ajuste|cliente|identidad|invitacion|membresia|mfa|permiso|rol):(\d{1,19})$/;
 
-// `?limit=N&before=<cursor>`; cualquier otra cosa es 400.
+// `?limit=N&before=<cursor>`; anything else is a 400.
 export function auditQuery(search) {
   const params = new URLSearchParams(search), keys = [...params.keys()];
   if (keys.some(key => !["limit", "before"].includes(key)) || new Set(keys).size !== keys.length) return null;
@@ -47,7 +47,7 @@ export async function auditLog(db, { limit, before }) {
   const names = new Map(ids.length
     ? (await db.query("SELECT user_id, name FROM identities WHERE user_id = ANY($1)", [ids])).map(row => [row.user_id, name(row.name)]) : []);
   const person = (id, alias = null) => id ? { id, display_name: names.get(id) || (alias && names.get(alias)) || "" } : null;
-  // Registry of clients (oiksys.client-registry.v1, #261): the client with today's name.
+  // Registry of clients (oiksys.client-registry.v1): the client with today's name.
   const clientIds = [...new Set(page.filter(row => row.kind === "cliente").map(row => row.key))];
   const clients = new Map(clientIds.length
     ? (await db.query("SELECT id, name FROM oiksys_clients WHERE id = ANY($1)", [clientIds])).map(row => [row.id, row.name]) : []);

@@ -3,7 +3,7 @@
 **Draft, awaiting the owner's decision on local to-dos.** This is the persistent subset of the
 [interface proposal](https://github.com/JorgeMP-3/oiksys/pull/22). The other sources keep their own APIs.
 The portal owns these ten operations. They use its existing session, client registry, permissions and
-PostgreSQL database (migrations 35 and 36), with no separate service or scheduler.
+PostgreSQL database (migrations 37 and 38), with no separate service or scheduler.
 
 ## Common rules
 

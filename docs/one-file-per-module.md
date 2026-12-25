@@ -33,7 +33,7 @@ For a tool built with the kit see [the tool contract](contracts/oiksys-modulo-v1
    ```
 
 3. Use the same `OIKSYS_INSTALLATION_DIR` for the build, portal and kit. Run `pnpm migrate` before
-   upgrading a database to schema 36. Build with `pnpm build` and start the portal. After any change, restart
+   upgrading a database to schema 38. Build with `pnpm build` and start the portal. After any change, restart
    the portal to read a new snapshot. Rebuild to refresh the static guides and error pages.
 4. In Administración, grant actions to a role or person. A menu entry only announces the application.
    The portal checks role eligibility and a live grant before delivering an identity. Each API must also

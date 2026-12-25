@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ClientRegistry, CLIENT_ID, newClientId, parseRegistryServices, registryService, RegistryError } from "../src/clientes.mjs";
 import { createHash } from "node:crypto";
-import { auditLog } from "../src/registro.mjs";
+import { auditLog } from "../src/audit-log.mjs";
 import { testDb } from "../test-support/pg.mjs";
 import { readFile } from "node:fs/promises";
 import { available, migrate, schemaVersion, splitStatements } from "../src/db.mjs";
@@ -202,9 +202,9 @@ test("migration 9 is applied on a database at the previous version, with data, a
   const dump = async () => JSON.stringify([await db.query("SELECT * FROM settings"), await db.query("SELECT * FROM identities")]);
   const rows = await dump();
 
-  assert.deepEqual(await migrate(db), [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36]);
+  assert.deepEqual(await migrate(db), [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38]);
   assert.deepEqual(await migrate(db), [], "repeating does nothing");
-  assert.equal(await schemaVersion(db), 36);
+  assert.equal(await schemaVersion(db), 38);
   const after = (await db.query(tables)).map(row => row.table_name);
   assert.deepEqual(after.filter(name => !before.includes(name)).sort(),
     ["adopted_resend_audit", "adopted_resend_requests", "agent_grants", "agent_subjects", "emergency_codes", "emergency_issuances", "eventos_avisos", "eventos_salida", "eventos_salida_poda", "invitation_audit", "invitations", "jev_estado", "legacy_tool_person_grants", "legacy_tool_role_grants", "local_membership", "local_membership_audit", "local_membership_mode", "local_membership_seed", "mcp_consent_bindings", "mcp_consent_receipts", "mfa_people_audit", "mfa_required_people", "mfa_sync_queue", "oiksys_client_audit", "oiksys_client_plane_links", "oiksys_client_registry", "oiksys_clients", "oiksys_plane_owners", "permisos_cambios", "permisos_herramientas_persona", "permisos_herramientas_rol", "personal_token_audit", "personal_token_rates", "personal_tokens", "sonda_principales", "sonda_sesiones", "team_action_attempts", "team_action_confirmations", "team_action_rate", "tool_bundles", "tool_registry", "view_choices", "view_defaults", "view_defaults_audit", "views", "whatsapp_binding_audit", "whatsapp_bindings", "work_later", "work_todo_notices", "work_todo_requests", "work_todos"]);

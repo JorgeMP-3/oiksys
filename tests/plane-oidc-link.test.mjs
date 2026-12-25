@@ -115,7 +115,7 @@ test("oidc-link.v1: only the CA of the channel, the SAN IP and TLS 1.3; an answe
   const odd = await plane(t, certs.good, { raw: { status: "created" } });
   assert.equal(await code(client(odd.url, certs.ca).create({ subject: "a", plane_user_id: U1 })), "invalid_response");
   assert.throws(() => new PlaneOidcLink({ url: "http://127.0.0.1:1", workspace: "demo", ca: certs.ca, token: async () => "t" }), /URL/);
-  assert.throws(() => new PlaneOidcLink({ url: "https://127.0.0.1:1", workspace: "demo", issuer: "https://id.test/sin-barra", ca: certs.ca, token: async () => "t" }), /barra final/);
+  assert.throws(() => new PlaneOidcLink({ url: "https://127.0.0.1:1", workspace: "demo", issuer: "https://id.test/sin-barra", ca: certs.ca, token: async () => "t" }), /ending in a slash/);
 });
 
 test("wanted and diff: only active people with Plane and a login of OikSys; first the withdrawals, then the creations", () => {
@@ -142,14 +142,14 @@ test("configuration: off without a token; half set, without the installation's o
   await assert.rejects(loadPlaneLinkConfig({ OIKSYS_BFF_PLANE_LINK_TOKEN_FILE: token }, { oidc, workspace: "demo" }), /CA_FILE/);
   // The address of the channel is the installation's: there is no default.
   await assert.rejects(loadPlaneLinkConfig({ ...base, OIKSYS_BFF_PLANE_LINK_URL: undefined }, { oidc, workspace: "demo" }), /PLANE_LINK_URL/);
-  await assert.rejects(loadPlaneLinkConfig({ ...base, OIKSYS_BFF_PLANE_LINK_ISSUER: "https://id.test/sin-barra" }, { oidc, workspace: "demo" }), /barra final/);
+  await assert.rejects(loadPlaneLinkConfig({ ...base, OIKSYS_BFF_PLANE_LINK_ISSUER: "https://id.test/sin-barra" }, { oidc, workspace: "demo" }), /ending in a slash/);
   const loaded = await loadPlaneLinkConfig(base, { oidc, workspace: "demo" });
   assert.equal(loaded.appIssuer, APP_ISSUER);
   assert.equal(loaded.client.issuer, "https://id.oiksys.example/application/o/oiksys-plane/", "default issuer, with its final slash");
   assert.equal(loaded.client.base.href, "https://192.0.2.56:8443/");
   await chmod(token, 0o644);
   await assert.rejects(loadPlaneLinkConfig(base, { oidc, workspace: "demo" }), /only its owner/);
-  await chmod(token, 0o600); await writeFile(ca, "no es una CA");
+  await chmod(token, 0o600); await writeFile(ca, "not a CA");
   await assert.rejects(loadPlaneLinkConfig(base, { oidc, workspace: "demo" }), /CA of Plane/);
   assert.ok(certs.ca);
 });
@@ -165,7 +165,7 @@ test("filling kit: compare, copy first, fill only what is missing with a map of 
   const run = argv => kit(argv, { db, planeLink });
 
   assert.equal((await run(["borrar"])).code, 2);
-  assert.match((await kit(["comparar"], { db, planeLink: null })).out, /apagado/);
+  assert.match((await kit(["comparar"], { db, planeLink: null })).out, /is off/);
   const before = JSON.parse((await run(["comparar"])).out);
   assert.deepEqual(before.cuenta, { faltan: 1, sobran: 1, iguales: 1 });
   assert.deepEqual(before.faltan, [{ subject: "s1", plane_user_id: U1 }]);
@@ -178,7 +178,7 @@ test("filling kit: compare, copy first, fill only what is missing with a map of 
   // If Plane changes between the copy and the filling, it writes nothing.
   fake.links.set("intruso", "00000000-0000-4000-8000-000000000008");
   const stale = await run(["rellenar", copy, undoFile]);
-  assert.equal(stale.code, 1); assert.match(stale.out, /ha cambiado/);
+  assert.equal(stale.code, 1); assert.match(stale.out, /has changed/);
   assert.equal(fake.links.has("s1"), false);
   fake.links.delete("intruso");
 
@@ -264,7 +264,7 @@ test("filling kit: a map that exists already or is impossible, races with anothe
   const existing = join(dir, "previo.json");
   await writeFile(existing, "de otro relleno\n");
   let r = await run(["rellenar", copy, existing]);
-  assert.equal(r.code, 1); assert.match(r.out, /EEXIST/); assert.match(r.out, /no se ha escrito nada en Plane/);
+  assert.equal(r.code, 1); assert.match(r.out, /EEXIST/); assert.match(r.out, /nothing was written in Plane/);
   assert.equal(fake.links.size, 0, "Plane untouched");
   assert.equal(await readFile(existing, "utf8"), "de otro relleno\n");
   // Nor if it cannot be created (a directory that does not exist: the same as a disk that does not allow it).

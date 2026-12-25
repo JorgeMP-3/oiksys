@@ -1,4 +1,4 @@
-// Verify only the flat signed receipt forms in the proposed #631 contract.
+// Verify only the flat signed receipt forms in the proposed consent contract.
 import { createPublicKey, verify } from 'node:crypto';
 import { INSTALLATION } from './installation.mjs';
 
