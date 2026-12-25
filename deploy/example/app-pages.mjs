@@ -12,7 +12,7 @@ const TEXT = {
     cuenta: "Donde cada persona pone o quita su segundo factor.", mcp: "La dirección que se pone en Claude o en ChatGPT para trabajar con Plane.",
     github: "Donde están los programas de la empresa." },
   title: (name) => `Aquí se abre ${name}`,
-  body: (name) => `${name} es una aplicación aparte y no viene en este ejemplo. En una empresa que la tiene, esta entrada del menú la abre.`,
+  body: (name) => `${name} es una aplicación aparte y no viene en este ejemplo. En una empresa que la tiene, se abre desde aquí.`,
   sheet: (name) => `Ver qué hace ${name}`,
   home: "Volver a Inicio",
   // The link was to one thing of the application: its page here says which.

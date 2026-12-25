@@ -399,6 +399,13 @@ test("Clientes on a page: the requests it makes and what each block shows", asyn
     assert.deepEqual(empty.urls(), [MINE, "/api/bff/v1/administrators"], "no Anuncios read for nobody; who administers, to ask");
     await empty.answer("/api/bff/v1/administrators", 200, { schema_version: "oiksys.bff-administrators.v1", administrators: [{ name: "Ana Ruiz" }, { name: "Luis Pardo" }] });
     assert.equal(empty.body.textContent, T.states.empty[0] + T.states.emptyNamed.replace("{who}", "Ana Ruiz o Luis Pardo"));
+    // Without Plane there is no Anuncios, CRM or Plane to speak of: a client appears when somebody gives access to it.
+    const alone = await opened("", { ...SESSION, installed: { plane: false, correo: false, vault: false } });
+    await alone.answer(MINE, 200, mine([]));
+    assert.equal(alone.body.textContent, fill(T.states.empty[0] + ES.local.noClients));
+    await alone.answer("/api/bff/v1/administrators", 200, { schema_version: "oiksys.bff-administrators.v1", administrators: [{ name: "Ana Ruiz" }] });
+    assert.equal(alone.body.textContent, T.states.empty[0] + ES.local.noClientsNamed.replace("{who}", "Ana Ruiz"));
+    assert.doesNotMatch(alone.body.textContent, /Anuncios|CRM|Plane/);
   });
 
   await t.test("the list: with Plane membership unknown, one line says a client may be missing; the list stays", async () => {
