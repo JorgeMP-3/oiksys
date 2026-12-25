@@ -502,7 +502,10 @@ export function parseServices(text, report = console.error) {
     for (const id of apps) if (id !== "*" && !app(id))
       report("Ignoring OIKSYS_PERMISOS_SERVICES_FILE." + name + ".apps entry " + id + " because the application is not enabled in roles.json");
     // A withdrawn application cannot retain its other scopes via a stale credential.
-    if (apps.length && (!allowed.length || (apps.includes(name) && !app(name)))) continue;
+    if (apps.length && (!allowed.length || (apps.includes(name) && !app(name)))) {
+      report("Dropping service credential " + name + " because its application is disabled or its scope is empty");
+      continue;
+    }
     out.set(name, { name, hash: Buffer.from(value.token_sha256, "hex"), apps: allowed, scopes,
       directorio: directory === "read", jev: jev === "productor", agentSubjects: agentSubjects === "write" });
   }
