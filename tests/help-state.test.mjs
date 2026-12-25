@@ -60,7 +60,7 @@ test("the answers use the words of each company, and nobody reads about what the
   const said = (has) => guidesFor({ guides: [], tools: {} }, new Set(has), names).flatMap((group) => group.items.flatMap((one) => [one.title, one.about, ...one.steps, one.open?.[0]])).join(" ");
   const clinic = said(["problems", "search", "clients", "administration", "tools", "tool"]);
   assert.match(clinic, /Pacientes/);
-  assert.doesNotMatch(clinic, /\{[a-z]+\}|[Cc]liente|[Pp]ieza|[Pp]royecto|Plane|lead|gasto|concesionario/);
+  assert.doesNotMatch(clinic, /\{[a-z]+\}|\b(?:clientes?|piezas?|proyectos?|plane|leads?|gasto|concesionarios?)\b/i);
   assert.match(said(["approve", "keys", "connect_plane"]), /Aprobar una pieza.*Plane/);
 });
 

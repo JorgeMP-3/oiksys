@@ -38,7 +38,7 @@ export function hasOf(data, about) {
 export function guidesFor(about, has, names = {}) {
   const say = (text) => text.replace(/\{(who|clients|all|mine|arrived)\}/g, (mark, name) => names[name] ?? mark);
   const own = Object.entries(T.answers).filter(([, answer]) => !answer[4]?.when || has.has(answer[4].when))
-    .map(([id, [group, title, text, steps, more = {}]]) => ({ id, group, title: say(title), about: say(text), steps: steps.map(say), points: more.points === true, open: more.open ? [say(more.open[0]), more.open[1]] : null }));
+    .map(([id, [group, title, text, steps, more = {}]]) => ({ id, group, title: say(title), about: say(text), steps: steps.map(say), points: more.points === true, open: more.open ? [say(more.open[0]), more.open[1]] : null, ...(["iphone", "android"].includes(id) && about.phone ? { href: about.phone } : {}) }));
   const groups = { ...T.groups, ...about.tools };
   return [...Object.keys(T.groups), ...Object.keys(about.tools).filter((id) => id !== "nexo" && id !== "incidencias")]
     .map((id) => ({ id, name: groups[id], items: [...own, ...about.guides].filter((guide) => guide.group === id) })).filter((group) => group.items.length);
