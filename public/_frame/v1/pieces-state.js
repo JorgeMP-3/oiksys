@@ -37,6 +37,8 @@ export function createPieces({ reads, sees, send, group, address, drafts = { get
   // ── Reading ──
   /** The first page of each list with the filters of the address. What was on screen stays there meanwhile. */
   async function readFlow({ quiet = false } = {}) {
+    // With neither permission there is nothing to ask for: it is a no, not an empty list.
+    if (!sees.studio && !sees.paid) return set({ flow: { kind: "denied" } });
     const mine = ++run, query = now(), before = state.flow;
     read = Date.now();
     if (!quiet) set({ flow: before.kind === "ready" ? { ...before, waiting: true } : { kind: "loading" } });
