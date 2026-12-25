@@ -329,8 +329,8 @@ if (root) {
         const said = (one) => one.figures.map((f) => a.figures(f.spend === null ? "—" : money(f.spend, f.currency), f.cpl === null ? "—" : money(f.cpl, f.currency))).join(" · ");
         return [shown.verdicts.length > 0 && el("dl", { class: "ok-metrics is-strip" }, ...shown.verdicts.map(({ id: verdict, count: many }) => figure(a.verdicts[verdict], count(many)))),
           shown.ads.length ? el("ul", { class: "ok-list" }, ...shown.ads.map((one) => el("li", { class: "ok-item" + (one.verdict === "bad" ? " is-late" : "") },
-            el("div", {}, el("b", { class: "ok-item-title", text: one.name ?? a.unnamed }), one.figures.length > 0 && el("p", { text: said(one) })),
-            el("span", { class: `ok-badge ${tone[one.verdict]}`, text: a.verdicts[one.verdict] + (one.doubt ? ` · ${a.doubt}` : "") })))) : el("p", { class: "ok-meta", text: a.none }),
+            el("div", {}, el("b", { class: "ok-item-title", text: one.name ?? a.unnamed }),
+              el("p", {}, el("span", { class: `ok-badge ${tone[one.verdict]}`, text: a.verdicts[one.verdict] + (one.doubt ? ` · ${a.doubt}` : "") }), one.figures.length > 0 && ` ${said(one)}`))))) : el("p", { class: "ok-meta", text: a.none }),
           shown.extra > 0 && el("p", { class: "ok-meta", text: a.more(shown.extra) })].filter(Boolean);
       } });
     block({ key: "crm", heading: t.crm.title, source: t.crm.source, rangeOf: (value) => ({ from: value?.from, to: value?.to }), href: ads, open: t.crm.open,

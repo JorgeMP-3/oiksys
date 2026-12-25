@@ -670,8 +670,8 @@ test("Clientes on a page: the requests it makes and what each block shows", asyn
     assert.equal(page.find((node) => node.attrs?.has("data-ok-coverage"), ads)[0].textContent, "Cifras incompletas: con datos 6 de 7 días.");
     assert.ok(look.textContent.includes("Cara1Vigilar2Pocos datos2En rumbo6Sin lectura de Jev1"));
     const rows = page.find((node) => node.tagName === "LI", look).map((row) => row.textContent.replaceAll("\u00a0", " "));
-    assert.deepEqual(rows, ["VN · Modelo compacto · Oferta octubre210,00 € de gasto · 70,00 € por leadCara",
-      "Taller · Revisión de invierno con un nombre bastante largo96,50 € de gasto · 48,25 € por leadVigilar · Jev duda"]);
+    assert.deepEqual(rows, ["VN · Modelo compacto · Oferta octubreCara 210,00 € de gasto · 70,00 € por lead",
+      "Taller · Revisión de invierno con un nombre bastante largoVigilar · Jev duda 96,50 € de gasto · 48,25 € por lead"]);
     assert.ok(look.textContent.includes("Y 1 más en Anuncios."));
     assert.deepEqual(page.links(look), [["/anuncios/?cliente=cl_sur", T.attention.open]]);
     // It fails alone, with its own «Reintentar»; no advert to look at is said, not left empty.
