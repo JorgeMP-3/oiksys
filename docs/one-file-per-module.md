@@ -4,6 +4,20 @@ An application owns a server. An administrator reviews it as code, runs it behin
 and chooses its audience. The portal only reads a data file at startup. It never imports code from that folder.
 For a tool built with the kit see [the tool contract](contracts/oiksys-modulo-v1.md).
 
+## What you are trusting
+
+**An application is trusted as much as the portal itself.** Its page is served under the portal's own address, so to a
+browser both are the same site. A script of that page can ask the portal for anything as the person who has it open:
+their clients, their permissions and, if they administer, everything in Administración.
+
+- The `acceso` of its manifest and the permissions you grant limit what its **server** answers. They do not limit its
+  **page**.
+- So review its code as you would the portal's, the page and its packages included, and each new version again. Install
+  only what your own company makes or has reviewed.
+- A page made by somebody you do not trust that much goes in as a [tool of the kit](contracts/oiksys-caja-v1.md), which
+  runs in a closed frame. An application from outside the company needs an address of its own, which this version does
+  not give.
+
 ## Try a new application
 
 1. In a copy of the example installation, add this property alongside `sections` in `roles.json`.
@@ -62,6 +76,20 @@ headers, lets only the exact health GET through unauthenticated, and asks the po
 [verify endpoint](contracts/oiksys-identity-v1.md) for all other requests. Probe the protected URL without
 a session and expect 401. The route table is the handoff for a future proxy generator. This repository's
 example supplies no upstream server for Citas.
+
+**The proxy removes `Cookie` and `Authorization` before it passes a request on to the application.** Asking the portal
+needs the cookie; the application never does. If it goes on, the server of the application receives the session of
+whoever is using it and can act as that person anywhere in the portal.
+
+Check it before opening the application to anybody. In its place, at the address the proxy sends to, start this for a
+moment. It prints the names of the headers that arrive, never their values:
+
+```sh
+node -e 'require("node:http").createServer((q, r) => { console.log(Object.keys(q.headers).sort().join(" ")); r.end(); }).listen(8080)'
+```
+
+Open the page of the application in a browser where you are signed in. The line must have `x-oiksys-identity` and must
+have neither `cookie` nor `authorization`. Repeat it with one address of its API, and each time the proxy changes.
 
 ## Compatibility
 
