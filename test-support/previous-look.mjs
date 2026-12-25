@@ -1,0 +1,103 @@
+// Shared by the portal and the connector. Report every affected file, even when the first one is a whole bundle.
+import { createHash } from "node:crypto";
+import { readdir, readFile } from "node:fs/promises";
+import { join, relative } from "node:path";
+
+export const retired = [
+  "/brand/nexo/simbolo-nexo.svg", "/brand/nexo/logo-nexo-horizontal.svg",
+  "/brand/oiksys/logo-oiksys-horizontal.svg", "/brand/rubik-latin-variable.woff2",
+];
+
+// A recoloured mark in a screenshot or a video poster has no searchable path or colour. Review the picture
+// (or play the video) before adding its SHA-256 here. Never regenerate this list from a build. A different
+// encoding also needs review. The same bytes may be served at several addresses.
+const reviewed = new Map([
+  // The three blue pieces, including the copies at /brand/ and /_frame/v1/brand/.
+  ["2f88f3fc7d40c4bb3a760894f4093390637567e713f5af0e3fbd6cd696aed5a4", "Apple touch icon"],
+  ["fe0074aa1d874c5975e94875933a850473bb6d034e953d84e9253b5e3b347db1", "32 px tab icon"],
+  ["6b2bd6ab2d91b8392d236146ccf7e01af12cfa028933b3f1bafad52d62e65c51", "192 px app icon"],
+  ["da03b0acfad40cc9c04a741d20bed500ffa97b462b8e1c17a69ef8e640397e0a", "512 px app icon"],
+  ["146eb781de2cddf85a4f1d5f36645ce543c7df69a15159fc129236a300d50928", "Maskable app icon"],
+  ["472e1cf310edccf553717623c774c3b74e73c33c93063fa49c774a61e2df50ac", "Example company, green touch icon"],
+  ["3bea6d9e3fd6f730267e59f595489d6e64f0177f0f3218df132239407bebf5df", "Example company, green tab icon"],
+  ["3fcb46435498fd8bc9af9207487cf9a255c734c6d788d5d27f92dedd4b5eea15", "Example tool on desktop"],
+  ["9876af9dc48a9d1cd02395bdd165a50d9aff1f71b2efd5df7bc2fba0eba45601", "Example tool on mobile"],
+  ["72c367e9add14be0f6c5adfc59b4f1152539f47e4533820d67aa6e657f5390fb", "Synthetic guide poster"],
+  ["96f10c01bc2bec467c3631f2f9906aacfffa657c014df6167ac4c832dc4a736b", "Synthetic guide recording"],
+  ["e3a28eade21a900c7155a247757f4b2834c07bb7ef07ad7efa55cebaac1e8f5e", "Archivo"],
+  ["18be452724bfdc236c074ca94a249a7f41a86752c7d04ab258ce9ed5651f6a7e", "JetBrains Mono"],
+]);
+
+// The full-size symbol has a different coordinate system from the two horizontal lockups.
+const mark = /213\.2[\s,]+0[\s,]+227\.3[\s,]*-0?\.1\b|789\.5[\s,]+0[\s,]+842[\s,]*-0?\.5\b/;
+const colours = /#(?:[\da-f]{8}|[\da-f]{6}|[\da-f]{3,4})\b|(?:rgb|hsl)a?\([\d.,%\s/+-]+(?:deg[\d.,%\s/+-]+)?\)/gi;
+
+function warm(value) {
+  let channels;
+  if (value.startsWith("#")) {
+    const hex = value.length <= 5 ? value.slice(1).replace(/./g, "$&$&") : value.slice(1);
+    channels = Buffer.from(hex, "hex");
+  } else {
+    const parts = value.slice(value.indexOf("(") + 1).trim().split(/[,\s/]+/);
+    if (/^hsl/i.test(value)) {
+      const [h, s, l] = parts.map(parseFloat);
+      return h >= 16 && h <= 60 && 2 * Math.min(l, 100 - l) * s / 100 >= 3;
+    }
+    channels = parts.map(p => parseFloat(p) * (p.endsWith("%") ? 2.55 : 1));
+  }
+  // Orange through yellow (hue 16–60°), including the workshop's dark brown and pale paper. Ignore
+  // near-greys with less than 8/255 chroma. In this sector red is the maximum and blue the minimum.
+  const [r, g, b] = channels;
+  return r >= g && r - b >= 8 && 60 * (g - b) >= 16 * (r - b);
+}
+
+// Only colour declarations copied from the installation and still scoped to its explicit opt-in theme.
+// The shell build adds a selector to that same rule. Never exempt a file or a colour globally.
+export function companyRules(theme) {
+  const rules = new Set();
+  const normal = text => text.replace(/\s+/g, "");
+  const scoped = /(?:^|(?<=[{}]))\s*:root(?:\[data-ok-look="next"\])?\[data-ok-theme="company"\](?:\[data-ok-mode="dark"\])?\s*\{([^{}]*)\}/g;
+  for (const [, body] of theme.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(scoped)) rules.add(normal(body));
+  return css => css.replace(scoped, (rule, body) => rules.has(normal(body)) ? "" : rule);
+}
+
+export function previousLook(file, bytes, withoutCompany = text => text) {
+  const found = new Set();
+  if (/rubik/i.test(file)) found.add("Rubik");
+  if (bytes.includes(0) || /\.(?:png|webp|jpe?g|gif|ico|avif|mp4|webm|mov|woff2?|ttf|otf)$/i.test(file)) {
+    if (!reviewed.has(createHash("sha256").update(bytes).digest("hex"))) found.add("unreviewed media or font");
+  } else {
+    const text = bytes.toString();
+    if (mark.test(text)) found.add("retired symbol");
+    if (/rubik/i.test(text)) found.add("Rubik");
+    if (/data:(?:image|video|font)\//i.test(text)) found.add("unreviewed inline media");
+    // Technical paths, schema names, identifiers and CSS properties containing nexo remain valid.
+    if (/(?:>|(?:aria-label|alt|title)=["']|"(?:short_name|name)"\s*:\s*")\s*Nexo(?=[\s,<"']|$)/i.test(text.replaceAll('\\"', '"'))) found.add("visible Nexo");
+    let style = text.replace(/\/\*[\s\S]*?\*\//g, "");
+    if (file.endsWith(".css")) style = withoutCompany(style);
+    // Warning ink and its matching background, in the frame and the module's equivalent tokens.
+    // The same colours on a button must fail.
+    style = style.replace(/--o[kx]-warn\s*:\s*#(?:a04000|ffb070)\s*(?=[;}])/gi, "");
+    style = style.replace(/--o[kx]-warn-soft\s*:\s*#(?:fff0e5|3a2410)\s*(?=[;}])/gi, "");
+    if (/(?:[:=]\s*["']?)(?:yellow|gold|orange|darkorange|goldenrod)\s*(?=[;}"'])/i.test(style)) found.add("named orange or yellow");
+    for (const { 0: value, index } of style.matchAll(colours)) {
+      // Short issue numbers in prose and comments are not CSS colours.
+      if (/^#\d{3,4}$/.test(value) && !/\.(css|svg)$/.test(file) && !/[:="']\s*$/.test(style.slice(Math.max(0, index - 12), index))) continue;
+      if (warm(value)) found.add(value);
+    }
+  }
+  return [...found];
+}
+
+export async function inspectTree(directory, withoutCompany) {
+  const files = new Map(), problems = [];
+  for (const entry of await readdir(directory, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const path = join(entry.parentPath, entry.name), file = relative(directory, path);
+    const bytes = await readFile(path);
+    files.set(file, bytes);
+    const found = previousLook(file, bytes, withoutCompany);
+    if (found.length) problems.push(`${file}: ${found.join(", ")}`);
+  }
+  return { files, problems };
+}

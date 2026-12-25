@@ -7,6 +7,7 @@ import { get } from "node:http";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
+import { checkAppearance } from "../test-support/previous-look-browser.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
@@ -22,6 +23,9 @@ function start(t) {
       if (address) { clearTimeout(late); resolve(address); }
     });
     child.on("exit", () => { clearTimeout(late); reject(new Error(`It ended before it was ready:\n${output}`)); });
+  }).then(async address => {
+    await t.test("the default look in a fresh browser", t => checkAppearance(t, address));
+    return address;
   });
 }
 
