@@ -69,7 +69,7 @@ async function setup(t) {
   };
 }
 
-test("Altas y bajas: whoever changes a role on a phone sees «Confirmar» without moving the table", { skip: !browserModule, timeout: 120_000 }, async t => {
+test("«Altas y bajas»: whoever changes a role on a phone sees «Confirmar» without moving the table", { skip: !browserModule, timeout: 120_000 }, async t => {
   const open = await setup(t), { page, errors } = await open("/equipo/#altas", { width: 390, height: 844 });
   await page.getByLabel("Rol de Sergio Navarro Fernández").selectOption("admin");
   const seen = await page.locator(".adm-role .ok-btn:enabled").evaluate(button => {
