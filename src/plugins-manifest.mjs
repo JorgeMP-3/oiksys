@@ -2,14 +2,16 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { installationFile } from "./installation.mjs";
 
-export const PLUGINS_ROLES = ["admin", "management", "studio", "paid", "accounts", "agile", "administration", "client"];
+import { MATRIX } from "./installation-roles.mjs";
+
+export const PLUGINS_ROLES = MATRIX.roles.map(role => role.id);
 export const DEFAULT_PLUGINS_FILE = installationFile("roles-plugins.json");
 
 export function validatePlugins({ source, manifest } = {}) {
   assert.match(source?.repository ?? "", /^[\w-]+(?:\.[\w-]+)*\/[\w-]+(?:\.[\w-]+)*$/, "Origen de plugins inválido");
   assert.match(source?.commit ?? "", /^[a-f0-9]{40}$/, "Se necesita el SHA completo de plugins");
   assert.equal(manifest?.schema_version, "oiksys.roles-plugins.v1", "Esquema de plugins inválido");
-  assert.deepEqual(Object.keys(manifest.roles ?? {}).sort(), [...PLUGINS_ROLES].sort(), "Se necesitan los ocho roles de plugins");
+  assert.deepEqual(Object.keys(manifest.roles ?? {}).sort(), [...PLUGINS_ROLES].sort(), "Plugin roles must match the installation");
   for (const role of PLUGINS_ROLES) {
     const entry = manifest.roles[role];
     assert.deepEqual(Object.keys(entry ?? {}).sort(), ["install", "pending"]);

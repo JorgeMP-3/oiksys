@@ -10,6 +10,7 @@ An **installation** is one folder like this one:
 | `theme.css` | Its colours and type, light and dark. The tests check that the text can be read |
 | `public/` | Its own files: logo and icons in `brand/`, and the recordings of the guides in `guias/video/`, if it has them |
 | `news.json` | The news of the portal |
+| `roles.json` | Roles, departments, menu sections and initial access. [Format and compatibility](../../docs/contracts/oiksys-access-v1.md#installation-matrix) |
 | `roles-plugins.json` | Which agent plugins each role gets |
 | `capabilities.json` | What the team's tools may read |
 

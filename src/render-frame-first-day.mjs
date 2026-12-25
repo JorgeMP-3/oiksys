@@ -2,7 +2,7 @@
 // their first day. How to enter, the menu, Inicio and Mi vista, Clientes, what each application is for, what to do
 // with «Sin acceso», how to report a problem and how to connect their own agent.
 // No name of a screen is written by hand: they are the menu's and the pages' own (es.js), the applications are the
-// modules of the role matrix (content/roles.json) in the order of the menu (menu-model.js), plus Plane where the
+// modules of the role matrix of the installation in the order of the menu (menu-model.js), plus Plane where the
 // menu opens it. A new module of the matrix is a new row.
 import T from "../public/_frame/v1/es.js";
 import PAGES from "../public/_frame/v1/pages.js";

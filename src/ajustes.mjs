@@ -1,13 +1,14 @@
 // Settings of the platform through oiksys.config.v1 (#205). The Administration panel gathers these and those of each
 // module, but each owner keeps its own: only the BFF's live here. The fixed owners are not a setting: they stay in
 // their file and are not changed from the panel, so that there is always somebody to administer.
+import { MATRIX } from "./installation-roles.mjs";
 export const SCHEMA = "oiksys.config.v1";
-export const DEFAULT_ADMIN_ROLES = ["admin", "management", "administration"];
+export const DEFAULT_ADMIN_ROLES = MATRIX.administrators ?? [];
 
 export function descriptor(matrix) {
   const roles = matrix.roles.filter(role => role.id !== "client").map(role => ({ value: role.id, label: role.label }));
   return [
-    { key: "administran.roles", type: "roles", label: "Quién administra", default: DEFAULT_ADMIN_ROLES.filter(id => roles.some(r => r.value === id)),
+    { key: "administran.roles", type: "roles", label: "Quién administra", default: (matrix.administrators ?? []).filter(id => roles.some(r => r.value === id)),
       help: "Los roles que dan altas y bajas, confirman roles y cambian estos ajustes. Los propietarios administran siempre.", options: roles },
     { key: "mfa.roles", type: "roles", label: "Segundo factor obligatorio por rol", default: [],
       help: "También se exige siempre a quien administra.", options: roles },
@@ -43,8 +44,13 @@ export class SettingsStore {
   async values(handle = this.db) {
     const rows = await handle.query("SELECT key, value FROM settings");
     const stored = new Map(rows.map(row => [row.key, JSON.parse(row.value)]));
-    // A saved value that is no longer valid (for example, a role that left the matrix) falls back to the first one.
-    return Object.fromEntries(this.settings.map(s => [s.key, stored.has(s.key) && valid(s, stored.get(s.key)) ? stored.get(s.key) : s.default]));
+    // Removing one role cannot restore administrator defaults that the company already withdrew.
+    return Object.fromEntries(this.settings.map(s => {
+      if (!stored.has(s.key)) return [s.key, s.default];
+      const value = stored.get(s.key);
+      if (s.type === "roles") return [s.key, s.options.filter(o => Array.isArray(value) && value.includes(o.value)).map(o => o.value)];
+      return [s.key, valid(s, value) ? value : s.default];
+    }));
   }
   // The version counts the audited changes: the PUT compares it so as not to overwrite somebody else's change.
   async version(handle = this.db) { return (await handle.query("SELECT count(*)::int AS n FROM settings_audit"))[0].n; }

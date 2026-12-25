@@ -13,7 +13,7 @@ import { INTERNAL_ORIGIN } from "../src/oauth-client.mjs";
 import { testDb } from "./pg.mjs";
 import { tempDir } from "./tmp.mjs";
 
-const matrix = JSON.parse(await readFile(new URL("../content/roles.json", import.meta.url), "utf8"));
+import { MATRIX as matrix } from "../src/installation-roles.mjs";
 export const OWNER = "00000000-0000-4000-8000-000000000001", ANA = "00000000-0000-4000-8000-000000000002",
   BEA = "00000000-0000-4000-8000-000000000003", GUEST = "00000000-0000-4000-8000-000000000005";
 

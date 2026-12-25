@@ -268,12 +268,16 @@ test("el correo del dueño tiene que ser texto", async () => {
 });
 
 
-test("publicación solo admite roles reales del equipo", async () => {
+test("group publication accepts only team roles from the installation", async t => {
   copia();
-  const roles = ["admin", "management", "studio", "paid", "accounts", "agile", "administration"];
+  const previous = process.env.OIKSYS_INSTALLATION_DIR;
+  t.after(() => { if (previous === undefined) delete process.env.OIKSYS_INSTALLATION_DIR; else process.env.OIKSYS_INSTALLATION_DIR = previous; });
+  process.env.OIKSYS_INSTALLATION_DIR = dir;
+  const roles = ["admin", "mechanic"];
+  writeFileSync(path.join(dir, "roles.json"), JSON.stringify({ roles: [...roles, "client"].map(id => ({ id })) }));
   manifiesto((m) => ({ ...m, dueno: { ...m.dueno, correo: "prueba@example.com" }, publicacion: { nivel: "grupo", roles } }));
   assert.equal((await errores(dir)).manifiesto, undefined);
-  manifiesto((m) => ({ ...m, publicacion: { nivel: "grupo", roles: ["comercial"] } }));
+  manifiesto((m) => ({ ...m, publicacion: { nivel: "grupo", roles: ["paid", "client"] } }));
   const error = (await errores(dir)).manifiesto;
   assert.match(error, /publicacion.roles/);
   for (const role of roles) assert.ok(error.includes(role), error);

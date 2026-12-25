@@ -1,4 +1,4 @@
-// Access by role×section (oiksys.access.v1, oiksys#140). The sections come from the build (content/roles.json); the
+// Access by role×section (oiksys.access.v1, oiksys#140). The sections come from the installation; the
 // access, from the bff database over that seed. If the database does not answer, the seed counts: it never opens more
 // than it did.
 export const ACCESS_SCHEMA = "oiksys.access.v1";
@@ -38,7 +38,7 @@ export class AccessStore {
   async matrix(handle = this.db) {
     const out = Object.fromEntries(this.seed.roles.map(r => [r.id, this.seedFor(r.id)]));
     for (const row of await handle.query("SELECT role, section, level FROM role_access"))
-      if (this.editable.some(r => r.id === row.role) && BFF_SECTIONS.includes(row.section) && LEVELS.includes(row.level))
+      if (this.editable.some(r => r.id === row.role) && this.sections.some(s => s.id === row.section && s.editable) && LEVELS.includes(row.level))
         out[row.role][row.section] = row.level;
     return out;
   }
@@ -69,7 +69,7 @@ export class AccessStore {
       return { status: 400, body: { error: "invalid_access" } };
     for (const change of changes) {
       const key = `${change?.role}\u0000${change?.section}`;
-      if (!this.editable.some(r => r.id === change?.role) || !BFF_SECTIONS.includes(change?.section)
+      if (!this.editable.some(r => r.id === change?.role) || !this.sections.some(s => s.id === change?.section && s.editable)
         || !LEVELS.includes(change?.level) || seen.has(key)) return { status: 400, body: { error: "invalid_access" } };
       seen.add(key);
     }
