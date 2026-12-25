@@ -65,7 +65,7 @@ export function cspCollector(now = Date.now) {
   let start = now(), count = 0;
   const aggregated = new Map(), recent = [];
   return {
-    async recibir(req, res) {
+    async receive(req, res) {
       const time = now();
       if (time < start || time - start >= 60_000) { start = time; count = 0; }
       if (++count > 120) throw cutOff(req, res, new OAuthError(429, "rate_limited"));
@@ -99,6 +99,6 @@ export function cspCollector(now = Date.now) {
         if (recent.length > 100) recent.shift();
       }
     },
-    leer() { return { schema_version: "oiksys.csp-informes.v1", agregados: [...aggregated].map(([key, total]) => ({ ...JSON.parse(key), total })), recientes: [...recent].reverse() }; }
+    read() { return { schema_version: "oiksys.csp-informes.v1", agregados: [...aggregated].map(([key, total]) => ({ ...JSON.parse(key), total })), recientes: [...recent].reverse() }; }
   };
 }

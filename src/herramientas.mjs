@@ -113,7 +113,7 @@ export class PublishedTools {
     }
     const id = await this.registry.resolve(name, target, digest, handle);
     if (!id) return null;
-    return { manifiesto: { ...manifest, id }, dir: version };
+    return { manifest: { ...manifest, id }, dir: version };
   }
 
   // Published tools are ordered by name. Every read rechecks the bundle link so retirement takes effect immediately.
@@ -121,30 +121,30 @@ export class PublishedTools {
   async published(handle = undefined) {
     // Recheck the registry on every request: retirement and bundle changes must take effect immediately.
     const names = (await readdir(this.dir, { withFileTypes: true })).filter(e => e.isDirectory() && TOOL_NAME.test(e.name) && !RESERVADOS.has(e.name)).map(e => e.name).sort();
-    const list = (await Promise.all(names.map(n => this.active(n, handle)))).filter(Boolean).map(a => a.manifiesto);
+    const list = (await Promise.all(names.map(n => this.active(n, handle)))).filter(Boolean).map(a => a.manifest);
     this.cache = { hasta: this.now() + this.ttl, lista: list };
     return list;
   }
 
   // A file of the active version, by its path inside the bundle (without the first slash). null if it does not exist or
   // is not served.
-  async fichero(name, relative) {
+  async file(name, relative) {
     const parts = relative.split("/");
     if (!parts.length || parts.some(p => !SEGMENT.test(p)) || !Object.hasOwn(MIME_TYPES, extname(relative).toLowerCase())
       || relative === "oiksys-modulo.json") return null;
     const active = await this.active(name);
-    if (!active || active.manifiesto.publicacion.nivel === "personal") return null;
+    if (!active || active.manifest.publicacion.nivel === "personal") return null;
     try {
       // No link inside the bundle: the real path has to be exactly the one asked for, and a file.
       const requested = join(active.dir, ...parts), route = await realpath(requested);
       if (route !== requested || !isInside(active.dir, route) || !(await lstat(route)).isFile()) return null;
-      return { datos: await readFile(route), tipo: MIME_TYPES[extname(route).toLowerCase()], manifiesto: active.manifiesto };
+      return { data: await readFile(route), type: MIME_TYPES[extname(route).toLowerCase()], manifest: active.manifest };
     } catch { return null; }
   }
 }
 
 // May this person use the tool? Its publication level and, besides, the permission of the panel
-// (`herramientas:<name>:usar`, PermisosStore.puedeUsarHerramienta). It denies by default; a failure to read the
+// (`herramientas:<name>:usar`, PermissionsStore.mayUseTool). It denies by default; a failure to read the
 // permission throws (whoever calls answers 503), and is never taken for a yes or a no.
 export async function mayUse(person, manifest, permission) {
   if (!person || person.is_guest || person.role === "client" || typeof person.id !== "string" || !UUID_PATTERN.test(manifest?.id ?? "")) return false;

@@ -4,7 +4,7 @@ import { setTimeout as wait } from "node:timers/promises";
 import { loadConfig } from "./src/config.mjs";
 import { connect } from "./src/db.mjs";
 import { ClientRegistry } from "./src/clientes.mjs";
-import { leerSalida } from "./src/eventos-salida.mjs";
+import { readOutbox } from "./src/eventos-salida.mjs";
 
 const config = await loadConfig();
 assert.ok(config.eventsOutbox);
@@ -17,13 +17,13 @@ try {
   // An older transaction can keep a committed change invisible to the reader for a short time.
   let page;
   for (let attempt = 0; attempt < 60; attempt++) {
-    page = await leerSalida(db, cursor, 2);
+    page = await readOutbox(db, cursor, 2);
     if (page.eventos.length) break;
     await wait(250);
   }
   assert.deepEqual(page.eventos.map(event => event.entidad.id), [client.id]);
   assert.notEqual(page.cursor, cursor);
-  assert.deepEqual((await leerSalida(db, page.cursor, 2)).eventos, []);
+  assert.deepEqual((await readOutbox(db, page.cursor, 2)).eventos, []);
   process.stdout.write(page.cursor);
 } finally {
   await db.close();

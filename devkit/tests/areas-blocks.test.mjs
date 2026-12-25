@@ -8,7 +8,7 @@ import { start } from "../simulator/server.mjs";
 
 // Only a standalone kit can omit the publisher. A missing command in the repository must fail the tests.
 const inCore = existsSync(new URL("../../src/herramientas.mjs", import.meta.url));
-const validateManifest = inCore ? (await import(new URL("../../src/herramientas.mjs", import.meta.url).href)).validarManifiesto : null;
+const validateManifest = inCore ? (await import(new URL("../../src/herramientas.mjs", import.meta.url).href)).validateManifest : null;
 const coreOnly = { skip: !inCore && "requires the portal repository" };
 
 const source = new URL("../templates/light-tool/", import.meta.url);

@@ -30,7 +30,7 @@ async function setup(t, events) {
   await build(dist);
   const keys = generateKeyPairSync("rsa", { modulusLength: 2048 }), signer = createIdentitySigner({ privateKey: keys.privateKey, kid: "synthetic" });
   const server = createBffServer({ dist, websDir: join(directory, "webs"), key: randomBytes(32), secret: "synthetic-eventos-" + "s".repeat(40),
-    ownerIds: [OWNER], matrix, workspace: "demo", identity: { signer, isInternalRequest: async (req, purpose) => purpose === "proxy" }, eventos: events }, {
+    ownerIds: [OWNER], matrix, workspace: "demo", identity: { signer, isInternalRequest: async (req, purpose) => purpose === "proxy" }, events }, {
     db: await testDb(t), fetchImpl: async (url, options) => {
       if (url !== INTERNAL_ORIGIN + "/nexo/me?workspace=demo") return new Response("{}", { status: 503 });
       const id = identities.get(options.headers.authorization.slice(7)); assert(id);
@@ -97,7 +97,7 @@ async function setup(t, events) {
 }
 
 test("Inicio with notices of Eventos: Ana sees her client with its link to the CRM; Bea, who does not have it, does not see the block", { skip: !browserModule && "PROFILE_BROWSER_MODULE is missing", timeout: 90_000 }, async t => {
-  const { entregar: deliver, persona: person, inicio: home, norte: north } = await setup(t, { secretos: new Map([["bff-inicio-crm", [SECRET]]]) });
+  const { entregar: deliver, persona: person, inicio: home, norte: north } = await setup(t, { secrets: new Map([["bff-inicio-crm", [SECRET]]]) });
   const ana = await person(P1), bea = await person(P2);
   assert.deepEqual([await deliver(north), await deliver(north)], [200, 200]);
 

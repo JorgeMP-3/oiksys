@@ -255,10 +255,10 @@ test('a failure in the sending or in the audit reverts version and audit', async
 
 test('a route only internal, authenticated and private', async t => {
   const { createServer } = await import('node:http'), { once } = await import('node:events');
-  const { createHash } = await import('node:crypto'), { createSalidaService } = await import('../src/eventos-salida.mjs');
+  const { createHash } = await import('node:crypto'), { createOutboxService } = await import('../src/eventos-salida.mjs');
   const db = await testDb(t), token = 'token-sintetico-de-eventos', hash = createHash('sha256').update(token).digest('hex');
   let internal = false;
-  const handler = createSalidaService({db, config:{hash}, isProxy: async () => internal});
+  const handler = createOutboxService({db, config:{hash}, isProxy: async () => internal});
   const server = createServer(async (req,res) => { if (!await handler(req,res)) res.writeHead(404).end(); });
   server.listen(0, '127.0.0.1'); await once(server,'listening'); t.after(() => new Promise(r => server.close(r)));
   const url = `http://127.0.0.1:${server.address().port}/internal/eventos/v1/salida/oiksys`;

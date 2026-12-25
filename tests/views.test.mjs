@@ -131,7 +131,7 @@ async function teamServer(t, local = false) {
   const [{id:toolId}]=await db.query("SELECT id FROM tool_registry WHERE name='group-tool'");
   const members=new Map([[A,15],[B,15]]), tokens=new Map(), now=Date.now();
   const instance=createBffServer({key:randomBytes(32),secret:'s'.repeat(40),ownerIds:[A],matrix,workspace:'demo',dist:root,views:true,
-    herramientas:{dir:tools},membershipMode:local?'1':'0'}, {db,now:()=>now,fetchImpl:async(_url,options)=>{
+    tools: { dir: tools},membershipMode:local?'1':'0'}, {db,now:()=>now,fetchImpl:async(_url,options)=>{
       const id=tokens.get(options.headers.authorization.slice(7));
       return Response.json({schema_version:'nexo-me.v1',user:{id,display_name:'Person'},workspace:{slug:'demo',role:members.get(id)??15},projects:[]});
     }});

@@ -22,7 +22,7 @@ async function emails(tx, issuer) {
   return new Map(rows.map(row => [row.id, row.email]));
 }
 
-// The list, from a single snapshot (that of permisos.v1). `store` is the PermisosStore: the resolution by person is the
+// The list, from a single snapshot (that of permisos.v1). `store` is the PermissionsStore: the resolution by person is the
 // one that /internal/permisos/v1/personas gives, so an exception of a person changes `clientes` here too.
 export async function recipients(store, tx, appId, action, issuer) {
   const team = await tx.query(await store.roles.membership?.current(tx) === '1' ? "SELECT user_id, name FROM identities ORDER BY user_id" : "SELECT user_id, name FROM identities WHERE NOT is_guest ORDER BY user_id");

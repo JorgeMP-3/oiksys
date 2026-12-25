@@ -27,7 +27,7 @@ export async function visibleClients(permissions, personId) {
   return (await clientRows(permissions, personId, false)).map(({id, name}) => ({id, name}));
 }
 
-export function searchAdapters({permisos: permissions, herramientas: tools, toolPermission: toolPermissionOverride}) {
+export function searchAdapters({permissions, tools, toolPermission: toolPermissionOverride}) {
   const directory = identity => SERVICES.plane ? clientRows(permissions, identity.id, true)
     : myClients(permissions, identity, false).then(result => result.clients);
   return [

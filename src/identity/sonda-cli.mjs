@@ -54,7 +54,7 @@ try {
       for (const entry of await readdir(dir, { withFileTypes: true })) {
         const name = prefix ? `${prefix}/${entry.name}` : entry.name;
         if (entry.isDirectory()) { const found = await asset(join(dir, entry.name), name); if (found) return found; }
-        else if (entry.isFile() && !/\.html$/i.test(name) && name !== 'oiksys-modulo.json' && await registry.fichero(file, name)) return name;
+        else if (entry.isFile() && !/\.html$/i.test(name) && name !== 'oiksys-modulo.json' && await registry.file(file, name)) return name;
       }
       return null;
     }

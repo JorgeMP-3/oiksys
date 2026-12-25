@@ -123,11 +123,11 @@ export function readEnvelope(envelope, webhookId) {
 }
 
 export class EventsStore {
-  constructor(db, permissions, now = Date.now) { this.db = db; this.permisos = permissions; this.now = now; this.prunedAt = -Infinity; }
+  constructor(db, permissions, now = Date.now) { this.db = db; this.permissions = permissions; this.now = now; this.prunedAt = -Infinity; }
   // «guardado», «repetido» (the same id and subscription) or «atrasado» (a sequence not greater than the last one of
   // that type and entity in that subscription). What is late, unknown or arrives through a subscription that is not
   // that of the type is stored without being shown: so a retry of the same id is recognized too.
-  async recibir(notice, subscription) {
+  async receive(notice, subscription) {
     return this.db.tx(async tx => {
       // One by one for each entity: two deliveries of the same entity do not decide «atrasado» at the same time.
       await tx.query("SELECT pg_advisory_xact_lock(hashtext('bff.eventos:' || $1 || ':' || $2))", [notice.tipo, notice.entidad_id]);
@@ -153,7 +153,7 @@ export class EventsStore {
   }
   // The retention, without depending on something arriving or on the flag: the BFF calls it from its timer
   // (oiksys-app#691). Deleted rows, or 0 if it pruned less than an hour ago.
-  async podar() {
+  async prune() {
     const at = this.now();
     if (at - this.prunedAt < PRUNE_EVERY_MS) return 0;
     const deleted = await this.db.run("DELETE FROM eventos_avisos WHERE recibido_en < $1", [at - RETENTION_MS]);
@@ -162,7 +162,7 @@ export class EventsStore {
   }
   // The notices of the last 7 days that this person may read, grouped by client and type (the newest wins). The scope
   // is read now, with oiksys.permisos.v1: taking a client away from somebody takes it out of their Inicio at once.
-  async inicio(personId) {
+  async home(personId) {
     const scope = new Map();
     // Only consult edit permissions when a visible CRM gap event exists in the window.
     const hasGap = (await this.db.query(`SELECT 1 FROM eventos_avisos
@@ -171,7 +171,7 @@ export class EventsStore {
     for (const type of Object.values(TYPES)) {
       const action = type.accion ?? "leer", clave = `${type.app}:${action}`;
       if (action === "editar" && !hasGap) { scope.set(clave, []); continue; }
-      if (!scope.has(clave)) scope.set(clave, (await this.permisos.clients(personId, type.app, action)).clientes);
+      if (!scope.has(clave)) scope.set(clave, (await this.permissions.clients(personId, type.app, action)).clientes);
     }
     const filters = [], params = [this.now() - WINDOW_MS];
     for (const [clave_, type] of Object.entries(TYPES)) {
@@ -208,7 +208,7 @@ const header = (req, name) => { const v = req.headers[name]; return typeof v ===
 // eventos: { secretos: Map<subscription, [whsec_…]> } or null (off: 404). isProxy(req): the connection comes from the
 // peer «proxy». It answers 200 with the effect; 401 with no valid signature; 400 with an envelope that does not comply.
 // Any other error, 503: Eventos retries and nothing is lost.
-export function createEventsService({ store, eventos: events, isProxy, now = Date.now }) {
+export function createEventsService({ store, events, isProxy, now = Date.now }) {
   return async function handleEvents(req, res) {
     const path = (req.url ?? "").split("?")[0];
     if (path !== RECEIVE_PATH) return false;
@@ -221,14 +221,14 @@ export function createEventsService({ store, eventos: events, isProxy, now = Dat
       if (req.url !== path) fail(400, "invalid_request");
       if (!/^application\/json(?:;\s*charset=utf-8)?$/i.test(header(req, "content-type") ?? "")) fail(400, "invalid_request");
       const bytes = await body(req), id = header(req, "webhook-id"), subscription = header(req, "oiksys-suscripcion");
-      const secrets = typeof subscription === "string" ? events.secretos.get(subscription) : undefined;
+      const secrets = typeof subscription === "string" ? events.secrets.get(subscription) : undefined;
       if (!secrets || !verify(secrets, { id, timestamp: header(req, "webhook-timestamp"), firma: header(req, "webhook-signature") }, bytes, now()))
         fail(401, "invalid_signature");
       let envelope;
       try { envelope = JSON.parse(bytes.toString("utf8")); } catch { fail(400, "invalid_event"); }
       const notice = readEnvelope(envelope, id);
       if (!notice) fail(400, "invalid_event");
-      const effect = await store.recibir(notice, subscription);
+      const effect = await store.receive(notice, subscription);
       res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "private, no-store" }).end(JSON.stringify({ efecto: effect }));
     } catch (error) {
       const status = error?.expected === true ? error.status : 503;

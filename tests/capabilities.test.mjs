@@ -84,9 +84,9 @@ test('filters by the intersection of permissions in a single snapshot and fails 
 async function bff(t, enabled, getCatalog = async()=>snapshot()) {
   const db=await testDb(t), tokens=new Map(), now=Date.parse('2026-11-06T10:00:00Z');
   const services = new Map([['mcp', MCP_TOKEN], ['otro', OTHER_TOKEN]].map(([name, token]) => [name, {name, hash:Buffer.from(tokenHash(token),'hex')}]));
-  const server=createBffServer({key:randomBytes(32),secret:'s'.repeat(40),ownerIds:[OWNER],matrix,workspace:'demo',dist:await tempDir(t,'catalogo-bff-'),capacidades:enabled,
-    permisos:{services}, identity:{isInternalRequest:async()=>true}},
-    {db,now:()=>now,catalogo:getCatalog,fetchImpl:async(_url,options)=>{
+  const server=createBffServer({key:randomBytes(32),secret:'s'.repeat(40),ownerIds:[OWNER],matrix,workspace:'demo',dist:await tempDir(t,'catalogo-bff-'),capabilities:enabled,
+    permissions: {services}, identity:{isInternalRequest:async()=>true}},
+    {db,now:()=>now,catalogue:getCatalog,fetchImpl:async(_url,options)=>{
       const id=tokens.get(options.headers.authorization.slice(7));
       return Response.json({schema_version:'nexo-me.v1',user:{id,display_name:'Persona'},workspace:{slug:'demo',role:id===GUEST?5:15},projects:[]});
     }});

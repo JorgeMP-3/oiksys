@@ -123,9 +123,9 @@ test('the gate requires the own login and a private token different from the OID
 
 test('catalogue: flag off by default and only admits 0 or 1', async t => {
   const {env}=await external(t);
-  assert.equal((await loadConfig(env)).capacidades,false);
-  assert.equal((await loadConfig({...env,OIKSYS_BFF_CAPACIDADES:'0'})).capacidades,false);
-  assert.equal((await loadConfig({...env,OIKSYS_BFF_CAPACIDADES:'1'})).capacidades,true);
+  assert.equal((await loadConfig(env)).capabilities,false);
+  assert.equal((await loadConfig({...env,OIKSYS_BFF_CAPACIDADES:'0'})).capabilities,false);
+  assert.equal((await loadConfig({...env,OIKSYS_BFF_CAPACIDADES:'1'})).capabilities,true);
   await assert.rejects(() => loadConfig({...env,OIKSYS_BFF_CAPACIDADES:'true'}), /OIKSYS_BFF_CAPACIDADES/);
 });
 

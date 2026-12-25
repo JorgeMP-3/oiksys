@@ -30,7 +30,7 @@ export class TeamActions {
   }
 
   async context(person, name, toolId, version, capability, capVersion) {
-    const active = await this.registry.active(name), tool = active?.manifiesto;
+    const active = await this.registry.active(name), tool = active?.manifest;
     if (!tool || tool.id !== toolId || tool.version !== version) fail(409, 'caja_desactualizada');
     if (!await mayUse(person, tool, this.granted)) fail(403, 'caja_revocada');
     const declaration = tool.capacidades.find(c => c.id === capability && (!capVersion || c.version === capVersion));

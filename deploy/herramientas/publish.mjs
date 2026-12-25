@@ -62,7 +62,7 @@ export async function publish({ db, root, b2 = false }, { command, id, source, d
         if (await exists(folder)) throw new Error("name_in_use");
       } else {
         const current = await reader.active(name, tx);
-        if (current?.manifiesto.id !== id || current.manifiesto.tipo !== manifest.tipo) throw new Error("tool_identity_mismatch");
+        if (current?.manifest.id !== id || current.manifest.tipo !== manifest.tipo) throw new Error("tool_identity_mismatch");
       }
       await checkArea(dir, name, manifest.area);
     };

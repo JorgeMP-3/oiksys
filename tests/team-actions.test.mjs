@@ -41,7 +41,7 @@ async function fixture(t) {
     if (state.lose) { state.lose--; throw new Error('lost response'); }
     return Response.json(state.receipts.get(key));
   };
-  const actions = new TeamActions({ db, secretStore, registry: { active: async () => ({ manifiesto: { ...tool, version: state.version, capacidades: state.hasAction ? tool.capacidades : [] } }) },
+  const actions = new TeamActions({ db, secretStore, registry: { active: async () => ({ manifest: { ...tool, version: state.version, capacidades: state.hasAction ? tool.capacidades : [] } }) },
     granted: async () => state.allowed, catalog: async () => new Map([['crm.test@1', cap]]), sign: async () => 'assertion',
     signAttempt: async (_row, mode) => { if (state.guest && mode !== 'consultar') throw new Error('guest'); return state.guest ? 'guest-attempt' : 'attempt-assertion'; },
     personById: async () => ({ ...person, is_guest: state.guest }), fetchImpl: owner, proxyOrigin: 'http://proxy:8081', enabled: () => state.enabled, now: () => state.now });

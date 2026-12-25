@@ -41,14 +41,14 @@ test("registry: the active version is the one of the link; going back is moving 
   // A link that leaves its folder is not valid, even if it points to a valid bundle.
   await mkdir(join(root, "fuera"), { recursive: true }); await symlink(join(root, "resumen", "0.2.0"), join(root, "fuera", "actual"));
   assert.deepEqual((await registry.published()).map(m => [m.nombre, m.version]), [["personal-x", "0.1.0"], ["resumen", "0.2.0"]]);
-  assert.equal(String((await registry.fichero("resumen", "index.html")).datos), "nueva");
-  assert.equal(await registry.fichero("personal-x", "index.html"), null, "personal: it is never served");
+  assert.equal(String((await registry.file("resumen", "index.html")).data), "nueva");
+  assert.equal(await registry.file("personal-x", "index.html"), null, "personal: it is never served");
   for (const path of ["../0.1.0/index.html", "oiksys-modulo.json", ".git/config", "assets/x.map", "assets", "", "a//b.js"])
-    assert.equal(await registry.fichero("resumen", path), null, path);
+    assert.equal(await registry.file("resumen", path), null, path);
   // Going back: the link to the earlier one, without touching anything else. The registry sees it when its cache
   // expires (30 s).
   await activarVersion(root, "resumen", "0.1.0");
-  assert.equal(String((await registry.fichero("resumen", "index.html")).datos), "<!doctype html><title>0.1.0</title>", "the files, at once");
+  assert.equal(String((await registry.file("resumen", "index.html")).data), "<!doctype html><title>0.1.0</title>", "the files, at once");
   assert.equal((await registry.published()).find(m => m.nombre === "resumen").version, "0.1.0", "the list checks the registry on every read");
   clock.t += 30_001;
   assert.equal((await registry.published()).find(m => m.nombre === "resumen").version, "0.1.0");
@@ -88,11 +88,11 @@ test("registry: no link but «actual», and «actual» only to a sibling version
     assert.deepEqual((await r.published()).map(tool => tool.nombre), ["buena"]);
     for (const n of ["ajena", "hermana", "absoluta", "relativa", "manifiesto-enlace", "enlace-dentro"]) {
       assert.equal(await r.active(n), null, n);
-      assert.equal(await r.fichero(n, "index.html"), null, n);
-      assert.equal(await r.fichero(n, "assets/app-AbCd1234.js"), null, n);
+      assert.equal(await r.file(n, "index.html"), null, n);
+      assert.equal(await r.file(n, "assets/app-AbCd1234.js"), null, n);
     }
-    assert.equal(await r.fichero("enlace-dentro", "assets/fuera.js"), null);
-    assert.equal(await r.fichero("enlace-dentro", "otra.html"), null);
+    assert.equal(await r.file("enlace-dentro", "assets/fuera.js"), null);
+    assert.equal(await r.file("enlace-dentro", "otra.html"), null);
   }
 });
 
@@ -172,7 +172,7 @@ test("relay: a path parameter does not leave the declared template (.., encoding
     Periodo: { name: "period", in: "query", schema: { type: "string", enum: ["month"] } } } };
   totals.parameters = [{ $ref: "#/components/parameters/ClienteId" }, { $ref: "#/components/parameters/Periodo" }];
   const config = boxConfig(validateManifest(manifiesto()), readBoxCatalogue(snapshot));
-  assert.deepEqual(config.capacidades["anuncios.totales"].query, ["period"]);
+  assert.deepEqual(config.capabilities["anuncios.totales"].query, ["period"]);
   const ask = client_id => peticion(config, { v: 1, id: "q", capacidad: "anuncios.totales", params: { client_id, period: "month" } }, APP_ORIGIN);
   assert.equal(ask("cl_ab12").url, `${APP_ORIGIN}/api/anuncios/v1/clients/cl_ab12/totals?period=month`);
   assert.equal(ask("0f8e4b9a-1c2d-4e5f-8a9b-0c1d2e3f4a5b").url, `${APP_ORIGIN}/api/anuncios/v1/clients/0f8e4b9a-1c2d-4e5f-8a9b-0c1d2e3f4a5b/totals?period=month`);

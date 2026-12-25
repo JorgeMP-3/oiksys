@@ -17,8 +17,8 @@ const ELIGIBLE = `SELECT a.user_id, a.issuer, a.subject, a.link_generation
   WHERE a.undone_at IS NULL AND u.status='active' AND i.last_seen IS NULL AND a.issuer=$1`;
 
 export class AdoptedResends {
-  constructor({ db, puerta: iamGate, issuer, now = Date.now }) {
-    this.db = db; this.puerta = iamGate; this.issuer = issuer; this.now = now;
+  constructor({ db, iamGate, issuer, now = Date.now }) {
+    this.db = db; this.iamGate = iamGate; this.issuer = issuer; this.now = now;
   }
   async list() {
     return this.db.query(`SELECT a.user_id, COALESCE(r.state, 'ready') AS state, r.id AS request_id
@@ -63,7 +63,7 @@ export class AdoptedResends {
     if (!claim) return;
     let failure = null;
     try {
-      const result = await this.puerta.orden('reenviar', { subject: claim.subject, solicitud: claim.id });
+      const result = await this.iamGate.send('reenviar', { subject: claim.subject, solicitud: claim.id });
       // Like the resend of an invitation: the gateway may add when the link expires.
       if (result?.ok !== true) throw new IamGateError(503, 'iam_invalid_response');
     } catch (error) {

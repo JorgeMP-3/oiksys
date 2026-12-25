@@ -168,7 +168,7 @@ test("jev: the panel sees the state with its time, and after more than 26 h only
   const { store } = await setup(t, { now: () => clock });
   assert.equal((await store.read(nobody)).status, 403);
   assert.deepEqual((await store.read(owner)).body, { schema_version: "oiksys.jev-lectura.v1", frescura_horas: 26, reciente: false, generado_en: null, estado: null });
-  await store.guardar(state());
+  await store.save(state());
   let body = (await store.read(owner)).body;
   assert.equal(body.reciente, true);
   assert.equal(body.generado_en, "2026-11-05T14:35:10+01:00");

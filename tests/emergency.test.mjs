@@ -23,7 +23,7 @@ async function fixture(t) {
   await mkdir(join(dist, "shell")); await writeFile(join(dist, "index.html"), "public");
   await writeFile(join(dist, "shell/index.html"), "shell");
   const client = new OidcClient({ secret: "synthetic-" + "x".repeat(40), internalOrigin: process.env.OIKSYS_IAM_TEST_ORIGIN ?? "http://127.0.0.1:1" });
-  const server = createBffServer({ identity: { signer, isInternalRequest: async () => true }, oidc: { entrada: true, client }, dist, websDir: join(dist, "webs"), key: KEY, secret: "synthetic-" + "s".repeat(40),
+  const server = createBffServer({ identity: { signer, isInternalRequest: async () => true }, oidc: { signIn: true, client }, dist, websDir: join(dist, "webs"), key: KEY, secret: "synthetic-" + "s".repeat(40),
     ownerIds: [ADMIN], matrix, workspace: "demo" }, { db, now, fetchImpl: async url => { plane.push(String(url)); return new Response("", { status: 401 }); } });
   server.listen(0, "127.0.0.1"); await once(server, "listening");
   t.after(() => new Promise(resolve => { server.close(resolve); server.closeAllConnections(); }));

@@ -102,7 +102,7 @@ async function fixture(t, { formatApprovalsEnabled = false, staticFiles = {}, id
     return fetch(`http://127.0.0.1:${issuer.address().port}${target.pathname}${target.search}`,options);
   };
   const db=await testDb(t), key=randomBytes(32);
-  const config={formatApprovalsEnabled,key,secret,ownerIds:[OWNER],matrix,workspace:"demo",websDir:join(temp,"webs"),dist,identity,clientRegistry,mcpConnect,membershipMode, personCacheTtl, homeTiming, ...(tools ? { herramientas: { dir: join(temp, "tools") } } : {})};
+  const config={formatApprovalsEnabled,key,secret,ownerIds:[OWNER],matrix,workspace:"demo",websDir:join(temp,"webs"),dist,identity,clientRegistry,mcpConnect,membershipMode, personCacheTtl, homeTiming, ...(tools ? { tools: { dir: join(temp, "tools") } } : {})};
   // Another instance with the same database and the same key: what bff-a and bff-b will be.
   async function instance() {
     const other=createBffServer(config,{fetchImpl,now:()=>clock,db,timingLog});

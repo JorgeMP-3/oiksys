@@ -71,9 +71,9 @@ async function people(t) {
   return { db, roles, permissions, put, A, B, ARCH: archived.id };
 }
 
-async function receiver(t, { eventos = { secretos: new Map([["bff-inicio-crm", [SECRET]], ["bff-inicio-anuncios", [OTHER, SECRET]]]) }, proxy = true } = {}) {
+async function receiver(t, { events = { secrets: new Map([["bff-inicio-crm", [SECRET]], ["bff-inicio-anuncios", [OTHER, SECRET]]]) }, proxy = true } = {}) {
   const base = await people(t), store = new EventsStore(base.db, base.permissions, () => NOW);
-  const handler = createEventsService({ store, eventos, isProxy: async (req, purpose) => purpose === "proxy" && proxy, now: () => NOW });
+  const handler = createEventsService({ store, events, isProxy: async (req, purpose) => purpose === "proxy" && proxy, now: () => NOW });
   const server = createServer(async (req, res) => { if (!await handler(req, res)) res.writeHead(418).end(); });
   server.listen(0, "127.0.0.1"); await once(server, "listening"); t.after(() => new Promise(r => server.close(r)));
   const url = `http://127.0.0.1:${server.address().port}${RECEIVE_PATH}`;
@@ -122,7 +122,7 @@ test("flag: off (by default), no file is read; on, it requires an identity and i
 });
 
 test("receive: off or outside the internal listener, 404 and nothing is written", async t => {
-  const off = await receiver(t, { eventos: null });
+  const off = await receiver(t, { events: null });
   const response = await deliver(off.url, envelope({ cliente: off.A }));
   assert.deepEqual([response.status, await response.json()], [404, { error: { code: "not_found" } }]);
   assert.deepEqual(await off.rows(), []);
@@ -194,10 +194,10 @@ test("receive: retention of 30 days, deleted by the reception itself", async t =
   const old = readEnvelope(envelope({ cliente: base.A }), null) ?? null;
   assert.equal(old, null, "without a webhook-id that matches, it is not valid");
   const ev = envelope({ cliente: base.A });
-  assert.equal(await store.recibir(readEnvelope(ev, ev.id), "bff-inicio-crm"), "guardado");
+  assert.equal(await store.receive(readEnvelope(ev, ev.id), "bff-inicio-crm"), "guardado");
   now += 30 * 24 * HOUR + 1;
   const other = envelope({ cliente: base.A });
-  assert.equal(await store.recibir(readEnvelope(other, other.id), "bff-inicio-crm"), "guardado");
+  assert.equal(await store.receive(readEnvelope(other, other.id), "bff-inicio-crm"), "guardado");
   assert.deepEqual((await base.db.query("SELECT id FROM eventos_avisos")).map(r => r.id), [other.id]);
 });
 
@@ -211,11 +211,11 @@ test("receive: a type that arrives through a subscription that is not its own is
   const misplaced = adEvent(9);
   assert.equal(await effect(await deliver(url, misplaced, { suscripcion: "bff-inicio-crm" })), "guardado");
   assert.deepEqual(await rows(), [{ id: misplaced.id, mostrar: false }]);
-  assert.deepEqual((await store.inicio(ANA)).avisos, [], "Ana reads Anuncios and does not see it");
+  assert.deepEqual((await store.home(ANA)).avisos, [], "Ana reads Anuncios and does not see it");
   // Its sequence does not count for the right subscription: 1, through bff-inicio-anuncios, is still new.
   const right = adEvent(1);
   assert.equal(await effect(await deliver(url, right, { suscripcion: "bff-inicio-anuncios" })), "guardado");
-  assert.deepEqual((await store.inicio(ANA)).avisos.map(a => [a.tipo, a.cuantos]), [["anuncios.anuncio.detectado", 1]]);
+  assert.deepEqual((await store.home(ANA)).avisos.map(a => [a.tipo, a.cuantos]), [["anuncios.anuncio.detectado", 1]]);
   // The other way round neither: that of the CRM through that of Anuncios.
   const crm = envelope({ cliente: A });
   assert.equal(await effect(await deliver(url, crm, { suscripcion: "bff-inicio-anuncios" })), "guardado");
@@ -228,10 +228,10 @@ test("receive: the same event through another subscription does not prevent the 
   assert.equal(await effect(await deliver(url, ev, { suscripcion: "bff-inicio-anuncios", secreto: OTHER })), "guardado");
   assert.equal(await effect(await deliver(url, ev)), "guardado");
   assert.equal(await effect(await deliver(url, ev)), "repetido");
-  assert.deepEqual((await store.inicio(ANA)).avisos.map(a => [a.tipo, a.cuantos]), [[ev.tipo, 1]]);
+  assert.deepEqual((await store.home(ANA)).avisos.map(a => [a.tipo, a.cuantos]), [[ev.tipo, 1]]);
   // Even if old data marks two deliveries as visible, Inicio counts the event only once.
   await db.run("UPDATE eventos_avisos SET mostrar=true WHERE id=$1", [ev.id]);
-  assert.equal((await store.inicio(ANA)).avisos[0].cuantos, 1);
+  assert.equal((await store.home(ANA)).avisos[0].cuantos, 1);
 });
 
 test("migration 17: keeps existing deliveries and admits the same event through another subscription", async t => {
@@ -265,7 +265,7 @@ function checkSubscriptions(toml) {
     Object.fromEntries([...ofBff].flatMap(([id, types]) => types.map(type => [type, id]))));
 }
 
-test("TIPOS: each type of Inicio, with the subscription of the BFF that brings it in suscripciones.toml", async () => {
+test("TYPES: each type of Inicio, with the subscription of the BFF that brings it in suscripciones.toml", async () => {
   const toml = await readFile(new URL("../modulos/eventos/suscripciones.toml", import.meta.url), "utf8");
   checkSubscriptions(toml);
   const duplicated = toml.replace('tipos = ["crm.resultados.actualizados@1"]',
@@ -280,14 +280,14 @@ test("prune: deletes what is older than 30 days, once an hour at most", async t 
   let now = NOW;
   const store = new EventsStore(base.db, base.permissions, () => now);
   const old = envelope({ cliente: base.A }), fresh = envelope({ cliente: base.A });
-  assert.equal(await store.recibir(readEnvelope(old, old.id), "bff-inicio-crm"), "guardado");
+  assert.equal(await store.receive(readEnvelope(old, old.id), "bff-inicio-crm"), "guardado");
   now += 30 * 24 * HOUR;
-  assert.equal(await store.recibir(readEnvelope(fresh, fresh.id), "bff-inicio-crm"), "guardado");
-  assert.equal(await store.podar(), 0, "exactly 30 days is still kept");
+  assert.equal(await store.receive(readEnvelope(fresh, fresh.id), "bff-inicio-crm"), "guardado");
+  assert.equal(await store.prune(), 0, "exactly 30 days is still kept");
   now += 1;
-  assert.equal(await store.podar(), 0, "it already pruned less than an hour ago");
+  assert.equal(await store.prune(), 0, "it already pruned less than an hour ago");
   now += PRUNE_EVERY_MS;
-  assert.equal(await store.podar(), 1);
+  assert.equal(await store.prune(), 1);
   assert.deepEqual((await base.db.query("SELECT id FROM eventos_avisos")).map(r => r.id), [fresh.id]);
 });
 
@@ -295,32 +295,32 @@ test("Inicio: each person sees only the clients they may read, checked on readin
   const { url, store, put, A, B, ARCH, db } = await receiver(t);
   for (const ev of [envelope({ cliente: A, hours: 3 }), envelope({ cliente: A, hours: 1 }), envelope({ cliente: B, hours: 2 }),
     envelope({ cliente: ARCH, hours: 1 }), envelope({ cliente: A, hours: 8 * 24 })]) assert.equal(await effect(await deliver(url, ev)), "guardado");
-  const ana = await store.inicio(ANA);
+  const ana = await store.home(ANA);
   assert.equal(ana.schema_version, "oiksys.bff.avisos.v1");
   assert.deepEqual(ana.avisos.map(a => [a.cliente.id, a.cliente.nombre, a.cuantos]), [[A, "Concesionario Norte", 2]],
     "only A, grouped, without the one from 8 days ago or that of the archived client");
   assert.deepEqual(Object.keys(ana.avisos[0]).sort(), ["app", "cliente", "cuantos", "detalle", "enlace", "ref", "tipo", "titulo", "ultimo_en"]);
   assert.equal(ana.avisos[0].ultimo_en, new Date(NOW - HOUR).toISOString());
   assert.deepEqual([ana.avisos[0].app, ana.avisos[0].enlace, ana.avisos[0].ref.cliente], ["crm", "/crm/", A]);
-  assert.deepEqual((await store.inicio(BEA)).avisos.map(a => a.cliente.id), [B], "Bea does not see A");
-  for (const nobody of [NOBODY, GUEST, OWNER, "00000000-0000-4000-8000-0000000000ff"]) assert.deepEqual((await store.inicio(nobody)).avisos, [], nobody);
+  assert.deepEqual((await store.home(BEA)).avisos.map(a => a.cliente.id), [B], "Bea does not see A");
+  for (const nobody of [NOBODY, GUEST, OWNER, "00000000-0000-4000-8000-0000000000ff"]) assert.deepEqual((await store.home(nobody)).avisos, [], nobody);
   // Taking the client from Ana takes it from her Inicio at once, without touching what was received.
   await put([{ kind: "persona", user_id: ANA, app: "crm", action: "leer", clients: [] }]);
-  assert.deepEqual((await store.inicio(ANA)).avisos, []);
+  assert.deepEqual((await store.home(ANA)).avisos, []);
   // Reading the CRM does not give the notices of Anuncios: each type, with the app that governs it.
   await put([{ kind: "persona", user_id: ANA, app: "anuncios", action: "leer", clients: "*" }]);
-  assert.deepEqual((await store.inicio(ANA)).avisos, []);
+  assert.deepEqual((await store.home(ANA)).avisos, []);
   const ad = randomUUID(), adEvent = { ...envelope({ cliente: B }), tipo: "anuncios.anuncio.detectado", emisor: "anuncios", secuencia: 1,
     entidad: { tipo: "anuncio", id: `anuncios:${ad}`, cliente: B }, datos: { creado_en_meta: null, generacion_inventario: 3, con_encargo: true } };
   assert.equal(await effect(await deliver(url, adEvent, { suscripcion: "bff-inicio-anuncios" })), "guardado");
-  const [seen] = (await store.inicio(ANA)).avisos;
+  const [seen] = (await store.home(ANA)).avisos;
   assert.deepEqual([seen.tipo, seen.cliente.id, seen.enlace, seen.detalle], ["anuncios.anuncio.detectado", B,
     `/anuncios/?cliente=${B}&anuncio=${ad}`, { con_encargo: true }]);
   // A limit of groups, with hay_mas.
   for (let i = 0; i < MAX_GROUPS + 2; i++) assert.equal(await effect(await deliver(url, envelope({ cliente: B }))), "guardado");
   await put([{ kind: "persona", user_id: BEA, app: "anuncios", action: "leer", clients: [P2] }]);
   assert.equal((await db.query("SELECT count(*)::int AS n FROM eventos_avisos WHERE mostrar")).at(0).n, 16);
-  const bea = await store.inicio(BEA);
+  const bea = await store.home(BEA);
   assert.deepEqual([bea.avisos.length, bea.hay_mas, bea.avisos.map(a => a.tipo).sort()],
     [2, false, ["anuncios.anuncio.detectado", "crm.resultados.actualizados"]], "grouped by client and type");
   assert.equal(bea.avisos.find(a => a.tipo === "crm.resultados.actualizados").cuantos, 11);
@@ -334,7 +334,7 @@ async function bff(t, settings) {
   const signer = createIdentitySigner({ privateKey: keys.privateKey, kid: "synthetic" });
   const tokens = new Map();
   const server = createBffServer({ key: randomBytes(32), secret: "synthetic-" + "s".repeat(40), ownerIds: [OWNER], matrix, workspace: "demo",
-    dist: await tempDir(t, "eventos-bff-"), identity: { signer, isInternalRequest: async (req, purpose) => purpose === "proxy" }, eventos: settings }, {
+    dist: await tempDir(t, "eventos-bff-"), identity: { signer, isInternalRequest: async (req, purpose) => purpose === "proxy" }, events: settings }, {
     db: base.db, now: () => NOW, fetchImpl: async (target, options) => {
       assert.equal(target, INTERNAL_ORIGIN + "/nexo/me?workspace=demo");
       const id = tokens.get(options.headers.authorization.slice(7));
@@ -373,7 +373,7 @@ test("BFF off: its timer prunes what was left from when it was on", async t => {
 });
 
 test("BFF on, from end to end: Eventos delivers, Ana sees it in her Inicio and Bea does not", async t => {
-  const { origin, as, A, B } = await bff(t, { secretos: new Map([["bff-inicio-crm", [SECRET]]]) });
+  const { origin, as, A, B } = await bff(t, { secrets: new Map([["bff-inicio-crm", [SECRET]]]) });
   const ev = envelope({ cliente: A });
   assert.deepEqual([(await deliver(origin + RECEIVE_PATH, ev)).status, (await deliver(origin + RECEIVE_PATH, ev)).status], [200, 200]);
   assert.equal((await deliver(origin + RECEIVE_PATH, ev, { secreto: OTHER })).status, 401);
@@ -393,13 +393,13 @@ test("Meta ≠ CRM is only shown with editar on that client, and fails closed if
   const { A, put, store } = await receiver(t);
   const ev = envelope({ cliente: A, tipo: "anuncios.cliente.hueco_crm_detectado", emisor: "anuncios", secuencia: 739000,
     entidad: { tipo: "cliente", id: A, cliente: A }, datos: { desde: "2026-10-01", hasta: "2026-10-07" } });
-  await store.recibir(readEnvelope(ev, ev.id), "bff-inicio-anuncios");
+  await store.receive(readEnvelope(ev, ev.id), "bff-inicio-anuncios");
   await put([{ kind: "persona", user_id: ANA, app: "anuncios", action: "leer", clients: [P1] }]);
-  assert.equal((await store.inicio(ANA)).avisos.length, 0);
+  assert.equal((await store.home(ANA)).avisos.length, 0);
   await put([{ kind: "persona", user_id: ANA, app: "anuncios", action: "editar", clients: [P1] }]);
-  assert.equal((await store.inicio(ANA)).avisos[0].tipo, "anuncios.cliente.hueco_crm_detectado");
+  assert.equal((await store.home(ANA)).avisos[0].tipo, "anuncios.cliente.hueco_crm_detectado");
   const broken = new EventsStore(store.db, { clients: async () => { throw new Error("unavailable"); } }, () => NOW);
-  await assert.rejects(broken.inicio(ANA));
+  await assert.rejects(broken.home(ANA));
 });
 
 test('no CRM gap events means no edit-permission lookup', async t => {
@@ -411,6 +411,6 @@ test('no CRM gap events means no edit-permission lookup', async t => {
     return { clientes: [] };
   } };
   const store = new EventsStore(base.db, permissions, () => NOW);
-  assert.deepEqual((await store.inicio(ANA)).avisos, []);
+  assert.deepEqual((await store.home(ANA)).avisos, []);
   assert.ok(calls.length > 0 && calls.every(([, action]) => action === 'leer'));
 });

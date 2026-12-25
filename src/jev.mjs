@@ -68,7 +68,7 @@ async function body(req) {
 export class JevStore {
   constructor(db, settings, now = Date.now) { this.db = db; this.settings = settings; this.now = now; }
   // What the producer reads: the two switches in force and the version of the settings, from the same snapshot.
-  async ajustes() {
+  async readSettings() {
     return this.db.tx(async tx => {
       await tx.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY");
       const values = await this.settings.values(tx);
@@ -76,7 +76,7 @@ export class JevStore {
         ajustes: { imagenes: values["jev.imagenes"], fotogramas: values["jev.fotogramas"] } };
     });
   }
-  async guardar(doc) {
+  async save(doc) {
     const receivedAt = this.now();
     if (!validState(doc, receivedAt)) fail(400, "invalid_estado");
     await this.db.run(`INSERT INTO jev_estado (id, documento, recibido_en) VALUES (1, $1, $2)
@@ -113,7 +113,7 @@ export function createJevService({ store, services, isProxy, authenticate }) {
       if (!service) fail(401, "invalid_service");
       if (service.jev !== true) fail(403, "scope_forbidden");
       if (req.url !== path) fail(400, "invalid_request");
-      const result = route === "GET" ? await store.ajustes() : await store.guardar(await body(req));
+      const result = route === "GET" ? await store.readSettings() : await store.save(await body(req));
       res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "private, no-store" }).end(JSON.stringify(result));
     } catch (error) {
       // Whatever is not an expected error (the database) is 503: the producer falls back to the last good answer.

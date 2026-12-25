@@ -38,7 +38,7 @@ export async function startProbe({ db, key, module, client, file, registry, now 
     if (module === 'herramienta') {
       await tx.query("SELECT pg_advisory_xact_lock(hashtext('bff.tool_registry'))");
       const matches = await tx.query("SELECT id FROM tool_registry WHERE name=$1 AND state='active'", [file]);
-      if (!tool || tool.manifiesto.publicacion.nivel !== 'general' || matches.length !== 1 || matches[0].id !== tool.manifiesto.id) throw new Error('tool unavailable');
+      if (!tool || tool.manifest.publicacion.nivel !== 'general' || matches.length !== 1 || matches[0].id !== tool.manifest.id) throw new Error('tool unavailable');
     }
     for (const [index, id] of ids.entries()) {
       if ((await tx.query('SELECT 1 FROM oiksys_users WHERE id=$1 UNION ALL SELECT 1 FROM identities WHERE user_id=$1', [id])).length) throw new Error('identificador ocupado');
@@ -48,15 +48,15 @@ export async function startProbe({ db, key, module, client, file, registry, now 
         await tx.run("INSERT INTO permisos_audit (actor_id,scope,target_id,app,action,new_clients,changed_at) VALUES ('sonda','persona',$1,$2,'leer',$3,$4)", [id, app, JSON.stringify([client]), now()]);
       }
       if (index === 0 && tool) {
-        await tx.run("INSERT INTO permisos_herramientas_persona VALUES ($1,$2,true,'sonda',$3)", [id, tool.manifiesto.id, now()]);
-        await tx.run("INSERT INTO permisos_audit (actor_id,scope,target_id,app,action,new_clients,changed_at) VALUES ('sonda','persona',$1,$2,'usar','true',$3)", [id, 'herramientas:' + tool.manifiesto.id, now()]);
+        await tx.run("INSERT INTO permisos_herramientas_persona VALUES ($1,$2,true,'sonda',$3)", [id, tool.manifest.id, now()]);
+        await tx.run("INSERT INTO permisos_audit (actor_id,scope,target_id,app,action,new_clients,changed_at) VALUES ('sonda','persona',$1,$2,'usar','true',$3)", [id, 'herramientas:' + tool.manifest.id, now()]);
       }
       await tx.run("INSERT INTO oiksys_identity_audit (at,actor,action,user_id) VALUES ($1,'sonda','probe_created',$2)", [now(), id]);
     }
     const store = new SessionStore({ db: tx, key, now, ttl: 120_000 });
     const created = [];
     for (const id of ids) {
-      const session = await store.create({ provider: 'sonda', user: { id }, module, paths, file: file ?? null, toolId: tool?.manifiesto.id ?? null });
+      const session = await store.create({ provider: 'sonda', user: { id }, module, paths, file: file ?? null, toolId: tool?.manifest.id ?? null });
       await tx.run('INSERT INTO sonda_sesiones VALUES ($1,$2)', [session.id, id]);
       created.push(session);
     }

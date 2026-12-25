@@ -3,8 +3,8 @@ import { UUID } from "./roles.mjs";
 
 // Every caller keeps bff.ajustes until it finishes: so a delayed demotion does not undo a promotion.
 export class MfaSync {
-  constructor({ db, roles, puerta: iamGate, issuer, now = Date.now }) {
-    Object.assign(this, { db, roles, puerta: iamGate, issuer, now });
+  constructor({ db, roles, iamGate, issuer, now = Date.now }) {
+    Object.assign(this, { db, roles, iamGate, issuer, now });
   }
   async subject(tx, userId) {
     return (await tx.query(`SELECT i.subject FROM oiksys_identities i JOIN oiksys_users u ON u.id=i.user_id
@@ -20,8 +20,8 @@ export class MfaSync {
   async beforeRequired(tx, userId) {
     const subject = await this.subject(tx, userId);
     if (subject) {
-      if (!this.puerta) throw new Error("iam_unavailable");
-      const response = await this.puerta.orden("grupo-mfa", { subject, opcional: false });
+      if (!this.iamGate) throw new Error("iam_unavailable");
+      const response = await this.iamGate.send("grupo-mfa", { subject, opcional: false });
       if (response?.ok !== true) throw new Error("iam_invalid_response");
     }
   }
@@ -67,7 +67,7 @@ export class MfaSync {
         const values = await this.roles.settings.values(tx);
         const required = await this.required(tx, userId, person?.role ?? null, values);
         try {
-          const response = await this.puerta.orden("grupo-mfa", { subject, opcional: !required });
+          const response = await this.iamGate.send("grupo-mfa", { subject, opcional: !required });
           if (response?.ok !== true) throw new IamGateError(503, "iam_unavailable");
         }
         catch (error) {

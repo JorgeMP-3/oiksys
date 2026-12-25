@@ -14,8 +14,8 @@ const check = (ok, status, code, field) => { if (!ok) throw new InvitationError(
 const expiry = result => Number.isSafeInteger(result.expires_at) && result.expires_at > 0 ? result.expires_at : null;
 
 export class Invitations {
-  constructor({ db, puerta: iamGate, roles, issuer, now = Date.now }) {
-    this.db = db; this.puerta = iamGate; this.roles = roles; this.issuer = issuer; this.now = now;
+  constructor({ db, iamGate, roles, issuer, now = Date.now }) {
+    this.db = db; this.iamGate = iamGate; this.roles = roles; this.issuer = issuer; this.now = now;
   }
   async list() {
     const rows = await this.db.query(`SELECT v.id, v.user_id, v.name, v.email, v.role,
@@ -155,11 +155,11 @@ export class Invitations {
       if (due && row.next_attempt > this.now()) return;
       let result;
       try {
-        if (row.state === "cancel_pending") result = await this.puerta.orden("anular", { solicitud: row.id });
-        else if (row.state === "resend_pending") result = await this.puerta.orden("reenviar", { subject: row.subject, solicitud: row.operation_id });
+        if (row.state === "cancel_pending") result = await this.iamGate.send("anular", { solicitud: row.id });
+        else if (row.state === "resend_pending") result = await this.iamGate.send("reenviar", { subject: row.subject, solicitud: row.operation_id });
         else {
           const required = await this.recordEnrollmentPolicy(tx, row);
-          result = await this.puerta.orden("invitar", { solicitud: row.id, correo: row.email, nombre: row.name, admin: required });
+          result = await this.iamGate.send("invitar", { solicitud: row.id, correo: row.email, nombre: row.name, admin: required });
         }
         if (row.state === "pending" ? !(result && typeof result.subject === "string" && UUID.test(result.subject)) : result?.ok !== true)
           throw new IamGateError(503, "iam_invalid_response");

@@ -11,11 +11,11 @@ export class IamGate {
       throw new Error("Origen de puerta inválido");
     this.token = token; this.origin = origin; this.fetch = fetchImpl;
   }
-  async orden(orden, data) {
-    if (!["invitar", "reenviar", "anular", "grupo-mfa", "logout", "recover"].includes(orden)) throw new Error("Orden inválida");
+  async send(order, data) {
+    if (!["invitar", "reenviar", "anular", "grupo-mfa", "logout", "recover"].includes(order)) throw new Error("Orden inválida");
     let response;
     try {
-      response = await this.fetch(this.origin + "/" + orden, { method: "POST", redirect: "error", signal: AbortSignal.timeout(15000),
+      response = await this.fetch(this.origin + "/" + order, { method: "POST", redirect: "error", signal: AbortSignal.timeout(15000),
         headers: { authorization: "Bearer " + this.token, "content-type": "application/json", accept: "application/json" }, body: JSON.stringify(data) });
     } catch { throw new IamGateError(503, "iam_unavailable"); }
     if (response.status >= 500 || [401, 403, 404, 429].includes(response.status)) throw new IamGateError(503, "iam_unavailable");

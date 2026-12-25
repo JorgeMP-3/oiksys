@@ -126,8 +126,8 @@ test("a failed commit can be retried without losing the active version, identity
   const next = { command: "update", source: src, id, digest: await review(src) };
   const stillWorking = async () => {
     assert.equal(await readlink(join(root, "libreta", "actual")), "1.0.0");
-    assert.equal(String((await reader.fichero("libreta", "index.html")).datos), "Primera");
-    assert.equal((await reader.active("libreta")).manifiesto.id, id);
+    assert.equal(String((await reader.file("libreta", "index.html")).data), "Primera");
+    assert.equal((await reader.active("libreta")).manifest.id, id);
   };
   await assert.rejects(fail(next), /before_commit/);
   await stillWorking();
@@ -142,7 +142,7 @@ test("a failed commit can be retried without losing the active version, identity
   await assert.rejects(fail({ command: "withdraw", id }), /before_commit/);
   await stillWorking();
   assert.equal((await publish({ db, root }, next)).id, id);
-  assert.equal(String((await reader.fichero("libreta", "index.html")).datos), "Segunda");
+  assert.equal(String((await reader.file("libreta", "index.html")).data), "Segunda");
   assert.deepEqual(await db.query("SELECT permitido FROM permisos_herramientas_rol WHERE herramienta=$1", [id]), [{ permitido: true }]);
   await save("1.0.0", "Primera");
   await publish({ db, root }, { ...first, command: "update", id });

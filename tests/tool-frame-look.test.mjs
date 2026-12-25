@@ -133,8 +133,8 @@ test("the first-paint block matches with the look and not with the mark: the gap
 });
 
 test("the tool's policy admits the fonts of the frame and nothing else of /_frame/; the rule only opens to another origin the .woff2 of its two folders", async (t) => {
-  const { cspHerramienta } = await import("../src/herramientas.mjs");
-  const origin = "https://oiksys.example", policy = cspHerramienta(origin, "ejemplo");
+  const { toolCsp } = await import("../src/herramientas.mjs");
+  const origin = "https://oiksys.example", policy = toolCsp(origin, "ejemplo");
   const directives = Object.fromEntries(policy.split(";").map((d) => d.trim().split(/\s+/)).map(([name, ...values]) => [name, values]));
   assert.deepEqual(directives["font-src"], [`${origin}/m/ejemplo/`, `${origin}/brand/`, `${origin}/_frame/v1/fonts/`, "data:"]);
   for (const [name, values] of Object.entries(directives)) if (name !== "font-src") assert.ok(!values.some((value) => value.includes("/_frame")), name);
@@ -172,7 +172,7 @@ test("the BFF, without building anything: only the fonts carry the permission of
   const fail = () => { throw new Error("unexpected database access"); };
   const db = { query: fail, run: fail, tx: async fn => fn({ query: async () => [{ mode: "0" }] }) };
   const server = createBffServer({ dist, key: Buffer.alloc(32), secret: "s".repeat(48), matrix, ownerIds: ["00000000-0000-4000-8000-000000000001"],
-    workspace: "demo", herramientas: { dir: join(dist, "tools") } }, { db });
+    workspace: "demo", tools: { dir: join(dist, "tools") } }, { db });
   const cookie = "synthetic-session";
   server.sessionStore.get = async value => value === cookie ? { expires: Date.now() + 60_000, tokens: {} } : null;
   server.listen(0, "127.0.0.1"); await once(server, "listening");

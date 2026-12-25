@@ -81,10 +81,10 @@ test("own login checks the directory, owner MFA, current classification and per-
   // The fake issuer supplies the claims. Flow state, cookies, callback and permissions use the production BFF.
   let claims;
   config.oidc.client = { issuer, authorizationUrl: ({ state }) => "/callback?" + new URLSearchParams({ state }), exchange: async () => claims };
-  config.buscador = true;
+  config.search = true;
   const credential = randomBytes(32).toString("hex");
   config.identity = { signer: {}, isInternalRequest: async (req, purpose) => purpose === "proxy" };
-  config.permisos = { services: parseServices(JSON.stringify({ mcp: { token_sha256: tokenHash(credential), apps: ["clientes"] } })) };
+  config.permissions = { services: parseServices(JSON.stringify({ mcp: { token_sha256: tokenHash(credential), apps: ["clientes"] } })) };
   const external = [];
   const server = createBffServer(config, { db, fetchImpl: async url => { external.push(url); throw new Error("external request"); } });
   server.listen(0, "127.0.0.1");
@@ -206,7 +206,7 @@ test("a guest invitation is never a team account, even before delivery or after 
   let invitation;
   config.oidc.client = { issuer, authorizationUrl: ({ state }) => "/callback?" + new URLSearchParams({ state }),
     exchange: async () => ({ issuer, subject, name: "Inés Oliva", mfa: false }) };
-  config.iamGate = { orden: async (operation, body) => {
+  config.iamGate = { send: async (operation, body) => {
     assert.equal(operation, "invitar");
     invitation = body.solicitud;
     assert.equal(body.admin, false);

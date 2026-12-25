@@ -81,13 +81,13 @@ export async function bff(t, { rolesMatrix = matrix, herramientas = true, permis
     try { const manifest = JSON.parse(await readFile(join(path, "oiksys-modulo.json"), "utf8")); await registerFixture(raiz, manifest, path); } catch {}
   }
   const server = createBffServer({ dist, websDir: join(directorio, "webs"), key, secret: "synthetic-herramientas-" + "s".repeat(40),
-    ownerIds: [OWNER], matrix: rolesMatrix, workspace: "demo", buscador, views,
-    ...(signer ? { identity: { signer, isInternalRequest: async () => true } } : {}), herramientas: herramientas ? { dir: raiz, acciones } : null }, {
+    ownerIds: [OWNER], matrix: rolesMatrix, workspace: "demo", search: buscador, views,
+    ...(signer ? { identity: { signer, isInternalRequest: async () => true } } : {}), tools: herramientas ? { dir: raiz, actions: acciones } : null }, {
     db, now, toolPermission: permiso ? async (personId, toolId, tx) => {
       // Inside a write's transaction (views), the same handle: PGlite has one connection.
       const [tool] = await (tx ?? db).query("SELECT name FROM tool_registry WHERE id=$1", [toolId]);
       return permiso(personId, tool?.name, toolId, tx);
-    } : undefined, catalogo: async () => catalogo(),
+    } : undefined, catalogue: async () => catalogo(),
     fetchImpl: async (url, options) => {
       if (ownerFetch && String(url).startsWith('http://proxy:8081/')) return ownerFetch(url, options);
       if (planeFetch && ["/nexo/estudio?", "/nexo/resultados?"].some(path => String(url).startsWith(INTERNAL_ORIGIN + path))) return planeFetch(url, options);
