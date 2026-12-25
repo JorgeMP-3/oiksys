@@ -8,6 +8,15 @@ Use a dedicated **Linux x86-64** server with root access, Docker Engine, Compose
 2. Get an authenticated SMTP relay with STARTTLS for invitations. It must accept the sender address you choose. This is separate from connecting personal mailboxes. Prepare a phone with an app for time-based one-time passwords (TOTP). Check that the server and phone clocks are correct.
 3. Check out the reviewed release. Only files committed in Git at `HEAD` go into the release. Anyone signed in, including guests, can download that exact tree. Keep site files, credentials, personal information and local changes outside it.
 
+Use the full commit ID from the release you reviewed when prompted. On a private copy, use your own Git remote.
+
+```sh
+git clone https://github.com/JorgeMP-3/oiksys.git
+cd oiksys
+read -r revision
+git switch --detach "$revision"
+```
+
 Replace the invented names, addresses and logo path below. The installer asks for the SMTP password without echo. It generates every other service credential locally.
 
 ```sh
@@ -19,7 +28,7 @@ sudo deploy/server/oiksys install portal.workshop.example id.workshop.example \
 
 Port 587 is the default. Use `--smtp-port` to change it. Caddy obtains and renews public certificates automatically. The portal and accounts each own a separate database on the private PostgreSQL server. The first start applies hundreds of Authentik migrations. Wait for the portal address and Git revision.
 
-All persistent state lives under `/var/lib/oiksys`, accessible only to root. Keep it on a protected disk. The installation has its own network, accounts and data. Leave Plane, the connector, the password manager and personal mail disconnected. Adding an integration later requires its own setup and credentials.
+All persistent state lives under `/var/lib/oiksys`, accessible only to root. Keep it on a protected disk. The installation has its own network, accounts and data. The `site` subdirectory holds the branding, public addresses and `roles.json` with three initial roles, **Administrador**, **Equipo** and **Invitado**. Leave Plane, the connector, the password manager and personal mail disconnected. Adding an integration later requires its own setup and credentials.
 
 ## First account and invitations
 
@@ -50,6 +59,8 @@ sudo deploy/server/oiksys backup /root/workshop-01.tar.gz
 
 This stops the services, writes a consistent cold archive and starts them again. It includes both databases, sessions, the exact source release, branding, certificates and secrets. **The archive is private and unencrypted.** Never email it, upload it to a ticket or put it in Git.
 
+Keep the complete PostgreSQL data directory. A `pg_dump` cannot substitute for this backup. A new cluster restarts transaction numbers, so an outgoing event reader can silently skip new changes after a logical restore. The cold copy preserves the transaction sequence and the reader's place.
+
 On an empty server with the same prerequisites, copy the trusted archive over a private channel, keep it mode 600 and run the matching release's installer. The old server must stay offline during cutover. The same two names are required.
 
 ```sh
@@ -64,7 +75,9 @@ Use a maintenance window. Keep the old checkout available. Make a backup, check 
 
 ```sh
 sudo deploy/server/oiksys backup /root/before-update.tar.gz
-git checkout --detach <reviewed-commit>
+git fetch origin
+read -r revision
+git switch --detach "$revision"
 sudo deploy/server/oiksys update
 ```
 
@@ -78,7 +91,11 @@ Use an empty, isolated Docker host. This mode requires `.test` names. Caddy issu
 sudo deploy/server/oiksys install portal.workshop.test id.workshop.test \
   "Taller Azul" owner@workshop.test deploy/server/test/workshop.svg --lab
 sudo python3 deploy/server/test/boundary.py
-sudo node deploy/server/test/accounts.mjs
+sudo node deploy/server/test/accounts.mjs --recovery
 ```
 
-The last command needs the repository's test dependencies and Chromium installed as the test user, as in the [README](../README.md#test-it). Use a fresh lab once per run. It consumes the invitations, sets randomly generated passwords in memory and writes screenshots under `test-results/install/`. It never displays the credentials. The separate boundary check verifies certificates with Caddy's local CA and checks public routes and published ports.
+The last command needs the repository's test dependencies and Chromium installed for the test user, as in the [README](../README.md#test-it). Use a fresh lab once per run. It consumes the invitations, sets randomly generated passwords in memory and writes screenshots under `test-results/install/`. It never displays the credentials. The separate boundary check verifies certificates with Caddy's local CA and checks public routes and published ports.
+
+**Use `--recovery` only on a disposable lab host.** It stops the services, backs up, moves the original installation aside, restores into the empty directory, upgrades, rolls back and tries a broken release. It checks the three open browser sessions at each step. A test process enables outgoing events for two writes and checks the first event after restore with the cursor from before the backup. The original data and private archive stay under `/var/lib/oiksys-test-*` until you dispose of that host. Omit the flag for the account checks alone.
+
+For a quick check without starting services, run `python3 deploy/server/test/site.py` after installing the repository's Node.js dependencies. It generates an isolated installation, checks file permissions and builds the standalone pages.
