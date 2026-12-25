@@ -50,7 +50,8 @@ for (const { name, launch, context } of browsers(["computer"])) {
       await page.keyboard.type("ayuda");
       await page.getByRole("option", { name: /Ayuda/ }).waitFor();
       await page.locator("[data-ok-search-input]").fill("motor");
-      await page.getByRole("option", { name: /Motor Ejemplo/ }).click();
+      // The client, and not a piece of theirs: what the search before found stays until the new answer comes.
+      await page.getByRole("option", { name: "Motor Ejemplo", exact: true }).click();
       await page.waitForFunction(() => document.querySelector("#ok-client-title")?.textContent === "Motor Ejemplo");
     });
 

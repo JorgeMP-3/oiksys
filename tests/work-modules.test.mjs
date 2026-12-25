@@ -20,7 +20,8 @@ const frame = page => page.evaluate(() => {
   return {
     items: [...document.querySelectorAll(".ok-menu a, .ok-bar a")].map(link => link.getAttribute("href")),
     name: document.querySelector(".ok-who-name b").textContent,
-    side: box(".ok-side"), brand: box(".ok-brand"), search: box(".ok-search, .ok-search-open"),
+    side: box(".ok-side"), brand: box(".ok-brand"), search: box(".ok-search, .ok-search-open")?.slice(1), // The main action of a page, where there is one, goes beside it and moves it.
+   
     title: box(".ok-band"), tabs: box(".ok-bar"), extra: document.documentElement.scrollWidth - innerWidth,
   };
 });
