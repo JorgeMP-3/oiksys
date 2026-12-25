@@ -182,7 +182,7 @@ export const problemLine = (text, way = nothing, id = nothing) => html`<p class=
 
 /** What has just been done, with the way back. It stays until the person closes it or does something else. */
 export const doneLine = ({ done, name, undo, dismiss, left = "" }) => html`<div role="status" class="ok-done-place">${done ? html`<div class="ok-done">
-  <p><b>${name}</b>${done.title ? html`<span>${done.title}</span>` : nothing}</p>
+  <p><b>${name}</b>${done.title && done.free == null ? html`<span>${done.title}</span>` : nothing}</p>
   ${done.problem ? html`<p class="ok-done-problem">${problemText(done.problem)}</p>` : nothing}
   <div>${undo ? html`<button type="button" @click=${undo}>${T.undo}</button>` : nothing}<button type="button" class="ok-done-close" aria-label=${T.close} @click=${dismiss}>${icon("close")}</button></div>
   ${done.needs ? html`<p class="ok-done-needs"><b>${T.needs.title}.</b> ${T.needs[done.needs]}</p>` : nothing}
