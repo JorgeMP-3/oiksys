@@ -307,8 +307,8 @@ test("box: a click on its way when the dialog opens does not confirm; one made o
   const { page } = await as(ANA);
   await page.goto(PUBLIC_ORIGIN + "/m/prueba/");
   await page.evaluate(async () => {
-    const { crearConfirmador } = await import("/herramientas/dialogo.js");
-    const confirm = crearConfirmador(document, document.querySelector("iframe[data-caja]"), "Prueba");
+    const { createConfirmer } = await import("/herramientas/dialogo.js");
+    const confirm = createConfirmer(document, document.querySelector("iframe[data-caja]"), "Prueba");
     window.ask = () => { window.answer = null; confirm({ titulo: "Cambiar", resumen: "Texto", detalles: [] }, new AbortController().signal).then(v => { window.answer = v; }); };
     window.ask();
   });

@@ -12,21 +12,21 @@
 // Only the review stops what escapes it: it is in the «Known limit» of the contract.
 (() => {
   const { apply, defineProperty: define, getOwnPropertyDescriptor: own } = Reflect;
-  const quitar = (o, k) => { try { Object.defineProperty(o, k, { value: undefined, writable: false, configurable: false }); } catch {} };
-  for (const k of Object.getOwnPropertyNames(globalThis)) if (/^(webkit|moz)?RTC/.test(k)) quitar(globalThis, k);
+  const removeProperty = (o, k) => { try { Object.defineProperty(o, k, { value: undefined, writable: false, configurable: false }); } catch {} };
+  for (const k of Object.getOwnPropertyNames(globalThis)) if (/^(webkit|moz)?RTC/.test(k)) removeProperty(globalThis, k);
   const getter = (proto, key) => { const { get } = own(proto, key); return o => apply(get, o, []); };
   const matches = Element.prototype.matches, all = Element.prototype.querySelectorAll, remove = Element.prototype.remove;
   const typeOf = getter(Node.prototype, "nodeType"), added = getter(MutationRecord.prototype, "addedNodes");
   // By index: an iterator is one more thing the tool could have changed.
   const each = (list, f) => { for (let i = 0, x; (x = list[i]); i++) f(x); };
-  const MARCOS = "iframe, frame, frameset, object, embed, portal, fencedframe";
-  const fuera = n => { if (typeOf(n) !== 1) return; if (apply(matches, n, [MARCOS])) return apply(remove, n, []); each(apply(all, n, [MARCOS]), m => apply(remove, m, [])); };
-  const mo = new MutationObserver(rs => each(rs, r => each(added(r), fuera))), observe = MutationObserver.prototype.observe;
-  const observar = raiz => apply(observe, mo, [raiz, { childList: true, subtree: true }]);
-  observar(document);
+  const FRAMES = "iframe, frame, frameset, object, embed, portal, fencedframe";
+  const dropFrames = n => { if (typeOf(n) !== 1) return; if (apply(matches, n, [FRAMES])) return apply(remove, n, []); each(apply(all, n, [FRAMES]), m => apply(remove, m, [])); };
+  const mo = new MutationObserver(rs => each(rs, r => each(added(r), dropFrames))), nativeObserve = MutationObserver.prototype.observe;
+  const observe = root => apply(nativeObserve, mo, [root, { childList: true, subtree: true }]);
+  observe(document);
   const method = (proto, key, make) => { const native = proto && own(proto, key)?.value; if (native) define(proto, key, { value: make(native), writable: false, configurable: false }); };
   const setter = (proto, key, make) => { const d = proto && own(proto, key); if (d?.set) define(proto, key, { get: d.get, set: make(d.set), enumerable: d.enumerable, configurable: false }); };
-  method(Element.prototype, "attachShadow", native => function (...a) { const r = apply(native, this, a); observar(r); return r; });
+  method(Element.prototype, "attachShadow", native => function (...a) { const r = apply(native, this, a); observe(r); return r; });
 
   // What says a hint, also written with character references (dns&#45;prefetch), which HTML decodes in an attribute.
   const { toLowerCase, includes, slice } = String.prototype, { fromCharCode } = String, { exec } = RegExp.prototype, int = parseInt;
@@ -72,9 +72,9 @@
   method(Document.prototype, "execCommand", text(2));
   const KNOWN = ["innerHTML", "outerHTML", "insertAdjacentHTML", "getHTML", "setHTML", "parseHTML"];
   for (const o of [Element.prototype, ShadowRoot.prototype, DocumentFragment.prototype, Document.prototype, Document])
-    for (const k of Object.getOwnPropertyNames(o)) if (/HTML/.test(k) && !KNOWN.includes(k)) quitar(o, k);
-  for (const k of ["write", "writeln", "open"]) quitar(Document.prototype, k);
-  quitar(globalThis, "XSLTProcessor");
+    for (const k of Object.getOwnPropertyNames(o)) if (/HTML/.test(k) && !KNOWN.includes(k)) removeProperty(o, k);
+  for (const k of ["write", "writeln", "open"]) removeProperty(Document.prototype, k);
+  removeProperty(globalThis, "XSLTProcessor");
   // XML can also build the word with an entity of its own, so there the finished document is looked at.
   const docAll = Document.prototype.querySelectorAll, partAll = DocumentFragment.prototype.querySelectorAll, inside = getter(HTMLTemplateElement.prototype, "content");
   const read = Element.prototype.getAttribute, drop = Element.prototype.removeAttribute;

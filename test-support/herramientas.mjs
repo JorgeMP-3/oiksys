@@ -6,7 +6,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { mkdir, readdir, readFile, rename, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createBffServer } from "../src/server.mjs";
-import { validarManifiesto } from "../src/herramientas.mjs";
+import { validateManifest } from "../src/tools.mjs";
 import { ToolRegistry, bundleDigest } from "../src/tool-registry.mjs";
 import { build } from "./build.mjs";
 import { INTERNAL_ORIGIN } from "../src/oauth-client.mjs";
@@ -19,7 +19,7 @@ export const OWNER = "00000000-0000-4000-8000-000000000001", ANA = "00000000-000
 
 const fixtureRegistries = new Map();
 export async function registerFixture(root, manifest, dir) {
-  const db = fixtureRegistries.get(root), valid = validarManifiesto(manifest);
+  const db = fixtureRegistries.get(root), valid = validateManifest(manifest);
   if (!db || !valid) return;
   const registry = new ToolRegistry(db);
   const [existing] = await db.query("SELECT id FROM tool_registry WHERE name=$1 AND state='active'", [manifest.nombre]);
@@ -81,13 +81,13 @@ export async function bff(t, { rolesMatrix = matrix, herramientas = true, permis
     try { const manifest = JSON.parse(await readFile(join(path, "oiksys-modulo.json"), "utf8")); await registerFixture(raiz, manifest, path); } catch {}
   }
   const server = createBffServer({ dist, websDir: join(directorio, "webs"), key, secret: "synthetic-herramientas-" + "s".repeat(40),
-    ownerIds: [OWNER], matrix: rolesMatrix, workspace: "demo", buscador, views,
-    ...(signer ? { identity: { signer, isInternalRequest: async () => true } } : {}), herramientas: herramientas ? { dir: raiz, acciones } : null }, {
-    db, now, permisoHerramienta: permiso ? async (personId, toolId, tx) => {
+    ownerIds: [OWNER], matrix: rolesMatrix, workspace: "demo", search: buscador, views,
+    ...(signer ? { identity: { signer, isInternalRequest: async () => true } } : {}), tools: herramientas ? { dir: raiz, actions: acciones } : null }, {
+    db, now, toolPermission: permiso ? async (personId, toolId, tx) => {
       // Inside a write's transaction (views), the same handle: PGlite has one connection.
       const [tool] = await (tx ?? db).query("SELECT name FROM tool_registry WHERE id=$1", [toolId]);
       return permiso(personId, tool?.name, toolId, tx);
-    } : undefined, catalogo: async () => catalogo(),
+    } : undefined, catalogue: async () => catalogo(),
     fetchImpl: async (url, options) => {
       if (ownerFetch && String(url).startsWith('http://proxy:8081/')) return ownerFetch(url, options);
       if (planeFetch && ["/nexo/estudio?", "/nexo/resultados?"].some(path => String(url).startsWith(INTERNAL_ORIGIN + path))) return planeFetch(url, options);

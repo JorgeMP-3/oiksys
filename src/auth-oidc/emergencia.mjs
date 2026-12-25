@@ -5,7 +5,7 @@ import { IdentityMap } from "./identity-map.mjs";
 import { SessionStore, randomToken, tokenHash } from "../session-store.mjs";
 import { UUID, RoleStore } from "../roles.mjs";
 import { INSTALLATION } from "../installation.mjs";
-import { SettingsStore } from "../ajustes.mjs";
+import { SettingsStore } from "../admin-settings.mjs";
 import { Membership } from "../membership.mjs";
 
 // The command reads the same live classification as redemption. It must never switch the portal's current mode.
@@ -49,7 +49,7 @@ async function purgeExpired(tx, at) {
 
 export async function emit({ db, roles, userId, now = Date.now }) {
   return locked(db, async tx => {
-    if (!await emergencyPerson(tx, roles, userId)) throw new Error("persona no activa o sin administración");
+    if (!await emergencyPerson(tx, roles, userId)) throw new Error("the person is not active or does not administer");
     const code = randomToken(), expires = now() + 600_000, reference = newReference();
     await purgeExpired(tx, now());
     await tx.run(`INSERT INTO emergency_issuances (id, user_id, code_id, issued_at, code_expires) VALUES ($1,$2,$3,$4,$5)`,
@@ -106,10 +106,10 @@ async function readIssuance(tx, reference, now) {
 const refuse = (report, reason) => { throw Object.assign(new Error(reason), { report }); };
 
 export async function status({ db, reference, now = Date.now }) {
-  if (typeof reference !== "string" || !REFERENCE.test(reference)) throw new Error("referencia no válida");
+  if (typeof reference !== "string" || !REFERENCE.test(reference)) throw new Error("invalid reference");
   return locked(db, async tx => {
     const found = await readIssuance(tx, reference, now());
-    if (!found) throw new Error("referencia desconocida");
+    if (!found) throw new Error("unknown reference");
     return found.report;
   });
 }
@@ -117,44 +117,44 @@ export async function status({ db, reference, now = Date.now }) {
 // Closes the one session created from this issuance, also when the browser never got the response. Repeating it is
 // harmless: the state stays `closed` and nothing else is removed. Other sessions, of this person too, are not read.
 export async function close({ db, reference, now = Date.now }) {
-  if (typeof reference !== "string" || !REFERENCE.test(reference)) throw new Error("referencia no válida");
+  if (typeof reference !== "string" || !REFERENCE.test(reference)) throw new Error("invalid reference");
   return locked(db, async tx => {
     const found = await readIssuance(tx, reference, now());
-    if (!found) throw new Error("referencia desconocida");
+    if (!found) throw new Error("unknown reference");
     const { row, report } = found;
-    if (report.state === "unknown") refuse(report, "estado ambiguo");
-    if (!report.redeemed) refuse(report, "sin canjear: no hay sesión que cerrar");
+    if (report.state === "unknown") refuse(report, "ambiguous state");
+    if (!report.redeemed) refuse(report, "not redeemed: there is no session to close");
     const removed = (await tx.query("DELETE FROM sessions WHERE id=$1 RETURNING id", [row.session_id])).length;
     await tx.run("DELETE FROM identity_snapshots WHERE session_id=$1", [row.session_id]);
-    // Recorded on the issuance only: a new action would extend oiksys.audit.v1 (#1545 review).
+    // Recorded on the issuance only: a new action would extend oiksys.audit.v1.
     await tx.run("UPDATE emergency_issuances SET closed_at=$2 WHERE id=$1 AND closed_at IS NULL", [reference, now()]);
     const after = (await readIssuance(tx, reference, now())).report;
-    if (after.state !== "closed" || after.session_rows !== 0) refuse(after, "el cierre no se pudo comprobar");
+    if (after.state !== "closed" || after.session_rows !== 0) refuse(after, "the closing could not be checked");
     return { ...after, sessions_removed: removed };
   });
 }
 
 // Revokes this issuance's code while it is unused, under the same locks as emit and redeem: exactly one code row, or nothing.
 export async function revoke({ db, reference, now = Date.now }) {
-  if (typeof reference !== "string" || !REFERENCE.test(reference)) throw new Error("referencia no válida");
+  if (typeof reference !== "string" || !REFERENCE.test(reference)) throw new Error("invalid reference");
   return locked(db, async tx => {
     const found = await readIssuance(tx, reference, now());
-    if (!found) throw new Error("referencia desconocida");
+    if (!found) throw new Error("unknown reference");
     const { row, report } = found;
-    if (report.state === "unknown") refuse(report, "estado ambiguo");
-    if (report.redeemed) refuse(report, "ya canjeado: cierra su sesión");
+    if (report.state === "unknown") refuse(report, "ambiguous state");
+    if (report.redeemed) refuse(report, "already redeemed: close its session");
     if (report.state !== "usable") return { ...report, codes_removed: 0 };
     const removed = (await tx.query("DELETE FROM emergency_codes WHERE id=$1 AND user_id=$2 AND issuance=$3 RETURNING id",
       [row.code_id, row.user_id, reference])).length;
-    if (removed !== 1) refuse(report, "estado ambiguo");
+    if (removed !== 1) refuse(report, "ambiguous state");
     await tx.run("UPDATE emergency_issuances SET revoked_at=$2 WHERE id=$1 AND revoked_at IS NULL AND redeemed_at IS NULL", [reference, now()]);
     const after = (await readIssuance(tx, reference, now())).report;
-    if (after.state !== "revoked") refuse(after, "la revocación no se pudo comprobar");
+    if (after.state !== "revoked") refuse(after, "the revocation could not be checked");
     return { ...after, codes_removed: removed };
   });
 }
 
-// Every issuance that is not terminal, for the rollback gate (#1545 review). It first settles expired codes as emit does,
+// Every issuance that is not terminal, for the rollback gate. It first settles expired codes as emit does,
 // because the previous image purges them without recording it. Before returning to an image that does not know
 // issuances, with no emission until the slot switch ends: each `usable` one revoked, each `redeemed_open` one closed, and
 // this read again with all three lists empty. An `unknown` one cannot be settled here: the rollback stops.
@@ -174,8 +174,8 @@ export async function pending({ db, now = Date.now }) {
 
 // status, close and revoke read only the database: never the session key nor the rest of the configuration. Their output
 // is the report line or one of these fixed messages; nothing from the driver or the environment is echoed.
-const OPERATIONAL = new Set(["referencia no válida", "referencia desconocida", "esquema sin migrar", "estado ambiguo",
-  "sin canjear: no hay sesión que cerrar", "ya canjeado: cierra su sesión", "el cierre no se pudo comprobar", "la revocación no se pudo comprobar"]);
+const OPERATIONAL = new Set(["invalid reference", "unknown reference", "schema not migrated", "ambiguous state",
+  "not redeemed: there is no session to close", "already redeemed: close its session", "the closing could not be checked", "the revocation could not be checked"]);
 async function openDatabase() {
   const { loadDatabaseConfig } = await import("../config.mjs");
   const { connect } = await import("../db.mjs");
@@ -186,12 +186,12 @@ export async function operate(action, reference, { open = openDatabase, out = co
   try {
     db = await open();
     const { ready } = await import("../db.mjs");
-    if (!await ready(db)) throw new Error("esquema sin migrar");
+    if (!await ready(db)) throw new Error("schema not migrated");
     out(JSON.stringify(await action({ db, reference })));
     return 0;
   } catch (error) {
     if (error.report) out(JSON.stringify({ ...error.report, refused: error.message }));
-    err(OPERATIONAL.has(error.message) ? error.message : db ? "base no disponible o error interno" : "configuración de la base no disponible");
+    err(OPERATIONAL.has(error.message) ? error.message : db ? "database not available or internal error" : "database configuration not available");
     return 1;
   } finally { await db?.close().catch(() => {}); }
 }
@@ -202,17 +202,17 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const issuing = process.argv.length === 3 && UUID.test(first ?? "");
   if (process.argv.length === 3 && first === "pending") process.exitCode = await operate(pending);
   else if (!issuing && !(process.argv.length === 4 && Object.hasOwn(actions, first) && REFERENCE.test(second ?? ""))) {
-    console.error("uso: node src/auth-oidc/emergencia.mjs <id-de-admin>\n     node src/auth-oidc/emergencia.mjs status|close|revoke <emg_…>\n     node src/auth-oidc/emergencia.mjs pending");
+    console.error("usage: node src/auth-oidc/emergencia.mjs <administrator-uuid>\n       node src/auth-oidc/emergencia.mjs status|close|revoke <emg_…>\n       node src/auth-oidc/emergencia.mjs pending");
     process.exitCode = 2;
   } else if (issuing) {
     const { loadConfig } = await import("../config.mjs");
     const { connect, ready } = await import("../db.mjs");
     const config = await loadConfig(), db = connect(config.database);
     try {
-      if (!await ready(db)) throw new Error("esquema sin migrar");
+      if (!await ready(db)) throw new Error("schema not migrated");
       const { code, reference } = await issueForInstallation(db, config, first);
       // The reference goes to stderr: stdout stays the link alone, which only the browser of the owner receives.
-      console.error("referencia: " + reference);
+      console.error("reference: " + reference);
       console.log(INSTALLATION.origin + "/#emergencia=" + code);
     } catch (error) { console.error(error.message); process.exitCode = 1; }
     finally { await db.close(); }

@@ -140,6 +140,6 @@ Each change is written in the log of the panel (`oiksys.audit.v1`, `kind: "clien
 
 ## Adding many clients at once
 
-`node src/sembrar-clientes.mjs < clients.json`, where the portal's server runs, reads
+`node src/seed-clients.mjs < clients.json`, where the portal's server runs, reads
 `[{"plane_project_id": "<UUID>", "name": "…"}]`. It only rehearses; `--aplicar` saves. It can be repeated: a project that
 already belongs to a client creates nothing, and a different name is reported.

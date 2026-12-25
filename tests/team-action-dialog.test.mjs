@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { WAIT_MS, crearConfirmador } from '../public/herramientas/dialogo.js';
+import { WAIT_MS, createConfirmer } from '../public/herramientas/dialogo.js';
 
 class Element {
   constructor(tag) { this.tag = tag; this.children = []; this.events = {}; this.textContent = ''; }
@@ -15,7 +15,7 @@ class Element {
 
 test('shell dialog treats content as text, ignores synthetic confirmation and cancels on closure', async () => {
   const document = { body: new Element('body'), createElement: tag => new Element(tag) }, frame = { inert: false };
-  const confirm = crearConfirmador(document, frame, 'Herramienta');
+  const confirm = createConfirmer(document, frame, 'Herramienta');
   const controller = new AbortController(), pending = confirm({ titulo: 'Acción', resumen: '<b>texto</b>', detalles: [{ etiqueta: 'Dato', valor: '<script>' }] }, controller.signal);
   const dialog = document.body.children[0], [title, summary, details, yes, no] = dialog.children;
   assert.equal(frame.inert, true); assert.equal(title.textContent, 'Herramienta: Acción');
@@ -30,7 +30,7 @@ test('shell dialog treats content as text, ignores synthetic confirmation and ca
 test('a click that was already on its way does not confirm, and one made on purpose does', async t => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const document = { body: new Element('body'), createElement: tag => new Element(tag) };
-  const confirm = crearConfirmador(document, { inert: false }, 'Herramienta');
+  const confirm = createConfirmer(document, { inert: false }, 'Herramienta');
   const open = () => { const answer = confirm({ titulo: 'A', resumen: 'B', detalles: [] }, new AbortController().signal), dialog = document.body.children.at(-1);
     return { answer, dialog, yes: dialog.children[3], no: dialog.children[4] }; };
   const click = { isTrusted: true }, first = open();

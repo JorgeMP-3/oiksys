@@ -36,9 +36,9 @@ test("a personal token gets no pass for an application the person may not use", 
     members: Object.fromEntries([...INSTALLED.keys()].map(id => [id, ["team"]])) });
   let pass = null, me = null;
   const server = createBffServer({ key: randomBytes(32), secret: "s".repeat(40), ownerIds: [owner], matrix, workspace: "demo",
-    dist: await tempDir(t, "token-dist-"), personalTokens: true, membershipMode: "1", clientesPanel: "1",
+    dist: await tempDir(t, "token-dist-"), personalTokens: true, membershipMode: "1", clientsPanel: "1",
     identity: { signer, isInternalRequest: async () => true } }, { db, now: () => now,
-    catalogo: () => ({ oiksys_sha: "a".repeat(40), catalogo: { openapi: "3.1.0", info: { "x-oiksys-catalogo": "oiksys-capacidades.v1" },
+    catalogue: () => ({ oiksys_sha: "a".repeat(40), catalogo: { openapi: "3.1.0", info: { "x-oiksys-catalogo": "oiksys-capacidades.v1" },
       paths: { "/api/cita/v1/lista": { get: { operationId: "cita.lista", summary: "Synthetic", "x-oiksys-capacidad": capability } } } } }),
     fetchImpl: async (url, options) => {
       pass = options.headers["x-oiksys-identity"];

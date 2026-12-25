@@ -1,6 +1,6 @@
 import { chmod, lstat, mkdir, realpath, rename, rmdir, symlink } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { NOMBRE, RegistroHerramientas } from "../../src/herramientas.mjs";
+import { TOOL_NAME, PublishedTools } from "../../src/tools.mjs";
 import { UUID } from "../../src/roles.mjs";
 import { ToolRegistry, bundleDigest } from "../../src/tool-registry.mjs";
 import { checkArea, withBundle } from "./bundle.mjs";
@@ -26,7 +26,7 @@ async function withdraw(db, dir, id) {
       const locked = new ToolRegistry(tx);
       await locked.lock(tx);
       const [active] = await tx.query("SELECT name FROM tool_registry WHERE id=$1 AND state='active'", [id]);
-      if (!active || !NOMBRE.test(active.name)) throw new Error("tool_identity_mismatch");
+      if (!active || !TOOL_NAME.test(active.name)) throw new Error("tool_identity_mismatch");
       const folder = join(dir, active.name), archive = join(dir, ".retired-" + id);
       await locked.retire(id);
       const info = await exists(folder);
@@ -56,13 +56,13 @@ export async function publish({ db, root, b2 = false }, { command, id, source, d
     if (digest !== reviewed) throw new Error("review_digest_mismatch");
     const { nombre: name, version } = manifest, folder = join(dir, name);
     const registry = new ToolRegistry(db);
-    const reader = new RegistroHerramientas({ db, dir, b2 });
+    const reader = new PublishedTools({ db, dir, b2 });
     const checkCurrent = async tx => {
       if (first) {
         if (await exists(folder)) throw new Error("name_in_use");
       } else {
-        const current = await reader.activa(name, tx);
-        if (current?.manifiesto.id !== id || current.manifiesto.tipo !== manifest.tipo) throw new Error("tool_identity_mismatch");
+        const current = await reader.active(name, tx);
+        if (current?.manifest.id !== id || current.manifest.tipo !== manifest.tipo) throw new Error("tool_identity_mismatch");
       }
       await checkArea(dir, name, manifest.area);
     };

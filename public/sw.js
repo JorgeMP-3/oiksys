@@ -1,4 +1,4 @@
-// Service worker of the installed app (#144). It only keeps the static shell with a fingerprint: the files that the
+// Service worker of the installed app. It only keeps the static shell with a fingerprint: the files that the
 // build links with ?v=<hash> and that the server marks as public. Never /api/, /auth/, /issues/, or HTML, or anything
 // private: that always goes to the network. On leaving the session, it is emptied.
 const CACHE = "estatico-v2", MAX = 150;

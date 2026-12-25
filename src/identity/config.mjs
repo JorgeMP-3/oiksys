@@ -29,7 +29,7 @@ function address(value) {
 const NAME = /^[a-z0-9][a-z0-9_-]{0,62}$/;
 const unavailable = () => Object.assign(new Error('peer_unresolved'), { status: 503 });
 
-// Behind the proxy (#164) the socket is always the proxy: only it can say, in X-Oiksys-Peer, which IP the call came
+// Behind the proxy the socket is always the proxy: only it can say, in X-Oiksys-Peer, which IP the call came
 // from. Any other peer decides by its socket and its header is ignored. The names are resolved with Docker's DNS and a
 // short cache. A stopped slot does not resolve, and that is normal; but if nothing matches and some name could not be
 // resolved, the answer is 503: it never permits.
@@ -40,7 +40,7 @@ export function createPeerCheck(peers, { resolve = name => lookup(name, { all: t
     const hit = cache.get(name);
     if (hit && hit.until > now()) return hit.values;
     let values = null;
-    try { values = new Set((await resolve(name)).map(entry => address(entry.address)).filter(Boolean)); } catch { /* no resuelve */ }
+    try { values = new Set((await resolve(name)).map(entry => address(entry.address)).filter(Boolean)); } catch { /* it does not resolve */ }
     if (!values?.size) values = null;
     cache.set(name, { values, until: now() + (values ? ttl : failureTtl) });
     return values;
@@ -108,7 +108,7 @@ export async function loadIdentityConfig(env = process.env, report = console.err
   for (const purpose of purposes) {
     const values = peers[purpose];
     if (!Array.isArray(values) || !values.length || values.length > 32 || values.some(value => !address(value) && !NAME.test(value ?? ''))) throw new Error('invalid_identity_peers');
-    // No IP (normalized) or name can serve two purposes (#193).
+    // No IP (normalized) or name can serve two purposes.
     for (const key of new Set(values.map(value => address(value) ?? `name:${value}`))) {
       if (used.has(key)) throw new Error('invalid_identity_peers');
       used.add(key);
