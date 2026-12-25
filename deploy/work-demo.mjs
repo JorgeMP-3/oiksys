@@ -333,5 +333,7 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
     }
     return [200, work({ id, revision: one.revision })];
   }
-  return { answer, restart };
+  /** The to-dos as they are written above, for a company that keeps them in the portal. */
+  const todos = () => world.todos.map(one => ({ id: one.id, title: one.title, note: one.text ?? "", due: day(one.due), client: one.client, who: one.who ?? null, creator: one.creator ?? one.who }));
+  return { answer, restart, todos };
 }

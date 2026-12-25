@@ -96,7 +96,7 @@ export async function startClinic({ port = 4395, host = "127.0.0.1" } = {}) {
   const problems = helpDesk("clinic", {}, SITE.news.notices.repo);
   const desks = localDesks({ transport, base, menus, problems });
   const extra = app && await appointments(app, server.permisosStore, clients, company.present);
-  const work = workRoutes({ company: "clinic", server, base, transport, clients, owner, ids, fixtures, configure: company.configure, extra });
+  const work = await workRoutes({ company: "clinic", server, base, transport, clients, owner, ids, fixtures, configure: company.configure, extra });
   return listenDemo(company.around(async (req, res) => {
     const url = new URL(req.url, "http://localhost");
     if (await transport.enter(req, res, url, { roles, signIn: true, plane: false, person: staff.ines }, staff)) return;

@@ -3,7 +3,9 @@ import { readFile } from "node:fs/promises";
 import { myClients } from "../src/my-clients.mjs";
 import { ClientRegistry } from "../src/clientes.mjs";
 import { writeFrame } from "../src/frame-person.mjs";
+import { PUBLIC_ORIGIN } from "../src/oauth-client.mjs";
 import { todoBlock } from "../src/person-menu.es.mjs";
+import { workDay } from "../src/work.mjs";
 import W from "../public/_frame/v1/es-work.js";
 import { workDemo } from "./work-demo.mjs";
 import { demoOrigin } from "./demo.mjs";
@@ -12,8 +14,8 @@ import { choicesFile, withChoices } from "./choices/choices.mjs";
 export function workPage(company, page) {
   const { data } = page, items = data.catalogue.flatMap(group => group.items);
   const home = items.some(item => item.id === "home");
-  data.can.push("later", "done", "outcome");
   if (company === "agency") {
+    data.can = [...new Set([...data.can, "later", "done", "outcome"])];
     if (home) {
       data.sources = [...new Set([...data.sources, "todos", "reception", "agents"])];
       data.can.push("todos");
@@ -23,9 +25,8 @@ export function workPage(company, page) {
     for (const block of data.blocks) block.simulated = ["ads", "crm"].includes(block.id);
     if (home) data.blocks.push({ id: "todos", label: todoBlock, href: null, simulated: false }, { id: "reception", label: W.home.sources.reception, href: null, simulated: false });
   } else {
-    if (home) { data.sources.push("todos"); data.can.push("todos"); }
+    // Their to-dos are those of the portal: it has already said so.
     const tool = items.find(item => item.id === "tool:cortes");
-    if (home) data.blocks.push({ id: "todos", label: todoBlock, href: null, simulated: false });
     if (tool) data.blocks.push({ id: tool.id, label: tool.label, href: tool.href, simulated: false });
   }
   return page;
@@ -56,9 +57,22 @@ async function restoreClients(server, original, owner) {
 }
 
 /** Return true when this request was answered here. Everything else goes through the normal demo transport. */
-export function workRoutes({ company, server, base, transport, clients, ids, owner, fixtures, extra, projects, configure = page => page, mode = () => null }) {
+export async function workRoutes({ company, server, base, transport, clients, ids, owner, fixtures, extra, projects, configure = page => page, mode = () => null }) {
   const demo = workDemo({ company, clients, ids, fixtures });
   const people = Object.values(ids);
+  // A company without Plane keeps its to-dos in the portal, as an installation does: here only their beginning is invented.
+  const local = company !== "agency";
+  async function seed() {
+    if (!local) return;
+    await server.db.tx(async tx => {
+      for (const table of ["work_later", "work_todo_requests", "work_todos"]) await tx.run("DELETE FROM " + table);
+      for (const one of demo.todos()) {
+        await tx.run(`INSERT INTO work_todos (id,title,note,due,client_id,created_by,assignee_id,assigned_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+          [one.id, one.title, one.note, one.due, one.client, one.creator, one.who, one.who && one.creator]);
+      }
+    });
+  }
+  await seed();
   // Both the picker and a later write use the same directory as the recipient's own page.
   async function recipientScope(id) {
     if ((await server.permisosStore.person(id))?.member_type !== "team") return null;
@@ -71,6 +85,9 @@ export function workRoutes({ company, server, base, transport, clients, ids, own
     if (strip) return res.writeHead(200, { "content-type": strip.type, "cache-control": "no-cache" }).end(strip.body);
     const path = url.pathname, write = !["HEAD", "GET"].includes(req.method);
     const failure = transport.failure(req), simulate = write && failure && failure !== "ok";
+    // The messages of a client are of the example; what is put off of them is not.
+    const persistent = local && (/^\/api\/work\/v1\/(?:todos|todo-notices|people|later|done|outcome)(?:\/|$)/.test(path) || (path.startsWith("/api/work/v1/") && path.endsWith("/later")));
+    if (persistent && !simulate) return false;
     const registry = write && isRegistry(path);
     if (!isWork(path) && !(registry && simulate) && !extra?.handles(path)) return false;
     const json = (status, body) => res.writeHead(status, { "content-type": "application/json", "cache-control": "private, no-store" }).end(JSON.stringify(body));
@@ -98,6 +115,7 @@ export function workRoutes({ company, server, base, transport, clients, ids, own
       if (req.method !== "POST") return error(405, "method_not_allowed");
       await restoreClients(server, clients, owner);
       demo.restart();
+      await seed();
       extra?.restart?.();
       return json(200, {});
     }
@@ -106,6 +124,20 @@ export function workRoutes({ company, server, base, transport, clients, ids, own
       if (failure === "409" && registry) return json(409, { error: { code: "version_conflict" }, version: (body?.version ?? 0) + 1 });
       if (failure === "403") return error(403, "forbidden");
       if (failure !== "409") return error(503, "unavailable");
+      if (persistent) {
+        // Somebody else changes the day of that to-do first, through the portal and with these same permissions.
+        const row = /^\/api\/work\/v1\/todos\/([^/]+)\/(done|assign|edit|delete)$/.exec(path);
+        if (!row) return error(409, "changed");
+        const edit = async changes => {
+          const answer = await fetch(base + "/api/work/v1/todos/" + row[1] + "/edit", { method: "POST", body: JSON.stringify(changes),
+            headers: { cookie: transport.upstreamCookie(req.headers.cookie), origin: PUBLIC_ORIGIN, "x-csrf-token": session.csrf_token, "content-type": "application/json" } });
+          return [answer.status, await answer.json()];
+        };
+        const now = () => edit({ revision: Number.MAX_SAFE_INTEGER, due: null }), first = await now(), { item } = first[1];
+        if (first[0] !== 409 || item.revision !== body?.revision) return json(...first);
+        const due = new Date(Date.parse(item.due ?? workDay(Date.now())) + 86400_000).toISOString().slice(0, 10), competing = await edit({ revision: item.revision, due });
+        return json(...(competing[0] === 200 ? await now() : competing));
+      }
     }
     if (registry) return error(422, "invalid_request");
     const page = configure(workPage(company, await server.pageFor(session))), { data } = page;

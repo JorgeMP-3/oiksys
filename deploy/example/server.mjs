@@ -411,7 +411,7 @@ export async function startExample({ port = 4393, host = "127.0.0.1", dist = nul
   const company = companyDemo({ kind: "agency", site: SITE, matrix: MATRIX, server: f.server, base: f.base, transport, accounts,
     session: person => f.sesion(person, { ttl: DEMO_SESSION_MS }), configure,
     links: (text, origin) => withOwnPlane(webs.page(text, origin), origin) });
-  work = workRoutes({ company: "agency", server: f.server, base: f.base, transport, clients, ids, owner: OWNER,
+  work = await workRoutes({ company: "agency", server: f.server, base: f.base, transport, clients, ids, owner: OWNER,
     configure: company.configure, mode: sourceMode, extra: clientBlocks(clients), projects: personProjects });
   return listenDemo(company.around(answer), port, host, closers);
 }
