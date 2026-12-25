@@ -36,7 +36,7 @@ export function interfaceRows({ matrix, site }) {
   const placed = new Set([...TOP, ...FOOT, ...areas.flatMap((area) => area.entries)]);
   // Clientes is the frame's own entry, right after TOP (menuFor): nothing of the previous menu led to it.
   const own = { id: "clients", before: [t.fresh], place: t.top, label: f.entries.clients, href: PAGES.clients };
-  // Bandeja too, right after Inicio (menuFor).
+  // «Bandeja» too, right after «Inicio» (menuFor).
   const tray = { id: "tray", before: [t.fresh], place: t.top, label: f.entries.tray, href: PAGES.tray };
   const rows = [...TOP.slice(0, 1).map(entry(t.top)), tray, ...TOP.slice(1).map(entry(t.top)), own, ...Object.keys(sections).filter((id) => !placed.has(id)).map(entry(t.top)),
     !areas.length && plane ? { id: "plane", before: [t.plane], place: t.top, label: f.entries.plane, href: plane, out: true } : null,

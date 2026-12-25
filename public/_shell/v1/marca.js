@@ -5,24 +5,24 @@
 // - in JavaScript, window.oiksysMarcar(template), before putting data in it.
 // Template: «marca» or «MARCA» between braces. The build replaces the only literal marker below.
 (() => {
-  const MARCADOR = /\{(marca|MARCA)\}/g, ATRIBUTO = "data-oiksys-marca";
-  const nombre = "{marca}";
-  const marcar = text => String(text).replace(MARCADOR, (_, m) => m === "MARCA" ? nombre.toUpperCase() : nombre);
-  const poner = el => {
-    const texto = marcar(el.getAttribute(ATRIBUTO));
-    if (el.textContent !== texto) el.textContent = texto; // With no changes nothing is written: nothing to observe.
+  const PLACEHOLDER = /\{(marca|MARCA)\}/g, ATTRIBUTE = "data-oiksys-marca";
+  const name = "{marca}";
+  const applyBrand = text => String(text).replace(PLACEHOLDER, (_, m) => m === "MARCA" ? name.toUpperCase() : name);
+  const put = el => {
+    const text = applyBrand(el.getAttribute(ATTRIBUTE));
+    if (el.textContent !== text) el.textContent = text; // With no changes nothing is written: nothing to observe.
   };
-  const cada = nodo => {
-    if (nodo.nodeType !== 1) return;
-    if (nodo.hasAttribute(ATRIBUTO)) poner(nodo);
-    nodo.querySelectorAll(`[${ATRIBUTO}]`).forEach(poner);
+  const each = node => {
+    if (node.nodeType !== 1) return;
+    if (node.hasAttribute(ATTRIBUTE)) put(node);
+    node.querySelectorAll(`[${ATTRIBUTE}]`).forEach(put);
   };
-  window.oiksysMarcar = marcar;
-  new MutationObserver(cambios => {
-    for (const c of cambios) {
-      if (c.type === "attributes") cada(c.target);
-      else c.addedNodes.forEach(cada);
+  window.oiksysMarcar = applyBrand;
+  new MutationObserver(changes => {
+    for (const c of changes) {
+      if (c.type === "attributes") each(c.target);
+      else c.addedNodes.forEach(each);
     }
-  }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: [ATRIBUTO] });
-  cada(document.documentElement);
+  }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: [ATTRIBUTE] });
+  each(document.documentElement);
 })();

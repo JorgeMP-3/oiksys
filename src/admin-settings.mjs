@@ -1,4 +1,4 @@
-// Settings of the platform through oiksys.config.v1 (#205). The Administration panel gathers these and those of each
+// Settings of the platform through oiksys.config.v1. The Administration panel gathers these and those of each
 // module, but each owner keeps its own: only the BFF's live here. The fixed owners are not a setting: they stay in
 // their file and are not changed from the panel, so that there is always somebody to administer.
 import T from "../public/_frame/v1/es.js";
@@ -14,18 +14,18 @@ export function descriptor(matrix) {
       help: "Los roles que dan altas y bajas, confirman roles y cambian estos ajustes. Los propietarios administran siempre.", options: roles },
     { key: "mfa.roles", type: "roles", label: "Segundo factor obligatorio por rol", default: [],
       help: "También se exige siempre a quien administra.", options: roles },
-    { key: "personas.incluir_clientes", type: "boolean", label: SERVICES.plane ? T.local.directoryLabel : T.local.guestDirectory, default: false, group: "clientes",
-      help: SERVICES.plane ? T.local.planeDirectory : T.local.directorySetting },
-    // Clients apart (#205, oiksys#133). With false, a guest does not see their data in OikSys; Plane does not change.
-    { key: "clientes.pueden_entrar", type: "boolean", label: SERVICES.plane ? T.local.guestLabel : T.local.guestAccess, default: true, group: "clientes",
-      help: SERVICES.plane ? T.local.planeGuest : T.local.guestSetting },
+    { key: "personas.incluir_clientes", type: "boolean", label: "Clientes en el directorio", default: false, group: "clientes",
+      help: SERVICES.plane ? "Si los clientes invitados de Plane aparecen en la lista de personas." : T.local.directorySetting },
+    // Clients apart. With false, a guest does not see their data in OikSys; Plane does not change.
+    { key: "clientes.pueden_entrar", type: "boolean", label: "Los clientes pueden entrar", default: true, group: "clientes",
+      help: SERVICES.plane ? "Si los clientes invitados ven sus proyectos en OikSys. Con «no», ven «Tu acceso no está activo»; su cuenta de Plane no cambia." : T.local.guestSetting },
     ...(!SERVICES.plane ? [] : [
-    // A single button (#506): it is switched on in the release that opens the own sign-in (#416) and switched off from
+    // A single button: it is switched on in the release that opens the own sign-in and switched off from
     // here without deploying. With the own sign-in closed it does nothing: the front page goes on with «Entrar con
     // Plane».
     { key: "entrada.un_boton", type: "boolean", label: "Un solo botón: «Entrar»", default: false,
       help: "Con la entrada propia abierta, la portada muestra solo «Entrar», con la cuenta de OikSys. «Entrar con Plane» deja la portada y queda en /auth/login para administrar en una emergencia. Con «no», los dos botones." },
-    // Jev's reading by the host's producer (#634, oiksys.jev-lectura.v1): it reads it when each pass starts. At first:
+    // Jev's reading by the host's producer (oiksys.jev-lectura.v1): it reads it when each pass starts. At first:
     // images yes, frames no, because they cost more. The budgets and the limits stay on the host.
     { key: "jev.imagenes", type: "boolean", label: "Imágenes de los anuncios", default: true, group: "jev",
       help: "Jev ve la imagen de cada anuncio además de sus cifras. Vale desde la pasada siguiente." },

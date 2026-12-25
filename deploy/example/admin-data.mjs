@@ -16,7 +16,7 @@ const issuer = INSTALLATION.loginIssuer, DAY = 86400_000, WEEK = 7 * DAY, yes = 
 const door = { orden: async (order) => ({ ...(order === "invitar" ? { subject: randomUUID() } : { ok: true }), expires_at: Date.now() + WEEK }) };
 const whatsapp = { key: randomBytes(32) };
 /** The services of the portal that Administración uses, on in the example of the agency. */
-export const adminServices = { oidc: { entrada: false, client: { issuer } }, puertaAltas: door, whatsappBinding: whatsapp, personalTokens: true, altasResend: true };
+export const adminServices = { oidc: { signIn: false, client: { issuer } }, puertaAltas: door, whatsappBinding: whatsapp, personalTokens: true, adoptedResend: true };
 
 /** The sign-in of somebody with an account of OikSys, already with a second factor. Without one, only that of Plane. */
 export async function anchorOf(db, id) {
