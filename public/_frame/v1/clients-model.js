@@ -229,7 +229,7 @@ export function clientsAddress(search, changes) {
   return text ? "?" + text : "";
 }
 
-export const CLIENT_PERIODS = ["last_30_days", "month", "last_month", "last_90_days"];
+export const CLIENT_PERIODS = ["last_7_days", "last_30_days", "month", "last_month", "last_90_days"];
 /** The URL selects only presets both owner reads accept, using custom dates for the closed windows. */
 export function clientPeriodOf(search, now = new Date()) {
   const asked = new URLSearchParams(search).getAll("periodo");
@@ -238,7 +238,7 @@ export function clientPeriodOf(search, now = new Date()) {
   const today = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
   const from = new Date(today), to = new Date(today);
   if (key === "last_month") { from.setUTCDate(1); from.setUTCMonth(from.getUTCMonth() - 1); to.setUTCDate(0); }
-  else { from.setUTCDate(from.getUTCDate() - 90); to.setUTCDate(to.getUTCDate() - 1); }
+  else { from.setUTCDate(from.getUTCDate() - (key === "last_7_days" ? 7 : 90)); to.setUTCDate(to.getUTCDate() - 1); }
   const iso = (date) => date.toISOString().slice(0, 10);
   return { key, query: `period=custom&from=${iso(from)}&to=${iso(to)}` };
 }

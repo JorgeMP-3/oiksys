@@ -67,8 +67,8 @@ test("the installed mobile app: /movil/ is an alias that leads to Inicio of the 
   }
 });
 
-test("the aliases: three addresses of today's shell that are no page's own, each to a page of pages.js", () => {
-  assert.deepEqual(ALIASES, { "/shell/": "home", "/bienvenida/": "guias", "/movil/": "home" });
+test("the aliases: four addresses of today's shell that are no page's own, each to a page of pages.js", () => {
+  assert.deepEqual(ALIASES, { "/shell/": "home", "/bienvenida/": "guias", "/movil/": "home", "/tu-proyecto/": "home" });
   assert.ok(Object.isFrozen(ALIASES));
   for (const [path, key] of Object.entries(ALIASES)) {
     assert.match(path, /^\/[a-z-]+\/$/, path);
@@ -84,7 +84,7 @@ test("frameDefaultLocation: only the paths of the table, never /next/, and only 
     if (path !== "/") assert.equal(frameDefaultLocation(path.slice(0, -1), { enabled: true }), PAGES[key], path);
   }
   for (const path of ["/next/", "/next/noticias/", "/next", "/api/session", "/auth/login", "/_shell/v1/nav.json", "/_frame/v1/frame.js",
-    "/m/ejemplo/", "/anuncios/", "/guias/other/", "/noticias/x", "/roles.json", "/tu-proyecto/"]) {
+    "/m/ejemplo/", "/anuncios/", "/guias/other/", "/noticias/x", "/roles.json"]) {
     assert.equal(frameDefaultLocation(path, { enabled: true }), null, path);
   }
   for (const target of Object.values(PAGES)) assert.equal(frameDefaultLocation(target, { enabled: true }), null, target);
@@ -123,7 +123,7 @@ for (const [name, options] of [["both settings off", {}], ["the frame beside", {
       const anonymous = await f.pedir(path + "?a=1"), signed = await f.pedir(path, await f.sesion(ANA));
       assert.ok(!String(anonymous.headers.get("location") ?? "").startsWith("/next"), `${path} → ${anonymous.status} ${anonymous.headers.get("location")}`);
       assert.equal(signed.status, 200, path);
-      assert.match(await signed.text(), /data-chrome|class="ox-app"|<div class="mv-app" data-movil/, `${path}: today's page`);
+      assert.match(await signed.text(), /data-chrome|class="ox-app"|<div class="mv-app" data-movil|data-client-shell/, `${path}: today's page`);
     }
   });
 }

@@ -123,12 +123,12 @@ test("la guía dice lo que hay: apartados, nombres del menú y de Mi perfil, el 
 
   // Mi perfil: the guide names its sections as the page does, and in the page's order.
   const profile = await readFile(join(root, "src/render-frame.mjs"), "utf8");
-  const order = ["ok-s-role", "ok-s-permissions", "ok-s-look", "ok-s-views", "ok-s-agent", "ok-s-prefs", "ok-s-session"].map((id) => profile.indexOf(`id="${id}"`));
+  const order = ["ok-s-role", "ok-s-permissions", "ok-s-look", "ok-s-app-prefs", "ok-s-views", "ok-s-agent", "ok-s-view-as", "ok-s-prefs", "ok-s-second", "ok-s-session"].map((id) => profile.indexOf(`id="${id}"`));
   assert.ok(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])), "el orden de los apartados de Mi perfil");
   const section = html.slice(html.indexOf('id="ok-s-profile"'), html.indexOf('id="ok-s-where"'));
-  const sections = [T.role.title, T.permissions.title, T.profile.look, T.views.title, T.agent.title, T.profile.prefs, T.profile.session];
+  const sections = [T.role.title, T.permissions.title, T.profile.look, T.profile.apps, T.views.title, T.agent.title, T.profile.viewAs.title, T.profile.prefs, T.profile.secondFactor.title, T.profile.session];
   assert.deepEqual([...section.matchAll(/<b class="ok-item-title">([^<]+)<\/b>/g)].map((m) => m[1]), sections);
-  assert.deepEqual(sections, ["Tu rol", "Lo que puedes ver y hacer", "Aspecto", "Mi vista", "Mi agente", "Preferencias", "Sesión"]);
+  assert.deepEqual(sections, ["Tu rol", "Lo que puedes ver y hacer", "Aspecto", "Preferencias de las aplicaciones", "Mi vista", "Mi agente", "Ver como", "Preferencias", "Segundo factor", "Sesión"]);
   // Every section of the page is in the guide: a new one there fails here.
   assert.equal((profile.slice(profile.indexOf('id="ok-s-role"'), profile.indexOf('id="ok-s-session"')).match(/<h2 class="ok-h2" id="ok-s-/g) ?? []).length + 2, sections.length, "el primero y el último quedan fuera del corte");
   // Mi vista is in the page only where Views are on (OIKSYS_BFF_VIEWS; the page keeps it hidden until then), and
@@ -141,6 +141,9 @@ test("la guía dice lo que hay: apartados, nombres del menú y de Mi perfil, el 
   assert.match(section, /<li class="ok-item" data-ok-old hidden><div><b class="ok-item-title">Preferencias<\/b><p>Solo mientras conviven las dos interfaces/);
   // Mi agente also has the WhatsApp agent, for whoever has it (the page keeps that block hidden until it knows).
   assert.match(profile, /data-ok-whatsapp hidden>/);
+  // So does the card of the plugins of each role, hidden until the page knows the role.
+  assert.match(profile, /data-ok-plugins="\$\{esc\(id\)\}" hidden>/);
+  assert.ok(section.includes("los plugins de tu rol"));
   assert.ok(section.includes("si lo tienes disponible, el acceso al agente de WhatsApp") && T.agent.whatsapp.title === "Agente de WhatsApp");
   assert.ok(section.includes(`El botón «${T.frame.logout}».`));
   // What it says of the permissions is what that section lists.
@@ -208,7 +211,7 @@ test("cada «ahora» de la tabla existe: es una página del menú o de pages.js,
   // The addresses of before that are nobody's page: one row each, to the page the redirect leads to, by its menu name.
   const alias = aliasRows({ matrix });
   assert.deepEqual(alias.map((row) => [row.path, row.href]), Object.entries(ALIASES).map(([path, key]) => [path, PAGES[key]]));
-  assert.deepEqual(alias.map((row) => [row.path, row.label]), [["/shell/", "Inicio"], ["/bienvenida/", "Guías"], ["/movil/", "Inicio"]]);
+  assert.deepEqual(alias.map((row) => [row.path, row.label]), [["/shell/", "Inicio"], ["/bienvenida/", "Guías"], ["/movil/", "Inicio"], ["/tu-proyecto/", "Inicio"]]);
   for (const row of alias) assert.ok(table.includes(`<tr><td>${row.before}</td><td><a class="ok-link" href="${row.href}">${row.label}</a></td></tr>`), row.path);
   assert.deepEqual(Object.keys(T.interfaceGuide.aliases).sort(), Object.keys(ALIASES).sort(), "ni una dirección sin fila ni una fila sin dirección");
   // No address is shown as such to the reader: the table speaks of places, not of paths.

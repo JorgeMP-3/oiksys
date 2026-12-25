@@ -1,7 +1,7 @@
 # `oiksys-views.v1` · person-defined views of the portal
 
 > **Status:** built. Storage and API are in the BFF (migration 27) and the editor «Mi vista» in
-> `public/_frame/v1/views.js`. `OIKSYS_BFF_VIEWS` is off by default.
+> `public/_frame/v1/views.js`. On by default; `OIKSYS_BFF_VIEWS=0` turns them off.
 
 A **view** is an arrangement of the portal: which menu entries a person sees first and in what order, and which
 blocks make up their Inicio. People create views, share them, and follow or copy the views of others, so the portal
@@ -97,7 +97,7 @@ So two people who follow the same view may see different menus and different blo
 ## 5. API (BFF)
 
 All under `/api/views/v1`, with the session of the portal; writes carry the CSRF token. Guests (clients) get 403:
-views are for the team. With `OIKSYS_BFF_VIEWS` unset or `0` every route answers 404 and the frame uses the built-in
+views are for the team. With `OIKSYS_BFF_VIEWS=0` every route answers 404 and the frame uses the built-in
 view.
 
 «Team» means the identity resolves to not-guest now; a guest or an unknown membership gets 403. Every write checks

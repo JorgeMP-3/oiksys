@@ -1741,7 +1741,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         if (!session.user.is_guest && /^\/next\/webs(?:\/index\.html|\/)?$/.test(clean) && !roles.canSee(session.user, "webs"))
           return res.writeHead(403).end();
         const deniedModule = clean.match(/^\/_shell\/sin-acceso\/([^/]+)(?:\/index\.html|\/)?$/)?.[1];
-        if (session.user.is_guest && !Object.hasOwn(IDENTITY_MODULES, deniedModule ?? "")) return await staticFile(req, res, "/tu-proyecto/");
+        if (session.user.is_guest && !Object.hasOwn(IDENTITY_MODULES, deniedModule ?? "")) return await staticFile(req, res, config.newFrame === true && config.frameDefault === true ? "/next/invitado/" : "/tu-proyecto/");
       }
       return await staticFile(req, res, home ? "/shell/" : clean, TEAM_DATA.test(clean));
     } catch (error) {

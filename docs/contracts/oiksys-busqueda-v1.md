@@ -1,8 +1,8 @@
 # oiksys-busqueda.v1
 
-The search of the portal (oiksys#491). Off by default: `OIKSYS_BFF_BUSCADOR`. Sources in this version: clients and tools. Plane work items are out of this version, pending decision (oiksys-app#848).
+The search of the portal (oiksys#491). On by default; `OIKSYS_BFF_BUSCADOR=0` turns it off. Sources in this version: clients and tools. Plane work items are out of this version, pending decision (oiksys-app#848).
 
-`GET /api/bff/v1/buscar?q=...&fuentes=clientes,herramientas` requires a team session. `q` is trimmed and must contain 2–100 characters; matching is case-insensitive. `fuentes` is an optional comma-separated selection, without duplicates; omitted selects both. Unknown, repeated or malformed parameters return 400. The feature flag `OIKSYS_BFF_BUSCADOR` defaults to 0 and the route returns 404 while off. Unauthenticated requests return 401; guests receive 403. Only GET is supported. While the flag is on, `GET /auth/session` carries `search: true` for a team session; the field is absent for guests and while the flag is off (absent means off). Interfaces show their search box only on that signal.
+`GET /api/bff/v1/buscar?q=...&fuentes=clientes,herramientas` requires a team session. `q` is trimmed and must contain 2–100 characters; matching is case-insensitive. `fuentes` is an optional comma-separated selection, without duplicates; omitted selects both. Unknown, repeated or malformed parameters return 400. `OIKSYS_BFF_BUSCADOR` accepts `0` or `1` (the default), and the route returns 404 while off. Unauthenticated requests return 401; guests receive 403. Only GET is supported. While the flag is on, `GET /auth/session` carries `search: true` for a team session; the field is absent for guests and while the flag is off (absent means off). Interfaces show their search box only on that signal.
 
 Authenticated GET requests are limited per session, in memory per BFF instance: a burst of 10 and a refill of 5 per second. Excess requests return 429 with `Retry-After: 1` and `{"error":{"code":"rate_limited"}}`. Idle entries expire after two seconds; at capacity, the least recently used entry is evicted to admit a new session.
 

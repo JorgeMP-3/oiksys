@@ -32,6 +32,7 @@ import { withPreloads } from "./frame-preload.mjs";
 import { versionFrameAssets } from "./frame-asset-versions.mjs";
 import { localHomePage, localGuestPage, localAdminPage } from "./render-local.mjs";
 import { INSTALLATION, SERVICES, INSTALLATION_DIR, SITE, installationFile, installationScript, installationText } from "./installation.mjs";
+import { guestPage } from "./render-frame-guest.mjs";
 import { MATRIX, PROFILE_OPTIONS } from "./installation-roles.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -66,7 +67,7 @@ export async function loadSvg(name, label = "{company} {MARCA}", brand = "nexo")
 
 // The files that the HTML links by a fixed name carry ?v=<hash of their content>: if they change, the browser and
 // Cloudflare ask for the new one instead of serving their cached one.
-export const VERSIONED = ["/_shell/v1/shell.css", "/vistas.css", "/paginas.css", "/styles.css", "/webs.css", "/nexo-theme.css", "/nexo-ui.css", "/app.js", "/nexo-ui.js", "/nexo-pre.js", "/nexus.js", "/art.js", "/art.css", "/shell.js", "/chrome.js", "/welcome.js", "/client.js", "/profile.js", "/profile-model.js", "/incidencias.js", "/incidencias.css", "/movimiento.js", "/movil.js", "/movil.css", "/_frame/v1/pre.js", "/_frame/v1/tokens.css", "/_frame/v1/frame.css", "/_frame/v1/entry.css", "/_frame/v1/frame.js", "/_frame/v1/page.js", "/_frame/v1/guides.js", "/_frame/v1/connect.js", "/_frame/v1/report.js", "/_frame/v1/dept.js", "/_frame/v1/pieces.js", "/_frame/v1/webs.js", "/_frame/v1/webs.css", "/_frame/v1/plan.js", "/_frame/v1/clients.js", "/_frame/v1/profile.js", "/_frame/v1/issues.js", "/_frame/v1/entry.js", "/brand/favicon.svg", "/brand/favicon-32.png", "/brand/apple-touch-icon.png"];
+export const VERSIONED = ["/_shell/v1/shell.css", "/vistas.css", "/paginas.css", "/styles.css", "/webs.css", "/nexo-theme.css", "/nexo-ui.css", "/app.js", "/nexo-ui.js", "/nexo-pre.js", "/nexus.js", "/art.js", "/art.css", "/shell.js", "/chrome.js", "/welcome.js", "/client.js", "/profile.js", "/profile-model.js", "/incidencias.js", "/incidencias.css", "/movimiento.js", "/movil.js", "/movil.css", "/_frame/v1/pre.js", "/_frame/v1/tokens.css", "/_frame/v1/frame.css", "/_frame/v1/entry.css", "/_frame/v1/frame.js", "/_frame/v1/page.js", "/_frame/v1/guides.js", "/_frame/v1/connect.js", "/_frame/v1/report.js", "/_frame/v1/dept.js", "/_frame/v1/pieces.js", "/_frame/v1/webs.js", "/_frame/v1/webs.css", "/_frame/v1/plan.js", "/_frame/v1/clients.js", "/_frame/v1/profile.js", "/_frame/v1/issues.js", "/_frame/v1/entry.js", "/_frame/v1/guest.js", "/_frame/v1/guest.css", "/brand/favicon.svg", "/brand/favicon-32.png", "/brand/apple-touch-icon.png"];
 
 const POR_MARCA = new RegExp(`([^\\\\/]+)\\.(${NOMBRES.map(carpeta).join("|")})\\.webp$`);
 
@@ -189,6 +190,7 @@ export async function build(outDir = join(root, "dist"), { basePath = process.en
     "next/herramientas/index.html": toolsPage(common),
     "next/perfil/index.html": profilePage({ ...common, local: !SERVICES.plane, guides: false }),
     "next/noticias/index.html": newsPage({ ...common, news, apps: [] }),
+    "next/invitado/index.html": SERVICES.plane ? guestPage({ ...common, guides }) : localGuestPage(common),
     "tu-proyecto/index.html": SERVICES.plane ? clientPage({ logo, guides }) : localGuestPage(common),
     "404.html": notFoundPage(common),
     ...(site.issuesEnabled ? { "next/incidencias/index.html": issuesPage(common) } : {}),
@@ -208,6 +210,8 @@ export async function build(outDir = join(root, "dist"), { basePath = process.en
     // The new frame behind OIKSYS_BFF_NEW_FRAME (#946): without the flag the BFF does not serve them.
     "next/index.html": framePage({ site, lockup: frameBrand }),
     "next/entrada/index.html": entryPage({ site, lockup: frameBrand, mark: frameMark, company: frameCompany }),
+    // Not an address: the BFF serves it to a guest at whatever page they ask for.
+    "next/invitado/index.html": guestPage({ site, lockup: frameBrand, guides }),
     "next/noticias/index.html": newsPage({ site, lockup: frameBrand, news, apps }),
     "next/guias/index.html": frameGuidesPage({ site, lockup: frameBrand, guides }),
     "next/guias/interfaz/index.html": interfaceGuidePage({ site, lockup: frameBrand, matrix }),
@@ -219,7 +223,7 @@ export async function build(outDir = join(root, "dist"), { basePath = process.en
     "next/estudio/index.html": departmentPage({ site, lockup: frameBrand, section: "studio" }),
     "next/paid-media/index.html": departmentPage({ site, lockup: frameBrand, section: "paid" }),
     "next/webs/index.html": websPage({ site, lockup: frameBrand }),
-    "next/perfil/index.html": profilePage({ site, lockup: frameBrand }),
+    "next/perfil/index.html": profilePage({ site, lockup: frameBrand, matrix, plugins }),
     "next/resultados/index.html": resultsPage({ site, lockup: frameBrand }),
     "next/aplicaciones/index.html": appsPage({ site, lockup: frameBrand, apps: [...apps, ...extra], guides }),
     "next/conexiones/index.html": connectionsPage({ site, lockup: frameBrand, model: architecture, text: architectureSource }),
@@ -299,7 +303,7 @@ export async function build(outDir = join(root, "dist"), { basePath = process.en
   // pre.js runs before the first paint on every page, also on pages the build does not render: the installation's
   // default theme travels with it, so a module's page does not flash the other theme.
   await writeFile(join(frameDir, "pre.js"), `document.documentElement.dataset.okThemeDefault ||= ${JSON.stringify(installation(site).theme)};\n${await readFile(join(frameDir, "pre.js"), "utf8")}`);
-  for (const css of ["tokens.css", "frame.css", "entry.css", "webs.css", "bridge.css"]) assertCspSafeCss(await readFile(join(frameDir, css), "utf8"), `_frame/v1/${css}`);
+  for (const css of ["tokens.css", "frame.css", "entry.css", "guest.css", "webs.css", "bridge.css"]) assertCspSafeCss(await readFile(join(frameDir, css), "utf8"), `_frame/v1/${css}`);
   // The frame's own fonts are linked with the hash of their bytes, like its scripts and stylesheets, so the BFF
   // serves them as immutable (src/serve.mjs). Done before anything else reads tokens.css: the one stylesheet of the
   // bridge and the first paint of the v1 shell are made from it and carry the same addresses.
