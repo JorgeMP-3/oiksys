@@ -157,13 +157,13 @@ function clientBlocks(clients) {
     return json(200, totals(index));
   }
   return {
-    handles: path => path.startsWith("/api/anuncios/v1/") || ["/api/sections/planner", "/api/sections/results", "/api/sections/paid"].includes(path),
+    handles: path => path.startsWith("/api/anuncios/v1/") || ["/api/sections/planner", "/api/sections/results"].includes(path),
+    // Work owns the approvals, including their undo window. Add figures to the same authorised feed.
+    paid: (visible, query) => paidOf(visible.map(client => ({ ...client, index: clients.findIndex(({ id }) => id === client.id) })), FIGURES, query),
     answer(context) {
       const { path, url, json, error, visible, entries, req } = context;
       if (req.method !== "GET") return error(405, "method_not_allowed");
       if (path.startsWith("/api/anuncios/")) return ads(context);
-      if (path.endsWith("paid")) return !entries.has("paid") ? error(403, "forbidden") : ["401", "403", "503"].includes(deptMode) ? error(Number(deptMode), "unavailable")
-        : json(200, paidOf(deptMode === "vacio" ? [] : visible.map(client => ({ ...client, index: clients.findIndex(({ id }) => id === client.id) })), FIGURES, url.searchParams));
       const plan = path.endsWith("planner");
       if (!entries.has(plan ? "plan" : "results")) return error(403, "forbidden");
       const project = url.searchParams.get("project_id");

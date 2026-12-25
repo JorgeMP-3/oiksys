@@ -35,13 +35,13 @@ test("what who administers saves changes for everybody, and goes back", { timeou
   for (const ask of [[API], [API, {}, 403, "PUT"], [API + "/preview", {}, 403], [API + "/back", {}, 403]]) await studio.json(ask[0], ask[1], 403, ask[3]);
   assert.equal((await fetch(demo.address + API)).status, 401);
 
-  const roles = { ...first.company.roles, studio: { label: "Recepción", menu: ["home", "plan"] } };
+  const roles = { ...first.company.roles, studio: { label: "Recepción auxiliar", menu: ["home", "plan"] } };
   const next = { ...first.company, name: "Pérez & Hijos", noun: { singular: "obra", plural: "obras", gender: "f" }, roles, off: ["crm"], logo: { png: png({ width: 300, height: 60 }).toString("base64"), on: "light" }, colour: "#b4235a" };
   const { id } = await admin.json(API + "/preview", { company: next });
   const seen = await page(admin, `/next/?vista=${id}.studio`);
   assert.match(seen, /Pérez &amp; Hijos/);
-  assert.match(seen, /Recepción/);
-  assert.doesNotMatch(await page(studio, "/next/"), /Pérez|Recepción/, "a preview is of whoever looks");
+  assert.match(seen, /Recepción auxiliar/);
+  assert.doesNotMatch(await page(studio, "/next/"), /Pérez|Recepción auxiliar/, "a preview is of whoever looks");
   const from = await fetch(demo.address + "/api/admin/client-registry", { method: "POST", headers: { referer: `${demo.address}/next/?vista=${id}.admin` } });
   assert.equal(from.status, 503, "nothing is written from a preview");
 
@@ -63,5 +63,5 @@ test("what who administers saves changes for everybody, and goes back", { timeou
 
   const back = await admin.json(API + "/back", { revision: 2, version: 1 });
   assert.deepEqual(back.company, first.company);
-  assert.doesNotMatch(await page(studio, "/next/"), /Pérez|Recepción/);
+  assert.doesNotMatch(await page(studio, "/next/"), /Pérez|Recepción auxiliar/);
 });

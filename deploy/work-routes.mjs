@@ -131,6 +131,10 @@ export function workRoutes({ company, server, base, transport, clients, ids, own
     if (state === "401") return error(401, "authentication_required");
     const answer = demo.answer(req.method, url, body, context);
     if (!answer) return error(404, "not_found");
+    if (path === "/api/sections/paid" && answer[0] === 200 && extra?.paid) {
+      const report = extra.paid(visible, url.searchParams);
+      answer[1] = { ...report, ready_to_publish: answer[1].ready_to_publish };
+    }
     if (path.startsWith("/pieces/") && answer[0] === 200) {
       // The name comes only from the reviewed fixture, never from a path supplied by a browser.
       const bytes = await readFile(new URL("." + answer[1].src, import.meta.url));
