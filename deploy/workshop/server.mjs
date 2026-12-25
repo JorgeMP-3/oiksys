@@ -1,20 +1,27 @@
 // A local demo. The portal owns the directory, permissions and sessions. Work stays in memory.
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { DEMO_SESSION_MS, demoTransport, listenDemo, respond } from "../demo.mjs";
-import { renderWork, workRoutes } from "../work-routes.mjs";
+import { companyDemo, companyFrame } from "../example/company-data.mjs";
+import { workRoutes } from "../work-routes.mjs";
+import { helpDesk } from "../example/help-data.mjs";
+import { localDesks } from "../example/local-desks.mjs";
+import { menuDesk } from "../example/profile-data.mjs";
 import { build } from "../../src/build.mjs";
 import { createBffServer } from "../../src/server.mjs";
 import { ClientRegistry } from "../../src/clientes.mjs";
 import { IdentityMap } from "../../src/auth-oidc/identity-map.mjs";
-import { INSTALLATION, SERVICES } from "../../src/installation.mjs";
+import { INSTALLATION, SERVICES, SITE } from "../../src/installation.mjs";
 import { MATRIX } from "../../src/installation-roles.mjs";
 import { tempDir } from "../../test-support/tmp.mjs";
 import { testDb } from "../../test-support/pg.mjs";
-import { attachToolFixtures, manifiesto, publicar, OWNER, ANA, BEA, GUEST } from "../../test-support/herramientas.mjs";
+import { workshopAdmin } from "../example/admin-data.mjs";
+import { bundleDigest, ToolRegistry } from "../../src/tool-registry.mjs";
+import { cutLists } from "./cut-lists.mjs";
+import { manifiesto, publicar, OWNER, ANA, BEA, GUEST } from "../../test-support/herramientas.mjs";
 
 const issuer = INSTALLATION.loginIssuer;
 const people = {
@@ -47,13 +54,23 @@ async function directory(db) {
   return [first, second, third];
 }
 
-async function publishTool(root) {
+async function publishTool(root, db) {
   const file = name => readFile(new URL("./cut/" + name, import.meta.url), "utf8");
-  await publicar(root, manifiesto("cortes", {
+  const tool = manifiesto("cortes", {
     titulo: "Lista de cortes", descripcion: "Calcula los metros de listón que necesitas.",
     dueno: { nombre: people.dueno.name, correo: "taller@veta.example" }, capacidades: [], permisos: [],
-  }), { "index.html": await file("index.html"), "assets/app-AbCd1234.js": await file("app.js"),
-    "assets/cuts-CmMe1234.css": await file("style.css") });
+    tipo: "modulo-completo", servidor: { memoria_mb: 64 },
+    datos_propios: { base: "postgres", que: "Lista de cortes", datos_personales: false, retencion_dias: 1, alcance: "persona" },
+  });
+  const files = { "index.html": await file("index.html") };
+  for (const name of ["app.js", "style.css"]) {
+    const source = await file(name), hash = createHash("sha256").update(source).digest("hex").slice(0, 8);
+    const path = "assets/" + name.replace(".", "-" + hash + ".");
+    files[path] = source;
+    files["index.html"] = files["index.html"].replace("assets/" + name, path);
+  }
+  const dir = await publicar(root, tool, files);
+  await new ToolRegistry(db).register({ id: null, name: tool.nombre, title: tool.titulo, version: tool.version, digest: await bundleDigest(dir) });
 }
 
 export async function startWorkshop({ port = 4394, host = "127.0.0.1", dist: built = null } = {}) {
@@ -62,34 +79,41 @@ export async function startWorkshop({ port = 4394, host = "127.0.0.1", dist: bui
   const root = await tempDir(t, "workshop-"), dist = built ?? join(root, "portal"), dir = join(root, "tools");
   if (!built) await build(dist);
   const db = await testDb(t);
-  attachToolFixtures(t, dir, db);
-  await publishTool(dir);
+  await publishTool(dir, db);
   const clients = await directory(db);
+  const menus = menuDesk((session) => server.pageFor(session));
   const server = createBffServer({
     key: randomBytes(32), dist, ownerIds: [OWNER], matrix: MATRIX, membershipMode: "1", clientesPanel: "1",
     // The local directory accepts an invitation, without delivering mail to the example address.
     puertaAltas: { orden: async order => order === "invitar" ? { subject: randomUUID() } : { ok: true } },
-    buscador: true, herramientas: { dir }, oidc: { entrada: true, client: { issuer } },
-  }, { db, renderFrame: renderWork("workshop", MATRIX), fetchImpl: async () => { throw new Error("Unexpected external request"); } });
+    buscador: true, herramientas: { dir, b2: true }, oidc: { entrada: true, client: { issuer } },
+  }, { db, renderFrame: companyFrame("workshop", page => company.configure(page)), fetchImpl: async () => { throw new Error("Unexpected external request"); } });
   if (!await server.membershipReady) throw new Error("Could not start the membership directory");
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   t.after(async () => { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); });
   const base = "http://127.0.0.1:" + server.address().port;
-  const transport = demoTransport("oiksys-workshop", async person => {
+  const session = async person => {
     const { id, name } = person;
     const subject = Object.keys(people).find(key => people[key] === person);
     return (await server.sessionStore.create({ provider: "oidc", issuer, subject, user: { id }, name, mfa: true }, DEMO_SESSION_MS)).cookie;
-  });
+  };
+  const transport = demoTransport("oiksys-workshop", session);
+  await workshopAdmin(server);
+  const problems = helpDesk("workshop", { lucia: people.dueno, mateo: people.empleado });
+  const desks = localDesks({ transport, base, menus, problems });
   const roles = { admin: people.dueno, carpentry: people.empleado, client: people.invitado, pendiente: people.pendiente };
-  const work = workRoutes({ company: "workshop", server, base, transport, clients, owner: OWNER, ids: { lucia: OWNER, mateo: ANA } });
-  return listenDemo(async (req, res) => {
+  const lists = cutLists();
+  t.after(() => lists.restart());
+  const company = companyDemo({ kind: "workshop", site: SITE, matrix: MATRIX, server, base, transport, accounts: roles, session, configure: menus.configure });
+  const work = workRoutes({ company: "workshop", server, base, transport, clients, extra: lists, configure: company.configure, owner: OWNER, ids: { lucia: OWNER, mateo: ANA } });
+  return listenDemo(company.around(async (req, res) => {
     const url = new URL(req.url, "http://localhost");
     if (await transport.enter(req, res, url, { roles, signIn: true, plane: false, person: people.dueno }, people)) return;
-    if (await work(req, res, url)) return;
+    if (await work(req, res, url) || await desks(req, res, url)) return;
     const { upstream, headers } = await transport.forward(req, base);
     return respond(req, res, url, upstream, headers);
-  }, port, host, closers);
+  }), port, host, closers);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {

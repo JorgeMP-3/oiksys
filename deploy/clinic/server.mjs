@@ -3,12 +3,16 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { pathToFileURL } from "node:url";
 import { DEMO_SESSION_MS, demoTransport, listenDemo, respond } from "../demo.mjs";
-import { renderWork, workRoutes } from "../work-routes.mjs";
+import { companyDemo, companyFrame } from "../example/company-data.mjs";
+import { workRoutes } from "../work-routes.mjs";
+import { helpDesk } from "../example/help-data.mjs";
+import { localDesks } from "../example/local-desks.mjs";
+import { menuDesk } from "../example/profile-data.mjs";
 import { build } from "../../src/build.mjs";
 import { createBffServer } from "../../src/server.mjs";
 import { ClientRegistry } from "../../src/clientes.mjs";
 import { IdentityMap } from "../../src/auth-oidc/identity-map.mjs";
-import { INSTALLATION, SERVICES } from "../../src/installation.mjs";
+import { INSTALLATION, SERVICES, SITE } from "../../src/installation.mjs";
 import { MATRIX } from "../../src/installation-roles.mjs";
 import { INSTALLED } from "../../src/modules.mjs";
 import { tempDir } from "../../test-support/tmp.mjs";
@@ -54,7 +58,7 @@ async function directory(db) {
   return clients;
 }
 
-function configure(page) {
+function clinicSources(page) {
   if (page.data.sources.includes("todos") && ["admin", "reception"].includes(page.person.roleId)) {
     page.data.sources.push("reception");
     page.data.blocks.push({ id: "reception", label: W.home.sources.reception, href: null, simulated: false });
@@ -68,31 +72,38 @@ export async function startClinic({ port = 4395, host = "127.0.0.1" } = {}) {
   const dist = await tempDir(t, "clinic-");
   await build(dist);
   const db = await testDb(t), clients = await directory(db);
+  const menus = menuDesk(session => server.pageFor(session));
+  const configure = page => menus.configure(clinicSources(page));
   const server = createBffServer({
     key: randomBytes(32), dist, ownerIds: [owner], matrix: MATRIX, membershipMode: "1", clientesPanel: "1",
+    puertaAltas: { orden: async order => order === "invitar" ? { subject: randomUUID() } : { ok: true } },
     buscador: true, oidc: { entrada: true, client: { issuer } },
-  }, { db, renderFrame: renderWork("clinic", MATRIX, configure), fetchImpl: async () => { throw new Error("Unexpected external request"); } });
+  }, { db, renderFrame: companyFrame("clinic", page => company.configure(page)), fetchImpl: async () => { throw new Error("Unexpected external request"); } });
   if (!await server.membershipReady) throw new Error("Could not start the membership directory");
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   t.after(async () => { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); });
   const base = "http://127.0.0.1:" + server.address().port;
-  const transport = demoTransport("oiksys-clinic", async person => {
+  const session = async person => {
     const subject = Object.keys(staff).find(key => staff[key] === person);
     return (await server.sessionStore.create({ provider: "oidc", issuer, subject, user: { id: ids[subject] },
       name: person.name, mfa: true }, DEMO_SESSION_MS)).cookie;
-  });
+  };
+  const transport = demoTransport("oiksys-clinic", session);
   const roles = { admin: staff.ines, vet: staff.lara, assistant: staff.alba, reception: staff.elia };
-  const extra = app && await appointments(app, server.permisosStore, clients);
-  const work = workRoutes({ company: "clinic", server, base, transport, clients, owner, ids, fixtures, configure, extra });
-  return listenDemo(async (req, res) => {
+  const company = companyDemo({ kind: "clinic", site: SITE, matrix: MATRIX, server, base, transport, accounts: roles, session, configure });
+  const problems = helpDesk("clinic", {}, SITE.news.notices.repo);
+  const desks = localDesks({ transport, base, menus, problems });
+  const extra = app && await appointments(app, server.permisosStore, clients, company.present);
+  const work = workRoutes({ company: "clinic", server, base, transport, clients, owner, ids, fixtures, configure: company.configure, extra });
+  return listenDemo(company.around(async (req, res) => {
     const url = new URL(req.url, "http://localhost");
     if (await transport.enter(req, res, url, { roles, signIn: true, plane: false, person: staff.ines }, staff)) return;
     if (app && url.pathname === app.health && req.method === "GET") return res.writeHead(204).end();
-    if (await work(req, res, url)) return;
+    if (await work(req, res, url) || await desks(req, res, url)) return;
     const { upstream, headers } = await transport.forward(req, base);
     return respond(req, res, url, upstream, headers);
-  }, port, host, closers);
+  }), port, host, closers);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {

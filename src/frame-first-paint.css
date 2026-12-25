@@ -55,10 +55,3 @@
 :root[data-ok-look="next"] body .ox-main .btn.btn-sm { min-height: var(--ok-h-sm); padding: 0 var(--ok-sp-3); }
 :root[data-ok-look="next"] body .ox-main .btn.btn-outline { border-color: var(--ok-line); background: var(--ok-surface); color: var(--ok-fg); }
 :root[data-ok-look="next"] body .ox-main .btn.btn-outline:hover { border-color: var(--ok-line-strong); background: var(--ok-surface-2); }
-/* Search was on the last time the bridge ran in this browser (the appended pre.js writes data-ok-search-bar from the
-   key the bridge keeps): on a wide screen the bar with the search box goes above the module's content, and its
-   height is kept from the first paint, so the content does not jump when the bar arrives. The media query and the
-   declarations are those of the rule of bridge.css that takes over once the bar is there; a test keeps them equal. */
-@media (min-width: 60.0625rem) {
-  :root[data-ok-look="next"][data-ok-frame="next"][data-ok-search-bar] .ox-app.ox-app > .ox-main { box-sizing: border-box; padding-top: 3.5rem; }
-}

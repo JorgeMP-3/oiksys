@@ -19,7 +19,7 @@ takes the same rail, tokens and look, whether it links the frame (`mount.js`) or
 under `/next/` for the person who asks for it (the next section), and Inicio, Clientes and Todo are the pages of
 [`oiksys-work.v1`](oiksys-work-v1.md). The previous Inicio and Clientes stay in the repository, unused, until the owner
 chooses. «Inicio is the panel», «The notice of Inicio», «The line of the first week», the blocks of «Views» and
-«Clientes» describe them, and go with them. A page of a module keeps the rail of `frame.json`.
+«Clientes» describe them, and go with them. The same server writes the rail, header and phone bar of a module in `frame.json`.
 
 ## The frame written by the server
 
@@ -61,24 +61,27 @@ with what.
 | `/_frame/v1/frame.css` | Base and components. Every selector starts at the `.ok` element and goes down from it |
 | `/_frame/v1/fonts/` | Archivo and JetBrains Mono (SIL OFL), versioned in the file name |
 | `/_frame/v1/brand/` | `oiksys-mark-small.svg` (the mark as drawn for less than 48 px, that of the favicon) and `oiksys-wordmark.svg` (the name), which the build puts together in the corner of the frame (`brandLockup`); `oiksys-mark.svg` (the mark for larger sizes) and `oiksys-lockup.svg` (mark and name in one line). All with classes, so an inlined copy follows light and dark. And the OikSys favicons |
-| `/_frame/v1/mount.js` | Module script for a page the shell does not render (a module, a team tool): it puts the frame around the page's content. See «A page of a module» |
-| `/_frame/v1/bridge.js`, `bridge.all.css` | The rail on a page that links the shell of the modules: `bridge.js` imports the frame's modules and asks for one stylesheet, `bridge.all.css`, in which the build puts `tokens.css`, `frame.css` and `bridge.css`. Loaded by `/_shell/v1/shell.js`, never linked by a page. See «The bridge» |
-| `/_frame/v1/frame.json` | What `mount.js` reads: `{ version: 1, theme, issues, rail, top }`, the frame's markup with the visible name. Served with the person's session |
+| `/_frame/v1/mount.js` | Module script for a page the shell does not render (a module): it puts the frame around the page's content. See «A page of a module» |
+| `/_frame/v1/bridge.js`, `bridge.all.css` | Both module entry scripts import the bridge. Only a shell page needs the combined sheet (tokens, components and work styles). See «The bridge» |
+| `/_frame/v1/frame.json` | Private response to GET or HEAD with a team session. Version 1 keeps `theme`, `issues`, `rail` and `top` and adds `bar`, `current`, `search` and `catalogue`. The build's template is never served directly |
 | `/_frame/v1/work-frame.js`, `work.css`, `es-work.js` | What a written page shares, its styles and its Spanish. See «The frame written by the server» |
 | `/_frame/v1/lib/` | `lit-html` and the menu script of Basecoat, copied by the build from their packages (`src/frame-libraries.mjs`) |
 | `/_frame/v1/shell.js` | What every page inside the frame shares: drawer, theme and mode, who the person is, sign-out and the menu. Exports `startFrame()` and `menuReady`, a promise of the person's menu (`menuFor` of `menu-model.js`) for the pages that draw from it |
 | `/_frame/v1/pages.js` | The pages of the portal: menu entry → address |
 | `/_frame/v1/clients.js`, `clients-model.js` | Clientes (`/next/clientes/`): the person's clients and the page of one. See «Clientes» |
-| `/_frame/v1/plan.js` | Plan: the board of the month, from `GET /api/sections/planner`, grouped and labelled by `/planner-model.js` |
+| `/_frame/v1/plan.js` | Plan, the month and area queues from `GET /api/sections/planner` (see [Plan](#plan-campaign-chain-and-area-queues)) |
+| `/_frame/v1/company.js`, `company-state.js`, `company-model.js`, `company-view.js`, `company-logo.js`, `company-preview.js`, `company.css`, `es-company.js` | «Tu empresa» (`/next/empresa/`), proposed. See [`oiksys-company-v1`](oiksys-company-v1.md) |
+| `/_frame/v1/company-brand.css` | The logo a company uploads, under the name of OikSys. Only a server that answers `oiksys-company.v1` links it |
 | `/_frame/v1/dept.js`, `dept-model.js` | The page of a department (Paid Media): its lists, from `GET /api/sections/paid` with the person's filters. `dept-model.js` also holds the rules of a list and a row that Estudio keeps |
-| `/_frame/v1/pieces.js`, `pieces-model.js` | Estudio › Piezas as the flow of a piece (see «Estudio › Piezas»): its columns from `GET /api/sections/studio` and, for who may read Paid Media, `ready_to_publish` of `GET /api/sections/paid`. The formats in review are approved through `/format-approvals.js` (`POST /api/sections/studio/format-approvals`), which receives the frame's classes and nothing else |
-| `/_frame/v1/report.js`, `report-model.js` | Resultados: the form, the report and its chart, from `GET /api/sections/results` and the comparison rules of `/results-model.js` |
+| `/_frame/v1/pieces.js`, `pieces-model.js`, `pieces-state.js`, `pieces-view.js`, `es-pieces.js`, `pieces.css` | Estudio › Piezas, in which step each piece is and approving the ones that wait (see «Estudio › Piezas»), from `GET /api/sections/studio` and `ready_to_publish` of `GET /api/sections/paid`. It approves through `POST /api/sections/studio/format-approvals` |
+| `/_frame/v1/results.js`, `results-state.js`, `results-facts.js`, `results-view.js`, `results-chart.js`, `results.css` | Resultados (`/next/resultados/`): the last client and period this person saw, from `GET /api/sections/results` and `GET /api/sections/paid`, each only with its own permission (`results`, `paid`). See «Resultados» |
+| `/_frame/v1/report.js`, `report-model.js` | The previous Resultados, a form. No page loads `report.js` since the interface proposal; `report-model.js` names the rows and the failures of the new one |
 | `/_frame/v1/profile.js`, `profile-model.js` | Mi perfil: `page.js` and, in «Mi agente», the person's access to the WhatsApp agent, read from `GET /api/whatsapp-binding` and changed with `POST` (`{ action, binding_id, version }`, `X-CSRF-Token`) |
 | `/_frame/v1/guides.js` | Guías: `page.js` and the video player, which reads `/guias/videos.json` |
 | `/404.html`, `/403.html` | «Not found»: what the BFF answers, with 404, to a navigation (`Sec-Fetch-Mode: navigate` or `Accept: text/html`, GET or HEAD) that leads nowhere, under `/next/` or anywhere else, with or without a session. «No access»: the same for a page of the portal the person may not open (see «Saved addresses»). Static pages with no rail and no script but `pre.js`. Anything that is not a navigation still gets the plain text |
 | `/_frame/v1/admins-model.js` | Who to ask for access: the names of `GET /api/bff/v1/administrators` and the sentence that names them, for `page.js`, `profile.js`, `plane-link.js` and `clients.js`: see «Who administers» |
 | `/_frame/v1/page.js` | The script of a page with no data of its own: the frame and the page's filters (`data-ok-filter`, `data-ok-filter-value`, `data-ok-kind`, `data-ok-filter-group`). After a filter is pressed it writes how many items are shown in the page's status line, if it has one: `<p class="ok-sr" role="status" data-ok-filter-status data-ok-one="{n} …" data-ok-many="{n} …">`, empty until then. The chosen kind lives in the address, `?tipo=<kind>` («Todas» is the bare address): a press is a step of the history, Back shows the kind before, a copied address opens filtered and a kind the page does not offer is «Todas». It also calls `tableBoxes()` for a table the build wrote, and puts the names of who administers in a sentence marked `data-ok-admins-named` («Who administers») |
-| `/_frame/v1/webs.js`, `webs-classes.js`, `webs.css` | Webs (`/next/webs/`): `/webs.js` with its views, requests and checks, given the frame's session, the class names of the frame's components and its own stylesheet. Not part of what a module links |
+| `/_frame/v1/webs.js`, `webs-*.js`, `webs.css` | Webs (`/next/webs/`) uses the written frame and the permissions of [Webs](nexo-webs-v1.md). `?web=<slug>` opens the latest version, `version=<label>` selects another and `con=<label>` compares it. `?webs=admin` opens the owner's permissions and storage settings. Only the example server adds `cambios` (request changes), `actor_name` on decisions and a sandboxed preview base (`vista`) in the page data |
 | `/_frame/v1/frame.js`, `entry.js`, `entry.css` | The scripts and the extra styles of Inicio and of the entry page, both at `/next/`. Not part of what a module links |
 | `/_frame/v1/guest.js`, `guest-model.js`, `guest.css` | The page of a guest. See «The page of a guest» |
 | `/_frame/v1/client-notices.js` | «Avisos de tus clientes» in Inicio, asked for only by who has them |
@@ -154,7 +157,7 @@ Each is plain HTML with the class named here; the sample page shows the markup o
 |---|---|---|
 | Frame | `.ok-app`, `.ok-main`, `.ok-top`, `.ok-top-grow`, `.ok-top-me` (the person in the bar, only where the rail is a drawer), `.ok-sheet` (`.is-bare`: a panel such as Inicio, Clientes, Piezas or Plan has no paper; its cards sit on the ground) | Rail, top bar and one sheet for the page. A card never holds a second bordered box: a card inside a card is a sunk well, and figures inside a card are a band between two hairlines |
 | Mark | `.ok-lockup`, `.ok-piece-people`, `.ok-piece-agents`, `.ok-piece-apps`, `.ok-wordmark` | The classes of the inlined SVG; they take the mark tokens |
-| OikSys first, the company under it | `.ok-brandset` (`.is-beside`: the mark at the left of the two lines; `.is-above`: over them), `.ok-brand-mark`, `.ok-brand-name`, `.ok-brand-company`, `.ok-top-brand` (the same brand in the bar, only where the rail is a drawer), `.ok-company-logo` | The mark and the name of OikSys and, under them, the name of the company of the installation as text, in every theme and with a logo or without one: in the rail, in the bar of narrow screens, in the entry page and in the pages outside a session. One word in `src/render-frame.mjs`, `BRAND_FORM`, chooses between the two forms for all of them. A long name takes the lines it needs in the rail and is cut on one line in the bar. The company's logo (`site.json` of the installation, `installation.logo`: an SVG of the site under `/brand/`, its dark shapes `currentColor`) is inlined at the door of the entry page, with the company's name as its accessible name; without one, an `.ok-inst` chip says the name there. The icon of the tab goes with the look: the site's own (`/brand/favicon.svg`, `favicon-32.png`, `apple-touch-icon.png`) when the installation has a logo and its default theme is `company`, and the frame's otherwise |
+| OikSys first, the company under it | `.ok-brandset` (`.is-beside`: the mark at the left of the two lines; `.is-above`: over them), `.ok-brand-mark`, `.ok-brand-name`, `.ok-brand-company`, `.ok-top-brand` (the same brand in the bar, only where the rail is a drawer), `.ok-company-logo` | The mark and the name of OikSys and, under them, the name of the company of the installation as text, in every theme and with a logo or without one ([`oiksys-company-v1`](oiksys-company-v1.md) proposes the logo there): in the rail, in the bar of narrow screens, in the entry page and in the pages outside a session. One word in `src/render-frame.mjs`, `BRAND_FORM`, chooses between the two forms for all of them. A long name takes the lines it needs in the rail and is cut on one line in the bar. The company's logo (`site.json` of the installation, `installation.logo`: an SVG of the site under `/brand/`, its dark shapes `currentColor`) is inlined at the door of the entry page, with the company's name as its accessible name; without one, an `.ok-inst` chip says the name there. The icon of the tab goes with the look: the site's own (`/brand/favicon.svg`, `favicon-32.png`, `apple-touch-icon.png`) when the installation has a logo and its default theme is `company`, and the frame's otherwise |
 | Navigation rail and drawer | `.ok-rail`, `.ok-brand`, `.ok-inst` (`.ok-inst-mark`), `.ok-nav-group` (the title of a work area), `.ok-nav`, `.ok-nav-more` (a folded group on `<details>`), `.ok-count`, `.ok-rail-foot`, `.ok-me` (the person: a link to Mi perfil), `.ok-avatar`, `.ok-menu-btn`, `.ok-scrim` | The current page is `aria-current="page"`. Only the list of entries (`[data-ok-menu]`) scrolls: the foot (`.ok-rail-foot`: Administración and the person) stays at the bottom of the rail and of the drawer, on a laptop of 768 px too; below a few entries' height the whole rail scrolls. The edge of the list that still hides entries shows a soft shade (top, bottom or both), drawn under the entries; none when everything fits. Below 960 px the rail is a drawer opened with `data-open`: focus moves into it, the page behind is `inert`, Escape closes it and focus returns to the menu button. Widening past 960 px closes an open drawer and clears `inert` |
 | Page heading and breadcrumbs | `.ok-ph`, `.ok-ph-main`, `.ok-h1`, `.ok-h2`, `.ok-lede`, `.ok-mark`, `.ok-meta`, `.ok-crumbs`, `.ok-fresh` (`.is-stale`) | One `.ok-h1` per page. A heading with links (Inicio's blocks) is a `div.ok-h2` row holding the `h2.ok-h2` and the links beside it, never inside it: the heading's name is its title. The first link shown goes to the end of the row and the next follow it |
 | Button and link | `.ok-btn` (`.is-primary`, `.is-quiet`, `.is-sm`, `.is-lg`, `.is-icon`), `.ok-btn-mark`, `.ok-link` | One primary action per view. Disabled through `disabled` or `aria-disabled="true"` |
@@ -325,7 +328,7 @@ on beside the previous one, are not read any more: an installation that still ha
   toca hoy»: what blocks everything is read first. `connect` is used only when it
   is a path of this site (it starts with one `/`); anything else is treated as absent. The link adds
   `?next=<the page's path>` when the BFF would accept that address, so the connection comes back to the page the
-  person was on. Resultados does not read until a project is chosen, and a session without Plane has none: there
+  person was on. Resultados reads the report of one client, and a session without Plane has none: there
   the state comes from the session (`plane_connected: false`, with the link only when `plane_connectable` is true)
   instead of «No tienes proyectos a la vista». Mi perfil reads no section, so it takes the state from the session too
   and shows it whole above «Tu rol»: a person on their first day reads there what is missing and who to ask. A 409 with another code, and every other status, keep their meaning.
@@ -448,6 +451,7 @@ own (404).
 | `client_access: false` | «Acceso no activo», with whom to ask, and nothing else |
 | `client_access: false`, and Plane can still be connected | «Termina de entrar», with the button that connects it |
 | Not a guest | Their own Inicio: their role in Plane has just changed |
+| `installed.plane: false` and `member_type: null` | «Tu alta está pendiente»: their account works and somebody has to confirm it |
 | `installed.plane: false` | A greeting with their name, and whom to ask («Acceso de invitado» when the session has no name), or «Tu acceso no está activo» with `client_access: false`. No project, no guide and nothing to connect |
 | 401, or `authenticated: false` | «Tu sesión ha terminado», with the way to sign in |
 | Any other failure, or an answer without the exact values: `authenticated`, `is_guest` and `client_access` as booleans, `projects` as a list and, with Plane, `workspace.slug` | That it could not be read, with «Reintentar». No project is shown: what cannot be read is a no |
@@ -587,80 +591,83 @@ frameDocument({ site, lockup, title, current: "plan", main: "<header class=\"ok-
   own (`guidesPage`, `guides.js`).
 - The document has the frame of «The frame written by the server», and says under its title that the page has not changed
   yet.
-- **A long list folds** (`fold` in `dom.js`). Plan and the pages of Estudio and Paid Media show the first rows
+- **A long list folds** (`fold` in `dom.js`). The pages of Estudio and Paid Media show the first rows
   of each group and keep the rest of what the page already has behind one button «Ver N más» (`frame.rest`,
   `data-ok-rest`): N is what that group holds after the page's filters, it asks for nothing, and it moves the focus
   to the first row it shows (`tabindex="-1"`). One row more than the limit is shown, never left alone behind the
   button; the counts of a heading or a chip stay the totals. The same at every width, with limits chosen so a usual
   month or list has no button:
-  - **Plan:** a cell of the board (one dealer in one month, the `role="group"`) shows three pieces. The
-    filters, the brand and the model only redraw the board, so the fold applies after them; a cell the person opened
-    stays open through them until the month is read again (another month or «Actualizar»). The pages of the planner
-    are read by the script itself and merged before the board is drawn: the fold only folds the merged board.
+  - **Plan** shows all rows in the selected month and filters, including in long lists.
   - **Paid Media:** a block shows five rows, the button right after its list. «Siguiente página» replaces the list
     with the next page of the server, so it stays hidden while the block holds rows and appears once they are
     shown; the next page is folded again. The filters are a new read, so the fold applies after them. «Rendimiento
     creativo» of Estudio follows the same rule.
-  - **Estudio › Piezas:** a column shows five cards, the button right after its list (before «Aprobar formatos» in
-    «En revisión»). «Ver más» asks the server for the next page of the column's list and adds it to the column, so
-    it stays hidden while the column holds cards. A column the person opened, with either button, is not folded
-    again when more pieces arrive, and the focus goes to the first card that arrived. A held format's checkbox
-    cannot be reached until it is shown: approving takes only what the person saw and checked.
+  - **Estudio › Piezas** has its own rule: see «Estudio › Piezas».
   - **Clientes** has no fold: its Estudio block already cuts its lists and links to Estudio, and its Plan
     block is figures only. «Por clasificar» on Inicio keeps its own button (above).
 
 ## Estudio › Piezas
 
-The page of Estudio (`/next/estudio/`) is the path of a piece, not three lists. It reads and
-asks for nothing new: `GET /api/sections/studio` (`nexo-estudio.v1`/`v2`) and, only for who may read Paid Media by
-the role matrix, `GET /api/sections/paid` (`nexo-paid.v1`). It writes nothing new either: approving formats in
-review stays as it was. Every piece opens in the installation's Plane, in a new tab.
+The page of the pieces (`/next/estudio/`): in which step each one is, and approving the ones that wait. It is the page of
+who makes, approves or picks up pieces; a company that does not work with them does not have it. It reads
+`GET /api/sections/studio` (`nexo-estudio.v1`/`v2`) and `GET /api/sections/paid` (`nexo-paid.v1`). The document is
+`piecesPage` in `src/render-pieces.mjs`; `pieces.js` joins `pieces-model.js` (what is read, as rows), `pieces-state.js`
+(what is remembered and sent, no DOM), `pieces-view.js` (only draws) and `es-pieces.js` (the text). What a write needs
+and answers is in `oiksys-work-v1.md`.
 
-- **Columns, in the order of the flow.** They follow one another in the document, so the keyboard goes through them
-  in that order and a narrow screen (360 px) stacks them as sections, each with its heading and its count. From
-  78rem of window (1248 px: a laptop) they are one row of columns of equal width, as many as the page shows
-  (`grid-auto-flow: column`, in `frame.css`); a column grows with its cards and scrolls with the page, never on its
-  own. Below that the usual grid applies, in the same order. The second view keeps the usual grid.
+- In the combined example, `studio` and `results` catalogue entries include `reads`, the allowed subset of their own
+  section and `paid`. Each can appear with `["paid"]` alone. This never grants a report, creative work or approval.
+  Readers of an older catalogue fall back to the original section IDs. The server checks every request independently.
+  In this example the old addresses for Resumen, Bandeja, Herramientas and Aplicaciones lead to Resultados, Avisos,
+  Menú and Ayuda respectively. The detailed connection map remains a reference in Ayuda.
+- **Each part has its own permission,** the role matrix as the page's `catalogue` says it: Estudio gives the steps, the
+  filters by person, the team and the creative performance; Paid Media gives «Por publicar». Who only has Paid Media sees
+  that list and nothing else, with no views to choose. A refused part leaves the page; a failure is said in its own step.
+  The menu entry «Piezas» still follows Estudio alone (`person-menu.mjs`).
+- **Steps.** Four figures say how many pieces each step has, and pressing one leaves only that step. The list goes in the
+  order of what has to be decided: in review, in progress, to do, to publish; six rows of each, «Ver N más», and «Cargar
+  más» asks for the next page of that list.
 
-  | Column | Read | What is in it |
+  | Step | Read | What is in it |
   |---|---|---|
   | Por hacer (`todo`) | `pending` of Estudio | `phase` `briefing`, `needs_information` or `ready_for_design` |
   | En curso (`doing`) | `pending` of Estudio | `phase` `producing` or `needs_attention` (and a phase the page does not know), except a piece that `to_review` lists |
   | En revisión (`review`) | `to_review` of Estudio | every row: a proposal, a final package or a format (`what`) |
-  | Aprobadas, por publicar (`approved`) | `ready_to_publish` of Paid Media | every row: finally approved in the period and with no linked ad |
+  | Por publicar (`approved`) | `ready_to_publish` of Paid Media | every row: finally approved in the period and with no linked ad |
 
-  Plane folds its native phases `generating_proposal`, `proposal_review`, `producing_deliverables` and
-  `final_review` into `producing`, so a piece that waits for review also comes in `pending`: the page shows it once,
-  in review. `to_review` and `ready_to_publish` follow the period of the read (the dates of the page; without
-  them, the last 30 days); `pending` does not. «Published» has no column: no read says it today.
-- **The last column is only for who may read Paid Media.** Without that section in the person's role, or if the
-  BFF answers 403, the column leaves the document and the read is not asked again. A failure of that read is said
-  in the column, never as a failure of the page.
-- **A count is true.** The lists are paged by cursor and carry no total. Beside its heading a column says a whole
-  number when its list was read to the end, «al menos N» while the list has more pages, and «N a la vista» for
-  «En curso» while `to_review` is not whole or did not arrive: pieces not read yet may still leave that column, so
-  the number is neither whole nor a floor, and a line under the column says why.
-- **A card** says the name, the client (the project's name from the session, or its identifier), the kind (design
-  or video), where it is (the phase, or what waits for review), who has it («Sin asignar» when the read says nobody)
-  and its due date. A piece past its due date says «Con retraso: vencía el …» in words, inside a badge; without a
-  date, «Sin fecha de entrega». A row in review takes kind, people and due date from the same piece in `pending`
-  when the page holds it, and says nothing of them otherwise. Inside a column the earliest due date goes first;
-  in review and approved, what has waited longest.
-- **Filters.** Whose pieces (the team's, `mine=1`, or one person's `assignee_ids`), the client (`project_id`), the
-  kind and the dates. They reach both reads, except the kind: Paid Media's read has none, and the column says «El
-  tipo no filtra esta columna».
-- **A link opens the page already filtered:** `?mias=1` (the person's own pieces) or `?persona=<id>` (one
-  person's; the id is the one `assignee_ids` takes, and anything that is not an identifier is ignored). The filter
-  «Piezas» then has a third choice, named after the person once a piece of theirs carries the name.
-- **The filters live in the address** (`filtersOf` and `pieceAddress` of `pieces-model.js`): besides who,
-  `?proyecto=<project id>`, `?tipo=design|video`, `?desde=` and `?hasta=` (days, `YYYY-MM-DD`). «Aplicar» writes
-  them with `history.pushState` and reads the lists again without loading the page; Back and Forward (`popstate`)
-  return to the filters of before, the form shows what the address says, and the link to the other view carries
-  them. A value the address cannot carry (not an identifier, a kind or a real day) is ignored and never reaches a
-  read. What «Ver N más» has opened is not kept: it is a fold of what is loaded.
-- **«Rendimiento creativo» is a second view of the same page,** `?vista=rendimiento`: the same read of Estudio,
-  only its `performance` list, with the filters and the fold it had. The page links to it beside its heading, and
-  that view links back. The columns and that list are never in the document together, so paper prints one view.
+  Plane folds its native phases `generating_proposal`, `proposal_review`, `producing_deliverables` and `final_review` into
+  `producing`, so a piece that waits for review also comes in `pending`: the page shows it once, in review. `to_review` and
+  `ready_to_publish` follow the period of the read (without one, the last 30 days); `pending` does not. «Published» has no
+  step: no read says it today.
+- **A count is true.** The lists are paged by cursor and carry no total: a whole number when the list was read to the end,
+  «al menos N» while it has more pages, and «N a la vista» for «En curso» while `to_review` is not whole, with a line that
+  says why. In the four figures a minimum carries «+», and what is only in view has no figure.
+- **A row** says the name, the client, who has it («Sin asignar» when the read says nobody) and what matters of its step:
+  since when it waits, for when it is, «Con retraso, …» in words, or when it was approved. In review, what this person can
+  approve goes first and the rest after («Es tuya»); inside each part, what has waited longest. In the other steps, the
+  earliest due date first.
+- **The open piece** (`?abre=<key>`) is the panel of Inicio, with the turn among the ones in review. After «Aprobar» the next
+  one opens by itself; after «Pedir cambios», the list comes back.
+- **What is approved is the version that is seen.** The panel says which one it is and, above its buttons, what has arrived
+  after it (`version` and `news`). A version that arrives while a piece is open does not change under the person's eyes: the
+  panel says so, offers to open it, and nothing is approved until then. The lists are read again on coming back to the tab.
+- **Taking an approval back** is offered only when the server says until when (`undo_until`), and never promised otherwise.
+- **Several at once** (`?aprobar=1`): each piece that can be approved, with its picture, its news and its own mark. «Marcar»
+  leaves out the ones with something new. One request of up to twenty; the ones that fail stay, each with its reason.
+- **An answer that never came** is «No se sabe si se ha guardado»: nothing is sent again, «Comprobar» reads the lists and
+  says what it has found.
+- **Filters.** Whose pieces (the team's, `mine=1`, or one person's `assignee_ids`), the client (`project_id`), the kind and
+  the dates (both or none, 180 days at most). They reach both reads, except the kind: Paid Media's read has none, and that
+  step says so.
+- **The address says what is seen** (`placeOf` and `addressOf` of `pieces-model.js`): `?mias=1` (the person's own),
+  `?persona=<id>` (one person's; the id is the one `assignee_ids` takes), `?proyecto=<project id>`, `?tipo=design|video`,
+  `?desde=` and `?hasta=` (`YYYY-MM-DD`), `?paso=hacer|curso|revision|publicar`, `?vista=equipo|rendimiento`, `?abre=` and
+  `?aprobar=1`. Each change is a step of the history; Back, a refresh and a copied link lead to the same place. A value that
+  cannot be read is ignored and never reaches a read.
+- **«Equipo»** (`?vista=equipo`) is «Mi organización» of the first Inicio (`org-model.js`, same rules of what is a minimum):
+  what each person has open, late and to review, and each one leads to their pieces.
+- **«Rendimiento creativo»** (`?vista=rendimiento`): the `performance` list of the same read, with the filters it had. It is
+  linked from the foot of the list. A figure without a reading is «—», never zero.
 
 ## Clientes
 
@@ -749,7 +756,7 @@ it is in `FRAME_OWN` of `src/frame-pages.mjs`, never in `CANONICAL` or `ALIASES`
     No global inbox is fetched to filter in the browser.
   - **List alerts deferred.** The list only reads my-clients and Anuncios, never the planner. Reading alerts
     would add requests, so this cut preserves the list's existing read budget.
-  - **Plan links.** Plan independently reads my-clients once. Every client name in a board row links through
+  - **Plan links.** Plan independently reads my-clients once. Each client heading and the client in the panel link through
     its unique disclosed `plane_project_id` to `/next/clientes/?cliente=<cl_…>`. Before the list arrives, or on
     failure, an absent/ambiguous match stays text. A Plane UUID never becomes the client-page address.
 
@@ -814,13 +821,31 @@ person, from the sources Inicio already reads. It has no usual address: it is in
 - **Inicio** keeps its short blocks, and each has «Ver todo en Bandeja» to its section of «Todo».
 - Questions, client filtering and a menu count are outside this release.
 
+## Mi perfil and Ayuda, proposal of 25-12
+
+**A proposal, not in `main`.** Both are screens of the proposed interface (`workDocument` of `src/render-layout.mjs`).
+Where this section and the ones above disagree, this one describes the proposal. What the BFF checks is the same.
+
+- **Mi perfil** (`/next/perfil/`, `src/render-profile.mjs`; `profile.js`, `profile-state.js`, `profile-rows.js`,
+  `profile-view.js`): one row per matter, with its value; each opens beside the list. The one that is open is in the
+  address, `?ver=menu|puesto|permisos|plane|claves|asistente|puestos|guardado`. The marks of before (`#mi-vista`,
+  `#ok-s-role`…) lead to the same place. A part that the installation does not have is not named.
+- **Ayuda** (`/next/guias/`, `src/render-help.mjs`; `help.js`, `help-model.js`, `help-state.js`, `help-view.js`): the
+  answers, the guides, the news, what the person has told and how to connect an assistant. `?ver=novedades` and
+  `?ver=problemas` are the news and the problems; `#pedir` opens the form to ask for a tool, which is an issue whose
+  title begins «Herramienta: »; `#crear`, `#ver=…`, `#admin` and `?tipo=…` of Incidencias keep their meaning.
+- **`/next/noticias/` and `/next/incidencias/`** answer `302` to those two views, with the query string kept
+  (`IN_HELP` of `src/frame-entry.mjs`). Without a session the sign-in comes first and keeps the address.
+- **Only in the example, with nothing behind in the BFF:** the order of the menu in an installation with one
+  application (`menuDesk`) and the access keys kept in memory (`keyDesk`), both in `deploy/example/profile-data.mjs`.
+
 ## Herramientas (the gallery)
 
 Decided on 17-11. One address, `/next/herramientas/` (`toolsPage` in `src/render-frame.mjs`, `tools.js`,
 `tools-model.js`): the team tools this person may use, and how to make one. It has no usual address: it
 is in `FRAME_OWN` of `src/frame-pages.mjs`. It writes nothing.
 
-- **Menu.** «Galería» is the first entry of the group «Herramientas», for the team and never for a guest, wherever
+- **Menu.** «Herramientas» (it was «Galería») is the first entry of its group, for the team and never for a guest, wherever
   the installation serves team tools (`capabilities.herramientas` of the session): `menuFor` adds it with
   `gallery: true` when `pages.js` has the page. It does not wait for the person to have a tool, because it is where
   a person finds out how to make one; it is not a section of the role matrix and no view moves it.
@@ -838,7 +863,7 @@ is in `FRAME_OWN` of `src/frame-pages.mjs`. It writes nothing.
 
 ## A page of a module
 
-A module or a team tool keeps serving its own page, and links the frame instead of bundling it:
+A module keeps serving its own page, and links the frame instead of bundling it:
 
 ```html
 <head>
@@ -852,8 +877,8 @@ A module or a team tool keeps serving its own page, and links the frame instead 
 </body>
 ```
 
-- `mount.js` reads `frame.json`, wraps `[data-ok-frame]` in the frame (it becomes the `.ok-sheet`) and calls
-  `startFrame()`. `data-ok-current` is the module's menu entry.
+- `mount.js` loads the bridge, which inserts the frame before the host and adds `.ok-sheet` to it. The host stays
+  where the module put it, with its content, focus and handlers intact. `data-ok-current` names its menu entry.
 - **The host is any element.** It is `<main>` only when the content brings no `<main>` of its own; a module whose
   screens each render theirs (Anuncios) uses a `<div data-ok-frame>`, so the page keeps one `<main>`.
 - **The module does not depend on the frame.** If `frame.json` or the session cannot be read, the content stays, the
@@ -865,24 +890,26 @@ A module or a team tool keeps serving its own page, and links the frame instead 
 
 ## The bridge
 
-A module that does not link `mount.js` links the shell of the modules (`oiksys-shell.v1`), which stays: tools and
-modules that already exist load it while they run. The rail beside its content is the frame's:
-`/_shell/v1/shell.js` hands the page to `bridge.js`.
+Both `mount.js` and `/_shell/v1/shell.js` use the same bridge. The latter remains available to existing modules.
+Neither entry runs inside another page. The connector consent page has no host. A team tool runs inside the box
+of [oiksys-caja.v1](oiksys-caja-v1.md), whose outer page already has the person's frame.
 
-- **What it changes:** it loads `bridge.all.css`, puts `<div class="ok ok-bridge">` with the rail and the top bar (the
-  menu button of the drawer) beside the module's content, marks the host with `data-ok-bridge`, sets `data-ok-current`
-  from the module's `data-oiksys-module`, and calls `startFrame()`. In a page that names no entry (a module without that
-  attribute, a team tool) the open one is that whose address the page's own starts with. A notice about the session
-  (ended, or that cannot be read) goes in `.ok-bridge-notice`, above the module's content, never in its place.
-- **What it does not change:** the module's content, its styles and scripts, its release and its rollback.
-- **The rail goes in whole or not at all.** If `frame.json` cannot be read, the stylesheet does not load, the markup
-  cannot be put or `startFrame()` rejects, the bridge takes back what it put (its elements and stylesheet,
-  `data-ok-bridge` and, by its `signal`, the page-wide listeners of `startFrame()`) and rejects. `/_shell/v1/shell.js`
-  then marks the host with `data-shell-error` and puts a plain link to Inicio above the content: the module goes on
-  without the rail.
-- **Weight.** Nothing it requests holds back the module's own content. `bridge.js` and the modules it imports,
-  `frame.json`, the session, the one stylesheet and `roles.json`; a person with tools of the team adds
-  `/api/herramientas/v1`. The scripts are small and revalidated (304).
+- **One request for the menu.** The bridge reads `/_frame/v1/frame.json?current=<entry>` with the session and no
+  caching. The entry comes from `data-ok-current` or the shell's `data-oiksys-module`. With neither attribute it
+  sends `?path=<pathname>` (no query or fragment). The server matches only an entry the person may open. It writes
+  the same first six entries and footer, first four tabs and Todo, title and account menu as the portal. A page
+  outside the shortcuts is under Todo. An unknown entry gets no extra link and uses the module's heading as text.
+- **Personal and complete.** The response is always `private, no-store`, including errors. A guest receives no menu.
+  Search uses the same catalogue. There is no second request for the session, roles or tools to assemble the menu.
+  A page kept for Back is hidden and reloaded on return. Signing out in another tab also reloads the page.
+  A background tab hides its frame. On return it checks the menu and catalogue again before showing them.
+  A change reloads the page and a failed check leaves only the module and its way home.
+- **One additional sheet.** A frame page loads `work.css`, a shell page `bridge.all.css`. The bridge starts the
+  shared controls in `.ok.ok-work.ok-bridge`. On a shell page this is the first child of `[data-oiksys-shell]`,
+  which gets `data-ok-bridge`. The module keeps its own content, styles, scripts, release and rollback.
+- **Failure leaves the module usable.** If the response, sheet, markup or startup fails, the bridge removes its
+  additions and listeners. The entry marks the host with `data-ok-frame-error` or `data-shell-error` and gives
+  a link to Inicio. A session notice goes above the content, including any error the module is already showing.
 - **The content takes the look of the frame, from its first paint.** The properties the module's
   stylesheets paint with (`--ox-*` of `/_shell/v1/shell.css` and the older names of `/styles.css` and `/nexo-ui.css`:
   grounds, surfaces, lines, text, the main action, states, focus, shadows, corners, the font, and what a chart draws
@@ -910,23 +937,13 @@ modules that already exist load it while they run. The rail beside its content i
   `data-ok-frame`. Any other name: the tool paints with the own values of the shell, in light unless the device is in
   dark. The name is read once, so a tool that writes its own `window.name` changes nothing.
   **Limit:** a change of theme or mode made while the tool is open reaches it when the page is loaded again.
-- **Nothing moves when the rail arrives.** `/_shell/v1/shell.css` keeps its place: the rail's width, or the bar's
-  height under the drawer's width (literals there, checked against `--ok-rail-w` and `frame.css` by a test). Under the
-  drawer's width the bar is sticky at the top, on the frame's own pages (`.ok-top`,
-  opaque, under the drawer and its scrim) and on the bridge.
-- With search on (the box of «Search» is not `hidden`), `bridge.css` shows the top bar on wide screens too, above
-  the module's content, which moves down by the bar's height (3.5 rem); with search off the bar stays hidden there.
-  Up to 960 px the bar is the fixed one, as always.
-  The bridge remembers it in the browser: `localStorage["ok:search"] = "1"` when the session says `search: true`,
-  removed when it does not. With that key, the appended part of `/_shell/v1/pre.js` sets
-  `data-ok-search-bar` on `<html>` before the first paint and one rule of the first-paint block keeps the bar's
-  height above the content (same media query and declarations as the rule of `bridge.css`), so the content does
-  not move when the bar arrives.
-- `bridge.css` only has rules for `.ox-app[data-ok-bridge]` and `.ok.ok-bridge`.
+- **Layout from first paint.** The build appends `bridge.css` to both `frame.css` and the shell sheet. Module hosts
+  reserve room for the 14 rem side menu and 3.5 rem header on desktop, or the two-row header and bottom bar on
+  a phone, including safe areas. The header is present with or without search. No storage hint or placeholder
+  bars are needed. A failed mount releases the space.
 - **The button of `/styles.css`.** `.btn` inside `.ox-main` takes the declarations of the
   frame's button (`.ok .ok-btn`: height, shape, type, colours): `.btn` is the primary one and `.btn-outline` the plain
   one. The rules are in the first-paint block.
-- The bridge is removed with `oiksys-shell.v1`: a module that links `mount.js` does not use it.
 
 ## Pages with something of their own
 
@@ -1033,7 +1050,20 @@ What a screen reader gets, kept by `tests/frame-semantics.test.mjs`:
   the top bar is `role="banner"`. In the menu, each list after the first is named by what stands above it
   (`aria-labelledby`: the group's label, and for Ayuda its `<summary>`).
 - What happens says itself once: a live region is never put around another. In Resultados the report is not a live
-  region: «loading», a failure and «Informe cargado.» (`results.ready`) are each a `role="status"` or `alert`.
+  region: one hidden `role="status"` says the client and whether it goes better or worse.
+
+## Resultados
+
+- **The address is what is seen:** `?cliente=` (a `cl_…`, the ID of a project, or `todos`), `desde` and `hasta`, and only
+  when they are not the usual ones `antes_desde` and `antes_hasta`, `dato` (the unit), `fuente`, `por` (`channels`, `models`)
+  and `serie` (`day`, `week`). It carries dates and not «the last 30 days», so whoever receives it sees the same figures on
+  any day. `?periodo=` with a key of Clientes is accepted and turned into its dates. An address that names nobody opens the
+  last client and period of this person, which stay in this browser (`ok:results:<person>`) without names or figures.
+- **Each part has its permission:** without `results` there is no report, without `paid` there are no ads, alerts or offers,
+  and with neither the page says so. The menu shows Resultados only with `results`.
+- **What is not known is said:** with readings missing, a change that could be only what is missing has no verdict and no
+  colour. Leads and opportunities are never added, nor the leads of the CRM and those of the ads.
+- **The alerts are those of now,** whatever period is chosen: they are read without dates.
 
 ## Print
 
@@ -1052,21 +1082,15 @@ that makes `hidden` win comes after it), and nothing in JavaScript.
   bar off the paper (`.ok.ok-bridge`); a module's own content and a team tool's frame are theirs.
 - **Printed:** the page heading and the content, whole: a row held behind «Ver N más» (`data-ok-held`) is hidden by a
   `@media screen` rule only, so paper prints every row of Plan, Estudio and Paid Media and not the button. What the hidden filters chose is said by the page itself:
-  Resultados names the project and both periods in its `h2`, Plan the month in its lede and the brand above
-  each model.
+  Resultados names the client in its `h2` and both periods under it, Plan the month and selected filters above the rows.
 - **Always the light palette** of the theme in use: the dark blocks of `tokens.css` are `@media screen`, and the print
   block sets tokens on `.ok` (`--ok-bg` and `--ok-surface-2` take `--ok-surface`, `--ok-shadow` is `none`, `--ok-link`
   is `--ok-fg`). Badges get a border, so status still reads in black and white.
 - **The sheet** has no border, padding or radius and takes the paper's width; nothing scrolls (`.ok-table-wrap`,
-  tabs and code show whole) and nothing keeps a screen height. A4 is under 60rem: the narrow layout applies, except
-  the board of Plan, which keeps its two months side by side.
-- **The board of Plan is not a grid on paper.** Grids inside grids do not paginate: a real PDF painted one
-  dealer's row over the one before and left the first page empty under the heading. In print `.ok-boards`, each
-  `.ok-board` and each `.ok-board-cell` are blocks, a `.ok-board-row` is a flex row (the dealer's column fixed, the
-  two months sharing the rest) that breaks between its pieces, and a board has no card frame: a rule sets it apart
-  from the one before. A piece prints its facts as lines of text (a label joined to its value, a line breaking only
-  between two facts) in a tighter card: one fact per row gave 23 sheets for 48 pieces. A piece is never split.
-  Estudio and Paid Media are not a grid on paper either: their blocks (`.ok-grid[data-ok-dept]`) follow one another
+  tabs and code show whole) and nothing keeps a screen height. A4 is under 60rem: the narrow layout applies.
+- **Plan** prints the filtered rows under their headings, with the selected campaign below them if open.
+  A row stays together on one sheet.
+- **Estudio and Paid Media** print as blocks (`.ok-grid[data-ok-dept]`) that follow one another
   at full width without a card frame, a rule between them, and a block breaks between its pieces, never between its heading and line and the first piece. A block longer
   than a sheet that could not break was pushed whole to the next page, leaving the first with only the heading. A unit of a report (`.ok-report-unit`) is a block too, so the reading of a metric stays
   with its chart. Checked with a real PDF from Chromium, not with the print rules applied on screen, which does
@@ -1101,10 +1125,9 @@ that makes `hidden` win comes after it), and nothing in JavaScript.
   matrix, the real BFF serving the entry page, the pages with the menu written and their versioned assets, and
   `frame.json`. `tests/person-menu.test.mjs` and `tests/work-frame.test.mjs`: what the server writes, and the frame in both
   engines. `tests/frame-pages.test.mjs`: the usual addresses.
-- `tests/frame-bridge.test.mjs`, from the built scripts: the bridge asks for one stylesheet and no script besides its
-  own modules, and puts the rail whole; a frame that does not start, or a stylesheet that fails, leaves the module's
-  content with the link to Inicio. From the build: `shell.css` minus the block is the source, and no selector of
-  the block matches without the look. `tests/tool-frame-look.test.mjs`: the look inside the box of a tool.
+- `tests/frame-bridge.test.mjs` checks the built entry sheets and mappings. `tests/work-modules.test.mjs` checks
+  both entry scripts, layout while the menu arrives, search, sign-out, Back and failure in both engines.
+  `tests/tool-frame-look.test.mjs`: the look inside the box of a tool.
 - `tests/previous-look.test.mjs`: nothing the portal, the kit, the modules, the connector or this documentation shows
   carries the look the product had before; `tools/start.test.mjs` looks at it in a browser.
 - The two pages against a real BFF with synthetic data: `node --import ./test-support/tmp.mjs
@@ -1116,59 +1139,58 @@ that makes `hidden` win comes after it), and nothing in JavaScript.
 
 ## Plan: campaign chain and area queues
 
-The entry ID `plan` and `/next/planificador/` stay unchanged. All visible labels, including guides,
-search and the client page's link, call the page **Plan**. `Mes` is the default; `?vista=areas` shows
-Cuentas, Estudio and Paid Media queues for the chosen month. The main view switch uses ordinary links in the frame's segmented control beside the title, above the filters. The
-address preserves `month`, `brand`, `model`, `type`, `dealer` and `show`, as well as unrelated query
-parameters. Area links lead to `#campaign-<work_item.id>` in Mes, with the campaign's brand and model;
-a folded cell containing that campaign opens and the card receives focus.
+The shared stylesheet still provides `.ok-plan-chain` for the four campaign stages, `.ok-plan-area`
+for a list of campaigns in one area and `.ok-plan-heading` for its heading.
 
-What the person chooses (a month, a type, a dealer, what to show, a brand, a model) adds an entry to the history
-(`history.pushState`), so Back and Forward return to what they saw before without loading the page; another month
-is read again, and the other view is another document, read whole. What the page settles on its own (the first
-brand of a month, a model that is no longer there) replaces the entry it is on (`history.replaceState`), and a
-choice that changes nothing writes nothing. By touch, a short segment is as wide as it is high, the name of a
-campaign is a 44 px line, and a link inside a line of facts or a badge keeps its size and takes the 44 px around it.
+The agency proposal keeps entry `plan` at `/next/planificador/` with the server-written frame and
+the existing installation and role checks. It is read-only. Campaign facts come from
+`GET /api/sections/planner?month=YYYY-MM` and its cursors. The separate `my-clients` read supplies
+links only (see «Plan links»). A link to the client's pieces uses the `studio` block in the person's
+frame and `?proyecto=<plane_project_id>`. A work item opens in Plane only if its path belongs to
+the installation's workspace.
 
-Campaign data in both views comes from the existing `GET /api/sections/planner` read and its cursors.
-The independent `my-clients` read provided by Clientes links disclosed board projects to client pages
-(as specified under «Plan links»); it does not add campaign facts. The chain introduces no new server
-read, BFF behavior, write or migration. `plan-model.js` is a DOM-free presentation
-model. `.ok-plan-heading` places the title and segmented view control together. `.ok-plan-chain` is an ordered list (offer → pieces → ads → results), with a textual
-“Parada aquí” marker at the earliest observable obstacle. `.ok-plan-area` lists the campaigns needing an area's attention. Each card shows one compact row of four steps: step name, one short state, and the textual “Parada aquí” warning marker. Counts, offer details and metric groups stay below the chain, once. At 360 px the steps wrap into two pairs;
-its DOM and keyboard order remain the chain order. Over the list, the same chain is drawn once as an `aria-hidden` `.ok-track` of four stretches, which keeps one row at every width. Each stretch comes from its own step (`chainMarks` in `plan-model.js`): the earliest stop in the warning tone, ink only where the read establishes the step (unknown ads are not drawn as running; several result groups are results), and the line colour otherwise. Components use the existing theme tokens.
+**Mes** groups campaigns by client, urgent work first, and identifies missing cycles. On a phone
+the list groups by urgency, naming the client on each row. A wide row includes all four steps and
+the previous month's leads where Plane identifies a predecessor. Other previous campaigns have
+their own rows. Opening a row shows the steps, alerts, order, continuity and results beside the
+list or over it on a phone. Arrows or J and K move between rows. Enter opens the campaign and
+Escape closes it and returns focus.
 
-What `nexo-planificador.v1` actually carries (Plane `nexo_planificador.Planner.rows`):
+**Addresses.** `month`, `proyecto`, `show`, `vista=accounts|studio|paid` and `#campaign-<work_item.id>`
+preserve the selection across Back, Forward and refresh. Only a change of month or «Actualizar»
+reads the month again. Choices push an entry when they change. The old `dealer` maps to the project,
+`#campaign-previous-<id>` still opens a row, and `?vista=areas` is replaced by the person's area
+(Cuentas by default). Other views open Mes. The sector-specific `brand`, `model` and `type`
+filters are retired. Unrelated query parameters survive. Both Mes and the queues use the same
+project and status filters. «Sin publicar» requires zero linked ads and excludes cancelled items.
 
-- One root work item per campaign in a month cycle, its creative `phase`, native state, piece type,
-  offer validity, linked/active ad counts, and Analysis metrics grouped by currency, lead definition
-  and data origin. Child pieces and their counts are absent. The interface explicitly scopes its
-  view to this one principal piece. Review, production, approval and native completion are kept distinct;
-  their short states do not repeat the offer facts or metrics displayed below.
-- Only `phase=production` proves creative approval. Native `completed` proves completion, never
-  approval. Such a campaign is listed in Estudio as needing approval confirmation. Missing creative
-  context remains unknown; no state-name heuristic is used. Cancelled items are not approval work.
-- Offer states are available, expired, undated and missing. The returned `expired` flag is authoritative.
-  Cuentas receives missing/expired offers. Estudio receives pending/review/unknown approvals. Paid Media
-  receives approved items with **zero linked ads**, and expired offers with active ads. Linked but paused
-  ads have already been published, and unknown ad reads cannot prove non-publication.
-- Results are rendered per returned group using that group's currency. Missing results remain unknown,
-  and an empty list says no metrics in the period. There are no per-campaign appointments or orders in
-  this read or in another read already made by this page; none are invented or requested elsewhere.
-- There are no assignees or delivery dates. **Por persona is not implemented or offered in the switch.**
-  `?vista=personas` displays an explanatory notice and Mes. A minimal future additive Plane read would
-  return visible `assignees: [{id, display_name}]` and `due_date: YYYY-MM-DD|null` for each enumerated root,
-  with native authorization, plus today's date (already supplied); this would support per-person root
-  counts and late open roots. Whole-campaign piece totals would additionally need enumerated children
-  or authoritative per-campaign counts/states. Those are separate contract decisions, not this cut.
+**The read.** `nexo-planificador.v1` supplies one root per campaign, its native state and creative
+phase, offer and legal status, ad counts and Analysis groups. The four steps are offer, legal
+texts, principal piece and publication. Only `phase=production` establishes approval. Native
+completion alone establishes only completion. The page neither counts children nor infers approval
+from names. Active and paused ads both establish publication. Missing ad data cannot establish
+a delay or a need to publish. The panel shows each results group in its currency, keeping missing
+and empty readings distinct. A sum requires complete, comparable euro groups with one lead
+definition and origin. The page merges up to 20 pages by root ID. With cursors left, counts are
+lower bounds, there is no monetary total and an empty queue describes only the pages read.
 
-The page follows up to 20 pages, deduplicating root IDs as before. If cursors remain, every displayed
-campaign count is labelled “al menos”; monetary totals are withheld and empty area queues cannot claim
-that no work exists outside the loaded subset. Area queues use `current` only, honor the same filters,
-and always render the three areas, including their explicit empty states. Each area shows its campaign count on the same line as its heading.
+**Timing.** Only the example adds optional `due_date: YYYY-MM-DD|null` (planned launch) and
+`assignees: [{id, display_name}]` on visible roots. Dotted labels explain this dependency. Without
+these fields no date or person is inferred. An explicit null date means «Sin fecha». Relative to
+the server's `today`, an unpublished campaign is late after its launch day or when the offer
+has expired according to Plane. It is at risk on launch day, within three days if preparation
+remains, or in the last seven days of an offer. Cancelled campaigns are excluded.
 
-Deployment order: BFF image, grouped interface release; no migration or interruption required by this
-change. Rollback: restore the previous BFF image. cc1 reviews and merges; this PR does not deploy.
+**Area queues** use the selected month only. A campaign may need several tasks, but counts once
+per area with work to do. Waiting on another area is shown separately and excluded from that count.
+
+- Cuentas handles missing, undated and expired offers and reported legal problems.
+- Estudio prepares or reviews the piece, including checking approval after native completion. It
+  waits for a missing offer and has no preparation task once ads are linked.
+- Paid Media handles approved pieces with zero linked ads (waiting if Cuentas still has checks)
+  and active ads with expired offers.
+
+Tests for this proposal are in `tests/frame-plan*.test.mjs`. No production API or migration changes.
 
 ## Installations with optional services
 

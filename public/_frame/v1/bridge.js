@@ -1,64 +1,86 @@
-// OikSys frame v1 · the frame's rail on a page of a module that links the shell of the modules (oiksys-shell.v1) and not
-// /_frame/v1/mount.js (docs/contracts/oiksys-frame-v1.md, «The bridge»). /_shell/v1/shell.js calls bridge(host). The
-// module's own content, styles and release are untouched: the rail goes beside it. Theme and mode are already on <html>
-// (pre.js). It asks for one stylesheet, /_frame/v1/bridge.all.css (src/build.mjs).
-import { startFrame } from "./shell.js";
+// Both generations of module pages receive the three pieces the portal writes for this person.
+// Only the frame is inserted. Moving the module could drop focus, reload an iframe or lose an error.
+import { guard, startFrame, T } from "./work-frame.js";
 
-const here = new URL("./", import.meta.url), root = document.documentElement;
-const SEARCH_MARK = "ok:search";
-const added = [];
-const sheet = (file) => new Promise((resolve, reject) => {
-  const node = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL(file, here).href });
-  node.onload = resolve;
-  node.onerror = () => reject(new Error("bridge_asset"));
-  added.push(node);
-  document.head.append(node);
-});
+async function personalFrame(host, signal) {
+  const url = new URL("frame.json", import.meta.url);
+  const current = host.dataset.okCurrent || document.body.dataset.okCurrent || document.body.dataset.oiksysModule;
+  if (current) url.searchParams.set("current", current);
+  else url.searchParams.set("path", location.pathname);
+  const response = await fetch(url, { credentials: "same-origin", cache: "no-store", signal });
+  if (!response.ok) {
+    const error = new Error("frame_unavailable");
+    error.notice = response.status === 401 ? T.frame.sessionEnded : T.frame.menuDown;
+    throw error;
+  }
+  const frame = await response.json();
+  if (frame.version !== 1 || typeof frame.search !== "boolean" || !Array.isArray(frame.catalogue)
+    || !frame.rail || !frame.top || !frame.bar) throw new Error("frame_version");
+  return frame;
+}
 
-/**
- * Puts the rail beside the module's content, whole or not at all: when it rejects, what it put is gone and the caller
- * leaves the way to Inicio. A session that ended or cannot be read is not a failure of the bridge: the frame says so
- * above the module's content (startFrame).
- * @param {Element} host  the module's [data-oiksys-shell] element
- */
-export async function bridge(host) {
-  const ask = (url) => fetch(url, { credentials: "same-origin", cache: "no-store" });
-  // The markup of the rail is the build's own, same origin. Two small requests at once, after the module's own content
-  // is already on screen: this script is a module, so nothing here holds it back.
-  const [manifest, session] = await Promise.all([ask(new URL("frame.json", here)), ask("/auth/session").catch(() => null)]);
-  if (!manifest.ok) throw new Error("bridge_manifest");
-  const frame = await manifest.json(), person = session?.ok ? await session.json().catch(() => null) : null;
-  if (frame.version !== 1) throw new Error("bridge_version");
-  // Whether search is on is remembered in this browser, so the next page of a module keeps the place of the bar from its
-  // first paint (pre.js reads it; src/frame-first-paint.mjs). Off: forgotten, and this page gives the place back.
-  const searching = person?.search === true;
-  try { searching ? localStorage.setItem(SEARCH_MARK, "1") : localStorage.removeItem(SEARCH_MARK); } catch { /* private mode */ }
-  if (!searching) delete root.dataset.okSearchBar;
-  const body = document.body, main = host.querySelector(":scope > .ox-main") ?? host;
-  const shell = document.createElement("div"), notices = document.createElement("div"), starting = new AbortController();
-  try {
-    // One stylesheet: tokens, components and the bridge's own rules.
-    await sheet("bridge.all.css");
-    shell.className = "ok ok-bridge";
-    shell.insertAdjacentHTML("afterbegin", frame.rail + frame.top);
-    // Where the frame says that the session ended or that it cannot be checked, above the module's content.
-    notices.className = "ok ok-bridge-notice";
-    notices.id = "ok-main";
-    notices.setAttribute("data-ok-frame", "");
-    main.classList.add("ok-main");
-    main.prepend(notices);
-    host.prepend(shell);
-    host.setAttribute("data-ok-bridge", "");
-    // The entry of the menu this page belongs to: what the page says for the frame, or else its module.
-    body.dataset.okCurrent ??= body.dataset.oiksysModule ?? "";
-    body.dataset.okIssues = frame.issues ? "1" : "0";
-    await startFrame({ session: person ?? undefined, signal: starting.signal });
-  } catch (error) {
-    // Half a rail is worse than none.
+/** A page with data-ok-frame already links tokens.css and frame.css. The shell still asks for one sheet. */
+export async function bridge(host, failed) {
+  if (globalThis.parent !== globalThis || document.querySelector(".ok-bridge, .ok-frame, .ok-app")) return;
+  const direct = host.hasAttribute("data-ok-frame");
+  const content = direct ? host : host.querySelector(":scope > .ox-main") ?? host;
+  const shell = document.createElement("div"), style = document.createElement("link");
+  const starting = new AbortController(), { signal } = starting;
+  // A page may be put away before its frame has even arrived.
+  guard(signal);
+  const sheet = file => new Promise((resolve, reject) => {
+    style.rel = "stylesheet";
+    style.href = new URL(file, import.meta.url).href;
+    style.onload = resolve;
+    style.onerror = () => reject(new Error("frame_styles"));
+    document.head.append(style);
+  });
+  const remove = () => {
     starting.abort();
-    for (const node of [shell, notices, ...added.splice(0)]) node.remove();
-    main.classList.remove("ok-main");
-    host.removeAttribute("data-ok-bridge");
+    shell.remove();
+    style.remove();
+    if (!direct) host.removeAttribute("data-ok-bridge");
+  };
+  try {
+    const [frame] = await Promise.all([personalFrame(host, signal), direct ? sheet("work.css") : sheet("bridge.all.css")]);
+    shell.className = "ok ok-work ok-bridge";
+    shell.insertAdjacentHTML("afterbegin", frame.rail + frame.top + frame.bar);
+    const title = shell.querySelector(".ok-band-title");
+    // A module outside the catalogue can still say its own name. Never interpret it as HTML.
+    if (!title.textContent) title.textContent = content.querySelector("h1")?.textContent || document.title;
+    if (content.id) shell.querySelector(".ok-skip").hash = content.id;
+    startFrame({ root: shell, source: frame, signal });
+    if (direct) host.before(shell);
+    else host.prepend(shell);
+    content.id ||= "ok-main";
+    if (!content.hasAttribute("tabindex")) content.tabIndex = -1;
+    if (direct) host.classList.add("ok-sheet");
+    else host.setAttribute("data-ok-bridge", "");
+    document.body.dataset.okCurrent ??= frame.current;
+    document.body.dataset.okIssues = frame.issues ? "1" : "0";
+
+    // Another tab can switch accounts or change access while this one is away. Keep the
+    // old frame out of view until the server confirms the same menu and search catalogue.
+    let turn = 0;
+    const check = async () => {
+      const mine = ++turn;
+      shell.inert = true;
+      if (document.hidden) return;
+      try {
+        const latest = await personalFrame(host, signal);
+        if (mine !== turn || signal.aborted) return;
+        if (JSON.stringify(latest) === JSON.stringify(frame)) shell.inert = false;
+        else location.reload();
+      } catch (error) {
+        if (mine !== turn || signal.aborted) return;
+        remove();
+        failed(error);
+      }
+    };
+    document.addEventListener("visibilitychange", check, { signal });
+    if (document.hidden) shell.inert = true;
+  } catch (error) {
+    remove();
     throw error;
   }
 }

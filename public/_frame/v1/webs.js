@@ -1,39 +1,28 @@
-// OikSys frame v1 · Webs inside the frame (/next/webs/). The screen is /webs.js, unchanged: the same
-// views, requests, checks and texts. This script gives it the session of the frame, the request helper it expects
-// and the class names of the frame's components (styles of its own in /_frame/v1/webs.css).
-import { session } from "./page.js";
-import T from "./es.js";
-import { el } from "./dom.js";
-import { mountWebs } from "../../webs.js";
-import UI from "./webs-classes.js";
-import PAGES from "./pages.js";
+// Webs in the frame. Only an upload has a body other than JSON.
+import { band, csrf, data, ended, read, send, session, startFrame } from "./work-frame.js";
+import { createWebs } from "./webs-state.js";
+import { mountWebs } from "./webs-view.js";
+import W from "./es-webs.js";
 
-const host = document.querySelector("[data-ok-webs]");
-
-
-if (session && host) {
-  let live = true;
-  // A session that ended in the middle: Webs leaves the page (its views may hold a publish key) and the person is told.
-  function ended() {
-    if (!live) return;
-    live = false;
-    webs.hide();
-    host.replaceChildren(el("div", { class: "ok-alert is-warn", role: "alert" }, el("div", {}, el("b", { text: T.frame.noSession })), el("a", { class: "ok-btn is-sm is-primary", href: location.pathname, text: T.frame.again })));
-  }
-  // The request helper /webs.js expects from its page: JSON, the HTTP status and the BFF's
-  // code on a failure, and "authentication_required" when the session is gone.
-  async function request(path, options = {}) {
-    if (!live) throw new Error("authentication_required");
-    const response = await fetch(path, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(65_000), ...options });
-    if (response.status === 401) { ended(); throw new Error("authentication_required"); }
-    if (!response.ok) {
-      const body = await response.json().catch(() => null);
-      throw Object.assign(new Error("request_failed"), { status: response.status, code: body?.error?.code });
-    }
-    const value = await response.json();
-    if (!live) throw new Error("authentication_required");
-    return value;
-  }
-  const webs = mountWebs({ host, request, csrfHeaders: () => ({ "content-type": "application/json", "x-csrf-token": session.csrf_token }), getSession: () => (live ? session : null), ui: UI, guide: PAGES["guia-webs"] });
-  webs.show({ slug: new URLSearchParams(location.search).get("web") });
+export async function upload(url, body) {
+  const response = await fetch(url, { method: "POST", credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(65_000),
+    headers: { "content-type": "application/gzip", "x-csrf-token": await csrf() }, body });
+  if (response.status === 401 && await ended()) return new Promise(() => {});
+  return { status: response.status, body: await response.json().catch(() => null) };
 }
+
+startFrame();
+const address = { search: () => location.search, push: (query) => history.pushState(null, "", location.pathname + query), replace: (query) => history.replaceState(null, "", location.pathname + query) };
+const webs = createWebs({ read, send, session, ingest: upload, address });
+const view = mountWebs(document.querySelector("[data-ok-webs]"), webs, data);
+const top = band({ onAction: view.create, onBack: () => webs.open() });
+webs.subscribe(() => {
+  const { kind, webs: list, place, caps } = webs.state;
+  top.count(kind === "ready" ? list.length : null);
+  top.offer(caps.can_add === true);
+  top.open(kind === "ready" && place.kind !== "list");
+  document.title = W.titleOf(place.kind === "admin" ? W.admin : webs.current()?.name);
+  view.draw();
+});
+addEventListener("popstate", () => { view.close(); webs.moved(); });
+webs.start();

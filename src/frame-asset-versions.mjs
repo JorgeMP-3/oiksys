@@ -3,6 +3,8 @@ import { posix, join } from "node:path";
 import { hashOfBytes } from "./asset-hash.mjs";
 
 const FRAME = "/_frame/v1";
+// The modules that link a stylesheet by themselves, with sheet("…").
+const SHEETS = { [`${FRAME}/bridge.js`]: ["bridge.all.css", "work.css"], [`${FRAME}/piece-sheet.js`]: ["piece-sheet.css"] };
 const IMPORT = /(?:\bfrom\s*|\bimport\(\s*(?:new URL\(\s*)?|^\s*import\s+)(["'])(\.{1,2}\/[\w./-]+\.js)(?:\?v=[0-9a-f]+)?\1/gm;
 
 // Rewrite leaves before hashing their importers. Re-running this on a built predecessor also replaces its old hashes.
@@ -20,12 +22,12 @@ export async function versionFrameAssets(outDir, entries) {
         const dependency = posix.resolve(posix.dirname(path), specifier);
         replacements.set(match, match.slice(0, match.indexOf(quote) + 1) + `${specifier}?v=${await version(dependency)}${quote}`);
       }
-      if (path === `${FRAME}/bridge.js`) {
-        const css = await version(`${FRAME}/bridge.all.css`);
-        source = source.replace(/sheet\("bridge\.all\.css(?:\?v=[0-9a-f]+)?"\)/, `sheet("bridge.all.css?v=${css}")`);
+      for (const sheet of SHEETS[path] ?? []) {
+        const hash = await version(`${FRAME}/${sheet}`);
+        source = source.replace(/sheet\("([\w.-]+\.css)(?:\?v=[0-9a-f]+)?"\)/g, (match, file) => file === sheet ? `sheet("${file}?v=${hash}")` : match);
       }
       if (replacements.size) source = source.replace(IMPORT, match => replacements.get(match));
-      if (replacements.size || path === `${FRAME}/bridge.js`) await writeFile(file, source);
+      if (replacements.size || SHEETS[path]) await writeFile(file, source);
     }
     const hash = hashOfBytes(source);
     versions.set(path, hash);

@@ -22,22 +22,31 @@ const groupOf = (make) => ({ id, items }) => `<section class="ok-all-group" aria
 
 /**
  * @typedef {{ id: string, label: string, href: string, icon: string, out?: boolean, health?: string }} Entry
- * @param {string} html  a document of the build, with its marks
+ * @param {string | object} html  a document of the build, or the three pieces of frame.json
  * @param {{ person: { name: string, role: string }, menu: Entry[], foot: Entry[], search: boolean, data: object }} o
  *   menu: the entries of this person in their order (the first six are the menu and the first four, the bar of the
  *   phone); foot: Todo, Ayuda and, for who administers, Administración; data: what the scripts of the page read.
+ * @param {{ current?: string, path?: string }} [module]  the entry a module names, or its path
  */
-export function writeFrame(html, { person, menu, foot, search = false, data = {} }) {
-  const current = /data-ok-current="([^"]*)"/.exec(html)?.[1] ?? "", all = foot.find((item) => item.id === "all");
-  // On the phone, a page that has no place of its own in the bar is under «Todo».
-  const tabs = [...menu.slice(0, IN_TABS), ...(all ? [all] : [])], tab = tabs.some((item) => item.id === current) ? current : "all";
-  const make = data.can?.includes("tools") ? PAGES.tools : null;
+export function writeFrame(html, { person, menu, foot, search = false, data = {} }, module) {
+  // The page can identify a link but cannot add one or write a title into the markup.
+  const catalogue = data.catalogue ?? [], all = foot.find((item) => item.id === "all");
+  const here = module && catalogue.flatMap(group => group.items).find(item =>
+    module.current ? item.id === module.current : item.href.startsWith("/") && module.path?.startsWith(item.href));
+  const current = module ? here?.id ?? "" : /data-ok-current="([^"]*)"/.exec(html)?.[1] ?? "";
+  const side = menu.slice(0, IN_MENU);
+  const underAll = ![...side, ...foot].some(item => item.id === current);
+  // On the phone, a page that has no place of its own in the bar is under «Menú».
+  const tabs = [...menu.slice(0, IN_TABS), ...(all ? [{ ...all, label: t.allShort }] : [])], tab = tabs.some((item) => item.id === current) ? current : "all";
   const marks = {
-    catalogue: (data.catalogue ?? []).filter((group) => group.items.length || (group.id === "tools" && make)).map(groupOf(make)).join(""),
-    menu: entries(menu.slice(0, IN_MENU), current), foot: entries(foot, current), tabs: entries(tabs, tab),
+    title: esc(here?.label), menu: entries(side, current), foot: entries(foot, underAll ? "all" : current), tabs: entries(tabs, tab),
     name: esc(person.name), role: esc(person.role), initials: esc(initialsOf(person.name)),
-    // Data, not a script: the browser never runs this type, and «<» cannot close it.
-    data: `<script type="application/json" id="ok-data">${JSON.stringify({ ...data, search }).replaceAll("<", "\\u003c")}</script>`,
   };
-  return html.replace(/<!--ok:([a-z]+)-->/g, (mark, name) => marks[name] ?? mark);
+  const fill = text => text.replace(/<!--ok:([a-z]+)-->/g, (mark, name) => marks[name] ?? mark);
+  if (module) return { ...html, rail: fill(html.rail), top: fill(html.top), bar: fill(html.bar), current, search, catalogue };
+  const make = data.can?.includes("tools") ? PAGES.guias + "?abrir=crear" : null;
+  marks.catalogue = catalogue.filter((group) => group.items.length || (group.id === "tools" && make)).map(groupOf(make)).join("");
+  // Data, not a script: the browser never runs this type, and «<» cannot close it.
+  marks.data = `<script type="application/json" id="ok-data">${JSON.stringify({ ...data, search }).replaceAll("<", "\\u003c")}</script>`;
+  return fill(html);
 }

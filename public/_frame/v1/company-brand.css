@@ -1,0 +1,10 @@
+/* OikSys frame v1 · the logo of the company under the name of OikSys, once it has uploaded one («Tu empresa»). A long logo
+   already says the name and takes its place; one that is not goes beside it. Over a ground where its colours would not be
+   seen, it brings its own. */
+.ok .ok-brand-company.has-logo { display: flex; align-items: center; gap: 0.3125rem; min-width: 0; }
+.ok .ok-brand-company.has-logo img { flex: none; width: auto; height: 1rem; max-width: 9.5rem; object-fit: contain; }
+.ok .ok-brand-company.has-logo.is-long img { height: 1.125rem; margin-top: 0.0625rem; }
+.ok .ok-brand-company.has-logo > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root:not([data-ok-mode="dark"]) .ok :is(.has-logo, .ok-company-logo)[data-on="dark"]:is(img), :root:not([data-ok-mode="dark"]) .ok .has-logo[data-on="dark"] img { padding: 0.125rem 0.25rem; background: #0b0b0f; }
+[data-ok-mode="dark"] .ok img.ok-company-logo[data-on="light"], [data-ok-mode="dark"] .ok .has-logo[data-on="light"] img { padding: 0.125rem 0.25rem; background: #ffffff; }
+.ok img.ok-company-logo { max-width: 14rem; object-fit: contain; object-position: left; }

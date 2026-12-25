@@ -4,17 +4,20 @@
 const host = document.querySelector("[data-oiksys-shell]");
 
 async function mount() {
-  if (!host || host.hasAttribute("data-ok-bridge")) return;
+  if (!host || globalThis.parent !== globalThis || host.hasAttribute("data-ok-bridge")) return;
   const { bridge } = await import(new URL("../../_frame/v1/bridge.js", import.meta.url).href);
-  await bridge(host);
+  await bridge(host, failed);
 }
 
 // With no rail, the module goes on: its content does not depend on it.
-mount().catch(() => {
+function failed(error) {
   if (!host) return;
   host.setAttribute("data-shell-error", "");
   const link = document.createElement("a");
   link.href = "/";
   link.textContent = "Ir a Inicio";
+  if (error.notice) host.prepend(Object.assign(document.createElement("p"), { role: "status", textContent: error.notice }));
   host.prepend(link);
-});
+}
+
+mount().catch(failed);

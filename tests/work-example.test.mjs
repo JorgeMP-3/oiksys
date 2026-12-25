@@ -17,7 +17,7 @@ const order = {
   accounts: ["Inicio", "Clientes", "Plan", "Piezas", "Resultados", "CRM"],
   agile: ["Inicio", "Clientes", "Resultados", "CRM", "Webs"],
   administration: ["Inicio", "Clientes", "CRM", "Webs"],
-  sin: ["Inicio", "Resultados", "Anuncios", "Piezas", "Resumen", "Webs"],
+  sin: ["Inicio", "Resultados", "Anuncios", "Piezas", "Webs", "Clientes"],
 };
 
 test("agency sessions, registry, work, restricted previews and browser-specific failures", { timeout: 120000 }, async t => {
@@ -44,6 +44,15 @@ test("agency sessions, registry, work, restricted previews and browser-specific 
   await checkGuest(guest);
   await guest.json(tasks, undefined, 403);
   const { admin, paid, agile } = accounts;
+  const feed = await admin.json("/api/sections/paid");
+  assert.ok(feed.ready_to_publish.items.length && feed.stats.items.length && feed.alerts.items.length && feed.offer_alerts.items.length);
+  const plans = await admin.json("/api/sections/planner");
+  const expired = plans.current.find(row => row.offer.expired && row.ads.active === 3);
+  assert.equal(feed.offer_alerts.items[0].valid_until, expired.offer.valid_until);
+  for (const row of feed.stats.items) assert.equal(Number(row.cpl), Number(row.spend) / row.leads);
+  const piece = feed.ready_to_publish.items.find(item => item.preview);
+  assert.equal((await admin.request(piece.preview.src)).headers.get("content-type"), "image/webp");
+  await agile.json("/api/sections/paid", undefined, 403);
   for (const person of Object.values(accounts)) {
     const visible = users.get(person.session.user.id);
     const { people } = await person.json(work + "/people");
@@ -97,10 +106,17 @@ test("agency sessions, registry, work, restricted previews and browser-specific 
   const approve = () => ({ request_id: randomUUID(), items: [first.approval] });
   const result = await json(studio + "/format-approvals", approve());
   assert.equal(result.results[0].status, "approved");
-  assert.equal((await request(first.preview.src)).status, 404);
+  assert.equal((await request(first.preview.src)).status, 200, "who prepares the adverts still sees it");
+  assert.ok(Date.parse(result.results[0].undo_until) > Date.now());
+  const back = work + "/pieces/" + first.approval.execution_id + "/undo";
+  await paid.json(back, {}, 409);
+  await json(back, {});
+  assert.equal((await json(studio)).to_review[0].approval.execution_id, first.approval.execution_id, "taken back: it waits again");
+  await json(back, {}, 409);
+  await json(studio + "/format-approvals", { request_id: randomUUID(), items: [(await json(studio)).to_review[0].approval] });
   const second = (await json(studio)).to_review[0];
   await json(work + "/pieces/" + second.approval.execution_id + "/changes", { approval: second.approval, text: "Revisar el título" });
-  assert.equal((await json(studio)).to_review.length, 1);
+  assert.equal((await json(studio)).to_review.length, 4);
   await json(work + "/tasks/t1/later", { until: "2099-12-01" });
   assert.equal((await json(work + "/later")).items.length, 1);
   assert.deepEqual((await paid.json(work + "/later")).items, []);
@@ -111,7 +127,9 @@ test("agency sessions, registry, work, restricted previews and browser-specific 
   await json(work + "/tasks/t1/done", { done: false, revision: 2 });
   const assign = () => request(work + "/tasks/t1/assign", { person_id: paid.session.user.id, revision: 3 }).then(r => r.status);
   assert.deepEqual((await Promise.all([assign(), assign()])).sort(), [200, 409]);
-  await json(work + "/tasks/t1/assign", { person_id: admin.session.user.id, revision: 4 }, 404);
+  // Whoever gave it may take it back while nobody has touched it since.
+  await json(work + "/tasks/t1/assign", { person_id: admin.session.user.id, revision: 4 });
+  await json(work + "/tasks/t1/assign", { person_id: paid.session.user.id, revision: 5 });
   assert.ok((await paid.json(tasks)).items.some(item => item.id === "t1"));
   assert.ok(!(await json(tasks)).items.some(item => item.id === "t1"));
   await json(work + "/notifications/n1/seen", { seen: true });
@@ -142,7 +160,7 @@ test("agency sessions, registry, work, restricted previews and browser-specific 
   await assert.rejects(request(work + "/tasks/t2/done", { done: true, revision: 1 }), /fetch failed/);
   await request("/next/?guardar=ok");
   await json("/demo/restart", {});
-  assert.equal((await json(studio)).to_review.length, 3);
+  assert.equal((await json(studio)).to_review.length, 6);
   assert.equal((await json(list)).clients.length, 5);
   assert.equal((await json(studio)).to_review[0].client.name, before.name);
   const old = (await paid.json(studio)).to_review[0];

@@ -32,6 +32,7 @@ test("what a guest sees: their projects, the way to connect Plane, or why there 
   const alone = (extra) => guestView(session({ projects: [{ id: P1, name: "Uno" }] }, { workspace: { slug: null }, installed: { plane: false, correo: false, vault: false }, ...extra }));
   assert.deepEqual(alone({}), { kind: "alone", connect: null, failed: false, projects: [] });
   assert.equal(alone({ client_access: false }).kind, "aloneClosed");
+  assert.deepEqual([alone({ member_type: "client" }).kind, alone({ member_type: null }).kind, alone({ member_type: null, client_access: false }).kind], ["alone", "pending", "pending"], "who is waiting to be confirmed is not a client");
   assert.throws(() => alone({ client_access: null }), { status: 502 });
 });
 
@@ -53,7 +54,8 @@ test("the BFF serves the page of a guest at any address, and to nobody else", as
   for (const path of ["/", "/next/", "/next/planificador/", "/tu-proyecto/", "/noticias/", "/guias/", "/_shell/sin-acceso/nada/"]) {
     let response = await f.pedir(path, guest);
     // An address of before goes first to its page of the frame, as for anybody.
-    if (response.status === 302) response = await f.pedir(response.headers.get("location"), guest);
+    // Noticias goes one step further, to Ayuda (src/frame-entry.mjs).
+    for (let hops = 0; response.status === 302 && hops < 2; hops++) response = await f.pedir(response.headers.get("location"), guest);
     const html = await response.text();
     assert.equal(response.status, 200, path);
     assert.match(html, /<div class="ok-guest" data-ok-guest /, path);
@@ -85,7 +87,7 @@ test("in a browser: projects as text, the Plane guide, no reads of the team, and
       const response = await f.pedir(url.pathname + url.search, cookie);
       return route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: Buffer.from(await response.arrayBuffer()) });
     });
-    await page.goto(f.base + "/next/noticias/");
+    await page.goto(f.base + "/next/guias/");
     await page.getByRole("heading", { name: "Dos", exact: true }).waitFor();
     assert.equal(await page.locator("h1").textContent(), T.guestPage.title);
     assert.equal(await page.locator("[data-ok-guest-projects] article").count(), 2);
@@ -102,7 +104,7 @@ test("in a browser: projects as text, the Plane guide, no reads of the team, and
     assert.match(await shown(), new RegExp(T.guestPage.none));
     answer = session({}, { plane_connected: false, plane_autolink_attempted: true });
     assert.ok((await shown()).includes(T.guestPage.connect.failed[0]));
-    assert.equal(await page.locator("[data-ok-guest-connect] a").getAttribute("href"), "/auth/plane/connect?next=%2Fnext%2Fnoticias%2F");
+    assert.equal(await page.locator("[data-ok-guest-connect] a").getAttribute("href"), "/auth/plane/connect?next=%2Fnext%2Fguias%2F");
     answer = session({}, { client_access: false });
     const closed = await shown();
     assert.ok(closed.includes(T.guestPage.closed.title) && !closed.includes(T.guestPage.guides) && !closed.includes(T.planeLink.connect));

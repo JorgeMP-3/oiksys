@@ -95,21 +95,32 @@ for (const { name, wide, launch, context } of browsers()) {
     });
 
     open("a new client is created, opened and archived, and archiving can be undone", "/next/clientes/", async ({ page }) => {
+      // What another engine created is archived, and its name is still taken.
+      const alba = `Autos de Alba ${name}`;
       await page.getByRole("button", { name: "Nuevo cliente" }).click();
       await page.getByRole("button", { name: "Crear cliente" }).click();
       assert.match(await page.getByRole("alert").innerText(), /Escribe el nombre/);
-      await page.getByLabel("Nombre del cliente").fill("Autos de Alba");
+      await page.getByLabel("Nombre del cliente").fill(alba);
       await page.getByRole("button", { name: "Crear cliente" }).click();
-      await page.waitForFunction(() => document.querySelector("#ok-client-title")?.textContent === "Autos de Alba");
+      await page.waitForFunction((title) => document.querySelector("#ok-client-title")?.textContent === title, alba);
       for (const again of [true, false]) {
         await page.getByRole("button", { name: "Más acciones" }).click();
         await page.getByRole(wide ? "menuitem" : "button", { name: "Archivar" }).click();
         await page.getByRole("dialog").getByRole("button", { name: "Archivar" }).click();
-        await client(page, "Autos de Alba").waitFor({ state: "detached" });
+        await client(page, alba).waitFor({ state: "detached" });
         if (!again) break;
         await page.locator(".ok-done").getByRole("button", { name: "Deshacer" }).click();
-        await page.waitForFunction(() => document.querySelector("#ok-client-title")?.textContent === "Autos de Alba");
+        await page.waitForFunction((title) => document.querySelector("#ok-client-title")?.textContent === title, alba);
       }
+    });
+
+    open("a client taken from somebody who does nothing leaves when they come back to the tab", "/next/clientes/", async ({ page }) => {
+      await page.locator(".ok-row-main").first().click();
+      const name = await page.locator("#ok-client-title").innerText();
+      await page.route("**/api/bff/v1/my-clients", async (route) => { const answer = await route.fetch(), body = await answer.json(); await route.fulfill({ response: answer, json: { ...body, clients: body.clients.filter((one) => one.name !== name) } }); });
+      await page.evaluate(() => dispatchEvent(new Event("focus")));
+      await page.getByText("No encontramos ese cliente").waitFor();
+      assert.equal(await page.getByText(name).count(), 0);
     });
 
     open("a block that fails says it beside the others, and can be asked again", "/next/clientes/", async ({ page }) => {
@@ -132,7 +143,7 @@ for (const { name, wide, launch, context } of browsers()) {
       // A menu on a computer and a panel on a phone.
       const choices = page.locator('.ok-menu-list [role="menuitem"], .ok-choices-list button');
       await choices.filter({ visible: true }).first().waitFor();
-      assert.deepEqual(await choices.filter({ visible: true }).allInnerTexts(), ["Copiar su referencia"]);
+      assert.deepEqual(await choices.filter({ visible: true }).allInnerTexts(), ["Copiar enlace"]);
     });
   });
 }

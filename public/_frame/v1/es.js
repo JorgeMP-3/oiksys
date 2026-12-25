@@ -42,7 +42,8 @@ export default catalogue({
     closed: { title: "Acceso no activo",
       text: "Tu acceso a {marca} no está activo ahora. Si lo necesitas, pídeselo a tu contacto en {company}. Tu cuenta de Plane sigue igual." },
     // In a company without Plane there are no projects to show: the account, and whom to ask.
-    alone: { title: "Acceso de invitado", text: "Has entrado con tu cuenta de invitado. Si necesitas acceso al equipo, pide a quien administra que revise tu cuenta." },
+    alone: { title: "Acceso de invitado", text: "Has entrado con tu cuenta de cliente. Aquí todavía no hay nada tuyo que abrir: para lo que necesites, escribe a tu contacto en {company}." },
+    pending: { title: "Tu alta está pendiente", text: "Tu cuenta funciona, y falta que alguien de {company} confirme que eres del equipo. Cuando lo haga, entra otra vez con la misma cuenta: no tienes que pedirla de nuevo." },
     aloneClosed: { title: "Tu acceso no está activo", text: "Pide a quien administra que revise tu acceso." },
   },
   agentNotices: {
@@ -226,6 +227,7 @@ export default catalogue({
     notices: {
       "sin-vinculo": "Tu cuenta de {marca} existe, pero todavía no tiene acceso al equipo. Pide a un administrador que la enlace y vuelve a entrar.",
       "segundo-factor": "Para administrar, vuelve a entrar y confirma tu segundo factor.",
+      "sesion-terminada": "Tu sesión ha terminado. Al entrar vuelves a esta página, con lo que tenías a medio escribir.",
       "cuenta-lista": "Tu cuenta de {marca} ya está lista: entra con tu correo y tu contraseña. Si no llegaste a ponerla, pide un enlace nuevo a quien te dio de alta.",
       // The emergency link of an administrator (/#emergencia=…), exchanged by entry.js.
       "emergencia-no-valida": "El enlace de emergencia no es válido o ha caducado.",
@@ -242,7 +244,7 @@ export default catalogue({
     // The brand is a link to Inicio: what it shows (the product and the company), and where it goes.
     home: (company) => ["{marca}", company, "inicio"].filter(Boolean).join(", "),
     groups: { studio: "Estudio", paid: "Paid Media", tools: "Herramientas", help: "Ayuda" },
-    entries: { tray: "Bandeja", clients: "Clientes", plane: "Plane", tools: "Galería" },
+    entries: { tray: "Bandeja", clients: "Clientes", plane: "Plane", tools: "Herramientas" },
     help: { aplicaciones: "Aplicaciones", guias: "Guías", noticias: "Noticias", incidencias: "Incidencias", conexiones: "Cómo se conecta" },
     menu: "Menú",
     closeMenu: "Cerrar el menú",
@@ -970,8 +972,8 @@ export default catalogue({
   },
   gallery: {
     pageTitle: "Herramientas · {marca}",
-    area: "Herramientas",
-    title: "Galería",
+    area: "Del equipo",
+    title: "Herramientas",
     lede: "Lo que ha creado el equipo con su agente. Cada herramienta lee con tus permisos: en ella ves lo mismo que puedes ver en {marca}.",
     loading: "Cargando tus herramientas…",
     listName: "Herramientas que puedes usar",
@@ -985,7 +987,8 @@ export default catalogue({
       retry: "Reintentar",
     },
     make: {
-      title: "Crea la tuya",
+      title: "¿Necesitas otra?",
+      ask: "Pedirla con un ejemplo", askText: "Cuenta qué haces hoy a mano y te contestan en Ayuda.", own: "O créala tú, con un agente",
       lede: "No hace falta saber programar: tu agente (Claude, ChatGPT o Codex) hace los pasos técnicos con el kit de {marca}.",
       steps: [
         ["Abre el kit con tu agente", "Descarga el kit, abre tu agente en su carpeta y dile qué quieres ver o calcular."],

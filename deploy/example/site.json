@@ -2,7 +2,7 @@
   "title": "{company} {MARCA}",
   "issuesEnabled": true,
   "issueProjects": {
-    "empresa-ejemplo/portal": "{MARCA}",
+    "empresa-ejemplo/portal": "{marca}",
     "empresa-ejemplo/plane": "Plane"
   },
   "installation": {

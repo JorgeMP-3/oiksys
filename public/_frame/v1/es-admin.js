@@ -1,0 +1,124 @@
+// OikSys frame v1 · the Spanish text of Administración. The words of every screen (Cerrar, Cancelar, Reintentar…) are in
+// es-work.js. A role is a «puesto», what somebody may do is a «permiso», and nobody has to know any other word. The word
+// «cliente» is written whole wherever it is meant: a company that calls them something else changes it in one place.
+import { catalogue } from "./client-words.js";
+
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const list = (names) => (names.length < 2 ? names[0] ?? "" : `${names.slice(0, -1).join(", ")} y ${names.at(-1)}`);
+const first = (names, max) => (names.length > max ? `${names.slice(0, max).join(", ")} y ${names.length - max} más` : list(names));
+
+export default catalogue({
+  title: "Administración", invite: "Invitar", views: { people: "Personas", roles: "Puestos", record: "Registro", settings: "Ajustes" }, list, first,
+  denied: ["Esta página es de quien administra", "Tu cuenta no administra el portal. Pídeselo a quien lo hace."], down: ["No se ha podido cargar Administración", "Suele volver en unos minutos."],
+  missing: (names) => `No responde ${list(names)}. Lo demás está al día.`,
+  sources: { access: "el acceso a las páginas", config: "los ajustes", clients: "la lista de clientes", accounts: "el estado de las cuentas", factor: "el segundo factor", invites: "las invitaciones", membership: "quién es del equipo", guests: "las personas de clientes", whatsapp: "WhatsApp", adopted: "los correos de entrada", departures: "los accesos por cerrar en Plane", tokens: "los accesos temporales" },
+  filter: "Buscar a alguien", noMatch: "Nadie se llama así.", unnamed: "Sin nombre", nobody: ["Todavía no hay nadie", "Invita a la primera persona."], choose: "No encontramos a esa persona", chooseAbout: "Puede haberse anulado su invitación.",
+  groups: { asks: "Pendiente de ti", team: "Equipo", invited: "Aún no han entrado", guests: "De clientes", agents: "Agentes", out: "Sin acceso" },
+  cols: { name: "Persona", role: "Puesto", sees: "Ve", apart: "Aparte de su puesto", status: "Acceso" },
+  kinds: { team: "Del equipo", guest: "De un cliente", unknown: "Sin clasificar", agent: "Agente", paused: "En pausa", role: "Puesto", owner: "Del equipo, titular del portal", setting: "Ajuste" },
+  noRole: "Sin puesto", sees: (names) => first(names, 4), nothing: "Nada todavía", apart: { more: (names) => `además, ${names}`, less: (names) => `sin ${names}` },
+  status: { in: "Entra", invited: "Invitación enviada", failed: "Invitación sin enviar", out: "Sin acceso", plane: "Entra con Plane", none: "Sin cuenta", unknown: "Sin dato" },
+  asks: { failed: "Su invitación no ha salido", unknown: "Di si es del equipo o de un cliente", departure: "Falta cerrar su acceso en Plane", role: "Dale un puesto", invalid: "Tiene un permiso que no se entiende" },
+  you: "Tú",
+  facts: { role: "Puesto", status: "Acceso", mail: "Correo", factor: "Segundo factor", plane: "Plane", whatsapp: "WhatsApp", people: "Personas", admins: "Administra" },
+  statusAbout: {
+    in: "Entra con su cuenta de OikSys", plane: "Entra con su cuenta de Plane", none: "No tiene cuenta para entrar", out: "Se le quitó: no puede entrar", unknown: "No se sabe: el servicio de cuentas no responde",
+    sent: (day, until) => `Invitación enviada ${day}${until ? `. Caduca ${until}` : ""}`, pending: "La invitación está saliendo", resend_pending: "Se está reenviando la invitación", cancel_pending: "Se está anulando la invitación",
+    failed: "La invitación no ha salido: el servicio de cuentas no respondió", rejected: "El servicio de cuentas no ha aceptado ese correo",
+  },
+  proposed: (role) => `Dice que es ${role}`, factor: { on: "Obligatorio para esta persona", role: "Obligatorio por su puesto", off: "Opcional" },
+  planeRole: { admin: "Administra el espacio", member: "Miembro", guest: "Cuenta de invitado", unknown: "Sin dato" }, planeOff: "Cuenta desactivada", planeNone: "No está en Plane", planeDown: "Plane no responde",
+  whatsapp: { unverified: (n) => `Termina en ${n}. Falta confirmarlo`, verified: (n) => `Termina en ${n}. Falta que lo acepte desde su perfil`, opted_in: (n) => `Termina en ${n}` },
+  adopted: { ready: "Su cuenta de Plane ya está unida, pero no ha entrado", pending: "Se está reenviando su correo de entrada", sent: "Correo de entrada reenviado", rejected: "No se ha podido reenviar su correo de entrada" },
+  departures: {
+    preparada: "Falta pedir a Plane que le quite el acceso.", enviando: "Se está comprobando en Plane.", desconocida: "No se sabe si Plane le ha quitado el acceso.", no_aplicada: "Ya no entra en OikSys. En Plane, todavía sí.", rechazada: "Ya no entra en OikSys. En Plane, todavía sí.",
+    verificar_bff: "Plane ya ha contestado: falta comprobar cómo ha quedado.", reactivada: "Ha vuelto a OikSys. En Plane hay que recuperar su cuenta a mano.",
+  },
+  recover: "Recuperar en Plane",
+
+  // ── Lo que puede ver, y por qué ──
+  permits: {
+    title: "Lo que puede ver", none: "Todavía nada. Dale un puesto o un permiso.", noneRole: "Este puesto no da ninguna aplicación.", noneAgent: "Este agente no puede consultar nada.",
+    given: (n) => (n === 1 ? "Un permiso solo suyo" : "Permisos solo suyos"), role: (role) => `Por su puesto, ${role}`, taken: "Su puesto lo da, pero se le ha quitado", pages: "Páginas de OikSys", noPages: "Ninguna",
+    all: "de todos los clientes", some: (names) => `de ${first(names, 3)}`, yes: "", client: "un cliente archivado", instead: (what) => `Su puesto da ${what}`, invalid: "No se entiende lo que hay guardado, y mientras tanto no da nada. Cámbialo o quítalo.", unpublished: "La herramienta ya no está publicada",
+    actions: { leer: "Ver", editar: "Editar", borrar: "Borrar", usar: "Usar", contexto: "Dar contexto", crear: "Crear", administrar: "Administrar" },
+    giveBack: (thing, name) => `¿Devolver ${thing} a ${name}?`, gives: (role, what) => `Volverá a tener lo que da su puesto, ${role}: ${what}.`, give: "Dar un permiso", change: "Cambiar", take: "Quitar", back: "Devolver", save: "Guardar", own: "Son tus propios permisos: los cambia otra persona que administre.", ownRole: "Es tu propio puesto: lo cambia otra persona que administre.",
+    giveTo: (name) => `Dar un permiso a ${name}`, changeFor: (thing, name) => `${thing}, para ${name}`, thing: "Qué", pickThing: "Elige una aplicación", apps: "Aplicaciones", tools: "Herramientas del equipo", what: "Qué puede hacer",
+    scope: "Qué clientes", scopes: { some: "Solo estos clientes", all: "Todos los clientes, y cada cliente nuevo", none: "Ningún cliente" }, had: "ya lo tiene", already: (what) => (what ? `Ya lo tiene, ${what}.` : "Ya lo tiene."), roleGives: (role, what) => `Por su puesto, ${role}, ya lo tiene${what ? ` ${what}` : ""}. Lo que elijas aquí vale solo para esta persona.`, roleNot: (role) => `Su puesto, ${role}, no lo da. Lo que elijas aquí vale solo para esta persona.`,
+    affects: (names) => (names.length ? `Cambia para ${first(names, 4)}.` : "Nadie tiene hoy este puesto."), nothing: "nada",
+  },
+  notes: { mcp: "Lo que su agente puede hacer en su nombre.", clientes: "El nombre y la referencia del cliente. Sus aplicaciones van aparte." },
+  levels: { full: "Todo", partial: "Una parte", none: "Nada" },
+  roles: { people: (n) => (n ? plural(n, "persona", "personas") : "Nadie"), admins: "Administra", adminsYes: "Sí: invita, da permisos y cambia los ajustes", adminsNo: "No", pages: "Páginas de OikSys", apps: "Aplicaciones y herramientas", fixed: "Esto lo decide cada aplicación con los permisos de abajo", level: (section, role) => `${section}, para ${role}`, levelLegend: "Qué ve de esta página" },
+
+  // ── Preguntas y formularios. Cada una dice a quién y qué ──
+  forms: {
+    invite: { title: "Invitar a alguien", text: "Le llega un correo para crear su cuenta.", yes: "Enviar invitación", name: "Nombre", email: "Correo", role: "Puesto", pick: "Elige un puesto", guest: "De un cliente: solo ve lo suyo" },
+    opens: (sees, pages) => (sees.length || pages.length ? `Con este puesto ve ${list([...pages, ...sees])}.` : "Este puesto todavía no da nada."),
+    until: { title: (name) => `Último día de ${name}`, text: "Para quien viene unos días: el servidor le quitaría el acceso esa noche. Hoy hay que quitárselo a mano.", yes: "" },
+    role: { title: (name) => `Puesto de ${name}`, text: "Verá lo que dé su nuevo puesto. Sus permisos propios se quedan como están.", yes: "Cambiar puesto", proposed: "es lo que ha dicho" },
+    take: { title: (thing, name) => `¿Quitar ${thing} a ${name}?`, own: (verbs, thing, which) => `Dejará de poder ${verbs} ${thing}${which ? `, ${which}` : ""}.`, role: (role, what) => `Se quedará con lo que da su puesto, ${role}: ${what}.`, of: (names) => (names.length ? `Dejan de tenerlo ${first(names, 4)}.` : "Hoy nadie tiene este puesto."), yes: "Quitar" },
+    off: { title: (name) => `¿Quitar el acceso a ${name}?`, text: "Se cierran sus sesiones y no podrá volver a entrar. Sus permisos se guardan por si vuelve.", plane: " También se le quita en Plane; si vuelve, allí hay que recuperar su cuenta a mano.", yes: "Quitar el acceso" },
+    on: { title: (name) => `¿Devolver el acceso a ${name}?`, text: "Podrá volver a entrar con su cuenta, con el puesto y los permisos que tenía.", plane: " En Plane hay que recuperar su cuenta a mano.", yes: "Devolver el acceso" },
+    cancelInvite: { title: (name) => `¿Anular la invitación de ${name}?`, text: "El enlace que recibió deja de servir y desaparece de la lista. Para que entre habrá que enviar otra.", yes: "Anular invitación" },
+    resend: { title: (name) => `¿Reenviar la invitación a ${name}?`, text: (mail) => `Llega otra vez a ${mail}. El enlace anterior deja de servir.`, yes: "Reenviar" },
+    retry: { title: (name) => `¿Volver a intentar la invitación de ${name}?`, text: (mail) => `Se envía a ${mail}.`, yes: "Volver a intentar" },
+    factor: { title: (name, on) => (on ? `¿Exigir segundo factor a ${name}?` : `¿Quitar la exigencia de segundo factor a ${name}?`), text: (on) => (on ? "La próxima vez que entre tendrá que confirmarlo con su móvil o su llave." : "Se le pedirá solo si lo exige su puesto."), yes: (on) => (on ? "Exigir" : "Quitar exigencia") },
+    type: { title: (name) => `¿De dónde es ${name}?`, text: "Quien es del equipo puede tener un puesto. Quien es de un cliente solo ve lo suyo.", yes: "Guardar", team: "Del equipo", client: "De un cliente" },
+    link: { title: (name) => `Unir una cuenta de OikSys a ${name}`, text: (name) => `Quien entre con esa cuenta entrará como ${name}. Es el identificador de su usuario en el servicio de cuentas, no su correo.`, yes: "Unir cuenta", subject: "Identificador de la cuenta" },
+    unlink: { title: (name) => `¿Separar la cuenta de OikSys de ${name}?`, text: "No podrá entrar con ella y se cierran las sesiones abiertas. Su cuenta de Plane no cambia. Se puede volver a unir.", yes: "Separar cuenta" },
+    whatsapp: { title: (name) => `Vincular el WhatsApp de ${name}`, text: "Con el número que te haya dado. Después lo acepta esa persona desde su perfil.", yes: "Vincular", number: "Número con prefijo" },
+    whatsappOk: { title: (name) => `¿Confirmar el WhatsApp de ${name}?`, text: "Hazlo cuando WhatsApp haya aceptado el número. Después falta que lo acepte desde su perfil.", yes: "Confirmar" },
+    whatsappOff: { title: (name) => `¿Quitar el WhatsApp de ${name}?`, text: "Deja de poder hablar con su agente por WhatsApp.", yes: "Quitar" },
+    adopted: { title: (name) => `¿Reenviar el correo de entrada a ${name}?`, text: "Le llega otra vez el correo para entrar. El enlace anterior deja de servir.", yes: "Reenviar" },
+    departure: { title: (name) => `¿Comprobar en Plane el acceso de ${name}?`, text: "Se vuelve a preguntar a Plane y, si hace falta, se le pide otra vez.", yes: "Comprobar" },
+    token: { title: (prefix, name) => `¿Retirar el acceso ${prefix} de ${name}?`, text: "Lo que lo esté usando deja de funcionar en el momento. No se puede recuperar: habría que crear otro.", yes: "Retirar" },
+    adopt: { title: (n, back) => (back ? `¿Deshacer la unión de ${plural(n, "cuenta", "cuentas")}?` : `¿Unir ${plural(n, "cuenta", "cuentas")}?`), text: (names, back) => `${names}. ${back ? "Se separan sus cuentas y se quedan sin acceso a OikSys. Solo toca lo que hizo este mismo plan." : "Desde ahora se entra con la cuenta de OikSys. Se hace de una en una y se para en la primera que falle."}`, yes: (back) => (back ? "Deshacer" : "Unir") },
+    config: { title: "¿Guardar y dejar de administrar?", text: "Tu puesto ya no estará entre los que administran: perderás el acceso a esta página.", yes: "Guardar" },
+  },
+  menu: { role: "Cambiar puesto", factorOn: "Exigir segundo factor", factorOff: "Quitar la exigencia de segundo factor", type: "Cambiar si es del equipo o de un cliente", link: "Unir una cuenta de OikSys", unlink: "Separar su cuenta de OikSys", whatsapp: "Vincular su WhatsApp", whatsappOk: "Confirmar su WhatsApp", whatsappOff: "Quitar su WhatsApp", adopted: "Reenviar su correo de entrada", until: "Poner un último día", resend: "Reenviar invitación", retry: "Volver a intentar", cancelInvite: "Anular invitación", off: "Quitar el acceso", on: "Devolver el acceso", type2: "Decir de dónde es" },
+  need: { name: "Escribe su nombre.", email: "Escribe su correo entero, con la arroba.", role: "Elige un puesto.", thing: "Elige qué permiso.", action: "Marca al menos una cosa.", clients: "Marca al menos un cliente.", same: "Es lo que ya tiene.", type: "Elige una de las dos.", subject: "No es un identificador: son 32 letras y números en cinco grupos separados por guiones.", number: "Escribe el número entero, con el signo + y el prefijo del país." },
+  problems: {
+    changed: "Alguien lo ha cambiado antes. Esto es lo que hay ahora: revísalo y vuelve a guardar.", own: "Tus propios permisos los cambia otra persona que administre.", secondFactor: "Para esto tienes que haber entrado con segundo factor.", taken: "Ese correo ya tiene cuenta o una invitación.", login: "El servicio de cuentas no responde. No se ha guardado.",
+    linked: "Esa cuenta o esa persona ya están unidas a otra. No se ha cambiado nada.", departure: "Plane no ha contestado. No se ha cambiado nada.", already: "Ya estaba así: alguien lo ha hecho antes.", invalid: "El servidor no lo ha aceptado. Revisa lo que has puesto.", checked: "Comprobado: esto es lo que hay ahora. Si no está hecho, guárdalo otra vez.",
+  },
+  enterAgain: "Entrar otra vez", check: "Comprobar",
+  did: {
+    invite: (f) => ["Invitación enviada", f.name], resend: (f) => ["Invitación reenviada", f.person.name], retry: (f) => ["Invitación enviada", f.person.name], cancelInvite: (f) => ["Invitación anulada", f.person.name], role: (f, name) => ["Puesto cambiado", `${f.person.name}: ${name(f.role)}`], permit: (f, name, thing) => [f.taking ? "Permiso quitado" : f.giving ? "Permiso devuelto" : f.give ? "Permiso dado" : "Permiso cambiado", `${thing}, ${f.target.name}`],
+    level: (f, name) => ["Página cambiada", `${f.label}, ${name(f.role)}`], config: () => ["Ajuste guardado", ""], factor: (f) => [f.required ? "Segundo factor exigido" : "Segundo factor según su puesto", f.person.name], type: (f) => ["Guardado", f.person.name], off: (f) => ["Acceso quitado", f.person.name], on: (f) => ["Acceso devuelto", f.person.name], departure: (f) => ["Comprobado con Plane", f.person.name], link: (f) => ["Cuenta unida", f.person.name], unlink: (f) => ["Cuenta separada", f.person.name],
+    whatsapp: (f) => ["WhatsApp vinculado", f.person.name], whatsappOk: (f) => ["WhatsApp confirmado", f.person.name], whatsappOff: (f) => ["WhatsApp quitado", f.person.name], adopted: (f) => ["Correo de entrada reenviado", f.person.name], token: (f) => ["Acceso retirado", f.name],
+  },
+  didNote: { departure: "Ya no puede entrar en OikSys. Falta que Plane lo confirme." },
+
+  // ── Ajustes ──
+  settings: {
+    company: ["Tu empresa", "Su nombre, su marca, sus palabras, sus puestos y sus aplicaciones."], companyNeeds: "La página se está haciendo aparte. Cuando esté, se abre desde aquí.",
+    admins: ["Quién administra", "Los puestos que invitan, dan permisos y cambian estos ajustes. Quien es titular del portal administra siempre."], factor: ["Segundo factor", "Los puestos que tienen que confirmar cada entrada con el móvil o una llave. A quien administra se le pide siempre."],
+    guests: ["Personas de clientes", "Lo que pueden hacer las personas invitadas de un cliente."], entry: ["Página de entrada", "Qué botones ve quien va a entrar."], jev: ["Lectura de Jev", "Qué mira Jev cada mañana y cada tarde, y cuánto lleva gastado."],
+    tokens: ["Accesos temporales", "Los que crea cada persona para sus programas. Duran unas horas y puedes retirarlos."], agents: ["Agentes", "Crear, pausar y configurar los agentes de la empresa."], adoption: ["Unir cuentas de Plane", "Para la mudanza: une de una vez las cuentas de Plane con las de OikSys, con el plan que prepara quien la hace."],
+  },
+  settingNames: { "administran.roles": ["Quién administra", ""], "mfa.roles": ["Segundo factor", ""], "clientes.pueden_entrar": ["Pueden entrar", "Si lo quitas, su cuenta sigue ahí y ven que su acceso no está activo."], "personas.incluir_clientes": ["Salen en el directorio del equipo", ""], "entrada.un_boton": ["Un solo botón, «Entrar»", "Con la cuenta de OikSys. Entrar con Plane queda solo para una emergencia."], "jev.imagenes": ["Las imágenes de los anuncios", "Además de sus cifras."], "jev.fotogramas": ["Los fotogramas de los vídeos", "Necesita las imágenes y tiene su propio tope de gasto."] },
+  yes: "Sí", no: "No", noneRoles: "Ninguno, además de quien administra", save: "Guardar", notMine: "Vas a dejar de administrar: tu puesto no está marcado.",
+  jev: { rows: { mensual: "Todo el mes", visual_mensual: "Imágenes, este mes", visual_diario: "Imágenes, hoy", fotogramas: "Fotogramas, en total" }, spent: "Gastado", cols: ["Presupuesto", "Gastado", "Tope", "Queda"], over: "agotado", near: "casi agotado", ceiling: "Los topes los fija la empresa al instalar Jev. Desde aquí no se suben.", none: "Todavía no ha llegado ninguna lectura.", stale: (when) => `La última lectura es de ${when}: hace demasiado para enseñar sus cifras.`, down: "No se ha podido leer el gasto.", at: (when) => `Lectura de ${when}.`,
+    result: { failed: (n, of) => `La última lectura falló en ${n} de ${plural(of, "cliente", "clientes")}.`, over: (n, of) => `La última lectura se quedó sin presupuesto en ${n} de ${plural(of, "cliente", "clientes")}.`, origin: "La última lectura no pudo leer estos ajustes y usó los anteriores.", other: "La última lectura se hizo con otros ajustes. Los de aquí valen desde la próxima." } },
+  tokens: { none: "Nadie ha creado ninguno.", until: (when) => `Caduca ${when}`, past: "Caducado", gone: "Retirado", take: "Retirar", used: "Qué se ha hecho con ellos", more: "Ver más", down: "No se han podido leer.", acts: { create: "creó el acceso", revoke: "retiró el acceso", use: "usó el acceso" }, nothing: "Todavía nada." },
+  adoption: { plan: "Plan", review: "Revisar", bad: "Ese plan no vale: no se hará nada.", people: (n) => plural(n, "persona en el plan", "personas en el plan"), join: "Unir", back: "Deshacer", done: "Unida", again: "Ya estaba unida", undone: "Separada y sin acceso", failed: "No se ha hecho", lost: "No se sabe si se ha hecho: comprueba a esta persona antes de repetir", stopped: "Se ha parado aquí. Las siguientes no se han tocado." },
+  guests: { none: "Todavía no ha entrado nadie de un cliente.", who: "Quiénes son" },
+
+  // ── Registro ──
+  record: {
+    none: ["Todavía no hay nada", "Aquí queda quién cambia qué, y no se puede borrar."], down: "No se ha podido leer el registro.", more: "Ver más antiguas", someone: "Alguien", system: "El servidor", nothing: "nada", noRole: "sin puesto", asRole: "lo de su puesto",
+    role: (who, whom, before, after) => `${who} cambió el puesto de ${whom}: de ${before} a ${after}`, firstRole: (who, whom, after) => `${who} dio a ${whom} el puesto ${after}`,
+    setting: (who, what, after) => `${who} cambió «${what}»: ${after}`, level: (who, role, section, after) => `${who} cambió la página ${section} para ${role}: ${after}`,
+    permit: (who, whom, thing, action, before, after) => `${who} cambió ${thing} (${action}) ${whom}: antes, ${before}; ahora, ${after}`, personOf: (name) => `de ${name}`, roleOf: (role) => `del puesto ${role}`, agentOf: (name) => `del agente ${name}`,
+    type: (who, whom, after) => `${who} dijo que ${whom} es ${after}`, types: { team: "del equipo", client: "de un cliente" }, client: (who, verb, name) => `${who} ${verb} ${name}`,
+    clientVerbs: { client_created: "creó el cliente", client_renamed: "cambió el nombre del cliente", client_archived: "archivó el cliente", client_restored: "recuperó el cliente", plane_linked: "unió a Plane el cliente", plane_unlinked: "separó de Plane el cliente" },
+    verbs: {
+      user_disabled: "quitó el acceso a", user_active: "devolvió el acceso a", identity_linked: "unió la cuenta de", identity_unlinked: "separó la cuenta de", user_created: "creó la cuenta de", user_created_from_plane: "creó desde Plane la cuenta de", user_adopted: "unió con Plane la cuenta de", plane_linked: "unió con Plane a",
+      created: "invitó a", sent: "envió la invitación a", resend_requested: "pidió reenviar la invitación de", resent: "reenvió la invitación a", cancel_requested: "pidió anular la invitación de", cancelled: "anuló la invitación de", rejected: "no pudo invitar a", retry_scheduled: "dejó para luego la invitación de", retry_requested: "volvió a intentar la invitación de",
+      adopted_resend_requested: "pidió reenviar el correo de entrada de", adopted_resent: "reenvió el correo de entrada de", adopted_resend_rejected: "no pudo reenviar el correo de entrada de", adopted_resend_retry_scheduled: "dejó para luego el correo de entrada de", mfa_required: "exigió segundo factor a", mfa_by_role: "dejó el segundo factor según el puesto a", emergency_issued: "abrió una entrada de emergencia para", emergency_login: "usó una entrada de emergencia para",
+    },
+    other: (who, action, whom) => `${who}: ${action}${whom ? ` (${whom})` : ""}`,
+    quiet: ["sent", "resent", "cancelled", "enrollment_factor_optional_by_role"],
+  },
+});

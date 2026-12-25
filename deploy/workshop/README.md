@@ -18,6 +18,18 @@ Try `?guardar=403`, `409`, `503` or `perdido` to simulate failed writes in this 
 
 To capture these views again, run `OIKSYS_WORKSHOP_SCREENSHOTS=/tmp/workshop-pictures node --test --test-name-pattern=workshop tools/start.test.mjs` at the repository root.
 
-In Lista de cortes, enter the length of one piece in centimetres and the number of pieces. Six pieces of 80 cm take 4.8 metres before waste. In Administración, try moving Bruno to the team or withdrawing Mateo’s access while he has a session in a second browser. Under **Permisos → Registro de clientes**, add a client and grant **Carpintería** access to it. Check the change as Mateo. Invitations use an in-memory provider. Nothing is mailed.
+### Lista de cortes
+
+Start with an empty list. Enter 80 cm and 6 pieces, then add a second row with 72,5 cm and 2 pieces.
+The result is 6.25 metres before waste. A comma or a dot works regardless of the browser language.
+An incomplete or invalid row prevents a total. Wait for the saved notice and open another page.
+Return to the list or switch accounts to check that each person has their own draft.
+
+This example uses [the tool’s own API](../../docs/contracts/oiksys-caja-v1.md#its-own-api-full-modules)
+through the box. The workshop emulates the service in memory. GET and PUT on `/api/m/cortes/list` check
+the current user and tool permission. Each save requires the revision last read and a CSRF token from the
+host. A conflicting edit leaves the other list intact. Lists expire after a day without edits. Restarting the demo clears all lists.
+
+In Administración, try moving Bruno to the team or withdrawing Mateo’s access while he has a session in a second browser. Under **Permisos → Registro de clientes**, add a client and grant **Carpintería** access to it. Check the change as Mateo. Invitations use an in-memory provider. Nothing is mailed.
 
 For a phone on your own trusted development network, run `HOST=0.0.0.0 pnpm start:workshop` and open the development computer’s address on port 4394. Anyone who can reach the demo can become its owner. Keep it off public networks. See [the installation guide](../../docs/without-plane.md) for a real company.

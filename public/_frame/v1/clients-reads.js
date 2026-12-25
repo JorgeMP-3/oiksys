@@ -2,7 +2,7 @@
 // exists today, and each owner checks its own permission. What the answers mean is in clients-model.js. No DOM here.
 import { batchAnswers, batchMissing } from "./inicio-model.js";
 import { ADS_SHOWN, adsBlockOf, adsDatesOf, adsOf, attentionOf, clientWebsOf, commonPeriodOf, crmBlockOf, crmCostsOf, currentMonth, everyDenied, listFigures, merge, monthName, myClientsOf, membershipNotice, periodOf, planBlockOf, publishedWebOf, studioBlockOf } from "./clients-model.js";
-import { receptionRows, todoRows } from "./home-model.js";
+import { laterOf, receptionRows, todoRows } from "./home-model.js";
 import T from "./es-work.js";
 
 const ADS = "/api/anuncios/v1", ADS_PERIOD = "last_30_days", PLAN_PAGES = 20, SLOW = 65_000;
@@ -60,8 +60,9 @@ export function clientReads({ read, link, blocks = [], session = null }) {
       return { ...attentionOf(body), dates: dates && periodOf(dates.from, dates.to) };
     } },
     crm: { periodic: true, read: async (client, period) => { const body = await read(`${ADS}/clients/${id(client)}/crm?${period.query}`); return { ...crmBlockOf(body), body, dates: periodOf(body?.from, body?.to) }; } },
-    studio: { plane: true, bff: true, read: async (client) => studioBlockOf(await read("/api/sections/studio?" + new URLSearchParams({ project_id: client.plane }), { timeout: SLOW }), link, T.clients.untitled) },
+    // What people outside the company have said about this client, also what has already been seen.
     reception: { read: async (client) => { const rows = receptionRows(await read(`/api/reception/v1/summary?client=${id(client)}`)); return { kind: rows.length ? "ready" : "empty", rows }; } },
+    studio: { plane: true, bff: true, read: async (client) => studioBlockOf(await read("/api/sections/studio?" + new URLSearchParams({ project_id: client.plane }), { timeout: SLOW }), link, T.clients.untitled) },
     plan: { plane: true, bff: true, read: plan },
     webs: { plane: true, bff: true, read: webs },
   };
@@ -80,6 +81,7 @@ export function clientReads({ read, link, blocks = [], session = null }) {
     figures,
     // The next thing this person has to do for each client, where the to-dos are of OikSys.
     todos: async () => todoRows(await read("/api/work/v1/todos")),
+    later: async () => laterOf(await read("/api/work/v1/later")),
     registry: async () => (await read("/api/admin/client-registry"))?.clients ?? [],
     block: (name) => BLOCKS[name] ?? null,
     /** What each result of the CRM cost, only beside the same money and days that Anuncios shows. */

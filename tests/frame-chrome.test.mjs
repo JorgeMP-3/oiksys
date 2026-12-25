@@ -13,9 +13,9 @@ import ES from "../public/_frame/v1/es.js";
 
 test("the person is at the end of the bar, on the frame's pages and on a module's", () => {
   const site = { installation: { name: "Empresa Ejemplo" } }, { top } = frameChrome({ site, lockup: "<svg></svg>" });
-  // A link to Mi perfil that says so to a screen reader. frame.json, which a module's page asks for, has the same bar.
-  assert.match(top, /<a class="ok-top-me" href="\/next\/perfil\/" title="Mi perfil" data-ok-top-me><span class="ok-avatar" aria-hidden="true" data-ok-top-initials><\/span><span class="ok-sr">Mi perfil<\/span><\/a>\n<\/div>$/);
-  assert.equal(top.split("data-ok-top-me").length, 2);
+  // The account on a phone: initials, profile and sign out in the same menu.
+  assert.match(top, /<details class="ok-who is-top" data-ok-who>[\s\S]*<!--ok:initials-->[\s\S]*<a href="\/next\/perfil\/">Mi perfil<\/a>[\s\S]*data-ok-logout/);
+  assert.equal(top.split("data-ok-who").length, 2);
   assert.equal(frameManifest({ site, lockup: "<svg></svg>" }).top, top);
 });
 

@@ -1192,6 +1192,8 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         }
         if (path === "/auth/session" && req.method === "GET") return json(res, 200, { authenticated: true, user: identity, workspace: { slug: config.workspace }, csrf_token: session.csrf, client_access: clientAccess,
           ...(!SERVICES.plane || !SERVICES.correo || !SERVICES.vault ? { installed: SERVICES } : {}),
+          // A guest of a company without Plane is a client, or somebody whose account nobody has confirmed yet (null).
+          ...(!SERVICES.plane && identity.is_guest ? { member_type: (await db.query("SELECT member_type FROM local_membership WHERE user_id=$1", [identity.id]))[0]?.member_type ?? null } : {}),
           plane_connected: planeConnected(session),
           plane_connectable: SERVICES.plane && Boolean(identities) && !await connectRefusal(session),
           // The frame shows its search box on this signal: present only while the search route is on and open to this person.
@@ -1745,6 +1747,20 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       if (herramientas && (enM || path === "/m")) return await servirHerramienta(req, res, url, enM?.[1] ?? "", enM?.[2] ?? "");
       // It is decided on the path already normalized: «/x/..%2Froles.json» is «/roles.json».
       const clean = posix.normalize(path), local = await store.get(cookies(req).get(COOKIE)), live = Boolean(local && local.expires > now());
+      // The frame around a module belongs to this request just as much as a document under /next/.
+      // Never send the template, a 304 or a byte range in its place.
+      if (clean === "/_frame/v1/frame.json") {
+        const session = live && await pageSession(req, res);
+        if (!session) return res.writeHead(401).end();
+        const page = session.tokens.provider !== "sonda" && await pageOf(session);
+        if (!page) return res.writeHead(403).end();
+        const template = JSON.parse(await readFile(join(config.dist, "_frame/v1/frame.json"), "utf8"));
+        if (!await store.active(session.id)) return res.writeHead(401).end();
+        const frame = renderFrame(template, page, { current: url.searchParams.get("current"), path: url.searchParams.get("path") });
+        const body = Buffer.from(JSON.stringify(frame));
+        res.writeHead(200, { "content-type": MIME[".json"], "content-length": body.length, "cache-control": "private, no-store" });
+        return res.end(req.method === "HEAD" ? undefined : body);
+      }
       const portalPage = !extname(clean) || extname(clean) === ".html", home = clean === "/" || clean === "/index.html";
       // /next/ is the entry page without a session and Inicio with one.
       const frame = frameRoute(clean, { live, search: url.search });
@@ -1788,7 +1804,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       }
       // Choosing the HTML before painting avoids loading internal menus and readers for the guest.
       if (portalPage) {
-        if (!SERVICES.plane && (clean === "/equipo" || clean.startsWith("/equipo/")) && !session.user.can_manage_roles)
+        if ((clean === "/equipo" || clean.startsWith("/equipo/")) && !session.user.can_manage_roles)
           return await errorPage(req, res, 403);
         if (/^\/(?:next\/)?webs(?:\/index\.html|\/)?$/.test(clean)) {
           if (!VISTA_HOST) return await errorPage(req, res, 404);

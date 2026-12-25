@@ -23,7 +23,7 @@ test("cada página bajo /next/: un h1, niveles sin saltos, un main, idioma y un 
   const dist = await tempDir(t, "frame-semantics-");
   await build(dist);
   const pages = await pagesOf(dist);
-  assert.deepEqual(Object.values(PAGES).filter((address) => !pages.some(([at]) => at === address)), [], "todas las de pages.js están");
+  assert.deepEqual(Object.values(PAGES).filter((address) => !pages.some(([at]) => at === address)), [PAGES.noticias, PAGES.incidencias], "todas las de pages.js están, salvo las que llevan a Ayuda");
   const titles = new Map();
   for (const [address, html] of pages) {
     assert.match(html, /<html[^>]*\slang="es"/, address);
@@ -54,27 +54,24 @@ test("cada página bajo /next/: un h1, niveles sin saltos, un main, idioma y un 
 test("los puntos de referencia del marco: la barra lateral, su navegación y la barra de arriba, cada uno con su nombre", async (t) => {
   const dist = await tempDir(t, "frame-semantics-");
   await build(dist);
-  const html = await readFile(join(dist, "next/noticias/index.html"), "utf8"), frame = JSON.parse(await readFile(join(dist, "_frame/v1/frame.json"), "utf8"));
+  const html = await readFile(join(dist, "next/guias/index.html"), "utf8"), frame = JSON.parse(await readFile(join(dist, "_frame/v1/frame.json"), "utf8"));
   // A page of the portal: each navigation has a name of its own, so a list of landmarks never says the same thing twice.
   const names = [...html.matchAll(/<nav class="ok-(?:menu|bar)[^"]*" aria-label="([^"]+)">/g)].map((found) => found[1]);
   assert.deepEqual([names.length, new Set(names).size], [3, 3], names.join(", "));
   assert.match(html, /<header class="ok-band">/);
   assert.equal(html.match(/<main\b/g).length, 1);
   // The page of a module mounts the parts of frame.json.
-  const chrome = frame.rail + frame.top;
-  assert.match(chrome, /<aside class="ok-rail" id="ok-rail" aria-label="Barra de OikSys">/);
-  assert.match(chrome, /<div data-ok-menu data-ok-plane="[^"]*" role="navigation" aria-label="Navegación de OikSys" aria-busy="true">/);
-  assert.match(chrome, /<div class="ok-top" role="banner">/);
-  assert.equal(chrome.split('aria-label="Navegación de OikSys"').length - 1, 1);
-  // The foot is named by the script, only when it has links (below): the markup brings no empty landmark.
-  assert.match(chrome, /<div data-ok-menu-foot><\/div>/);
-  // Resultados: the report is not a live region around other live regions; what happens says itself, once.
-  const results = await readFile(join(dist, "next/resultados/index.html"), "utf8"), report = await readFile(join(dist, "_frame/v1/report.js"), "utf8");
-  assert.match(results, /<div class="ok-report" data-ok-report>/);
-  assert.doesNotMatch(results, /data-ok-report[^>]*aria-live/);
-  assert.equal(report.split('role: "status", text: t.ready').length - 1, 1);
-  assert.ok(report.indexOf('role: "status", text: t.ready') < report.indexOf('el("h2", { class: "ok-h2" }, report.project_name'));
-  assert.match(await readFile(join(dist, "_frame/v1/es.js"), "utf8"), /ready: "Informe cargado\."/);
+  const chrome = frame.rail + frame.top + frame.bar;
+  assert.match(chrome, /<aside class="ok-side" id="ok-rail">/);
+  assert.match(chrome, /<header class="ok-band">/);
+  assert.deepEqual([...chrome.matchAll(/<nav class="ok-(?:menu|bar)[^"]*" aria-label="([^"]+)">/g)].map(found => found[1]), names);
+  assert.doesNotMatch(chrome, /<main\b|<h1\b|aria-busy/);
+  // Resultados: the figures are not a live region; one hidden sentence says the client and how it goes, once.
+  const results = await readFile(join(dist, "next/resultados/index.html"), "utf8"), view = await readFile(join(dist, "_frame/v1/results-view.js"), "utf8");
+  assert.match(results, /data-ok-results/);
+  assert.doesNotMatch(results, /data-ok-results[^>]*aria-live/);
+  assert.equal(view.split('<p class="ok-sr" role="status">').length - 1, 1);
+  assert.doesNotMatch(view, /aria-live/);
   // Cómo se conecta: the map has its own heading, for who cannot see it, before the headings of its layers.
   const connections = await readFile(join(dist, "next/conexiones/index.html"), "utf8");
   // Its ownership table is named by the heading above it, «Quién es dueño de qué».
@@ -125,14 +122,14 @@ test("la ficha de una aplicación dice que es una ficha: su nombre solo también
 
 test("lo que pintan los scripts: tablas con nombre en una caja que es un grupo, Plan del mes sin saltar del h1 al h3 y un solo aviso cuando cae la lectura de los avisos", async () => {
   const source = async (name) => readFile(new URL(`../public/_frame/v1/${name}`, import.meta.url), "utf8");
-  const [inicio, profile, report, plan] = await Promise.all(["inicio.js", "profile.js", "report.js", "plan.js"].map(source));
+  const [inicio, profile, report, plan] = await Promise.all(["inicio.js", "profile-view.js", "report.js", "plan.js"].map(source));
   // Inicio's clients table has its own name: its heading also holds the period and two links.
   // The box is tableBox of dom.js: a group with the table's name, a keyboard stop while it can scroll.
   assert.match(inicio, /tableBox\(\{ "aria-label": t\.tableName \},\s*phoneRows\(el\("table", \{ class: "ok-table", "aria-label": t\.tableName \}/);
   assert.match(await source("dom.js"), /el\("div", \{ class: "ok-table-wrap", role: "group", \.\.\.attrs \}, table\)/);
   assert.doesNotMatch(inicio, /"aria-labelledby": "ok-s-clients"/);
-  assert.match(profile, /tableBox\(\{ "aria-labelledby": "ok-permissions-caption" \}, phoneRows\(el\("table", \{ class: "ok-table", "aria-labelledby": "ok-permissions-caption" \}/);
-  assert.match(profile, /el\("caption", \{ id: "ok-permissions-caption", text: p\.tableTitle \}/);
+  // Mi perfil says what a person sees with lists, not with a table that a phone has to scroll.
+  assert.doesNotMatch(profile, /<table/);
   assert.ok(report.includes('el("div", { class: "ok-table-wrap", tabindex: "0", role: "group", "aria-label": caption },\n    el("table", { class: "ok-table is-dense" }, el("caption"'));
   for (const script of [inicio, profile, report]) assert.doesNotMatch(script, /ok-table-wrap[^)]*role: "region"/);
   // Herramientas: the page has no heading between its title and the list of tools, so a tool's name is a second

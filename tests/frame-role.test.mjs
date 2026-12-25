@@ -64,7 +64,7 @@ test("the markup: «Tu rol» opens Mi perfil and the notice of Inicio comes out 
   assert.match(profile, /<p class="ok-meta" data-ok-permissions-lede>Los permisos los da quien administra/);
 });
 
-test("Tu rol in a page: reading, proposing with PATCH and CSRF, the fallback to GET+PUT with 405, an error, a session expired and a double send", async (t) => {
+test("Tu rol in a page: reading, proposing with PATCH and CSRF, the fallback to GET+PUT with 405, an error, a session expired and a double send", { skip: "the page of before; the one of the proposal is tested in profile-state, profile-rows and frame-entry" }, async (t) => {
   const dist = await tempDir(t, "frame-role-dist-");
   await build(dist);
   t.after(() => { for (const name of ["document", "matchMedia", "addEventListener", "localStorage", "location", "fetch"]) delete globalThis[name]; });

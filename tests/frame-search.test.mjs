@@ -140,9 +140,9 @@ test("el tope de peticiones: la espera tras la última tecla no pasa de 5 por se
   assert.deepEqual([null, undefined, "", "0", "-1", "pronto", "Wed, 21 Oct 2026 07:28:00 GMT", "1e9", 2].map(retryDelay), Array(9).fill(1000));
 });
 
-test("la barra lleva el buscador oculto, como combobox, y sin nada en línea", () => {
+test("the band carries the search combobox with no inline code", () => {
   const { top } = frameChrome({ site: {}, lockup: "" });
-  assert.match(top, /<div class="ok-search-box" data-ok-search hidden>/);
+  assert.match(top, /<div class="ok-search-box" data-ok-search>/);
   const [input] = top.match(/<input[^>]*data-ok-search-input>/);
   for (const attr of ['role="combobox"', 'aria-expanded="false"', 'aria-controls="ok-search-list"', 'aria-autocomplete="list"', `placeholder="${T.hint}"`, `aria-label="${T.hint}"`, 'maxlength="100"']) assert.ok(input.includes(attr), attr);
   assert.match(top, /<div class="ok-search-list" role="listbox" id="ok-search-list"/);
@@ -312,13 +312,14 @@ test("el buscador en una página: oculto sin la señal, nada pedido hasta usarlo
     const hand = () => [page.input.getAttribute("aria-activedescendant"), page.options().map((option) => option.getAttribute("aria-selected")).join()];
     // A text that finds no page: this test is about the BFF's results («mo» would find the guide of the mobile).
     page.type("mt");
-    // Enter while the list is still being asked goes nowhere.
+    // Enter while the list is still being asked waits for it, and opens its first result when it comes.
     press("Enter");
     t.mock.timers.tick(200);
     press("Enter");
     assert.deepEqual(page.went, []);
     page.asked[0].answer(200, answer([client("cl_sur", "Grupo Ejemplo Sur"), client("cl_levante", "Motor Ejemplo")], [tool("motor", "Motor de cuotas")]));
     await settled();
+    assert.deepEqual(page.went.splice(0), ["/next/clientes/?cliente=cl_sur"]);
     assert.deepEqual(hand(), [null, "false,false,false"]);
     assert.deepEqual([press("ArrowDown").prevented, hand()], [true, ["ok-search-o-0", "true,false,false"]]);
     press("ArrowDown");
@@ -333,14 +334,13 @@ test("el buscador en una página: oculto sin la señal, nada pedido hasta usarlo
     // A new text leaves no result in hand; with none in hand, Enter goes to the first one.
     page.type("mot");
     assert.deepEqual(hand(), [null, "false,false,false"]);
-    // The old list is still on screen while the new one comes: Enter does not go to it, waiting or in the air.
+    // The old list is still on screen while the new one comes: Enter does not go to it, but to the first of the new one.
     press("Enter");
     t.mock.timers.tick(200);
     press("Enter");
     assert.deepEqual(page.went, ["/m/motor/"]);
     page.asked[1].answer(200, answer([client("cl_levante", "Motor Ejemplo")], []));
     await settled();
-    press("Enter");
     assert.deepEqual(page.went, ["/m/motor/", "/next/clientes/?cliente=cl_levante"]);
     press("Enter", { isComposing: true });
     assert.equal(page.went.length, 2);
@@ -437,7 +437,7 @@ test("el buscador en una página: oculto sin la señal, nada pedido hasta usarlo
     limited(page.asked[1], "2");
     await settled();
     assert.deepEqual(seen(), [["Sur"], T.one, "true", 2]);
-    // Enter does not go to a list that is being replaced.
+    // Enter does not go to a list that is being replaced, but to the first of the new one when it comes.
     page.input.fire("keydown", { key: "Enter" });
     assert.deepEqual(page.went, []);
     // The retry comes after what Retry-After says, not before, and once.
@@ -447,6 +447,7 @@ test("el buscador en una página: oculto sin la señal, nada pedido hasta usarlo
     assert.deepEqual([page.asked.length, page.asked[2].url, page.asked[2].options.credentials], [3, URL("sur"), "same-origin"]);
     page.asked[2].answer(200, answer([client("a", "Sur"), client("b", "Surtidor")], []));
     await settled();
+    assert.deepEqual(page.went.splice(0), ["/anuncios/?cliente=a"]);
     assert.deepEqual(seen(), [["Sur", "Surtidor"], "2 resultados", null, 3]);
     t.mock.timers.tick(10_000);
     assert.equal(page.asked.length, 3, "un reintento que responde no deja otro en cola");

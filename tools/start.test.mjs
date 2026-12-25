@@ -65,7 +65,8 @@ test("pnpm start: the owner's home page and the example tool with its clients", 
   await t.test("the first visit is the home page of Olga Ejemplo, the owner", async () => {
     const { page, complaints, close } = await open("/", { width: 1280, height: 850 });
     await page.getByText("Olga Ejemplo").first().waitFor();
-    await page.getByRole("heading", { name: "Avisos" }).waitFor();
+    await page.getByRole("heading", { name: "Inicio", level: 1 }).waitFor();
+    await page.locator(".ok-row").first().waitFor();
     assert.equal(new URL(page.url()).pathname, "/next/");
     const session = await page.evaluate(async () => (await fetch("/auth/session")).json());
     assert.deepEqual([session.authenticated, session.user.is_owner], [true, true]);
@@ -78,8 +79,7 @@ test("pnpm start: the owner's home page and the example tool with its clients", 
   for (const [name, viewport] of SIZES)
     await t.test(`it opens with the look of OikSys and its brand at the top left, with the company under it, on ${name}`, async () => {
       const { page, close } = await open("/", viewport);
-      // Without opening the menu: the drawer of a phone is out of the screen, and its brand with it.
-      const brand = page.locator(viewport.width < 960 ? ".ok-top .ok-brand" : ".ok-rail .ok-brand");
+      const brand = page.locator(viewport.width < 960 ? ".ok-crown .ok-brand" : ".ok-side .ok-brand");
       await brand.waitFor();
       const seen = await brand.evaluate((link) => {
         const box = (node) => { const { left, top, right, bottom } = node.getBoundingClientRect(); return { left, top, right, bottom }; };
@@ -93,10 +93,9 @@ test("pnpm start: the owner's home page and the example tool with its clients", 
       await close();
     });
 
-  await t.test("no entry of the menu leads to an error", async () => {
-    const { page, close } = await open("/", { width: 1280, height: 850 });
-    await page.locator("[data-ok-menu] a[href]").first().waitFor();
-    const entries = await page.locator("[data-ok-menu] a[href], [data-ok-menu-foot] a[href], a.ok-me").evaluateAll((links) => links.map((link) => [link.textContent.trim(), link.href]));
+  await t.test("nothing of the menu nor of Todo leads to an error", async () => {
+    const { page, close } = await open("/next/todo/", { width: 1280, height: 850 });
+    const entries = await page.locator(".ok-side nav a[href], .ok-all a[href]").evaluateAll((links) => links.map((link) => [link.textContent.trim(), link.href]));
     assert.ok(["Plane", "Anuncios", "CRM", "Tableros"].every((name) => entries.some(([label]) => label.startsWith(name))), JSON.stringify(entries));
     const wrong = [];
     for (const [label, href] of entries) {
@@ -107,7 +106,7 @@ test("pnpm start: the owner's home page and the example tool with its clients", 
     // An application that is not here says so inside the frame, with the menu still at hand.
     await page.goto(address + "/crm/");
     await page.getByText("Aquí se abre CRM").waitFor();
-    await page.locator('[data-ok-menu] [aria-current="page"]', { hasText: "CRM" }).waitFor();
+    await page.locator(".ok-side nav a", { hasText: "Menú completo" }).waitFor();
     await close();
   });
 
@@ -115,7 +114,7 @@ test("pnpm start: the owner's home page and the example tool with its clients", 
     const tool = await fromProxy(address, "/m/ejemplo/"), home = await fromProxy(address, "/next/"), policy = tool.headers["content-security-policy"];
     assert.match(policy, /frame-src https:\/\/demo\.example\.test\/m\/ejemplo\//);
     assert.ok(!policy.includes("http://"), policy);
-    assert.ok(home.body.includes('data-ok-plane="https://demo.example.test"'));
+    assert.match(home.body, /<script type="application\/json" id="ok-data">[^<]*"plane":"https:\/\/demo\.example\.test"/);
   });
 
   for (const [name, viewport] of SIZES)
@@ -205,32 +204,32 @@ test("pnpm start:workshop serves the portal and enforces the workshop directory"
         assert.equal(clients.length, owner ? 3 : 1);
         assert.equal(clients.some(c => c.name === other), owner);
         const client = clients.find(c => c.name === first);
-        for (const path of ["/next/", "/next/clientes/"]) {
-          if (path !== "/next/") await open(path);
-          assert.equal(await page.getByText(first, { exact: true }).count(), 1);
-          assert.equal(await page.getByText(other, { exact: true }).count(), Number(owner));
-        }
+        // Inicio names the client of each to-do, and Clientes each client once.
+        await page.locator(".ok-row").first().waitFor();
+        if (!owner) assert.equal(await page.getByText(other).count(), 0);
+        await open("/next/clientes/");
+        assert.equal(await page.getByText(first, { exact: true }).count(), 1);
+        assert.equal(await page.getByText(other, { exact: true }).count(), Number(owner));
         await open("/next/clientes/?cliente=" + client.id);
         // Who has no application of the client can still take its reference.
         await page.getByRole("button", { name: "Más acciones" }).click();
-        await page.locator('.ok-menu-list [role="menuitem"], .ok-choices-list button').filter({ hasText: "Copiar su referencia", visible: true }).waitFor();
+        await page.locator('.ok-menu-list [role="menuitem"], .ok-choices-list button').filter({ hasText: "Copiar enlace", visible: true }).waitFor();
         await page.keyboard.press("Escape");
         await open("/next/noticias/");
         await open("/next/perfil/");
         await open("/next/herramientas/");
         await open("/m/cortes/");
         const frame = page.frameLocator("main iframe");
+        await frame.getByLabel("Largo de cada pieza (cm)").fill("80");
         await frame.getByLabel("Número de piezas").fill("5");
         assert.match(await frame.locator("output").innerText(), /4\s*m/);
         if (owner) {
           await open("/equipo/");
           await pictures(page, "admin", mobile);
-          for (const tab of await page.getByRole("tab").all()) {
-            await tab.click();
-            assert.doesNotMatch(await page.getByRole("tabpanel").innerText(), absent);
+          for (const view of ["", "?ver=puestos", "?ver=registro", "?ver=ajustes"]) {
+            await open("/equipo/" + view);
+            assert.doesNotMatch(await page.locator("main").innerText(), absent);
           }
-          await page.getByRole("tab", { name: "Altas y bajas" }).click();
-          await page.getByLabel("Clasificación de Mateo Lino").waitFor();
         }
       });
     });
@@ -240,18 +239,17 @@ test("pnpm start:workshop serves the portal and enforces the workshop directory"
       const added = "Mercería del Paseo";
       const names = async () => (await (await employee.request.get("/api/bff/v1/my-clients")).json()).clients.map(c => c.name);
       await visit(true, "dueno", async (admin, go) => {
-        await go("/equipo/#permisos");
-        const panel = admin.locator("[data-permisos]");
-        assert.doesNotMatch(await panel.innerText(), /Anuncios|CRM|Tableros|Recepción|Agentes|MCP/);
-        await panel.getByText("Registro de clientes", { exact: true }).click();
-        await panel.getByLabel("Nombre del cliente").fill(added);
-        await panel.getByRole("button", { name: "Añadir cliente" }).click();
-        await panel.getByText(/Se ha añadido Mercería/).waitFor();
+        const created = await admin.request.get("/auth/session").then((r) => r.json()).then(({ csrf_token }) => admin.request.post("/api/admin/client-registry", { headers: { "x-csrf-token": csrf_token }, data: { name: added } }));
+        assert.ok(created.ok());
         assert.deepEqual(await names(), [first]);
-        await panel.getByLabel("Rol", { exact: true }).selectOption("carpentry");
-        await panel.getByLabel(added).check();
-        await panel.getByRole("button", { name: "Guardar 1 cambio" }).click();
-        await panel.getByText(/Guardado y registrado/).waitFor();
+        await go("/equipo/?ver=puestos&abre=carpentry");
+        const panel = admin.locator(".ok-panel"), dialog = admin.locator("dialog[open]");
+        assert.doesNotMatch(await panel.innerText(), /Anuncios|CRM|Tableros|Recepción|Agentes|MCP/);
+        await panel.getByRole("button", { name: "Dar un permiso" }).click();
+        await dialog.locator("select").selectOption({ label: "Clientes" });
+        await dialog.getByLabel(added).check();
+        await dialog.getByRole("button", { name: "Dar un permiso" }).click();
+        await admin.getByText("Permiso dado").waitFor();
       });
       assert.deepEqual(await names(), [first, added]);
       const { apps } = await (await employee.request.get("/api/bff/v1/my-permissions")).json();
@@ -278,26 +276,27 @@ test("pnpm start:workshop serves the portal and enforces the workshop directory"
   await t.test("an administrator can invite a team member or guest and close an existing member's access", async () => {
     await visit(false, "empleado", async employee => {
       await visit(false, "dueno", async (admin, go) => {
-        await go("/equipo/#altas");
-        const form = admin.locator(".adm-inv-form");
-        await form.locator('[name="nombre"]').fill("Sara Jara");
-        await form.locator('[name="correo"]').fill("sara@veta.example");
-        await form.locator("select").selectOption("carpentry");
-        await form.getByRole("button", { name: "Invitar" }).click();
-        await admin.getByLabel("Clasificación de Sara Jara").waitFor();
-        assert.equal(await admin.getByLabel("Clasificación de Sara Jara").inputValue(), "team");
-        await form.locator('[name="nombre"]').fill("Inés Oliva");
-        await form.locator('[name="correo"]').fill("ines@veta.example");
-        assert.equal(await form.locator('option[value="client"]').innerText(), "Invitado");
-        await form.locator("select").selectOption("client");
-        await form.getByRole("button", { name: "Invitar" }).click();
-        await admin.getByLabel("Clasificación de Inés Oliva").waitFor();
-        assert.equal(await admin.getByLabel("Clasificación de Inés Oliva").inputValue(), "client");
-        const row = admin.getByRole("row").filter({ hasText: "Mateo Lino" });
-        const button = row.getByRole("button", { name: "Dar de baja" });
-        await button.click();
-        await admin.getByRole("dialog").getByRole("button", { name: "Dar de baja" }).click();
-        await row.getByRole("button", { name: "Reactivar" }).waitFor();
+        const panel = admin.locator(".ok-panel"), dialog = admin.locator("dialog[open]");
+        const invite = async (name, mail, role) => {
+          await go("/equipo/");
+          await admin.getByRole("button", { name: "Invitar" }).click();
+          await dialog.getByLabel("Nombre").fill(name);
+          await dialog.getByLabel("Correo").fill(mail);
+          await dialog.getByLabel("Puesto").selectOption(role);
+          await dialog.getByRole("button", { name: "Enviar invitación" }).click();
+          await admin.getByRole("heading", { name, level: 2 }).waitFor();
+        };
+        await invite("Sara Jara", "sara@veta.example", "carpentry");
+        assert.match(await panel.innerText(), /^Del equipo[^]*Carpintería/);
+        await invite("Inés Oliva", "ines@veta.example", "client");
+        assert.match(await panel.innerText(), /^De un cliente/);
+        await go("/equipo/");
+        await admin.locator(".adm-row", { hasText: "Mateo Lino" }).getByRole("link").click();
+        await panel.getByRole("button", { name: "Más" }).click();
+        await admin.getByRole("menuitem", { name: "Quitar el acceso" }).click();
+        assert.match(await dialog.innerText(), /¿Quitar el acceso a Mateo Lino\?/);
+        await dialog.getByRole("button", { name: "Quitar el acceso" }).click();
+        await panel.getByRole("button", { name: "Devolver el acceso" }).waitFor();
       });
       assert.equal((await employee.request.get("/auth/session")).status(), 401);
       assert.equal((await employee.request.get("/api/bff/v1/my-clients")).status(), 401);
@@ -309,12 +308,18 @@ test("pnpm start:workshop serves the portal and enforces the workshop directory"
       assert.equal((await page.request.get("/api/bff/v1/my-clients")).status(), 403);
       await visit(false, "dueno", async (admin, go) => {
         await go("/equipo/");
-        await admin.getByText("Equipo · Propietario", { exact: true }).waitFor();
-        assert.equal(await admin.getByLabel("Clasificación de Lucía Roble").count(), 0);
-        const select = admin.getByLabel("Clasificación de Bruno Olmo");
-        await select.selectOption("team");
-        await admin.locator("tr", { has: select }).getByRole("button", { name: "Guardar" }).click();
-        await admin.getByText("Clasificación actualizada.").waitFor();
+        const panel = admin.locator(".ok-panel"), dialog = admin.locator("dialog[open]");
+        await admin.locator(".adm-row", { hasText: "Lucía Roble" }).getByRole("link").click();
+        assert.match(await panel.innerText(), /titular del portal/);
+        // Nobody closes the access of the owner, nor changes where they are from.
+        await panel.getByRole("button", { name: "Más" }).click();
+        assert.deepEqual(await admin.getByRole("menuitem").allInnerTexts(), ["Exigir segundo factor"]);
+        await admin.keyboard.press("Escape");
+        await admin.locator(".adm-row", { hasText: "Bruno Olmo" }).getByRole("link").click();
+        await panel.getByRole("button", { name: "Decir de dónde es" }).click();
+        await dialog.getByLabel("Del equipo").check();
+        await dialog.getByRole("button", { name: "Guardar" }).click();
+        await panel.getByRole("button", { name: "Dale un puesto" }).waitFor();
       });
       await open("/next/");
       const current = (await (await page.request.get("/auth/session")).json()).user;

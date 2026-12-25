@@ -15,7 +15,7 @@ import { copyScripts, fakePage, settled } from "../test-support/frame-page.mjs";
 
 test("the table has exactly the pages of pages.js, each with one canonical address", () => {
   // The frame's own pages (Clientes) have no other address: they are in pages.js and never in the table.
-  assert.deepEqual(FRAME_OWN, ["clients", "tools", "tray", "all"]);
+  assert.deepEqual(FRAME_OWN, ["clients", "tools", "tray", "all", "company"]);
   assert.ok(Object.isFrozen(FRAME_OWN) && FRAME_OWN.every((key) => Object.hasOwn(PAGES, key) && !Object.hasOwn(CANONICAL, key)));
   assert.deepEqual([...Object.keys(CANONICAL), ...FRAME_OWN].sort(), Object.keys(PAGES).sort());
   for (const [key, address] of Object.entries(CANONICAL)) {
@@ -106,7 +106,9 @@ test("BFF: the usual addresses answer 302 to the /next/ page, query kept, with o
   }
   // No loop: the target is served, never redirected to itself.
   assert.equal((await f.pedir(PAGES.home)).status, 200);
-  assert.equal((await f.pedir(PAGES.noticias, session)).status, 200);
+  assert.equal((await f.pedir(PAGES.guias, session)).status, 200);
+  // Noticias and Incidencias are views of Ayuda: with a session, their addresses lead there.
+  for (const [key, view] of [["noticias", "novedades"], ["incidencias", "problemas"]]) assert.equal((await f.pedir(PAGES[key], session)).headers.get("location"), `${PAGES.guias}?ver=${view}`);
   // Only the spellings of the table: what decoding or normalising would turn into one goes on as before. Raw HTTP,
   // because fetch normalises some of these targets before sending them.
   const raw = (path, cookie) => new Promise((resolve, reject) => request(f.base + "/", { path, headers: cookie ? { cookie: `__Host-nexo=${cookie}` } : {} },

@@ -1,0 +1,69 @@
+// Ayuda without a screen: telling a problem, asking for a tool, and the words of each company.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createHelp } from "../public/_frame/v1/help-state.js";
+import { guidesFor, meantBy } from "../public/_frame/v1/help-model.js";
+import T from "../public/_frame/v1/es-help.js";
+
+function page({ write, installed = true, issues = [] } = {}) {
+  const sent = [], kept = new Map(), place = { search: "" };
+  const help = createHelp({ offered: ["guides", "problems"], installed, uuid: () => "one",
+    read: async (url) => (url.endsWith("/me") ? { grants: issues, createRepos: ["a/b"], admin: false } : { items: issues, nextOffset: null }),
+    send: async (url, body) => { sent.push([url, body]); return write(); },
+    address: { search: () => place.search, push: (query) => { place.search = query; }, replace: (query) => { place.search = query; } },
+    drafts: { get: (key) => kept.get(key) ?? null, set: (key, value) => { value ? kept.set(key, value) : kept.delete(key); } } });
+  return { help, sent, kept, place };
+}
+
+test("one line is enough, and what was written stays when it does not arrive", async () => {
+  let answer = { status: 503, body: null };
+  const { help, sent, kept } = page({ write: () => answer });
+  await help.load();
+  help.tell();
+  await help.submit("");
+  assert.deepEqual([help.state().form.problem, sent.length], ["missing", 0]);
+  help.write({ title: "No guarda" });
+  await help.submit("");
+  assert.deepEqual([help.state().form.problem, help.state().form.title, kept.size], ["failed", "No guarda", 1]);
+  answer = { status: 201, body: { repo: "a/b", number: 3 } };
+  await help.submit("");
+  // The same id goes with each try, so that trying again never makes a second one.
+  assert.deepEqual([help.state().form, kept.size, new Set(sent.map(([, body]) => body.requestId)).size], [null, 0, 1]);
+});
+
+test("asking for a tool keeps its own draft and says what it is", async () => {
+  const { help, sent } = page({ write: () => ({ status: 201, body: { repo: "a/b", number: 4 } }) });
+  await help.load();
+  help.tell();
+  help.write({ title: "Un problema" });
+  help.tell({ kind: "tool" });
+  assert.equal(help.state().form.title, "");
+  help.write({ title: "Avisarme" });
+  await help.submit("", T.toolForm.said);
+  assert.equal(sent[0][1].title, "Herramienta: Avisarme");
+  help.tell();
+  assert.equal(help.state().form.title, "Un problema");
+});
+
+test("a company without the module of the problems is told what is missing, without naming it", async () => {
+  const { help } = page({ installed: false, write: () => ({ status: 201, body: { repo: "a/b", number: 5 } }) });
+  await help.load();
+  help.tell();
+  help.write({ title: "Algo" });
+  await help.submit("");
+  assert.equal(help.state().done.needs, "problems");
+  assert.doesNotMatch(T.needs.problems, /Incidencias|GitHub/);
+});
+
+test("the answers use the words of each company, and nobody reads about what they do not have", () => {
+  const names = { who: "Ana", clients: "Pacientes", all: "Menú", mine: "Te toca", arrived: "Avisos" };
+  const said = (has) => guidesFor({ guides: [], tools: {} }, new Set(has), names).flatMap((group) => group.items.flatMap((one) => [one.title, one.about, ...one.steps, one.open?.[0]])).join(" ");
+  const clinic = said(["problems", "search", "clients", "administration", "tools", "tool"]);
+  assert.match(clinic, /Pacientes/);
+  assert.doesNotMatch(clinic, /\{[a-z]+\}|\b(?:clientes?|piezas?|proyectos?|plane|leads?|gasto|concesionarios?)\b/i);
+  assert.match(said(["approve", "keys", "connect_plane"]), /Aprobar una pieza.*Plane/);
+});
+
+test("the addresses of before open what they opened, and #pedir asks for a tool", () => {
+  assert.deepEqual([meantBy("#crear").form, meantBy("#pedir").kind, meantBy("#v-nexo")?.ver ?? null], [true, "tool", null]);
+});

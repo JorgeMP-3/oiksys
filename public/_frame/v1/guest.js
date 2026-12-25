@@ -41,10 +41,28 @@ function draw() {
   logout.disabled = false;
 }
 
+// Another person has signed in, or this one has signed out in another tab: nothing of theirs stays here. It is asked when
+// somebody comes back to the tab, as in every page of the frame (guard, in work-frame.js), and this one tells the others.
+const others = "BroadcastChannel" in globalThis ? new BroadcastChannel("ok:person") : null;
+const leave = () => { document.body.hidden = true; location.reload(); };
+async function look() {
+  if (!session || document.hidden) return;
+  const { id } = session.user, now = await read("/auth/session").catch((error) => (sessionProblem(error) === "ended" ? null : session));
+  if (now?.user?.id !== id) return leave();
+  // What they may see may have changed too.
+  if (now !== session) { session = now; draw(); }
+}
+others?.addEventListener("message", look);
+addEventListener("storage", (event) => { if (event.key === "ok:signed-out" && event.newValue) leave(); });
+for (const [on, what] of [[globalThis, "focus"], [document, "visibilitychange"]]) on.addEventListener(what, look);
+
 logout.addEventListener("click", async () => {
   logout.disabled = true;
   const response = await fetch("/auth/logout", { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "x-csrf-token": session?.csrf_token ?? "" } }).catch(() => null);
-  if (signedOut(response)) return location.replace("/");
+  if (signedOut(response)) {
+    try { localStorage.setItem("ok:signed-out", String(Date.now())); } catch { /* the other tabs find out when they are looked at */ }
+    return location.replace("/");
+  }
   logout.disabled = false;
   status.textContent = T.frame.logoutFailed;
 });
@@ -53,6 +71,7 @@ addEventListener("pageshow", (event) => { if (event.persisted) location.reload()
 
 try {
   session = await read("/auth/session", { timeout: 65_000 });
+  others?.postMessage(session.user.id);
   draw();
 } catch (error) {
   sessionProblem(error) === "ended" ? ended() : stop(T.frame.down, el("a", { class: "ok-btn", href: location.href, text: T.frame.retry }));

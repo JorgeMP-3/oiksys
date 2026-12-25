@@ -18,6 +18,14 @@ export function longDay(day, now = new Date()) {
   const days = distance(day, now), whole = format(day, { weekday: "long", day: "numeric", month: "long" });
   return days >= -1 && days <= 1 ? `${["ayer", "hoy", "mañana"][days + 1]}, ${whole}` : `el ${whole}`;
 }
+/** The day of the week and the date, to choose between days: «sáb 26 dic». */
+export const datedDay = (day) => (DAY.test(day ?? "") ? format(day, { weekday: "short", day: "numeric", month: "short" }) : "");
+/** The day something comes back, inside a sentence: «mañana», «el lunes 28», «el 12 de enero». */
+export function namedDay(day, now = new Date()) {
+  if (!DAY.test(day ?? "")) return "";
+  const days = distance(day, now);
+  return days >= 0 && days <= 1 ? ["hoy", "mañana"][days] : "el " + format(day, days < 7 ? { weekday: "long", day: "numeric" } : { day: "numeric", month: "long" });
+}
 /** When something arrived: the hour if it was today, and otherwise the day. */
 export function shortMoment(iso, now = new Date()) {
   const at = new Date(iso ?? NaN);

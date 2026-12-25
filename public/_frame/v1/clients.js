@@ -1,6 +1,6 @@
 // OikSys frame v1 · Clientes: the list of the person's clients and, with ?cliente=<cl_…>, one of them beside it. What it
 // reads is in clients-reads.js, what it remembers in clients-state.js, and clients-view.js draws it.
-import { data, read, send, band, startFrame, T } from "./work-frame.js";
+import { data, read, send, drafts, band, returned, startFrame, T } from "./work-frame.js";
 import { createClients } from "./clients-state.js";
 import { clientReads } from "./clients-reads.js";
 import { planeLink } from "./work-model.js";
@@ -11,7 +11,7 @@ const may = (what) => (data.can ?? []).includes(what), blocks = (data.blocks ?? 
 const at = (query) => location.pathname + (query === "?" ? "" : query);
 const address = { search: () => location.search, push: (query) => history.pushState(null, "", at(query)), replace: (query) => history.replaceState(null, "", at(query)) };
 const reads = clientReads({ read, blocks, link: (href) => planeLink(href, { plane: data.plane, workspace: data.workspace }), session: { installed: { plane: Boolean(data.plane) }, plane_connected: !(data.notes ?? []).includes("connect_plane") } });
-const clients = createClients({ reads, blocks, send, address, beside: { figures: has("ads"), todos: has("todos") } });
+const clients = createClients({ reads, blocks, send, address, drafts, beside: { figures: has("ads"), todos: has("todos"), later: has("todos") && may("later") } });
 
 const top = band({ onAction: () => clients.ask("create"), onBack: () => clients.open(null) });
 const show = () => {
@@ -24,5 +24,6 @@ clients.subscribe(show);
 show();
 top.offer(may("clients"));
 addEventListener("popstate", clients.moved);
+returned(clients.fresh);
 clients.start();
 mountClients(document.querySelector("[data-ok-clients]"), { clients, data, blocks, costs: reads.costs, manages: may("clients") });

@@ -10,9 +10,10 @@ import { forbiddenPage, guestForbiddenPage, unavailablePage } from "./render-sta
 import { appSheetPage, mobileGuidePage, websGuidePage } from "./render-frame-sheets.mjs";
 import { interfaceGuidePage } from "./render-frame-guide.mjs";
 import { firstDayGuidePage } from "./render-frame-first-day.mjs";
-import { issuesPage } from "./render-frame-issues.mjs";
 import PAGES from "../public/_frame/v1/pages.js";
-import { accessDeniedPage, appsPage, departmentPage, brandLockup, companyLogo, entryPage, frameManifest, guidesPage, installation, newsPage, notFoundPage, plannerPage, toolsPage, trayPage, profilePage, resultsPage, websPage } from "./render-frame.mjs";
+import { accessDeniedPage, appsPage, departmentPage, brandLockup, companyLogo, entryPage, frameManifest, installation, notFoundPage, toolsPage, trayPage } from "./render-frame.mjs";
+import { resultsPage } from "./render-results.mjs";
+import { websPage } from "./render-webs-page.mjs";
 import { IDENTITY_MODULES, MODULE_PATHS, INSTALLED } from "./modules.mjs";
 import { firstPaintCss, firstPaintPre } from "./frame-first-paint.mjs";
 import { guideTitles, videosManifest } from "./guides.mjs";
@@ -27,7 +28,12 @@ import { MATRIX, PROFILE_OPTIONS, BASE_MATRIX, publicRoles } from "./installatio
 import { guestPage } from "./render-frame-guest.mjs";
 import { frameLibraries } from "./frame-libraries.mjs";
 import { allPage, clientsPage, homePage, toolPage } from "./render-layout.mjs";
-import { localAdminPage } from "./render-local.mjs";
+import { adminPage } from "./render-admin.mjs";
+import { profilePage } from "./render-profile.mjs";
+import { helpPage } from "./render-help.mjs";
+import { piecesPage } from "./render-pieces.mjs";
+import { planPage } from "./render-plan.mjs";
+import { companyPage } from "./render-company.mjs";
 import { CLIENT_NOUN, COMPANY_THEME, INSTALLATION, SERVICES, INSTALLATION_DIR, SITE, installationFile, installationScript, installationText } from "./installation.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -50,7 +56,7 @@ export function guidesWithVideos(guides, hasVideo) {
 
 // The files that the HTML links by a fixed name carry ?v=<hash of their content>: if they change, the browser and
 // Cloudflare ask for the new one instead of serving their cached one.
-export const VERSIONED = ["pre.js", "home.js", "all.js", "tool.js", "tokens.css", "frame.css", "work.css", "entry.css", "guest.css", "webs.css", "frame.js", "page.js", "guides.js", "connect.js", "report.js", "dept.js", "pieces.js", "webs.js", "plan.js", "clients.js", "profile.js", "issues.js", "entry.js", "guest.js"].map((file) => `/_frame/v1/${file}`)
+export const VERSIONED = ["pre.js", "home.js", "all.js", "tool.js", "tokens.css", "frame.css", "work.css", "entry.css", "guest.css", "webs.css", "frame.js", "page.js", "guides.js", "connect.js", "report.js", "dept.js", "pieces.js", "webs.js", "plan.js", "clients.js", "admin.js", "admin.css", "profile.js", "issues.js", "entry.js", "guest.js", "help.js", "help.css", "profile.css", "pieces.css", "results.js", "results.css", "plan.css", "company.js", "company.css"].map((file) => `/_frame/v1/${file}`)
   .concat("/brand/favicon.svg", "/brand/favicon-32.png", "/brand/apple-touch-icon.png");
 
 // A poster that shows the name of the product: an installation made for the versions with two names has one for each.
@@ -143,26 +149,25 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
     "next/entrada/index.html": entryPage({ ...common, mark: frameMark, company: frameCompany, ownOnly: !SERVICES.plane }),
     "next/index.html": homePage(common),
     "next/todo/index.html": allPage(common),
+    "next/empresa/index.html": companyPage(common),
     "_frame/v1/tool.html": toolPage(common), // half a page: the BFF puts the tool in it
     // Not an address: the BFF serves it to a guest at whatever page they ask for.
     "next/invitado/index.html": guestPage({ ...common, guides }),
     "next/clientes/index.html": clientsPage(common),
     "next/herramientas/index.html": toolsPage(common),
-    "next/noticias/index.html": newsPage({ ...common, news, apps: complete ? apps : [] }),
+    "next/guias/index.html": helpPage({ ...common, news, apps: complete ? [...apps, websApp] : [], guides: complete ? guides : null }),
     "next/perfil/index.html": profilePage({ ...common, matrix, plugins, local: !SERVICES.plane, guides: complete }),
-    ...(site.issuesEnabled ? { "next/incidencias/index.html": issuesPage(common) } : {}),
     ...(complete || matrix.sections.some((section) => section.id === "webs") ? { "next/webs/index.html": websPage(common) } : {}),
     ...(SERVICES.plane ? {
-      "next/planificador/index.html": plannerPage(common),
+      "next/planificador/index.html": planPage(common),
       "next/bandeja/index.html": trayPage(common),
-      "next/estudio/index.html": departmentPage({ ...common, section: "studio" }),
+      "next/estudio/index.html": piecesPage(common),
       "next/paid-media/index.html": departmentPage({ ...common, section: "paid" }),
       "next/resultados/index.html": resultsPage(common),
       "next/conectar/plane/index.html": connectPlaneFramePage(common),
     } : {}),
     ...(SERVICES.correo ? { "next/conectar/correo/index.html": connectCorreoFramePage(common) } : {}),
     ...(complete ? {
-      "next/guias/index.html": guidesPage({ ...common, guides }),
       "next/guias/interfaz/index.html": interfaceGuidePage({ ...common, matrix }),
       "next/guias/primer-dia/index.html": firstDayGuidePage({ ...common, matrix }),
       "next/aplicaciones/index.html": appsPage({ ...common, apps: [...apps, ...extra], guides }),
@@ -171,14 +176,7 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
       "next/conectar/clickup/index.html": connectClickupFramePage(common),
     } : {}),
   };
-  if (!SERVICES.plane && matrix.sections.some(section => section.id === "administration")) {
-    const team = join(outDir, "equipo");
-    await cp(join(root, "modulos/equipo/web"), team, { recursive: true });
-    await writeFile(join(team, "installation.js"), `export const LOGIN = ${JSON.stringify(INSTALLATION.login)}, PLANE = null;
-export { catalogue } from "../_frame/v1/client-words.js";\n`);
-    await writeFile(join(team, "marca.js"), withNames('export const MARCA = "{marca}";\n'));
-    pages["equipo/index.html"] = localAdminPage({ ...common, matrix });
-  }
+  if (matrix.sections.some(section => section.id === "administration")) pages["equipo/index.html"] = adminPage({ ...common, matrix, company: pages["next/empresa/index.html"] ? "/next/empresa/" : "" });
   // The sheet of each application and the written guides (src/render-frame-sheets.mjs), one for each of pages.js.
   const sheets = { "guia-webs": () => websGuidePage(common), "guia-movil": () => mobileGuidePage(common),
     ...Object.fromEntries([...apps, websApp].map((app) => [`app-${app.id}`, () => appSheetPage({ ...common, app, model: architecture, guides })])) };
@@ -215,7 +213,7 @@ export { catalogue } from "../_frame/v1/client-words.js";\n`);
   // Without a theme of the company there is only one to choose, also for a browser that kept the other.
   const pre = await readFile(join(frameDir, "pre.js"), "utf8");
   await writeFile(join(frameDir, "pre.js"), `document.documentElement.dataset.okThemeDefault ||= ${JSON.stringify(installation(site).theme)};\n${COMPANY_THEME ? pre : pre.replace('["oiksys", "company"]', '["oiksys"]')}`);
-  for (const css of ["tokens.css", "frame.css", "entry.css", "guest.css", "webs.css", "bridge.css", "work.css"]) assertCspSafeCss(await readFile(join(frameDir, css), "utf8"), `_frame/v1/${css}`);
+  for (const css of ["tokens.css", "frame.css", "entry.css", "guest.css", "webs.css", "bridge.css", "work.css", "admin.css", "help.css", "profile.css", "pieces.css", "piece-sheet.css", "results.css", "plan.css", "company.css", "company-brand.css"]) assertCspSafeCss(await readFile(join(frameDir, css), "utf8"), `_frame/v1/${css}`);
   // The frame's own fonts are linked with the hash of their bytes, like its scripts and stylesheets, so the BFF
   // serves them as immutable (src/serve.mjs). Done before anything else reads tokens.css: the one stylesheet of the
   // bridge and the first paint of the v1 shell are made from it and carry the same addresses.
@@ -225,16 +223,15 @@ export { catalogue } from "../_frame/v1/client-words.js";\n`);
   for (const font of new Set([...tokens.matchAll(/url\("fonts\/([^"?/]+\.woff2)"\)/g)].map(([, name]) => name)))
     tokens = tokens.replaceAll(`url("fonts/${font}")`, `url("fonts/${font}?v=${await hashOf(join(frameDir, "fonts", font))}")`);
   await writeFile(join(frameDir, "tokens.css"), tokens);
-  // The bridge runs on every module page of the team, so it is kept light: pre.js as a
-  // function the bridge calls when it puts the rail (a module the browser keeps, not a script asked on every page)
-  // and one stylesheet (fonts are named relative to this folder in all three).
-  await writeFile(join(frameDir, "pre-run.js"), `export function pre() {\n${await readFile(join(frameDir, "pre.js"), "utf8")}\n}\n`);
-  await writeFile(join(frameDir, "bridge.all.css"), (await Promise.all(["tokens.css", "frame.css", "bridge.css"].map((css) => readFile(join(frameDir, css), "utf8")))).join("\n"));
+  // A module links one of two stylesheets. Both keep the place of the frame before the loader runs.
+  const bridge = await readFile(join(frameDir, "bridge.css"), "utf8");
+  await writeFile(join(frameDir, "frame.css"), (await readFile(join(frameDir, "frame.css"), "utf8")) + "\n" + bridge);
+  await writeFile(join(frameDir, "bridge.all.css"), (await Promise.all(["tokens.css", "frame.css", "work.css"].map((css) => readFile(join(frameDir, css), "utf8")))).join("\n"));
   // A module page that links the shell is born with the frame's look: the served shell.css and pre.js get the frame's tokens, the mapping and the frame's own pre.js, all keyed on the
   // mark (src/frame-first-paint.mjs). Without the mark both files behave as their sources.
   const shellDir = join(outDir, "_shell/v1"), mapping = await readFile(join(root, "src/frame-first-paint.css"), "utf8");
   assertCspSafeCss(mapping, "src/frame-first-paint.css");
-  await writeFile(join(shellDir, "shell.css"), (await readFile(join(shellDir, "shell.css"), "utf8")) + firstPaintCss(await readFile(join(frameDir, "tokens.css"), "utf8"), mapping));
+  await writeFile(join(shellDir, "shell.css"), (await readFile(join(shellDir, "shell.css"), "utf8")) + "\n" + bridge + firstPaintCss(await readFile(join(frameDir, "tokens.css"), "utf8"), mapping));
   await writeFile(join(shellDir, "pre.js"), (await readFile(join(shellDir, "pre.js"), "utf8")) + firstPaintPre(await readFile(join(frameDir, "pre.js"), "utf8")));
   const versions = Object.fromEntries(await versionFrameAssets(outDir, VERSIONED));
   for (const path of VERSIONED) versions[path] ??= await hashOf(join(outDir, path));

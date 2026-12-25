@@ -16,9 +16,10 @@ const t = T.search;
  * @param {{ ended?: () => void, from?: Element | null, menu?: Promise<object>, groups?: object }} [o]  ended: what the
  *   frame does when the BFF answers 401; from: where the focus was before it came to the box, to give it back on
  *   Escape; menu: this person's menu, once known (menuReady of shell.js); groups: the titles of the menu's groups;
+ *   own: what the page itself has on screen, found before anything else;
  *   sheets: false where the installation has no sheets nor guides, so none of them is found.
  */
-export function startSearch(box, { ended, from = null, menu = null, groups = {}, sheets = true } = {}) {
+export function startSearch(box, { ended, from = null, menu = null, groups = {}, sheets = true, own = () => [] } = {}) {
   const part = (name) => box.querySelector(`[data-ok-search-${name}]`);
   const input = part("input"), panel = part("panel"), note = part("note"), list = part("list"), opener = part("open");
   // timer: the wait after the last key, or before the one retry of a 429 (never both: there is one timer);
@@ -26,7 +27,9 @@ export function startSearch(box, { ended, from = null, menu = null, groups = {},
   // kept from an older query or could not be asked).
   // here: the pages found for what the box holds, always the first options; there: the BFF's groups on screen, and
   // answered: its last answer whole, before the pages took out what they already show (null: none on screen).
-  let timer = 0, flight = null, options = [], active = -1, shown = null, here = [], there = [], answered = null;
+  // eager: Enter came before any result; the first one that arrives is opened.
+  let timer = 0, flight = null, options = [], active = -1, shown = null, here = [], there = [], answered = null, eager = false;
+  const find = (query) => pagesFor([...own(), ...pages], query);
   const waiting = () => Boolean(timer || flight);
   // Until the menu is known the box finds the sheets and the guides; with it, also what this person's menu has.
   const addresses = sheets ? PAGES : { perfil: PAGES.perfil };
@@ -35,7 +38,7 @@ export function startSearch(box, { ended, from = null, menu = null, groups = {},
   // The result in hand stays in hand, and the line only counts again when it was counting this same text.
   function refresh() {
     pages = pagesOf(known, addresses, t, groups, guides);
-    const query = queryOf(input.value), found = pagesFor(pages, query);
+    const query = queryOf(input.value), found = find(query);
     if (found.length === here.length && found.every((page, i) => page.url === here[i].url)) return;
     const inHand = options[active]?.getAttribute("href"), counts = answered && shown === query && !waiting();
     here = found;
@@ -81,6 +84,7 @@ export function startSearch(box, { ended, from = null, menu = null, groups = {},
     const found = withoutPages(answered, here), line = noteOf(found, t);
     paint(found.groups);
     say(line.text, line.quiet);
+    if (eager && options[0]) location.assign(options[0].getAttribute("href"));
   }
   function settle() {
     clearTimeout(timer);
@@ -100,6 +104,7 @@ export function startSearch(box, { ended, from = null, menu = null, groups = {},
     // A search left half-way is asked again when the person comes back.
     if (waiting()) shown = null;
     settle();
+    eager = false;
     mark(-1);
     panel.hidden = true;
     box.removeAttribute("data-open");
@@ -123,6 +128,7 @@ export function startSearch(box, { ended, from = null, menu = null, groups = {},
       // Too many searches at once (429) is not a failure to show: the results on screen stay and the query is
       // asked once more after Retry-After. A key meanwhile takes this wait back, as it does any other.
       if (response.status === 429) {
+        eager = false;
         if (!again) { timer = setTimeout(() => ask(query, true), retryDelay(response.headers?.get("Retry-After"))); return; }
         // Again 429: one quiet line, and the list that was there, which is not the answer to what the box holds.
         shown = null;
@@ -150,7 +156,8 @@ export function startSearch(box, { ended, from = null, menu = null, groups = {},
     settle();
     open();
     const query = queryOf(input.value);
-    here = pagesFor(pages, query);
+    here = find(query);
+    eager = false;
     if (!query) { shown = ""; answered = null; paint(); return say(t.short); }
     // The pages found are shown at once, above what the BFF had answered, which stays while the new answer
     // comes. None is in hand.
@@ -192,6 +199,7 @@ export function startSearch(box, { ended, from = null, menu = null, groups = {},
     const sure = active < 0 ? (here.length || shown === queryOf(input.value) ? 0 : -1) : active;
     const option = waiting() && sure >= here.length ? null : options[sure];
     if (option) location.assign(option.getAttribute("href"));
+    else eager = waiting();
   });
   // The mouse on the panel does not take the focus out of the input, so the list stays open while it is used.
   panel.addEventListener("mousedown", (event) => event.preventDefault());

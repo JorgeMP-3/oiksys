@@ -6,10 +6,17 @@ import { test } from "node:test";
 import { promisify } from "node:util";
 import { tempDir } from "../test-support/tmp.mjs";
 import { clientNoun } from "../src/installation.mjs";
-import { catalogue, clientText } from "../public/_frame/v1/client-words.js";
+import { catalogue, clientText, originalCopy } from "../public/_frame/v1/client-words.js";
 
 const patient = { singular: "paciente", plural: "pacientes", gender: "m" };
 const community = { singular: "comunidad", plural: "comunidades", gender: "f" };
+
+test("a company can preview and reset a noun even when installed with its own", () => {
+  const ui = "Nuevo cliente, al cliente, del cliente, ningún cliente, todos los clientes, cliente archivado";
+  for (const noun of [patient, community]) assert.equal(originalCopy(noun)(clientText(ui, noun)), ui);
+  assert.equal(clientText(originalCopy(patient)("Nuevo paciente"), community), "Nueva comunidad");
+  assert.equal(originalCopy(patient)("Pacientes /pacientes/ impaciente"), "Clientes /pacientes/ impaciente");
+});
 
 test("only complete, plain noun forms are accepted", () => {
   assert.equal(clientNoun(undefined), null);
