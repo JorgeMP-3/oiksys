@@ -1,13 +1,13 @@
 // The portal owns the personal marks. Only installations without Plane own the underlying to-dos.
 import { createHash, randomUUID } from "node:crypto";
 import { allowedClients, CLIENT_ID } from "./clientes.mjs";
-import { SERVICES, SITE } from "./installation.mjs";
+import { SERVICES, TIME_ZONE } from "./installation.mjs";
 import { byClientName, LOCAL_CLIENT_READS } from "./my-clients.mjs";
 import { REGISTRY } from "./permisos.mjs";
 import { UUID } from "./roles.mjs";
 
 const day = new Intl.DateTimeFormat("sv-SE", {
-  timeZone: SITE.installation.timeZone ?? "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit",
+  timeZone: TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit",
 });
 export const workDay = now => day.format(now);
 const validDay = date => typeof date === "string" && /^(?!0000)\d{4}-\d{2}-\d{2}$/.test(date)
@@ -36,6 +36,14 @@ export const WORK_ROUTES = [
   ["POST", "/api/work/v1/todos/:id/delete", "delete"],
   ["POST", "/api/work/v1/todo-notices/:id/seen", "seen"],
 ];
+// Anything else in a body is refused: whoever sent it would believe that it was saved.
+const EDITABLE = ["title", "note", "due", "client_id", "assignee_id"];
+const FIELDS = {
+  defer: ["until"], seen: ["seen"], create: ["request_id", ...EDITABLE], edit: ["revision", ...EDITABLE],
+  done: ["revision", "done"], assign: ["revision", "person_id"], delete: ["revision"],
+};
+const acceptable = (action, body) => !!body && typeof body === "object" && !Array.isArray(body)
+  && Object.keys(body).every(key => FIELDS[action].includes(key));
 const routes = WORK_ROUTES.map(([method, pathname, action]) => ({ method, action, pattern: new URLPattern({ pathname }) }));
 
 export async function dispatchWork(context, method, url, readBody) {
@@ -46,7 +54,8 @@ export async function dispatchWork(context, method, url, readBody) {
     matched = true;
     if (method !== route.method) continue;
     const { action } = route, { source, id: encoded } = match.pathname.groups;
-    const id = encoded && decodeURIComponent(encoded);
+    let id;
+    try { id = encoded && decodeURIComponent(encoded); } catch { return invalid(); }
     if (source && !/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$/.test(source)) return invalid();
     if (id !== undefined && (!id.trim() || [...id].length > 512 || /[\x00-\x1f\x7f]/.test(id))) return invalid();
     const query = url.searchParams, client = query.get("client"), sent = query.get("sent") === "1";
@@ -62,6 +71,7 @@ export async function dispatchWork(context, method, url, readBody) {
 // Every recipient must be able to sign in, open Inicio and read the particular client.
 // The three local grants are those of my-clients. Batch the directory so listing the
 // team (or finding a replacement for somebody who left) takes a fixed number of queries.
+// `left` has the deactivated accounts. Whoever is neither there nor in the map is only away.
 async function directory(tx, { permisos, roles, issuer }, levels) {
   const members = await tx.query(`SELECT u.id, i.name, a.role FROM oiksys_users u
     JOIN local_membership m ON m.user_id=u.id AND m.member_type='team'
@@ -76,6 +86,8 @@ async function directory(tx, { permisos, roles, issuer }, levels) {
   const { tree, invalid } = await permisos.exceptionRows(tx);
   const unreadable = new Set(invalid.map(row => row.user_id));
   const team = new Map();
+  team.left = new Set((await tx.query(`SELECT id FROM oiksys_users WHERE status='disabled'
+    UNION SELECT plane_user_id FROM oiksys_users WHERE status='disabled'`)).map(row => row.id));
   for (const { id, name, role: assigned } of members) {
     const { role, is_owner } = roles.effectiveRole({ id }, assigned);
     if (!validId(id) || unreadable.has(id) || invalidRoles.has(role)
@@ -83,7 +95,8 @@ async function directory(tx, { permisos, roles, issuer }, levels) {
     const grants = permisos.teamPermissions(role, templates[role], tree[id]).permisos;
     const clients = new Set(LOCAL_CLIENT_READS.flatMap(app =>
       allowedClients(grants[app]?.leer, registry).clientes));
-    team.set(id, { id, name: name || id, clients, owner: is_owner });
+    // An address used as a name does not come out, here as in the rest of the portal.
+    team.set(id, { id, name: name && !name.includes("@") ? name : id, clients, owner: is_owner });
   }
   return team;
 }
@@ -94,23 +107,29 @@ const eligible = (member, client) => !!member && (!client || member.clients.has(
 function accessTo(team, me, row) {
   const client = row.client_id;
   if (!eligible(me, client)) return null;
-  const assigned = team.get(row.assignee_id);
-  const assignee = eligible(assigned, client) ? assigned : null;
-  const creator = team.get(row.created_by);
-  // Unclaimed work goes to its creator. If neither person can open it, client work
-  // returns to the client's readers. Private work can only fall back to an owner.
-  const recovery = !assignee && !eligible(creator, client) && (!!client || me.owner);
-  const sent = assignee && assignee !== me && row.assigned_by === me.id;
-  const mine = assignee ? assignee === me : creator === me || recovery;
-  const manage = mine || creator === me || sent;
+  const able = id => eligible(team.get(id), client) ? team.get(id) : null;
+  const created = row.created_by === me.id, gave = row.assigned_by === me.id;
+  const assignee = able(row.assignee_id);
+  // Unclaimed work goes back to its creator, and private work then to whoever sent it. With none of them, client work
+  // returns to the client's readers. Private work waits for whoever is only away. An owner recovers it when
+  // everybody in it has left, never before.
+  const holder = assignee ?? able(row.created_by) ?? (client ? null : able(row.assigned_by));
+  const abandoned = [row.created_by, row.assignee_id, row.assigned_by].every(id => !id || team.left.has(id));
+  const mine = holder ? holder === me : !!client || (me.owner && abandoned);
+  const sent = !!assignee && assignee !== me && (created || gave);
+  // Whoever has just given it back can undo that while nobody else has touched it.
+  const returned = !row.assignee_id && row.changed_by === me.id;
+  const manage = mine || created || sent || returned;
   if (!client && !manage) return null;
-  return { assignee: person(assignee), mine, sent, manage };
+  // What somebody asked for does not vanish behind their back: only they delete it, or its sender once they have left.
+  const erase = created || (gave && team.left.has(row.created_by));
+  return { assignee: person(assignee), mine, sent, manage, erase };
 }
 
 const item = (row, access) => ({
   id: row.id, title: row.title, note: row.note, due: row.due, revision: row.revision, done: row.done,
-  client: row.client_id ? { id: row.client_id, name: row.client_name } : null,
-  assignee: access.assignee, can: ["done", "assign", ...(access.manage ? ["edit", "delete"] : [])],
+  client: row.client_id ? { id: row.client_id, name: row.client_name } : null, assignee: access.assignee,
+  can: ["done", "assign", ...(access.manage ? ["edit"] : []), ...(access.erase ? ["delete"] : [])],
 });
 
 const SELECT = `SELECT t.id, t.title, t.note, t.due::text AS due, t.done, t.revision, t.created_by,
@@ -120,7 +139,7 @@ const SELECT = `SELECT t.id, t.title, t.note, t.due::text AS due, t.done, t.revi
 
 async function list(tx, team, me, client, sent) {
   if (client !== null && !me.clients.has(client)) return missing();
-  const rows = await tx.query(SELECT + (sent ? " AND t.assigned_by=$1 AND t.assignee_id IS NOT NULL" : client !== null ? " AND t.client_id=$1" :
+  const rows = await tx.query(SELECT + (sent ? " AND t.assignee_id<>$1 AND (t.created_by=$1 OR t.assigned_by=$1)" : client !== null ? " AND t.client_id=$1" :
     " AND NOT t.done AND (t.client_id IS NULL OR t.client_id = ANY($1))")
     + " ORDER BY t.due, t.id", [sent ? me.id : client ?? [...me.clients]]);
   const items = [];
@@ -159,7 +178,7 @@ async function outcome(tx, team, me, { source, id }) {
 function currentNotice(team, me, row) {
   const access = accessTo(team, me, row);
   if (!access || (row.kind === "assigned" ? row.done || row.assignee_id !== me.id
-    : !row.done || (row.assigned_by ?? row.created_by) !== me.id)) return null;
+    : !row.done || ![row.created_by, row.assigned_by].includes(me.id))) return null;
   return { id: row.notice_id, kind: row.kind, from: person(team.get(row.actor_id)), item: item(row, access),
     at: iso(row.notice_at), seen: row.seen, can: ["seen"] };
 }
@@ -179,9 +198,9 @@ async function seen(tx, team, me, id, body) {
   return result({ id, revision: null });
 }
 
-async function notify(tx, now, actor, todo, kind, recipient) {
+async function notify(tx, now, actor, todo, kind, ...recipients) {
   await tx.run("DELETE FROM work_todo_notices WHERE todo_id=$1", [todo]);
-  if (recipient && recipient !== actor) {
+  for (const recipient of new Set(recipients)) if (recipient && recipient !== actor) {
     await tx.run(`INSERT INTO work_todo_notices (id,todo_id,user_id,actor_id,kind,created_at) VALUES ($1,$2,$3,$4,$5,$6)`,
       [randomUUID(), todo, recipient, actor, kind, now]);
   }
@@ -201,8 +220,6 @@ async function create(tx, team, me, body, now) {
   const values = fields(body);
   if (!values || (body.request_id !== undefined && !validId(body.request_id))) return invalid();
   const { title, note, due, client, to } = values;
-  if (!eligible(me, client)) return missing();
-  if (to && !eligible(team.get(to), client)) return unavailable();
   const request = body.request_id?.toLowerCase();
   if (request) {
     const fingerprint = createHash("sha256").update(JSON.stringify(values)).digest("hex");
@@ -211,12 +228,19 @@ async function create(tx, team, me, body, now) {
     const first = await tx.run(`INSERT INTO work_todo_requests (user_id,request_id,fingerprint)
       VALUES ($1,$2,$3) ON CONFLICT DO NOTHING`, [me.id, request, fingerprint]);
     if (!first) {
+      // What was saved is answered as it is now, before looking at whether it could be created again today.
       const [saved] = await tx.query("SELECT fingerprint,todo_id FROM work_todo_requests WHERE user_id=$1 AND request_id=$2", [me.id, request]);
       if (saved.fingerprint !== fingerprint) return invalid();
       const [row] = await tx.query(SELECT + " AND t.id=$1 FOR SHARE OF t", [saved.todo_id]);
       const access = row && accessTo(team, me, row);
       return access ? result({ item: item(row, access) }) : missing();
     }
+  }
+  const refused = !eligible(me, client) ? missing() : to && !eligible(team.get(to), client) ? unavailable() : null;
+  if (refused) {
+    // Nothing was saved, so the same attempt can still succeed later.
+    if (request) await tx.run("DELETE FROM work_todo_requests WHERE user_id=$1 AND request_id=$2", [me.id, request]);
+    return refused;
   }
   const id = randomUUID();
   await tx.run(`INSERT INTO work_todos (id,title,note,due,client_id,assignee_id,created_by,changed_by,assigned_by)
@@ -227,20 +251,23 @@ async function create(tx, team, me, body, now) {
   return result({ item: item(row, accessTo(team, me, row)) }, 201);
 }
 
-async function edit(tx, team, me, row, body, now) {
-  const values = fields({ ...row, ...body });
-  if (!values || !["title", "due", "note", "client_id", "assignee_id"].some(key => Object.hasOwn(body, key))) return invalid();
+async function edit(tx, team, me, row, shown, body, now) {
+  const values = fields({ ...row, assignee_id: shown, ...body });
+  if (!values || Object.keys(body).length < 2) return invalid();
   const { title, note, due, client, to } = values;
   if (!eligible(me, client)) return missing();
-  // Removing the client would expose private work to its creator, even after losing
-  // that client's permission. Only the creator may make that change.
-  if (!client && row.client_id && me.id !== row.created_by) return forbidden();
+  const moved = client !== row.client_id, creator = team.get(row.created_by);
+  // Removing the client would expose private work to its creator, even after losing that client's
+  // permission. Another client can hide it from them. Only the creator may do either.
+  if (moved && me !== creator && (!client || (eligible(creator, row.client_id) && !eligible(creator, client)))) return forbidden();
+  // Somebody who is away is not on the page, so what it sends says nothing about them. They keep
+  // the work until it moves to another client or to another person.
+  const assignee = moved || to !== shown ? to : row.assignee_id;
   if (to && !eligible(team.get(to), client)) return unavailable();
-  const handoff = to !== row.assignee_id || client !== row.client_id;
-  const sender = handoff ? (to ? me.id : null) : row.assigned_by;
+  const sender = assignee === row.assignee_id ? row.assigned_by : assignee && me.id;
   await tx.run(`UPDATE work_todos SET title=$1,note=$2,due=$3,client_id=$4,assignee_id=$5,
-    assigned_by=$6,changed_by=$7,revision=revision+1 WHERE id=$8`, [title, note, due, client, to, sender, me.id, row.id]);
-  if (handoff) await notify(tx, now, me.id, row.id, "assigned", row.done ? null : to);
+    assigned_by=$6,changed_by=$7,revision=revision+1 WHERE id=$8`, [title, note, due, client, assignee, sender, me.id, row.id]);
+  if (moved || assignee !== row.assignee_id) await notify(tx, now, me.id, row.id, "assigned", row.done ? null : assignee);
   const [updated] = await tx.query(SELECT + " AND t.id=$1", [row.id]);
   const access = accessTo(team, me, updated);
   return result({ id: row.id, revision: updated.revision, ...(access && { item: item(updated, access) }) });
@@ -253,14 +280,14 @@ async function change(tx, team, me, { action, id }, body, now) {
   const [row] = await tx.query(SELECT + " AND t.id=$1 FOR UPDATE OF t", [id]);
   const access = row && accessTo(team, me, row);
   if (!access) return missing();
-  if (["edit", "delete"].includes(action) && !access.manage) return forbidden();
+  if ((action === "edit" && !access.manage) || (action === "delete" && !access.erase)) return forbidden();
   if (row.revision !== body.revision) {
-    const by = team.get(row.changed_by)?.name;
-    return { status: 409, body: { error: { code: "changed", by }, item: {
+    const by = team.get(row.changed_by);
+    return { status: 409, body: { error: { code: "changed", ...(by && by.name !== by.id && { by: by.name }) }, item: {
       ...item(row, access), people: access.assignee ? [access.assignee] : [],
     } } };
   }
-  if (action === "edit") return edit(tx, team, me, row, body, now);
+  if (action === "edit") return edit(tx, team, me, row, access.assignee?.id ?? null, body, now);
   if (action === "delete") {
     await tx.run("DELETE FROM work_later WHERE source='todos' AND item_id=$1", [id]);
     await tx.run("DELETE FROM work_todos WHERE id=$1", [id]);
@@ -271,9 +298,11 @@ async function change(tx, team, me, { action, id }, body, now) {
       revision=revision+1 WHERE id=$4`, [to, to ? me.id : null, me.id, id]);
     await notify(tx, now, me.id, id, "assigned", row.done ? null : to);
   } else {
-    await tx.run("UPDATE work_todos SET done=$1,done_by=$2,done_at=$3,changed_by=$4,revision=revision+1 WHERE id=$5",
-      [body.done, body.done ? me.id : null, body.done ? now : null, me.id, id]);
-    await notify(tx, now, me.id, id, "completed", body.done ? row.assigned_by ?? row.created_by : null);
+    // Deactivating somebody releases their open work. What they had finished is released on reopening it.
+    const assignee = !body.done && team.left.has(row.assignee_id) ? null : row.assignee_id;
+    await tx.run("UPDATE work_todos SET done=$1,done_by=$2,done_at=$3,assignee_id=$4,changed_by=$5,revision=revision+1 WHERE id=$6",
+      [body.done, body.done ? me.id : null, body.done ? now : null, assignee, me.id, id]);
+    await notify(tx, now, me.id, id, "completed", ...(body.done ? [row.assigned_by, row.created_by] : []));
   }
   return result({ id, revision: row.revision + 1 });
 }
@@ -311,12 +340,15 @@ async function workRequest(context, route, body) {
   const { action, source, write, client } = route;
   if (identity.is_guest !== false) return forbidden();
   if (SERVICES.plane && (source === "todos" || !["later", "defer"].includes(action))) return missing();
-  if (write && (!body || typeof body !== "object" || Array.isArray(body))) return invalid();
+  if (write && !acceptable(action, body)) return invalid();
   let committing = false;
   try {
     return await db.tx(async tx => {
       // The same order as Administration. Shared locks let unrelated work proceed.
       if (write) {
+        // An invitation holds the first lock while the accounts service answers. Refuse soon and unsaved, instead
+        // of keeping every connection of the portal waiting for it.
+        await tx.query("SET LOCAL lock_timeout = '2s'");
         await tx.query("SELECT pg_advisory_xact_lock_shared(hashtext('bff.ajustes'))");
         await tx.query("SELECT pg_advisory_xact_lock_shared(hashtext('oiksys.identity-map'))");
         if (!await authorized(tx)) return forbidden();

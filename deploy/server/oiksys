@@ -18,6 +18,7 @@ import sys
 import tempfile
 import time
 import uuid
+import zoneinfo
 
 STATE = Path("/var/lib/oiksys")
 REPO = Path(__file__).resolve().parents[2]
@@ -108,6 +109,11 @@ def setup(args):
     if not re.fullmatch(r"[^\W_][\w .·-]{0,59}", args.name) or "_" in args.name:
         sys.exit("Start the company name with a letter or digit. Use up to 60 letters, digits, "
                  "spaces, dots, middle dots or hyphens.")
+    # A minimal server may have no list of zones. The portal checks the name again when it is built.
+    zones = zoneinfo.available_timezones()
+    if zones and args.time_zone not in zones:
+        sys.exit(f"Unknown time zone {args.time_zone}. Use a name such as Europe/Madrid, "
+                 "Atlantic/Canary or America/Mexico_City.")
     try:
         logo = args.logo.read_text().strip()
     except (OSError, UnicodeError):
@@ -152,7 +158,8 @@ def setup(args):
     write_json(SITE / "site.json", {
         "title": "{company} {MARCA}", "issuesEnabled": False,
         "installation": {"origin": "https://" + args.portal, "login": "https://" + args.login,
-                         "name": args.name, "logo": "/brand/logo.svg", "theme": "oiksys"},
+                         "name": args.name, "logo": "/brand/logo.svg", "theme": "oiksys",
+                         "timeZone": args.time_zone},
     })
     shutil.copyfile(Path(__file__).with_name("roles.json"), SITE / "roles.json")
     for path in [SITE, *SITE.rglob("*")]:
@@ -400,6 +407,7 @@ def main():
     install.add_argument("owner")
     install.add_argument("logo", type=Path)
     install.add_argument("--owner-name")
+    install.add_argument("--time-zone", default="Europe/Madrid")
     install.add_argument("--lab", action="store_true")
     for action in (install, commands.add_parser("smtp")):
         action.add_argument("--smtp-host")

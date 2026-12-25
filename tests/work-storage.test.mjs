@@ -15,8 +15,8 @@ const { ClientRegistry } = await import("../src/clientes.mjs");
 
 const issuer = INSTALLATION.loginIssuer, origin = INSTALLATION.origin;
 const owner = randomUUID(), employee = randomUUID(), other = randomUUID(), guest = randomUUID(), unknown = randomUUID();
-const todos = "/api/work/v1/todos", later = "/api/work/v1/later", people = "/api/work/v1/people";
-const prefix = id => todos + "/" + id;
+const LIST = "/api/work/v1/todos", sent = LIST + "?sent=1", later = "/api/work/v1/later", people = "/api/work/v1/people";
+const prefix = id => LIST + "/" + id;
 const tomorrow = "2026-07-08";
 
 async function setup(t) {
@@ -72,35 +72,38 @@ async function setup(t) {
     if (expected < 300 && path.startsWith("/api/work/")) assert.equal(response.body.schema_version, "oiksys-work.v1");
     return response.body;
   }
-  const create = async (id, fields = {}) => (await as(id, todos, { title: "Lijar", ...fields }, 201)).item;
-  const items = async (id, client) => (await as(id, client ? todos + "?client=" + client : todos)).items;
-  return { db, registry, a, b, scope, request, as, create, items, enter, sessions, servers, midnight: () => { time += 1000; } };
+  const create = async (id, fields = {}) => (await as(id, LIST, { title: "Lijar", ...fields }, 201)).item;
+  const items = async (id, client) => (await as(id, client ? LIST + "?client=" + client : LIST)).items;
+  const status = (id, value) => db.run("UPDATE oiksys_users SET status=$2 WHERE id=$1", [id, value]);
+  const membership = (id, value) => db.run("UPDATE local_membership SET member_type=$2 WHERE user_id=$1", [id, value]);
+  return { db, registry, a, b, scope, request, as, create, items, enter, sessions, servers, status, membership,
+    midnight: () => { time += 1000; } };
 }
 
 test("only a team session with Inicio can read or write, using the portal origin and CSRF token", async t => {
   const { as, db, create } = await setup(t);
-  for (const path of [todos, later, people]) {
+  for (const path of [LIST, later, people]) {
     await as(null, path, undefined, 401);
     for (const id of [guest, unknown]) await as(id, path, undefined, 403);
   }
   for (const headers of [{ origin: "https://other.invalid" }, { "x-csrf-token": "" }]) {
-    assert.equal((await as(owner, todos, { title: "X" }, 403, { headers })).error.code, "forbidden");
+    assert.equal((await as(owner, LIST, { title: "X" }, 403, { headers })).error.code, "forbidden");
   }
-  await as(owner, todos + "?client=a&client=b", undefined, 422);
+  await as(owner, LIST + "?client=a&client=b", undefined, 422);
   await as(owner, people + "?user=" + guest, undefined, 422);
   await as(owner, later, {}, 405);
   await as(owner, "/api/work/v1/missing", undefined, 404);
   for (const body of [null, [], { title: " " }, { title: "a".repeat(201) }, { title: "X", due: "2027-02-29" },
-    { title: "X", assignee_id: [] }, { title: "X", client_id: "bad" }, { title: "X\u0000" }]) {
-    assert.equal((await as(owner, todos, body, 422)).error.code, "invalid_request");
+    { title: "X", assignee_id: [] }, { title: "X", client_id: "bad" }, { title: "X\u0000" }, { title: "X", client: "cl_1" }]) {
+    assert.equal((await as(owner, LIST, body, 422)).error.code, "invalid_request");
   }
   const { id } = await create(employee);
   await db.run("INSERT INTO role_access VALUES ('carpentry','home','none',$1,0)", [owner]);
-  for (const path of [todos, later, people]) await as(employee, path, undefined, 403);
+  for (const path of [LIST, later, people]) await as(employee, path, undefined, 403);
   await as(employee, prefix(id) + "/done", { revision: 1, done: true }, 403);
   await as(employee, prefix(id) + "/later", { until: tomorrow }, 403);
   assert.equal((await as(owner, people)).people.some(p => p.id === employee), false);
-  await as(owner, todos, { title: "X", assignee_id: employee }, 403);
+  await as(owner, LIST, { title: "X", assignee_id: employee }, 403);
 });
 
 test("people and writes use the intersection of live clients, even with no role or a personal denial", async t => {
@@ -117,23 +120,22 @@ test("people and writes use the intersection of live clients, even with no role 
   const item = await create(owner, { client_id: a, due: "2028-02-29", assignee_id: employee });
   assert.deepEqual(item, { id: item.id, revision: 1, title: "Lijar", note: "", done: false, due: "2028-02-29",
     client: { id: a, name: "Mesa" }, assignee: { id: employee, name: "Lucas" }, can: ["done", "assign", "edit", "delete"] });
-  assert.deepEqual(await items(employee), [item]);
+  assert.deepEqual(await items(employee), [{ ...item, can: ["done", "assign", "edit"] }]);
   assert.deepEqual(await items(owner), []);
   assert.deepEqual(await items(owner, a), [item]);
   for (const to of [guest, unknown, other, randomUUID()]) {
-    const denial = await as(owner, todos, { title: "X", client_id: a, assignee_id: to }, 403);
+    const denial = await as(owner, LIST, { title: "X", client_id: a, assignee_id: to }, 403);
     assert.equal(denial.error.code, "recipient_unavailable");
     assert.deepEqual(await as(owner, prefix(item.id) + "/assign", { revision: 1, person_id: to }, 403), denial);
   }
-  await as(other, todos + "?client=" + a, undefined, 404);
-  await as(other, todos, { title: "X", client_id: a }, 404);
+  await as(other, LIST + "?client=" + a, undefined, 404);
+  await as(other, LIST, { title: "X", client_id: a }, 404);
   await as(employee, prefix(item.id) + "/later", { until: tomorrow });
   await scope(employee, []);
   assert.deepEqual(await items(employee), []);
   assert.deepEqual((await as(employee, later)).items, []);
-  for (const action of ["done", "assign", "later"]) {
-    assert.deepEqual(await as(employee, prefix(item.id) + "/" + action,
-      { revision: 2, done: true, person_id: owner, until: tomorrow }, 404), { error: { code: "not_found" } });
+  for (const [action, body] of [["done", { revision: 2, done: true }], ["assign", { revision: 2, person_id: owner }], ["later", { until: tomorrow }]]) {
+    assert.deepEqual(await as(employee, prefix(item.id) + "/" + action, body, 404), { error: { code: "not_found" } });
   }
   assert.equal((await items(owner))[0].assignee, null);
   await as(owner, prefix(item.id) + "/assign", { revision: 1, person_id: employee }, 403);
@@ -141,7 +143,7 @@ test("people and writes use the intersection of live clients, even with no role 
   await as(owner, prefix(item.id) + "/assign", { revision: 1, person_id: other });
   assert.equal((await items(other))[0].revision, 2);
   await db.run("ALTER TABLE permisos_persona RENAME TO unreadable");
-  await as(owner, todos, undefined, 503);
+  await as(owner, LIST, undefined, 503);
   await as(owner, prefix(item.id) + "/done", { revision: 2, done: true }, 503);
   assert.equal((await db.query("SELECT done FROM work_todos"))[0].done, false);
 });
@@ -152,13 +154,13 @@ test("a recipient whose client directory cannot be read is not offered, even wit
   await scope(employee, [a]);
   await db.run("UPDATE permisos_rol SET clients=$1 WHERE role='carpentry'", [JSON.stringify(["invalid"])]);
   await as(employee, "/api/bff/v1/my-clients", undefined, 503);
-  await as(employee, todos, undefined, 503);
+  await as(employee, LIST, undefined, 503);
   assert.equal((await as(owner, people)).people.some(person => person.id === employee), false);
   const failed = await as(owner, prefix(item.id) + "/assign", { revision: 1, person_id: employee }, 403);
   assert.equal(failed.error.code, "recipient_unavailable");
   await db.run("DELETE FROM permisos_rol WHERE role='carpentry'");
   await as(owner, prefix(item.id) + "/assign", { revision: 1, person_id: employee });
-  assert.equal((await as(employee, todos)).items[0].id, item.id);
+  assert.equal((await as(employee, LIST)).items[0].id, item.id);
 });
 
 test("a revocation after authentication but before the last byte prevents the write", async t => {
@@ -212,32 +214,70 @@ test("an archive follows its client, restoration invalidates the old page, and d
   const update = (version, fields) => registry.update(owner, a, { version, ...fields }, async () => true);
   await update(1, { state: "archived" });
   assert.deepEqual(await items(employee), []);
-  await as(owner, todos + "?client=" + a, undefined, 404);
+  await as(owner, LIST + "?client=" + a, undefined, 404);
   await as(owner, prefix(id) + "/done", { revision: 1, done: true }, 404);
   await update(2, { state: "active", name: "Mesa nueva" });
   assert.equal((await items(employee))[0].client.name, "Mesa nueva");
   await as(employee, prefix(id) + "/done", { revision: 1, done: true }, 409);
   await db.run("UPDATE oiksys_users SET status='disabled' WHERE id=$1", [employee]);
-  await as(employee, todos, undefined, 401);
+  await as(employee, LIST, undefined, 401);
   assert.deepEqual((await items(owner)).map(row => [row.id, row.assignee, row.revision]), [[id, null, 4]]);
   assert.equal((await as(owner, people)).people.some(p => p.id === employee), false);
   await db.run("UPDATE oiksys_users SET status='active' WHERE id=$1", [employee]);
-  await as(employee, todos, undefined, 401);
+  await as(employee, LIST, undefined, 401);
   await enter(employee);
   assert.deepEqual(await items(employee), []);
 });
 
-test("if both people leave, only the client's readers or a private item's owner can recover it", async t => {
-  const { as, items, create, db, a, scope } = await setup(t);
-  const privateItem = await create(employee, { assignee_id: other });
-  await as(owner, prefix(privateItem.id) + "/done", { revision: 1, done: true }, 404);
+test("private work of somebody who is only away waits for them, and an owner reads it once they have left", async t => {
+  const { db, as, items, create, status, membership } = await setup(t);
+  const alone = await create(employee, { note: "Personal" }), given = await create(employee, { assignee_id: other });
+  const done = id => as(owner, prefix(id) + "/done", { revision: 1, done: true }, 404);
+  const hidden = async () => {
+    assert.deepEqual(await items(owner), []);
+    for (const { id } of [alone, given]) await done(id);
+  };
+  await hidden();
+  // Another position without Inicio, somebody made a guest and a withdrawn sign-in can all be undone.
+  await db.run("INSERT INTO role_access VALUES ('carpentry','home','none',$1,0)", [owner]);
+  await membership(other, "client");
+  await hidden();
+  await db.run("DELETE FROM role_access");
+  assert.deepEqual((await items(employee)).map(row => row.id).sort(), [alone.id, given.id].sort());
+  await membership(other, "team");
+  assert.deepEqual((await items(other)).map(row => row.id), [given.id]);
+  await status(employee, "disabled");
+  assert.deepEqual((await items(owner)).map(row => row.id), [alone.id]);
+  await membership(other, "client");
+  assert.deepEqual((await items(owner)).map(row => row.id), [alone.id]);
+  await status(other, "disabled");
+  assert.deepEqual((await items(owner)).map(row => row.id).sort(), [alone.id, given.id].sort());
+  await as(owner, prefix(alone.id) + "/done", { revision: 1, done: true });
+});
+
+test("private work of two people who left stays with whoever passed it on, before any owner", async t => {
+  const { as, items, create, status, membership, enter } = await setup(t);
+  await status(guest, "active");
+  await membership(guest, "team");
+  await enter(guest);
+  const { id } = await create(employee, { assignee_id: other });
+  await as(other, prefix(id) + "/assign", { revision: 1, person_id: guest });
+  await status(guest, "disabled");
+  await status(employee, "disabled");
+  assert.deepEqual(await items(owner), []);
+  const [row] = await items(other);
+  assert.deepEqual([row.id, row.assignee, row.can], [id, null, ["done", "assign", "edit", "delete"]]);
+  await as(other, prefix(id) + "/delete", { revision: row.revision });
+});
+
+test("client work of people who are away or left goes to the client's readers", async t => {
+  const { db, as, items, create, a, scope, membership } = await setup(t);
   await scope(other, [a]);
-  const shared = await create(employee, { client_id: a, assignee_id: other });
-  await db.run("UPDATE local_membership SET member_type='client' WHERE user_id=$1", [employee]);
+  const { id } = await create(employee, { client_id: a, assignee_id: other });
+  await membership(employee, "client");
   await db.run("DELETE FROM oiksys_identities WHERE user_id=$1", [other]);
-  assert.deepEqual((await items(owner)).map(row => row.id).sort(), [shared.id, privateItem.id].sort());
-  await as(owner, prefix(shared.id) + "/assign", { revision: 1, person_id: owner });
-  await as(owner, prefix(privateItem.id) + "/done", { revision: 1, done: true });
+  assert.deepEqual((await items(owner)).map(row => row.id), [id]);
+  await as(owner, prefix(id) + "/assign", { revision: 1, person_id: owner });
 });
 
 test("Later is personal, durable across servers, reversible and expires at local midnight without deleting a row", async t => {
@@ -263,22 +303,22 @@ test("Later is personal, durable across servers, reversible and expires at local
 test("creation is idempotent per person and attempt, including a lost reply, retries and deletion", async t => {
   const { as, a, db, create, items, request } = await setup(t);
   const body = { title: "Lijar", note: "Con cuidado.\nA mano.", client_id: a, assignee_id: employee, request_id: randomUUID() };
-  const pair = await Promise.all([0, 1].map(index => request(owner, todos, body, { index })));
+  const pair = await Promise.all([0, 1].map(index => request(owner, LIST, body, { index })));
   assert.deepEqual(pair.map(response => response.status).sort(), [200, 201]);
   assert.deepEqual(pair[0].body, pair[1].body);
   const { id } = pair[0].body.item;
-  assert.equal((await as(owner, todos, body, 200)).item.id, id);
-  await as(owner, todos, { ...body, request_id: "bad" }, 422);
-  await as(owner, todos, { ...body, note: "Not the same" }, 422);
+  assert.equal((await as(owner, LIST, body, 200)).item.id, id);
+  await as(owner, LIST, { ...body, request_id: "bad" }, 422);
+  await as(owner, LIST, { ...body, note: "Not the same" }, 422);
   assert.equal((await items(employee)).length, 1);
-  assert.equal((await as(employee, todos)).notices.length, 1);
+  assert.equal((await as(employee, LIST)).notices.length, 1);
   assert.notEqual((await create(employee, body)).id, id);
   await as(employee, prefix(id) + "/later", { until: tomorrow });
   await as(owner, prefix(id) + "/delete", { revision: 1 });
   await as(employee, prefix(id) + "/delete", { revision: 1 }, 404);
-  await as(owner, todos, body, 404);
+  await as(owner, LIST, body, 404);
   assert.deepEqual((await as(employee, later)).items, []);
-  assert.deepEqual((await as(employee, todos)).notices, []);
+  assert.deepEqual((await as(employee, LIST)).notices, []);
   assert.equal((await db.query("SELECT id FROM work_todos")).length, 1);
   assert.equal((await db.query("SELECT user_id FROM work_later")).length, 0);
 });
@@ -312,7 +352,7 @@ test("edit checks both clients and the recipient before changing anything, and d
   assert.deepEqual(await items(employee, a), []);
   await as(employee, remove, { revision: 1 }, 404);
   assert.equal((await as(owner, remove, { revision: 1 }, 409)).item.note, fields.note);
-  assert.deepEqual(await items(other), [item]);
+  assert.deepEqual(await items(other), [{ ...item, can: ["done", "assign", "edit"] }]);
   await as(other, edit, { revision: 2, due: null });
   await as(owner, remove, { revision: 3 });
   assert.deepEqual(await items(other), []);
@@ -320,7 +360,7 @@ test("edit checks both clients and the recipient before changing anything, and d
 
 test("sent items and current notices follow assignment, completion, undo and client revocation", async t => {
   const { as, items, create, a, scope } = await setup(t);
-  const sent = todos + "?sent=1", notices = async id => (await as(id, todos)).notices;
+  const notices = async id => (await as(id, LIST)).notices;
   const { id } = await create(owner, { client_id: a });
   await as(owner, prefix(id) + "/assign", { revision: 1, person_id: employee });
   assert.deepEqual(await items(owner), []);
@@ -387,4 +427,174 @@ test("what somebody finished can be read again and reopened, and a link to it sa
   await db.run("UPDATE work_todos SET done_at=NULL, done_by=NULL");
   assert.deepEqual((await as(employee, done)).items, []);
   assert.deepEqual([(await as(owner, outcome(id))).outcome.by, (await as(owner, outcome(id))).outcome.at], [null, null]);
+});
+
+test("private work handed on twice stays in sight of whoever created it, also once it is finished", async t => {
+  const { as, create, items } = await setup(t);
+  const notices = async id => (await as(id, LIST)).notices;
+  const { id } = await create(owner, { assignee_id: employee });
+  await as(employee, prefix(id) + "/assign", { revision: 1, person_id: other });
+  const seenBy = async person => (await as(person, sent)).items.map(row => [row.id, row.assignee.name, row.done]);
+  for (const person of [owner, employee]) assert.deepEqual(await seenBy(person), [[id, "Mar", false]]);
+  assert.deepEqual(await seenBy(other), []);
+  assert.deepEqual((await items(other)).map(row => row.id), [id]);
+  await as(other, prefix(id) + "/done", { revision: 2, done: true });
+  for (const person of [owner, employee]) {
+    assert.deepEqual(await seenBy(person), [[id, "Mar", true]]);
+    const [notice, ...rest] = await notices(person);
+    assert.deepEqual([notice.kind, notice.from.id, notice.seen, rest], ["completed", other, false, []]);
+    await as(person, "/api/work/v1/todo-notices/" + notice.id + "/seen", { seen: true });
+  }
+  await as(other, prefix(id) + "/done", { revision: 3, done: false });
+  for (const person of [owner, employee]) assert.deepEqual(await notices(person), []);
+});
+
+test("the creator is told when a colleague takes and finishes shared work", async t => {
+  const { as, create, a } = await setup(t);
+  const { id } = await create(owner, { client_id: a });
+  await as(employee, prefix(id) + "/assign", { revision: 1, person_id: employee });
+  assert.deepEqual((await as(owner, sent)).items.map(row => row.id), [id]);
+  await as(employee, prefix(id) + "/done", { revision: 2, done: true });
+  assert.deepEqual((await as(owner, LIST)).notices.map(notice => [notice.kind, notice.item.id]), [["completed", id]]);
+});
+
+test("a retry finds what was saved although the recipient could not receive it today, and a refusal is not a receipt", async t => {
+  const { db, as, create, items, a, b, scope } = await setup(t);
+  const body = { title: "Lijar", client_id: a, assignee_id: employee, request_id: randomUUID() };
+  const { id } = await create(owner, body);
+  await scope(employee, []);
+  const { item } = await as(owner, LIST, body, 200);
+  assert.deepEqual([item.id, item.assignee], [id, null]);
+  assert.deepEqual((await items(owner)).map(row => row.id), [id]);
+  assert.equal((await db.query("SELECT id FROM work_todos")).length, 1);
+  // The one who asked loses the client: the retry says nothing about it.
+  await scope(owner, []);
+  await as(owner, LIST, body, 404);
+  await scope(owner, "*");
+  const refused = { title: "Pulir", client_id: b, assignee_id: employee, request_id: randomUUID() };
+  assert.equal((await as(owner, LIST, refused, 403)).error.code, "recipient_unavailable");
+  await scope(employee, [b]);
+  assert.equal((await create(owner, refused)).assignee.id, employee);
+});
+
+test("reopening the finished work of a deactivated person does not give it back to them", async t => {
+  const { as, create, items, a, status, enter } = await setup(t);
+  const { id } = await create(owner, { client_id: a, assignee_id: employee });
+  await as(employee, prefix(id) + "/done", { revision: 1, done: true });
+  await status(employee, "disabled");
+  await as(owner, prefix(id) + "/done", { revision: 2, done: false });
+  await status(employee, "active");
+  await enter(employee);
+  assert.deepEqual(await items(employee), []);
+  assert.deepEqual((await items(owner)).map(row => [row.id, row.assignee]), [[id, null]]);
+});
+
+test("correcting the words says nothing about a person who is away and is not on the page", async t => {
+  const { as, create, items, a, b, scope } = await setup(t);
+  const { id } = await create(owner, { client_id: a, assignee_id: employee }), edit = prefix(id) + "/edit";
+  await scope(employee, []);
+  const { item } = await as(owner, edit, { revision: 1, title: "Pulir" });
+  assert.deepEqual([item.title, item.assignee], ["Pulir", null]);
+  // The page sends the whole form, with nobody chosen because it showed nobody.
+  await as(owner, edit, { revision: 2, title: "Barnizar", due: null, client_id: a, assignee_id: null });
+  await scope(employee, [a, b]);
+  assert.deepEqual((await items(employee)).map(row => [row.id, row.title]), [[id, "Barnizar"]]);
+  await scope(employee, [b]);
+  assert.equal((await as(owner, edit, { revision: 3, client_id: b })).item.assignee, null);
+  assert.deepEqual(await items(employee), []);
+  await as(owner, prefix(id) + "/assign", { revision: 4, person_id: employee });
+  await scope(employee, []);
+  await as(owner, prefix(id) + "/assign", { revision: 5, person_id: null });
+  await scope(employee, [b]);
+  assert.deepEqual(await items(employee), []);
+});
+
+test("only whoever asked for it deletes it, and its last sender once they have left", async t => {
+  const { as, create, items, a, scope, status } = await setup(t);
+  const can = async (person, client) => (await items(person, client))[0].can;
+  const kept = ["done", "assign", "edit"], all = [...kept, "delete"];
+  const { id } = await create(owner, { client_id: a, assignee_id: employee });
+  await scope(other, [a]);
+  const remove = (person, revision, expected) => as(person, prefix(id) + "/delete", { revision }, expected);
+  await remove(employee, 1, 403);
+  // Passing it on, or taking it, makes nobody the one who asked for it.
+  await as(employee, prefix(id) + "/assign", { revision: 1, person_id: other });
+  await remove(employee, 2, 403);
+  await as(other, prefix(id) + "/assign", { revision: 2, person_id: other });
+  await remove(other, 3, 403);
+  assert.deepEqual([await can(other), await can(owner, a), await can(employee, a)], [kept, all, ["done", "assign"]]);
+  const mine = await create(employee, { client_id: a, assignee_id: other });
+  await as(other, prefix(mine.id) + "/assign", { revision: 1, person_id: owner });
+  await status(employee, "disabled");
+  await as(owner, prefix(mine.id) + "/delete", { revision: 2 }, 403);
+  await as(other, prefix(mine.id) + "/delete", { revision: 2 });
+  await remove(owner, 3);
+});
+
+test("whoever gives private work back can undo it until somebody else touches it", async t => {
+  const { as, create, items } = await setup(t);
+  const { id } = await create(owner, { assignee_id: employee }), assign = prefix(id) + "/assign";
+  await as(employee, assign, { revision: 1, person_id: null });
+  assert.deepEqual(await items(employee), []);
+  assert.deepEqual((await items(owner)).map(row => row.id), [id]);
+  await as(employee, assign, { revision: 2, person_id: employee });
+  assert.deepEqual((await items(employee)).map(row => row.id), [id]);
+  await as(employee, assign, { revision: 3, person_id: null });
+  await as(owner, prefix(id) + "/edit", { revision: 4, note: "For later" });
+  await as(employee, assign, { revision: 5, person_id: employee }, 404);
+});
+
+test("nobody else moves work to a client that its creator cannot see", async t => {
+  const { as, create, items, a, b, scope } = await setup(t);
+  await scope(owner, [a]);
+  await scope(employee, [a, b]);
+  for (const client_id of [null, a]) {
+    const { id } = await create(owner, { client_id, assignee_id: employee });
+    await as(employee, prefix(id) + "/edit", { revision: 1, client_id: b }, 403);
+    await as(employee, prefix(id) + "/edit", { revision: 1, client_id: a });
+    assert.ok((await items(owner, a)).some(row => row.id === id));
+  }
+});
+
+test("a field that does not exist and a malformed address are refused, and nothing is saved", async t => {
+  const { db, as, create, a } = await setup(t);
+  const refused = async (path, body) => assert.equal((await as(owner, path, body, 422)).error.code, "invalid_request");
+  await refused(LIST, { title: "X", client: a });
+  assert.equal((await db.query("SELECT id FROM work_todos")).length, 0);
+  const { id } = await create(owner);
+  for (const [action, body] of [["edit", { title: "X", client: a }], ["assign", { person_id: owner, note: "X" }],
+    ["done", { done: true, person_id: owner }], ["delete", { reason: "X" }]]) await refused(prefix(id) + "/" + action, { revision: 1, ...body });
+  await refused(prefix(id) + "/later", { until: tomorrow, note: "X" });
+  await refused("/api/work/v1/todo-notices/" + randomUUID() + "/seen", { seen: true, id });
+  for (const action of ["done", "later"]) await refused(prefix("%E0%A4") + "/" + action, { revision: 1, done: true });
+  assert.deepEqual(await db.query("SELECT title, done, revision FROM work_todos"), [{ title: "Lijar", done: false, revision: 1 }]);
+});
+
+test("an address used as a name is not shown to colleagues", async t => {
+  const { db, as, create } = await setup(t);
+  await db.run("UPDATE identities SET name='lucas@workshop.test' WHERE user_id=$1", [employee]);
+  assert.equal((await as(owner, people)).people.find(row => row.id === employee).name, employee);
+  const { id } = await create(owner, { assignee_id: employee });
+  await as(employee, prefix(id) + "/done", { revision: 1, done: true });
+  assert.deepEqual((await as(owner, prefix(id) + "/done", { revision: 1, done: true }, 409)).error, { code: "changed" });
+});
+
+test("a change that waits for a long invitation is refused, unsaved and soon, and the lists still answer", {
+  skip: !process.env.OIKSYS_TEST_PG_URL && "requires independent PostgreSQL connections", timeout: 60_000,
+}, async t => {
+  const { db, as, create, items, request } = await setup(t);
+  const { id } = await create(owner), invitation = Promise.withResolvers(), held = Promise.withResolvers();
+  const holding = db.tx(async tx => {
+    await tx.query("SELECT pg_advisory_xact_lock(hashtext('bff.ajustes'))");
+    held.resolve();
+    await invitation.promise;
+  });
+  await held.promise;
+  // More than the connections of the pool, as when several people tick at the same time.
+  const ticks = await Promise.all(Array.from({ length: 10 }, () => request(owner, prefix(id) + "/done", { revision: 1, done: true })));
+  for (const { status, body } of ticks) assert.deepEqual([status, body], [503, { error: { code: "unavailable" } }]);
+  assert.deepEqual((await items(owner)).map(row => [row.id, row.revision]), [[id, 1]]);
+  invitation.resolve();
+  await holding;
+  await as(owner, prefix(id) + "/done", { revision: 1, done: true });
 });

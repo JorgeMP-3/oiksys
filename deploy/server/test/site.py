@@ -32,7 +32,7 @@ class Installation(unittest.TestCase):
                                       RELEASE=self.state / "release")
         self.args = SimpleNamespace(lab=True, name="Taller Azul", owner="owner@workshop.test", owner_name="Irene  Roble",
                                     portal="portal.workshop.test", login="id.workshop.test",
-                                    logo=SERVER / "test/workshop.svg")
+                                    logo=SERVER / "test/workshop.svg", time_zone="Atlantic/Canary")
 
     def test_bad_addresses_leave_no_partial_installation(self):
         for portal in [self.args.login, "portal.workshop.example", "portal.workshop.test/foo", "https://test"]:
@@ -61,6 +61,12 @@ class Installation(unittest.TestCase):
             self.args.owner_name = given
             with redirect_stderr(StringIO()):
                 self.assertEqual(self.ops["owner_name"](self.args), kept)
+
+    def test_unknown_time_zone_leaves_no_state(self):
+        self.args.time_zone = "Canarias"
+        with self.assertRaisesRegex(SystemExit, "Unknown time zone Canarias.*Atlantic/Canary"):
+            self.setup(self.args)
+        self.assertFalse(self.state.exists())
 
     @patch("socket.create_connection", side_effect=ConnectionRefusedError)
     def test_missing_public_certificate_fails_setup(self, _connect):
@@ -156,7 +162,8 @@ class Installation(unittest.TestCase):
         self.assertEqual(len(values), len(set(values)))
         self.assertTrue(all(len(value) >= 32 for value in values))
         site = json.loads((self.site / "site.json").read_text())
-        self.assertEqual(set(site["installation"]), {"origin", "login", "name", "logo", "theme"})
+        self.assertEqual(set(site["installation"]), {"origin", "login", "name", "logo", "theme", "timeZone"})
+        self.assertEqual(site["installation"]["timeZone"], "Atlantic/Canary")
         self.assertFalse({"mcpUrl", "correoUrl", "vaultUrl", "workspaceSlug"}.intersection(site))
         revision = "a" * 40
         out = self.state / "dist"

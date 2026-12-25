@@ -26,7 +26,8 @@ CREATE INDEX work_todos_client ON work_todos (client_id);
 CREATE INDEX work_todos_open ON work_todos (assignee_id) WHERE NOT done;
 
 -- Invalidate forms left open through an archive and restore, and never hand open work
--- back to a deactivated account just because it is enabled again.
+-- back to a deactivated account just because it is enabled again. Finished work keeps
+-- who had it, and the server releases it if somebody reopens it (src/work.mjs).
 CREATE FUNCTION work_client_state() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   UPDATE work_todos SET revision = revision + 1, changed_by = NULL WHERE client_id = NEW.id;

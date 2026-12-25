@@ -885,7 +885,10 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     portalHeaders(res);
     try {
       if (!req.url.startsWith("/") || req.url.startsWith("//") || req.url.length > 8192) throw new OAuthError(400, "invalid_url");
-      const url = new URL(req.url, PUBLIC_ORIGIN), path = decodeURIComponent(url.pathname);
+      const url = new URL(req.url, PUBLIC_ORIGIN);
+      // Work decodes its own IDs, so that a malformed one is an invalid request and not a failure of the portal.
+      const work = url.pathname.startsWith("/api/work/v1/");
+      const path = work ? url.pathname : decodeURIComponent(url.pathname);
       if ((path.startsWith('/api/kit/v1/') || path === '/api/bff/v1/personal-tokens' || path.startsWith('/api/bff/v1/personal-tokens/')
         || path === '/api/admin/personal-tokens' || path.startsWith('/api/admin/personal-tokens/')) && !config.personalTokens)
         return json(res, 404, { error: { code: 'not_found' } });
@@ -1140,7 +1143,6 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       if (path.startsWith("/api/") || path === "/auth/session" || path === "/auth/logout") {
         const session = await authenticated(req, res);
         let identity = session.user;
-        const work = path.startsWith("/api/work/v1/");
         if (!["GET", "HEAD"].includes(req.method)) {
           if (req.headers.origin !== PUBLIC_ORIGIN || !equalSecret(req.headers["x-csrf-token"], session.csrf)) {
             if (work) return json(res, 403, { error: { code: "forbidden" } });

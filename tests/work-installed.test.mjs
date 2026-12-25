@@ -91,7 +91,9 @@ test("what one person gives, the other finishes on their phone, and it comes bac
         assert.equal((await reopened).status(), 200);
         await plain(page);
       });
-      await open("carpentry", async ({ page }) => {
+      await open("carpentry", ({ page }) => one(page).waitFor());
+      // Only whoever asked for it deletes it.
+      await open("admin", async ({ page }) => {
         await one(page).locator(".ok-row-main").click();
         await page.getByRole("button", { name: "Más acciones" }).click();
         await page.getByRole(wide ? "menuitem" : "button", { name: "Borrar" }).click();

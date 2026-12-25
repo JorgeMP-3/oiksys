@@ -54,9 +54,10 @@ test("with Plane, marks only identify their own source and person, local work st
   await again(path, { until: null });
   assert.deepEqual((await mine("later")).items, [{ source: "tasks", id, until }]);
   assert.deepEqual((await theirs("later")).items, [{ source: "future-1", id, until: "2099-12-03" }]);
-  for (const bad of ["tasks/%00", "tasks/%20", "tasks/" + "a".repeat(513), "a:b/thing"]) {
+  for (const bad of ["tasks/%00", "tasks/%E0%A4", "tasks/%20", "tasks/" + "a".repeat(513), "a:b/thing"]) {
     await mine(bad + "/later", { until }, 422);
   }
+  await mine(path, { until, note: "not saved" }, 422);
   for (const path of ["people", "todos", "todos?client=whatever"]) await mine(path, undefined, 404);
   for (const path of ["todos", "todos/unknown/assign", "todos/unknown/done", "todos/unknown/later", "tasks/unknown/done"]) {
     await mine(path, { until }, 404);
