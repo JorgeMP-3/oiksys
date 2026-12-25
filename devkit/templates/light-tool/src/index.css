@@ -8,7 +8,7 @@
 @import "tailwindcss/utilities.css";
 @import "@oiksys/ui/tokens.css";
 
-/* /styles.css also styles elements without a class (large bold h1–h4, yellow em, code/pre/kbd with a background and a
+/* /styles.css also styles elements without a class (large bold h1–h4, coloured em, code/pre/kbd with a background and a
    border). Here they go back to the preflight, without a layer and with element specificity: they win over styles.css
    because they come later and lose against any class. The scope is the body (dialogs go in a portal outside the root)
    and the shell's bar (.ox-rail, which uses <kbd>) stays out. */
