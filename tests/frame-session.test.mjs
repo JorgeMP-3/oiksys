@@ -164,7 +164,8 @@ test("in a browser, every page: nothing of the person stays, and the way back le
     // A written page: the sign-in is in its place, says why, and nothing of the person is there, not even in the title.
     const signIn = async (path) => {
       await page.locator("[data-ok-login-plane]").waitFor();
-      assert.ok(await page.locator('[data-ok-notice="sesion-terminada"]').isVisible(), path);
+      // entry.js writes it once the page has loaded.
+      await page.locator('[data-ok-notice="sesion-terminada"]').waitFor().catch(() => assert.fail(`${path}: it does not say why`));
       assert.equal(await page.locator(".ok-menu, .ok-who, [data-ok-search], dialog, #ok-data").count(), 0, path);
       assert.doesNotMatch(await page.title(), /Grupo|Inicio/, path);
     };
