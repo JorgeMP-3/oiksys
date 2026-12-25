@@ -91,18 +91,20 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
     const directory = new Map(visible.map(c => [c.id, c]));
     const client = id => directory.has(id) ? { id, name: directory.get(id).name } : null;
     const projectOf = id => directory.get(id)?.plane_project_id ?? directory.get(id)?.plane ?? null;
-    const may = source => allowed.includes(source);
+    // An offer and the adverts that go badly are both rows of the signals.
+    const of = source => (["offers", "ads"].includes(source) ? "signals" : source);
+    const may = source => allowed.includes(of(source));
     const canReceive = id => !id || !context.recipientClients || context.recipientClients.has(id);
     if (!personal.has(me)) personal.set(me, { later: new Map(), seen: new Map() });
     const { later, seen } = personal.get(me);
     const read = (source, one) => seen.get(source + ":" + one.id) ?? Boolean(one.read);
     const lists = { tasks: world.tasks, todos: world.todos, pieces: world.pieces, notifications: world.notices,
-      reception: world.conversations, agents: world.agents };
+      reception: world.conversations, agents: world.agents, offers: world.offers };
     const visibleToMe = one => !one.client || directory.has(one.client);
     const mine = (source, one) => visibleToMe(one) && (source !== "tasks" || one.who === me)
       && (source !== "todos" || one.client || one.who === me || one.creator === me);
     const rows = source => (lists[source] ?? []).filter(one => mine(source, one));
-    const find = (source, id) => rows(source).find(one => (source === "pieces" ? uuid(one.n) : one.id) === id);
+    const find = (source, id) => source === "ads" ? { id } : rows(source).find(one => (source === "pieces" ? uuid(one.n) : one.id) === id);
     const todo = one => ({ id: one.id, title: one.title, note: one.text ?? "", due: day(one.due), client: client(one.client),
       assignee: one.who ? { id: one.who, name: people.get(one.who) } : null, done: Boolean(one.done), revision: one.revision, can: ["done", "assign"] });
     const approval = one => ({ project_id: projectOf(one.client) ?? uuid(1), work_item_id: uuid(100 + one.n),
@@ -155,7 +157,10 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
           unread: { total: unread.length, mentions: unread.filter(item => item.kind === "mention").length }, items }];
       }
       if (route === "reception") {
-        const items = rows(route).filter(one => !one.done && !read(route, one)).map(one => ({
+        const asked = query.get("client");
+        if (asked !== null && !directory.has(asked)) return missing();
+        // Of a client, every conversation; of the person, the ones that still wait for somebody.
+        const items = rows(route).filter(one => asked !== null ? one.client === asked : !one.done && !read(route, one)).map(one => ({
           id: one.id, channel: one.channel, title: one.title, text: one.text, sender_display: one.from, client: client(one.client),
           client_name: client(one.client)?.name ?? null, unassigned: !one.client, last_message_at: ago(one.ago), href: null,
           can: [one.client ? "seen" : "classify"],
@@ -219,7 +224,8 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
     const match = /^\/api\/work\/v1\/(\w+)\/([\w-]+)\/(done|seen|assign|classify|changes|undo|later)$/.exec(path);
     if (!agent && !match) return null;
     const [, source, id, action] = agent ? ["", "agents", agent[1], "read"] : match;
-    if (!sources.includes(source) || !Object.hasOwn(lists, source)) return missing();
+    const signal = action === "later" && of(source) === "signals";
+    if (!sources.includes(of(source)) || !(signal || Object.hasOwn(lists, source) && source !== "offers")) return missing();
     if (!may(source)) return forbidden();
     // Giving a task away removes it from my list. A second tab submitting my very same revision still gets
     // the conflict, and with the new one I can take it back, while I can see the client and the last change was mine.
@@ -256,10 +262,17 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
         if (action === "done") one.done = body.done;
         else one.who = body.person_id;
       } else if (source === "reception" && action === "classify") {
-        if (!directory.has(body?.client_id)) return missing();
-        if (one.client || one.done) return conflict(one);
-        one.client = body.client_id;
-        one.done = true;
+        // `null` takes it back, for whoever has just classified it.
+        if (body?.client_id === null) {
+          if (!one.done || one.changedBy !== me) return conflict(one);
+          one.client = null;
+          one.done = false;
+        } else {
+          if (!directory.has(body?.client_id)) return missing();
+          if (one.client || one.done) return conflict(one);
+          one.client = body.client_id;
+          one.done = true;
+        }
       } else if (source === "pieces" && action === "changes") {
         if (!approve || one.author === me) return forbidden();
         if (typeof body?.text !== "string" || !body.text.trim() || body.text.length > 2000) return invalid();

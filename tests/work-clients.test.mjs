@@ -132,7 +132,7 @@ for (const { name, wide, launch, context } of browsers()) {
       // A menu on a computer and a panel on a phone.
       const choices = page.locator('.ok-menu-list [role="menuitem"], .ok-choices-list button');
       await choices.filter({ visible: true }).first().waitFor();
-      assert.deepEqual(await choices.filter({ visible: true }).allInnerTexts(), ["Copiar su referencia"]);
+      assert.deepEqual(await choices.filter({ visible: true }).allInnerTexts(), ["Copiar enlace"]);
     });
   });
 }

@@ -1,7 +1,7 @@
 // The rows of Inicio, from what each source answers: which button each one may have, and in which list it is.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addressOf, agentRows, flat, laterDays, laterOf, listsOf, nextTo, notificationRows, pieceRows, placeOf, receptionRows, taskRows, todoRows } from "../public/_frame/v1/home-model.js";
+import { addressOf, agentRows, flat, laterDays, laterOf, countOf, listsOf, nextTo, notificationRows, pieceRows, placeOf, receptionRows, signalRows, taskRows, todoRows } from "../public/_frame/v1/home-model.js";
 import { workDemo } from "../deploy/work-demo.mjs";
 
 const link = (href) => (typeof href === "string" ? "https://plane.example" + href : null), now = new Date("2026-12-25T11:00:00Z");
@@ -43,6 +43,22 @@ test("work, decisions and signals are yours; what somebody said has arrived; wha
   assert.deepEqual([lists.arrived, lists.seen, lists.later].map((part) => part.map((row) => row.id)), [["n1"], ["n2"], ["e"]], "on its day it is back");
   assert.equal(nextTo(flat(lists, "mine"), "todos:a"), "todos:b");
   assert.equal(nextTo(flat(lists, "mine"), "todos:c"), "todos:d", "the last one leaves the focus in the one before");
+});
+
+test("what this person has made and another has to approve comes last, and does not count as theirs", () => {
+  const piece = (id, own) => ({ work_item: { name: id }, author: { display_name: "Ana" }, client: { id: "cl_1", name: "Uno" }, approval: { execution_id: id }, can: ["approve"], ...own });
+  const lists = listsOf([...pieceRows({ schema_version: "nexo-estudio.v1", to_review: [piece("own", { blocked: "author", can: [] }), piece("other")] }, { link, approves: true })], new Map(), { now });
+  assert.deepEqual(lists.mine.map((group) => [group.id, group.rows.map((row) => row.context)]), [["today", ["Uno · Ana"]], ["others", ["Uno · Hecha por ti"]]]);
+  assert.equal(countOf(lists), 1);
+});
+
+test("the adverts that go badly say whose each one is, and one more brings back what was put off", () => {
+  const read = (...ads) => signalRows({ schema_version: "nexo-paid.v1", alerts: { items: ads.map(([name, client]) => ({ ad: { name }, value: "sube", client: { id: "cl_" + client, name: client } })) } }, { results: "/r", pieces: "/p" })[0];
+  const two = read(["Nova", "Uno"], ["Cero", "Dos"]);
+  assert.deepEqual([two.client, two.ads.map((ad) => ad.client.name), two.actions], [null, ["Uno", "Dos"], ["see", "later"]]);
+  assert.equal(read(["Nova", "Uno"], ["Otro", "Uno"]).client.name, "Uno");
+  assert.equal(two.key, read(["Cero", "Dos"], ["Nova", "Uno"]).key, "the order is not news");
+  assert.notEqual(two.key, read(["Nova", "Uno"], ["Cero", "Dos"], ["Más", "Dos"]).key);
 });
 
 test("the days of «Más tarde» are never the same one twice", () => {

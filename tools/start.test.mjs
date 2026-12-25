@@ -106,7 +106,7 @@ test("pnpm start: the owner's home page and the example tool with its clients", 
     // An application that is not here says so inside the frame, with the menu still at hand.
     await page.goto(address + "/crm/");
     await page.getByText("Aquí se abre CRM").waitFor();
-    await page.locator(".ok-side nav a", { hasText: "Todo" }).waitFor();
+    await page.locator(".ok-side nav a", { hasText: "Menú completo" }).waitFor();
     await close();
   });
 
@@ -213,7 +213,7 @@ test("pnpm start:workshop serves the portal and enforces the workshop directory"
         await open("/next/clientes/?cliente=" + client.id);
         // Who has no application of the client can still take its reference.
         await page.getByRole("button", { name: "Más acciones" }).click();
-        await page.locator('.ok-menu-list [role="menuitem"], .ok-choices-list button').filter({ hasText: "Copiar su referencia", visible: true }).waitFor();
+        await page.locator('.ok-menu-list [role="menuitem"], .ok-choices-list button').filter({ hasText: "Copiar enlace", visible: true }).waitFor();
         await page.keyboard.press("Escape");
         await open("/next/noticias/");
         await open("/next/perfil/");
