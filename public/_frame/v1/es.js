@@ -199,7 +199,8 @@ export default {
     // Names of the landmarks around it: the rail as a whole, and the links at its foot when the person has any.
     rail: "Barra de {marca}",
     navFoot: "Administración de {marca}",
-    home: "{marca}, inicio",
+    // The brand is a link to Inicio: what it shows (the product and the company), and where it goes.
+    home: (company) => ["{marca}", company, "inicio"].filter(Boolean).join(", "),
     groups: { studio: "Estudio", paid: "Paid Media", tools: "Herramientas", help: "Ayuda" },
     // Names in the menu that differ from the role matrix: they say what is inside, now that Estudio and Paid Media name areas.
     entries: { tray: "Bandeja", plan: "Plan", clients: "Clientes", studio: "Piezas", paid: "Resumen", plane: "Plane", tools: "Galería" },

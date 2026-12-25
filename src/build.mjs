@@ -18,7 +18,7 @@ import { appSheetPage, mobileGuidePage, websGuidePage } from "./render-frame-she
 import { interfaceGuidePage } from "./render-frame-guide.mjs";
 import { firstDayGuidePage } from "./render-frame-first-day.mjs";
 import PAGES from "../public/_frame/v1/pages.js";
-import { appsPage, departmentPage, brandLockup, entryPage, frameManifest, framePage, guidesPage as frameGuidesPage, installation, newsPage, notFoundPage, plannerPage, clientsPage, toolsPage, trayPage, profilePage, resultsPage, websPage } from "./render-frame.mjs";
+import { appsPage, departmentPage, brandLockup, companyLogo, entryPage, frameManifest, framePage, guidesPage as frameGuidesPage, installation, newsPage, notFoundPage, plannerPage, clientsPage, toolsPage, trayPage, profilePage, resultsPage, websPage } from "./render-frame.mjs";
 import { IDENTITY_MODULES } from "./identity/jwt.mjs";
 import { firstPaintCss, firstPaintPre } from "./frame-first-paint.mjs";
 import { applicationsPage, guidesPage, newsroomPage, publicHomePage, searchIndex, videosManifest } from "./pages.mjs";
@@ -119,12 +119,12 @@ export async function build(outDir = join(root, "dist"), { basePath = process.en
   const site = JSON.parse(contentText(JSON.stringify(SITE)));
   const guides = guidesWithVideos(allGuides, (video) => existsSync(join(installationPublic, "guias/video", `${video}.mp4`)));
   // The OikSys mark of the new frame: inlined so its pieces follow light and dark (oiksys-frame.v1).
-  const [frameLockup, frameMark] = await Promise.all(["oiksys-lockup.svg", "oiksys-mark.svg"].map(async (file) => (await readFile(join(root, "public/_frame/v1/brand", file), "utf8")).trim()
+  const [mark, wordmark, frameMark] = await Promise.all(["oiksys-mark-small.svg", "oiksys-wordmark.svg", "oiksys-mark.svg"].map(async (file) => (await readFile(join(root, "public/_frame/v1/brand", file), "utf8")).trim()
     // The inlined mark is labelled with the visible name of this output, like every other text of the page.
     .replace('aria-label="OikSys"', 'aria-label="{marca}"')));
-  // The company that runs the installation goes first in the frame's brand, with OikSys under it (#1270).
-  const companyLogo = installation(site).logo ? await readFile(join(installationPublic, installation(site).logo), "utf8") : "";
-  const frameBrand = brandLockup({ site, lockup: frameLockup, logo: companyLogo });
+  // OikSys goes first, with the company that uses it under it; the company's own logo is for the entry page.
+  const frameBrand = brandLockup({ site, mark, wordmark }), logoPath = installation(site).logo;
+  const frameCompany = companyLogo({ site, logo: logoPath && await readFile(join(installationPublic, logoPath), "utf8") });
   // Incidencias has a card in Aplicaciones, but it does not enter the catalogue of the profile (apps.json).
   const extra = [...(site.issuesEnabled ? [issuesApp] : []), websApp];
   const welcomeOptions = { apps: [...apps, ...extra], guides, matrix, plugins, site, logo };
@@ -174,7 +174,7 @@ export async function build(outDir = join(root, "dist"), { basePath = process.en
     "index.html": publicHomePage({ apps, site, logo, symbol }),
     // The new frame behind OIKSYS_BFF_NEW_FRAME (#946): without the flag the BFF does not serve them.
     "next/index.html": framePage({ site, lockup: frameBrand }),
-    "next/entrada/index.html": entryPage({ site, lockup: frameBrand, mark: frameMark }),
+    "next/entrada/index.html": entryPage({ site, lockup: frameBrand, mark: frameMark, company: frameCompany }),
     // Not an address: the BFF serves it to a guest at whatever page they ask for.
     "next/invitado/index.html": guestPage({ site, lockup: frameBrand, guides }),
     "next/noticias/index.html": newsPage({ site, lockup: frameBrand, news, apps }),
