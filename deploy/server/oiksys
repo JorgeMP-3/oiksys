@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import secrets
 import shutil
+import signal
 import socket
 import ssl
 import subprocess
@@ -233,13 +234,17 @@ def backup(target):
     # One cold snapshot includes both databases, IAM grants, keys, TLS state and the exact code.
     # Hard-link the completed archive, so a failed backup never replaces an earlier one.
     with tempfile.NamedTemporaryFile(dir=target.parent) as output:
+        marker = STATE / "maintenance"
+        marker.write_text("backup")
         try:
             compose("down")
-            run("tar", "--numeric-owner", "-C", STATE.parent, "-czf", "-", STATE.name, stdout=output)
+            run("tar", "--numeric-owner", "--exclude=oiksys/maintenance",
+                "-C", STATE.parent, "-czf", "-", STATE.name, stdout=output)
             os.fsync(output.fileno())
             os.link(output.name, target)
         finally:
             compose("up", "-d", "--wait", "--wait-timeout", "300")
+            marker.unlink()
     print("Private backup written to", target)
 
 
@@ -279,8 +284,8 @@ def switch(rollback):
             sys.exit("Infrastructure versions differ. Use a migration plan.")
         # A failed Compose invocation or interruption must leave a durable recovery tree.
         old = STATE / "recovery"
-        if old.exists():
-            sys.exit("A previous switch was interrupted. Check the recovery folder first.")
+        marker = STATE / "maintenance"
+        marker.write_text("rollback" if rollback else "update")
         compose("down")
         RELEASE.rename(old)
         candidate.rename(RELEASE)
@@ -298,16 +303,75 @@ def switch(rollback):
                 RELEASE.rename(candidate)
                 old.rename(RELEASE)
             rebuild()
+            marker.unlink()
             raise
         if previous.exists():
             shutil.rmtree(previous)
         old.rename(previous)
+        marker.unlink()
 
 
 def rebuild():
     if (STATE / "dist").exists():
         shutil.rmtree(STATE / "dist")
     start()
+
+
+def clean_images():
+    keep = {revision(path) for path in [RELEASE, STATE / "previous", STATE / "recovery"]
+            if (path / "revision").is_file()}
+    if not keep:
+        return
+    images = run("docker", "image", "ls", "--format", "{{.Tag}}", "oiksys-local",
+                 stdout=subprocess.PIPE, text=True)
+    for tag in images.stdout.splitlines():
+        if re.fullmatch("[0-9a-f]{40}", tag) and tag not in keep:
+            # Never force removal, touch upstream images, or prune other projects' build caches.
+            subprocess.run(["docker", "image", "rm", "oiksys-local:" + tag], stdout=subprocess.DEVNULL)
+
+
+def repair():
+    old, marker = STATE / "recovery", STATE / "maintenance"
+    print("Recovering an interrupted operation. The last confirmed release will start.", flush=True)
+    if old.exists():
+        # Also recognize releases interrupted before maintenance markers were introduced.
+        rollback = marker.exists() and marker.read_text() == "rollback"
+        marker.write_text("update")
+        with tempfile.TemporaryDirectory(dir=STATE.parent) as folder:
+            if RELEASE.exists():
+                try:
+                    compose("down")
+                except subprocess.CalledProcessError:
+                    print("The interrupted release could not stop with its own manifest.", file=sys.stderr)
+                previous = STATE / "previous"
+                RELEASE.rename(previous if rollback and not previous.exists() else Path(folder) / "unconfirmed")
+            old.rename(RELEASE)
+    if marker.read_text() == "backup":
+        start()
+    else:
+        rebuild()
+    marker.unlink(missing_ok=True)
+    clean_images()
+
+
+def detach():
+    # The operator waits for the result, but the operation owns no terminal or SSH pipes.
+    # The child inherits the open file description holding the installation lock.
+    signal.signal(signal.SIGHUP, signal.SIG_IGN)
+    print("Maintenance started. Reconnect and use oiksys status if the terminal closes.", flush=True)
+    with tempfile.TemporaryFile() as output:
+        pid = os.fork()
+        if pid == 0:
+            os.setsid()
+            with open(os.devnull, "rb") as empty:
+                os.dup2(empty.fileno(), 0)
+            os.dup2(output.fileno(), 1)
+            os.dup2(output.fileno(), 2)
+            return
+        _, status = os.waitpid(pid, 0)
+        output.seek(0)
+        shutil.copyfileobj(output, sys.stderr.buffer)
+        sys.exit(os.waitstatus_to_exitcode(status) if os.WIFEXITED(status) else 1)
 
 
 def main():
@@ -335,11 +399,22 @@ def main():
         sys.exit("Run as root.")
     os.umask(0o077)
     lock = open("/run/lock/oiksys.lock", "w")
-    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        sys.exit("Maintenance in progress. Wait for it to finish, then run oiksys status.")
     if args.action in ("install", "update"):
         preflight()
     if args.action not in ("install", "restore") and not SETTINGS.exists():
         sys.exit("No installation found. Use install or restore first.")
+    if (STATE / "maintenance").exists() or (STATE / "recovery").exists():
+        if args.action != "start":
+            sys.exit("Maintenance was interrupted. Run oiksys start to recover the last confirmed release.")
+        detach()
+        repair()
+        return
+    if args.action in ("backup", "update", "rollback"):
+        detach()
     if args.action == "install":
         setup(args)
         stage()
@@ -351,7 +426,10 @@ def main():
     elif args.action == "restore":
         restore(args.archive)
     elif args.action in ("update", "rollback"):
-        switch(args.action == "rollback")
+        try:
+            switch(args.action == "rollback")
+        finally:
+            clean_images()
     elif args.action == "start":
         start()
     elif args.action == "resend":
@@ -370,4 +448,4 @@ if __name__ == "__main__":
     except OperatorError as error:
         sys.exit(str(error))
     except subprocess.CalledProcessError:
-        sys.exit("Command failed. Check service status before retrying.")
+        sys.exit("Command failed. Check oiksys status and run oiksys start if interrupted.")
