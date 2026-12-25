@@ -46,9 +46,9 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.goBack();
       await page.waitForSelector(".ok-panel", { state: "detached" });
       await page.goForward();
-      assert.equal(await page.locator("#ok-panel-title").textContent(), "Carrusel Brisa Line 239 €");
+      assert.equal(await page.locator("#ok-panel-title").textContent(), "Carrusel Escapada Salina 239 €");
       await page.reload();
-      assert.equal(await page.locator("#ok-panel-title").textContent(), "Carrusel Brisa Line 239 €");
+      assert.equal(await page.locator("#ok-panel-title").textContent(), "Carrusel Escapada Salina 239 €");
     });
 
     open("on a phone, what opens starts at its beginning, and the list comes back where it was", "agency", "/next/", async ({ page }) => {
@@ -266,7 +266,7 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.evaluate((url) => fetch(url), `${origin}/next/?sesion=fin`);
       await page.locator(".ok-fill").getByRole("button", { name: "Pedir cambios" }).click();
       await page.getByRole("heading", { name: "Entrar" }).waitFor();
-      assert.doesNotMatch(await page.content(), /Brisa|Ejemplo|ok-data/);
+      assert.doesNotMatch(await page.content(), /Salina|Surna|Ejemplo|ok-data/);
       await page.evaluate((url) => fetch(url), `${origin}/next/?sesion=si`);
       await page.reload();
       assert.equal(await field.inputValue(), "Falta el logotipo");
@@ -285,10 +285,10 @@ for (const { name, wide, launch, context } of browsers()) {
       const give = page.locator(".ok-panel-do").getByRole("button", { name: "Clasificar" });
       await give.click();
       assert.match(await page.getByRole("alert").innerText(), /Elige de qué cliente es/);
-      await page.getByLabel("Motor Ejemplo").check();
+      await page.getByLabel("Hotel Cala Surna").check();
       await give.click();
       await page.waitForSelector(row("reception:rcp_1"), { state: "detached" });
-      assert.match(await page.locator(".ok-done").innerText(), /Clasificada en Motor Ejemplo/);
+      assert.match(await page.locator(".ok-done").innerText(), /Clasificada en Hotel Cala Surna/);
       await page.getByRole("button", { name: "Deshacer" }).click();
       await page.waitForSelector(row("reception:rcp_1"));
     });
@@ -395,7 +395,7 @@ for (const { name, wide, launch, context } of browsers()) {
       };
       assert.match(await note("Pedir las fotos"), /Sin nadie: solo lo ves tú/);
       assert.match(await focused(), /^todos:/, "the focus is in what was written");
-      assert.match(await note("Llamar por el cartel", "Motor Ejemplo"), /Sin nadie: se ve en Motor Ejemplo/);
+      assert.match(await note("Llamar por el cartel", "Panadería Calamiga"), /Sin nadie: se ve en Panadería Calamiga/);
     });
 
     open("a link to something already resolved says who decided it, what and when", "agency", `/next/?abre=${encodeURIComponent(PIECE)}`, async ({ page }) => {
@@ -404,13 +404,13 @@ for (const { name, wide, launch, context } of browsers()) {
       await Promise.race([sure.click().catch(() => {}), page.waitForSelector(".ok-done")]);
       await page.waitForSelector(".ok-done");
       await page.goto(page.url().split("?")[0] + `?abre=${encodeURIComponent(PIECE)}`);
-      await page.getByText(/^Aprobaste «Carrusel Brisa Line 239 €», hoy, \d+:\d\d\.$/).waitFor();
+      await page.getByText(/^Aprobaste «Carrusel Escapada Salina 239 €», hoy, \d+:\d\d\.$/).waitFor();
       assert.equal(await page.locator(".ok-panel").count(), 0);
       // They are away, and meanwhile they may not see it any more: neither its title nor who decided it comes back.
       await page.route("**/api/work/v1/outcome?*", (route) => route.fulfill({ status: 404, json: { error: { code: "not_found" } } }));
       await Promise.all([page.waitForEvent("load"), away(page, 65_000)]);
       await page.getByText("Esto ya no está pendiente. Puede que alguien lo haya resuelto.").waitFor();
-      assert.equal(await page.getByText("Carrusel Brisa Line 239 €").count(), 0);
+      assert.equal(await page.getByText("Carrusel Escapada Salina 239 €").count(), 0);
     });
 
     open("where the only thing to do was behind «…», it is the button", "agency", "/next/", async ({ page }) => {

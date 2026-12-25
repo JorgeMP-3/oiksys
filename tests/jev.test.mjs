@@ -144,7 +144,7 @@ test("jev: a state that does not meet the schema gives 400 and is not saved", as
     state({ generado_en: "2026-11-05T14:50:00+01:00" }), // from the future
     state({ generado_en: "2026-11-04T12:00:00+01:00" }), // more than 26 h
     state({ pasada: { id: "persona@ejemplo.test", perfil: "x" } }),
-    state({ pasada: { id: "a", perfil: "x", cliente: "Concesionario" } }),
+    state({ pasada: { id: "a", perfil: "x", cliente: "Cliente" } }),
     state({ ajustes: { origen: "otro", imagenes: true, fotogramas: false } }),
     state({ presupuestos: [{ id: "otro", gastado_nano: 1, limite_nano: 1, techo_nano: null }] }),
     state({ presupuestos: [{ id: "mensual", gastado_nano: 1, limite_nano: 1, techo_nano: null }, { id: "mensual", gastado_nano: 1, limite_nano: 1, techo_nano: null }] }),

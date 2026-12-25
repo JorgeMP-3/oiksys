@@ -62,7 +62,7 @@ test("the agency can have a busy day without changing who can see or act on each
   assert.match(message.title, /Cambio en el vídeo/);
   assert.match(piece.work_item.name, /Vídeo/);
   for (const text of [message.text, piece.note, notice.text]) assert.match(text, /música .*cierre/);
-  assert.match(piece.work_item.name, /pide cambiar la música/);
+  assert.equal(piece.work_item.name, "Vídeo de Elena en la óptica");
   assert.match(piece.note, /Falta cambiarla antes de aprobar/);
   assert.ok(piece.since < message.last_message_at && message.last_message_at < notice.created_at);
   if (piece.news) {

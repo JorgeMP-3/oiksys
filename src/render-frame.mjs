@@ -516,7 +516,7 @@ export function resultsPage({ site, lockup }) {
 }
 
 /**
- * Planificador: the campaigns of the month by brand, model and dealer. The page is the frame of the board;
+ * Planificador: the campaigns of the month by brand, product and client. The page is the frame of the board;
  * /_frame/v1/plan.js fills it from GET /api/sections/planner, and every piece opens in Plane.
  */
 export function plannerPage({ site, lockup }) {

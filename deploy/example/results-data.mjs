@@ -21,11 +21,11 @@ const weekday = (ago) => WEEK[new Date(midnight() - ago * DAY).getUTCDay()];
 // ── The CRM ──
 // Brand, vehicle, model and channel, with its leads a day before and after the day everything changed.
 const STORIES = [
-  { turn: 19, won: [0.2, 0.24], lines: [["Brisa", "Nuevo", "Brisa Line", "web", 1.9, 3.9], ["Brisa", "Nuevo", "Brisa Line", "teléfono", 1.1, 1.7], ["Nébula", "Nuevo", "Nova", "web", 2.4, 2.3], ["Nébula", "Nuevo", "Nova", "teléfono", 1.3, 1.1],
-    ["Nébula", "Ocasión", null, "web", 1.4, 1.5], ["Nébula", "Ocasión", null, "teléfono", 0.9, 0.9], [null, null, null, "web", 0.7, 0.6]] },
-  { turn: 14, won: [0.24, 0.2], lines: [["Brisa", "Nuevo", "Brisa Line", "web", 3.7, 0.8], ["Brisa", "Nuevo", "Brisa Line", "teléfono", 1.4, 0.7], ["Nébula", "Nuevo", "Nova", "web", 1.9, 2.1], ["Nébula", "Nuevo", "Nova", "teléfono", 1.1, 1.2],
-    ["Nébula", "Ocasión", null, "web", 1.2, 1.2], ["Nébula", "Ocasión", null, "teléfono", 0.7, 0.6], [null, null, null, "web", 0.5, 0.5]] },
-  { turn: 0, won: [0.2, 0.2], silent: [9, 13], young: true, lines: [["Lumen", "Nuevo", "Lumen Uno", "web", 2.5, 2.5], ["Lumen", "Nuevo", "Lumen Uno", "teléfono", 1.3, 1.3], ["Lumen", "Renting", null, "web", 1.6, 1.6], ["Lumen", "Ocasión", null, "web", 0.8, 0.8], ["Lumen", "Ocasión", null, "teléfono", 0.6, 0.6]] },
+  { turn: 19, won: [0.2, 0.24], lines: [["Surna", "Escapadas", "Salina", "web", 1.9, 3.9], ["Surna", "Escapadas", "Salina", "teléfono", 1.1, 1.7], ["Surna", "Habitaciones", "Albor", "web", 2.4, 2.3], ["Surna", "Habitaciones", "Albor", "teléfono", 1.3, 1.1],
+    ["Surna", "Spa", null, "web", 1.4, 1.5], ["Surna", "Spa", null, "teléfono", 0.9, 0.9], [null, null, null, "web", 0.7, 0.6]] },
+  { turn: 14, won: [0.24, 0.2], lines: [["Nortelia", "Sol", "Cendal", "web", 3.7, 0.8], ["Nortelia", "Sol", "Cendal", "teléfono", 1.4, 0.7], ["Nortelia", "Progresivas", "Nacarí", "web", 1.9, 2.1], ["Nortelia", "Progresivas", "Nacarí", "teléfono", 1.1, 1.2],
+    ["Nortelia", "Infantil", null, "web", 1.2, 1.2], ["Nortelia", "Infantil", null, "teléfono", 0.7, 0.6], [null, null, null, "web", 0.5, 0.5]] },
+  { turn: 0, won: [0.2, 0.2], silent: [9, 13], young: true, lines: [["Calamiga", "Empresas", "Desayunos de equipo", "web", 2.5, 2.5], ["Calamiga", "Empresas", "Desayunos de equipo", "teléfono", 1.3, 1.3], ["Calamiga", "Reparto", null, "web", 1.6, 1.6], ["Calamiga", "Brunch", null, "web", 0.8, 0.8], ["Calamiga", "Brunch", null, "teléfono", 0.6, 0.6]] },
 ];
 const SOURCE = { web: { name: "Formularios de la web", provider: "CRM Web" }, teléfono: { name: "Centralita", provider: "CRM Ejemplo" } };
 const silent = (story, ago) => ago < 0 || Boolean(story.silent && ago >= story.silent[0] && ago <= story.silent[1]);
@@ -37,7 +37,7 @@ function countOf(story, line, unit, day) {
   return counted.get(key);
 }
 function countNow(story, line, unit, day) {
-  const ago = agoOf(day), key = `${line.slice(0, 4).join("/")} ${ago}`, rate = (ago > story.turn ? line[4] : line[5]) * weekday(ago) * (ago === 0 ? 0.4 : 1);
+  const ago = agoOf(day), key = `${STORIES.indexOf(story)} ${story.lines.indexOf(line)} ${ago}`, rate = (ago > story.turn ? line[4] : line[5]) * weekday(ago) * (ago === 0 ? 0.4 : 1);
   const leads = Math.floor(rate * (0.8 + 0.4 * chance(key)) + chance("part " + key));
   if (unit === "lead") return leads;
   return Array.from({ length: leads }, (_, i) => chance(`won ${i} ${key}`)).filter((luck) => luck < story.won[ago > story.turn ? 0 : 1]).length;
@@ -97,9 +97,9 @@ export const FIGURES = [[4212.4, 318, 3890, 287], [3640, 241, 3410, 252], [2318.
 // plan-data.mjs. `says` and `since`, what is wrong with it and for how many days; `doubt`, that Jev is not sure; `stopped`, that
 // it ran in these days and no longer does. Of one «sin_datos» nobody knows its leads yet, and that is not zero.
 const ADVERTS = [
-  { client: 0, campaign: 124, name: "Nova, imagen con precio", verdict: "bien", share: [0.21, 0.22], ctr: "2.04" },
-  { client: 0, campaign: 124, name: "Nova, vídeo corto", verdict: "bien", share: [0.16, 0.15], ctr: "1.87" },
-  { client: 0, campaign: 124, name: "Nova, carrusel", verdict: "vigilar", share: [0.18, 0.09], ctr: "1.12", doubt: true, says: "La misma persona lo ha visto 4 veces", since: 3 },
+  { client: 0, campaign: 124, name: "Albor, imagen con precio", verdict: "bien", share: [0.21, 0.22], ctr: "2.04" },
+  { client: 0, campaign: 124, name: "Albor, vídeo corto", verdict: "bien", share: [0.16, 0.15], ctr: "1.87" },
+  { client: 0, campaign: 124, name: "Albor, carrusel", verdict: "vigilar", share: [0.18, 0.09], ctr: "1.12", doubt: true, says: "La misma persona lo ha visto 4 veces", since: 3 },
   { client: 0, campaign: 125, name: "Mirador, carrusel", verdict: "bien", share: [0.25, 0.3], ctr: "2.31" },
   { client: 0, campaign: 125, name: "Mirador, imagen con precio", verdict: "bien", share: [0.2, 0.24], ctr: "2.18" },
   { client: 1, campaign: 129, name: "Cendal, vídeo corto", verdict: "mal", share: [0.3, 0.1], ctr: "0.48", says: "Cada lead cuesta el doble que hace un mes", since: 14 },
@@ -133,7 +133,7 @@ export function crmOf(index, from, to) {
 // What is wrong now: the same three things Inicio says, with when each one began.
 const day = (ago) => iso(midnight() - ago * DAY);
 export const ALERTS = ADVERTS.filter((one) => one.says).map(({ client, name, verdict, says, since }) => ({ client, ad: name, verdict, value: says, since }));
-export const OFFERS = [{ client: 0, id: "o1", name: "Oferta Nébula Nova", ended: expiredDays, ads: ADVERTS.filter((one) => one.campaign === 124).map((one) => one.name) }];
+export const OFFERS = [{ client: 0, id: "o1", name: "Oferta de la habitación Albor", ended: expiredDays, ads: ADVERTS.filter((one) => one.campaign === 124).map((one) => one.name) }];
 /**
  * GET /api/sections/paid for the clients this person sees.
  * @param {{ id: string, name: string, plane_project_id: string | null, index: number }[]} clients

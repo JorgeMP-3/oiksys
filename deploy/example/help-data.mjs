@@ -19,7 +19,7 @@ export function helpDesk(company, people, repository = WORKSHOP) {
   const one = (repo, number, title, state, who, hours, text, reply = null) => ({ repo, number, title, state, who, updatedAt: ago(hours), text, reply });
   const { ana, luis, marta, lucia, mateo } = people;
   const problems = agency ? [
-    one(AGENCY.plane, 31, "Al mover una columna, vuelve a su sitio", "open", ana, 3, "Muevo «En curso» a la izquierda, recargo y está donde antes.\n\n## Pasos\n\n1. Abrir el tablero de Concesionario Norte\n2. Mover «En curso»\n3. Recargar"),
+    one(AGENCY.plane, 31, "Al mover una columna, vuelve a su sitio", "open", ana, 3, "Muevo «En curso» a la izquierda, recargo y está donde antes.\n\n## Pasos\n\n1. Abrir el tablero de Óptica Nortelia\n2. Mover «En curso»\n3. Recargar"),
     one(AGENCY.portal, 28, "No encuentro el informe del mes pasado", "open", luis, 26, "Lo abrí el lunes y ahora no lo veo en Resultados."),
     one(AGENCY.portal, 33, "El correo de un aviso me llega dos veces", "open", marta, 1, "Desde el martes."),
     one(AGENCY.portal, 7, "Falta el botón de exportar en Resultados", "closed", ana, 50, "Lo necesito para la reunión de los lunes.", { by: "Luis Pardo", at: ago(50), text: "Ya está: en Resultados, arriba a la derecha, «Imprimir» lo guarda en PDF." }),

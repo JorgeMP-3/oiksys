@@ -3,7 +3,7 @@
   "clients": {
     "schema": "oiksys-ads.clients.v1",
     "clients": [
-      { "id": "11111111-1111-4111-8111-111111111111", "name": "Concesionario Ejemplo", "level": "read", "wall_enabled": true,
+      { "id": "11111111-1111-4111-8111-111111111111", "name": "Hotel Cala Surna", "level": "read", "wall_enabled": true,
         "accounts": [{ "id": "a1111111-1111-4111-8111-111111111111", "provider": "meta", "external_account_id": "act_0001", "currency": "EUR", "timezone": "Europe/Madrid" }] },
       { "id": "22222222-2222-4222-8222-222222222222", "name": "Clínica de Prueba", "level": "read", "wall_enabled": true,
         "accounts": [{ "id": "a2222222-2222-4222-8222-222222222222", "provider": "meta", "external_account_id": "act_0002", "currency": "EUR", "timezone": "Europe/Madrid" }] },
@@ -28,15 +28,15 @@
     "kpis": { "ads": 12, "by_verdict": { "good": 6, "warn": 2, "bad": 1, "insufficient": 2, "unknown": 1 } },
     "totals": [], "facets": { "accounts": [], "effective_status": [], "verdicts": [] },
     "results": [
-      { "id": "ad-1", "external_ad_id": "120210000000000001", "name": "VN · Modelo compacto · Oferta octubre", "account_id": "a1111111-1111-4111-8111-111111111111",
+      { "id": "ad-1", "external_ad_id": "120210000000000001", "name": "Albor · Dos noches con desayuno", "account_id": "a1111111-1111-4111-8111-111111111111",
         "effective_status": "ACTIVE", "cohort": "delivering", "creative": { "format": "single", "image_count": 1 }, "thumbnail": null,
         "metrics": [{ "currency": "EUR", "definition_id": "meta-leads-7d-click", "data_origin": "synthetic", "account_ids": [], "current": { "spend": "210.00", "leads": 3, "cpl": "70.00", "impressions": 18000, "clicks": 160, "ctr": "0.89", "cpm": "11.67" }, "previous": null, "change": { "spend_percent": null, "leads_percent": null, "cpl_percent": null }, "coverage": { "requested_days": 7, "days_with_rows": 7, "failed_days": 0 } }],
         "verdict": { "class": "bad", "source": "jev", "confidence": "0.81", "uncertain": false, "doubt_threshold": "0.55", "read_at": "2026-10-29T06:04:11Z", "run_id": "r1", "age_seconds": 9000, "missing_reason": null } },
-      { "id": "ad-2", "external_ad_id": "120210000000000002", "name": "Taller · Revisión de invierno con un nombre bastante largo", "account_id": "a1111111-1111-4111-8111-111111111111",
+      { "id": "ad-2", "external_ad_id": "120210000000000002", "name": "Escapada de invierno · Desayuno en la terraza frente al mar", "account_id": "a1111111-1111-4111-8111-111111111111",
         "effective_status": "ACTIVE", "cohort": "delivering", "creative": { "format": "carousel", "image_count": 4 }, "thumbnail": null,
         "metrics": [{ "currency": "EUR", "definition_id": "meta-leads-7d-click", "data_origin": "synthetic", "account_ids": [], "current": { "spend": "96.50", "leads": 2, "cpl": "48.25", "impressions": 9000, "clicks": 80, "ctr": "0.89", "cpm": "10.72" }, "previous": null, "change": { "spend_percent": null, "leads_percent": null, "cpl_percent": null }, "coverage": { "requested_days": 7, "days_with_rows": 7, "failed_days": 0 } }],
         "verdict": { "class": "warn", "source": "jev", "confidence": "0.51", "uncertain": true, "doubt_threshold": "0.55", "read_at": "2026-10-29T06:04:11Z", "run_id": "r1", "age_seconds": 9000, "missing_reason": null } },
-      { "id": "ad-3", "external_ad_id": "120210000000000003", "name": "VO · Garantía", "account_id": "a1111111-1111-4111-8111-111111111111",
+      { "id": "ad-3", "external_ad_id": "120210000000000003", "name": "Albor · Salida tardía", "account_id": "a1111111-1111-4111-8111-111111111111",
         "effective_status": "ACTIVE", "cohort": "delivering", "creative": { "format": "single", "image_count": 1 }, "thumbnail": null, "metrics": [],
         "verdict": { "class": "insufficient", "source": "jev", "confidence": "0.70", "uncertain": false, "doubt_threshold": "0.55", "read_at": "2026-10-29T06:04:11Z", "run_id": "r1", "age_seconds": 9000, "missing_reason": null } }
     ]

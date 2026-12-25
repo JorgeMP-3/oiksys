@@ -3,7 +3,7 @@
 // never zero. No DOM, to test it with node --test.
 import { dinero } from "./dinero.js";
 const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
-export const NO_BRAND = "Sin ficha de oferta", NO_MODEL = "Sin modelo";
+export const NO_BRAND = "Sin ficha de oferta", NO_MODEL = "Sin producto";
 
 export const shiftMonth = (month, delta) => {
   const [year, number] = month.split("-").map(Number), index = year * 12 + number - 1 + delta;
@@ -95,7 +95,7 @@ export function visibleRow(row, { type = "all", dealer = "all", show = "all" } =
   return true;
 }
 
-// Brand → model → dealer, with the previous month and the current one in the same row. Order: most spending first; what
+// Brand → product → client, with the previous month and the current one in the same row. Order: most spending first; what
 // has no card goes at the end.
 export function board(value, filters = {}) {
   const projects = new Map((value.projects ?? []).map((p) => [p.project.id, p]));

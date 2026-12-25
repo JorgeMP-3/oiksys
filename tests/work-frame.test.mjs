@@ -50,10 +50,10 @@ for (const { name, launch, context } of browsers(["computer"])) {
       await page.keyboard.press("/");
       await page.keyboard.type("ayuda");
       await page.getByRole("option", { name: /Ayuda/ }).waitFor();
-      await page.locator("[data-ok-search-input]").fill("motor");
+      await page.locator("[data-ok-search-input]").fill("calamiga");
       // The client, and not a piece of theirs: what the search before found stays until the new answer comes.
-      await page.getByRole("option", { name: "Motor Ejemplo", exact: true }).click();
-      await page.waitForFunction(() => document.querySelector("#ok-client-title")?.textContent === "Motor Ejemplo");
+      await page.getByRole("option", { name: "Panadería Calamiga", exact: true }).click();
+      await page.waitForFunction(() => document.querySelector("#ok-client-title")?.textContent === "Panadería Calamiga");
     });
 
     open("Todo leaves what is written in its filter, and Enter opens the first", "/next/todo/", async ({ page }) => {

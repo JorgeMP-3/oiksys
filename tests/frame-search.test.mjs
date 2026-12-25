@@ -246,11 +246,11 @@ test("the search box in a page: hidden without the signal, nothing asked until i
     assert.deepEqual([page.options().length, page.note.textContent], [0, T.searching]);
     t.mock.timers.tick(200);
     assert.equal(page.asked.length, 2);
-    page.asked[1].answer(200, answer([client("cl_sur", "Grupo Ejemplo Sur")], [tool("ejemplo", "Ejemplo", { contexto: "Herramienta del equipo" })]));
+    page.asked[1].answer(200, answer([client("cl_sur", "Hotel Cala Surna")], [tool("ejemplo", "Ejemplo", { contexto: "Herramienta del equipo" })]));
     await settled();
     assert.deepEqual(page.list.children.map((group) => [group.getAttribute("role"), group.children[0].textContent, group.getAttribute("aria-labelledby") === group.children[0].id]), [["group", "Clientes", true], ["group", "Herramientas", true]]);
     assert.deepEqual(page.options().map((option) => [option.tagName, option.getAttribute("href"), option.textContent, option.getAttribute("aria-selected")]),
-      [["A", "/next/clientes/?cliente=cl_sur", "Grupo Ejemplo Sur", "false"], ["A", "/m/ejemplo/", "EjemploHerramienta del equipo", "false"]]);
+      [["A", "/next/clientes/?cliente=cl_sur", "Hotel Cala Surna", "false"], ["A", "/m/ejemplo/", "EjemploHerramienta del equipo", "false"]]);
     assert.deepEqual([page.note.textContent, page.note.classList.contains("ok-sr"), page.list.hasAttribute("aria-busy")], ["2 resultados", true, false]);
     // A request taken back that comes late with a 401 is not the end of the session either: nobody is waiting for it.
     page.type("grupo");
@@ -270,7 +270,7 @@ test("the search box in a page: hidden without the signal, nothing asked until i
     page.type("grupos m");
     arrive();
     await settled();
-    assert.deepEqual(page.options().map((option) => option.textContent), ["Grupo Ejemplo Sur", "EjemploHerramienta del equipo"]);
+    assert.deepEqual(page.options().map((option) => option.textContent), ["Hotel Cala Surna", "EjemploHerramienta del equipo"]);
     // Back under two letters: the list goes and nothing is asked.
     page.type("g");
     t.mock.timers.tick(1000);
@@ -317,7 +317,7 @@ test("the search box in a page: hidden without the signal, nothing asked until i
     t.mock.timers.tick(200);
     press("Enter");
     assert.deepEqual(page.went, []);
-    page.asked[0].answer(200, answer([client("cl_sur", "Grupo Ejemplo Sur"), client("cl_levante", "Motor Ejemplo")], [tool("motor", "Motor de cuotas")]));
+    page.asked[0].answer(200, answer([client("cl_sur", "Hotel Cala Surna"), client("cl_levante", "Panadería Calamiga")], [tool("motor", "Motor de cuotas")]));
     await settled();
     assert.deepEqual(page.went.splice(0), ["/next/clientes/?cliente=cl_sur"]);
     assert.deepEqual(hand(), [null, "false,false,false"]);
@@ -339,7 +339,7 @@ test("the search box in a page: hidden without the signal, nothing asked until i
     t.mock.timers.tick(200);
     press("Enter");
     assert.deepEqual(page.went, ["/m/motor/"]);
-    page.asked[1].answer(200, answer([client("cl_levante", "Motor Ejemplo")], []));
+    page.asked[1].answer(200, answer([client("cl_levante", "Panadería Calamiga")], []));
     await settled();
     assert.deepEqual(page.went, ["/m/motor/", "/next/clientes/?cliente=cl_levante"]);
     press("Enter", { isComposing: true });
@@ -394,15 +394,15 @@ test("the search box in a page: hidden without the signal, nothing asked until i
     await settled();
     assert.deepEqual(seen(page), [[GUIDE], T.searching, true]);
     t.mock.timers.tick(200);
-    page.asked[0].answer(200, answer([client("a", "Abrera Motor")], []));
+    page.asked[0].answer(200, answer([client("a", "Abrera Teatro")], []));
     await settled();
-    assert.deepEqual(seen(page), [[GUIDE, "Abrera Motor"], "2 resultados", true]);
+    assert.deepEqual(seen(page), [[GUIDE, "Abrera Teatro"], "2 resultados", true]);
 
     // A result chosen with the arrows is still the one in hand after the list grew above it.
     page = await started({ search: true }, { use: true, titles: late() });
     page.type("abre");
     t.mock.timers.tick(200);
-    page.asked[0].answer(200, answer([client("a", "Abrera Motor")], []));
+    page.asked[0].answer(200, answer([client("a", "Abrera Teatro")], []));
     await settled();
     page.input.fire("keydown", { key: "ArrowDown" });
     arrive(list);
@@ -575,7 +575,7 @@ test("the search box in a page: hidden without the signal, nothing asked until i
     // (here a tool with the address of a menu entry) is not shown twice, and the line counts what is on screen.
     t.mock.timers.tick(200);
     assert.equal(page.asked.length, 1);
-    page.asked[0].answer(200, answer([client("cl_pl", "Plaza Motor")], [{ tipo: "herramienta", id: "plan", titulo: "Plan", url: "/next/planificador/" }]));
+    page.asked[0].answer(200, answer([client("cl_pl", "Plaza Textil")], [{ tipo: "herramienta", id: "plan", titulo: "Plan", url: "/next/planificador/" }]));
     await settled();
     assert.deepEqual(shown(), [["Ir a", "/next/planificador/", "/next/apps/plane/"], ["Clientes", "/next/clientes/?cliente=cl_pl"]]);
     assert.deepEqual([page.options()[0].id, page.note.textContent, page.note.classList.contains("ok-sr")], ["ok-search-o-0", `3 ${T.many}`, true]);

@@ -27,7 +27,7 @@ export function sectionParams(section, search) {
   for(const [key,cursor] of Object.entries(value))if(key.startsWith("cursor_")&&(!cursor||cursor.length>4096||/[\s\u0000-\u001f\u007f]/.test(cursor)))throw new OAuthError(400,"invalid_cursor");
   return value;
 }
-// Planificador (nexo-planificador.v1): a month, VN/VO, projects and the two cursors. No team or dates.
+// Planificador (nexo-planificador.v1): a month, campaign type, projects and the two cursors. No team or dates.
 function plannerParams(search) {
   const allowed=["month","type","project_id","project_ids","cursor_current","cursor_previous"];
   if([...search.keys()].some(key=>!allowed.includes(key)||search.getAll(key).length!==1))throw new OAuthError(400,"invalid_filters");
