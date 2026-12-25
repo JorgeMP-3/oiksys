@@ -77,7 +77,15 @@ export class SessionStore {
   async revokePerson(userId, planeUserId = null) {
     const now = this.now();
     for (const { id, tokens } of await this.db.query("SELECT id, tokens FROM sessions WHERE expires>$1", [now])) {
-      const current = this.decrypt(tokens, id);
+      let current;
+      try { current = this.decrypt(tokens, id); }
+      catch {
+        // The owner cannot be established. Retire this unusable session as well,
+        // without queuing an unreadable token or deleting a concurrent refresh.
+        if (await this.db.run("DELETE FROM sessions WHERE id=$1 AND tokens=$2", [id, tokens]))
+          await this.db.run("DELETE FROM identity_snapshots WHERE session_id=$1", [id]);
+        continue;
+      }
       if ((current.oidc?.user_id ?? current.user?.id) !== userId &&
           !(planeUserId && !current.provider && current.user?.id === planeUserId)) continue;
       await this.queueRevoke({ id, tokens: current });
