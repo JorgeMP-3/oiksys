@@ -5,7 +5,7 @@ const list = (names) => (names.length < 2 ? names.join("") : `${names.slice(0, -
 
 export default {
   title: "Mi perfil", anyone: "quien administra", unread: "No se ha podido leer", unreadLong: "No se ha podido leer ahora.", list, many,
-  groups: { look: "Cómo lo ves", can: "Lo que puedes ver", connected: "Conexiones", more: "Tu cuenta" },
+  groups: { look: "Cómo lo ves", can: "Tu acceso", connected: "Conexiones", more: "Tu cuenta" },
   unknown: ["Eso no está en tu perfil", "Elige otra cosa de la lista."],
   look: { title: "Aspecto", mode: "Claro u oscuro", light: "Claro", dark: "Oscuro", theme: "Colores", opens: (name) => `Se abre en ${name}`, themes: { oiksys: "{marca}", company: "{company}" } },
   menu: {

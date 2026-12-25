@@ -16,8 +16,8 @@ Object.assign(W.needs, T.needs);
 const quiet = (text) => html`<p class="ok-quiet">${text}</p>`;
 const labelOf = (options, id) => options.find(([key]) => key === id)?.[1] ?? id;
 
-/** @param {Element} place  @param {{ profile: object, about: object, data: object, who: () => string, inMenu: () => string[], source: Element | null }} o */
-export function mountProfile(place, { profile, about, data, who, inMenu, source }) {
+/** @param {Element} place  @param {{ profile: object, about: object, data: object, who: () => string, inMenu: () => string[], role: string, source: Element | null }} o */
+export function mountProfile(place, { profile, about, data, who, inMenu, role, source }) {
   const seen = { open: null, focus: null }, ui = { post: null, role: null, copied: false }, { go } = profile;
   const at = (open) => addressOf(location.search, open) || location.pathname, asked = (text) => text.replace("{who}", who());
   const retry = (click) => html`<button type="button" @click=${click}>${W.retry}</button>`;
@@ -41,7 +41,7 @@ export function mountProfile(place, { profile, about, data, who, inMenu, source 
 
   function menuNow() { const names = inMenu(); return names.slice(0, 3).join(", ") + (names.length > 3 ? ` y ${names.length - 3} más` : ""); }
   function postNow({ session, profile: own }) {
-    if (!session) return "";
+    if (!session || session.down) return "";
     const state = roleState(session.user, own.value);
     return state.pending ? r.waiting(labelOf(ROLE_OPTIONS, state.role)) : state.confirmed ? roleName(state.confirmed) : r.none;
   }
@@ -62,7 +62,7 @@ export function mountProfile(place, { profile, about, data, who, inMenu, source 
     const prefs = about.preferences.filter((one) => data.catalogue?.some((own) => own.items.some((item) => item.id === one.id)));
     const free = session?.user && !session.user.role && !roleState(session.user, state.profile.value).role && !session.user.is_owner;
     return html`
-      <h2 class="ok-sr">${T.me}</h2><ul class="ok-rows is-me">${row({ key: "puesto", sign: "profile", title: data.person?.name || r.title, now: ready ? postNow(state) || r.title : "", late: free, does: free ? button({ label: r.choose, variant: "primary", click: () => go("puesto") }) : html`<button class="ok-btn" type="button" data-ok-logout>${T.out}</button>` })}</ul>
+      <h2 class="ok-sr">${T.me}</h2><ul class="ok-rows is-me">${row({ key: "puesto", sign: "profile", title: data.person?.name || r.title, now: postNow(state) || role, late: free, does: free ? button({ label: r.choose, variant: "primary", click: () => go("puesto") }) : html`<button class="ok-btn" type="button" data-ok-logout>${T.out}</button>` })}</ul>
       ${group("look", html`
         ${set(mode === "dark" ? "moon" : "sun", T.look.title, T.look.mode, [["light", T.look.light, "sun"], ["dark", T.look.dark, "moon"]], mode, (id) => theme.set({ mode: id }))}
         ${about.themes ? set("piece", T.look.theme, T.look.theme, about.themes.map((id) => [id, T.look.themes[id]]), look.theme, (id) => theme.set({ theme: id })) : nothing}
@@ -73,7 +73,7 @@ export function mountProfile(place, { profile, about, data, who, inMenu, source 
       ${group("can", html`
         ${row({ key: "permisos", sign: "task", title: c.title, now: canNow(state) })}
         ${about.roles.length ? row({ key: "puestos", sign: "team", title: T.posts.title, now: T.posts.about }) : nothing}
-        ${about.local || !session || session.down ? nothing : row({ key: "plane", sign: "plane", title: T.plane.title, now: linked(state) ? T.plane.on(planeProjectCount(session)) : T.plane.off, late: !linked(state), does: !linked(state) && session.plane_connectable ? linkButton({ label: T.plane.connect, href: connectHref("/auth/plane/connect"), variant: "primary" }) : nothing })}`)}
+        ${about.local ? nothing : !session || session.down ? row({ key: "plane", sign: "plane", title: T.plane.title, now: session ? T.unread : "" }) : row({ key: "plane", sign: "plane", title: T.plane.title, now: linked(state) ? T.plane.on(planeProjectCount(session)) : T.plane.off, late: !linked(state), does: !linked(state) && session.plane_connectable ? linkButton({ label: T.plane.connect, href: connectHref("/auth/plane/connect"), variant: "primary" }) : nothing })}`)}
       ${state.keys.kind === "off" && !about.guides ? nothing : group("connected", html`
         ${about.guides ? row({ key: "asistente", sign: "agent", title: g.title, now: state.whatsapp?.action === "opt_in" ? g.asks : g.about }) : nothing}
         ${state.keys.kind === "off" ? nothing : row({ key: "claves", sign: "vault", title: k.title, now: keysNow(state) })}`)}
@@ -132,7 +132,7 @@ export function mountProfile(place, { profile, about, data, who, inMenu, source 
   // Tu puesto: the one that is confirmed, and the one they ask for.
   function postPart(state) {
     if (state.profile.kind === "down") return panel({ sign: "profile", title: r.title }, problemLine(T.unreadLong, retry(profile.readProfile)));
-    if (state.profile.kind === "loading" || !state.session) return panel({ sign: "profile", title: r.title }, waits);
+    if (state.profile.kind === "loading" || !user()) return panel({ sign: "profile", title: r.title }, waits);
     const now = roleState(user(), state.profile.value);
     ui.post ??= { role: now.role ?? now.confirmed ?? "", department: now.department ?? "" };
     const mine = ui.post, same = mine.role === (now.role ?? now.confirmed ?? "") && mine.department === (now.department ?? "");
@@ -163,7 +163,7 @@ export function mountProfile(place, { profile, about, data, who, inMenu, source 
   }
 
   function planePart({ session }) {
-    if (!session) return panel({ sign: "plane", title: T.plane.title }, waits);
+    if (!session || session.down) return panel({ sign: "plane", title: T.plane.title }, session ? problemLine(T.unreadLong, retry(profile.start)) : waits);
     const p = T.plane, on = session.plane_connected === true, n = planeProjectCount(session), way = data.catalogue?.flatMap((own) => own.items).find((item) => item.id === "plane")?.href;
     const does = on ? (way ? linkButton({ label: p.open, href: way, out: true, variant: "primary" }) : nothing) : session.plane_connectable ? linkButton({ label: p.connect, href: connectHref("/auth/plane/connect"), variant: "primary" }) : nothing;
     return panel({ sign: "plane", title: on ? p.on(null) : p.off, does }, html`<p class="ok-panel-text">${on ? (n === null ? p.unknown : n ? p.ready(n) : asked(p.none)) : p.why}</p>${!on && !session.plane_connectable ? html`<p class="ok-panel-text">${asked(p.ask)}</p>` : nothing}`);
