@@ -171,9 +171,9 @@ export async function previewMenu(role) {
   if (!ownMenu) return null;
   previewed = role;
   if (!role) { const { active } = await activeView(); if (!previewed) drawMenu(await withView(ownMenu, active)); return ownMenu; }
-  // Who administers is a setting the page does not know for another role: the matrix gives those roles the whole section.
-  const access = menuSource.matrix.roles.find(({ id }) => id === role)?.access;
-  const menu = menuFor({ ...menuSource, user: { is_guest: false, role, can_manage_roles: access?.administration === "full" }, tools: [], readable: undefined });
+  // Who administers is a setting that this page cannot read for another role: the installation's own list stands for it.
+  const manages = menuSource.matrix.administrators?.includes(role) === true;
+  const menu = menuFor({ ...menuSource, user: { is_guest: false, role, can_manage_roles: manages }, tools: [], readable: undefined });
   drawMenu(menu);
   return menu;
 }
