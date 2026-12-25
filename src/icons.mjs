@@ -1,4 +1,5 @@
-// The icons of the menu, by the `icon` of each section of the role matrix.
+// The icons of the portal. The menu asks by the `icon` of each section of the role matrix, and an application by its
+// id in the catalogue (`appIcon`): the ones with a page in the menu have the menu's drawing.
 // A stroke of 1.7 over 24 × 24; colour with currentColor.
 export const ICONS = {
   home: '<path d="M4 11 12 4.5 20 11"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/>',
@@ -21,4 +22,17 @@ export const ICONS = {
   connections: '<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="m8.2 10.8 7.6-3.6M8.2 13.2l7.6 3.6"/>',
   issues: '<path d="M5 20.5V4.5h11l-2 4 2 4H5"/>',
   out: '<path d="M10 5H5v14h14v-5"/><path d="M14 5h5v5M19 5l-8 8"/>',
+  plane: '<path d="m4 6.5 1.5 1.5L8 5.5M4 12.5 5.5 14 8 11.5M4 18.5 5.5 20 8 17.5"/><path d="M11 7h9M11 13h9M11 19h9"/>',
+  mail: '<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="m4 7.5 8 6 8-6"/>',
+  vault: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5M12 14.5v2.5"/>',
+  source: '<ellipse cx="12" cy="6" rx="7.5" ry="2.5"/><path d="M4.5 6v12c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5V6M4.5 12c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5"/>',
 };
+
+/** The drawing of each application of the catalogue, by its id. */
+export const APP_ICONS = {
+  plane: "plane", anuncios: "ads", crm: "results", tableros: "boards", administracion: "administration",
+  mcp: "connections", correo: "mail", vault: "vault", clickup: "source", webs: "webs", issues: "issues",
+};
+
+/** The icon of an application for a page the build paints. An application without one gets the generic drawing. */
+export const appIcon = (id) => `<svg class="ok-ic ok-app-ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[APP_ICONS[id] ?? "apps"]}</svg>`;

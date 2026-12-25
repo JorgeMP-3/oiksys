@@ -255,7 +255,7 @@
 .ok .ok-app-more { display: grid; justify-items: start; }
 .ok .ok-app-more .ok-more { margin: 0; }
 .ok .ok-app-head { display: flex; align-items: center; gap: var(--ok-sp-3); }
-.ok .ok-app-head img { flex: none; width: 2.5rem; height: 2.5rem; }
+.ok .ok-app-ic { flex: none; width: 2rem; height: 2rem; color: var(--ok-accent); }
 .ok .ok-app-head .ok-meta { margin: 0; }
 .ok .ok-app-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ok-sp-2) var(--ok-sp-4); padding-top: var(--ok-sp-1); }
 /* Cards two by two share a row's height: what one holds starts at its top, not spread over the extra room. */

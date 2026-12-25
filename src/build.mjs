@@ -5,7 +5,7 @@ import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { assertCspSafeCss, assertCspSafeHtml } from "./csp.mjs";
-import { ICONS } from "./icons.mjs";
+import { APP_ICONS, ICONS } from "./icons.mjs";
 import { forbiddenPage, guestForbiddenPage, unavailablePage } from "./render-stand-in.mjs";
 import { appSheetPage, mobileGuidePage, websGuidePage } from "./render-frame-sheets.mjs";
 import { interfaceGuidePage } from "./render-frame-guide.mjs";
@@ -193,9 +193,9 @@ export async function build(outDir = join(root, "dist"), { pluginsFile = process
   for (const name of ["styles.css", "nexo-ui.css"]) assertCspSafeCss(await readFile(join(outDir, name), "utf8"), name);
 
   // The frame's modules import each other by relative path: each import carries the hash of what it loads,
-  // leaves first, so a release never mixes two versions. The icons are the rail's own set.
+  // leaves first, so a release never mixes two versions. The icons are one set (src/icons.mjs).
   const frameDir = join(outDir, "_frame/v1");
-  await writeFile(join(frameDir, "icons.js"), `export default ${JSON.stringify(ICONS)};\n`);
+  await writeFile(join(frameDir, "icons.js"), `export default ${JSON.stringify(ICONS)};\nexport const APP_ICONS = ${JSON.stringify(APP_ICONS)};\n`);
   // What a module's page needs to put the frame around itself (mount.js), with this output's visible name.
   await writeFile(join(frameDir, "frame.json"), marcar(JSON.stringify(frameManifest(common)), marca));
   // pre.js runs before the first paint on every page, also on pages the build does not render: the installation's

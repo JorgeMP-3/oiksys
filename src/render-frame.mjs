@@ -6,6 +6,7 @@ import PAGES from "../public/_frame/v1/pages.js";
 import { CANONICAL_PATHS } from "./frame-pages.mjs";
 import { INBOX_ANCHOR } from "../public/_frame/v1/notices-model.js";
 import { sectionName } from "../public/_frame/v1/menu-model.js";
+import { appIcon } from "./icons.mjs";
 import { GROUPS, hostOf, renderMarkdown, resolveUrl, sortNews } from "./render.mjs";
 import { WRITTEN_GUIDES, clock } from "./guides.mjs";
 import { FIRST_DAY_GUIDE, INTERFACE_GUIDE } from "./frame-entry.mjs";
@@ -390,7 +391,7 @@ export function appsPage({ site, lockup, apps, guides }) {
   const card = (a) => {
     const href = resolveUrl(a.url, site), host = a.host ?? hostOf(href), guide = guideById[GUIDE_OF[a.id]];
     return `<article class="ok-card ok-app-card" id="app-${esc(a.id)}" aria-labelledby="app-${esc(a.id)}-t">
-<header class="ok-app-head"><img src="/brand/apps/${esc(a.id)}.svg" alt="" width="40" height="40"><div><h3 class="ok-item-title" id="app-${esc(a.id)}-t">${esc(a.name)}</h3><p class="ok-meta">${esc(a.tagline)}</p>${host ? `<p class="ok-meta ok-num">${esc(host)}</p>` : ""}</div></header>
+<header class="ok-app-head">${appIcon(a.id)}<div><h3 class="ok-item-title" id="app-${esc(a.id)}-t">${esc(a.name)}</h3><p class="ok-meta">${esc(a.tagline)}</p>${host ? `<p class="ok-meta ok-num">${esc(host)}</p>` : ""}</div></header>
 <p>${esc(a.what)}</p>
 ${list(a.uses)}
 <div class="ok-app-more"><details class="ok-more"><summary>${esc(t.steps)}</summary>${list(a.steps, "ol")}</details>

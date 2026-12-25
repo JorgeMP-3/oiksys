@@ -4,6 +4,7 @@
 import T from "../public/_frame/v1/es.js";
 import PAGES from "../public/_frame/v1/pages.js";
 import { GUIDE_OF, frameDocument, framed } from "./render-frame.mjs";
+import { appIcon } from "./icons.mjs";
 import { esc, hostOf, resolveUrl } from "./render.mjs";
 import { INSTALLATION } from "./installation.mjs";
 
@@ -36,7 +37,7 @@ export function appSheetPage({ site, lockup, app, model, guides }) {
     video ? `<a class="ok-link" href="${PAGES.guias}#v-${esc(video.id)}">${esc(video.video ? a.video : a.script)}</a>` : ""].filter(Boolean);
   return frameDocument({ site, lockup, title: sheetTitle(app.name), current: "aplicaciones", script: "/_frame/v1/page.js", main: `<header class="ok-ph">
 <div class="ok-ph-main">${crumbs(PAGES.aplicaciones, a.title, esc(app.name))}
-<div class="ok-app-head"><img src="/brand/apps/${esc(app.id)}.svg" alt="" width="40" height="40"><div><h1 class="ok-h1">${esc(app.name)}</h1><p class="ok-lede">${esc(app.tagline)}</p>${host ? `<p class="ok-meta ok-num">${esc(host)}</p>` : ""}</div></div></div>
+<div class="ok-app-head">${appIcon(app.id)}<div><h1 class="ok-h1">${esc(app.name)}</h1><p class="ok-lede">${esc(app.tagline)}</p>${host ? `<p class="ok-meta ok-num">${esc(host)}</p>` : ""}</div></div></div>
 ${actions.length ? `<div class="ok-app-actions">${actions.join("")}</div>\n` : ""}</header>
 <div class="ok-grid is-pairs">
 ${card("what", esc(t.what), `<div class="ok-prose"><p>${esc(app.what)}</p></div>`)}

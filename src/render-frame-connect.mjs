@@ -3,6 +3,7 @@
 import T from "../public/_frame/v1/es.js";
 import PAGES from "../public/_frame/v1/pages.js";
 import { frameDocument } from "./render-frame.mjs";
+import { appIcon } from "./icons.mjs";
 import { esc, hostOf } from "./render.mjs";
 import { architectureText, diagramWide } from "./render-architecture.mjs";
 
@@ -24,7 +25,7 @@ function mapInWords(model) {
 export function connectionsPage({ site, lockup, model, text }) {
   const t = T.connections;
   const tool = (app) => `<article class="ok-card ok-app-card" id="app-${esc(app.id)}" aria-labelledby="app-${esc(app.id)}-t">
-<header class="ok-app-head"><img src="/brand/apps/${esc(app.id)}.svg" alt="" width="40" height="40"><h3 class="ok-item-title" id="app-${esc(app.id)}-t">${esc(app.name)}</h3></header>
+<header class="ok-app-head">${appIcon(app.id)}<h3 class="ok-item-title" id="app-${esc(app.id)}-t">${esc(app.name)}</h3></header>
 <dl class="ok-facts"><dt>${esc(t.address)}</dt><dd><a class="ok-link" href="${esc(app.public_url)}">${esc(hostOf(app.public_url) || app.public_url)}</a></dd><dt>${esc(t.data)}</dt><dd>${app.data_sources.map(esc).join(" · ")}</dd><dt>${esc(t.how)}</dt><dd>${app.connections.map(esc).join(" · ")}</dd></dl>
 <a class="ok-link" href="${PAGES.aplicaciones}#app-${esc(app.id)}">${esc(t.sheet)}</a>
 </article>`;
@@ -115,7 +116,7 @@ ${body}` });
 export function connectHubPage({ site, lockup }) {
   const t = T.connect;
   const sheet = (icon, title, text, points, href) => `<article class="ok-card ok-app-card">
-<header class="ok-app-head"><img src="/brand/apps/${icon}.svg" alt="" width="40" height="40"><h2 class="ok-item-title">${title}</h2></header>
+<header class="ok-app-head">${appIcon(icon)}<h2 class="ok-item-title">${title}</h2></header>
 <p>${text}</p>
 ${checks(points)}
 <div class="ok-app-actions"><a class="ok-btn is-sm" href="${href}">${esc(t.open)}</a></div>
