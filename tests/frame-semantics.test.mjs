@@ -1,4 +1,4 @@
-// The semantics of the frame's pages (oiksys-app #952, B4): what a screen reader gets from the built documents and
+// The semantics of the frame's pages (B4): what a screen reader gets from the built documents and
 // from the rail the frame fills. Headings, landmarks, titles and what is announced.
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";

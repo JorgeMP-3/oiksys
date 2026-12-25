@@ -1,4 +1,4 @@
-// Incidencias as a page of the new frame: /next/incidencias/ (oiksys-frame.v1, #952). The document is the frame's
+// Incidencias as a page of the new frame: /next/incidencias/ (oiksys-frame.v1). The document is the frame's
 // and the built issues.js runs here on a fake page, with no browser: what is asked, what is sent and what is said
 // are checked by executing it. Today's /incidencias/ and the API of the module `issues` do not change.
 import assert from "node:assert/strict";

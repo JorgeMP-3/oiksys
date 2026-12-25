@@ -1,4 +1,4 @@
-// OikSys frame v1 · the «Tus aplicaciones» card of Inicio (#1441). The state comes from the session the frame has
+// OikSys frame v1 · the «Tus aplicaciones» card of Inicio. The state comes from the session the frame has
 // already read: nothing else is asked. «Conectar» goes to the BFF's connection route and comes back to Inicio.
 import T from "./es.js";
 import ICONS, { APP_ICONS } from "./icons.js";

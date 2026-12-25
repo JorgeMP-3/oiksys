@@ -111,7 +111,7 @@ function departmentOnce(section, query) {
   if (query.get("project_id") === "22222222-2222-4222-8222-222222222222") return [200, { schema_version: "nexo-estudio.v1", pending: [], to_review: [], performance: [], next_cursor: {} }];
   return [200, { schema_version: "nexo-estudio.v1",
     pending: empty ? [] : [piece(21, "Carrusel Nova noviembre", { due_date: "2026-11-13", phase: "producing", kind: "design", assignees: [person("Marta Gil")] }), piece(22, "Vídeo entrega inmediata", { due_date: "2026-11-18", phase: "needs_information", kind: "video", assignees: [] }),
-      // The flow of a piece (#1236): every phase `pending` gives, a late piece, one with no date and nobody, and the
+      // The flow of a piece: every phase `pending` gives, a late piece, one with no date and nobody, and the
       // piece of the proposal in review (50), which Plane also gives here as «producing».
       ...(query.has("project_id") ? [] : [piece(23, "Story Black Friday seminuevos", { due_date: null, phase: "briefing", kind: "design", assignees: [] }), piece(24, "Carrusel renting Lumen diciembre", { due_date: "2099-12-04", phase: "ready_for_design", kind: "design", assignees: [person("Luis Pardo")] }),
         piece(25, "Vídeo testimonio taller", { due_date: "2026-11-09", phase: "needs_attention", kind: "video", assignees: [person("Marta Gil"), person("Luis Pardo")] }), piece(50, "Propuesta campaña diciembre", { due_date: "2099-12-01", phase: "producing", kind: "design", assignees: [person("Marta Gil")] })]),
@@ -189,7 +189,7 @@ function plan() {
     item("paid", "Cerrar la oferta de Motor Ejemplo", "La pieza asignada a ti vence el 2026-12-30.", { date: "2026-12-30" }),
     item("hoy-jev", "Revisar el anuncio «Entrega inmediata»", "Jev lo marca como fatigado desde hace 4 días."),
     item("hoy", "Revisar el presupuesto de diciembre con Cuentas", "Concesionario Norte lleva el 65 % de noviembre en 11 días.", { date: "2026-11-12" }),
-    // One for each group of «Te toca hoy» (#1234): this week and later.
+    // One for each group of «Te toca hoy»: this week and later.
     item("hoy", "Entregar el carrusel de Lumen renting", "Vence esta semana.", { date: planDay(2) }),
     item("hoy", "Empezar el vídeo de entrega inmediata", "Vence dentro de un mes.", { date: planDay(30) }),
   ];
@@ -474,7 +474,7 @@ async function answer(req, res) {
   if (url.pathname === "/api/sections/results") { const [status, body] = results(url.searchParams); return res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body)); }
   if (url.pathname === "/api/sections/plan") { const [status, body] = plan(); return res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body)); }
   // The entry offers what production offers today (GET /auth/metodos there: own login open, Plane's still shown);
-  // ?entrada=plane is an installation without own login and ?entrada=unico one with the single button (#506).
+  // ?entrada=plane is an installation without own login and ?entrada=unico one with the single button.
   // Both logins end in the synthetic session: there is no identity provider here.
   if (url.searchParams.has("entrada")) entryMode = url.searchParams.get("entrada");
   if (url.pathname === "/auth/metodos") return res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify({ plane: true, propio: entryMode !== "plane", unico: entryMode === "unico" }));
@@ -488,8 +488,8 @@ async function answer(req, res) {
 <header class="ok-ph"><div class="ok-ph-main"><h1 class="ok-h1">Anuncios</h1><p class="ok-lede">Contenido del módulo: el marco lo pone mount.js.</p></div></header>
 <section class="ok-section"><div class="ok-card"><p>Esta página la sirve el módulo. No empaqueta el marco ni conoce el menú.</p><button class="ok-btn is-primary" type="button">Acción del módulo</button></div></section>
 </main></body></html>`);
-  // A page as today's modules serve it: it links the v1 shell and knows nothing of the new frame. With the mark
-  // of the new frame in this browser (any page under /next/ sets it), bridge.js puts the new rail beside it.
+  // A page as the modules serve it: it links the shell and knows nothing of the frame. bridge.js puts the frame's menu
+  // beside it.
   if (url.pathname === "/__modulo-v1/") return res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-security-policy": "default-src 'self'; style-src 'self'; script-src 'self'" }).end(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Módulo v1 de ejemplo</title>
 <link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/nexo-ui.css"><link rel="stylesheet" href="/_shell/v1/shell.css">

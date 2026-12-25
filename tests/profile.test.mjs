@@ -76,7 +76,7 @@ test("PATCH preserves other fields and combines concurrent proposals", async t =
 
 // #1396: in production a PATCH stored the profile as an array ([object, "{…}", "{…}"]: postgres.js encoded the jsonb
 // parameter again), and every later read of that person's profile answered 503.
-test("perfil (#1396): un perfil guardado como array se lee mezclado, y el siguiente PATCH lo deja en objeto", async t => {
+test("perfil: un perfil guardado como array se lee mezclado, y el siguiente PATCH lo deja en objeto", async t => {
   const db = await testDb(t);
   const store = new ProfileStore(db);
   await store.putProfile(alice, { proposed_role: "accounts" });

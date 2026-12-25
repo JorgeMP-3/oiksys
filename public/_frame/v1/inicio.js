@@ -1,6 +1,6 @@
-// OikSys frame v1 · the first Inicio (#946): the clients a person follows, read from Anuncios in the browser.
-// Same calls and the same sums as today's Inicio (/inicio-anuncios.js, oiksys-ads.v1): the proxy puts the
-// identity and Anuncios checks each client. This block fails alone: denied, empty and unavailable are different.
+// OikSys frame v1 · the first Inicio: the clients a person follows, read from Anuncios in the browser. The sums
+// are those of /inicio-anuncios.js (oiksys-ads.v1): the proxy puts the identity and Anuncios checks each client. This
+// block fails alone: denied, empty and unavailable are different.
 import { noticeStrip } from "./notices-view.js";
 import { adsBlock, adsFailure, batchAnswers, batchMissing, money, count, delta } from "./inicio-model.js";
 import { noticesBlock } from "./notices-model.js";

@@ -2,8 +2,8 @@
 
 How the page of a module, or of a tool in development, gets the portal's menu and its look **when it is opened**,
 without packing them: changing the menu rebuilds no module. It is what the pages of today's modules load. The menu they
-receive is that of the portal's frame ([`oiksys-frame.v1`](oiksys-frame-v1.md)) for a person who uses it, and a side bar
-of its own for the rest; the module does nothing different.
+receive is that of the portal's frame ([`oiksys-frame.v1`](oiksys-frame-v1.md)), and a page that says nothing of its look
+is born with that of OikSys: blue, Archivo and JetBrains Mono, square corners, and light unless the device is in dark.
 
 ## What the module puts
 
@@ -28,7 +28,9 @@ Its page, under its own path (`/anuncios/…`) and on the portal's origin:
 </body>
 ```
 
-- `pre.js` goes in `<head>`, before anything is painted: the theme, the mode and the folded menu this browser remembers.
+- `/styles.css` and `/nexo-ui.css` are kept for the pages that already link them. What they still give is the reset of the
+  page and the classes `.nx` those pages use; their colours and type are those of `shell.css`.
+- `pre.js` goes in `<head>`, before anything is painted: the theme and the mode this browser remembers.
 - `marca.js` goes after it and before the module's own scripts: the visible name (below).
 - `shell.js` puts the menu as the first child of `[data-oiksys-shell]`, with the session, the sections of the person's
   role and signing out. The space of the menu is kept from the start, so the content does not move.
@@ -47,13 +49,13 @@ module does not set, remove or rely on them.
 |---|---|---|
 | `/_shell/v1/shell.css` | The grid «menu \| content», the menu, and the variables and components below | No |
 | `/_shell/v1/pre.js`, `marca.js`, `shell.js` | The scripts above | No |
-| `/_shell/v1/nav.json` | `{"version": 1, "rail": "<aside…>"}`: the bar already painted | Yes, 401 |
 | `/_shell/no-disponible/<section>/` | The page for a module that does not answer | Yes, to the sign-in |
 | `/_shell/sin-acceso/<module>/` | The page for a person without permission | Yes, to the sign-in |
 
 The browser asks again for the sheet and the scripts on each load (`no-cache`) and does not store the rest: a change
 reaches the modules on their next load. What a module may count on is what this page says; removing or renaming any of
-it is `/_shell/v2/`, and `v1` stays while a module uses it.
+it is `/_shell/v2/`, and `v1` stays while a module uses it. `/_shell/v1/nav.json`, the bar of the previous interface, was
+withdrawn on 2026-12-25: only that interface's `shell.js` asked for it, and today's takes the menu from the frame.
 
 ## Visible name
 

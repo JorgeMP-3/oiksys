@@ -190,7 +190,7 @@ export default {
       retry: "Reintentar",
     },
     denied: {
-      title: "{name} · Sin acceso · {marca}",
+      title: "Sin acceso a {name} · {marca}",
       heading: "No tienes permiso para entrar en {name}",
       text: "Los permisos los da quien administra {marca}. Pídeselo y vuelve a entrar desde el menú.",
       // In the place of `text` once the names of who administers are known ({who}: `admins`).
@@ -251,6 +251,8 @@ export default {
     again: "Entrar de nuevo",
     down: ["{marca} no responde ahora", "No hemos podido comprobar tu sesión. Sigues dentro: suele volver en unos minutos."],
     menuDown: "El menú no ha cargado.",
+    // Beside the entry of a module that does not answer.
+    entryDown: "No disponible",
     retry: "Reintentar",
     logoutFailed: "No se pudo salir. Reintenta",
     // The button of a long list (fold.js): it shows the rest of what the page already has.
@@ -834,7 +836,7 @@ export default {
       area: "Estudio",
       title: "Piezas",
       lede: "El camino de cada pieza, en orden: por hacer, en curso, en revisión y aprobada. Cada pieza se abre en Plane.",
-      // The columns of the flow (#1236), in order: [heading, what is in it].
+      // The columns of the flow, in order: [heading, what is in it].
       columns: {
         todo: ["Por hacer", "En briefing, a falta de información o listas para diseñar."],
         doing: ["En curso", "En producción o con algo que necesita atención."],
@@ -918,8 +920,8 @@ export default {
   },
   // Clientes (/next/clientes/): the list of the person's clients and the page of one (?cliente=cl_…). Each block of a
   // client's page is said by its own source: [title, the source and the period it covers].
-  // Herramientas, the gallery (#1240): the team tools the person may use, and how to make one.
-  // Bandeja (/next/bandeja/, #1237): what is waiting for the person. The words of each source are Inicio's
+  // Herramientas, the gallery: the team tools the person may use, and how to make one.
+  // Bandeja (/next/bandeja/): what is waiting for the person. The words of each source are Inicio's
   // (inicio.inbox, inicio.notifications, inicio.notices, agentNotices); these are the page's own.
   tray: {
     pageTitle: "Bandeja · {marca}",
@@ -1068,10 +1070,10 @@ export default {
       newTab: "(se abre en Plane)" },
   },
   inicio: {
-    // The line of the first days of the new interface: [the sentence] [the link to the written guide] [the button
+    // The line of the first days of the interface: [the sentence] [the link to the written guide] [the button
     // that closes it for good].
     newInterface: { text: "{marca} estrena interfaz.", link: "Mira qué cambia y dónde está ahora cada cosa", close: "Entendido" },
-    // «Tus aplicaciones» (#1441): each application the person signs in to with their {marca} account.
+    // «Tus aplicaciones»: each application the person signs in to with their {marca} account.
     apps: { title: "Tus aplicaciones", text: "Entras con tu cuenta de {marca}, sin otra contraseña",
       connected: "Conectada", pending: "Sin conectar", connect: "Conectar", connectNamed: (name) => `Conectar ${name}`,
       connectText: "Pulsa «Conectar» una vez: entras con tu cuenta de {marca} y vuelves aquí.",

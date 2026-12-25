@@ -1,4 +1,4 @@
-// Clientes in the new frame (/next/clientes/, #948): the list of the person's clients (GET /api/bff/v1/my-clients,
+// Clientes in the new frame (/next/clientes/): the list of the person's clients (GET /api/bff/v1/my-clients,
 // oiksys.bff-my-clients.v1) and, with ?cliente=<cl_…>, the page of one, composed in the browser block by block. The
 // rules are checked on clients-model.js in tables; the built clients.js runs against a fake page for the requests it
 // makes and what each block shows for each answer.

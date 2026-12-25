@@ -329,7 +329,7 @@ test("the BFF: sign-in with no session, frame with a session, and nothing else u
   const frameHtml = await frame.text();
   assert.match(frameHtml, /data-ok-menu/);
   assert.doesNotMatch(frameHtml, /data-ok-login-plane|\sstyle=|<style|Persona/);
-  // The entry and the frame carry the shell's policy, whole, and say where to report what breaks it (#782).
+  // The entry and the frame carry the shell's policy, whole, and say where to report what breaks it.
   for (const page of [entry, frame, await f.pedir(PAGES.plan, await f.sesion(ANA))]) {
     assert.equal(page.headers.get("content-security-policy"), CSP);
     assert.match(CSP, /^default-src 'self'; script-src 'self'; style-src 'self'; .*; report-uri \/api\/bff\/v1\/csp-informes; report-to csp$/);
@@ -481,8 +481,9 @@ test("Aplicaciones: one card per application, in its groups, with its entry and 
   // Each card opens its application at its address, and links its complete card.
   for (const a of apps) assert.ok(html.includes(`<a class="ok-link" href="${PAGES[`app-${a.id}`] ?? `/apps/${a.id}/`}">Ficha completa</a>`), a.id);
   assert.match(html, /<a class="ok-btn is-primary is-sm" href="\/anuncios\/">Abrir<\/a>/);
-  const oldWebs = appsPage({ site, lockup: "<svg></svg>", apps: [{ ...apps[0], url: "/shell/#webs" }], guides });
-  assert.ok(oldWebs.includes(`href="${PAGES.webs}"`));
+  // The usual address of a page, also one with a fragment, is written as the page itself.
+  for (const [url, page] of [["/#webs", PAGES.webs], ["/incidencias/", PAGES.incidencias]])
+    assert.ok(appsPage({ site, lockup: "<svg></svg>", apps: [{ ...apps[0], url }], guides }).includes(`<a class="ok-btn is-primary is-sm" href="${page}">`), url);
   assert.doesNotMatch(html, /\{planeUrl\}|\{workspace\}|\{vaultUrl\}|\{correoUrl\}|\sstyle=|<style/);
   // The guide of an application is that of the page Guías.
   assert.match(html, /href="\/next\/guias\/#v-plane">Ver el vídeo</);
@@ -509,10 +510,11 @@ test("Mi perfil: the theme and the mode are chosen in Aspecto, not in the bar", 
   assert.match(html, /<h2 class="ok-h2" id="ok-s-look">Aspecto<\/h2>/);
   assert.deepEqual([...html.matchAll(/data-ok-theme-set="([a-z]+)"/g)].map((m) => m[1]), ["oiksys", "company"]);
   assert.deepEqual([...html.matchAll(/data-ok-mode-set="([a-z]+)"/g)].map((m) => m[1]), ["light", "dark"]);
-  assert.match(html, /href="\/#perfil">Abrir mis preferencias/);
-  // Mi agente goes between Aspecto and Preferencias: the written guides, and the place of the WhatsApp agent,
-  // hidden until it is known.
-  const order = ['id="ok-s-look"', 'id="ok-s-agent">Mi agente<', "Conecta tu asistente", "data-ok-whatsapp hidden", 'id="ok-s-prefs"', 'id="ok-s-session"'].map((mark) => html.indexOf(mark));
+  // What a person chooses is on this page: nothing leads to another one of preferences.
+  assert.doesNotMatch(html, /#perfil|ok-s-prefs/);
+  assert.match(html, /<section class="ok-section" id="mi-vista" aria-labelledby="ok-s-views" data-ok-views-section hidden>/);
+  // Mi agente goes after Aspecto: the written guides, and the place of the WhatsApp agent, hidden until it is known.
+  const order = ['id="ok-s-look"', 'id="ok-s-agent">Mi agente<', "Conecta tu asistente", "data-ok-whatsapp hidden", 'id="ok-s-second"', 'id="ok-s-session"'].map((mark) => html.indexOf(mark));
   assert.ok(order.every((at, i) => at !== -1 && (i === 0 || at > order[i - 1])), String(order));
   const agent = html.slice(order[1], order[4]);
   assert.deepEqual([...agent.matchAll(/<a class="ok-item-title" href="([^"]+)">/g)].map((m) => m[1]), [PAGES.conectar, PAGES["conectar-plane"], PAGES["conectar-correo"], PAGES["conectar-clickup"]]);
@@ -710,7 +712,7 @@ test("the BFF serves Paid Media and Estudio", async (t) => {
   const studio = await (await f.pedir("/next/estudio/", await f.sesion(ANA))).text();
   assert.match(studio, /data-ok-current="studio"/);
   assert.match(studio, /<div class="ok-grid" data-ok-dept="studio"/);
-  // Estudio › Piezas is the flow of a piece (#1236): its own script, with its model and the approval of formats.
+  // Estudio › Piezas is the flow of a piece: its own script, with its model and the approval of formats.
   const pieces = await (await f.pedir(studio.match(/src="(\/_frame\/v1\/pieces\.js\?v=[0-9a-f]{16})"/)[1])).text();
   for (const path of ["./page.js", "./shell.js", "./menu-model.js", "./dept-model.js", "./pieces-model.js", "../../format-approvals.js"]) assert.ok(new RegExp(`from "${path.replaceAll(".", "\\.")}\\?v=[0-9a-f]{16}"`).test(pieces), path);
   const piecesModel = await (await f.pedir(pieces.match(/from "\.(\/pieces-model\.js\?v=[0-9a-f]{16})"/)[1].replace(/^/, "/_frame/v1"))).text();
@@ -761,7 +763,7 @@ test("the BFF serves Cómo se conecta and the guides of the connectors", async (
   const [plane, correo, clickup] = await Promise.all(["plane", "correo", "clickup"].map(async (id) => (await f.pedir(`/next/conectar/${id}/`, cookie)).text()));
   assert.match(plane, /<ol class="ok-crumbs"><li><a href="\/next\/guias\/">Guías<\/a><\/li><li><a href="\/next\/conectar\/">Guías de IA<\/a><\/li><li aria-current="page">MCP de [A-Za-z]+<\/li><\/ol>/);
   assert.match(plane, /<code id="ok-mcp-url">https:\/\/[a-z.]+\/mcp<\/code><button class="ok-btn is-sm" type="button" data-ok-copy="ok-mcp-url">Copiar<\/button>/);
-  assert.match(correo, /https:\/\/[a-z.]+\/mcp\/</);
+  assert.match(correo, /<code>https:\/\/[a-z.]+\/mcp\/…<\/code> \(la tuya, la que copiaste\)/);
   // What each guide has to warn of, in both programs.
   assert.match(clickup, /Solo para consultar/, "the connector of ClickUp also writes");
   assert.match(clickup, /Team y Enterprise/, "in Team or Enterprise an administrator turns it on");

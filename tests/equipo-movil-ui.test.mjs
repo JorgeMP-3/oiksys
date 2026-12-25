@@ -1,4 +1,4 @@
-// Administración on the phone (#487): the tabs of the panel are the frame's (.ok-tabs), on one line that scrolls with
+// Administración on the phone: the tabs of the panel are the frame's (.ok-tabs), on one line that scrolls with
 // its thin bar, at 390 and 768, in light and dark; in Personas, the table scrolls in its box with the name fixed. Since
 // oiksys-app#1287 the page is «A page of a module» of the frame: the built shell serves /_frame/v1/, and the edge mark
 // that chrome.js of the v1 shell put on the tab list is gone with it. The module comes from modulos/equipo/web, as
@@ -100,7 +100,7 @@ const tabState = page => page.locator("[data-adm-tabs]").evaluate(list => {
     selectedInView: sel.left >= box.left - 0.5 && sel.right <= box.right + 0.5, overflowX: getComputedStyle(list).overflowX };
 });
 
-test("Administración on the phone (#487): the 9 tabs on one line that scrolls, in Personas and Permisos, at 390 and 768, light and dark", { skip: !browserModule, timeout: 300_000 }, async t => {
+test("Administración on the phone: the 9 tabs on one line that scrolls, in Personas and Permisos, at 390 and 768, light and dark", { skip: !browserModule, timeout: 300_000 }, async t => {
   const open = await setup(t);
   for (const [width, height] of [[390, 844], [768, 1024]]) for (const theme of ["light", "dark"]) for (const [vista, path, ready] of [
     ["Personas", "/equipo/", "[data-people-table]:not([hidden])"], ["Permisos", "/equipo/#permisos", ".adm-perm-grid"]]) {
@@ -137,7 +137,7 @@ test("Administración on the phone (#487): the 9 tabs on one line that scrolls, 
   }
 });
 
-test("Administración 390 (#487): with the keyboard, arrows, Home and End change tab, with visible focus and the tab in view", { skip: !browserModule, timeout: 120_000 }, async t => {
+test("Administración 390: with the keyboard, arrows, Home and End change tab, with visible focus and the tab in view", { skip: !browserModule, timeout: 120_000 }, async t => {
   const open = await setup(t);
   const { page, errors } = await open("/equipo/", { width: 390, height: 844 });
   await page.locator("[data-people-table]:not([hidden])").waitFor();

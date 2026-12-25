@@ -1,4 +1,4 @@
-// The new frame's stylesheet and pre-paint script (/_frame/v1/, #945): scoped to .ok, theme-free, CSP-safe,
+// The new frame's stylesheet and pre-paint script (/_frame/v1/): scoped to .ok, theme-free, CSP-safe,
 // and in step with the sample page that exercises every component.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -84,7 +84,7 @@ test("the drawer closes on passing to the desktop width, at the same point as th
   assert.ok(query, "la muestra no escucha el cambio de ancho");
   assert.ok(css.includes(`@media ${query}`), `frame.css no tiene @media ${query}`);
   assert.match(sample, /event\.matches && rail\.hasAttribute\("data-open"\)\) drawer\(false, \{ focus: false \}\)/);
-  // The real frame (#946) closes its drawer at the same point and in the same way.
+  // The real frame closes its drawer at the same point and in the same way.
   const frame = await readFile(join(root, "public/_frame/v1/shell.js"), "utf8");
   assert.ok(frame.includes(`matchMedia("${query}").addEventListener("change", (event) => { if (event.matches && rail.hasAttribute("data-open")) drawer(false, { focus: false }); }, { signal });`));
   // The ported-page map: home is where the frame lives today, and the menu sends every other page of the shell to today's.
@@ -301,7 +301,7 @@ test("the list of the rail says that there is more: a shadow at the edge that st
 
 // A list of tabs wider than the page (the nine of Administración on a phone) says there is more with the same fade as
 // a group of filters, and only then drops its scrollbar. The link mount.js leaves when it cannot put the frame is a
-// target of the height of a control. Both were notes from the first modules on the frame (#1286, #1287).
+// target of the height of a control. Both were notes from the first modules on the frame.
 function tabsAndWayOutProblems(sheet) {
   const text = sheet.replace(/\/\*[\s\S]*?\*\//g, ""), problems = [];
   const supports = /@supports \(animation-timeline: scroll\(\)\) \{([\s\S]*?)\n\}/.exec(text)?.[1] ?? "";
@@ -350,12 +350,12 @@ test("«Ver N más»: the button does not stretch in the cell of the board and d
 test("on paper the action of each row does not come out: the scripts mark its paragraph", async () => {
   // «Llevar a proyecto en Plane ↗» (Por clasificar) and «Ver entrega en Plane ↗» (Paid Media) printed once per row.
   const script = (name) => readFile(join(root, "public/_frame/v1", name), "utf8");
-  // Por clasificar has one action per row: «Decidir en Recepción» for an item of the module, Plane's link otherwise (#1105).
+  // Por clasificar has one action per row: «Decidir en Recepción» for an item of the module, Plane's link otherwise.
   assert.match(await script("inicio.js"), /el\("p", \{ "data-ok-row-action": "" \}, item\.local \? el\("a", \{[^}]*text: b\.decide \}\)\s*: el\("a", \{[^}]*text: b\.take \}\)\)/);
   assert.match(await script("dept.js"), /el\("p", \{ "data-ok-row-action": "" \}, anchor\(t\.delivery, r\.delivery\)\)/);
 });
 
-// Print (#952): one block, the last of the sheet, that leaves the page heading and its content on white.
+// Print: one block, the last of the sheet, that leaves the page heading and its content on white.
 // Returns what is wrong, so the same check is run against mutations that must fail it.
 function printProblems(sheet, tokenSheet) {
   const text = sheet.replace(/\/\*[\s\S]*?\*\//g, ""), problems = [];
@@ -487,7 +487,7 @@ test("printing under the bridge: the new rail and its bar do not come out on pap
   assert.match(bridge, /@media print \{\s*\.ok\.ok-bridge \{ display: none; \}\s*\}\s*$/);
 });
 
-// The person in the top bar (#850, «menú y perfil siempre visibles»): not shown beside the rail, which has the
+// The person in the top bar («menú y perfil siempre visibles»): not shown beside the rail, which has the
 // person at its foot; where the rail is a drawer, at the end of the bar, with the room a finger needs.
 function topPersonProblems(sheet) {
   const text = sheet.replace(/\/\*[\s\S]*?\*\//g, ""), problems = [];

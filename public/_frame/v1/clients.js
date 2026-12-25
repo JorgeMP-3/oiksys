@@ -1,4 +1,4 @@
-// OikSys frame v1 · Clientes (#948): /next/clientes/ is the list of the person's clients; with ?cliente=<cl_…> it is
+// OikSys frame v1 · Clientes: /next/clientes/ is the list of the person's clients; with ?cliente=<cl_…> it is
 // the page of one. Everything waits for the list (GET /api/bff/v1/my-clients); then each block is asked to its owner
 // with the person's session, loads alone and fails alone: a block whose owner denies the person is omitted, one
 // whose owner does not answer says so with «Reintentar», and nothing that was not read is shown as zero.
@@ -113,7 +113,7 @@ if (root) {
       // No client, so no figures of Anuncios: the lede does not promise them.
       lede.textContent = local ? T.local.clientsHelp : t.ledeNoAds;
       say(t.states.empty[0]);
-      // Whom to ask for a client: today's sentence, then the names of who administers when they arrive.
+      // Whom to ask for a client: the general sentence, then the names of who administers when they arrive.
       const sentence = el("p", { text: t.states.empty[1] });
       body.replaceChildren(...[partial, el("div", { class: "ok-state" }, el("b", { text: t.states.empty[0] }), sentence)].filter(Boolean));
       return nameAdministrators(sentence, t.states.emptyNamed, T.admins);

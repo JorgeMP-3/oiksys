@@ -92,8 +92,19 @@ function wire(signal) {
   markTheme();
 }
 
+// A module is another application behind the same proxy. When its health does not answer (a 5xx, no network or more than
+// five seconds) its entry says so; a 401 or a 403 is not being down. Each one is asked once on each page.
+const healthReads = new Map();
+function isDown(path) {
+  if (!healthReads.has(path)) healthReads.set(path, fetch(path, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(5_000) }).then((response) => response.status >= 500, () => true));
+  return healthReads.get(path);
+}
 // A link that leaves the portal (Plane) opens beside it, so the person does not lose their place.
-const link = (item) => el("li", {}, el("a", { href: item.href, "aria-current": item.id === current ? "page" : null, target: item.out ? "_blank" : null, rel: item.out ? "noopener" : null }, icon(ICONS[item.icon]), el("span", { text: item.label })));
+function link(item) {
+  const entry = el("a", { href: item.href, "aria-current": item.id === current ? "page" : null, target: item.out ? "_blank" : null, rel: item.out ? "noopener" : null }, icon(ICONS[item.icon]), el("span", { text: item.label }));
+  if (item.health) isDown(item.health).then((down) => { if (down) entry.append(el("small", { class: "ok-badge", text: t.entryDown })); });
+  return el("li", {}, entry);
+}
 const list = (items, labelledby = null) => el("ul", { class: "ok-nav", "aria-labelledby": labelledby }, ...items.map(link));
 // An area of the menu: its title and its applications under it.
 function group(id, items, label = t.groups[id]) {

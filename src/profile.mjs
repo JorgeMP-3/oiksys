@@ -36,7 +36,7 @@ export class ProfileStore {
   }
   // The merge happens here, under the row's lock, and always writes an object. It was `data::jsonb || $4::jsonb` in
   // SQL: with postgres.js a parameter typed jsonb is JSON-encoded again, so the changes arrived as a JSON *string* and
-  // `object || string` stored an array; every read of that profile then failed (503, #1396).
+  // `object || string` stored an array; every read of that profile then failed (503).
   async patchProfile(userId, changes) {
     const initial = validateProfile(changes);
     return this.db.tx(async tx => {

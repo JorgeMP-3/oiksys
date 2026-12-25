@@ -43,7 +43,7 @@ export function diagramWide(model) {
   const height=Math.max(...[...positions.values()].map(p=>p.y+p.h+42));
   const edges=model.edges.map((edge,i)=>{
     const from=positions.get(edge.from),to=positions.get(edge.to),fy=centerY(from)+(edge.from==="claude"?(edge.to==="correo"?24:edge.to==="clickup"?-24:0):0),ty=centerY(to)+(edge.from==="mac"?24:0),key=`${edge.from}:${edge.to}`;
-    // Keep number badges off crossings; the Chromium test checks every foreign curve.
+    // Keep number badges off crossings; tests/architecture-map-ui.test.mjs checks every foreign curve.
     const numberAt={"personas:nexo":.7,"personas:issues":.7,"personas:webs":.8,"personas:vault":.8,"claude:mcp":.8,"mac:mcp":.9,"mcp:plane":.7,"buzon:recepcion":.65,"claude:correo":.7,"claude:clickup":.7,"meta:gateway":.49,"gateway:anuncios":.3,"walcu:crm":.61,"archivo-clickup:tableros":.46};
     let start,end,c1,c2,t=numberAt[key]??.5;
     if(from.column===to.column) {

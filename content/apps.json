@@ -31,7 +31,7 @@
     "tagline": "Anuncios de Meta y sus resultados",
     "url": "/anuncios/",
     "action": "Abrir",
-    "what": "Consulta los anuncios de Meta, sus resultados, los veredictos y las propuestas por cliente. Anuncios sustituye a Analysis.",
+    "what": "Consulta los anuncios de Meta, sus resultados, los veredictos y las propuestas por cliente.",
     "uses": [
       "Consultar anuncios y resultados por cliente.",
       "Revisar veredictos y propuestas."

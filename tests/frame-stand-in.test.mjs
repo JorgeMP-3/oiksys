@@ -30,7 +30,7 @@ test("«no disponible»: the frame with the module's entry, what happens and the
 test("«sin acceso»: a person of the team reads whom to ask, and a guest gets a page with no menu and no way into the team's pages", async (t) => {
   const f = await bff(t, { construir: true });
   const team = await (await f.pedir("/_shell/sin-acceso/crm/", await f.sesion(ANA))).text();
-  assert.match(team, /<title>CRM · Sin acceso · OikSys<\/title>/);
+  assert.match(team, /<title>Sin acceso a CRM · OikSys<\/title>/);
   assert.deepEqual(scripts(team), FRAME);
   assert.match(main(team), /<h1 class="ok-outside-title">No tienes permiso para entrar en CRM<\/h1>/);
   // The sentence with the names, for page.js to put once it knows who administers (tests/frame-admins.test.mjs).

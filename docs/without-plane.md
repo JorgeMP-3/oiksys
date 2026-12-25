@@ -33,7 +33,7 @@ Supply these environment variables to the server and setup commands. File settin
 | `NEXO_OIDC_ENTRADA` | `1` to open the company’s login |
 | `NEXO_DIST_DIR` | The absolute path of this installation’s `dist/oiksys` |
 
-Omit `NEXO_OAUTH_CLIENT_SECRET_FILE`, Plane linking, automatic linking, format approval and MCP connection flags. Local membership and panel client permissions are enforced automatically. The portal uses the new frame at `/next/`. Its default port is 8080. Publish the portal through an HTTPS proxy that keeps `/internal/` private and forwards `/equipo/`, `/auth/` and `/api/` to this server.
+Omit `NEXO_OAUTH_CLIENT_SECRET_FILE`, Plane linking, automatic linking, format approval and MCP connection flags. Local membership and panel client permissions are enforced automatically. The pages are at `/next/`, and `/` leads there. Its default port is 8080. Publish the portal through an HTTPS proxy that keeps `/internal/` private and forwards `/equipo/`, `/auth/` and `/api/` to this server.
 
 ## First sign-in
 

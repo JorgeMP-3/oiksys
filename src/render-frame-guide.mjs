@@ -1,4 +1,4 @@
-// The written guide «La interfaz nueva» (/next/guias/interfaz/): a native page of the new frame, for the team.
+// The written guide «La interfaz nueva» (/next/guias/interfaz/): for the team.
 // What changes, where each thing is now, and what to do if something is missing. The table «Antes → Ahora» is
 // not written by hand: its rows are the entries of the frame's menu (menu-model.js: TOP, AREAS, FOOT, HELP) with
 // the names the menu shows (es.js: frame.groups, frame.entries, frame.help), beside where the menu of the

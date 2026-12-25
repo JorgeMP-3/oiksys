@@ -76,7 +76,7 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
   ]);
   const site = JSON.parse(contentText(JSON.stringify(SITE)));
   const guides = guidesWithVideos(allGuides, (video) => existsSync(join(installationPublic, "guias/video", `${video}.mp4`)));
-  // The OikSys mark of the new frame: inlined so its pieces follow light and dark (oiksys-frame.v1).
+  // The OikSys mark of the frame: inlined so its pieces follow light and dark (oiksys-frame.v1).
   const [mark, wordmark, frameMark] = await Promise.all(["oiksys-mark-small.svg", "oiksys-wordmark.svg", "oiksys-mark.svg"].map(async (file) => (await readFile(join(root, "public/_frame/v1/brand", file), "utf8")).trim()));
   // OikSys goes first, with the company that uses it under it; the company's own logo is for the entry page.
   const frameBrand = brandLockup({ site, mark, wordmark }), logoPath = installation(site).logo;
@@ -211,13 +211,12 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
   for (const font of new Set([...tokens.matchAll(/url\("fonts\/([^"?/]+\.woff2)"\)/g)].map(([, name]) => name)))
     tokens = tokens.replaceAll(`url("fonts/${font}")`, `url("fonts/${font}?v=${await hashOf(join(frameDir, "fonts", font))}")`);
   await writeFile(join(frameDir, "tokens.css"), tokens);
-  // The bridge runs on every module page of a person who uses the new frame, so it is kept light: pre.js as a
+  // The bridge runs on every module page of the team, so it is kept light: pre.js as a
   // function the bridge calls when it puts the rail (a module the browser keeps, not a script asked on every page)
   // and one stylesheet (fonts are named relative to this folder in all three).
   await writeFile(join(frameDir, "pre-run.js"), `export function pre() {\n${await readFile(join(frameDir, "pre.js"), "utf8")}\n}\n`);
   await writeFile(join(frameDir, "bridge.all.css"), (await Promise.all(["tokens.css", "frame.css", "bridge.css"].map((css) => readFile(join(frameDir, css), "utf8")))).join("\n"));
-  // A module page that links the v1 shell is born with the frame's look when this browser uses the new frame: the
-  // served v1 shell.css and pre.js get the frame's tokens, the mapping and the frame's own pre.js, all keyed on the
+  // A module page that links the shell is born with the frame's look: the served shell.css and pre.js get the frame's tokens, the mapping and the frame's own pre.js, all keyed on the
   // mark (src/frame-first-paint.mjs). Without the mark both files behave as their sources.
   const shellDir = join(outDir, "_shell/v1"), mapping = await readFile(join(root, "src/frame-first-paint.css"), "utf8");
   assertCspSafeCss(mapping, "src/frame-first-paint.css");

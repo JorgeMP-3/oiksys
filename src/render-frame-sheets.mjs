@@ -82,9 +82,8 @@ export function websGuidePage({ site, lockup }) {
     ].join("\n") });
 }
 
-/** «Instala {marca} en tu móvil»: iPhone and Android side by side, then what the app keeps on the phone. Two things
- *  are said in the frame's own words, because the thing itself changed (tests/frame-sheets.test.mjs, REWORDED): the
- *  installed app opens Inicio of the frame, not today's /movil/, and it is installed from any page of the portal. */
+/** «Instala {marca} en tu móvil»: iPhone and Android side by side, then what the app keeps on the phone. The
+ *  installed app opens Inicio, and it is installed from any page of the portal. */
 export function mobileGuidePage({ site, lockup }) {
   const phone = (id, name, steps) => `<article class="ok-card ok-app-card" id="${id}" aria-labelledby="ok-s-${id}">
 <h2 class="ok-h2" id="ok-s-${id}">${name}</h2>

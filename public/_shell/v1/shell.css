@@ -206,7 +206,7 @@ body.ox {
 .ox-sel::after { content: ""; position: absolute; right: 11px; top: 50%; width: 6px; height: 6px; border: solid var(--ox-fg-3); border-width: 0 1.6px 1.6px 0; transform: translateY(-70%) rotate(45deg); pointer-events: none; }
 .ox-sel option { background: var(--ox-surface); color: var(--ox-fg); }
 
-/* Loose drop-downs (#420): the box of .ox-sel with its arrow, for every <select> of a page with the shell, those of the
+/* Loose drop-downs: the box of .ox-sel with its arrow, for every <select> of a page with the shell, those of the
    modules too, which receive it without being deployed.
    Two levels, so as not to win over what already exists: height and type with no specificity (:where), so that the
    height each module had set wins; box, arrow and focus at the level of «body.ox select», above the old styles of the
@@ -304,7 +304,7 @@ body.ox select option { background: var(--ox-surface); color: var(--ox-fg); }
 .ox-error { border-style: solid; border-color: color-mix(in srgb, var(--ox-bad) 35%, transparent); background: var(--ox-bad-soft); color: var(--ox-fg-2); }
 .ox-empty .ox-btn, .ox-error .ox-btn { margin-top: var(--ox-sp-2); }
 
-/* ───────── States of #614, compatible with v1: only new classes ───────── A block that loads reserves the place of
+/* ───────── Loading, empty and error states ───────── A block that loads reserves the place of
    what will arrive and does not let it go: the mould (.ox-load-skel, with the same classes as the real rows) and the
    content go in the same cell, so the block measures what the larger of the two measures, at any width. If less
    arrives, there is spare space below; if more arrives, it only grows downwards. The state goes in data-state: loading,
@@ -339,8 +339,7 @@ body.ox select option { background: var(--ox-surface); color: var(--ox-fg); }
 .ox-error.is-line::before { content: ""; flex: none; align-self: center; width: 6px; height: 6px; border-radius: 50%; background: var(--ox-bad); }
 .ox-error.is-line button { margin: 0; padding: 0; border: 0; background: none; color: var(--ox-fg); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
-/* ───────── Additions of #421, compatible with v1 ───────── Only new classes or combinations that were not used before:
-   no rule above changes its meaning. */
+/* ───────── Headings, fields with a label inside and dialogs ───────── */
 /* Heading of a block inside a page («title», 18 px): always below the .ox-h1 (display, 28). */
 .ox-h2 { margin: 0; color: var(--ox-fg); font-size: var(--ox-t-title); font-weight: var(--ox-w-semibold); line-height: var(--ox-lh-snug); letter-spacing: var(--ox-ls-title); }
 /* Selector with its label inside, also with a field (dates): the same box, with no arrow. */
@@ -357,7 +356,7 @@ body.ox select option { background: var(--ox-surface); color: var(--ox-fg); }
 .ox-dialog-b { display: grid; gap: 20px; padding: 20px; }
 @media (max-width: 720px) { .ox-dialog-h { padding-left: 16px; } .ox-dialog-b { padding: 16px; } }
 
-/* ───────── Additions of #494 (visual level), compatible with v1 ───────── Only new classes. */
+/* ───────── Small capitals, highlights, rows of figures and changes ───────── */
 /* Small capitals: the label of a section or of a group of figures («EN EL PERIODO»). */
 .ox-caps { margin: 0; color: var(--ox-fg-3); font-size: var(--ox-t-caps); font-weight: var(--ox-w-semibold); line-height: 1.4; letter-spacing: var(--ox-ls-caps); text-transform: uppercase; }
 /* Highlight of the best of a table or list (the lowest cost per sale…): a soft background, text in ink. */
@@ -370,17 +369,13 @@ body.ox select option { background: var(--ox-surface); color: var(--ox-fg); }
 /* Under a figure, the change and its reference («frente a los 30 días anteriores») in a line that may wrap. */
 .ox-kpi-d { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
 
-/* ───────── Working motion (#182) ───────── With restraint: it answers to something, lasts less than 300 ms and never
-   repeats by itself. The staggered entrance of the blocks and the figures that count are in the portal's
-   /movimiento.js. */
+/* ───────── Working motion ───────── With restraint: it answers to something, lasts less than 300 ms and never
+   repeats by itself. */
 @media (prefers-reduced-motion: no-preference) {
   /* When pressed, the button gives a little; the focus appears with a halo that opens. */
   .ox-btn { transition: background-color 0.15s, border-color 0.15s, color 0.15s, transform 0.1s, outline-offset 0.12s, box-shadow 0.12s; }
   .ox-btn:active:not(:disabled) { transform: scale(0.98); }
   .ox-table tbody :is(th, td) { transition: background-color 0.12s; }
-  /* A figure that counts (/movimiento.js): the real text, transparent, takes its place; on top, what counts. */
-  .is-contando { position: relative; -webkit-text-fill-color: transparent; }
-  .is-contando::after { content: attr(data-cuenta) / ""; position: absolute; top: 0; left: 0; white-space: nowrap; -webkit-text-fill-color: currentcolor; }
   /* Between pages of the same site (the portal and the modules), a short fade. */
   @view-transition { navigation: auto; }
   ::view-transition-group(root), ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.18s; }

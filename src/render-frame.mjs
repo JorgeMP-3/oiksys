@@ -3,7 +3,7 @@
 // /_frame/v1/frame.js. No inline styles or scripts (CSP), and no text outside public/_frame/v1/es.js.
 import T from "../public/_frame/v1/es.js";
 import PAGES from "../public/_frame/v1/pages.js";
-import { CANONICAL_PATHS } from "./frame-pages.mjs";
+import { CANONICAL } from "./frame-pages.mjs";
 import { INBOX_ANCHOR } from "../public/_frame/v1/notices-model.js";
 import { sectionName } from "../public/_frame/v1/menu-model.js";
 import { appIcon } from "./icons.mjs";
@@ -16,7 +16,7 @@ import { installationUrl } from "./plugins-manifest.mjs";
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const THEMES = ["oiksys", "company"];
 // The content (content/*.json, es.js) names pages by their usual address: the link goes straight to the page.
-const USUAL = { ...Object.fromEntries(Object.entries(CANONICAL_PATHS).filter(([address]) => address !== "/").map(([address, key]) => [address, PAGES[key]])), "/shell/#webs": PAGES.webs };
+const USUAL = Object.fromEntries(Object.entries(CANONICAL).filter(([key]) => key !== "home").map(([key, address]) => [address, PAGES[key]]));
 export const framed = (href) => USUAL[href] ?? href;
 
 // The company that runs this installation and its default theme (content/site.json, "installation").
@@ -224,7 +224,7 @@ ${main}
 `;
 }
 
-// Inicio is the panel (oiksys → planes/2026-11-interfaz-nueva/direccion.md, «Inicio is the panel»; #1234): one strip
+// Inicio is the panel: one strip
 // of notices, what the person has to do and what happened in their pieces, the open work of their organisation,
 // then how their clients are doing and what has come in. On a phone, one column in that order.
 export function framePage({ site, lockup }) {
@@ -598,7 +598,7 @@ export function plannerPage({ site, lockup }) {
 }
 
 /**
- * Clientes (#948): one address for the list of the person's clients and, with ?cliente=<cl_…>, the page of one. The
+ * Clientes: one address for the list of the person's clients and, with ?cliente=<cl_…>, the page of one. The
  * page is only the place; /_frame/v1/clients.js reads the list and decides which of the two it is, and each block of
  * a client asks its owner. Nothing of the address is written here.
  */
@@ -614,7 +614,7 @@ export function clientsPage({ site, lockup }) {
 }
 
 /**
- * Bandeja (#1237, first cut): what is waiting for the person, from the sources Inicio already reads. The page is the
+ * Bandeja (first cut): what is waiting for the person, from the sources Inicio already reads. The page is the
  * place: the two views (their links work without the script's help as addresses), the list of «Para mí» and the three
  * sections of «Todo», which /_frame/v1/tray.js fills. A section the person may not read is hidden by the script.
  */
@@ -640,7 +640,7 @@ ${section("notices", "avisos")}
 }
 
 /**
- * Herramientas, the gallery (#1240): the team tools the person may use and how to make one. The page is only the
+ * Herramientas, the gallery: the team tools the person may use and how to make one. The page is only the
  * place and the fixed steps of «Crea la tuya»; /_frame/v1/tools.js reads the list (the menu's own read) and shows the
  * steps to the team, never to a guest. The kit's address is the installation's (site.devkitUrl); without one the
  * steps stand without a link.
@@ -681,7 +681,7 @@ export function websPage({ site, lockup }) {
 }
 
 // The pages of a department: section of the BFF → its lists, in order.
-// Estudio › Piezas is the flow of a piece (#1236): its columns in the order of the flow, and creative performance as
+// Estudio › Piezas is the flow of a piece: its columns in the order of the flow, and creative performance as
 // a second view of the same page (?vista=rendimiento).
 const DEPARTMENTS = { paid: { blocks: ["ready", "stats", "alerts", "offer_alerts"] }, studio: { blocks: ["todo", "doing", "review", "approved"] } };
 

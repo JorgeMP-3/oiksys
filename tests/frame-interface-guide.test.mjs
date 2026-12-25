@@ -148,7 +148,7 @@ test("la guía dice lo que hay: apartados, nombres del menú y de Mi perfil, el 
   const said = ["los avisos de lo que espera", "lo que te toca hoy", "tus notificaciones", "el trabajo abierto de tu organización", "cómo van tus clientes en los últimos 30 días", "por correo y WhatsApp y está por clasificar"].map((words) => text.indexOf(words));
   assert.ok(said.every((at, i) => at > 0 && (i === 0 || at > said[i - 1])), "Inicio, en el orden de la página");
   assert.match(T.inicio.period, /^últimos 30 días/);
-  // Two names for mail (Plane says email, the Reception module mail, #1105): the guide names the channels, not the keys.
+  // Two names for mail (Plane says email, the Reception module mail): the guide names the channels, not the keys.
   assert.deepEqual([...new Set(Object.values(T.inicio.inbox.labels.channels))], ["Correo", "WhatsApp"]);
 
   // The search: what it finds, how many letters and its keys are the ones of the script and of its texts.
@@ -175,7 +175,7 @@ test("la guía dice lo que hay: apartados, nombres del menú y de Mi perfil, el 
   assert.equal(PAGES["guia-movil"], "/next/guias/movil/");
 
   // Nothing the release does not have, and no word of the workshop.
-  // Clientes is in this release (#948): the guide names it, as an entry of the menu and among what changes.
+  // Clientes is in this release: the guide names it, as an entry of the menu and among what changes.
   // Mi vista is named only in its own row, which is hidden until the session says Views are on.
   assert.doesNotMatch(always, /Mi vista|\bVistas?\b/, "páginas que esta entrega no lleva");
   assert.doesNotMatch(text, /marco|puente|\.m?js|\.css|frame|shell|OikSys|Nexo/i, "ni jerga, ni ficheros, ni el nombre escrito a mano");

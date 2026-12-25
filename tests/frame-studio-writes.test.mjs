@@ -1,4 +1,4 @@
-// Estudio › Piezas in the new frame (/next/estudio/, #946; the flow of a piece, #1236): its columns, its second
+// Estudio › Piezas in the new frame (/next/estudio/; the flow of a piece): its columns, its second
 // view and the one thing the page writes, approving formats in review.
 // The built scripts (pieces.js, with /format-approvals.js) run here on a small fake page, with no browser: what is
 // painted, what is asked, what is sent and what is left after the session ends are checked by executing them.
@@ -404,7 +404,7 @@ test("Estudio en el marco nuevo: aprobar formatos, ejecutando los guiones constr
     assert.deepEqual([rowsOf(page, "todo").length, page.paidReads], [6, [""]]);
   });
 
-  // The flow (#1236): each piece in its column, in order, with counts that are true and what a card says.
+  // The flow: each piece in its column, in order, with counts that are true and what a card says.
   const flowLists = (search) => {
     const more = search.includes("cursor_pending");
     return { schema_version: "nexo-estudio.v2", performance: [], next_cursor: { pending: more ? null : "p2", to_review: null },

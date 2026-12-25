@@ -72,7 +72,7 @@ export const companyText = text => text.replaceAll("{company}", COMPANY).replace
 
 // The browser scripts of public/ are not rendered: each declares an address once, as a literal followed by the
 // setting it comes from, and the build writes this installation's value in its place (src/build.mjs). The source
-// keeps today's value, so a script loaded without the build behaves as it always did.
+// keeps the value of the example company, so a script also works without the build.
 const SCRIPT_ADDRESS = /"[^"\\]*"\/\*installation\.(\w+)\*\//g;
 const SCRIPT_KEYS = ["origin", "login", "plane", "vista", "correo", "mcp"];
 export function installationScript(source, addresses = INSTALLATION) {

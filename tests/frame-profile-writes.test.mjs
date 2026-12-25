@@ -1,4 +1,4 @@
-// Mi perfil in the new frame (/next/perfil/, #947): the one thing the page writes, the person's access to the
+// Mi perfil in the new frame (/next/perfil/): the one thing the page writes, the person's access to the
 // WhatsApp agent. The built profile.js runs here on a small fake page, with no browser: what is sent, what is
 // said and what is left after the session ends are checked by executing it, not by reading it.
 import assert from "node:assert/strict";

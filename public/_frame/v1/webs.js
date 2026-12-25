@@ -1,4 +1,4 @@
-// OikSys frame v1 · Webs inside the new frame (/next/webs/). The screen is today's /webs.js, unchanged: the same
+// OikSys frame v1 · Webs inside the frame (/next/webs/). The screen is /webs.js, unchanged: the same
 // views, requests, checks and texts. This script gives it the session of the frame, the request helper it expects
 // and the class names of the frame's components (styles of its own in /_frame/v1/webs.css).
 import { session } from "./page.js";

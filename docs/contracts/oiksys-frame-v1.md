@@ -193,13 +193,14 @@ on beside the previous one, are not read any more: an installation that still ha
   `menuLabels` described in [the access contract](oiksys-access-v1.md#installation-matrix). An area with no visible
   entries disappears. Ungrouped sections go above the areas, except for administration at the foot. The external
   Plane link belongs in the area that contains `studio`, or the first area otherwise. With a flat menu it goes at
-  the top. The interface and first-day guides use those same names and groups. Signing out is in Mi perfil.
+  the top. A module whose `health` answers with a 5xx, not at all or after 5 s has «No disponible» beside its name
+  ([the shell's contract](oiksys-shell-v1.md#how-the-module-appears-in-the-menu)); its link stays. The interface and first-day guides use those same names and groups. Signing out is in Mi perfil.
   The server decides access on every request.
   A team member **without a role** also gets Anuncios, CRM and Tableros when their own grants
   let them read that app (`leer` with `all: true` or with some client in `GET /api/bff/v1/my-permissions`,
   `readableApps` of `menu-model.js`). Only that person asks, with a 4 s limit; a failure, a late or a malformed answer
   leaves the menu without them. Inicio's «Áreas» follows the same menu. With a role, or for a guest, nothing changes.
-- **The menu and the person are always in view** (oiksys-app#850). On
+- **The menu and the person are always in view**. On
   a wide screen the rail shows both. Where the rail is a drawer (up to 960 px), the bar that stays at the top has
   the menu button, the brand (`.ok-top-brand`, a link to Inicio) and, at its end, the person: `.ok-top-me`, the
   avatar with the person's initials as a link to Mi perfil (`[data-ok-top-me]`, `[data-ok-top-initials]`; its name
@@ -226,9 +227,9 @@ on beside the previous one, are not read any more: an installation that still ha
     Reception's to «Por clasificar» below. Nothing is shown at zero; with nothing waiting the block says «Nada espera
     ahora»; when the notices do not answer it says so in one line with «Reintentar». The cards per area of the first
     panel are gone.
-  - **«Accesos rápidos»** (`quick.access`, #1257) is a block of its own under the strip: a row of small buttons, each
-    with the icon and the name of its entry, **the first entries of the person's view** (`view.menu`, oiksys →
-    `contratos/oiksys-views-v1.md` §7), in the view's order and without Inicio: at most six (`QUICK_MAX`), sections,
+  - **«Accesos rápidos»** (`quick.access`) is a block of its own under the strip: a row of small buttons, each
+    with the icon and the name of its entry, **the first entries of the person's view** (`view.menu` of
+    [`oiksys-views.v1`](oiksys-views-v1.md)), in the view's order and without Inicio: at most six (`QUICK_MAX`), sections,
     modules and team tools alike. `quickAccess` in `views-model.js` decides them from the entries `menuFor` returned
     for this person, so one they may not see takes no place and the row and the rail always agree. Without a view
     that arranges (the built-in one, Views off, a failed read) they are the first of the frame's own menu: the top,
@@ -302,19 +303,19 @@ on beside the previous one, are not read any more: an installation that still ha
   one line per notice: the client, what happened, how many times, in which application and when, with the link the BFF
   gives (only a path of this site). With no notices, an application it does not know or a read that fails, there is
   nothing: neither the title.
-- **«Tus aplicaciones»** (#1441). Inicio shows, above the notices and outside the person's view, one card per
+- **«Tus aplicaciones»**. Inicio shows, above the notices and outside the person's view, one card per
   application the person signs in to with their OikSys account, from the list in `/_frame/v1/apps-model.js` (Plane
   only, for now). The state comes from the session already read, with no other request: «Conectada» when
   `plane_connected` is true (with «Abrir Plane»), «Conectar» when `plane_connected` is false and `plane_connectable`
   is true. «Conectar» is the BFF's `/auth/plane/connect` with `?next=` set to Inicio, so the person comes back there.
   An application with neither state is not listed, and with nothing to list the card stays hidden. With this card,
-  the automatic hop through Plane at sign-in (`OIKSYS_BFF_PLANE_AUTOLINK`, #878) is switched off.
+  the automatic hop through Plane at sign-in (`OIKSYS_BFF_PLANE_AUTOLINK`) is switched off.
   `plane_connectable` is the decision of `/auth/plane/connect` for this session: true only for an OIDC-only session
   (never one already connected to Plane, also while Plane is down), linked to a Plane user by the identity map, and not
   a known client while clients are switched off. Before enforcement (membership modes `0` and `sombra`), only Plane's
   last answer (`identities`) classifies: a person who has never entered through Plane stays a guest for data, whatever
   Administración says, and Administración's classification only denies the connection (a client there is a known
-  client). Otherwise the person may connect, and Plane's answer then classifies them (#1436). The guest page
+  client). Otherwise the person may connect, and Plane's answer then classifies them. The guest page
   offers the same connection instead of «Acceso no activo» in that case.
 - **Mi perfil** (`/next/perfil/`) holds what is personal: Aspecto, then **Mi agente**, then the rest of what this
   section names, and signing out. Mi agente has three parts. «Conecta tu asistente» is static: what the connector is
@@ -425,7 +426,7 @@ browser kept is asked again on «Back». It is the same page in a company withou
 
 ## Views
 
-The person's view (`oiksys-views.v1`, oiksys → `contratos/oiksys-views-v1.md`; cut D2 of #946) arranges the menu
+The person's view ([`oiksys-views.v1`](oiksys-views-v1.md)) arranges the menu
 and Inicio. **A view never grants or removes access:** everything the person may see stays reachable; the frame
 only arranges. The rules live in `public/_frame/v1/views-model.js` (no DOM); `shell.js`, `frame.js`,
 `inicio-view.js` and `views.js` apply them.
@@ -577,7 +578,7 @@ frameDocument({ site, lockup, title, current: "plan", main: "<header class=\"ok-
 
 ## Estudio › Piezas
 
-The page of Estudio (`/next/estudio/`) is the path of a piece, not three lists (oiksys-app#1236). It reads and
+The page of Estudio (`/next/estudio/`) is the path of a piece, not three lists. It reads and
 asks for nothing new: `GET /api/sections/studio` (`nexo-estudio.v1`/`v2`) and, only for who may read Paid Media by
 the role matrix, `GET /api/sections/paid` (`nexo-paid.v1`). It writes nothing new either: approving formats in
 review stays as it was. Every piece opens in the installation's Plane, in a new tab.
@@ -689,7 +690,7 @@ it is in `FRAME_OWN` of `src/frame-pages.mjs`, never in `CANONICAL` or `ALIASES`
   | Plan | `GET /api/sections/planner?month=<YYYY-MM>&project_id=<plane_project_id>`, following its cursors | the month's pieces, how many are published and how many carry an alert of Plan |
   | Piezas abiertas | `GET /api/sections/studio?project_id=<plane_project_id>` | up to five pending and five in review, each a link into the installation's Plane, and how many more |
 
-  - **Shared period (#1238, decision 5 of #1233, 17-11).** `&periodo=last_7_days|last_30_days|month|last_month|last_90_days`
+  - **Shared period.** `&periodo=last_7_days|last_30_days|month|last_month|last_90_days`
     selects «Últimos 7 días», «Últimos 30 días», «Este mes», «Mes pasado» or «Últimos 90 días». Missing, unknown or repeated values
     select the last 30 days. Choosing a period writes the address with `history.pushState` (the first one leaves it) and
     reads again only the three blocks that depend on it, without loading the page; Back and Forward return to the
@@ -712,7 +713,7 @@ it is in `FRAME_OWN` of `src/frame-pages.mjs`, never in `CANONICAL` or `ALIASES`
     check; a malformed slug cannot become an API path. The existing catalog and write controls are preserved.
   - **Reception deferred.** No read per client exists: `/api/reception/v1/items` accepts only `state`, `cursor`,
     `limit` and rejects other filters; the summary is also global. No Reception request or block in this cut.
-    The minimum owner read is recorded in #1238; no global inbox is fetched to filter in the browser.
+    No global inbox is fetched to filter in the browser.
   - **List alerts deferred.** The list only reads my-clients and Anuncios, never the planner. Reading alerts
     would add requests, so this cut preserves the list's existing read budget.
   - **Plan links.** Plan independently reads my-clients once. Every client name in a board row links through
@@ -1036,7 +1037,7 @@ that makes `hidden` win comes after it), and nothing in JavaScript.
   than a sheet that could not break was pushed whole to the next page, leaving the first with only the heading. A unit of a report (`.ok-report-unit`) is a block too, so the reading of a metric stays
   with its chart. Checked with a real PDF from Chromium, not with the print rules applied on screen, which does
   not paginate.
-- **The area cards** (`.ok-area`; no page draws one since #1234, the rules stay until the redesign of #1239) end after their figures, or their one line: the buttons to the
+- **The area cards** (`.ok-area`; no page draws one today) end after their figures, or their one line: the buttons to the
   applications do not print, so a card keeps neither their room nor the line above them, the figures reach the
   card's edge, and a card is not stretched to the height of the one beside it.
 - **Folded parts** (`.ok-more`) print open (`::details-content`, where the browser supports it), except a chart's
@@ -1078,7 +1079,7 @@ that makes `hidden` win comes after it), and nothing in JavaScript.
   preview serves a strict same-origin CSP.
 
 
-## Plan: campaign chain and area queues (#1235)
+## Plan: campaign chain and area queues
 
 The entry ID `plan` and `/next/planificador/` stay unchanged. All visible labels, including guides,
 search and the client page's link, call the page **Plan**. `Mes` is the default; `?vista=areas` shows

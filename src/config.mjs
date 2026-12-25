@@ -27,8 +27,8 @@ export async function privateFile(path) {
     return { data: await file.readFile(), identity: `${info.dev}:${info.ino}` };
   } finally { await file.close(); }
 }
-// Service credentials to read the registry of clients (oiksys.client-registry.v1, #261): the same file as
-// oiksys.permisos.v1 (#255). With no file, the reading for services does not exist; it needs the peer «proxy» of the
+// Service credentials to read the registry of clients (oiksys.client-registry.v1): the same file as
+// oiksys.permisos.v1. With no file, the reading for services does not exist; it needs the peer «proxy» of the
 // identity.
 async function serviceConfig(env, identity, others) {
   const off = { permisos: null, clientRegistry: null };
@@ -51,7 +51,7 @@ async function serviceConfig(env, identity, others) {
 export async function loadClientRegistryConfig(env = process.env, identity, others = []) {
   return (await serviceConfig(env, identity, others)).clientRegistry;
 }
-// Notices of Eventos in Inicio (oiksys.eventos.v1, #672): only with OIKSYS_BFF_EVENTOS=1, which requires the identity
+// Notices of Eventos in Inicio (oiksys.eventos.v1): only with OIKSYS_BFF_EVENTOS=1, which requires the identity
 // of the modules (the peer «proxy») and the private file with the secrets of the BFF's subscriptions, apart from the
 // rest. Off (0 or undefined), null: the path that receives and that of Inicio give 404 and no file is read.
 export async function loadEventosConfig(env = process.env, identity, others = []) {
@@ -85,7 +85,7 @@ export async function loadDatabaseConfig(env = process.env) {
   if (!password) throw new Error("Contraseña de Postgres vacía");
   return { host, port, database, user, password };
 }
-// Own login (#153): off if there is no client secret. The issuer comes from the installation (src/installation.mjs)
+// Own login: off if there is no client secret. The issuer comes from the installation (src/installation.mjs)
 // and, like the internal origin, can be set from the environment; the callback cannot, because the BFF only serves its
 // own origin. NEXO_OIDC_ENTRADA: with the own login loaded, «1» opens the sign-in (button and /auth/oidc/*); without
 // it, or with «0», the sign-in stays closed and only the administration of links goes on (/api/admin/identities).
@@ -100,12 +100,12 @@ export async function loadOidcConfig(env = process.env, others = []) {
   return { entrada: env.NEXO_OIDC_ENTRADA === "1", client: new OidcClient({ secret: file.data.toString("utf8").trim(),
     issuer: env.NEXO_OIDC_ISSUER ?? OIDC_ISSUER, internalOrigin: env.NEXO_OIDC_INTERNAL_ORIGIN ?? OIDC_INTERNAL_ORIGIN }) };
 }
-// Credentials of the services that ask oiksys.permisos.v1 (#255): with no file, the API for services does not exist. It
+// Credentials of the services that ask oiksys.permisos.v1: with no file, the API for services does not exist. It
 // needs the identity of the modules, which gives the peer «proxy».
 export async function loadPermisosConfig(env = process.env, identity, others = []) {
   return (await serviceConfig(env, identity, others)).permisos;
 }
-// Link of the login with Plane (oidc-link.v1, #506): off without the token. It needs the own login (the subject comes
+// Link of the login with Plane (oidc-link.v1): off without the token. It needs the own login (the subject comes
 // from it) and the CA of Equipo's TLS channel. The token is checked at the start and read again on each request.
 export async function loadPlaneLinkConfig(env = process.env, { oidc, workspace } = {}, others = []) {
   const vars = ["OIKSYS_BFF_PLANE_LINK_TOKEN_FILE", "OIKSYS_BFF_PLANE_LINK_CA_FILE", "OIKSYS_BFF_PLANE_LINK_URL", "OIKSYS_BFF_PLANE_LINK_ISSUER"];
@@ -184,7 +184,7 @@ export async function loadConfig(env = process.env) {
   const buscador = env.OIKSYS_BFF_BUSCADOR !== "0";
   if (!SERVICES.plane && (planeAutolink || formatApprovalsEnabled || env.OIKSYS_BFF_PLANE_LINK_URL || env.OIKSYS_BFF_PLANE_LINK_TOKEN_FILE))
     throw new Error("Plane integrations require installation.plane");
-  // Person-defined views (oiksys-views.v1, #981). Off: /api/views/v1 does not exist and the frame uses its built-in view.
+  // Person-defined views (oiksys-views.v1). Off: /api/views/v1 does not exist and the frame uses its built-in view.
   if (![undefined, "0", "1"].includes(env.OIKSYS_BFF_VIEWS)) throw new Error("Invalid OIKSYS_BFF_VIEWS");
   const views = env.OIKSYS_BFF_VIEWS !== "0";
   for (const [name, expected] of Object.entries({ NEXO_PUBLIC_ORIGIN: PUBLIC_ORIGIN, NEXO_OAUTH_PUBLIC_ORIGIN: ISSUER,

@@ -1,5 +1,5 @@
 // What surrounds every page (oiksys-frame.v1): the person in the rail and in the bar, what shows only where something is
-// on, and the menu that cannot be read.
+// on, the menu that cannot be read and the module that does not answer.
 import assert from "node:assert/strict";
 import { cp } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
@@ -8,7 +8,7 @@ import test from "node:test";
 import { build } from "../test-support/build.mjs";
 import { frameChrome, frameManifest } from "../src/render-frame.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
-import { fakePage, settled } from "../test-support/frame-page.mjs";
+import { all, fakePage, settled } from "../test-support/frame-page.mjs";
 import ES from "../public/_frame/v1/es.js";
 
 test("the person is at the end of the bar, on the frame's pages and on a module's", () => {
@@ -60,4 +60,33 @@ test("the initials of the person, what depends on a setting and the menu that ca
   };
   const said = ["P", ES.frame.menuDown, null], retry = ["BUTTON", ES.frame.retry, null];
   assert.deepEqual(await menuDown({}), [said, retry]);
+});
+
+test("a module that does not answer is said beside its name in the menu; a refusal is not being down", async (t) => {
+  const dist = await tempDir(t, "frame-health-dist-");
+  await build(dist);
+  t.after(() => { for (const name of ["document", "matchMedia", "addEventListener", "localStorage", "location", "fetch"]) delete globalThis[name]; });
+  const sections = [["home", "ready"], ["ads", "module"], ["boards", "module"], ["crm", "module"], ["help", "module"], ["administration", "module"]].map(([id, status]) => ({ id, label: id, group: "general", status,
+    ...(status === "module" ? { href: `/${id}/`, ...(id === "help" ? {} : { health: `/api/${id}/salud` }) } : {}) }));
+  const matrix = { version: 1, roles: [{ id: "paid", label: "Paid", access: Object.fromEntries(sections.map(({ id }) => [id, "full"])) }], sections };
+  const copy = await tempDir(t, "frame-health-");
+  await cp(join(dist, "_frame/v1"), join(copy, "v1"), { recursive: true, filter: (source) => !/\.(woff2?|css|svg|json)$/.test(source) });
+  const page = fakePage({ matrix });
+  const shell = await import(pathToFileURL(join(copy, "v1/shell.js")).href);
+  assert.ok(await shell.startFrame({ session: { user: { id: "1", role: "paid", display_name: "Ana Paid", is_guest: false, can_manage_roles: true }, capabilities: {} } }));
+  await shell.menuReady; await settled();
+  // Each module with a health is asked once, with the person's session, and never one that gives none.
+  const asked = page.asked.filter(({ url }) => url.endsWith("/salud"));
+  assert.deepEqual(asked.map(({ url }) => url).sort(), ["/api/administration/salud", "/api/ads/salud", "/api/boards/salud", "/api/crm/salud"]);
+  const of = (id) => asked.find(({ url }) => url === `/api/${id}/salud`);
+  of("ads").answer(503, {}); of("boards").fail(); of("crm").answer(403, {}); of("administration").answer(200, {});
+  await settled();
+  const entries = () => ["[data-ok-menu]", "[data-ok-menu-foot]"].flatMap((selector) => all(page.parts.get(selector), (node) => node.tagName === "A"));
+  const said = () => Object.fromEntries(entries().filter((a) => sections.some(({ id }) => a.getAttribute("href") === `/${id}/`)).map((a) => [a.getAttribute("href"), a.children.filter((child) => child.tagName === "SMALL").map((child) => child.textContent)]));
+  const expected = { "/ads/": [ES.frame.entryDown], "/boards/": [ES.frame.entryDown], "/crm/": [], "/help/": [], "/administration/": [] };
+  assert.deepEqual(said(), expected);
+  // The menu drawn again (a view that changes) says the same without asking again.
+  await shell.applyView(null); await settled();
+  assert.deepEqual(said(), expected);
+  assert.equal(page.asked.filter(({ url }) => url.endsWith("/salud")).length, 4);
 });
