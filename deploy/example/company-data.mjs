@@ -210,6 +210,8 @@ export function companyDemo({ kind, site, matrix, server, base, transport, accou
       if (path === COLOURS) return res.writeHead(200, { "content-type": "text/css", "cache-control": "no-store" }).end(colours(now()));
       // An application that is off is not there for anybody, also by its address.
       if (now().off.some((id) => path.startsWith(addressOf(id)))) return res.writeHead(302, { location: PAGES.all, "cache-control": "no-store" }).end();
+      // Webs streams the site's bytes and its sandbox policy. Never hold its headers or brand its HTML.
+      if (path.startsWith("/__vista/")) return answer(req, res);
       const head = res.writeHead.bind(res), end = res.end.bind(res);
       let kept = null;
       res.writeHead = (status, headers = {}) => { kept = { status, headers: { ...headers } }; return res; };

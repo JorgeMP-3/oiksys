@@ -353,7 +353,7 @@ async function answer(req, res) {
   const { upstream, headers } = await transport.forward(req, f.base);
   if (await webs.after(req, res, url, upstream, headers)) return;
   // This address, as the browser wrote it: the proxy in front, if there is one, says whether it came by https.
-  const mine = text => withOwnPlane(webs.page(text, demoOrigin(req)), demoOrigin(req));
+  const mine = text => withOwnPlane(text, demoOrigin(req));
   if (url.pathname === "/next/guias/" && upstream.status === 200) return res.writeHead(200, headers).end(mine(await withNews(await upstream.text(), newsMode)));
   if (url.pathname === "/api/bff/v1/my-clients" && upstream.ok && ["uno", "vacio", "sin-plane"].includes(myClientsMode)) {
     const value = await upstream.json();
@@ -400,7 +400,9 @@ export async function startExample({ port = 4393, host = "127.0.0.1", dist = nul
   const clients = await directory(f.server);
   await agencyAdmin(f.server, ids);
   webs = await websDemo({ server: f.server, base: f.base, transport: () => transport, ids, names: { ...directoryNames, ...names }, projects: PROJECTS, owner: OWNER });
-  const company = companyDemo({ kind: "agency", site: SITE, matrix: MATRIX, server: f.server, base: f.base, transport, accounts, session: person => f.sesion(person, { ttl: DEMO_SESSION_MS }), configure, links: withOwnPlane });
+  const company = companyDemo({ kind: "agency", site: SITE, matrix: MATRIX, server: f.server, base: f.base, transport, accounts,
+    session: person => f.sesion(person, { ttl: DEMO_SESSION_MS }), configure,
+    links: (text, origin) => withOwnPlane(webs.page(text, origin), origin) });
   const moduleFrame = renderWork("agency", MATRIX, company.configure);
   work = workRoutes({ company: "agency", server: f.server, base: f.base, transport, clients, ids, owner: OWNER,
     configure: company.configure, mode: sourceMode, extra: clientBlocks(clients), projects: personProjects });

@@ -26,6 +26,12 @@ test("the agency can request changes, later decide, and restart without retainin
   assert.equal(preview.status, 200);
   assert.match(preview.headers.get("content-security-policy"), /sandbox allow-scripts/);
   assert.equal(preview.headers.get("set-cookie"), null);
+  const html = await preview.text();
+  assert.match(html, /<!doctype html>/i);
+  assert.doesNotMatch(html, /company-brand\.css/);
+  const portal = await manager.request("/next/webs/");
+  const data = JSON.parse(/<script type="application\/json" id="ok-data">([^<]+)<\/script>/.exec(await portal.text())[1]);
+  assert.equal(data.vista, example.address + "/__vista");
   const settings = await admin.json("/api/webs/admin");
   const permissions = structuredClone(settings.permissions);
   permissions.read.all_internal = false;
