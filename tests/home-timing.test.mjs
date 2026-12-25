@@ -14,7 +14,7 @@ const setup = (options = {}) => {
 test("only allowlisted section reads count, by exact path and without the query", () => {
   for (const route of HOME_TIMING_ROUTES) assert.equal(homeTimingRoute(route + "?a=1&user=x"), route);
   for (const other of ["/auth/session", "/api/bff/v1/buscar?q=x", "/api/sections/planner", "/api/sections/notices/x",
-    "/api/sections/noticesx", "/api/sections/paid/x", "/api/sections/studio", "", undefined])
+    "/api/sections/noticesx", "/api/sections/paid/x", "/api/sections/studio/x", "", undefined])
     assert.equal(homeTimingRoute(other), null, String(other));
 });
 

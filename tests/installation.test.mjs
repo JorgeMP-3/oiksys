@@ -92,8 +92,9 @@ const TODAY = {
   vault: "https://vault.oiksys.example",
 };
 
-// The hosts that the guides name, by page: the connector of Plane, the one of the mail and the application of the phone.
-const TEXTS = [["mcp.oiksys.example"], ["correo.oiksys.example"], ["oiksys.example"]];
+// The hosts that three guides name (the connector of Plane, the one of the mail and the application of the phone), each
+// with Plane, which every page of the frame carries.
+const TEXTS = [["mcp.oiksys.example", "plane.oiksys.example"], ["correo.oiksys.example", "plane.oiksys.example"], ["oiksys.example", "plane.oiksys.example"]];
 
 async function probe(t, change) {
   const dir = await tempDir(t, "installation-");

@@ -1,5 +1,6 @@
-// The four palettes of the new frame (/_frame/v1/tokens.css, #945): every palette defines every colour token,
-// and the pairs the components actually paint reach WCAG 2.2 AA (4.5:1 for text, 3:1 for controls and focus).
+// The four palettes of the frame (/_frame/v1/tokens.css): every palette defines every colour token, the pairs the
+// components actually paint reach WCAG 2.2 AA (4.5:1 for text, 3:1 for controls and focus), and the shell of the
+// modules (/_shell/v1/shell.css) is born with the ones of OikSys.
 import assert from "node:assert/strict";
 import { readFile, access } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -97,12 +98,38 @@ test("sin tema ni modo se ve oiksys claro, y sin tema en oscuro, oiksys oscuro",
   assert.match(css, /:root:not\(\[data-ok-theme\]\)\[data-ok-mode="dark"\],\n:root\[data-ok-theme="oiksys"\]\[data-ok-mode="dark"\] \{/);
 });
 
-test("las fuentes que enlaza existen y son del mismo origen", async () => {
+test("the fonts it links exist and are of the same origin", async () => {
   const urls = [...css.matchAll(/url\("([^"]+)"\)/g)].map((m) => m[1]);
-  assert.equal(urls.length, 3);
+  assert.equal(urls.length, 2);
   for (const url of urls) {
     assert.doesNotMatch(url, /^(?:https?:)?\/\//, url);
     await access(url.startsWith("/") ? join(dir, "../..", url) : join(dir, url));
   }
   assert.doesNotMatch(css, /@import/);
+});
+
+// A module that says nothing of its looks paints with the --ox-* of the shell. In the portal the build puts the frame's
+// tokens in their place (src/frame-first-paint.css); outside it, in the kit and in the connector, the shell's own values
+// are what is seen. So each property that the build maps to a colour of the frame has, in the shell, that same colour.
+test("the shell of the modules carries the palette of OikSys, light and dark, value by value", async () => {
+  const [shell, mapping] = await Promise.all(["../../_shell/v1/shell.css", "../../../src/frame-first-paint.css"].map((path) => readFile(join(dir, path), "utf8")));
+  const properties = (sheet, selector) => {
+    const at = sheet.indexOf(selector + " {");
+    assert.notEqual(at, -1, selector);
+    return Object.fromEntries([...sheet.slice(at, sheet.indexOf("\n}", at)).matchAll(/(--[a-z0-9-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
+  };
+  const map = properties(mapping, ':root:root:root[data-ok-look="next"] body'), own = properties(shell, "body.ox");
+  const value = (from, name, depth = 0) => {
+    const next = /^var\((--[a-z0-9-]+)\)$/.exec(from[name] ?? "")?.[1];
+    return next && depth < 9 ? value(from, next, depth + 1) : from[name];
+  };
+  for (const [name, palette, sheet] of [["light", PALETTES["oiksys claro"], own], ["dark", PALETTES["oiksys oscuro"], { ...own, ...properties(shell, ':root[data-theme="dark"] body.ox') }]]) {
+    const pairs = Object.entries(map).flatMap(([property, mapped]) => {
+      const token = /^var\((--ok-[a-z0-9-]+)\)$/.exec(mapped)?.[1];
+      return property.startsWith("--ox-") && token && isColour(palette[token] ?? "") ? [[property, palette[token]]] : [];
+    });
+    assert.ok(pairs.length > 25, `${name}: ${pairs.length}`);
+    assert.deepEqual(pairs.filter(([property, colour]) => value(sheet, property)?.toLowerCase() !== colour.toLowerCase())
+      .map(([property, colour]) => `${name} ${property}: ${value(sheet, property)}, the frame's is ${colour}`), []);
+  }
 });
