@@ -2,7 +2,6 @@ import asyncio
 from contextvars import ContextVar
 from types import SimpleNamespace
 
-import httpx
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 from sqlmodel import Session, select
@@ -13,9 +12,10 @@ from plane_mcp.mcp_server import PlaneMCP
 from plane_mcp.models import ToolAudit
 
 
-def test_slow_plane_timeout_keeps_slot_and_audits(monkeypatch):
+def test_slow_report_timeout_keeps_slot_and_audits(monkeypatch):
     async def scenario():
         settings = get_settings()
+        monkeypatch.setattr(settings, 'anuncios_tools', 'get_analysis_crm_gap_alert,get_analysis_dealer_results')
         monkeypatch.setattr(settings, 'analysis_pesada_timeout_s', 0.05)
         monkeypatch.setattr(settings, 'analysis_pesada_concurrencia', 1)
         person = ContextVar('test_person', default='person-a')
@@ -26,15 +26,15 @@ def test_slow_plane_timeout_keeps_slot_and_audits(monkeypatch):
             return SimpleNamespace(user_id=call.user_id), True
         monkeypatch.setattr(bridge, 'authorize', authorize)
 
-        async def slow_plane(request):
+        from plane_mcp import anuncios
+
+        async def slow_request(*args, **kwargs):
             started.set()
             await release.wait()
             finished.set()
-            return httpx.Response(200, json={'status': 'clear'})
-        async def api(path, params=None, **kwargs):
-            async with httpx.AsyncClient(base_url='http://plane.test', transport=httpx.MockTransport(slow_plane)) as client:
-                return (await client.get(path, params=params)).json()
-        monkeypatch.setattr(bridge, 'api', api)
+            return {'status': 'clear'}
+
+        monkeypatch.setattr(anuncios, 'get', slow_request)
         args = {'workspace_slug': 'demo', 'project_id': '44444444-4444-4444-8444-444444444444',
                 'from_date': '2026-10-14', 'to_date': '2026-10-20'}
         with pytest.raises(ToolError, match='timed out.*Retry'):
@@ -57,6 +57,7 @@ def test_slow_plane_timeout_keeps_slot_and_audits(monkeypatch):
 def test_per_person_limit_and_light_tools_unaffected(monkeypatch):
     async def scenario():
         settings = get_settings()
+        monkeypatch.setattr(settings, 'anuncios_tools', 'get_analysis_crm_gap_alert,get_analysis_dealer_results')
         monkeypatch.setattr(settings, 'analysis_pesada_timeout_s', 1)
         monkeypatch.setattr(settings, 'analysis_pesada_concurrencia', 2)
         person = ContextVar('test_person', default='a')

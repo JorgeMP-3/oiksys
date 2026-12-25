@@ -1,4 +1,6 @@
 export { ACTIONS, CLIENT_MODULES, ACTION_OWNERS } from "../devkit/modules/catalogue.mjs";
+import { SERVICES } from "./installation.mjs";
+import T from "../public/_frame/v1/es.js";
 import { BUILT_INS as SHARED, RESERVED } from "../devkit/modules/catalogue.mjs";
 
 // Portal-only policy and historical display and identity orders.
@@ -12,7 +14,11 @@ const portal = {
   correo: { tile: 6 },
   mcp: { tile: 7 },
 };
-const BUILT_INS = SHARED.map(m => ({ ...m, ...portal[m.id] }));
+const BUILT_INS = [
+  // A standalone company can share a directory entry without granting any business application's data.
+  ...(SERVICES.plane ? [] : [{ id: "clientes", label: T.clients.title, perClient: true, actions: ["leer"] }]),
+  ...SHARED.map(m => ({ ...m, ...portal[m.id] })),
+];
 
 export const RESERVED_NAMES = RESERVED;
 export const APPS = BUILT_INS.filter(m => m.label).map(m => ({ id: m.id, label: m.label, por_cliente: !!m.perClient }));

@@ -30,7 +30,7 @@ import { Membership } from "./membership.mjs";
 import { sectionParams } from "./sections.mjs";
 import { approvalRequest, approvalResponse } from "./format-approvals.mjs";
 import { CSP, REPORTING_ENDPOINTS, publicAssets, staticResponse } from "./serve.mjs";
-import { NOMBRES, carpeta, nombreVisible } from "./marca.mjs";
+import { NOMBRES, POR_DEFECTO, carpeta, nombreVisible } from "./marca.mjs";
 import { existsSync } from "node:fs";
 import { createIdentityHandler, withdrawClients } from './identity/routes.mjs';
 import { IDENTITY_MODULES, CLIENT_MODULES } from './modules.mjs';
@@ -60,7 +60,7 @@ import { createDirectorioService } from "./directorio.mjs";
 import { JevStore, createJevService } from "./jev.mjs";
 import { EventosStore, createEventosService } from "./eventos.mjs";
 import { CSP_FICHERO, OPEN_FONT, RegistroHerramientas, catalogoDeCaja, configDeCaja, conGuarda, documentoAdmisible, cspHerramienta, cspPagina, paginaHerramienta, puedeUsar } from "./herramientas.mjs";
-import { INSTALLATION } from "./installation.mjs";
+import { INSTALLATION, SERVICES } from "./installation.mjs";
 import { TeamActions } from "./team-actions.mjs";
 
 const COOKIE = "__Host-nexo", FLOW = "__Host-nexo-flow", MCP_FLOW = "__Host-mcp-connect", OIDC = "oidc";
@@ -153,7 +153,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   // Each output is walked from its root: the rules of guias/ and api/ are relative to it.
   const assets = branded ? new Map(NOMBRES.flatMap(nombre => [...publicAssets(join(config.dist, carpeta(nombre)))]))
     : publicAssets(config.dist);
-  const nombre = nombreVisible({ fetchImpl, now });
+  const nombre = SERVICES.plane ? nombreVisible({ fetchImpl, now }) : () => POR_DEFECTO;
   const distRoot = async () => branded ? join(config.dist, carpeta(await nombre())) : config.dist;
   // All the state lives in PostgreSQL: two instances with the same key share sessions, CSRF and flows.
   const cspInformes = colectorCsp(now);
@@ -179,7 +179,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     tx: callback => source.tx(tx => callback(instrumentDb(tx)))
   });
   const db = instrumentDb(injected ?? connect(config.database));
-  const membership = new Membership(db, config.membershipMode ?? '0');
+  const membership = new Membership(db, SERVICES.plane ? config.membershipMode ?? '0' : '1', undefined, config.ownerIds);
   const membershipReady = membership.prepare().then(() => true, () => false);
   const store = new SessionStore({ db, key: config.key, now });
   const personalTokens = createPersonalTokens(db, now);
@@ -248,7 +248,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     const foto = await Promise.resolve().then(catalogo).catch(() => null);
     return foto ? (catalogoCaja = catalogoDeCaja(foto)) : new Map();
   };
-  const oauth = new OAuthClient({ secret: config.secret, fetchImpl: (...args) => timed("plane", () => fetchImpl(...args)), now, formatApprovalsEnabled: config.formatApprovalsEnabled });
+  const oauth = SERVICES.plane && new OAuthClient({ secret: config.secret, fetchImpl: (...args) => timed("plane", () => fetchImpl(...args)), now, formatApprovalsEnabled: config.formatApprovalsEnabled });
   // Own login (#153): only with config.oidc. Without it, the paths /auth/oidc/* do not exist and an OIDC session
   // already created stops being valid on its next request.
   const identities = config.oidc ? new IdentityMap({ db, now }) : null;
@@ -268,6 +268,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     try { await oauth.revoke(tokens); } catch { orphans.push(tokens); }
   }
   async function flushRevocations() {
+    if (!oauth) return;
     // Avoids two overlapping drains in this process; between instances, each row has its owner.
     if (revoking) return revoking;
     revoking = (async () => {
@@ -357,8 +358,8 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     }
   }
   // Each request returns to the map: withdrawing the link or deactivating the person closes the session at once. With
-  // no connection to Plane there is no /nexo/me: name and guest are the last ones Plane gave, and whoever never came in
-  // through Plane counts as a guest. Projects and Plane role stay empty: the modules fail closed. The person of this
+  // no connection to Plane there is no /nexo/me. Use the enforced local classification when enabled, or the last
+  // guest flag from Plane in legacy mode. Projects and the Plane role stay empty. The person of this
   // session's OIDC anchor, or null if it is no longer valid: link (iss, sub), active person and, with Plane connected,
   // the same Plane user. With `map` over a transaction, it is checked inside it. People an administrator's order may
   // touch: those it names and the owner of the login (issuer, subject).
@@ -400,14 +401,14 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   // grant keeps the generic refusal, which its own panel gate would give anyway.
   const agentesFactorHolder = async userId => (await permisos.check(userId, "agente", "administrar")).permitido === true;
   // The OikSys person of an OIDC session, without Plane: that of a pure OIDC session and that of one with Plane
-  // connected when Plane does not answer (#226). Name and guest are the last ones Plane gave, and whoever never came in
-  // through Plane counts as a guest. With no projects or Plane role: identity.v1 comes out with no clients.
+  // connected when Plane does not answer. In legacy mode, no history means guest. Without Plane the local
+  // directory alone can grant team membership. Neither path adds projects or a Plane role.
   async function oidcIdentity(session) {
     const tokens = session.tokens, person = await anchorPerson(tokens);
     if (!person) throw new OAuthError(401, "identity_changed");
     const mode = await membership.current();
     // For the interface: «Conectar Plane» is only offered to whoever the map links to a Plane user.
-    session.planeConnectable = Boolean(person.plane_user_id);
+    session.planeConnectable = SERVICES.plane && Boolean(person.plane_user_id);
     const [seen] = await db.query(mode === '1' ? "SELECT name FROM identities WHERE user_id=$1" : "SELECT name, is_guest FROM identities WHERE user_id=$1", [person.id]);
     // Before enforcement only Plane's last answer classifies (oiksys.identity.v1): who has never entered through Plane
     // stays a guest for data, whatever Administración says, and may still connect Plane (connectBlocked, #1436).
@@ -415,8 +416,9 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       is_guest: seen ? Boolean(seen.is_guest) : true, projects: [] };
     const resolved = await membership.resolve(identity.id, identity.is_guest, db, false, mode);
     if (mode === '1') {
-      if (resolved === null) throw new OAuthError(403, 'unclassified');
-      identity.is_guest = resolved; identity.local_membership = true;
+      if (resolved === null && SERVICES.plane) throw new OAuthError(403, 'unclassified');
+      // Without a classification keep the historical guest experience, even for an owner ID.
+      identity.is_guest = resolved !== false; identity.local_membership = true;
     }
     const effective = { ...identity, ...await roles.effective(identity) };
     if (effective.can_manage_roles && (tokens.oidc?.mfa ?? tokens.mfa) !== true)
@@ -449,6 +451,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         return session;
       }
       if (session.tokens.provider === OIDC) { session.user = await oidcIdentity(session); return session; }
+      if (!SERVICES.plane) throw new OAuthError(401, "identity_changed");
       if (session.tokens.oidc) await checkAnchor(session.tokens);
       let native;
       try {
@@ -516,6 +519,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       if (await emergencyPerson(db, roles, session.tokens.user?.id)) return true;
       await retire(session); return false;
     }
+    if (!SERVICES.plane && session.tokens.provider !== OIDC) return false;
     if (session.tokens.provider !== OIDC && !session.tokens.oidc) return true;
     try {
       // A refresh with an uncertain result (an expired lease with an owner) closes the session here too (#227).
@@ -809,7 +813,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     if (await whatsappService(req, res)) return;
     if (await consentService(req, res)) return;
     if (await capacidadesService(req, res)) return;
-    if (await planeIdentityService(req, res)) return;
+    if (SERVICES.plane && await planeIdentityService(req, res)) return;
     if (await mcpPersonService(req, res)) return;
     if (identityHandler && await identityHandler(req, res)) return;
     if (req.url?.split("?")[0] === "/internal/client-registry/v1/clients") return internalRegistry(req, res);
@@ -826,7 +830,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       catch { return json(res, 503, { status: "unavailable" }); }
     }
     const host = requestHost(req);
-    if (host === VISTA_HOST) return webs.serve(req,res);
+    if (VISTA_HOST && host === VISTA_HOST) return webs.serve(req,res);
     if (!portalHost(host)) return res.writeHead(404).end();
     portalHeaders(res);
     try {
@@ -850,6 +854,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         await cspInformes.recibir(req, res);
         return json(res, 200, { recibido: true });
       }
+      if (!VISTA_HOST && (path === "/api/webs" || path.startsWith("/api/webs/"))) throw new OAuthError(404, "not_found");
       const ingest = path.match(/^\/api\/webs\/([a-z0-9][a-z0-9-]{0,62})\/ingest$/);
       if (ingest && req.headers.authorization !== undefined) return json(res,201,await webs.ingest(req,ingest[1],url.searchParams));
       if (path === "/api/bff/v1/buscar" && !config.buscador) return json(res, 404, { error: { code: "not_found" } });
@@ -898,6 +903,8 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         return res.writeHead(302, { location: INSTALLATION.mcp + "/oauth/connect/receive#assertion=" + assertion }).end();
       }
       // Connecting Plane to an OIDC session (#153): the same Plane sign-in, but its return stays in this session.
+      if (!SERVICES.plane && (path === "/auth/login" || path === "/auth/plane/connect" || (path === "/auth/callback" && req.method === "GET")))
+        throw new OAuthError(404, "not_found");
       let connect = null;
       if (identities && path === "/auth/plane/connect" && req.method === "GET") {
         const session = await authenticated(req, res);
@@ -992,7 +999,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       // out if it is on. `unico` (#506): with the own sign-in open and the setting entrada.un_boton, the front page
       // only offers «Entrar»; «Entrar con Plane» stays in /auth/login as an emergency way in for the administration.
       if (path === "/auth/metodos" && req.method === "GET")
-        return json(res, 200, { plane: true, propio: entrada, unico: entrada && (await settings.values())["entrada.un_boton"] === true });
+        return json(res, 200, { plane: SERVICES.plane, propio: entrada, unico: entrada && (!SERVICES.plane || (await settings.values())["entrada.un_boton"] === true) });
       // Off or with the sign-in closed, /auth/oidc/* does not exist: 404, without sending anybody to the front page or
       // to the identity provider.
       if (!entrada && path.startsWith("/auth/oidc/")) throw new OAuthError(404, "not_found");
@@ -1034,7 +1041,11 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         catch (error) { throw error instanceof IdentityError ? new OAuthError(401, "identity_changed") : error; }
         const old = await store.get(cookies(req).get(COOKIE));
         if (old) await retire(old);
-        const attempt = Boolean(config.planeAutolink && person.plane_user_id);
+        // Local accounts may never have had a directory row. This name is for display only.
+        // Leave the legacy flag closed, so switching installations cannot grant team access.
+        if (!SERVICES.plane) await db.run("INSERT INTO identities (user_id,name,is_guest) VALUES ($1,$2,true) ON CONFLICT (user_id) DO NOTHING",
+          [person.id, claims.name ?? ""]);
+        const attempt = Boolean(SERVICES.plane && config.planeAutolink && person.plane_user_id);
         const session = await store.create({ provider: OIDC, issuer: claims.issuer, subject: claims.subject,
           user: { id: person.id }, name: claims.name, mfa: claims.mfa === true, ...(config.personalTokens && flow.reauthenticate === true ? { reauthenticatedAt: now() } : {}), ...(attempt ? { planeAutolinkAttempted: true } : {}) });
         res.setHeader("set-cookie", [cookie(FLOW, "", 0), cookie(COOKIE, session.cookie, Math.floor(store.ttl / 1000))]);
@@ -1083,7 +1094,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           identity = { ...identity, projects: [] };
         }
         // Access by section of the role (oiksys.access.v1): that of the database; without it, the seed of
-        // content/roles.json.
+        // the installation matrix.
         const levels = await sectionAccess.forRole(identity.role), see = section => roles.canSee(identity, section, levels);
         const personalRoute = path === '/api/bff/v1/personal-tokens' || path.startsWith('/api/bff/v1/personal-tokens/');
         const adminTokens = path === '/api/admin/personal-tokens' || path.startsWith('/api/admin/personal-tokens/');
@@ -1124,16 +1135,18 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           throw new OAuthError(405, 'method_not_allowed');
         }
         if (path === "/auth/session" && req.method === "GET") return json(res, 200, { authenticated: true, user: identity, workspace: { slug: config.workspace }, csrf_token: session.csrf, client_access: clientAccess,
-          plane_connected: session.tokens.provider !== OIDC && session.tokens.provider !== "emergency", plane_connectable: Boolean(identities) && !await connectRefusal(session),
+          ...(!SERVICES.plane || !SERVICES.correo || !SERVICES.vault ? { installed: SERVICES } : {}),
+          plane_connected: SERVICES.plane && session.tokens.provider !== OIDC && session.tokens.provider !== "emergency",
+          plane_connectable: SERVICES.plane && Boolean(identities) && !await connectRefusal(session),
           // The frame hides its «back to the usual one» link on this signal: with the switch on, that link only redirects back.
           ...(config.newFrame === true && config.frameDefault === true && !identity.is_guest ? { frame_default: true } : {}),
           // The frame shows its search box on this signal: present only while the search route is on and open to this person.
           ...(config.buscador && !identity.is_guest ? { search: true } : {}),
           // And its person's view (oiksys-views.v1) on this one: only while Views are on and for the team.
-          ...(config.views && !identity.is_guest ? { views: true } : {}),
+          ...(config.views && SERVICES.plane && !identity.is_guest ? { views: true } : {}),
           ...(config.planeAutolink ? { plane_autolink_attempted: Boolean(session.tokens.planeAutolinkAttempted) } : {}),
           login_propio: session.tokens.provider === OIDC || Boolean(session.tokens.oidc),
-          capabilities: { format_approvals: Boolean(config.formatApprovalsEnabled && session.tokens.scope === APPROVAL_SCOPE && see("studio")),
+          capabilities: { ...(!SERVICES.plane ? { invitations: Boolean(invitations) } : {}), format_approvals: Boolean(config.formatApprovalsEnabled && session.tokens.scope === APPROVAL_SCOPE && see("studio")),
             eventos_avisos: Boolean(config.eventos && see("home") && !identity.is_guest),
             herramientas: Boolean(herramientas && !identity.is_guest) } });
         if (path === "/api/bff/v1/clientes") {
@@ -1146,6 +1159,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         // Self-reads (acceso: propio, oiksys-capacidades.v1 §3; oiksys-app#749): only the caller's own data, no app
         // permission, no person identifiers. Team only, like every team read; 503 if anything cannot be read.
         if (path === "/api/bff/v1/my-pieces") {
+          if (!SERVICES.plane) throw new OAuthError(404, "not_found");
           if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
           if (identity.is_guest !== false) throw new OAuthError(403, "forbidden");
           const params = {};
@@ -1259,6 +1273,8 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           if (req.method === "GET") return json(res, 200, { schema_version: "oiksys.identidades.v1", identities: await identities.list() });
           if (req.method !== "POST") throw new OAuthError(405, "method_not_allowed");
           const body = await requestBody(req);
+          if (!SERVICES.plane && ["enlazar", "enlazar-plane", "adoptar", "deshacer-adopcion"].includes(body?.orden))
+            throw new OAuthError(404, "not_found");
           // Everything that makes the actor valid, again when writing: their role, their session and their OIDC anchor.
           const authorized = async tx => Boolean(await currentActor(tx, roles, identity, session.id, now(),
             () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now }))));
@@ -1419,7 +1435,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           if (!identity.can_manage_roles) throw new OAuthError(403, "forbidden");
           if (url.search) throw new OAuthError(400, "invalid_request");
           if (req.method === 'GET') return json(res, 200, { people: (await membership.list()).map(row => ({
-            user_id: row.user_id, name: row.name.includes('@') ? '' : row.name, member_type: row.member_type })) });
+            user_id: row.user_id, name: row.name.includes('@') ? '' : row.name, is_owner: membership.owners.has(row.user_id), member_type: row.member_type })) });
           if (req.method !== 'PUT') throw new OAuthError(405, 'method_not_allowed');
           const body = await requestBody(req);
           const authorized = tx => currentActor(tx, roles, identity, session.id, now(),
@@ -1646,6 +1662,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         }
         const section = path.match(/^\/api\/sections\/(results|studio|studio-orientation|studio-ai|paid|today|inbox|notifications|notices|plan|planner)$/)?.[1];
         if (section && req.method === "GET") {
+          if (!SERVICES.plane) throw new OAuthError(404, "not_found");
           if (!see(HOME.includes(section) ? "home" : ["studio-orientation", "studio-ai"].includes(section) ? "studio" : section === "planner" ? "plan" : section)) throw new OAuthError(403, "section_forbidden");
           if ([OIDC, "emergency"].includes(session.tokens.provider)) {
             if (identity.is_guest) throw new OAuthError(403, "section_forbidden");
@@ -1719,6 +1736,8 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       // Choosing the HTML before painting avoids loading internal menus and readers for the guest.
       if (portalPage) {
         const session = await authenticated(req, res);
+        if (!SERVICES.plane && (clean === "/equipo" || clean.startsWith("/equipo/")) && !session.user.can_manage_roles)
+          return res.writeHead(403).end();
         if (!session.user.is_guest && /^\/next\/webs(?:\/index\.html|\/)?$/.test(clean) && !roles.canSee(session.user, "webs"))
           return res.writeHead(403).end();
         const deniedModule = clean.match(/^\/_shell\/sin-acceso\/([^/]+)(?:\/index\.html|\/)?$/)?.[1];

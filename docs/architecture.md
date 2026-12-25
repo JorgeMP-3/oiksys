@@ -12,7 +12,7 @@ flowchart LR
   proxy --> modules[Modules<br><i>not here</i>]
   modules -- who is it, what may they do --> bff
   connector[Connector<br>mcp/] -- what may they do --> bff
-  connector --> plane[Plane<br><i>external</i>]
+  connector -.-> plane[Plane<br><i>optional</i>]
   connector --> modules
   bff --> pg[(PostgreSQL)]
   bff --> connector
@@ -23,7 +23,7 @@ flowchart LR
 - **Connector** (`mcp/`). A separate service in Python. An agent works in OikSys through it, as the person who connected it. It keeps its state in one SQLite file, so only one copy can run at a time.
 - **Kit** (`devkit/`). It creates, tries and checks **tools**: pages that read data with the permissions of whoever opens them. The portal also ships `devkit/modules/` and `devkit/LICENSE`. Only the shared catalogue runs in an installation. The rest of the kit is for development.
 - **Modules.** Whole applications, each with its own server and database, such as Anuncios (advertising) or CRM. None is here yet, except the page of one (`modulos/equipo/`, Administración) and what the portal needs of another (`modulos/eventos/`).
-- **From outside.** Accounts (Authentik, which handles the sign-in), PostgreSQL, and Plane, the task manager that holds the design work. The connector and some screens need routes that OikSys adds to Plane, and those are not here either.
+- **From outside.** Accounts (Authentik, which handles sign-in) and PostgreSQL. Plane is an optional task manager. The connector’s Plane operations and the project screens need extra Plane routes outside this repository.
 
 In the example company, [`deploy/example/server.mjs`](../deploy/example/server.mjs) runs the real portal with a PostgreSQL that lives in memory (PGlite), signs you in by itself and answers for everything that is missing, with invented data.
 
@@ -55,7 +55,7 @@ Administering is apart: it lets a person change the permissions of others, not s
 
 What makes a copy belong to a company lives in one folder: name, logo, colours, addresses and news. `OIKSYS_INSTALLATION_DIR` points at it, and without it the invented company of [`deploy/example`](../deploy/example/README.md) is used. The server's settings arrive as environment variables, and passwords and keys as private files that never enter a repository. `src/config.mjs` reads and checks them all, and refuses to start if one is wrong.
 
-The installation’s `roles.json` defines roles, the sections of the menu and default section access. Older installations without it keep the [example matrix](../deploy/example/roles.json). Plane, mail and the password manager still require addresses.
+The installation’s `roles.json` defines roles, the sections of the menu and default section access. Older installations without it keep the [example matrix](../deploy/example/roles.json). [Installations without Plane](without-plane.md) use the portal’s own account links, the local team directory and the permissions of each person on each client. The portal serves Administración itself. Omitting the mail or password manager address also removes the corresponding links. An outage never changes which services are installed.
 
 ## The two interfaces
 
@@ -82,6 +82,6 @@ The code is moving from Spanish to English. Identifiers that other pieces depend
 | `avisos`, `bandeja`, `piezas`, `muro` | Notices, inbox, pieces of design work, wall of ads |
 | `Estudio`, `Paid Media` | Sections of a marketing agency, the first kind of company OikSys was made for |
 | `Jev` | The automatic reading of ads. Whoever produces it is not here |
-| `Analysis`, `Grapheus` | Two earlier programs, retired |
+| `analysis` | Consent area and tool names used by the connector for Anuncios |
 | `sombra` (setting) | The new way runs beside the old one, only to compare |
 | `#946`, `oiksys-app#255` | Issues of the previous repository, which is private. They are kept as a trace, not as reading |
