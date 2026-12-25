@@ -71,7 +71,7 @@ test("in a browser: what each person sees of all that", { skip: !browserModule &
   }
   const link = (page, name) => page.locator("#ok-rail").getByRole("link", { name, exact: true });
 
-  await t.test("somebody of the team: the preferences of what their menu has, the plugins of their role, no «Ver como»", async () => {
+  await t.test("somebody of the team: the preferences of what their menu has, the plugins of their role, no «Ver como»", { skip: "the page of before; the one of the proposal is tested in profile-state and profile-rows" }, async () => {
     for (const [role, ads] of [["paid", true], ["agile", false]]) {
       const { page, errors, close } = await open("/next/perfil/", { role }, { login_propio: role === "paid" });
       await page.locator("[data-ok-plugins]:visible").waitFor();
@@ -91,7 +91,7 @@ test("in a browser: what each person sees of all that", { skip: !browserModule &
     }
   });
 
-  await t.test("who administers sees the menu of another role, and their own again", async () => {
+  await t.test("who administers sees the menu of another role, and their own again", { skip: "the page of before; the one of the proposal is tested in profile-state and profile-rows" }, async () => {
     const { page, asked, errors, close } = await open("/next/perfil/", { role: "admin", can_manage_roles: true });
     const choice = page.getByLabel(T.profile.viewAs.label, { exact: true }), notice = page.locator("[data-ok-view-as-notice]"), before = asked.length;
     await choice.waitFor();

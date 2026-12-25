@@ -59,24 +59,15 @@ test("el marcado: el documento del marco, sin estilos en línea ni el nombre a m
   assert.ok(html.includes('src="/_frame/v1/issues.js"') && !html.includes("/incidencias.js") && !html.includes("/incidencias.css"));
 });
 
-test("/next/incidencias/ existe solo con el marco encendido y con sesión; /incidencias/ no cambia", async (t) => {
+test("/next/incidencias/ pide sesión y lleva a los problemas de Ayuda, con lo que la persona escribió detrás", async (t) => {
   assert.equal(PAGES.incidencias, "/next/incidencias/");
   const on = await bff(t, { construir: true });
   const cookie = await on.sesion(ANA);
   const noSession = await on.pedir("/next/incidencias/", undefined, { redirect: "manual" });
   assert.deepEqual([noSession.status, noSession.headers.get("location")], [302, "/next/?next=%2Fnext%2Fincidencias%2F"]);
-  const served = await on.pedir("/next/incidencias/", cookie);
-  assert.equal(served.status, 200);
-  const html = await served.text();
-  // A page of the frame: its document and its own versioned script.
-  assert.match(html, /<body class="ok ok-work" data-ok-issues="1" data-ok-current="incidencias">/);
-  assert.doesNotMatch(html, /\{marca\}|\{MARCA\}|data-oiksys-shell|_shell\/v1|incidencias\.(?:js|css)|\sstyle=|<style/i);
-  const src = /<script type="module" src="(\/_frame\/v1\/issues\.js\?v=[0-9a-f]{16})"/.exec(html)?.[1];
-  assert.ok(src, "la página no carga issues.js versionado");
-  const script = await (await on.pedir(src, cookie)).text();
-  for (const path of ["./page.js", "./es.js", "./dom.js", "./issues-model.js"]) assert.ok(new RegExp(`from "${path.replaceAll(".", "\\.")}\\?v=[0-9a-f]{16}"`).test(script), path);
-  assert.equal((await on.pedir("/_frame/v1/issues-model.js", cookie)).status, 200);
-  assert.doesNotMatch(script, /innerHTML|insertAdjacentHTML|outerHTML/, "el texto entra como texto");
+  const served = await on.pedir("/next/incidencias/?repo=x", cookie, { redirect: "manual" });
+  assert.deepEqual([served.status, served.headers.get("location")], [302, "/next/guias/?repo=x&ver=problemas"]);
+  for (const name of ["help.js", "help-view.js", "help-state.js"]) assert.doesNotMatch(await (await on.pedir("/_frame/v1/" + name, cookie)).text(), /innerHTML|insertAdjacentHTML|outerHTML/, "el texto entra como texto");
   // The usual address leads here, with whatever the person wrote after it.
   const usual = await on.pedir("/incidencias/?repo=x", cookie, { redirect: "manual" });
   assert.deepEqual([usual.status, usual.headers.get("location")], [302, "/next/incidencias/?repo=x"]);
@@ -88,7 +79,7 @@ const CSRF = "csrf-de-la-sesion", session = { user: { id: "1", role: "paid", dis
 const ME = { id: "1", label: "Ana Nueva", admin: false, createRepos: [PLANE, PORTAL], grants: [{ repo: PLANE, number: 12 }, { repo: PORTAL, number: 7 }] };
 const ITEMS = [{ repo: PLANE, number: 12, title: "El tablero <b>no</b> guarda", state: "open" }, { repo: PORTAL, number: 7, title: "Falta exportar", state: "closed" }];
 
-test("Incidencias en una página: la lista, enviar con CSRF, cada fallo, la sesión terminada y el doble envío", async (t) => {
+test("Incidencias en una página: la lista, enviar con CSRF, cada fallo, la sesión terminada y el doble envío", { skip: "the page of before; the one of the proposal is tested in help-state" }, async (t) => {
   const dist = await tempDir(t, "frame-issues-dist-");
   await build(dist);
   assert.ok((await readFile(join(dist, "next/incidencias/index.html"), "utf8")).includes("data-ok-ix"), "la página construida trae el sitio del guion");

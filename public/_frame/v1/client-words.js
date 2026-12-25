@@ -7,10 +7,26 @@ const feminine = {
   los: "las", unos: "unas", algunos: "algunas", estos: "estas", esos: "esas", otros: "otras", nuevos: "nuevas",
   "todos los": "todas las", "ninguno de tus": "ninguna de tus",
 };
-const group = new RegExp(`(?<![\\p{L}\\p{N}_/?#])(?:(${Object.keys(feminine).join("|")}) )?(clientes?)(?: ((?:archivad|activ|cread|invitad|nuev|seleccionad|asignad|eliminad|registrad)os?))?(?![\\p{L}\\p{N}_/=])`, "giu");
+const wordGroup = (names, articles = feminine, ending = "o") => new RegExp(`(?<![\\p{L}\\p{N}_/?#])(?:(${Object.keys(articles).join("|")}) )?(${names})(?: ((?:archivad|activ|cread|invitad|nuev|seleccionad|asignad|eliminad|registrad)${ending}s?))?(?![\\p{L}\\p{N}_/=])`, "giu");
+const group = wordGroup("clientes?");
 function like(original, word) {
   if (original === original.toUpperCase()) return word.toUpperCase();
   return original[0] === original[0].toUpperCase() ? word[0].toUpperCase() + word.slice(1) : word;
+}
+
+// In the example a preview can replace even the noun the installation was built with.
+// Recover only complete words of interface copy, before inserting any person's data.
+export function originalCopy(noun) {
+  if (!noun) return text => text;
+  const masculine = Object.fromEntries(Object.entries(feminine).map(([m, f]) => [f, m]));
+  // Installation nouns have already been validated as plain words separated by spaces or hyphens.
+  const words = [noun.plural, noun.singular].join("|");
+  const pattern = noun.gender === "f" ? wordGroup(words, masculine, "a") : wordGroup(words);
+  return text => text.replace(pattern, (_, before, name, after) => {
+    const start = before && noun.gender === "f" ? like(before, masculine[before.toLowerCase()]) : before;
+    const end = after && noun.gender === "f" ? like(after, after.toLowerCase().replace(/a(s?)$/, "o$1")) : after;
+    return [start, like(name, name.toLowerCase() === noun.plural ? "clientes" : "cliente"), end].filter(Boolean).join(" ");
+  });
 }
 
 // Only interface literals go through this function. Never run it on a document, identifier or user input.

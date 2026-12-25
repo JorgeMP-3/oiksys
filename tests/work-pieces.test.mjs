@@ -29,10 +29,10 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.equal(await figures(page), "4,5,6,3");
       await row(page, "Vídeo testimonio de taller").locator("a").first().click();
       const panel = page.locator(".ok-panel");
-      assert.match(await panel.innerText(), /versión 2[\s\S]*Sin contestar[\s\S]*antes de la versión 2[\s\S]*música del cierre/);
+      assert.match(await panel.innerText(), /versión 1[\s\S]*Sin contestar[\s\S]*música del cierre/);
       assert.equal(await page.evaluate(() => document.activeElement.id), "ok-panel-title");
       await panel.getByRole("button", { name: "Aprobar" }).click();
-      await page.getByRole("dialog").getByRole("button", { name: "Aprobar la versión 2" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Aprobar la versión 1" }).click();
       await page.locator("#ok-panel-title", { hasText: "Carrusel Nova de ocasión" }).waitFor();
       assert.deepEqual(writes.filter((path) => path.includes("approvals")), ["/api/sections/studio/format-approvals"]);
       await steps(page, "4,5,5,4");

@@ -366,7 +366,7 @@ test("the BFF: sign-in with no session, frame with a session, and nothing else u
 // --- The pages of the portal ---------------------------------------------------------------------------------
 
 test("frameRoute: a page asks for a session, and without it the sign-in returns the person to that page", () => {
-  assert.deepEqual(PAGES, { home: "/next/", all: "/next/todo/", plan: "/next/planificador/", results: "/next/resultados/", studio: "/next/estudio/", paid: "/next/paid-media/", webs: "/next/webs/", noticias: "/next/noticias/", guias: "/next/guias/", aplicaciones: "/next/aplicaciones/", perfil: "/next/perfil/",
+  assert.deepEqual(PAGES, { home: "/next/", all: "/next/todo/", company: "/next/empresa/", plan: "/next/planificador/", results: "/next/resultados/", studio: "/next/estudio/", paid: "/next/paid-media/", webs: "/next/webs/", noticias: "/next/noticias/", guias: "/next/guias/", aplicaciones: "/next/aplicaciones/", perfil: "/next/perfil/",
     conexiones: "/next/conexiones/", conectar: "/next/conectar/", "conectar-plane": "/next/conectar/plane/", "conectar-correo": "/next/conectar/correo/", "conectar-clickup": "/next/conectar/clickup/", incidencias: "/next/incidencias/",
     clients: "/next/clientes/", tray: "/next/bandeja/", tools: "/next/herramientas/",
     // The sheet of each application and the two written guides (tests/frame-sheets.test.mjs).
@@ -639,8 +639,8 @@ test("the BFF serves the Planificador, with its script and its model", async (t)
   const html = await (await f.pedir("/next/planificador/", await f.sesion(ANA))).text();
   assert.match(html, /data-ok-current="plan"/);
   const script = await (await f.pedir(html.match(/src="(\/_frame\/v1\/plan\.js\?v=[0-9a-f]{16})"/)[1])).text();
-  for (const path of ["./page.js", "./es.js", "./dom.js", "./work-model.js", "../../planner-model.js"]) assert.ok(new RegExp(`from "${path.replaceAll(".", "\\.")}\\?v=[0-9a-f]{16}"`).test(script), path);
-  // The model that groups and adds up is the one the BFF also uses, served as it is.
+  for (const path of ["./work-frame.js", "./plan-model.js", "./plan-state.js", "./plan-view.js", "./clients-model.js", "./work-model.js", "./es-plan.js"]) assert.ok(new RegExp(`from "${path.replaceAll(".", "\\.")}\\?v=[0-9a-f]{16}"`).test(script), path);
+  // Other consumers can still load the original planner model.
   assert.equal((await f.pedir("/planner-model.js", await f.sesion(ANA))).status, 200);
   assert.doesNotMatch(await (await f.pedir("/next/planificador/", await f.sesion(GUEST))).text(), /data-ok-menu|id="ok-data"/);
 });

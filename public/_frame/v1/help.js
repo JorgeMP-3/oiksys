@@ -41,8 +41,8 @@ addEventListener("hashchange", () => { const again = meantBy(location.hash); if 
 const view = mountHelp(place, { help, about, news, data, guides: () => guides, who: () => who, tell, pages: PAGES });
 await help.load();
 if (meant?.form && help.state().me?.createRepos.length) tell("", meant.kind);
-// Who administers, by name: until it is known, the sentence without names.
-readAdministrators().then((names) => { const said = namedSentence("{who}", names, WORDS); if (said) { who = said; guides = named(who); view.draw(); } });
+// Who else administers, by name: until it is known, the sentence without names.
+readAdministrators().then((names) => { const said = namedSentence("{who}", names.filter((name) => name !== data.person?.name), WORDS); if (said) { who = said; guides = named(who); view.draw(); } });
 // A problem somebody has just shared, or solved, shows without loading the page.
 const again = () => document.hidden || help.state().form || help.state().busy || help.load({ quiet: true });
 document.addEventListener("visibilitychange", again);

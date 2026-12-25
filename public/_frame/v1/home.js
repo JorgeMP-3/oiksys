@@ -1,6 +1,6 @@
 // OikSys frame v1 · Inicio: it reads the sources, keeps what the person does (home-state.js) and gives it to whoever
 // draws it (home-view.js). Which sources there are, the server says it in the page.
-import { data, session, read, send, drafts, band, startFrame, PAGES } from "./work-frame.js";
+import { data, session, read, send, drafts, band, returned, startFrame, PAGES } from "./work-frame.js";
 import { createHome } from "./home-state.js";
 import { agentRows, applicationRows, clientRows, countOf, laterOf, notificationRows, pieceRows, planeLink, receptionRows, signalRows, taskRows, todoRows } from "./home-model.js";
 import { connectHref } from "./plane-link.js";
@@ -35,7 +35,7 @@ for (const app of applications) {
 }
 const sources = Object.fromEntries((data.sources ?? []).filter(id => Object.hasOwn(READS, id)).map(id => [id, READS[id]]));
 const address = { search: () => location.search, push: (query) => history.pushState(null, "", location.pathname + query), replace: (query) => history.replaceState(null, "", location.pathname + query) };
-const home = createHome({ sources, me: data.person?.id, later: !may("later") ? undefined : () => read("/api/work/v1/later").then(laterOf), send, address, drafts });
+const home = createHome({ sources, me: data.person?.id, writes: "todos" in sources && may("todos"), later: !may("later") ? undefined : () => read("/api/work/v1/later").then(laterOf), send, address, drafts });
 
 const top = band({ onView: (view) => home.go({ view }), onAction: () => home.go({ view: "mine", form: true }), onBack: () => home.go({ open: null }) });
 const show = () => {
@@ -48,7 +48,6 @@ show();
 top.offer("todos" in sources && may("todos"));
 addEventListener("popstate", home.moved);
 addEventListener("online", home.back);
-document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && home.refresh());
 home.start();
 // Whether they can connect their account by themselves, only the session knows.
 const NOTES = { choose_role: async () => {
@@ -57,4 +56,5 @@ const NOTES = { choose_role: async () => {
   return role ? { id: "role_said", what: role } : { id: "choose_role", href: PAGES.perfil };
 }, connect_plane: async () => ((await session()).plane_connectable === true ? { id: "connect_plane", href: connectHref("/auth/plane/connect") } : { id: "connect_ask" }) };
 const notes = await Promise.all((data.notes ?? []).filter((id) => Object.hasOwn(NOTES, id)).map((id) => NOTES[id]().catch(() => null)));
-mountHome(document.querySelector("[data-ok-home]"), { home, data, read, sheet: () => sheet, notes: notes.filter(Boolean) });
+const shown = mountHome(document.querySelector("[data-ok-home]"), { home, data, read, sheet: () => sheet, notes: notes.filter(Boolean) });
+returned(() => { home.fresh(); shown.again(); });

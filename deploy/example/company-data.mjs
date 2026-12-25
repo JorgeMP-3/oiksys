@@ -4,11 +4,13 @@
 // writes here. The files of the build do not change. What a real server needs for this: docs/contracts/oiksys-company-v1.md.
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
-import { clientText } from "../../public/_frame/v1/client-words.js";
+import { clientText, originalCopy } from "../../public/_frame/v1/client-words.js";
 import { changedParts, coloursOf, isLong, LOGO, problemOf, tidy } from "../../public/_frame/v1/company-model.js";
 import PAGES from "../../public/_frame/v1/pages.js";
 import { writeFrame } from "../../src/frame-person.mjs";
+import { installationFile } from "../../src/installation.mjs";
 import { demoOrigin } from "../demo.mjs";
 import { presentWork, workPage } from "../work-routes.mjs";
 
@@ -17,7 +19,7 @@ const VERSIONS = 20, DRAFTS = 60, BODY = 600_000;
 const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const refused = (status, code, more) => Object.assign(new Error(code), { status, code, more });
 // What Inicio brings of an application, besides its place in the menu and in the page of a client.
-const SOURCES = { studio: ["pieces"], paid: ["signals"] };
+const SOURCES = { studio: ["pieces"], results: ["signals"] };
 
 /**
  * A logo is a file that one person sends and everybody sees, so only pixels stay: a PNG whose picture opens, of a size that
@@ -45,6 +47,13 @@ export function cleanPng(bytes) {
   return { png: Buffer.concat(kept), width: head.width, height: head.height };
 }
 
+/** What the installation already brings: its logo, an SVG with the size it says, and the colour its own theme gives to what is pressed. */
+function firstLogo(src) {
+  const [, width, height] = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(readFileSync(installationFile("public" + src), "utf8")) ?? [null, 160, 40];
+  return { id: "first", src, width: Number(width), height: Number(height), on: "light" };
+}
+const firstColour = () => /--ok-accent:\s*(#[0-9a-f]{6})\b/i.exec(readFileSync(installationFile("theme.css"), "utf8"))?.[1].toLowerCase() ?? null;
+
 /**
  * @template Person
  * @param {{ kind: "agency" | "workshop" | "clinic", site: object, matrix: object, server: object, base: string, transport: object, accounts: Record<string, Person>,
@@ -52,7 +61,7 @@ export function cleanPng(bytes) {
  */
 export function companyDemo({ kind, site, matrix, server, base, transport, accounts, session, configure, links = html => html }) {
   const own = site.installation, roles = matrix.roles.filter(({ id }) => id !== "client" && accounts[id]), logos = new Map(), drafts = new Map(), scope = new AsyncLocalStorage(), tokens = new Map();
-  const FIRST = Object.freeze({ name: own.name, logo: own.logo ? { id: "first", src: own.logo, width: 196, height: 40, on: "light" } : null, colour: null, noun: own.clientNoun ?? null,
+  const FIRST = Object.freeze({ name: own.name, logo: own.logo ? firstLogo(own.logo) : null, colour: own.theme === "company" ? firstColour() : null, noun: own.clientNoun ?? null,
     roles: Object.fromEntries(roles.map(({ id, label, menu }) => [id, { label, menu: menu ?? null }])), off: [] });
   let revision, versions;
   const restart = () => { revision = 1; versions = [{ id: 1, company: FIRST, at: null, by: null, parts: [] }]; drafts.clear(); };
@@ -61,7 +70,8 @@ export function companyDemo({ kind, site, matrix, server, base, transport, accou
   const now = () => scope.getStore()?.company ?? versions[0].company;
 
   // ── What leaves the server ──
-  const word = (text, { noun } = now()) => (noun ? clientText(text, noun) : text);
+  const original = originalCopy(FIRST.noun);
+  const word = (text, { noun } = now()) => noun === FIRST.noun ? text : clientText(original(text), noun);
   /** The words of a document of the build: what is between its tags, and what its labels say. Nothing of a person is there yet. */
   const words = (html) => html.replace(/<(script|style|svg)\b[\s\S]*?<\/\1>|<[^>]+>|[^<]+/g, (part, block) => (block ? part : part[0] !== "<" ? word(part)
     : part.replace(/\b(aria-label|placeholder|title|alt|content)="([^"]*)"/g, (_, name, value) => `${name}="${word(value)}"`)));
@@ -69,11 +79,13 @@ export function companyDemo({ kind, site, matrix, server, base, transport, accou
   const brand = ({ name, logo }) => (!logo || logo.id === "first" ? `<span class="ok-brand-company">${esc(name)}</span>`
     : `<span class="ok-brand-company has-logo${isLong(logo) ? " is-long" : ""}" data-on="${logo.on}"><img src="${esc(logo.src)}" width="${logo.width}" height="${logo.height}" alt="${isLong(logo) ? esc(name) : ""}">${isLong(logo) ? "" : `<span>${esc(name)}</span>`}</span>`);
   function dress(html) {
-    const company = now(), { name, logo } = company;
-    let out = (company.noun ? words(html) : html).replaceAll(esc(own.name), () => esc(name));
+    const company = now(), { name, logo } = company, chosen = company.colour !== FIRST.colour;
+    let out = (company.noun !== FIRST.noun ? words(html) : html).replaceAll(esc(own.name), () => esc(name));
     out = out.replace(/<span class="ok-brand-company">[^<]*<\/span>/g, () => brand(company));
     if (logo?.id !== "first") out = out.replace(/<svg class="ok-company-logo"[\s\S]*?<\/svg>/, () => (logo ? `<img class="ok-company-logo" data-on="${logo.on}" src="${esc(logo.src)}" alt="${esc(name)}">` : `<div class="ok-inst"><span class="ok-inst-mark" aria-hidden="true"></span><span>${esc(name)}</span></div>`));
-    return out.replace("</head>", () => `<link rel="stylesheet" href="/_frame/v1/company-brand.css">\n${company.colour ? `<link rel="stylesheet" href="${COLOURS}?c=${company.colour.slice(1)}">\n` : ""}</head>`);
+    // The theme an installation brings is whole, grounds included: with another colour, what is under it is the look of OikSys.
+    if (chosen) out = out.replace('data-ok-theme-default="company"', 'data-ok-theme-default="oiksys"');
+    return out.replace("</head>", () => `<link rel="stylesheet" href="/_frame/v1/company-brand.css">\n${chosen && company.colour ? `<link rel="stylesheet" href="${COLOURS}?c=${company.colour.slice(1)}">\n` : ""}</head>`);
   }
   /** The menu of a person: the entries of their role, among those they may open, without the applications that are off. */
   function dressPage(page) {
@@ -129,7 +141,7 @@ export function companyDemo({ kind, site, matrix, server, base, transport, accou
     const every = new Map(people.flatMap((person) => person.items).map((item) => [item.id, item]));
     const places = new Set(["home", "clients", ...matrix.sections.filter(({ id, status }) => status !== "soon" && id !== "administration").map(({ id }) => id), ...[...every.keys()].filter((id) => id.startsWith("tool:"))]);
     return { people: people.map(({ items, may, ...person }) => ({ ...person, may: may.filter((id) => places.has(id)) })),
-      entries: [...places].filter((id) => every.has(id)).map((id) => { const { label, icon, about } = every.get(id); return { id, label, icon, about: about ?? "", application: !["home", "clients"].includes(id), brings: SOURCES[id] ?? [] }; }) };
+      entries: [...places].filter((id) => every.has(id)).map((id) => { const { label, icon, about } = every.get(id); return { id, label: id.startsWith("tool:") ? label : original(label), icon, about: original(about ?? ""), application: !["home", "clients"].includes(id), brings: SOURCES[id] ?? [] }; }) };
   }
   const body = async () => { const { company, at, by, parts } = versions[0]; return { schema_version: "oiksys-company.v1", revision, company, last: at && { at, by, parts },
     versions: versions.slice(1).map((one, i) => ({ id: one.id, parts: changedParts(one.company, company), until: versions[i].at })), ...await open() }; };
@@ -148,7 +160,9 @@ export function companyDemo({ kind, site, matrix, server, base, transport, accou
     const list = (value, among) => (Array.isArray(value) ? [...new Set(value)].filter((id) => among.has(id)) : null);
     const company = { name: tidy(sent.name), logo: logoOf(sent.logo), colour: sent.colour == null ? null : String(sent.colour).toLowerCase(),
       noun: sent.noun == null ? null : { singular: tidy(sent.noun.singular), plural: tidy(sent.noun.plural), gender: sent.noun.gender },
-      roles: Object.fromEntries(roles.map(({ id }) => { const one = sent.roles?.[id] ?? FIRST.roles[id], menu = list(one.menu, known); return [id, { label: tidy(one.label), menu: menu && ["home", ...menu.filter((entry) => entry !== "home")] }]; })),
+      roles: Object.fromEntries(roles.map(({ id }) => { const one = sent.roles?.[id] ?? FIRST.roles[id], menu = list(one.menu, known), before = versions[0].company.roles[id].menu;
+        // A menu nobody has touched stays as the installation wrote it.
+        return [id, { label: tidy(one.label), menu: JSON.stringify(one.menu) === JSON.stringify(before) ? before : menu && ["home", ...menu.filter((entry) => entry !== "home")] }]; })),
       off: list(sent.off, applications) ?? [] };
     const problem = problemOf(company);
     if (problem && strict) throw refused(422, "company_invalid", problem);
@@ -156,7 +170,7 @@ export function companyDemo({ kind, site, matrix, server, base, transport, accou
     if (problem) return companyOf({ ...sent, [problem.part]: versions[0].company[problem.part] }, entries);
     return company;
   }
-  const keep = (company, by) => { const parts = changedParts(versions[0].company, company); versions = [{ id: ++revision, company, at: new Date().toISOString(), by, parts }, ...versions].slice(0, VERSIONS); };
+  const keep = (company, by, request) => { const parts = changedParts(versions[0].company, company); versions = [{ id: ++revision, company, at: new Date().toISOString(), by, parts, request }, ...versions].slice(0, VERSIONS); };
 
   async function answerApi(req, path) {
     const me = await personOf(transport.upstreamCookie(req.headers.cookie)), write = req.method !== "GET";
@@ -178,12 +192,13 @@ export function companyDemo({ kind, site, matrix, server, base, transport, accou
     const failure = transport.failure(req);
     if (failure === "403") throw refused(403, "forbidden");
     if (failure === "503") throw refused(503, "unavailable");
+    if (sent.request_id && sent.request_id === versions[0].request) return body();
     if (sent.revision !== revision || failure === "409") throw refused(409, "version_conflict", { by: failure === "409" ? "" : versions[0].by ?? "" });
-    if (path === API) keep(companyOf(sent.company, entries), me.user.display_name);
+    if (path === API) keep(companyOf(sent.company, entries), me.user.display_name, sent.request_id);
     else if (path === API + "/back") {
       const to = versions.find((one) => one.id === sent.version);
       if (!to) throw refused(404, "not_found");
-      keep(to.company, me.user.display_name);
+      keep(to.company, me.user.display_name, sent.request_id);
     } else throw refused(404, "not_found");
     if (failure === "perdido") throw refused(0, "lost");
     return body();
@@ -199,8 +214,16 @@ export function companyDemo({ kind, site, matrix, server, base, transport, accou
   const json = (res, status, value) => res.writeHead(status, { "content-type": "application/json", "cache-control": "private, no-store" }).end(JSON.stringify(value));
 
   /** The example's server, with the company around it. */
+  // Old bookmarks, role choices and previews follow the work to its current page. The technical map stays in Help.
+  const moved = new Map([[PAGES.paid, PAGES.results], [PAGES.tray, PAGES.home + "?ver=llegado"],
+    [PAGES.tools, PAGES.all], [PAGES.aplicaciones, PAGES.guias + "?tipo=aplicaciones"]]);
   const around = (answer) => async (req, res) => {
     const url = new URL(req.url, "http://localhost"), path = url.pathname;
+    if (moved.has(path) && ["GET", "HEAD"].includes(req.method)) {
+      const next = new URL(moved.get(path), url);
+      for (const [key, value] of url.searchParams) if (!next.searchParams.has(key)) next.searchParams.set(key, value);
+      return res.writeHead(302, { location: next.pathname + next.search, "cache-control": "no-store" }).end();
+    }
     if (path.startsWith(LOGOS) && logos.has(path.slice(LOGOS.length, -4)))
       return res.writeHead(200, { "content-type": "image/png", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; sandbox", "cache-control": "private, max-age=86400, immutable" }).end(logos.get(path.slice(LOGOS.length, -4)).png);
     if (path === API || path.startsWith(API + "/")) return answerApi(req, path).then((value) => json(res, 200, value), (error) => {

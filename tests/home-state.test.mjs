@@ -11,7 +11,7 @@ const ME = { id: "me", name: "Lucía" }, OTHER = { id: "other", name: "Mateo" };
 async function setup({ answers = [], sources = {}, search = "", send, ...more } = {}) {
   let query = search;
   const sent = [], kept = new Map();
-  const home = createHome({ me: ME.id, sources: { todos: async () => items("Uno", "Dos"), ...sources }, later: more.later ?? (async () => new Map()), now: more.clock ?? (() => new Date("2026-12-25T11:00:00Z")),
+  const home = createHome({ me: ME.id, writes: more.writes, sources: { todos: async () => items("Uno", "Dos"), ...sources }, later: more.later ?? (async () => new Map()), now: () => new Date("2026-12-25T11:00:00Z"),
     send: send ?? (async (url, body) => { sent.push([url, body]); const answer = answers.shift(); if (!answer) throw new Error("lost"); return answer; }),
     address: { search: () => query, push: (next) => { query = next; }, replace: (next) => { query = next; } }, drafts: { get: (key) => kept.get(key) ?? null, set: (key, value) => (value ? kept.set(key, value) : kept.delete(key)) } });
   await home.start();
@@ -82,22 +82,6 @@ test("an approval is taken back only when the server says until when, and the pi
   assert.deepEqual([late.home.state().done.problem.kind, late.home.state().done.undo], ["taken", null]);
 });
 
-test("back in the tab the pieces are read again, and an answer older than what was done is dropped", async () => {
-  let at = Date.parse("2026-12-25T11:00:00Z"), rows = [piece(1), piece(2)], hold = null;
-  const { home } = await setup({ clock: () => new Date(at), sources: { pieces: async () => { const now = rows; await hold; return now; } }, send: approval({}) }), ids = () => home.state().sources.pieces.rows.map((row) => row.id);
-  rows = [piece(3)];
-  await home.refresh();
-  assert.deepEqual(ids(), ["e1", "e2"], "not twice in twenty seconds");
-  at += 21_000; rows = [piece(1), piece(2), piece(3)];
-  await home.refresh();
-  assert.deepEqual(ids(), ["e1", "e2", "e3"]);
-  at += 21_000; let go; hold = new Promise((done) => { go = done; });
-  const old = home.refresh();
-  await home.act("approve", "pieces:e1");
-  go(); await old;
-  assert.deepEqual(ids(), ["e2", "e3"]);
-});
-
 test("the same to-do is saved once: trying again is the same request, and the second of two presses is none", async () => {
   const saved = { status: 201, body: { item: { id: "d9", title: "Barnizar", due: null, revision: 1, can: ["done"] } } }, one = { title: "Barnizar", client_id: null, due: null, assignee_id: ME.id };
   const { home, sent, rows, kept } = await setup({ answers: [undefined, saved, saved, saved] });
@@ -165,6 +149,54 @@ test("what was written is not lost when the permission or the piece goes, and it
   };
   assert.deepEqual(await refused([piece]), [2, "pieces:e1", ["later"], "Falta el logotipo", null]);
   assert.deepEqual(await refused([]), [2, null, undefined, "Falta el logotipo", { who: "", text: "Falta el logotipo" }]);
+});
+
+test("what cannot be read again after a no is not on screen, and what was written is still there to copy", async () => {
+  const piece = { id: "e1", key: "pieces:e1", source: "pieces", kind: "decision", title: "Cartel", people: [], waits: true, approval: { execution_id: "e1" }, actions: ["review", "approve", "changes"] };
+  let reads = 0;
+  const { home } = await setup({ search: "?abre=pieces:e1", sources: { pieces: async () => { if (reads++) throw Object.assign(new Error(), { status: 503 }); return [piece, { ...piece, id: "e2", key: "pieces:e2" }]; } }, answers: [{ status: 403, body: {} }] });
+  home.draft("pieces:e1", "Falta el logotipo");
+  await home.act("changes", "pieces:e1", { text: "Falta el logotipo" });
+  assert.deepEqual([home.find("pieces:e1"), home.find("pieces:e2").id, home.state().open, home.state().gone], [null, "e2", null, { who: "", text: "Falta el logotipo", unsure: true }]);
+});
+
+test("whoever comes back to the tab sees what they may see now, and what they have just done is not undone", async () => {
+  let list = items("Uno", "Dos"), wait = null;
+  const { home, rows } = await setup({ search: "?abre=todos:d2", answers: [{ status: 200, body: { revision: 2 } }], sources: { todos: async () => { const now = list; await wait; return now; } } });
+  list = list.slice(0, 1);
+  await home.fresh();
+  assert.deepEqual([rows(), home.state().open, home.state().gone], [["d1"], null, { who: "" }]);
+  let done;
+  wait = new Promise((resolve) => { done = resolve; });
+  const reading = home.fresh();
+  await home.act("done", "todos:d1");
+  done();
+  await reading;
+  assert.deepEqual(rows(), [], "what was read before it was done does not bring it back");
+});
+
+test("coming back reads as many pages as were on screen", async () => {
+  const page = (id, next) => Object.assign(items("Uno").map((row) => ({ ...row, id, key: "todos:" + id })), { next });
+  const { home, rows } = await setup({ sources: { todos: async (from) => (from ? page("d2", null) : page("d1", "2")) } });
+  await home.load("todos", true);
+  await home.fresh();
+  assert.deepEqual(rows(), ["d1", "d2"]);
+});
+
+test("while nobody knows whether it was saved, pressing again looks and does not send", async () => {
+  const { home, sent } = await setup({ answers: [undefined, { status: 200, body: {} }] });
+  await home.act("done", "todos:d1");
+  await home.act("done", "todos:d1");
+  assert.deepEqual([sent.length, home.state().problems.get("todos:d1").kind], [1, "notSaved"]);
+  await home.act("done", "todos:d1");
+  assert.deepEqual([sent.length, home.find("todos:d1")], [2, null]);
+});
+
+test("who may not write a to-do has no form, whatever the address says", async () => {
+  assert.equal((await setup({ search: "?nuevo=1" })).home.state().form, true);
+  const { home } = await setup({ search: "?nuevo=1", writes: false });
+  home.moved();
+  assert.equal(home.state().form, false);
 });
 
 test("what is written while the one before is being saved stays, with its form; and whoever closed the form is told that it was not saved", async () => {

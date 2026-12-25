@@ -68,12 +68,15 @@ for (const { name, wide, launch, context } of browsers()) {
     });
 
     open("what nobody has answered is above the buttons, also when it came before the version, and a newer version is offered", "agency", "/next/", async ({ page }) => {
-      const panel = page.locator(".ok-panel"), other = "pieces:00000000-0000-4000-8000-000000000002";
-      await page.locator(`${row(other)}`, { hasText: "Mensaje sin contestar" }).locator(".ok-row-main").click();
+      const panel = page.locator(".ok-panel"), other = "pieces:00000000-0000-4000-8000-000000000002", back = () => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+      const answers = (version) => page.route("**/api/sections/studio", async (route) => { const answer = await route.fetch(), body = await answer.json(); for (const one of body.to_review) if (other.endsWith(one.approval?.execution_id)) one.version = version; await route.fulfill({ response: answer, json: body }); });
+      await answers({ n: 2, at: new Date().toISOString() });
+      await page.reload();
+      await page.locator(row(other), { hasText: "Mensaje sin contestar" }).locator(".ok-row-main").click();
       assert.match(await panel.innerText(), /versión 2[\s\S]*Sin contestar[\s\S]*antes de la versión 2[\s\S]*música del cierre/);
       assert.ok(await page.evaluate(() => document.querySelector(".pz-news").compareDocumentPosition(document.querySelector(".ok-panel-do")) & Node.DOCUMENT_POSITION_FOLLOWING));
-      await page.route("**/api/sections/studio", async (route) => { const answer = await route.fetch(), body = await answer.json(); for (const one of body.to_review) if (other.endsWith(one.approval?.execution_id)) one.version.n = 3; await route.fulfill({ response: answer, json: body }); });
-      await page.evaluate(() => { const real = Date.now(); globalThis.Date = class extends Date { constructor(...all) { super(...(all.length ? all : [real + 60_000])); } }; document.dispatchEvent(new Event("visibilitychange")); });
+      await answers({ n: 3, at: new Date().toISOString() });
+      await back();
       await panel.getByText("Ha llegado la versión 3").waitFor();
       assert.match(await panel.locator(".ok-panel-kind").innerText(), /versión 2/);
       assert.equal(await panel.getByRole("button", { name: "Aprobar" }).isDisabled(), true);

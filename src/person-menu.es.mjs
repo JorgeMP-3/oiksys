@@ -4,15 +4,16 @@ export const todoBlock = "Pendientes";
 import { catalogue } from "../public/_frame/v1/client-words.js";
 
 export default catalogue({
-  home: "Lo que te toca hacer y lo que ha llegado.",
+  home: "Tus tareas y avisos.",
   clients: "Tus clientes y sus pendientes.",
-  tray: "Tareas y avisos agrupados por sección.",
-  tools: "Las herramientas del equipo y cómo crear una.",
-  plane: "Proyectos, tareas y conversaciones del equipo.",
-  aplicaciones: "Para qué sirve cada aplicación.",
-  guias: "Cómo se hace cada cosa, lo que has contado y las novedades.",
-  incidencias: "Cuando algo no funciona o no se entiende.",
-  conexiones: "Cómo se comunican las aplicaciones.",
-  company: "Su nombre, su marca, sus palabras y lo que ve cada puesto.",
-  perfil: "Tu cuenta, aspecto y preferencias.",
+  plan: "Las campañas del mes.",
+  studio: "Revisa, aprueba y publica.",
+  results: "Cifras, alertas y ofertas.",
+  webs: "Sitios y publicaciones.",
+  administration: "Personas y permisos.",
+  plane: "Proyectos del equipo.",
+  guias: "Guías y novedades.",
+  incidencias: "Cuenta qué ha fallado.",
+  company: "Marca, palabras y puestos.",
+  perfil: "Tu cuenta y preferencias.",
 });

@@ -11,7 +11,7 @@ import { connectHref } from "./plane-link.js";
 import P from "./es-pieces.js";
 
 startFrame();
-const has = (id) => (data.catalogue ?? []).some((group) => group.items.some((item) => item.id === id)), unlinked = (data.notes ?? []).includes("connect_plane");
+const has = (id) => (data.catalogue ?? []).some((group) => group.items.some((item) => (item.reads ?? [item.id]).includes(id))), unlinked = (data.notes ?? []).includes("connect_plane");
 const sees = { studio: has("studio"), paid: has("paid"), approves: (data.can ?? []).includes("approve") };
 const link = (href) => planeLink(href, { plane: data.plane, workspace: data.workspace });
 // Plane checks each piece of an approval, one by one: it may take longer than any other write.

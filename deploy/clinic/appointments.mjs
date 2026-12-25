@@ -18,7 +18,7 @@ const work = items => ({ schema_version: "oiksys-work.v1", items });
 function home({ today, items }) {
   return work(items.filter(item => item.date === today).map(item => ({
     id: item.id, title: t.arrival(item.name, item.time, item.preparation), due: today, client: item.client,
-    context: `${item.reason} · ${item.vet}`, text: [item.species, item.age, item.reason, item.vet].join(" · "),
+    context: `${item.reason} · ${item.vet.split(" ")[0]}`, text: [item.species, item.age, item.reason, item.vet].join(" · "),
   })));
 }
 
@@ -40,7 +40,7 @@ function visit(item, selected) {
     <time datetime="${date}T${time}">${time}</time>
     <div><a class="ok-link" href="/next/clientes/?cliente=${encodeURIComponent(client.id)}">${esc(client.name)}</a>
       <small>${esc(species)} · ${esc(age)}</small></div>
-    <div><b>${esc(reason)}</b>${preparation ? `<span class="ok-badge">${esc(preparation)}</span>` : ""}<small>${esc(vet)}</small></div>
+    <div><b>${esc(reason)}</b>${preparation ? ` <span class="ok-badge">${esc(preparation)}</span>` : ""}<small>${esc(vet)}</small></div>
     ${note ? `<p><span>${t.note}</span> ${esc(note)}</p>` : ""}
   </li>`;
 }
@@ -48,7 +48,7 @@ function visit(item, selected) {
 function document(app, lockup, schedule, query, patient) {
   const { today, items } = schedule, selected = items.find(item => item.id === query.get("item"));
   const visits = patient ? items.filter(item => item.client.id === patient.id) : items;
-  const next = visits.find(item => item.date >= today);
+  const next = visits.find(item => item.date + " " + item.time >= schedule.local);
   const date = selected?.date ?? (validDay(query.get("fecha")) ? query.get("fecha") : patient && next ? next.date : today);
   const weekly = query.get("vista") === "semana", step = weekly ? 7 : 1;
   const monday = addDays(date, -((new Date(date + "T12:00:00Z").getUTCDay() + 6) % 7));

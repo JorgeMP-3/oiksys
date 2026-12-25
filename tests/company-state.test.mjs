@@ -7,7 +7,7 @@ const COMPANY = { name: "Empresa Ejemplo", logo: { id: "first", src: "/x.svg", w
 function start({ saves = [], reads = [] } = {}) {
   const kept = new Map(), sent = [], body = (over = {}) => ({ revision: 1, company: COMPANY, last: null, versions: [], people: [], entries: [], ...over });
   let saved = 0;
-  const company = createCompany({ wait: 0, saved: () => saved++, address: { search: () => "", push: () => {} }, drafts: { get: (key) => kept.get(key) ?? null, set: (key, value) => (value ? kept.set(key, value) : kept.delete(key)) },
+  const company = createCompany({ wait: 0, uuid: () => "r1", saved: () => saved++, address: { search: () => "", push: () => {} }, drafts: { get: (key) => kept.get(key) ?? null, set: (key, value) => (value ? kept.set(key, value) : kept.delete(key)) },
     read: async () => { const next = reads.shift(); if (next instanceof Error) throw next; return next ?? body(); },
     send: async (url, value, method) => { if (url.endsWith("/preview")) return { status: 200, body: { id: "p1" } }; sent.push([method, url, value]); const next = saves.shift(); if (next instanceof Error) throw next; return next; } });
   return { company, sent, kept, body, saved: () => saved };
@@ -23,7 +23,7 @@ test("a change waits to be saved, is kept in the tab, and saving sends only what
   assert.deepEqual(s.company.parts(), ["name"]);
   assert.equal(JSON.parse(s.kept.get("company")).draft.name, "Sol");
   await s.company.save();
-  assert.deepEqual(s.sent, [["PUT", "/api/company/v1", { revision: 1, company: { ...COMPANY, name: "Sol", logo: { id: "first" } } }]]);
+  assert.deepEqual(s.sent, [["PUT", "/api/company/v1", { revision: 1, request_id: "r1", company: { ...COMPANY, name: "Sol", logo: { id: "first" } } }]]);
   assert.equal(s.saved(), 1);
   assert.deepEqual([s.company.parts(), s.company.state().done.undo, s.kept.size], [[], 1, 0]);
 });

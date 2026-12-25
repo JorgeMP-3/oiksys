@@ -29,10 +29,12 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
   const ui = { people: null, clients: null, tried: false, older: false, writing: false, client: "", saving: false, problem: "" }, seen = { open: null, focus: null, front: null, together: false, rows: 0 };
   const set = (change) => { Object.assign(ui, change); draw(); };
 
-  // Who there is to assign to, and which clients. Each one that has not been read, null, is asked for again.
-  const readLists = () => Promise.all([
-    ui.people || !data.sources?.some((id) => ["tasks", "todos"].includes(id)) ? null : read("/api/work/v1/people").then((body) => set({ people: (body.people ?? []).map((one) => ({ ...one, client_ids: Array.isArray(one.client_ids) ? one.client_ids : [] })) }), () => {}),
-    ui.clients ? null : read("/api/bff/v1/my-clients").then((body) => set({ clients: (body.clients ?? []).map(({ id, name }) => ({ id, name })) }), () => {}),
+  // Who there is to assign to, and which clients. Each one that has not been read, null, is asked for again; with
+  // `all`, both are, and what this person may not see any more leaves.
+  const none = (name) => (error) => { if ([403, 404].includes(error?.status)) set({ [name]: [] }); };
+  const readLists = (all = false) => Promise.all([
+    (ui.people && !all) || !data.sources?.some((id) => ["tasks", "todos"].includes(id)) ? null : read("/api/work/v1/people").then((body) => set({ people: (body.people ?? []).map((one) => ({ ...one, client_ids: Array.isArray(one.client_ids) ? one.client_ids : [] })) }), none("people")),
+    ui.clients && !all ? null : read("/api/bff/v1/my-clients").then((body) => set({ clients: (body.clients ?? []).map(({ id, name }) => ({ id, name })) }), none("clients")),
   ]).then(() => set({ tried: true }));
 
   // ── The list ──────────────────────────────────────────────────────────────
@@ -78,7 +80,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
     const rows = (items) => html`<ul class="ok-rows">${repeat(items, (row) => row.key, (row) => rowOf(row, view, row.key === open))}</ul>`;
     const group = (id, name, count, content, late = false) => html`<section aria-labelledby="ok-g-${id}"><h2 class="ok-group" id="ok-g-${id}" ?data-late=${late}>${name} <span>${count}</span></h2>${content}</section>`;
     // What this person can put right about their own account: one line above the list, with where it is done.
-    const gone = state.gone ? html`<p class="ok-own-note" role="status"><span>${t.gone(state.gone.who)}${kept(state.gone.text)}</span><button type="button" class="ok-note-close" aria-label=${T.close} @click=${home.dismiss}>${icon("close")}</button></p>` : nothing;
+    const gone = state.gone ? html`<p class="ok-own-note" role="status"><span>${state.gone.unsure ? t.unsure : t.gone(state.gone.who)}${kept(state.gone.text)}</span><button type="button" class="ok-note-close" aria-label=${T.close} @click=${home.dismiss}>${icon("close")}</button></p>` : nothing;
     const own = mine ? notes.map(({ id, href, what }) => { const [said, way] = what ? t.notes[id](what) : t.notes[id]; return html`<p class="ok-own-note"><span>${said}</span>${href ? html`<a href=${href}>${way}</a>` : nothing}</p>`; }) : nothing;
     if (!state.together) return html`<section class="ok-list-area" aria-label=${t.views[view]} aria-busy="true">${gone}${own}${loading()}</section>`;
     return html`<section class="ok-list-area" aria-label=${t.views[view]} aria-busy=${String(waiting)} @keydown=${walk}>
@@ -97,7 +99,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
   // ── The open item ─────────────────────────────────────────────────────────
   // An image that does not come: the piece may have been resolved meanwhile, so the list is read again.
   const lost = (key) => { if (ui.lost !== key) { set({ lost: key }); home.load("pieces"); } };
-  const preview = ({ key, preview: image, name, format }) => (!image?.src ? nothing : ui.lost === key ? html`<p class="ok-note">${t.noPreview}</p>` : html`<figure class="ok-shot"><img @error=${() => lost(key)} src=${image.src} width=${image.width ?? nothing} height=${image.height ?? nothing} alt=${name}><figcaption><span>${format}</span><details><summary>${label("preview", t.preview)}</summary><p>${T.needs.preview}</p></details></figcaption></figure>`);
+  const preview = ({ key, preview: image, name, format }) => (!image?.src ? nothing : ui.lost === key ? html`<p class="ok-note">${t.noPreview}</p>` : html`<figure class="ok-shot"><img .style=${image.width && image.height ? `--ok-w: ${image.width}px; --ok-ratio: ${image.width / image.height}` : ""} @error=${() => lost(key)} src=${image.src} width=${image.width ?? nothing} height=${image.height ?? nothing} alt=${name}><figcaption><span>${format}</span><details><summary>${label("preview", t.preview)}</summary><p>${T.needs.preview}</p></details></figcaption></figure>`);
 
   function changes(row) {
     // Whoever may not ask for changes any more can still copy what they had written.
@@ -113,7 +115,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
   // The button is with the others of the panel; what it still needs, here, and it says so when it is pressed without it.
   const classifyAs = (row) => { if (ui.client) return home.act("classify", row.key, { client: ui.client, name: ui.clients?.find((one) => one.id === ui.client)?.name }); if (ui.clients) set({ problem: t.pickClient }); place.querySelector(".ok-pick input")?.focus(); };
   const classify = () => html`<div class="ok-fill">
-      <fieldset aria-describedby=${ui.problem ? "ok-pick-problem" : nothing}><legend>${t.classify}</legend>${ui.problem ? problemLine(ui.problem, nothing, "ok-pick-problem") : nothing}${!ui.clients && ui.tried ? problemLine(t.noClients, html`<button type="button" @click=${readLists}>${T.retry}</button>`) : nothing}${ui.clients?.map((one) => html`<label class="ok-pick"><input type="radio" name="client" value=${one.id} .checked=${ui.client === one.id} @change=${() => set({ client: one.id, problem: "" })}><span>${one.name}</span></label>`)}</fieldset>
+      <fieldset aria-describedby=${ui.problem ? "ok-pick-problem" : nothing}><legend>${t.classify}</legend>${ui.problem ? problemLine(ui.problem, nothing, "ok-pick-problem") : nothing}${!ui.clients && ui.tried ? problemLine(t.noClients, html`<button type="button" @click=${() => readLists()}>${T.retry}</button>`) : nothing}${ui.clients?.map((one) => html`<label class="ok-pick"><input type="radio" name="client" value=${one.id} .checked=${ui.client === one.id} @change=${() => set({ client: one.id, problem: "" })}><span>${one.name}</span></label>`)}</fieldset>
       <p class="ok-fill-note">${t.pickUnknown}</p>
     </div>`;
 
@@ -235,4 +237,5 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
   for (const change of ["online", "offline"]) addEventListener(change, draw);
   onNarrow(draw);
   draw();
+  return { again: () => seen.together && readLists(true) };
 }

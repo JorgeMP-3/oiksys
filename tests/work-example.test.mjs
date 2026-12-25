@@ -17,7 +17,7 @@ const order = {
   accounts: ["Inicio", "Clientes", "Plan", "Piezas", "Resultados", "CRM"],
   agile: ["Inicio", "Clientes", "Resultados", "CRM", "Webs"],
   administration: ["Inicio", "Clientes", "CRM", "Webs"],
-  sin: ["Inicio", "Resultados", "Anuncios", "Piezas", "Resumen", "Webs"],
+  sin: ["Inicio", "Resultados", "Anuncios", "Piezas", "Webs", "Clientes"],
 };
 
 test("agency sessions, registry, work, restricted previews and browser-specific failures", { timeout: 120000 }, async t => {
@@ -44,6 +44,11 @@ test("agency sessions, registry, work, restricted previews and browser-specific 
   await checkGuest(guest);
   await guest.json(tasks, undefined, 403);
   const { admin, paid, agile } = accounts;
+  const feed = await admin.json("/api/sections/paid");
+  assert.ok(feed.ready_to_publish.items.length && feed.stats.items.length && feed.alerts.items.length && feed.offer_alerts.items.length);
+  const piece = feed.ready_to_publish.items.find(item => item.preview);
+  assert.equal((await admin.request(piece.preview.src)).headers.get("content-type"), "image/webp");
+  await agile.json("/api/sections/paid", undefined, 403);
   for (const person of Object.values(accounts)) {
     const visible = users.get(person.session.user.id);
     const { people } = await person.json(work + "/people");

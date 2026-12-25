@@ -48,7 +48,8 @@ Add these to any address while it runs; they stay until you change them:
 | `/__salir` | The sign-in page |
 | `/next/?rol=admin` | A new session for that role. Also `management`, `studio`, `paid`, `accounts`, `agile`, `administration`, `sin` (one client grant, no role) and `client` (guest) |
 | `/next/?guardar=409` | Simulate conflicting writes in Inicio and Clientes. Also `403`, `503`, `perdido` (connection lost) and `ok` (restore writes) |
-| `/next/?datos=vacio` | Nothing to do (`muchos`: a lot; `ok`: back to normal) |
+| `/next/?datos=muchos` | A busy day for the administrator and management. About 60 rows in Inicio and 40 clients. The other roles keep their assigned clients. |
+| `/next/?datos=vacio` | Nothing to do. Use `?datos=ok` to return to the usual five clients. |
 | `/next/noticias/?noticias=ok` | Invented news of several kinds instead of those of `news.json` (`muchas`: forty) |
 | `/next/?plan=503` | One source that does not answer |
 

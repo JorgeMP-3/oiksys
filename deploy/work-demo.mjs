@@ -1,7 +1,8 @@
 // What the two invented companies answer about the work of a person: the reads Inicio and Clientes are drawn from, and
 // what nobody has built yet (docs/contracts/oiksys-work-v1.md). It is only for the examples. Everything is kept in memory
-// and shared by whoever opens the example, dates are counted from today, and `restart()` leaves it as at the beginning.
+// and shared by whoever opens the example, dates are counted from startup, and `restart()` leaves it as at the beginning.
 import { randomUUID } from "node:crypto";
+import { busyTasks } from "./example/busy-day.mjs";
 import { approvalRequest } from "../src/format-approvals.mjs";
 import { morePieces, readyPieces, studioAnswer, undoUntil } from "./example/pieces-data.mjs";
 
@@ -13,7 +14,12 @@ export const PEOPLE = {
   workshop: [["lucia", "Lucía Roble"], ["mateo", "Mateo Lino"]],
 };
 
-// `due` is counted in days from today and `ago` in hours before now, so the examples never look old.
+const video = {
+  title: "Vídeo testimonio de taller · el cliente pide cambiar la música",
+  note: "El cliente ha escrito después de recibir esta versión. Pide una música más tranquila para el cierre. Falta cambiarla antes de aprobar.",
+};
+
+// Count deadlines in days and past events in hours from the start of this example.
 const START = {
   agency: (client) => ({
     tasks: [
@@ -22,10 +28,11 @@ const START = {
       { id: "t3", title: "Entregar el carrusel de renting de Lumen", client: client(2), due: 1, who: "olga", text: "Son cuatro tarjetas. La última lleva los legales." },
       { id: "t4", title: "Preparar el informe del mes", client: client(3), due: 2, who: "olga", text: "Lo pide el cliente antes de la reunión." },
       { id: "t5", title: "Empezar el vídeo de entrega inmediata", client: client(0), due: 12, who: "olga", text: "El guion ya está aprobado." },
+      ...busyTasks(),
     ],
     pieces: [
       { n: 1, name: "Carrusel Brisa Line 239 €", format: "1080 × 1350", client: client(0), author: "marta", ago: 20, preview: { src: "/pieces/brisa-line.webp", width: 1080, height: 1350 }, note: "Primera versión, con la oferta de enero.", state: "review" },
-      { n: 2, name: "Vídeo testimonio de taller", format: "1080 × 1920", client: client(1), author: "marta", ago: 27, preview: { src: "/pieces/taller.webp", width: 1080, height: 1920 }, note: "Dura 18 segundos. Los subtítulos van incrustados.", state: "review" },
+      { n: 2, name: video.title, format: "1080 × 1920", client: client(1), author: "marta", ago: 27, preview: { src: "/pieces/taller.webp", width: 1080, height: 1920 }, note: video.note, state: "review" },
       { n: 3, name: "Banner de renting Lumen", format: "1200 × 628", client: client(2), author: "olga", ago: 30, preview: { src: "/pieces/lumen-renting.webp", width: 1200, height: 628 }, note: "", state: "review" },
       { n: 4, name: "Carrusel Nova de invierno", format: "1080 × 1350", client: client(0), author: "luis", due: 5, state: "doing" },
       { n: 5, name: "Vídeo de entrega inmediata", format: "1080 × 1920", client: client(0), author: "marta", due: -3, state: "doing" },
@@ -38,7 +45,7 @@ const START = {
     ],
     notices: [
       { id: "n1", kind: "mention", who: "marta", piece: "Carrusel Nova de invierno", client: client(0), text: "¿Lo dejamos en tres tarjetas o metemos la cuarta con los legales?", ago: 1 },
-      { id: "n2", kind: "state", who: "luis", piece: "Vídeo testimonio de taller", value: "En revisión", client: client(1), text: "", ago: 4 },
+      { id: "n2", kind: "comment", who: "bea", piece: video.title, client: client(1), text: "El cliente pide por correo cambiar la música del cierre. Avisa a Marta antes de dar el visto bueno.", ago: 4 },
       { id: "n3", kind: "comment", who: "marta", piece: "Banner de renting Lumen", client: client(2), text: "Ya está con el logotipo nuevo.", ago: 50, read: true },
     ],
     agents: [{ id: uuid(901), agent: ["Agente de informes", agent("a")], title: "El resumen de la semana está listo", body: "Puedes consultar el coste por contacto de tus campañas.", ago: 6, link: "/next/resultados/" }],
@@ -78,9 +85,12 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
     }
   }
   restart();
-  const today = () => new Intl.DateTimeFormat("sv-SE", { timeZone: ZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(now());
-  const day = (offset, from) => (typeof offset === "number" ? new Date(Date.parse((from ?? today()) + "T12:00:00Z") + offset * DAY_MS).toISOString().slice(0, 10) : offset ?? null);
-  const ago = (hours) => new Date(now().getTime() - hours * 3600_000).toISOString();
+  // Sample work stays put. The current day and the end of a snooze still follow the clock.
+  const madrid = new Intl.DateTimeFormat("sv-SE", { timeZone: ZONE, year: "numeric", month: "2-digit", day: "2-digit" });
+  const start = now().getTime(), firstDay = madrid.format(start);
+  const today = () => madrid.format(now());
+  const day = (offset, from) => (typeof offset === "number" ? new Date(Date.parse((from ?? firstDay) + "T12:00:00Z") + offset * DAY_MS).toISOString().slice(0, 10) : offset ?? null);
+  const ago = (hours) => new Date(start - hours * 3600_000).toISOString();
   const link = (kind, id) => `/demo/${kind}/${id}/`;
   const work = (own) => ({ schema_version: "oiksys-work.v1", ...own }), error = (status, code, more = {}) => [status, { error: { code, ...more } }];
   const missing = () => error(404, "not_found"), invalid = () => error(422, "invalid_request");
@@ -102,6 +112,7 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
       reception: world.conversations, agents: world.agents, offers: world.offers };
     const visibleToMe = one => !one.client || directory.has(one.client);
     const mine = (source, one) => visibleToMe(one) && (source !== "tasks" || one.who === me)
+      && (source !== "notifications" || one.who !== me)
       && (source !== "todos" || one.client || one.who === me || one.creator === me);
     const rows = source => (lists[source] ?? []).filter(one => mine(source, one));
     const find = (source, id) => source === "ads" ? { id } : rows(source).find(one => (source === "pieces" ? uuid(one.n) : one.id) === id);

@@ -18,7 +18,7 @@ const sent = (company) => ({ ...company, logo: company.logo && (company.logo.png
  * @param {() => void} [o.saved]  the company has changed for everybody: what is on screen of it has to change too
  * @param {number} [o.wait]  how long a preview waits for the person to stop writing
  */
-export function createCompany({ read, send, address, drafts, saved = () => {}, wait = 350 }) {
+export function createCompany({ read, send, address, drafts, saved = () => {}, wait = 350, uuid = () => crypto.randomUUID?.() ?? String(Math.random()) }) {
   const listeners = new Set(), place = () => { const asked = new URLSearchParams(address.search()).get("ver"); return VIEWS.includes(asked) ? asked : VIEWS[0]; };
   let state = { kind: "loading", view: place(), server: null, draft: null, role: null, as: "admin", device: "phone", looking: false, saving: false, problem: null, shown: null, preview: null, previewDown: false, done: null }, timer, run = 0;
   const set = (change) => { state = { ...state, ...change }; for (const tell of listeners) tell(); };
@@ -60,7 +60,8 @@ export function createCompany({ read, send, address, drafts, saved = () => {}, w
   async function write(path, body, method, action) {
     if (state.saving) return;
     set({ saving: true, problem: null, done: null });
-    const answer = await send(API + path, { revision: state.server.revision, ...body }, method).catch(() => null);
+    // A browser may send again on its own what got no answer: with the same request_id, it is the same change.
+    const answer = await send(API + path, { revision: state.server.revision, request_id: uuid(), ...body }, method).catch(() => null);
     if (answer?.status === 200) return finish(answer.body, action);
     const why = !answer ? { kind: "unknown" } : answer.status === 422 ? { kind: "invalid" } : failureOf(answer.status, answer.body);
     // Somebody was first: what they saved is what counts now, and what this person wrote stays to be looked at again.
