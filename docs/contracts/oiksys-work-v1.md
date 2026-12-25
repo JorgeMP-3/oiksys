@@ -93,6 +93,9 @@ A [manifest](oiksys-modulo-v1.md#installation-applications) with a page and a cu
 or a missing endpoint leaves it out. Use the same portal origin and check each action and client again
 inside the application. No HTML or arbitrary link is accepted from a row.
 
+- Inicio asks only an application with `interfaz.menu: true`, `acceso.por_cliente: true` and a `leer`
+  grant of the person who looks. With `menu: false` the manifest is still valid and nothing warns: the
+  endpoint may answer, and nobody asks it.
 - `interfaz.inicio` becomes `home` on the application entry in the catalogue. When Inicio is available,
   `sources` includes `app:<nombre>`. A GET to that address returns
   `{schema_version: "oiksys-work.v1", items: [{id, title, due, context, text, client}]}`.
@@ -107,7 +110,10 @@ inside the application. No HTML or arbitrary link is accepted from a row.
   | `"notice"` | «Avisos», the newest first. It does not count in «Te toca» | `at`, an instant with its time zone. Without it, or without a part of it, the row is dropped and not guessed. `due` is not read |
   | `"waiting"` | «Espera a otra persona», the last group, and it does not count | Who has it, by name, in `context`. A `completion` is not read: there is nothing for this person to do |
 
-  Any other value is read as `"task"`, so a newer application does not make work disappear. The
+  Any other value is read as `"task"`, so a newer application does not make work disappear.
+  A notice leaves «Avisos» when the application stops sending it, and only then. For the person to be
+  able to take it off, send it with `completion: {label: "Visto", past: "…"}`: it is marked and undone
+  like any other row. Without one it only offers to open the application. The
   application checks the permission on every read and every action, also for a notice about a client
   that this person no longer sees: that row is not in the answer.
   An item of the first two kinds can also supply `completion: {label, past}` and a non-negative integer `revision`.
