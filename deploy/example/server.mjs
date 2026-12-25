@@ -22,7 +22,7 @@ import { catalogoEmpaquetado } from "../../src/capacidades.mjs";
 import { CSP } from "../../src/serve.mjs";
 import { bff, manifiesto, publicar, ANA, BEA, OWNER, GUEST } from "../../test-support/herramientas.mjs";
 import { accounts, directory, ids, members, names as directoryNames, projects, PROJECTS } from "./directory.mjs";
-import { workRoutes } from "../work-routes.mjs";
+import { renderWork, workRoutes } from "../work-routes.mjs";
 import { MATRIX } from "../../src/installation-roles.mjs";
 import { appOf, appPage, withOwnPlane } from "./app-pages.mjs";
 import { exampleAdmin } from "./tool-admin.mjs";
@@ -204,8 +204,6 @@ function configure(page) {
   return page;
 }
 
-// Each page is written on its way out, with the company of that moment (company-data.mjs).
-const writePage = laterPage;
 const sourceMode = path => ({
   "/api/sections/plan": planMode, "/api/sections/studio": deptMode, "/api/sections/paid": deptMode,
   "/api/sections/notifications": feedMode, "/api/reception/v1/summary": inboxMode, "/api/sections/studio/format-approvals": approveMode,
@@ -333,7 +331,7 @@ async function answer(req, res) {
     const session = await fetch(f.base + "/auth/session", { headers: { cookie: transport.upstreamCookie(req.headers.cookie) } }), page = session.ok ? await f.server.pageFor(await session.json()) : null;
     // Whoever is not of the team has no menu to write: their own page, or the sign-in.
     if (!page) return res.writeHead(302, { location: "/next/", "cache-control": "no-store" }).end();
-    return res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store", "content-security-policy": CSP }).end(withOwnPlane(writePage(appPage(app), page), demoOrigin(req)));
+    return res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store", "content-security-policy": CSP }).end(appPage(app));
   }
   // The menu asks each module whether it is up. The modules are pretended here, so they all are.
   if (MATRIX.sections.some(section => section.health === url.pathname)) return res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end('{"ok":true}');
@@ -390,7 +388,7 @@ export async function startExample({ port = 4393, host = "127.0.0.1", dist = nul
     permiso: (person, _name, id, tx) => publishedMode === "ok" && (examples.has(id)
       || f.server.permisosStore.puedeUsarHerramienta(person, id, tx)),
     projects: personProjects,
-    renderFrame: writePage, services: adminServices,
+    renderFrame: (html, page, module) => module ? moduleFrame(html, page, module) : laterPage(html, page), services: adminServices,
     catalogo: catalogoEmpaquetado });
   Object.assign(options, { signIn, person });
   [newsMode, viewsMode, publishedMode] = [news, views, "ok"];
@@ -402,7 +400,8 @@ export async function startExample({ port = 4393, host = "127.0.0.1", dist = nul
   const clients = await directory(f.server);
   await agencyAdmin(f.server, ids);
   webs = await websDemo({ server: f.server, base: f.base, transport: () => transport, ids, names: { ...directoryNames, ...names }, projects: PROJECTS, owner: OWNER });
-  const company = companyDemo({ kind: "agency", site: SITE, matrix: MATRIX, server: f.server, base: f.base, transport, accounts, session: person => f.sesion(person, { ttl: DEMO_SESSION_MS }), configure });
+  const company = companyDemo({ kind: "agency", site: SITE, matrix: MATRIX, server: f.server, base: f.base, transport, accounts, session: person => f.sesion(person, { ttl: DEMO_SESSION_MS }), configure, links: withOwnPlane });
+  const moduleFrame = renderWork("agency", MATRIX, company.configure);
   work = workRoutes({ company: "agency", server: f.server, base: f.base, transport, clients, ids, owner: OWNER,
     configure: company.configure, mode: sourceMode, extra: clientBlocks(clients), projects: personProjects });
   return listenDemo(company.around(answer), port, host, closers);

@@ -58,6 +58,29 @@ const person = (place) => `<details class="ok-who is-${place}" data-ok-who>
 </div>
 </details>`;
 
+// The portal document and the frame a module requests have the same three pieces. A module keeps its own heading.
+export function frameChrome({ site, lockup, title, action, fresh = false }) {
+  const home = esc(t.home(installation(site).name)), heading = title == null ? "<!--ok:title-->" : esc(title);
+  const rail = `<aside class="ok-side" id="ok-rail">
+<a class="ok-skip ok-btn is-primary is-sm" href="#ok-main">${esc(t.skip)}</a>
+<a class="ok-brand" href="${PAGES.home}" aria-label="${home}">${lockup}</a>
+<nav class="ok-menu" aria-label="${esc(t.nav)}"><!--ok:menu--></nav>
+<nav class="ok-menu is-foot" aria-label="${esc(t.more)}"><!--ok:foot--></nav>
+${person("side")}
+</aside>`;
+  const top = `<section class="ok-crown" aria-label="${esc(t.crown)}">
+<a class="ok-brand" href="${PAGES.home}" aria-label="${home}">${lockup}</a>
+${person("top")}
+</section>
+<header class="ok-band">
+<a class="ok-band-back" href="?" data-ok-back hidden>${glyph("back")}<span>${heading}</span></a>
+${fresh ? `<h1 class="ok-band-title" tabindex="-1">${heading}</h1>` : `<p class="ok-band-title" aria-hidden="true">${heading}</p>`}<span class="ok-band-count" data-ok-count></span>
+<div class="ok-band-end">${search()}${action ? `<button class="ok-btn is-primary ok-band-action" type="button" data-ok-action="${esc(action.id)}" hidden>${glyph(action.icon ?? "plus")}<span>${esc(action.label)}</span></button>` : ""}</div>
+</header>`;
+  const bar = `<nav class="ok-bar" aria-label="${esc(t.tabs)}"><!--ok:tabs--></nav>`;
+  return { rail, top, bar };
+}
+
 /**
  * @param {object} o
  * @param {string} o.current  the entry of the menu it belongs to
@@ -68,27 +91,13 @@ const person = (place) => `<details class="ok-who is-${place}" data-ok-who>
  * @param {string} o.main  the content, already escaped; of a page that has not changed, its whole <main>
  */
 export function workDocument({ site, lockup, current, title, script, styles, main, views = [], action = null, fresh = true }) {
-  const { name, theme, logo } = installation(site), home = esc(t.home(name));
+  const { theme, logo } = installation(site), { rail, top, bar } = frameChrome({ site, lockup, title, action, fresh });
   return `${head({ title: `${title} · OikSys`, theme, logo, script, styles })}
 <body class="ok ok-work" data-ok-issues="${site?.issuesEnabled ? "1" : "0"}" data-ok-current="${esc(current)}">
 <div class="ok-frame">
-<aside class="ok-side" id="ok-rail">
-<a class="ok-skip ok-btn is-primary is-sm" href="#ok-main">${esc(t.skip)}</a>
-<a class="ok-brand" href="${PAGES.home}" aria-label="${home}">${lockup}</a>
-<nav class="ok-menu" aria-label="${esc(t.nav)}"><!--ok:menu--></nav>
-<nav class="ok-menu is-foot" aria-label="${esc(t.more)}"><!--ok:foot--></nav>
-${person("side")}
-</aside>
+${rail}
 <div class="ok-page">
-<section class="ok-crown" aria-label="${esc(t.crown)}">
-<a class="ok-brand" href="${PAGES.home}" aria-label="${home}">${lockup}</a>
-${person("top")}
-</section>
-<header class="ok-band">
-<a class="ok-band-back" href="?" data-ok-back hidden>${glyph("back")}<span>${esc(title)}</span></a>
-${fresh ? `<h1 class="ok-band-title" tabindex="-1">${esc(title)}</h1>` : `<p class="ok-band-title" aria-hidden="true">${esc(title)}</p>`}<span class="ok-band-count" data-ok-count></span>
-<div class="ok-band-end">${search()}${action ? `<button class="ok-btn is-primary ok-band-action" type="button" data-ok-action="${esc(action.id)}" hidden>${glyph(action.icon ?? "plus")}<span>${esc(action.label)}</span></button>` : ""}</div>
-</header>
+${top}
 ${views.length ? `<nav class="ok-views" aria-label="${esc(t.views)}">${views.map(({ id, label, href }, i) => `<a href="${esc(href)}" data-ok-view="${esc(id)}"${i ? "" : ' aria-current="true"'}>${esc(label)}<span class="ok-views-n" data-ok-view-count></span></a>`).join("")}</nav>` : ""}
 ${fresh ? `<main class="ok-stage" id="ok-main" tabindex="-1">
 ${main}
@@ -96,7 +105,7 @@ ${main}
 ${main}
 </div>`}
 </div>
-<nav class="ok-bar" aria-label="${esc(t.tabs)}"><!--ok:tabs--></nav>
+${bar}
 </div>
 <!--ok:data-->
 </body>

@@ -140,9 +140,9 @@ test("el tope de peticiones: la espera tras la última tecla no pasa de 5 por se
   assert.deepEqual([null, undefined, "", "0", "-1", "pronto", "Wed, 21 Oct 2026 07:28:00 GMT", "1e9", 2].map(retryDelay), Array(9).fill(1000));
 });
 
-test("la barra lleva el buscador oculto, como combobox, y sin nada en línea", () => {
+test("the band carries the search combobox with no inline code", () => {
   const { top } = frameChrome({ site: {}, lockup: "" });
-  assert.match(top, /<div class="ok-search-box" data-ok-search hidden>/);
+  assert.match(top, /<div class="ok-search-box" data-ok-search>/);
   const [input] = top.match(/<input[^>]*data-ok-search-input>/);
   for (const attr of ['role="combobox"', 'aria-expanded="false"', 'aria-controls="ok-search-list"', 'aria-autocomplete="list"', `placeholder="${T.hint}"`, `aria-label="${T.hint}"`, 'maxlength="100"']) assert.ok(input.includes(attr), attr);
   assert.match(top, /<div class="ok-search-list" role="listbox" id="ok-search-list"/);

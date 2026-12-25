@@ -35,8 +35,10 @@ export function workPage(company, page) {
 export const presentWork = (company, matrix, html, own) =>
   withChoices(writeFrame(html, own), { current: own.person.role,
     roles: [...matrix.roles.filter(role => role.id !== "client"), ...(company === "agency" ? [{ id: "sin", label: "" }] : [])] });
-export const renderWork = (company, matrix, configure = page => page) => (html, page) =>
-  presentWork(company, matrix, html, configure(workPage(company, page)));
+export const renderWork = (company, matrix, configure = page => page) => (html, page, module) => {
+  const own = configure(workPage(company, page));
+  return module ? writeFrame(html, own, module) : presentWork(company, matrix, html, own);
+};
 
 const isWork = path => /^\/api\/(work\/v1\/|sections\/(?:plan|paid|studio(?:\/format-approvals)?|notifications)$|reception\/v1\/summary$|agentes\/v2\/notices(?:\/[^/]+\/read)?$)/.test(path)
   || path.startsWith("/pieces/") || path === "/demo/restart";

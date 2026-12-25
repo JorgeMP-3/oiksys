@@ -1,25 +1,29 @@
-/* OikSys frame v1 · the rail beside the content of a module that links the shell of the modules (bridge.js). Loaded only
-   on that page, after /_shell/v1/shell.css, which keeps the place of the rail. */
-.ok.ok-bridge { grid-column: 1; grid-row: 1; min-width: 0; }
-.ok.ok-bridge .ok-top { display: none; }
-/* With search on (its box is not hidden) the bar shows on a wide screen too: above the module's content, which
-   moves down by the height of the bar, and with nothing in it but the search box. */
-@media (min-width: 60.0625rem) {
-  .ok.ok-bridge:has(.ok-search-box:not([hidden])) .ok-top { display: flex; position: absolute; z-index: 30; top: 0; left: var(--ok-rail-w); right: 0; padding: 0 var(--ok-sp-3); }
-  .ox-app.ox-app[data-ok-bridge]:has(.ok-search-box:not([hidden])) > .ox-main { box-sizing: border-box; padding-top: 3.5rem; }
-}
-.ok.ok-bridge-notice:empty { display: none; }
-.ok.ok-bridge-notice { margin: var(--ok-sp-3); background: none; }
+/* Part of both entry sheets. Reserve the same room before and after the personal menu arrives.
+   Only the frame is .ok-work. The module keeps its own headings, buttons, lists and scrolling content. */
+.ok.ok-bridge { display: contents; }
+.ok.ok-bridge .ok-side { position: fixed; inset: var(--ok-strip, 0px) auto 0 0; width: 14rem; background: var(--ok-bg); }
+.ok.ok-bridge .ok-band { box-shadow: -1px 0 0 var(--ok-line); }
+.ok [data-ok-frame] { container: ok-sheet / inline-size; min-width: 0; padding: 1rem 1rem 4rem; border: 0; background: var(--ok-surface); box-shadow: none; }
+:root[data-ok-frame="next"] .ox-app[data-oiksys-shell] { display: block; min-height: 0; }
+:root[data-ok-frame="next"] .ox-app[data-oiksys-shell] > .ox-main { min-height: 0; }
+:root[data-ok-frame="next"] .ox-app[data-oiksys-shell]::before { display: none; }
+:root[data-ok-frame="next"] .ox-app[data-shell-error] > a { display: inline-flex; }
+:root[data-ok-frame="next"] .ox-app[data-shell-error] > p { margin: 0 1rem 1rem; }
 
-/* Below the drawer's breakpoint of the frame the rail is a drawer and the bar with its button is all that shows. */
-@media (max-width: 60rem) {
-  .ok.ok-bridge .ok-top { display: flex; padding: 0 var(--ok-sp-2); }
-  /* The bar stays at the top while the module scrolls, so the menu is always at hand; above the module's content
-     and with the drawer and its scrim (z-index 40 and 39 in frame.css) inside it. */
-  .ok.ok-bridge { position: sticky; top: 0; z-index: 40; }
+@media screen and (min-width: 60rem) {
+  .ok.ok-bridge .ok-band { margin-left: 14rem; }
+  .ok [data-ok-frame]:not([data-ok-frame-error]), :root[data-ok-frame="next"] .ox-app[data-oiksys-shell]:not([data-shell-error]) > .ox-main {
+    margin-left: 14rem; height: calc(100dvh - var(--ok-strip, 0px) - 3.5rem); overflow: auto; box-shadow: -1px 0 0 var(--ok-line);
+  }
+  .ok [data-ok-frame] { padding-inline: 1.5rem; }
+  .ok [data-ok-frame]:not(.ok-sheet, [data-ok-frame-error]), :root[data-ok-frame="next"] .ox-app[data-oiksys-shell]:not([data-ok-bridge], [data-shell-error]) > .ox-main { margin-top: 3.5rem; }
 }
-
-/* On paper the module's page is the document: the rail and its bar do not print (frame.css, «Print»). */
+@media screen and (max-width: 59.99rem) {
+  .ok [data-ok-frame]:not(.ok-sheet, [data-ok-frame-error]), :root[data-ok-frame="next"] .ox-app[data-oiksys-shell]:not([data-ok-bridge], [data-shell-error]) > .ox-main { margin-top: calc(6.75rem + env(safe-area-inset-top)); }
+  .ok [data-ok-frame]:not([data-ok-frame-error]), :root[data-ok-frame="next"] .ox-app[data-oiksys-shell]:not([data-shell-error]) > .ox-main {
+    min-height: calc(100dvh - var(--ok-strip, 0px) - 6.75rem - env(safe-area-inset-top)); padding-bottom: calc(3.5rem + 1px + env(safe-area-inset-bottom));
+  }
+}
 @media print {
   .ok.ok-bridge { display: none; }
 }

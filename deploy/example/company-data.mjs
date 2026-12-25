@@ -49,7 +49,7 @@ export function cleanPng(bytes) {
  * @param {{ kind: "agency" | "workshop", site: object, matrix: object, server: object, base: string, transport: object, accounts: Record<string, string>,
  *   session: (person: string) => Promise<string>, configure: (page: object) => object }} o
  */
-export function companyDemo({ kind, site, matrix, server, base, transport, accounts, session, configure }) {
+export function companyDemo({ kind, site, matrix, server, base, transport, accounts, session, configure, links = html => html }) {
   const own = site.installation, roles = matrix.roles.filter(({ id }) => id !== "client" && accounts[id]), logos = new Map(), drafts = new Map(), scope = new AsyncLocalStorage(), tokens = new Map();
   const FIRST = Object.freeze({ name: own.name, logo: own.logo ? { id: "first", src: own.logo, width: 196, height: 40, on: "any" } : null, colour: null, noun: own.clientNoun ?? null,
     roles: Object.fromEntries(roles.map(({ id, label, menu }) => [id, { label, menu: menu ?? null }])), off: [] });
@@ -220,7 +220,7 @@ export function companyDemo({ kind, site, matrix, server, base, transport, accou
         else if (html && bytes) {
           const [text, page] = String(bytes).split(MARK);
           // What is inside the box of a tool is the tool's.
-          bytes = page ? writeOwn(dress(text), JSON.parse(page), preview) : path.startsWith("/m/") ? text : dress(text);
+          bytes = page ? links(writeOwn(dress(text), JSON.parse(page), preview), demoOrigin(req)) : path.startsWith("/m/") ? text : dress(text);
           headers["cache-control"] = "private, no-store";
           if (preview && policy) Object.assign(headers, { "content-security-policy": policy.replace("frame-ancestors 'none'", "frame-ancestors 'self'"), "referrer-policy": "same-origin" });
           if (path === PAGE && policy) headers["content-security-policy"] = policy.replace(/frame-src [^;]*/, "frame-src 'self'");

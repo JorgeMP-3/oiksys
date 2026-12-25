@@ -8,6 +8,7 @@ import { ClientRegistry } from "../src/clientes.mjs";
 import { bff, publicar, manifiesto, ANA, BEA, OWNER, GUEST } from "../test-support/herramientas.mjs";
 import { MATRIX, validateMatrix } from "../src/installation-roles.mjs";
 import { personMenu, preferences } from "../src/person-menu.mjs";
+import { frameManifest } from "../src/render-frame.mjs";
 import { PUBLIC_ORIGIN } from "../src/oauth-client.mjs";
 import ICONS from "../src/work-icons.mjs";
 import { HELP } from "../public/_frame/v1/menu-model.js";
@@ -112,6 +113,8 @@ test("the first document uses this session and the current panel, even with a ch
     await mkdir(join(f.dist, dir), { recursive: true });
     await writeFile(join(f.dist, dir, "index.html"), dir.includes("entrada") || dir.includes("invitado") ? "public" : template);
   }
+  await mkdir(join(f.dist, "_frame/v1"), { recursive: true });
+  await writeFile(join(f.dist, "_frame/v1/frame.json"), JSON.stringify(frameManifest({ site: {}, lockup: "" })));
   await publicar(f.raiz, manifiesto("propia"));
   const [{ id: tool }] = await db.query("SELECT id FROM tool_registry WHERE name='propia'");
   await db.run("INSERT INTO permisos_herramientas_persona VALUES ($1,$2,true,$3,0)", [ANA, tool, OWNER]);
@@ -143,12 +146,24 @@ test("the first document uses this session and the current panel, even with a ch
   const { view } = await write(ana, "/api/views/v1", "POST", { name: "Mine", menu: ["home", "clients", "studio", "tool:" + tool, "ads"] });
   await write(ana, "/api/views/v1/active", "PUT", { view_id: view.id });
   assert.deepEqual(links(await open(ana)), ["/next/", "/next/clientes/", "/next/estudio/", "/m/propia/", "/anuncios/"]);
+  const frame = async query => JSON.parse(await open(ana, "/_frame/v1/frame.json?" + query));
+  const module = await frame("current=ads");
+  assert.equal(module.current, "ads");
+  assert.deepEqual(await frame("path=/anuncios/cuentas/"), module);
+  assert.match(module.rail, /href="\/anuncios\/"[^>]*aria-current="page"/);
+  assert.match(module.rail, /Ana &lt;\/script&gt;/);
+  assert.ok(module.rail.indexOf("/m/propia/") < module.rail.indexOf("/anuncios/"));
+  assert.equal(module.search, true);
+  assert.ok(module.catalogue.some(group => group.items.some(item => item.id === "tool:propia")));
   await write(admin, "/api/admin/access", "PUT", { version: 0, changes: [{ role: "paid", section: "studio", level: "none" }] });
   await db.run("UPDATE permisos_herramientas_persona SET permitido=false WHERE user_id=$1", [ANA]);
   await db.run("INSERT INTO permisos_persona VALUES ($1,'anuncios','leer','[]',$2,0)", [ANA, OWNER]);
   const closed = await open(ana, "/next/clientes/", { headers: { range: "bytes=0-9", "if-none-match": "*" } });
   assert.deepEqual(links(closed), ["/next/", "/next/clientes/"]);
   assert.doesNotMatch(closed, /"studio"|"ads"|tool:propia/);
+  const revoked = await frame("current=ads");
+  assert.equal(revoked.current, "");
+  assert.doesNotMatch(JSON.stringify(revoked), /"studio"|"ads"|tool:propia|\/anuncios\/|\/m\/propia\//);
   assert.equal((await f.pedir("/api/sections/studio", ana)).status, 403);
   const query = db.query.bind(db);
   const failLevels = t.mock.method(db, "query", (sql, ...args) => {

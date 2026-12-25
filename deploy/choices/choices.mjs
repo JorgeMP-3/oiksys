@@ -21,7 +21,8 @@ ${Object.entries(t.choices).map(choice).join("\n")}
 </aside>`;
 
 const HEAD = '<script src="/demo/choices.js"></script>\n<link rel="stylesheet" href="/demo/choices.css">\n</head>';
-export const withChoices = (html, { roles, current }) => html.replace("</head>", HEAD).replace('<div class="ok-frame">', () => strip(roles, current) + '\n<div class="ok-frame">');
+export const withChoices = (html, { roles, current }) => html.replace("</head>", HEAD)
+  .replace(/<div class="ok-frame">|<main data-ok-frame\b/, start => strip(roles, current) + "\n" + start);
 
 const FILES = { "/demo/choices.js": ["page.js", "text/javascript"], "/demo/choices.css": ["page.css", "text/css"] };
 /** @returns {Promise<{ type: string, body: Buffer } | null>} one of the two files of the strip */

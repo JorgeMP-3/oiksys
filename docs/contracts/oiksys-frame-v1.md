@@ -19,7 +19,7 @@ takes the same rail, tokens and look, whether it links the frame (`mount.js`) or
 under `/next/` for the person who asks for it (the next section), and Inicio, Clientes and Todo are the pages of
 [`oiksys-work.v1`](oiksys-work-v1.md). The previous Inicio and Clientes stay in the repository, unused, until the owner
 chooses. «Inicio is the panel», «The notice of Inicio», «The line of the first week», the blocks of «Views» and
-«Clientes» describe them, and go with them. A page of a module keeps the rail of `frame.json`.
+«Clientes» describe them, and go with them. The same server writes the rail, header and phone bar of a module in `frame.json`.
 
 ## The frame written by the server
 
@@ -61,9 +61,9 @@ with what.
 | `/_frame/v1/frame.css` | Base and components. Every selector starts at the `.ok` element and goes down from it |
 | `/_frame/v1/fonts/` | Archivo and JetBrains Mono (SIL OFL), versioned in the file name |
 | `/_frame/v1/brand/` | `oiksys-mark-small.svg` (the mark as drawn for less than 48 px, that of the favicon) and `oiksys-wordmark.svg` (the name), which the build puts together in the corner of the frame (`brandLockup`); `oiksys-mark.svg` (the mark for larger sizes) and `oiksys-lockup.svg` (mark and name in one line). All with classes, so an inlined copy follows light and dark. And the OikSys favicons |
-| `/_frame/v1/mount.js` | Module script for a page the shell does not render (a module, a team tool): it puts the frame around the page's content. See «A page of a module» |
-| `/_frame/v1/bridge.js`, `bridge.all.css` | The rail on a page that links the shell of the modules: `bridge.js` imports the frame's modules and asks for one stylesheet, `bridge.all.css`, in which the build puts `tokens.css`, `frame.css` and `bridge.css`. Loaded by `/_shell/v1/shell.js`, never linked by a page. See «The bridge» |
-| `/_frame/v1/frame.json` | What `mount.js` reads: `{ version: 1, theme, issues, rail, top }`, the frame's markup with the visible name. Served with the person's session |
+| `/_frame/v1/mount.js` | Module script for a page the shell does not render (a module): it puts the frame around the page's content. See «A page of a module» |
+| `/_frame/v1/bridge.js`, `bridge.all.css` | Both module entry scripts import the bridge. Only a shell page needs the combined sheet (tokens, components and work styles). See «The bridge» |
+| `/_frame/v1/frame.json` | Private response to GET or HEAD with a team session. Version 1 keeps `theme`, `issues`, `rail` and `top` and adds `bar`, `current`, `search` and `catalogue`. The build's template is never served directly |
 | `/_frame/v1/work-frame.js`, `work.css`, `es-work.js` | What a written page shares, its styles and its Spanish. See «The frame written by the server» |
 | `/_frame/v1/lib/` | `lit-html` and the menu script of Basecoat, copied by the build from their packages (`src/frame-libraries.mjs`) |
 | `/_frame/v1/shell.js` | What every page inside the frame shares: drawer, theme and mode, who the person is, sign-out and the menu. Exports `startFrame()` and `menuReady`, a promise of the person's menu (`menuFor` of `menu-model.js`) for the pages that draw from it |
@@ -837,7 +837,7 @@ is in `FRAME_OWN` of `src/frame-pages.mjs`. It writes nothing.
 
 ## A page of a module
 
-A module or a team tool keeps serving its own page, and links the frame instead of bundling it:
+A module keeps serving its own page, and links the frame instead of bundling it:
 
 ```html
 <head>
@@ -851,8 +851,8 @@ A module or a team tool keeps serving its own page, and links the frame instead 
 </body>
 ```
 
-- `mount.js` reads `frame.json`, wraps `[data-ok-frame]` in the frame (it becomes the `.ok-sheet`) and calls
-  `startFrame()`. `data-ok-current` is the module's menu entry.
+- `mount.js` loads the bridge, which inserts the frame before the host and adds `.ok-sheet` to it. The host stays
+  where the module put it, with its content, focus and handlers intact. `data-ok-current` names its menu entry.
 - **The host is any element.** It is `<main>` only when the content brings no `<main>` of its own; a module whose
   screens each render theirs (Anuncios) uses a `<div data-ok-frame>`, so the page keeps one `<main>`.
 - **The module does not depend on the frame.** If `frame.json` or the session cannot be read, the content stays, the
@@ -864,24 +864,24 @@ A module or a team tool keeps serving its own page, and links the frame instead 
 
 ## The bridge
 
-A module that does not link `mount.js` links the shell of the modules (`oiksys-shell.v1`), which stays: tools and
-modules that already exist load it while they run. The rail beside its content is the frame's:
-`/_shell/v1/shell.js` hands the page to `bridge.js`.
+Both `mount.js` and `/_shell/v1/shell.js` use the same bridge. The latter remains available to existing modules.
+Neither entry runs inside another page. The connector consent page has no host. A team tool runs inside the box
+of [oiksys-caja.v1](oiksys-caja-v1.md), whose outer page already has the person's frame.
 
-- **What it changes:** it loads `bridge.all.css`, puts `<div class="ok ok-bridge">` with the rail and the top bar (the
-  menu button of the drawer) beside the module's content, marks the host with `data-ok-bridge`, sets `data-ok-current`
-  from the module's `data-oiksys-module`, and calls `startFrame()`. In a page that names no entry (a module without that
-  attribute, a team tool) the open one is that whose address the page's own starts with. A notice about the session
-  (ended, or that cannot be read) goes in `.ok-bridge-notice`, above the module's content, never in its place.
-- **What it does not change:** the module's content, its styles and scripts, its release and its rollback.
-- **The rail goes in whole or not at all.** If `frame.json` cannot be read, the stylesheet does not load, the markup
-  cannot be put or `startFrame()` rejects, the bridge takes back what it put (its elements and stylesheet,
-  `data-ok-bridge` and, by its `signal`, the page-wide listeners of `startFrame()`) and rejects. `/_shell/v1/shell.js`
-  then marks the host with `data-shell-error` and puts a plain link to Inicio above the content: the module goes on
-  without the rail.
-- **Weight.** Nothing it requests holds back the module's own content. `bridge.js` and the modules it imports,
-  `frame.json`, the session, the one stylesheet and `roles.json`; a person with tools of the team adds
-  `/api/herramientas/v1`. The scripts are small and revalidated (304).
+- **One request for the menu.** The bridge reads `/_frame/v1/frame.json?current=<entry>` with the session and no
+  caching. The entry comes from `data-ok-current` or the shell's `data-oiksys-module`. With neither attribute it
+  sends `?path=<pathname>` (no query or fragment). The server matches only an entry the person may open. It writes
+  the same first six entries and footer, first four tabs and Todo, title and account menu as the portal. A page
+  outside the shortcuts is under Todo. An unknown entry gets no extra link and uses the module's heading as text.
+- **Personal and complete.** The response is always `private, no-store`, including errors. A guest receives no menu.
+  Search uses the same catalogue. There is no second request for the session, roles or tools to assemble the menu.
+  A page kept for Back is hidden and reloaded on return. Signing out in another tab also reloads the page.
+- **One additional sheet.** A frame page loads `work.css`, a shell page `bridge.all.css`. The bridge starts the
+  shared controls in `.ok.ok-work.ok-bridge`. On a shell page this is the first child of `[data-oiksys-shell]`,
+  which gets `data-ok-bridge`. The module keeps its own content, styles, scripts, release and rollback.
+- **Failure leaves the module usable.** If the response, sheet, markup or startup fails, the bridge removes its
+  additions and listeners. The entry marks the host with `data-ok-frame-error` or `data-shell-error` and gives
+  a link to Inicio. A session notice goes above the content, including any error the module is already showing.
 - **The content takes the look of the frame, from its first paint.** The properties the module's
   stylesheets paint with (`--ox-*` of `/_shell/v1/shell.css` and the older names of `/styles.css` and `/nexo-ui.css`:
   grounds, surfaces, lines, text, the main action, states, focus, shadows, corners, the font, and what a chart draws
@@ -909,23 +909,13 @@ modules that already exist load it while they run. The rail beside its content i
   `data-ok-frame`. Any other name: the tool paints with the own values of the shell, in light unless the device is in
   dark. The name is read once, so a tool that writes its own `window.name` changes nothing.
   **Limit:** a change of theme or mode made while the tool is open reaches it when the page is loaded again.
-- **Nothing moves when the rail arrives.** `/_shell/v1/shell.css` keeps its place: the rail's width, or the bar's
-  height under the drawer's width (literals there, checked against `--ok-rail-w` and `frame.css` by a test). Under the
-  drawer's width the bar is sticky at the top, on the frame's own pages (`.ok-top`,
-  opaque, under the drawer and its scrim) and on the bridge.
-- With search on (the box of «Search» is not `hidden`), `bridge.css` shows the top bar on wide screens too, above
-  the module's content, which moves down by the bar's height (3.5 rem); with search off the bar stays hidden there.
-  Up to 960 px the bar is the fixed one, as always.
-  The bridge remembers it in the browser: `localStorage["ok:search"] = "1"` when the session says `search: true`,
-  removed when it does not. With that key, the appended part of `/_shell/v1/pre.js` sets
-  `data-ok-search-bar` on `<html>` before the first paint and one rule of the first-paint block keeps the bar's
-  height above the content (same media query and declarations as the rule of `bridge.css`), so the content does
-  not move when the bar arrives.
-- `bridge.css` only has rules for `.ox-app[data-ok-bridge]` and `.ok.ok-bridge`.
+- **Layout from first paint.** The build appends `bridge.css` to both `frame.css` and the shell sheet. Module hosts
+  reserve room for the 14 rem side menu and 3.5 rem header on desktop, or the two-row header and bottom bar on
+  a phone, including safe areas. The header is present with or without search. No storage hint or placeholder
+  bars are needed. A failed mount releases the space.
 - **The button of `/styles.css`.** `.btn` inside `.ox-main` takes the declarations of the
   frame's button (`.ok .ok-btn`: height, shape, type, colours): `.btn` is the primary one and `.btn-outline` the plain
   one. The rules are in the first-paint block.
-- The bridge is removed with `oiksys-shell.v1`: a module that links `mount.js` does not use it.
 
 ## Pages with something of their own
 
@@ -1107,10 +1097,9 @@ that makes `hidden` win comes after it), and nothing in JavaScript.
   matrix, the real BFF serving the entry page, the pages with the menu written and their versioned assets, and
   `frame.json`. `tests/person-menu.test.mjs` and `tests/work-frame.test.mjs`: what the server writes, and the frame in both
   engines. `tests/frame-pages.test.mjs`: the usual addresses.
-- `tests/frame-bridge.test.mjs`, from the built scripts: the bridge asks for one stylesheet and no script besides its
-  own modules, and puts the rail whole; a frame that does not start, or a stylesheet that fails, leaves the module's
-  content with the link to Inicio. From the build: `shell.css` minus the block is the source, and no selector of
-  the block matches without the look. `tests/tool-frame-look.test.mjs`: the look inside the box of a tool.
+- `tests/frame-bridge.test.mjs` checks the built entry sheets and mappings. `tests/work-modules.test.mjs` checks
+  both entry scripts, layout while the menu arrives, search, sign-out, Back and failure in both engines.
+  `tests/tool-frame-look.test.mjs`: the look inside the box of a tool.
 - `tests/previous-look.test.mjs`: nothing the portal, the kit, the modules, the connector or this documentation shows
   carries the look the product had before; `tools/start.test.mjs` looks at it in a browser.
 - The two pages against a real BFF with synthetic data: `node --import ./test-support/tmp.mjs
