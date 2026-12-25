@@ -164,11 +164,11 @@ test("one folder adds and removes a real menu entry, scoped grants, health and a
   for (const [cookie, visible] of [[owner, true], [ana, true], [bea, false]]) {
     const page = await browser.newPage();
     await page.context().addCookies([{ name: "__Host-nexo", value: cookie, domain: "127.0.0.1", path: "/", secure: true, httpOnly: true }]);
-    await page.goto(f.base + "/next/");
-    await page.locator('a[href="/anuncios/"]').first().waitFor({ state: "attached", timeout: 10000 });
-    const menu = page.locator('a[href="/citas/"]');
-    if (visible) await menu.first().waitFor({ state: "visible", timeout: 10000 });
-    assert.equal(await menu.count() > 0, visible);
+    // Todo: whatever this person may open, written by the server.
+    await page.goto(f.base + "/next/todo/");
+    const entry = page.locator('[data-ok-all-group] a[href="/citas/"]');
+    assert.equal(await page.locator('[data-ok-all-group] a[href="/next/"]').isVisible(), true);
+    assert.equal(await entry.count() === 1 && await entry.isVisible(), visible);
     await page.close();
   }
   assert.equal((await write([{ ...grant, clients: [] }])).status, 200);

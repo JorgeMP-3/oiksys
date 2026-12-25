@@ -89,8 +89,8 @@ async function setup(t, eventos) {
       if (response) await route.fulfill(response); else await route.abort("failed");
     });
     const page = await context.newPage(); page.setDefaultTimeout(30_000); page.on("pageerror", error => errors.push(error.message));
-    await page.goto(PUBLIC_ORIGIN + "/next/");
-    await page.locator("[data-ok-notices][aria-busy=\"false\"]").waitFor({ state: "attached" });
+    await page.goto(PUBLIC_ORIGIN + "/next/?ver=llegado");
+    await page.locator(".ok-row, .ok-none, .ok-problem").first().waitFor();
     return { page, errors, avisos };
   }
   return { server, entregar, persona, inicio, norte, sur };
@@ -101,29 +101,27 @@ test("Inicio with notices of Eventos: Ana sees her client with its link to the C
   const ana = await persona(P1), bea = await persona(P2);
   assert.deepEqual([await entregar(norte), await entregar(norte)], [200, 200]);
 
-  const vistaAna = await inicio(ana), bloque = vistaAna.page.locator("[data-ok-client-notices]");
-  await bloque.waitFor({ state: "visible" });
-  assert.equal(await bloque.locator("h2").textContent(), "Avisos de tus clientes");
-  const enlaces = bloque.locator("a.ok-item-title");
-  assert.equal(await enlaces.count(), 1, "agrupado: un cliente y un tipo");
-  assert.equal(await enlaces.first().getAttribute("href"), "/crm/");
-  const texto = await bloque.locator("li").first().innerText();
-  assert.match(texto, /Concesionario Norte · Resultados del CRM actualizados \(2\)/);
-  assert.match(texto, /En CRM · (Hoy|Ayer), \d{2}:\d{2}/);
-  assert.doesNotMatch(texto, /Talleres del Sur/);
+  const vistaAna = await inicio(ana), bloque = vistaAna.page.locator('[data-key^="clients:"]');
+  await bloque.first().waitFor({ state: "visible" });
+  assert.equal(await bloque.count(), 1, "agrupado: un cliente y un tipo");
+  assert.equal(await bloque.locator('a[href="/crm/"]').count(), 1);
+  const texto = await bloque.innerText();
+  assert.match(texto, /Resultados del CRM actualizados \(2\)/);
+  assert.match(texto, /Concesionario Norte/);
+  assert.match(texto, /\d{2}:\d{2}|ayer/);
+  assert.doesNotMatch(await vistaAna.page.locator("[data-ok-home]").innerText(), /Talleres del Sur/);
   // A screenshot to review the design (outside the repository): EVENTOS_UI_CAPTURAS=<directory>.
   if (process.env.EVENTOS_UI_CAPTURAS) { await bloque.scrollIntoViewIfNeeded(); await vistaAna.page.screenshot({ path: join(process.env.EVENTOS_UI_CAPTURAS, "inicio-ana.png") }); }
   // On the phone, the same block, without going out of the screen.
   const movil = await inicio(ana, 390);
-  await movil.page.locator("[data-ok-client-notices]").waitFor({ state: "visible" });
+  await movil.page.locator('[data-key^="clients:"]').waitFor({ state: "visible" });
   assert.ok(await movil.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "sin desbordar en 390 px");
   assert.deepEqual([...vistaAna.errors, ...movil.errors], []);
 
   const vistaBea = await inicio(bea);
   for (let i = 0; i < 50 && !vistaBea.avisos.length; i++) await vistaBea.page.waitForTimeout(100);
   await vistaBea.page.waitForTimeout(300);
-  assert.equal(await vistaBea.page.locator("[data-ok-client-notices]").isHidden(), true, "sin avisos, sin bloque");
-  assert.equal(await vistaBea.page.locator("[data-ok-client-notices-list] li").count(), 0);
+  assert.equal(await vistaBea.page.locator('[data-key^="clients:"]').count(), 0, "sin avisos, sin filas");
   assert.deepEqual(vistaBea.avisos, ["/api/inicio/avisos"]);
   assert.deepEqual(vistaBea.errors, []);
 });
@@ -134,7 +132,7 @@ test("Inicio with Eventos off: the block does not exist for anybody and nothing 
   assert.equal(await entregar(norte), 404);
   const { page, errors, avisos } = await inicio(ana);
   await page.waitForTimeout(300);
-  assert.equal(await page.locator("[data-ok-client-notices]").isHidden(), true);
+  assert.equal(await page.locator('[data-key^="clients:"]').count(), 0);
   assert.deepEqual(avisos, [], "sin la capacidad en la sesión, el Inicio no pide los avisos");
   assert.deepEqual(errors, []);
 });

@@ -33,7 +33,7 @@ for (const { name, launch, context } of browsers()) {
       const tool = page.frameLocator("main iframe");
       await tool.getByLabel("Número de piezas").fill("5");
       assert.match(await tool.locator("output").innerText(), /^4\s*m$/);
-      assert.equal(await tool.locator("html").getAttribute("data-mode"), "dark");
+      assert.equal(await tool.locator("html").getAttribute("data-ok-mode"), "dark");
       const seen = await page.evaluate(() => {
         const frame = document.querySelector("main iframe").getBoundingClientRect(), bar = document.querySelector(".ok-bar"), end = bar?.offsetParent || bar?.getClientRects().length ? bar.getBoundingClientRect().top : innerHeight;
         return { title: document.querySelector("h1").textContent, tab: document.title, wide: document.documentElement.scrollWidth - innerWidth, gap: Math.round(end - frame.bottom), more: document.documentElement.scrollHeight - innerHeight };

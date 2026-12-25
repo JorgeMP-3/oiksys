@@ -126,6 +126,8 @@ function stop(title, text, action) {
   sheet.hasAttribute("data-ok-frame") ? sheet.prepend(notice) : sheet.replaceChildren(notice);
 }
 function sessionEnded() {
+  // A written page has the name and the menu of the person: nothing of it stays, and the server answers with the sign in.
+  if (written) { document.body.replaceChildren(); return location.reload(); }
   $("[data-ok-menu]")?.replaceChildren();
   stop(t.noSession, null, el("a", { class: "ok-btn is-primary", href: HOME, text: t.again }));
 }
@@ -233,7 +235,12 @@ async function loadMenu(session) {
  * @returns the session of the person, or null when there is none to work with (the page then shows why).
  */
 export async function startFrame({ session: known, signal } = {}) {
-  if (written) await import("./work-frame.js").then((frame) => frame.startFrame()); else wire(signal);
+  if (written) {
+    const frame = await import("./work-frame.js");
+    frame.startFrame();
+    // Any read of this page that says 401: if the session is over, neither the menu nor what was read stays.
+    document.addEventListener("ok:refused", () => frame.ended());
+  } else wire(signal);
   let session;
   try { session = known ?? await read("/auth/session"); } catch (error) { sessionProblem(error) === "ended" ? sessionEnded() : unavailable(); return null; }
   const user = session.user;
@@ -251,8 +258,9 @@ export async function startFrame({ session: known, signal } = {}) {
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0].toUpperCase()).join("");
   for (const node of [$("[data-ok-initials]"), $("[data-ok-top-initials]")]) if (node) node.textContent = initials;
   if (current === "perfil") for (const node of [$("[data-ok-me]"), $("[data-ok-top-me]")]) node?.setAttribute("aria-current", "page");
-  // Signing out lives in Mi perfil: a page without that button has nothing to wire.
-  const logout = $("[data-ok-logout]");
+  // Signing out lives in Mi perfil: a page without that button has nothing to wire. On a written page the frame does it
+  // (`leave` in work-frame.js), for every button of the page.
+  const logout = written ? null : $("[data-ok-logout]");
   logout?.addEventListener("click", async () => {
     const response = await fetch("/auth/logout", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", "x-csrf-token": session.csrf_token } }).catch(() => null);
     // The session may still be open: say so and leave the button to try again.

@@ -128,7 +128,8 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.equal(await page.getByRole("button", { name: "Nuevo cliente" }).count(), 0);
       await client(page, "Grupo Ejemplo Sur").getByRole("link").click();
       await page.waitForSelector("#ok-client-title");
-      assert.equal(await page.getByRole("button", { name: "Más acciones" }).count(), 0);
+      await page.getByRole("button", { name: "Más acciones" }).click();
+      assert.deepEqual(await page.getByRole("menuitem").allInnerTexts(), ["Copiar su referencia"]);
     });
   });
 }

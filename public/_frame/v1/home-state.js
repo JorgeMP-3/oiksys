@@ -41,8 +41,9 @@ export function createHome({ sources, later, send, address, drafts = { get: () =
   async function load(id, more = false) {
     const before = more ? state.sources[id].rows : [], from = more ? state.sources[id].next : null;
     set({ sources: { ...state.sources, [id]: { ...state.sources[id], kind: state.sources[id].rows.length ? "ready" : "loading" } } });
-    // 403 and 404: this person or this company does not have that source, and nothing is said about it.
-    const answer = await sources[id](from).then((found) => ({ kind: "ready", rows: [...before, ...found.filter((row) => !before.some((one) => one.key === row.key))], next: found.next ?? null }), (error) => (more ? { ...state.sources[id], failed: true } : (error?.status === 401 ? { kind: "ended", rows: [] } : [403, 404].includes(error?.status) ? { kind: "absent", rows: [] } : { kind: "down", rows: [] })));
+    // 403 and 404: this person or this company does not have that source, and nothing is said about it. A 401 that
+    // arrives here is of that module alone (`read` in work-frame.js has seen that the session is open): it is missing.
+    const answer = await sources[id](from).then((found) => ({ kind: "ready", rows: [...before, ...found.filter((row) => !before.some((one) => one.key === row.key))], next: found.next ?? null }), (error) => (more ? { ...state.sources[id], failed: true } : { kind: [403, 404].includes(error?.status) ? "absent" : "down", rows: [] }));
     set({ sources: { ...state.sources, [id]: answer } });
   }
   async function start() {

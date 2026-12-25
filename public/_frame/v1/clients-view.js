@@ -88,7 +88,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
   function list() {
     const state = clients.state(), { list: all, figures: known } = state, shown = clients.shown(), own = blocks.find((block) => block.id === "ads"), columns = Boolean(own) && ["ready", "loading"].includes(known.kind);
     if (all.kind === "loading") return html`<section class="ok-list-area" aria-busy="true">${loading()}</section>`;
-    if (all.kind !== "ready") return html`<section class="ok-list-area">${empty(all.kind === "denied" ? t.denied : all.kind === "ended" ? [T.problems.session, ""] : t.down, all.kind === "down" ? button({ label: T.retry, click: clients.start }) : nothing)}</section>`;
+    if (all.kind !== "ready") return html`<section class="ok-list-area">${empty(all.kind === "denied" ? t.denied : t.down, all.kind === "denied" ? nothing : button({ label: T.retry, click: clients.start }))}</section>`;
     return html`<section class="ok-list-area" aria-label=${T.titles.clients} ?data-figures=${columns} @keydown=${walk}>
       ${all.clients.length > 4 ? html`<p class="ok-filter"><label><span class="ok-sr">${t.filter}</span><input type="search" .value=${state.filter} maxlength=${FILTER_MAX} placeholder=${t.filter} autocomplete="off" spellcheck="false" @input=${(event) => clients.filter(event.target.value)}></label></p>` : nothing}
       ${all.missing ? html`<p class="ok-list-note">${t.missing[all.missing]}</p>` : nothing}
@@ -130,9 +130,11 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
   }
   /** A block of the client: which application it comes from, what it says, and the way in. It loads alone and fails alone. */
   function blockOf(block, one) {
-    const answer = clients.answer(block.id), { id } = block, tool = id.startsWith("tool:"), kind = answer?.kind ?? "loading";
+    const answer = clients.answer(block.id), { id } = block, tool = id.startsWith("tool:");
+    // A 401 that arrives here is of that module alone: `read` (work-frame.js) has seen that the session is open.
+    const kind = answer?.kind === "ended" ? "down" : answer?.kind ?? "loading";
     // Nothing of it is this person's, or the client is not in Plane: the block is not there.
-    if (["omit", "ended", "link"].includes(kind) || (one.directoryOnly && id !== "todos") || (["studio", "plan", "webs"].includes(id) && !one.plane)) return nothing;
+    if (["omit", "link"].includes(kind) || (one.directoryOnly && id !== "todos") || (["studio", "plan", "webs"].includes(id) && !one.plane)) return nothing;
     const about = tool && data.catalogue?.flatMap((group) => group.items).find((item) => item.id === id)?.about, ready = !["loading", "down", "big"].includes(kind);
     const href = block.href && (["ads", "crm"].includes(id) ? `${block.href}?cliente=${encodeURIComponent(one.id)}` : block.href), part = id === "attention", name = part ? t.attention.name : id === "plan" && answer?.month ? t.plan.name(answer.month) : block.label;
     const said = () => tool ? html`${about ? html`<p>${about}</p>` : nothing}${because("toolClient", T.needs.toolAlone, T.needs.toolClient)}`

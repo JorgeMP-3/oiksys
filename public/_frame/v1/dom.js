@@ -105,6 +105,8 @@ export function fold(rows, first, label, opened) {
 export async function read(url, { timeout = 15_000 } = {}) {
   const response = await fetch(url, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(timeout) });
   if (!response.ok) {
+    // Somebody may have to know at once that the session is over (shell.js, on a page with the person's menu written).
+    if (response.status === 401) globalThis.document?.dispatchEvent?.(new Event("ok:refused"));
     // The BFF names what went wrong in { error: { code } }; a page may need it (a report too large to read).
     const error = await response.json().then((body) => body?.error, () => undefined);
     throw Object.assign(new Error("http_" + response.status), { status: response.status, code: error?.code, connect: error?.connect });
