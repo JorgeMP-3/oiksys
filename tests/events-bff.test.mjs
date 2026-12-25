@@ -117,7 +117,7 @@ test("flag: off (by default), no file is read; on, it requires an identity and i
   assert.equal(await loadEventsConfig({}, null), null);
   assert.equal(await loadEventsConfig({ OIKSYS_BFF_EVENTOS: "0", OIKSYS_BFF_EVENTOS_SECRETOS_FILE: "/no/existe" }, null), null);
   await assert.rejects(loadEventsConfig({ OIKSYS_BFF_EVENTOS: "si" }, {}));
-  await assert.rejects(loadEventsConfig({ OIKSYS_BFF_EVENTOS: "1" }, null), /without the identity/);
+  await assert.rejects(loadEventsConfig({ OIKSYS_BFF_EVENTOS: "1" }, null), /identity of the modules/);
   await assert.rejects(loadEventsConfig({ OIKSYS_BFF_EVENTOS: "1" }, {}));
 });
 

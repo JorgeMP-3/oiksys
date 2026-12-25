@@ -1,5 +1,5 @@
 // Display roles; they never change the token or the memberships of Plane.
-import { DEFAULT_ADMIN_ROLES } from "./settings.mjs";
+import { DEFAULT_ADMIN_ROLES } from "./admin-settings.mjs";
 import { forgetPerson } from "./views.mjs";
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function effectiveRole(identity, assigned, owners, adminRoles = DEFAULT_ADMIN_ROLES) {
@@ -8,7 +8,7 @@ export function effectiveRole(identity, assigned, owners, adminRoles = DEFAULT_A
   return { role, is_owner: owner, can_manage_roles: owner || adminRoles.includes(role) };
 }
 export class RoleStore {
-  // settings: the settings of the platform (src/settings.mjs). Who administers comes from there.
+  // settings: the settings of the platform (src/admin-settings.mjs). Who administers comes from there.
   constructor(db, matrix, ownerIds, now = Date.now, settings = null) {
     if (!Array.isArray(ownerIds) || !ownerIds.length || ownerIds.some(id => !UUID.test(id))) throw new Error("Invalid fixed list of owners");
     this.db = db; this.matrix = matrix; this.owners = new Set(ownerIds); this.now = now; this.settings = settings;

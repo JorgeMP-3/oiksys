@@ -13,7 +13,7 @@ def test_mcp_steps_roundtrip_and_cross_project_copy_reset(real_plane):
     fixture, call = real_plane.fixture, real_plane.call
     args = {key: fixture[key] for key in ('workspace_slug', 'project_id')}
     created = call('create_work_item_with_subitems', **args,
-        fields={'name': 'Cendra VN Nube · MCP', 'assignees': [fixture['member_id']],
+        fields={'name': 'Campaña de otoño · MCP', 'assignees': [fixture['member_id']],
                 'description_html': '<p>Pieza creada por el MCP con Pasos ligeros.</p>'},
         subitems=[{'name': 'Diseño gráfico', 'assignees': ['Luis Diseño']},
                   {'name': 'Meta', 'assignees': ['me']}, 'WhatsApp'])
@@ -29,12 +29,12 @@ def test_mcp_steps_roundtrip_and_cross_project_copy_reset(real_plane):
     call('set_work_item_step_state', **target, step_id=rows[1]['id'], state='na')
     call('assign_work_item_step', **target, step_id=rows[2]['id'], assignee='Luis Diseño')
     call('set_work_item_step_state', **target, step_id=rows[2]['id'], state='done')
-    appended = call('create_work_item_step', **target, title='Dealer', assignee='me')
+    appended = call('create_work_item_step', **target, title='Revisión del cliente', assignee='me')
     assert appended['result']['state'] == 'pending'
     before = call('list_work_item_steps', **target)['results']
     assert before[0]['closed_by_id'] == fixture['user_id'] and before[0]['closed_at']
     copied = call('duplicate_work_item', **target, target_project_id=fixture['target_project_id'],
-                  name='Cendra VN Nube · copia MCP')
+                  name='Campaña de otoño · copia MCP')
     clone = copied['result']['id']
     assert copied['created_work_item_ids'] == [clone] and len(copied['created_step_ids']) == 4
     after = call('list_work_item_steps', workspace_slug=args['workspace_slug'],

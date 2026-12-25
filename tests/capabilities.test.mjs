@@ -78,7 +78,7 @@ test('filters by the intersection of permissions in a single snapshot and fails 
   scopes.plane={todos:true,clientes:[A,B]}; scopes.anuncios={todos:true,clientes:[A,B]};
   assert.deepEqual((await availableCapabilities(snapshot(),store,USER)).capacidades[0].alcance,{todos:true,clientes:[A,B]});
   scopes.plane={todos:true,clientes:['no-es-cliente']}; await assert.rejects(availableCapabilities(snapshot(),store,USER));
-  store.snapshot=async()=>{throw new Error('sin base');}; await assert.rejects(availableCapabilities(snapshot(),store,USER));
+  store.snapshot=async()=>{throw new Error('no database');}; await assert.rejects(availableCapabilities(snapshot(),store,USER));
 });
 
 async function bff(t, enabled, getCatalog = async()=>snapshot()) {

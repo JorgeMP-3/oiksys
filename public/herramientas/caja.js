@@ -3,6 +3,7 @@
 // `load`. If the frame loads again (it reloads or tries to navigate), the channel and the box are closed: the new
 // document receives nothing. If the relay sees that it can no longer be used (permission withdrawn or a new version),
 // it is closed too. The CSP of this page only lets the frame load the folder of its tool.
+import { ask } from "../_frame/v1/session.js";
 import { VERSION, createRelay } from "./rele.js";
 import { createConfirmer } from "./dialogo.js";
 
@@ -28,7 +29,7 @@ if (placed && data) {
   frame.addEventListener("load", () => {
     if (++loads > 1) return close();
     const channel = new MessageChannel();
-    port = channel.port1; relay = createRelay(config, { origin: location.origin, onRevoke: close, confirm });
+    port = channel.port1; relay = createRelay(config, { origin: location.origin, fetchImpl: ask, onRevoke: close, confirm });
     port.onmessage = async event => {
       const current = port, answer = await relay?.attend(event.data);
       // The answer goes out through the port that asked for it, also the one that denies because of a revocation just

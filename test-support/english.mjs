@@ -6,7 +6,9 @@ import spanish from "an-array-of-spanish-words/index.json" with { type: "json" }
 import ts from "typescript";
 
 const list = (text) => new Set(text.split(" "));
-const ENGLISH = new Set(english), SPANISH = new Set(spanish);
+const ENGLISH = new Set(english);
+// A name of the code may leave the tilde out: `contraseña` and `contrasena` are the same word here.
+const SPANISH = new Set(spanish.flatMap((word) => word.includes("ñ") ? [word, word.replaceAll("ñ", "n")] : word));
 // Loans and rare words that the English dictionary has, and that in this code are only ever Spanish.
 for (const word of list("alto ancho antes aviso avisos campana campo campos cerrado clave claves cuatro dato datos fila hora horas hoy interruptor largo leer madre mano mes padre primero tres ultimo"))
   ENGLISH.delete(word);
@@ -16,7 +18,10 @@ const SMALL_SPANISH = list("al como con cuando de del el en es la las lo los mas
 const SMALL_ENGLISH = list("after an and are as at be before but by do does each every for from goes has if in into is it its never not nothing of on one only or over so than that the this to under when who with without");
 const NEUTRAL = list("a me no");
 
-const plain = (word) => word.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+// Without accents, as the dictionary is written; the ñ is a letter of its own and stays.
+const plain = (word) => word.toLowerCase().normalize("NFD").replaceAll("n\u0303", "ñ").replace(/\p{M}/gu, "");
+// «ES modules», «LA region»: short capitals inside a sentence are an acronym.
+const isAcronym = (word, text) => /^\p{Lu}{2,4}$/u.test(word) && /\p{Ll}/u.test(text);
 // Quoted text, code between backticks, addresses, routes, settings and dotted names are not prose.
 const prose = (text) => text.replace(/«[^»]*»|“[^”]*”|"[^"\n]*"|`[^`]*`/g, " ").replace(/\S*[/_@=:<>{}$#.][\w/_@=:<>{}$#*.…-]+\S*/g, " ");
 
@@ -25,7 +30,7 @@ export function spanishText(text, allowed = new Set()) {
   const found = []; let other = 0, together = 0, most = 0;
   for (const word of prose(text).match(/\p{L}+/gu) ?? []) {
     const w = plain(word);
-    if (NEUTRAL.has(w) || allowed.has(w) || (w.length === 1 && w !== "y")) continue;
+    if (NEUTRAL.has(w) || allowed.has(w) || (w.length === 1 && w !== "y") || isAcronym(word, text)) continue;
     if (SMALL_SPANISH.has(w) || /[áéíóúñ]/i.test(word) || (SPANISH.has(w) && !ENGLISH.has(w))) { found.push(word); most = Math.max(most, ++together); }
     else { together = 0; if (SMALL_ENGLISH.has(w) || (ENGLISH.has(w) && !SPANISH.has(w))) other++; }
   }
@@ -35,11 +40,12 @@ export function spanishText(text, allowed = new Set()) {
 /** The Spanish words inside a name of the code: `tareasDe`, `MAX_AVISOS`, `alta-invitada`. A word of both languages passes. */
 export function spanishName(name, allowed = new Set()) {
   const words = name.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/([A-Z])([A-Z][a-z])/g, "$1 $2").match(/\p{L}{3,}/gu) ?? [];
-  return words.filter((word) => { const w = plain(word); return !allowed.has(w) && SPANISH.has(w) && !ENGLISH.has(w); });
+  return words.filter((word) => { const w = plain(word); return !allowed.has(w) && (/[áéíóúñ]/i.test(word) || (SPANISH.has(w) && !ENGLISH.has(w))); });
 }
 
-/** An issue of the previous repository: `oiksys-app#123`, or a number alone. Those of this one go with their whole address. */
-export const oldIssue = (text) => text.replace(/`[^`]*`/g, " ").match(/(?<![\w&/#-])([\w-]+#\d+|#\d{2,4})\b/)?.[0] ?? null;
+/** An issue of the previous repository: `oiksys-app#123`, or a number alone. Those of this one go with their whole address. A
+ *  number that starts with zero is a colour; any other colour of digits only, `#222`, goes between backticks. */
+export const oldIssue = (text) => text.replace(/`[^`]*`/g, " ").match(/(?<![\w&/#-])([\w-]+#\d+|#[1-9]\d{1,3})\b/)?.[0] ?? null;
 
 const SCRIPT = { ".js": ts.ScriptKind.JS, ".mjs": ts.ScriptKind.JS, ".jsx": ts.ScriptKind.JSX, ".ts": ts.ScriptKind.TS, ".tsx": ts.ScriptKind.TSX };
 // The other languages: only their comments and, in Python, the names that start a line.
@@ -71,7 +77,10 @@ function script(file, source, kind, found) {
   const add = (kind, node, text) => found.push({ kind, line: lineOf(node.getStart()), text });
   const tests = new Set(tree.statements.filter((n) => ts.isImportDeclaration(n) && n.moduleSpecifier.text === "node:test")
     .flatMap((n) => [n.importClause?.name, ...(n.importClause?.namedBindings?.elements ?? []).map((x) => x.name)]).filter(Boolean).map((x) => x.text));
+  const joins = (node) => ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken;
   const words = (node) => ts.isStringLiteralLike(node) ? node.text
+    : ts.isParenthesizedExpression(node) ? words(node.expression)
+    : joins(node) ? [node.left, node.right].map((side) => words(side) ?? "…").join("").replace(/^…+$/, "") || null
     : ts.isTemplateExpression(node) ? node.head.text + node.templateSpans.map((span) => `…${span.literal.text}`).join("") : null;
   const call = (node) => {
     const target = node.expression, method = ts.isPropertyAccessExpression(target) ? target.name.text : null;

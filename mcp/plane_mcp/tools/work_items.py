@@ -32,7 +32,7 @@ def register(server, bridge):
     @server.tool(structured_output=True, annotations=WRITE)
     async def create_work_item_with_subitems(workspace_slug: Slug, project_id: Id,
                                              fields: WorkFields, subitems: Subitems) -> dict[str, Any]:
-        """Create one piece and 1 to 50 lightweight Pasos atomically. Subitem means Paso, never a child work item. Supply names or objects with name and at most one assignee in assignees (UUID, name, email or me). Steps start pending and replace automatic template steps for this creation; fields describe the piece. Step descriptions, priorities, labels and dates are unsupported and rejected before writing. Logged with undoable=false; inspect pending actions after an uncertain response instead of retrying. Example: create_work_item_with_subitems(..., fields={'name':'VN campaign'}, subitems=['WhatsApp', {'name':'Meta', 'assignees':['me']}])."""
+        """Create one piece and 1 to 50 lightweight Pasos atomically. Subitem means Paso, never a child work item. Supply names or objects with name and at most one assignee in assignees (UUID, name, email or me). Steps start pending and replace automatic template steps for this creation; fields describe the piece. Step descriptions, priorities, labels and dates are unsupported and rejected before writing. Logged with undoable=false; inspect pending actions after an uncertain response instead of retrying. Example: create_work_item_with_subitems(..., fields={'name':'Autumn campaign'}, subitems=['WhatsApp', {'name':'Meta', 'assignees':['me']}])."""
         return await create_template(bridge, workspace_slug, project_id, fields, subitems)
 
     @server.tool(structured_output=True, annotations=WRITE)

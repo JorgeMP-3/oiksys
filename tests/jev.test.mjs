@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { readFile } from "node:fs/promises";
-import { SettingsStore } from "../src/settings.mjs";
+import { SettingsStore } from "../src/admin-settings.mjs";
 import { JevStore, createJevService, validState, STATE_SCHEMA, FRESHNESS_MS } from "../src/jev.mjs";
 import { PermissionsStore, authenticatedService, createPermissionsService, parseServices, tokenHash } from "../src/permissions.mjs";
 import { parseRegistryServices } from "../src/clients.mjs";

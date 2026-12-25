@@ -18,7 +18,7 @@ import { pathToFileURL } from "node:url";
 import { SessionStore, equalSecret, randomToken, safeNext } from "./session-store.mjs";
 import { FRAME_ROOT, frameRoute, usualLocation } from "./frame-entry.mjs";
 import { RoleStore, UUID } from "./roles.mjs";
-import { SettingsStore } from "./settings.mjs";
+import { SettingsStore } from "./admin-settings.mjs";
 import { Invitations, InvitationError } from "./invitations.mjs";
 import { AdoptedResends, AdoptedResendError } from "./adopted-resends.mjs";
 import { MfaSync } from "./mfa-sync.mjs";
@@ -250,7 +250,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     issuer: config.oidc.client.issuer, now }) : null;
   const mfa = identities ? new MfaSync({ db, iamGate: config.iamGate, roles, issuer: config.oidc.client.issuer, now }) : null;
   settings.mfa = roles.mfa = mfa;
-  // With the sign-in closed (NEXO_OIDC_ENTRADA=0), the links are administered but nobody starts an own sign-in.
+  // With the sign-in closed (OIKSYS_OIDC_ENTRADA=0), the links are administered but nobody starts an own sign-in.
   const signInOpen = Boolean(identities) && config.oidc.signIn === true;
   let revoking = null;
   // Tokens that the AS already gave but could not be stored or queued (database down): they are retried here, first by
@@ -1788,8 +1788,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     // It does not listen with a schema older than its own: the migrations go first, with `node src/db.mjs migrar`.
     if (!await ready(server.db) || !await server.membershipReady) { await server.db.close(); throw new Error("schema"); }
     installLastResort();
-    server.listen(config.port, config.host, () => console.log("Nexo BFF ready"));
+    server.listen(config.port, config.host, () => console.log("OikSys portal ready"));
     const stop = () => server.close(() => process.exit(0));
     process.on("SIGTERM", stop); process.on("SIGINT", stop);
-  }).catch(() => { console.error("Nexo could not start: check the external configuration"); process.exitCode = 1; });
+  }).catch(() => { console.error("OikSys could not start: check its settings and private files"); process.exitCode = 1; });
 }

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { testDb } from "../test-support/pg.mjs";
 import { RoleStore } from "../src/roles.mjs";
-import { SettingsStore } from "../src/settings.mjs";
+import { SettingsStore } from "../src/admin-settings.mjs";
 import { MfaSync } from "../src/mfa-sync.mjs";
 import { IamGateError } from "../src/auth-oidc/iam-gate.mjs";
 

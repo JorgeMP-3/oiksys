@@ -7,7 +7,7 @@ import { promisify } from "node:util";
 import { tempDir } from "../test-support/tmp.mjs";
 import { MATRIX, loadMatrix, validateMatrix } from "../src/installation-roles.mjs";
 import { AccessStore } from "../src/access.mjs";
-import { descriptor, SettingsStore } from "../src/settings.mjs";
+import { descriptor, SettingsStore } from "../src/admin-settings.mjs";
 
 const matrix = {
   version: 1, departments: ["repair"], administrators: ["admin"],

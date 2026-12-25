@@ -456,7 +456,7 @@ test("printing: a single block, the last one, which hides the frame and the cont
     "the columns of the board with no width": (s) => s.replace("  .ok .ok-board-row > :not(:first-child) { flex: 1 1 0; min-width: 0; }\n", ""),
     "the board with a frame": (s) => s.replace("  .ok .ok-board { padding: 0; border: 0; border-radius: 0; background: none; }\n", ""),
     "Estudio as a grid": (s) => s.replace("  .ok .ok-grid[data-ok-dept] { display: block; }\n", ""),
-    "Estudio con marco": (s) => s.replace(".ok .ok-grid[data-ok-dept] > .ok-card { display: block; padding: 0; border: 0; border-radius: 0; background: none; }", ".ok .ok-grid[data-ok-dept] > .ok-card { display: block; }"),
+    "Estudio with a frame": (s) => s.replace(".ok .ok-grid[data-ok-dept] > .ok-card { display: block; padding: 0; border: 0; border-radius: 0; background: none; }", ".ok .ok-grid[data-ok-dept] > .ok-card { display: block; }"),
     "a block of Estudio whole": (s) => s.replace(".ok-card:not(.ok-board, [data-ok-block])", ".ok-card:not(.ok-board)"),
     "facts of the piece in rows": (s) => s.replace("  .ok .ok-board .ok-facts { display: block; }\n", ""),
     "loose label": (s) => s.replace('  .ok .ok-board .ok-facts dt::after { content: "\\a0"; }\n', ""),
@@ -507,7 +507,7 @@ test("the person in the top bar: only where the rail is a drawer, at the end and
   const mutations = {
     "beside the rail too": (s) => s.replace(".ok .ok-top-me { display: none; }\n", ""),
     "hidden in the drawer": (s) => s.replace(".ok .ok-top-me { display: inline-flex;", ".ok .ok-top-me { display: none;"),
-    "pequeña": (s) => s.replace("min-width: 2.75rem; min-height: 2.75rem;", "min-width: 1.875rem; min-height: 1.875rem;"),
+    "small": (s) => s.replace("min-width: 2.75rem; min-height: 2.75rem;", "min-width: 1.875rem; min-height: 1.875rem;"),
     "touching what comes before": (s) => s.replace("min-height: 2.75rem; margin-left: auto; border-radius: var(--ok-r-pill);", "min-height: 2.75rem; border-radius: var(--ok-r-pill);"),
     "away from the search box": (s) => s.replace("  .ok .ok-search-box:not([hidden]) ~ .ok-top-me { margin-left: 0; }\n", ""),
   };

@@ -5,7 +5,7 @@ import { IdentityMap } from "./identity-map.mjs";
 import { SessionStore, randomToken, tokenHash } from "../session-store.mjs";
 import { UUID, RoleStore } from "../roles.mjs";
 import { INSTALLATION } from "../installation.mjs";
-import { SettingsStore } from "../settings.mjs";
+import { SettingsStore } from "../admin-settings.mjs";
 import { Membership } from "../membership.mjs";
 
 // The command reads the same live classification as redemption. It must never switch the portal's current mode.

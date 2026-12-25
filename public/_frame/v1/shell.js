@@ -6,12 +6,13 @@ import ICONS from "./icons.js";
 import PAGES from "./pages.js";
 import { menuFor, readableApps } from "./menu-model.js";
 import { menuWithView, toolPathsOf, toolsNeeded } from "./views-model.js";
+import { openSession } from "./session.js";
 import { sessionProblem, signedOut } from "./session-model.js";
 import { el, icon, read } from "./dom.js";
 
 const t = T.frame, root = document.documentElement, $ = (selector) => document.querySelector(selector);
 const HOME = PAGES.home;
-let rail, scrim, opener, main, current;
+let rail, scrim, opener, main, current, pageTitle, working = false;
 
 // The drawer (narrow screens): focus goes into it, the page behind is inert, Escape closes and focus returns.
 function drawer(open, { focus = true } = {}) {
@@ -54,7 +55,7 @@ function showSearch(session) {
   box.querySelector("[data-ok-search-open]").addEventListener("click", openSearch);
   const input = searchInput();
   // A script that did not arrive is asked again the next time the person comes to the box.
-  const start = (event) => import("./search.js").then((module) => module.startSearch(box, { ended: sessionEnded, from: event.relatedTarget, menu: menuReady, groups: t.groups, sheets: !Object.values(session.installed ?? {}).includes(false) }), () => input.addEventListener("focus", start, { once: true }));
+  const start = (event) => import("./search.js").then((module) => module.startSearch(box, { from: event.relatedTarget, menu: menuReady, groups: t.groups, sheets: !Object.values(session.installed ?? {}).includes(false) }), () => input.addEventListener("focus", start, { once: true }));
   input.addEventListener("focus", start, { once: true });
 }
 
@@ -62,6 +63,8 @@ function showSearch(session) {
 // `signal` takes back the listeners that outlive the rail (window, document, media query): the bridge aborts it
 // when the frame cannot start.
 function wire(signal) {
+  // The title the page was built with: a page may name a client in it.
+  pageTitle = document.title;
   rail = $("#ok-rail"); scrim = $(".ok-scrim"); opener = $("[data-ok-rail-open]"); main = $(".ok-main");
   current = document.body.dataset.okCurrent ?? $("[data-ok-frame]")?.dataset.okCurrent ?? "";
   // Wider than the drawer's breakpoint (frame.css) the rail is always there and the menu button is hidden:
@@ -115,16 +118,40 @@ function group(id, items, label = t.groups[id]) {
   return [heading, list(items, heading.id)];
 }
 
-// Only a 401 from the BFF ends the session. Anything else leaves the person signed in, with a way to retry.
+// The place of the page's content. Inside <body>: /_shell/v1/pre.js marks <html> with that attribute as well.
+const sheetOf = () => $("#ok-main") ?? document.body.querySelector("[data-ok-frame]");
 // On a page of the shell the notice takes the place of the content; on a module's page it goes above it, because
 // that content is the module's and may still be of use.
 function stop(title, text, action) {
-  const sheet = $("#ok-main"), notice = el("div", { class: "ok-state is-center", role: "alert" }, el("b", { text: title }), text && el("p", { text }), action);
+  const sheet = sheetOf(), notice = el("div", { class: "ok-state is-center", role: "alert" }, el("b", { text: title }), text && el("p", { text }), action);
   sheet.hasAttribute("data-ok-frame") ? sheet.prepend(notice) : sheet.replaceChildren(notice);
 }
+// The session ended, before this page started or while a person was working in it: nothing of theirs stays, and what is
+// left is the way to sign in again, which comes back to this address. The server only takes the path back, so the rest
+// of the address (a client, a filter) waits in this tab until pre.js puts it again.
 function sessionEnded() {
-  $("[data-ok-menu]").replaceChildren();
-  stop(t.noSession, null, el("a", { class: "ok-btn is-primary", href: HOME, text: t.again }));
+  if (rail.hasAttribute("data-open")) drawer(false, { focus: false });
+  for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
+  // What the person typed or read is taken out, not hidden: the search box with its results, and the dialogs, which keep
+  // their text when they are closed. Before anybody was working the dialogs are of the module, whose content stays.
+  for (const node of document.querySelectorAll(working ? "[data-ok-search], dialog" : "[data-ok-search]")) node.remove();
+  for (const node of document.querySelectorAll("[data-ok-menu], [data-ok-menu-foot], [data-ok-name], [data-ok-role], [data-ok-initials], [data-ok-top-initials]")) node.replaceChildren();
+  for (const node of document.querySelectorAll("[data-ok-me], [data-ok-top-me], [data-ok-rail-open]")) node.hidden = true;
+  if (pageTitle) document.title = pageTitle;
+  const { pathname, search: query = "", hash = "" } = location;
+  try { if (pathname !== HOME && query + hash) sessionStorage.setItem("ok:place", JSON.stringify({ path: pathname, rest: query + hash })); } catch { /* private mode: it comes back to the page alone */ }
+  const again = el("a", { class: "ok-btn is-primary", href: pathname + query, text: t.again });
+  if (working) clearModule();
+  stop(t.noSession, null, again);
+  if (working) again.focus();
+}
+// What a module has drawn is of the person too. It is taken out of the page, not hidden: a module that draws again does
+// it where nobody sees it. With the bridge that content is beside the place of the notice; with mount.js, inside it.
+function clearModule() {
+  const own = sheetOf();
+  if (!own.hasAttribute("data-ok-frame")) return;   // a page of the shell: the notice takes the place of its content
+  own.replaceChildren();
+  if (own.classList.contains("ok-bridge-notice")) for (const node of [...own.parentElement.children]) if (node !== own && !node.classList.contains("ok-bridge")) node.remove();
 }
 const unavailable = () => stop(t.down[0], t.down[1], el("a", { class: "ok-btn", href: location.href, text: t.retry }));
 
@@ -220,6 +247,9 @@ export async function startFrame({ session: known, signal } = {}) {
   let session;
   try { session = known ?? await read("/auth/session"); } catch (error) { sessionProblem(error) === "ended" ? sessionEnded() : unavailable(); return null; }
   const user = session.user;
+  openSession(sessionEnded);
+  working = true;
+  try { sessionStorage.removeItem("ok:place"); } catch { /* private mode */ }
   // A guest has a page of their own (guest.js), with none of this: the mark of the team is never left in their browser.
   if (user.is_guest) { location.replace("/"); return null; }
   // What a page says only where something is on for this session (the written guide: the search box, Mi vista).

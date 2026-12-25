@@ -16,7 +16,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { bff, ANA, GUEST, OWNER } from "../test-support/herramientas.mjs";
 import { testDb } from "../test-support/pg.mjs";
-import { DEFAULT_ADMIN_ROLES } from "../src/settings.mjs";
+import { DEFAULT_ADMIN_ROLES } from "../src/admin-settings.mjs";
 import { IDENTITY_MODULES } from "../src/identity/jwt.mjs";
 import { PermissionsStore, APPS, ACTIONS, APP_ACTIONS } from "../src/permissions.mjs";
 import { RoleStore, effectiveRole } from "../src/roles.mjs";

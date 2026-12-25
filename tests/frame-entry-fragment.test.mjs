@@ -1,5 +1,5 @@
-// The entry page of the frame and an old link to a section (oiksys-frame.v1, «An old link to a section, without
-// a session»): /#results reaches the entry with its fragment, and the sign-in must come back to
+// The entry page of the frame and an old link to a section (oiksys-frame.v1, «Addresses»):
+// /#results reaches the entry with its fragment, and the sign-in must come back to
 // that section's page. The built entry.js runs here on a fake page.
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";

@@ -137,8 +137,8 @@ test("configuration: off without a token; half set, without the installation's o
   await writeFile(token, "token-bueno\n", { mode: 0o600 });
   const oidc = { client: { issuer: APP_ISSUER } }, base = { OIKSYS_BFF_PLANE_LINK_TOKEN_FILE: token, OIKSYS_BFF_PLANE_LINK_CA_FILE: ca, OIKSYS_BFF_PLANE_LINK_URL: "https://192.0.2.56:8443" };
   assert.equal(await loadPlaneLinkConfig({}, { oidc, workspace: "demo" }), null);
-  await assert.rejects(loadPlaneLinkConfig({ OIKSYS_BFF_PLANE_LINK_CA_FILE: ca }, { oidc, workspace: "demo" }), /Half a link/);
-  await assert.rejects(loadPlaneLinkConfig(base, { oidc: null, workspace: "demo" }), /own login/);
+  await assert.rejects(loadPlaneLinkConfig({ OIKSYS_BFF_PLANE_LINK_CA_FILE: ca }, { oidc, workspace: "demo" }), /Incomplete link with Plane/);
+  await assert.rejects(loadPlaneLinkConfig(base, { oidc: null, workspace: "demo" }), /needs the own login/);
   await assert.rejects(loadPlaneLinkConfig({ OIKSYS_BFF_PLANE_LINK_TOKEN_FILE: token }, { oidc, workspace: "demo" }), /CA_FILE/);
   // The address of the channel is the installation's: there is no default.
   await assert.rejects(loadPlaneLinkConfig({ ...base, OIKSYS_BFF_PLANE_LINK_URL: undefined }, { oidc, workspace: "demo" }), /PLANE_LINK_URL/);
@@ -148,9 +148,9 @@ test("configuration: off without a token; half set, without the installation's o
   assert.equal(loaded.client.issuer, "https://id.oiksys.example/application/o/oiksys-plane/", "default issuer, with its final slash");
   assert.equal(loaded.client.base.href, "https://192.0.2.56:8443/");
   await chmod(token, 0o644);
-  await assert.rejects(loadPlaneLinkConfig(base, { oidc, workspace: "demo" }), /must be private/);
+  await assert.rejects(loadPlaneLinkConfig(base, { oidc, workspace: "demo" }), /only its owner/);
   await chmod(token, 0o600); await writeFile(ca, "not a CA");
-  await assert.rejects(loadPlaneLinkConfig(base, { oidc, workspace: "demo" }), /Invalid Plane CA/);
+  await assert.rejects(loadPlaneLinkConfig(base, { oidc, workspace: "demo" }), /CA of Plane/);
   assert.ok(certs.ca);
 });
 

@@ -9,9 +9,12 @@ const root = document.querySelector("[data-panel]"), note = document.querySelect
 const blocks = document.querySelector("[data-panel-blocks]");
 const el = (tag, cls, text) => { const node = document.createElement(tag); if (cls) node.className = cls; if (text !== undefined) node.textContent = text; return node; };
 let csrf = null;
+// The frame's own way of asking: with it, the end of the session is said once for the whole page. Without it, fetch, and
+// each block says it.
+const ask = (await import("/_frame/v1/session.js").catch(() => null))?.ask ?? ((...request) => fetch(...request));
 
 async function session() {
-  const response = await fetch("/auth/session", { credentials: "same-origin", headers: { accept: "application/json" } });
+  const response = await ask("/auth/session", { credentials: "same-origin", headers: { accept: "application/json" } });
   if (!response.ok) throw Object.assign(new Error("session"), { status: response.status });
   const body = await response.json();
   csrf = body.csrf_token;
@@ -45,7 +48,7 @@ async function block(owner, card, notice = "") {
   const status = el("p", "adm-status", notice); status.setAttribute("role", "status");
   let config;
   try {
-    const response = await fetch(owner.url, { credentials: "same-origin", headers: { accept: "application/json" } });
+    const response = await ask(owner.url, { credentials: "same-origin", headers: { accept: "application/json" } });
     if (!response.ok) { card.dataset.state = "error"; status.textContent = message(response.status); card.append(status); return; }
     config = parseConfig(await response.json());
   } catch { card.dataset.state = "error"; status.textContent = message(503); card.append(status); return; }
@@ -58,7 +61,7 @@ async function block(owner, card, notice = "") {
     save.disabled = true; status.textContent = "Guardando…";
     let code = 503;
     try {
-      const response = await fetch(owner.url, { method: "PUT", credentials: "same-origin",
+      const response = await ask(owner.url, { method: "PUT", credentials: "same-origin",
         headers: { "content-type": "application/json", "x-csrf-token": csrf ?? "" },
         body: JSON.stringify(putBody(config.version, changes(config.settings, draft))) });
       code = response.status;
@@ -70,7 +73,7 @@ async function block(owner, card, notice = "") {
 }
 
 const getJson = async url => {
-  const response = await fetch(url, { credentials: "same-origin", headers: { accept: "application/json" } });
+  const response = await ask(url, { credentials: "same-origin", headers: { accept: "application/json" } });
   let body = null;
   try { body = await response.json(); } catch {}
   return { status: response.status, body };
@@ -189,7 +192,7 @@ function adoption() {
     for (const [i, order] of orders.entries()) {
       let status = 0, body = null;
       try {
-        const response = await fetch(IDENTITIES_URL, { method: "POST", credentials: "same-origin",
+        const response = await ask(IDENTITIES_URL, { method: "POST", credentials: "same-origin",
           headers: { "content-type": "application/json", "x-csrf-token": csrf ?? "" }, body: JSON.stringify(order) });
         status = response.status; body = await response.json().catch(() => null);
       } catch {}

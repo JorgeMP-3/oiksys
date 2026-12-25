@@ -1,7 +1,8 @@
 export const CSP_REPORTS = "; report-uri /api/bff/v1/csp-informes; report-to csp";
 export const REPORTING_ENDPOINTS = 'csp="/api/bff/v1/csp-informes"';
 
-// The built files on their own, with the CSP of the portal and no session: a preview, and what the tests of a page open.
+// The built files and their headers, for the portal (server.mjs), and a server of those files alone, with the CSP of the
+// portal and no session, which is what the tests of a page open. To see the portal, `pnpm start`.
 import { createServer } from "node:http";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, realpathSync } from "node:fs";
@@ -111,9 +112,4 @@ export function createPortalServer({ dist = defaultDist } = {}) {
       res.writeHead(404, { "content-type": "text/plain; charset=utf-8" }).end("No encontrado");
     }
   });
-}
-
-if (import.meta.url === `file://${process.argv[1]}`) {
-  const port = Number(process.env.PORT ?? 4321);
-  createPortalServer().listen(port, "127.0.0.1", () => console.log(`Portal at http://localhost:${port}/ (${defaultDist})`));
 }

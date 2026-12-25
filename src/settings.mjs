@@ -1,121 +1,33 @@
-// Settings of the platform through oiksys.config.v1. The Administration panel gathers these and those of each
-// module, but each owner keeps its own: only the BFF's live here. The fixed owners are not a setting: they stay in
-// their file and are not changed from the panel, so that there is always somebody to administer.
-import T from "../public/_frame/v1/es.js";
-import { SERVICES } from "./installation.mjs";
-import { MATRIX } from "./installation-roles.mjs";
-export const SCHEMA = "oiksys.config.v1";
-export const DEFAULT_ADMIN_ROLES = MATRIX.administrators ?? [];
+// Settings that changed name. They began with NEXO_, the first name of the product; now they begin with OIKSYS_.
+// This version still reads the old names and says in the log which ones it found. The next one does not: then this
+// file goes, and whoever calls it reads the environment as it is.
+export const RENAMED = ["DIST_DIR", "FORMAT_APPROVALS_ENABLED", "HOST", "OAUTH_CLIENT_ID", "OAUTH_CLIENT_SECRET_FILE",
+  "OAUTH_INTERNAL_ORIGIN", "OAUTH_ISSUER", "OAUTH_PUBLIC_ORIGIN", "OAUTH_RESOURCE", "OAUTH_SCOPE",
+  "OIDC_CLIENT_SECRET_FILE", "OIDC_ENTRADA", "OIDC_INTERNAL_ORIGIN", "OIDC_ISSUER", "OWNER_IDS_FILE", "PG_DATABASE",
+  "PG_HOST", "PG_PASSWORD_FILE", "PG_PORT", "PG_USER", "PLUGINS_FILE", "PORT", "PUBLIC_ORIGIN", "SLOT",
+  "TOKEN_KEY_FILE", "VERSION", "WEBS_DIR", "WORKSPACE"];
 
-export function descriptor(matrix) {
-  const roles = matrix.roles.filter(role => role.id !== "client").map(role => ({ value: role.id, label: role.label }));
-  return [
-    { key: "administran.roles", type: "roles", label: "Quién administra", default: (matrix.administrators ?? []).filter(id => roles.some(r => r.value === id)),
-      help: "Los roles que dan altas y bajas, confirman roles y cambian estos ajustes. Los propietarios administran siempre.", options: roles },
-    { key: "mfa.roles", type: "roles", label: "Segundo factor obligatorio por rol", default: [],
-      help: "También se exige siempre a quien administra.", options: roles },
-    { key: "personas.incluir_clientes", type: "boolean", label: "Clientes en el directorio", default: false, group: "clientes",
-      help: SERVICES.plane ? "Si los clientes invitados de Plane aparecen en la lista de personas." : T.local.directorySetting },
-    // Clients apart. With false, a guest does not see their data in OikSys; Plane does not change.
-    { key: "clientes.pueden_entrar", type: "boolean", label: "Los clientes pueden entrar", default: true, group: "clientes",
-      help: SERVICES.plane ? "Si los clientes invitados ven sus proyectos en OikSys. Con «no», ven «Tu acceso no está activo»; su cuenta de Plane no cambia." : T.local.guestSetting },
-    ...(!SERVICES.plane ? [] : [
-    // A single button: it is switched on in the release that opens the own sign-in and switched off from
-    // here without deploying. With the own sign-in closed it does nothing: the front page goes on with «Entrar con
-    // Plane».
-    { key: "entrada.un_boton", type: "boolean", label: "Un solo botón: «Entrar»", default: false,
-      help: "Con la entrada propia abierta, la portada muestra solo «Entrar», con la cuenta de OikSys. «Entrar con Plane» deja la portada y queda en /auth/login para administrar en una emergencia. Con «no», los dos botones." },
-    // Jev's reading by the host's producer (oiksys.jev-lectura.v1): it reads it when each pass starts. At first:
-    // images yes, frames no, because they cost more. The budgets and the limits stay on the host.
-    { key: "jev.imagenes", type: "boolean", label: "Imágenes de los anuncios", default: true, group: "jev",
-      help: "Jev ve la imagen de cada anuncio además de sus cifras. Vale desde la pasada siguiente." },
-    { key: "jev.fotogramas", type: "boolean", label: "Fotogramas de los vídeos", default: false, group: "jev",
-      help: "Jev ve fotogramas de cada vídeo. Necesita las imágenes y tiene su propio techo de gasto. Vale desde la pasada siguiente." },
-    ]),
-  ];
-}
+const reported = new WeakSet();
 
-function valid(setting, value) {
-  if (setting.type === "boolean") return typeof value === "boolean";
-  return Array.isArray(value) && value.length <= setting.options.length && new Set(value).size === value.length
-    && value.every(id => setting.options.some(option => option.value === id));
-}
-
-export class SettingsStore {
-  constructor(db, matrix, now = Date.now) {
-    this.db = db; this.settings = descriptor(matrix); this.now = now;
+// The same settings, all under their new name. If both names are set, the new one counts. The log gets names, never
+// values, and once for each environment, however many parts of the program read it.
+export function currentSettings(env = process.env, report = console.warn) {
+  const old = RENAMED.filter(name => env[`NEXO_${name}`] !== undefined);
+  if (!old.length) return env;
+  const settings = { ...env }, used = [], ignored = [];
+  for (const name of old) {
+    delete settings[`NEXO_${name}`];
+    if (env[`OIKSYS_${name}`] === undefined) {
+      settings[`OIKSYS_${name}`] = env[`NEXO_${name}`];
+      used.push(`NEXO_${name}`);
+    } else ignored.push(`NEXO_${name}`);
   }
-  async values(handle = this.db) {
-    const rows = await handle.query("SELECT key, value FROM settings");
-    const stored = new Map(rows.map(row => [row.key, JSON.parse(row.value)]));
-    // Removing one role cannot restore administrator defaults that the company already withdrew.
-    return Object.fromEntries(this.settings.map(s => {
-      if (!stored.has(s.key)) return [s.key, s.default];
-      const value = stored.get(s.key);
-      if (s.type === "roles") return [s.key, s.options.filter(o => Array.isArray(value) && value.includes(o.value)).map(o => o.value)];
-      return [s.key, valid(s, value) ? value : s.default];
-    }));
+  if (!reported.has(env)) {
+    reported.add(env);
+    const parts = [];
+    if (used.length) parts.push(`rename ${used.join(", ")}: this version is the last one that reads them`);
+    if (ignored.length) parts.push(`remove ${ignored.join(", ")}: ignored, because the new name is set too`);
+    report(`Settings called NEXO_… are now called OIKSYS_…: ${parts.join("; ")}`);
   }
-  // The version counts the audited changes: the PUT compares it so as not to overwrite somebody else's change.
-  async version(handle = this.db) { return (await handle.query("SELECT count(*)::int AS n FROM settings_audit"))[0].n; }
-  async read(actor) {
-    if (!actor.can_manage_roles) return { status: 403, body: { error: "forbidden" } };
-    return this.db.tx(async tx => {
-      // The values and their version belong to the same snapshot, even if another administrator writes.
-      await tx.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY");
-      const values = await this.values(tx);
-      return { status: 200, body: { schema_version: SCHEMA, owner: "bff", version: await this.version(tx), can_edit: true,
-        settings: this.settings.map(s => ({ ...s, value: values[s.key] })) } };
-    });
-  }
-  async update(actor, body, authorized = null) {
-    if (!actor.can_manage_roles) return { status: 403, body: { error: "forbidden" } };
-    const changes = body?.values;
-    if (!Number.isInteger(body?.version) || !changes || typeof changes !== "object" || Array.isArray(changes) || !Object.keys(changes).length)
-      return { status: 400, body: { error: "invalid_settings" } };
-    for (const [key, value] of Object.entries(changes)) {
-      const setting = this.settings.find(s => s.key === key);
-      if (!setting || !valid(setting, value)) return { status: 400, body: { error: "invalid_settings", key } };
-    }
-    if (Object.hasOwn(changes, "mfa.roles") && !this.mfa)
-      return { status: 503, body: { error: "iam_unavailable" } };
-    return this.db.tx(async tx => {
-      await tx.query("SELECT pg_advisory_xact_lock(hashtext('bff.ajustes'))");
-      if (authorized && !await authorized(tx)) return { status: 403, body: { error: "forbidden" } };
-      // It shares the lock with the assignments: a revocation leaves no authority in a pending PUT.
-      const before = await this.values(tx);
-      // The frames go on top of the images (otherwise the producer fails): it is checked against what is in force,
-      // under the lock.
-      const jev = { ...before, ...changes };
-      if (jev["jev.fotogramas"] === true && jev["jev.imagenes"] !== true)
-        return { status: 400, body: { error: "invalid_settings", key: "jev.fotogramas" } };
-      const [assigned] = actor.is_owner ? [] : await tx.query("SELECT role FROM role_assignments WHERE user_id=$1", [actor.id]);
-      if (actor.is_guest || (!actor.is_owner && !before["administran.roles"].includes(assigned?.role)))
-        return { status: 403, body: { error: "forbidden" } };
-      const current = await this.version(tx);
-      if (current !== body.version) return { status: 409, body: { error: "version_conflict", version: current } };
-      if (this.mfa && (changes["administran.roles"] || changes["mfa.roles"])) {
-        const after = { ...before, ...changes };
-        const people = await tx.query("SELECT user_id,role FROM role_assignments");
-        const synchronize = [];
-        for (const person of people) {
-          const wasRequired = await this.mfa.required(tx, person.user_id, person.role, before);
-          const willRequire = await this.mfa.required(tx, person.user_id, person.role, after);
-          if (!wasRequired && willRequire) {
-            try { await this.mfa.beforeRequired(tx, person.user_id); }
-            catch { return { status: 503, body: { error: "iam_unavailable" } }; }
-          }
-          if (wasRequired !== willRequire) synchronize.push(person.user_id);
-        }
-        for (const userId of synchronize) await this.mfa.queue(tx, userId);
-      }
-      for (const [key, value] of Object.entries(changes)) {
-        await tx.run(`INSERT INTO settings VALUES ($1, $2, $3, $4) ON CONFLICT (key)
-          DO UPDATE SET value=excluded.value, updated_by=excluded.updated_by, updated_at=excluded.updated_at`, [key, JSON.stringify(value), actor.id, this.now()]);
-        await tx.run("INSERT INTO settings_audit (actor_id, key, previous_value, new_value, changed_at) VALUES ($1, $2, $3, $4, $5)",
-          [actor.id, key, JSON.stringify(before[key]), JSON.stringify(value), this.now()]);
-      }
-      return { status: 200, body: { version: await this.version(tx) } };
-    });
-  }
+  return settings;
 }

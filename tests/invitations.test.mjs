@@ -163,7 +163,7 @@ test('a revoked authorization creates no person, role or audit and does not call
 });
 
 test('an invitation applies the second factor required for the role from the first link on', async t => {
-  const { SettingsStore } = await import('../src/settings.mjs');
+  const { SettingsStore } = await import('../src/admin-settings.mjs');
   const { MfaSync } = await import('../src/mfa-sync.mjs');
   const db = await testDb(t), settings = new SettingsStore(db, matrix), roles = new RoleStore(db, matrix, [owner.id], Date.now, settings);
   const calls = [], door = { async send(order, body) { calls.push({ order, body }); return { subject }; } };

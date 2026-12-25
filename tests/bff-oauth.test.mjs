@@ -1019,7 +1019,7 @@ test("clients apart (oiksys.clients.v1): always and with no addresses for whoeve
   for(const [path,options] of files){
     const response=await f.authenticated(guest.cookie,path,options);
     assert.equal(response.status,403,`guest ${options.method??"GET"} ${path}`); assert.ok(!(await response.text()).includes("privado"));
-    assert.ok([200,206].includes((await f.authenticated(member.cookie,path,options)).status),"equipo: "+path);
+    assert.ok([200,206].includes((await f.authenticated(member.cookie,path,options)).status),"team: "+path);
   }
   // Whoever came in as team and becomes a guest in Plane no longer reads even the first file, without going through
   // /api/ first.
