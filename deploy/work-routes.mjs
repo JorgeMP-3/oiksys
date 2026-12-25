@@ -15,7 +15,7 @@ export function workPage(company, page) {
   data.can.push("later");
   if (company === "agency") {
     if (home) {
-      data.sources.push("reception", "agents");
+      data.sources = [...new Set([...data.sources, "reception", "agents"])];
       const order = ["tasks", "pieces", "reception", "signals", "notifications", "agents"];
       data.sources.sort((a, b) => order.indexOf(a) - order.indexOf(b));
     }
