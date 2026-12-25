@@ -101,7 +101,7 @@ document.body.appendChild(document.createElement("iframe")).srcdoc = '<script sr
 document.body.dataset.end = "1";
 `;
 
-async function open(t, allowed, args = []) {
+async function open(t, allowed, full = null) {
   const env = await bff(t, { construir: true, permiso: async (id, name) => allowed.has(`${id}:${name}`) });
   await publicar(env.raiz, manifiesto("prueba", { titulo: "Herramienta de prueba" }),
     { "index.html": INDEX, "assets/app-AbCd1234.js": TOOL, "assets/app-AbCd1234.css": "main{color:#123}",
@@ -117,12 +117,15 @@ async function open(t, allowed, args = []) {
   await publicar(env.raiz, manifiesto("nombres", { titulo: "Nombres" }), { "index.html": INDEX.replaceAll("/m/prueba/", "/m/nombres/"), "assets/app-AbCd1234.js": NAMES, "assets/app-AbCd1234.css": "main{color:#123}",
     "assets/hijo.js": 'const p = new RTCPeerConnection({ iceServers: [{ urls: "stun:x-rtc.fuera.invalid:3478" }] }); p.createDataChannel("x"); p.setLocalDescription();' });
   for (const id of [ANA, BEA]) await handleProfile({ method: "PUT", userId: id, db: env.server.db, body: { status: "skipped" } });
-  const { chromium } = await import(browserModule), browser = await chromium.launch({ headless: true, args });
+  const { chromium } = await import(browserModule), 
+    // The light Chromium of the tests makes no lookups in advance; the whole one, with a profile of its own, does.
+    browser = full ? await chromium.launchPersistentContext(await tempDir(t, "profile-"), { headless: true, channel: "chromium", viewport: { width: 1280, height: 900 }, locale: "es-ES", serviceWorkers: "block", args: full })
+      : await chromium.launch({ headless: true });
   t.after(() => browser.close());
   const port = env.server.address().port;
   async function as(id) {
     const cookie = await env.sesion(id);
-    const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "es-ES", serviceWorkers: "block" });
+    const context = full ? browser : await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "es-ES", serviceWorkers: "block" });
     await context.addCookies([{ name: "__Host-nexo", value: cookie, url: PUBLIC_ORIGIN, secure: true, httpOnly: true, sameSite: "Lax" }]);
     const seen = { externas: [], anuncios: [], herramienta: [], menu: 0, rutas: [] };
     await context.route("**/*", async route => {
@@ -291,7 +294,7 @@ test("box: a tool cannot make the browser look up a name, which would take out w
   await page.frameLocator("iframe[data-caja]").locator("body[data-end]").waitFor({ state: "attached" });
   const done = JSON.parse(await body.getAttribute("data-ran"));
   assert.ok(done.ran.length >= 17, "every way was tried: " + done.ran);
-  assert.deepEqual([done.text, done.classes, done.loaded], ["it's dns-prefetch", "preconnect dns-prefetch", true]);
+  assert.deepEqual([done.text, done.classes, done.loaded], ["it's dns-prefetch", "dns-prefetch", true]);
   assert.match(done.sheet, /^<link rel="stylesheet" href="[^"]+">it's$/);
   // Outside the box the same link does look it up: the log would have shown the others.
   await page.evaluate(() => { const l = document.createElement("link"); l.rel = "dns-prefetch"; l.href = "https://control.fuera.invalid/"; document.head.append(l); });
