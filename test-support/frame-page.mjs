@@ -3,8 +3,8 @@
 // built scripts (modules are cached by address). `asked` holds every request but the role matrix and the person's
 // view; each one stays in the air until the test answers it. `old` are the elements marked data-ok-old and `when`
 // the ones marked data-ok-if, by its value ("search", "views"); with
-// `rolesDown`, the role matrix does not answer. The videos of Guías, which the search box reads once, are answered
-// and not recorded either.
+// `rolesDown`, the role matrix does not answer. The titles of Guías, which the search box reads once, are answered
+// and not recorded either (`titles`: the list, or a promise of it for a test about a late one).
 import { cp } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -18,7 +18,7 @@ export const copyScripts = (dist, copy) => cp(dist, copy, { recursive: true, fil
 export const all = (node, is) => [...(is(node) ? [node] : []), ...node.children.flatMap((child) => all(child, is))];
 // `matrix`: the role matrix /roles.json answers with, for a test about what a role sees in the menu.
 // `views`: what GET /api/views/v1/active answers ([status, body]); by default 404, as with Views off.
-export function fakePage({ rolesDown = false, session = null, matrix = null, views = [404, { error: { code: "not_found" } }] } = {}) {
+export function fakePage({ rolesDown = false, session = null, matrix = null, views = [404, { error: { code: "not_found" } }], titles = { plane: { title: "Encuentra tu proyecto", video: true } } } = {}) {
   const page = { asked: [], went: [], ended: 0, window: {}, active: null, parts: new Map(), old: [], before: [], after: [] };
   const asNode = (kid) => (typeof kid === "string" ? Object.assign(node("#text"), { text: kid }) : kid);
   const node = (tag = "div") => {
@@ -98,7 +98,7 @@ export function fakePage({ rolesDown = false, session = null, matrix = null, vie
     // A page that starts the frame by itself (page.js, frame.js) reads the session: `session` is what it gets.
     if (path === "/auth/session" && session) return Promise.resolve({ ok: true, status: 200, json: async () => session });
     if (path === "/api/views/v1/active") return Promise.resolve({ ok: views[0] === 200, status: views[0], json: async () => views[1] });
-    if (path === "/guias/videos.json") return Promise.resolve({ ok: true, status: 200, json: async () => ({ plane: { title: "Encuentra tu proyecto" } }) });
+    if (path === "/guias/titles.json") return Promise.resolve(titles).then((list) => ({ ok: true, status: 200, json: async () => list }));
     if (path === "/roles.json" && rolesDown) return Promise.resolve({ ok: false, status: 503, json: async () => ({}) });
     if (path === "/roles.json") return Promise.resolve({ ok: true, status: 200, json: async () => matrix ?? { sections: [{ id: "home", label: "Inicio", icon: "home" }], roles: [{ id: "paid", label: "Paid Media", access: { home: "full" } }] } });
     const request = { url: path, signal: options.signal, options };

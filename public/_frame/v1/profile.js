@@ -6,7 +6,7 @@
 // profile; GET+PUT of the whole document only when the BFF has no PATCH), with what is confirmed and what is pending.
 import { session } from "./page.js";
 import { activeView, menuReady, previewMenu } from "./shell.js";
-import { DEPARTMENT_OPTIONS, PERMISSION_ACTIONS, ROLE_OPTIONS, patchMissing, permissionsView, profileFailure, proposalPatch, roleState, whatsappBlock, whatsappFailure, withProposal } from "./profile-model.js";
+import { DEPARTMENT_OPTIONS, PERMISSION_ACTIONS, ROLE_OPTIONS, patchMissing, permissionsView, profileFailure, proposalPatch, roleState, storedOf, whatsappBlock, whatsappFailure, withProposal } from "./profile-model.js";
 import { nameAdministrators } from "./admins-model.js";
 import { planeLinkOfSession, planeLinkState, planeProjectCount } from "./plane-link.js";
 import T from "./es.js";
@@ -112,6 +112,43 @@ if (host) {
   load();
 }
 
+// ── Lo que {marca} guarda de tu perfil ───────────────────────────────────────────────────────────────────────
+// The same document as «Tu rol», read once for the two: whoever reads or writes it says here what is stored now.
+// Deleting asks first, on the page, and then «Tu rol» starts again without a proposal.
+const storedHost = session && document.querySelector("[data-ok-stored]");
+function drawStored(profile, { said = "", removed, ended } = {}) {
+  if (!storedHost) return;
+  const s = T.stored, rows = storedOf(profile), message = said && el("p", { class: "ok-alert is-good", role: "status", tabindex: "-1", text: said });
+  storedHost.removeAttribute("aria-busy");
+  if (!rows) storedHost.replaceChildren(...[message, el("p", { class: "ok-meta", text: s.nothing })].filter(Boolean));
+  else {
+    const facts = rows.flatMap(({ id, values }) => [el("dt", { text: s.rows[id] }), el("dd", { text: values.join(", ") || (id === "blocks" ? s.ownOrder : s.none) })]);
+    const problem = el("p", { class: "ok-alert is-bad", role: "alert", text: s.failed, hidden: true });
+    const remove = el("button", { class: "ok-btn is-sm", type: "button", text: s.remove }), yes = el("button", { class: "ok-btn is-sm is-primary", type: "button", text: s.confirm }), no = el("button", { class: "ok-btn is-sm is-quiet", type: "button", text: s.cancel });
+    const asked = el("div", { class: "ok-form", hidden: true }, el("p", { text: s.ask }), el("p", {}, yes, " ", no)), first = el("p", {}, remove);
+    const ask = (open) => { asked.hidden = !open; first.hidden = open; problem.hidden = true; (open ? yes : remove).focus(); };
+    remove.addEventListener("click", () => ask(true));
+    no.addEventListener("click", () => ask(false));
+    yes.addEventListener("click", async () => {
+      // One write at a time, as everywhere in this page.
+      if (yes.disabled) return;
+      yes.disabled = true;
+      problem.hidden = true;
+      let code = 0;
+      try {
+        const response = await fetch("/api/profile", { method: "DELETE", credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000), headers: { "X-CSRF-Token": session.csrf_token } });
+        if (response.ok) return removed();
+        code = response.status;
+      } catch { /* no answer: a failure to try again */ }
+      if (profileFailure(code) === "ended") return ended();
+      yes.disabled = false;
+      problem.hidden = false;
+    });
+    storedHost.replaceChildren(...[message, el("dl", { class: "ok-facts" }, ...facts), problem, first, asked].filter(Boolean));
+  }
+  if (message) message.focus();
+}
+
 // ── Tu rol ───────────────────────────────────────────────────────────────────────────────────────────────────
 const roleHost = session && document.querySelector("[data-ok-role-form]");
 
@@ -121,14 +158,20 @@ if (roleHost) {
   let patch = true;
   const labelOf = (options, id) => options.find(([key]) => key === id)?.[1] ?? id;
   const ask = (options = {}) => fetch(PROFILE, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000), ...options });
-  const ended = () => roleHost.replaceChildren(el("p", { class: "ok-alert is-warn", role: "alert" }, el("span", { text: T.frame.noSession }), el("a", { class: "ok-btn is-sm", href: location.pathname, text: T.frame.again })));
+  const ended = () => {
+    roleHost.replaceChildren(el("p", { class: "ok-alert is-warn", role: "alert" }, el("span", { text: T.frame.noSession }), el("a", { class: "ok-btn is-sm", href: location.pathname, text: T.frame.again })));
+    const stored = document.querySelector("[data-ok-stored-section]");
+    if (stored) stored.hidden = true;
+  };
   const select = (id, label, options, chosen) => {
     const control = el("select", { id }, el("option", { value: "", text: r.none }), ...options.map(([value, text]) => el("option", { value, text, selected: value === chosen })));
     return { control, field: el("div", { class: "ok-field" }, el("label", { for: id, text: label }), el("span", { class: "ok-select" }, control)) };
   };
 
-  // What is confirmed, what is proposed, and the form to propose. `said` is what the last save did.
-  function draw(profile, said) {
+  // What is confirmed, what is proposed, and the form to propose. `said` is what the last save did, and `gone`, what
+  // the deletion of the stored profile says in its own place.
+  function draw(profile, said, gone) {
+    drawStored(profile, { said: gone, ended, removed: () => draw(null, "", T.stored.removed) });
     const state = roleState(session.user, profile);
     const standing = state.confirmed
       ? el("p", {}, el("span", { class: "ok-badge is-good", text: r.confirmed }), el("b", { text: " " + labelOf(ROLE_OPTIONS, state.confirmed) }))
@@ -191,6 +234,9 @@ if (roleHost) {
     retry.addEventListener("click", loadRole);
     roleHost.replaceChildren(el("div", { class: "ok-state", role: "alert" }, el("p", { text: r.unread }), retry));
     roleHost.removeAttribute("aria-busy");
+    // The same read: what is stored is not known either, and the retry above asks for the two.
+    storedHost?.replaceChildren(el("p", { class: "ok-meta", text: T.stored.unread }));
+    storedHost?.removeAttribute("aria-busy");
   }
   loadRole();
 }

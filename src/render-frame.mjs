@@ -5,6 +5,7 @@ import T from "../public/_frame/v1/es.js";
 import PAGES from "../public/_frame/v1/pages.js";
 import { CANONICAL_PATHS } from "./frame-pages.mjs";
 import { INBOX_ANCHOR } from "../public/_frame/v1/notices-model.js";
+import { sectionName } from "../public/_frame/v1/menu-model.js";
 import { GROUPS, hostOf, renderMarkdown, resolveUrl, sortNews } from "./render.mjs";
 import { WRITTEN_GUIDES, clock } from "./pages.mjs";
 import { FIRST_DAY_GUIDE, INTERFACE_GUIDE } from "./frame-entry.mjs";
@@ -418,6 +419,32 @@ ${GROUPS.filter((g) => apps.some((a) => a.group === g.id)).map(group).join("\n")
 }
 
 /**
+ * «Quién ve qué»: the sections each role of the team has in the installation's matrix, for reading. The same rule as
+ * the menu (menu-model.js): Administración is for the roles that administer, whatever the row says. A client is not a
+ * row, because they have a page of their own, and a section that is still to come is not a column.
+ */
+function whoSeesWhat(matrix) {
+  const w = T.whoSees, team = matrix.roles.filter((role) => role.id !== "client");
+  const sections = matrix.sections.filter((section) => section.id !== "home" && section.status !== "soon");
+  if (!team.length || !sections.length) return "";
+  const level = (role, id) => (id === "administration" ? (matrix.administrators?.includes(role.id) ? "full" : "none") : Object.hasOwn(w.levels, role.access?.[id]) ? role.access[id] : "none");
+  const cell = (role, section) => {
+    const found = level(role, section.id), part = found === "partial" ? role.partial?.[section.id] : "";
+    return `<td role="cell" data-ok-label="${esc(sectionName(matrix, section))}">${found === "none" ? esc(w.levels.none) : `<span class="ok-badge${found === "full" ? " is-good" : " is-info"}">${esc(w.levels[found])}${part ? `: ${esc(part)}` : ""}</span>`}</td>`;
+  };
+  return `<section class="ok-section" aria-labelledby="ok-s-who" data-ok-who-sees>
+<h2 class="ok-h2" id="ok-s-who">${esc(w.title)}</h2>
+<p class="ok-meta">${esc(w.text)}</p>
+<details class="ok-more"><summary>${esc(w.open)}</summary>
+<div class="ok-card"><div class="ok-table-wrap" tabindex="0" role="group" aria-labelledby="ok-s-who"><table class="ok-table is-rows" role="table" aria-labelledby="ok-s-who">
+<thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">${esc(w.role)}</th>${sections.map((section) => `<th scope="col" role="columnheader">${esc(sectionName(matrix, section))}</th>`).join("")}</tr></thead>
+<tbody role="rowgroup">${team.map((role) => `<tr role="row"><th scope="row" role="rowheader">${esc(role.label)}</th>${sections.map((section) => cell(role, section)).join("")}</tr>`).join("\n")}</tbody>
+</table></div></div>
+</details>
+</section>`;
+}
+
+/**
  * Mi perfil inside the frame: how the person wants to see the portal. Theme and mode live here, not in the rail:
  * /_frame/v1/shell.js wires the two switches wherever they are, and pre.js keeps the choice in
  * this browser. What depends on the person or on their role comes hidden and /_frame/v1/profile.js shows it.
@@ -455,6 +482,7 @@ ${pending.length ? `<h4 class="ok-label">${esc(a.plugins.pending)}</h4>${list(pe
 <p class="ok-meta" data-ok-permissions-lede>${esc(T.permissions.lede)}</p>
 <div class="ok-card ok-block" data-ok-permissions aria-busy="true"><span class="ok-skel"></span><br><span class="ok-skel"></span></div>
 </section>
+${whoSeesWhat(matrix)}
 <section class="ok-section" aria-labelledby="ok-s-look">
 <h2 class="ok-h2" id="ok-s-look">${esc(t.look)}</h2>
 <div class="ok-card ok-form">
@@ -507,6 +535,11 @@ ${team.length ? `<section class="ok-section" aria-labelledby="ok-s-view-as" data
 <h2 class="ok-h2" id="ok-s-second">${esc(t.secondFactor.title)}</h2>
 <p class="ok-meta">${esc(t.secondFactor.text)}</p>
 <p><a class="ok-btn" href="${esc(INSTALLATION.secondFactor)}">${esc(t.secondFactor.open)}</a></p>
+</section>
+<section class="ok-section" aria-labelledby="ok-s-stored" data-ok-stored-section>
+<h2 class="ok-h2" id="ok-s-stored">${esc(T.stored.title)}</h2>
+<p class="ok-meta">${esc(T.stored.text)}</p>
+<div class="ok-card ok-block" data-ok-stored aria-busy="true"><span class="ok-skel"></span><br><span class="ok-skel"></span></div>
 </section>
 <section class="ok-section" aria-labelledby="ok-s-session">
 <h2 class="ok-h2" id="ok-s-session">${esc(t.session)}</h2>

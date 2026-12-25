@@ -132,6 +132,43 @@ export function adsBlockOf(totals) {
 }
 
 const total = (value) => (Number.isFinite(value) && value >= 0 ? value : null);
+
+/**
+ * The days of the period that have data, when some have none: the figures of the block are then of fewer days than the
+ * period says. Of the groups Anuncios gives (one per currency and way of counting), the one with most days missing.
+ * @returns {{ days: number, of: number } | null}  null: every day has data, or Anuncios does not say
+ */
+export function coverageOf(totals) {
+  const short = (Array.isArray(totals?.groups) ? totals.groups : []).map((group) => ({ days: total(group?.coverage?.days_with_rows), of: total(group?.coverage?.requested_days) }))
+    .filter(({ days, of }) => days !== null && of !== null && days < of);
+  return short.sort((a, b) => (b.of - b.days) - (a.of - a.days))[0] ?? null;
+}
+
+// What Jev says of an advert, the ones that ask for a look first, and how many adverts the block names.
+export const VERDICTS = ["bad", "warn", "insufficient", "good", "unknown"], ADS_SHOWN = 5;
+const LOOK = ["bad", "warn"];
+/**
+ * Block «Lo que pide una mirada» (oiksys-ads.ads.v1, GET /clients/<id>/ads?order=attention): how many adverts of the
+ * client Jev has in each verdict, and the ones that are expensive or to be watched, each with its own figures.
+ * `extra`: how many more there are than the ones named. A count Anuncios did not give is not shown, never a zero.
+ */
+export function attentionOf(body) {
+  const counts = body?.kpis?.by_verdict;
+  if (body?.schema !== "oiksys-ads.ads.v1" || !Array.isArray(body.results) || !counts || typeof counts !== "object") return { kind: "down" };
+  const verdicts = VERDICTS.map((id) => ({ id, count: total(counts[id]) })).filter(({ count }) => count > 0);
+  const ads = body.results.filter((ad) => LOOK.includes(ad?.verdict?.class)).slice(0, ADS_SHOWN).map((ad) => ({
+    name: typeof ad.name === "string" && ad.name.trim() ? ad.name.trim() : null, verdict: ad.verdict.class, doubt: ad.verdict.uncertain === true,
+    figures: (Array.isArray(ad.metrics) ? ad.metrics : []).map((group) => ({ currency: group?.currency, spend: decimal(group?.current?.spend), cpl: decimal(group?.current?.cpl) })) }));
+  const asked = verdicts.filter(({ id }) => LOOK.includes(id)).reduce((sum, { count }) => sum + count, 0);
+  return { kind: verdicts.length || ads.length ? "ready" : "empty", verdicts, ads, extra: Math.max(0, asked - ads.length) };
+}
+
+/** The one period every account of the answer was read for (`periods` of oiksys-ads.v1), or null when they differ. */
+export function commonPeriodOf(body) {
+  const periods = Array.isArray(body?.periods) ? body.periods : [], first = periods[0];
+  return first && periodOf(first.from, first.to) && periods.every((period) => period?.from === first.from && period?.to === first.to) ? { from: first.from, to: first.to } : null;
+}
+
 /**
  * Block «Resultados del CRM» (oiksys-ads.crm.v1): each source apart (Anuncios does not add them and neither does
  * this page); `why` when there is nothing to show and the answer says why; `empty` when the CRM has no data.

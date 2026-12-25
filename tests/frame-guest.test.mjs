@@ -10,7 +10,7 @@ import T from "../public/_frame/v1/es.js";
 
 const browserModule = process.env.PROFILE_BROWSER_MODULE;
 const P1 = "11111111-1111-4111-8111-111111111111", P2 = "22222222-2222-4222-8222-222222222222", PLANE = "https://plane.example";
-const session = (user = {}, extra = {}) => ({ authenticated: true, workspace: { slug: "demo" }, csrf_token: "csrf", plane_connected: true, plane_connectable: true, ...extra,
+const session = (user = {}, extra = {}) => ({ authenticated: true, workspace: { slug: "demo" }, csrf_token: "csrf", client_access: true, plane_connected: true, plane_connectable: true, ...extra,
   user: { id: GUEST, display_name: "Persona invitada", is_guest: true, projects: [], ...user } });
 
 test("what a guest sees: their projects, the way to connect Plane, or why there is no access", () => {
@@ -28,6 +28,19 @@ test("what a guest sees: their projects, the way to connect Plane, or why there 
   // Without the installation's Plane a project has a name and no address; without a workspace there is no session to draw.
   assert.equal(guestView(session({ projects: [{ id: P1, name: "Uno" }] })).projects[0].href, null);
   assert.throws(() => guestView({ ...session(), workspace: null }), /session_invalid/);
+});
+
+test("a session or a permission that cannot be read shows no project", () => {
+  const good = session({ projects: [{ id: P1, name: "Uno" }] }), without = (key) => { const copy = { ...good }; delete copy[key]; return copy; };
+  const guest = (value) => ({ ...good, user: { ...good.user, is_guest: value } }), projects = (value) => ({ ...good, user: { ...good.user, projects: value } });
+  assert.equal(guestView(good).kind, "ready");
+  // The answer says there is no session: it ended, as a 401.
+  assert.throws(() => guestView({ ...good, authenticated: false }), { status: 401 });
+  for (const [name, value] of [["authenticated missing", without("authenticated")], ["authenticated in words", { ...good, authenticated: "true" }], ["no answer", null], ["no user", without("user")],
+    ["guest missing", guest(undefined)], ["guest unknown", guest(null)], ["guest in words", guest("false")],
+    ["access missing", without("client_access")], ["access unknown", { ...good, client_access: null }], ["access in words", { ...good, client_access: "true" }],
+    ["projects missing", projects(undefined)], ["projects unknown", projects(null)]])
+    assert.throws(() => guestView(value), { status: 502 }, name);
 });
 
 test("the BFF serves the page of a guest at any address, and to nobody else", async (t) => {
@@ -91,6 +104,17 @@ test("in a browser: projects as text, the Plane guide, no reads of the team, and
     answer = session({}, { client_access: false, plane_connected: false });
     const finish = await shown();
     assert.ok(finish.includes(T.guestPage.finish.title) && finish.includes(T.planeLink.connect) && !finish.includes(T.guestPage.guides));
+    // An answer that does not say it all is not a yes: no project on screen, and the way to try again or to enter.
+    const down = T.frame.down[0].replace("{marca}", "OikSys");
+    for (const [change, said] of [[{ client_access: null }, down], [{ client_access: undefined }, down], [{ authenticated: false }, T.frame.noSession]]) {
+      answer = session({ projects: [{ id: P1, name: "Uno" }] }, change);
+      await page.reload();
+      await page.getByText(said).waitFor();
+      assert.equal(await page.locator("[data-ok-guest-projects], article").count(), 0);
+      assert.equal(await page.getByRole("button", { name: T.frame.logout }).isVisible(), false);
+    }
+    answer = session();
+    await shown();
     // The way out leads to the front page, and a session that ended says so and keeps nothing on screen.
     await Promise.all([page.waitForURL(f.base + "/next/"), page.getByRole("button", { name: T.frame.logout }).click()]);
     answer = null;

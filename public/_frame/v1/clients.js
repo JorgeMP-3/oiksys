@@ -11,7 +11,7 @@ import { connectHref, planeLinkNeeded, planeLinkOfSession, planeLinkState } from
 import { nameAdministrators } from "./admins-model.js";
 import { planeLink } from "./work-model.js";
 import { batchAnswers, batchMissing, count, delta, money } from "./inicio-model.js";
-import { CLIENT_PERIODS, clientPeriodOf, clientsAddress, listFilter, listFilterOf, FILTER_MAX, adsDatesOf, crmCostsOf, clientWebsOf, publishedWebOf, FILTER_FROM, figureColumns, periodOf, adsBlockOf, adsOf, blockFailure, chosenOf, clientOf, crmBlockOf, currentMonth, everyDenied, listFailure, listFigures, matching, membershipNotice, merge, monthName,
+import { ADS_SHOWN, CLIENT_PERIODS, attentionOf, clientPeriodOf, clientsAddress, commonPeriodOf, coverageOf, listFilter, listFilterOf, FILTER_MAX, adsDatesOf, crmCostsOf, clientWebsOf, publishedWebOf, FILTER_FROM, figureColumns, periodOf, adsBlockOf, adsOf, blockFailure, chosenOf, clientOf, crmBlockOf, currentMonth, everyDenied, listFailure, listFigures, matching, membershipNotice, merge, monthName,
   myClientsOf, planBlockOf, studioBlockOf } from "./clients-model.js";
 
 const t = T.clients, ADS = "/api/anuncios/v1", PERIOD = "last_30_days", PLANNER_PAGES = 20;
@@ -206,7 +206,7 @@ if (root) {
     const selector = el("select", { id: "ok-c-period" }, ...CLIENT_PERIODS.map((key) => el("option", { value: key, text: t.periods[key] })));
     selector.value = period.key;
     // The period lives in the address. Choosing one adds an entry to the history and reads again only the blocks
-    // that depend on it (Anuncios and the CRM); the rest of the page stays as it is.
+    // that depend on it (the two of Anuncios and the CRM); the rest of the page stays as it is.
     const periodic = [];
     // What each block last answered, and how many reads are pending: the status line says the page is complete, or
     // that some block did not answer, once nothing is pending, whoever asked last (the page, a period, «Reintentar»).
@@ -282,7 +282,7 @@ if (root) {
         if (failure === "omit") { section.hidden = true; return "omitted"; }
         // No Plane link: what is missing and how to fix it, once on the page, above the blocks; nothing to retry.
         if (failure === "link") { section.hidden = true; if (!linked) { linked = true; linkSlot.replaceChildren(planeLinkState(need)); } return "linked"; }
-        const text = failure === "big" ? t.plan.big : { ads: t.ads.down, crm: t.crm.down, plan: t.plan.down, studio: t.studio.down, webs: t.webs.down }[key];
+        const text = failure === "big" ? t.plan.big : { ads: t.ads.down, attention: t.ads.down, crm: t.crm.down, plan: t.plan.down, studio: t.studio.down, webs: t.webs.down }[key];
         content.replaceChildren(el("p", { class: "ok-meta" }, text, " ", failure === "down" && retryButton(load, true)));
         return "down";
       }
@@ -298,11 +298,26 @@ if (root) {
         adsAnswer = shown.kind === "ready" ? value : null;
         if (shown.kind === "down") return null;
         if (shown.kind === "empty") return [el("p", { class: "ok-meta", text: t.ads.empty })];
-        const f = shown.figures;
+        const f = shown.figures, missing = coverageOf(value);
         return [el("dl", { class: "ok-metrics" }, figure(t.ads.leads, count(f.leads), change(f.change.leads)),
           figure(t.ads.spend, money(f.spend, f.currency), delta(f.change.spend) && el("span", { class: "ok-delta", text: delta(f.change.spend) })),
           figure(t.ads.cpl, f.cpl == null ? "—" : money(f.cpl, f.currency), change(f.change.cpl, { lowerIsBetter: true }))),
+          missing && el("p", { class: "ok-meta", "data-ok-coverage": "", text: t.ads.coverage(missing.days, missing.of) }),
           f.otherGroups > 0 && el("p", { class: "ok-meta", text: t.ads.otherGroups }), f.synthetic && el("p", { class: "ok-meta", text: t.synthetic })].filter(Boolean);
+      } });
+    block({ key: "attention", heading: t.attention.title, source: t.attention.source, rangeOf: commonPeriodOf, href: ads, open: t.attention.open,
+      ask: () => read(`${ADS}/clients/${id}/ads?${period.query}&order=attention&limit=${ADS_SHOWN}`),
+      show: (value) => {
+        const shown = attentionOf(value), a = t.attention;
+        if (shown.kind === "down") return null;
+        if (shown.kind === "empty") return [el("p", { class: "ok-meta", text: a.empty })];
+        const tone = { bad: "is-bad", warn: "is-warn" };
+        const said = (one) => one.figures.map((f) => a.figures(f.spend === null ? "—" : money(f.spend, f.currency), f.cpl === null ? "—" : money(f.cpl, f.currency))).join(" · ");
+        return [shown.verdicts.length > 0 && el("dl", { class: "ok-metrics is-strip" }, ...shown.verdicts.map(({ id: verdict, count: many }) => figure(a.verdicts[verdict], count(many)))),
+          shown.ads.length ? el("ul", { class: "ok-list" }, ...shown.ads.map((one) => el("li", { class: "ok-item" + (one.verdict === "bad" ? " is-late" : "") },
+            el("div", {}, el("b", { class: "ok-item-title", text: one.name ?? a.unnamed }), one.figures.length > 0 && el("p", { text: said(one) })),
+            el("span", { class: `ok-badge ${tone[one.verdict]}`, text: a.verdicts[one.verdict] + (one.doubt ? ` · ${a.doubt}` : "") })))) : el("p", { class: "ok-meta", text: a.none }),
+          shown.extra > 0 && el("p", { class: "ok-meta", text: a.more(shown.extra) })].filter(Boolean);
       } });
     block({ key: "crm", heading: t.crm.title, source: t.crm.source, rangeOf: (value) => ({ from: value?.from, to: value?.to }), href: ads, open: t.crm.open,
       ask: () => read(`${ADS}/clients/${id}/crm?${period.query}`),

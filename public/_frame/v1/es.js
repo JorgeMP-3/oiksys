@@ -736,6 +736,30 @@ export default {
     down: "Tus permisos no se han podido leer.",
     tools: { title: "Tus herramientas", none: "Todavía no tienes herramientas: te las da quien administra {marca}, desde Administración → Permisos.", down: "Tus herramientas no se han podido leer." },
   },
+  // Mi perfil → Quién ve qué: the sections of each role in the installation's matrix, to read and nothing else.
+  whoSees: {
+    title: "Quién ve qué",
+    text: "Las secciones que tiene cada rol en el reparto de {marca}. Quien administra puede haber cambiado alguna después, y los proyectos los decide Plane. Un cliente no está en la tabla: solo ve su propia página, con sus proyectos.",
+    open: "Ver los roles",
+    role: "Rol",
+    levels: { full: "Sí", partial: "En parte", none: "No" },
+  },
+  // Mi perfil → Lo que {marca} guarda de tu perfil: the stored profile (GET and DELETE /api/profile), whole.
+  stored: {
+    title: "Lo que {marca} guarda de tu perfil",
+    text: "Tu propuesta de rol y lo que elegiste en la interfaz anterior. Si lo borras, no cambian tu rol confirmado, tus permisos ni tus vistas.",
+    rows: { role: "Rol que propones", department: "Departamento", theme: "Modo", background: "Color del fondo", apps: "Aplicaciones que usas", interests: "Lo que te interesa", blocks: "Bloques de Inicio", dismissed: "Sugerencias descartadas" },
+    none: "Sin elegir",
+    ownOrder: "En el orden de siempre",
+    nothing: "No hay nada guardado.",
+    unread: "No se ha podido leer lo que hay guardado.",
+    remove: "Borrar lo guardado",
+    ask: "¿Borrar lo guardado de tu perfil? También se borra tu propuesta de rol, y no se puede deshacer.",
+    confirm: "Sí, borrar",
+    cancel: "Cancelar",
+    removed: "Borrado: ya no hay nada guardado de tu perfil.",
+    failed: "No se ha podido borrar. Inténtalo de nuevo.",
+  },
   // Mi perfil → Mi agente: the connector guides that exist today and the person's access to the WhatsApp agent.
   agent: {
     title: "Mi agente",
@@ -994,7 +1018,14 @@ export default {
     noPlane: "Este cliente no tiene un proyecto de Plane en el que estés: aquí no salen su plan ni sus piezas.",
     ads: { title: "Anuncios", source: "Según Anuncios, frente al periodo anterior equivalente", open: "Abrir en Anuncios",
       spend: "Gasto", leads: "Leads", cpl: "Coste por lead", empty: "Sin gasto en anuncios en este periodo.", down: "Anuncios no responde ahora.",
+      coverage: (days, of) => `Cifras incompletas: con datos ${days} de ${of} días.`,
       otherGroups: "Hay cifras en otra moneda o forma de contar que no entran aquí: míralas en Anuncios." },
+    // The verdict of Jev on each advert, in the words Anuncios uses.
+    attention: { title: "Lo que pide una mirada", source: "Según Jev, en Anuncios", open: "Ver sus anuncios",
+      verdicts: { bad: "Cara", warn: "Vigilar", insufficient: "Pocos datos", good: "En rumbo", unknown: "Sin lectura de Jev" }, doubt: "Jev duda",
+      figures: (spend, cpl) => `${spend} de gasto · ${cpl} por lead`, unnamed: "Anuncio sin nombre",
+      none: "Ningún anuncio caro ni por vigilar en este periodo.", empty: "Ningún anuncio en entrega en este periodo.",
+      more: (n) => (n === 1 ? "Y 1 más en Anuncios." : `Y ${n} más en Anuncios.`) },
     crm: { title: "Resultados del CRM", source: "Según el CRM, leído por Anuncios", open: "Abrir en Anuncios",
       tableName: "Resultados del CRM por fuente", cols: { source: "Fuente", leads: "Leads", appointments: "Citas", sales: "Ventas", cpl: "Coste por lead", cpa: "Coste por cita", cps: "Coste por venta" },
       unnamed: "Fuente sin nombre", incomplete: "datos incompletos", noValue: "Sin dato",

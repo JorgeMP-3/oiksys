@@ -21,6 +21,7 @@ import PAGES from "../public/_frame/v1/pages.js";
 import { appsPage, departmentPage, brandLockup, companyLogo, entryPage, frameManifest, framePage, guidesPage as frameGuidesPage, installation, newsPage, notFoundPage, plannerPage, clientsPage, toolsPage, trayPage, profilePage, resultsPage, websPage } from "./render-frame.mjs";
 import { IDENTITY_MODULES } from "./identity/jwt.mjs";
 import { firstPaintCss, firstPaintPre } from "./frame-first-paint.mjs";
+import { guideTitles } from "./guides.mjs";
 import { applicationsPage, guidesPage, newsroomPage, publicHomePage, searchIndex, videosManifest } from "./pages.mjs";
 import { loadPlugins, DEFAULT_PLUGINS_FILE } from "./plugins-manifest.mjs";
 import { welcomeBlock, welcomePage } from "./render-welcome.mjs";
@@ -171,6 +172,8 @@ export async function build(outDir = join(root, "dist"), { basePath = process.en
   await writeFile(join(outDir, "search-index.json"), marcar(JSON.stringify(searchIndex({ apps, extra, guides, site })), marca));
   await mkdir(join(outDir, "guias"), { recursive: true });
   await writeFile(join(outDir, "guias/videos.json"), JSON.stringify(videosManifest(guides)));
+  // Every guide of the page by its title, recorded or not: what the search box finds.
+  await writeFile(join(outDir, "guias/titles.json"), JSON.stringify(guideTitles(guides)));
 
   const pages = {
     // At the root, the front page with no session; under /nexo/ (Plane's proxy) the personal front page stays.
