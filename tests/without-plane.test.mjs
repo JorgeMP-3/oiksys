@@ -292,8 +292,10 @@ test("an administrator cannot remove an owner or themselves, and reactivation ca
   const unused = await issueForInstallation(db, config, user_id);
   const started = await fetch(base + "/auth/oidc/login", { redirect: "manual" });
   const state = new URL(started.headers.get("location"), base).searchParams.get("state");
+  await db.run("INSERT INTO pending_recoveries VALUES ($1,$2,$3,$4,$5)", [user_id, issuer, subject, randomUUID(), Date.now()]);
   const off = () => post({ orden: "desactivar", user_id }), on = () => post({ orden: "activar", user_id });
   assert.equal((await off()).status, 200);
+  assert.deepEqual(await db.query("SELECT * FROM pending_recoveries"), []);
   assert.equal((await post({}, "invitations/" + id + "/resend")).status, 409);
   assert.equal((await on()).status, 503);
   assert.equal((await map.list(user_id))[0].status, "disabled");
@@ -318,4 +320,13 @@ test("an administrator cannot remove an owner or themselves, and reactivation ca
   assert.deepEqual(suspensions, [id, id, id, id]);
   assert.equal((await inspect(fresh)).status, 401);
   assert.equal((await inspect(original)).status, 200);
+  assert.equal((await post({ orden: "retirar", issuer, subject })).status, 200);
+  const relinked = (await (await post({ orden: "crear", issuer, subject })).json()).resultado.id;
+  assert.notEqual(relinked, user_id);
+  available = false;
+  assert.equal((await post({ orden: "desactivar", user_id: relinked })).status, 200);
+  assert.equal((await post({ orden: "activar", user_id: relinked })).status, 503);
+  available = true;
+  assert.equal((await post({ orden: "activar", user_id: relinked })).status, 200);
+  assert.deepEqual(suspensions.slice(4), [id, id, id]);
 });
