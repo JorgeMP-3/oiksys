@@ -10,7 +10,6 @@ The module serves its page under its path (`/anuncios/…`), on the same origin 
 ```html
 <head>
   <link rel="stylesheet" href="/styles.css">
-  <link rel="stylesheet" href="/nexo-ui.css">
   <link rel="stylesheet" href="/_shell/v1/shell.css">
   <link rel="manifest" href="/manifest.webmanifest">
   <script src="/_shell/v1/pre.js"></script>
@@ -26,6 +25,8 @@ The module serves its page under its path (`/anuncios/…`), on the same origin 
 </body>
 ```
 
+- `/nexo-ui.css`, between those two sheets, is in the pages of modules made before 2026-12-26, and only for them the
+  address is kept: a page made now does not link it, and nothing it needs may depend on that file.
 - `pre.js`, in `<head>` and before painting: the theme and the folded bar, saved in this browser.
   - `data-ok-frame="next"` on `<html>`: `pre.js` sets it when this browser carries the mark of the new frame
     (`localStorage["ok:frame"] === "next"`, `oiksys-frame.v1`, «The bridge»), and `shell.css` then keeps the place of
@@ -53,8 +54,8 @@ The module serves its page under its path (`/anuncios/…`), on the same origin 
 - `.ox-main` always takes the second column: the bar arrives later without moving the content.
 - If the bar does not arrive, the module goes on working: `shell.js` marks `data-shell-error` on the host.
 - CSP: everything comes from the same origin. No inline styles or scripts.
-- **A module with its own CSS layers** (Tailwind, in Anuncios) may load the three sheets with `@import … layer()` from a
-  sheet of its own, instead of the three `<link>`, so that its screens win inside its container. The three go **in the same
+- **A module with its own CSS layers** (Tailwind, in Anuncios) may load these sheets with `@import … layer()` from a
+  sheet of its own, instead of the `<link>`, so that its screens win inside its container. They go **in the same
   layer and the same order**: they have to compete with each other as in the other pages, or the bar changes (a `shell.css`
   with no layer always beats `nexo-ui.css`). And the CSS of the module does not leave its container.
 
