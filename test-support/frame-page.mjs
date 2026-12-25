@@ -1,15 +1,14 @@
 // A page as far as the built shell.js and search.js of the frame need it, for the tests that run them
-// (tests/frame-search.test.mjs, tests/frame-default.test.mjs). Each test gives every page its own copy of the
+// (tests/frame-search.test.mjs, tests/frame-chrome.test.mjs). Each test gives every page its own copy of the
 // built scripts (modules are cached by address). `asked` holds every request but the role matrix and the person's
-// view; each one stays in the air until the test answers it. `old` are the elements marked data-ok-old and `when`
-// the ones marked data-ok-if, by its value ("search", "views"); with
-// `rolesDown`, the role matrix does not answer. The titles of Guías, which the search box reads once, are answered
+// view; each one stays in the air until the test answers it. `when` are the elements
+// marked data-ok-if, by its value ("search", "views"); with `rolesDown`, the role matrix does not answer. The titles of Guías, which the search box reads once, are answered
 // and not recorded either (`titles`: the list, or a promise of it for a test about a late one).
 import { cp } from "node:fs/promises";
 import { join } from "node:path";
 
-// The scripts of a build, and nothing else, where a page can import them: the frame's and the ones they share
-// with today's pages (../../*.js).
+// The scripts of a build, and nothing else, where a page can import them: the frame's and the ones they
+// import from the root (../../*.js).
 export const copyScripts = (dist, copy) => cp(dist, copy, { recursive: true, filter: (source) => {
   const inside = source.slice(dist.length);
   return inside === "" || inside === "/_frame" || inside === "/_frame/v1" || /^(\/_frame\/v1)?\/[^/]+\.js$/.test(inside);
@@ -19,7 +18,7 @@ export const all = (node, is) => [...(is(node) ? [node] : []), ...node.children.
 // `matrix`: the role matrix /roles.json answers with, for a test about what a role sees in the menu.
 // `views`: what GET /api/views/v1/active answers ([status, body]); by default 404, as with Views off.
 export function fakePage({ rolesDown = false, session = null, matrix = null, views = [404, { error: { code: "not_found" } }], titles = { plane: { title: "Encuentra tu proyecto", video: true } } } = {}) {
-  const page = { asked: [], went: [], ended: 0, window: {}, active: null, parts: new Map(), old: [], before: [], after: [] };
+  const page = { asked: [], went: [], ended: 0, window: {}, active: null, parts: new Map(), before: [], after: [] };
   const asNode = (kid) => (typeof kid === "string" ? Object.assign(node("#text"), { text: kid }) : kid);
   const node = (tag = "div") => {
     const attrs = new Map(), listeners = new Map(), classes = new Set();
@@ -85,9 +84,8 @@ export function fakePage({ rolesDown = false, session = null, matrix = null, vie
   page.panel.hidden = true;
   page.outside = Object.assign(node("a"), { key: "outside" });
   page.field = Object.assign(node("textarea"), { key: "field" });
-  page.old = [Object.assign(node("p"), { hidden: true }), Object.assign(node("section"), { hidden: true })];
   page.when = { search: [Object.assign(node("li"), { hidden: true })], views: [Object.assign(node("li"), { hidden: true })] };
-  const own = globalThis.document = { documentElement: html, body, querySelectorAll: (selector) => (selector === "[data-ok-old]" ? page.old : page.when[/^\[data-ok-if="([a-z]+)"\]$/.exec(selector)?.[1]] ?? []), addEventListener() {}, createElement: node, createElementNS: (ns, tag) => node(tag),
+  const own = globalThis.document = { documentElement: html, body, querySelectorAll: (selector) => page.when[/^\[data-ok-if="([a-z]+)"\]$/.exec(selector)?.[1]] ?? [], addEventListener() {}, createElement: node, createElementNS: (ns, tag) => node(tag),
     querySelector: (selector) => part(null, selector), get activeElement() { return page.active ?? body; } };
   globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
   globalThis.addEventListener = (type, fn) => { page.window[type] = fn; };

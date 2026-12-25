@@ -3,7 +3,7 @@
 // "mcpUrl"), which the build and the BFF image both carry. Each value is checked once, at start: an address that is
 // not an exact https origin stops the BFF instead of falling back to another one, and nothing here is ever taken from
 // a request. Issuers and callbacks are compared by exact match wherever they are used.
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -58,6 +58,9 @@ export const INSTALLATION_DIR = process.env.OIKSYS_INSTALLATION_DIR ? resolve(pr
   : fileURLToPath(new URL("../deploy/example", import.meta.url));
 export const installationFile = name => join(INSTALLATION_DIR, name);
 export const SITE = JSON.parse(readFileSync(installationFile("site.json"), "utf8"));
+// The colours and type of the company are optional: an installation that says nothing of them has the look of OikSys.
+export const COMPANY_THEME = existsSync(installationFile("theme.css"));
+if (SITE.installation?.theme === "company" && !COMPANY_THEME) throw new Error('Invalid installation theme: "company" needs its theme.css');
 export const INSTALLATION = installationAddresses(SITE);
 export const SERVICES = Object.freeze({ plane: !!INSTALLATION.plane, correo: !!INSTALLATION.correo, vault: !!INSTALLATION.vault });
 
@@ -69,7 +72,7 @@ export const companyText = text => text.replaceAll("{company}", COMPANY).replace
 
 // The browser scripts of public/ are not rendered: each declares an address once, as a literal followed by the
 // setting it comes from, and the build writes this installation's value in its place (src/build.mjs). The source
-// keeps today's value, so a script loaded without the build behaves as it always did.
+// keeps the value of the example company, so a script also works without the build.
 const SCRIPT_ADDRESS = /"[^"\\]*"\/\*installation\.(\w+)\*\//g;
 const SCRIPT_KEYS = ["origin", "login", "plane", "vista", "correo", "mcp"];
 export function installationScript(source, addresses = INSTALLATION) {

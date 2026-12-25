@@ -87,7 +87,7 @@ async def protected_resource_metadata() -> dict:
         "authorization_servers": [tokens.issuer()],
         "scopes_supported": [tokens.SCOPE],
         "bearer_methods_supported": ["header"],
-        "resource_name": await branding.product_name(),
+        "resource_name": branding.NAME,
     }
 
 
@@ -129,8 +129,8 @@ def _oauth_error(error: str, description: str, status_code: int = 400) -> JSONRe
 
 
 def _nexo_client_error():
-    return JSONResponse({'error': 'invalid_client', 'error_description': f'{branding.cached_name()} confidential client authentication required'},
-        status_code=401, headers={**NO_STORE, 'WWW-Authenticate': f'Basic realm="{branding.cached_name()}"'})
+    return JSONResponse({'error': 'invalid_client', 'error_description': f'{branding.NAME} confidential client authentication required'},
+        status_code=401, headers={**NO_STORE, 'WWW-Authenticate': f'Basic realm="{branding.NAME}"'})
 
 
 def _client_ip(request: Request) -> str:
@@ -300,7 +300,7 @@ async def plane_callback(request: Request, state: str = Query(max_length=2048),
                 await service_call('revoke', {'token_id': exchanged['token_id']})
             except Exception:
                 logging.getLogger(__name__).warning('Nexo credential exchange rejected')
-            return error_page(f'Invalid {branding.cached_name()} authorization. Reconnect.')
+            return error_page(f'Invalid {branding.NAME} authorization. Reconnect.')
         with Session(_engine) as session:
             user = session.get(User, exchanged["user_id"]) or User(id=exchanged["user_id"])
             session.add(user)

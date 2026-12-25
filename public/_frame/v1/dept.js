@@ -1,6 +1,5 @@
 // OikSys frame v1 · the page of a department (Paid Media): its lists, read from GET /api/sections/<section> with
-// the person's filters. Same request, lists and rules as today's page. Estudio › Piezas has its own script
-// (/_frame/v1/pieces.js): the flow of a piece.
+// the person's filters. Estudio › Piezas has its own script (/_frame/v1/pieces.js): the flow of a piece.
 import { session } from "./page.js";
 import T from "./es.js";
 import { el, fold, read, loadingRows } from "./dom.js";

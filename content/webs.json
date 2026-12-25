@@ -3,7 +3,7 @@
   "group": "equipo",
   "name": "Webs",
   "tagline": "Revisa propuestas y versiones de las webs del equipo",
-  "url": "/shell/#webs",
+  "url": "/#webs",
   "action": "Abrir Webs",
   "what": "Cada web reúne sus propuestas y versiones anteriores. Puedes verlas en móvil o escritorio, compararlas y dejar una decisión con comentario cuando tengas permiso.",
   "uses": ["Revisar las versiones de una web.", "Comparar dos propuestas lado a lado.", "Aprobar o descartar con comentario y consultar su historial."],

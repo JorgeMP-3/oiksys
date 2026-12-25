@@ -1,4 +1,4 @@
-// Incidencias as a page of the new frame: /next/incidencias/ (oiksys-frame.v1, #952). The document is the frame's
+// Incidencias as a page of the new frame: /next/incidencias/ (oiksys-frame.v1). The document is the frame's
 // and the built issues.js runs here on a fake page, with no browser: what is asked, what is sent and what is said
 // are checked by executing it. Today's /incidencias/ and the API of the module `issues` do not change.
 import assert from "node:assert/strict";
@@ -61,15 +61,14 @@ test("el marcado: el documento del marco, sin estilos en línea ni el nombre a m
 
 test("/next/incidencias/ existe solo con el marco encendido y con sesión; /incidencias/ no cambia", async (t) => {
   assert.equal(PAGES.incidencias, "/next/incidencias/");
-  const on = await bff(t, { construir: true, newFrame: true }), off = await bff(t, { construir: true });
+  const on = await bff(t, { construir: true });
   const cookie = await on.sesion(ANA);
-  assert.equal((await off.pedir("/next/incidencias/", await off.sesion(ANA))).status, 404, "con el marco apagado no existe");
   const noSession = await on.pedir("/next/incidencias/", undefined, { redirect: "manual" });
   assert.deepEqual([noSession.status, noSession.headers.get("location")], [302, "/next/?next=%2Fnext%2Fincidencias%2F"]);
   const served = await on.pedir("/next/incidencias/", cookie);
   assert.equal(served.status, 200);
-  const html = await served.text(), canonical = await (await on.pedir("/incidencias/", cookie)).text();
-  // A page of the frame: its document and its own versioned script, nothing of today's page.
+  const html = await served.text();
+  // A page of the frame: its document and its own versioned script.
   assert.match(html, /<body class="ok" data-ok-issues="1" data-ok-current="incidencias">/);
   assert.doesNotMatch(html, /\{marca\}|\{MARCA\}|data-oiksys-shell|_shell\/v1|incidencias\.(?:js|css)|\sstyle=|<style/i);
   const src = /<script type="module" src="(\/_frame\/v1\/issues\.js\?v=[0-9a-f]{16})"/.exec(html)?.[1];
@@ -78,9 +77,9 @@ test("/next/incidencias/ existe solo con el marco encendido y con sesión; /inci
   for (const path of ["./page.js", "./es.js", "./dom.js", "./issues-model.js"]) assert.ok(new RegExp(`from "${path.replaceAll(".", "\\.")}\\?v=[0-9a-f]{16}"`).test(script), path);
   assert.equal((await on.pedir("/_frame/v1/issues-model.js", cookie)).status, 200);
   assert.doesNotMatch(script, /innerHTML|insertAdjacentHTML|outerHTML/, "el texto entra como texto");
-  // Today's page is today's page: its rail in the markup, its script and its own addresses.
-  assert.match(canonical, /data-chrome/);
-  assert.ok(canonical.includes('href="/?next=%2Fincidencias%2F"') && canonical.includes('href="/#home"') && canonical.includes("/incidencias.js"));
+  // The usual address leads here, with whatever the person wrote after it.
+  const usual = await on.pedir("/incidencias/?repo=x", cookie, { redirect: "manual" });
+  assert.deepEqual([usual.status, usual.headers.get("location")], [302, "/next/incidencias/?repo=x"]);
 });
 
 // ── The built script on a fake page ─────────────────────────────────────────────────────────────────────────
@@ -91,7 +90,7 @@ const ITEMS = [{ repo: PLANE, number: 12, title: "El tablero <b>no</b> guarda", 
 
 test("Incidencias en una página: la lista, enviar con CSRF, cada fallo, la sesión terminada y el doble envío", async (t) => {
   const dist = await tempDir(t, "frame-issues-dist-");
-  await build(dist, { marca: "OikSys" });
+  await build(dist);
   assert.ok((await readFile(join(dist, "next/incidencias/index.html"), "utf8")).includes("data-ok-ix"), "la página construida trae el sitio del guion");
   const before = globalThis.setInterval;
   t.after(() => { globalThis.setInterval = before; for (const name of ["document", "matchMedia", "addEventListener", "localStorage", "location", "fetch"]) delete globalThis[name]; });

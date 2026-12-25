@@ -1,12 +1,11 @@
-/* OikSys frame v1 · the v1 properties, with the frame's tokens (oiksys-frame.v1, «The bridge»). Not served as a
-   file: src/build.mjs appends it, after the frame's tokens keyed on the same mark, to /_shell/v1/shell.css
-   (src/frame-first-paint.mjs), so a module page is born with the frame's look.
-   The module's content takes the frame's palette and type, in the person's theme and mode: the v1 properties its
+/* OikSys frame v1 · the properties of the shell of the modules, with the frame's tokens (oiksys-frame.v1, «The bridge»).
+   Not served as a file: src/build.mjs appends it, after the frame's tokens keyed on the same attribute, to
+   /_shell/v1/shell.css (src/frame-first-paint.mjs), so a page of a module is born with the frame's look.
+   The module's content takes the frame's palette and type, in the person's theme and mode: the properties its
    stylesheets paint with (--ox-* of /_shell/v1/shell.css, the older names of /styles.css and /nexo-ui.css) get the
-   values of the frame's tokens, on <body>, where the v1 shell defines them. The module's own files do not change.
-   Sizes, spacing, radii, the colours of a chart's series (--ox-chart-1 to -5) and the v1 rail's own colours
-   (--ox-side-*) stay v1.
-   The selector outweighs :root[data-theme="dark"] body.ox, in the v1 sheet before it and in the copy of the v1
+   values of the frame's tokens, on <body>, where that shell defines them. The module's own files do not change. Sizes,
+   spacing and the colours of a chart's series (--ox-chart-1 to -5) stay as they are.
+   The selector outweighs :root[data-theme="dark"] body.ox, in the sheet before it and in the copy of the
    properties a tool brings in its own stylesheet (devkit/ui/tokens-shell.css), which comes after. */
 :root:root:root[data-ok-look="next"] body {
   /* Type. */
@@ -18,10 +17,10 @@
   --ox-line: var(--ok-line); --ox-line-strong: var(--ok-line-strong);
   /* Text. */
   --ox-fg: var(--ok-fg); --ox-fg-2: var(--ok-fg-2); --ox-fg-3: var(--ok-fg-3);
-  /* The main action, what is active and the highlighted figure: yellow in v1, the theme's action and marker here. */
+  /* The main action, what is active and the highlighted figure: the theme's action and marker. */
   --ox-accent: var(--ok-action); --ox-accent-hover: var(--ok-action-hover); --ox-accent-press: var(--ok-action-hover); --ox-accent-ink: var(--ok-on-action);
   --ox-accent-soft: var(--ok-accent-soft);
-  --ox-hero-num: var(--ok-fg); --ox-hero-bar: var(--ok-marker);
+  --ox-hero-num: var(--ok-fg); --ox-hero-bar: var(--ok-accent);
   /* States. */
   --ox-good: var(--ok-good); --ox-good-soft: var(--ok-good-soft);
   --ox-warn: var(--ok-warn); --ox-warn-soft: var(--ok-warn-soft);
@@ -30,63 +29,36 @@
   /* Focus: the frame's ring; its halo, the pale line of the same colour. */
   --ox-focus: var(--ok-focus); --ox-focus-halo: var(--ok-link-line);
   /* What a chart draws besides its series: grid, axis, reference and cursor are the frame's lines and quiet text;
-     the one-series line and its area, ink over the theme's marker (yellow in v1). */
+     the one-series line and its area, ink over the theme's accent. */
   --ox-chart-grid: var(--ok-line); --ox-chart-axis: var(--ok-fg-3); --ox-chart-ref: var(--ok-fg-3); --ox-chart-cursor: var(--ok-line-strong);
-  --ox-chart-line: var(--ok-fg); --ox-chart-area: var(--ok-marker);
+  --ox-chart-line: var(--ok-fg); --ox-chart-area: var(--ok-accent);
   /* The frame is flat: lines draw the cards, and only what floats has a shadow. */
-  --ox-sh-1: none; --ox-sh-seg: none; --ox-sh-2: var(--ok-shadow); --ox-sh-pop: var(--ok-shadow);
+  --ox-sh-1: 0 0 0 0 transparent; --ox-sh-seg: 0 0 0 1px var(--ok-line-strong); --ox-sh-2: var(--ok-shadow); --ox-sh-pop: var(--ok-shadow);
+  /* Corners: those of the theme. */
+  --ox-r-xs: var(--ok-r-ctl); --ox-r-s: var(--ok-r-ctl); --ox-r-m: var(--ok-r-ctl); --ox-r-l: var(--ok-r-card); --ox-r-xl: var(--ok-r-sheet); --ox-r-pill: var(--ok-r-pill);
 
-  /* The older names, for the pages and components that still read them (the v1 shell points most of them at the
-     ones above; these are the rest, and the same ones again for a page without the v1 shell's body class). */
+  /* The older names, which the base of a page still reads. */
   --bg: var(--ok-bg); --bg-soft: var(--ok-surface-2); --surface: var(--ok-surface); --hero: var(--ok-bg);
   --ink: var(--ok-fg); --text: var(--ok-fg); --muted: var(--ok-fg-3); --nexo: var(--ok-fg);
   --line: var(--ok-line); --line-strong: var(--ok-line-strong); --edge: var(--ok-line-strong); --edge-on: var(--ok-accent);
-  --shadow: none;
+  --shadow: 0 0 0 0 transparent;
   --yellow: var(--ok-action); --yellow-hover: var(--ok-action-hover); --on-yellow: var(--ok-on-action); --yellow-ink: var(--ok-link);
   --yellow-10: var(--ok-accent-soft); --yellow-20: var(--ok-accent-soft); --yellow-40: var(--ok-marker);
   --band: var(--ok-hero); --band-edge: var(--ok-line); --on-band: var(--ok-on-hero); --on-band-muted: var(--ok-on-hero);
 }
 
-/* Pairs of v1 that the mapping alone would leave unreadable. The rules below weigh only the mark (:where), so the
-   v1 rules that already restyle these pieces on a page of the v1 shell (paginas.css) still win.
-   Yellow ink on the v1 grey (--nexo): section chips, news tags and the labels of the vignettes. Action on text
-   colour is the same near-white in two palettes: they take the frame's quiet surface and its second ink. */
-:root[data-ok-look="next"] :where(.chip:not(.chip-yellow), .tag:not(.tag-casa)) { background: var(--ok-surface-2); color: var(--ok-fg-2); }
-:root[data-ok-look="next"] :where(.vg-nexo) { fill: var(--ok-surface-2); }
-:root[data-ok-look="next"] :where(.vg-tag) { fill: var(--ok-fg-2); }
-/* Yellow on the dark band (now the frame's hero ground, which is the action's own colour in a theme): as ink it
-   is the band's ink, and as a ground it carries the band's colour. The band of a page header is only a band
-   under 721 px; above, paginas.css makes it a plain header, where the band's ink would be lost on the page. */
-:root[data-ok-look="next"] :where(.band:not(.band-hero), .foot) { --yellow: var(--ok-on-hero); --on-yellow: var(--ok-hero); }
-@media (max-width: 720px) {
-  :root[data-ok-look="next"] :where(.band-hero) { --yellow: var(--ok-on-hero); --on-yellow: var(--ok-hero); }
-}
-@media (min-width: 721px) {
-  :root[data-ok-look="next"] :where(.band-hero) { --on-band: var(--ok-fg); --on-band-muted: var(--ok-fg-2); }
-}
-
-/* The buttons of a v1 page under the bridge (an app's sheet, a guide, Cómo se conecta) beside the frame's: square and
-   yellow in v1 (styles.css: .btn; paginas.css restyles them from 721 px). Under the mark they are the frame's button
-   (.ok .ok-btn of frame.css: its height, pill, type and colours; a test keeps the declarations equal): .btn is the
-   primary one and .btn-outline the plain one. The button that repeats on every card is plain too, as paginas.css
-   has it. These rules outweigh paginas.css on purpose. No v1 sheet changes. */
+/* The plain button of /styles.css beside the frame's (.ok .ok-btn of frame.css: its height, pill, type and colours; a
+   test keeps the declarations equal): .btn is the primary one and .btn-outline the plain one. */
 :root[data-ok-look="next"] body .ox-main .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--ok-sp-2); height: auto; min-height: var(--ok-h); padding: 0 var(--ok-sp-4); border: 1px solid var(--ok-action); border-radius: var(--ok-r-pill); background: var(--ok-action); color: var(--ok-on-action); font: 600 var(--ok-t-small) / 1 var(--ok-font); text-decoration: none; white-space: nowrap; box-shadow: none; transform: none; transition: background var(--ok-dur) var(--ok-ease), border-color var(--ok-dur) var(--ok-ease), box-shadow var(--ok-dur) var(--ok-ease), transform var(--ok-dur) var(--ok-ease); }
 :root[data-ok-look="next"] body .ox-main .btn:hover { border-color: var(--ok-action-hover); background: var(--ok-action-hover); }
 :root[data-ok-look="next"] body .ox-main .btn:active { transform: scale(0.98); }
 :root[data-ok-look="next"] body .ox-main .btn.btn-sm { min-height: var(--ok-h-sm); padding: 0 var(--ok-sp-3); }
-:root[data-ok-look="next"] body .ox-main .btn:is(.btn-outline, .card-actions *, .guide-pair *) { border-color: var(--ok-line); background: var(--ok-surface); color: var(--ok-fg); }
-:root[data-ok-look="next"] body .ox-main .btn:is(.btn-outline, .card-actions *, .guide-pair *):hover { border-color: var(--ok-line-strong); background: var(--ok-surface-2); }
-/* On a band (the frame's hero ground, which is the action's own colour in a theme) the primary button is the
-   band's ink with the band's colour on it, as the rest of the band. The header of a guide is a band under 721 px. */
-:root[data-ok-look="next"] body .ox-main .band:not(.band-hero) .btn:not(.btn-outline) { border-color: var(--ok-on-hero); background: var(--ok-on-hero); color: var(--ok-hero); }
-@media (max-width: 720px) {
-  :root[data-ok-look="next"] body .ox-main .band-hero .btn:not(.btn-outline) { border-color: var(--ok-on-hero); background: var(--ok-on-hero); color: var(--ok-hero); }
-}
-
+:root[data-ok-look="next"] body .ox-main .btn.btn-outline { border-color: var(--ok-line); background: var(--ok-surface); color: var(--ok-fg); }
+:root[data-ok-look="next"] body .ox-main .btn.btn-outline:hover { border-color: var(--ok-line-strong); background: var(--ok-surface-2); }
 /* Search was on the last time the bridge ran in this browser (the appended pre.js writes data-ok-search-bar from the
    key the bridge keeps): on a wide screen the bar with the search box goes above the module's content, and its
    height is kept from the first paint, so the content does not jump when the bar arrives. The media query and the
    declarations are those of the rule of bridge.css that takes over once the bar is there; a test keeps them equal. */
 @media (min-width: 60.0625rem) {
-  :root[data-ok-look="next"][data-ok-frame="next"][data-ok-search-bar] .ox-app.ox-app:not(:has(> .ox-rail)) > .ox-main { box-sizing: border-box; padding-top: 3.5rem; }
+  :root[data-ok-look="next"][data-ok-frame="next"][data-ok-search-bar] .ox-app.ox-app > .ox-main { box-sizing: border-box; padding-top: 3.5rem; }
 }

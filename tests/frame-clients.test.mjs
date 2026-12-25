@@ -1,4 +1,4 @@
-// Clientes in the new frame (/next/clientes/, #948): the list of the person's clients (GET /api/bff/v1/my-clients,
+// Clientes in the new frame (/next/clientes/): the list of the person's clients (GET /api/bff/v1/my-clients,
 // oiksys.bff-my-clients.v1) and, with ?cliente=<cl_…>, the page of one, composed in the browser block by block. The
 // rules are checked on clients-model.js in tables; the built clients.js runs against a fake page for the requests it
 // makes and what each block shows for each answer.
@@ -231,7 +231,7 @@ test("the address of Clientes: the period of a client and the filter of the list
 // ── The built script on a fake page ─────────────────────────────────────────────────────────────────────────────
 test("Clientes on a page: the requests it makes and what each block shows", async (t) => {
   const dist = await tempDir(t, "frame-clients-dist-");
-  await build(dist, { marca: "OikSys" });
+  await build(dist);
   t.after(() => { for (const name of ["document", "matchMedia", "addEventListener", "localStorage", "location", "fetch", "history"]) delete globalThis[name]; });
   // The history of the page: an address pushed or replaced becomes the page's, as in a browser.
   const written = [];

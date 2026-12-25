@@ -76,6 +76,7 @@
 .ok .ok-nav a[aria-current="page"] { background: var(--ok-surface); color: var(--ok-fg); font-weight: 600; box-shadow: var(--ok-shadow-1), 0 0 0 1px var(--ok-line); }
 .ok .ok-nav a[aria-current="page"] > .ok-ic { width: 1.4375rem; height: 1.4375rem; margin: 0 -0.1875rem; padding: 0.1875rem; border-radius: calc(var(--ok-r-ctl) * 0.6); background: var(--ok-accent); color: var(--ok-on-accent); }
 .ok .ok-nav a > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ok .ok-nav a > .ok-badge { flex: none; margin-left: auto; }
 .ok .ok-count { margin-left: auto; min-width: 1.25rem; padding: 0 0.375rem; border-radius: var(--ok-r-pill); background: var(--ok-fg); color: var(--ok-bg); font: 600 var(--ok-t-caption) / 1.25rem var(--ok-font); font-variant-numeric: tabular-nums; text-align: center; }
 .ok .ok-nav-more { margin-top: var(--ok-sp-3); }
 .ok .ok-nav-more > summary { display: flex; align-items: center; gap: 0.625rem; min-height: var(--ok-h); padding: 0 0.625rem; border-radius: var(--ok-r-ctl); color: var(--ok-fg-2); font-weight: 450; list-style: none; cursor: pointer; }
@@ -255,7 +256,7 @@
 .ok .ok-app-more { display: grid; justify-items: start; }
 .ok .ok-app-more .ok-more { margin: 0; }
 .ok .ok-app-head { display: flex; align-items: center; gap: var(--ok-sp-3); }
-.ok .ok-app-head img { flex: none; width: 2.5rem; height: 2.5rem; }
+.ok .ok-app-ic { flex: none; width: 2rem; height: 2rem; color: var(--ok-accent); }
 .ok .ok-app-head .ok-meta { margin: 0; }
 .ok .ok-app-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ok-sp-2) var(--ok-sp-4); padding-top: var(--ok-sp-1); }
 /* Cards two by two share a row's height: what one holds starts at its top, not spread over the extra room. */
@@ -358,7 +359,7 @@
 /* Clientes: the notices above the list (Anuncios down or denied, rows without figures) keep apart from it. */
 .ok [data-ok-clients-notice] > .ok-alert { margin-bottom: var(--ok-sp-3); }
 .ok .ok-alert b { display: block; }
-/* The line of Inicio for the first days of the new interface: one row, the button in line with the sentence. */
+/* The line of Inicio for the first days of the interface: one row, the button in line with the sentence. */
 .ok .ok-new { align-items: center; margin: 0 0 var(--ok-sp-5); }
 
 /* ── 11. Dialog ───────────────────────────────────────────────────────── */
@@ -588,7 +589,7 @@
 .ok .ok-loading > .ok-skel:nth-child(even) { width: 55%; height: 0.875rem; margin-top: var(--ok-sp-3); }
 .ok .ok-loading > .ok-skel:nth-child(2) { margin-top: 0; }
 .ok .ok-loading > .ok-skel:nth-child(odd) { width: 85%; height: 0.625rem; }
-/* Map of connections (Cómo se conecta): today's drawing in the frame's colours; the same graph in words on a narrow screen. */
+/* Map of connections (Cómo se conecta): the drawing in the frame's colours; the same graph in words on a narrow screen. */
 .ok .ok-map { margin: 0; }
 .ok .ok-map > figcaption { max-width: 44rem; margin-top: var(--ok-sp-3); }
 .ok .ok-dg-wide { overflow-x: auto; }
@@ -649,19 +650,12 @@
 .ok .ok-outside-title { margin: 0; color: var(--ok-fg); font: var(--ok-head-weight) var(--ok-t-h1) / var(--ok-lh-tight) var(--ok-font-head); font-stretch: var(--ok-head-stretch); letter-spacing: var(--ok-head-tracking); text-wrap: balance; }
 .ok .ok-outside p { max-width: 30rem; margin: 0; }
 .ok .ok-outside .ok-btn { margin-top: var(--ok-sp-3); }
-/* The stand-in pages («no disponible», «sin acceso») under the bridge: their <main> is `.ok.ok-standin`, with the
-   sheet of the frame and the v1 notice. Without this file the sheet is not shown (the v1 /paginas.css hides it, or
-   it is `hidden` until the bridge is done); with it the sheet shows and the v1 notice goes. The class twice: over
-   the padding the v1 pages give their <main>. */
-.ok.ok-standin.ok-standin { display: flex; padding: var(--ok-sp-3) var(--ok-sp-3) var(--ok-sp-3) 0; }
-.ok.ok-standin > .ok-sheet { display: block; }
-.ok.ok-standin > .ox-down { display: none; }
+/* The pages a person gets in the place of a module («no disponible», «sin acceso»): the ways out. */
 .ok .ok-standin-actions { display: flex; flex-wrap: wrap; gap: var(--ok-sp-2); margin-top: var(--ok-sp-3); }
 .ok .ok-state.is-center { justify-items: center; text-align: center; padding-block: var(--ok-sp-7); }
 
 /* ── Narrow screens: the rail becomes a drawer ────────────────────────── */
 @media (max-width: 60rem) {
-  .ok.ok-standin.ok-standin { padding: var(--ok-sp-3); }
   .ok .ok-dg-wide { display: none; }
   .ok .ok-dg-tall { display: block; }
   .ok .ok-app { grid-template-columns: minmax(0, 1fr); }
@@ -681,7 +675,7 @@
      after the search button, or alone at the end when search is off. */
   .ok .ok-top-me { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 2.75rem; min-height: 2.75rem; margin-left: auto; border-radius: var(--ok-r-pill); text-decoration: none; }
   .ok .ok-search-box:not([hidden]) ~ .ok-top-me { margin-left: 0; }
-  /* The preview line, while it shows, has a row of its own under the others. Nothing here is reordered: the bar is
+  /* What fills the bar has a row of its own under the others. Nothing here is reordered: the bar is
      drawn in the order of the document, which is the order Tab walks it in (WCAG 2.4.3). */
   .ok .ok-top > .ok-top-grow { flex-basis: 100%; align-items: center; margin: 0; }
   .ok .ok-top-me[aria-current="page"] > .ok-avatar { box-shadow: 0 0 0 2px var(--ok-bg), 0 0 0 4px var(--ok-action); }
@@ -762,7 +756,7 @@
   .ok a.ok-item-title:not([hidden]) { display: flex; align-items: center; min-height: var(--ok-h); }
   .ok .ok-h2 > .ok-link:not([hidden]) { display: inline-flex; align-items: center; min-width: var(--ok-h); min-height: var(--ok-h); }
   /* A link that is the whole of its line, not part of a sentence: the name in a table's row heading, the action of
-     a row, a crumb and the way back of the preview line. 44 px both ways, however short its text. */
+     a row, a crumb and a link of the bar. 44 px both ways, however short its text. */
   .ok th > a.ok-link:not([hidden]), .ok [data-ok-row-action] > a.ok-link:not([hidden]), .ok [data-ok-client-open] > a.ok-link:not([hidden]), .ok .ok-crumbs a:not([hidden]), .ok .ok-top-grow > .ok-link:not([hidden]) { display: inline-flex; align-items: center; min-width: var(--ok-h); min-height: var(--ok-h); }
   /* The way back from the page of a client to the list («Todos los clientes»), a line of small text. */
   .ok [data-ok-clients-crumb] > a.ok-link:not([hidden]) { display: inline-flex; align-items: center; min-width: var(--ok-h); min-height: var(--ok-h); }
@@ -814,7 +808,7 @@
   .ok .ok-area > .ok-metrics { margin-bottom: calc(-1 * var(--ok-sp-4)); border-bottom: 0; }
   .ok .ok-app { display: block; min-height: 0; }
   .ok .ok-main { display: block; padding: 0; }
-  .ok .ok-sheet, .ok .ok-sheet.is-bare, .ok.ok-standin.ok-standin { padding: 0; border: 0; border-radius: 0; }
+  .ok .ok-sheet, .ok .ok-sheet.is-bare { padding: 0; border: 0; border-radius: 0; }
   .ok .ok-outside { min-height: 0; padding: 0; }
   /* Nothing scrolls: the whole table, the whole group, at the paper's width. */
   .ok .ok-table-wrap, .ok .ok-tabs, .ok .ok-dg-wide, .ok .ok-prose pre { max-width: none; margin-inline: 0; padding-inline: 0; overflow: visible; }

@@ -38,7 +38,7 @@ async function graphOf(dist, entry) {
 
 test("every frame document preloads exactly the static graph of its entry script", async (t) => {
   const dist = await tempDir(t, "frame-preload-");
-  await build(dist, { marca: "OikSys" });
+  await build(dist);
   const documents = (await readdir(dist, { recursive: true })).filter((file) => file.endsWith(".html")).sort();
   let framed = 0, preloading = 0;
   const verified = new Set();

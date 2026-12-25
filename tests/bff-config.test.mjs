@@ -97,14 +97,6 @@ test("Resultados accepts 180 inclusive days and rejects day 181 in either period
   assert.throws(()=>read({...query,compare_to:"2025-06-30"}),{status:400});
 });
 
-for(const section of ["studio-orientation","studio-ai"])test(`${section} uses Studio filters without cursors or user-supplied authority`,()=>{
-  const read=query=>sectionParams(section,new URLSearchParams(query));
-  assert.deepEqual(read(`project_ids=${OWNER}&assignee_ids=${OWNER}&kind=design&from=2026-10-01&to=2026-10-24`),{project_ids:OWNER,assignee_ids:OWNER,kind:"design",from:"2026-10-01",to:"2026-10-24"});
-  assert.deepEqual(read("mine=1&kind=video"),{mine:"1",kind:"video"});
-  for(const query of ["cursor_pending=opaque","cursor_to_review=opaque","cursor_performance=opaque","kind=unknown","kind=all&kind=video","workspace=other",`user_id=${OWNER}`,"view_as=admin",`mine=1&assignee_ids=${OWNER}`,`project_ids=${OWNER}&project_id=${OWNER}`,"from=2026-01-01&to=2026-07-01"])
-    assert.throws(()=>read(query),{status:400});
-});
-
 test("format approval flag defaults off and alone selects the additional scope",async t=>{
   const {env}=await external(t);
   assert.equal((await loadConfig(env)).formatApprovalsEnabled,false);
@@ -171,13 +163,10 @@ test('adopted enrollment resend flag defaults off and accepts only 0 or 1', asyn
   await assert.rejects(()=>loadConfig({...env,OIKSYS_BFF_ALTAS_RESEND:'yes'}), /OIKSYS_BFF_ALTAS_RESEND/);
 });
 
-// The parallel entry of the new frame (#946): off unless the variable is exactly "1".
-test("OIKSYS_BFF_NEW_FRAME: off by default, only 0 or 1", async t => {
+test("an installation that still sets the two settings of the interface starts: they are not read any more", async t => {
   const { env } = await external(t);
-  assert.equal((await loadConfig(env)).newFrame, false);
-  assert.equal((await loadConfig({ ...env, OIKSYS_BFF_NEW_FRAME: "0" })).newFrame, false);
-  assert.equal((await loadConfig({ ...env, OIKSYS_BFF_NEW_FRAME: "1" })).newFrame, true);
-  for (const value of ["", "true", "false", "2", " 1", "01", "yes"]) await assert.rejects(() => loadConfig({ ...env, OIKSYS_BFF_NEW_FRAME: value }), /OIKSYS_BFF_NEW_FRAME/, JSON.stringify(value));
+  const config = await loadConfig({ ...env, OIKSYS_BFF_NEW_FRAME: "1", OIKSYS_BFF_FRAME_DEFAULT: "1" });
+  for (const name of ["newFrame", "frameDefault"]) assert.equal(name in config, false, name);
 });
 
 test('person cache TTL defaults off and requires a non-negative safe integer', async t => {

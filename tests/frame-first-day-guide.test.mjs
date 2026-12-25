@@ -13,7 +13,7 @@ import { copyScripts, fakePage, settled } from "../test-support/frame-page.mjs";
 import { FIRST_DAY_GUIDE, frameRoute } from "../src/frame-entry.mjs";
 import { installation } from "../src/render-frame.mjs";
 import { firstDayApps, firstDayGuidePage } from "../src/render-frame-first-day.mjs";
-import { WRITTEN_GUIDES } from "../src/pages.mjs";
+import { WRITTEN_GUIDES } from "../src/guides.mjs";
 import { menuFor } from "../public/_frame/v1/menu-model.js";
 import PAGES from "../public/_frame/v1/pages.js";
 import T from "../public/_frame/v1/es.js";
@@ -24,21 +24,19 @@ const site = { ...JSON.parse(await readFile(join(root, "deploy/example/site.json
 const mainOf = (html) => html.slice(html.indexOf("<main"), html.indexOf("</main>"));
 const textOf = (html) => html.replace(/<[^>]+>/g, "");
 
-test("the guide exists only in the new frame, with a session, and is the first of the written ones in Guías", async (t) => {
+test("the guide needs a session and is the first of the written ones in Guías", async (t) => {
   assert.equal(FIRST_DAY_GUIDE, "/next/guias/primer-dia/");
   assert.ok(!Object.values(PAGES).includes(FIRST_DAY_GUIDE), "no es una entrada del menú ni entra en la tabla del cambio");
-  assert.deepEqual(frameRoute(FIRST_DAY_GUIDE, { enabled: false, live: true }), { status: 404 });
-  assert.deepEqual(frameRoute("/next/guias/primer-dia", { enabled: true, live: true }), { location: FIRST_DAY_GUIDE });
-  assert.deepEqual(frameRoute(FIRST_DAY_GUIDE, { enabled: true, live: true }), { file: FIRST_DAY_GUIDE + "index.html", session: true });
-  const on = await bff(t, { construir: true, newFrame: true }), off = await bff(t, { construir: true });
+  assert.deepEqual(frameRoute("/next/guias/primer-dia", { live: true }), { location: FIRST_DAY_GUIDE });
+  assert.deepEqual(frameRoute(FIRST_DAY_GUIDE, { live: true }), { file: FIRST_DAY_GUIDE + "index.html", session: true });
+  const on = await bff(t, { construir: true });
   const cookie = await on.sesion(ANA);
-  assert.equal((await off.pedir(FIRST_DAY_GUIDE, await off.sesion(ANA))).status, 404);
   const noSession = await on.pedir(FIRST_DAY_GUIDE, undefined, { redirect: "manual" });
   assert.deepEqual([noSession.status, noSession.headers.get("location")], [302, "/next/?next=%2Fnext%2Fguias%2Fprimer-dia%2F"]);
   const served = await on.pedir(FIRST_DAY_GUIDE, cookie), html = await served.text();
   assert.equal(served.status, 200);
   assert.match(html, /<body class="ok" data-ok-issues="[01]" data-ok-current="guias">\n<div class="ok-app">/);
-  assert.match(html, /<title>Tu primer día · (OikSys|Nexo)<\/title>/);
+  assert.match(html, /<title>Tu primer día · OikSys<\/title>/);
   assert.deepEqual([...html.matchAll(/<script[^>]*src="([^"?]+)/g)].map((m) => m[1]), ["/_frame/v1/pre.js", "/_frame/v1/page.js"]);
   assert.doesNotMatch(html, /data-oiksys-shell|\/styles\.css|\/_shell\/v1\/|\sstyle=|<style|\son[a-z]+=/, "ni puente ni estilos en línea");
   // The only mark left is {who}, inside the attribute page.js fills; {marca} is already the visible name.
@@ -47,7 +45,6 @@ test("the guide exists only in the new frame, with a session, and is the first o
   const guides = await (await on.pedir("/next/guias/", cookie)).text();
   const written = [...guides.slice(guides.indexOf('id="escritas"')).matchAll(/<a class="ok-item-title" href="([^"]+)">([^<]+)<\/a>/g)].map((m) => [m[1], m[2]]);
   assert.deepEqual(written[0], [FIRST_DAY_GUIDE, "Tu primer día"]);
-  assert.doesNotMatch(await (await on.pedir("/guias/", cookie)).text(), /primer-dia|Tu primer día/, "la página de Guías de siempre no la lista");
 });
 
 test("the parts of the first day, in their order, with the names of the menu and of the pages", () => {
@@ -113,7 +110,7 @@ test("each application: the modules of the matrix in the order of the menu, plus
 
 test("«Sin acceso» names who administers when the BFF says so; if not, the usual sentence stays", async (t) => {
   const dist = await tempDir(t, "frame-first-day-guide-dist-");
-  await build(dist, { marca: "OikSys" });
+  await build(dist);
   t.after(() => { for (const name of ["document", "matchMedia", "addEventListener", "localStorage", "location", "fetch"]) delete globalThis[name]; });
   const html = await readFile(join(dist, "next/guias/primer-dia/index.html"), "utf8");
   const [, template, today] = html.match(/<p data-ok-admins-named="([^"]+)">([^<]+)<\/p>/) ?? [];

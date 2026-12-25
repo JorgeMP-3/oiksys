@@ -1,8 +1,7 @@
 // OikSys frame v1 · Incidencias: the frame (page.js) and the page itself, built here with the frame's components.
-// It reads and writes with the API of the module `issues` (/api/issues/*) exactly as today's page does
-// (/incidencias.js): the same calls, fields and answers, with the session of the shell and its CSRF token. Creating
-// gives no reading: a person sees an incidence only when it was shared with them; who administers decides who may
-// create and who may read. Every text of GitHub and of people goes in as text, never as HTML.
+// It reads and writes with the API of the module `issues` (/api/issues/*), with the session of the portal and its
+// CSRF token. Creating gives no reading: a person sees an incidence only when it was shared with them; who administers
+// decides who may create and who may read. Every text of GitHub and of people goes in as text, never as HTML.
 import { session } from "./page.js";
 import T from "./es.js";
 import { el } from "./dom.js";

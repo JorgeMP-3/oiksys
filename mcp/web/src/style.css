@@ -3,6 +3,13 @@
 @import "tailwindcss/preflight.css" layer(base);
 @import "tailwindcss/utilities.css";
 @import "@oiksys/ui/tokens.css";
-.page { max-width: 42rem; margin: 3rem auto; padding: 1.5rem; }
+/* The two families of the portal, served by the connector itself. */
+@font-face { font-family: "OK Archivo"; src: url("../../../public/_frame/v1/fonts/archivo-latin-standard-5.3.0.woff2") format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
+@font-face { font-family: "OK Mono"; src: url("../../../public/_frame/v1/fonts/jetbrains-mono-latin-wght-5.3.0.woff2") format("woff2"); font-weight: 100 800; font-display: swap; }
+.page { max-width: 42rem; margin: 3rem auto; padding: 1.5rem; line-height: var(--ox-lh-body); }
+.page h1 { margin-bottom: var(--ox-sp-3); font-size: var(--ox-t-h1); font-weight: var(--ox-w-bold); letter-spacing: var(--ox-ls-display); }
+.page form { margin-top: var(--ox-sp-5); padding: var(--ox-pad-card); border: 1px solid var(--ox-line); border-radius: var(--ox-r-l); background: var(--ox-surface); }
+.page select { height: var(--ox-h); padding: 0 var(--ox-sp-2); border: 1px solid var(--ox-line-strong); border-radius: var(--ox-r-s); background: var(--ox-surface); }
+.page select:focus-visible { outline: 2px solid var(--ox-focus); outline-offset: 1px; }
 .field { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .75rem 0; }
 .actions { display: flex; gap: .75rem; margin-top: 1.5rem; }
