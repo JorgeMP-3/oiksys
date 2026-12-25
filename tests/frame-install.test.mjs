@@ -1,4 +1,4 @@
-// The installable app with the new frame (oiksys-frame.v1, «Installing»): today's pages link the web manifest, so
+// The installable app with the new frame: today's pages link the web manifest, so
 // the browser offers «Instalar aplicación». Once the usual addresses lead to the frame, its pages are the only ones
 // a person sees: each must link the same manifest, or the app could no longer be installed.
 import assert from "node:assert/strict";

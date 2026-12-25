@@ -1,4 +1,4 @@
-// The search box of the top bar (oiksys-frame.v1, «Search»): what it decides (search-model.js) and what the built
+// The search box of the top bar: what it decides (search-model.js) and what the built
 // scripts do in a page: hidden until the session says search is on, nothing asked until it is used, the wait
 // after the last key, the request taken back, the states it names and the keyboard.
 import assert from "node:assert/strict";
