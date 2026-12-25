@@ -496,8 +496,8 @@ async function answer(req, res) {
 <link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/nexo-ui.css"><link rel="stylesheet" href="/_shell/v1/shell.css">
 <script src="/_shell/v1/pre.js"></script><script src="/_shell/v1/marca.js"></script><script type="module" src="/_shell/v1/shell.js"></script></head>
 <body class="nx ox" data-oiksys-module="ads"><div class="ox-app" data-oiksys-shell><div class="ox-main"><main><div class="wrap">
-<h1>Anuncios</h1><p>Contenido de un módulo que enlaza el shell v1. La barra la decide el navegador: la de siempre o la del marco nuevo.</p>
-<p><button class="ox-btn" type="button">Acción del módulo</button></p>
+<h1>Anuncios</h1><p>Contenido de un módulo que no dice nada de su aspecto: el menú y los colores son los de OikSys.</p>
+<p><button class="ox-btn is-primary" type="button">Acción del módulo</button> <button class="ox-btn is-secondary" type="button">Otra acción</button></p>
 </div></main></div></div></body></html>`);
   // Administración is the page of the module Equipo, as its container serves it: the static files of its web folder.
   if (url.pathname.startsWith("/equipo/") && !url.pathname.includes("..")) {

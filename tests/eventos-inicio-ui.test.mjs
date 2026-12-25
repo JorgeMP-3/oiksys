@@ -90,7 +90,7 @@ async function setup(t, eventos) {
     });
     const page = await context.newPage(); page.setDefaultTimeout(30_000); page.on("pageerror", error => errors.push(error.message));
     await page.goto(PUBLIC_ORIGIN + "/next/");
-    await page.locator("[data-ok-notices]:not([aria-busy])").waitFor();
+    await page.locator("[data-ok-notices][aria-busy=\"false\"]").waitFor({ state: "attached" });
     return { page, errors, avisos };
   }
   return { server, entregar, persona, inicio, norte, sur };
