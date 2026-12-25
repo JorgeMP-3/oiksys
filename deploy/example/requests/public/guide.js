@@ -14,9 +14,10 @@ const box = document.createElement("dialog");
 box.className = "rq-guide";
 box.setAttribute("aria-labelledby", "rq-guide-title");
 document.body.append(box);
-box.addEventListener("close", () => { opener.setAttribute("aria-expanded", "false"); drafts.set(SEEN, "1"); });
+box.addEventListener("close", () => opener.setAttribute("aria-expanded", "false"));
 box.addEventListener("click", (event) => event.target === box && box.close());
-function open() { draw(); box.showModal(); opener.setAttribute("aria-expanded", "true"); box.scrollTop = 0; box.querySelector("h2").focus({ preventScroll: true }); }
+// It opens by itself once: whoever goes on from here to a step finds the step, not this again.
+function open() { drafts.set(SEEN, "1"); draw(); box.showModal(); opener.setAttribute("aria-expanded", "true"); box.scrollTop = 0; box.querySelector("h2").focus({ preventScroll: true }); }
 opener.addEventListener("click", () => (box.open ? box.close() : open()));
 
 const later = async (work) => { if (busy) return; busy = true; failed = false; draw(); try { await work(); } catch { failed = true; } busy = false; await again(); draw(); };
@@ -35,11 +36,11 @@ function next() {
   if (!now) return nothing;
   if (now.id === "draft") return html`<span class="rq-busy" role="status">${t.working}</span>`;
   // Whoever is already that person does it in the page: the guide only takes them to the place.
-  return html`<a class="rq-next" href=${step(now.id)}>${now.who === story.me ? t.go : t.next(now.name)}</a>`;
+  return html`<a class="rq-next" href=${step(now.id)}>${now.who !== story.me ? t.next(now.name) : story.steps[0].now ? t.start : t.go}</a>`;
 }
 const stepLine = (one, index) => html`<li ?data-done=${one.done} ?data-now=${one.now}><span class="rq-n" aria-hidden="true">${one.done ? icon("check") : index + 1}</span>
   <div><b>${name(one)}${one.done ? html`<span class="ok-sr"> · ${t.done}</span>` : nothing}</b><p>${one.text}</p></div>
-  ${one.id !== "draft" && one.now ? html`<a class="rq-do is-now" href=${step(one.id)}>${one.who === story.me ? t.go : t.be(one.name)}</a>` : nothing}</li>`;
+  ${one.id !== "draft" && one.now ? html`<a class="rq-do is-now" href=${step(one.id)}>${one.who !== story.me ? t.be(one.name) : index ? t.go : t.start}</a>` : nothing}</li>`;
 const option = ([title, about, does], act) => html`<li><div><b>${title}</b><p>${about}</p></div>${act(does)}</li>`;
 const truth = ([title, text], dots = false) => html`<div><dt class=${dots ? "is-dots" : ""}>${title}</dt><dd>${text}</dd></div>`;
 function guide() {

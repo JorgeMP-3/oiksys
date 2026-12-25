@@ -1,7 +1,6 @@
 // What Peticiones says on screen. The page, its rows in Inicio, the acted agents and the guide of the demonstration
 // take their words from here; what is of one company is in its own file (agency.json, requests.json).
 const low = (text) => text[0].toLowerCase() + text.slice(1);
-const list = new Intl.ListFormat("es");
 
 export default {
   title: "Peticiones", new: "Nueva petición",
@@ -71,7 +70,7 @@ export default {
   decide: { saved: "Lo que hay guardado", prepared: "Lo que propone tu agente", still: "Esto sigue valiendo", approve: "Aprobar", correct: "Corregir", answer: "Contestar",
     swapTitle: "¿Sustituye a esta?", swapNote: "Ya hay una respuesta guardada que habla de algo parecido. Si la sustituye, quien la recibió tendrá un aviso.", swapYes: "Sí, la sustituye", swapNo: "No, son dos cosas" },
   answer: { text: "Respuesta", source: "De dónde sale", sourceHint: "Una ficha, un correo, una llamada…", have: "Tu área tiene esto escrito", use: "Usar", send: "Contestar", correct: "Aprobar con los cambios", missingText: "Escribe la respuesta.", missingSource: "Di de dónde sale. Quien la lea tiene que poder comprobarlo." },
-  close: { yes: "Me sirve, cerrar", more: "Falta algo", moreTitle: "¿Qué falta?", moreSend: "Devolverla", moreMissing: "Escribe qué falta." },
+  close: { yes: "Me sirve, cerrar", more: "Falta algo", moreTitle: "¿Qué falta?", moreSend: "Devolverla" },
   still: { button: "Preguntar si sigue valiendo", title: "Preguntar si sigue valiendo", text: "Lo voy a usar hoy. ¿Sigue valiendo?", to: (area, name) => `Le llega a ${name}, de ${area}, con la respuesta de antes al lado.`, waiting: "Ya se ha preguntado si sigue valiendo", see: "Ver la petición" },
   form: { kind: "Qué es", to: "Para quién", client: "Cliente", pick: "Elige", subject: "Asunto", text: "Qué necesitas", due: "Para cuándo", found: "Puede que ya esté respondido", reaches: (name, area) => `Le llega a ${name}, de ${area}. La pueden leer quienes llevan este cliente.`,
     missing: { to: "Elige para quién es.", client_id: "Elige el cliente.", subject: "Ponle un asunto.", text: "Escribe qué necesitas." }, agent: "O pídeselo a tu agente", noArea: "Nadie de esa área lleva este cliente." },
@@ -84,7 +83,7 @@ export default {
 
   // ── Tu agente ──
   agent: {
-    write: "Escríbele a tu agente", send: "Enviar", hint: "Busca en lo que está respondido y, si hace falta, pregunta al área que lo sabe.",
+    write: "Escríbele a tu agente", send: "Enviar",
     real: "Lo lee un modelo de verdad. Aquí todo es inventado: no escribas nada real.",
     acted: "Tu agente está simulado: compara palabras y da los mismos pasos que uno de verdad. No hay un modelo detrás, y lo que escribas no sale de aquí.",
     actedShort: "Está simulado. Lo que escribas no sale de aquí.",
@@ -98,7 +97,7 @@ export default {
       ask: "Ha preguntado a otra área", pending: (n) => (n == null ? "Ha mirado lo pendiente" : `Ha mirado lo pendiente: ${n}`), answer: "Ha preparado una respuesta para que la apruebes", returned: "Ha devuelto la respuesta: faltaba algo", close: "Ha cerrado la petición", failed: "No ha podido", other: "Ha hecho algo que esta página no conoce",
     },
     see: "Ver la petición", failed: { daily_limit: "No quedaba nada de hoy cuando le ha tocado.", timeout: "Ha tardado más de cuatro minutos y se ha parado.", stopped: "Se ha apagado a medias.", failed: "Se ha roto a medias. Puedes volver a pedírselo." },
-    lost: "Se ha reiniciado la demostración y este encargo se ha perdido.", usage: (seconds) => `${seconds} s de trabajo`,
+    lost: "Se ha reiniciado la demostración y este encargo se ha perdido.",
     problems: { agent_off: "Tu agente se ha apagado. El texto sigue aquí.", busy: "Todavía está con lo anterior.", daily_limit: "Ha llegado a su tope de hoy.", down: "No responde. El texto sigue aquí.", empty: "Escribe qué necesitas." },
   },
   // What an acted agent says. It only copies what is written and says what it has done.
@@ -118,7 +117,7 @@ export default {
 
   // ── The guide of the demonstration ──
   guide: {
-    region: "Guía de la demostración", you: "Eres", of: (area) => `de ${area}`, open: "Guía", close: "Cerrar", next: (name) => `Ahora, ${name}`, go: "Seguir", working: "El agente trabaja…",
+    region: "Guía de la demostración", you: "Eres", of: (area) => `de ${area}`, open: "Guía", close: "Cerrar", next: (name) => `Ahora, ${name}`, go: "Seguir", start: "Empezar", working: "El agente trabaja…",
     title: "Peticiones, para probar", invented: (company) => `Es ${company}. Puedes ser cada persona: ves lo que vería ella.`,
     steps: { ask: (name) => `${name} pregunta`, draft: (agent) => `El ${low(agent)} prepara la respuesta`, decide: (name) => `${name} decide`, close: (name) => `${name} cierra`, told: (name) => `${name} se entera sin buscar`, apart: (name) => `${name} no ve nada` },
     asked: "Como el agente no la prepara, la contesta a mano.", same: "No ha cambiado nada, así que nadie recibe un aviso.",
@@ -132,5 +131,4 @@ export default {
     acted: ["Simulado", "Los agentes. Dan los mismos pasos que uno de verdad, pero no hay un modelo detrás."], actedNot: ["De verdad", "Los agentes. Son programas en marcha, con un modelo, y cada uno tiene su cuenta en Peticiones."],
     made: ["Inventado", "La empresa, las personas, los clientes y las cifras. Nada sale de aquí."], dots: ["Con puntos debajo", "En otras pantallas, lo que aún no existe."],
   },
-  and: (names) => list.format(names),
 };
