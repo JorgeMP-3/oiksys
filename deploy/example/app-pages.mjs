@@ -14,7 +14,7 @@ const TEXT = {
 };
 const APPS = { anuncios: ["Anuncios", "ads"], crm: ["CRM", "crm"], tableros: ["Tableros", "boards"], plane: ["Plane", "plane"] };
 
-// The workspace of the session the example signs in with (test-support/herramientas.mjs), and that of the installation.
+// The workspace of the session the example signs in with (test-support/tools.mjs), and that of the installation.
 const WORKSPACES = ["demo", INSTALLATION.workspace];
 
 /** The application an address belongs to, or null: a module's own address, or a workspace of Plane. */

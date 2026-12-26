@@ -6,8 +6,8 @@ import { cp, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { testDatabase } from '../oiksys/servidor/index.mjs';
-import { conSimulador } from '../oiksys/pruebas.mjs';
+import { testDatabase } from '../oiksys/server/index.mjs';
+import { startSimulator } from '../oiksys/testing.mjs';
 import { start } from './index.ts';
 
 const manifest = JSON.parse(await readFile(new URL('../oiksys-modulo.json', import.meta.url)));
@@ -17,18 +17,18 @@ const headers = (name) => ({ cookie: `oiksys_sim_persona=${name}`, 'content-type
 const query = manifest.datos_propios.alcance === 'cliente' ? `?cliente=${client}` : '';
 
 test('isolation and simulator access', async () => {
-  const sim = await conSimulador();
-  const url = `${sim.url}/api/m/${manifest.nombre}/notas`;
+  const sim = await startSimulator();
+  const url = `${sim.url}/api/m/${manifest.nombre}/notes`;
   try {
-    const post = await fetch(url + query, { method: 'POST', headers: headers('ana'), body: JSON.stringify({ texto: 'Test note' }) });
+    const post = await fetch(url + query, { method: 'POST', headers: headers('ana'), body: JSON.stringify({ text: 'Test note' }) });
     assert.equal(post.status, 201);
     const list = await (await fetch(url + query, { headers: headers('bruno') })).json();
-    assert.equal(list.notas.length, manifest.datos_propios.alcance === 'persona' ? 0 : 1);
+    assert.equal(list.notes.length, manifest.datos_propios.alcance === 'persona' ? 0 : 1);
     const guest = await fetch(url + query, { headers: headers('invitado') });
     assert.equal(guest.status, 403);
     if (manifest.datos_propios.alcance === 'cliente') assert.equal((await fetch(url + `?cliente=${hidden}`, { headers: headers('bruno') })).status, 404);
     assert.equal((await fetch(url + query, { headers: { ...headers('ana'), cookie: 'oiksys_sim_persona=ana; oiksys_sim_fallo=servidor' } })).status, 503);
-  } finally { await sim.cerrar(); }
+  } finally { await sim.close(); }
 });
 
 test('retention deletes old rows but keeps recent rows', async () => {
@@ -50,15 +50,15 @@ test('client isolation follows the selected application on reads and writes', as
     for (const app of ['anuncios', 'crm']) {
       const scoped = { ...manifest, datos_propios: { ...manifest.datos_propios, alcance: 'cliente', clientes_de: app } };
       await writeFile(path.join(dir, 'oiksys-modulo.json'), JSON.stringify(scoped));
-      const sim = await conSimulador({ carpeta: dir });
+      const sim = await startSimulator({ folder: dir });
       try {
-        const url = `${sim.url}/api/m/${manifest.nombre}/notas?cliente=${client}`;
-        const write = (who) => fetch(url, { method: 'POST', headers: headers(who), body: JSON.stringify({ texto: 'Synthetic note' }) });
+        const url = `${sim.url}/api/m/${manifest.nombre}/notes?cliente=${client}`;
+        const write = (who) => fetch(url, { method: 'POST', headers: headers(who), body: JSON.stringify({ text: 'Synthetic note' }) });
         assert.equal((await write('ana')).status, 201);
         assert.equal((await fetch(url, { headers: headers('ana') })).status, 200);
         assert.equal((await fetch(url, { headers: headers('bruno') })).status, app === 'crm' ? 404 : 200);
         assert.equal((await write('bruno')).status, app === 'crm' ? 404 : 201);
-      } finally { await sim.cerrar(); }
+      } finally { await sim.close(); }
     }
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
@@ -74,14 +74,14 @@ test('client parameters cannot expose or write rows for unreachable clients in a
       delete own.clientes_de;
       if (scope === 'cliente') own.clientes_de = 'anuncios';
       await writeFile(path.join(dir, 'oiksys-modulo.json'), JSON.stringify({ ...manifest, datos_propios: own }));
-      const sim = await conSimulador({ carpeta: dir });
+      const sim = await startSimulator({ folder: dir });
       try {
-        const url = `${sim.url}/api/m/${manifest.nombre}/notas?cliente=${hidden}`;
+        const url = `${sim.url}/api/m/${manifest.nombre}/notes?cliente=${hidden}`;
         for (const who of ['bruno', 'carla']) {
           assert.equal((await fetch(url, { headers: headers(who) })).status, 404);
-          assert.equal((await fetch(url, { method: 'POST', headers: headers(who), body: JSON.stringify({ texto: 'Synthetic note' }) })).status, 404);
+          assert.equal((await fetch(url, { method: 'POST', headers: headers(who), body: JSON.stringify({ text: 'Synthetic note' }) })).status, 404);
         }
-      } finally { await sim.cerrar(); }
+      } finally { await sim.close(); }
     }
   } finally { await rm(dir, { recursive: true, force: true }); }
 });

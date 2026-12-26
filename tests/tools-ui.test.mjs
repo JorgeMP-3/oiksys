@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { request as httpRequest } from "node:http";
 import { handleProfile } from "../src/profile.mjs";
 import { PUBLIC_ORIGIN } from "../src/oauth-client.mjs";
-import { ANA, BEA, SOMBRAS, manifiesto, publicar, bff } from "../test-support/herramientas.mjs";
+import { ANA, BEA, SHADOW_ROOTS, toolManifest, publishTool, bff } from "../test-support/tools.mjs";
 
 const browserModule = process.env.PROFILE_BROWSER_MODULE;
 
@@ -55,8 +55,8 @@ const INDEX = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title
 <link rel="stylesheet" crossorigin href="/m/prueba/assets/app-AbCd1234.css"></head><body><main id="root">Prueba</main></body></html>`;
 
 async function open(t, allowed) {
-  const env = await bff(t, { construir: true, permiso: async (id, name) => allowed.has(`${id}:${name}`) });
-  await publicar(env.raiz, manifiesto("prueba", { titulo: "Herramienta de prueba" }),
+  const env = await bff(t, { buildPages: true, permission: async (id, name) => allowed.has(`${id}:${name}`) });
+  await publishTool(env.toolsRoot, toolManifest("prueba", { titulo: "Herramienta de prueba" }),
     { "index.html": INDEX, "assets/app-AbCd1234.js": TOOL, "assets/app-AbCd1234.css": "main{color:#123}",
       "assets/hijo.js": 'parent.postMessage({ hijo: typeof RTCPeerConnection }, "*");',
       // Opened loose: an SVG that tries to run a script and take the tab outside.
@@ -65,14 +65,14 @@ async function open(t, allowed) {
       "fuga.html": '<!doctype html><meta http-equiv="refresh" content="0;url=https://fuera.invalid/meta"><script src="/m/prueba/assets/fuga.js"></script>',
       "assets/fuga.js": 'top.location.href = "https://fuera.invalid/script";' });
   // Proof of concept from the review: the srcdoc iframe goes in a declarative shadow root of the static HTML.
-  await publicar(env.raiz, manifiesto("sombra", { titulo: "Sombra" }),
-    { "index.html": `<!doctype html><body>${SOMBRAS[0].replace("/m/x/", "/m/sombra/")}`, "assets/hijo.js": 'parent.postMessage({ hijo: typeof RTCPeerConnection }, "*");' });
+  await publishTool(env.toolsRoot, toolManifest("sombra", { titulo: "Sombra" }),
+    { "index.html": `<!doctype html><body>${SHADOW_ROOTS[0].replace("/m/x/", "/m/sombra/")}`, "assets/hijo.js": 'parent.postMessage({ hijo: typeof RTCPeerConnection }, "*");' });
   for (const id of [ANA, BEA]) await handleProfile({ method: "PUT", userId: id, db: env.server.db, body: { status: "skipped" } });
   const { chromium } = await import(browserModule), browser = await chromium.launch({ headless: true });
   t.after(() => browser.close());
   const port = env.server.address().port;
   async function as(id) {
-    const cookie = await env.sesion(id);
+    const cookie = await env.signIn(id);
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "es-ES", serviceWorkers: "block" });
     await context.addCookies([{ name: "__Host-nexo", value: cookie, url: PUBLIC_ORIGIN, secure: true, httpOnly: true, sameSite: "Lax" }]);
     const seen = { externas: [], anuncios: [], herramienta: [], menu: 0, rutas: [] };

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bff, publicar, manifiesto, ANA, GUEST } from '../test-support/herramientas.mjs';
+import { bff, publishTool, toolManifest, ANA, GUEST } from '../test-support/tools.mjs';
 import { ClientRegistry } from '../src/clientes.mjs';
 import { search, searchAdapters } from '../src/search.mjs';
 import { searchRateLimit } from '../src/search-rate-limit.mjs';
@@ -28,18 +28,18 @@ test('search rate limit evicts the least recently used session at capacity and e
 
 test('HTTP search limits each authenticated session and refills', async t => {
   let time = Date.now();
-  const f = await bff(t, { buscador: true, now: () => time });
-  const first = await f.sesion(ANA), second = await f.sesion(ANA);
-  for (let i = 0; i < 10; i++) assert.equal((await f.pedir(PATH, first)).status, 200);
-  const blocked = await f.pedir(PATH, first);
+  const f = await bff(t, { search: true, now: () => time });
+  const first = await f.signIn(ANA), second = await f.signIn(ANA);
+  for (let i = 0; i < 10; i++) assert.equal((await f.request(PATH, first)).status, 200);
+  const blocked = await f.request(PATH, first);
   assert.equal(blocked.status, 429);
   assert.equal(blocked.headers.get('retry-after'), '1');
   assert.deepEqual(await blocked.json(), {error:{code:'rate_limited'}});
-  assert.equal((await f.pedir(PATH, second)).status, 200);
-  assert.equal((await f.pedir('/auth/session', first)).status, 200);
+  assert.equal((await f.request(PATH, second)).status, 200);
+  assert.equal((await f.request('/auth/session', first)).status, 200);
   time += 200;
-  assert.equal((await f.pedir(PATH, first)).status, 200);
-  assert.equal((await f.pedir(PATH, first)).status, 429);
+  assert.equal((await f.request(PATH, first)).status, 200);
+  assert.equal((await f.request(PATH, first)).status, 429);
 });
 
 test('search isolates adapter failures, timeouts and limits', async () => {
@@ -79,25 +79,25 @@ test('inaccessible clients and tools cannot affect results, ordering or partial 
 });
 
 test('HTTP search checks current permissions and publication', async t => {
-  const off=await bff(t); assert.equal((await off.pedir(PATH)).status,404);
-  const f=await bff(t,{buscador:true});
-  await publicar(f.raiz,manifiesto('allowed'));
-  await publicar(f.raiz,manifiesto('ungranted'));
-  await publicar(f.raiz,manifiesto('unpublished'),{}, {activar:false});
-  await publicar(f.raiz,manifiesto('retired'));
+  const off=await bff(t); assert.equal((await off.request(PATH)).status,404);
+  const f=await bff(t,{search:true});
+  await publishTool(f.toolsRoot,toolManifest('allowed'));
+  await publishTool(f.toolsRoot,toolManifest('ungranted'));
+  await publishTool(f.toolsRoot,toolManifest('unpublished'),{}, {activate:false});
+  await publishTool(f.toolsRoot,toolManifest('retired'));
   await f.server.db.run("UPDATE tool_registry SET state='retired' WHERE name='retired'");
   const tools = await f.server.db.query("SELECT id FROM tool_registry WHERE name IN ('allowed','unpublished','retired')");
   for (const tool of tools) await f.server.db.run('INSERT INTO permisos_herramientas_persona VALUES ($1,$2,true,$3,0)',[ANA,tool.id,OWNER]);
   const registry=new ClientRegistry(f.server.db);
   const client=await registry.create(OWNER,{name:'Resumen secret',plane_project_id:'11111111-1111-4111-8111-111111111111'},async()=>true);
-  assert.equal((await f.pedir(PATH)).status,401);
-  const cookie=await f.sesion(ANA), res=await f.pedir(PATH,cookie);
+  assert.equal((await f.request(PATH)).status,401);
+  const cookie=await f.signIn(ANA), res=await f.request(PATH,cookie);
   assert.equal(res.status,200); assert.equal(res.headers.get('cache-control'),'private, no-store');
   // Server-Timing: fixed names and durations only; never the query, a client or a person.
   const timing=res.headers.get('server-timing');
   assert.match(timing,/^total;dur=\d+\.\d{2}(?:, (?:oiksys-db|plane);dur=\d+\.\d{2})*$/);
   assert.match(timing,/oiksys-db/);
-  assert.match((await f.pedir(PATH)).headers.get('server-timing'),/^total;dur=\d+\.\d{2}(?:, oiksys-db;dur=\d+\.\d{2})*$/);
+  assert.match((await f.request(PATH)).headers.get('server-timing'),/^total;dur=\d+\.\d{2}(?:, oiksys-db;dur=\d+\.\d{2})*$/);
   const body=await res.json();
   assert.deepEqual(body.fuentes[0].resultados,[]);
   assert.deepEqual(body.fuentes[1].resultados.map(x=>x.url),['/m/allowed/']);
@@ -106,7 +106,7 @@ test('HTTP search checks current permissions and publication', async t => {
   const permissions=f.server.permisosStore, state=(await permissions.read(owner)).body;
   const grant=await permissions.update(owner,{version:state.version,changes:[{kind:'persona',user_id:ANA,app:'anuncios',action:'leer',clients:['11111111-1111-4111-8111-111111111111']}]},tx=>f.server.roleStore.effective({id:OWNER,is_guest:false},tx));
   assert.equal(grant.status,200);
-  const visible=await (await f.pedir(PATH,cookie)).json();
+  const visible=await (await f.request(PATH,cookie)).json();
   assert.deepEqual(visible.fuentes[0].resultados.map(x=>x.url),[`/anuncios/?cliente=${client.id}`]);
   const role = tx => f.server.roleStore.effective({id:OWNER,is_guest:false}, tx);
   const scope = {kind:'persona', user_id:ANA, action:'leer'};
@@ -114,18 +114,18 @@ test('HTTP search checks current permissions and publication', async t => {
     {...scope, app:'anuncios', clients:[]}, {...scope, app:'clientes', clients:[client.id]}
   ]}, role);
   assert.equal(direct.status, 200);
-  const found = await (await f.pedir(PATH, cookie)).json();
+  const found = await (await f.request(PATH, cookie)).json();
   assert.deepEqual(found.fuentes[0].resultados.map(item => item.url), [`/next/clientes/?cliente=${client.id}`]);
   for (const path of ['/api/bff/v1/buscar?q=x','/api/bff/v1/buscar?q='+ 'a'.repeat(101),PATH+'&fuentes=clientes,clientes',PATH+'&bad=1'])
-    assert.equal((await f.pedir(path,cookie)).status,400);
+    assert.equal((await f.request(path,cookie)).status,400);
   f.server.permisosStore.clients=async()=>{throw Error('private');};
-  const partial=await (await f.pedir(PATH,cookie)).json();
+  const partial=await (await f.request(PATH,cookie)).json();
   assert.equal(partial.fuentes[0].estado,'error'); assert.equal(partial.fuentes[1].estado,'ok');
 });
 
 test('the session says whether search is on: true for the team while the flag is on, absent otherwise', async t => {
-  const on = await bff(t, {buscador:true}), off = await bff(t);
-  const session = async (f, id) => (await f.pedir('/auth/session', await f.sesion(id))).json();
+  const on = await bff(t, {search:true}), off = await bff(t);
+  const session = async (f, id) => (await f.request('/auth/session', await f.signIn(id))).json();
   assert.equal((await session(on, ANA)).search, true);
   assert.ok(!('search' in await session(on, GUEST)));
   assert.ok(!('search' in await session(off, ANA)));

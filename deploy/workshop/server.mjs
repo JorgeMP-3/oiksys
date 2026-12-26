@@ -13,7 +13,7 @@ import { INSTALLATION, SERVICES } from "../../src/installation.mjs";
 import { MATRIX } from "../../src/installation-roles.mjs";
 import { tempDir } from "../../test-support/tmp.mjs";
 import { testDb } from "../../test-support/pg.mjs";
-import { attachToolFixtures, manifiesto, publicar, OWNER, ANA, BEA, GUEST } from "../../test-support/herramientas.mjs";
+import { attachToolFixtures, toolManifest, publishTool, OWNER, ANA, BEA, GUEST } from "../../test-support/tools.mjs";
 
 const issuer = INSTALLATION.loginIssuer;
 const people = {
@@ -45,9 +45,9 @@ async function directory(db) {
   }
 }
 
-async function publishTool(root) {
+async function publishCuts(root) {
   const file = name => readFile(new URL("./cut/" + name, import.meta.url), "utf8");
-  await publicar(root, manifiesto("cortes", {
+  await publishTool(root, toolManifest("cortes", {
     titulo: "Lista de cortes", descripcion: "Calcula los metros de listón que necesitas.",
     dueno: { nombre: people.dueno.name, correo: "taller@veta.example" }, capacidades: [], permisos: [],
   }), { "index.html": await file("index.html"), "assets/app-AbCd1234.js": await file("app.js"),
@@ -61,7 +61,7 @@ export async function startWorkshop({ port = 4394, host = "127.0.0.1" } = {}) {
   await build(dist);
   const db = await testDb(t);
   attachToolFixtures(t, dir, db);
-  await publishTool(dir);
+  await publishCuts(dir);
   await directory(db);
   const server = createBffServer({
     key: randomBytes(32), dist, ownerIds: [OWNER], matrix: MATRIX, membershipMode: "1", clientsPanel: "1",

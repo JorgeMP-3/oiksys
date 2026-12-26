@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { validateManifest, boxConfig } from '../src/tools.mjs';
 import { loadToolsConfig } from '../src/config.mjs';
 import { readRequest, createRelay } from '../public/herramientas/rele.js';
-import { manifiesto } from '../test-support/herramientas.mjs';
+import { toolManifest } from '../test-support/tools.mjs';
 
-const base = manifiesto('prueba', { tipo: 'modulo-completo', datos_propios: { base: 'postgres', que: 'Notas', datos_personales: false, retencion_dias: 365, alcance: 'cliente', clientes_de: 'crm' }, servidor: { memoria_mb: 64 } });
+const base = toolManifest('prueba', { tipo: 'modulo-completo', datos_propios: { base: 'postgres', que: 'Notas', datos_personales: false, retencion_dias: 365, alcance: 'cliente', clientes_de: 'crm' }, servidor: { memoria_mb: 64 } });
 test('manifests with an API of their own need its flag and exact bounded fields; those without one stay as they were', () => {
   assert.equal(validateManifest(base), null);
   assert.equal(validateManifest(base, { b2: true }).datos_propios.clientes_de, 'crm');
@@ -13,8 +13,8 @@ test('manifests with an API of their own need its flag and exact bounded fields;
     { datos_propios: { ...base.datos_propios, retencion_dias: 0 } }, { datos_propios: { ...base.datos_propios, clientes_de: 'other' } },
     { datos_propios: { ...base.datos_propios, alcance: 'persona' } }, { datos_propios: null } ])
     assert.equal(validateManifest({ ...base, ...changes }, { b2: true }), null);
-  assert.equal(validateManifest(manifiesto('prueba', { servidor: { memoria_mb: 64 } }), { b2: true }), null);
-  assert.equal(validateManifest(manifiesto('prueba', { datos_propios: {} }), { b2: true }), null);
+  assert.equal(validateManifest(toolManifest('prueba', { servidor: { memoria_mb: 64 } }), { b2: true }), null);
+  assert.equal(validateManifest(toolManifest('prueba', { datos_propios: {} }), { b2: true }), null);
   assert.deepEqual(loadToolsConfig({ OIKSYS_BFF_HERRAMIENTAS: '1', OIKSYS_BFF_HERRAMIENTAS_DIR: '/tmp/tools' }), { dir: '/tmp/tools' });
   assert.equal(loadToolsConfig({ OIKSYS_BFF_HERRAMIENTAS: '1', OIKSYS_BFF_HERRAMIENTAS_DIR: '/tmp/tools', OIKSYS_BFF_HERRAMIENTAS_B2: '1' }).b2, true);
 });
@@ -42,12 +42,12 @@ test('a tool with an API of its own is visible only with the flag and the verifi
   const { join } = await import('node:path');
   const { tempDir } = await import('../test-support/tmp.mjs');
   const { testDb } = await import('../test-support/pg.mjs');
-  const { publicar } = await import('../test-support/herramientas.mjs');
+  const { publishTool } = await import('../test-support/tools.mjs');
   const { ToolRegistry, bundleDigest } = await import('../src/tool-registry.mjs');
   const { PublishedTools } = await import('../src/tools.mjs');
   const root = await tempDir(t, 'b2-registry-'), db = await testDb(t);
   await mkdir(join(root, 'tools'));
-  const toolDir = await publicar(join(root, 'tools'), base);
+  const toolDir = await publishTool(join(root, 'tools'), base);
   const registry = new ToolRegistry(db), id = await registry.register({ id: null, name: base.nombre, title: base.titulo, version: base.version, digest: await bundleDigest(toolDir) });
   const off = new PublishedTools({ dir: join(root, 'tools'), db });
   const on = new PublishedTools({ dir: join(root, 'tools'), db, b2: true });
