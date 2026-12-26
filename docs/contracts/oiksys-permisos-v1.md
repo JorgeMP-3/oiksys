@@ -1,6 +1,6 @@
 # Permissions by person, application, client and action: `oiksys.permisos.v1`
 
-Who may do what, on which clients. Whoever administers decides it in «Administración → Permisos», the portal's server
+Who may do what, on which clients. Whoever administers decides it in Administración, person by person or by role, the portal's server
 keeps it, and the modules and the connector ask it. **Each API that gives or changes data asks again on every request:**
 that the proxy, the menu or the connector already looked is not enough. If in doubt, no.
 

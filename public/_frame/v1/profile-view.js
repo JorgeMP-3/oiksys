@@ -7,7 +7,7 @@ import W from "./es-work.js";
 import T from "./es-profile.js";
 import { DEPARTMENT_OPTIONS, ROLE_OPTIONS, roleState, storedOf } from "./profile-model.js";
 import { connectHref, planeProjectCount } from "./plane-link.js";
-import { addressOf, IN_BAR, IN_MENU, keysOf, orderOf, placesOf, roleMenu, untilOf } from "./profile-rows.js";
+import { addressOf, IN_BAR, IN_MENU, keysOf, orderOf, placesOf, postOf, roleMenu, untilOf } from "./profile-rows.js";
 import { shortMoment } from "./work-dates.js";
 import { ask, askEnd, button, detailPanel, detailRow, doneLine, empty, focusRow, icon, label, linkButton, loading, menu as list, onNarrow, problemLine, walk } from "./work-controls.js";
 
@@ -36,8 +36,8 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
   function menuNow() { const names = inMenu(); return names.slice(0, 3).join(", ") + (names.length > 3 ? ` y ${names.length - 3} más` : ""); }
   function postNow({ session, profile: own }) {
     if (!session || session.down) return "";
-    const state = roleState(session.user, own.value);
-    return state.pending ? r.waiting(labelOf(ROLE_OPTIONS, state.role)) : state.confirmed ? roleName(state.confirmed) : r.none;
+    const { kind, role: post } = postOf(session.user, own);
+    return { waiting: () => r.waiting(labelOf(ROLE_OPTIONS, post)), confirmed: () => roleName(post), none: () => r.none, unread: () => T.unread, loading: () => "" }[kind]();
   }
   // Each company calls them its own way («clientes», «pacientes», «socios»): the word is the one of its menu.
   const clientsName = data.catalogue?.flatMap((own) => own.items).find((item) => item.id === "clients")?.label ?? "";
@@ -56,7 +56,7 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
   function area(state) {
     const { oiksysTheme: theme } = globalThis, look = theme?.get() ?? {}, { session, ready } = state, mode = look.mode ?? document.documentElement.dataset.okMode;
     const prefs = about.preferences.filter((one) => data.catalogue?.some((own) => own.items.some((item) => item.id === one.id)));
-    const free = session?.user && !session.user.role && !roleState(session.user, state.profile.value).role && !session.user.is_owner;
+    const free = session?.user && postOf(session.user, state.profile).free === true;
     return html`
       <h2 class="ok-sr">${T.me}</h2><ul class="ok-rows is-me">${row({ key: "puesto", sign: "profile", title: data.person?.name || r.title, now: postNow(state) || role, late: free, does: free ? button({ label: r.choose, variant: "primary", click: () => go("puesto") }) : html`<button class="ok-btn" type="button" data-ok-logout>${T.out}</button>` })}</ul>
       ${group("look", html`
@@ -93,11 +93,12 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
     const own = state.menu, needs = about.local ? "ownMenu" : null;
     if (own.kind === "loading") return panel({ sign: "all", title: m.title }, waits);
     if (own.kind !== "ready") return panel({ sign: "all", title: m.title }, own.kind === "off" ? quiet(m.off) : html`<p class="ok-problem" role="alert"><span>${m.down.join(". ")}</span>${retry(profile.readMenu)}</p>`);
-    const { on, off, changed } = orderOf(own.entries, own.order, own.saved), busy = Boolean(state.busy);
+    const { on, off, changed } = orderOf(own.entries, own.order, own.saved), busy = Boolean(state.busy), from = m.sources[own.source === "builtin" && user()?.role ? "role" : own.source]?.(own.view.name);
     const step = (id, by, event) => { const { key } = event.currentTarget.dataset; profile.step(id, by); const next = place.querySelector(`[data-menu="${CSS.escape(id)}"] [data-key="${key}"]`); (next?.disabled ? next.parentElement.querySelector("button:not(:disabled)") : next)?.focus(); };
     const does = html`${button({ label: m.save, variant: "primary", needs, disabled: !changed || busy, click: () => profile.saveMenu(needs) })}${own.source === "chosen" ? button({ label: m.reset, disabled: busy, click: () => profile.useMenu(null, "") }) : nothing}`;
     return panel({ sign: "all", title: m.title, does }, html`
       ${wrong(state, ["menu", "reset", "use", "copy", "rename", "share", "unshare", "remove"], m.problems, state.problem?.kind === "conflict" ? html`<button type="button" @click=${() => profile.saveMenu(needs, { over: own.now })}>${m.problems.over}</button>` : nothing)}
+      ${from ? quiet(from) : nothing}
       ${own.mine && own.view.shared ? html`<p class="ok-note">${m.team}</p>` : nothing}
       <ol class="ok-order" aria-label=${m.order}>${repeat(on, (one) => one.id, (one, i) => html`
         ${i === IN_BAR ? html`<li class="ok-order-line" aria-hidden="true">${m.bar}</li>` : i === IN_MENU ? html`<li class="ok-order-line" aria-hidden="true">${m.rail(W.frame.all)}</li>` : nothing}
@@ -112,12 +113,12 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
   function savedMenu(view, mine, own, busy) {
     const used = own.view.id === view.id && own.source === "chosen", changes = mine || user()?.can_manage_roles === true;
     const items = [{ id: "copy", label: m.copy, run: () => profile.copyMenu(view) }, ...(changes ? [{ id: "rename", label: m.rename, run: () => rename(view) }, { id: "share", label: view.shared ? m.unshare : m.share, run: () => profile.changeMenu(view.shared ? "unshare" : "share", view, { shared: !view.shared }) }, { id: "remove", label: m.remove, run: () => remove(view) }] : [])];
-    return html`<li><span><b>${view.name}</b><small>${[used ? m.inUse : null, mine ? (view.shared ? m.shared : null) : m.by(view.author?.name)].filter(Boolean).map((text) => html`<span>${text}</span>`)}</small></span>
+    return html`<li><span><b>${view.name}</b><small>${[used ? m.inUse : null, mine ? (view.shared ? m.shared : null) : view.author ? m.by(view.author.name) : m.noAuthor, view.description].filter(Boolean).map((text) => html`<span>${text}</span>`)}</small></span>
       <span class="ok-pair">${used ? nothing : button({ label: m.use, disabled: busy, click: () => profile.useMenu(view.id, view.name) })}${list({ title: view.name, items, trigger: { label: m.actions(view.name), icon: "dots", only: true, variant: "quiet" } })}</span></li>`;
   }
   function rename(view) {
-    let name = view.name;
-    ask({ title: m.rename, body: (close) => html`<form class="ok-fill" @submit=${(event) => { event.preventDefault(); if (!name.trim()) return; close(); profile.changeMenu("rename", view, { name: name.trim() }); }}><label><span>${m.name}</span><input type="text" maxlength="60" required .value=${name} @input=${(event) => { name = event.target.value; }}></label>${askEnd(close, button({ label: m.save, type: "submit", variant: "primary" }))}</form>` });
+    let { name, description = "" } = view;
+    ask({ title: m.rename, body: (close) => html`<form class="ok-fill" @submit=${(event) => { event.preventDefault(); if (!name.trim()) return; close(); profile.changeMenu("rename", view, { name: name.trim(), description: description.trim() }); }}><label><span>${m.name}</span><input type="text" maxlength="60" required .value=${name} @input=${(event) => { name = event.target.value; }}></label><label><span>${m.description}</span><textarea rows="2" maxlength="280" .value=${description} @input=${(event) => { description = event.target.value; }}></textarea></label>${askEnd(close, button({ label: m.save, type: "submit", variant: "primary" }))}</form>` });
   }
   const remove = (view) => ask({ title: m.removeAsk(view.name), text: m.removeText, body: (close) => askEnd(close, button({ label: m.remove, variant: "primary", click: () => { close(); profile.removeMenu(view); } })) });
 
@@ -137,7 +138,7 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
       <p class="ok-panel-text">${now.confirmed ? r.now(roleName(now.confirmed)) : ""} ${now.pending ? asked(r.waits(labelOf(ROLE_OPTIONS, now.role))) : now.confirmed ? "" : asked(r.asks)}</p>
       ${wrong(state, ["post"], r)}
       ${now.confirmed ? html`<details class="ok-more-of" ?open=${now.pending}><summary>${r.other}</summary>${form}</details>` : form}
-      ${quiet(r.note)}`);
+      ${quiet(`${r.note}${about.local ? "" : ` ${T.posts.plane}`}`)}`);
   }
 
   // «Qué puedes ver»: whom to ask, first; then the clients, and each place with what may be done in it.
@@ -150,7 +151,7 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
       <p class="ok-panel-text"><b>${c.ask}</b> ${desk ? html`${c.askYou} <a href=${desk.href}>${desk.label}</a>.` : asked(c.askWho)}</p>
       ${block(clients.kind === "ready" && clients.items.length ? html`${clientsName} <span class="ok-quiet">${clients.items.length}</span>` : clientsName, clients.kind === "loading" ? waits : clients.kind === "down" ? problemLine(T.unreadLong, retry(profile.readCan)) : clients.items.length ? names(clients.items.map((one) => one.name)) : quiet(c.noClients), clientsName)}
       ${!open.length && can.kind !== "down" ? nothing : block(c.open, html`${can.kind === "down" ? problemLine(c.down, retry(profile.readCan)) : nothing}<ul class="ok-todos is-places">${open.map(line)}</ul>`)}
-      ${tools.length ? block(c.tools, html`<ul class="ok-todos is-places">${tools.map(line)}</ul>`) : nothing}
+      ${tools.length ? block(c.tools, html`<ul class="ok-todos is-places">${tools.map(line)}</ul>`) : can.tools?.kind === "down" ? block(c.tools, problemLine(c.toolsDown, retry(profile.readCan))) : nothing}
       ${missing.length ? block(c.not, html`<p>${T.list(missing)}.</p>`) : nothing}`);
   }
 
@@ -171,7 +172,7 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
       : problem?.kind === "factor" && about.second ? html`<a class="ok-btn" href=${about.second}>${k.addFactor}</a>` : nothing;
     return panel({ sign, title: k.title, does: button({ label: k.create, variant: secret ? undefined : "primary", disabled: busy === "create", click: () => { ui.copied = false; profile.createKey(); } }) }, html`
       ${secret ? html`<section class="ok-secret" aria-label=${k.fresh}><b>${k.fresh}</b><code tabindex="0">${secret}</code><p>${k.once}</p>${button({ label: ui.copied ? k.copied : k.copy, variant: "primary", click: copy })}</section>` : html`<p class="ok-panel-text">${k.about}</p>`}
-      ${wrong(state, ["create", "withdraw"], k, enter)}
+      ${wrong(state, ["create", "withdraw", "more"], k, enter)}
       ${active.length ? block(k.list, html`<ul class="ok-todos">${repeat(active, (one) => one.id, (one) => html`<li><span><b><code>${one.prefix}…</code></b><small><span>${k.until(untilOf(one.expires_at))}</span></small></span>${button({ label: k.withdraw, disabled: busy === "withdraw", click: () => profile.withdrawKey(one) })}</li>`)}</ul>`) : nothing}
       ${old.length || keys.next ? html`<details class="ok-more-of"><summary>${k.old} <span>${old.length}</span></summary><ul class="ok-panel-list">${old.map((one) => html`<li><code>${one.prefix}…</code> · ${one.revoked_at ? k.withdrawn : k.expired}</li>`)}</ul>${keys.next ? html`<button class="ok-older is-flush" type="button" @click=${() => profile.more("tokens")}>${k.more}</button>` : nothing}</details>` : nothing}
       ${keys.log.length ? html`<details class="ok-more-of"><summary>${k.log}</summary><ul class="ok-panel-list">${keys.log.map((one) => html`<li>${k.actions[one.action] ?? one.action}${one.capability ? ` · ${one.capability}` : ""}${one.status >= 400 ? ` · ${k.refused}` : ""} <span class="ok-quiet">${one.prefix}… · ${shortMoment(one.at)}</span></li>`)}</ul>${keys.logNext ? html`<button class="ok-older is-flush" type="button" @click=${() => profile.more("audit")}>${k.more}</button>` : nothing}</details>` : nothing}`);
@@ -189,6 +190,8 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
 
   function postsPart() {
     const p = T.posts, id = ui.role ?? user()?.role ?? about.roles[0].id, one = about.roles.find((role) => role.id === id) ?? about.roles[0];
+    // Who administers prepares what each role needs, also outside OikSys.
+    const { install = [], pending = [] } = (desk && about.plugins?.roles[one.id]) || {};
     const menuOf = roleMenu(one.menu, data.catalogue, W.titles.clients);
     return panel({ sign: "team", title: p.title }, html`
       <div class="ok-fill"><label><span>${p.pick}</span><span class="ok-select"><select @change=${(event) => { ui.role = event.target.value; draw(); }}>${about.roles.map((role) => html`<option value=${role.id} .selected=${role.id === one.id}>${role.label}</option>`)}</select></span></label></div>
@@ -197,6 +200,7 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
         ${one.full.length ? html`<div><dt>${p.opens}</dt><dd>${T.list(one.full)}</dd></div>` : nothing}
         ${one.partial.length ? html`<div><dt>${p.part}</dt><dd>${one.partial.map(([name, part]) => html`<p>${name}${part ? html`<small>${part}</small>` : nothing}</p>`)}</dd></div>` : nothing}
         ${one.none.length ? html`<div><dt>${p.not}</dt><dd>${T.list(one.none)}</dd></div>` : nothing}
+        ${install.length || pending.length ? html`<div><dt>${p.plugins}</dt><dd>${install.length ? T.list(install) : ""}${pending.length ? html`<small>${g.soon}: ${T.list(pending)}</small>` : nothing}</dd></div>` : nothing}
       </dl>${quiet(`${p.note}${about.local ? "" : ` ${p.plane}`}`)}`);
   }
 
@@ -220,7 +224,7 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
     render(html`<div class="ok-split is-profile" ?data-side=${Boolean(open)}>
       <section class="ok-list-area" aria-label=${T.title} aria-busy=${state.ready ? nothing : "true"} @keydown=${walk}>${area(state)}</section>
       ${keyed(open, !open ? nothing : has(open, state) ? parts[open](state) : html`<article class="ok-panel">${empty(T.unknown, button({ label: W.close, click: () => go(null) }))}</article>`)}
-      ${doneLine({ done, name: done && did[done.action], undo: null, dismiss: profile.dismiss })}
+      ${doneLine({ done, name: done && (done.action === "post" && postOf(user(), state.profile).kind !== "waiting" ? r.kept : did[done.action]), undo: null, dismiss: profile.dismiss })}
     </div>`, place);
     if (opens && open) place.querySelector(".ok-panel-title")?.focus({ preventScroll: true });
     if (focus && focus !== seen.focus && !open) focusRow(focus.key);
