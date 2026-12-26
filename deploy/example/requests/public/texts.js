@@ -1,6 +1,7 @@
 // What Peticiones says on screen. The page, its rows in Inicio, the acted agents and the guide of the demonstration
 // take their words from here; what is of one company is in its own file (agency.json, requests.json).
 const low = (text) => text[0].toLowerCase() + text.slice(1);
+const named = (subjects, and) => subjects.map((one) => `«${one}»`).reduce((all, one, at) => all + (at === subjects.length - 1 ? ` ${and} ` : ", ") + one);
 const theAgent = (agent, acted) => low(agent) + (acted ? " (simulado)" : ""), yours = (acted) => "Tu agente" + (acted ? " (simulado)" : "");
 
 export default {
@@ -110,8 +111,12 @@ export default {
   // What an acted agent says. It only copies what is written and says what it has done.
   acted: {
     askedFor: (text, area) => `Lo guardado dice: «${text}» Pero nadie ha confirmado que hoy siga valiendo. Se lo he preguntado a ${area}. Te aviso cuando contesten.`,
+    alreadyAsked: (text, area) => `Lo guardado dice: «${text}» Ya le he preguntado a ${area} si hoy sigue valiendo, y todavía no han contestado. Te aviso cuando contesten.`,
     confirmed: (name, text) => `${name} lo ha confirmado hoy: «${text}»`, ours: (text) => `Lo respondió tu propia área: «${text}» Compruébalo con quien la lleva.`,
-    nothingFound: "No he encontrado nada guardado sobre eso. Pregúntalo con «Nueva petición»: así eliges tú a quién le llega.",
+    several: (subjects) => `Hay más de una respuesta guardada con esas palabras: ${named(subjects, "y")}. Escríbeme el asunto de la que buscas.`,
+    near: (subjects) => `No he encontrado eso. Estoy simulado: comparo palabras y no entiendo la pregunta. Lo más parecido que hay guardado: ${named(subjects, "y")}. Si es lo que buscas, escríbeme ese asunto. Si no, pregúntalo con «Nueva petición».`,
+    nothingFound: (subjects) => `No he encontrado nada guardado con esas palabras. Estoy simulado: comparo palabras y no entiendo la pregunta. Prueba con el asunto de algo guardado, como ${named(subjects, "o")}. Si no está, pregúntalo con «Nueva petición».`,
+    nothingSaved: "Todavía no hay nada guardado. Pregúntalo con «Nueva petición»: así eliges tú a quién le llega.",
     stillHolds: (name, text) => `${name} confirma que sigue valiendo: «${text}»`,
     answered: (name, text, source, changed) => `${changed ? "Ha cambiado. " : ""}${name} ha contestado: «${text}» Sale de: ${source}.`,
     prepared: "He preparado una respuesta con lo que tiene escrito tu área. Falta que la apruebes.", nothingWritten: "No he encontrado nada escrito sobre esto. Contéstala tú.", gone: "Ya no hacía falta.",

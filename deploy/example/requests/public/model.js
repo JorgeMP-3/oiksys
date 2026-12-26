@@ -1,4 +1,5 @@
 // What a list of requests means for whoever looks at it. No screen here, and nothing about permissions: only what came.
+import { about } from "./find.js";
 import { related, same } from "./words.js";
 import T from "./texts.js";
 
@@ -24,19 +25,23 @@ export function groups(board) {
 export const answers = (board) => board.items.filter((row) => row.answer && !row.reference && !GOING.includes(row.state) && row.answer.holds_today !== false);
 const said = (row) => [row.subject, [row.text, row.answer.text, row.answer.source, row.replaces?.answer.text].join(" ")];
 const plain = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").replace(/\s+/gu, " ").toLowerCase();
-/** What was typed, as it is, or the words it shares: whoever searches does not know how the other one wrote it. */
+const says = (board) => (row) => ({ title: row.subject, question: row.text, answer: [row.answer.text, row.answer.source, row.replaces?.answer.text].join("\n"), client: clientName(board, row.client_id) });
+/** What was typed, as it is, or else every answer that shares something with it, best first: whoever searches does not know how the other one wrote it. */
 export function search(board, q) {
   const all = answers(board), text = plain(q.trim());
   if (!text) return all;
   const exact = all.filter((row) => plain(said(row).join(" ")).includes(text));
-  return exact.length ? exact : related(q, all, said);
+  return exact.length ? exact : about(q, all, says(board)).map(({ row }) => row);
 }
 /** Answers of the same client, and of the same area when there is one, that speak about the same thing. */
-export const matching = (board, text, { client_id, to }) => related(text, answers(board).filter((row) => row.client_id === client_id && (!to || row.to === to)), said).slice(0, 2);
+export function matching(board, text, { client_id, to }) {
+  const rows = answers(board).filter((row) => row.client_id === client_id && (!to || row.to === to)), fit = about(text, rows, says(board)).filter(({ fits }) => fits).map(({ row }) => row);
+  return [...new Set([...fit, ...related(text, rows, said)])].slice(0, 2);
+}
 /** The saved answer that a new one may take the place of, when the request points to none. Only the answer to a question can. */
 export function alike(board, one) {
   const text = one.subject + " " + one.text;
-  return one.reference || one.cites || one.kind !== "question" ? null : matching(board, text, one).find((other) => other.id !== one.id && same(text, other.subject)) ?? null;
+  return one.reference || one.cites || one.kind !== "question" ? null : related(text, answers(board).filter((row) => row.client_id === one.client_id && row.to === one.to), said).slice(0, 2).find((other) => other.id !== one.id && same(text, other.subject)) ?? null;
 }
 /** Whether somebody is already asking if this answer still holds. */
 export const asking = (board, id) => board.items.find((row) => GOING.includes(row.state) && row.reference?.id === id) ?? null;

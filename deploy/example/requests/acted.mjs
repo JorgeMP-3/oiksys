@@ -4,11 +4,13 @@
 // (docs/contracts/oiksys-requests-my-agent-v1.md, ../requests-agents/desk.mjs), with `acted: true` besides.
 import { randomUUID } from "node:crypto";
 import { Rejection } from "./board.mjs";
+import { about, theOne } from "./public/find.js";
 import { related } from "./public/words.js";
 import T from "./public/texts.js";
 
 const t = T.acted, LIMIT = { errands: 10, starts: 20 };
 const saved = row => [row.subject, row.text + " " + row.answer.text];
+const says = row => ({ title: row.subject, question: row.text, answer: row.answer.text + "\n" + row.answer.source }), sheetSays = guide => ({ title: guide.source, answer: guide.text });
 const madrid = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid" });
 
 /**
@@ -20,7 +22,7 @@ export function actedDesk({ config, team, perform, pace = 2600 }) {
   let world;
   const keyOf = area => areas[area].lead, now = () => new Date().toISOString();
   const withAgent = Object.keys(areas).filter(id => areas[id].agent_id);
-  const fresh = () => Object.fromEntries(withAgent.map(id => [id, { mode: "on", turns: [], starts: 0, errands: 0, line: Promise.resolve() }]));
+  const fresh = () => Object.fromEntries(withAgent.map(id => [id, { mode: "on", turns: [], starts: 0, errands: 0, asked: new Map(), line: Promise.resolve() }]));
   const later = ms => new Promise(done => setTimeout(done, ms).unref());
   // `errands`: the one each request comes from. `under`: the actions on their way to the requests.
   const errands = new Map(), under = new Set();
@@ -66,10 +68,11 @@ export function actedDesk({ config, team, perform, pace = 2600 }) {
   function prepare(item, guides, answers, area) {
     if (item.kind === "assignment") return item.text === order?.text ? { text: order.reply, source: order.source }
       : { text: t.notMine(team.lead(area).name), source: t.notMineSource };
-    const cited = item.reference ?? item.cites, about = [item.subject, item.text, cited?.answer.source].join(" ");
-    const [sheet] = related(about, guides, guide => [guide.source, guide.text]);
+    const cited = item.reference ?? item.cites, others = answers.filter(row => ![item.id, cited?.id].includes(row.id));
+    // Without a saved answer to look beside, only what fits all that is asked: nobody checks which varnish it is with a measure.
+    const words = [item.subject, item.text].join("\n"), more = words + " " + cited?.answer.source;
+    const [sheet, old] = cited ? [related(more, guides, guide => [guide.source, guide.text])[0], related(more, others, saved)[0]] : [theOne(about(words, guides, sheetSays)), theOne(about(words, others, says))];
     if (sheet) return { text: sheet.text, source: sheet.source };
-    const [old] = related(about, answers.filter(row => ![item.id, cited?.id].includes(row.id)), saved);
     return old ? { text: old.answer.text, source: t.savedSource(old.subject) } : null;
   }
   function asked(item) {
@@ -110,17 +113,30 @@ export function actedDesk({ config, team, perform, pace = 2600 }) {
     if (one.mode === "spent" || one.errands >= LIMIT.errands || one.starts >= LIMIT.starts) throw new Rejection(429, "daily_limit", { quota: quotaOf(area) });
     one.errands++;
     return start(area, { kind: "errand", text }, async ({ step, record, act }) => {
-      const { items } = await act({ action: "search" }), [old] = related(text, items, saved);
-      step("search", { count: items.length ? related(text, items, saved).length : 0 });
+      const { items, clients } = await act({ action: "search" }), nameOf = row => clients.find(({ id }) => id === row.client_id)?.name;
+      const found = about(text, items, row => ({ ...says(row), client: nameOf(row) })), old = theOne(found), same = found.filter(one => one.fits && one.score === found[0].score);
+      step("search", { count: old ? 1 : found[0]?.fits ? same.length : 0 });
       await later(pace);
-      if (!old) return t.nothingFound;
+      if (!old) {
+        // It gives no answer that it is not sure of. It says why, and the words that it would find.
+        const [say, rows] = found[0]?.fits ? [t.several, same.slice(0, 3)] : found.length ? [t.near, found.slice(0, 2)] : [t.nothingFound, items.filter(row => row.state !== "open").slice(0, 2).map(row => ({ row }))];
+        for (const { row } of rows) record.clients.add(row.client_id);
+        return rows.length ? say(rows.map(({ row }) => row.subject)) : t.nothingSaved;
+      }
       record.clients.add(old.client_id);
       const place = areas[old.to].name;
       if (old.answer.holds_today) return t.confirmed((old.answer.confirmed_by ?? old.answer.author).name, old.answer.text);
       if (old.to === area) return t.ours(old.answer.text);
+      // Asked with other words while the first question waits, it is still the same one.
+      const waits = one.asked.has(old.id) && (await act({ action: "search", id: one.asked.get(old.id) })).item;
+      if (["open", "waiting"].includes(waits?.state)) {
+        step("pending", { request_id: waits.id });
+        return t.alreadyAsked(old.answer.text, place);
+      }
       const { item } = await act({ action: "ask", client_id: old.client_id, to: old.to, kind: "question", subject: old.subject,
         text, previous_id: old.id, due: madrid.format(new Date()) });
       errands.set(item.id, record.id);
+      one.asked.set(old.id, item.id);
       step("ask", { request_id: item.id });
       asked(item);
       return t.askedFor(old.answer.text, place);
