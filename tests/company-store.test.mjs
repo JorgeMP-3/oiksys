@@ -73,3 +73,32 @@ test("validate the whole change, recheck authority and prune only unreferenced i
   assert.equal(result.versions.length, 19);
   assert.equal(await restarted.image(id), undefined);
 });
+
+test("an upgrade and rollback preserve dormant settings, role names and historical versions", async t => {
+  const db = await testDb(t);
+  const admin = { label: "A".repeat(45), menu: ["plan", "home", "clients"] };
+  const roles = { admin, night: { label: "Night", menu: null } };
+  const old = new CompanyStore(db, { ...first, roles });
+  const put = async (server, request_id, patch, entries) => {
+    const { company, revision } = await call(server, "get");
+    return server.perform("put", { revision, request_id, company: { ...company, ...patch } }, actor,
+      () => true, () => ({ entries }));
+  };
+  const entries = [...options().entries, { id: "clients" }];
+  const saved = await put(old, "initial", { roles: { admin: { ...admin, menu: ["plan", "home"] },
+    night: { label: "Evening", menu: null } }, off: ["plan"] }, entries);
+  assert.deepEqual(saved.company.roles.admin.menu, ["home", "plan"]);
+  const logo = { ...first.logo, src: "/brand/new.svg" };
+  const update = new CompanyStore(db, { ...first, roles: { admin }, logo });
+  assert.equal((await update.current()).logo.src, logo.src);
+  const without = new CompanyStore(db, { ...first, roles: { admin }, logo: null });
+  assert.equal((await without.current()).logo, null);
+  const changed = await put(without, "changed", { name: "Example" }, [{ id: "home" }]);
+  assert.deepEqual(changed.company.off, ["plan"]);
+  assert.deepEqual(Object.keys(changed.company.roles), ["admin"]);
+  assert.equal((await old.current()).roles.night.label, "Evening");
+  const back = await call(old, "back", { version: 2, revision: 3, request_id: "back" });
+  assert.equal(back.company.roles.night.label, "Evening");
+  assert.deepEqual(back.company.logo, first.logo);
+  await assert.rejects(put(old, "unknown", { off: ["unknown"] }, entries), { status: 422 });
+});
