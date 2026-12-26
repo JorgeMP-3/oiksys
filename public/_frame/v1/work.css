@@ -520,10 +520,11 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
   .ok-client-top { position: sticky; z-index: 5; top: var(--ok-head); margin-inline: calc(var(--ok-gutter) * -1); padding-inline: var(--ok-gutter); background: var(--ok-surface); }
   .ok-block-of > header > a { margin-block: -0.8125rem; padding: 0.8125rem 0 0.8125rem 1rem; }
   .ok-problem :is(button, a:not(.ok-btn)) { min-height: 2.75rem; min-width: 2.75rem; margin-block: -0.5rem; }
-  .ok-block-of li a:not(.ok-row-main, .ok-btn, .is-places a, small a) { display: flex; align-items: center; min-height: 2.75rem; }
+  .ok-block-of li a:not(.ok-row-main, .ok-btn, .is-places a, .ok-net a, .ok-todos b a, small a) { display: flex; align-items: center; min-height: 2.75rem; }
   /* Inside a sentence, the room is around the words and moves no line. */
   .ok-block-of li small a { display: inline-flex; align-items: center; min-height: 2.75rem; margin-block: calc((1lh - 2.75rem) / 2); vertical-align: top; }
   .ok-todos li { padding-block: 0.5rem; }
+  .ok-todos b > a { display: block; margin-block: -0.75rem; padding-block: 0.75rem; }
   .ok-work[data-ok-open][data-ok-current="clients"] .ok-bar { display: block; }
 }
 @media (min-width: 45rem) {
