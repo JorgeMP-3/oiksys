@@ -441,6 +441,9 @@ def main():
                 "portal", "node", "bootstrap.mjs", "recover")
     else:
         compose("stop" if args.action == "stop" else "ps")
+        if args.action == "status" and subprocess.check_output(
+                ["docker", "ps", "-q", "--filter", "name=^/oiksys-portal-1$"]).strip():
+            compose("exec", "-T", "portal", "node", "bootstrap.mjs", "status")
 
 
 if __name__ == "__main__":

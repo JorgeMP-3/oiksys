@@ -1,5 +1,8 @@
 {
   "owner": "Administración",
+  "ownerUnavailable": "La cuenta del propietario está de baja o sin vincular. Ejecuta oiksys recover con el correo original.",
+  "pendingRecovery": "Recuperación pendiente para la persona {id}. Repite oiksys recover con el mismo correo.",
+  "recoverySent": "Hemos cerrado las sesiones anteriores y enviado el enlace al correo registrado.",
   "subject": "Activa tu cuenta de {company}",
   "body": "Para crear tu contraseña y configurar el segundo factor, abre este enlace en una ventana privada. Caduca en 24 horas.",
   "button": "Activar mi cuenta",

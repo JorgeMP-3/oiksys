@@ -26,7 +26,7 @@ const validKey = (issuer, subject) => check(typeof issuer === "string" && issuer
 const validActor = actor => check(typeof actor === "string" && UUID.test(actor), "invalid_actor");
 
 export class IdentityMap {
-  constructor({ db, now = Date.now }) { this.db = db; this.now = now; }
+  constructor({ db, now = Date.now, owners = new Set() }) { this.db = db; this.now = now; this.owners = owners; }
   // The writes of the map are serialized between instances.
   tx(fn) {
     return this.db.tx(async tx => {
@@ -217,6 +217,7 @@ export class IdentityMap {
 
   async setStatus(userId, status, actor) {
     validActor(actor);
+    check(typeof userId === "string" && UUID.test(userId), "invalid_user");
     check(["active", "disabled"].includes(status), "invalid_status");
     return this.tx(async q => {
       const [user] = status === "disabled" ? await q.query("SELECT plane_user_id FROM oiksys_users WHERE id=$1 FOR UPDATE", [userId]) : [];
@@ -256,6 +257,26 @@ export class IdentityMap {
       await tx.query("SELECT pg_advisory_xact_lock(hashtext('bff.ajustes'))");
       await tx.query("SELECT pg_advisory_xact_lock(hashtext('oiksys.identity-map'))");
       check(await authorized(tx) === true, "forbidden");
+      // Check the actual target under the write lock. In a withdrawal, user_id and
+      // generation are optional preconditions, never evidence of who owns the link.
+      if (["desactivar", "retirar", "deshacer-adopcion"].includes(order)) {
+        let target = order === "desactivar" ? user_id : plane_user_id;
+        if (order === "retirar") {
+          validKey(issuer, subject);
+          const [link] = await tx.query("SELECT user_id FROM oiksys_identities WHERE issuer=$1 AND subject=$2 FOR UPDATE", [issuer, subject]);
+          target = link?.user_id;
+        }
+        check(target !== actor && !this.owners.has(target), "forbidden");
+      }
+      // A damaged installation may have lost the original link. Only host recovery
+      // can reclaim the account recorded by firstOwner, even while the portal is up.
+      if (order === "crear" && this.owners.size) {
+        validKey(issuer, subject);
+        const reserved = await tx.query(`SELECT 1 FROM oiksys_identity_audit
+          WHERE action='identity_linked' AND actor=user_id AND issuer=$1 AND subject=$2
+          AND user_id=ANY($3::text[]) LIMIT 1`, [issuer, subject, [...this.owners]]);
+        check(!reserved.length, "forbidden");
+      }
       // Over the same transaction: the tx() of each order reuses it instead of opening another.
       await before(tx, order, data);
       const result = await orders(new IdentityMap({ db: tx, now: this.now }))[order]();
