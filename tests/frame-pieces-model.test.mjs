@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import ES from "../public/_frame/v1/es.js";
-import { COLUMNS, SECTION, SOURCE, addPage, cardOf, columnOfPhase, emptyList, filtersOf, flowOf, opening, pieceAddress, queries } from "../public/_frame/v1/pieces-model.js";
+import P from "../public/_frame/v1/es-pieces.js";
+import { COLUMNS, SECTION, SOURCE, addPage, cardOf, clientsIn, columnOfPhase, emptyList, filtersOf, flowOf, groupsOf, onePeriod, opening, performanceRows, pieceAddress, queries } from "../public/_frame/v1/pieces-model.js";
 
 const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const labels = { ...ES.dept.labels, ...ES.dept.studio.labels };
@@ -171,4 +172,30 @@ test("on a laptop the columns go in a row of equal widths; only the flow, only o
   assert.equal(css.split('[data-ok-dept="studio"]').length - 1, 2, "another rule touches the grid of Piezas");
   // In a narrow column, the late notice wraps into two lines instead of going out.
   assert.ok(css.includes('.ok .ok-grid[data-ok-dept="studio"] .ok-badge { white-space: normal; }'));
+});
+
+test("only what the server can approve offers it: whole, not blocked, and with its permission", () => {
+  const approval = { project_id: uuid(900), work_item_id: uuid(7), execution_id: uuid(70), expected_review_version: 0, expected_issue_revision: "2026-11-01T00:00:00Z", artifact_sha256: "a".repeat(64) };
+  const offers = (more) => groupsOf({ pending: emptyList(), review: whole([{ work_item: work(7), what: "format", approval, ...more }]), approved: null }, { today: context.today, link, projects: [], words: P, approves: true })[0].rows[0].actions.includes("approve");
+  assert.deepEqual([offers({}), offers({ can: ["approve"] })], [true, true], "Plane does not say `can` yet: the permission of the page is enough");
+  assert.equal(offers({ can: [] }), false);
+  assert.equal(offers({ blocked: "annotations" }), false);
+  // One of these in a request of several stops all of them: it is never sent.
+  const { artifact_sha256: _, ...half } = approval;
+  assert.equal(offers({ approval: half }), false);
+});
+
+test("a client is said by its name, also when the session has not brought its projects", () => {
+  const piece = { ...pending(1, "briefing"), project: { id: uuid(900), identifier: "PRU", name: "Luna" } }, own = groupsOf({ pending: whole([piece]), review: emptyList(), approved: null }, { today: context.today, link, projects: [], words: P });
+  assert.deepEqual(own.flatMap((group) => group.rows.map((row) => [row.client.name, row.said])), [["Luna", "En briefing"]]);
+  assert.deepEqual([...clientsIn({ pending: whole([piece]), review: null, approved: null })], [[uuid(900), "Luna"]]);
+});
+
+test("creative performance: a row for each advert, no figure is made up, and the period is said once only when it is one", () => {
+  const advert = (from, metrics) => ({ work_item: work(7), period: { from, to: "2026-11-15" }, metrics }), rows = performanceRows([advert("2026-11-01", { spend: "12.5", impressions: 900, leads: 0 }), advert("2026-11-01", {})], { link, words: P });
+  assert.equal(new Set(rows.map((row) => row.key)).size, 2, "two adverts of the same piece");
+  assert.deepEqual(["spend", "impressions", "leads", "ctr"].map((name) => rows[0][name]), [12.5, 900, 0, null]);
+  assert.deepEqual(onePeriod(rows), { from: "2026-11-01", to: "2026-11-15" });
+  assert.equal(onePeriod(performanceRows([advert("2026-11-01", {}), advert("2026-10-01", {})], { link, words: P })), null);
+  assert.equal(onePeriod([]), null);
 });

@@ -19,6 +19,8 @@
   .ok-work:has(.pz-trigger) .pz-tools, .ok-work:has(.pz-trigger) .pz-clear { display: none; }
 }
 .pz-tools { display: grid; gap: 0.625rem; min-height: 7.25rem; align-content: start; padding: 0.75rem var(--ok-gutter) 0.25rem; }
+/* The filters alone, without the path: for who has one list, and in «Rendimiento creativo». */
+.pz-tools:has(> .pz-filters:first-child) { min-height: 0; }
 .pz-path { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border: 1px solid var(--ok-line); border-radius: var(--ok-r-ctl); }
 .pz-path button { position: relative; display: grid; align-content: center; justify-items: start; gap: 0.125rem; min-height: 3rem; padding: 0 0.625rem; border: 0; border-left: 1px solid var(--ok-line); background: none; color: var(--ok-fg-2); font: 500 var(--ok-t-caption) / 1.2 var(--ok-font); text-align: left; white-space: nowrap; cursor: pointer; }
 .pz-path button:first-child { border-left: 0; }
@@ -48,6 +50,7 @@
 .pz-choose[data-on] .ok-ic { color: inherit; }
 .pz-clear { padding: 0 var(--ok-gutter); }
 .pz-clear button { min-height: 2.25rem; padding: 0; border: 0; background: none; color: var(--ok-link); font: 500 var(--ok-t-small) / 1 var(--ok-font); cursor: pointer; }
+.pz-span button { min-height: 2.75rem; margin-block: -0.75rem; padding: 0 0.25rem; border: 0; background: none; color: var(--ok-link); font: inherit; font-weight: 500; cursor: pointer; }
 .ok-list-area[data-waiting] .ok-rows { opacity: 0.55; }
 .pz-kinds { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--ok-line-strong); border-radius: var(--ok-r-ctl); }
 .pz-kinds button { min-height: 2.625rem; border: 0; border-left: 1px solid var(--ok-line); background: none; color: var(--ok-fg); font: 500 var(--ok-t-small) / 1 var(--ok-font); cursor: pointer; }
@@ -126,7 +129,6 @@
 .pz-n:not(:last-child)::after { content: "·"; margin-left: var(--ok-dot); color: var(--ok-fg-3); }
 .pz-n[data-null] { display: none; }
 .pz-n:has(+ .pz-n[data-null]:last-child)::after { content: none; }
-.is-performance .pz-n:is(.is-ctr, .is-leads) { display: none; }
 .pz-n.is-verdict { font-weight: 500; }
 .pz-n[data-verdict="bien"] { color: var(--ok-good); }
 .pz-n[data-verdict="vigilar"] { color: var(--ok-warn); }
@@ -173,11 +175,16 @@
   .pz-path b { order: 0; color: inherit; font-size: var(--ok-t-small); font-weight: 400; }
   .pz-filters { justify-content: flex-end; }
   .pz-choose { flex: 0 1 11.5rem; }
+  .pz-tools:has(> .pz-filters:first-child) { grid-template-columns: minmax(0, 1fr); }
+  .pz-filters:first-child { justify-content: flex-start; }
 }
 @container ok-list (min-width: 46rem) {
   .pz-head { display: grid; padding: 0.875rem var(--ok-gutter) 0.5rem; border-bottom: 1px solid var(--ok-line); color: var(--ok-fg-3); font-size: var(--ok-t-small); }
   .pz-head, .pz-person .ok-row-main { display: grid; grid-template-columns: minmax(0, 24rem) 7rem 7rem 7rem; gap: 0 1rem; align-items: baseline; }
-  .pz-head.is-performance, .pz-person.is-performance .ok-row-main { grid-template-columns: minmax(0, 1fr) 11rem 6rem 4rem 7rem 5rem 6rem; }
+  .pz-head.is-performance, .pz-person.is-performance .ok-row-main { grid-template-columns: minmax(0, 1fr) 5.5rem 6rem 4rem 4rem 6.5rem 5rem; }
+  /* Whose the piece is goes under its name until there is a column for it. */
+  .pz-head.is-performance > span:nth-child(2) { display: none; }
+  .is-performance .pz-n.is-client { grid-area: 2 / 1; font-size: var(--ok-t-small); }
   .pz-head > span + span, .pz-n { text-align: right; }
   .pz-head.is-performance > span:nth-child(2), .pz-n.is-client { text-align: left; }
   .pz-n { color: var(--ok-fg); font-size: var(--ok-t-body); }
@@ -185,5 +192,9 @@
   .pz-n:not(:last-child)::after { content: none; }
   .pz-n[data-null] { display: block; }
   .pz-n > i { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .is-performance .pz-n:is(.is-ctr, .is-leads) { display: block; }
+}
+@container ok-list (min-width: 68rem) {
+  .pz-head.is-performance, .pz-person.is-performance .ok-row-main { grid-template-columns: minmax(0, 1fr) 11rem 5.5rem 6rem 4rem 4rem 7rem 5rem; }
+  .pz-head.is-performance > span:nth-child(2) { display: block; }
+  .is-performance .pz-n.is-client { grid-area: auto; font-size: var(--ok-t-body); }
 }
