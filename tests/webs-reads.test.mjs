@@ -254,6 +254,30 @@ test("an answer from before cannot take away the version that has just been uplo
   assert.deepEqual([webs.chosen().label, webs.current().versions.map((one) => one.label), webs.current().checking], ["v3", ["v3", "v2", "v1"], null]);
 });
 
+// Somebody approves, goes out before the answer comes, and comes back in: the version is read again. If somebody else has
+// decided since, that is what there is.
+for (const later of [null, "descartada"]) test(`the late answer of a decision does not repeat it${later ? ", nor takes away the one that came after" : ""}`, async () => {
+  const now = { state: "propuesta", decisions: [] }, answer = Promise.withResolvers(), url = "/api/webs/quick";
+  const act = (state, comment) => { now.state = state; now.decisions.push({ comment }); };
+  const read = async (path) => path === "/api/webs" ? { webs: names.slice(0, 1), capabilities: ALL }
+    : path === url ? { versions: [{ label: "v2", state: now.state }], capabilities: ALL } : { version: { label: "v2", state: now.state }, decisions: structuredClone(now.decisions), capabilities: ALL };
+  let query = "?web=quick";
+  const webs = createWebs({ read, session: async () => ({ user: { projects: [] } }), together: 20, address: { search: () => query, push: (next) => { query = next; }, replace: (next) => { query = next; } },
+    send: async () => { act("aprobada", "Adelante"); await answer.promise; return { status: 200, body: { version: { label: "v2", state: "aprobada" }, decision: { comment: "Adelante" } } }; } });
+  await webs.start();
+  await turn();
+  const saved = webs.decide(webs.current(), webs.chosen(), "aprobada", "Adelante", "propuesta");
+  await turn();
+  webs.open();
+  if (later) act(later, "Falta el teléfono");
+  webs.open({ web: "quick" });
+  await turn();
+  answer.resolve();
+  assert.equal(await saved, undefined);
+  const { state, decisions } = webs.chosen();
+  assert.deepEqual([state, decisions, webs.state.done?.action], [now.state, now.decisions, later ? undefined : "aprobada"]);
+});
+
 test("the space and the permissions are read with the page, on coming into them and after an upload, and an old answer does not stay", async () => {
   const held = {}, { webs, asked } = setup({ query: "?webs=admin", held }), url = "/api/webs/admin", times = () => asked.filter((one) => one === url).length;
   await webs.start();
@@ -271,4 +295,12 @@ test("the space and the permissions are read with the page, on coming into them 
   slow.resolve();
   await turn();
   assert.deepEqual([webs.state.renewing, webs.state.admin.revision], [false, 1]);
+  // They were saved while they were being read: the read is from before.
+  webs.open();
+  const before = held[url] = Promise.withResolvers();
+  webs.open({ admin: true });
+  webs.state.admin = { ...webs.state.admin, revision: 2 };
+  before.resolve();
+  await turn();
+  assert.deepEqual([webs.state.renewing, webs.state.admin.revision], [false, 2]);
 });

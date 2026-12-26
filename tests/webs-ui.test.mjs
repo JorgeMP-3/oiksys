@@ -48,20 +48,21 @@ async function fixture(t) {
     const {session,access_token}=await login(id,role),context=await browser.newContext({viewport:{width,height:900},colorScheme:theme,locale:"es-ES",serviceWorkers:"block"});
     await context.addCookies([{name:"__Host-nexo",value:session.cookie,url:PUBLIC_ORIGIN,secure:true,httpOnly:true,sameSite:"Lax"}]);
     const errors=[];
-    await context.route("**/*",async route=>{
-      const request=route.request(),url=new URL(request.url());
+    // What the real server answers to this request.
+    const ask=async request=>{
+      const url=new URL(request.url());
       assert.ok([PUBLIC_ORIGIN,"https://vista.oiksys.example"].includes(url.origin),"no external network");
       const headers={...await request.allHeaders(),host:url.host};delete headers[":authority"];
       const body=request.postDataBuffer();
       if(!["GET","HEAD"].includes(request.method()))writes.push({path:url.pathname,method:request.method(),headers,body});
-      const response=await new Promise((resolve,reject)=>{
+      return new Promise((resolve,reject)=>{
         const req=httpRequest({hostname:"127.0.0.1",port:server.address().port,path:url.pathname+url.search,method:request.method(),headers},res=>{const chunks=[];res.on("data",chunk=>chunks.push(chunk));res.on("end",()=>resolve({status:res.statusCode,headers:Object.fromEntries(Object.entries(res.headers).map(([k,v])=>[k,Array.isArray(v)?v.join("\n"):String(v)])),body:Buffer.concat(chunks)}));});req.on("error",reject);req.end(body);
       });
-      await route.fulfill(response);
-    });
+    };
+    await context.route("**/*",async route=>route.fulfill(await ask(route.request())));
     const page=await context.newPage();page.setDefaultTimeout(10_000);page.on("pageerror",error=>errors.push(error.message));
     await page.goto(PUBLIC_ORIGIN+"/next/webs/");await page.locator(".ok-list-area:not([aria-busy])").waitFor();
-    return {page,context,session,access_token,errors};
+    return {page,context,session,access_token,errors,ask};
   }
   const source=join(directory,"source");await mkdir(source);
   await writeFile(join(source,"index.html"),'<!doctype html><html lang="es"><h1>Prototipo sintético</h1><p>Datos de ejemplo</p></html>');
@@ -227,6 +228,56 @@ test("Webs: coming into the permissions reads the space again, with the warning 
   assert.equal(await ui.getByLabel("Avisar al superar").inputValue(), "0.0002");
   await ui.getByText("Umbral externo sintético").waitFor();
   assert.equal(await page.evaluate(() => document.activeElement.textContent), "Permisos y espacio");
+  assert.deepEqual(errors, []);
+});
+
+test("Webs: the late answer to a save of the permissions takes away neither the next one nor what is being written", { skip: !browserModule }, async t => {
+  const f = await fixture(t), { page, errors, ask } = await f.pageFor(), ui = panel(page), rules = page.getByRole("link", { name: "Permisos y espacio" });
+  const warning = ui.getByLabel("Avisar al superar"), why = ui.getByLabel("Por qué lo cambias"), save = ui.locator("button[type=submit]");
+  const comments = async () => (await ui.locator(".ok-web-history li").allInnerTexts()).map(text => /Aviso de \d+/.exec(text)[0]);
+  let answers = [];
+  await page.route("**/api/webs/admin", async route => {
+    if (route.request().method() !== "PUT") return route.fallback();
+    // Saved in the server, and its answer is on its way.
+    const response = await ask(route.request()), come = Promise.withResolvers();
+    answers.push(come);
+    await come.promise;
+    await route.fulfill(response);
+  });
+  const change = async (to) => { const sent = answers.length; await warning.fill(String(to)); await why.fill("Aviso de " + to); await save.click(); while (answers.length === sent) await page.waitForTimeout(20); };
+  const arrives = async (answer) => { const response = page.waitForResponse(one => one.request().method() === "PUT"); answer.resolve(); await response; await page.waitForTimeout(100); };
+  const comeBack = async (saved) => {
+    await page.keyboard.press("Escape");
+    await ui.waitFor({ state: "detached" });
+    await rules.click();
+    await warning.waitFor();
+    assert.equal(await warning.inputValue(), String(saved));
+  };
+  await rules.click();
+  await warning.waitFor();
+  await change(3);
+  await comeBack(3);
+  await why.fill("A medio escribir");
+  await arrives(answers[0]);
+  assert.deepEqual([await why.inputValue(), await page.getByText("Permisos guardados").count()], ["A medio escribir", 0], "what is on screen has not been saved");
+  for (const [first, second, order] of [[8, 7, "last"], [6, 9, "before the other one"]]) {
+    answers = [];
+    await change(first);
+    await comeBack(first);
+    await change(second);
+    if (order === "last") await arrives(answers[1]);
+    else {
+      await arrives(answers[0]);
+      assert.deepEqual([await warning.inputValue(), await save.isDisabled()], [String(second), true], "the second one is still being saved");
+      await arrives(answers[1]);
+    }
+    await page.getByText("Permisos guardados").waitFor();
+    await why.fill("Aviso de 4");
+    if (order === "last") await arrives(answers[0]);
+    assert.deepEqual([await warning.inputValue(), await why.inputValue(), await save.isDisabled()], [String(second), "Aviso de 4", false], order);
+    assert.deepEqual((await comments()).slice(0, 2), ["Aviso de " + second, "Aviso de " + first]);
+  }
+  assert.equal((await f.server.websStore.administration(owner)).storage_warning_bytes, 9_000_000_000);
   assert.deepEqual(errors, []);
 });
 
