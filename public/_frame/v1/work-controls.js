@@ -89,7 +89,8 @@ export function ask({ title, text = "", body, giveBack = () => true, closed }) {
   box.addEventListener("pointerdown", (event) => { started = outside(event); });
   box.addEventListener("click", (event) => { if (started && outside(event) && !whole() && !box.querySelector("[data-ok-once]")) leave(); });
   box.addEventListener("focusin", ({ target }) => { if (target.matches(TYPED) && target.type !== "search" && !typed.has(target)) typed.set(target, target.value); });
-  box.addEventListener("input", () => { if (leaving) { leaving = false; draw(); } });
+  // Whether something is written here that is nowhere else: the page is not loaded again under it (work-frame.js).
+  box.addEventListener("input", () => { box.toggleAttribute("data-ok-written", written()); if (leaving) { leaving = false; draw(); } });
   // A second Escape closes a dialog whatever is said to `cancel`: the key is stopped before.
   const stay = (event) => { if (!event.defaultPrevented && !event.isComposing && written()) { event.preventDefault(); leave(); } };
   box.addEventListener("keydown", (event) => event.key === "Escape" && stay(event));

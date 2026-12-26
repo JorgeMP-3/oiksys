@@ -14,15 +14,16 @@ const REGISTRY = "/api/admin/client-registry";
  * @param {(url: string, body: object, method?: string) => Promise<{ status: number, body: any }>} o.send
  * @param {{ search: () => string, push: (query: string) => void, replace: (query: string) => void }} o.address
  * @param {boolean} [o.figures]  whether the list has the figures of Anuncios. What waits for this person is in `reads.work`
+ * @param {object | null} [o.done]  what the page was saying of what had been done, when it was loaded again
  */
-export function createClients({ reads, blocks, send, address, figures = false }) {
+export function createClients({ reads, blocks, send, address, figures = false, done = null }) {
   const { last, track, ended } = onTheWay();
   const listeners = new Set(), answers = new Map(), runs = new Map();
   const place = () => { const search = address.search(); return { chosen: chosenOf(search), period: clientPeriodOf(search) }; };
   const WORK = Object.keys(reads.work ?? {}), unread = () => Object.fromEntries(WORK.map((id) => [id, { kind: "loading", rows: [] }]));
   let beside = new Map();
   let state = { ...place(), filter: listFilterOf(address.search()), list: { kind: "loading", clients: [] }, figures: { kind: figures ? "loading" : "absent", of: new Map() }, work: unread(), together: false, archived: null,
-    busy: new Set(), form: null, done: null, focus: null };
+    busy: new Set(), form: null, done, focus: null };
   const set = (change) => {
     state = { ...state, ...change };
     if (change.work || change.list) beside = byClient(listsOf(Object.values(state.work).flatMap((source) => source.rows)), state.list.clients);
