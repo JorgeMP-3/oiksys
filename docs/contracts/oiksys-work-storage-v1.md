@@ -53,7 +53,7 @@ installation. Without Plane it also names `todos` in `sources`, `can` and the cl
 | `GET /api/work/v1/outcome?source=todos&id={id}` | | 200 with `outcome`: who finished it and when. 404 while it waits, and for what this person may not see |
 | `POST /api/work/v1/todos` | `{request_id, title, note, due, client_id, assignee_id}` | 201 with `item`, or 200 if that `request_id` was already saved |
 | `POST /api/work/v1/todos/{id}/assign` | `{revision, person_id}` | 200 with `id` and the resulting `revision`. Use `null` to remove the assignee |
-| `POST /api/work/v1/todos/{id}/done` | `{revision, done}` | 200 with `id` and the new `revision`. Send `false` to undo |
+| `POST /api/work/v1/todos/{id}/done` | `{revision, done}` | 200 with `id` and the new `revision`. Send `false` to undo. If it already was so, nothing changes, neither who finished it nor when |
 | `POST /api/work/v1/todos/{id}/edit` | `revision` and at least one of `title`, `note`, `due`, `client_id`, `assignee_id` | 200 with `id`, the new `revision` and the current `item` while the caller can see it |
 | `POST /api/work/v1/todos/{id}/delete` | `{revision}` | 200 with `id` and final `revision`. Removes the row, deferrals and notices |
 | `POST /api/work/v1/todo-notices/{id}/seen` | `{seen}` | 200 with `id` and `revision: null`. Send `false` to undo |

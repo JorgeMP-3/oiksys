@@ -412,8 +412,11 @@ test("what somebody finished can be read again and reopened, and a link to it sa
   const said = await as(owner, outcome(id));
   assert.deepEqual(said.outcome, { source: "todos", id, title: "Lijar", client: { id: a, name: "Mesa" }, action: "done",
     by: { id: employee, name: "Lucas" }, at: "2026-07-07T21:59:59.000Z" });
+  // Said again by somebody else, it is still of whoever finished it.
+  assert.equal((await as(owner, prefix(id) + "/done", { revision: 2, done: true })).revision, 2);
+  assert.deepEqual((await as(owner, outcome(id))).outcome, said.outcome);
   await as(other, outcome(id), undefined, 404);
-  for (const query of ["", "?source=todos", "?source=todos&id=" + id + "&more=1"]) await as(owner, "/api/work/v1/outcome" + query, undefined, 422);
+  for (const query of ["", "?source=todos", "?source=todos&id=" + id + "&more=1", "?source=todos&id=%00", "?source=todos&id=" + "a".repeat(513)]) await as(owner, "/api/work/v1/outcome" + query, undefined, 422);
   await as(owner, "/api/work/v1/outcome?source=tasks&id=" + id, undefined, 404);
   await scope(employee, []);
   assert.deepEqual((await as(employee, done)).items, []);

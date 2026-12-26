@@ -40,7 +40,10 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     await page.locator(".ok-panel-do").getByRole("button", { name: "Más tarde" }).click();
     await option(page, /En una semana/).click();
     await own.waitFor({ state: "detached" });
-    await page.reload();
+    // The page of its client says until when, also when it is the first one that is opened.
+    await page.goto(`${origin}/next/clientes/?cliente=${item.client.id}`);
+    await page.locator('[data-block="todos"] li', { hasText: title }).getByText(/^Vuelve /).waitFor();
+    await page.goto(origin + "/next/");
     await page.getByRole("link", { name: /Más tarde/ }).click();
     await own.getByRole("button", { name: "Traer ahora" }).click();
     await own.waitFor({ state: "detached" });
@@ -129,6 +132,35 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     await press(page, page.getByRole("button", { name: "Deshacer" }), "/todos", 201);
     await row(page, right).waitFor();
   }));
+
+  for (const where of ["Inicio", "Clientes"]) test(`two people correct the same to-do and nothing of either is lost, in ${where}`, async (t) => {
+    const title = `Cepillar el tablero ${where} ${name}`, theirs = title + ", por las dos caras", mine = title + ", solo por arriba", due = "2030-01-15";
+    await open(t, "carpentry", ({ api: other }) => open(t, "admin", async ({ page, api }) => {
+      const { id } = (await api("/api/bff/v1/my-clients")).body.clients.find((one) => one.name === CLIENT), { people } = (await api("/api/work/v1/people")).body, { item } = (await api(LIST, "POST", { title, client_id: id, due: null, assignee_id: people.find((one) => one.name === "Mateo Lino").id })).body;
+      const now = async () => (await api(`${LIST}?client=${id}`)).body.items.find((one) => one.id === item.id);
+      const rename = async (to) => assert.equal((await other(`${LIST}/${item.id}/edit`, "POST", { revision: (await now()).revision, title: to })).status, 200);
+      if (where === "Inicio") { await page.reload(); await row(page, title).locator(".ok-row-main").press("Enter"); }
+      else await page.goto(new URL(`/next/clientes/?cliente=${id}`, page.url()).href);
+      await (where === "Inicio" ? page.locator(".ok-panel") : page.locator('[data-block="todos"] li', { hasText: title })).getByRole("button", { name: "Más acciones" }).click();
+      await option(page, "Editar").click();
+      const box = page.getByRole("dialog"), field = box.getByLabel("Qué hay que hacer"), save = box.getByRole("button", { name: "Guardar" });
+      // Only the day is touched, and Mateo corrects the words meanwhile.
+      await rename(theirs);
+      await box.locator('input[type="date"]').fill(due);
+      await press(page, save, "/edit", 409);
+      await box.getByText(/lo ha cambiado antes\. Aquí ya está como ha quedado/).waitFor();
+      assert.deepEqual([await field.inputValue(), await box.locator('input[type="date"]').inputValue()], [theirs, due]);
+      // Then the two write the same words in another way: it is said before it takes the place of the other.
+      await rename(title);
+      await field.fill(mine);
+      await press(page, save, "/edit", 409);
+      await box.getByText(`ahora pone «${title}». Si guardas, queda lo que has puesto tú.`).waitFor();
+      assert.deepEqual([await field.inputValue(), (await now()).title, (await now()).due], [mine, title, null]);
+      await press(page, save, "/edit");
+      await box.waitFor({ state: "detached" });
+      assert.deepEqual([(await now()).title, (await now()).due], [mine, due]);
+    }));
+  });
 
   test("a correction that is refused keeps what was written, and is not offered again", (t) => open(t, "admin", async ({ page }) => {
     const title = "Lijar el canto " + name;

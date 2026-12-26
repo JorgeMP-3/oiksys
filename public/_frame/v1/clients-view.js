@@ -151,7 +151,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
 
   // ── The open client ───────────────────────────────────────────────────────
   // Who there is, asked when the first one opens. If it cannot be read, its words and its day can still be corrected.
-  const openTodo = async (row) => { ui.people ??= await clients.people().catch(() => null); editTodo(row, { people: ui.people, clients: clients.state().list.clients, save: (change) => clients.edit(row, change) }); };
+  const openTodo = async (row) => { ui.people ??= await clients.people().catch(() => null); editTodo(row, { people: ui.people, clients: clients.state().list.clients, latest: () => clients.todo(row.key), save: (change) => clients.edit(row, change) }); };
   // A deletion that fails is said beside its row.
   const remove = async (row) => { ui.why = null; const why = await clients.remove(row); if (why) { ui.why = { key: row.key, ...why }; draw(); } };
   const more = (row) => [["edit", "edit", openTodo], ["delete", "trash", remove]].filter(([id]) => row.actions.includes(id)).map(([id, sign, run]) => ({ id, label: a[id], icon: sign, run: () => run(row) }));

@@ -96,6 +96,10 @@ export default catalogue({
   },
   todo: {
     new: "Nuevo pendiente", edit: "Editar pendiente", keep: "Guardar", title: "Qué hay que hacer", client: "Cliente", due: "Para cuándo", undated: "Sin fecha", who: "Quién lo hace", none: agree("Ninguno", "Ninguna"), save: "Guardar pendiente",
+    // Somebody has changed it while this question was open: what the two have changed is said as it is now.
+    changed: (who, now) => `${who || "Alguien"} lo ha cambiado antes${now.length ? `: ahora ${new Intl.ListFormat("es").format(now)}. Si guardas, queda lo que has puesto tú.` : ". Aquí ya está como ha quedado, con lo que has cambiado tú."}`,
+    changedUnread: (who) => `${who || "Alguien"} lo ha cambiado antes, y no se ha podido leer cómo está ahora.`,
+    now: { title: (title) => `pone «${title}»`, due: (day) => (day ? `es para ${day}` : "no tiene fecha"), client: (name) => (name ? `es de ${name}` : phrase`no es de ningún cliente`), person: (name) => (name ? `lo lleva ${name}` : "no lo lleva nadie") },
     missing: "Escribe qué hay que hacer.", unable: (name) => phrase`${name} no puede ver este cliente. Elige a otra persona o quita el cliente.`,
     // What was chosen in what is half written, and whether it can still be read and chosen.
     chosen: { who: "Quien elegiste", client: "El cliente que elegiste" },

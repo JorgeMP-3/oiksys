@@ -228,7 +228,7 @@ If no answer comes, it says that it does not know whether it was saved, and offe
 | «Nuevo pendiente» | `/api/work/v1/todos` | `{ request_id, title, client_id, due, assignee_id }`, `title` from 1 to 200 characters and the rest `null` if empty |
 | «Hecho», «Reabrir» | `/api/work/v1/todos/<id>/done` | `{ revision, done }`. `done: false` takes it back |
 | «Asignar» | `/api/work/v1/todos/<id>/assign` | `{ revision, person_id }`. `null` leaves it with nobody |
-| «Editar» | `/api/work/v1/todos/<id>/edit` | `{ revision }` and **only what this person has changed** of `title`, `due`, `client_id` and `assignee_id`: sending them all would take the to-do from somebody who has lost access for a while. Only whoever wrote it gives a private one a client, or takes the client away |
+| «Editar» | `/api/work/v1/todos/<id>/edit` | `{ revision }` and **only what this person has changed** of `title`, `due`, `client_id` and `assignee_id`: sending them all would take the to-do from somebody who has lost access for a while. What somebody else has changed since the question was opened stays, and what the two have changed is said before it is sent. Only whoever wrote it gives a private one a client, or takes the client away |
 | «Borrar» | `/api/work/v1/todos/<id>/delete` | `{ revision }`. Nothing of it is kept: «Deshacer» creates another one like it |
 | «Visto», of a notice of a to-do | `/api/work/v1/todo-notices/<id>/seen` | `{ seen }`. `seen: false` takes it back |
 
@@ -272,7 +272,8 @@ order of Inicio, and how many more there are: what is theirs to do, what waits f
 what they put off, with the day it comes back. A client with nothing says nothing. A source that fails, whole or in part, is said
 once above the list, with «Reintentar»; one that has more than what is here, with a link to Inicio. Both pages read through
 `home-reads.js`, so a new source is in the two. Clientes asks for it two sources at a time, so that the next page does not wait
-for them, and not while a client is open: then the list has only the names. What it said is still there when the client is closed,
+for them, and not while a client is open: then the list has only the names. Only what was put off is asked for there too,
+in a company without Plane, because the to-dos of the client say the day they come back. What it said is still there when the client is closed,
 while it is read again. After more than a minute away it is not: it starts empty.
 **What the list leaves out is said above it:** that Anuncios did not answer, with «Reintentar»; that some client may be missing
 because the account has no link with Plane, with «Conectar con Plane» for whoever can do it (`plane_connectable` in the session);

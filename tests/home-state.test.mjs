@@ -530,6 +530,67 @@ test("a to-do is corrected where it is, waits for whoever it is given to, and ei
   assert.deepEqual(sent.map(([url, body]) => [url.split("/").pop(), body]), [["edit", { revision: 1, title: "Uno, bien", due: "2026-12-30", client_id: "c1", assignee_id: ME.id }], ["edit", { revision: 2, title: "Uno", due: null, client_id: null, assignee_id: null }], ["edit", { revision: 3, assignee_id: OTHER.id }]], "only what changes is sent");
 });
 
+test("what has just been written is not lost to a list that was asked for before", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const waits = [], lists = (...titles) => items(...titles), row = { id: "d9", title: "Barnizar", due: null, revision: 1, can: ["done"] };
+  const send = async (url) => ({ status: url.endsWith("/todos") ? 201 : 200, body: { item: row, revision: 2 } });
+  const home = createHome({ me: ME.id, writes: true, send, address: { search: () => "?nuevo=1", push() {}, replace() {} }, now: () => new Date("2026-12-25T11:00:00Z"),
+    sources: { agents: async () => notices("Uno"), todos: () => new Promise((done, fail) => { waits.push({ done, fail }); }) } }), mine = () => flat(home.lists(), "mine").map((one) => one.id);
+  const starting = home.start();
+  await new Promise(setImmediate);
+  t.mock.timers.tick(TOGETHER);
+  assert.equal(await home.create({ title: "Barnizar", client_id: null, due: null, assignee_id: ME.id }, "new-todo"), null);
+  assert.deepEqual(mine(), ["d9"]);
+  waits[0].done(lists("Uno"));
+  await new Promise(setImmediate);
+  assert.deepEqual([mine(), waits.length], [["d9"], 2], "that answer is of before it was written: it is asked for again");
+  waits[1].done([...lists("Uno"), ...todoRows({ schema_version: "oiksys-work.v1", items: [row] })]);
+  await starting;
+  // The rest came late: it waits to be seen, and what is done meanwhile with a row is done there too.
+  assert.deepEqual([mine(), home.late()], [["d9"], 1]);
+  await home.act("done", "todos:d9");
+  assert.deepEqual([mine(), home.late()], [[], 1]);
+  home.show();
+  assert.deepEqual(mine(), ["d1"]);
+  // Two reads cross: whoever waits for the first one gets the answer of the last.
+  const first = home.load("todos"), second = home.load("todos");
+  waits[3].done(lists("Uno", "Dos"));
+  await second;
+  waits[2].done(lists("Tres"));
+  await first;
+  assert.deepEqual([mine(), home.find("todos:d1").title], [["d1", "d2"], "Uno"]);
+  const old = home.load("todos"), last = home.load("todos");
+  waits[4].fail(new TypeError("cut"));
+  await new Promise(setImmediate);
+  waits[5].done(lists("Uno"));
+  await Promise.all([old, last]);
+  assert.deepEqual([mine(), home.lacks().missing], [["d1"], []]);
+});
+
+test("a correction does not undo what somebody else has changed meanwhile", async () => {
+  // The question was opened over the first version, and somebody else has put another title since.
+  const was = { title: "Uno", due: null, client: null, person: null }, asked = { title: "Uno", due: "2026-12-30", client: null, at: null, person: null, people: [], was };
+  let list = items("Uno", "Dos");
+  const answer = (status, body = { revision: 3 }) => ({ status, body }), { home, sent } = await workshop({ sources: { todos: async () => list }, answers: [answer(409, { error: { code: "changed", by: "Mateo" } }), answer(200), undefined] });
+  list = [{ ...list[0], title: "Uno, medido", revision: 2 }, list[1]];
+  assert.equal(await home.act("edit", "todos:d1", asked), false);
+  assert.equal(home.state().problems.get("todos:d1").who, "Mateo");
+  assert.equal(await home.act("edit", "todos:d1", asked), true);
+  const { title, due } = home.find("todos:d1");
+  assert.deepEqual([title, due, sent.map(([, body]) => body)], ["Uno, medido", "2026-12-30", [{ revision: 1, due: "2026-12-30" }, { revision: 2, due: "2026-12-30" }]]);
+  // The same words, changed by the two: it is said, and it is not sent.
+  assert.equal(await home.act("edit", "todos:d1", { ...asked, title: "Uno, lijado", due: null }), false);
+  assert.deepEqual([home.state().problems.get("todos:d1").kind, home.find("todos:d1").title, sent.length], ["changed", "Uno, medido", 2]);
+  // And when both have written the same there is nothing to send.
+  assert.deepEqual([await home.act("edit", "todos:d1", { ...asked, title: "Uno, medido" }), home.state().problems.size, sent.length], [true, 0, 2]);
+  // Nobody knows whether it was saved: only what this person has changed is looked at.
+  await home.act("edit", "todos:d1", { ...asked, title: "Uno", due: "2027-01-08", was: { ...was, due: "2026-12-30" } });
+  assert.equal(home.state().problems.get("todos:d1").kind, "unknown");
+  list = [{ ...list[0], title: "Uno, y otra cosa", due: "2027-01-08", revision: 5 }, list[1]];
+  await home.check("todos:d1");
+  assert.deepEqual([home.state().problems.size, home.state().done.action], [0, "checked"]);
+});
+
 test("correcting the words of what somebody else has gives it to nobody again", async () => {
   const { home } = await workshop({ sources: { todos: async () => items("Uno").map((one) => ({ ...one, people: [OTHER], sent: true })) }, answers: [{ status: 200, body: { revision: 2 } }] });
   await home.act("edit", "todos:d1", { title: "Uno, bien", due: null, client: null, at: null, person: OTHER.id, people: [OTHER], name: OTHER.name });

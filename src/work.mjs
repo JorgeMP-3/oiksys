@@ -55,12 +55,12 @@ export async function dispatchWork(context, method, url, readBody) {
     if (method !== route.method) continue;
     const { action } = route, { source, id: encoded } = match.pathname.groups;
     let id;
-    try { id = encoded && decodeURIComponent(encoded); } catch { return invalid(); }
+    try { id = action === "outcome" ? url.searchParams.get("id") ?? "" : encoded && decodeURIComponent(encoded); } catch { return invalid(); }
     if (source && !/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$/.test(source)) return invalid();
     if (id !== undefined && (!id.trim() || [...id].length > 512 || /[\x00-\x1f\x7f]/.test(id))) return invalid();
     const query = url.searchParams, client = query.get("client"), sent = query.get("sent") === "1";
-    const asked = action === "outcome" ? { source: query.get("source"), id: query.get("id") } : { source, id };
-    if (action === "outcome" ? query.size !== 2 || !asked.source || !asked.id
+    const asked = action === "outcome" ? { source: query.get("source"), id } : { source, id };
+    if (action === "outcome" ? query.size !== 2 || !asked.source
       : query.size && !(action === "list" && query.size === 1 && (client !== null || sent))) return invalid();
     const write = method === "POST";
     return workRequest(context, { action, ...asked, write, client, sent }, write ? await readBody() : null);
@@ -300,6 +300,8 @@ async function change(tx, team, me, { action, id }, body, now) {
       revision=revision+1 WHERE id=$4`, [to, to ? me.id : null, me.id, id]);
     await notify(tx, now, me.id, id, "assigned", row.done ? null : to);
   } else {
+    // Whoever says it again has not finished it: who did, and when, stays.
+    if (body.done === row.done) return result({ id, revision: row.revision });
     // Deactivating somebody releases their open work. What they had finished is released on reopening it.
     const assignee = !body.done && team.left.has(row.assignee_id) ? null : row.assignee_id;
     await tx.run("UPDATE work_todos SET done=$1,done_by=$2,done_at=$3,assignee_id=$4,changed_by=$5,revision=revision+1 WHERE id=$6",

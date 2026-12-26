@@ -361,6 +361,19 @@ test("a part that is missing, or more than what is here, is said beside the name
   for (const [next, now] of [[{ more: [{ id: "tasks", href: null }] }, [false, true]], [{ next: "c" }, [false, true]], [{}, [false, false]]]) { more = next; await clients.fresh(); assert.deepEqual(said(), now); }
 });
 
+test("the page of a client says until when its to-dos wait, also when it is the first one that is opened", async () => {
+  const row = { id: "d1", key: "todos:d1", source: "todos", title: "Medir", people: [], revision: 1 };
+  for (const [blocks, asks] of [[["todos"], 1], [["ads"], 0]]) {
+    let asked = 0, work = 0;
+    const { clients } = setup({ search: "?cliente=" + ID(1), blocks, block: { todos: async () => ({ kind: "ready", rows: [row] }) }, work: { todos: async () => { work++; return [row]; } }, later: async () => { asked++; return new Map([["todos:d1", "2999-01-01"]]); } });
+    await clients.start();
+    assert.deepEqual([clients.withLater(row).until, asked, work], [asks ? "2999-01-01" : undefined, asks, 0], "and the rest of what goes beside the names waits");
+    clients.open(null);
+    await tick();
+    assert.deepEqual([asked, work], [1, 1]);
+  }
+});
+
 test("a to-do of a client is corrected or given from its page, with the version of now", async () => {
   let row = { id: "d1", key: "todos:d1", source: "todos", title: "Hacer 5 patas", due: null, client: { id: ID(1), name: "Uno" }, revision: 1, people: [{ id: "me", name: "Lucía" }], actions: ["edit"] };
   const old = row, { clients, sent } = setup({ search: "?cliente=" + ID(1), blocks: ["todos"], block: { todos: async () => ({ kind: "ready", rows: [row] }) }, answers: [{ status: 409, body: {} }, { status: 200, body: { revision: 3 } }, { status: 200, body: { revision: 4 } }] });
@@ -373,6 +386,18 @@ test("a to-do of a client is corrected or given from its page, with the version 
   assert.deepEqual([clients.state().done.action, clients.state().done.to], ["given", "Mateo"]);
   await clients.undo();
   assert.deepEqual(sent.map(([, , body]) => body), [{ revision: 1, title: "Hacer 4 patas", assignee_id: "other" }, { revision: 2, title: "Hacer 4 patas", assignee_id: "other" }, { revision: 3, title: "Hacer 5 patas", assignee_id: "me" }], "only what changes is sent");
+});
+
+test("on the page of a client a correction keeps what somebody else has changed since it was opened", async () => {
+  const row = { id: "d1", key: "todos:d1", source: "todos", title: "Hacer 5 patas", due: null, client: { id: ID(1), name: "Uno" }, revision: 1, people: [], actions: ["edit"] }, was = { title: row.title, due: null, client: ID(1), person: null };
+  const { clients, sent } = setup({ search: "?cliente=" + ID(1), blocks: ["todos"], block: { todos: async () => ({ kind: "ready", rows: [{ ...row, title: "Hacer 4 patas", revision: 2 }] }) }, answers: [{ status: 200, body: { revision: 3 } }] });
+  await clients.start();
+  await tick();
+  const asked = { title: row.title, due: "2026-12-30", client: ID(1), at: row.client, person: null, people: [], was };
+  assert.equal(await clients.edit(row, asked), null);
+  assert.deepEqual([sent.map(([, , body]) => body), clients.state().done.title, clients.todo("todos:d1").title, clients.todo("todos:d2")], [[{ revision: 2, due: "2026-12-30" }], "Hacer 4 patas", "Hacer 4 patas", null]);
+  assert.equal((await clients.edit(row, { ...asked, title: "Hacer 3 patas" })).kind, "changed");
+  assert.equal(sent.length, 1, "what the two have changed is said before it is sent");
 });
 
 test("a to-do that nobody knows whether it was saved is looked at before it is sent again", async () => {

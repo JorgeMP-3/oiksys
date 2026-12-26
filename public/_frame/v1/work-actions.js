@@ -27,7 +27,18 @@ const versioned = (row, body) => ({ revision: row.revision ?? null, ...body });
 
 // The fields of a to-do that can be corrected, by the name each one has in the request.
 const FIELDS = { title: "title", due: "due", client: "client_id", person: "assignee_id" };
-const fieldsOf = (row) => ({ title: row.title, due: row.due ?? null, client: row.client?.id ?? null, person: row.people[0]?.id ?? null });
+export const fieldsOf = (row) => ({ title: row.title, due: row.due ?? null, client: row.client?.id ?? null, person: row.people[0]?.id ?? null });
+/**
+ * A correction of a to-do over how it is now: somebody may have changed it while the question was open, and `input.was` is
+ * how it was then. What this person has not touched is as it is now. `both`: what the two have changed, each one to
+ * something else, which is not saved before saying it. `same`: there is nothing left to change.
+ */
+export function overNow(row, input) {
+  const now = fieldsOf(row), was = input.was ?? now, mine = Object.keys(FIELDS).filter((key) => input[key] !== was[key]), has = (key) => mine.includes(key);
+  const change = { ...input, was: now, title: has("title") ? input.title : now.title, due: has("due") ? input.due : now.due,
+    ...(has("client") ? {} : { client: now.client, at: row.client ?? null }), ...(has("person") ? {} : { person: now.person, people: row.people, name: row.people[0]?.name }) };
+  return { change, both: mine.filter((key) => now[key] !== was[key] && now[key] !== input[key]), same: Object.keys(FIELDS).every((key) => change[key] === now[key]) };
+}
 /** The request of each action: where, and what. `input` is what the person chose or wrote. */
 const REQUESTS = {
   done: (row, { undo = false } = {}) => [`${own(row)}/done`, versioned(row, { done: !undo })],

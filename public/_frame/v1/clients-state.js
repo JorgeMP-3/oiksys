@@ -3,7 +3,7 @@
 // filter and the period live in the address, so Back, a refresh and a copied link lead to the same place.
 import { blockFailure, chosenOf, clientOf, clientPeriodOf, clientsAddress, listFailure, listFilterOf, matching } from "./clients-model.js";
 import { about, byClient, isAbsent, listsOf } from "./home-model.js";
-import { copyOf, onTheWay, perform, problemOf, todoMaker, undoOf, TOGETHER } from "./work-actions.js";
+import { copyOf, onTheWay, overNow, perform, problemOf, todoMaker, undoOf, TOGETHER } from "./work-actions.js";
 
 const REGISTRY = "/api/admin/client-registry";
 const today = () => new Intl.DateTimeFormat("sv-SE").format(new Date());
@@ -53,7 +53,7 @@ export function createClients({ reads, blocks, send, address, figures = false, d
     }
   }
   // What goes beside the names: the figures, and what waits for this person, each source alone, as in Inicio. With
-  // a client open the list has only the names (work.css), and none of it is asked for. Two at a time, so that the next page
+  // a client open the list has only the names (work.css), and it is not asked for. Two at a time, so that the next page
   // somebody opens does not wait for all of them. Only the last answer that was asked for counts.
   const BESIDE = [...(figures ? ["figures"] : []), ...(reads.later ? ["later"] : []), ...WORK], due = new Set(), hidden = () => state.chosen.kind !== "list";
   async function readOne(id) {
@@ -70,7 +70,13 @@ export function createClients({ reads, blocks, send, address, figures = false, d
   }
   async function readBeside(ids = BESIDE) {
     for (const id of ids) due.add(id);
-    if (!due.size || hidden()) return drop();
+    if (hidden()) {
+      // What was put off is also said beside the to-dos of the open client, and it is known from nowhere else.
+      const days = due.has("later") && blocks.some(({ id }) => id === "todos") && due.delete("later") && readOne("later");
+      drop();
+      return days;
+    }
+    if (!due.size) return drop();
     // All at once the first time: the lines do not come in one by one under the finger.
     const show = () => state.together || set({ together: true }), limit = setTimeout(show, TOGETHER), next = async () => { for (const id of due) { if (hidden()) return drop(); due.delete(id); await readOne(id); } };
     await Promise.all([next(), next()]);
@@ -272,11 +278,19 @@ export function createClients({ reads, blocks, send, address, figures = false, d
     set({ busy, done: { of: one.id, action: "done", title: row.title, todo: { ...row, revision: result.body?.revision ?? row.revision }, client: one } });
     await again(one);
   }
+  /** A to-do of the open client as it is now, or null. */
+  const todo = (key) => answers.get(keyOf(client(), "todos"))?.rows?.find((other) => other.key === key) ?? null;
   /** `edit` with what changes, or `delete`. @returns the problem, or null when it was saved */
   async function alter(action, { key }, change = {}) {
-    const one = client(), row = answers.get(keyOf(one, "todos"))?.rows?.find((other) => other.key === key);
+    const one = client(), row = todo(key);
     if (!row) return { kind: "gone" };
     if (state.busy.has(key)) return { kind: "busy" };
+    if (action === "edit") {
+      const over = overNow(row, change);
+      if (over.both.length) return { kind: "changed", who: "" };
+      if (over.same) return null;
+      change = over.change;
+    }
     set({ busy: new Set([...state.busy, key]), done: null });
     const result = await perform(send, action, row, change), busy = new Set(state.busy);
     busy.delete(key);
@@ -322,7 +336,7 @@ export function createClients({ reads, blocks, send, address, figures = false, d
   const draftOf = (id) => drafts?.get(`todo:${id}`) ?? "";
   return {
     start: track(start), fresh, open, choosePeriod, filter, ask, again: seeNow, save: track(save), client, recover: track(recover),
-    finish: track(finish), edit: track((row, change) => alter("edit", row, change)), remove: track((row) => alter("delete", row)), add: track(add), people: reads.people,
+    finish: track(finish), edit: track((row, change) => alter("edit", row, change)), remove: track((row) => alter("delete", row)), add: track(add), todo, people: reads.people,
     draft: (text) => drafts?.set(`todo:${client()?.id}`, text || null),
     /** What was half written for the client of the address, also when it is not of this person any more. */
     draftOf: () => draftOf(state.chosen.id),

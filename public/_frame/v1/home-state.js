@@ -4,7 +4,7 @@
 // is half written lives in this browser until it is sent.
 import T from "./es-work.js";
 import { about, countOf, DECIDES, isAbsent, listsOf, flat, mineToo, nextTo, placed, placeOf, addressOf, localDay, todoRows } from "./home-model.js";
-import { copyOf, onTheWay, perform, todoMaker, undoOf, LEAVES, TOGETHER } from "./work-actions.js";
+import { copyOf, fieldsOf, onTheWay, overNow, perform, todoMaker, undoOf, LEAVES, TOGETHER } from "./work-actions.js";
 
 /**
  * @param {object} o
@@ -192,6 +192,12 @@ export function createHome({ sources, later, finished, outcome, send, address, m
     if (!row || state.busy.has(key)) return false;
     // Nobody knows whether the last one was saved: it is looked at before anything else is sent.
     if (state.problems.get(key)?.kind === "unknown") { await check(key); return false; }
+    if (action === "edit") {
+      const { change, both, same } = overNow(row, input);
+      if (both.length) set({ problems: with_(state.problems, key, { kind: "changed", who: "", action, input }) }); else if (same) set({ problems: with_(state.problems, key, null) });
+      if (both.length || same) return same;
+      input = change;
+    }
     // The day it already had, to go back to it. Until it has been read what was put off, nobody knows whether it had one.
     const until = state.later.get(key) ?? null, sure = action !== "later" || shown > 0;
     set({ busy: new Set([...state.busy, key]), problems: with_(state.problems, key, null), done: null, gone: null });
@@ -270,7 +276,8 @@ export function createHome({ sources, later, finished, outcome, send, address, m
     set({ busy: left });
     if (!read || state.sources[source].kind !== "ready") return;
     const has = { later: () => state.later.get(key) === input.until, back: () => !state.later.has(key), seen: () => !now_.unread, assign: () => now_.people.some((person) => person.id === input.person),
-      edit: () => now_.title === input.title && now_.due === input.due && (now_.client?.id ?? null) === input.client && (now_.people[0]?.id ?? null) === input.person };
+      // Somebody else may have changed the rest of it since.
+      edit: () => Object.entries(fieldsOf(now_)).every(([field, value]) => value === input[field] || input.was?.[field] === input[field]) };
     const saved = Boolean(["later", "back"].includes(action) || now_) && Boolean(has[action]?.());
     // A row that is no longer here may have gone for another reason: only that is known, and only that is said.
     const said = saved ? "checked" : now_ ? null : "left";
