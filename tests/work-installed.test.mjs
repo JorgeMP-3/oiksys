@@ -79,7 +79,7 @@ test("what one person gives, the other finishes on their phone, and it comes bac
         assert.equal(await page.getByRole(wide ? "menuitem" : "button", { name: "Borrar" }).count(), 0);
         await page.getByRole(wide ? "menuitem" : "button", { name: "Editar" }).click();
         assert.equal(await page.getByRole("dialog").getByLabel("Cliente").isDisabled(), true);
-        await page.reload();
+        await page.goto(demo.address + "/next/");
         const done = sent(page, "/done");
         await one(page).getByRole("button", { name: "Hecho" }).click();
         assert.equal((await done).status(), 200);

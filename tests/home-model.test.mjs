@@ -133,6 +133,8 @@ test("an application that sends too much leaves the soonest rows, says how many 
   assert.deepEqual([last.title, last.href, last.actions, last.due], ["Hay 40 más en Citas", "/visits/", ["open"], null]);
   assert.equal(new Set(rows.map((one) => one.key)).size, rows.length);
   assert.deepEqual(applicationRows({ schema_version, items: sent.slice(0, MOST) }, app).map((one) => one.id), sent.slice(0, MOST).map((one) => one.id), "with no more than that, nothing is added nor moved");
+  const some = applicationRows({ schema_version, items: [sent[0], { id: "v1" }, { title: "Visita" }, null] }, app);
+  assert.deepEqual(some.map((one) => one.title), ["Visita 0", "Hay 3 más en Citas"], "what cannot be drawn is not left out in silence");
 
   const long = "🐕".repeat(3000), [one] = applicationRows({ schema_version, items: [{ id: "a", title: long, context: long, text: long, client: { id: "cl_a", name: long }, completion: { label: long, past: long }, revision: 0 }] }, app);
   assert.deepEqual([one.title, one.context, one.body, one.client.name, one.completion.label, one.completion.past].map((text) => Array.from(text).length), [200, 120, 2000, 200, 60, 200]);

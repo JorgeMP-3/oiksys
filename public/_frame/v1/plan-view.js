@@ -185,7 +185,7 @@ export function mountPlan(place, { plan, plane, piecesHref }) {
       <footer class="ok-list-foot">
         ${sum ? html`<span>${t.total(monthName(value.month), dinero(sum.spend), count(sum.leads), sum.cpl == null ? null : dinero(sum.cpl))}</span>` : nothing}
         ${value.current.some((row) => "due_date" in row) ? undatedYet(t.dates) : nothing}
-        <span>${t.read(new Date(at).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }))}</span>
+        <span role="status">${t.read(new Date(at).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", second: "2-digit" }))}</span>
         ${button({ label: t.refresh, variant: "quiet", click: plan.load })}
       </footer>`;
   }

@@ -48,6 +48,8 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
   }
   const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
+  /** What went wrong beside what was pressed. With something open, its own page says it. */
+  const wrong = (action, is) => { const { open, problem } = help.state(); return !open && problem?.action === action && is(problem.of) ? problemLine(problemText(problem)) : nothing; };
   function problemsList({ list, me, admin, team, busy }) {
     if (list.kind === "loading") return loading();
     if (list.kind === "denied") return empty([p.denied[0], p.denied[1].replace("{who}", who())]);
@@ -60,7 +62,7 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
       ${me.createRepos.length ? nothing : html`<p class="ok-list-note">${p.readOnly.replace("{who}", who())}</p>`}
       ${list.part ? html`<p class="ok-list-note" role="status">${p.part}</p>` : nothing}
       ${waiting.length ? group("share", a.share, waiting.length, repeat(waiting, keyOf, (item) => row({ key: keyOf(item), sign: "later", title: titleOf(item) ?? ref(item), context: [nameOf(item.actor, admin, team ?? []), ref(item)], when: shortMoment(item.at),
-        does: button({ label: a.shareShort, disabled: busy === "share", click: () => help.share(item.actor, item, nameOf(item.actor, admin, team ?? [])) }) })), a.shareAbout) : nothing}
+        problem: wrong("share", (one) => keyOf(one) === keyOf(item)), does: button({ label: a.shareShort, disabled: busy === "share", click: () => help.share(item.actor, item, nameOf(item.actor, admin, team ?? [])) }) })), a.shareAbout) : nothing}
       ${["open", "closed"].map((state) => { const items = by(state); return items.length ? group(state, p.groups[state], items.length, repeat(items, keyOf, problem)) : nothing; })}
       ${list.items.length ? nothing : empty(me.admin ? p.noneAdmin : p.none)}
       ${list.next != null ? html`<button class="ok-older" type="button" @click=${help.more}>${p.more}</button>` : nothing}
@@ -71,7 +73,7 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
   const people = (admin, busy) => html`
     ${group("people", a.people, 0, html`${repeat(admin.users, (user) => user.id, (user) => row({ key: `persona-${user.id}`, sign: "profile", title: user.label, context: [can(user), a.reads(user.grants.length)] }))}
       <li class="ok-row is-plain"><button class="ok-older" type="button" @click=${addPerson}>${a.add}</button></li>`)}
-    ${admin.pending.length ? group("pending", a.pending, admin.pending.length, admin.pending.map((one) => html`<li class="ok-row is-plain"><span class="ok-row-source">${icon("profile")}</span><span class="ok-row-main"><b>${one.email}</b><span class="ok-row-context"><span>${a.pendingWhy[one.motivo] ?? a.pendingOther} · ${can(one)}</span></span></span><span class="ok-row-do">${button({ label: a.drop, disabled: busy === "drop", click: () => help.drop(one.email) })}</span></li>`), a.pendingAbout) : nothing}
+    ${admin.pending.length ? group("pending", a.pending, admin.pending.length, admin.pending.map((one) => html`<li class="ok-row is-plain"><span class="ok-row-source">${icon("profile")}</span><span class="ok-row-main"><b>${one.email}</b><span class="ok-row-context"><span>${a.pendingWhy[one.motivo] ?? a.pendingOther} · ${can(one)}</span></span></span><span class="ok-row-do">${button({ label: a.drop, disabled: busy === "drop", click: () => help.drop(one.email) })}</span>${wrong("drop", ({ email }) => email === one.email)}</li>`), a.pendingAbout) : nothing}
     ${group("activity", a.activity, 0, row({ key: "actividad", sign: "later", title: a.activity, context: [admin.activity[0] ? happened(admin.activity[0], admin) : ""] }))}`;
   function happened(one, admin) {
     const name = (id) => nameOf(id, admin, help.state().team ?? []), did = Object.hasOwn(a.actions, one.action) ? a.actions[one.action](name(one.actor), one.action === "pending.dropped" ? one.target : name(one.target)) : `${name(one.actor)}: ${one.action}`;
@@ -156,7 +158,7 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
     const own = help.state().form, repos = help.state().me?.createRepos ?? [];
     if (!own) return nothing;
     const f = own.kind === "tool" ? { ...T.form, ...T.toolForm } : T.form;
-    return html`<form class="ok-fill" novalidate @submit=${(event) => { event.preventDefault(); help.submit(own.page ? f.pageLine(own.page) : "", f.said); }}>
+    return html`<form class="ok-fill" data-ok-kept novalidate @submit=${(event) => { event.preventDefault(); help.submit(own.page ? f.pageLine(own.page) : "", f.said); }}>
       <label><span>${f.title}</span><input type="text" maxlength="200" autocomplete="off" enterkeyhint="next" placeholder=${f.titleHint} .value=${own.title} @input=${(event) => help.write({ title: event.target.value })} aria-invalid=${own.problem === "missing" ? "true" : nothing} aria-describedby=${own.problem ? "ok-tell-problem" : nothing}></label>
       <label><span>${f.body}</span><textarea rows="4" maxlength="19000" placeholder=${f.bodyHint} .value=${own.body} @input=${(event) => help.write({ body: event.target.value })}></textarea></label>
       ${repos.length > 1 ? html`<label><span>${f.where}</span><select @change=${(event) => help.write({ repo: event.target.value })}>${repos.map((repo) => html`<option value=${repo} .selected=${repo === own.repo}>${help.nameOf(repo)}</option>`)}</select></label>` : nothing}
@@ -166,9 +168,11 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
     </form>`;
   }
   function solve(item) {
-    let said = "";
-    const box = ask({ title: p.solveTitle, text: p.solveText, body: (close) => html`<form class="ok-fill" @submit=${async (event) => { event.preventDefault(); close(); await help.solve(item, said); }}>
-      <label><span>${p.solveLabel}</span><textarea rows="3" maxlength="2000" @input=${(event) => { said = event.target.value; }}></textarea></label>${askEnd(close, button({ label: p.solve, type: "submit", variant: "primary", needs: about.issues ? "problemSolve" : "problems" }))}</form>` });
+    let said = "", still = false, wrong = null;
+    // It closes when it has arrived: until then, what was written is only here.
+    const send = async (event) => { event.preventDefault(); if (still) return; still = true; wrong = null; box.draw(); if (await help.solve(item, said)) return box.close(); still = false; wrong = help.state().problem; box.draw(); };
+    const box = ask({ title: p.solveTitle, text: p.solveText, body: (close) => html`<form class="ok-fill" @submit=${send}>
+      <label><span>${p.solveLabel}</span><textarea rows="3" maxlength="2000" ?readonly=${still} @input=${(event) => { said = event.target.value; }}></textarea></label>${wrong ? problemLine(problemText(wrong)) : nothing}${askEnd(close, button({ label: p.solve, type: "submit", variant: "primary", needs: about.issues ? "problemSolve" : "problems", disabled: still }))}</form>` });
     return box;
   }
   function addPerson() {
