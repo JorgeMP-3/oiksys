@@ -8,13 +8,14 @@ import { bff, ANA } from "../test-support/tools.mjs";
 import { INSTALLATION, installationText } from "../src/installation.mjs";
 import { withNames } from "../src/product-name.mjs";
 import { esc } from "../src/render.mjs";
+import W from "../public/_frame/v1/es-work.js";
 import PAGES from "../public/_frame/v1/pages.js";
 
 const mainOf = (html) => html.slice(html.search(/<main\b/), html.indexOf("</main>"));
 const hrefs = (html) => [...new Set([...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]))];
 const SHEETS = Object.entries(PAGES).filter(([key]) => /^(app|guia)-/.test(key));
 const read = async (file) => JSON.parse(await readFile(new URL(`../content/${file}`, import.meta.url), "utf8"));
-const catalogue = [...await read("apps.json"), await read("webs.json")];
+const catalogue = [...await read("apps.json"), await read("webs.json")], map = await readFile(new URL("../content/nexo-map.json", import.meta.url), "utf8");
 
 test("every application of the catalogue and every written guide has its page, with all that the catalogue says", async (t) => {
   const f = await bff(t, { buildPages: true });
@@ -60,6 +61,14 @@ test("every application of the catalogue and every written guide has its page, w
   }
 });
 
+// `connects` still tells what CRM will receive: the map calls it «Origen previsto de datos».
+test("no sheet says whether its application is open or being tried: the menu of each person does", () => {
+  for (const { id, connects, ...app } of catalogue) assert.doesNotMatch(JSON.stringify(app), /en pruebas|esté disponible|abrirse|Ver estado|próximamente/i, id);
+  assert.doesNotMatch(map, /en pruebas|esté disponible|abrirse/i);
+  // The name of the full list is the one of the menu.
+  for (const id of ["anuncios", "crm", "tableros", "administracion"]) assert.ok(catalogue.find((app) => app.id === id).steps.at(-1).includes(`«${W.frame.all}»`), id);
+});
+
 test("the guide of the phone says what the installed application is and how it is installed on each phone", async (t) => {
   const f = await bff(t, { buildPages: true }), main = mainOf(await (await f.request(PAGES["guia-movil"], await f.signIn(ANA))).text());
   assert.match(main, /Al abrirla tienes OikSys entero, con el mismo menú y el mismo Inicio que en el ordenador\./);
@@ -70,8 +79,8 @@ test("the buttons of a sheet and of a guide lead to the pages of the frame", asy
   const f = await bff(t, { buildPages: true }), cookie = await f.signIn(ANA);
   const main = async (address) => mainOf(await (await f.request(address, cookie)).text());
   const buttons = (html) => [...html.matchAll(/<a class="ok-btn[^"]*" href="([^"]+)">([^<]+)<\/a>/g)].map((m) => [m[1], m[2]]);
-  // CRM opens only its sheet: no button at all. The MCP's is its guide in the frame; Correo's adds the AI guide.
-  assert.deepEqual(buttons(await main(PAGES["app-crm"])), []);
+  // CRM opens as the menu opens it. The MCP's is its guide in the frame; Correo's adds the AI guide.
+  assert.deepEqual(buttons(await main(PAGES["app-crm"])), [["/crm/", "Abrir"]]);
   assert.deepEqual(buttons(await main(PAGES["app-mcp"])), [[PAGES["conectar-plane"], "Ver la guía"]]);
   assert.deepEqual(buttons(await main(PAGES["app-correo"])).map(([href, name]) => [href.startsWith("https://") ? "https" : href, name]), [["https", "Abrir"], [PAGES["conectar-correo"], "Guía para Claude y ChatGPT"]]);
   assert.deepEqual(buttons(await main(PAGES["app-webs"])), [[PAGES.webs, "Abrir Webs"]]);

@@ -7,6 +7,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import ES from "../public/_frame/v1/es.js";
 import { meantBy as helpOf, placeOf as helpPlace } from "../public/_frame/v1/help-model.js";
+import { meantBy, PARTS } from "../public/_frame/v1/profile-rows.js";
 import { frameRoute } from "../src/frame-entry.mjs";
 import PAGES, { TRAY_ALL_QUERY } from "../public/_frame/v1/pages.js";
 import { filtersOf, opening } from "../public/_frame/v1/pieces-model.js";
@@ -94,7 +95,7 @@ test("the addresses the contract lets a module link are pages of the portal, and
   assert.deepEqual(linked, [
     [PAGES.clients, "?cliente=<cl_…>"], [PAGES.clients, "?buscar=<text>"], [PAGES.studio, "?persona=<uuid>"], [PAGES.plan, "?vista=areas"],
     [PAGES.tray, TRAY_ALL_QUERY], [PAGES.webs, "?web=<slug>"], [PAGES.incidencias, "#ver=<owner>/<repository>/<number>"],
-    [PAGES.noticias, "?tipo=<application>"], [PAGES.guias, "?tipo=<application>"], [PAGES.conexiones, "#app-<application>"], [PAGES.perfil, "#mi-vista"],
+    [PAGES.noticias, "?tipo=<application>"], [PAGES.guias, "?tipo=<application>"], [PAGES.conexiones, "#app-<application>"], [PAGES.perfil, "?ver=<part>"],
   ]);
   // What each row says after its address, as the page reads it.
   const row = (page, rest) => contract.split("\n").find((line) => line.startsWith(`| \`${page}${rest}`));
@@ -122,7 +123,8 @@ test("the addresses the contract lets a module link are pages of the portal, and
   assert.equal(helpPlace("?tipo=crm").kind, "crm");
   assert.deepEqual(helpOf("#ver=empresa/portal/7"), { ver: "problemas", abrir: "empresa/portal/7" });
   for (const part of ["#admin", "#crear"]) { says(row(PAGES.incidencias, "#ver"), [part]); assert.equal(helpOf(part).ver, "problemas"); }
-  assert.ok((await source("src/render-frame.mjs")).includes('id="mi-vista"'));
+  says(row(PAGES.perfil, "?ver"), [...PARTS.map((part) => part + "`"), "#mi-vista"]);
+  assert.equal(meantBy("#mi-vista"), "menu");
   assert.ok((await source("src/render-frame-connect.mjs")).includes('id="app-${esc(app.id)}"'));
 });
 

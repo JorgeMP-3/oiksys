@@ -419,7 +419,7 @@ class Installation(unittest.TestCase):
         subprocess.run(["pnpm", "install", "--offline", "--store-dir", str(store.parent),
                         "--frozen-lockfile", "--prod", "--ignore-scripts"], check=True, cwd=app)
         self.assertFalse((app / "node_modules/playwright-core").exists())
-        for folder in ("src", "public", "content", "modulos/equipo/web", "devkit/modules"):
+        for folder in ("src", "public", "content", "devkit/modules"):
             shutil.copytree(REPO / folder, app / folder)
         (app / "deploy/server").mkdir(parents=True)
         shutil.copyfile(SERVER / "build-site.mjs", app / "deploy/server/build-site.mjs")
@@ -432,8 +432,7 @@ class Installation(unittest.TestCase):
         self.assertFalse((portal / "_shell/v1/nav.json").exists())
         self.assertFalse((portal / "brand/oiksys/logo-oiksys-horizontal.svg").exists())
         self.assertFalse((portal / "brand/nexo").exists())
-        self.assertIn("data-local", (portal / "equipo/index.html").read_text())
-        self.assertIn("PLANE = null", (portal / "equipo/installation.js").read_text())
+        self.assertIn("data-ok-admin", (portal / "equipo/index.html").read_text())
         for page in ("next/invitado", "next/perfil"):
             html = (portal / page / "index.html").read_text()
             self.assertIn("/source/oiksys-" + revision + ".tar.gz", html)

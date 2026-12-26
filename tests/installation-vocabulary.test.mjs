@@ -64,6 +64,9 @@ test("all directory phrases in both genders, preserving the original default and
   assert.equal(f["work.clients.form.name"], "Nombre de la comunidad");
   assert.equal(f["work.clients.did.create"], "Comunidad creada");
   assert.equal(f["work.clients.did.archive"], "Archivada");
+  assert.equal(f["admin.jev.result.failed.1"], "El último análisis falló en 1 de 1 comunidad.");
+  assert.equal(m["admin.jev.result.failed.2"], "El último análisis falló en 1 de 2 pacientes.");
+  assert.equal(f["profile.can.parts.clients"], "tus comunidades");
   assert.equal(f["frame.search.groups.clientes"], "Comunidades");
   assert.equal(f["frame.local.noClientsNamed"], "Aparecen aquí cuando te dan acceso a una comunidad. Si falta alguna, pídeselo a {who}.");
   assert.equal(f["menu.clients"], "Tus comunidades y el trabajo de cada una.");

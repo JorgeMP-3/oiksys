@@ -20,7 +20,6 @@ RUN cp /usr/local/LICENSE licenses/node-LICENSE.txt && \
 COPY src src
 COPY public public
 COPY content content
-COPY modulos/equipo/web modulos/equipo/web
 COPY devkit/modules devkit/modules
 COPY devkit/LICENSE devkit/
 COPY deploy/server/bootstrap.mjs .

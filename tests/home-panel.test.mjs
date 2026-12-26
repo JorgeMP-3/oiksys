@@ -219,9 +219,4 @@ test("Inicio: the texts are only in es.js and the mounts use the models", async 
   // A figure that is a minimum says so: «+» in view and «o más» for the screen reader.
   assert.match(org, /value != null && more && el\("span", \{ class: "ok-sr", text: " " \+ o\.orMore \}\)/);
   assert.match(pieces, /team && mountOrg\(/, "Piezas has it since Inicio is one list");
-  // The editor of «Mi vista» ticks the shortcuts in the list of the menu, and only if the view shows that block.
-  const views = await read("public/_frame/v1/views.js");
-  assert.match(views, /row\.title, !written && key === "menu" && row\.quick && d\.inicio\.includes\("quick\.access"\) && el\("span", \{ class: "ok-hint", text: e\.quick \}\)/);
-  assert.match(ES.views.editor.menuHint, /Se ven las seis primeras, y las cuatro primeras en la barra del teléfono/);
-  assert.ok(!views.includes(`"${ES.views.editor.quick}"`));
 });

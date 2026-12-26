@@ -19,7 +19,7 @@
       "connections": [
         "API"
       ],
-      "connection_text": "Administración reúne las personas, sus altas y bajas y el panel de ajustes, roles y permisos, incluidos los del MCP."
+      "connection_text": "Administración reúne las personas, sus altas y bajas y el panel de ajustes, puestos y permisos, incluidos los del MCP."
     },
     {
       "id": "tableros",
@@ -40,7 +40,7 @@
       "connections": [
         "API"
       ],
-      "connection_text": "CRM reúne los contactos y resultados de los clientes. El módulo está en pruebas antes de abrirse al equipo."
+      "connection_text": "CRM reúne los contactos y resultados de los clientes."
     },
     {
       "id": "anuncios",
@@ -297,7 +297,7 @@
       "id": "administracion",
       "layer": "entradas",
       "name": "Administración",
-      "sub": "Personas, roles y permisos",
+      "sub": "Personas, puestos y permisos",
       "row": 13.6,
       "app": "administracion"
     }

@@ -210,7 +210,7 @@ describe("in a browser, every page: nothing of the person stays, and the way bac
   // What is left to read, in the look of the page: the company, beside its mark, and the notice.
   const LEFT = ["Empresa Ejemplo", F.noSession, F.again];
 
-  const EVERY = [...new Set(Object.values(PAGES)), "a client", "/equipo/", "/m/muestra/", "/__modulo/", "/__modulo-v1/"], MODULES = ["/equipo/", "/__modulo/", "/__modulo-v1/"];
+  const EVERY = [...new Set(Object.values(PAGES)), "a client", "/equipo/", "/m/muestra/", "/__modulo/", "/__modulo-v1/"], MODULES = ["/__modulo/", "/__modulo-v1/"];
   assert.ok(EVERY.length > 12, String(EVERY.length));
   for (let part = 0; part < AT_ONCE; part++) step(`every page of the frame, a client, Administración, a tool and the two kinds of module: part ${part + 1} of ${AT_ONCE}`, async (t) => {
     const { now, base, page, errors, client, enter, leave, open, search, ended, signIn, written } = await visit(t);

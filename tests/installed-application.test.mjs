@@ -93,7 +93,7 @@ test("one folder adds and removes a real menu entry, scoped grants, health and a
   const { PUBLIC_ORIGIN } = await import("../src/oauth-client.mjs");
   const { loadInstallation } = await import("../src/installation-roles.mjs");
   const { reportPage } = await import("../src/csp-reports.mjs");
-  const { parsePermissions } = await import("../modulos/equipo/web/admin-model.js");
+  const { permitsOf } = await import("../public/_frame/v1/admin-model.js");
   const { permissionRows } = await import("../public/_frame/v1/profile-model.js");
   assert.equal(reportPage("/citas/una-persona"), "/citas/");
   assert.deepEqual(ROUTES, [{ id: "cita", page: true, path: "citas", health: "/api/citas/salud", protected: "/api/citas/v1/lista", timeout: 5 }]);
@@ -125,7 +125,7 @@ test("one folder adds and removes a real menu entry, scoped grants, health and a
   const write = async changes => f.request("/api/admin/permisos", owner, { method: "PUT", headers: {
     origin: PUBLIC_ORIGIN, "x-csrf-token": csrf, "content-type": "application/json",
   }, body: JSON.stringify({ version: (await panel()).version, changes }) });
-  assert.deepEqual(parsePermissions(await panel()).apps.find(a => a.id === "cita").actions, ["leer", "confirmar"]);
+  assert.deepEqual(permitsOf(await panel()).apps.find(a => a.id === "cita").actions, ["leer", "confirmar"]);
   const agent = "ag_aaaaaaaaaaaaaaaaaaaa";
   await store.setAgent(agent, "Prueba", "active");
   const grant = { kind: "persona", user_id: ANA, app: "cita", action: "leer", clients: [clients[0]] };

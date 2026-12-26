@@ -96,7 +96,7 @@ export default catalogue({
   problems: {
     denied: "Ya no tienes permiso para esto.", gone: "Ya no se puede. Quizá alguien lo ha resuelto.", changed: "Alguien lo ha cambiado antes. Esto es lo que hay ahora.",
     down: "No se ha guardado.", notSaved: "No se guardó.", unknown: "No se sabe si se ha guardado.",
-    unseen: "Está creado, pero tu puesto no tiene permiso para verlo. Dáselo en Administración, en «Permisos».",
+    unseen: "Está creado, pero tu puesto no tiene permiso para verlo. Dáselo en Administración, en «Puestos».",
     author: "Es tuya: la tiene que aprobar otra persona.", annotations: "Tiene anotaciones sin resolver.",
   },
 });

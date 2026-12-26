@@ -1,7 +1,7 @@
 # The view that each person arranges: `oiksys-views.v1`
 
 A **view** says which entries of the menu a person sees first, and which blocks make up their Inicio. Each person makes
-theirs in «Mi vista», shares them, and follows or copies those of others.
+theirs in Mi perfil, in «Tu menú», shares them, and follows or copies those of others.
 
 **A view never gives access.** It orders what the person may already see; no API reads it to decide.
 
@@ -9,8 +9,8 @@ On by default. `OIKSYS_BFF_VIEWS=0` and a restart turn it off: these addresses a
 arrangement, and what was saved comes back when it is turned on. On, any member of the team can share: there is no
 setting for only that.
 
-`GET /auth/session` carries `views: true` when a page should offer them: they are on, the installation has Plane, and the
-person is of the team. Without Plane no page uses them.
+`GET /auth/session` carries `views: true` when a page should offer them: they are on, and the person is of the team. A
+company without Plane has them too.
 
 ## A view
 

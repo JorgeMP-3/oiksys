@@ -118,8 +118,8 @@ A document of the build has marks (`<!--ok:menu-->`, `foot`, `tabs`, `name`, `ro
   ends; what cannot be read then does not come back, and the page offers to try again. `tell` returns its promise. The page of
   a guest does the same.
 - **An entry whose module does not answer** has `data-ok-health` with its address, and gets «No disponible» beside its name.
-- **«Ver como» and Mi vista** change the written menu in its place: the entries of the role, or the page asked again to the
-  server. The person, the session and the permissions stay the same.
+- **«Tu menú»,** in Mi perfil, changes the written menu in its place: the page is asked again to the server. The person, the
+  session and the permissions stay the same.
 
 **The first days.** With `installation.newInterfaceUntil` (`YYYY-MM-DD`), and where the guide of the interface exists, the build
 leaves that day and the address of the guide in `[data-ok-home]`. Until then Inicio has one line above the list, with the way to the

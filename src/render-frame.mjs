@@ -2,18 +2,14 @@
 // Built once per visible name, like the rest of the site; what depends on the person arrives through
 // /_frame/v1/frame.js. No inline styles or scripts (CSP), and no text outside public/_frame/v1/es.js.
 import T from "../public/_frame/v1/es.js";
-import { sourceLink } from "./source-link.mjs";
 import PAGES from "../public/_frame/v1/pages.js";
 import { CANONICAL } from "./frame-pages.mjs";
 import { INBOX_ANCHOR } from "../public/_frame/v1/notices-model.js";
-import { sectionName } from "../public/_frame/v1/menu-model.js";
 import { appIcon } from "./icons.mjs";
 import { GROUPS, hostOf, renderMarkdown, resolveUrl, sortNews } from "./render.mjs";
 import { WRITTEN_GUIDES, clock } from "./guides.mjs";
 import { FIRST_DAY_GUIDE, INTERFACE_GUIDE } from "./frame-entry.mjs";
 import { workDocument } from "./render-layout.mjs";
-import { COMPANY_THEME, INSTALLATION } from "./installation.mjs";
-import { installationUrl } from "./plugins-manifest.mjs";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const THEMES = ["oiksys", "company"];
@@ -89,7 +85,6 @@ export { head as documentHead };
 
 // Whose door it is, over the sign-in: the company's logo or, without one, its name in a chip.
 const doorplate = (name, logo) => logo || (name ? `<div class="ok-inst"><span class="ok-inst-mark" aria-hidden="true"></span><span>${esc(name)}</span></div>` : "");
-const seg = (label, attr, values) => `<div class="ok-seg" role="group" aria-label="${esc(label)}">${Object.entries(values).map(([id, text]) => `<button type="button" ${attr}="${id}" aria-pressed="false">${esc(text)}</button>`).join("")}</div>`;
 
 /**
  * @param {{ site: object, lockup: string, mark: string, company?: string, ownOnly?: boolean }} o  lockup: brandLockup; mark: the large disc
@@ -402,132 +397,6 @@ ${apps.filter((a) => a.group === g.id).map(card).join("\n")}
 <a class="ok-link" href="${PAGES.conexiones}">${esc(t.map)}</a>
 </header>
 ${GROUPS.filter((g) => apps.some((a) => a.group === g.id)).map(group).join("\n")}` });
-}
-
-/**
- * «Quién ve qué»: the sections each role of the team has in the installation's matrix, for reading. The same rule as
- * the menu (menu-model.js): Administración is for the roles that administer, whatever the row says. A client is not a
- * row, because they have a page of their own, and a section that is still to come is not a column.
- */
-function whoSeesWhat(matrix, { plane = true } = {}) {
-  const w = T.whoSees, team = matrix.roles.filter((role) => role.id !== "client");
-  const sections = matrix.sections.filter((section) => section.id !== "home" && section.status !== "soon");
-  if (!team.length || !sections.length) return "";
-  const level = (role, id) => (id === "administration" ? (matrix.administrators?.includes(role.id) ? "full" : "none") : Object.hasOwn(w.levels, role.access?.[id]) ? role.access[id] : "none");
-  const cell = (role, section) => {
-    const found = level(role, section.id), part = found === "partial" ? role.partial?.[section.id] : "";
-    return `<td role="cell" data-ok-label="${esc(sectionName(matrix, section))}">${found === "none" ? esc(w.levels.none) : `<span class="ok-badge${found === "full" ? " is-good" : " is-info"}">${esc(w.levels[found])}${part ? `: ${esc(part)}` : ""}</span>`}</td>`;
-  };
-  return `<section class="ok-section" aria-labelledby="ok-s-who" data-ok-who-sees>
-<h2 class="ok-h2" id="ok-s-who">${esc(w.title)}</h2>
-<p class="ok-meta">${esc(w.text)}${plane ? ` ${esc(w.plane)}` : ""}</p>
-<details class="ok-more"><summary>${esc(w.open)}</summary>
-<div class="ok-card"><div class="ok-table-wrap" tabindex="0" role="group" aria-labelledby="ok-s-who"><table class="ok-table is-rows" role="table" aria-labelledby="ok-s-who">
-<thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">${esc(w.role)}</th>${sections.map((section) => `<th scope="col" role="columnheader">${esc(sectionName(matrix, section))}</th>`).join("")}</tr></thead>
-<tbody role="rowgroup">${team.map((role) => `<tr role="row"><th scope="row" role="rowheader">${esc(role.label)}</th>${sections.map((section) => cell(role, section)).join("")}</tr>`).join("\n")}</tbody>
-</table></div></div>
-</details>
-</section>`;
-}
-
-/**
- * Mi perfil inside the frame: how the person wants to see the portal. Theme and mode live here, not in the rail:
- * /_frame/v1/shell.js wires the two switches wherever they are, and pre.js keeps the choice in
- * this browser. What depends on the person or on their role comes hidden and /_frame/v1/profile.js shows it.
- * @param {{ site: object, lockup: string, matrix?: object, plugins?: object }} o
- *   `matrix`: the installation's roles.json, with the preferences of each application; `plugins`: what loadPlugins
- *   returns; `local`: a company without Plane; `guides`: whether the connection guides are built.
- */
-export function profilePage({ site, lockup, matrix = { roles: [], sections: [] }, plugins = null, local = false, guides = true }) {
-  const t = T.profile, f = T.frame, a = T.agent;
-  // A client has a page of their own, with no menu (render-frame-guest.mjs): their role is not one to look at here.
-  const team = matrix.roles.filter((role) => role.id !== "client");
-  const preferences = matrix.sections.filter((section) => section.preferences)
-    .map(({ id, preferences: { label, href } }) => `<li class="ok-item" data-ok-app-prefs="${esc(id)}" hidden><a class="ok-item-title" href="${esc(href)}">${esc(label)}</a></li>`).join("\n");
-  const pluginsCard = ({ id }) => {
-    const { install = [], pending = [] } = plugins?.manifest.roles[id] ?? {}, [before, link, after] = a.plugins.text;
-    if (!install.length && !pending.length) return "";
-    const list = (names) => `<ul class="ok-list is-plain">${names.map((name) => `<li class="ok-item"><b>${esc(name)}</b></li>`).join("")}</ul>`;
-    return `<div class="ok-card ok-block" data-ok-plugins="${esc(id)}" hidden>
-<h3 class="ok-label">${esc(a.plugins.title)}</h3>
-${install.length ? `<p>${esc(before)}<a class="ok-link" href="${esc(installationUrl(plugins.source))}" target="_blank" rel="noopener">${esc(link)}</a>${esc(after)}</p>${id === "studio" ? `<p class="ok-hint">${esc(a.plugins.studio)}</p>` : ""}${list(install)}` : ""}
-${pending.length ? `<h4 class="ok-label">${esc(a.plugins.pending)}</h4>${list(pending)}` : ""}
-</div>`;
-  };
-  const field = (label, attr, values) => `<div class="ok-field"><span class="ok-field-label">${esc(label)}</span>${seg(label, attr, values)}</div>`;
-  return frameDocument({ site, lockup, title: t.pageTitle, current: "perfil", script: "/_frame/v1/profile.js", main: `<header class="ok-ph">
-<div class="ok-ph-main"><h1 class="ok-h1">${esc(t.title)}</h1><p class="ok-lede">${esc(t.lede)}</p></div>
-</header>
-${local ? "" : `<div class="ok-section" data-ok-profile-plane hidden></div>
-<section class="ok-section" data-ok-personal-tokens hidden></section>`}
-<section class="ok-section" aria-labelledby="ok-s-role">
-<h2 class="ok-h2" id="ok-s-role">${esc(T.role.title)}</h2>
-<div class="ok-card ok-block" data-ok-role-form aria-busy="true"><span class="ok-skel"></span><br><span class="ok-skel"></span></div>
-</section>
-<section class="ok-section" aria-labelledby="ok-s-permissions" data-ok-permissions-section>
-<h2 class="ok-h2" id="ok-s-permissions">${esc(T.permissions.title)}</h2>
-<p class="ok-meta" data-ok-permissions-lede>${esc(T.permissions.lede)}</p>
-<div class="ok-card ok-block" data-ok-permissions aria-busy="true"><span class="ok-skel"></span><br><span class="ok-skel"></span></div>
-</section>
-${whoSeesWhat(matrix, { plane: !local })}
-<section class="ok-section" aria-labelledby="ok-s-look">
-<h2 class="ok-h2" id="ok-s-look">${esc(t.look)}</h2>
-<div class="ok-card ok-form">
-<div class="ok-form-row">
-${COMPANY_THEME ? field(f.theme, "data-ok-theme-set", f.themes) : ""}
-${field(f.mode, "data-ok-mode-set", f.modes)}
-</div>
-<p class="ok-hint">${esc(t.lookHint)}</p>
-</div>
-</section>
-${preferences && `<section class="ok-section" aria-labelledby="ok-s-app-prefs" data-ok-app-prefs-section hidden>
-<h2 class="ok-h2" id="ok-s-app-prefs">${esc(t.apps)}</h2>
-<ul class="ok-list is-plain">
-${preferences}
-</ul>
-</section>`}
-<section class="ok-section" id="mi-vista" aria-labelledby="ok-s-views" data-ok-views-section hidden>
-<h2 class="ok-h2" id="ok-s-views">${esc(T.views.title)}</h2>
-<p class="ok-meta">${esc(T.views.lede)}</p>
-<div class="ok-block" data-ok-views aria-busy="true"></div>
-</section>
-${!guides ? "" : `<section class="ok-section" aria-labelledby="ok-s-agent">
-<h2 class="ok-h2" id="ok-s-agent">${esc(a.title)}</h2>
-<div class="ok-form">
-<div class="ok-card ok-block">
-<h3 class="ok-label">${esc(a.connect)}</h3>
-<p>${esc(a.connectText)}</p>
-<ul class="ok-list is-plain">
-${a.guides.map(([href, title, text]) => `<li class="ok-item"><div><a class="ok-item-title" href="${esc(framed(href))}">${esc(title)}</a><p>${esc(text)}</p></div></li>`).join("\n")}
-</ul>
-</div>
-${team.map(pluginsCard).join("")}
-<div class="ok-card ok-block" data-ok-whatsapp hidden></div>
-</div>
-</section>`}
-${team.length ? `<section class="ok-section" aria-labelledby="ok-s-view-as" data-ok-view-as-section hidden>
-<h2 class="ok-h2" id="ok-s-view-as">${esc(t.viewAs.title)}</h2>
-<p class="ok-meta">${esc(t.viewAs.text)}</p>
-<div class="ok-card ok-form">
-<div class="ok-form-row"><div class="ok-field"><label for="ok-view-as">${esc(t.viewAs.label)}</label><span class="ok-select"><select id="ok-view-as" data-ok-view-as><option value="">${esc(t.viewAs.self)}</option>${team.map((role) => `<option value="${esc(role.id)}">${esc(role.label)}</option>`).join("")}</select></span></div></div>
-<p class="ok-alert" role="status" data-ok-view-as-notice hidden></p>
-</div>
-</section>` : ""}
-${!INSTALLATION.secondFactor ? "" : `<section class="ok-section" aria-labelledby="ok-s-second" data-ok-second-factor hidden>
-<h2 class="ok-h2" id="ok-s-second">${esc(t.secondFactor.title)}</h2>
-<p class="ok-meta">${esc(t.secondFactor.text)}</p>
-<p><a class="ok-btn" href="${esc(INSTALLATION.secondFactor)}">${esc(t.secondFactor.open)}</a></p>
-</section>`}
-<section class="ok-section" aria-labelledby="ok-s-stored" data-ok-stored-section>
-<h2 class="ok-h2" id="ok-s-stored">${esc(T.stored.title)}</h2>
-<p class="ok-meta">${esc(T.stored.text)}</p>
-<div class="ok-card ok-block" data-ok-stored aria-busy="true"><span class="ok-skel"></span><br><span class="ok-skel"></span></div>
-</section>
-<section class="ok-section" aria-labelledby="ok-s-session">
-<h2 class="ok-h2" id="ok-s-session">${esc(t.session)}</h2>
-<p><button class="ok-btn" type="button" data-ok-logout disabled>${esc(f.logout)}</button></p>
-${sourceLink()}
-</section>` });
 }
 
 /**

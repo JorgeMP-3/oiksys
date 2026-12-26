@@ -1,6 +1,6 @@
 # Permissions by person, application, client and action: `oiksys.permisos.v1`
 
-Who may do what, on which clients. Whoever administers decides it in «Administración → Permisos», the portal's server
+Who may do what, on which clients. Whoever administers decides it in Administración, person by person or by role, the portal's server
 keeps it, and the modules and the connector ask it. **Each API that gives or changes data asks again on every request:**
 that the proxy, the menu or the connector already looked is not enough. If in doubt, no.
 
@@ -68,10 +68,11 @@ Only whoever administers (`can_manage_roles`).
 
 ```json
 {"schema_version": "oiksys.permisos.v1", "version": 4,
- "apps": [{"id": "anuncios", "label": "Anuncios", "por_cliente": true}],
+ "apps": [{"id": "anuncios", "label": "Anuncios", "por_cliente": true},
+          {"id": "citas", "label": "Citas", "por_cliente": true, "roles": ["paid"]}],
  "actions": ["leer", "editar", "borrar"],
- "app_actions": {"agente": ["usar", "contexto", "crear", "administrar"], "clientes": ["leer"]},
- "action_labels": {},
+ "app_actions": {"agente": ["usar", "contexto", "crear", "administrar"], "clientes": ["leer"], "citas": ["leer", "confirmar"]},
+ "action_labels": {"citas": {"leer": "Ver citas", "confirmar": "Confirmar citas"}},
  "agent_apps": ["plane", "anuncios", "crm", "tableros"],
  "roles": [{"id": "paid", "label": "Paid"}],
  "templates": {"paid": {"anuncios": {"leer": "*", "editar": ["cl_…"]}}},
@@ -83,6 +84,9 @@ Only whoever administers (`can_manage_roles`).
 
 - `app_actions` replaces `actions` for the applications it names. `action_labels` has the names of the actions of the
   applications of the installation.
+- `roles`, only in an application of the installation, are the roles that `roles.json` admits in it. A permission of that
+  application for another role, or for a person who has another one or none, is accepted, saved and listed, and gives
+  nothing until the role is admitted. Whoever shows permissions says so and does not offer it.
 - `invalid` lists the exceptions that cannot be read. They deny until somebody saves them again.
 - With tools on it also carries [their permissions](oiksys-permisos-herramientas-v1.md#administration-apiadminpermisos).
 

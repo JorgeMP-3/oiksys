@@ -170,7 +170,7 @@ export const menuReady = new Promise((resolve) => { menuKnown = resolve; });
 // The person's view (oiksys-views.v1), read once per page and only when the session says Views are on
 // (`views: true`, as `search`): with them off no page asks for it. `on`: the read answered. Without them, or when the
 // read fails, the menu and Inicio are the frame's own.
-let viewRead, viewsOn = false, ownMenu, menuSource, previewed = "";
+let viewRead, viewsOn = false;
 export const activeView = () => (viewRead ??= !viewsOn ? Promise.resolve({ on: false, active: null })
   : read("/api/views/v1/active", { timeout: 8_000 }).then((active) => ({ on: true, active }), () => ({ on: false, active: null })));
 // A view that puts a team tool on top names it by its stable ID: the catalogue says its address.
@@ -178,20 +178,6 @@ export const activeView = () => (viewRead ??= !viewsOn ? Promise.resolve({ on: f
 let pathsRead;
 export const toolPathsFor = async (active) => (toolsNeeded(active) ? (pathsRead ??= read("/api/views/v1/catalogue").then(toolPathsOf, () => { pathsRead = null; return {}; })) : {});
 const withView = async (menu, active) => menuWithView(menu, active, await toolPathsFor(active));
-// The menu of a written page after a change in My view: the server writes it again, and only the menu is taken.
-async function writtenAgain() {
-  const page = new DOMParser().parseFromString(await (await fetch(location.href, { credentials: "same-origin", cache: "no-store" })).text(), "text/html");
-  for (const part of [".ok-menu:not(.is-foot)", ".ok-menu.is-foot", ".ok-bar"]) { const now = $(part), next = page.querySelector(part); if (now && next) now.replaceChildren(...next.childNodes); }
-}
-// «Ver como»: the entries another role would have, in the order of that role, in the menu and in the bar of the phone.
-function writtenAs(menu, role) {
-  const all = [...menu.top, ...menu.areas.flatMap((area) => area.items)], order = menuSource.matrix.roles.find((one) => one.id === role)?.menu, mine = order ? order.map((id) => all.find((item) => item.id === id)).filter(Boolean) : all;
-  $(".ok-menu:not(.is-foot)").replaceChildren(el("ul", {}, ...mine.slice(0, 6).map((item) => link(item))));
-  // «Todo» is everybody's, and always the last of the bar.
-  const bar = $(".ok-bar ul"), manages = $(`.ok-menu.is-foot a[href="${ownMenu.foot.find(({ id }) => id === "administration")?.href}"]`);
-  bar?.replaceChildren(...mine.slice(0, 4).map((item) => link(item)), bar.lastElementChild);
-  if (manages) manages.parentElement.hidden = !menu.foot.some(({ id }) => id === "administration");
-}
 function drawMenu(menu) {
   if (written) return;
   const host = $("[data-ok-menu]");
@@ -203,29 +189,6 @@ function drawMenu(menu) {
   const foot = $("[data-ok-menu-foot]");
   foot.replaceChildren(list(menu.foot));
   for (const [name, value] of [["role", "navigation"], ["aria-label", t.navFoot]]) menu.foot.length ? foot.setAttribute(name, value) : foot.removeAttribute(name);
-}
-// Refresh the menu when the user changes the active view from their profile.
-export async function applyView(active) {
-  viewRead = Promise.resolve({ on: true, active });
-  if (written) return writtenAgain();
-  if (ownMenu && !previewed) drawMenu(await withView(ownMenu, active));
-}
-
-/**
- * Draws the menu of another role («Ver como» in My profile), or the person's own again with an empty `role`. It changes
- * what this page shows and nothing else: the person, their session and their permissions stay the same.
- * @returns {Promise<object | null>} the menu now on screen, or null while the person's own is not known
- */
-export async function previewMenu(role) {
-  if (!ownMenu) return null;
-  previewed = role;
-  if (!role && written) { await writtenAgain(); return ownMenu; }
-  if (!role) { const { active } = await activeView(); if (!previewed) drawMenu(await withView(ownMenu, active)); return ownMenu; }
-  // Who administers is a setting that this page cannot read for another role: the installation's own list stands for it.
-  const manages = menuSource.matrix.administrators?.includes(role) === true;
-  const menu = menuFor({ ...menuSource, user: { is_guest: false, role, can_manage_roles: manages }, tools: [], readable: undefined });
-  written ? writtenAs(menu, role) : drawMenu(menu);
-  return menu;
 }
 
 // A person without a role sees Anuncios, CRM and Tableros when their own grants let them read them. Only they ask,
@@ -247,11 +210,9 @@ async function loadMenu(session) {
   let tools = [];
   if (session.capabilities?.herramientas) tools = await read("/api/herramientas/v1", { timeout: 10_000 }).then((r) => r?.herramientas ?? [], () => []);
   const plane = written ? JSON.parse($("#ok-data")?.textContent ?? "{}").plane : host.dataset.okPlane, workspace = session.workspace?.slug;
-  menuSource = { matrix, user, tools, installed: session.installed, issues: document.body.dataset.okIssues === "1", labels: { ...t.entries, ...t.help }, pages: PAGES,
+  const menu = menuFor({ matrix, user, tools, installed: session.installed, issues: document.body.dataset.okIssues === "1", labels: { ...t.entries, ...t.help }, pages: PAGES,
     plane: plane && workspace ? `${plane}/${encodeURIComponent(workspace)}/` : "", readable: await grants,
-    gallery: session.capabilities?.herramientas === true };
-  const menu = menuFor(menuSource);
-  ownMenu = menu;
+    gallery: session.capabilities?.herramientas === true });
   drawMenu(await withView(menu, (await activeView()).active));
   menuKnown(menu);
   if (!written) $("[data-ok-role]").textContent = matrix.roles.find((role) => role.id === user.role)?.label ?? "";

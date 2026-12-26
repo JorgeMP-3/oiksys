@@ -14,6 +14,8 @@ export const actionsFor = id => APP_ACTIONS[id] ?? ACTIONS;
 export const MAX_CLIENTS = 500;
 const AGENT_ID = /^ag_[a-z2-7]{20}$/;
 const app = id => APPS.find(a => a.id === id);
+// Whoever administers sees which roles an installed application admits: for any other, person() counts no grant of it.
+const admitted = own => INSTALLED.has(own.id) ? { ...own, roles: INSTALLED.get(own.id).roles } : own;
 async function publishedTools(registry) {
   if (!registry || typeof registry.published !== "function") throw new Error("herramientas_no_disponibles");
   const list = await registry.published();
@@ -97,7 +99,7 @@ export class PermissionsStore {
     const publishedNow = registry ? await publishedTools(registry) : null;
     return this.db.tx(async tx => {
       await tx.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY");
-      const body = { schema_version: PERMISSIONS_SCHEMA, version: await this.version(tx), apps: APPS, actions: ACTIONS, app_actions: APP_ACTIONS,
+      const body = { schema_version: PERMISSIONS_SCHEMA, version: await this.version(tx), apps: APPS.map(admitted), actions: ACTIONS, app_actions: APP_ACTIONS,
         agent_apps: AGENT_APPS, action_labels: ACTION_LABELS,
         roles: this.editable, templates: await this.templates(tx), ...await this.exceptionRows(tx).then(({ tree, invalid }) => ({ exceptions: tree, invalid })) };
       body.agents = await tx.query("SELECT agent_id, name, state FROM agent_subjects WHERE state <> 'deleted' ORDER BY name, agent_id");

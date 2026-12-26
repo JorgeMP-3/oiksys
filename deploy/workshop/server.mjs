@@ -13,6 +13,7 @@ import { INSTALLATION, SERVICES } from "../../src/installation.mjs";
 import { MATRIX } from "../../src/installation-roles.mjs";
 import { tempDir } from "../../test-support/tmp.mjs";
 import { testDb } from "../../test-support/pg.mjs";
+import { workshopAdmin } from "../example/admin-data.mjs";
 import { attachToolFixtures, toolManifest, publishTool, OWNER, ANA, BEA, GUEST } from "../../test-support/tools.mjs";
 
 const issuer = INSTALLATION.loginIssuer;
@@ -67,13 +68,14 @@ export async function startWorkshop({ port = 4394, host = "127.0.0.1", dist: bui
     key: randomBytes(32), dist, ownerIds: [OWNER], matrix: MATRIX, membershipMode: "1", clientsPanel: "1",
     // The local directory accepts an invitation, without delivering mail to the example address.
     accountsGateway: { send: async order => order === "invitar" ? { subject: randomUUID() } : { ok: true } },
-    search: true, tools: { dir }, oidc: { signIn: true, client: { issuer } },
+    search: true, views: true, tools: { dir }, oidc: { signIn: true, client: { issuer } },
   }, { db, fetchImpl: async () => { throw new Error("Unexpected external request"); } });
   if (!await server.membershipReady) throw new Error("Could not start the membership directory");
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   t.after(async () => { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); });
   const base = "http://127.0.0.1:" + server.address().port;
+  await workshopAdmin(server);
   const { enter, forward } = demoTransport("oiksys-workshop", async person => {
     const { id, name } = person;
     const subject = Object.keys(people).find(key => people[key] === person);

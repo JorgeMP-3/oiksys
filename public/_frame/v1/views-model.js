@@ -111,17 +111,6 @@ export function draftOf(view, catalogue) {
   return { id: view?.id ?? null, revision: view?.revision ?? null, name: view?.name ?? "", description: view?.description ?? "", shared: view?.shared === true,
     menu: [...FIXED.filter((id) => entries.includes(id)), ...menu], inicio: view ? view.inicio.filter((id) => blocks.includes(id)) : blocks };
 }
-
-// The rows of one list of the editor: the chosen ones in their order, then the rest in the catalogue's order.
-// `quick`: the row is one of the first QUICK_MAX chosen after Inicio, which the menu's list shows as a shortcut.
-export function editorRows(chosen, items) {
-  const rows = [...chosen.map((id) => items.find((item) => item.id === id)).filter(Boolean), ...items.filter((item) => !chosen.includes(item.id))];
-  const first = rows.filter((item) => chosen.includes(item.id) && !FIXED.includes(item.id)).slice(0, QUICK_MAX);
-  return rows.map((item) => {
-    const at = chosen.indexOf(item.id), fixed = FIXED.includes(item.id);
-    return { id: item.id, title: item.title, on: at >= 0, fixed, quick: first.includes(item), up: at > 0 && !FIXED.includes(chosen[at - 1]) && !fixed, down: at >= 0 && at < chosen.length - 1 && !fixed };
-  });
-}
 export function toggle(list, id, on) {
   if (FIXED.includes(id)) return list;
   return on ? (list.includes(id) ? list : [...list, id]) : list.filter((other) => other !== id);

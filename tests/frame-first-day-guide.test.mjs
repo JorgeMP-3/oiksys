@@ -17,6 +17,7 @@ import { WRITTEN_GUIDES } from "../src/guides.mjs";
 import { HELP } from "../public/_frame/v1/menu-model.js";
 import PAGES from "../public/_frame/v1/pages.js";
 import H from "../public/_frame/v1/es-help.js";
+import P from "../public/_frame/v1/es-profile.js";
 import T from "../public/_frame/v1/es.js";
 import W from "../public/_frame/v1/es-work.js";
 
@@ -54,27 +55,27 @@ test("the guide needs a session, and Ayuda answers it by itself instead of leadi
 test("the parts of the first day, in their order, with the names of the menu and of the pages", () => {
   const html = mainOf(firstDayGuidePage({ site, lockup: "", matrix })), text = textOf(html);
   assert.equal([...html.matchAll(/<h2 class="ok-h2" id="ok-s-[a-z]+">([^<]+)<\/h2>/g)].map((m) => m[1]).join(" | "),
-    "Entrar | El menú | Inicio y Mi vista | Para qué sirve cada aplicación | Si ves «Sin acceso» | Si algo falla | Tu agente de IA | Si ya usabas {marca}");
+    "Entrar | El menú | Inicio y Tu menú | Para qué sirve cada aplicación | Si ves «Sin acceso» | Si algo falla | Tu agente de IA | Si ya usabas {marca}");
   // Entering: one account, the entry page's own button and the menu button of a phone.
   assert.ok(text.includes(`pulsa «${T.entry.login}»`) && text.includes(`«${W.frame.allShort}» abre todo lo demás`));
   assert.ok(text.includes("Tu cuenta de {marca} sirve para todo {marca}"));
   // The menu: what each role uses, «Menú completo», Ayuda, and at the foot Administración and the name.
-  assert.ok(text.includes("Las páginas que más usa tu rol, con Inicio la primera."));
+  assert.ok(text.includes("Las páginas que más usa tu puesto, con Inicio la primera."));
   assert.ok(text.includes(W.frame.all + "Todo lo que puedes abrir, por grupos y con un filtro: páginas, aplicaciones y herramientas del equipo."));
   assert.ok(text.includes("Respuestas cortas y guías. Ahí están también Aplicaciones, Novedades, Problemas y Cómo se conecta."));
   assert.ok(text.includes("Administración, si administras, y tu nombre: el modo claro u oscuro, Mi perfil y «Salir»."));
   assert.deepEqual(HELP.map(([id]) => T.frame.help[id]), ["Aplicaciones", "Guías", "Noticias", "Incidencias", "Cómo se conecta"]);
-  // Mi vista only where Views are on, as in «La interfaz nueva».
-  assert.deepEqual([...html.matchAll(/<li class="ok-item" data-ok-if="views" hidden><div><b class="ok-item-title">([^<]+)<\/b>/g)].map((m) => m[1]), ["Mi vista"]);
-  assert.ok(text.includes("En Mi perfil › Mi vista ordenas tu menú"));
+  // «Tu menú» only where Views are on, as in «La interfaz nueva».
+  assert.deepEqual([...html.matchAll(/<li class="ok-item" data-ok-if="views" hidden><div><b class="ok-item-title">([^<]+)<\/b>/g)].map((m) => m[1]), ["Tu menú"]);
+  assert.ok(text.includes("En Mi perfil › «Tu menú» lo pones en orden"));
   // Clientes says what the page of Clientes has.
   assert.ok(text.includes("La lista de clientes a la que tienes acceso."));
   // Without access: who to ask and where to see what one has, by the names of Mi perfil.
-  assert.ok(text.includes(`Mi perfil › «${T.permissions.title}»`) && text.includes(`Mi perfil › «${T.role.title}»`));
+  assert.ok(text.includes(`Mi perfil › «${P.can.title}»`) && text.includes(`Mi perfil › «${P.post.title}»`));
   // A problem goes to Ayuda; the agent, to the written guide of the MCP by its title in Guías.
   assert.ok(html.includes(`<p>Cuéntalo en <a class="ok-link" href="${PAGES.guias}?ver=problemas">Ayuda, en «Problemas»</a>: qué hacías`));
   const [, mcp] = WRITTEN_GUIDES.find(([id]) => id === "mcp");
-  assert.ok(html.includes(`<a class="ok-link" href="${PAGES["conectar-plane"]}">${mcp}</a>`) && text.includes(`Mi perfil › «${T.agent.title}»`));
+  assert.ok(html.includes(`<a class="ok-link" href="${PAGES["conectar-plane"]}">${mcp}</a>`) && text.includes(`Mi perfil › «${P.agent.title}»`));
   assert.ok(html.includes(`<a class="ok-link" href="/next/guias/interfaz/">${T.interfaceGuide.title}</a>`));
   // No word of the workshop, and the product's name never by hand.
   assert.doesNotMatch(text, /marco|puente|\.m?js|\.css|frame|shell|OikSys|Nexo|BFF|módulo/i);
@@ -116,11 +117,11 @@ test("«Sin acceso» names who administers when the BFF says so; if not, the usu
   t.after(() => { for (const name of ["document", "matchMedia", "addEventListener", "localStorage", "location", "fetch"]) delete globalThis[name]; });
   const html = await readFile(join(dist, "next/guias/primer-dia/index.html"), "utf8");
   const [, template, today] = html.match(/<p data-ok-admins-named="([^"]+)">([^<]+)<\/p>/) ?? [];
-  assert.ok(template?.includes("pídele el rol o el permiso a {who} y vuelve a abrirla."), template);
-  assert.ok(today?.includes("pide el rol o el permiso a quien administra OikSys y vuelve a abrirla."), today);
+  assert.ok(template?.includes("pídele el puesto o el permiso a {who} y vuelve a abrirla."), template);
+  assert.ok(today?.includes("pide el puesto o el permiso a quien administra OikSys y vuelve a abrirla."), today);
   const session = { user: { id: "1", role: "studio", display_name: "Ana", is_guest: false }, capabilities: {}, csrf_token: "c", workspace: { slug: "demo" } };
   for (const [status, body, expected] of [
-    [200, { schema_version: "oiksys.bff-administrators.v1", administrators: [{ name: "Marta" }] }, "pídele el rol o el permiso a Marta y vuelve"],
+    [200, { schema_version: "oiksys.bff-administrators.v1", administrators: [{ name: "Marta" }] }, "pídele el puesto o el permiso a Marta y vuelve"],
     [200, { schema_version: "oiksys.bff-administrators.v1", administrators: [{ name: "Marta" }, { name: "Olga" }] }, "a Marta u Olga y vuelve"],
     [404, {}, today],
   ]) {
