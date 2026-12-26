@@ -295,7 +295,9 @@ export function byClient(lists, clients) {
     for (const id of new Set(each)) if (id) out.set(id, [...(out.get(id) ?? []), { key: row.key, title: row.client ? row.title : t[row.source](each.filter((one) => one === id).length), due: row.due, until: row.until, place }]);
   };
   for (const { id, rows } of lists.mine) for (const row of rows) say(row, id === "others" ? "others" : "mine");
-  for (const place of ["arrived", "later"]) for (const row of lists[place]) say(row, place);
+  // The notice that a to-do was given to this person is about one that is already here: the same thing is not counted twice.
+  const here = new Set([...flat(lists, "mine"), ...lists.later].map((row) => row.key));
+  for (const place of ["arrived", "later"]) for (const row of lists[place]) if (!here.has(row.about?.key)) say(row, place);
   return out;
 }
 

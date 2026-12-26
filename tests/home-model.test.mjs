@@ -1,7 +1,7 @@
 // The rows of Inicio, from what each source answers: which button each one may have, and in which list it is.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addressOf, agentRows, applicationRows, byClient, incomingReader, flat, laterDays, laterOf, countOf, listsOf, MOST, nextTo, notificationRows, outcomeOf, ownPieceRows, pieceRows, placed, placeOf, receptionRows, sentRows, signalRows, taskRows, todoRows } from "../public/_frame/v1/home-model.js";
+import { addressOf, agentRows, applicationRows, byClient, incomingReader, flat, laterDays, laterOf, countOf, listsOf, MOST, nextTo, notificationRows, outcomeOf, ownPieceRows, pieceRows, placed, placeOf, receptionRows, sentRows, signalRows, taskRows, todoNoticeRows, todoRows } from "../public/_frame/v1/home-model.js";
 import { workDemo } from "../deploy/work-demo.mjs";
 
 const link = (href) => (typeof href === "string" ? "https://plane.example" + href : null), now = new Date("2026-12-25T11:00:00Z");
@@ -154,4 +154,13 @@ test("the list of Clientes gets what Inicio has about each one: any source, in i
   assert.deepEqual(of("cl_1"), [["mine", "Un anuncio necesita que lo mires"], ["mine", "Medir"], ["later", "Llamar"]]);
   assert.deepEqual(of("cl_2"), [["mine", "Carrusel"], ["mine", "2 anuncios necesitan que los mires"]]);
   assert.deepEqual([of("cl_3"), of("cl_4"), of("cl_5")], [[["arrived", "Hola"]], [], []]);
+});
+
+test("a to-do and the notice that it was given are one thing beside its client, and the notice that it was finished is the only one", () => {
+  const client = { id: "cl_1", name: "Uno" }, schema_version = "oiksys-work.v1", item = { id: "d1", title: "Medir", client };
+  const said = (items, notices, later = new Map()) => (byClient(listsOf([...todoRows({ schema_version, items }), ...todoNoticeRows({ notices })], later, { now }), [client]).get("cl_1") ?? []).map((one) => [one.place, one.title]);
+  const given = { id: "n1", kind: "assigned", from: { name: "Clara" }, item, seen: false, at: null }, finished = { ...given, id: "n2", kind: "completed" };
+  assert.deepEqual(said([item], [given]), [["mine", "Medir"]]);
+  assert.deepEqual(said([item], [given], new Map([["todos:d1", "2999-01-01"]])), [["later", "Medir"]]);
+  assert.deepEqual(said([], [finished]), [["arrived", "Clara ha terminado «Medir»"]]);
 });
