@@ -42,7 +42,7 @@ file and put changes in a new migration. `node src/db.mjs version` still reports
 
 ## Rules of the code
 
-- **English** for everything about development: code, names, comments, commits, issues, tests and documentation. **Spanish** for what people read on screen, kept in the text files of each page and never inside the logic. `tests/english.test.mjs` fails when a name, a comment or a test is in Spanish or sends the reader to an issue of the previous repository; the folders still to be translated are listed in it.
+- **English** for everything about development: code, names, comments, commits, issues, tests and documentation. **Spanish** for what people read on screen, kept in the text files of each page and never inside the logic. `tests/english.test.mjs` fails when a name, a comment or a test is in Spanish or sends the reader to an issue of the previous repository. The test lists the exceptions and explains why each one stays.
 - **Only invented data.** No name, address, figure or password of a real company or person enters the repository, not in a test either. What belongs to one company goes in [its installation](deploy/example/README.md).
 - **If in doubt, deny.** A permission that cannot be read is a no, and an unknown figure is `null`, never zero.
 - **A test is not skipped without writing why,** in the test itself. The command lists them all at the end.

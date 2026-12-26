@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useCapacidad, type Estado, type Respuestas } from "@oiksys/cliente";
+import { useCapability, type ReadState, type CapabilityAnswers } from "@oiksys/client";
 import { Button, ChartTooltipContent, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, EmptyState, FilterBar, FilterSelect, Segmented, Skeleton, Stat, StatGroup, Tabs, TabsContent, TabsList, TabsTrigger, chartTheme, seriesColor } from "@oiksys/ui";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import es from "./es";
@@ -9,7 +9,7 @@ const periods = Object.entries(es.periods).map(([value, label]) => ({ value, lab
 const display = (value: string | number | null | undefined) => value == null ? "—" : String(value);
 
 export function App() {
-  const clients = useCapacidad("bff.clientes", {});
+  const clients = useCapability("bff.clientes", {});
   const [client, setClient] = useState("");
   const [period, setPeriod] = useState<Period>(() => {
     try { const saved = localStorage.getItem("panel-cliente-period"); return periods.some(p => p.value === saved) ? saved as Period : "month"; } catch { return "month"; }
@@ -28,31 +28,31 @@ export function App() {
   </main>;
 }
 
-export function ClientView({ state, children }: { state: Estado<Respuestas["bff.clientes"]>; children: (clients: Respuestas["bff.clientes"]["clients"]) => React.ReactNode }) {
-  if (state.estado !== "listo") return <StateMessage state={state} />;
-  if (!state.datos.clients.length) return <EmptyState title={es.noClients.title} description={es.noClients.description} />;
-  return children(state.datos.clients);
+export function ClientView({ state, children }: { state: ReadState<CapabilityAnswers["bff.clientes"]>; children: (clients: CapabilityAnswers["bff.clientes"]["clients"]) => React.ReactNode }) {
+  if (state.status !== "ready") return <StateMessage state={state} />;
+  if (!state.data.clients.length) return <EmptyState title={es.noClients.title} description={es.noClients.description} />;
+  return children(state.data.clients);
 }
 
-function StateMessage<T>({ state, plane = false }: { state: Estado<T>; plane?: boolean }) {
-  if (state.estado === "inactivo" || state.estado === "cargando") return <Skeleton className="h-40" />;
-  if (state.estado !== "error") return null;
-  return <EmptyState tone="error" title={state.error.sinAcceso ? (plane ? es.noAccess.plane : es.noAccess.title) : es.down.title} description={state.error.sinAcceso ? es.noAccess.description : es.down.description} />;
+function StateMessage<T>({ state, plane = false }: { state: ReadState<T>; plane?: boolean }) {
+  if (state.status === "idle" || state.status === "loading") return <Skeleton className="h-40" />;
+  if (state.status !== "error") return null;
+  return <EmptyState tone="error" title={state.error.noAccess ? (plane ? es.noAccess.plane : es.noAccess.title) : es.down.title} description={state.error.noAccess ? es.noAccess.description : es.down.description} />;
 }
 
 function ClientTabs({ client, period }: { client: string; period: Period }) {
-  const ads = useCapacidad("anuncios.totales", { client_id: client, period });
-  const crm = useCapacidad("crm.resultados", { client_id: client, period });
-  const work = useCapacidad("plane.encargos", { client_id: client });
+  const ads = useCapability("anuncios.totales", { client_id: client, period });
+  const crm = useCapability("crm.resultados", { client_id: client, period });
+  const work = useCapability("plane.encargos", { client_id: client });
   return <Tabs defaultValue="ads"><TabsList variant="line"><TabsTrigger value="ads">{es.tabs.ads}</TabsTrigger><TabsTrigger value="crm">{es.tabs.crm}</TabsTrigger><TabsTrigger value="plane">{es.tabs.plane}</TabsTrigger></TabsList>
     <TabsContent value="ads"><AdsView state={ads} /></TabsContent><TabsContent value="crm"><CrmView state={crm} /></TabsContent><TabsContent value="plane"><WorkView state={work} client={client} /></TabsContent>
   </Tabs>;
 }
 
-export function AdsView({ state }: { state: Estado<Respuestas["anuncios.totales"]> }) {
-  if (state.estado !== "listo") return <StateMessage state={state} />;
-  if (!state.datos.groups.length) return <EmptyState title={es.ads.none} />;
-  return <div className="grid gap-section">{state.datos.groups.map((group, index) => {
+export function AdsView({ state }: { state: ReadState<CapabilityAnswers["anuncios.totales"]> }) {
+  if (state.status !== "ready") return <StateMessage state={state} />;
+  if (!state.data.groups.length) return <EmptyState title={es.ads.none} />;
+  return <div className="grid gap-section">{state.data.groups.map((group, index) => {
     const points = [{ period: es.ads.previous, leads: group.previous?.leads }, { period: es.ads.current, leads: group.current?.leads }];
     return <section key={`${group.currency}:${group.definition_id}:${index}`} className="grid gap-4"><h2 className="text-title">{group.currency} · {group.definition_id}</h2>
       <StatGroup columns={3}><Stat label={es.ads.spend} value={display(group.current?.spend)} unit={group.currency} /><Stat label={es.ads.leads} value={display(group.current?.leads)} /><Stat label={es.ads.costPerLead} value={display(group.current?.cpl)} unit={group.currency} /></StatGroup>
@@ -61,27 +61,27 @@ export function AdsView({ state }: { state: Estado<Respuestas["anuncios.totales"
   })}</div>;
 }
 
-export function CrmView({ state }: { state: Estado<Respuestas["crm.resultados"]> }) {
-  if (state.estado !== "listo") return <StateMessage state={state} />;
-  if (!state.datos.sources.length) return <EmptyState title={es.crm.none} />;
-  return <div className="grid gap-4"><p className="text-fg-2">{es.crm.separateSources}</p>{state.datos.sources.map(source => <section key={source.source_id} className="grid gap-2"><h2 className="text-title">{source.provider} · {source.source_id}</h2><StatGroup columns={3}><Stat label={es.crm.leads} value={display(source.counts.leads_total)} /><Stat label={es.crm.appointments} value={display(source.counts.appointments_total)} /><Stat label={es.crm.sales} value={display(source.counts.sales_total)} /></StatGroup></section>)}</div>;
+export function CrmView({ state }: { state: ReadState<CapabilityAnswers["crm.resultados"]> }) {
+  if (state.status !== "ready") return <StateMessage state={state} />;
+  if (!state.data.sources.length) return <EmptyState title={es.crm.none} />;
+  return <div className="grid gap-4"><p className="text-fg-2">{es.crm.separateSources}</p>{state.data.sources.map(source => <section key={source.source_id} className="grid gap-2"><h2 className="text-title">{source.provider} · {source.source_id}</h2><StatGroup columns={3}><Stat label={es.crm.leads} value={display(source.counts.leads_total)} /><Stat label={es.crm.appointments} value={display(source.counts.appointments_total)} /><Stat label={es.crm.sales} value={display(source.counts.sales_total)} /></StatGroup></section>)}</div>;
 }
 
-export function WorkView({ state, client }: { state: Estado<Respuestas["plane.encargos"]>; client: string }) {
+export function WorkView({ state, client }: { state: ReadState<CapabilityAnswers["plane.encargos"]>; client: string }) {
   const [selected, setSelected] = useState<string | null>(null);
-  if (state.estado !== "listo") return <StateMessage state={state} plane />;
-  if (!state.datos.results.length) return <EmptyState title={es.work.none} />;
-  return <><ul className="grid gap-2">{state.datos.results.map(item => <li key={item.id}><Button variant="secondary" onClick={() => setSelected(item.id)}>#{item.sequence_id} · {item.name}</Button></li>)}</ul><Dialog open={selected !== null} onOpenChange={open => { if (!open) setSelected(null); }}><DialogContent><DialogHeader><DialogTitle>{es.work.detail}</DialogTitle><DialogDescription>{es.work.detailDescription}</DialogDescription></DialogHeader>{selected && <WorkDetail client={client} item={selected} />}</DialogContent></Dialog></>;
+  if (state.status !== "ready") return <StateMessage state={state} plane />;
+  if (!state.data.results.length) return <EmptyState title={es.work.none} />;
+  return <><ul className="grid gap-2">{state.data.results.map(item => <li key={item.id}><Button variant="secondary" onClick={() => setSelected(item.id)}>#{item.sequence_id} · {item.name}</Button></li>)}</ul><Dialog open={selected !== null} onOpenChange={open => { if (!open) setSelected(null); }}><DialogContent><DialogHeader><DialogTitle>{es.work.detail}</DialogTitle><DialogDescription>{es.work.detailDescription}</DialogDescription></DialogHeader>{selected && <WorkDetail client={client} item={selected} />}</DialogContent></Dialog></>;
 }
 
 function WorkDetail({ client, item }: { client: string; item: string }) {
-  const detail = useCapacidad("plane.encargo", { client_id: client, work_item_id: item });
+  const detail = useCapability("plane.encargo", { client_id: client, work_item_id: item });
   return <WorkDetailView state={detail} />;
 }
 
-export function WorkDetailView({ state }: { state: Estado<Respuestas["plane.encargo"]> }) {
-  if (state.estado !== "listo") return <StateMessage state={state} plane />;
-  const work = state.datos.work_item;
+export function WorkDetailView({ state }: { state: ReadState<CapabilityAnswers["plane.encargo"]> }) {
+  if (state.status !== "ready") return <StateMessage state={state} plane />;
+  const work = state.data.work_item;
   if (!work || typeof work !== "object") return <EmptyState title={es.work.noDetail} />;
   const item = work as Record<string, unknown>;
   const status = item.state && typeof item.state === "object" ? item.state as Record<string, unknown> : null;

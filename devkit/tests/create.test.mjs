@@ -21,7 +21,7 @@ test("makes the tool with its name and passes the quick check", async () => {
   assert.equal(m.nombre, NAME);
   assert.equal(m.ruta, `/m/${NAME}/`);
   assert.equal(m.titulo, "Prueba de crear");
-  assert.ok(existsSync(path.join(DESTINATION, "oiksys", "cliente", "capabilities.ts")));
+  assert.ok(existsSync(path.join(DESTINATION, "oiksys", "client", "capabilities.ts")));
   assert.ok(existsSync(path.join(DESTINATION, "pnpm-lock.yaml")));
   assert.ok(!readFileSync(path.join(DESTINATION, "index.html"), "utf8").includes("mi-herramienta"));
   const { ok, results } = await check(DESTINATION, { quick: true });

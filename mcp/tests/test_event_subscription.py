@@ -71,8 +71,8 @@ def enabled(tmp_path, monkeypatch):
     path = tmp_path / 'secrets'
     path.write_text(SECRET + '\n')
     path.chmod(0o600)
-    settings = get_settings().model_copy(update={'eventos_enabled': True, 'eventos_secretos_file': str(path),
-                                                 'eventos_origenes': ORIGIN})
+    settings = get_settings().model_copy(update={'events_enabled': True, 'events_secrets_file': str(path),
+                                                 'events_origins': ORIGIN})
     monkeypatch.setattr(events, 'get_settings', lambda: settings)
     from plane_mcp.tools import client_changes
     monkeypatch.setattr(client_changes, 'get_settings', lambda: settings)
@@ -125,7 +125,7 @@ def test_secrets_require_private_regular_file(tmp_path):
 def test_disabled_has_neither_route_nor_tool(client):
     from plane_mcp.main import app
     from plane_mcp.mcp_server import PlaneMCP
-    assert not get_settings().eventos_enabled
+    assert not get_settings().events_enabled
     assert events.ROUTE not in {getattr(r, 'path', None) for r in app.routes}
     s = envelope()
     body, headers = delivery(s)
@@ -138,13 +138,13 @@ def test_enabled_requires_secret_origin_and_bff():
     base = {'oiksys_bff_url': 'http://192.0.2.57:8081', 'oiksys_bff_token': 'x' * 32}
     from plane_mcp.config import Settings
     with pytest.raises(ValueError):
-        Settings(eventos_enabled=True, eventos_secretos_file='/run/s', **base)  # no origin
+        Settings(PLANE_MCP_EVENTOS_ENABLED=True, PLANE_MCP_EVENTOS_SECRETOS_FILE='/run/s', **base)  # no origin
     with pytest.raises(ValueError):
-        Settings(eventos_enabled=True, eventos_origenes='oiksys-app', eventos_secretos_file='/run/s', **base)
+        Settings(PLANE_MCP_EVENTOS_ENABLED=True, PLANE_MCP_EVENTOS_ORIGENES='oiksys-app', PLANE_MCP_EVENTOS_SECRETOS_FILE='/run/s', **base)
     with pytest.raises(ValueError):
-        Settings(eventos_enabled=True, eventos_origenes=ORIGIN, **base)  # no secret
-    assert Settings(eventos_enabled=True, eventos_origenes=ORIGIN, eventos_secretos_file='/run/s',
-                    **base).eventos_origen_set == {ORIGIN}
+        Settings(PLANE_MCP_EVENTOS_ENABLED=True, PLANE_MCP_EVENTOS_ORIGENES=ORIGIN, **base)  # no secret
+    assert Settings(PLANE_MCP_EVENTOS_ENABLED=True, PLANE_MCP_EVENTOS_ORIGENES=ORIGIN, PLANE_MCP_EVENTOS_SECRETOS_FILE='/run/s',
+                    **base).events_origin_set == {ORIGIN}
 
 
 # Receiving ------------------------------------------------------------------------------------------------------------

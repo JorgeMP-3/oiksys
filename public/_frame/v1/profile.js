@@ -1,4 +1,4 @@
-// OikSys frame v1 · Mi perfil: the frame (page.js) and, in «Mi agente», the person's access to the WhatsApp
+// OikSys frame v1 · My profile: the frame (page.js) and, in «Mi agente», the person's access to the WhatsApp
 // agent: GET /api/whatsapp-binding says whether there is a number to accept or revoke, POST does it. The part is
 // omitted when there is nothing to show.
 // And «Lo que puedes ver y hacer»: the person's own permissions and tools, read only (my-permissions, my-tools).
@@ -14,7 +14,7 @@ import T from "./es.js";
 import { el, phoneRows, tableBox } from "./dom.js";
 import { mountPersonalTokens } from "./personal-tokens.js";
 
-if (session && document.querySelector('[data-ok-personal-tokens]')) mountPersonalTokens(document.querySelector('[data-ok-personal-tokens]'), session);
+if (session?.capabilities?.personal_tokens === true && document.querySelector('[data-ok-personal-tokens]')) mountPersonalTokens(document.querySelector('[data-ok-personal-tokens]'), session);
 
 // ── Plane connection and project access ─────────────────────────────────────────────────────────────────────
 // Connection and project visibility come from the session. The Administration grants below are a separate read.
@@ -106,7 +106,7 @@ if (host) {
   load();
 }
 
-// ── Lo que {marca} guarda de tu perfil ───────────────────────────────────────────────────────────────────────
+// ── Stored profile data ───────────────────────────────────────────────────────────────────────
 // The same document as «Tu rol», read once for the two: whoever reads or writes it says here what is stored now.
 // Deleting asks first, on the page, and then «Tu rol» starts again without a proposal.
 const storedHost = session && document.querySelector("[data-ok-stored]");
@@ -140,7 +140,7 @@ function drawStored(profile, { said = "", removed } = {}) {
   if (message) message.focus();
 }
 
-// ── Tu rol ───────────────────────────────────────────────────────────────────────────────────────────────────
+// ── Your role ───────────────────────────────────────────────────────────────────────────────────────────────────
 const roleHost = session && document.querySelector("[data-ok-role-form]");
 
 if (roleHost) {
@@ -219,7 +219,7 @@ if (roleHost) {
   loadRole();
 }
 
-// ── Lo que puedes ver y hacer ────────────────────────────────────────────────────────────────────────────────
+// ── Your permissions ────────────────────────────────────────────────────────────────────────────────
 // Three reads of the BFF, nothing written. What cannot be read says so, with a way to try again: never «No».
 const permissionsHost = session && document.querySelector("[data-ok-permissions]");
 
@@ -244,7 +244,7 @@ if (permissionsHost) {
   const names = (row) => {
     const some = row.cells.filter((cell) => cell.scope === "some" && cell.names);
     if (!some.length) return null;
-    return el("details", { class: "ok-more" }, el("summary", { text: p.clientsOf(row.label ?? p.apps[row.id]) }),
+    return el("details", { class: "ok-more" }, el("summary", { text: row.id === "clientes" ? p.clientsListed : p.clientsOf(row.label ?? p.apps[row.id]) }),
       ...some.map((cell) => el("p", {}, el("b", { text: (cell.label ?? p.actions[cell.action]) + ": " }), [...cell.names, ...(cell.unnamed ? [p.unnamed(cell.unnamed)] : [])].join(", "))));
   };
   const toolsPart = (tools) => {
@@ -260,22 +260,23 @@ if (permissionsHost) {
     const mine = ++run;
     permissionsHost.setAttribute("aria-busy", "true");
     permissionsHost.replaceChildren(el("span", { class: "ok-skel" }), el("br"), el("span", { class: "ok-skel" }));
-    const [permissions, tools, clients] = await Promise.all(["/api/bff/v1/my-permissions", "/api/bff/v1/my-tools", "/api/bff/v1/clientes"].map(get));
+    const [permissions, tools, clients] = await Promise.all(["/api/bff/v1/my-permissions", "/api/bff/v1/my-tools", "/api/bff/v1/my-clients"].map(get));
     if (mine !== run) return;
-    const view = permissionsView({ permissions, tools, clients });
+    const view = permissionsView({ permissions, tools, clients, alone: session.installed?.plane === false });
     permissionsHost.removeAttribute("aria-busy");
     if (view.kind === "hidden") { section.hidden = true; return permissionsHost.replaceChildren(); }
     if (view.kind === "down") return permissionsHost.replaceChildren(el("div", { class: "ok-state", role: "alert" }, el("p", { text: p.down }), retryButton()));
     const custom = view.rows.filter(row => row.label).map(row => el("div", {},
       el("h3", { class: "ok-label", text: row.label }),
       ...row.cells.map(cell => el("p", {}, el("b", { text: cell.label + " " }), badge(cell)))));
-    permissionsHost.replaceChildren(...[table(view.rows.filter(row => !row.label)), ...custom, view.namesUnread && el("p", { class: "ok-meta", role: "status", text: p.namesUnread }),
+    const own = view.rows.filter(row => !row.label);
+    permissionsHost.replaceChildren(...[own.length > 0 && table(own), !view.rows.length && !view.tools?.items?.length && el("p", { text: p.none }), ...custom, view.namesUnread && el("p", { class: "ok-meta", role: "status", text: p.namesUnread }),
       ...view.rows.map(names), ...toolsPart(view.tools)].filter(Boolean));
   }
   load();
 }
 
-// ── Mi vista ─────────────────────────────────────────────────────────────────────────────────────────────────
+// ── My view ─────────────────────────────────────────────────────────────────────────────────────────────────
 // Only when Views are on: the first GET /api/views/v1/active answered. The editor is asked only then.
 const viewsSection = session && document.querySelector("[data-ok-views-section]");
-if (viewsSection) activeView().then(({ on, active }) => on && import("./views.js").then((module) => module.mountViews({ section: viewsSection, session, active }))).catch(() => { /* Mi perfil works without it */ });
+if (viewsSection) activeView().then(({ on, active }) => on && import("./views.js").then((module) => module.mountViews({ section: viewsSection, session, active }))).catch(() => { /* My profile works without it */ });

@@ -46,9 +46,9 @@ test("First day in a page: what is seen and what is removed", async (t) => {
     await copyScripts(dist, copy);
     async function home(clients) {
       const page = fakePage();
-      const { mountInicio } = await import(pathToFileURL(join(copy, "_frame/v1/inicio.js")).href + "?" + clients.length);
+      const { mountHome } = await import(pathToFileURL(join(copy, "_frame/v1/inicio.js")).href + "?" + clients.length);
       const parts = { host: document.createElement("div"), lede: document.createElement("p"), fresh: Object.assign(document.createElement("p"), { lastElementChild: document.createElement("span") }), toAds: document.createElement("a") };
-      mountInicio(parts).load();
+      mountHome(parts).load();
       await settled();
       page.asked.find((request) => request.url === "/api/anuncios/v1/clients").answer(200, { clients });
       await settled();

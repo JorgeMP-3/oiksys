@@ -91,7 +91,7 @@ async def protected_resource_metadata() -> dict:
     }
 
 
-# --- Utilidades ---------------------------------------------------------------
+# --- Helpers ---------------------------------------------------------------
 def _request_key() -> bytes:
     # A key of its own, derived from the secret: a signed request is never valid as a session of the application, nor
     # the other way round.
@@ -151,7 +151,7 @@ async def register(request: Request) -> JSONResponse:
 
 def _register(body: dict, ip: str) -> JSONResponse:
     with Session(_engine) as session:
-        allowed = take_limit(session, "oauth-register-ip", ip, get_settings().limite_oauth_registro_h)
+        allowed = take_limit(session, "oauth-register-ip", ip, get_settings().limit_oauth_register_h)
         session.commit()
         if not allowed:
             return _oauth_error("invalid_request", "Demasiados registros. Prueba más tarde.", 429)
@@ -226,7 +226,7 @@ async def authorize(request: Request):
         data.update(purpose=profile.PURPOSE, resource=profile.resource_url(),
                     scope=profile.token_scope(q.get('scope', '')))
     with Session(_engine) as session:
-        if not take_limit(session, "oauth-authorize-ip", _client_ip(request), get_settings().limite_oauth_autorizar_h):
+        if not take_limit(session, "oauth-authorize-ip", _client_ip(request), get_settings().limit_oauth_authorize_h):
             session.commit()
             return _oauth_error("invalid_request", "Too many authorization requests", 429)
         session.add(PendingAuthorization(id=tokens.digest(bridge_state),

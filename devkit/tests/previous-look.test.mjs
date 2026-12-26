@@ -45,7 +45,7 @@ function earlierLook(file, text) {
   const colours = text.replace(/--ox-warn(?:-soft)?\s*:[^;}]*/g, "");
   if (/\.(?:css|svg|html|tsx?|m?js|md)$/.test(file)) {
     for (const { 0: value, index } of colours.matchAll(literal)) {
-      // «#421» in prose is an issue.
+      // `#421` in prose is an issue.
       if (/^#\d{3,4}$/.test(value) && !/[:="'[]\s*$/.test(colours.slice(Math.max(0, index - 3), index))) continue;
       if (warm(value)) found.push(value);
     }

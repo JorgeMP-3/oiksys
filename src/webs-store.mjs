@@ -19,7 +19,8 @@ function object(body, keys) {
   if (!body || Array.isArray(body) || typeof body !== "object" || Object.keys(body).some(key => !keys.includes(key))) fail(400,"invalid_request");
 }
 export class WebsStore {
-  constructor(db, now = Date.now) { this.db = db; this.now = () => new Date(now()).toISOString(); }
+  // person(id, q): who somebody is now, for what arrives without their session. null: they may not come in.
+  constructor(db, now = Date.now, person = async () => null) { this.db = db; this.now = () => new Date(now()).toISOString(); this.person = person; }
   async settings(q = this.db) {
     const [row] = await q.query("SELECT * FROM webs_settings WHERE id=1");
     return {revision:row.revision,permissions:JSON.parse(row.permissions),storage_warning_bytes:row.storage_warning_bytes};
@@ -116,10 +117,18 @@ export class WebsStore {
     });
     return {revoked:true};
   }
+  // A token does what whoever made it may do now. The audit says who that is: it is written together with the token
+  // and the database does not let it change.
   async authorizeToken(slug, token, q = this.db) {
-    const [row] = await q.query("SELECT publish_token_hash FROM webs WHERE slug=$1",[slug]);
+    const [row] = await q.query(`SELECT w.*, COALESCE((SELECT a.actor_id FROM webs_admin_audit a WHERE a.web_id=w.id
+      AND a.action='publish_token_rotated' ORDER BY a.id DESC LIMIT 1),w.created_by) AS token_by FROM webs w WHERE w.slug=$1`,[slug]);
     if (typeof token !== "string" || !equalSecret(row?.publish_token_hash ?? "0".repeat(64),tokenHash(token))) fail(401,"authentication_required");
-    return this.get(slug,undefined,q);
+    const user = await this.person(row.token_by,q), settings = await this.settings(q);
+    const may = person => this.allowedBy(settings,"publish",person) && this.visibleBy(settings,row,person);
+    if (user && may(user)) return webValue(row);
+    // No is the answer until Plane speaks, but whoever has the right token can be told what is missing. Nobody else gets here.
+    const waits = user?.plane_unknown === true && may({...user,plane_role:20,projects:[{id:row.project_id}]});
+    fail(401,waits ? "token_waits_for_plane" : "token_without_permission");
   }
   async versions(web) { return (await this.db.query("SELECT v.*,w.slug FROM webs_versions v JOIN webs w ON w.id=v.web_id WHERE web_id=$1 ORDER BY v.created_at DESC,v.seq DESC",[web.id])).map(versionValue); }
   async version(web, label, q = this.db) {

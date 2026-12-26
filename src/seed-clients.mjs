@@ -6,7 +6,7 @@
 import { text } from "node:stream/consumers";
 import { connect } from "./db.mjs";
 import { loadDatabaseConfig } from "./config.mjs";
-import { ClientRegistry } from "./clientes.mjs";
+import { ClientRegistry } from "./clients.mjs";
 
 const args = process.argv.slice(2);
 if (args.some(arg => arg !== "--aplicar")) { console.error("usage: node src/seed-clients.mjs [--aplicar] < clients.json"); process.exit(2); }

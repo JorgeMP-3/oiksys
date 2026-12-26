@@ -4,7 +4,8 @@
   "installation": {
     "name": "Taller Veta",
     "origin": "https://taller.example",
-    "login": "https://cuentas.taller.example"
+    "login": "https://cuentas.taller.example",
+    "secondFactor": false
   },
   "news": { "notices": { "repo": "taller-ejemplo/portal" }, "apps": [] }
 }

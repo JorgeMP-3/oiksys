@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { build } from "../test-support/build.mjs";
 import { createBffServer } from "../src/server.mjs";
 import { createIdentitySigner } from "../src/identity/jwt.mjs";
-import { ClientRegistry } from "../src/clientes.mjs";
+import { ClientRegistry } from "../src/clients.mjs";
 import { RECEIVE_PATH, sign } from "../src/events.mjs";
 import { handleProfile } from "../src/profile.mjs";
 import { testDb } from "../test-support/pg.mjs";

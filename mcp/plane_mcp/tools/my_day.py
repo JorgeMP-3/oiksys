@@ -46,8 +46,8 @@ def alert_list(paid, name):
 
 
 def register(server, bridge):
-    @server.tool(structured_output=True, annotations=READ)
-    async def mi_dia(workspace_slug: Slug) -> dict[str, Any]:
+    @server.tool(name='mi_dia', structured_output=True, annotations=READ)
+    async def my_day(workspace_slug: Slug) -> dict[str, Any]:
         """Read the connected person's day and alerts, filtered by project permissions and native consent. Sections unavailable due to consent or service failures remain unavailable. Totals and continuation metadata are omitted because they may include projects outside the permitted scope. Read-only; no changes are made. Example: workspace_slug='demo'."""
         bridge.current_call()  # a missing connection is a reconnection, not three unavailable blocks
         base = get_settings().plane_public_url.rstrip('/')

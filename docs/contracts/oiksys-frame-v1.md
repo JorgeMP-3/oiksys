@@ -206,7 +206,7 @@ These can be linked and shared. Nothing in an address gives access: the page ask
 | `/next/clientes/?cliente=<cl_…>` | The page of a client. The same answer if it does not exist and if the person may not see it. `periodo`: `last_7_days`, `last_30_days`, `month`, `last_month` or `last_90_days` |
 | `/next/clientes/?buscar=<text>` | The list, filtered, 80 characters at most |
 | `/next/estudio/?persona=<uuid>` | The pieces of a person, by their identifier in Plane. `mias=1`: those of who opens it. Also `proyecto=<uuid>`, `tipo=design` or `video`, `desde` and `hasta` (`YYYY-MM-DD`), and `vista=rendimiento` |
-| `/next/planificador/?vista=areas` | The plan by areas instead of by month. Also `month=YYYY-MM`, `brand`, `model`, `dealer`, `type=vn` or `vo`, `show=alerts`, `live`, `pending` or `undecided`, and `#campaign-<uuid>` |
+| `/next/planificador/?vista=areas` | The plan by areas instead of by month. Also `month=YYYY-MM`, `brand`, `model`, `dealer`, `type=vn` or `vo`, `show=alerts`, `live`, `pending` or `undecided`, and `#campaign-<uuid>`. A `dealer` who is not in the person's list is left out: every client is shown |
 | `/next/bandeja/?ver=todo` | Everything that waits, by section: `#ha-entrado`, `#en-mis-piezas`, `#avisos` |
 | `/next/webs/?web=<slug>` | The versions of a web. `?webs=admin`: its administration |
 | `/next/incidencias/#ver=<owner>/<repository>/<number>` | An issue. `#crear`: the form. `#admin`: its administration |

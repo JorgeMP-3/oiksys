@@ -90,7 +90,7 @@ Otherwise it behaves as if the client did not exist.
 ## Bridge of permissions
 
 A permission may name a client by its `cl_…` or by the UUID of a Plane project of its own. This is how the two are
-compared, in `clientAllowed(scope, asked, index)` of `src/clientes.mjs`. A service that reads the stored lists
+compared, in `clientAllowed(scope, asked, index)` of `src/clients.mjs`. A service that reads the stored lists
 (`GET /internal/permisos/v1/personas/<id>`) and decides by itself applies the same rule.
 
 1. **What is asked.** A `cl_…` that is not in the registry is denied at once, also with `"*"`.

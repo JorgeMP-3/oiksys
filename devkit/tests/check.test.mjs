@@ -64,16 +64,16 @@ test("a read by a path written by hand, with fetch or of an undeclared capabilit
   assert.match(e, /usa fetch\(\)/);
   assert.match(e, /ruta de OikSys a mano/);
   copyExample();
-  appendFileSync(path.join(dir, "src", "data.ts"), `\nexport const work = () => leer("plane.encargos", { client_id: "cl_x" });\n`);
+  appendFileSync(path.join(dir, "src", "data.ts"), `\nexport const work = () => readCapability("plane.encargos", { client_id: "cl_x" });\n`);
   assert.match((await errorsOf(dir)).reads, /«plane\.encargos», que no está en las capacidades del manifiesto/);
   copyExample();
-  appendFileSync(path.join(dir, "src", "data.ts"), `\nconst id = "crm.resultados";\nexport const x = () => leer(id as "crm.resultados");\n`);
+  appendFileSync(path.join(dir, "src", "data.ts"), `\nconst id = "crm.resultados";\nexport const x = () => readCapability(id as "crm.resultados");\n`);
   assert.match((await errorsOf(dir)).reads, /id que no es literal/);
 });
 
 test('actions must be declared and tests must check cancellation and stale preview', () => {
   copyExample();
-  appendFileSync(path.join(dir, 'src', 'data.ts'), '\nexport const change = () => ejecutar("simulador.marcar", {}, {});\n');
+  appendFileSync(path.join(dir, 'src', 'data.ts'), '\nexport const change = () => proposeAction("simulador.marcar", {}, {});\n');
   const manifest = { capacidades: [] };
   assert.match(checkReads(dir, manifest).errors.join(' '), /no está en las capacidades/);
   manifest.capacidades.push({ id: 'simulador.marcar', version: '1' });
@@ -132,6 +132,19 @@ test("nothing from a CDN and nothing inline", async () => {
   assert.match((await errorsOf(dir))["no-cdn"], /src\/index\.css:1 apunta a otro servidor/);
 });
 
+test("nor a name looked up in advance, which would take out what it says", async () => {
+  for (const [text, what] of [[`\n<link rel="preconnect" href="/">\n`, "preconnect"], [`\n<link rel=prerender href="/">\n`, "prerender"], [`\n<link rel="dns&#45;prefetch" href="/">\n`, "dns-prefetch"]]) {
+    copyExample();
+    appendFileSync(path.join(dir, "index.html"), text);
+    assert.match((await errorsOf(dir))["no-cdn"], new RegExp(`index\\.html:\\d+ ${what}: el navegador pregunta a otro servidor`), text);
+  }
+  // The words are not the request: what the tool says, and its code, which runs after the guard of the box.
+  copyExample();
+  appendFileSync(path.join(dir, "index.html"), `\n<p id="prerendered">Contenido prerenderizado, sin preconnect.</p>\n`);
+  appendFileSync(path.join(dir, "src", "data.ts"), `\nexport const prerender = "dns-prefetch";\n`);
+  assert.deepEqual(await errorsOf(dir), {});
+});
+
 test("dependencies without an exact version, without a lockfile or with install scripts", async () => {
   copyExample();
   edit("package.json", (t) => t.replace('"react": "19.3.1"', '"react": "^19.3.1"').replace('"dev": "vite"', '"dev": "vite", "postinstall": "node x.js"'));
@@ -153,8 +166,8 @@ test("secrets", async () => {
 
 test("the oiksys/ folder is not edited by hand", async () => {
   copyExample();
-  edit("oiksys/cliente/read.ts", (t) => t.replace('credentials: "same-origin"', 'credentials: "include"'));
-  assert.match((await errorsOf(dir)).oiksys, /oiksys\/cliente\/read\.ts no coincide/);
+  edit("oiksys/client/read.ts", (t) => t.replace('credentials: "same-origin"', 'credentials: "include"'));
+  assert.match((await errorsOf(dir)).oiksys, /oiksys\/client\/read\.ts no coincide/);
 });
 
 test("refuses reads that only exist in the simulator", async () => {

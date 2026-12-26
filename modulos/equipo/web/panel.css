@@ -1,4 +1,4 @@
-/* Administración on the OikSys frame («A page of a module», docs/contracts/oiksys-frame-v1.md; oiksys-app#1287).
+/* Administración on the OikSys frame («A page of a module», docs/contracts/oiksys-frame-v1.md).
    Only the frame's tokens (--ok-*) and components (.ok-*): this sheet defines neither, and adds what is the
    panel's own (.adm-*, .jev-*). Here, what every block shares; what admin.js draws, in admin.css. */
 /* Until the frame wraps the content (mount.js makes it the .ok-sheet), and if it never does, the content keeps a margin. */
@@ -51,7 +51,7 @@ textarea.adm-input { height: auto; min-height: 112px; padding: 8px 10px; font: 4
 .adm-block .adm-foot { flex-wrap: wrap; justify-content: flex-end; gap: var(--ok-sp-2); }
 .adm-block .adm-foot > .adm-status { flex: 1 1 16rem; margin: 0; }
 
-/* State of a row: dot and text (the colour never goes alone). Altas y bajas and Invitations use it. Well (green) ·
+/* State of a row: dot and text (the colour never goes alone). «Altas y bajas» and «Invitaciones» use it. Well (green) ·
    under way outside here (blue) · queued (ring) · needs attention (red) · inactive (grey). */
 .adm-state { display: inline-flex; align-items: center; gap: 7px; color: var(--ok-fg-2); white-space: nowrap; }
 .adm-state::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--ok-fg-3); }
@@ -78,13 +78,13 @@ textarea.adm-input { height: auto; min-height: 112px; padding: 8px 10px; font: 4
 /* Empty: the state of the frame (.ok-state), centred as in a table with no rows. */
 .adm .ok-state { justify-items: center; margin: var(--ok-sp-4) 0 0; padding: var(--ok-sp-5) var(--ok-sp-4); text-align: center; }
 
-/* Personas (#205): first those that do not match; the notice goes in its column, as a chip. */
+/* People: first those that do not match; the notice goes in its column, as a chip. */
 .adm-people { margin-bottom: var(--ok-sp-5); }
 .adm-issue { display: inline-flex; align-items: center; gap: 6px; height: 20px; padding: 0 8px; border-radius: var(--ok-r-pill); background: var(--ok-warn-soft);
   color: var(--ok-warn); font-size: var(--ok-t-caption); font-weight: 500; white-space: nowrap; }
 .adm-issue::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 
-/* Adoption (#205): the plan in a code field and each person with their result. */
+/* Adoption: the plan in a code field and each person with their result. */
 .adm-adoption .adm-label { display: block; margin-top: var(--ok-sp-4); }
 .adm-plan { margin-top: var(--ok-sp-2); }
 .adm-adoption-list { display: grid; margin: var(--ok-sp-3) 0 0; padding: 0; list-style: none; font-size: var(--ok-t-small); }
@@ -100,7 +100,7 @@ textarea.adm-input { height: auto; min-height: 112px; padding: 8px 10px; font: 4
 [data-frame-home] { margin: 0; padding: var(--ok-sp-3) var(--ok-sp-4) 0; }
 [data-frame-home] a { display: inline-flex; align-items: center; min-height: 2.75rem; }
 
-/* ───── States (#614) ─────
+/* ───── States ─────
    A mould and its content in one cell, so nothing moves when the data arrives. */
 .adm-load { display: grid; min-width: 0; }
 .adm-load > * { grid-area: 1 / 1; min-width: 0; }

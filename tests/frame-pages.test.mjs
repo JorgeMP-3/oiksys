@@ -5,7 +5,7 @@ import test from "node:test";
 import PAGES from "../public/_frame/v1/pages.js";
 import { usualLocation } from "../src/frame-entry.mjs";
 import { ALIASES, CANONICAL, CANONICAL_PATHS, FRAME_OWN } from "../src/frame-pages.mjs";
-import { bff, ANA, GUEST } from "../test-support/herramientas.mjs";
+import { bff, ANA, GUEST } from "../test-support/tools.mjs";
 import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { join } from "node:path";
@@ -46,13 +46,13 @@ test("the installed mobile app: /movil/ is an alias that leads to Inicio of the 
   for (const near of ["/movil/x", "/movil/sw.js", "/movil.js", "/movil.css", "/guias/movil/x", "/manifest.webmanifest", "/sw.js"]) assert.equal(usualLocation(near), null, near);
 
   // 302 to Inicio, with or without a session, query kept; the worker of the installed app is served as always.
-  const on = await bff(t, { construir: true }), session = await on.sesion(ANA);
+  const on = await bff(t, { buildPages: true }), session = await on.signIn(ANA);
   for (const who of [undefined, session]) for (const path of ["/movil/?pwa=1", "/movil?pwa=1", "/movil/index.html?pwa=1"]) {
-    const response = await on.pedir(path, who);
+    const response = await on.request(path, who);
     assert.deepEqual([response.status, response.headers.get("location"), response.headers.get("cache-control")], [302, "/next/?pwa=1", "no-store"], path);
   }
-  assert.equal((await on.pedir("/next/?pwa=1", session)).status, 200);
-  for (const file of ["/manifest.webmanifest", "/sw.js"]) assert.equal((await on.pedir(file, session)).status, 200, file);
+  assert.equal((await on.request("/next/?pwa=1", session)).status, 200);
+  for (const file of ["/manifest.webmanifest", "/sw.js"]) assert.equal((await on.request(file, session)).status, 200, file);
 });
 
 test("the aliases: four addresses that no page has any more, each to a page of pages.js", () => {
@@ -86,27 +86,27 @@ test("usualLocation: only the paths of the table, never /next/", () => {
 });
 
 test("BFF: the usual addresses answer 302 to the /next/ page, query kept, with or without a session, and nothing else", async (t) => {
-  const f = await bff(t, { construir: true });
-  const session = await f.sesion(ANA);
+  const f = await bff(t, { buildPages: true });
+  const session = await f.signIn(ANA);
   for (const who of [undefined, session]) {
     for (const [path, key] of Object.entries(CANONICAL_PATHS)) {
-      const response = await f.pedir(path + "?utm=a&x=%2F", who);
+      const response = await f.request(path + "?utm=a&x=%2F", who);
       assert.equal(response.status, 302, path);
       assert.equal(response.headers.get("location"), PAGES[key] + "?utm=a&x=%2F", path);
       assert.equal(response.headers.get("cache-control"), "no-store", path);
       assert.equal((await response.text()).length, 0, path);
     }
     for (const [path, key] of Object.entries(ALIASES)) for (const written of [path, path + "index.html", path.slice(0, -1)]) {
-      const response = await f.pedir(written + "?utm=a&x=%2F", who);
+      const response = await f.request(written + "?utm=a&x=%2F", who);
       assert.deepEqual([response.status, response.headers.get("location"), response.headers.get("cache-control"), (await response.text()).length], [302, PAGES[key] + "?utm=a&x=%2F", "no-store", 0], written);
     }
-    const head = await f.pedir("/guias/", who, { method: "HEAD" });
+    const head = await f.request("/guias/", who, { method: "HEAD" });
     assert.equal(head.status, 302);
     assert.equal(head.headers.get("location"), PAGES.guias);
   }
   // No loop: the target is served, never redirected to itself.
-  assert.equal((await f.pedir(PAGES.home)).status, 200);
-  assert.equal((await f.pedir(PAGES.noticias, session)).status, 200);
+  assert.equal((await f.request(PAGES.home)).status, 200);
+  assert.equal((await f.request(PAGES.noticias, session)).status, 200);
   // Only the spellings of the table: what decoding or normalising would turn into one goes on as before. Raw HTTP,
   // because fetch normalises some of these targets before sending them.
   const raw = (path, cookie) => new Promise((resolve, reject) => request(f.base + "/", { path, headers: cookie ? { cookie: `__Host-nexo=${cookie}` } : {} },
@@ -122,16 +122,16 @@ test("BFF: the usual addresses answer 302 to the /next/ page, query kept, with o
   // Any spelling of the root is the root.
   for (const path of ["/.", "/%2e"]) assert.equal((await raw(path, session)).headers.location, "/next/", path);
   // Other methods and other paths are untouched.
-  assert.equal((await f.pedir("/", undefined, { method: "POST" })).status, 405);
-  assert.equal((await f.pedir("/_shell/v1/shell.css", session)).status, 200);
-  assert.equal((await f.pedir("/_frame/v1/frame.css")).status, 200);
-  assert.notEqual((await f.pedir("/api/session")).status, 302);
+  assert.equal((await f.request("/", undefined, { method: "POST" })).status, 405);
+  assert.equal((await f.request("/_shell/v1/shell.css", session)).status, 200);
+  assert.equal((await f.request("/_frame/v1/frame.css")).status, 200);
+  assert.notEqual((await f.request("/api/session")).status, 302);
 });
 
 test("no page a guest receives loads the pre.js of a module", async (t) => {
-  const f = await bff(t, { construir: true }), guest = await f.sesion(GUEST);
+  const f = await bff(t, { buildPages: true }), guest = await f.signIn(GUEST);
   for (const path of ["/", "/noticias/", "/incidencias/", "/tu-proyecto/", "/next/", "/m/ejemplo/"]) {
-    const r = await f.pedir(path, guest), body = await r.text();
+    const r = await f.request(path, guest), body = await r.text();
     assert.doesNotMatch(body, /_shell\/v1\/pre\.js/, `${path} ${r.status}`);
   }
 });

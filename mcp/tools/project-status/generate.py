@@ -72,8 +72,8 @@ def app_paths(repo, revision):
 
 
 def collect(repo, revision, summary_path):
-    mapa = git(repo, revision, 'MAPA.md')
-    section = mapa.split('## Piezas\n', 1)[1].split('\n## ', 1)[0]
+    map_page = git(repo, revision, 'MAPA.md')
+    section = map_page.split('## Piezas\n', 1)[1].split('\n## ', 1)[0]
     records = []
     for line in section.splitlines():
         if not line.startswith('| ') or line.startswith('| Pieza '):

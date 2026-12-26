@@ -1,9 +1,7 @@
-// OikSys frame v1 · Estudio › Piezas as the flow of a piece (#1236): to do, in progress, in review and approved
-// waiting to be published, in that order. It reads GET /api/sections/studio (`pending`, `to_review`) and, for who
-// may read Paid Media, `ready_to_publish` of GET /api/sections/paid, with the person's filters. A link can open it
-// already filtered (?mias=1, ?persona=<id>). Creative performance is the second view of the page
-// (?vista=rendimiento): the same read, its own list. Every piece opens in Plane. The one thing the page writes is
-// what it wrote before: approving formats in review, with today's steps and checks (/format-approvals.js).
+// OikSys frame v1 · Studio board, from pending work to approval. Apply the viewer's filters to the Studio
+// response and, when allowed, the Paid Media response. Links can preselect ?mias=1 or ?persona=<id>.
+// The performance view (?vista=rendimiento) reuses the same data. Every piece opens in Plane.
+// The only write here approves formats under review (/format-approvals.js).
 import { session } from "./page.js";
 import { ask } from "./session.js";
 import { roles } from "./shell.js";
