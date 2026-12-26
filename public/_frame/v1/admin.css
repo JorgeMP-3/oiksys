@@ -15,6 +15,7 @@
 .adm-row .ok-row-main > .adm-sees { grid-area: 3 / 1 / 4 / -1; }
 /* Without the name of its column «además, Tableros» is not understood, and the line above already counts it. */
 .adm-row .ok-row-main > .adm-apart { display: none; color: var(--ok-fg); }
+.adm-apart::first-letter { text-transform: uppercase; }
 .adm-row .ok-row-main > .adm-apart.is-ask { display: block; grid-area: 2 / 1 / 3 / -1; font-weight: 500; }
 .adm-row .ok-row-main:has(> .is-ask) > :is(.adm-role, .adm-sees) { display: none; }
 .adm-row .ok-row-main > [data-status="in"] { display: none; }

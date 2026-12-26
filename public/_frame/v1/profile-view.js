@@ -82,8 +82,10 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
   const storedNow = (state) => (state.profile.kind === "ready" ? (chosen(state).length ? T.stored.some(chosen(state).length) : T.stored.nothing) : state.profile.kind === "down" ? T.unread : "");
 
   // ── What is open ──────────────────────────────────────────────────────────
+  // Over its title, the group it is in: the page is already named in the way back and beside it.
+  const GROUP = { menu: "look", puesto: "can", permisos: "can", puestos: "can", plane: "can", asistente: "connected", claves: "connected", guardado: "more" };
   const panel = ({ sign, title, does }, body) =>
-    detailPanel({ section: "profile", kind: T.title, sign, title, actions: does, body, close: () => go(null) });
+    detailPanel({ section: "profile", kind: T.groups[GROUP[profile.state().open]], sign, title, actions: does, body, close: () => go(null) });
   const block = (title, body, id = title) => html`<section class="ok-block-of" aria-label=${id}><header><h3>${title}</h3></header>${body}</section>`;
   const wrong = (state, actions, texts, way = nothing) => (state.problem && actions.includes(state.problem.action) ? problemLine(texts[state.problem.kind] ?? texts.failed ?? texts.down, way) : nothing);
   const waits = html`<div class="ok-block-wait" aria-hidden="true"><i></i><i></i></div>`;
