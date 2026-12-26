@@ -4,7 +4,7 @@ The proposal of the interface is one branch that nobody can review whole, and it
 
 This tool is not part of the product. It lives in the branch `JorgeMP-3/interface-pieces` and goes away with the last piece.
 
-## The three orders
+## The four orders
 
 Bring the last of GitHub first (`git fetch`). Without a revision, they take the `source` of `pieces.json`.
 
@@ -12,7 +12,8 @@ Bring the last of GitHub first (`git fetch`). Without a revision, they take the 
 |---|---|---|
 | `node tools/pieces/pieces.mjs list [REVISION]` | What each piece weighs, and the files of the proposal that are nobody's | No |
 | `node tools/pieces/pieces.mjs cut [REVISION]` | Makes again, from that revision, every branch there is | Yes, all or none. `--try` moves nothing, `--push` leaves them on GitHub |
-| `node tools/pieces/pieces.mjs start PIECE [REVISION]` | Opens the branch of the next piece, on the last one there is | Only the new one |
+| `node tools/pieces/pieces.mjs start PIECE [REVISION]` | Opens the branch of the next piece, on the last one there is, or on the one that `--over` says | Only the new one |
+| `node tools/pieces/pieces.mjs check PIECE` | What a branch asks for and does not have, what it touches and is not its own, and what it leaves out of the proposal | No |
 
 It reads and writes git objects and branches, never the files of a folder. If a branch is open in a folder, it says where: `git reset --hard` there brings it up to date.
 
@@ -46,6 +47,12 @@ Cut-base: <the commit of integration under it>
 ```
 
 They are how the tool knows, later, what has changed since. A piece can have several commits: only the first one carries them.
+
+### Several at the same time
+
+`start 3 REVISION --over 1` and `start 6 REVISION --over 1` open two branches from the same place, each in its folder. Nobody waits for the other, and each one is reviewed against piece 1. One person, and only one, gives the order `cut`: it puts the finished ones on one another, in the order of the list, and joins their parts of the shared files. `--without 6` leaves alone the ones that are still being cut. All start from the same revision of the proposal.
+
+This works for pieces that share little. The ones that share the same functions (9, 11 and 5, in Inicio) go one after another.
 
 ## `pieces.json`
 

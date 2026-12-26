@@ -248,12 +248,16 @@ export function splitter(cwd, manifest) {
     return [...out];
   }
 
-  /** The branch of a piece that has none: the one before it, with its own files whole. The shared ones are cut by hand. */
-  function start(id, rev) {
+  /**
+   * The branch of a piece that has none: the one before it, with its own files whole. The shared ones are cut by hand.
+   * `over`: the piece it goes on, when several are cut at the same time from one. The next `cut` puts them in their order.
+   */
+  function start(id, rev, { over = null } = {}) {
     const from = sha(rev), under = base(from, manifest.base), at = manifest.pieces.findIndex((piece) => piece.id === id), piece = manifest.pieces[at];
     if (!piece) throw new Stop(`There is no piece ${id}.`);
     if (maybe(`refs/heads/${piece.branch}`) ?? maybe(`refs/remotes/origin/${piece.branch}`)) throw new Stop(`${piece.branch} is there already.`);
-    const chain = started(), before = chain.at(-1);
+    const all = started(), chain = over === null ? all : all.slice(0, all.findIndex((one) => one.piece.id === over) + 1), before = chain.at(-1);
+    if (over !== null && !before) throw new Stop(`Piece ${over} has no branch to go on.`);
     if (before && before.from !== from) throw new Stop(`${before.piece.branch} was cut from another revision: «cut» first.`);
     const proposal = files(from), own = files(under), out = files(before?.tip ?? under), byHand = [], has = new Set([...chain.map((one) => one.piece.id), id]);
     for (const path of new Set([...proposal.keys(), ...own.keys()])) {
@@ -267,6 +271,20 @@ export function splitter(cwd, manifest) {
     const tip = git(["commit-tree", write(out), "-p", before?.tip ?? under, "-F", "-"], { input: message }).out.trim();
     git(["update-ref", `refs/heads/${piece.branch}`, tip, "0".repeat(40)]);
     return { piece, tip, byHand };
+  }
+
+  /**
+   * One branch by itself, without moving anything: what it asks for and is not there, the files that are not of this piece,
+   * and how much of each of its files is not as the proposal has it, which is what it has left for others or left out.
+   */
+  function check(id) {
+    const step = started({ unmarked: true }).find((one) => one.piece.id === id);
+    if (!step) throw new Stop(`Piece ${id} has no branch.`);
+    const proposal = files(step.from), touched = numbers(step.start, step.tip), left = new Map(numbers(step.tip, step.from).map((one) => [one.path, one]));
+    const marks = git(["grep", "-lE", "^(<{7}|>{7}) ", step.tip], { ok: [0, 1] }).out.split("\n").filter(Boolean).map((line) => line.slice(step.tip.length + 1));
+    return { piece: step.piece, tip: step.tip, from: step.from, touched, marks, asks: missing(step.tip, step.start, proposal),
+      foreign: touched.filter(({ path }) => !ownerOf(path)?.includes(id)).map(({ path }) => path),
+      left: [...left.values()].filter(({ path }) => ownerOf(path)?.includes(id)) };
   }
 
   /** What each piece weighs: its own files in the proposal, and the branch it has, if there is one. */
@@ -289,24 +307,28 @@ export function splitter(cwd, manifest) {
   function numbers(a, b) {
     return git(["diff", "--numstat", "--no-renames", "-z", a, b]).out.split("\0").filter(Boolean).map((line) => { const [added, deleted, path] = line.split("\t"); return { path, added: Number(added) || 0, deleted: Number(deleted) || 0 }; });
   }
-  const move = (made) => { for (const { piece, tip, was } of made) if (tip !== was || !maybe(`refs/heads/${piece.branch}`)) git(["update-ref", "-m", "pieces: cut", `refs/heads/${piece.branch}`, tip]); };
+  /** It moves a branch only from where it was read: a commit made meanwhile is not lost. */
+  const move = (made) => { for (const { piece, tip, was } of made) { const ref = `refs/heads/${piece.branch}`, here = maybe(ref); if (tip !== here) git(["update-ref", "-m", "pieces: cut", ref, tip, here ? was : "0".repeat(40)]); } };
   const checkedOut = (branch) => text("worktree", "list", "--porcelain").split("\n\n").find((one) => one.includes(`branch refs/heads/${branch}\n`) || one.endsWith(`branch refs/heads/${branch}`))?.split("\n")[0].slice("worktree ".length) ?? null;
-  return { git, sha, files, started, cut, start, list, move, checkedOut };
+  return { git, sha, files, started, cut, start, check, list, move, checkedOut };
 }
 
 const USE = `pieces.mjs list [REVISION]            what each piece carries, and what is nobody's
 pieces.mjs cut [REVISION]             makes every branch again from that revision
     --resolved FOLDER                 where the clashes are written and, once settled there, read
     --joined 0a,0b                    pieces that are already in the base
+    --without 3,6                     pieces that somebody is still cutting: they stay as they are
     --try                             says what would happen and moves nothing
     --push                            and leaves them on GitHub
 pieces.mjs start PIECE [REVISION]     the branch of the next piece, with the files it takes whole
+    --over PIECE                      on this one, and not on the last there is
+pieces.mjs check PIECE                what that branch lacks, and what it leaves out; it moves nothing
 Without a revision: the last one of the proposal in GitHub (git fetch first).`;
 
 function main(argv) {
   const manifest = JSON.parse(readFileSync(join(here, "pieces.json"), "utf8")), cwd = join(here, "../.."), tool = splitter(cwd, manifest);
   const flag = (name) => { const at = argv.indexOf(name); if (at < 0) return null; return argv.splice(at, 2)[1]; }, on = (name) => { const at = argv.indexOf(name); if (at < 0) return false; argv.splice(at, 1); return true; };
-  const folder = flag("--resolved") ?? join(tmpdir(), "pieces-clashes"), joined = flag("--joined")?.split(",") ?? [], only = on("--try"), push = on("--push"), [command, ...rest] = argv;
+  const folder = flag("--resolved") ?? join(tmpdir(), "pieces-clashes"), joined = ["--joined", "--without"].flatMap((name) => flag(name)?.split(",") ?? []), over = flag("--over"), only = on("--try"), push = on("--push"), [command, ...rest] = argv;
   if (command === "list") {
     const { from, under, rows, unowned } = tool.list(rest[0] ?? manifest.source);
     console.log(`${from.slice(0, 7)} over ${under.slice(0, 7)}\n`);
@@ -344,9 +366,18 @@ function main(argv) {
     return 0;
   }
   if (command === "start" && rest[0]) {
-    const { piece, tip, byHand } = tool.start(rest[0], rest[1] ?? manifest.source);
+    const { piece, tip, byHand } = tool.start(rest[0], rest[1] ?? manifest.source, { over });
     console.log(`${piece.branch} ${tip.slice(0, 7)}\n\nA part of these is cut by hand:\n${byHand.map(({ path, with: others }) => `  ${path}  (the rest: ${others.join(", ")})`).join("\n")}`);
     return 0;
+  }
+  if (command === "check" && rest[0]) {
+    const { piece, tip, from, touched, marks, asks, foreign, left } = tool.check(rest[0]), say = (title, lines) => lines.length && console.log(`\n${title}\n  ${lines.join("\n  ")}`);
+    console.log(`${piece.branch} ${tip.slice(0, 7)}, from ${from.slice(0, 7)}: ${touched.length} files, +${touched.reduce((n, one) => n + one.added, 0)} −${touched.reduce((n, one) => n + one.deleted, 0)}`);
+    say("With marks to settle:", marks);
+    say("Asked for, and not there:", asks);
+    say("Touched, and not of this piece in pieces.json (say why, or give them to it):", foreign);
+    say("Not as the proposal has it (what is still to take, of a later piece, or left out):", left.map(({ path, added, deleted }) => `${path} +${added} −${deleted}`));
+    return marks.length || asks.length ? 1 : 0;
   }
   console.log(USE);
   return command ? 1 : 0;

@@ -19,7 +19,7 @@ function repository(t) {
   const put = (files) => { for (const [path, content] of Object.entries(files)) { mkdirSync(join(cwd, dirname(path)), { recursive: true }); writeFileSync(join(cwd, path), content); } };
   const commit = (message, files, ...flags) => { put(files); git("add", "-A"); git("commit", "-q", "-m", message, ...flags); return git("rev-parse", "HEAD"); };
   git("init", "-q", "-b", "integration");
-  commit("Base", { "both.txt": text(), "a/old.txt": "old\n" });
+  commit("Base", { "both.txt": text(), "late.txt": text(), "a/old.txt": "old\n" });
   git("checkout", "-q", "-b", "proposal");
   const first = commit("Proposal", { "a/one.js": "export const one = 1;\n", "b/two.js": 'import { one } from "../a/one.js";\n', "both.txt": text({ two: "two of a", eight: "eight of b" }), "choices/x": "only to try\n" });
   const tool = splitter(cwd, MANIFEST), show = (rev, path) => execFileSync("git", ["show", `${rev}:${path}`], { cwd, encoding: "utf8" });
@@ -118,6 +118,28 @@ test("a piece that asks for a file, or for a name, of a later one stops the cut"
   assert.deepEqual(cut(at.first).asks, ["a: a/more.js asks for b/two.js, and it is not there"]);
   commit("It asks for a name", { "a/more.js": 'import { one, other as mine } from "./one.js";\n' });
   assert.deepEqual(cut(at.first).asks, ["a: a/more.js asks a/one.js for «other», and it is not there"]);
+});
+
+test("several pieces are cut at the same time from one, each says what it lacks, and the next cut puts them in order", (t) => {
+  const { git, put, tool, show, cut } = repository(t), manifest = { ...MANIFEST, pieces: [...MANIFEST.pieces, { id: "c", branch: "piece-c", title: "Third", own: ["c/*"] }, { id: "d", branch: "piece-d", title: "Fourth", own: ["d/*"] }], shared: { "both.txt": "a b", "late.txt": "c d" } };
+  const wide = splitter(tool.git(["rev-parse", "--show-toplevel"]).out.trim(), manifest), amend = (branch, files) => { git("checkout", "-q", branch); put(files); git("add", "-A"); git("commit", "-q", "--amend", "--no-edit"); };
+  git("checkout", "-q", "proposal");
+  put({ "c/three.js": 'import { four } from "../d/four.js";\nexport const three = four;\n', "d/four.js": "export const four = 4;\n", "late.txt": text({ two: "two of c", eight: "eight of d" }) });
+  git("add", "-A"); git("commit", "-q", "-m", "Two more");
+  const next = git("rev-parse", "proposal"), said = wide.cut(next); wide.move(said.made);
+  for (const id of ["c", "d"]) assert.deepEqual(wide.start(id, next, { over: "a" }).byHand.map(({ path }) => path), ["late.txt"]);
+  assert.deepEqual([git("rev-parse", "piece-c^"), git("rev-parse", "piece-d^")], Array(2).fill(git("rev-parse", "piece-a")));
+  amend("piece-c", { "late.txt": text({ two: "two of c" }) });
+  amend("piece-d", { "late.txt": text({ eight: "eight of d" }), "stray.txt": "?\n" });
+  assert.deepEqual([wide.check("c").asks, wide.check("d").asks, wide.check("d").foreign, wide.check("d").left.map(({ path }) => path)], [["c/three.js asks for d/four.js"], [], ["stray.txt"], ["late.txt"]]);
+  assert.throws(() => wide.start("d", next, { over: "z" }), Stop);
+  amend("piece-c", { "c/three.js": "export const three = 3;\n" });
+  // While somebody is still at the third one, it is left as it is; and what they commit meanwhile is not lost.
+  const some = wide.cut(next, { joined: ["c"] }), mine = git("rev-parse", "piece-d"); assert.deepEqual(some.made.map(({ piece }) => piece.id), ["a", "b", "d"]);
+  amend("piece-d", { "d/four.js": "export const four = 44;\n" }); assert.throws(() => wide.move(some.made), Stop); assert.notEqual(git("rev-parse", "piece-d"), mine);
+  const all = wide.cut(next); assert.deepEqual([all.asks, all.clashes.filter((one) => one.content)], [[], []]); wide.move(all.made);
+  assert.equal(git("rev-parse", "piece-d^"), git("rev-parse", "piece-c"));
+  assert.equal(show("piece-d", "late.txt"), text({ two: "two of c", eight: "eight of d" }));
 });
 
 test("a piece that has been joined is left out, and the rest is made over the new base", (t) => {
