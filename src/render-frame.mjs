@@ -11,7 +11,8 @@ import { appIcon } from "./icons.mjs";
 import { GROUPS, hostOf, renderMarkdown, resolveUrl, sortNews } from "./render.mjs";
 import { WRITTEN_GUIDES, clock } from "./guides.mjs";
 import { FIRST_DAY_GUIDE, INTERFACE_GUIDE } from "./frame-entry.mjs";
-import { workDocument } from "./render-layout.mjs";
+import { frameChrome, workDocument } from "./render-layout.mjs";
+export { frameChrome };
 import { COMPANY_THEME, INSTALLATION } from "./installation.mjs";
 import { installationUrl } from "./plugins-manifest.mjs";
 
@@ -124,52 +125,6 @@ ${name ? `<p class="ok-entry-foot">${esc(t.foot)} ${esc(name)}</p>` : ""}
 </body>
 </html>
 `;
-}
-
-const menuButton = (t) => `<button class="ok-btn is-quiet is-icon ok-menu-btn" type="button" aria-controls="ok-rail" aria-expanded="false" data-ok-rail-open><svg class="ok-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span class="ok-sr">${esc(t.menu)}</span></button>`;
-
-// The search box of the top bar (public/_frame/v1/search.js): hidden until shell.js reads in the session that
-// search is on. An input with its list of results (WAI-ARIA combobox); on a narrow screen, a button that opens it.
-const LENS = `<svg class="ok-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>`;
-const searchBox = (t) => `<div class="ok-search-box" data-ok-search hidden>
-<button class="ok-btn is-quiet is-icon ok-search-open" type="button" aria-expanded="false" data-ok-search-open>${LENS}<span class="ok-sr">${esc(t.open)}</span></button>
-<div class="ok-search">
-${LENS}
-<input class="ok-search-input" type="text" role="combobox" aria-label="${esc(t.hint)}" placeholder="${esc(t.hint)}" aria-expanded="false" aria-controls="ok-search-list" aria-autocomplete="list" aria-keyshortcuts="Control+K Meta+K /" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="100" enterkeyhint="search" data-ok-search-input>
-<kbd aria-hidden="true" data-ok-search-keys>Ctrl K</kbd>
-<button class="ok-btn is-quiet is-icon is-sm ok-search-close" type="button" data-ok-search-close><svg class="ok-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg><span class="ok-sr">${esc(t.close)}</span></button>
-</div>
-<div class="ok-search-panel" data-ok-search-panel hidden>
-<p class="ok-search-note" role="status" data-ok-search-note></p>
-<div class="ok-search-list" role="listbox" id="ok-search-list" aria-label="${esc(t.results)}" data-ok-search-list></div>
-</div>
-</div>`;
-
-/**
- * The frame around a page: the rail (with its scrim) and the top bar. The same markup serves the pages the build
- * renders (frameDocument) and the pages of modules, which receive it through /_frame/v1/frame.json (mount.js).
- * @param {{ site: object, lockup: string }} o
- */
-export function frameChrome({ site, lockup }) {
-  const t = T.frame, { name, plane } = installation(site), home = esc(t.home(name));
-  const skeleton = `<span class="ok-skel"></span><br><span class="ok-skel"></span><br><span class="ok-skel"></span>`;
-  const rail = `<aside class="ok-rail" id="ok-rail" aria-label="${esc(t.rail)}">
-<a class="ok-skip ok-btn is-primary is-sm" href="#ok-main" data-ok-skip>${esc(t.skip)}</a>
-<a class="ok-brand" href="${PAGES.home}" aria-label="${home}">${lockup}</a>
-<div data-ok-menu data-ok-plane="${esc(plane)}" role="navigation" aria-label="${esc(t.nav)}" aria-busy="true">${skeleton}</div>
-<div class="ok-rail-foot">
-<div data-ok-menu-foot></div>
-<a class="ok-me" href="${PAGES.perfil}" title="${esc(t.profile)}" data-ok-me><span class="ok-avatar" aria-hidden="true" data-ok-initials></span><span><b data-ok-name></b><small data-ok-role></small></span></a>
-</div>
-</aside>
-<button class="ok-scrim" type="button" hidden><span class="ok-sr">${esc(t.closeMenu)}</span></button>`;
-  const top = `<div class="ok-top" role="banner">
-${menuButton(t)}
-<a class="ok-brand ok-top-brand" href="${PAGES.home}" aria-label="${home}">${lockup}</a>
-${searchBox(T.search)}
-<a class="ok-top-me" href="${PAGES.perfil}" title="${esc(t.profile)}" data-ok-top-me><span class="ok-avatar" aria-hidden="true" data-ok-top-initials></span><span class="ok-sr">${esc(t.profile)}</span></a>
-</div>`;
-  return { rail, top };
 }
 
 // What a module's page needs to put the frame around itself (oiksys-frame.v1, «A page of a module»).

@@ -19,6 +19,16 @@ if (placed && data) {
   // attribute, `sandbox` too) that is born with the name and its address: one load, as always.
   const frame = look ? Object.assign(placed.cloneNode(false), { name: look }) : placed;
   const config = JSON.parse(data.textContent);
+  // The host chooses the person and the tool, never the isolated document. The
+  // portal clears ok:draft: on sign-out. Older hosts without a person offer no slot.
+  const person = config.propia && JSON.parse(document.querySelector("#ok-data")?.textContent ?? "{}").person?.id;
+  const draft = person && config.id && config.version ? { person, save(value) {
+    const key = `ok:draft:${person}:caja:${config.id}:${config.version}`;
+    if (value === null) return sessionStorage.getItem(key);
+    if (value) sessionStorage.setItem(key, value);
+    else sessionStorage.removeItem(key);
+    return null;
+  } } : null;
   let loads = 0, port = null, relay = null;
   const confirm = createConfirmer(document, frame, config.titulo);
   const close = () => {
@@ -29,7 +39,7 @@ if (placed && data) {
   frame.addEventListener("load", () => {
     if (++loads > 1) return close();
     const channel = new MessageChannel();
-    port = channel.port1; relay = createRelay(config, { origin: location.origin, fetchImpl: ask, onRevoke: close, confirm });
+    port = channel.port1; relay = createRelay(config, { origin: location.origin, fetchImpl: ask, onRevoke: close, confirm, draft });
     port.onmessage = async event => {
       const current = port, answer = await relay?.attend(event.data);
       // The answer goes out through the port that asked for it, also the one that denies because of a revocation just

@@ -158,11 +158,11 @@ test("the limit of requests: the wait after the last key does not pass 5 a secon
   assert.deepEqual([null, undefined, "", "0", "-1", "pronto", "Wed, 21 Oct 2026 07:28:00 GMT", "1e9", 2].map(retryDelay), Array(9).fill(1000));
 });
 
-test("the bar has the search box hidden, as a combobox, and with nothing inline", () => {
+test("the band has the search box, as a combobox, and with nothing inline", () => {
   const { top } = frameChrome({ site: {}, lockup: "" });
-  assert.match(top, /<div class="ok-search-box" data-ok-search hidden>/);
+  assert.match(top, /<div class="ok-search-box" data-ok-search>/);
   const [input] = top.match(/<input[^>]*data-ok-search-input>/);
-  for (const attr of ['role="combobox"', 'aria-expanded="false"', 'aria-controls="ok-search-list"', 'aria-autocomplete="list"', `placeholder="${T.hint}"`, `aria-label="${T.hint}"`, 'maxlength="100"']) assert.ok(input.includes(attr), attr);
+  for (const attr of ['role="combobox"', 'aria-expanded="false"', 'aria-controls="ok-search-list"', 'aria-autocomplete="list"', `placeholder="${WORK.frame.search}"`, `aria-label="${T.hint}"`, 'maxlength="100"']) assert.ok(input.includes(attr), attr);
   assert.match(top, /<div class="ok-search-list" role="listbox" id="ok-search-list"/);
   assert.match(top, /<kbd aria-hidden="true" data-ok-search-keys>Ctrl K<\/kbd>/);
   assert.match(top, /<p class="ok-search-note" role="status" data-ok-search-note><\/p>/);

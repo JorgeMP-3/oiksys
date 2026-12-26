@@ -29,6 +29,13 @@ export function readRequest(config, message, origin) {
     const checked = readRequest({ ...config, capacidades: config.acciones }, { v: VERSION, id, capacidad: action.capacidad, params: action.params }, origin);
     return checked.answer ? checked : { id, action, title: config.acciones[action.capacidad].titulo };
   }
+  if (keys === "borrador,id,v") {
+    if (!config.propia) return { answer: failure(id, 403, "caja_fuera_del_manifiesto") };
+    const { borrador: draft } = message;
+    if (draft !== null && (typeof draft !== "string" || new TextEncoder().encode(draft).length > 16384))
+      return { answer: failure(id, 400, "caja_mensaje_invalido") };
+    return { id, draft };
+  }
   if (keys === "id,propia,v") {
     if (!config.propia) return { answer: failure(id, 403, "caja_fuera_del_manifiesto") };
     const own = message.propia;
@@ -94,10 +101,18 @@ const GET = { method: "GET", credentials: "same-origin", redirect: "error", cach
 // looking. Before each read it asks the BFF again whether whoever is looking may use this tool and in this version (GET
 // /api/herramientas/v1/<name>): opening the box does not give permission for ever. If not, it denies that one and all
 // that follow (`caja_revocada` or `caja_desactualizada`) and calls `onRevoke` so that the page closes the box.
-export function createRelay(config, { origin, fetchImpl = fetch, maxInFlight = 8, onRevoke = () => {}, confirm = async () => false } = {}) {
+export function createRelay(config, { origin, fetchImpl = fetch, maxInFlight = 8, draft = null, onRevoke = () => {}, confirm = async () => false } = {}) {
   const inFlight = new Map(), access = new URL(`/api/herramientas/v1/${encodeURIComponent(config.nombre)}`, origin).href;
   let revoked = null;
   const revoke = (id, status, code) => { if (!revoked) { revoked = { status, code }; queueMicrotask(onRevoke); } return failure(id, status, code); };
+  // A full module may leave one unfinished edit with its own tab. The box owns the
+  // key. A local write sends nothing over the network and returns no saved data.
+  function local({ id, draft: value }) {
+    try {
+      if (!draft) return failure(id, 403, "caja_fuera_del_manifiesto");
+      return { v: VERSION, id, ok: true, status: 200, datos: draft.save(value) };
+    } catch { return failure(id, 0, "borrador_no_disponible"); }
+  }
   async function attend(message) {
     const p = readRequest(config, message, origin);
     if (p.answer) return p.answer;
@@ -105,6 +120,7 @@ export function createRelay(config, { origin, fetchImpl = fetch, maxInFlight = 8
     if (revoked) return failure(p.id, revoked.status, revoked.code);
     if (inFlight.has(p.id)) return failure(p.id, 400, "caja_mensaje_invalido");
     if (inFlight.size >= maxInFlight) return failure(p.id, 429, "caja_demasiadas");
+    if (typeof p.draft === "string") return local(p);
     const cut = new AbortController();
     inFlight.set(p.id, cut);
     try {
@@ -116,11 +132,17 @@ export function createRelay(config, { origin, fetchImpl = fetch, maxInFlight = 8
         const mine = await a.json().catch(() => null);
         if (!config.id || mine?.id !== config.id || mine?.nombre !== config.nombre || mine?.version !== config.version) return revoke(p.id, 409, "caja_desactualizada");
         if (revoked) return failure(p.id, revoked.status, revoked.code);
+        const getSession = async () => {
+          const response = await fetchImpl(new URL('/auth/session', origin).href, { ...GET, signal: cut.signal });
+          return response.ok ? response.json() : null;
+        };
+        if (p.draft === null) {
+          if (!draft?.person) return failure(p.id, 403, "caja_fuera_del_manifiesto");
+          const session = await getSession();
+          if (revoked || cut.signal.aborted || session?.user?.id !== draft.person) return revoke(p.id, 403, "caja_revocada");
+          return local(p);
+        }
         if (p.action) {
-          const getSession = async () => {
-            const response = await fetchImpl(new URL('/auth/session', origin).href, { ...GET, signal: cut.signal });
-            return response.ok ? response.json() : null;
-          };
           const session = await getSession();
           if (!session?.csrf_token || !session?.user?.id) return failure(p.id, 403, 'caja_revocada');
           const post = (path, body) => fetchImpl(new URL(`${access}/acciones/${path}`, origin).href, {

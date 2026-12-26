@@ -1,13 +1,12 @@
 // The bridge (oiksys-frame.v1, «The bridge»): a page of a module that links the shell of the modules (oiksys-shell.v1)
 // is born with the look of the frame and gets its rail, whole or not at all.
 import assert from "node:assert/strict";
-import { cp, readFile } from "node:fs/promises";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import vm from "node:vm";
-import { bff, ANA } from "../test-support/tools.mjs";
-import { tempDir } from "../test-support/tmp.mjs";
+import { bff, ANA, GUEST, OWNER } from "../test-support/tools.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const text = (path) => readFile(join(root, path), "utf8"), strip = (sheet) => sheet.replace(/\/\*[\s\S]*?\*\//g, "");
@@ -18,44 +17,18 @@ test("pre.js announces the rail outside a frame, and shell.css keeps its place w
   assert.deepEqual(run(false), { nexoJs: "", okFrame: "next" });
   assert.deepEqual(run(true), { nexoJs: "" }, "a team tool runs in a frame, where no rail comes");
 
-  // The place shell.css keeps is the frame's: the width of its rail, the height of its bar and the width where the rail
-  // becomes a drawer, written as literals there (that sheet is also used without the frame's tokens).
-  const sheet = strip(await text("public/_shell/v1/shell.css")), frame = strip(await text("public/_frame/v1/frame.css"));
-  const [, railWidth] = (await text("public/_frame/v1/tokens.css")).match(/--ok-rail-w: ([\d.]+rem);/);
-  const [, barHeight] = frame.match(/\.ok \.ok-top \{[^}]*min-height: ([\d.]+rem);/);
-  const [, drawerAt] = frame.match(/@media \(max-width: ([\d.]+rem)\) \{\s*[^}]*\}[\s\S]*?\.ok \.ok-rail \{ position: fixed;/);
-  assert.ok(sheet.includes(`.ox-app.ox-app { display: grid; grid-template-columns: var(--ox-rail, ${railWidth}) minmax(0, 1fr);`), "the width of the rail is --ok-rail-w");
-  const [, narrowAt, narrow] = sheet.match(/@media \(max-width: ([\d.]+rem)\) \{\s*(\.ox-app\.ox-app \{ display: block; \}[\s\S]*?\n)\}/);
-  assert.equal(narrowAt, drawerAt, "it is cut where the frame puts its drawer");
-  assert.ok(narrow.includes(`::before { content: ""; display: block; height: ${barHeight}; }`), "the place is the height of the frame's bar");
-  // Once the bridge is in, or when there will be none, nothing is kept.
-  assert.match(narrow, /\.ox-app:not\(\[data-ok-bridge\], \[data-shell-error\]\)::before/);
-});
-
-test("bridge.css only touches the page with the bridge in place and the new rail, with tokens that exist", async () => {
-  const sheet = strip(await text("public/_frame/v1/bridge.css")), tokens = await text("public/_frame/v1/tokens.css");
-  const selectors = [...sheet.matchAll(/(?:^|[{}])\s*([^{}@]+?)\s*\{/g)].map((m) => m[1].trim()).flatMap((s) => s.split(",").map((part) => part.trim()));
-  assert.ok(selectors.length >= 6);
-  for (const selector of selectors) assert.match(selector, /^(\.ox-app\.ox-app\[data-ok-bridge\]|\.ok\.ok-bridge(-notice)?)(?![\w-])/, selector);
-  // The mapping of the module's properties is not here: there is one, in shell.css, from the first paint.
-  assert.doesNotMatch(sheet, /--ox-(?!rail\b)[a-z0-9-]+\s*:|:root:has\(/, "bridge.css defines no property of the module");
-  assert.doesNotMatch(sheet, /#[0-9a-f]{3,8}\b|@import|url\(|!important/i);
-  for (const [, token] of sheet.matchAll(/var\((--o[kx]-[a-z0-9-]+)/g)) if (token.startsWith("--ok-")) assert.ok(tokens.includes(`${token}:`), `no such token ${token}`);
-  // Under the drawer's width the bar stays at the top while the module scrolls.
-  const [, narrow] = sheet.match(/@media \(max-width: 60rem\) \{([\s\S]*?\n)\}/);
-  assert.match(narrow, /\.ok\.ok-bridge \{ position: sticky; top: 0; z-index: 40; \}/);
-  // On a wide screen the bar is the place of the search box: hidden while search is off (the box is `hidden`),
-  // shown above the module's content, which makes room for it, when it is on. Narrow screens keep their own rule.
-  assert.match(sheet, /\n\.ok\.ok-bridge \.ok-top \{ display: none; \}/);
-  const [, wide] = sheet.match(/@media \(min-width: 60\.0625rem\) \{([\s\S]*?\n)\}/);
-  const on = ":has(.ok-search-box:not([hidden]))", shown = wide.split("\n").map((line) => line.trim()).filter(Boolean);
-  assert.equal(shown.length, 2);
-  assert.ok(shown[0].startsWith(`.ok.ok-bridge${on} .ok-top { display: flex; position: absolute; `) && shown[0].includes("left: var(--ok-rail-w);"), shown[0]);
-  assert.equal(shown[1], `.ox-app.ox-app[data-ok-bridge]${on} > .ox-main { box-sizing: border-box; padding-top: 3.5rem; }`);
-  // Nothing else shows the bar: every other rule that names it is the hidden one or the narrow one.
-  assert.deepEqual([...sheet.matchAll(/^\s*(\S[^{\n]*\.ok-top) \{ display: (\w+)/gm)].map((m) => [m[1], m[2]]), [[".ok.ok-bridge .ok-top", "none"], [`.ok.ok-bridge${on} .ok-top`, "flex"], [".ok.ok-bridge .ok-top", "flex"]]);
-  // The bar's height in frame.css is the room the content makes.
-  assert.match(await text("public/_frame/v1/frame.css"), /\.ok \.ok-top \{[^}]*min-height: 3\.5rem;/);
+  const bridge = strip(await text("public/_frame/v1/bridge.css")), work = strip(await text("public/_frame/v1/work.css"));
+  const [, rail] = work.match(/\.ok-frame \{ display: grid; grid-template-columns: ([\d.]+rem)/);
+  const [, height] = work.match(/--ok-band: ([\d.]+rem);/);
+  const [, crown] = work.match(/\.ok-crown \{[^}]*height: calc\(([\d.]+rem)/);
+  assert.ok(bridge.includes("margin-left: " + rail));
+  assert.ok(bridge.includes("margin-top: " + height));
+  assert.ok(bridge.includes("margin-top: calc(" + (parseFloat(height) + parseFloat(crown)) + "rem + env(safe-area-inset-top))"));
+  assert.doesNotMatch(bridge, /--ox-[a-z0-9-]+\s*:|#[a-f0-9]{3,8}\b|@import|url\(|!important/i);
+  const { selectors } = await import("../src/frame-first-paint.mjs");
+  const rules = selectors(bridge);
+  assert.ok(rules.length > 10);
+  for (const selector of rules) assert.match(selector, /^(body\.ok:not\(\[hidden\]\):has\(> \[data-ok-frame\]\)$|\.ok\.ok-bridge|\.ok \[data-ok-frame\]|:root\[data-ok-frame="next"\] \.ox-app\[data-(?:oiksys-shell|shell-error)\])/, selector);
 });
 
 test("the content of the module paints with the tokens of the frame: each property of its shell, to its token", async () => {
@@ -126,7 +99,7 @@ test("the served shell of the modules is its source plus a block that only paint
   const { css, pre } = await served(t);
   const { START, selectors } = await import("../src/frame-first-paint.mjs");
   const source = await text("public/_shell/v1/shell.css"), at = css.indexOf(START), block = css.slice(at);
-  assert.equal(css.slice(0, at), source + "\n", "before the block, the source as it is");
+  assert.equal(css.slice(0, at), source + "\n" + await text("public/_frame/v1/bridge.css") + "\n", "the source plus the shared layout");
   assert.equal(css.split(START).length, 2, "one block");
   const all = selectors(block);
   assert.ok(all.length > 8);
@@ -171,98 +144,23 @@ test("a page of a module is born with the look of the frame: the tokens of token
   assert.deepEqual([chosen.dataset.okMode, chosen.dataset.theme], ["light", "light"]);
 });
 
-test("with search on the last time, the page is born with the place of its bar", async (t) => {
-  const { css, pre } = await served(t);
-  const { START } = await import("../src/frame-first-paint.mjs");
-  assert.equal(firstPaint(pre, { "ok:search": "1" }).dataset.okSearchBar, "1");
-  for (const stored of [{}, { "ok:search": "0" }]) assert.equal("okSearchBar" in firstPaint(pre, stored).dataset, false, JSON.stringify(stored));
-  // One rule keeps it, with the media query and the declarations of the rule of bridge.css that holds the content down
-  // once the bar is there.
-  const rule = (sheet, selector) => {
-    const at = sheet.indexOf(selector + " {"), media = sheet.lastIndexOf("@media", at);
-    assert.notEqual(at, -1, selector);
-    return [sheet.slice(media, sheet.indexOf("{", media)).trim(), sheet.slice(sheet.indexOf("{", at) + 1, sheet.indexOf("}", at)).trim()];
-  };
-  const block = css.slice(css.indexOf(START));
-  const kept = rule(block, ':root[data-ok-look="next"][data-ok-frame="next"][data-ok-search-bar] .ox-app.ox-app > .ox-main');
-  assert.deepEqual(kept, rule(strip(await text("public/_frame/v1/bridge.css")), ".ox-app.ox-app[data-ok-bridge]:has(.ok-search-box:not([hidden])) > .ox-main"));
-  assert.match(kept[1], /padding-top: 3\.5rem;/);
-  assert.equal(block.split("data-ok-search-bar").length, 2);
+test("the title always has its place, independent of a previous person's search preference", async (t) => {
+  const { css, pre, get } = await served(t);
+  const layout = await get("/_frame/v1/bridge.css");
+  assert.ok(css.includes(layout) && (await get("/_frame/v1/frame.css")).includes(layout));
+  assert.deepEqual(firstPaint(pre, { "ok:search": "1" }).dataset, firstPaint(pre, {}).dataset);
+  assert.doesNotMatch(css + pre, /ok:search|data-ok-search-bar/);
 });
-
-// A page of a module as far as the two scripts need it. Each page runs its own copy of the built scripts (modules are
-// cached by address). `live` holds the page-wide listeners still registered and `asked` every request the page made.
-async function modulePage(t, dist, { failing = null, missing = [], noRoom = false, current = null, search, session = 200, manifest = [200, null], stored = {} } = {}) {
-  const copy = await tempDir(t, "frame-bridge-");
-  await cp(join(dist, "_shell"), join(copy, "_shell"), { recursive: true });
-  await cp(join(dist, "_frame"), join(copy, "_frame"), { recursive: true });
-  const frame = { version: 1, theme: "oiksys", rail: "<aside id=ok-rail></aside>", top: "<header></header>", issues: false };
-  const live = new Set(), seen = { marked: false, listeners: 0, menu: 0 }, head = [], asked = [], store = new Map(Object.entries(stored));
-  const listen = (where) => (type, fn, options = {}) => {
-    const entry = { where, type, fn };
-    live.add(entry);
-    seen.listeners++;
-    options.signal?.addEventListener("abort", () => live.delete(entry));
-  };
-  const node = (tag = "div") => {
-    const self = { tag, dataset: {}, attrs: new Set(), classes: new Set(), children: [], html: "",
-      classList: { add: (name) => self.classes.add(name), remove: (name) => self.classes.delete(name) },
-      setAttribute: (name) => { self.attrs.add(name); if (name === "data-ok-bridge") seen.marked = true; }, removeAttribute: (name) => self.attrs.delete(name),
-      hasAttribute: (name) => self.attrs.has(name), toggleAttribute: (name, on) => (on ? self.attrs.add(name) : self.attrs.delete(name)),
-      insertAdjacentHTML: (where, html) => { self.html += html; }, addEventListener() {}, focus() {},
-      append: (...kids) => { for (const kid of kids) { self.children.push(kid); if (kid && typeof kid === "object") kid.parent = self; } },
-      prepend: (kid) => { self.children.unshift(kid); kid.parent = self; },
-      replaceChildren: (...kids) => { self.children = kids; if (self.menu) seen.menu++; },
-      remove: () => { for (const list of [self.parent?.children, head]) { const at = list?.indexOf(self) ?? -1; if (at >= 0) list.splice(at, 1); } },
-      querySelector: () => null, querySelectorAll: () => [] };
-    return self;
-  };
-  const host = node(), parts = new Map();
-  // noRoom: the page refuses the rail when the bridge puts it, once the notice is already in its place.
-  if (noRoom) { const prepend = host.prepend; host.prepend = (kid) => { if (kid.className === "ok ok-bridge") throw new Error("no room"); prepend(kid); }; }
-  const part = (selector) => { if (!parts.has(selector)) parts.set(selector, Object.assign(node(), { menu: selector === "[data-ok-menu]" })); return parts.get(selector); };
-  const documentElement = node("html"), body = node("body");
-  Object.assign(documentElement.dataset, { okFrame: "next", ...(stored["ok:search"] === "1" ? { okSearchBar: "1" } : {}) });
-  body.dataset.oiksysModule = "ads";
-  if (current) body.dataset.okCurrent = current;
-  globalThis.document = { documentElement, body, querySelectorAll: () => [], addEventListener: listen("document"), createElement: node, createElementNS: (ns, tag) => node(tag), dispatchEvent() {},
-    // Before the bridge puts the rail there is nothing of the frame in the page; after it, its parts are found.
-    querySelector: (selector) => (selector === "[data-oiksys-shell]" ? host : !seen.marked || missing.includes(selector) ? null : part(selector)),
-    head: { append: (element) => {
-      head.push(element);
-      const file = new URL(element.href).pathname.split("/").pop();
-      asked.push("GET " + file);
-      setTimeout(() => (file === failing ? element.onerror() : element.onload()), 0);
-    } } };
-  globalThis.matchMedia = () => ({ matches: false, addEventListener: listen("media") });
-  globalThis.addEventListener = listen("window");
-  globalThis.localStorage = { getItem: (key) => store.get(key) ?? null, setItem: (key, value) => store.set(key, String(value)), removeItem: (key) => store.delete(key) };
-  globalThis.fetch = async (url, options = {}) => {
-    const path = new URL(url, "http://x").pathname, file = path.split("/").pop();
-    assert.equal(options.credentials, "same-origin", path);
-    asked.push((options.method ?? "GET") + " " + (path.includes("/v1/") ? file : path));
-    const [status, answer] = file === "frame.json" ? [manifest[0], manifest[1] ?? frame]
-      : path === "/auth/session" ? [session, session === 200 ? { user: { id: "1", is_guest: false, role: "paid", display_name: "Ana Paid" }, capabilities: {}, ...(search === undefined ? {} : { search }) } : {}]
-      : [200, path === "/roles.json" ? { sections: [{ id: "home", label: "Inicio", icon: "home" }], roles: [{ id: "paid", label: "Paid Media", access: { home: "full" } }] } : {}];
-    return { ok: status === 200, status, json: async () => answer };
-  };
-  await import(pathToFileURL(join(copy, "_shell/v1/shell.js")).href);
-  for (let i = 0; i < 150 && !host.attrs.has("data-shell-error") && !seen.menu; i++) await new Promise((resolve) => setTimeout(resolve, 20));
-  return { host, head, live, seen, store, frame, asked, documentElement, body, parts };
-}
-// The module goes on without the rail: a way to Inicio, and nothing the bridge or the frame put is left.
-function assertPutBack(page, why) {
-  assert.deepEqual([[...page.host.attrs], [...page.host.classes], page.head], [["data-shell-error"], [], []], why);
-  assert.deepEqual(page.host.children.map((child) => [child.tag, child.href, child.textContent]), [["a", "/", "Ir a Inicio"]], why);
-  assert.deepEqual([...page.live], [], why + ": no listener of the page is left");
-}
 
 test("the BFF serves the bridge with one stylesheet, and the shell of the modules imports nothing until it is needed", async (t) => {
   const f = await bff(t, { buildPages: true }), cookie = await f.signIn(ANA), get = async (path) => (await f.request(path, cookie)).text();
   const script = await get("/_frame/v1/bridge.js");
-  assert.match(script, /^import \{ startFrame \} from "\.\/shell\.js\?v=[0-9a-f]+";$/m);
-  assert.equal(script.match(/^import /gm).length, 1);
-  const sheets = await Promise.all(["tokens.css", "frame.css", "bridge.css"].map((name) => get(`/_frame/v1/${name}`)));
+  assert.match(script, /^import \{ guard, startFrame, T \} from "\.\/work-frame\.js\?v=[0-9a-f]+";$/m);
+  assert.match(script, /sheet\("work\.css\?v=[a-f0-9]{16}"\)/);
+  assert.match(script, /sheet\("bridge\.all\.css\?v=[a-f0-9]{16}"\)/);
+  assert.match(script, /^import \{ ask \} from "\.\/session\.js\?v=[0-9a-f]+";$/m);
+  assert.equal(script.match(/^import /gm).length, 2);
+  const sheets = await Promise.all(["tokens.css", "frame.css", "work.css"].map((name) => get(`/_frame/v1/${name}`)));
   assert.equal(await get("/_frame/v1/bridge.all.css"), sheets.join("\n"));
   // No static import: the module's own content never waits for the rail.
   const entry = await get("/_shell/v1/shell.js");
@@ -273,41 +171,31 @@ test("the BFF serves the bridge with one stylesheet, and the shell of the module
   assert.notEqual((await f.request("/_frame/v1/frame.json")).status, 200);
 });
 
-test("the bridge puts the rail whole, or takes everything back and the module keeps a way to Inicio", async (t) => {
-  const f = await bff(t, { buildPages: true }), realFetch = globalThis.fetch;
-  t.after(() => { globalThis.fetch = realFetch; for (const name of ["document", "localStorage", "matchMedia", "addEventListener"]) delete globalThis[name]; });
-  const ok = await modulePage(t, f.dist);
-  assert.ok(ok.host.attrs.has("data-ok-bridge") && ok.host.classes.has("ok-main") && !ok.host.attrs.has("data-shell-error"));
-  assert.deepEqual([ok.host.children[0].className, ok.host.children[0].html], ["ok ok-bridge", ok.frame.rail + ok.frame.top]);
-  // Its weight: the markup and the session, one stylesheet and the role matrix of the menu.
-  assert.deepEqual(ok.asked, ["GET frame.json", "GET /auth/session", "GET bridge.all.css", "GET /roles.json"]);
-  assert.deepEqual([ok.body.dataset.okCurrent, ok.parts.get("[data-ok-name]").textContent], ["ads", "Ana Paid"]);
-  assert.equal(ok.documentElement.dataset.okFrame, "next", "the place shell.css kept is the place the rail has");
-
-  // The entry of the menu is the one the page names, when it names one.
-  assert.equal((await modulePage(t, f.dist, { current: "incidencias" })).body.dataset.okCurrent, "incidencias");
-
-  // The markup cannot be read, or is of another version: nothing is touched.
-  for (const manifest of [[401, {}], [200, { version: 2 }]]) assertPutBack(await modulePage(t, f.dist, { manifest }), JSON.stringify(manifest));
-  assertPutBack(await modulePage(t, f.dist, { failing: "bridge.all.css" }), "the stylesheet does not load");
-  assertPutBack(await modulePage(t, f.dist, { noRoom: true }), "the rail cannot be put");
-  // The frame does not start after the rail was put (its markup lacks the button of the drawer).
-  const noStart = await modulePage(t, f.dist, { missing: ["[data-ok-rail-open]"] });
-  assert.ok(noStart.seen.marked && noStart.seen.listeners >= 1, "it failed with the rail in place and listeners registered");
-  assertPutBack(noStart, "start");
-});
-
-test("the bridge remembers whether search is on, and gives the place back when it is not", async (t) => {
-  const f = await bff(t, { buildPages: true }), realFetch = globalThis.fetch;
-  t.after(() => { globalThis.fetch = realFetch; for (const name of ["document", "localStorage", "matchMedia", "addEventListener"]) delete globalThis[name]; });
-  // With search on, this page of a test cannot start the search box, so the bridge takes the rail back: the key is
-  // written before the page is touched, which is what is checked here.
-  for (const stored of [{}, { "ok:search": "1" }]) assert.equal((await modulePage(t, f.dist, { search: true, stored })).store.get("ok:search"), "1");
-  for (const search of [false, undefined]) {
-    const off = await modulePage(t, f.dist, { search, stored: { "ok:search": "1" } });
-    assert.ok(off.host.attrs.has("data-ok-bridge"));
-    assert.deepEqual([off.store.has("ok:search"), "okSearchBar" in off.documentElement.dataset], [false, false], `search: ${search}`);
-  }
+test("frame.json uses the live session, also for HEAD and Range, and never reflects the page's hint", async (t) => {
+  const name = 'Ana <img src=x> & "';
+  const f = await bff(t, { buildPages: true, search: true, names: { [ANA]: name, [OWNER]: "Olga" } });
+  const [ana, admin, guest] = await Promise.all([ANA, OWNER, GUEST].map(f.signIn));
+  const path = "/_frame/v1/frame.json?current=" + encodeURIComponent('"><img src=x>');
+  const read = async (person, options, status = 200) => {
+    const response = await f.request(path, person, options);
+    assert.equal(response.status, status);
+    assert.equal(response.headers.get("cache-control"), "private, no-store");
+    for (const header of ["etag", "content-range", "last-modified"]) assert.equal(response.headers.get(header), null);
+    return response.text();
+  };
+  const partial = { headers: { range: "bytes=0-8", "if-none-match": "*" } };
+  const mine = JSON.parse(await read(ana, partial));
+  assert.equal(mine.current, "");
+  assert.equal(mine.search, true);
+  assert.match(mine.rail, /Ana &lt;img src=x&gt; &amp; &quot;/);
+  assert.doesNotMatch(mine.rail + mine.top + mine.bar, /<img|Olga|<!--ok:|ok-skel|aria-busy/);
+  assert.doesNotMatch(JSON.stringify(mine), /csrf|access_token/);
+  const other = JSON.parse(await read(admin));
+  assert.match(other.rail, /Olga/);
+  assert.doesNotMatch(other.top, /Ana &lt;/);
+  assert.equal(await read(ana, { ...partial, method: "HEAD" }), "");
+  assert.equal(await read(guest, partial, 403), "");
+  assert.equal(await read(null, partial, 401), "");
 });
 
 // The button of the older sheet (.btn of /styles.css), which the modules use, beside the frame's: its shape and

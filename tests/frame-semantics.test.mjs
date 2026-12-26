@@ -62,13 +62,11 @@ test("the landmarks of the frame: the side bar, its navigation and the top bar, 
   assert.match(html, /<header class="ok-band">/);
   assert.equal(html.match(/<main\b/g).length, 1);
   // The page of a module mounts the parts of frame.json.
-  const chrome = frame.rail + frame.top;
-  assert.match(chrome, /<aside class="ok-rail" id="ok-rail" aria-label="Barra de OikSys">/);
-  assert.match(chrome, /<div data-ok-menu data-ok-plane="[^"]*" role="navigation" aria-label="Navegación de OikSys" aria-busy="true">/);
-  assert.match(chrome, /<div class="ok-top" role="banner">/);
-  assert.equal(chrome.split('aria-label="Navegación de OikSys"').length - 1, 1);
-  // The foot is named by the script, only when it has links (below): the markup brings no empty landmark.
-  assert.match(chrome, /<div data-ok-menu-foot><\/div>/);
+  const chrome = frame.rail + frame.top + frame.bar;
+  assert.match(chrome, /<aside class="ok-side" id="ok-rail">/);
+  assert.match(chrome, /<header class="ok-band">/);
+  assert.deepEqual([...chrome.matchAll(/<nav class="ok-(?:menu|bar)[^"]*" aria-label="([^"]+)">/g)].map(found => found[1]), names);
+  assert.doesNotMatch(chrome, /<main\b|<h1\b|aria-busy/);
   // Resultados: the report is not a live region around other live regions; what happens says itself, once.
   const results = await readFile(join(dist, "next/resultados/index.html"), "utf8"), report = await readFile(join(dist, "_frame/v1/report.js"), "utf8");
   assert.match(results, /<div class="ok-report" data-ok-report>/);

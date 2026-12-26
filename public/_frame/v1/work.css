@@ -306,7 +306,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-work :is(.ok-panel-list, .ok-about) a:hover { text-decoration: underline; text-underline-offset: 0.2em; }
 .ok-about { display: grid; border-top: 1px solid var(--ok-line); }
 .ok-about > div { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: 0.75rem; padding: 0.625rem 0; border-bottom: 1px solid var(--ok-line); }
-.ok-about dt { color: var(--ok-fg-3); }
+.ok-about dt { color: var(--ok-fg-3); overflow-wrap: anywhere; }
 .ok-about dd { overflow-wrap: anywhere; }
 /* A finger has its 44 px, and the row is as high as the others and on the line of its name. */
 .ok-about dd > a { display: inline-flex; align-items: center; min-height: 2.75rem; min-width: 2.75rem; margin-block: calc((1lh - 2.75rem) / 2); max-width: 100%; vertical-align: top; }

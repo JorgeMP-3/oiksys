@@ -97,12 +97,12 @@ test('the server accepts the version emitted by the build for a frame import', a
   const dist = join(await tempDir(t, 'frame-build-cache-'), 'dist');
   await build(dist);
   const bridge = await readFile(join(dist, '_frame/v1/bridge.js'), 'utf8');
-  const version = /from "\.\/shell\.js\?v=([a-f0-9]+)"/.exec(bridge)?.[1];
-  assert.ok(version, 'build versions the shell import');
+  const version = /from "\.\/work-frame\.js\?v=([a-f0-9]+)"/.exec(bridge)?.[1];
+  assert.ok(version, 'build versions the shared frame import');
   const server = createPortalServer({ dist });
   server.listen(0, '127.0.0.1'); await once(server, 'listening');
   t.after(async () => { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); });
-  const response = await fetch(`http://127.0.0.1:${server.address().port}/_frame/v1/shell.js?v=${version}`);
+  const response = await fetch(`http://127.0.0.1:${server.address().port}/_frame/v1/work-frame.js?v=${version}`);
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('cache-control'), 'public, max-age=31536000, immutable');
   // The stylesheets the pages of the frame link with a version are the ones served: no revalidation on each load.

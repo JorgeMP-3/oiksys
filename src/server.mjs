@@ -1807,6 +1807,20 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       if (publishedTools && (enM || path === "/m")) return await serveTool(req, res, url, enM?.[1] ?? "", enM?.[2] ?? "");
       // It is decided on the path already normalized: «/x/..%2Froles.json» is «/roles.json».
       const clean = posix.normalize(path), local = await store.get(cookies(req).get(COOKIE)), live = Boolean(local && local.expires > now());
+      // The frame around a module belongs to this request just as much as a document under /next/.
+      // Never send the template, a 304 or a byte range in its place.
+      if (clean === "/_frame/v1/frame.json") {
+        const session = live && await pageSession(req, res);
+        if (!session) return res.writeHead(401).end();
+        const page = session.tokens.provider !== "sonda" && await pageOf(session);
+        if (!page) return res.writeHead(403).end();
+        const template = JSON.parse(await readFile(join(config.dist, "_frame/v1/frame.json"), "utf8"));
+        if (!await store.active(session.id)) return res.writeHead(401).end();
+        const frame = renderFrame(template, page, { current: url.searchParams.get("current"), path: url.searchParams.get("path") });
+        const body = Buffer.from(JSON.stringify(frame));
+        res.writeHead(200, { "content-type": MIME[".json"], "content-length": body.length, "cache-control": "private, no-store" });
+        return res.end(req.method === "HEAD" ? undefined : body);
+      }
       const portalPage = !extname(clean) || extname(clean) === ".html", home = clean === "/" || clean === "/index.html";
       // /next/ is the entry page without a session and Inicio with one.
       const frame = frameRoute(clean, { live, search: url.search });

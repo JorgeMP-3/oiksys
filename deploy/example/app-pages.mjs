@@ -1,12 +1,11 @@
 // The applications the menu opens that are programs of their own and are not in this repository. In a company their
 // entry opens them; here it opens a page that says so, inside the frame, instead of an error or an address that does
-// not exist. A module's page (Anuncios, CRM, Tableros) and Plane's look the same: the server writes the menu of the
-// person in them, as in any page of the portal.
+// not exist. A module's page (Anuncios, CRM, Tableros) and Plane's look the same: mount.js puts the frame, as in
+// any page that the portal does not serve.
 import { readFileSync } from "node:fs";
 import { INSTALLATION, SITE } from "../../src/installation.mjs";
 import { withNames } from "../../src/product-name.mjs";
 import { brandLockup, outsidePage } from "../../src/render-frame.mjs";
-import { workDocument } from "../../src/render-layout.mjs";
 import TEXT from "./app-pages.es.mjs";
 
 const APPS = { anuncios: ["Anuncios", "ads"], crm: ["CRM", "crm"], tableros: ["Tableros", "boards"], plane: ["Plane", "plane"], reception: ["Recepción", "reception"],
@@ -34,15 +33,23 @@ const brand = (file) => readFileSync(new URL(`../../public/_frame/v1/brand/${fil
 const lockup = brandLockup({ site: SITE, mark: brand("oiksys-mark-small"), wordmark: brand("oiksys-wordmark") });
 
 /**
- * The document of the application, with the marks that the server fills for the person (writeFrame).
+ * The document of the application, as a module serves its own: its content, and the frame put around it by mount.js.
  * @param {string} [item]  what the link opens there (a task, a piece), as the lists of this person name it
  * @param {{ title: string, sender_display: string, href: string }[]} [waiting]  the conversations of Recepción, each where its link leads
  */
 export function appPage(id, item = "", waiting = []) {
   const [name, current] = APPS[id], sheet = SHEETS.includes(id);
-  return workDocument({ site: SITE, lockup, current, title: name, script: "/_frame/v1/page.js", main: `<div class="ok-none"><b>${item ? esc(item) : TEXT.title(name)}</b><p>${item ? TEXT.item(name) : TEXT.about[id]}</p><p>${TEXT.example}</p>
+  return `<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex"><title>${name} · OikSys</title>
+<link rel="icon" href="/_frame/v1/brand/favicon.svg" type="image/svg+xml">
+<script src="/_frame/v1/pre.js"></script><link rel="stylesheet" href="/_frame/v1/tokens.css"><link rel="stylesheet" href="/_frame/v1/frame.css">
+<script type="module" src="/_frame/v1/mount.js"></script></head>
+<body class="ok ok-work"><main data-ok-frame data-ok-current="${current}">
+<h1 class="ok-sr">${name}</h1>
+<div class="ok-none"><b>${item ? esc(item) : TEXT.title(name)}</b><p>${item ? TEXT.item(name) : TEXT.about[id]}</p><p>${TEXT.example}</p>
 <div class="ok-none-do">${sheet ? `<a class="ok-btn is-primary" href="/next/apps/${id}/">${TEXT.sheet(name)}</a><a class="ok-btn" href="/next/">${TEXT.home}</a>` : `<a class="ok-btn is-primary" href="/next/">${TEXT.home}</a>`}</div></div>
-${waiting.length ? `<dl class="ok-about">${waiting.map(({ title, sender_display, href }) => `<div id="${esc(href.split("#")[1] ?? "")}"><dt>${esc(sender_display ?? "")}</dt><dd>${esc(title)}</dd></div>`).join("")}</dl>` : ""}` });
+${waiting.length ? `<dl class="ok-about">${waiting.map(({ title, sender_display, href }) => `<div id="${esc(href.split("#")[1] ?? "")}"><dt>${esc(sender_display ?? "")}</dt><dd>${esc(title)}</dd></div>`).join("")}</dl>` : ""}
+</main></body></html>`;
 }
 
 /**

@@ -42,6 +42,22 @@ test("the example company", async t => {
     assert.deepEqual([page.status, page.headers.get("location")], [302, "/_shell/sin-acceso/equipo/"]);
   });
 
+  await t.test("the page of a module gets the menu of who asks, written for that module", async () => {
+    for (const current of ["ads", "boards"]) {
+      const answer = await read(demo, "/_frame/v1/frame.json?current=" + current, owner), frame = await answer.json();
+      assert.deepEqual([answer.status, frame.current], [200, current]);
+      assert.match(frame.rail, /<a href="/);
+      assert.doesNotMatch(frame.rail + frame.top + frame.bar, /<!--ok:/);
+    }
+    // Going back after signing out has to ask again, and not show the page the browser kept.
+    for (const path of ["/__modulo/", "/__modulo-v1/", "/anuncios/", "/equipo/"]) {
+      const page = await read(demo, path, owner), out = await read(demo, path, nobody);
+      assert.deepEqual([page.status, out.status, out.headers.get("location")], [200, 302, "/?" + new URLSearchParams({ next: path })], path);
+      for (const answer of [page, out]) assert.match(answer.headers.get("cache-control") ?? "", /no-store/, path);
+    }
+    assert.deepEqual([(await read(demo, "/_frame/v1/frame.json", nobody)).status, (await read(demo, "/_frame/v1/frame.json", guest)).status], [401, 403]);
+  });
+
   await t.test("each task opens its own page, which names it", async () => {
     const tasks = linksOf(await (await read(demo, "/api/sections/plan", owner)).json()).filter(([href]) => /\/browse\/./.test(href));
     assert.ok(tasks.length > 1);

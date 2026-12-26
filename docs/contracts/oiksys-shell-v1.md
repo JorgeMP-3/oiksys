@@ -32,13 +32,17 @@ Its page, under its own path (`/anuncios/…`) and on the portal's origin:
   address is kept: a page made now does not link it, and nothing it needs may depend on that file.
 - `pre.js` goes in `<head>`, before anything is painted: the theme and the mode this browser remembers.
 - `marca.js` goes after it and before the module's own scripts: the visible name (below).
-- `shell.js` puts the menu as the first child of `[data-oiksys-shell]`, with the session, the sections of the person's
-  role and signing out. The space of the menu is kept from the start, so the content does not move.
+- `shell.js` puts the portal's side menu, header and phone bar as the first child of `[data-oiksys-shell]`.
+  The server writes them for the current person in `/_frame/v1/frame.json` (`private, no-store`). The module's
+  `data-oiksys-module` or, in its absence, the path identifies the open entry. The sheet reserves the space from
+  the start. The module keeps its own DOM. Inside an iframe no menu is mounted.
+  See [The bridge](oiksys-frame-v1.md#the-bridge) for the controls and history behaviour.
 - Everything comes from the same origin, without inline styles or scripts.
 - If the menu cannot be loaded, the module goes on: `shell.js` marks the host with `data-shell-error` and leaves a link
-  to Inicio. If `shell.js` itself does not load, nothing of this runs, and the way back has to be the module's.
-- If the person's session ends while the page is open and the menu notices, what the module had drawn is taken out of the
-  page and the way to sign in again takes its place ([`oiksys-frame.v1`](oiksys-frame-v1.md), «The end of the session»).
+  to Inicio and «Reintentar», which asks for the menu again without loading the page. If `shell.js` itself does not
+  load, nothing of this runs, and the way back has to be the module's.
+- If the person's session ends while the page is open and the menu notices, the page empties itself, with what the module had
+  drawn, and loads again: the sign-in takes its place ([`oiksys-frame.v1`](oiksys-frame-v1.md), «The end of the session»).
   A 401 of the module's own does not do that.
 - A module with CSS layers of its own may load these sheets with `@import … layer()`, **all in the same layer and in this
   order**, and keeps its own CSS inside its container.

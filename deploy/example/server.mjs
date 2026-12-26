@@ -298,7 +298,7 @@ function configure(page) {
   return page;
 }
 
-const writePage = (html, page) => writeFrame(html, configure(page));
+const writePage = (html, page, module) => writeFrame(html, configure(page), module);
 const sourceMode = path => ({
   "/api/sections/plan": planMode, "/api/sections/studio": deptMode, "/api/sections/paid": deptMode,
   "/api/sections/notifications": feedMode, "/api/sections/notices": noticesMode, "/api/reception/v1/summary": inboxMode, "/api/sections/studio/format-approvals": approveMode,
@@ -438,8 +438,10 @@ async function answer(req, res) {
   if (url.pathname === "/auth/metodos") return res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify({ plane: true, propio: entryMode !== "plane", unico: entryMode === "unico" }));
   if (await transport.enter(req, res, url, options, PEOPLE)) return;
   if (await work(req, res, url)) return;
+  // The proxy asks who it is before any module: without a session there is no page, only the sign-in, which comes back here.
+  if (/^\/__modulo(?:-v1)?\/$/.test(url.pathname) && !await viewer(req)) return res.writeHead(302, { location: "/?" + new URLSearchParams({ next: url.pathname }), "cache-control": "no-store" }).end();
   // A page as a module would serve it: its own content, and the frame put around it by mount.js.
-  if (url.pathname === "/__modulo/") return res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-security-policy": "default-src 'self'; style-src 'self'; script-src 'self'" }).end(`<!doctype html>
+  if (url.pathname === "/__modulo/") return res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store", "content-security-policy": "default-src 'self'; style-src 'self'; script-src 'self'" }).end(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Módulo de ejemplo</title>
 <script src="/_frame/v1/pre.js"></script><link rel="stylesheet" href="/_frame/v1/tokens.css"><link rel="stylesheet" href="/_frame/v1/frame.css">
 <script type="module" src="/_frame/v1/mount.js"></script></head>
@@ -449,7 +451,7 @@ async function answer(req, res) {
 </main></body></html>`);
   // A page as the modules serve it: it links the shell and knows nothing of the frame. bridge.js puts the frame's menu
   // beside it.
-  if (url.pathname === "/__modulo-v1/") return res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-security-policy": "default-src 'self'; style-src 'self'; script-src 'self'" }).end(`<!doctype html>
+  if (url.pathname === "/__modulo-v1/") return res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store", "content-security-policy": "default-src 'self'; style-src 'self'; script-src 'self'" }).end(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Módulo v1 de ejemplo</title>
 <link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/nexo-ui.css"><link rel="stylesheet" href="/_shell/v1/shell.css">
 <script src="/_shell/v1/pre.js"></script><script src="/_shell/v1/marca.js"></script><script type="module" src="/_shell/v1/shell.js"></script></head>
@@ -478,7 +480,7 @@ async function answer(req, res) {
     if (!session) return res.writeHead(302, { location: "/?" + new URLSearchParams({ next: url.pathname }), "cache-control": "no-store" }).end();
     if (page) {
       const summary = app === "reception" ? await self(req, "/api/reception/v1/summary") : null, waiting = summary?.ok ? (await summary.json()).items : [];
-      return send(withOwnAddresses(writePage(appPage(app, await nameOf(req, url.pathname + url.search), waiting), page), demoOrigin(req)));
+      return send(appPage(app, await nameOf(req, url.pathname + url.search), waiting));
     }
     // Whoever is not of the team has no menu to write: their project in Plane while it is shared, or their own page.
     if (app === "plane") return send(guestPlanePage(session.user.projects?.find(({ id }) => url.pathname.split("/")[3] === id)?.name));

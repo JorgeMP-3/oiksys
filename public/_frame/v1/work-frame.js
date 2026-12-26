@@ -8,7 +8,7 @@ import { signedOut } from "./session-model.js";
 import { sender } from "./work-actions.js";
 import T from "./es-work.js";
 
-const $ = (selector, from = document) => from.querySelector(selector), $$ = (selector) => [...document.querySelectorAll(selector)];
+const $ = (selector, from = document) => from.querySelector(selector), $$ = (selector, from = document) => [...from.querySelectorAll(selector)];
 /** What the server wrote for this person and this page. An answer of an older server has none: the page then asks. */
 export const data = (() => { try { return JSON.parse($("#ok-data")?.textContent ?? "{}"); } catch { return {}; } })();
 
@@ -85,40 +85,40 @@ async function leave(button) {
   location.assign(PAGES.home);
 }
 
-function person() {
-  const menus = $$("[data-ok-who]");
+function person(root, signal) {
+  const menus = $$("[data-ok-who]", root);
   // The one of Mi perfil comes off from the server: here it already works.
-  for (const button of $$("[data-ok-logout]")) button.disabled = false;
+  for (const button of $$("[data-ok-logout]", root)) button.disabled = false;
   const look = document.documentElement.dataset, LOOK = "[data-ok-mode-set], [data-ok-theme-set]", chosen = ({ dataset: { okModeSet: mode, okThemeSet: theme } }) => (theme ? { theme } : { mode });
-  const mark = () => { for (const button of $$(LOOK)) { const { theme, mode } = chosen(button); button.setAttribute("aria-pressed", String(theme ? theme === look.okTheme : mode === look.okMode)); } };
+  const mark = () => { for (const button of $$(LOOK, root)) { const { theme, mode } = chosen(button); button.setAttribute("aria-pressed", String(theme ? theme === look.okTheme : mode === look.okMode)); } };
   document.addEventListener("click", (event) => {
     const set = event.target.closest(LOOK), out = event.target.closest("[data-ok-logout]");
-    if (set) globalThis.oiksysTheme?.set(chosen(set));
-    if (out) leave(out);
+    if (set && root.contains(set)) globalThis.oiksysTheme?.set(chosen(set));
+    if (out && root.contains(out)) leave(out);
     for (const menu of menus) if (menu.open && !menu.contains(event.target)) menu.open = false;
-  });
+  }, { signal });
   document.addEventListener("keydown", (event) => {
     const open = event.key === "Escape" && menus.find((menu) => menu.open);
     if (open) { open.open = false; $("summary", open).focus(); }
-  });
-  document.addEventListener("oiksys:theme", mark);
+  }, { signal });
+  document.addEventListener("oiksys:theme", mark, { signal });
   mark();
 }
 
 // «/» and Ctrl or ⌘+K open the search, never while the person writes somewhere else.
 const typing = (node) => Boolean(node?.isContentEditable) || /^(INPUT|TEXTAREA|SELECT)$/.test(node?.tagName ?? "");
-function search(own) {
-  const box = $("[data-ok-search]"), input = box && $("[data-ok-search-input]", box);
-  if (!box || data.search === false) return box?.remove();
+function search(root, source, signal, own) {
+  const box = $("[data-ok-search]", root), input = box && $("[data-ok-search-input]", box);
+  if (!box || source.search === false) return box?.remove();
   if (/Mac|iPhone|iPad/.test(navigator.platform)) $("[data-ok-search-keys]", box).textContent = "⌘K";
   const open = () => { box.setAttribute("data-open", ""); input.focus(); };
   $("[data-ok-search-open]", box).addEventListener("click", open);
-  const start = (event) => import("./search.js").then((module) => module.startSearch(box, { from: event.relatedTarget, own, sheets: data.guides === true, menu: Promise.resolve({ catalogue: data.catalogue ?? [] }), groups: T.all.groups }), () => input.addEventListener("focus", start, { once: true }));
+  const start = (event) => import("./search.js").then((module) => module.startSearch(box, { from: event.relatedTarget, own, sheets: source.guides === true, menu: Promise.resolve({ catalogue: source.catalogue ?? [] }), groups: T.all.groups }), () => input.addEventListener("focus", start, { once: true }));
   input.addEventListener("focus", start, { once: true });
   addEventListener("keydown", (event) => {
     if (event.defaultPrevented || event.altKey || (typing(event.target) && event.target !== input)) return;
     if (event.key === "/" ? !event.ctrlKey && !event.metaKey && !typing(event.target) : event.key.toLowerCase() === "k" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); open(); }
-  });
+  }, { signal });
 }
 
 /**
@@ -292,31 +292,40 @@ function keyboard(signal) {
 }
 
 // On a phone an offline navigation can leave the page in place without any feedback.
-// Keep the current work visible and explain what the menu needs.
-function menuConnection() {
+// Keep the current work visible and explain what the menu needs, including in a module.
+function menuConnection(root, signal) {
   let notice, timer;
   const clear = () => { clearTimeout(timer); notice?.remove(); };
-  document.addEventListener("click", event => {
+  root.addEventListener("click", event => {
     if (navigator.onLine !== false || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     if (!event.target.closest(".ok-menu a[href], .ok-bar a[href], .ok-all-group a[href], a.ok-brand[href], .ok-who a[href]")) return;
     event.preventDefault();
     clear();
     notice = Object.assign(document.createElement("div"), { className: "ok-done-place", role: "alert" });
     notice.append(Object.assign(document.createElement("p"), { className: "ok-done", textContent: T.frame.offline }));
-    document.body.append(notice);
+    (root === document ? document.body : root).append(notice);
     timer = setTimeout(clear, 6000);
-  });
-  addEventListener("online", clear);
+  }, { signal });
+  addEventListener("online", clear, { signal });
+  signal?.addEventListener("abort", clear, { once: true });
 }
 
 // A module is another application behind the same proxy: when it does not answer (a 5xx, no network or more than five
 // seconds) its entry says so. A 401 or a 403 is not being down. Each one is asked once on each page.
-function health() {
-  for (const path of new Set($$("[data-ok-health]").map((link) => link.dataset.okHealth))) fetch(path, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(5_000) }).then((response) => response.status >= 500, () => true).then((down) => {
-    if (down) for (const link of $$("[data-ok-health]")) if (link.dataset.okHealth === path) link.append(Object.assign(document.createElement("small"), { textContent: T.frame.entryDown }));
+function health(root) {
+  for (const path of new Set($$("[data-ok-health]", root).map((link) => link.dataset.okHealth))) fetch(path, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(5_000) }).then((response) => response.status >= 500, () => true).then((down) => {
+    if (down) for (const link of $$("[data-ok-health]", root)) if (link.dataset.okHealth === path) link.append(Object.assign(document.createElement("small"), { textContent: T.frame.entryDown }));
   });
 }
 
 /** @param {{ own?: () => { title: string, url: string, context: string }[] }} [o]  what this page has in its own list, for the search box */
-export function startFrame({ own } = {}) { openSession(over); person(); search(own); guard(); menuConnection(); health(); returned(renew); keyboard(); }
+// A module brings the same menu and search catalogue after its document, through the bridge.
+export function startFrame({ root = document, source = data, signal, own } = {}) {
+  openSession(over);
+  person(root, signal);
+  search(root, source, signal, own);
+  if (root === document) { guard(signal); returned(renew); keyboard(signal); }
+  menuConnection(root, signal);
+  health(root);
+}
 export { PAGES, T };
