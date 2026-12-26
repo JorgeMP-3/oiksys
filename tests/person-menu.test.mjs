@@ -104,6 +104,14 @@ test("whoever kept Resumen in their menu finds Resultados in its place, once, an
   assert.deepEqual(menuOf(["home", "paid"], ["home", "results"]), ["home"]);
 });
 
+test("whoever has one of the parts of a page reads what that part is for", () => {
+  const said = (sees) => Object.fromEntries(personMenu({ matrix: MATRIX, user: { id: ANA, is_guest: false, role: "paid" }, see: id => sees.includes(id), readable: new Set(), connected: true, workspace: "demo", tools: [] }).data.catalogue[0].items.map(({ id, about }) => [id, about]));
+  const ads = said(["paid"]), all = said(["paid", "studio", "results"]);
+  assert.deepEqual([ads.studio, ads.results], ["Las piezas listas para publicar.", "Cifras, alertas y ofertas de los anuncios."]);
+  assert.deepEqual([all.studio, all.results], ["Revisa, aprueba y publica.", "Cifras, alertas y ofertas."]);
+  assert.equal(said(["results"]).results, "Las cifras del CRM.");
+});
+
 test("Todo lists first what a person uses, and last the administration and their account", () => {
   const page = personMenu({ matrix: MATRIX, user: { id: ANA, is_guest: false, role: "admin", can_manage_roles: true }, see: () => true, readable: new Set(["anuncios", "crm"]), connected: true, workspace: "demo", gallery: true, tools: [], order: ["home", "clients", "studio"] });
   const [pages] = page.data.catalogue;

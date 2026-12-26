@@ -47,9 +47,9 @@ export function roleMenu(menu, catalogue = [], clientsTitle) {
 const OWN = ["home", "clients", "all", "guias", "incidencias", "perfil", "conexiones", "aplicaciones", "tools", "tray"];
 /**
  * What this person may open, with what they may do in it, and what they do not have.
- * @param {{ catalogue: object[], sections: [string, string][], view: object | null }} o  view: permissionsView, or null in a company whose applications do not say it; of: how many of its clients this person sees
+ * @param {{ catalogue: object[], sections: [string, string][], view: object | null, partial?: string[] }} o  partial: what the page says it lacks; view: permissionsView, or null in a company whose applications do not say it; of: how many of its clients this person sees
  */
-export function placesOf({ catalogue = [], sections = [], view = null, of = 0 }) {
+export function placesOf({ catalogue = [], sections = [], view = null, of = 0, partial = [] }) {
   const rows = view?.kind === "ready" ? view.rows : [], items = catalogue.filter((group) => group.id !== "tools").flatMap((group) => group.items).filter((item) => !OWN.includes(item.id));
   const rowOf = (item) => rows.find((row) => row.id === item.id || (item.href.startsWith("/") && !item.href.startsWith("/next/") && item.href.split("/")[1] === row.id));
   const open = items.map((item) => { const row = rowOf(item); return { ...item, text: (row && grantText(row, of)) || (row ? "" : item.about ?? ""), clients: row ? namesOf(row) : null }; });
@@ -58,13 +58,13 @@ export function placesOf({ catalogue = [], sections = [], view = null, of = 0 })
   // A page can show what several permissions read: whoever has one of them does not lack it.
   const has = new Set(items.flatMap((item) => [item.id, ...(item.reads ?? [])])), missing = sections.filter(([id]) => !has.has(id)).map(([, name]) => name);
   return { open: [...open, ...rest.filter((one) => one.text)], missing: [...new Set([...missing, ...rest.filter((one) => !one.text).map((one) => one.label)])],
-    tools: toolsOf(catalogue, view) };
+    tools: toolsOf(catalogue, view, partial) };
 }
 
-/** The tools of the menu or, when the server could not put them in it and they have been read since, those. */
-function toolsOf(catalogue, view) {
-  const own = catalogue.find((group) => group.id === "tools")?.items ?? [];
-  return own.length ? own : (view?.tools?.items ?? []).map(({ title, description, path }) => ({ id: path, label: title, about: description, href: path }));
+/** The tools of the menu, also when it has none, so that both say the same; and if the server could not put them in it, the ones read since. */
+function toolsOf(catalogue, view, partial) {
+  const own = catalogue.find((group) => group.id === "tools")?.items;
+  return own?.length || (own && !partial.includes("tools")) ? own : (view?.tools?.items ?? []).map(({ title, description, path }) => ({ id: path, label: title, about: description, href: path }));
 }
 
 /** The keys that still work, the newest first, and the others. */

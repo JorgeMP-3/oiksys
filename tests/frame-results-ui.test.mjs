@@ -121,6 +121,17 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     await page.locator(".ok-band").waitFor();
   });
 
+  open("Mi perfil says of the tools and of Piezas what the menu and the page do", PLAN, async ({ page, origin }) => {
+    await page.goto(origin + "/next/?rol=paid");
+    await page.locator(".ok-band").waitFor();
+    await page.goto(origin + "/next/perfil/?ver=permisos");
+    await page.locator(".is-places li", { hasText: "Piezas" }).waitFor();
+    assert.match(await page.locator(".is-places li", { hasText: "Piezas" }).innerText(), /Las piezas listas para publicar/);
+    assert.equal(await page.getByText("Herramientas del equipo").count(), 0);
+    await page.goto(origin + "/next/?rol=accounts");
+    await page.locator(".ok-band").waitFor();
+  });
+
   open("a second page of figures that fails is said, and trying again brings it", PLAN, async ({ page, origin }) => {
     await only(page, ["paid"]);
     let down = true, project;

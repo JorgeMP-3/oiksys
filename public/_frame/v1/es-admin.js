@@ -53,7 +53,8 @@ export default catalogue({
   },
   notes: { mcp: "Lo que su agente puede hacer en su nombre.", clientes: "El nombre y la referencia del cliente. Sus aplicaciones van aparte." },
   levels: { full: "Todo", partial: "Una parte", none: "Nada" },
-  roles: { people: (n) => (n ? plural(n, "persona", "personas") : "Nadie"), admins: "Administra", adminsYes: "Sí: invita, da permisos y cambia los ajustes", adminsNo: "No", pages: "Páginas de OikSys", apps: "Aplicaciones y herramientas", fixed: "Lo decide cada aplicación", level: (section, role) => `${section}, para ${role}`, levelLegend: "Qué ve de esta página" },
+  roles: { people: (n) => (n ? plural(n, "persona", "personas") : "Nadie"), admins: "Administra", adminsYes: "Sí: invita, da permisos y cambia los ajustes", adminsNo: "No", pages: "Páginas de OikSys", apps: "Aplicaciones y herramientas", fixed: "Lo decide cada aplicación", level: (section, role) => `${section}, para ${role}`, levelLegend: "Qué ve de esta página",
+    adsAlso: (results, studio) => `Abre también lo de los anuncios en ${results} y lo listo para publicar en ${studio}.`, byAds: (ads) => `Nada, salvo lo que abre «${ads}»` },
 
   // ── Questions and forms. Each one says to whom and what ──
   forms: {

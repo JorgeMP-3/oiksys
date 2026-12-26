@@ -78,6 +78,18 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     assert.equal(await fixed.getByRole("button").count(), 0);
   });
 
+  open("a role with nothing in Resultados and Piezas says what the alerts of the ads still open there", TEAM.replace("&", "&ver=puestos&abre=paid&"), ".ok-panel #ok-pages", async ({ page }) => {
+    await page.route("**/api/admin/access", async (route) => {
+      const value = await (await route.fetch()).json();
+      Object.assign(value.access.paid, { results: "none", studio: "none", paid: "full" });
+      await route.fulfill({ json: value });
+    });
+    await page.reload();
+    const line = (name) => page.locator("section[aria-labelledby=ok-pages] li", { hasText: name }).first();
+    await page.getByText("Abre también lo de los anuncios en Resultados y lo listo para publicar en Piezas").waitFor();
+    for (const name of ["Resultados", "Piezas"]) assert.match(await line(name).innerText(), /Nada, salvo lo que abre «Alertas de los anuncios»/);
+  });
+
   open("the record says how it was before and how it is now", TEAM.replace("&", "&ver=registro&"), ".adm-entry", async ({ page, api }) => {
     const { body: { version, settings } } = await api("/api/admin/config"), one = settings.find(({ key }) => key === "jev.imagenes");
     const put = async (value, at) => { const { status, body } = await api("/api/admin/config", "PUT", { version: at, values: { "jev.imagenes": value } }); assert.equal(status, 200, JSON.stringify(body)); return body.version; };

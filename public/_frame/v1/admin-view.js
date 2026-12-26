@@ -162,10 +162,13 @@ export function mountAdmin(place, { admin, data }) {
   const agent = (one) => panel({ kind: A.kinds.agent, sign: "agent", title: one.name, actions: button({ label: p.give, variant: "primary", click: () => admin.pick(null, { target: one, give: true }) }), body: permits(one) });
   function role(one) {
     const own = admin.locked(one), level = (section) => levelOf(state().access, one.id, section.id);
+    // The ads have no page of their own: they open their part of these two, also for whoever has nothing else in them.
+    const [ads, results, studio] = ["paid", "results", "studio"].map((id) => sections().find((section) => section.id === id)), opens = ads && results && studio && level(ads) !== "none";
+    const seesOf = (section) => (opens && [results.id, studio.id].includes(section.id) && level(section) === "none" ? A.roles.byAds(ads.label) : opens && section.id === ads.id ? html`${A.levels[level(section)]}. ${A.roles.adsAlso(results.label, studio.label)}` : A.levels[level(section)]);
     return panel({ kind: A.kinds.role, sign: "administration", title: one.label, actions: own ? nothing : button({ label: p.give, variant: "primary", click: () => admin.pick(null, { target: one, give: true }) }), body: html`
       ${facts([[A.facts.people, one.people.length ? html`<span class="adm-people">${one.people.map((who) => html`<a href=${admin.href(who.id, "people")} @click=${(event) => { if (plain(event)) { event.preventDefault(); admin.go({ view: "people", open: who.id }); } }}>${name(who)}</a>`)}</span>` : A.roles.people(0)], [A.facts.admins, admins().includes(one.id) ? A.roles.adminsYes : A.roles.adminsNo]])}
       ${permits(one)}
-      ${sections().length ? html`<section class="ok-block-of" aria-labelledby="ok-pages"><header><h3 id="ok-pages">${A.roles.pages}</h3></header><ul class="ok-todos">${sections().map((section) => html`<li><span><b>${section.label}</b><small><span>${A.levels[level(section)]}</span></small></span>${own ? nothing : html`<span class="adm-do">${button({ label: p.change, click: () => admin.ask("level", { role: one.id, section: section.id, label: section.label, level: level(section), before: level(section), people: one.people }) })}</span>`}</li>`)}${fixedPages(one.id)}</ul></section>` : nothing}` });
+      ${sections().length ? html`<section class="ok-block-of" aria-labelledby="ok-pages"><header><h3 id="ok-pages">${A.roles.pages}</h3></header><ul class="ok-todos">${sections().map((section) => html`<li><span><b>${section.label}</b><small><span>${seesOf(section)}</span></small></span>${own ? nothing : html`<span class="adm-do">${button({ label: p.change, click: () => admin.ask("level", { role: one.id, section: section.id, label: section.label, level: level(section), before: level(section), people: one.people }) })}</span>`}</li>`)}${fixedPages(one.id)}</ul></section>` : nothing}` });
   }
 
   // ── Questions and forms ───────────────────────────────────────────────────
