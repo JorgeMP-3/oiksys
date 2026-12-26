@@ -157,6 +157,16 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     }
   }, viewport);
 
+  open("a long name in the bar stays inside it, no letter of it is left alone, and it is still said whole", "/next/", ".ok-row", async ({ page }) => {
+    const link = page.locator(".ok-bar a").nth(1), bar = await page.locator(".ok-bar").boundingBox(), high = () => link.locator("span").evaluate((node) => Math.round(node.getBoundingClientRect().height / parseFloat(getComputedStyle(node).lineHeight)));
+    for (const [name, lines] of [["Comercializadoras", 1], ["Comercializadoras de productos médicos", 2]]) {
+      await link.locator("span").evaluate((node, text) => { node.textContent = text; }, name);
+      assert.equal(await high(), lines, name);
+      for (const part of ["svg", "span"]) { const box = await link.locator(part).boundingBox(); assert.ok(box.y >= bar.y && box.y + box.height <= bar.y + bar.height, `${part} of «${name}» is in the bar`); }
+      assert.equal(await page.locator(".ok-bar").getByRole("link", { name, exact: true }).count(), 1);
+    }
+  });
+
   open("what goes up never passes under the clock: Safari covers that only over something wide that stays at the top", "/next/", ".ok-row", async ({ page }) => {
     // Safari looks at the middle of the first line of the page for something fixed or sticky with its own ground.
     const at = (y) => page.evaluate((y) => {

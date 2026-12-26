@@ -87,7 +87,7 @@ test("without Recepción, what waits to be classified comes from Plane, with its
 });
 
 test("a list that is not the one of the contract is a failure, never an empty list", () => {
-  for (const read of [() => taskRows({}, { link }), () => pieceRows({ schema_version: "nexo-estudio.v1" }, { link }), () => receptionRows({ items: [] }), () => notificationRows(null, { link }), () => todoRows({ items: [] }), () => laterOf({})]) assert.throws(read, { status: 502 });
+  for (const read of [() => taskRows({}, { link }), () => pieceRows({ schema_version: "nexo-estudio.v1" }, { link }), () => pieceRows({ schema_version: "nexo-estudio.v1", to_review: { state: "unavailable", items: [] } }, { link, approves: true }), () => receptionRows({ items: [] }), () => notificationRows(null, { link }), () => todoRows({ items: [] }), () => laterOf({})]) assert.throws(read, { status: 502 });
 });
 
 test("work, decisions and signals are yours; what somebody said has arrived; what was put off waits for its day", () => {
@@ -105,6 +105,16 @@ test("what this person has made and another has to approve comes last, and does 
   const lists = listsOf([...pieceRows({ schema_version: "nexo-estudio.v1", to_review: [piece("own", { blocked: "author", can: [] }), piece("campaign", { approval: null, blocked: "author", can: [] }), piece("other")] }, { link, approves: true })], new Map(), { now });
   assert.deepEqual(lists.mine.map((group) => [group.id, group.rows.map((row) => row.context)]), [["today", ["Uno · Ana"]], ["others", ["Uno · Hecha por ti", "Uno · Hecha por ti"]]], "also a campaign, which is approved in Plane");
   assert.equal(countOf(lists), 1);
+});
+
+test("a piece has the name of its execution also when it only opens, and two are never the same row", () => {
+  const item = (name, own = {}) => ({ work_item: { name, href: "/demo/" + name }, approval: { execution_id: "e1" }, can: ["approve"], ...own }), read = (...items) => pieceRows({ schema_version: "nexo-estudio.v1", to_review: items }, { link, approves: true }).map((row) => [row.key, row.actions.includes("approve"), row.actions.includes("later")]);
+  const [[, , laters], ...rest] = read(item("propuesta", { can: [] }), item("otra", { approval: { execution_id: "e2" } }));
+  assert.deepEqual([laters, rest], [true, [["pieces:e2", true, true]]]);
+  assert.equal(read(item("propuesta", { can: [] }))[0][0], "pieces:e1", "the page of a client leads by it also to the ones that only open");
+  const twice = read(item("propuesta", { can: [] }), item("formato"));
+  assert.deepEqual(twice[1], ["pieces:e1", true, true], "of two with one execution, the one that is decided");
+  assert.deepEqual([twice[0][0] === "pieces:e1", twice[0].slice(1)], [false, [false, false]]);
 });
 
 test("the adverts that go badly say whose each one is, and one more brings back what was put off", () => {

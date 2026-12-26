@@ -703,6 +703,22 @@ test("what could not be read, by halves or whole, is named, and nothing is said 
   assert.deepEqual([down.lacks().missing, down.left()], [["todos"], null]);
 });
 
+test("a piece that changes while it is open is not approved unseen", async () => {
+  let version = "v1";
+  const said = (results) => ({ status: 200, body: { schema_version: "nexo-format-approvals.v1", results } }), answers = [said([{ status: "failed", error: { code: "changed" } }]), said([{ status: "approved" }])], sent = [];
+  const send = async (url, body) => { sent.push(body); const answer = answers.shift(); return { ...answer, body: { ...answer.body, request_id: body.request_id } }; };
+  const { home } = await setup({ search: "?abre=pieces:e1", send, sources: { pieces: async () => [piece(1), piece(2)].map((row) => ({ ...row, approval: { ...row.approval, version } })) } });
+  version = "v2";
+  await home.fresh();
+  await home.act("approve", "pieces:e1");
+  assert.deepEqual([home.state().problems.get("pieces:e1").kind, home.state().open], ["changed", "pieces:e1"]);
+  await home.act("approve", "pieces:e1");
+  assert.deepEqual(sent.map((body) => body.items[0].version), ["v1", "v2"], "once they have been told, what they approve is what there is");
+  version = "v3";
+  home.go({ open: "pieces:e2" });
+  assert.equal(home.find("pieces:e2").approval.version, "v2");
+});
+
 test("a piece that is of whoever wanted to approve it is not offered again, whatever is read later", async () => {
   const review = { key: "pieces:e1", source: "pieces", id: "e1", kind: "decision", title: "Banner", client: { id: "cl_1", name: "Hotel" }, context: "Hotel · Alguien", due: null, waits: true, people: [], approval: { execution_id: "e1" }, blocked: null, actions: ["review", "approve", "changes", "later", "openPlane"] };
   const { home, sent } = await setup({ sources: { todos: async () => [], pieces: async () => [{ ...review }] }, send: async (url, body) => { sent.push(url); return { status: 200, body: { schema_version: "nexo-format-approvals.v1", request_id: body.request_id, results: [{ status: "error", error: { code: "author_cannot_approve" } }] } }; } });

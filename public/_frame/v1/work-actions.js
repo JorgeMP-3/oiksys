@@ -57,8 +57,8 @@ const REQUESTS = {
   later: (row, { until }) => [`${own(row)}/later`, { until }],
   back: (row) => [`${own(row)}/later`, { until: null }],
   classify: (row, { client }) => [`${own(row)}/classify`, { client_id: client }],
-  changes: (row, { text }) => [`${own(row)}/changes`, { text, approval: row.approval }],
   // `approval`: of what the person had in front, when the row may have been read again meanwhile. The server compares it.
+  changes: (row, { text, approval = row.approval }) => [`${own(row)}/changes`, { text, approval }],
   approve: (row, { request, approval = row.approval }) => ["/api/sections/studio/format-approvals", { request_id: request, items: [approval] }],
   unapprove: (row) => [`${own(row)}/undo`, {}],
 };

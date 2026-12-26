@@ -148,14 +148,19 @@ export function ownPieceRows(value, { page, now = new Date() }) {
  */
 export function pieceRows(value, { link, approves = false }) {
   if (!["nexo-estudio.v1", "nexo-estudio.v2"].includes(value?.schema_version)) invalid("studio");
-  const items = Array.isArray(value.to_review) ? value.to_review : value.to_review?.items;
-  if (!Array.isArray(items)) invalid("studio");
+  const items = partOf(value.to_review);
+  if (!items) invalid("studio");
+  const decides = (item) => Boolean(text(item?.approval?.execution_id)) && !text(item.blocked) && canOf(item).has("approve");
+  // Its execution names a piece also when it cannot be decided here: the page of a client leads to it by that name. Of
+  // two with the same one, it is of the one that can be decided, or of the first.
+  const named = new Map();
+  for (const item of items) { const id = text(item?.approval?.execution_id); if (id && (!named.has(id) || (decides(item) && !decides(named.get(id))))) named.set(id, item); }
   return (approves ? items : []).filter((item) => text(item?.work_item?.name)).map((item) => {
-    const name = text(item.work_item.name), client = clientOf(item.client ?? item.project), can = canOf(item), blocked = text(item.blocked), decides = Boolean(item.approval?.execution_id) && !blocked && can.has("approve");
-    const id = text(item.approval?.execution_id) || nameless(item.work_item.href, name);
+    const name = text(item.work_item.name), client = clientOf(item.client ?? item.project), can = canOf(item), blocked = text(item.blocked), own = named.get(text(item.approval?.execution_id)) === item, decided = own && decides(item);
+    const id = own ? text(item.approval.execution_id) : nameless(item.work_item.href, name);
     return row("pieces", id, "decision", { title: name, client, context: [client?.name, blocked === "author" ? t.byYou : text(item.author?.display_name)].filter(Boolean).join(" · "), due: day(item.due_date), body: text(item.note), waits: true, name, format: text(item.format),
-      author: text(item.author?.display_name), since: item.since ?? null, ...versionOf(item), preview: item.preview ?? null, approval: item.approval ?? null, blocked: item.approval?.execution_id || blocked === "author" ? blocked || null : null, href: link(item.work_item.href), out: true,
-      actions: [...(decides ? ["review", "approve"] : []), ...(decides && can.has("changes") ? ["changes"] : []), ...(item.approval?.execution_id ? ["later"] : []), "openPlane"] });
+      author: text(item.author?.display_name), since: item.since ?? null, ...versionOf(item), preview: item.preview ?? null, approval: own ? item.approval : null, blocked: own || blocked === "author" ? blocked || null : null, href: link(item.work_item.href), out: true,
+      actions: [...(decided ? ["review", "approve"] : []), ...(decided && can.has("changes") ? ["changes"] : []), ...(own ? ["later"] : []), "openPlane"] });
   });
 }
 // Whoever may not approve a piece may not ask for changes either: it is one permission.

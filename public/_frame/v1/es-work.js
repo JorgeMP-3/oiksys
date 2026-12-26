@@ -89,7 +89,7 @@ export default catalogue({
     directoryOnly: "Tienes acceso a su ficha, pero no a sus datos en las aplicaciones.", link_: "Copiar enlace",
     open: (name) => `Abrir ${name}`, blockDown: (name) => `${name} no responde ahora.`, noDates: "Fechas sin confirmar", versus: "Los porcentajes, frente al periodo anterior.",
     ads: { spend: "Gasto", leads: "Leads", cpl: "Coste por lead", empty: "Sin gasto en este periodo.", group: (currency) => `Gasto en ${currency}`, coverage: (days, of) => `Cifras incompletas: con datos ${days} de ${of} días.` },
-    attention: { name: "Lo que pide una mirada", verdicts: { bad: "Mal", warn: "Vigilar" }, rest: (list) => `Los demás anuncios: ${list}.`,
+    attention: { name: "Lo que pide una mirada", verdicts: { bad: "Mal", warn: "Vigilar" }, asked: { bad: (n) => `${n} mal`, warn: (n) => `${n} por vigilar` }, rest: (list) => `Los demás anuncios: ${list}.`,
       others: { good: (n) => `${n} ${n === 1 ? "va" : "van"} bien`, insufficient: (n) => `${n} con pocos datos`, unknown: (n) => `${n} sin valorar` }, doubt: "Con dudas", unnamed: "Anuncio sin nombre",
       figures: (spend, cpl) => `${spend} de gasto, ${cpl} por lead`, none: "Ningún anuncio mal ni por vigilar.", empty: "Ningún anuncio en entrega en este periodo.", more: (n) => `Y ${n} más en Anuncios.` },
     crm: { name: "CRM", source: "Fuente", leads: "Leads", appointments: "Oportunidades", sales: "Ventas", cpl: "Coste por lead", cpa: "Coste por oportunidad", cps: "Coste por venta", unnamed: "Fuente sin nombre", incomplete: "faltan datos", unknown: "Sin dato",

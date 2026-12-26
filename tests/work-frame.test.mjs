@@ -265,6 +265,23 @@ for (const { name, launch, context } of browsers(["computer"])) {
       await Promise.all([page.waitForEvent("load"), back()]);
       assert.equal(await page.locator(".ok-side").getByRole("link", { name: "Clientes" }).count(), 0);
     });
+
+    open("a page that is not for somebody any more is not seen again, and one that fails stays", "/next/clientes/", async ({ page }) => {
+      const back = () => page.evaluate(() => dispatchEvent(new Event("focus"))), rows = page.locator(".ok-client"), loads = []; page.on("load", () => loads.push(page.url()));
+      const own = (url) => url.pathname === "/next/clientes/";
+      const gives = async (status, body) => { await page.unrouteAll(); await page.goto(page.url()); await rows.first().waitFor(); loads.length = 0; await page.route(own, (route) => route.fulfill({ status, contentType: "text/html", body: `<!doctype html><title>OikSys</title><h1>${body}</h1>` })); };
+      await gives(503, "Fuera de servicio");
+      await Promise.all([page.waitForResponse((one) => one.request().resourceType() === "fetch" && own(new URL(one.url()))), back()]);
+      await page.waitForTimeout(300);
+      assert.deepEqual([loads.length, await rows.first().isVisible()], [0, true]);
+      for (const [status, words] of [[403, "No tienes permiso para entrar aquí"], [404, "Esta página no existe"], [200, "Lo que han compartido contigo"]]) {
+        await gives(status, words);
+        await Promise.all([page.waitForEvent("load"), back()]);
+        await page.getByRole("heading", { name: words }).waitFor();
+        assert.equal(await rows.count(), 0);
+      }
+    });
+
     open("an offline menu tap explains why the current page stays open", "/next/todo/", async ({ page }) => {
       for (const width of [390, 1440]) {
         await page.setViewportSize({ width, height: 844 });

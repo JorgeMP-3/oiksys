@@ -24,9 +24,14 @@ export function createHome({ sources, later, finished, outcome, send, address, m
   let state = { ...place(), sources: Object.fromEntries(Object.keys(sources).map((id) => [id, { kind: "loading", rows: [] }])), later: new Map(), together: false,
     busy: new Set(), problems: new Map(), finished: null, done: null, gone: null, focus: null, drafts: {}, read: null };
   let lists = listsOf([], state.later, { now: now() });
+  // The approval of the row that is open, as it was when they opened it. The lists are read again by themselves, and a
+  // piece that changes meanwhile is not approved unseen: the server compares it and says no.
+  let front = null;
+  const inFront = () => { if (front?.key !== state.open) front = null; const approval = !front && state.open && find(state.open)?.approval; if (approval) front = { key: state.open, approval }; };
   const set = (change) => {
     state = { ...state, ...change };
     if (change.sources || change.later) lists = listsOf(Object.values(state.sources).flatMap((source) => source.rows), state.later, { now: now() });
+    inFront();
     for (const tell of listeners) tell();
   };
   const with_ = (map, key, value) => { const copy = new Map(map); value == null ? copy.delete(key) : copy.set(key, value); return copy; };
@@ -203,7 +208,8 @@ export function createHome({ sources, later, finished, outcome, send, address, m
     // The day it already had, to go back to it. Until it has been read what was put off, nobody knows whether it had one.
     const until = state.later.get(key) ?? null, sure = action !== "later" || shown > 0;
     set({ busy: new Set([...state.busy, key]), problems: with_(state.problems, key, null), done: null, gone: null });
-    const result = await perform(send, action, row, input), busy = new Set(state.busy);
+    // What the page says that is in front goes first: a newer version that they have asked to see.
+    const result = await perform(send, action, front?.key === key ? { ...row, approval: front.approval } : row, input), busy = new Set(state.busy);
     busy.delete(key);
     if (!result.ok) {
       const { problem } = result;
@@ -212,6 +218,9 @@ export function createHome({ sources, later, finished, outcome, send, address, m
       if (problem.item) put(key, itemOf(problem.item));
       else if (["changed", "gone"].includes(problem.kind)) {
         await load(sourceOf(key));
+        // What is said beside it is that it has changed: from here on, what is in front is what there is now.
+        front = null;
+        inFront();
         // Of what comes badly only this is known: that it was not saved.
         if (!find(key)) cameBadly(key) ? set({ problems: with_(state.problems, key, null), gone: { ...goneWith(key), badly: true } }) : leave(key, { problems: with_(state.problems, key, null), gone: goneWith(key, problem.who) });
       }

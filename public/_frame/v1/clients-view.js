@@ -36,13 +36,13 @@ const ads = ({ groups }) => groups.map(({ figures: own, missing }) => html`${gro
     [t.ads.spend, money(own.spend, own.currency), own.change.spend == null ? nothing : html`<span class="ok-change">${delta(own.change.spend)}</span>`],
     [t.ads.cpl, amount(own.cpl, own.currency), changeOf(own.change.cpl, true)],
   ])}${missing ? quiet(t.ads.coverage(missing.days, missing.of)) : nothing}${Object.values(own.change).some((value) => value != null) ? quiet(t.versus) : nothing}`);
-/** The adverts that are expensive or to be watched, with their figures, and how many of the others there are of each kind. */
+/** The adverts that are expensive or to be watched: how many of each, the first ones with their figures, and how many of the others there are of each kind. */
 function attention({ verdicts, ads: adverts, extra }) {
-  const others = verdicts.filter(({ id }) => t.attention.others[id]).map(({ id, count: many }) => t.attention.others[id](count(many)));
+  const howMany = (words) => verdicts.filter(({ id }) => words[id]).map(({ id, count: many }) => words[id](count(many))).join(", "), asked = howMany(t.attention.asked), others = howMany(t.attention.others);
   const said = (group) => t.attention.figures(money(group.spend, group.currency), group.cpl === null ? "—" : money(group.cpl, group.currency));
-  return html`${!adverts.length ? quiet(t.attention.none) : html`<ul class="ok-todos">${adverts.map((one) => html`<li><span><b>${together(one.name) ?? t.attention.unnamed}</b>
+  return html`${asked ? quiet(asked) : !adverts.length ? quiet(t.attention.none) : nothing}${!adverts.length ? nothing : html`<ul class="ok-todos">${adverts.map((one) => html`<li><span><b>${together(one.name) ?? t.attention.unnamed}</b>
       <small><span ?data-late=${one.verdict === "bad"}>${t.attention.verdicts[one.verdict]}</span>${one.doubt ? html`<span>${t.attention.doubt}</span>` : nothing}${one.figures.filter((group) => group.spend !== null).map((group) => html`<span>${said(group)}</span>`)}</small></span></li>`)}</ul>`}
-    ${extra > 0 ? quiet(t.attention.more(extra)) : nothing}${others.length ? quiet(t.attention.rest(others.join(", "))) : nothing}`;
+    ${extra > 0 ? quiet(t.attention.more(extra)) : nothing}${others ? quiet(t.attention.rest(others)) : nothing}`;
 }
 function crm(answer, { costs }) {
   const cost = costs(answer), names = [t.crm.source, t.crm.leads, t.crm.appointments, t.crm.sales, ...(cost ? [t.crm.cpl, t.crm.cpa, t.crm.cps] : [])];
@@ -52,14 +52,14 @@ function crm(answer, { costs }) {
       ${[source.leads, source.appointments, source.sales].map((n) => html`<td>${valueOf(number(n))}</td>`)}${cost?.rows[i].map((n) => html`<td>${valueOf(amount(n, cost.currency))}</td>`)}</tr>`)}</tbody>
   </table></div>${answer.sources.length > 1 ? quiet(t.crm.apart) : nothing}`;
 }
-/** A piece: whose it is and for when, what is late in red. The ones this person decides open here; the rest, where they live. */
-const pieces = (name, part, opens, retry) => (!part ? html`<div><h4>${name}</h4>${problemLine(t.studio.down, html`<button type="button" @click=${retry}>${T.retry}</button>`)}</div>` : html`<div><h4>${name}</h4>${!part.items.length && !part.more ? quiet(t.studio.none) : html`<ul class="ok-todos">${part.items.map((item) => html`<li><span><b>${item.key && opens ? html`<a href=${PAGES.home + addressOf("", { view: "mine", open: item.key })}>${item.name}</a>` : item.href ? html`<a href=${item.href} target="_blank" rel="noopener">${item.name}${icon("out")}</a>` : item.name}</b>
+/** A piece: whose it is and for when, what is late in red. The ones that Inicio has open there; the rest, where they live. */
+const pieces = (name, part, retry) => (!part ? html`<div><h4>${name}</h4>${problemLine(t.studio.down, html`<button type="button" @click=${retry}>${T.retry}</button>`)}</div>` : html`<div><h4>${name}</h4>${!part.items.length && !part.more ? quiet(t.studio.none) : html`<ul class="ok-todos">${part.items.map((item) => html`<li><span><b>${item.key ? html`<a href=${PAGES.home + addressOf("", { view: "mine", open: item.key })}>${item.name}</a>` : item.href ? html`<a href=${item.href} target="_blank" rel="noopener">${item.name}${icon("out")}</a>` : item.name}</b>
       <small>${item.who ? html`<span>${item.who}</span>` : nothing}<span ?data-late=${item.due && item.due < today()}>${item.due ? shortDay(item.due) : t.studio.undated}</span></small></span></li>`)}${part.more ? html`<li class="ok-quiet">${t.studio.moreUnknown}</li>` : part.extra > 0 ? html`<li class="ok-quiet">${t.studio.more(part.extra)}</li>` : nothing}</ul>`}</div>`);
 // What each application says of a client, once it has answered.
 const BLOCKS = {
   ads, attention, crm,
   plan: (answer) => figures([[t.plan.pieces, count(answer.pieces)], [t.plan.published, count(answer.published)], [t.plan.alerts, count(answer.alerts)]]),
-  studio: (answer, { opens, retry }) => html`<div class="ok-pieces">${pieces(t.studio.review, answer.review, opens, retry)}${pieces(t.studio.pending, answer.pending, opens, retry)}</div>`,
+  studio: (answer, { retry }) => html`<div class="ok-pieces">${pieces(t.studio.review, answer.review, retry)}${pieces(t.studio.pending, answer.pending, retry)}</div>`,
   // What was said is read here too: each conversation opens in its place.
   reception: (answer) => html`<ul class="ok-todos">${answer.rows.map((row) => {
     const head = html`<b>${together(row.title)}</b><small>${row.sender ? html`<span>${row.sender}</span>` : nothing}<span>${shortMoment(row.at)}</span>${typeof row.answered === "boolean" ? html`<span>${t.reception[row.answered ? "answered" : "open"]}</span>` : nothing}</small>`;
@@ -216,7 +216,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
       : kind === "down" ? problemLine(t.blockDown(block.label), html`<button type="button" @click=${() => clients.retry(id)}>${T.retry}</button>`)
       : app ? html`<dl class="ok-about">${answer.items.map(item => html`<div><dt>${item.label}</dt><dd>${item.text}</dd></div>`)}</dl>`
       : id === "todos" ? todoList(answer) : kind === "why" ? quiet(t.crm.why[answer.status]) : kind === "empty" ? quiet(t[id].empty)
-      : BLOCKS[id](answer, { retry: () => clients.retry(id), href: block.href, opens: data.sources?.includes("pieces"), costs: (own) => costs(own, clients.answer("ads")) });
+      : BLOCKS[id](answer, { retry: () => clients.retry(id), href: block.href, costs: (own) => costs(own, clients.answer("ads")) });
     return html`<section class="ok-block-of" data-block=${id} ?data-alone=${alone} aria-labelledby="ok-b-${id}" aria-busy=${kind === "loading" && !tool ? "true" : nothing}>
       <header><h3 id="ok-b-${id}">${name}</h3>${ready && answer && "dates" in answer && !(part && answer.dates === clients.answer("ads")?.dates) ? html`<span>${answer.dates ?? t.noDates}</span>` : nothing}${block.simulated && ready ? simulated(block.label) : nothing}${href && !part ? html`<a href=${href} aria-label=${t.open(block.label)}>${a.open}</a>` : nothing}</header>
       ${said()}
