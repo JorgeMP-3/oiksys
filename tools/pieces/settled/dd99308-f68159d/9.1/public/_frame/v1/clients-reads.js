@@ -1,0 +1,90 @@
+// OikSys frame v1 · what Clientes asks each application for, and the shape in which it is drawn. Every read is one that
+// exists today, and each owner checks its own permission. What the answers mean is in clients-model.js. No DOM here.
+import { batchAnswers, batchMissing } from "./inicio-model.js";
+import { ADS_SHOWN, adsBlockOf, adsDatesOf, adsOf, attentionOf, clientWebsOf, commonPeriodOf, crmBlockOf, crmCostsOf, currentMonth, everyDenied, listFigures, merge, monthName, myClientsOf, membershipNotice, periodOf, planBlockOf, publishedWebOf, studioBlockOf, totalsOf } from "./clients-model.js";
+import T from "./es-work.js";
+
+const ADS = "/api/anuncios/v1", ADS_PERIOD = "last_30_days", PLAN_PAGES = 20, SLOW = 65_000;
+const failed = (status, code) => Object.assign(new Error(code), { status, code });
+
+/**
+ * @param {(url: string, o?: object) => Promise<any>} read  rejects with `status` and `code`
+ * @param {(href: unknown) => string | null} link  a link inside this person's Plane, or none
+ * @param {ReturnType<typeof import("./home-reads.js").homeReads>} [work]
+ */
+export function clientReads({ read, link, work = { sources: {} }, session = null }) {
+  const id = (client) => encodeURIComponent(client.id), waiting = { ...work.sources };
+  // Who Anuncios has, once the list has asked for it. An open client asks only for what is its own, and not for this.
+  let inAds = null;
+  // The pieces that Inicio has, by the name of their row: only those can be opened there. With the list read, it is known.
+  let inHome = null;
+  if (waiting.pieces) waiting.pieces = async () => { const rows = await work.sources.pieces(); inHome = new Set(rows.map((row) => row.key)); return rows; };
+  async function studio(client) {
+    const [value] = await Promise.all([read("/api/sections/studio?" + new URLSearchParams({ project_id: client.plane }), { timeout: SLOW }), inHome ?? waiting.pieces?.().catch(() => null)]);
+    return studioBlockOf(value, link, T.clients.untitled, inHome);
+  }
+  /** Nothing is asked of Anuncios about a client that the list has said it does not have. */
+  const known = (client) => { if (inAds && !inAds.some((one) => [one?.oiksys_id, one?.id].includes(client.id))) throw failed(404, "not_in_ads"); };
+  // The figures of every client in one read, and what they add up to; an Anuncios without it (404 or 405) gets one read per client.
+  const listed = (matched, settled) => ({ of: listFigures(matched, settled), totals: totalsOf(matched, settled) });
+  async function figures(clients) {
+    const all = (await read(`${ADS}/clients`))?.clients, matched = adsOf(clients, all), open = matched.map((entry) => entry.client);
+    inAds = Array.isArray(all) ? all : null;
+    if (!matched.length) return { of: new Map(), totals: null };
+    try {
+      const answer = batchAnswers(open, await read(`${ADS}/clients/totals?period=${ADS_PERIOD}`));
+      return listed(matched.filter((entry) => answer.open.includes(entry.client)), answer.settled);
+    } catch (error) { if (!batchMissing(error)) throw error; }
+    const settled = await Promise.allSettled(open.map((client) => read(`${ADS}/clients/${encodeURIComponent(client.id)}/totals?period=${ADS_PERIOD}`)));
+    if (everyDenied(settled)) throw failed(403, "ads_denied");
+    return listed(matched, settled);
+  }
+  async function plan(client) {
+    const month = currentMonth(), pages = [];
+    let cursors = {};
+    do {
+      const page = await read("/api/sections/planner?" + new URLSearchParams({ month, project_id: client.plane, ...Object.fromEntries(Object.entries(cursors).filter(([, cursor]) => cursor).map(([key, cursor]) => ["cursor_" + key, cursor])) }), { timeout: SLOW });
+      if (page?.schema_version !== "nexo-planificador.v1" || !Array.isArray(page.current)) throw failed(502, "plan_invalid");
+      pages.push(page);
+      cursors = page.next_cursor ?? {};
+    } while (Object.values(cursors).some(Boolean) && pages.length < PLAN_PAGES);
+    // Past the pages this block reads the count would be short, and a short count is a wrong one.
+    if (Object.values(cursors).some(Boolean)) throw failed(409, "read_limit");
+    const shown = planBlockOf(merge(pages));
+    return { ...shown, month: monthName(shown.month ?? month) };
+  }
+  async function webs(client) {
+    const own = clientWebsOf(await read("/api/webs"), client);
+    const published = await Promise.all(own.map((web) => read(`/api/webs/${encodeURIComponent(web.slug)}/versions`).then((body) => (publishedWebOf(body) ? web : null), (error) => { if ([403, 404].includes(error.status)) return null; throw error; })));
+    const found = published.filter(Boolean).map(({ slug, name }) => ({ slug, name }));
+    return { kind: found.length ? "ready" : "empty", webs: found };
+  }
+  /** Each block: its read for one client and one period. `plane`: only for a client whose project the person is in. */
+  const BLOCKS = {
+    ads: { periodic: true, read: async (client, period) => {
+      known(client);
+      const totals = await read(`${ADS}/clients/${id(client)}/totals?${period.query}`), dates = adsDatesOf(totals);
+      return { ...adsBlockOf(totals), totals, dates: dates && periodOf(dates.from, dates.to) };
+    } },
+    // Which adverts of the client ask for a look, as Jev reads them.
+    attention: { periodic: true, read: async (client, period) => {
+      known(client);
+      const body = await read(`${ADS}/clients/${id(client)}/ads?${period.query}&order=attention&limit=${ADS_SHOWN}`), dates = commonPeriodOf(body);
+      return { ...attentionOf(body), dates: dates && periodOf(dates.from, dates.to) };
+    } },
+    crm: { periodic: true, read: async (client, period) => { const body = await read(`${ADS}/clients/${id(client)}/crm?${period.query}`); return { ...crmBlockOf(body), body, dates: periodOf(body?.from, body?.to) }; } },
+    studio: { plane: true, read: studio },
+    plan: { plane: true, read: plan },
+    webs: { plane: true, read: webs },
+  };
+  return {
+    clients: async () => { inAds = inHome = null; const body = await read("/api/bff/v1/my-clients"); return { clients: myClientsOf(body), missing: membershipNotice(body, session) }; },
+    figures,
+    // What waits for this person, read as Inicio reads it (home-reads.js).
+    work: waiting, later: work.later,
+    registry: async () => (await read("/api/admin/client-registry"))?.clients ?? [],
+    block: (name) => BLOCKS[name] ?? null,
+    /** What each result of the CRM cost, only beside the same money and days that Anuncios shows. */
+    costs: (crm, ads) => (crm?.body && ads?.totals ? crmCostsOf(crm.body, ads.totals) : null),
+  };
+}
