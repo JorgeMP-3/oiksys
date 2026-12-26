@@ -24,12 +24,14 @@ const ALLOWED = {
 
 // What stays as it is, and why. Not work to do: what has to change first is outside this repository, or it is not written here.
 const KEPT = {
-  "modulos/eventos/": "shared byte for byte with the copies that «Anuncios» and the CRM keep, whose tests compare them: all change at once",
+  "modulos/eventos/eventos/sobre.py": "shared byte for byte with the copies that «Anuncios» and the CRM keep, whose tests compare them: all change at once",
   "example/oiksys/client/capabilities.ts": "written by the kit: its names are the ones of the contracts of the capabilities",
 };
 
 // What is still to be translated. A folder leaves the list when it is done, and the last test says when that happens.
 const PENDING = [
+  // What this product adds to the shared file above, with the call in `__init__.py`.
+  "modulos/eventos/eventos/reception_types.py",
   // Other branches are changing these or importing them. They follow when those are in.
   "deploy/example/server.mjs", "modulos/equipo/", "public/_frame/", "public/inicio-anuncios.js",
   "src/auth-oidc/emergencia.mjs", "src/auth-oidc/identity-map.mjs", "src/auth-oidc/puerta-altas.mjs", "src/clientes.mjs", "src/config.mjs",
