@@ -51,6 +51,16 @@ test("independent cursors finish once, root IDs are deduplicated and the twentie
   assert.deepEqual(plan.state().value.current, [row]);
 });
 
+test("who asks for it again is told so, until the month is read for another reason", async () => {
+  const plan = planner(async () => page());
+  await plan.load();
+  assert.equal(plan.state().asked, false);
+  await plan.refresh();
+  assert.deepEqual([plan.state().kind, plan.state().asked], ["ready", true]);
+  await plan.load();
+  assert.equal(plan.state().asked, false);
+});
+
 test("a failed refresh clears the old month and offers a connection only if the server provided one", async () => {
   let answer = page();
   const plan = planner(async () => { if (answer.status) throw answer; return answer; });

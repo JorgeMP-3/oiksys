@@ -46,9 +46,9 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.goBack();
       await page.waitForSelector(".ok-panel", { state: "detached" });
       await page.goForward();
-      assert.equal(await page.locator("#ok-panel-title").textContent(), "Carrusel Escapada Salina 239 €");
+      assert.equal(await page.locator("#ok-panel-title").textContent(), "Carrusel Escapada Salina 239\u00a0€");
       await page.reload();
-      assert.equal(await page.locator("#ok-panel-title").textContent(), "Carrusel Escapada Salina 239 €");
+      assert.equal(await page.locator("#ok-panel-title").textContent(), "Carrusel Escapada Salina 239\u00a0€");
     });
 
     open("on a phone, what opens starts at its beginning, and the list comes back where it was", "agency", "/next/", async ({ page }) => {

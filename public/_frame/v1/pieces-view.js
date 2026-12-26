@@ -13,6 +13,7 @@ import { askApprove, kindOf, markOf, moment, newerOf, newsOf } from "./piece-she
 import { needsOf, problemText, wayOut } from "./work-actions.js";
 import { longDay, longMoment, shortDay, shortMoment } from "./work-dates.js";
 import { ask, because, button, closeButton, doneLine, empty, facts, focusRow, icon, label, linkButton, loading, menu, onNarrow, plain, problemLine, reach, walk } from "./work-controls.js";
+import { together } from "./together.js";
 
 const t = T.home, a = T.actions, FIRST = 6, EVERY = { who: "0", project_id: "", kind: "all", from: "", to: "" };
 const FUNNEL = html`<svg class="ok-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg>`;
@@ -89,7 +90,7 @@ export function mountPieces(place, { pieces, sees, projects, alone, connect, who
     return html`<li class="ok-row" data-key=${row.key} ?data-open=${chosen} ?data-busy=${busy}>
       ${thumb(row)}
       <a class="ok-row-main" href=${pieces.href({ open: row.key })} aria-current=${chosen ? "true" : nothing} @click=${open(chosen ? null : row.key)}>
-        <b>${row.title}</b>
+        <b>${together(row.title)}</b>
         <span class="ok-row-context"><span>${row.client.name}</span>${who ? html`<span>${who}</span>` : nothing}</span>
         <span class="pz-when">${row.news.length ? markOf(row) : row.said ? html`<span ?data-warn=${alert(row)}>${row.said}</span>` : nothing}${row.late && row.step === "review" ? html`<span data-late>${P.late(shortDay(row.due))}</span>` : nothing}${when ? html`<span ?data-late=${row.late && row.step !== "review"}>${when}</span>` : nothing}</span>
       </a>
@@ -162,7 +163,7 @@ export function mountPieces(place, { pieces, sees, projects, alone, connect, who
         return html`<li class="pz-card" data-key=${row.key} ?data-on=${on} ?data-busy=${waits} ?data-open=${state.open === row.key}>
           <label><span class="pz-shot">${shows(row) ? html`<img @error=${lost(row)} src=${row.preview.src} width=${row.preview.width ?? nothing} height=${row.preview.height ?? nothing} alt=${row.title}>` : icon("piece")}</span>
             <span class="pz-pick"><input type="checkbox" .checked=${on} ?disabled=${waits || !may || (!on && marked.size >= pieces.most)} aria-label="${s.pick}: ${row.title}" @change=${() => pieces.mark(row.key)}><span aria-hidden="true">${s.pick}</span></span></label>
-          <div><a class="ok-row-main" href=${pieces.href({ open: row.key })} @click=${open(row.key)}><b>${row.title}</b><span class="ok-row-context"><span>${row.client.name}</span>${row.format ? html`<span>${row.format}</span>` : nothing}</span></a></div>
+          <div><a class="ok-row-main" href=${pieces.href({ open: row.key })} @click=${open(row.key)}><b>${together(row.title)}</b><span class="ok-row-context"><span>${row.client.name}</span>${row.format ? html`<span>${together(row.format)}</span>` : nothing}</span></a></div>
           ${newsOf(row)}${problem ? problemOf(row, problem) : nothing}</li>`; })}</ul>`}
       ${own?.more ? html`<button class="ok-older" type="button" ?disabled=${Boolean(more?.loading)} @click=${() => pieces.more("review")}>${P.next}</button>` : nothing}
       ${more?.step === "review" && more.failed ? html`<p class="ok-problem is-list" role="alert"><span>${P.down.more}</span></p>` : nothing}
@@ -192,7 +193,7 @@ export function mountPieces(place, { pieces, sees, projects, alone, connect, who
     const { performance: own } = state;
     const f = P.performance, cols = ["spend", "impressions", "ctr", "leads", "cpl"], rows = own.items ? performanceRows(own.items, { link, words: P }) : [], period = onePeriod(rows), days = ({ from, to }) => f.period(shortDay(from), shortDay(to)), chosen = active({ ...state, step: "" }) > 0;
     const value = (row, id) => (row[id] == null ? null : id === "ctr" ? metricValue(id, row[id]) : ["leads", "impressions"].includes(id) ? count(row[id]) : money(row[id], row.currency));
-    const inside = (row) => html`<b>${row.title}${row.href ? icon("out") : nothing}</b><span class="pz-n is-client">${[row.client, row.advert, !period && row.period && days(row.period)].filter(Boolean).join(". ")}</span>${cols.map((id) => html`<span class="pz-n is-${id}"><i>${f.cols[id]} </i><em>${known(value(row, id))}</em></span>`)}<span class="pz-n is-verdict" data-verdict=${row.verdict}>${f.verdicts[row.verdict]}</span>`;
+    const inside = (row) => html`<b>${together(row.title)}${row.href ? icon("out") : nothing}</b><span class="pz-n is-client">${[row.client, row.advert, !period && row.period && days(row.period)].filter(Boolean).join(". ")}</span>${cols.map((id) => html`<span class="pz-n is-${id}"><i>${f.cols[id]} </i><em>${known(value(row, id))}</em></span>`)}<span class="pz-n is-verdict" data-verdict=${row.verdict}>${f.verdicts[row.verdict]}</span>`;
     return html`<section class="ok-list-area" aria-labelledby="pz-how" aria-busy=${String(own.kind === "loading")} @keydown=${walk}>
       <header class="pz-sheet-top"><h2 class="ok-panel-title" id="pz-how" tabindex="-1">${f.name}</h2><p>${f.about}${period ? `. ${days(period)}` : ""}.</p></header>
       ${["denied", "link"].includes(own.kind) ? nothing : tools(state)}
@@ -223,7 +224,7 @@ export function mountPieces(place, { pieces, sees, projects, alone, connect, who
       <header class="ok-panel-top"><p class="ok-panel-kind">${icon("piece")}${kindOf(row)}</p>
         ${all.length > 1 ? html`<span class="pz-turn"><span>${P.place(at + 1, all.length)}</span>${button({ label: P.prev, icon: "back", only: true, variant: "quiet", disabled: !beside(-1), click: beside(-1) || undefined })}${button({ label: P.following, icon: "forward", only: true, variant: "quiet", disabled: !beside(1), click: beside(1) || undefined })}</span>` : nothing}
         ${closeButton(close)}</header>
-      <h2 class="ok-panel-title" id="ok-panel-title" tabindex="-1">${row.title}</h2>
+      <h2 class="ok-panel-title" id="ok-panel-title" tabindex="-1">${together(row.title)}</h2>
       ${newerOf(newer?.n, () => pieces.newest(newer.key))}
       ${newsOf(row)}
       ${has("approve") || plane || row.undo ? html`<div class="ok-panel-do">
@@ -237,7 +238,7 @@ export function mountPieces(place, { pieces, sees, projects, alone, connect, who
       ${row.undo ? html`<p class="ok-fill-note">${P.until(moment(row.undo.until))}</p>` : nothing}
       ${ui.writing && has("changes") ? changes(row) : nothing}
       ${row.asked ? html`<blockquote class="ok-said-text">${row.asked.text}<footer>${[row.asked.by, row.asked.at && longMoment(row.asked.at)].filter(Boolean).join(", ")}</footer></blockquote>` : nothing}
-      ${row.preview && !shows(row) ? html`<p class="ok-note">${P.noImage}</p>` : row.preview ? html`<figure class="ok-shot"><img @error=${lost(row)} src=${row.preview.src} width=${row.preview.width ?? nothing} height=${row.preview.height ?? nothing} ?data-wide=${row.preview.width > row.preview.height} alt=${row.title}><figcaption><span>${row.format}</span><details><summary>${label("preview", t.preview)}</summary><p>${T.needs.preview}</p></details></figcaption></figure>` : nothing}
+      ${row.preview && !shows(row) ? html`<p class="ok-note">${P.noImage}</p>` : row.preview ? html`<figure class="ok-shot"><img @error=${lost(row)} src=${row.preview.src} width=${row.preview.width ?? nothing} height=${row.preview.height ?? nothing} ?data-wide=${row.preview.width > row.preview.height} alt=${row.title}><figcaption><span>${together(row.format)}</span><details><summary>${label("preview", t.preview)}</summary><p>${T.needs.preview}</p></details></figcaption></figure>` : nothing}
       ${row.body ? html`<p class="ok-panel-text">${row.body}</p>` : nothing}
       ${facts([[t.facts.client, row.client.name], [P.facts.step, [P.steps[row.step], row.said].filter(Boolean).join(". ")], [t.facts.due, row.due ? (row.late ? t.late(longDay(row.due)) : longDay(row.due)) : row.dated && row.step !== "review" ? P.undated : "", row.late],
         [row.step === "review" && row.author ? t.facts.author : t.facts.who, row.step === "review" && row.author ? row.author : names(row.people) || (row.assigned ? P.unassigned : "")], [P.facts.reviewers, names(row.reviewers)],

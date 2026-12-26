@@ -25,7 +25,7 @@ export function mountAdmin(place, { admin, data }) {
   const state = () => admin.state(), roleName = (id) => state().roles.find((role) => role.id === id)?.label ?? (id ? id : A.noRole), name = (one) => one.name || A.unnamed;
   const clientName = (id) => { const [kind, text] = clientNamed(state(), id); return p.named[kind](text); }, names = (ids) => ids.map(clientName);
   const verb = (thing, action) => { const own = thing.names[action] ?? p.actions[action] ?? action; return own; };
-  const scope = (thing, value) => (!value.length ? p.nothing : !thing.byClient ? "" : value === "*" ? p.all : p.some(names(value)));
+  const scope = (thing, value) => (!value.length ? p.nothing : !thing.byClient ? "" : value === "*" ? p.all : state().has.clients === "ready" || value.some((id) => clientNamed(state(), id)[0] !== "unread") ? p.some(names(value)) : p.count(value.length));
   const says = (thing, actions, value) => { const what = A.list(actions.map((action, i) => (i ? verb(thing, action).toLowerCase() : verb(thing, action)))), which = scope(thing, value); return which ? `${what}, ${which}` : what; };
   const status = (one) => A.status[one.unsure ? "unknown" : one.status];
   const more = moreOf({ admin, data, name, roleName, scope, verb });
@@ -49,15 +49,16 @@ export function mountAdmin(place, { admin, data }) {
   const head = (cols) => html`<div class="ok-client-head adm-row" aria-hidden="true">${cols.map((text) => html`<span>${text}</span>`)}</div>`;
   /** What did not answer, with the way to ask again. What is not seen for coming in without a second factor, too. */
   function lacks() {
-    const { down, factor } = admin.lacks(), { has } = state();
+    const { down: own, factor } = admin.lacks(), { has } = state(), down = own.length && planeSilent() ? [...own, "plane"] : own;
     return html`${down.length ? html`<p class="ok-problem is-list" role="status"><span>${A.missing(down.map((id) => A.sources[id]).filter(Boolean))}</span> <button type="button" @click=${admin.start}>${T.retry}</button></p>` : nothing}
       ${factor ? html`<p class="ok-problem is-list"><span>${A.needFactor}</span> <a href="/auth/oidc/login?reauth=1">${A.enterAgain}</a></p>` : nothing}
       ${has.accounts === "absent" && state().view === "people" ? html`<p class="ok-list-note">${A.onlyPlane}</p>` : nothing}`;
   }
-  /** Under the list, so that nothing moves when Plane answers: who is there and not here. */
+  const planeSilent = () => state().view === "people" && state().has.plane === "down";
+  /** Under the list, so that nothing moves when Plane answers: who is there and not here. With more that does not answer, all of it is said above, once. */
   function inPlane() {
     const { inPlane: rows, has, filter } = state();
-    if (has.plane === "down") return html`<p class="ok-problem is-list" role="status"><span>${A.planeUnread}</span> <button type="button" @click=${admin.start}>${T.retry}</button></p>`;
+    if (planeSilent()) return admin.lacks().down.length ? nothing : html`<p class="ok-problem is-list" role="status"><span>${A.planeUnread}</span> <button type="button" @click=${admin.start}>${T.retry}</button></p>`;
     return rows.length && !filter ? html`<p class="ok-list-note">${A.inPlane(rows.map(name))}</p>` : nothing;
   }
   function people() {
