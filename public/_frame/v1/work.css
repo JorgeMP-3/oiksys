@@ -220,8 +220,8 @@
 .ok-work [data-late] { color: var(--ok-bad); }
 .ok-row-do { position: relative; z-index: 1; display: flex; align-items: center; gap: 0.25rem; }
 @media (max-width: 59.99rem) {
-  /* A line and the width of its word: the title is what is read first. */
-  .ok-work .ok-row-do > :is(a, button) { min-width: 2.75rem; padding: 0 0.625rem; border-color: var(--ok-line); background: none; }
+  /* A line around a word, because the title is what is read first; and one column, whatever the word. */
+  .ok-work .ok-row-do > :is(a, button) { min-width: 4.5rem; padding: 0 0.625rem; border-color: var(--ok-line); background: none; }
 }
 .ok-row-wait { display: none; color: var(--ok-fg-3); }
 .ok-row[data-busy] { opacity: 0.55; }
@@ -398,7 +398,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-client-top .ok-panel-title { margin-right: auto; }
 .ok-client-top > :last-child:not(.ok-panel-close), .ok-client-top > :nth-last-child(2):not(h2) { margin-right: -0.75rem; }
 .ok-period { justify-self: start; }
-.ok-work .ok-period select { min-height: 2.75rem; font: 500 1rem / 1 var(--ok-font); cursor: pointer; }
+.ok-work .ok-period select { min-height: 2.75rem; border-color: var(--ok-line); font: 500 1rem / 1 var(--ok-font); cursor: pointer; }
 .ok-panel.is-client { container: ok-client / inline-size; gap: 0.75rem; }
 .ok-blocks { display: grid; gap: 0 2.5rem; min-width: 0; }
 .ok-block-of { display: grid; align-content: start; gap: 0.875rem; min-width: 0; padding: 1rem 0 1.5rem; border-top: 1px solid var(--ok-line); }
