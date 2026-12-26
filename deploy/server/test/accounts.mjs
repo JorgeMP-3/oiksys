@@ -465,6 +465,7 @@ try {
 } catch (error) {
   console.error("Failed at", step, error.name, error.cause?.code ?? "", error.stack?.match(/(?:accounts|applications).mjs:\d+/g)?.join(", "));
   for (const page of pages) {
+    if (page.isClosed()) continue;
     console.error(new URL(page.url()).pathname, await page.title());
     if (new URL(page.url()).pathname === "/equipo/")
       console.error((await page.locator("[data-accounts]").allTextContents()).map(s => s.slice(0, 360)));

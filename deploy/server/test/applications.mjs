@@ -44,8 +44,14 @@ function isolation() {
 
 export async function applications({ admin, employee, guest, origin, newPage, cli, database, session, step }) {
   step("install cuts");
+  // Keep the real browser sessions, but leave the live pages before stopping the proxy.
+  // Background requests can otherwise replace the document while the operator holds the terminal.
+  const people = [admin, employee, guest];
+  const park = () => Promise.all(people.map(page => page.goto(origin + "/auth/metodos")));
+  await park();
   cli("add-app", packagePath, "--roles", "admin", "member");
   isolation();
+  step("check anonymous application routes");
   const anonymous = await newPage();
   await anonymous.goto(origin + "/auth/metodos");
   assert.equal((await request(anonymous, list)).status, 401);
@@ -57,7 +63,12 @@ export async function applications({ admin, employee, guest, origin, newPage, cl
   await anonymous.goto(origin + "/cortes/");
   assert.equal((await redirect).status(), 302);
   assert.equal(new URL((await redirect).headers().location, origin).searchParams.get("next"), "/cortes/");
-  for (const person of [admin, employee, guest]) assert.equal((await request(person, list)).status, 403);
+  await anonymous.goto(origin + "/auth/metodos");
+  await park();
+  for (const [index, person] of people.entries()) {
+    step("check access before grants for browser " + index);
+    assert.equal((await request(person, list)).status, 403);
+  }
   console.log("The application is isolated, only the health GET is public, and installation granted no access");
 
   step("grant access to two clients");
@@ -107,14 +118,18 @@ export async function applications({ admin, employee, guest, origin, newPage, cl
   assert.ok([502, 503, 504].includes((await request(admin, list)).status));
   assert.equal((await session(guest)).status, 200);
   docker("start", server);
+  await park();
   await rehearse(async label => {
     step(label);
+    await park();
     for (let retry = 0; retry < 20 && (await request(admin, health)).status !== 200; retry++) await wait(250);
     await verify();
   });
 
   step("retire cuts");
   cli("remove-app", "cuts", "--keep-data");
+  await park();
+  await anonymous.goto(origin + "/auth/metodos");
   for (const path of [list, health, "/cortes/"]) for (const page of [admin, guest, anonymous])
     assert.equal((await request(page, path)).status, 404);
   assert.equal((await session(guest)).status, 200);
