@@ -1,0 +1,139 @@
+// Ayuda in a browser: what the pages of the guides, the news and the problems of before said and let do, in the one that
+// takes their place. What it decides without a screen is in tests/help-*.test.mjs. The module `issues` is not in this
+// repository: where the example does not give one of its answers, the test puts it (shapes, tests/frame-issues-page.test.mjs).
+import assert from "node:assert/strict";
+import { after, before, describe, test } from "node:test";
+import { browsers, openOn } from "../test-support/work-browser.mjs";
+import { startExample } from "../deploy/example/server.mjs";
+
+let demo;
+before(async () => { demo = await startExample({ port: 0, signIn: true }); });
+after(() => demo?.close());
+
+for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["chromium, computer", "webkit, phone"].includes(name))) {
+  describe(name, { skip: launch ? false : "the engine is not installed" }, () => {
+    let browser;
+    before(async () => { browser = await launch(); });
+    after(() => browser?.close());
+    /** `change`: what the module answers instead, by the end of its address; a number is a failure. */
+    const open = (title, role, use) => test(title, (t) => openOn(t, { browser, context, origin: demo.address, path: `/next/?rol=${role}`, ready: ".ok-band" }, async ({ page }) => {
+      const answers = new Map();
+      await page.route((url) => answers.has(url.pathname), async (route) => {
+        const answer = answers.get(new URL(route.request().url()).pathname);
+        if (typeof answer === "number") return route.fulfill({ status: answer, json: { error: "unavailable" } });
+        const own = await route.fetch();
+        return route.fulfill({ response: own, json: answer(await own.json()) });
+      });
+      await use({ page, change: (path, answer) => (answer === null ? answers.delete(path) : answers.set(path, answer)),
+        go: async (path) => { await page.goto(demo.address + path); await page.waitForSelector(".ok-split.is-help .ok-list-area:not([aria-busy])"); } });
+    }));
+    const list = (page) => page.locator(".ok-list-area"), panel = (page) => page.locator(".ok-panel");
+
+    open("one that moved or cannot be read is not solved, and neither the list nor its page says so", "admin", async ({ page, change, go }) => {
+      change("/api/issues/issues", (body) => ({ ...body, items: body.items.map((item) => (item.number === 7 ? { ...item, state: "moved" } : item.number === 5 ? { ...item, state: "unavailable" } : item)) }));
+      change("/api/issues/issue", (body) => ({ ...body, state: "moved" }));
+      await go("/next/incidencias/");
+      assert.equal(await list(page).locator("#ok-g-other").innerText(), "Otros 2");
+      assert.equal(await list(page).getByText("Resueltos").count(), 0);
+      await list(page).locator("[data-key='empresa-ejemplo/portal/7'] a").click();
+      await panel(page).getByText("Movido", { exact: true }).waitFor();
+    });
+
+    open("what could not be read is said, each part by itself and with a way to try again", "admin", async ({ page, change, go }) => {
+      change("/api/issues/admin", 503);
+      await go("/next/guias/?ver=problemas");
+      const wrong = list(page).getByText("No se ha podido leer quién puede contarlos y leerlos.");
+      await wrong.waitFor();
+      change("/api/issues/admin", null);
+      await wrong.getByRole("button", { name: "Reintentar" }).click();
+      await list(page).getByRole("heading", { name: "Quién puede contarlos y leerlos" }).waitFor();
+      change("/api/issues/issues", 503);
+      await go("/next/guias/?ver=problemas");
+      await list(page).getByText("No se han podido cargar los problemas").waitFor();
+      assert.equal(await list(page).getByText(/^(Nadie ha|No has) contado ningún problema$/).count(), 0, "it is not an empty list");
+      assert.ok(await list(page).getByRole("heading", { name: "Quién puede contarlos y leerlos" }).isVisible());
+    });
+
+    open("who administers sees what each one had, what is on its way, and why somebody cannot be added", "admin", async ({ page, change, go }) => {
+      change("/api/issues/admin", (body) => ({ ...body, pending: [{ ...body.pending[0], grants: [{ repo: "empresa-ejemplo/portal", number: 3 }, { repo: "empresa-ejemplo/portal", number: 9 }] }],
+        requests: [{ status: "pending", person: body.users[0].id, repo: "empresa-ejemplo/portal", created: "2026-01-05T09:00:00Z" }, { status: "unknown", person: body.users[1].id, repo: "empresa-ejemplo/portal", created: "2026-01-04T09:00:00Z" }] }));
+      change("/api/admin/people", 503);
+      await go("/next/incidencias/#admin");
+      const pending = await list(page).locator("section[aria-labelledby=ok-g-pending] .ok-row").innerText();
+      assert.match(pending, /Contaba en portal · leía portal #3, portal #9/);
+      assert.ok(await page.locator("#ok-g-share").evaluate((own) => { const { top } = own.getBoundingClientRect(); return top >= 0 && top < innerHeight; }), "«#admin» leads to what waits to be shared");
+      await list(page).getByRole("button", { name: "Añadir a alguien" }).click();
+      const box = page.locator("dialog[open]");
+      await box.getByText("No se ha podido leer el equipo.").waitFor();
+      change("/api/admin/people", null);
+      await box.getByRole("button", { name: "Reintentar" }).click();
+      await box.locator(".ok-choices-list button").first().waitFor();
+      await box.getByRole("button", { name: "Cerrar" }).click();
+      await go("/next/guias/?ver=problemas&abrir=actividad");
+      const activity = await panel(page).innerText();
+      assert.match(activity, /está enviando un problema de portal\. Si tarda, búscalo en GitHub antes de repetirlo\. 5 ene/);
+      assert.match(activity, /No se sabe si llegó el problema de portal que envió .+\. Búscalo en GitHub antes de repetirlo\. 4 ene/);
+      await go("/next/guias/?ver=problemas&abrir=persona-nadie");
+      await panel(page).getByText("Esa persona ya no está aquí").waitFor();
+      change("/api/admin/people", (body) => ({ ...body, users: [] }));
+      await go("/next/guias/?ver=problemas");
+      await list(page).getByRole("button", { name: "Añadir a alguien" }).click();
+      await box.getByText("Ya están todas las personas del equipo.").waitFor();
+    });
+
+    open("who does not administer is told so, and whose list is empty is told what to expect", "studio", async ({ page, change, go }) => {
+      await go("/next/guias/?ver=problemas&abrir=actividad");
+      await panel(page).getByText("Esto lo abre quien administra los problemas").waitFor();
+      change("/api/issues/me", (body) => ({ ...body, grants: [] }));
+      await go("/next/guias/?ver=problemas");
+      await list(page).getByText("Todavía no hay ninguno que puedas leer").waitFor();
+      change("/api/issues/me", 403);
+      await go("/next/guias/?abrir=problema");
+      await panel(page).getByText(/^Tu cuenta no puede contar problemas\. Pide acceso a /).waitFor();
+      assert.equal(await page.locator("[data-ok-action]").isVisible(), false, "and it has no button for it");
+    });
+
+    open("telling one says which one it is, and a refusal says what the module says", "studio", async ({ page, change, go }) => {
+      await go("/next/guias/?ver=problemas");
+      await page.locator("[data-ok-action]").click();
+      const box = page.locator("dialog[open]");
+      await box.getByLabel("Qué ha pasado").fill("No se guarda");
+      await page.route("**/api/issues/create", (route) => route.fulfill({ status: 502, json: { error: "GitHub no ha respondido. Vuelve a intentarlo en unos minutos." } }), { times: 1 });
+      await box.getByRole("button", { name: "Enviar" }).click();
+      await box.getByText("No se ha enviado. Lo que has escrito sigue aquí. GitHub no ha respondido. Vuelve a intentarlo en unos minutos.").waitFor();
+      await box.getByRole("button", { name: "Enviar" }).click();
+      await page.locator(".ok-done").getByText(/^(portal|plane) #\d+ · No se guarda$/).waitFor();
+    });
+
+    open("a recording that does not load says so, and marks the part that is being played", "studio", async ({ page, go }) => {
+      await page.route("**/guias/video/**", (route) => route.fulfill({ status: 404, body: "" }));
+      await go("/next/guias/?abrir=webs-publicar");
+      const film = panel(page).locator("video");
+      await film.evaluate((own) => { Object.defineProperty(own, "currentTime", { configurable: true, value: 1e6 }); own.dispatchEvent(new Event("timeupdate")); });
+      const parts = panel(page).locator(".ok-parts button");
+      assert.equal(await parts.last().getAttribute("aria-current"), "true");
+      assert.equal(await panel(page).locator(".ok-parts [aria-current]").count(), 1);
+      await parts.first().click();
+      await panel(page).getByText("El vídeo no se ha podido cargar.").waitFor();
+      assert.ok(await panel(page).getByRole("button", { name: "Reintentar" }).isVisible());
+      await panel(page).getByRole("link", { name: "Dónde está ahora cada cosa" }).click();
+      await panel(page).getByRole("heading", { name: "La interfaz nueva" }).waitFor();
+    });
+
+    open("the addresses of before open what they opened, also with nothing in it", "studio", async ({ page, go }) => {
+      await go("/next/guias/interfaz/");
+      await panel(page).getByRole("heading", { name: "La interfaz nueva" }).waitFor();
+      await go("/next/guias/primer-dia/");
+      await panel(page).getByRole("heading", { name: "Tu primer día" }).waitFor();
+      await go("/noticias/");
+      await list(page).getByText("Todavía no hay novedades publicadas.").waitFor();
+    });
+
+    if (!wide) open("the three views fit on a phone, also when there are more problems to read", "admin", async ({ page, change, go }) => {
+      change("/api/issues/issues", (body) => ({ items: Array.from({ length: 20 }, (_, i) => ({ ...body.items[0], number: 100 + i, state: "open" })), nextOffset: 20 }));
+      await go("/next/guias/?ver=problemas");
+      assert.match(await page.locator("[data-ok-view=problems]").innerText(), /al menos 20/);
+      assert.ok(await page.locator(".ok-views").evaluate((own) => own.scrollWidth <= own.clientWidth + 1));
+    });
+  });
+}
