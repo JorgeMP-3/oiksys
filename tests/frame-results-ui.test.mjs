@@ -96,7 +96,7 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     await rows.first().waitFor();
     assert.doesNotMatch(page.url(), /todos/);
     assert.match(await text(page, "[data-block=outside]"), /Anuncios de otros proyectos[\s\S]*No están en tu lista/);
-    const said = async () => { for (const row of await rows.all()) { const seen = await row.innerText(); for (const part of [/(120|90),00/, /\b10\b/, /12,00/, /Impresiones 4321/, /CTR 1,5 %/]) assert.match(seen, part); } return rows.count(); };
+    const said = async () => { for (const row of await rows.all()) { const seen = await row.innerText(); for (const part of [/(120|90),00/, /(^|\D)10(\D|$)/, /12,00/, /Impresiones 4321/, /CTR 1,5 %/]) assert.match(seen, part); } return rows.count(); };
     assert.equal(await said(), 2, "a line for each currency");
     assert.equal(await fits(page), 0);
     few = undefined;
@@ -142,7 +142,9 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
       return down ? { status: 503, json: { error: { code: "request_failed" } } } : { ...value, stats: { items: rest } };
     });
     await page.goto(origin + RESULTS + `?cliente=todos`);
-    await page.getByText("Faltan cifras").waitFor();
+    // With both dates read: what is missing is said before that there is nothing to compare it with.
+    await page.locator("[data-block=ads] li", { hasText: "Sin lectura" }).waitFor();
+    assert.match(await text(page, "[data-block=ads] .ok-problem"), /Faltan cifras/);
     assert.equal(await page.locator("[data-block=ads] .ok-problem").count(), 1, "once for the whole table");
     assert.equal(await page.getByText("Ahora no responden").count(), 0, "a part that lacks is not a read that did not come");
     await page.goto(origin + RESULTS + `?cliente=${project}`);
@@ -150,7 +152,7 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     down = false;
     await page.locator("[data-block=ads] .ok-problem button").click();
     await page.locator("[data-block=ads] .ok-figures").first().waitFor();
-    assert.equal(await page.getByText("no responde").count(), 0);
+    assert.equal(await page.locator(".ok-panel .ok-problem").count(), 0);
   });
 
   open("the period before that does not answer, a unit that could not be read and a long list are said", PLAN, async ({ page, origin }) => {
