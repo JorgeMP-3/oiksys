@@ -81,7 +81,7 @@ One person sends it and everybody loads it, so it is never served as it came:
 ## Preview and pages
 
 The proposal embeds `/next/?vista=<draft>.<role>` in the company page. Drafts are held only in
-the serving process, for the creating administrator session, for five minutes or until displaced
+the serving process, for the creating administrator session, for five minutes from the last use or until displaced
 by 32 newer drafts. The page adapter must use inert sample data and never open somebody else's
 session. A restart discards drafts. A preview is never a version.
 
@@ -94,6 +94,12 @@ display name, time, changed parts and whole presentation. Uploaded logos have th
 `company.logo.<digest>` keys. Only the image is public for sign-in. Its address depends on
 the sanitized bytes and background choice. The last reference expires with the version.
 The installation logo (`first`) still comes from the site folder.
+
+Only the roles of the current installation are projected. Saved versions retain temporarily
+absent roles, so a software rollback can display them again. A reference to the original logo
+always resolves against the current site folder. Existing menu entries, hidden applications
+and inherited labels may outlive their catalogue. New references must be known, and an edited
+menu is normalized to put Home first. Unedited menus keep the order in the installation.
 
 The settings lock serializes changes with revocations. These keys are outside the ordinary
 settings descriptor and version. A software rollback keeps the rows. A release without this

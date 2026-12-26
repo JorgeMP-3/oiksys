@@ -48,7 +48,10 @@ export function companyService({ db, matrix, access, published, now }) {
     preview(id, session) {
       const draft = drafts.get(id);
       if (draft?.owner === session.id && draft.expires > now() && session.user.is_guest === false
-        && session.user.can_manage_roles === true) return draft;
+        && session.user.can_manage_roles === true) {
+        draft.expires = now() + 300_000;
+        return draft;
+      }
       return null;
     },
   };
