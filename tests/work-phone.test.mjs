@@ -132,6 +132,29 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     assert.equal(moved.over, "ok-band", "no row is seen behind the clock");
   });
 
+  open("what goes up never passes under the clock: Safari covers that only over something wide that stays at the top", "/next/", ".ok-row", async ({ page }) => {
+    // Safari looks at the middle of the first line of the page for something fixed or sticky with its own ground.
+    const at = (y) => page.evaluate((y) => {
+      scrollTo(0, y);
+      const wide = (node) => { const { position, backgroundColor } = getComputedStyle(node); return /fixed|sticky/.test(position) && node.getBoundingClientRect().width >= innerWidth * 0.9 && backgroundColor !== "rgba(0, 0, 0, 0)"; };
+      let node = document.elementFromPoint(innerWidth / 2, 4);
+      while (node && !wide(node)) node = node.parentElement;
+      const strip = document.querySelector(".pr-strip")?.getBoundingClientRect().bottom ?? 0, { top } = document.querySelector(".ok-crown .ok-brand").getBoundingClientRect();
+      return { over: node?.classList[0] ?? null, strip, top };
+    }, y);
+    const { strip } = await at(0), seen = [];
+    for (const y of [0, 10, 26, 40, 52, 60, 90, 300]) {
+      const { over, top } = await at(strip + y);
+      assert.ok(top >= 0, `the name of the application stays whole: ${top} with ${y}`);
+      seen.push(over);
+    }
+    assert.deepEqual([...new Set(seen)], ["ok-crown", "ok-band"], seen.join());
+    // What opens from the first line is over the band.
+    await at(0);
+    await page.locator(".ok-crown summary").click();
+    assert.ok(await page.locator(".ok-crown .ok-who-menu a").evaluate((node) => { const { left, top, width, height } = node.getBoundingClientRect(); return node.contains(document.elementFromPoint(left + width / 2, top + height / 2)); }));
+  });
+
   open("the key of the keyboard does not change the company for everybody", "/next/empresa/?rol=admin", ".ok-company", async ({ page, writes }) => {
     const name = page.locator(".ok-company input[type=text]").first(), save = page.locator("[data-ok-action]");
     await name.click();
