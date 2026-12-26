@@ -19,13 +19,24 @@ const request = (page, path, options = {}) => page.evaluate(async ({ path, optio
   const response = await fetch(path, { headers, method: options.method, body: JSON.stringify(options.body) });
   if (response.headers.has("x-oiksys-identity")) throw Error("Exposed identity");
   return { status: response.status, data: response.ok ? await response.json().catch(() => null) : null };
-}, { path, options }).catch(error => {
-  // Classify failures without logging request or response content.
-  const reason = ["Exposed identity", "Failed to fetch", "Execution context was destroyed", "Target page",
-    "Failed to parse URL"].find(message => error.message.includes(message));
-  console.error("Application request failed", path, reason ?? error.name);
-  throw error;
-});
+}, { path, options });
+
+// Docker can change the network after even a successful navigation. Allow
+// Chromium to reconnect for post-maintenance GETs that received no response.
+// Check the first HTTP response, including errors. Never retry a write or the
+// request immediately following a permissions change.
+async function afterMaintenance(read) {
+  for (let attempt = 0; ; attempt++) {
+    try { return await read(); }
+    catch (error) {
+      const failure = error.message.match(/net::ERR_[A-Z_]+|Failed to fetch/)?.[0];
+      if (!failure || attempt >= 5) throw error;
+      console.log("Reconnecting to the public listener after", failure);
+      await wait(1000);
+    }
+  }
+}
+const readAgain = (page, path) => afterMaintenance(() => request(page, path));
 
 function isolation() {
   const inspect = template => docker("inspect", "-f", template, server);
@@ -53,23 +64,10 @@ export async function applications({ admin, employee, guest, origin, newPage, cl
   // Keep the real browser sessions, but leave the live pages before stopping the proxy.
   // Background requests can otherwise replace the document while the operator holds the terminal.
   const people = [admin, employee, guest];
-  async function reconnect(page) {
-    // Docker replaces the network during restore and release changes. Chromium may
-    // abort the first navigation even after the host has verified the new listener.
-    // Retry only this public GET. Never retry a grant, write or access assertion.
-    for (let attempt = 0; ; attempt++) {
-      try {
-        const response = await page.goto(origin + "/auth/metodos");
-        assert.equal(response.status(), 200);
-        return;
-      } catch (error) {
-        const failure = error.message.match(/net::ERR_[A-Z_]+/)?.[0];
-        if (!failure || attempt >= 5) throw error;
-        console.log("Reconnecting to the public listener after", failure);
-        await wait(1000);
-      }
-    }
-  }
+  const reconnect = page => afterMaintenance(async () => {
+    const response = await page.goto(origin + "/auth/metodos");
+    assert.equal(response.status(), 200);
+  });
   const park = () => Promise.all(people.map(reconnect));
   await park();
   cli("add-app", packagePath, "--roles", "admin", "member");
@@ -90,7 +88,7 @@ export async function applications({ admin, employee, guest, origin, newPage, cl
   await park();
   for (const [index, person] of people.entries()) {
     step("check access before grants for browser " + index);
-    assert.equal((await request(person, list)).status, 403);
+    assert.equal((await readAgain(person, list)).status, 403);
   }
   console.log("The application is isolated, only the health GET is public, and installation granted no access");
 
@@ -116,10 +114,10 @@ export async function applications({ admin, employee, guest, origin, newPage, cl
   assert.equal((await request(admin, list, { method: "POST" })).status, 403);
   assert.equal((await request(employee, list, write)).status, 403);
   assert.deepEqual(await request(admin, list, write), { status: 200, data: [{ id: first, cuts: 1 }] });
-  async function verify() {
-    assert.deepEqual(await request(admin, list), { status: 200, data: [{ id: first, cuts: 1 }] });
-    assert.deepEqual(await request(employee, list), { status: 200, data: [{ id: second, cuts: 0 }] });
-    assert.equal((await request(guest, list)).status, 403);
+  async function verify(read = request) {
+    assert.deepEqual(await read(admin, list), { status: 200, data: [{ id: first, cuts: 1 }] });
+    assert.deepEqual(await read(employee, list), { status: 200, data: [{ id: second, cuts: 0 }] });
+    assert.equal((await read(guest, list)).status, 403);
   }
   await verify();
   await grant({ ...person, clients: null });
@@ -145,8 +143,8 @@ export async function applications({ admin, employee, guest, origin, newPage, cl
   await rehearse(async label => {
     step(label);
     await park();
-    for (let retry = 0; retry < 20 && (await request(admin, health)).status !== 200; retry++) await wait(250);
-    await verify();
+    for (let retry = 0; retry < 20 && (await readAgain(admin, health)).status !== 200; retry++) await wait(250);
+    await verify(readAgain);
   });
 
   step("retire cuts");
@@ -154,7 +152,7 @@ export async function applications({ admin, employee, guest, origin, newPage, cl
   await park();
   await reconnect(anonymous);
   for (const path of [list, health, "/cortes/"]) for (const page of [admin, guest, anonymous])
-    assert.equal((await request(page, path)).status, 404);
+    assert.equal((await readAgain(page, path)).status, 404);
   assert.equal((await session(guest)).status, 200);
   for (const name of [server, "oiksys-gateway-cuts-1"]) assert.equal(docker("ps", "-aq", "--filter", "name=^/" + name + "$"), "");
   assert.equal(docker("network", "ls", "-q", "--filter", "name=^oiksys_app-cuts$"), "");
