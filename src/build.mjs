@@ -167,7 +167,7 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
     const team = join(outDir, "equipo");
     await cp(join(root, "modulos/equipo/web"), team, { recursive: true });
     await writeFile(join(team, "installation.js"), `export const LOGIN = ${JSON.stringify(INSTALLATION.login)}, PLANE = null;\n`);
-    await writeFile(join(team, "marca.js"), withNames('export const MARCA = "{marca}";\n'));
+    await writeFile(join(team, "marca.js"), withNames('export const BRAND = "{marca}";\n'));
     pages["equipo/index.html"] = localAdminPage({ ...common, matrix });
   }
   // The sheet of each application and the written guides (src/render-frame-sheets.mjs), one for each of pages.js.

@@ -1,5 +1,5 @@
 // Mi perfil → «Lo que puedes ver y hacer» (oiksys-frame.v1): the person's own grants and tools, read from
-// GET /api/bff/v1/my-permissions, /my-tools and /clientes. Read only; what cannot be read is never shown as «No».
+// GET /api/bff/v1/my-permissions, /my-tools and /my-clients. Read only; what cannot be read is never shown as «No».
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 import { join } from "node:path";
@@ -18,7 +18,7 @@ const app = (id, per_client, read = none, edit = none, remove = none) => ({ id, 
 const PERMISSIONS = { schema_version: "oiksys.bff-my-permissions.v1", apps: [
   app("anuncios", true, grant(false, ["cl_a", "cl_b", "cl_x"]), grant(false, ["cl_a"])), app("mcp", false, grant(true)),
   app("plane", true, grant(true, ["cl_a"]), grant(false, ["cl_b", "cl_b"])), app("crm", true), app("tableros", false, grant(true), grant(true)), app("futura", true, grant(true))] };
-const CLIENTS = { schema_version: "oiksys.bff-clientes.v1", clients: [{ id: "cl_b", name: "Beta Motor" }, { id: "cl_a", name: "Alfa Autos" }, { id: "cl_c", name: "Otro" }] };
+const CLIENTS = { schema_version: "oiksys.bff-my-clients.v1", clients: [{ id: "cl_b", name: "Beta Motor" }, { id: "cl_a", name: "Alfa Autos" }, { id: "cl_c", name: "Otro" }] };
 const TOOLS = { schema_version: "oiksys.bff-my-tools.v1", tools: [{ name: "resumen", title: "Resumen", description: "Lo de la semana.", path: "/m/resumen/" }, { name: "sola", title: "", description: "", path: "/m/sola/" }] };
 const ok = (body) => ({ status: 200, body }), failed = (status) => ({ status, body: null });
 
@@ -37,8 +37,13 @@ test("the rows: the applications by name, in the order of the page; an answer th
   const rows = permissionRows(PERMISSIONS, CLIENTS.clients);
   assert.deepEqual(rows.map((row) => [row.id, row.perClient, ...row.cells.map((cell) => cell.scope)]), [
     ["plane", true, "all", "some", "none"], ["anuncios", true, "some", "some", "none"], ["crm", true, "none", "none", "none"], ["tableros", false, "yes", "yes", "no"], ["mcp", false, "yes", "no", "no"]]);
-  assert.deepEqual(rows.map((row) => row.id), PERMISSION_APPS);
+  assert.deepEqual(rows.map((row) => row.id), PERMISSION_APPS.filter((id) => id !== "clientes"));
   assert.deepEqual(rows[0].cells.map((cell) => cell.action), ["leer", "editar", "borrar"]);
+  // Who has one client through the list of clients reads it in a row of its own; without that permission there is no row.
+  const listed = (read) => permissionRows({ ...PERMISSIONS, apps: [app("clientes", true, read), app("crm", true)] }, CLIENTS.clients);
+  assert.deepEqual(listed(grant(false, ["cl_c"]))[0], { id: "clientes", perClient: true, cells: [
+    { action: "leer", scope: "some", count: 1, names: ["Otro"], unnamed: 0 }, { action: "editar", scope: "none" }, { action: "borrar", scope: "none" }] });
+  assert.deepEqual(listed(none).map((row) => row.id), ["crm"]);
   // An app the answer does not bring is not a row (never a row of «No»).
   assert.deepEqual(permissionRows({ ...PERMISSIONS, apps: [app("mcp", false)] }).map((row) => row.id), ["mcp"]);
   for (const body of [null, {}, { apps: [] }, { schema_version: "oiksys.bff-my-permissions.v2", apps: [] }, { ...PERMISSIONS, apps: [{ id: "crm", per_client: true, actions: { leer: none } }] }, { ...PERMISSIONS, apps: [{ id: "crm", actions: app("crm").actions }] }])
@@ -61,6 +66,17 @@ test("the section: 403 hides it, and what is not read is not «No»", () => {
   assert.deepEqual(toolsBlock(ok({ ...TOOLS, tools: [{ title: "A", path: "//evil.test/" }, { title: "B", path: "https://evil.test/" }, { title: "C", path: "javascript:alert(1)" }, { title: "D", path: "/\\evil.test" }, { title: "E" }, { title: "F", path: "/m/f/" }] })).items.map((tool) => tool.path), ["/m/f/"]);
 });
 
+test("a company without Plane: only what the person has, never a «No» about an application nobody has", () => {
+  const app = (id, per_client, read) => ({ id, per_client, actions: { leer: read, editar: { all: false, clients: [] }, borrar: { all: false, clients: [] } } });
+  const none = { all: false, clients: [] }, body = (...apps) => ({ status: 200, body: { ...PERMISSIONS, apps } });
+  const view = permissions => permissionsView({ permissions, tools: { status: 404 }, clients: { status: 200, body: CLIENTS }, alone: true });
+  const seen = view(body(app("plane", true, none), app("clientes", true, { all: false, clients: ["cl_a"] }), app("mcp", false, none)));
+  assert.deepEqual(seen.rows.map(({ id, cells }) => [id, cells[0].names]), [["clientes", ["Alfa Autos"]]]);
+  assert.deepEqual([view(body(app("plane", true, none))).kind, view(body(app("plane", true, none))).rows], ["ready", []]);
+  const html = profilePage({ site: { installation: { name: "Taller Ejemplo" } }, lockup: "<svg></svg>", local: true });
+  assert.match(html, /data-ok-permissions-section/);
+});
+
 test("the markup: the section goes after «Tu rol», with its sentence and no names of people", () => {
   const html = profilePage({ site: { installation: { name: "Empresa Ejemplo", theme: "company" } }, lockup: "<svg></svg>" });
   const order = ['id="ok-s-role"', 'id="ok-s-permissions">Lo que puedes ver y hacer<', "Los permisos los da quien administra {marca}. Esto es lo que se te aplica ahora.", 'data-ok-permissions aria-busy="true"', 'id="ok-s-look"'].map((mark) => html.indexOf(mark));
@@ -73,7 +89,7 @@ test("«Lo que puedes ver y hacer» in a page: the table, the names on demand, t
   const dist = await tempDir(t, "frame-permissions-dist-");
   await build(dist);
   t.after(() => { for (const name of ["document", "matchMedia", "addEventListener", "localStorage", "location", "fetch"]) delete globalThis[name]; });
-  const URLS = { permissions: "/api/bff/v1/my-permissions", tools: "/api/bff/v1/my-tools", clients: "/api/bff/v1/clientes" };
+  const URLS = { permissions: "/api/bff/v1/my-permissions", tools: "/api/bff/v1/my-tools", clients: "/api/bff/v1/my-clients" };
   const whole = { permissions: [200, PERMISSIONS], tools: [200, TOOLS], clients: [200, CLIENTS] };
   // Mi perfil with its script started; `answers` is what each of the three reads gets.
   async function opened(answers = whole) {
@@ -145,6 +161,12 @@ test("«Lo que puedes ver y hacer» in a page: the table, the names on demand, t
     const down = await opened({ ...whole, tools: [503, { error: { code: "unavailable" } }] });
     assert.deepEqual([down.rows().length, down.links(), down.buttons().map((button) => button.textContent)], [6, [], [F.retry]]);
     assert.ok(down.host.textContent.endsWith(P.tools.title + P.tools.down + " " + F.retry), down.host.textContent);
+  });
+
+  await t.test("nobody reads that they have no permission above a tool they can open", async () => {
+    const permissions = [200, { ...PERMISSIONS, apps: [app("clientes", true)] }];
+    for (const [tools, said] of [[TOOLS, false], [{ ...TOOLS, tools: [] }, true]])
+      assert.equal((await opened({ ...whole, permissions, tools: [200, tools] })).host.textContent.includes(P.none), said);
   });
 
   await t.test("without the names of the clients: the figures stay, and it is said that the names have not been read", async () => {

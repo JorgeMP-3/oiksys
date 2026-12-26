@@ -7,7 +7,7 @@ import { cp, readdir, readFile, writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 import test from "node:test";
-import { bff } from "../test-support/herramientas.mjs";
+import { bff } from "../test-support/tools.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 
 const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -187,7 +187,7 @@ function pending() { let release; const promise = new Promise((resolve) => { rel
 const results = (body) => [200, { schema_version: "nexo-format-approvals.v1", request_id: body.request_id, results: body.items.map((item) => ({ execution_id: item.execution_id, status: "approved", review_version: 1 })) }];
 
 test("Estudio in the frame: approving formats, running the built scripts", async (t) => {
-  const f = await bff(t, { construir: true });
+  const f = await bff(t, { buildPages: true });
   // The fake page has the hooks of the real one: if the built page loses one, this test must be looked at again.
   const built = await readFile(join(f.dist, "next/estudio/index.html"), "utf8");
   for (const hook of ['data-ok-dept="studio"', "data-ok-dept-filters", "data-ok-dept-scope", ...KEYS.flatMap((key) => [`data-ok-block="${key}"`, `data-ok-next="${key}"`]), "data-ok-block-content", "data-ok-count",

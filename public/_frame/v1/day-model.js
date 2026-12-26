@@ -76,7 +76,7 @@ export function receptionBlock(value, { labels, now = new Date() }) {
 export const RECEPTION_WAIT_MS = 3_000;
 
 /**
- * Inicio and Bandeja read Reception first. On a first-page 403 or 404, Plane authorizes its own intake
+ * Inicio and Inbox read Reception first. On a first-page 403 or 404, Plane authorizes its own intake
  * under the viewer's session. Cursors stay with their source, and an outage is retried there.
  */
 export function incomingReader({ read, link, labels }) {

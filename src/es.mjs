@@ -29,6 +29,11 @@ export default {
     },
   },
   notFound: "No encontrado",
+  // In the answer to an upload to Webs with its key: whoever reads it is looking at why their publication failed.
+  webs: {
+    token_waits_for_plane: "La clave es la correcta, pero el portal todavía no sabe por Plane si quien la generó puede publicar. Esa persona tiene que entrar en el portal y pulsar «Conectar con Plane»: entrar sin conectarlo no basta. Después vale la misma clave. Si no puede, alguien con permiso para publicar genera otra en Webs, en «Gestionar clave de publicación», y se cambia donde se publica.",
+    token_without_permission: "La clave es la correcta, pero quien la generó ya no puede publicar en esta web. Alguien con permiso para publicar tiene que generar otra en Webs, en «Gestionar clave de publicación», y hay que cambiarla donde se publica.",
+  },
   secondFactor: {
     message: 'Completa el segundo factor para entrar',
     page: (message, link) => `<!doctype html>

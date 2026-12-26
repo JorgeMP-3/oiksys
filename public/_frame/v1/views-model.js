@@ -1,4 +1,4 @@
-// OikSys frame v1 · the person's view (oiksys-views.v1, oiksys → contratos/oiksys-views-v1.md), decided from the
+// OikSys frame v1 · the person's view (oiksys-views.v1, docs/contracts/oiksys-views-v1.md), decided from the
 // answers alone: the menu to show, the blocks of Inicio and the moves of the editor. No DOM here, so tests/ can run
 // it. **A view never grants or removes access**: it only arranges what menuFor (menu-model.js) already returned.
 
@@ -18,7 +18,7 @@ export function toolPathsOf(catalogue) {
   return paths;
 }
 
-// Entries of the frame itself (D3): they stay where menuFor puts them, whatever a view lists.
+// Entries of the frame itself: they stay where menuFor puts them, whatever a view lists.
 export const FRAME_ENTRIES = ["clients", "tray"];
 
 // The entries of a view as menuFor returned them for this person, in the view's order with `home` first: an ID
@@ -74,7 +74,7 @@ export function menuWithView(menu, active, toolPaths = {}) {
   // Plane's link is never an entry of a view: Estudio keeps it even when its entries went to the top.
   const areas = menu.areas.map((area) => ({ ...area, items: rest(area.items) })).filter((area) => area.items.length);
   const top = [...wanted, ...rest(menu.top)];
-  // Bandeja stays right after Inicio, as menuFor put it, also when the view brought other entries to the top.
+  // Inbox stays right after Inicio, as menuFor put it, also when the view brought other entries to the top.
   const tray = top.find((item) => item.id === "tray"), home = top.findIndex((item) => item.id === "home");
   if (tray && home >= 0) { top.splice(top.indexOf(tray), 1); top.splice(top.findIndex((item) => item.id === "home") + 1, 0, tray); }
   return { ...menu, top, areas, tools: rest(menu.tools) };
@@ -85,11 +85,11 @@ export function menuWithView(menu, active, toolPaths = {}) {
 export const BLOCKS = { "work.notices": "full", "quick.access": "full", "work.today": "wide", "plane.notifications": "narrow", "org.work": "full", "ads.clients": "wide", "reception.inbox": "narrow" };
 
 /**
- * The rows of Inicio for this view (rule 3 of D2): null is today's panel, untouched; otherwise the blocks of
+ * The rows of Inicio for this view: null is today's panel, untouched; otherwise the blocks of
  * `view.inicio` in that order, an unknown or repeated ID skipped, each row one block or a [wide, narrow] pair.
  * An empty list is a view without blocks.
  */
-export function inicioRows(active) {
+export function homeRows(active) {
   const view = arranged(active)?.view;
   if (!view) return null;
   const ids = [...new Set(view.inicio.filter((id) => Object.hasOwn(BLOCKS, id)))], rows = [];

@@ -67,12 +67,11 @@ def test_enabled_discovery_offers_both_service_twins(monkeypatch):
                         'alcance': {'todos': True, 'clientes': []}}
                 path = '/api/anuncios/v1/clients/{client_id}/encargos'
                 return [dict(base, id='plane.encargos', contrato='oiksys-ads.encargos.v1', ruta=path),
-                        dict(base, id='plane.encargo', contrato='oiksys-ads.encargo.v1',
-                             ruta=path + '/{work_item_id}')]
+                        dict(base, id='plane.encargo', contrato='oiksys-ads.encargo.v1', ruta=path + '/{work_item_id}')]
         bridge = PlaneMCP()
         bridge._identity, bridge._permissions, bridge._capabilities = Identity(), Permissions(), Catalog()
         monkeypatch.setattr(bridge, 'current_call', lambda: CALL)
-        monkeypatch.setattr(get_settings(), 'capacidades', '1')
+        monkeypatch.setattr(get_settings(), 'capability_tools', '1')
         dynamic = {tool.name: tool for tool in await bridge.server.list_tools() if tool.name.startswith('cap_')}
         assert set(dynamic) == {'cap_plane.encargos_v1', 'cap_plane.encargo_v1'}
         assert dynamic['cap_plane.encargos_v1'].input_schema['required'] == ['client_id']
@@ -108,7 +107,7 @@ def test_disabled_capabilities_keep_the_native_tool_contract(monkeypatch):
         bridge = PlaneMCP()
         bridge._identity, bridge._permissions = Identity(), Permissions()
         monkeypatch.setattr(bridge, 'current_call', lambda: CALL)
-        monkeypatch.setattr(get_settings(), 'capacidades', '0')
+        monkeypatch.setattr(get_settings(), 'capability_tools', '0')
         monkeypatch.setattr(get_settings(), 'anuncios_tools', ','.join(anuncios.READS))
         # Pin the complete native catalog for this read-only permission snapshot.
         tools = await bridge.server.list_tools()
@@ -139,7 +138,7 @@ def test_disabled_capabilities_keep_the_native_tool_contract(monkeypatch):
 
 
 def test_config_flag(monkeypatch):
-    assert get_settings().capacidades == '0'
+    assert get_settings().capability_tools == '0'
     monkeypatch.setenv('OIKSYS_MCP_CAPACIDADES', 'true')
     with pytest.raises(ValidationError):
         Settings()
@@ -189,7 +188,7 @@ def test_list_and_invoke(status, monkeypatch, tmp_path):
         token = tmp_path / 'token'
         token.write_text('test-token')
         settings = get_settings()
-        monkeypatch.setattr(settings, 'capacidades', '0')
+        monkeypatch.setattr(settings, 'capability_tools', '0')
         monkeypatch.setattr(settings, 'anuncios_service_url', 'http://anuncios')
         monkeypatch.setattr(settings, 'anuncios_service_token_file', str(token))
         monkeypatch.setattr(anuncios, 'transport', httpx.MockTransport(ads))
@@ -203,7 +202,7 @@ def test_list_and_invoke(status, monkeypatch, tmp_path):
             monkeypatch.setattr(bridge, 'check', lambda *args: CALL)
             before = [t.model_dump_json() for t in await bridge.server.list_tools()]
             assert not any('/capacidades/' in path for path in requests)
-            monkeypatch.setattr(settings, 'capacidades', '1')
+            monkeypatch.setattr(settings, 'capability_tools', '1')
             after = await bridge.server.list_tools()
             assert [t.model_dump_json() for t in after[:len(before)]] == before
             dynamic = after[len(before):]

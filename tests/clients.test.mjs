@@ -1,7 +1,7 @@
 // Register of clients of OikSys (oiksys.client-registry.v1).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ClientRegistry, CLIENT_ID, newClientId, parseRegistryServices, registryService, RegistryError } from "../src/clientes.mjs";
+import { ClientRegistry, CLIENT_ID, newClientId, parseRegistryServices, registryService, RegistryError } from "../src/clients.mjs";
 import { createHash } from "node:crypto";
 import { auditLog } from "../src/audit-log.mjs";
 import { testDb } from "../test-support/pg.mjs";
@@ -159,7 +159,7 @@ test("service credentials: the permissions file with client_registry; only the h
 });
 
 test("permissions bridge: a cl_ that does not exist is denied before the wildcard; no crossed membership", async () => {
-  const { clientAllowed, registryIndex } = await import("../src/clientes.mjs");
+  const { clientAllowed, registryIndex } = await import("../src/clients.mjs");
   const A = newClientId(), B = newClientId(), UNLINKED = newClientId(), NOBODY = newClientId();
   const P3 = "33333333-3333-4333-8333-333333333333", ORPHAN = "44444444-4444-4444-8444-444444444444";
   // A had P1 and now has P2; B has P3; UNLINKED has no project.
@@ -186,11 +186,11 @@ test("permissions bridge: a cl_ that does not exist is denied before the wildcar
 test("migration 9 is applied on a database at the previous version, with data, and does not touch what there was", async t => {
   const db = await testDb(t, { empty: true });
   const all = await available();
-  assert.equal(all.find(m => m.version === 9).name, "9_registro_clientes.sql");
+  assert.equal(all.find(m => m.version === 9).name, "9_client_registry.sql");
   await db.tx(async tx => {
     await tx.query("CREATE TABLE schema_migrations (version integer PRIMARY KEY, name text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())");
     for (const { version, name } of all.filter(m => m.version <= 8)) {
-      for (const statement of splitStatements(await readFile(new URL(`../src/migraciones/${name}`, import.meta.url), "utf8"))) await tx.query(statement);
+      for (const statement of splitStatements(await readFile(new URL(`../src/migrations/${name}`, import.meta.url), "utf8"))) await tx.query(statement);
       await tx.query("INSERT INTO schema_migrations (version, name) VALUES ($1, $2)", [version, name]);
     }
   });
@@ -199,12 +199,12 @@ test("migration 9 is applied on a database at the previous version, with data, a
   await db.run("INSERT INTO identities (user_id, name, is_guest) VALUES ($1, 'Ana', false)", [ADMIN]);
   const tables = "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY 1";
   const before = (await db.query(tables)).map(row => row.table_name);
-  const dump = async () => JSON.stringify([await db.query("SELECT * FROM settings"), await db.query("SELECT * FROM identities")]);
+  const dump = async () => JSON.stringify([await db.query("SELECT * FROM settings"), await db.query("SELECT user_id, name, is_guest FROM identities")]);
   const rows = await dump();
 
-  assert.deepEqual(await migrate(db), [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35]);
+  assert.deepEqual(await migrate(db), [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36]);
   assert.deepEqual(await migrate(db), [], "repeating does nothing");
-  assert.equal(await schemaVersion(db), 35);
+  assert.equal(await schemaVersion(db), 36);
   const after = (await db.query(tables)).map(row => row.table_name);
   assert.deepEqual(after.filter(name => !before.includes(name)).sort(),
     ["adopted_resend_audit", "adopted_resend_requests", "agent_grants", "agent_subjects", "emergency_codes", "emergency_issuances", "eventos_avisos", "eventos_salida", "eventos_salida_poda", "invitation_audit", "invitations", "jev_estado", "legacy_tool_person_grants", "legacy_tool_role_grants", "local_membership", "local_membership_audit", "local_membership_mode", "local_membership_seed", "mcp_consent_bindings", "mcp_consent_receipts", "mfa_people_audit", "mfa_required_people", "mfa_sync_queue", "oiksys_client_audit", "oiksys_client_plane_links", "oiksys_client_registry", "oiksys_clients", "oiksys_plane_owners", "pending_recoveries", "permisos_cambios", "permisos_herramientas_persona", "permisos_herramientas_rol", "personal_token_audit", "personal_token_rates", "personal_tokens", "sonda_principales", "sonda_sesiones", "team_action_attempts", "team_action_confirmations", "team_action_rate", "tool_bundles", "tool_registry", "view_choices", "view_defaults", "view_defaults_audit", "views", "whatsapp_binding_audit", "whatsapp_bindings"]);

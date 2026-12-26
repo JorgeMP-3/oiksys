@@ -5,7 +5,7 @@ import { once } from 'node:events';
 import { testDb } from '../test-support/pg.mjs';
 import { IdentityMap } from '../src/auth-oidc/identity-map.mjs';
 import { createPlaneIdentityService } from '../src/identity/resolve-plane.mjs';
-import { parseServices, tokenHash } from '../src/permisos.mjs';
+import { parseServices, tokenHash } from '../src/permissions.mjs';
 
 const ADMIN = '00000000-0000-4000-8000-000000000001';
 const PLANE = '00000000-0000-4000-8000-000000000002';

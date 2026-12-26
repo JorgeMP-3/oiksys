@@ -5,7 +5,7 @@ import { testDb } from "../test-support/pg.mjs";
 import { RoleStore } from "../src/roles.mjs";
 import { SettingsStore } from "../src/admin-settings.mjs";
 import { MfaSync } from "../src/mfa-sync.mjs";
-import { PuertaError } from "../src/auth-oidc/puerta-altas.mjs";
+import { GatewayError } from "../src/auth-oidc/accounts-gateway.mjs";
 
 test('the drains of the second factor do not overlap', async () => {
   let calls = 0, release, start;
@@ -28,9 +28,9 @@ const matrix = JSON.parse(await readFile(new URL("../content/roles.json", import
 test("a promotion first removes the exemption and a demotion retries it afterwards", async t => {
   const db = await testDb(t), calls = [];
   let available = false, time = 1000;
-  const door = { async orden(order, data) { calls.push({ order, ...data }); if (!available) throw new PuertaError(503, "iam_unavailable"); return { ok: true }; } };
+  const door = { async send(order, data) { calls.push({ order, ...data }); if (!available) throw new GatewayError(503, "iam_unavailable"); return { ok: true }; } };
   const settings = new SettingsStore(db, matrix, () => time), roles = new RoleStore(db, matrix, [owner.id], () => time, settings);
-  const mfa = new MfaSync({ db, roles, puerta: door, issuer, now: () => time }); roles.mfa = settings.mfa = mfa;
+  const mfa = new MfaSync({ db, roles, gateway: door, issuer, now: () => time }); roles.mfa = settings.mfa = mfa;
   await db.run("INSERT INTO identities VALUES ($1,'Admin',false),($2,'Persona',false)", [owner.id, person]);
   await db.run("INSERT INTO oiksys_users VALUES ($1,NULL,'active',1)", [person]);
   await db.run("INSERT INTO oiksys_identities (issuer,subject,user_id,created) VALUES ($1,$2,$3,1)", [issuer, subject, person]);
@@ -56,9 +56,9 @@ test("a promotion first removes the exemption and a demotion retries it afterwar
 test("settings and exceptions of a person require the second factor before saving", async t => {
   const db = await testDb(t), calls = [];
   let available = false;
-  const door = { async orden(order, data) { calls.push({ order, ...data }); if (!available) throw new PuertaError(503, "iam_unavailable"); return { ok: true }; } };
+  const door = { async send(order, data) { calls.push({ order, ...data }); if (!available) throw new GatewayError(503, "iam_unavailable"); return { ok: true }; } };
   const settings = new SettingsStore(db, matrix), roles = new RoleStore(db, matrix, [owner.id], Date.now, settings);
-  const mfa = new MfaSync({ db, roles, puerta: door, issuer }); roles.mfa = settings.mfa = mfa;
+  const mfa = new MfaSync({ db, roles, gateway: door, issuer }); roles.mfa = settings.mfa = mfa;
   await db.run("INSERT INTO identities VALUES ($1,'Admin',false),($2,'Persona',false)", [owner.id, person]);
   await db.run("INSERT INTO oiksys_users VALUES ($1,NULL,'active',1)", [person]);
   await db.run("INSERT INTO oiksys_identities (issuer,subject,user_id,created) VALUES ($1,$2,$3,1)", [issuer, subject, person]);
@@ -80,7 +80,7 @@ test("settings and exceptions of a person require the second factor before savin
 
 test("a person only of Plane can change role without an identity being invented in the identity service", async t => {
   const db = await testDb(t), settings = new SettingsStore(db, matrix), roles = new RoleStore(db, matrix, [owner.id], Date.now, settings);
-  const mfa = new MfaSync({ db, roles, puerta: null, issuer }); roles.mfa = settings.mfa = mfa;
+  const mfa = new MfaSync({ db, roles, gateway: null, issuer }); roles.mfa = settings.mfa = mfa;
   await db.run("INSERT INTO identities VALUES ($1,'Admin',false),($2,'Persona',false)", [owner.id, person]);
   await db.run("INSERT INTO role_assignments VALUES ($1,'paid',$2,1)", [person, owner.id]);
   assert.equal((await roles.confirm(owner, person, 'admin')).status, 200);
@@ -89,7 +89,7 @@ test("a person only of Plane can change role without an identity being invented 
 
 test('an answer of the identity service with no confirmation does not allow a promotion', async t => {
   const db = await testDb(t), settings = new SettingsStore(db, matrix), roles = new RoleStore(db, matrix, [owner.id], Date.now, settings);
-  const mfa = new MfaSync({ db, roles, puerta: { async orden() { return {}; } }, issuer }); roles.mfa = settings.mfa = mfa;
+  const mfa = new MfaSync({ db, roles, gateway: { async send() { return {}; } }, issuer }); roles.mfa = settings.mfa = mfa;
   await db.run("INSERT INTO identities VALUES ($1,'Admin',false),($2,'Persona',false)", [owner.id, person]);
   await db.run("INSERT INTO oiksys_users VALUES ($1,NULL,'active',1)", [person]);
   await db.run("INSERT INTO oiksys_identities (issuer,subject,user_id,created) VALUES ($1,$2,$3,1)", [issuer, subject, person]);
@@ -101,8 +101,8 @@ test('an answer of the identity service with no confirmation does not allow a pr
 test('if the identity service fails halfway through a setting, the change is neither saved nor queued', async t => {
   const db = await testDb(t), settings = new SettingsStore(db, matrix), roles = new RoleStore(db, matrix, [owner.id], Date.now, settings);
   let calls = 0;
-  const door = { async orden() { if (++calls === 2) throw new PuertaError(503, 'iam_unavailable'); return { ok: true }; } };
-  const mfa = new MfaSync({ db, roles, puerta: door, issuer }); roles.mfa = settings.mfa = mfa;
+  const door = { async send() { if (++calls === 2) throw new GatewayError(503, 'iam_unavailable'); return { ok: true }; } };
+  const mfa = new MfaSync({ db, roles, gateway: door, issuer }); roles.mfa = settings.mfa = mfa;
   const other = '00000000-0000-4000-8000-000000000004', otherSubject = '00000000-0000-4000-8000-000000000005';
   for (const [id, sub] of [[person, subject], [other, otherSubject]]) {
     await db.run("INSERT INTO identities VALUES ($1,'Persona',false)", [id]);
@@ -118,12 +118,12 @@ test('if the identity service fails halfway through a setting, the change is nei
 // agente · administrar (the panel of the agents, their keys and their terminal) needs the second factor like an
 // administrator.
 test("granting or removing agente · administrar synchronizes the second factor, by exception or by template", async t => {
-  const { PermissionsStore } = await import("../src/permisos.mjs");
+  const { PermissionsStore } = await import("../src/permissions.mjs");
   const db = await testDb(t), calls = [];
   let available = false, time = 1000;
-  const door = { async orden(order, data) { calls.push({ order, ...data }); if (!available) throw new PuertaError(503, "iam_unavailable"); return { ok: true }; } };
+  const door = { async send(order, data) { calls.push({ order, ...data }); if (!available) throw new GatewayError(503, "iam_unavailable"); return { ok: true }; } };
   const settings = new SettingsStore(db, matrix, () => time), roles = new RoleStore(db, matrix, [owner.id], () => time, settings);
-  const mfa = new MfaSync({ db, roles, puerta: door, issuer, now: () => time }); roles.mfa = settings.mfa = mfa;
+  const mfa = new MfaSync({ db, roles, gateway: door, issuer, now: () => time }); roles.mfa = settings.mfa = mfa;
   const permissions = new PermissionsStore(db, matrix, roles, () => time);
   await db.run("INSERT INTO identities VALUES ($1,'Admin',false),($2,'Persona',false)", [owner.id, person]);
   await db.run("INSERT INTO oiksys_users VALUES ($1,NULL,'active',1)", [person]);
@@ -186,9 +186,9 @@ test("granting or removing agente · administrar synchronizes the second factor,
 });
 
 test("a refused write of permissions queues nothing", async t => {
-  const { PermissionsStore } = await import("../src/permisos.mjs");
+  const { PermissionsStore } = await import("../src/permissions.mjs");
   const db = await testDb(t), settings = new SettingsStore(db, matrix), roles = new RoleStore(db, matrix, [owner.id], Date.now, settings);
-  const mfa = new MfaSync({ db, roles, puerta: { async orden() { throw new Error("IAM must not be called"); } }, issuer }); roles.mfa = settings.mfa = mfa;
+  const mfa = new MfaSync({ db, roles, gateway: { async send() { throw new Error("IAM must not be called"); } }, issuer }); roles.mfa = settings.mfa = mfa;
   const permissions = new PermissionsStore(db, matrix, roles);
   await db.run("INSERT INTO identities VALUES ($1,'Admin',false),($2,'Persona',false)", [owner.id, person]);
   await db.run("INSERT INTO oiksys_users VALUES ($1,NULL,'active',1)", [person]);

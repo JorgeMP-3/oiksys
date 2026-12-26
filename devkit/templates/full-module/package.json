@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test": "vitest run && node --test servidor/*.test.mjs",
+    "test": "vitest run && node --test server/*.test.mjs",
     "typecheck": "tsc -p ."
   },
   "dependencies": {

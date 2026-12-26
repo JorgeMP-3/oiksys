@@ -151,7 +151,7 @@ test("a declared block requires its own no-permission test", async t => {
   m.bloques = [block]; writeFileSync(manifestPath, JSON.stringify(m));
   const testFile = path.join(dir, "src", "App.spec.tsx");
   const original = readFileSync(testFile, "utf8");
-  writeFileSync(testFile, original.replace("[bloque:resumen] sin permiso", "otro"));
+  writeFileSync(testFile, original.replace("[block:resumen] without permission", "otro"));
   let result = await check(dir, { quick: true });
   assert.match(result.results.find(x => x.name === "block-tests").errors.join(), /resumen/);
   writeFileSync(testFile, original);

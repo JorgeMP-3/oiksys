@@ -5,7 +5,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { createBffServer } from '../src/server.mjs';
-import { ClientRegistry } from '../src/clientes.mjs';
+import { ClientRegistry } from '../src/clients.mjs';
 import { testDb } from '../test-support/pg.mjs';
 import { tempDir } from '../test-support/tmp.mjs';
 

@@ -27,7 +27,7 @@ def _parse_since(value):
 
 
 def register(server, bridge):
-    if not get_settings().eventos_enabled:
+    if not get_settings().events_enabled:
         return  # off: the tool does not exist
 
     @server.tool(structured_output=True, annotations=READ)

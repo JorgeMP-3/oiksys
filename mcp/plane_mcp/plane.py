@@ -247,9 +247,9 @@ async def _connection_credential(call):
         connection = session.get(AgentConnection, call.connection_id)
         if connection is None or connection.revoked_at or connection.user_id != call.user_id:
             raise PlaneError(401, 'Reconnect your Plane account')
-        if not spend_reserved(call, connection.plane_token_id, session) and not take_limit(session, 'plane-user-minute', connection.user_id, get_settings().limite_plane_min, 60):
+        if not spend_reserved(call, connection.plane_token_id, session) and not take_limit(session, 'plane-user-minute', connection.user_id, get_settings().limit_plane_min, 60):
             session.commit()
-            raise PlaneError(429, f'Plane token limit: {get_settings().limite_plane_min} requests per minute. Retry next minute.')
+            raise PlaneError(429, f'Plane token limit: {get_settings().limit_plane_min} requests per minute. Retry next minute.')
         session.commit()
         credential = decrypt(connection.plane_token_encrypted)
     return credential
@@ -265,10 +265,10 @@ async def call_api(call, method, path, *, params=None, json=None):
         if method.upper() != 'GET' or not credential:
             raise PlaneError(403, 'Agent call unavailable')
         with Session(_engine) as session:
-            permitted = take_limit(session, 'plane-agent-bot-minute', call.user_id, get_settings().limite_plane_min, 60)
+            permitted = take_limit(session, 'plane-agent-bot-minute', call.user_id, get_settings().limit_plane_min, 60)
             session.commit()
         if not permitted:
-            raise PlaneError(429, f'Plane token limit: {get_settings().limite_plane_min} requests per minute. Retry next minute.')
+            raise PlaneError(429, f'Plane token limit: {get_settings().limit_plane_min} requests per minute. Retry next minute.')
     else:
         credential = await _connection_credential(call)
     async with httpx.AsyncClient(base_url=get_settings().plane_base_url, transport=transport,

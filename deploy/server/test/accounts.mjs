@@ -209,7 +209,7 @@ async function protectOwner(owner, admin) {
   console.log("Both owner changes were refused and the owner signed in again");
 
   step = "open a single-use emergency link through the HTTPS proxy";
-  const link = execFileSync("docker", ["exec", "oiksys-portal-1", "node", "src/auth-oidc/emergencia.mjs", id],
+  const link = execFileSync("docker", ["exec", "oiksys-portal-1", "node", "src/auth-oidc/emergency.mjs", id],
     { stdio: "pipe", encoding: "utf8" }).trim();
   const emergency = await newPage();
   const exchange = emergency.waitForResponse(r => r.url() === origin + "/auth/callback" && r.request().method() === "POST");

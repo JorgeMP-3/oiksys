@@ -2,7 +2,7 @@
 // answer, and «sin acceso», when they may not enter. Pages of the frame for the team; a guest gets one of their own.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bff, ANA, GUEST } from "../test-support/herramientas.mjs";
+import { bff, ANA, GUEST } from "../test-support/tools.mjs";
 import { forbiddenPage, guestForbiddenPage, unavailablePage } from "../src/render-stand-in.mjs";
 import T from "../public/_frame/v1/es.js";
 
@@ -13,7 +13,7 @@ const links = (html) => [...main(html).matchAll(/<a class="([^"]*)" href="([^"]*
 const crm = { id: "crm", label: "CRM", href: "/crm/" }, ads = { id: "ads", label: "Anuncios", href: "/anuncios/" }, site = { title: "x" };
 
 test("«no disponible»: the frame with the module's entry, what happens and the two ways out", async (t) => {
-  const f = await bff(t, { construir: true }), answer = await f.pedir("/_shell/no-disponible/ads/", await f.sesion(ANA)), html = await answer.text();
+  const f = await bff(t, { buildPages: true }), answer = await f.request("/_shell/no-disponible/ads/", await f.signIn(ANA)), html = await answer.text();
   assert.equal(answer.status, 200, "the proxy puts the code; the BFF serves the page");
   assert.match(html, /<body class="ok" data-ok-issues="1" data-ok-current="ads">/);
   assert.deepEqual(scripts(html), FRAME);
@@ -28,8 +28,8 @@ test("«no disponible»: the frame with the module's entry, what happens and the
 });
 
 test("«sin acceso»: a person of the team reads whom to ask, and a guest gets a page with no menu and no way into the team's pages", async (t) => {
-  const f = await bff(t, { construir: true });
-  const team = await (await f.pedir("/_shell/sin-acceso/crm/", await f.sesion(ANA))).text();
+  const f = await bff(t, { buildPages: true });
+  const team = await (await f.request("/_shell/sin-acceso/crm/", await f.signIn(ANA))).text();
   assert.match(team, /<title>Sin acceso a CRM · OikSys<\/title>/);
   assert.deepEqual(scripts(team), FRAME);
   assert.match(main(team), /<h1 class="ok-outside-title">No tienes permiso para entrar en CRM<\/h1>/);
@@ -37,7 +37,7 @@ test("«sin acceso»: a person of the team reads whom to ask, and a guest gets a
   assert.match(main(team), /<p data-ok-admins-named="Pídeselo a \{who\} y vuelve a entrar desde el menú\.">Los permisos los da quien administra OikSys\. /);
   assert.deepEqual(links(team), [["ok-btn is-primary", "/next/", "Volver a Inicio"]]);
 
-  const answer = await f.pedir("/_shell/sin-acceso/crm/", await f.sesion(GUEST)), guest = await answer.text();
+  const answer = await f.request("/_shell/sin-acceso/crm/", await f.signIn(GUEST)), guest = await answer.text();
   assert.equal(answer.status, 200);
   assert.match(main(guest), /<h1 class="ok-outside-title">CRM es solo para el equipo<\/h1>/);
   assert.deepEqual(scripts(guest), ["/_frame/v1/pre.js"], "it only applies light or dark");

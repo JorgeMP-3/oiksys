@@ -239,7 +239,7 @@ test('the gate requires the own login and a private token different from the OID
   await assert.rejects(() => loadConfig({ ...env, OIKSYS_OIDC_CLIENT_SECRET_FILE: oidc, OIKSYS_BFF_IAM_TOKEN_FILE: token }), /OIKSYS_BFF_IAM_ORIGIN/);
   env.OIKSYS_BFF_IAM_ORIGIN = 'http://192.0.2.59:8082';
   const config = await loadConfig({ ...env, OIKSYS_OIDC_CLIENT_SECRET_FILE: oidc, OIKSYS_BFF_IAM_TOKEN_FILE: token });
-  assert.equal(config.puertaAltas.origin, 'http://192.0.2.59:8082');
+  assert.equal(config.accountsGateway.origin, 'http://192.0.2.59:8082');
   await assert.rejects(() => loadConfig({ ...env, OIKSYS_OIDC_CLIENT_SECRET_FILE: oidc, OIKSYS_BFF_IAM_TOKEN_FILE: oidc }), /different file/);
   await chmod(token, 0o644);
   await assert.rejects(() => loadConfig({ ...env, OIKSYS_OIDC_CLIENT_SECRET_FILE: oidc, OIKSYS_BFF_IAM_TOKEN_FILE: token }), /only its owner/);

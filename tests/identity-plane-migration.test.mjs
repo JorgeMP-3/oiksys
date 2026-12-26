@@ -6,20 +6,20 @@ import { available, migrate, schemaVersion, splitStatements } from '../src/db.mj
 
 test('migration 11 keeps the existing link to Plane and gives it a generation', async t => {
   const db = await testDb(t, { empty: true }), all = await available();
-  assert.equal(all.find(m => m.version === 10).name, '10_emergencia.sql');
+  assert.equal(all.find(m => m.version === 10).name, '10_emergency.sql');
   await db.tx(async tx => {
     await tx.query('CREATE TABLE schema_migrations (version integer PRIMARY KEY, name text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())');
     for (const { version, name } of all.filter(m => m.version <= 10)) {
-      for (const statement of splitStatements(await readFile(new URL(`../src/migraciones/${name}`, import.meta.url), 'utf8'))) await tx.query(statement);
+      for (const statement of splitStatements(await readFile(new URL(`../src/migrations/${name}`, import.meta.url), 'utf8'))) await tx.query(statement);
       await tx.query('INSERT INTO schema_migrations (version, name) VALUES ($1, $2)', [version, name]);
     }
   });
   const person = '11111111-1111-4111-8111-111111111111', plane = '22222222-2222-4222-8222-222222222222';
   await db.run("INSERT INTO oiksys_users (id, plane_user_id, status, created) VALUES ($1, $2, 'active', 0)", [person, plane]);
   assert.equal(await schemaVersion(db), 10);
-  assert.deepEqual(await migrate(db), [11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35]);
+  assert.deepEqual(await migrate(db), [11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36]);
   assert.deepEqual(await migrate(db), []);
-  assert.equal(await schemaVersion(db), 35);
+  assert.equal(await schemaVersion(db), 36);
   const [row] = await db.query('SELECT id, plane_user_id, plane_link_generation FROM oiksys_users WHERE id=$1', [person]);
   assert.equal(row.id, person);
   assert.equal(row.plane_user_id, plane);

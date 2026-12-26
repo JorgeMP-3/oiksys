@@ -1,4 +1,4 @@
-// The chosen tab stays in view (#487, oiksys-app#1303). The strip (.ok-tabs) scrolls sideways when the tabs do not
+// The chosen tab stays in view. The strip (.ok-tabs) scrolls sideways when the tabs do not
 // fit, and the chosen one is brought into view with some room at the edge, where the strip fades. Once at load is not
 // enough: the frame mounts after this script (mount.js puts the rail and the top bar around the page, and the strip
 // gets another width), the letter arrives, the window is resized or turned. So the strip itself is watched, with a

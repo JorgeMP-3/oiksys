@@ -31,7 +31,7 @@ class Installation(unittest.TestCase):
         self.setup = self.ops["setup"]
         self.setup.__globals__.update(STATE=self.state, SITE=self.site, SETTINGS=self.state / "settings.json",
                                       RELEASE=self.state / "release")
-        self.args = SimpleNamespace(lab=True, name="Taller Azul", owner="owner@workshop.test",
+        self.args = SimpleNamespace(lab=True, name="Taller Azul", owner="owner@workshop.test", owner_name="Olmo Ejemplo",
                                     portal="portal.workshop.test", login="id.workshop.test",
                                     logo=SERVER / "test/workshop.svg")
         confirmation = patch("builtins.input", return_value=self.args.owner)
@@ -359,7 +359,8 @@ class Installation(unittest.TestCase):
         self.assertEqual(len(values), len(set(values)))
         self.assertTrue(all(len(value) >= 32 for value in values))
         site = json.loads((self.site / "site.json").read_text())
-        self.assertEqual(set(site["installation"]), {"origin", "login", "name", "logo", "theme"})
+        self.assertEqual(set(site["installation"]), {"origin", "login", "name", "logo", "theme", "secondFactor"})
+        self.assertIs(site["installation"]["secondFactor"], False)
         self.assertFalse({"mcpUrl", "correoUrl", "vaultUrl", "workspaceSlug"}.intersection(site))
         revision = "a" * 40
         out = self.state / "dist"

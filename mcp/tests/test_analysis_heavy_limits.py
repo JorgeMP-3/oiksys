@@ -16,8 +16,8 @@ def test_slow_report_timeout_keeps_slot_and_audits(monkeypatch):
     async def scenario():
         settings = get_settings()
         monkeypatch.setattr(settings, 'anuncios_tools', 'get_analysis_crm_gap_alert,get_analysis_dealer_results')
-        monkeypatch.setattr(settings, 'analysis_pesada_timeout_s', 0.05)
-        monkeypatch.setattr(settings, 'analysis_pesada_concurrencia', 1)
+        monkeypatch.setattr(settings, 'analysis_heavy_timeout_s', 0.05)
+        monkeypatch.setattr(settings, 'analysis_heavy_concurrency', 1)
         person = ContextVar('test_person', default='person-a')
         started, release, finished = asyncio.Event(), asyncio.Event(), asyncio.Event()
         bridge = PlaneMCP()
@@ -58,8 +58,8 @@ def test_per_person_limit_and_light_tools_unaffected(monkeypatch):
     async def scenario():
         settings = get_settings()
         monkeypatch.setattr(settings, 'anuncios_tools', 'get_analysis_crm_gap_alert,get_analysis_dealer_results')
-        monkeypatch.setattr(settings, 'analysis_pesada_timeout_s', 1)
-        monkeypatch.setattr(settings, 'analysis_pesada_concurrencia', 2)
+        monkeypatch.setattr(settings, 'analysis_heavy_timeout_s', 1)
+        monkeypatch.setattr(settings, 'analysis_heavy_concurrency', 2)
         person = ContextVar('test_person', default='a')
         started, release = asyncio.Event(), asyncio.Event()
         bridge = PlaneMCP()

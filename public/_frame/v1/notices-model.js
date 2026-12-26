@@ -1,7 +1,5 @@
-// OikSys frame v1 · the notices of Inicio, decided from GET /api/sections/notices (nexo-avisos.v1).
-// Same rules as today's Inicio (homeNotices in /shell.js): one notice per thing waiting in a department the
-// person sees, nothing estimated and nothing shown at zero. The BFF already leaves out what the role does not
-// see; the frame checks again with the same role matrix as the menu. No DOM here.
+// OikSys frame v1 · Home notices from GET /api/sections/notices (nexo-avisos.v1).
+// Omit zero counts and unknown figures. The BFF filters by role, and the frame checks the menu matrix again.
 
 // key of the answer, the section that must be visible and where that work is (the menu entry of its page), and
 // whether it is urgent. Reception is classified in Inicio itself: its notice goes down the page. **The order of this

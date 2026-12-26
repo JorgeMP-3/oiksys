@@ -13,6 +13,8 @@ class Element {
   addEventListener(name, handler) { this[name] = handler; }
 }
 
+const buttonOf = row => row.children.flatMap(x => [x, ...x.children ?? []]).find(x => x.tag === 'button');
+
 test('notices require the contract and a local link', () => {
   assert.deepEqual(parseAgentNotices(body), [notice]);
   for (const link of ['//evil.example', '/\\evil.example', 'https://evil.example'])
@@ -32,12 +34,12 @@ test('notice block hides on denial or outage and marks read with session CSRF', 
   await block.load(); assert.equal(section.hidden,true);
   status=503; await block.load(); assert.equal(section.hidden,true);
   status=200; await block.load(); assert.equal(section.hidden,false);
-  const button = list.children[0].children.find(x => x?.tag === 'button');
+  const button = buttonOf(list.children[0]);
   data = {...body, notices:[{...notice,read:true}]};
   await button.click();
   assert.equal(calls.at(-2)[0], `/api/agentes/v2/notices/${id}/read`);
   assert.equal(calls.at(-2)[1].headers['x-csrf-token'], 'synthetic-csrf');
-  assert.equal(list.children[0].children.some(x => x?.tag === 'button'),false);
+  assert.equal(buttonOf(list.children[0]),undefined);
   block.clear(); assert.equal(section.hidden,true); assert.equal(list.children.length,0);
 });
 
@@ -50,5 +52,5 @@ test('notice controls use the shared interface catalogue', async t => {
   ES.agentNotices.markRead = 'Synthetic translation';
   const section = new Element('section'), list = new Element('ul');
   await mountAgentNotices({section,list,csrf:()=>'synthetic',text:ES.agentNotices}).load();
-  assert.equal(list.children[0].children.find(x => x?.tag === 'button').textContent, 'Synthetic translation');
+  assert.equal(buttonOf(list.children[0]).textContent, 'Synthetic translation');
 });

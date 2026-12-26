@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import test from "node:test";
-import { bff, ANA } from "../test-support/herramientas.mjs";
+import { bff, ANA } from "../test-support/tools.mjs";
 import { frameRoute, INTERFACE_GUIDE } from "../src/frame-entry.mjs";
 import { installation } from "../src/render-frame.mjs";
 import { aliasRows, interfaceGuidePage, interfaceRows } from "../src/render-frame-guide.mjs";
@@ -32,11 +32,11 @@ test("the guide asks for a session and is not in pages.js", async (t) => {
   assert.equal(INTERFACE_GUIDE, "/next/guias/interfaz/");
   assert.ok(!Object.values(PAGES).includes(INTERFACE_GUIDE), "it is not an entry of the menu nor in the table of the change");
   assert.deepEqual(frameRoute("/next/guias/interfaz", { live: true }), { location: INTERFACE_GUIDE });
-  const on = await bff(t, { construir: true });
-  const cookie = await on.sesion(ANA);
-  const noSession = await on.pedir(INTERFACE_GUIDE, undefined, { redirect: "manual" });
+  const on = await bff(t, { buildPages: true });
+  const cookie = await on.signIn(ANA);
+  const noSession = await on.request(INTERFACE_GUIDE, undefined, { redirect: "manual" });
   assert.deepEqual([noSession.status, noSession.headers.get("location")], [302, "/next/?next=%2Fnext%2Fguias%2Finterfaz%2F"]);
-  const served = await on.pedir(INTERFACE_GUIDE, cookie), html = await served.text();
+  const served = await on.request(INTERFACE_GUIDE, cookie), html = await served.text();
   assert.equal(served.status, 200);
   // A native page of the frame: its rail in the markup, Guías as the menu entry, page.js, no v1 stylesheet.
   assert.match(html, /<body class="ok" data-ok-issues="[01]" data-ok-current="guias">\n<div class="ok-app">/);
@@ -45,7 +45,7 @@ test("the guide asks for a session and is not in pages.js", async (t) => {
   assert.doesNotMatch(html, /data-oiksys-shell|\/styles\.css|\/_shell\/v1\/|\sstyle=|<style|\son[a-z]+=|\{[a-zA-Z]+\}/, "no bridge, no inline styles and no marker without a value");
 
   // The first of the written guides of the frame's Guías, and only there.
-  const guides = await (await on.pedir("/next/guias/", cookie)).text();
+  const guides = await (await on.request("/next/guias/", cookie)).text();
   const written = [...guides.slice(guides.indexOf('id="escritas"')).matchAll(/<a class="ok-item-title" href="([^"]+)">([^<]+)<\/a>/g)].map((m) => [m[1], m[2]]);
   // «Tu primer día» goes first (tests/frame-first-day-guide.test.mjs), this one right after it.
   assert.deepEqual(written[1], [INTERFACE_GUIDE, "La interfaz nueva"]);

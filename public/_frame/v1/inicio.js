@@ -35,7 +35,7 @@ const notice = (lines) => lines.length ? el("div", { class: "ok-alert is-warn", 
 const figure = (label, value, tag) => el("div", { class: "ok-metric" }, el("dt", { class: "ok-label", text: label }),
   el("dd", { class: "ok-figure" + (value === "—" ? " is-unknown" : ""), text: value }), tag && el("dd", {}, tag));
 
-// `pageOf` gives the page of a row's client in Clientes, or null when it has no OikSys ID yet.
+// `pageOf` gives the page of a row's client in Clients, or null when it has no OikSys ID yet.
 function table(summary, pageOf = () => null) {
   const head = el("tr", {}, ...[[t.cols.client], [t.cols.spend, "is-num"], [t.cols.leads, "is-num"], [t.cols.cpl, "is-num"], [t.cols.change, "is-num", t.cols.changeShort]]
     .map(([text, cls, short]) => columnHead(text, cls, short)));
@@ -63,7 +63,7 @@ async function totalsOf(open) {
 
 // `toAds` is the link to Anuncios beside the title. With no client to follow, Anuncios says only what the block says
 // («Sin clientes»): the link leaves, and so does the lede, which would say it a second time above everything else.
-export function mountInicio({ host, lede, fresh, toAds }) {
+export function mountHome({ host, lede, fresh, toAds }) {
   let run = 0;
   async function load() {
     const mine = ++run;

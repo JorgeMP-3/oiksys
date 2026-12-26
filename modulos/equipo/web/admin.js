@@ -1,13 +1,13 @@
 import ES from "./es.js?v=asset-cache-1411";
-// Tabs of the panel and «Altas y bajas» (#205). It goes apart from panel.js: this file does not touch the blocks of the
-// others, it only puts them in their tab. Everything with DOM and textContent: nothing inline (CSP).
-import { MARCA } from "./marca.js?v=asset-cache-1411";
+// Panel tabs and account management. Keep the blocks owned by panel.js intact and place each in its tab.
+// Use DOM nodes and textContent to respect the content security policy.
+import { BRAND } from "./marca.js?v=asset-cache-1411";
 import { keepRevealed, reveal } from "./tab-reveal.js?v=asset-cache-1411";
 import { changes, message, parseConfig, putBody } from "./panel-model.js?v=asset-cache-1411";
-import { BAJAS_URL, PLANE_HOME, bajaBloquea, bajaMessage, linkBody, loginConfirmText, loginOutcome, parseBajas, parseSubject, unlinkBody } from "./admin-model.js?v=asset-cache-1411";
-import { JEV_URL, TECHOS_NOTA, jevAvisos, jevPie, jevRows, parseJev, sinDatos, usd } from "./jev-model.js?v=asset-cache-1411";
+import { DEACTIVATIONS_URL, PLANE_HOME, blocksDeactivation, deactivationMessage, linkBody, loginConfirmText, loginOutcome, parseDeactivations, parseSubject, unlinkBody } from "./admin-model.js?v=asset-cache-1411";
+import { JEV_URL, CAPS_NOTE, jevNotices, jevFooter, jevRows, parseJev, noDataMessage, usd } from "./jev-model.js?v=asset-cache-1411";
 import { ACCESS_URL, AUDIT_URL, CLIENTS_URL, CONFIG_URL, CUT_NOW, IDENTITIES_URL, MATRIX_URL, PENDING, ROLES_URL, STATUS, TABS, accountMessage, actor, accountRows, confirmText, orderBody, orderOutcome,
-  ACTION_LABEL, ADOPTED_ENROLLMENTS_URL, adoptedRequestId, parseAdoptedEnrollments, PERMISOS_URL, cellChoice, cellKey, choiceValue, SOURCE_LABEL, effectiveScope, parsePermisos, parseRegistryClients, permisosChanges, permisosLocked, permisosOutcome, scopeKind, scopeLabel, setScope,
+  ACTION_LABEL, ADOPTED_ENROLLMENTS_URL, adoptedRequestId, parseAdoptedEnrollments, PERMISSIONS_URL, cellChoice, cellKey, choiceValue, SOURCE_LABEL, effectiveScope, parsePermissions, parseRegistryClients, permissionChanges, permissionsLocked, permissionsOutcome, scopeKind, scopeLabel, setScope,
   LEVEL, accessChanges, accessOutcome, configOutcome, describe, FIXED_NOTE, ownRowLocked, parseAccess, parseAudit, parseClients, parseIdentities, parseMatrix, parseMe, parseRoles, pickTab, roleBody, roleMessage, roleOutcome } from "./admin-model.js?v=asset-cache-1411";
 
 const main = document.querySelector("[data-panel]");
@@ -34,21 +34,24 @@ async function call(url, { method = "GET", body, csrf } = {}) {
 }
 
 // Tabs: a piece of the panel per tab, by its mark. The one of the URL (#altas) opens on loading. The list (.ok-tabs,
-// the frame's) is already in the HTML, with moulds that keep its row. When the tabs do not fit the row scrolls (#487),
+// the frame's) is already in the HTML, with moulds that keep its row. When the tabs do not fit the row scrolls,
 // and the chosen one is brought into view with some room at the edge.
 function tabs() {
   const found = TABS.map(tab => ({ ...tab, node: main.querySelector(tab.selector) })).filter(tab => tab.node);
   const list = main.querySelector("[data-adm-tabs]");
   const buttons = new Map();
   let current = null;
-  // The moulds of the HTML (#614) kept the row: they are changed for the real tabs without anything moving.
+  // The moulds of the HTML kept the row: they are changed for the real tabs without anything moving.
   list.replaceChildren();
   const show = id => {
+    const from = current;
     for (const tab of found) {
       const on = tab.id === id, button = buttons.get(tab.id);
       tab.node.hidden = !on; button.setAttribute("aria-selected", String(on)); button.tabIndex = on ? 0 : -1;
     }
     current = buttons.get(id); if (current) reveal(list, current);
+    // What was done in another tab is already in the log when it is opened.
+    if (from && from !== current) found.find(tab => tab.id === id)?.node.dispatchEvent(new Event("adm:open"));
   };
   const go = id => { show(id); history.replaceState(null, "", "#" + id); };
   for (const [i, tab] of found.entries()) {
@@ -87,13 +90,11 @@ function ask(text, action) {
   });
 }
 
-// «Enlazar login» (#416): it asks for the UUID of the person in the login (their `sub`) and does not go on until it is
-// one. It returns the normalized sub, or null if it is cancelled. The confirmation with the name and the shortened sub
-// goes later, with ask(). `withRole`: only if the BFF already confirms the role on linking (#506; it arrives with
-// /api/admin/mfa). With an earlier one the role would be ignored without saying so, so the dialog does not offer it.
+// Ask for the Authentik user UUID (`sub`) and normalize it before confirmation. Return null on cancel.
+// Offer a role only if the BFF supports confirming it while linking (/api/admin/mfa).
 function askSubject(row, options, withRole) {
   const dialog = el("dialog", "ok-dialog adm-dialog"), form = el("form"), id = "adm-sub-" + row.id;
-  const label = el("label", "adm-label", `UUID de ${row.name} en el login de ${MARCA}`), input = el("input", "adm-input adm-sub");
+  const label = el("label", "adm-label", `UUID de ${row.name} en el login de ${BRAND}`), input = el("input", "adm-input adm-sub");
   label.htmlFor = id; input.id = id; input.autocomplete = "off"; input.spellcheck = false; input.required = true;
   input.placeholder = "00000000-0000-0000-0000-000000000000";
   const help = el("p", "adm-help", "Es el UUID de su usuario en Authentik, no su correo."), error = el("p", "adm-perm-lock");
@@ -105,7 +106,7 @@ function askSubject(row, options, withRole) {
   role.append(new Option("Conservar el rol actual", ""));
   for (const option of options) role.append(new Option(option.label, option.id));
   roleLabel.append(role);
-  form.append(el("p", "adm-dialog-t", `Enlazar el login de ${MARCA} con ${row.name}`), label, input, help, error, ...(withRole ? [roleLabel] : []), foot);
+  form.append(el("p", "adm-dialog-t", `Enlazar el login de ${BRAND} con ${row.name}`), label, input, help, error, ...(withRole ? [roleLabel] : []), foot);
   dialog.append(form); document.body.append(dialog);
   return new Promise(resolve => {
     const done = value => { dialog.close(); dialog.remove(); resolve(value); };
@@ -129,7 +130,7 @@ async function accounts(section, me, notice = "", pending = false) {
   const mine = ++generation;
   const status = el("p", "adm-status", pending ? notice + " " + PENDING : notice); status.setAttribute("role", "status");
   section.replaceChildren(el("h2", "ok-h2", local ? ES.local.team : "Altas y bajas"),
-    el("p", "adm-help", local ? ES.local.help : `El rol decide qué secciones ve cada persona. Una baja corta el acceso a ${MARCA} y pide también la baja en Plane cuando hay vínculo.`), status);
+    el("p", "adm-help", local ? ES.local.help : `El rol decide qué secciones ve cada persona. Una baja corta el acceso a ${BRAND} y pide también la baja en Plane cuando hay vínculo.`), status);
   if (pending) {
     // It is enabled when this reading ends, well or badly: two readings do not overlap from here.
     const check = el("button", "ok-btn is-sm", "Comprobar"); check.type = "button"; check.disabled = true; check.dataset.check = "";
@@ -137,7 +138,7 @@ async function accounts(section, me, notice = "", pending = false) {
     status.after(check);
   }
   const ready = () => { const check = section.querySelector("[data-check]"); if (check) check.disabled = false; };
-  const [roles, ids, matrix, mfa, bajas, adopted] = await Promise.all([call(ROLES_URL), call(IDENTITIES_URL), call(MATRIX_URL), call("/api/admin/mfa"), local ? null : call(BAJAS_URL), local ? null : call(ADOPTED_ENROLLMENTS_URL)]);
+  const [roles, ids, matrix, mfa, deactivations, adopted] = await Promise.all([call(ROLES_URL), call(IDENTITIES_URL), call(MATRIX_URL), call("/api/admin/mfa"), local ? null : call(DEACTIVATIONS_URL), local ? null : call(ADOPTED_ENROLLMENTS_URL)]);
   if (mine !== generation) return;
   let users, options;
   try {
@@ -146,14 +147,14 @@ async function accounts(section, me, notice = "", pending = false) {
   } catch (error) { section.dataset.state = "error"; status.textContent = roleMessage(error.status ?? 503, status.textContent); ready(); return; }
   let people = null;
   try { if (ids.status === 200) people = parseIdentities(ids.body); } catch {}
-  let pendingBajas = local ? new Map() : null, adoptedPeople = null;
-  try { if (bajas?.status === 200) pendingBajas = parseBajas(bajas.body); } catch {}
+  let pendingDeactivations = local ? new Map() : null, adoptedPeople = null;
+  try { if (deactivations?.status === 200) pendingDeactivations = parseDeactivations(deactivations.body); } catch {}
   try { if (adopted?.status === 200) adoptedPeople = parseAdoptedEnrollments(adopted.body); } catch {}
   if (!people && !notice) status.textContent = accountMessage(ids.status === 404 ? 404 : 503);
   section.dataset.state = "ready";
   const rows = accountRows(users, people, actor(me, pending));
   const table = el("table", "ok-table is-dense"), body = el("tbody");
-  const head = el("tr"); for (const name of ["Persona", `Rol en ${MARCA}`, "Estado", ""]) { const th = el("th", name ? undefined : "adm-acts", name); th.scope = "col"; head.append(th); }
+  const head = el("tr"); for (const name of ["Persona", `Rol en ${BRAND}`, "Estado", ""]) { const th = el("th", name ? undefined : "adm-acts", name); th.scope = "col"; head.append(th); }
   const thead = el("thead"); thead.append(head); table.append(thead, body);
   // After any answer everything is read again: the table is rebuilt and no button stays with the old row. If the answer
   // is uncertain, the new table comes out with no actions until a check asked for by hand.
@@ -200,40 +201,40 @@ async function accounts(section, me, notice = "", pending = false) {
       });
       actionCell.append(button);
     }
-    const openBajas = pendingBajas?.get(row.id) ?? [];
-    const blocking = openBajas.find(bajaBloquea);
+    const openDeactivations = pendingDeactivations?.get(row.id) ?? [];
+    const blocking = openDeactivations.find(blocksDeactivation);
     if (row.action) {
       const label = row.action === "desactivar" ? "Dar de baja" : "Reactivar", button = el("button", "ok-btn is-sm", label);
       button.type = "button";
-      button.disabled = pending || !pendingBajas || (row.action === "desactivar" && Boolean(blocking));
+      button.disabled = pending || !pendingDeactivations || (row.action === "desactivar" && Boolean(blocking));
       button.addEventListener("click", async () => {
         if (!await ask(local ? ES.local.confirm(row.name, row.action) : confirmText(row, row.action), label)) return;
         lock(); status.textContent = "Enviando…";
         let intention = null;
         if (row.action === "activar" && blocking) {
-          const cancelled = await call(`${BAJAS_URL}/${blocking.id}/cancelar`, { method: "POST", body: {}, csrf: me.csrf });
+          const cancelled = await call(`${DEACTIVATIONS_URL}/${blocking.id}/cancelar`, { method: "POST", body: {}, csrf: me.csrf });
           if (cancelled.status !== 200 || !["cancelada", "hecha"].includes(cancelled.body?.baja?.estado))
             return reload({ settled: false, message: "La baja en Plane sigue sin confirmar; compruébala antes de reactivar." });
         }
         if (!local && row.action === "desactivar") {
-          const prepared = await call(BAJAS_URL, { method: "POST", body: { user_id: row.id }, csrf: me.csrf });
+          const prepared = await call(DEACTIVATIONS_URL, { method: "POST", body: { user_id: row.id }, csrf: me.csrf });
           let parsed;
-          try { parsed = parseBajas({ schema_version: "oiksys-team.bajas.v1", bajas: [prepared.body?.baja] }).get(row.id)?.[0]; } catch {}
+          try { parsed = parseDeactivations({ schema_version: "oiksys-team.bajas.v1", bajas: [prepared.body?.baja] }).get(row.id)?.[0]; } catch {}
           if (prepared.status !== 200 || prepared.body?.schema_version !== "oiksys-team.baja.v1" || parsed?.estado !== "preparada" || parsed.actor !== me.id)
             return reload({ settled: prepared.status > 0 && prepared.status < 500, message: "No se pudo preparar la baja de Plane. Comprueba la lista antes de continuar." });
           intention = parsed;
         }
         const result = await call(IDENTITIES_URL, { method: "POST", body: orderBody(row.id, row.action), csrf: me.csrf });
         if (intention && result.status === 200 && result.body?.orden === "desactivar" && typeof result.body?.resultado === "boolean") {
-          const sent = await call(`${BAJAS_URL}/${intention.id}/confirmar`, { method: "POST", body: {}, csrf: me.csrf });
-          return reload({ settled: sent.status === 200, message: sent.status === 200 ? bajaMessage(sent.body?.baja) : `La baja en ${MARCA} está hecha; Plane queda pendiente de comprobación.` });
+          const sent = await call(`${DEACTIVATIONS_URL}/${intention.id}/confirmar`, { method: "POST", body: {}, csrf: me.csrf });
+          return reload({ settled: sent.status === 200, message: sent.status === 200 ? deactivationMessage(sent.body?.baja) : `La baja en ${BRAND} está hecha; Plane queda pendiente de comprobación.` });
         }
         return reload(orderOutcome(result.status, result.body, row.action));
       });
       actionCell.append(button);
     }
-    for (const open of openBajas) {
-      actionCell.append(el("p", "adm-state-note", bajaMessage(open)));
+    for (const open of openDeactivations) {
+      actionCell.append(el("p", "adm-state-note", deactivationMessage(open)));
       if (open.estado === "reactivada") {
         const link = el("a", "ok-btn is-sm", "Recuperar en Plane");
         link.href = PLANE_HOME; link.target = "_blank"; link.rel = "noopener noreferrer";
@@ -246,12 +247,12 @@ async function accounts(section, me, notice = "", pending = false) {
         if (!await ask(open.estado === "reactivada" ? `Comprobar que la membresía anterior de ${row.name} está activa o no existe en Plane.` : `Comprobar la baja de ${row.name} y continuar en Plane si corresponde.`, retry.textContent)) return;
         lock();
         const operation = open.estado === "reactivada" ? "recuperada" : open.estado === "verificar_bff" ? "comprobar" : open.estado === "preparada" && open.actor === me.id ? "confirmar" : "reintentar";
-        const result = await call(`${BAJAS_URL}/${open.id}/${operation}`, { method: "POST", body: {}, csrf: me.csrf });
-        reload({ settled: result.status === 200, message: result.status === 200 ? bajaMessage(result.body?.baja) : "No se pudo comprobar la baja; sigue pendiente." });
+        const result = await call(`${DEACTIVATIONS_URL}/${open.id}/${operation}`, { method: "POST", body: {}, csrf: me.csrf });
+        reload({ settled: result.status === 200, message: result.status === 200 ? deactivationMessage(result.body?.baja) : "No se pudo comprobar la baja; sigue pendiente." });
       });
       actionCell.append(retry);
     }
-    if (!pendingBajas) actionCell.append(el("p", "adm-state-note", "No se pueden consultar las bajas pendientes."));
+    if (!pendingDeactivations) actionCell.append(el("p", "adm-state-note", "No se pueden consultar las bajas pendientes."));
     if (!local && row.loginAction) {
       const label = row.loginAction === "enlazar" ? "Enlazar login" : "Retirar login", button = el("button", "ok-btn is-sm", label);
       button.type = "button"; button.setAttribute("aria-label", `${label} de ${row.name}`);
@@ -269,7 +270,7 @@ async function accounts(section, me, notice = "", pending = false) {
     }
     // The state with its dot of colour (the text always goes): the same as in Invitations.
     const stateCell = el("td"), state = el("span", "adm-state", STATUS[row.status]); state.dataset.state = row.status; stateCell.append(state);
-    if (row.status === "active" && !row.login) stateCell.append(el("span", "adm-state-note", ` · sin login de ${MARCA}`));
+    if (row.status === "active" && !row.login) stateCell.append(el("span", "adm-state-note", ` · sin login de ${BRAND}`));
     tr.append(name, roleCell, stateCell, actionCell);
     body.append(tr);
   }
@@ -394,15 +395,15 @@ async function invitations(section, me, options, pending, lock, reload, current)
   const block = el("div", "adm-invites"), title = el("h3", "adm-sub-t", "Invitaciones");
   block.append(title);
   if (response.status !== 200 || !Array.isArray(response.body?.invitations)) {
-    block.append(el("p", "ok-alert is-bad", "No se pueden cargar las invitaciones ahora."));
+    block.append(el("p", "ok-alert is-bad", response.body?.error?.code === "mfa_required" ? ES.invitationsNeedFactor : "No se pueden cargar las invitaciones ahora."));
     section.append(block); return;
   }
-  const form = el("form", "adm-inv-form"), nombre = el("input", "adm-input"), correo = el("input", "adm-input"), rol = el("select"), submit = el("button", "ok-btn is-primary is-sm", "Invitar");
-  nombre.name = "nombre"; nombre.required = true; nombre.maxLength = 150; nombre.autocomplete = "name";
-  correo.name = "correo"; correo.type = "email"; correo.required = true; correo.maxLength = 254; correo.autocomplete = "email";
-  rol.required = true; rol.setAttribute("aria-label", "Rol de la invitación"); rol.append(new Option("Elige un rol", ""));
-  for (const option of options) rol.append(new Option(option.label, option.id));
-  for (const [text, input] of [["Nombre", nombre], ["Correo", correo], ["Rol", rol]]) {
+  const form = el("form", "adm-inv-form"), nameInput = el("input", "adm-input"), emailInput = el("input", "adm-input"), roleInput = el("select"), submit = el("button", "ok-btn is-primary is-sm", "Invitar");
+  nameInput.name = "nombre"; nameInput.required = true; nameInput.maxLength = 150; nameInput.autocomplete = "name";
+  emailInput.name = "correo"; emailInput.type = "email"; emailInput.required = true; emailInput.maxLength = 254; emailInput.autocomplete = "email";
+  roleInput.required = true; roleInput.setAttribute("aria-label", "Rol de la invitación"); roleInput.append(new Option("Elige un rol", ""));
+  for (const option of options) roleInput.append(new Option(option.label, option.id));
+  for (const [text, input] of [["Nombre", nameInput], ["Correo", emailInput], ["Rol", roleInput]]) {
     const label = el("label", "adm-field-l"); label.append(el("span", "adm-label", text), input); form.append(label);
   }
   submit.type = "submit"; submit.disabled = pending || !me; form.append(submit);
@@ -410,7 +411,7 @@ async function invitations(section, me, options, pending, lock, reload, current)
     event.preventDefault();
     lock();
     const result = await call(url, { method: "POST", csrf: me.csrf,
-      body: { nombre: nombre.value.trim(), correo: correo.value.trim().toLowerCase(), role: rol.value } });
+      body: { nombre: nameInput.value.trim(), correo: emailInput.value.trim().toLowerCase(), role: roleInput.value } });
     reload({ settled: result.status > 0 && result.status < 500, message: result.status === 202 ? "Invitación registrada. Consulta su estado abajo."
       : result.status > 0 && result.status < 500 ? "No se pudo crear la invitación; revisa los datos y si el correo ya existe." : "No se sabe si se creó la invitación." });
   });
@@ -450,15 +451,15 @@ async function invitations(section, me, options, pending, lock, reload, current)
   section.append(block);
 }
 
-// Clients (#205, oiksys#133): the guests apart from the team and their settings, kept by the BFF (oiksys.config.v1,
+// Clients: the guests apart from the team and their settings, kept by the BFF (oiksys.config.v1,
 // group «clientes»). Only what changes is sent, with the version that was read. While it writes it cannot be edited,
-// and if it is not known whether the write finished, read-only until «Comprobar» (#235).
+// and if it is not known whether the write finished, read-only until «Comprobar».
 let clientsGeneration = 0;
 async function clients(section, me, notice = "", pending = false) {
   const mine = ++clientsGeneration;
   const status = el("p", "adm-status", pending ? notice + " " + PENDING : notice); status.setAttribute("role", "status");
   section.replaceChildren(el("h2", "ok-h2", "Clientes"),
-    el("p", "adm-help", local ? ES.local.clients : `Los clientes invitados en Plane, aparte del equipo. Aquí se decide si entran en ${MARCA}; sus proyectos se comparten en Plane.`), status);
+    el("p", "adm-help", local ? ES.local.clients : `Los clientes invitados en Plane, aparte del equipo. Aquí se decide si entran en ${BRAND}; sus proyectos se comparten en Plane.`), status);
   let check = null;
   if (pending) {
     check = el("button", "ok-btn is-sm", "Comprobar"); check.type = "button"; check.disabled = true;
@@ -506,8 +507,8 @@ async function clients(section, me, notice = "", pending = false) {
   const wrap = el("div", "ok-table-wrap adm-table-wrap"); wrap.append(table); section.append(wrap);
 }
 
-// Roles y secciones (oiksys.access.v1): a level per role and section; everything is saved together with its version. An
-// uncertain write leaves the block read-only until «Comprobar», like Altas y bajas and Clientes.
+// Roles and sections (oiksys.access.v1): a level per role and section; everything is saved together with its version. An
+// uncertain write leaves the block read-only until «Comprobar», as in «Altas y bajas» and «Clientes».
 let accessGeneration = 0;
 async function access(section, me, notice = "", pending = false) {
   const mine = ++accessGeneration;
@@ -566,15 +567,15 @@ async function access(section, me, notice = "", pending = false) {
   const foot = el("div", "adm-foot"); foot.append(save); section.append(foot);
 }
 
-// Permisos (oiksys.permisos.v1, #256): the template of each role and the exceptions of each person, by app, action and
+// Permissions (oiksys.permisos.v1): the template of each role and the exceptions of each person, by app, action and
 // clients. Several changes (of several roles or people) can be prepared and are saved together with their version. An
 // uncertain write leaves the block read-only until «Comprobar», like the others.
 const KIND_LABEL = { none: "Nada", all: "Todos los clientes", some: "Algunos clientes" };
 const APP_NOTE = { mcp: ES.connectorPermission, clientes: local ? null : ES.directoryPermission };
-let permisosGeneration = 0;
-const permisosView = { mode: "rol", role: null, person: null, agent: null };
-async function permisos(section, me, session, notice = "", pending = false) {
-  const mine = ++permisosGeneration;
+let permissionsGeneration = 0;
+const permissionsView = { mode: "rol", role: null, person: null, agent: null };
+async function permissions(section, me, session, notice = "", pending = false) {
+  const mine = ++permissionsGeneration;
   const status = el("p", "adm-status", pending ? notice + " " + PENDING : notice); status.setAttribute("role", "status");
   section.replaceChildren(el("h2", "ok-h2", "Permisos"),
     el("p", "adm-help", local ? ES.local.permissions : "Qué puede hacer cada persona en cada aplicación y con qué clientes. El rol es la plantilla; a una persona se le puede dar o quitar algo aparte. Lo que no se da, no se puede."),
@@ -582,14 +583,14 @@ async function permisos(section, me, session, notice = "", pending = false) {
   let check = null;
   if (pending) {
     check = el("button", "ok-btn is-sm", "Comprobar"); check.type = "button"; check.disabled = true;
-    check.addEventListener("click", () => { check.disabled = true; permisos(section, me, session, "Comprobado de nuevo."); });
+    check.addEventListener("click", () => { check.disabled = true; permissions(section, me, session, "Comprobado de nuevo."); });
     status.after(check);
   }
-  const [result, roles, registry] = await Promise.all([call(PERMISOS_URL), call(ROLES_URL), call("/api/admin/client-registry")]);
-  if (mine !== permisosGeneration) return;
+  const [result, roles, registry] = await Promise.all([call(PERMISSIONS_URL), call(ROLES_URL), call("/api/admin/client-registry")]);
+  if (mine !== permissionsGeneration) return;
   if (check) check.disabled = false;
   let read, people = [];
-  try { if (result.status !== 200) throw new Error(); read = parsePermisos(result.body); }
+  try { if (result.status !== 200) throw new Error(); read = parsePermissions(result.body); }
   catch { if (!notice) status.textContent = result.status === 403 ? message(403) : "Los permisos no están disponibles ahora."; return; }
   try { if (roles.status === 200) people = parseRoles(roles.body).filter(u => !u.guest).sort((a, b) => a.name.localeCompare(b.name, "es")); } catch {}
   let projects;
@@ -608,16 +609,16 @@ async function permisos(section, me, session, notice = "", pending = false) {
   const draft = structuredClone({ templates: read.templates, exceptions: read.exceptions, agent_grants: read.agent_grants, herramientas_roles: read.herramientas_roles, herramientas_personas: read.herramientas_personas }), editable = Boolean(me) && !pending;
   // Cells in «Algunos clientes», even if none is ticked yet: like this they do not return to «Nada» on painting again.
   const openSome = new Set();
-  permisosView.role = read.roles.some(r => r.id === permisosView.role) ? permisosView.role : read.roles[0]?.id ?? null;
-  permisosView.agent = read.agents.some(a => a.agent_id === permisosView.agent) ? permisosView.agent : read.agents[0]?.agent_id ?? null;
-  permisosView.person = people.some(u => u.id === permisosView.person) ? permisosView.person : people[0]?.id ?? null;
+  permissionsView.role = read.roles.some(r => r.id === permissionsView.role) ? permissionsView.role : read.roles[0]?.id ?? null;
+  permissionsView.agent = read.agents.some(a => a.agent_id === permissionsView.agent) ? permissionsView.agent : read.agents[0]?.agent_id ?? null;
+  permissionsView.person = people.some(u => u.id === permissionsView.person) ? permissionsView.person : people[0]?.id ?? null;
 
   const save = el("button", "ok-btn is-primary is-sm", "Guardar"), discard = el("button", "ok-btn is-sm", "Descartar");
   save.type = discard.type = "button";
   const pendingNote = el("p", "adm-help adm-perm-pending"); pendingNote.setAttribute("aria-live", "polite");
   const addClient = local ? el("button", "ok-btn is-sm", ES.local.addClient) : null;
   const changed = () => {
-    const n = permisosChanges(read, draft).length;
+    const n = permissionChanges(read, draft).length;
     if (addClient) addClient.disabled = !editable || n !== 0;
     save.disabled = discard.disabled = !editable || !n;
     save.textContent = n ? `Guardar ${n} ${n === 1 ? "cambio" : "cambios"}` : "Guardar";
@@ -629,10 +630,10 @@ async function permisos(section, me, session, notice = "", pending = false) {
   modes.setAttribute("role", "group"); modes.setAttribute("aria-label", "Ver permisos");
   const modeButtons = Object.entries({ rol: "Por rol", persona: "Por persona", ...(!local || read.agents.length ? { agente: ES.agentPermissions.mode } : {}) }).map(([id, label]) => {
     const b = el("button", undefined, label); b.type = "button"; b.dataset.mode = id; modes.append(b);
-    b.addEventListener("click", () => { permisosView.mode = id; paint(); });
+    b.addEventListener("click", () => { permissionsView.mode = id; paint(); });
     return b;
   });
-  pick.addEventListener("change", () => { permisosView[permisosView.mode === "rol" ? "role" : permisosView.mode === "agente" ? "agent" : "person"] = pick.value; paint(); });
+  pick.addEventListener("change", () => { permissionsView[permissionsView.mode === "rol" ? "role" : permissionsView.mode === "agente" ? "agent" : "person"] = pick.value; paint(); });
   bar.append(modes, pick);
   const summary = el("p", "adm-perm-who"), grid = el("div", "adm-perm-grid");
   section.append(bar, summary, grid, pendingNote);
@@ -689,15 +690,15 @@ async function permisos(section, me, session, notice = "", pending = false) {
 
   function paint(keepFocus = false) {
     const focused = keepFocus ? document.activeElement?.id : null;
-    const mode = permisosView.mode;
+    const mode = permissionsView.mode;
     for (const b of modeButtons) b.setAttribute("aria-pressed", String(b.dataset.mode === mode));
     pick.replaceChildren(...(mode === "rol" ? read.roles.map(r => new Option(r.label, r.id))
       : mode === "agente" ? read.agents.map(a => new Option(a.name + (a.state === "paused" ? ES.agentPermissions.paused : ""), a.agent_id)) : people.map(u => new Option(u.name + (u.owner ? " · propietario" : ""), u.id))));
-    const key = mode === "rol" ? permisosView.role : mode === "agente" ? permisosView.agent : permisosView.person;
+    const key = mode === "rol" ? permissionsView.role : mode === "agente" ? permissionsView.agent : permissionsView.person;
     pick.value = key ?? ""; pick.setAttribute("aria-label", mode === "rol" ? "Rol" : mode === "agente" ? ES.agentPermissions.agent : "Persona");
     grid.replaceChildren();
     if (!key) { summary.textContent = mode === "rol" ? "No hay roles que editar." : mode === "agente" ? ES.agentPermissions.none : "No hay personas del equipo."; return; }
-    const locked = permisosLocked(me, mode, key), person = people.find(u => u.id === key);
+    const locked = permissionsLocked(me, mode, key), person = people.find(u => u.id === key);
     summary.textContent = mode === "rol"
       ? `Plantilla de ${roleName.get(key)}: lo que tiene cada persona con este rol, salvo sus excepciones.`
       : mode === "agente" ? ES.agentPermissions.summary : `${person.name} · ${person.role ? "rol " + (roleName.get(person.role) ?? person.role) : "sin rol confirmado"}. «Como su rol» quita la excepción.`;
@@ -714,7 +715,7 @@ async function permisos(section, me, session, notice = "", pending = false) {
     if (read.herramientas.length) grid.append(el("h3", "adm-perm-t", "Herramientas"));
     for (const tool of read.herramientas) {
       const row = el("div", "adm-perm-app"), head = el("div", "adm-perm-name"), box = el("div", "adm-perm-cell");
-      head.append(el("h3", "adm-perm-t", tool.titulo), el("p", "adm-help", `${tool.nombre} · ${tool.id} · ${{ published: "Publicada", unpublished: "Sin publicar", retired: "Retirada", orphan: "Sin vincular" }[tool.state]}`)); row.append(head);
+      head.append(el("h3", "adm-perm-t", tool.titulo), el("p", "adm-help", `${tool.nombre} · ${{ published: "Publicada", unpublished: "Sin publicar", retired: "Retirada", orphan: "Sin vincular" }[tool.state]}`)); row.append(head);
       const label = el("label", "adm-perm-action", "Usar"), select = el("select");
       select.id = `perm-${mode}-herramienta-${tool.id}`; label.htmlFor = select.id;
       const field = mode === "rol" ? "herramientas_roles" : "herramientas_personas", tree = draft[field];
@@ -749,9 +750,9 @@ async function permisos(section, me, session, notice = "", pending = false) {
   save.addEventListener("click", async () => {
     section.querySelectorAll("button, select, input").forEach(node => { node.disabled = true; });
     status.textContent = "Guardando…";
-    const put = await call(PERMISOS_URL, { method: "PUT", body: { version: read.version, changes: permisosChanges(read, draft) }, csrf: me.csrf });
-    const outcome = permisosOutcome(put.status, put.body);
-    return permisos(section, me, session, outcome.message, !outcome.settled);
+    const put = await call(PERMISSIONS_URL, { method: "PUT", body: { version: read.version, changes: permissionChanges(read, draft) }, csrf: me.csrf });
+    const outcome = permissionsOutcome(put.status, put.body);
+    return permissions(section, me, session, outcome.message, !outcome.settled);
   });
   const foot = el("div", "adm-foot"); foot.append(discard, save); section.append(foot);
   if (addClient) {
@@ -770,22 +771,22 @@ async function permisos(section, me, session, notice = "", pending = false) {
       section.querySelectorAll("button, select, input").forEach(node => { node.disabled = true; });
       const result = await call("/api/admin/client-registry", { method: "POST", csrf: me.csrf, body: { name } });
       const message = result.status === 201 ? t.clientAdded(name) : result.status === 400 ? t.clientInvalid : t.clientFailed;
-      await permisos(section, me, session, message, result.status === 0 || result.status >= 500);
+      await permissions(section, me, session, message, result.status === 0 || result.status >= 500);
     });
   }
   paint(); changed();
 }
 
-// Lectura de Jev (#634): the switches are settings of the BFF (oiksys.config.v1, group «jev»), which the producer of
+// Jev analysis: the switches are settings of the BFF (oiksys.config.v1, group «jev»), which the producer of
 // the host reads at the start of each pass; the spending and the limits, the last state it left
-// (oiksys.jev-lectura.v1). After more than 26 h no figures are shown. Saving follows the same way as Clientes: the
+// (oiksys.jev-lectura.v1). After more than 26 h no figures are shown. Saving follows the same way as Clients: the
 // version that was read, and «Comprobar» if it is not known.
 let jevGeneration = 0;
 async function jevSection(section, me, notice = "", pending = false) {
   const mine = ++jevGeneration;
   const status = el("p", "adm-status", pending ? notice + " " + PENDING : notice); status.setAttribute("role", "status");
-  section.replaceChildren(el("h2", "ok-h2", "Lectura de Jev"),
-    el("p", "adm-help", "Qué ve Jev en las lecturas de la mañana y de la tarde, y cuánto lleva gastado. Los cambios valen desde la pasada siguiente."), status);
+  section.replaceChildren(el("h2", "ok-h2", "Análisis de anuncios"),
+    el("p", "adm-help", "El análisis automático de los anuncios, por la mañana y por la tarde: qué mira y cuánto lleva gastado. Los cambios valen desde la pasada siguiente."), status);
   let check = null;
   if (pending) {
     check = el("button", "ok-btn is-sm", "Comprobar"); check.type = "button"; check.disabled = true;
@@ -798,10 +799,10 @@ async function jevSection(section, me, notice = "", pending = false) {
   let parsed = null;
   try { if (config.status === 200) parsed = parseConfig(config.body, "jev"); } catch {}
   const jev = read.status === 200 ? parseJev(read.body) : null;
-  const vigentes = parsed && Object.fromEntries(parsed.settings.map(s => [s.key.replace("jev.", ""), s.value]));
-  const avisos = el("ul", "jev-avisos");
-  for (const aviso of jevAvisos(jev?.estado, vigentes)) { const li = el("li", "jev-aviso", aviso.texto); li.dataset.nivel = aviso.nivel; avisos.append(li); }
-  if (avisos.children.length) section.append(avisos);
+  const currentSettings = parsed && Object.fromEntries(parsed.settings.map(s => [s.key.replace("jev.", ""), s.value]));
+  const notices = el("ul", "jev-avisos");
+  for (const item of jevNotices(jev?.state, currentSettings)) { const li = el("li", "jev-aviso", item.text); li.dataset.nivel = item.level; notices.append(li); }
+  if (notices.children.length) section.append(notices);
   if (parsed?.settings.length) {
     const draft = Object.fromEntries(parsed.settings.map(s => [s.key, s.value]));
     const save = el("button", "ok-btn is-primary is-sm", "Guardar"); save.type = "button";
@@ -833,15 +834,15 @@ async function jevSection(section, me, notice = "", pending = false) {
     sync();
   } else if (!notice) status.textContent = message(config.status === 200 ? 503 : config.status || 503);
   if (check) check.disabled = false;
-  const gasto = el("div", "jev-gasto");
-  section.append(gasto);
-  if (!jev) { gasto.append(el("p", "adm-status", "El estado del productor no está disponible ahora.")); return; }
-  if (!jev.estado) {
-    const empty = el("div", "ok-state"); empty.append(el("b", undefined, "Sin datos recientes del productor"), el("span", undefined, sinDatos(jev)));
-    gasto.append(empty, el("p", "adm-help", TECHOS_NOTA)); return;
+  const spending = el("div", "jev-gasto");
+  section.append(spending);
+  if (!jev) { spending.append(el("p", "adm-status", "El estado del productor no está disponible ahora.")); return; }
+  if (!jev.state) {
+    const empty = el("div", "ok-state"); empty.append(el("b", undefined, "Sin datos recientes del productor"), el("span", undefined, noDataMessage(jev)));
+    spending.append(empty, el("p", "adm-help", CAPS_NOTE)); return;
   }
-  const { presupuestos, experimentos } = jevRows(jev.estado);
-  const tabla = (title, rows, limitLabel) => {
+  const { budgets, experiments } = jevRows(jev.state);
+  const renderTable = (title, rows, limitLabel) => {
     const wrap = el("div", "ok-table-wrap adm-table-wrap"), table = el("table", "ok-table is-dense jev-table"), thead = el("thead"), head = el("tr"), body = el("tbody");
     // The title goes outside the box, as a subtitle; the caption stays for the screen reader.
     table.append(el("caption", "adm-visually-hidden", title));
@@ -850,37 +851,40 @@ async function jevSection(section, me, notice = "", pending = false) {
     }
     thead.append(head); table.append(thead, body);
     for (const row of rows) {
-      const tr = el("tr"), name = el("th", undefined, row.label); name.scope = "row"; tr.dataset.nivel = row.nivel;
-      if (row.techo !== null && row.techo !== undefined && row.periodo !== "total") name.append(el("span", "jev-techo", "Techo del código: " + usd(row.techo)));
-      if (row.periodo === "total") name.append(el("span", "jev-techo", "Techo del código, en total"));
+      const tr = el("tr"), name = el("th", undefined, row.label); name.scope = "row"; tr.dataset.nivel = row.level;
+      if (row.cap !== null && row.cap !== undefined && row.period !== "total") name.append(el("span", "jev-techo", "Techo del código: " + usd(row.cap)));
+      if (row.period === "total") name.append(el("span", "jev-techo", "Techo del código, en total"));
       const bar = el("span", "jev-bar"), fill = el("span", "jev-fill"); bar.setAttribute("aria-hidden", "true");
       fill.style.setProperty("--jev-p", String(row.ratio)); bar.append(fill);
-      const uso = el("td", "jev-uso"); uso.append(bar, el("span", "jev-pct ok-num", row.nivel === "cero" ? "sin presupuesto" : Math.round(row.ratio * 100) + " %"));
-      tr.append(name, el("td", "ok-num", usd(row.gastado)), el("td", "ok-num", usd(row.limite)), el("td", "ok-num", usd(row.queda)), uso);
+      const usage = el("td", "jev-uso"); usage.append(bar, el("span", "jev-pct ok-num", row.level === "cero" ? "sin presupuesto" : Math.round(row.ratio * 100) + " %"));
+      tr.append(name, el("td", "ok-num", usd(row.spent)), el("td", "ok-num", usd(row.limit)), el("td", "ok-num", usd(row.remaining)), usage);
       body.append(tr);
     }
     phoneRows?.(table);
     wrap.append(table);
     const block = el("div", "jev-bloque"); block.append(el("h3", "adm-sub-t", title), wrap); return block;
   };
-  if (presupuestos.length) gasto.append(tabla("Presupuestos", presupuestos, "Límite"));
-  if (experimentos.length) gasto.append(tabla("Techos por experimento", experimentos, "Techo"));
-  gasto.append(el("p", "adm-help", jevPie(jev.estado)), el("p", "adm-help", TECHOS_NOTA));
+  if (budgets.length) spending.append(renderTable("Presupuestos", budgets, "Límite"));
+  if (experiments.length) spending.append(renderTable("Techos por experimento", experiments, "Techo"));
+  spending.append(el("p", "adm-help", jevFooter(jev.state)), el("p", "adm-help", CAPS_NOTE));
 }
 
-// Registro (oiksys.audit.v1): read-only, the most recent first, by pages with «Ver más».
+// Audit log (oiksys.audit.v1): read-only, the most recent first, by pages with «Ver más».
 async function audit(section) {
   const status = el("p", "adm-status", "Cargando…"); status.setAttribute("role", "status");
   section.replaceChildren(el("h2", "ok-h2", "Registro"),
-    el("p", "adm-help", "Quién hizo qué en el panel: altas y bajas, vínculos de login, roles, permisos y ajustes. No se puede cambiar ni borrar."), status);
-  const [first, matrix, config, perms] = await Promise.all([call(AUDIT_URL), call(MATRIX_URL), call(CONFIG_URL), call(PERMISOS_URL)]);
-  const labels = { roles: new Map(), settings: new Map(), apps: new Map() };
-  for (const app of Array.isArray(perms.body?.apps) ? perms.body.apps : []) if (typeof app?.id === "string" && typeof app.label === "string") labels.apps.set(app.id, app.label);
-  try { for (const role of parseMatrix(matrix.body)) labels.roles.set(role.id, role.label); } catch {}
-  labels.sections = new Map((Array.isArray(matrix.body?.sections) ? matrix.body.sections : [])
-    .filter(s => typeof s?.id === "string" && typeof s.label === "string").map(s => [s.id, s.label]));
-  for (const s of Array.isArray(config.body?.settings) ? config.body.settings : [])
-    if (typeof s?.key === "string" && typeof s.label === "string") labels.settings.set(s.key, s.label);
+    el("p", "adm-help", "Quién hizo qué en el panel: altas y bajas, vínculos de login, roles, permisos, clientes y ajustes. No se puede cambiar ni borrar."), status);
+  const labels = { roles: new Map(), settings: new Map(), apps: new Map(), clients: new Map(), sections: new Map() };
+  const read = () => Promise.all([call(AUDIT_URL), call(MATRIX_URL), call(CONFIG_URL), call(PERMISSIONS_URL), call("/api/admin/client-registry")]);
+  const name = ([, matrix, config, perms, registry]) => {
+    try { for (const client of parseRegistryClients(registry.body)) labels.clients.set(client.id, client.name); } catch {}
+    for (const app of Array.isArray(perms.body?.apps) ? perms.body.apps : []) if (typeof app?.id === "string" && typeof app.label === "string") labels.apps.set(app.id, app.label);
+    try { for (const role of parseMatrix(matrix.body)) labels.roles.set(role.id, role.label); } catch {}
+    for (const s of Array.isArray(matrix.body?.sections) ? matrix.body.sections : [])
+      if (typeof s?.id === "string" && typeof s.label === "string") labels.sections.set(s.id, s.label);
+    for (const s of Array.isArray(config.body?.settings) ? config.body.settings : [])
+      if (typeof s?.key === "string" && typeof s.label === "string") labels.settings.set(s.key, s.label);
+  };
   const when = new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeStyle: "short" });
   const table = el("table", "ok-table is-dense"), thead = el("thead"), head = el("tr"), body = el("tbody");
   // The order is the server's, the most recent first: the header says so (aria-sort), without reordering here.
@@ -901,19 +905,28 @@ async function audit(section) {
     status.textContent = body.children.length ? "" : "Todavía no hay nada en el registro.";
     return page.next;
   };
-  let next = show(first);
-  if (!body.children.length && !next) return;
+  let next = null, run = 0;
+  // The rows stay until the new ones are here. If they cannot be read, the old ones do not pass for the last word.
+  const load = async () => {
+    const mine = ++run, answers = await read();
+    if (mine !== run) return;
+    name(answers); body.replaceChildren(); next = show(answers[0]);
+    wrap.hidden = !body.children.length;
+  };
+  wrap.hidden = more.hidden = true;
   section.append(wrap, more);
+  section.addEventListener("adm:open", load);
   more.addEventListener("click", async () => {
-    more.disabled = true;
-    next = show(await call(AUDIT_URL + "?before=" + encodeURIComponent(next)));
+    const mine = run; more.disabled = true;
+    const page = await call(AUDIT_URL + "?before=" + encodeURIComponent(next));
+    if (mine === run) next = show(page);
     more.disabled = false;
   });
+  await load();
 }
 
-// A table that does not fit scrolls in its box, and the edge where there is more fades (#420). For every table of the
-// panel, also Personas, which comes in the HTML. The box is the frame's data table box: a group the keyboard can
-// reach to scroll it, named by the heading of its block.
+// Indicate horizontal overflow for every panel table, including the one in the original HTML.
+// Give each scrollable group a keyboard focus target and the name of its section.
 const edged = new WeakSet();
 let named = 0;
 function edges() {
@@ -938,7 +951,7 @@ async function start() {
     tabs();
     const me = parseMe(localSession);
     await Promise.all([accounts(main.querySelector("[data-accounts]"), me), clients(main.querySelector("[data-clients]"), me),
-      access(main.querySelector("[data-access]"), me), permisos(main.querySelector("[data-permisos]"), me, localSession),
+      access(main.querySelector("[data-access]"), me), permissions(main.querySelector("[data-permisos]"), me, localSession),
       audit(main.querySelector("[data-audit]"))]);
     return;
   }
@@ -946,21 +959,21 @@ async function start() {
   const clientSection = el("section", "ok-card adm-block adm-clients"); clientSection.dataset.clients = "";
   const auditSection = el("section", "ok-card adm-block adm-audit"); auditSection.dataset.audit = "";
   const accessSection = el("section", "ok-card adm-block adm-access"); accessSection.dataset.access = "";
-  const permisosSection = el("section", "ok-card adm-block adm-perm"); permisosSection.dataset.permisos = "";
+  const permissionsSection = el("section", "ok-card adm-block adm-perm"); permissionsSection.dataset.permisos = "";
   const jevBlock = el("section", "ok-card adm-block adm-jev"); jevBlock.dataset.jev = "";
   main.querySelector("[data-people]").after(section, clientSection);
-  (main.querySelector("[data-panel-blocks]") ?? clientSection).after(jevBlock, accessSection, permisosSection, auditSection);
+  (main.querySelector("[data-panel-blocks]") ?? clientSection).after(jevBlock, accessSection, permissionsSection, auditSection);
   tabs();
   const session = await call("/auth/session");
   if (session.status !== 200) {
-    for (const [node, title] of [[section, "Altas y bajas"], [clientSection, "Clientes"], [jevBlock, "Lectura de Jev"], [accessSection, "Roles y secciones"], [permisosSection, "Permisos"], [auditSection, "Registro"]]) node.replaceChildren(el("h2", "ok-h2", title), el("p", "adm-status", roleMessage(session.status || 503)));
+    for (const [node, title] of [[section, "Altas y bajas"], [clientSection, "Clientes"], [jevBlock, "Análisis de anuncios"], [accessSection, "Roles y secciones"], [permissionsSection, "Permisos"], [auditSection, "Registro"]]) node.replaceChildren(el("h2", "ok-h2", title), el("p", "adm-status", roleMessage(session.status || 503)));
     return;
   }
   // With no complete session (id, is_owner, role and CSRF), the list is seen but nothing can be touched.
   const me = parseMe(session.body), readOnly = me ? "" : "No he podido comprobar quién eres: la lista es de solo lectura. Recarga la página.";
   await Promise.all([accounts(section, me, readOnly), clients(clientSection, me, readOnly),
-    jevSection(jevBlock, me, readOnly), access(accessSection, me, readOnly), permisos(permisosSection, me, session.body, readOnly), audit(auditSection)]);
-  await personalTokens(auditSection, me);
+    jevSection(jevBlock, me, readOnly), access(accessSection, me, readOnly), permissions(permissionsSection, me, session.body, readOnly), audit(auditSection)]);
+  if (session.body?.capabilities?.personal_tokens === true) await personalTokens(auditSection, me);
 }
 
 async function personalTokens(parent, me) {

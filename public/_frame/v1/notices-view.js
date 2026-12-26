@@ -1,4 +1,4 @@
-// OikSys frame v1 · the strip of the departments' notices, as Inicio and Bandeja show it: one tile per thing waiting
+// OikSys frame v1 · the strip of the departments' notices, as Inicio and Inbox show it: one tile per thing waiting
 // (noticesBlock of notices-model.js), each a link to where it is solved. `n` are Inicio's words (T.inicio.notices).
 import { el } from "./dom.js";
 import { count as figure } from "../../inicio-anuncios.js";

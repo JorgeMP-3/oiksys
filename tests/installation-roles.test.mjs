@@ -66,14 +66,14 @@ test("the server, browser, profile proposals and plugin lists share one installa
 });
 
 test("Webs requires a current grant in the page, API, menu and views. A future section stays closed", async t => {
-  const { bff, ANA, BEA } = await import("../test-support/herramientas.mjs");
+  const { bff, ANA, BEA } = await import("../test-support/tools.mjs");
   const { sectionVisible } = await import("../public/_frame/v1/menu-model.js");
   const { entryVisible } = await import("../src/views.mjs");
   const rolesMatrix = structuredClone(MATRIX), row = rolesMatrix.roles.find(r => r.id === "paid");
   row.access.webs = "none";
   rolesMatrix.sections.find(s => s.id === "studio").status = "soon";
-  const f = await bff(t, { rolesMatrix, construir: true });
-  const denied = await f.sesion(ANA), member = await f.sesion(BEA);
+  const f = await bff(t, { rolesMatrix, buildPages: true });
+  const denied = await f.signIn(ANA), member = await f.signIn(BEA);
   await f.server.db.run("DELETE FROM role_assignments WHERE user_id=$1", [BEA]);
   const user = { role: "paid", is_guest: false };
   for (const id of ["webs", "studio"]) {
@@ -82,25 +82,25 @@ test("Webs requires a current grant in the page, API, menu and views. A future s
     assert.equal(sectionVisible(rolesMatrix, user, user.role, id), false);
   }
   for (const path of ["/next/webs/", "/api/webs", "/api/sections/studio"])
-    assert.equal((await f.pedir(path, denied)).status, 403, path);
+    assert.equal((await f.request(path, denied)).status, 403, path);
   for (const path of ["/webs/", "/next/webs/", "/next/webs/index.html"]) {
-    const response = await f.pedir(path, denied, { headers: { accept: "text/html" } });
+    const response = await f.request(path, denied, { headers: { accept: "text/html" } });
     assert.equal(response.status, 403);
     assert.equal(response.headers.get("cache-control"), "private, no-store");
     assert.match(await response.text(), /No tienes permiso para entrar aquí/);
   }
-  assert.equal((await f.pedir("/webs/", member)).headers.get("location"), "/next/webs/");
-  assert.equal((await f.pedir("/api/webs", member)).status, 200);
-  assert.equal((await f.pedir("/api/sections/studio", member)).status, 403);
+  assert.equal((await f.request("/webs/", member)).headers.get("location"), "/next/webs/");
+  assert.equal((await f.request("/api/webs", member)).status, 200);
+  assert.equal((await f.request("/api/sections/studio", member)).status, 403);
 });
 
 test("old profile proposals can be read and replaced without losing preferences or accepting retired options", async t => {
-  const { bff, ANA } = await import("../test-support/herramientas.mjs");
+  const { bff, ANA } = await import("../test-support/tools.mjs");
   const { handleProfile } = await import("../src/profile.mjs");
-  const f = await bff(t), db = f.server.db, cookie = await f.sesion(ANA);
+  const f = await bff(t), db = f.server.db, cookie = await f.signIn(ANA);
   const old = { proposed_role: "retired", proposed_department: "retired", theme: "dark", status: "complete" };
   await db.run("INSERT INTO profiles VALUES ($1,$2,0)", [ANA, JSON.stringify(old)]);
-  const response = await f.pedir("/api/profile", cookie);
+  const response = await f.request("/api/profile", cookie);
   assert.equal(response.status, 200);
   const { profile } = await response.json();
   assert.deepEqual([profile.proposed_role, profile.proposed_department, profile.theme], [null, null, "dark"]);

@@ -23,11 +23,12 @@ Replace the invented names, addresses and logo path below. The company name take
 ```sh
 sudo deploy/server/oiksys install portal.workshop.example id.workshop.example \
   "Blue Workshop" owner@workshop.example /root/logo.svg \
+  --owner-name "Olga Ejemplo" \
   --smtp-host smtp.workshop.example --smtp-user invitations@workshop.example \
   --sender invitations@workshop.example
 ```
 
-Port 587 is the default. Use `--smtp-port` to change it. Caddy obtains and renews public certificates automatically. The portal and accounts each own a separate database on the private PostgreSQL server. The first start applies hundreds of Authentik migrations. The installer checks both HTTPS names against the local proxy before reporting success. Open each address from outside the server too.
+`--owner-name` is how the lists of people name the owner. Without it they say **Propietario**. Port 587 is the default. Use `--smtp-port` to change it. Caddy obtains and renews public certificates automatically. The portal and accounts each own a separate database on the private PostgreSQL server. The first start applies hundreds of Authentik migrations. The installer checks both HTTPS names against the local proxy before reporting success. Open each address from outside the server too.
 
 All persistent state lives under `/var/lib/oiksys`, accessible only to root. Keep it on a protected disk. The installation has its own network, accounts and data. The `site` subdirectory holds the branding, public addresses and `roles.json` with three initial roles, **Administrador**, **Equipo** and **Invitado**. Leave Plane, the connector, the password manager and personal mail disconnected. Adding an integration later requires its own setup and credentials.
 
@@ -63,7 +64,7 @@ The original owner can recover even when disabled or unlinked. Start, restore an
 With the portal and database running, use the [emergency link](without-plane.md#emergency-sign-in) in a private browser window. An active team administrator who has already signed in can use it even while the sign-in service is down. On this server run the command in the portal container from a private terminal.
 
 ```sh
-sudo docker exec oiksys-portal-1 node src/auth-oidc/emergencia.mjs <administrator-uuid>
+sudo docker exec oiksys-portal-1 node src/auth-oidc/emergency.mjs <administrator-uuid>
 ```
 
 Replace the placeholder with the administrator's ID. Keep the link private. The reference lets the operator revoke the link or close its session. The proxy accepts the emergency exchange at `POST /auth/callback` and keeps Plane login and its browser callback closed.
@@ -117,6 +118,8 @@ The command refuses to overwrite an installation. If startup fails, it takes the
 
 ## Update and return
 
+**Before you update, look at [the keys of Webs](#keys-of-webs-when-plane-is-connected)** if this portal has Plane connected and something publishes in Webs by itself. Some of those keys stop until a person does something.
+
 Use a maintenance window. Keep the old checkout available. Before updating, verify that both names have A records pointing to this server and no AAAA records. Allow old IPv6 DNS entries to expire before switching. Check out the next reviewed commit, use its backup command on the running installation and then update. Archives made before the inventory was introduced need the original matching restore command. Make a fresh checked copy before upgrading.
 
 ```sh
@@ -133,6 +136,28 @@ The image builds before the outage. A startup failure after the switch triggers 
 Rollback retains data and additive database migrations. Changes to pinned infrastructure images need a separate migration plan. For an incompatible data change, restore the pre-update archive on an empty server and account for work since the backup.
 
 If a migration differs from the recorded database history, setup names the changed SQL file and stops. Restore the original file in the release and put the intended change in a new migration. Leave the database fingerprints intact.
+
+### Keys of Webs, when Plane is connected
+
+This applies once, on the update that brings database migration 36. Without Plane or without Webs there is nothing to do.
+
+From then on a key publishes only while the person who made it may publish, and what Plane says of that person is kept from the last time they used the portal with Plane connected. The update starts with nothing kept. **Until that person connects Plane, their key answers 401** in two cases: they publish because they administer the workspace in Plane, or the web belongs to a Plane project. **Signing in without connecting Plane does not bring it back.** The keys of an owner go on, and so do those of whoever publishes by their role or by name, for a web without a project.
+
+1. **Before.** Ask the portal's database who made each key in use, and whether its web belongs to a project. Tell those people the day and the hour. Stop what publishes by itself, or expect it to fail until step 2.
+
+   ```sql
+   SELECT w.slug AS web, COALESCE(NULLIF(i.name, ''), k.maker) AS made_by, w.project_id IS NOT NULL AS in_a_project
+   FROM webs w
+   CROSS JOIN LATERAL (SELECT COALESCE((SELECT a.actor_id FROM webs_admin_audit a
+     WHERE a.web_id = w.id AND a.action = 'publish_token_rotated' ORDER BY a.id DESC LIMIT 1), w.created_by) AS maker) k
+   LEFT JOIN identities i ON i.user_id = k.maker
+   WHERE w.publish_token_hash <> '' ORDER BY made_by, web;
+   ```
+
+2. **After.** Each of them signs in and presses «Conectar con Plane». Then publish once with each key: the same one has to work.
+3. **If somebody cannot,** an owner, or somebody else who may publish, opens that web, «Gestionar clave de publicación», and generates another. The earlier one stops, so put the new one where the publication runs.
+
+The answer to a refused upload says which of these it is: `token_waits_for_plane` is step 2 and `token_without_permission` is step 3, with a sentence in Spanish.
 
 ## Rehearse without public DNS or outgoing mail
 

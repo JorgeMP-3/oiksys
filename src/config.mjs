@@ -6,11 +6,11 @@ import { fileURLToPath } from "node:url";
 import { INTERNAL_ORIGIN, ISSUER, PUBLIC_ORIGIN, RESOURCE, loginScope } from "./oauth-client.mjs";
 import { UUID } from "./roles.mjs";
 import { loadIdentityConfig } from './identity/config.mjs';
-import { parseRegistryServices } from "./clientes.mjs";
-import { parseServices } from "./permisos.mjs";
+import { parseRegistryServices } from "./clients.mjs";
+import { parseServices } from "./permissions.mjs";
 import { parseSecrets } from "./events.mjs";
 import { OidcClient, ISSUER as OIDC_ISSUER, INTERNAL_ORIGIN as OIDC_INTERNAL_ORIGIN } from "./auth-oidc/client.mjs";
-import { PuertaAltas } from "./auth-oidc/puerta-altas.mjs";
+import { AccountsGateway } from "./auth-oidc/accounts-gateway.mjs";
 import { PlaneOidcLink, PLANE_ISSUER } from "./plane-oidc-link.mjs";
 import { INSTALLATION, SERVICES, installationFile } from "./installation.mjs";
 import { BUILT_IN_IDS, INSTALLED } from "./modules.mjs";
@@ -231,7 +231,7 @@ export async function loadConfig(env = process.env) {
   if (![undefined, "a", "b"].includes(env.OIKSYS_SLOT)) throw new Error("Invalid OIKSYS_SLOT");
   const oidc = await loadOidcConfig(env, loaded.map(file => file.identity));
   if (!SERVICES.plane && !oidc?.signIn) throw new Error("Enable OIDC sign-in without Plane");
-  let puertaAltas = null;
+  let accountsGateway = null;
   if (env.OIKSYS_BFF_IAM_TOKEN_FILE) {
     if (!oidc) throw new Error("The gate of new accounts needs the own login");
     if (!env.OIKSYS_BFF_IAM_ORIGIN) throw new Error("Missing OIKSYS_BFF_IAM_ORIGIN");
@@ -241,7 +241,7 @@ export async function loadConfig(env = process.env) {
     const otherFiles = await Promise.all(separate.map(privateFile));
     if ([...loaded, ...otherFiles].some(other => other.identity === file.identity))
       throw new Error("Each private file must be a different file");
-    puertaAltas = new PuertaAltas({ token: file.data.toString("utf8").trim(), origin: env.OIKSYS_BFF_IAM_ORIGIN });
+    accountsGateway = new AccountsGateway({ token: file.data.toString("utf8").trim(), origin: env.OIKSYS_BFF_IAM_ORIGIN });
   }
   const { clientRegistry, permissions } = await serviceConfig(env, identity, loaded.map(file => file.identity));
   const planeLink = await loadPlaneLinkConfig(env, { oidc, workspace }, loaded.map(file => file.identity));
@@ -258,7 +258,7 @@ export async function loadConfig(env = process.env) {
   const tools = loadToolsConfig(env);
   if (![undefined, '0', '1'].includes(env.OIKSYS_BFF_TOKEN_PERSONAL)) throw new Error('Invalid OIKSYS_BFF_TOKEN_PERSONAL');
   const personalTokens = env.OIKSYS_BFF_TOKEN_PERSONAL === '1';
-  return { personalTokens, personCacheTtl, homeTiming, whatsappBinding, delegationProxyKey, adoptedResend, membershipMode: SERVICES.plane ? env.OIKSYS_BFF_MIEMBRO_LOCAL ?? '0' : '1', identity, oidc, puertaAltas, permissions, clientRegistry, clientsPanel, planeLink, planeAutolink, events, eventsOutbox, capabilities, search, views, tools, mcpConnect, mcpPerson, mcpConsentBinding, websDir: env.OIKSYS_WEBS_DIR ?? "/srv/nexo/webs", formatApprovalsEnabled, key, secret, ownerIds, host, port, workspace,
+  return { personalTokens, personCacheTtl, homeTiming, whatsappBinding, delegationProxyKey, adoptedResend, membershipMode: SERVICES.plane ? env.OIKSYS_BFF_MIEMBRO_LOCAL ?? '0' : '1', identity, oidc, accountsGateway, permissions, clientRegistry, clientsPanel, planeLink, planeAutolink, events, eventsOutbox, capabilities, search, views, tools, mcpConnect, mcpPerson, mcpConsentBinding, websDir: env.OIKSYS_WEBS_DIR ?? "/srv/nexo/webs", formatApprovalsEnabled, key, secret, ownerIds, host, port, workspace,
     database: await loadDatabaseConfig(env), slot: env.OIKSYS_SLOT ?? null, version: env.OIKSYS_VERSION ?? null,
     dist: builtPortal(env.OIKSYS_DIST_DIR),
     matrix: MATRIX };

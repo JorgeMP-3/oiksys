@@ -388,7 +388,7 @@ async def accuracy(bridge, project_id, detail):
         listing = await anuncios.get(bridge, "")
         targets = [c.get("id") for c in listing.get("clients") or [] if isinstance(c, dict) and c.get("wall_enabled") is True]
         if len(targets) > MAX_ACCURACY_CLIENTS:
-            raise ToolError("Too many clients for one accuracy read; indica project_id.")
+            raise ToolError("Too many clients for one accuracy read; pass project_id.")
     fields = ("hits", "cases", "percent", "ads", "excluded") if detail else ("hits", "cases", "percent")
     measured, projects, first, counted = [], [], None, set()
     for target in targets:

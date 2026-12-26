@@ -4,7 +4,7 @@ This tool was made with the OikSys kit and lives in its `herramientas/` folder. 
 
 - Speak to the person in their language, in plain words: they probably do not program. You do the technical steps.
 - Code, comments and tests in English. What is read on the screen, in Spanish, in `src/es.ts`.
-- Read from OikSys only with `leer("<id>")` or `useCapacidad("<id>")` of `@oiksys/cliente`, and only what `oiksys-modulo.json` lists, with its exact permissions. `../../devkit catalogo` says what there is.
+- Read from OikSys only with `readCapability("<id>")` or `useCapability("<id>")` of `@oiksys/client`, and only what `oiksys-modulo.json` lists, with its exact permissions. `../../devkit catalogo` says what there is.
 - The interface, with `@oiksys/ui`. Nothing from a CDN and nothing inline.
 - Ask before you add a dependency. An exact version, from the public registry, and no `.pnpmfile`.
 - Do not touch `oiksys/`. No secrets and no real data. Never ask the person for credentials, and never publish or deploy the tool.

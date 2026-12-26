@@ -55,7 +55,8 @@ Dates are milliseconds. `retryable` says whether `retry` would be accepted.
 | Answer | When |
 |---|---|
 | 400 `{"error": {"code": "invalid_invitation", "field"?}}` | `field` is `nombre`, `correo` or `role` |
-| 403 `{"error": "forbidden"}` | They do not administer, or signed in without the second factor |
+| 403 `{"error": "forbidden"}` | They do not administer |
+| 403 `{"error": {"code": "mfa_required"}}` | They administer, and signed in without the second factor |
 | 403 `{"error": {"code": "forbidden"}}` | They no longer administer when it is saved |
 | 409 `{"error": {"code": "email_taken"}}` | That address has an invitation that was neither cancelled nor refused, or belongs to somebody who signed in |
 | 409 `{"error": {"code": "invalid_state"}}` | The invitation is not in a state that allows it |
@@ -97,6 +98,9 @@ the ones verified with the accounts service.
   `{"error": {"code"}}`; `identity_taken` and `plane_user_taken` say that it already belongs to somebody else. Nothing is
   taken from one person to give it to another: it is removed first.
 - `enlazar`, `enlazar-plane` and the last two need Plane, and otherwise are 404.
+- **Which account is an owner's, only an owner decides, or whoever has the server.** For any other administrator
+  `enlazar`, `enlazar-plane` and `adoptar` are 403 `forbidden` when `user_id` or `plane_user_id` is that of a configured
+  owner, with or without an account yet.
 - Disabling, unlinking or undoing adoption of a configured owner or of the caller is 403 `forbidden`.
   The server resolves the target from the stored link for `retirar`, even when `user_id` is absent.
   `crear` cannot claim the standalone owner's original account if its link is missing.

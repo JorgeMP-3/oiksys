@@ -11,9 +11,9 @@ import { testDb } from '../test-support/pg.mjs';
 import { createIdentityHandler, withdrawClients } from '../src/identity/routes.mjs';
 import { IDENTITY_MODULES, PROBE_AUDIENCE, PROBE_TTL, createIdentitySigner, verifyIdentity } from '../src/identity/jwt.mjs';
 import { createPeerCheck, loadIdentitySigner } from '../src/identity/config.mjs';
-import { PermissionsStore } from '../src/permisos.mjs';
+import { PermissionsStore } from '../src/permissions.mjs';
 import { RoleStore } from '../src/roles.mjs';
-import { ClientRegistry } from '../src/clientes.mjs';
+import { ClientRegistry } from '../src/clients.mjs';
 
 const USER = '11111111-1111-4111-8111-111111111111';
 const CLIENT = '22222222-2222-4222-8222-222222222222';

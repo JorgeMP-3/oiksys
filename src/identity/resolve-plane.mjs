@@ -1,5 +1,5 @@
 // Temporary bridge: the Plane UUID is not the OikSys identity.
-import { authenticatedService } from '../permisos.mjs';
+import { authenticatedService } from '../permissions.mjs';
 import { UUID } from '../roles.mjs';
 
 const PREFIX = '/internal/identity/v1/plane/';

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { build } from "../test-support/build.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
-import { ANA, bff } from "../test-support/herramientas.mjs";
+import { ANA, bff } from "../test-support/tools.mjs";
 import { PUBLIC_ORIGIN } from "../src/oauth-client.mjs";
 import { profilePage } from "../src/render-frame.mjs";
 import { MATRIX } from "../src/installation-roles.mjs";
@@ -19,7 +19,7 @@ const PROFILE = { ...emptyProfile(), status: "complete", proposed_role: "studio"
 
 test("what is stored, whole and in words: nothing of it is left out, and an unknown choice is shown as it is", () => {
   assert.deepEqual(storedOf(PROFILE), [["role", ["Estudio"]], ["department", ["Paid Media"]], ["theme", ["Oscuro"]], ["background", ["Gris cálido"]], ["apps", ["Plane", "CRM"]],
-    ["interests", ["Clientes y ventas"]], ["blocks", ["Alertas de Jev", "Hoy"]], ["dismissed", ["2"]]].map(([id, values]) => ({ id, values })));
+    ["interests", ["Clientes y ventas"]], ["blocks", ["Alertas de los anuncios", "Hoy"]], ["dismissed", ["2"]]].map(([id, values]) => ({ id, values })));
   for (const nothing of [null, undefined, "x"]) assert.equal(storedOf(nothing), null);
   assert.deepEqual(storedOf({ ...emptyProfile(), proposed_role: "retired", apps: ["gone"] }).filter(({ values }) => values.length).map(({ id, values }) => [id, values]), [["role", ["retired"]], ["theme", ["Claro"]], ["background", ["Gris neutro"]], ["apps", ["gone"]]]);
   // Every field of the document has its row, except the two that say nothing of the person.
@@ -58,12 +58,12 @@ test("in a browser: somebody of the team reads who sees what, and sees and delet
   t.after(() => browser.close());
   const dist = await tempDir(t, "frame-profile-stored-");
   await build(dist);
-  const f = await bff(t, { dist }), cookie = await f.sesion(ANA);
-  const { csrf_token: csrf } = await (await f.pedir("/auth/session", cookie)).json();
+  const f = await bff(t, { dist }), cookie = await f.signIn(ANA);
+  const { csrf_token: csrf } = await (await f.request("/auth/session", cookie)).json();
   const write = { origin: PUBLIC_ORIGIN, "x-csrf-token": csrf, "content-type": "application/json" };
-  const stored = async () => (await (await f.pedir("/api/profile", cookie)).json()).profile;
+  const stored = async () => (await (await f.request("/api/profile", cookie)).json()).profile;
   for (const width of [1280, 360]) {
-    assert.equal((await f.pedir("/api/profile", cookie, { method: "PUT", headers: write, body: JSON.stringify(PROFILE) })).status, 200);
+    assert.equal((await f.request("/api/profile", cookie, { method: "PUT", headers: write, body: JSON.stringify(PROFILE) })).status, 200);
     const context = await browser.newContext({ viewport: { width, height: 860 }, locale: "es-ES" }), page = await context.newPage(), asked = [], errors = [];
     let failing = 0;
     page.on("pageerror", (error) => errors.push(error.message));
@@ -71,14 +71,14 @@ test("in a browser: somebody of the team reads who sees what, and sees and delet
       const request = route.request(), url = new URL(request.url()), method = request.method();
       asked.push(`${method} ${url.pathname}`);
       if (method === "DELETE" && failing) return route.fulfill({ status: failing, json: { error: { code: "x" } } });
-      const response = await f.pedir(url.pathname + url.search, cookie, method === "GET" ? {} : { method, body: request.postData() ?? undefined, headers: { ...write, "x-csrf-token": await request.headerValue("x-csrf-token") } });
+      const response = await f.request(url.pathname + url.search, cookie, method === "GET" ? {} : { method, body: request.postData() ?? undefined, headers: { ...write, "x-csrf-token": await request.headerValue("x-csrf-token") } });
       return route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: Buffer.from(await response.arrayBuffer()) });
     });
     await page.goto(f.base + "/next/perfil/");
     const box = page.locator("[data-ok-stored]"), role = page.getByLabel(T.role.role, { exact: true }), button = (name) => box.getByRole("button", { name, exact: true });
     await button(T.stored.remove).waitFor();
     assert.deepEqual(await box.locator("dt").allTextContents(), Object.values(T.stored.rows));
-    assert.deepEqual(await box.locator("dd").allTextContents(), ["Estudio", "Paid Media", "Oscuro", "Gris cálido", "Plane, CRM", "Clientes y ventas", "Alertas de Jev, Hoy", "2"]);
+    assert.deepEqual(await box.locator("dd").allTextContents(), ["Estudio", "Paid Media", "Oscuro", "Gris cálido", "Plane, CRM", "Clientes y ventas", "Alertas de los anuncios, Hoy", "2"]);
     assert.equal(asked.filter((one) => one === "GET /api/profile").length, 1, "one read for «Tu rol» and for what is stored");
 
     // Who sees what: folded, for somebody who administers nothing, and without asking Administración.

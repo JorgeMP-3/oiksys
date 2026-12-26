@@ -1,4 +1,4 @@
-// OikSys frame v1 · Bandeja (#1237, first cut): what is waiting for the person, in two views of the same reads.
+// OikSys frame v1 · Inbox: what is waiting for the person, in two views of the same reads.
 // Each source is asked once, of its owner, with the person's session, and fails alone: the Reception module (or
 // the viewer's Plane intake on a first-page 403 or 404), the person's notifications in Plane, the notices of the
 // departments and the notices of OikSys's agents. The models are Inicio's (day-model.js, notices-model.js,

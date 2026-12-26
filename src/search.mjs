@@ -10,7 +10,7 @@ export const SEARCH_SOURCES = ['clientes', 'herramientas'];
 // The older bff.clientes capability is specific to Ads. Search can also open a directory entry on its own.
 async function clientRows(permissions, personId, includeDirectory) {
   return permissions.snapshot(async tx => {
-    await permissions.comprobarCatalogo(personId, tx);
+    await permissions.checkCatalogue(personId, tx);
     const read = async app => {
       const { clientes: clients } = await permissions.clients(personId, app, 'leer', tx);
       if (!Array.isArray(clients)) throw new Error('permisos_invalidos');

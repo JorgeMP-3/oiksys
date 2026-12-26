@@ -1,12 +1,12 @@
 // The sums of what the applications of ads answer (oiksys-ads.v1), for Inicio and Clientes: what may be added up, the
 // change against the period before and how a figure is written. Pure: who reads and who paints is each page's.
-import { dinero } from "./dinero.js";
+import { formatMoney } from "./dinero.js";
 
 const MAX_ROWS = 5;
 
 const number = new Intl.NumberFormat("es-ES");
 const percent = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 1 });
-export const money = (value, currency) => dinero(value, currency);
+export const money = (value, currency) => formatMoney(value, currency);
 export const count = (value) => value == null ? "—" : number.format(value);
 export function delta(value) {
   if (value == null || !Number.isFinite(value)) return null;
@@ -17,7 +17,7 @@ const pct = (now, before) => before > 0 ? (now - before) / before * 100 : null;
 // Joins the totals of each client without mixing what the contract separates: only groups with the same currency, the
 // same way of counting leads and the same source of data are added up. The group with most spending wins; the others
 // are counted, to say that they exist.
-export function resumenPaid(clients, totals) {
+export function summarizePaidMedia(clients, totals) {
   const groups = new Map();
   for (const client of clients) {
     for (const g of totals.get(client.id)?.groups ?? []) {
