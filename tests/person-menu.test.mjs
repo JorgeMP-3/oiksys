@@ -87,6 +87,12 @@ test("Menú completo says which module does not answer, and the pages that hang 
   const main = page("all").split("<main>")[1];
   assert.match(main, /href="\/crm\/" data-ok-health="crm"/);
   assert.equal(main.match(/data-ok-health/g).length, 1);
+  // The tools that are not there: none given yet, or a read that did not arrive. Where there are none for anybody, nothing.
+  const tools = (data) => writeFrame("<main><!--ok:catalogue--></main>", { person, menu: [], foot, data: { catalogue: [{ id: "tools", items: data.items ?? [] }], ...data } });
+  assert.match(tools({ can: ["tools"] }), /Todavía no tienes ninguna\. Quien administra da el permiso/);
+  for (const can of [["tools"], []]) assert.match(tools({ can, partial: ["tools"] }), /no se han podido leer ahora\. <a href="\/next\/menu\/">Reintentar<\/a>/);
+  assert.doesNotMatch(tools({ can: ["tools"], items: [{ id: "tool:x", label: "X", href: "/m/x/", icon: "tool" }] }), /ok-all-note/);
+  assert.doesNotMatch(tools({}), /<section/);
   for (const current of ["guias", "aplicaciones", "conexiones", "help"]) assert.match(page(current).split("<main>")[0], /href="\/next\/guias\/"[^>]*aria-current="page"/, current);
 });
 

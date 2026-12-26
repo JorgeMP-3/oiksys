@@ -578,6 +578,8 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 /* An application that does not answer (health, work-frame.js). */
 .ok-all li > a > small { flex: none; }
 .ok-all .ok-none { padding-inline: 0; }
+.ok-all-note { padding: 0.75rem 0; color: var(--ok-fg-3); font-size: var(--ok-t-small); }
+.ok-all-note > a { display: inline-flex; align-items: center; min-height: 2.75rem; margin-block: calc((1lh - 2.75rem) / 2); color: var(--ok-link); font-weight: 500; }
 /* In one column it is a list like the others: its lines from side to side, and the sign in the middle of its row. */
 @media (max-width: 44.99rem) {
   .ok-all :is(.ok-group, li) { margin-inline: calc(-1 * var(--ok-gutter)); padding-inline: var(--ok-gutter); }

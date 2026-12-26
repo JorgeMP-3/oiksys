@@ -135,6 +135,37 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       await list(page).getByText("Todavía no hay novedades publicadas.").waitFor();
     });
 
+    open("«Cómo se conecta» opens beside the list, at the place its address says, and each part leads to the others and to its sheet", "studio", async ({ page, go }) => {
+      await go("/next/guias/");
+      await list(page).getByRole("searchbox").fill("cómo se conecta");
+      await list(page).getByRole("link", { name: /^Cómo se conecta cada aplicación/ }).click();
+      await panel(page).getByRole("heading", { name: "Cómo se conecta cada aplicación" }).waitFor();
+      const inSight = (id) => page.waitForFunction((own) => { const { top } = document.getElementById(own)?.getBoundingClientRect() ?? {}; return top >= 0 && top < innerHeight; }, id);
+      // Its previous address, with the application it was asked for.
+      await go("/next/conexiones/#app-crm");
+      assert.deepEqual([new URL(page.url()).pathname, new URL(page.url()).search, new URL(page.url()).hash], ["/next/guias/", "?abrir=conexiones", "#app-crm"]);
+      await inSight("app-crm");
+      assert.equal(await page.locator("#app-crm .ok-net-sheet").getAttribute("href"), "/next/apps/crm/");
+      const other = page.locator("#app-crm > ul a").first(), to = (await other.getAttribute("href")).slice(1);
+      await other.click();
+      await inSight(to);
+      assert.equal(await panel(page).count(), 1, "it is still the map");
+      await go("/next/conexiones/#que-vive-donde");
+      await inSight("que-vive-donde");
+      assert.ok(await panel(page).evaluate((own) => own.scrollWidth <= own.clientWidth + 1), "nothing goes out of the panel");
+    });
+
+    open("the pages of the applications lead here, and who may make a tool has the kit", "admin", async ({ page, go }) => {
+      await go("/next/aplicaciones/");
+      assert.equal(new URL(page.url()).search, "?tipo=aplicaciones");
+      await go("/next/aplicaciones/#app-crm");
+      assert.equal(new URL(page.url()).searchParams.get("abrir"), "app-crm");
+      await panel(page).getByRole("heading", { name: "CRM", exact: true }).waitFor();
+      await go("/next/guias/?abrir=crear");
+      const kit = panel(page).getByRole("link", { name: "Abrir el kit" });
+      assert.deepEqual([new URL(await kit.getAttribute("href"), page.url()).pathname, await kit.getAttribute("target")], ["/demo-app/github/devkit", "_blank"]);
+    });
+
     open("one person among many, and one of the news, are found by writing", "admin", async ({ page, change, go }) => {
       change("/api/issues/admin", (body) => ({ ...body, users: [...body.users, ...Array.from({ length: 9 }, (_, i) => ({ id: `x${i}`, label: `Persona ${i}`, active: true, createRepos: [], grants: [], revision: 1 }))] }));
       await go("/next/guias/?ver=problemas");
