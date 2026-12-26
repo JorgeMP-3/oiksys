@@ -242,6 +242,7 @@ export function applicationRows(value, app) {
 }
 
 // How many rows of applications Inicio draws at once. The rest is counted, found by the search and said beside each client.
+// It was chosen, not measured: it is more than anybody reads at once, and the measure was not clear (oiksys-work-v1.md).
 export const MOST = 100;
 /**
  * What a list draws when the applications send more than fits. The rest of the sources are always whole. What is for today

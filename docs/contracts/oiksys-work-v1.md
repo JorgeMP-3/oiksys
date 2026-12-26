@@ -107,6 +107,9 @@ inside the application. No HTML or arbitrary link is accepted from a row.
   then each group in its order, and what one application does not need is for the others. What does not fit is said above the
   list, «En Citas hay 40 más que no caben aquí», and at the end of its group, with a link that opens the application. A row that
   is open is always there.
+  The 100 was chosen, and does not come out of a measure: it is more than anybody reads at once. The measure of 2026-12-26, with 5,000 rows
+  sent, a processor slowed down four times and a busy machine, was not clear. From pressing a row to seeing it open,
+  100 rows drawn took 94 ms in the quickest quarter of the tries and 257 in the middle one; 50, 76 and 188; 300, 164 and 719.
   **An item that cannot be a row is said too:** one without a string `id` or a title, or with the `id` of another one before it, because
   a button could not tell them apart. Above the list, «2 cosas de Citas han llegado mal y no salen aquí», with the link;
   Clientes says that something may be missing. For whoever programs it, the console of the browser says which items and why, and

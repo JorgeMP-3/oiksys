@@ -224,7 +224,9 @@ test("Inicio says above the list what does not fit and what came badly, and lead
   const [over, jump] = await above();
   assert.equal(over, "En Citas hay 55 más que no caben aquí. Abrir Citas");
   assert.match(jump, /^Para hoy hay \d+, después de lo que va con retraso\. Ir a lo de hoy$/);
-  assert.match(await page.locator("#ok-g-late").innerText(), new RegExp(`${MOST + 50}$`));
+  // The heading counts what is not drawn too, with the late rows of the other sources.
+  const others = await page.locator('section[aria-labelledby="ok-g-late"] .ok-row:not([data-key^="app:"])').count();
+  assert.match(await page.locator("#ok-g-late").innerText(), new RegExp(`\\s${MOST + 50 + others}$`));
   assert.ok(await page.locator(".ok-own-note").first().evaluate((one) => one.getBoundingClientRect().bottom < innerHeight), "it is seen without going down");
   await page.locator('a[href="#ok-g-today"]').click();
   assert.ok(await page.evaluate(() => { const row = document.activeElement.closest(".ok-row"), { top, bottom } = row.getBoundingClientRect(); return row.closest("section").getAttribute("aria-labelledby") === "ok-g-today" && top >= 0 && bottom <= innerHeight; }));
