@@ -81,6 +81,53 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     await page.locator("[data-block=crm]").waitFor();
   });
 
+  open("a project that is not in the list has its five figures said, with one client and with all of them", PLAN, async ({ page, origin }) => {
+    await only(page, ["paid"]);
+    let few = 1;
+    await answer(page, "/auth/session", async (_, own) => { const value = await own(); return { ...value, plane_connected: true, user: { ...value.user, projects: value.user.projects.slice(0, few) } }; });
+    await answer(page, "/api/sections/paid", async (url, own) => {
+      const value = await own();
+      if (!url.searchParams.has("from")) return value;
+      const outside = { id: "00000000-0000-4000-8000-0000000000aa", identifier: "FUERA", name: "Taller Fuera" }, row = { ...value.stats.items[0], project: outside, spend: "120", leads: 10, cpl: "12", impressions: 4321, ctr: "1.5" };
+      return { ...value, stats: { items: [...value.stats.items, { ...row, currency: "EUR" }, { ...row, currency: "USD", spend: "90" }] } };
+    });
+    await page.goto(origin + RESULTS + "?cliente=todos");
+    const rows = page.locator(".ok-rs-outside").filter({ hasText: "Taller Fuera" });
+    await rows.first().waitFor();
+    assert.doesNotMatch(page.url(), /todos/);
+    assert.match(await text(page, "[data-block=outside]"), /Anuncios de otros proyectos[\s\S]*No están en tu lista/);
+    const said = async () => { for (const row of await rows.all()) { const seen = await row.innerText(); for (const part of [/(120|90),00/, /\b10\b/, /12,00/, /Impresiones 4321/, /CTR 1,5 %/]) assert.match(seen, part); } return rows.count(); };
+    assert.equal(await said(), 2, "a line for each currency");
+    assert.equal(await fits(page), 0);
+    few = undefined;
+    await page.goto(origin + RESULTS + "?cliente=todos");
+    await rows.first().waitFor();
+    assert.match(page.url(), /todos/);
+    assert.equal(await said(), 2);
+    assert.equal(await page.locator("[data-block=outside]").count(), 0, "they are in the table of all");
+    assert.equal(await fits(page), 0);
+  });
+
+  open("a second page of figures that fails is said, and trying again brings it", PLAN, async ({ page, origin }) => {
+    await only(page, ["paid"]);
+    let down = true, project;
+    await answer(page, "/api/sections/paid", async (url, own) => {
+      const value = await own();
+      if (!url.searchParams.has("from")) return value;
+      const first = value.stats.items.filter((item) => item.project.id !== (project ??= value.stats.items.at(-1).project.id)), rest = value.stats.items.filter((item) => item.project.id === project);
+      if (!url.searchParams.has("cursor_stats")) return { ...value, stats: { items: first }, next_cursor: { stats: "next" } };
+      return down ? { status: 503, json: { error: { code: "request_failed" } } } : { ...value, stats: { items: rest } };
+    });
+    await page.goto(origin + RESULTS + `?cliente=todos`);
+    await page.getByText("Faltan cifras").waitFor();
+    await page.goto(origin + RESULTS + `?cliente=${project}`);
+    await page.getByText("Las cifras de los anuncios no responden ahora").waitFor();
+    down = false;
+    await page.locator("[data-block=ads] .ok-problem button").click();
+    await page.locator("[data-block=ads] .ok-figures").first().waitFor();
+    assert.equal(await page.getByText("no responde").count(), 0);
+  });
+
   open("the period before that does not answer, a unit that could not be read and a long list are said", PLAN, async ({ page, origin }) => {
     let periods = [];
     await answer(page, "/api/sections/paid", async (url, own) => {

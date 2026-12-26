@@ -32,24 +32,30 @@ export function createResults({ read, session, link, may, address, memory, today
   }
 
   // ── Reading: each answer is kept by what was asked, so going back to a client is at once ──
-  async function ask(key, get) {
-    if (["loading", "ready"].includes(answers.get(key)?.kind)) return;
-    answers.set(key, { kind: "loading" });
+  /** Trying again never leaves less than there was: what had been read stays until something fuller comes. */
+  const fuller = (came, had, list) => (had && (came.kind === "down" || (came.kind === "ready" && came.cut && came[list].length < had[list].length)) ? had : came);
+  /** `again`: somebody asks to try again, and then an answer that came cut is read again too. */
+  async function ask(key, get, again = false) {
+    const last = answers.get(key), had = last?.kind === "ready" ? last : null;
+    if (last?.kind === "loading" || last?.again || (had && !(again && had.cut))) return;
+    answers.set(key, had ? { ...had, again: true } : { kind: "loading" });
     set({});
-    answers.set(key, await get().catch((error) => ({ kind: unlinked(error) ? "down" : reportFailure(error) })));
+    answers.set(key, fuller(await get().catch((error) => ({ kind: unlinked(error) ? "down" : reportFailure(error) })), had, "items"));
     set({});
   }
   /**
    * Every page of these lists of the ads. What does not fit in ten is said, and so is a page that fails after the first:
-   * what had been read stays, and is never taken for «there is no more».
+   * what had been read stays, and is never taken for «there is no more». `cut`: it failed, so trying again may bring it.
    */
   async function lists(dates, names) {
     const all = {};
     let cursors = {}, cut = false;
     for (let page = 0; page < PAGES; page++) {
       let answer;
-      try { answer = await read("/api/sections/paid?" + new URLSearchParams({ ...dates, ...cursors }), SLOW); } catch (error) { if (!page) throw error; break; }
-      if (answer?.schema_version !== "nexo-paid.v1") throw Object.assign(new Error("paid_invalid"), { status: 502 });
+      try {
+        answer = await read("/api/sections/paid?" + new URLSearchParams({ ...dates, ...cursors }), SLOW);
+        if (answer?.schema_version !== "nexo-paid.v1") throw Object.assign(new Error("paid_invalid"), { status: 502 });
+      } catch (error) { if (!page) throw error; cut = true; break; }
       const next = {};
       for (const name of names) if (!page || cursors["cursor_" + name]) {
         const block = blockOf(answer[name]);
@@ -61,10 +67,10 @@ export function createResults({ read, session, link, may, address, memory, today
       cursors = next;
       if (!Object.keys(cursors).length) break;
     }
-    return { ...all, more: cut || Object.keys(cursors).length > 0 };
+    return { ...all, cut, more: cut || Object.keys(cursors).length > 0 };
   }
   const adsKey = ({ from, to }) => `ads ${from} ${to}`;
-  const readAds = (dates) => ask(adsKey(dates), async () => { const answer = await lists(dates, ["stats"]), block = blockOf(answer.stats); return block.kind === "down" ? { kind: "down" } : { kind: "ready", items: block.items, more: answer.more }; });
+  const readAds = (dates, again) => ask(adsKey(dates), async () => { const answer = await lists(dates, ["stats"]), block = blockOf(answer.stats); return block.kind === "down" ? { kind: "down" } : { kind: "ready", items: block.items, more: answer.more, cut: answer.cut }; }, again);
   const asked = (place) => { const before = place.before ?? beforeOf(place.dates); return { project_id: clientOf(state.clients, place.client)?.project, ...place.dates, compare_from: before.from, compare_to: before.to, granularity: place.series === "week" ? "week" : "day" }; };
   const shapeOf = (value) => ({ kind: "ready", report: value?.report ?? null, unavailable: (value?.unavailable ?? []).some((part) => part.dimension === "comercial") });
   const readReport = (params) => ask("report " + JSON.stringify(params), async () => {
@@ -80,9 +86,10 @@ export function createResults({ read, session, link, may, address, memory, today
    * figures are already on screen, and the place of what is wrong stays even with nothing in it.
    */
   async function readWrong({ late = false } = {}) {
-    set({ wrong: { kind: "loading", late } });
+    const had = late && state.wrong.kind === "ready" ? state.wrong : null;
+    set({ wrong: had ? { ...had, again: true, late } : { kind: "loading", late } });
     const limit = setTimeout(() => set({ wrong: { ...state.wrong, late: true } }), TOGETHER);
-    const wrong = await lists({}, ["alerts", "offer_alerts"]).then((answer) => ({ kind: "ready", more: answer.more, ...wrongOf(answer, link) }), (error) => ({ kind: unlinked(error) ? "loading" : error.status === 403 ? "absent" : "down" }));
+    const wrong = fuller(await lists({}, ["alerts", "offer_alerts"]).then((answer) => ({ kind: "ready", more: answer.more, cut: answer.cut, ...wrongOf(answer, link) }), (error) => ({ kind: unlinked(error) ? "loading" : error.status === 403 ? "absent" : "down" })), had, "rows");
     clearTimeout(limit);
     set({ wrong: { ...wrong, late: state.wrong.late } });
     // They could read the ads when the page was made and no longer can: «Todos los clientes» is only of the ads.
@@ -91,9 +98,9 @@ export function createResults({ read, session, link, may, address, memory, today
     if (state.place?.client === ALL && state.clients.length) go({ client: state.clients[0].id }, { quiet: true });
     else if (state.lacks) set({ kind: state.lacks });
   }
-  function readOpen() {
+  function readOpen(again = false) {
     const { place } = state;
-    if (sees()) { readAds(place.dates); readAds(place.before ?? beforeOf(place.dates)); }
+    if (sees()) { readAds(place.dates, again); readAds(place.before ?? beforeOf(place.dates), again); }
     if (may.report && place.client !== ALL && clientOf(state.clients, place.client)) readReport(asked(place));
   }
 
@@ -145,22 +152,26 @@ export function createResults({ read, session, link, may, address, memory, today
     const { place } = state, now = answers.get(adsKey(place.dates)), before = answers.get(adsKey(place.before ?? beforeOf(place.dates)));
     if (!now || now.kind !== "ready") return { kind: now?.kind ?? "loading", groups: [] };
     if (before?.kind === "loading" || !before) return { kind: "loading", groups: [] };
-    const groups = adsOf(client, now.items, before.items ?? []);
+    const groups = adsOf(client, now.items, before.items ?? []), untold = before.kind === "ready" && before.more && !before.items.some((item) => isOf(item, client));
+    // What this client lacks is on its way again.
+    if ((!groups.length && now.cut && now.again) || (untold && before.again)) return { kind: "loading", groups: [] };
     // `lost`: the period before did not come, which is not the same as having nothing before.
-    return { kind: groups.length ? "ready" : now.more ? "down" : "empty", groups, lost: before.kind !== "ready" || (before.more && !before.items.some((item) => isOf(item, client))) };
+    return { kind: groups.length ? "ready" : now.cut ? "down" : now.more ? "more" : "empty", groups, lost: before.kind !== "ready" || untold };
   };
   return {
     start, go, ads, may,
     /** The projects with figures that are not in the list of clients, and whether there are more than could be read. */
-    others: () => othersOf(answers.get(adsKey(state.place.dates))?.items ?? [], state.clients),
+    others: () => (sees() ? othersOf(answers.get(adsKey(state.place.dates))?.items ?? [], state.clients) : []),
     more: () => Boolean(answers.get(adsKey(state.place.dates))?.more),
+    /** Some of them did not come, and nobody is asking for them again yet. */
+    cut: () => { const now = answers.get(adsKey(state.place.dates)); return Boolean(now?.cut && !now.again); },
     state: () => state, client: () => clientOf(state.clients, state.place?.client),
     report: () => answers.get("report " + JSON.stringify(asked(state.place))) ?? { kind: "loading" },
     period: () => periodOf(state.place, today()), before: () => state.place.before ?? beforeOf(state.place.dates),
     datesOf: (key) => datesOf(key, today()), choosePeriod: (key) => go({ dates: datesOf(key, today()), before: null }),
     href: (change) => queryOf({ ...state.place, ...change }), hrefOf: (key) => queryOf({ ...state.place, dates: datesOf(key, today()), before: null }),
     hover: (slot) => slot !== state.hover && set({ hover: slot }),
-    retry: () => { readOpen(); if (state.wrong.kind === "down") readWrong({ late: true }); },
+    retry: () => { const { kind, cut, lost, again } = state.wrong; readOpen(true); if (kind === "down" || (kind === "ready" && !again && (cut || lost.length))) readWrong({ late: true }); },
     subscribe(tell) { listeners.add(tell); return () => listeners.delete(tell); },
     /** The address changed under the page (Back, Forward). */
     moved: () => state.place && ["ready", "unknown"].includes(state.kind) && arrive(),

@@ -108,6 +108,76 @@ test("many alerts do not hide the figures, and a page that fails keeps the ones 
   assert.deepEqual([later.state().wrong.rows.length, later.state().wrong.lost, later.state().wrong.more], [1, [], true]);
 });
 
+test("trying again asks again for the page that failed, and what had been read stays meanwhile", async () => {
+  let fails = "refused";
+  const paid = (q) => {
+    if (!dates(q)) return nothing;
+    if (!q.has("cursor_stats")) return { ...nothing, stats: { items: [stat(1)] }, next_cursor: { stats: "next" } };
+    if (fails === "refused") throw refusal(503, "down");
+    return fails ? {} : { ...nothing, stats: { items: [stat(2)] } };
+  };
+  for (const how of ["refused", "empty"]) {
+    fails = how;
+    const { page, asked, wait } = await visit({ paid, query: "?cliente=todos" }), [one, two] = page.state().clients;
+    assert.deepEqual([page.ads(one).kind, page.ads(two).kind, page.cut()], ["ready", "down", true], how);
+    page.retry();
+    assert.deepEqual([page.ads(two).kind, page.cut()], ["loading", false]);
+    await wait();
+    assert.deepEqual([page.ads(one).kind, page.ads(two).kind, page.cut()], ["ready", "down", true], "it failed again");
+    const before = asked.length;
+    fails = "";
+    page.retry();
+    page.retry();
+    await wait();
+    assert.deepEqual([page.ads(one).kind, page.ads(two).kind, page.ads(two).lost, page.cut(), page.more()], ["ready", "ready", false, false, false]);
+    page.retry();
+    await wait();
+    assert.equal(asked.length - before, 4, "two pages of each period, once, and nothing when nothing is missing");
+  }
+});
+
+test("a page of alerts that comes without its shape keeps the ones before it, and trying again brings the rest", async () => {
+  const alert = (i) => ({ project: project(i), ad: { name: `Ad ${i}` }, verdict: "mal" });
+  let second = () => ({});
+  const { page, wait } = await visit({ paid: (q) => (dates(q) ? nothing : q.has("cursor_alerts") ? second() : { ...nothing, alerts: { items: [alert(1)] }, next_cursor: { alerts: "next" } }) });
+  const seen = () => { const { kind, rows, cut } = page.state().wrong; return [kind, rows?.length, cut]; };
+  assert.deepEqual(seen(), ["ready", 1, true]);
+  second = () => { throw refusal(503, "down"); };
+  page.retry();
+  assert.deepEqual(seen(), ["ready", 1, true]);
+  await wait();
+  assert.deepEqual(seen(), ["ready", 1, true]);
+  second = () => ({ ...nothing, alerts: { items: [alert(2)] } });
+  page.retry();
+  await wait();
+  assert.deepEqual(seen(), ["ready", 2, false]);
+});
+
+test("whoever stops reading the ads does not keep the ones that had come cut", async () => {
+  let refused = false;
+  const { page, wait } = await visit({ paid: (q) => {
+    if (refused) throw refusal(403, "forbidden");
+    if (q.has("cursor_stats")) throw refusal(503, "down");
+    return dates(q) ? { ...nothing, stats: { items: [stat(1), stat(3)] }, next_cursor: { stats: "next" } } : { ...nothing, offer_alerts: { state: "unavailable" } };
+  } });
+  assert.deepEqual([page.ads(page.client()).kind, page.others().length], ["ready", 1]);
+  refused = true;
+  page.retry();
+  await wait();
+  assert.deepEqual([page.ads(page.client()).kind, page.others()], ["absent", []]);
+});
+
+test("more figures than fit is not a failure to try again", async () => {
+  const { page } = await visit({ paid: (q) => (dates(q) ? { ...nothing, stats: { items: [stat(3)] }, next_cursor: { stats: "next" } } : nothing) });
+  assert.deepEqual([page.ads(page.client()).kind, page.more(), page.cut()], ["more", true, false]);
+});
+
+test("with one client, the projects that are not in the list are still known, and «Todos» is not needed", async () => {
+  const { page } = await visit({ may: { report: false, ads: true }, projects: [1], query: "?cliente=todos", paid: (q) => (dates(q) ? { ...nothing, stats: { items: [stat(1), stat(2)] } } : nothing) });
+  assert.equal(page.client()?.name, "Client 1");
+  assert.deepEqual(page.others().map((one) => [one.name, page.ads(one).kind]), [["Client 2", "ready"]]);
+});
+
 test("whoever has one of the two parts is not left waiting for the other", async () => {
   const { page } = await visit({ may: { report: true, ads: false } });
   assert.deepEqual([page.ads(page.client()).kind, page.report().kind], ["absent", "ready"]);
