@@ -35,8 +35,9 @@
 .consultation .visit-why .ok-badge { margin-bottom: .125rem; font-weight: 500; }
 .consultation .visit p { grid-area: note; }
 .consultation .visit p span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-/* As high as its two lines, or a visit with a button would have them wider apart than one without. */
-.consultation .visit-actions { grid-area: actions; align-self: center; margin-block: -.25rem; position: relative; z-index: 1; display: flex; gap: .5rem; }
+/* As high as its two lines, or a visit with a button would have them wider apart than one without; and at the same height
+   in every visit, also in one with a note under its test. */
+.consultation .visit-actions { grid-area: actions; align-self: start; margin-block: -.125rem -.375rem; position: relative; z-index: 1; display: flex; gap: .5rem; }
 /* «Ha llegado» and «Deshacer» take the same room: nothing moves when one becomes the other. */
 .consultation .visit-actions .ok-btn { min-width: 5.75rem; }
 
@@ -49,5 +50,6 @@
   .consultation .visit { grid-template: "time name why actions" auto "time who note actions" auto / 2.75rem minmax(0, 20rem) minmax(0, 1fr) auto; column-gap: 1rem; min-height: 3.5rem; padding-block: .5rem; font-size: var(--ok-t-small); }
   .consultation .visit :is(time, .visit-name, .visit-why) { font-size: var(--ok-t-body); }
   .consultation .visit-why .ok-badge { margin-block: -.125rem; }
+  .consultation .visit-actions { margin-block: .125rem -.25rem; }
   .consultation .visit:hover:not([aria-current]) { background: var(--ok-surface-2); }
 }
