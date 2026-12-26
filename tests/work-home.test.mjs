@@ -200,8 +200,8 @@ for (const { name, wide, launch, context } of browsers()) {
       const line = page.locator(".is-late");
       await line.waitFor();
       assert.deepEqual(await places(), before);
-      // The first row and the line, each in its title or its words and in its button: what is seen there is itself.
-      assert.deepEqual(await page.evaluate(() => [".ok-row b", ".ok-row button", ".is-late span", ".is-late button"].map((which) => { const part = document.querySelector(which), { left, top, height } = part.getBoundingClientRect(); return part.contains(document.elementFromPoint(left + 8, top + height / 2)); })), [true, true, true, true]);
+      // Over the title of the first row there is only its link, and over its button and the two parts of the line, nothing.
+      assert.deepEqual(await page.evaluate(() => [[".ok-row b", ".ok-row-main"], [".ok-row-do > .ok-btn"], [".is-late span"], [".is-late button"]].map(([which, own = which]) => { const part = document.querySelector(which), { left, top, height } = part.getBoundingClientRect(); return document.elementFromPoint(left + 8, top + height / 2)?.closest(own) === part.closest(own); })), [true, true, true, true]);
       await line.getByRole("button").click();
       await line.waitFor({ state: "detached" });
       assert.equal((await places()).length, before.length + 1);
