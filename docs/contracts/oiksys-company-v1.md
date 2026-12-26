@@ -89,7 +89,9 @@ by 32 newer drafts. The frame shows Home with sample rows, the chosen role menu 
 With the original colour it keeps the installation theme. The editor can append `&modo=dark` to
 match a dark browser. The preview defaults to light and cannot read browser preferences.
 It has no scripts, live links or forms, uses only the editor's session, and sends no cookie.
-Draft uploads appear as sanitized image data inside this private response. A restart discards drafts. A preview is never a version.
+A draft upload is served as a sanitized PNG at `/brand/company/preview.png?vista=<draft>`.
+It needs the same administrator session and expires with the draft. The frame and image
+both use `private, no-store`. A restart discards drafts. A preview is never a version.
 
 ## Live rendering
 

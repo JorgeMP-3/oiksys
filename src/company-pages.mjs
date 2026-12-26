@@ -159,7 +159,7 @@ export function companyPages({ store, dist, matrix }) {
     const show = presentation(company);
     const sample = show.page({ person: { roleId: role, name: T.companySample.person }, menu, foot: menuFoot(),
       data: { catalogue: [{ id: "pages", items }], blocks: [], sources: [], can: [] } }, text => clientText(text, company.noun));
-    const src = bytes ? "data:image/png;base64," + bytes.toString("base64") : company.logo?.src;
+    const src = bytes ? "/brand/company/preview.png?vista=" + draft.id : company.logo?.src;
     const logo = src ? `<div class="ok-list-note"><img class="ok-company-logo" src="${escape(src)}" alt="" data-on="${company.logo.on}"></div>` : "";
     const rows = T.companySample.rows.map(row => `<li class="ok-row">
       <span class="ok-row-source">${glyph("task")}</span>

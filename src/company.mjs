@@ -51,7 +51,7 @@ export function companyService({ db, matrix, access, published, permissions, now
       const result = await store.perform(action, body, session.user, authorized, tx => catalogue(tx, matrix, access, published, permissions));
       if (action !== "preview") return result;
       const id = randomUUID();
-      drafts.set(id, { ...result, owner: session.id, expires: now() + 300_000 });
+      drafts.set(id, { ...result, id, owner: session.id, expires: now() + 300_000 });
       if (drafts.size > 32) drafts.delete(drafts.keys().next().value);
       return { id, company: result.company };
     },

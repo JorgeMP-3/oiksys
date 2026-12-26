@@ -961,16 +961,21 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         if (url.searchParams.has("vista") || (referring?.pathname === "/next/" && referring.searchParams.has("vista")))
           return json(res, 503, { error: { code: "preview" } });
       }
-      if (path === "/next/" && url.searchParams.has("vista")) {
+      const previewLogo = path === "/brand/company/preview.png";
+      if ((path === "/next/" || previewLogo) && url.searchParams.has("vista")) {
         const [id, role] = url.searchParams.get("vista").split(".");
         const session = await pageSession(req, res);
         res.removeHeader("set-cookie");
         const draft = session && company.preview(id, session);
-        const html = draft && branding.preview(await readFile(join(config.dist, "next/index.html"), "utf8"), draft, role, url.searchParams.get("modo"));
-        if (!html || !await store.active(session.id)) return res.writeHead(403).end();
-        res.writeHead(200, { "content-type": MIME[".html"], "content-security-policy":
-          "default-src 'none'; style-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox allow-same-origin" });
-        return res.end(req.method === "HEAD" ? undefined : html);
+        if (!draft) return res.writeHead(403).end();
+        const body = previewLogo ? draft.bytes
+          : branding.preview(await readFile(join(config.dist, "next/index.html"), "utf8"), draft, role, url.searchParams.get("modo"));
+        if (!body || !await store.active(session.id)) return res.writeHead(403).end();
+        // Both resources inherit private, no-store and nosniff from portalHeaders.
+        res.writeHead(200, { "content-type": MIME[previewLogo ? ".png" : ".html"],
+          "content-security-policy": previewLogo ? "default-src 'none'; sandbox" :
+            "default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox allow-same-origin" });
+        return res.end(req.method === "HEAD" ? undefined : body);
       }
       const png = /^\/brand\/company\/([0-9a-f]{64})\.png$/.exec(path);
       if (png && ["GET", "HEAD"].includes(req.method)) {
