@@ -113,6 +113,8 @@ A document of the build has marks (`<!--ok:menu-->`, `foot`, `tabs`, `name`, `ro
   person there, signing out leaves it empty, and a session that ended by itself, `ended`. A page that sees another value
   there, because the browser tells it or because somebody comes back to it, empties itself at once, its title included,
   without waiting for the server. Where the browser keeps nothing, it shows nothing until `/auth/session` answers.
+- **A problem that is half written** is in `sessionStorage`, in `ok:draft:<person>:`, until it is sent or they sign out, also after
+  closing its form. When the page is loaded again with the form open, the form is there with it, whatever answers.
 - **Coming back to the tab** reads again what the page gives to `returned(tell)`, and the document. Until a minute out of
   sight, what was there stays and is put right. After more, `<body data-ok-covered>` hides all but the frame until `tell(true)`
   ends; what cannot be read then does not come back, and the page offers to try again. `tell` returns its promise. The page of
