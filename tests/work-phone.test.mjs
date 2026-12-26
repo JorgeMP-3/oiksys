@@ -327,6 +327,14 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     assert.equal(writes.length, 1, writes.join());
   }, SIDE);
 
+  // On its side, the camera and the round corners leave 750 px of the 874.
+  open("on its side with a piece open, the names of the steps of the pieces are inside their boxes", "/next/estudio/?rol=admin", ".pz-path button", async ({ page }) => {
+    await page.locator(".ok-row-main").first().click();
+    await page.waitForSelector(".ok-panel");
+    const all = await page.locator(".pz-path button").evaluateAll((all) => all.map((one) => { const { width, right } = one.getBoundingClientRect(); return { name: one.textContent, width, over: Math.max(...[...one.children].map((part) => part.getBoundingClientRect().right)) - right }; }));
+    assert.deepEqual(all.filter(({ width, over }) => !width || over > -4), []);
+  }, { width: 750, height: 360 });
+
   open("on its side, nothing of the page stays over the name of the company", "/next/empresa/?rol=admin", ".ok-company", async ({ page }) => {
     const name = page.locator(".ok-company input[type=text]").first(), low = 62;
     await page.waitForLoadState("networkidle");
