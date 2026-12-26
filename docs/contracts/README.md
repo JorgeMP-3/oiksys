@@ -55,7 +55,7 @@ A contract says what one piece promises to another: the address, the fields, the
 |---|---|---|
 | [`oiksys-frame-v1`](oiksys-frame-v1.md) | What a module or a tool loads to be a page of the portal: look, components, menu and addresses | In force |
 | [`oiksys-company-v1`](oiksys-company-v1.md) | What a company makes its own: name, logo, colour, word, roles and applications | Proposed: only the examples answer it |
-| [`oiksys-problems-v1`](oiksys-problems-v1.md) | The problems people tell: who reads them, the answers, the pictures and what reaches Inicio | Proposed: only the examples answer it |
+| [`oiksys-problems-v1`](oiksys-problems-v1.md) | The problems people tell: who reads them, the answers, the pictures and what reaches Inicio | Proposed, implemented by the portal |
 | [`oiksys-work-v1`](oiksys-work-v1.md) | What the pages of the application receive, and what their buttons ask for | Proposed: only the examples answer it |
 | [`oiksys-shell-v1`](oiksys-shell-v1.md) | The menu and the look that the pages of tools and modules load | In force |
 | [`oiksys-modulo-v1`](oiksys-modulo-v1.md) | The file that describes a tool or application | In force |

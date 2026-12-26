@@ -7,8 +7,8 @@ import { LOGO } from "../public/_frame/v1/company-model.js";
 
 function check(ok) { if (!ok) throw new Error("invalid PNG"); }
 
-function checkImage(bytes) {
-  check(bytes.length <= LOGO.bytes && bytes.subarray(0, 8).toString("hex") === "89504e470d0a1a0a");
+function checkImage(bytes, limits) {
+  check(bytes.length <= limits.bytes && bytes.subarray(0, 8).toString("hex") === "89504e470d0a1a0a");
   let size, ended = false;
   const data = [];
   for (let at = 8; at < bytes.length;) {
@@ -19,7 +19,7 @@ function checkImage(bytes) {
       check(type === "IHDR" && length === 13);
       const width = bytes.readUInt32BE(16), height = bytes.readUInt32BE(20);
       const channels = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[bytes[25]];
-      check(width && width <= LOGO.width && height && height <= LOGO.height);
+      check(width && width <= limits.width && height && height <= limits.height);
       check(channels && bytes[24] === 8 && !bytes[26] && !bytes[27] && !bytes[28]);
       size = (width * channels + 1) * height;
     } else if (type === "IDAT") data.push(bytes.subarray(at + 8, end));
@@ -32,18 +32,24 @@ function checkImage(bytes) {
   check(ended && inflateSync(Buffer.concat(data), { maxOutputLength: size }).length === size);
 }
 
-export function companyLogo({ png, on }) {
+export function pixelPng(png, limits) {
   try {
     const bytes = Buffer.from(png, "base64");
     check(bytes.toString("base64") === png);
-    check(["light", "dark", "any"].includes(on));
-    checkImage(bytes);
+    checkImage(bytes, limits);
     const { width, height, data } = PNG.sync.read(bytes);
     for (let i = 0; i < data.length; i += 4) {
       if (!data[i + 3]) data.fill(0, i, i + 3);
     }
-    const clean = PNG.sync.write({ width, height, data });
-    const id = createHash("sha256").update(clean).update(on).digest("hex");
-    return { logo: { id, src: "/brand/company/" + id + ".png", width, height, on }, bytes: clean };
+    return { bytes: PNG.sync.write({ width, height, data }), width, height };
   } catch { return null; }
+}
+
+export function companyLogo({ png, on }) {
+  if (!["light", "dark", "any"].includes(on)) return null;
+  const image = pixelPng(png, LOGO);
+  if (!image) return null;
+  const { bytes, width, height } = image;
+  const id = createHash("sha256").update(bytes).update(on).digest("hex");
+  return { logo: { id, src: "/brand/company/" + id + ".png", width, height, on }, bytes };
 }

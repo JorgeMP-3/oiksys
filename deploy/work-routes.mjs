@@ -123,7 +123,7 @@ export function workRoutes({ company, server, base, transport, clients, ids, own
       await restoreClients(server, clients, owner);
       demo.restart();
       extra?.restart?.();
-      restart();
+      await restart();
       return json(200, {});
     }
     if (simulate) {

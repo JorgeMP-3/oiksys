@@ -24,7 +24,7 @@ const reserved = new Set([...RESERVED, ...BUILT_INS.flatMap(m => [m.id, m.path])
   "capacidades", "whatsapp-binding", "kit", "inicio", "movil", "bienvenida", "art", "ads", "boards",
   "next", "apps", "clients", "clientes", "sections", "views", "company", "conectar", "conexiones", "brand", "vendor", "webs",
   "login", "logout", "healthz", "herramientas", "shell", "aplicaciones", "guias", "noticias", "incidencias", "tu-proyecto",
-  "profile", "roles", "tools", "tray", "home", "plan", "administration", "permisos", "identity", "auth", "admin", "administracion", "studio", "results", "paid"]);
+  "problems", "profile", "roles", "tools", "tray", "home", "plan", "administration", "permisos", "identity", "auth", "admin", "administracion", "studio", "results", "paid"]);
 
 const titleKey = title => title.trim().normalize("NFKC").toLowerCase();
 const builtInTitles = new Set([...BUILT_INS.flatMap(m => [m.id, m.label].filter(Boolean)), "Administración", "Incidencias", "Correo", "Clientes"].map(titleKey));

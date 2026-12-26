@@ -48,6 +48,15 @@ test("agency sessions, registry, work, restricted previews and browser-specific 
   await checkGuest(guest);
   await guest.json(tasks, undefined, 403);
   const { admin, paid, agile } = accounts;
+  const reports = "/api/problems/v1", initial = await admin.json(reports);
+  assert.equal(initial.trial, true);
+  assert.deepEqual(initial.counts, { open: 2, solved: 1 });
+  assert.equal((await admin.json(reports + "/home")).trial, true);
+  const { item } = await paid.json(reports, { request_id: randomUUID(), kind: "problem", title: "No puedo abrir mi perfil" }, 201);
+  assert.equal((await admin.json(reports + "/" + item.id)).item.title, item.title);
+  await admin.json("/demo/restart", {});
+  assert.deepEqual((await admin.json(reports)).counts, initial.counts);
+  await admin.json(reports + "/" + item.id, undefined, 404);
   // Without the link, what is missing are the lists of Plane: the way into Plane stays, and Recepción and the agents answer.
   await admin.request("/next/?vinculo=falta");
   const { data: apart } = await admin.page();
