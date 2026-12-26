@@ -197,7 +197,7 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
       ${newerOf(newer?.n, () => pieces.newest(newer.key))}
       ${newsOf(row)}
       ${has("approve") || plane || row.undo ? html`<div class="ok-panel-do">
-        ${has("approve") ? button({ label: a.approve, variant: "primary", disabled: busy || refused, click: approve }) : nothing}
+        ${has("approve") ? button({ label: a.approve, variant: ui.writing ? undefined : "primary", disabled: busy || refused, click: approve }) : nothing}
         ${has("changes") && !ui.writing ? button({ label: a.changes, needs: needsOf("changes", row), disabled: busy || refused, click: write }) : nothing}
         ${plane && alone ? linkButton({ label: a.openPlane, href: row.href, out: true, variant: row.step === "approved" ? "primary" : undefined }) : plane ? menu({ title: T.more, items: [{ id: "plane", label: a.openPlane, icon: "out", href: row.href, out: true }], trigger: { label: T.more, icon: "dots", only: true } }) : nothing}
         ${row.undo ? button({ label: P.undo, needs: "undo", disabled: state.busy.has(row.undo.id), click: () => pieces.undo([row.undo.id], row.title) }) : nothing}
