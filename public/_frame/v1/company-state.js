@@ -80,7 +80,7 @@ export function createCompany({ read, send, address, drafts, saved = () => {}, w
     if (answer?.status === 200) return finish(answer.body, action);
     const why = !answer ? { kind: "unknown" } : answer.status === 422 ? { kind: "invalid" } : failureOf(answer.status, answer.body);
     // Somebody was first: what they saved is what counts now, with what this person changed over it, to be looked at again.
-    if (why.kind === "changed") await first(why);
+    if (why.kind === "changed") await first({ ...why, action });
     else set({ saving: false, problem: { ...why, action, version: body.version } });
   }
   async function first(why, body = null) {
@@ -88,6 +88,7 @@ export function createCompany({ read, send, address, drafts, saved = () => {}, w
     body ??= await read(API).catch(() => null);
     if (body) over(body, server.company, draft, why.who || (body.last?.by ?? ""));
     set({ saving: false, looking: false, problem: { ...why, parts: body ? changedParts(server.company, body.company) : [] } });
+    if (body) saved();
   }
   function finish(body, action) {
     // Somebody else may have saved after it: then the last step back is not of this change.
@@ -126,7 +127,7 @@ export function createCompany({ read, send, address, drafts, saved = () => {}, w
       // The company has changed: by this change, or by somebody else's while the answer was on its way.
       const { company } = carryOver(state.server.company, state.draft, body.company), alike = (a, b) => a && b && a.width === b.width && a.height === b.height && a.on === b.on;
       const mine = action === "back" ? body.versions.some(({ id, parts: rest }) => id === version && !rest.length) : changedParts(body.company, alike(company.logo, body.company.logo) ? { ...company, logo: body.company.logo } : company).length === 0;
-      return mine ? finish(body, action) : first({ kind: "changed", who: body.last?.by ?? "" }, body);
+      return mine ? finish(body, action) : first({ kind: "changed", who: body.last?.by ?? "", action }, body);
     },
     dismiss: () => set({ done: null }),
     subscribe(tell) { listeners.add(tell); return () => listeners.delete(tell); },

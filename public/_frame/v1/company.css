@@ -10,6 +10,8 @@
 .ok-history { align-items: center; justify-content: space-between; background: var(--ok-surface-2); }
 .ok-history > span { flex: 1 1 14rem; }
 .ok-trouble { display: grid; gap: 0.75rem; padding: 0.75rem var(--ok-gutter) 0; }
+/* The list of the roles and that of the applications start at the top of the form. */
+.ok-trouble:has(+ [data-view="roles"], + [data-view="applications"]) { padding-bottom: 0.75rem; }
 .ok-both { display: grid; gap: 0.5rem; padding: 0.625rem 0.75rem; border-left: 3px solid var(--ok-warn); background: var(--ok-warn-soft); font-size: var(--ok-t-small); }
 .ok-both ul { display: grid; gap: 0.5rem; }
 .ok-both li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }

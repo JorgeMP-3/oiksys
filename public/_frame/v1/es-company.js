@@ -13,7 +13,7 @@ export default {
   back: { one: "Volver a como estaba", many: "Volver atrás", title: "¿Hasta dónde quieres volver?", before: (parts) => `Antes de cambiar ${list(parts)}`, called: (name) => `Cuando se llamaba «${name}»`, same: "Antes de guardar", first: "Como al principio" },
   did: { save: "Guardado", back: "Restaurado" }, trial: { save: "Guardado en esta prueba", back: "Restaurado en esta prueba" },
   denied: ["Esto lo cambia quien administra", "Tu cuenta no puede cambiar los datos de la empresa."], down: ["No se han podido cargar los datos de la empresa", "Suele volver en unos minutos."],
-  problems: { conflict: (who, parts, left) => `${who || "Alguien"} ha guardado antes${parts.length ? ` ${list(parts)}` : ""}.${left ? " Lo tuyo sigue aquí, sin guardar." : ""}`, lost: "No se llegó a guardar.", check: "Comprobar" },
+  problems: { conflict: (who, parts, { left, back }) => `${who || "Alguien"} ha guardado antes${parts.length ? ` ${list(parts)}` : ""}.${back ? " No se ha vuelto atrás." : ""}${left ? " Lo tuyo sigue aquí, sin guardar." : ""}`, lost: "No se llegó a guardar.", check: "Comprobar" },
 
   // What the two changed: what the other one wrote, before this person saves over it.
   both: { title: "Habéis cambiado lo mismo. Si guardas, queda lo tuyo:", keep: "Dejar lo suyo",

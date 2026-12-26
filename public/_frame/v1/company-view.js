@@ -168,7 +168,7 @@ export function mountCompany(place, { company, needs }) {
   function trouble() {
     const { problem } = company.state(), left = both();
     if (!problem) return left === nothing ? nothing : html`<div class="ok-trouble">${left}</div>`;
-    const text = problem.kind === "changed" ? T.problems.conflict(problem.who, problem.parts.map((part) => T.parts[part]), company.parts().length) : problem.kind === "lost" ? T.problems.lost : problem.kind === "invalid" ? W.problems.down : problemText(problem);
+    const text = problem.kind === "changed" ? T.problems.conflict(problem.who, problem.parts.map((part) => T.parts[part]), { left: company.parts().length, back: problem.action === "back" }) : problem.kind === "lost" ? T.problems.lost : problem.kind === "invalid" ? W.problems.down : problemText(problem);
     return html`<div class="ok-trouble">${problemLine(text, problem.kind === "unknown" ? html`<button type="button" @click=${company.check}>${T.problems.check}</button>` : nothing)}${left}</div>`;
   }
   const looks = () => {

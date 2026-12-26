@@ -38,16 +38,21 @@ test("what is not right is not sent: it opens where it is", async () => {
   assert.deepEqual([s.company.state().view, s.company.state().role, s.company.state().shown.problem], ["roles", "studio", "missing"]);
 });
 
+const conflict = { status: 409, body: { error: { code: "version_conflict", by: "Luis Pardo" } } };
 test("somebody was first: their company is the one that counts, and what was written stays", async () => {
-  const s = start({ saves: [{ status: 409, body: { error: { code: "version_conflict", by: "Luis Pardo" } } }] });
+  const s = start({ saves: [conflict] });
   await s.company.start();
   s.company.change({ name: "Sol" });
   await s.company.save();
   const { problem, draft, saving } = s.company.state();
   assert.deepEqual([problem.kind, problem.who, draft.name, saving], ["changed", "Luis Pardo", "Sol", false]);
+  assert.equal(s.saved(), 1, "what is around the page says the company of now");
+  const back = start({ saves: [conflict] });
+  await back.company.start();
+  await back.company.back(1);
+  assert.equal(back.company.state().problem.action, "back");
 });
 
-const conflict = { status: 409, body: { error: { code: "version_conflict", by: "Luis Pardo" } } };
 test("saving again after somebody else keeps what they changed, and says first what the two did", async () => {
   const s = start({ saves: [conflict, conflict] }), theirs = { ...COMPANY, name: "Luna", colour: "#14532d", off: ["crm"] };
   s.reads.push(s.body(), s.body({ revision: 2, company: theirs }), s.body({ revision: 3, company: { ...theirs, noun: { singular: "obra", plural: "obras", gender: "f" } } }));
