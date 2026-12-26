@@ -27,6 +27,8 @@ export function createProblems({ read, send, drafts, show, me, from = { page: nu
   const inTurn = (work) => (line = line.then(work, work));
 
   // ── What is half written ──
+  // What is written while one is on its way, after closing it, is another one: no answer of the first touches it.
+  const going = new Set(), onTheWay = async (id, work) => { going.add(id); const answer = await work.catch(() => null); going.delete(id); return answer; };
   // The picture goes apart: where the browser has no room for it, the words are kept all the same.
   const recall = (key) => { try { const own = JSON.parse(drafts.get(key)), picture = JSON.parse(drafts.get(key + ":picture")); return own && { ...own, picture }; } catch { return null; } };
   function keep(key, own) {
@@ -84,16 +86,21 @@ export function createProblems({ read, send, drafts, show, me, from = { page: nu
     if (answer?.status === 200) set({ list: { ...state.list, items: state.list.items.map((one) => (one.id === id ? { ...one, unread: 0 } : one)) }, ...(state.item?.id === id ? { item: { ...state.item, fresh: unread } } : {}) });
   }
 
+  /** What was sent has arrived: its draft goes, unless something else has been written there since. */
+  const clear = (key, id) => { if (recall(key)?.id === id) keep(key, null); };
+
   /** A picture for the form or for the answer: what is seen is what is sent. */
   async function picture(where, file) {
-    const own = state[where], id = own?.id, still = () => state[where]?.id === id;
-    if (!file || !own) return;
-    set({ [where]: { ...own, drawing: true, problem: null } });
+    if (!file || !state[where] || state[where].sending) return;
+    change(where, { drawing: true });
+    const { id } = state[where], still = () => state[where]?.id === id;
     const drawn = await draw(file).then((picture) => ({ picture }), (error) => ({ problem: error?.kind ?? "type" }));
     if (still()) change(where, { ...drawn, drawing: false }, drawn.problem ?? null);
   }
   function change(where, own, problem = null) {
+    if (state[where].sending) return;
     const next = { ...state[where], ...own, problem, who: "" };
+    if (going.has(next.id)) next.id = uuid();
     keep(where === "form" ? "tell:" + next.kind : replyKey(state.item.id), where === "form" ? { title: next.title, text: next.text, id: next.id, picture: next.picture } : { text: next.text, id: next.id, picture: next.picture });
     set({ [where]: next });
   }
@@ -104,20 +111,21 @@ export function createProblems({ read, send, drafts, show, me, from = { page: nu
     const { item, reply } = state, text = written(reply.text);
     if (reply.sending || reply.drawing) return false;
     if (!text && !reply.picture && !to) return set({ reply: { ...reply, problem: "missing" } }), false;
-    set({ reply: { ...reply, sending: true, problem: null, who: "" }, done: null, problem: null });
-    const answer = await send(`${API}/${item.id}/messages`, { request_id: reply.id, revision: item.revision, text, picture: sent(reply.picture), state: to }).catch(() => null);
+    const waiting = { ...reply, sending: true, problem: null, who: "" };
+    set({ reply: waiting, done: null, problem: null });
+    const answer = await onTheWay(reply.id, send(`${API}/${item.id}/messages`, { request_id: reply.id, revision: item.revision, text, picture: sent(reply.picture), state: to }));
     const here = state.item?.id === item.id, now = answer?.body?.item;
     if (answer && [200, 201].includes(answer.status)) {
-      keep(replyKey(item.id), null);
-      set({ ...(here ? { ...put(now), reply: { ...EMPTY, id: uuid(), problem: null, sending: false } } : {}), done: { key: item.id, action: { solved: "solve", open: "reopen" }[to] ?? "reply", title: item.title } });
+      clear(replyKey(item.id), reply.id);
+      set({ ...(here ? { ...put(now), ...(state.reply?.id === reply.id ? { reply: { ...EMPTY, id: uuid(), problem: null, sending: false } } : {}) } : {}), done: { key: item.id, action: { solved: "solve", open: "reopen" }[to] ?? "reply", title: item.title } });
       load({ quiet: true });
       return true;
     }
     const { kind, who } = whyNot(answer);
     if (!here) return false;
     // What had arrived was the send before: this one, with other words, is another one.
-    const again = { ...state.reply, sending: false, problem: kind, who, ...(kind === "arrived" ? { id: uuid() } : {}) };
-    keep(replyKey(item.id), { text: again.text, id: again.id, picture: again.picture });
+    const again = state.reply === waiting ? { ...reply, sending: false, problem: kind, who, ...(kind === "arrived" ? { id: uuid() } : {}) } : state.reply;
+    if (again !== state.reply) keep(replyKey(item.id), { text: again.text, id: again.id, picture: again.picture });
     set({ reply: again, ...(now ? put(now) : kind === "gone" ? { item: { id: item.id, is: "gone" } } : {}) });
     if (["gone", "denied"].includes(kind)) await load({ quiet: true });
     return false;
@@ -143,21 +151,23 @@ export function createProblems({ read, send, drafts, show, me, from = { page: nu
     const { form } = state, title = oneLine(form.title);
     if (form.sending || form.drawing) return;
     if (titleProblem(title)) return set({ form: { ...form, problem: title ? "failed" : "missing" } });
-    set({ form: { ...form, sending: true, problem: null } });
-    const about = form.about ? from : { page: null, device: null };
-    const answer = await send(API, { request_id: form.id, kind: form.kind, title, text: written(form.text), page: about.page, device: about.device, picture: sent(form.picture) }).catch(() => null), { kind } = whyNot(answer), item = answer?.body?.item;
+    const waiting = { ...form, sending: true, problem: null }, about = form.about ? from : { page: null, device: null }, key = "tell:" + form.kind;
+    set({ form: waiting });
+    const answer = await onTheWay(form.id, send(API, { request_id: form.id, kind: form.kind, title, text: written(form.text), page: about.page, device: about.device, picture: sent(form.picture) })), { kind } = whyNot(answer), item = answer?.body?.item;
     if (answer && [200, 201].includes(answer.status)) {
-      keep("tell:" + form.kind, null);
-      set({ form: null, done: { key: item.id, action: "tell", title: item.title }, list: added(item) });
+      clear(key, form.id);
+      set({ ...(state.form?.id === form.id ? { form: null } : {}), done: { key: item.id, action: "tell", title: item.title }, list: added(item) });
       await load({ quiet: true });
-      return show(null);
+      return state.form ? undefined : show(null);
     }
     if (kind !== "arrived" || !item) {
-      set({ form: { ...state.form, sending: false, problem: kind } });
+      if (state.form === waiting) set({ form: { ...form, problem: kind } });
       return kind === "denied" ? load({ quiet: true }) : undefined;
     }
-    // It had arrived, and what was written after is another thing to say: it waits, unsent, under what was told.
-    keep("tell:" + form.kind, null);
+    // It had arrived, and what was written after is another thing to say: it waits, unsent, under what was told. Whoever
+    // has closed it, or is writing something else, finds it as a draft.
+    if (state.form !== waiting) return load({ quiet: true });
+    keep(key, null);
     keep(replyKey(item.id), { text: [title === item.title ? "" : title, written(form.text)].filter(Boolean).join("\n\n"), id: uuid(), picture: form.picture });
     set({ form: null, item: null });
     show(item.id);

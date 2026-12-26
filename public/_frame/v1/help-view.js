@@ -200,10 +200,10 @@ export function mountHelp(place, { help, problems, about, news, data, guides, wh
     if (!own) return nothing;
     const f = own.kind === "tool" ? { ...T.form, ...T.toolForm } : T.form;
     return html`<form class="ok-fill" data-ok-kept novalidate @submit=${(event) => { event.preventDefault(); help.submit(own.page ? f.pageLine(own.page) : "", f.said); }}>
-      <label><span>${f.title}</span><input type="text" maxlength="200" autocomplete="off" enterkeyhint="next" placeholder=${f.titleHint} .value=${own.title} @input=${(event) => help.write({ title: event.target.value })} aria-invalid=${own.problem === "missing" ? "true" : nothing} aria-describedby=${own.problem ? "ok-tell-problem" : nothing}></label>
-      <label><span>${f.body}</span><textarea rows="4" maxlength="19000" placeholder=${f.bodyHint} .value=${own.body} @input=${(event) => help.write({ body: event.target.value })}></textarea></label>
-      ${repos.length > 1 ? html`<label><span>${f.where}</span><span class="ok-select"><select @change=${(event) => help.write({ repo: event.target.value })}>${repos.map((repo) => html`<option value=${repo} .selected=${repo === own.repo}>${help.nameOf(repo)}</option>`)}</select></span></label>` : nothing}
-      ${own.page ? html`<label class="ok-pick"><input type="checkbox" .checked=${own.withPage} @change=${(event) => help.write({ withPage: event.target.checked })}><span>${f.page(own.page)}</span></label>` : nothing}
+      <label><span>${f.title}</span><input type="text" maxlength="200" autocomplete="off" enterkeyhint="next" placeholder=${f.titleHint} .value=${own.title} ?readonly=${own.sending} @input=${(event) => help.write({ title: event.target.value })} aria-invalid=${own.problem === "missing" ? "true" : nothing} aria-describedby=${own.problem ? "ok-tell-problem" : nothing}></label>
+      <label><span>${f.body}</span><textarea rows="4" maxlength="19000" placeholder=${f.bodyHint} .value=${own.body} ?readonly=${own.sending} @input=${(event) => help.write({ body: event.target.value })}></textarea></label>
+      ${repos.length > 1 ? html`<label><span>${f.where}</span><span class="ok-select"><select ?disabled=${own.sending} @change=${(event) => help.write({ repo: event.target.value })}>${repos.map((repo) => html`<option value=${repo} .selected=${repo === own.repo}>${help.nameOf(repo)}</option>`)}</select></span></label>` : nothing}
+      ${own.page ? html`<label class="ok-pick"><input type="checkbox" .checked=${own.withPage} ?disabled=${own.sending} @change=${(event) => help.write({ withPage: event.target.checked })}><span>${f.page(own.page)}</span></label>` : nothing}
       ${own.problem ? problemLine([f[own.problem], own.said].filter(Boolean).join(" "), nothing, "ok-tell-problem") : nothing}
       ${askEnd(close, button({ label: f.send, type: "submit", variant: "primary", disabled: own.sending }))}
     </form>`;

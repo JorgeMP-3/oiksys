@@ -13,15 +13,17 @@ const PICTURE = { png: png().toString("base64"), src: "data:x", width: 4, height
 
 function company() {
   const desk = problemsDesk({ person: (id) => Object.values(people).find((one) => one.id === id) ?? null });
-  /** `lose`: how many of the next writes arrive and whose answer does not; `down`: nothing arrives. */
+  /** `lose`: how many of the next writes arrive and whose answer does not; `down`: nothing arrives; `hold`: what the answers wait for. */
   function open(who, { kept = new Map(), from } = {}) {
-    const me = people[who], net = { lose: 0, down: false, sent: [] }, place = { open: null };
+    const me = people[who], net = { lose: 0, down: false, sent: [], hold: null }, place = { open: null };
     const ask = (method, address, body) => { const url = new URL(address, "http://example.invalid"); return desk.ask({ method, path: url.pathname.slice(API.length), query: url.searchParams, body: body && JSON.parse(JSON.stringify(body)) }, me); };
     const failed = (error) => ({ status: error.status, body: { error: { code: error.code, ...(error.more?.by ? { by: error.more.by } : {}) }, ...(error.more?.item ? { item: error.more.item } : {}) } });
     const read = async (address) => { if (net.down) throw new Error("no network"); try { return ask("GET", address)[1]; } catch (error) { throw Object.assign(new Error("no"), { status: error.status }); } };
     const send = async (address, body) => {
       if (net.down) throw new Error("no network");
       net.sent.push([address, body]);
+      await net.hold;
+      if (net.refuse) return { status: 502, body: null };
       let answer;
       try { const [status, own] = ask("POST", address, body); answer = { status, body: own }; } catch (error) { if (!error.status) throw error; answer = failed(error); }
       if (net.lose && !address.endsWith("/seen")) { net.lose--; throw new Error("lost"); }
@@ -96,6 +98,48 @@ test("a lost answer is not another problem, and what is written after it is not 
   assert.deepEqual([form, item.title, reply.text, reply.problem, noa.page.count(), noa.place.open], [null, "Otro", "Y me pasa cada vez", "arrived", 2, item.id], "it opens the one that had arrived, with the rest waiting under it");
   assert.equal(await noa.page.say(), true);
   assert.deepEqual(noa.page.state().item.messages.map(({ text }) => text), ["", "Y me pasa cada vez"]);
+});
+
+test("the answer of one that was closed does not touch what is being written, in the form and in a conversation", async () => {
+  const { open } = company(), noa = open("noa"), { page, net, kept } = noa;
+  await page.load();
+  const held = () => { let go; net.hold = new Promise((done) => { go = done; }); return () => { net.hold = null; go(); }; };
+  page.tell();
+  page.write({ title: "El primero" });
+  let go = held(), sent = page.submit();
+  page.closeForm();
+  page.tell();
+  page.write({ title: "El segundo", text: "Con más" });
+  go();
+  await sent;
+  assert.deepEqual([page.state().form.title, page.state().form.sending, page.state().done.title, noa.place.open], ["El segundo", false, "El primero", null]);
+  await page.submit();
+  assert.deepEqual([page.state().form, page.state().list.items.map(({ title }) => title).sort(), kept.size], [null, ["El primero", "El segundo"], 0]);
+  // A no brings no form back, and what was written is there for the next time.
+  page.tell();
+  page.write({ title: "El tercero" });
+  go = held(); net.refuse = true; sent = page.submit();
+  page.closeForm();
+  go();
+  await sent;
+  net.refuse = false;
+  assert.equal(page.state().form, null);
+  page.tell();
+  assert.deepEqual([page.state().form.title, page.state().form.problem], ["El tercero", null]);
+  page.closeForm();
+  // In a conversation: they send, leave it, come back to it and write something else.
+  const { id } = page.state().list.items.find(({ title }) => title === "El primero");
+  await page.open(id);
+  page.answer({ text: "Sigue igual" });
+  go = held(); sent = page.say();
+  await page.open(null);
+  await page.open(id);
+  page.answer({ text: "Y otra cosa" });
+  go();
+  await sent;
+  assert.equal(page.state().reply.text, "Y otra cosa");
+  assert.equal(await page.say(), true);
+  assert.deepEqual([page.state().item.messages.slice(1).map(({ text }) => text), page.state().reply.text], [["Sigue igual", "Y otra cosa"], ""]);
 });
 
 test("a lost answer in a conversation is not said twice either", async () => {

@@ -8,7 +8,8 @@ import W from "../public/_frame/v1/es-work.js";
 
 function page({ write, issues = [] } = {}) {
   const sent = [], kept = new Map(), place = { search: "" };
-  const help = createHelp({ offered: ["guides", "problems"], uuid: () => "one",
+  let made = 0;
+  const help = createHelp({ offered: ["guides", "problems"], uuid: () => `id-${++made}`,
     read: async (url) => (url.endsWith("/me") ? { grants: issues, createRepos: ["a/b"], admin: false } : { items: issues, nextOffset: null }),
     send: async (url, body) => { sent.push([url, body]); return write(); },
     address: { search: () => place.search, push: (query) => { place.search = query; }, replace: (query) => { place.search = query; } },
@@ -30,6 +31,44 @@ test("one line is enough, and what was written stays when it does not arrive", a
   await help.submit("");
   // The same id goes with each try, so that trying again never makes a second one.
   assert.deepEqual([help.state().form, kept.size, new Set(sent.map(([, body]) => body.requestId)).size], [null, 0, 1]);
+});
+
+test("the answer of one that was closed does not touch the one that is being written", async () => {
+  const waits = [], { help, sent, kept } = page({ write: () => new Promise((answer) => waits.push(answer)) }), arrives = { status: 201, body: { repo: "a/b", number: 3 } };
+  await help.load();
+  const tell = (title) => { help.tell(); if (title) help.write({ title }); return help.submit(""); };
+  // Another one, written after closing the first: the yes of the first leaves it as it is, and it is told apart.
+  let first = tell("El primero");
+  help.closeForm();
+  help.tell();
+  assert.equal(help.state().form.title, "El primero", "until it is known whether it arrived, it is still there");
+  help.write({ title: "El segundo" });
+  waits.shift()(arrives);
+  await first;
+  assert.deepEqual([help.state().form.title, help.state().done.title.includes("El primero"), JSON.parse(kept.get("problem")).title], ["El segundo", true, "El segundo"]);
+  let second = help.submit("");
+  assert.notEqual(sent[0][1].requestId, sent[1][1].requestId);
+  // Opened again without changing it, it is the same one: its yes closes it.
+  help.closeForm();
+  help.tell();
+  waits.shift()(arrives);
+  await second;
+  assert.deepEqual([help.state().form, kept.size], [null, 0]);
+  // The no of one that was closed brings no form back, and what was written is there for the next time.
+  first = tell("El tercero");
+  help.closeForm();
+  waits.shift()({ status: 502, body: null });
+  await first;
+  assert.equal(help.state().form, null);
+  help.tell();
+  assert.deepEqual([help.state().form.title, help.state().form.problem], ["El tercero", null]);
+  // While it is being sent, what is on screen is what is sent.
+  second = help.submit("");
+  help.write({ title: "Otra cosa" });
+  assert.equal(help.state().form.title, "El tercero");
+  waits.shift()({ status: 502, body: null });
+  await second;
+  assert.deepEqual([help.state().form.title, help.state().form.problem], ["El tercero", "failed"]);
 });
 
 test("asking for a tool keeps its own draft and says what it is", async () => {

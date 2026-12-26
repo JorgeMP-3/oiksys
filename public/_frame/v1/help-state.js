@@ -82,13 +82,17 @@ export function createHelp({ read, send, address, drafts, offered, projects = {}
   }
 
   // ── Telling one ──
-  // The same request id goes with each try until it arrives, so that trying again never makes a second one.
+  // The same request id goes with each try until it arrives, so that trying again never makes a second one. What is
+  // written while one is on its way, after closing it, is another one: no answer of the first touches it.
+  const going = new Set();
   function tell({ title = "", page = null, kind = null } = {}) {
     const kept = JSON.parse(drafts.get(kind ?? "problem") ?? "null");
     set({ form: { title, body: "", repo: state.me?.createRepos[0] ?? null, kind, page: kind ? null : page, withPage: Boolean(page) && !kind, id: uuid(), ...(title ? {} : kept), problem: null, said: null, sending: false }, done: null });
   }
   function write(change) {
+    if (state.form.sending) return;
     const form = { ...state.form, ...change, problem: null, said: null };
+    if (going.has(form.id)) form.id = uuid();
     drafts.set(form.kind ?? "problem", form.title || form.body ? JSON.stringify({ title: form.title, body: form.body, repo: form.repo, id: form.id }) : null);
     set({ form });
   }
@@ -96,20 +100,22 @@ export function createHelp({ read, send, address, drafts, offered, projects = {}
     const { form } = state, own = form.title.trim(), title = own && named(own).slice(0, 200);
     if (form.sending) return;
     if (!title) return set({ form: { ...form, problem: "missing" } });
-    set({ form: { ...form, sending: true, problem: null, said: null } });
-    const body = [form.body.trim(), form.withPage && line].filter(Boolean).join("\n\n");
+    const waiting = { ...form, sending: true, problem: null, said: null }, body = [form.body.trim(), form.withPage && line].filter(Boolean).join("\n\n"), key = form.kind ?? "problem";
+    set({ form: waiting });
+    going.add(form.id);
     const answer = await send(API + "create", { repo: form.repo ?? state.me?.createRepos[0], title, body, requestId: form.id }).catch(() => null);
+    going.delete(form.id);
     if (!answer || answer.status < 200 || answer.status > 299) {
       const problem = !answer ? "unknown" : answer.status === 403 ? "denied" : "failed";
-      set({ form: { ...state.form, sending: false, problem, said: problem === "failed" ? sentence(answer) : null } });
+      if (state.form === waiting) set({ form: { ...form, problem, said: problem === "failed" ? sentence(answer) : null } });
       // The permission may have changed while it was being written: the button goes with it.
       return problem === "denied" ? load({ quiet: true }) : undefined;
     }
-    drafts.set(form.kind ?? "problem", null);
+    if (JSON.parse(drafts.get(key) ?? "null")?.id === form.id) drafts.set(key, null);
     const which = answer.body?.number ? `${nameOf(answer.body.repo)} #${answer.body.number} · ${title}` : title;
-    set({ form: null, done: { action: "tell", title: which, needs: "problemOwn", key: keyOf(answer.body) } });
+    set({ ...(state.form?.id === form.id ? { form: null } : {}), done: { action: "tell", title: which, needs: "problemOwn", key: keyOf(answer.body) } });
     await load({ quiet: true });
-    if (state.view !== "problems") go({ ver: "problemas", abrir: null, buscar: null, tipo: null });
+    if (!state.form && state.view !== "problems") go({ ver: "problemas", abrir: null, buscar: null, tipo: null });
   }
 
   // ── What who administers does ──
