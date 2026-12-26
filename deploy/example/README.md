@@ -28,6 +28,8 @@ An **installation** is one folder like this one.
 |---|---|---|
 | `installation.name` | The name of the company: letters, numbers, spaces, `.`, `·` and `-`, 60 at most | It does not start |
 | `installation.origin`, `installation.login` | The address of the portal, and that of the accounts service | It does not start |
+| `installation.clientNoun` | What the company calls its clients, with its plural and its gender: [the vocabulary](../../docs/contracts/installation-vocabulary.md). If it is not valid, the portal does not start | «cliente» |
+| `installation.clientIcon`, `installation.applicationIcons` | The icon of the clients, and that of each application by its name, from the [set there is](../../docs/contracts/installation-vocabulary.md#directory-and-application-icons) | A folder, and the general one |
 | `installation.secondFactor` | `false` if the accounts service has no page where people add or remove their own second factor | «Mi perfil» links to that page |
 | `installation.plane`, with `workspaceSlug` and `planeUrl` | The address of Plane, its workspace, and the same address for the links | [An installation without Plane](../../docs/without-plane.md) |
 | `installation.vista` | The address that shows the previews of Webs. Required with Plane | There is no Webs |

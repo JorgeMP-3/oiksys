@@ -85,7 +85,7 @@ export function menuFor({ matrix, user, tools = [], issues = false, labels = {},
     ? { id: "plane", label: labels.plane ?? "Plane", href: plane, icon: "out", out: true } : null;
   const placed = new Set([...TOP, ...FOOT, ...areas.flatMap((area) => area.entries)]);
   // The Clients entry is fixed outside the role matrix and visible only to the team.
-  const clients = !user?.is_guest && pages.clients ? [{ id: "clients", label: labels.clients ?? "Clientes", href: pages.clients, icon: "clients" }] : [];
+  const clients = !user?.is_guest && pages.clients ? [{ id: "clients", label: labels.clients ?? "Clientes", href: pages.clients, icon: matrix.clientIcon ?? "clients" }] : [];
   const top = inOrder(seen, TOP);
   // Inbox is the frame's own too, and the second entry: right after Inicio, for whoever sees Inicio. It carries
   // no number: that would cost its reads on every page.
