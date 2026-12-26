@@ -759,6 +759,11 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-done .ok-done-why { flex: none; margin: -0.5rem -0.5rem -0.5rem -1rem; padding: 0 0.5rem 0 1rem; }
 .ok-done .ok-needs { --ok-pencil: #ff7ad1; }
 @media (max-width: 44.99rem) { .ok-work[data-ok-open]:not([data-ok-current="clients"]) .ok-done-place { bottom: calc(4rem + env(safe-area-inset-bottom)); } }
+/* With the phone lying down there is no bar below: it goes to the edge, over what the phone keeps for itself, and its words beside the bar. */
+@media (max-width: 59.99rem) and (max-height: 30rem) and (orientation: landscape) {
+  .ok-done-place { --below: env(safe-area-inset-bottom); bottom: 0; }
+  .ok-done { padding: 0.5rem calc(0.5rem + env(safe-area-inset-right)) calc(0.5rem + var(--below)) calc(6rem + 1px + env(safe-area-inset-left)); }
+}
 @media (min-width: 60rem) {
   .ok-done-place { left: 14rem; }
   .ok-done { padding-left: var(--ok-gutter); grid-template-columns: auto minmax(0, 1fr) auto; }

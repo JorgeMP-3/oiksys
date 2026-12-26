@@ -166,6 +166,8 @@ export function forms(webs, data) {
         close();
         web.versions.unshift(value.version);
         webs.open({ web: web.slug, version: value.version.label });
+        // The list says the space in use to whoever administers.
+        if (webs.state.caps.can_admin) webs.readAdmin();
         webs.done("upload", W.comparison(web.name, value.version.label));
       } });
   }

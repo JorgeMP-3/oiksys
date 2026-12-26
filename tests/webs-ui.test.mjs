@@ -200,6 +200,36 @@ test("Webs: a version that somebody uploads while the list is open is the one of
   assert.deepEqual([errors, studio.errors], [[], []]);
 });
 
+test("Webs: coming into the permissions reads the space again, with the warning that an upload has just earned", { skip: !browserModule }, async t => {
+  const f = await fixture(t);
+  await f.server.websStore.create({ slug: "demo", name: "Sitio sintético", source: { type: "upload" } }, owner);
+  const { page, errors } = await f.pageFor(), ui = panel(page), form = dialog(page), rules = page.getByRole("link", { name: "Permisos y espacio" });
+  const over = (where) => where.getByRole("alert").filter({ hasText: "el aviso está en" });
+  await rules.click();
+  await ui.getByLabel("Avisar al superar").fill("0.0001");
+  await ui.getByLabel("Por qué lo cambias").fill("Aviso sintético");
+  await button(ui, "Guardar permisos").click();
+  await page.getByText("Permisos guardados").waitFor();
+  assert.equal(await over(ui).count(), 0);
+  await page.locator(".ok-row-main").first().click();
+  await button(ui, "Subir versión").click();
+  await form.getByLabel("Elegir archivo").setInputFiles({ name: "index.html", mimeType: "text/html", buffer: Buffer.from("<h1>Prototipo</h1><p>" + "sintético ".repeat(20_000)) });
+  await button(form, "Subir").click();
+  await ui.locator(".ok-web-summary b").filter({ hasText: "v1" }).waitFor();
+  // With a web open, the list beside it leaves the space out.
+  await button(ui, "Cerrar").click();
+  await over(page.locator(".ok-list-foot")).waitFor();
+  // Somebody else changes them: what is seen on coming in is what there is now, and the keyboard is on its title.
+  const settings = await f.server.websStore.administration(owner);
+  await f.server.websStore.configure({ expected_revision: settings.revision, permissions: settings.permissions, storage_warning_bytes: 200_000, comment: "Umbral externo sintético" }, owner);
+  await rules.click();
+  await over(ui).waitFor();
+  assert.equal(await ui.getByLabel("Avisar al superar").inputValue(), "0.0002");
+  await ui.getByText("Umbral externo sintético").waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement.textContent), "Permisos y espacio");
+  assert.deepEqual(errors, []);
+});
+
 test("Webs permissions, admin conflicts, keys and an expired session", { skip: !browserModule }, async t => {
   const f = await fixture(t);
   await f.server.websStore.create({ slug: "demo", name: "Sitio sintético", source: { type: "upload" } }, owner);

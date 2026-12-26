@@ -192,3 +192,22 @@ test("an answer from before cannot take away the version that has just been uplo
   await turn();
   assert.deepEqual([webs.chosen().label, webs.current().versions.map((one) => one.label), webs.current().checking], ["v3", ["v3", "v2", "v1"], null]);
 });
+
+test("the space and the permissions are read with the page, on coming into them and after an upload, and an old answer does not stay", async () => {
+  const held = {}, { webs, asked } = setup({ query: "?webs=admin", held }), url = "/api/webs/admin", times = () => asked.filter((one) => one === url).length;
+  await webs.start();
+  assert.deepEqual([times(), webs.state.renewing, webs.state.admin.revision], [1, false, 1], "an address that opens them does not ask twice");
+  webs.open();
+  assert.equal(times(), 1);
+  const old = held[url] = Promise.withResolvers();
+  webs.readAdmin();
+  const slow = held[url] = Promise.withResolvers();
+  webs.open({ admin: true });
+  assert.deepEqual([times(), webs.state.renewing], [3, true]);
+  old.resolve();
+  await turn();
+  assert.equal(webs.state.renewing, true, "the last one asked is the one that counts");
+  slow.resolve();
+  await turn();
+  assert.deepEqual([webs.state.renewing, webs.state.admin.revision], [false, 1]);
+});
