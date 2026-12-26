@@ -19,6 +19,25 @@ give it to Mateo. Sign in as Mateo in another browser and finish it. Lucía is t
 
 To capture these views again, run `OIKSYS_WORKSHOP_SCREENSHOTS=/tmp/workshop-pictures node --test --test-name-pattern=workshop tools/start.test.mjs` at the repository root.
 
-In Lista de cortes, enter the length of one piece in centimetres and the number of pieces. Six pieces of 80 cm take 4.8 metres before waste. In Administración, try moving Bruno to the team or withdrawing Mateo’s access while he has a session in a second browser. Under **Permisos → Registro de clientes**, add a client and grant **Carpintería** access to it. Check the change as Mateo. Invitations use an in-memory provider. Nothing is mailed.
+### Lista de cortes
+
+Each person has a list of their own, and it starts empty. Enter 80 cm and 6 pieces, add a second row with 72,5 cm and 2 pieces, and
+the total is 6.25 metres before waste. A comma or a dot works, whatever the language of the browser. Blank rows leave the total as it
+is. A row with only one of its numbers, or with one that is not valid, leaves it without a total and says what is missing.
+
+It is saved as it is written, and says when it is. If a save fails, the notice and «Reintentar» stay above the rows, and what was
+written also stays in the tab: it is there after a reload, until the person signs out or closes the tab.
+
+Open the list on a computer and on a phone with the same account, and change both. The second one does not write over the first: it
+offers «Ver las dos», with the measures that differ and the total of each one, and the person chooses which one stays.
+
+It is a [tool with its own API](../../docs/contracts/oiksys-caja-v1.md#its-own-api-full-modules), and the workshop stands in for its
+service, in memory ([`cut-lists.mjs`](cut-lists.mjs)). `GET` and `PUT` on `/api/m/cortes/list` ask who the person is and whether they
+have the tool. Each save says the revision it started from. A list goes after a day without changes, and all of them when the
+workshop stops.
+
+### Administración
+
+In Administración, try moving Bruno to the team or withdrawing Mateo’s access while he has a session in a second browser. Under **Permisos → Registro de clientes**, add a client and grant **Carpintería** access to it. Check the change as Mateo. Invitations use an in-memory provider. Nothing is mailed.
 
 For a phone on your own trusted development network, run `HOST=0.0.0.0 pnpm start:workshop` and open the development computer’s address on port 4394. Anyone who can reach the demo can become its owner. Keep it off public networks. See [the installation guide](../../docs/without-plane.md) for a real company.

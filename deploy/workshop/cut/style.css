@@ -1,11 +1,54 @@
-/* The colours, the type and the corners are the portal's (/_shell/v1/shell.css): this tool chooses none. */
-body { margin: 0; background: var(--ox-surface); font-size: var(--ox-t-body); line-height: var(--ox-lh-body); }
-main { max-width: 26rem; padding: var(--ox-sp-5) var(--ox-sp-6) var(--ox-sp-8); }
-p { margin: 0 0 var(--ox-sp-5); }
-label { display: block; color: var(--ox-fg-2); }
-input { width: 100%; box-sizing: border-box; min-height: var(--ox-h-lg); margin: var(--ox-sp-1) 0 var(--ox-sp-4); padding: 0 var(--ox-sp-3); border: 1px solid var(--ox-line-strong); border-radius: var(--ox-r-s); background: var(--ox-surface); color: var(--ox-fg); font: 1rem var(--ox-font); }
-input:focus-visible { outline: 2px solid var(--ox-focus); outline-offset: 1px; }
-form p { margin: var(--ox-sp-2) 0 var(--ox-sp-4); padding-top: var(--ox-sp-4); border-top: 1px solid var(--ox-line); color: var(--ox-fg-2); }
-output { display: block; color: var(--ox-fg); font: var(--ox-w-semibold) var(--ox-t-kpi) / var(--ox-lh-snug) var(--ox-font); }
-small { color: var(--ox-fg-3); }
-@media (max-width: 45rem) { main { max-width: none; padding-inline: var(--ox-sp-4); } }
+/* The colours, type and controls are those of the portal. */
+body.ox { margin: 0; background: var(--ox-surface); font-size: var(--ox-t-body); line-height: var(--ox-lh-body); }
+main { padding: var(--ox-sp-3) var(--ox-sp-6) var(--ox-sp-8); }
+fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+legend { position: absolute; clip-path: inset(50%); }
+.columns, .row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .8fr) minmax(0, 1fr) 44px; column-gap: var(--ox-sp-3); align-items: center; }
+.columns { color: var(--ox-fg-2); font-weight: var(--ox-w-medium); }
+.columns span:nth-child(3), .subtotal { text-align: right; }
+.row { margin: var(--ox-sp-2) 0; }
+input { width: 100%; min-width: 0; min-height: 44px; box-sizing: border-box; padding: 0 var(--ox-sp-3); border: 1px solid var(--ox-line-strong); border-radius: var(--ox-r-s); background: var(--ox-surface); color: var(--ox-fg); font: 1rem var(--ox-font); }
+input:focus-visible, button:focus-visible { outline: 2px solid var(--ox-focus); outline-offset: 1px; }
+input[aria-invalid="true"] { border-color: var(--ox-bad); }
+/* A finger has its 44 px, and the sign ends where the page does. */
+.remove { display: grid; place-items: center; justify-self: end; width: 44px; height: 44px; margin-right: -12px; border: 0; border-radius: var(--ox-r-s); color: var(--ox-fg-2); background: transparent; cursor: pointer; }
+.remove:hover { background: var(--ox-bad-soft); color: var(--ox-bad); }
+#add, #retry, #choice button { min-height: 44px; }
+#add { margin-top: var(--ox-sp-2); border-color: var(--ox-line); word-spacing: .08em; }
+#add:hover { border-color: var(--ox-line-strong); }
+#add svg { flex: none; }
+[hidden] { display: none !important; }
+.total, .subtotal { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.total { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: var(--ox-sp-2); margin: var(--ox-sp-5) 0 var(--ox-sp-1); padding-top: var(--ox-sp-4); border-top: 1px solid var(--ox-line); font-weight: var(--ox-w-semibold); }
+output { color: var(--ox-fg); font-size: var(--ox-t-kpi); line-height: 2.25rem; }
+/* With nothing to add up it is not a figure yet, and the dash is quiet. */
+[data-empty] { color: var(--ox-fg-3); font-weight: var(--ox-w-regular); }
+output[data-empty] { font-size: 1rem; }
+small { color: var(--ox-fg-2); font-size: .875rem; }
+.save { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: var(--ox-sp-2); min-height: 48px; margin-bottom: var(--ox-sp-2); background: var(--ox-surface); }
+.save:has([data-error]) { border-bottom: 1px solid var(--ox-bad); }
+#retry { flex-shrink: 0; }
+input { scroll-margin-block: 4rem; }
+.error, #state[data-error] { grid-column: 1 / -1; color: var(--ox-bad); }
+#state:focus { outline: 0; }
+#choice h2 { margin: var(--ox-sp-3) 0 var(--ox-sp-1); font-size: var(--ox-t-title); line-height: var(--ox-lh-snug); scroll-margin-top: 4rem; }
+#choice h2:focus { outline: 0; }
+#choice p { margin: 0; }
+.versions { display: grid; gap: var(--ox-sp-4); margin-top: var(--ox-sp-4); }
+.versions article { display: flex; flex-direction: column; gap: var(--ox-sp-2); min-width: 0; padding-top: var(--ox-sp-3); border-top: 1px solid var(--ox-line); }
+.versions h3 { margin: 0; font-size: var(--ox-t-body); font-weight: var(--ox-w-semibold); }
+.versions ul { margin: 0; padding: 0; list-style: none; font-size: 1rem; line-height: 1.75; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.versions ul:empty, .same:empty { display: none; }
+#choice .versions p { display: flex; justify-content: space-between; gap: var(--ox-sp-2); margin-top: auto; }
+@media (min-width: 45rem) {
+  .versions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ox-sp-6); }
+  .columns, .row { column-gap: var(--ox-sp-6); grid-template-columns: minmax(0, 1fr) minmax(0, .66fr) minmax(0, 1fr) 44px; }
+  .columns { padding-block: var(--ox-sp-3); border-block: 1px solid var(--ox-line); }
+  .row { margin-block: var(--ox-sp-3); }
+  .total { padding-top: var(--ox-sp-5); margin-top: var(--ox-sp-6); }
+}
+@media (max-width: 44.99rem) {
+  main { padding-inline: var(--ox-sp-4); }
+  .columns, .row { column-gap: var(--ox-sp-2); }
+  input { padding-inline: var(--ox-sp-2); }
+}

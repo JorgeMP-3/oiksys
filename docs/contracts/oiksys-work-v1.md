@@ -150,7 +150,7 @@ inside the application. No HTML or arbitrary link is accepted from a row.
   [`verify`](oiksys-identity-v1.md) before each request, [in these steps](../one-file-per-module.md#what-the-installer-reads).
   The portal only announces it.
 
-Menu order never grants access.
+Menu order never grants access. The [clinic](../../deploy/clinic/README.md) of the examples has an application that uses both reads.
 
 The link with Plane comes from the same session signal as `/auth/session`. If Plane is down, a linked account
 keeps its sources. Each failed read reports an error. Project membership remains unknown during the outage.

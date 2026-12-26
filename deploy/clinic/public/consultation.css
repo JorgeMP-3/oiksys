@@ -1,0 +1,55 @@
+/* This application uses the frame's bands, buttons and tokens. Its rows are those of Inicio with the hour in front. */
+.consultation { padding-bottom: 5rem; font-variant-numeric: tabular-nums; }
+.consultation .patient-filter { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem .75rem; padding: .75rem var(--ok-gutter); border-bottom: 1px solid var(--ok-hair); }
+.consultation .patient-filter a { text-decoration: none; }
+
+/* The day, with the header of Plan. */
+.consultation .date-bar { display: flex; align-items: center; padding: .75rem var(--ok-gutter); }
+.consultation .date-bar h2 { font: var(--ok-strong) 1rem/1.3 var(--ok-font); }
+/* The arrow starts where the title of the page does: around it there is the room of a finger. */
+.consultation .date-bar > :first-child { margin-left: calc((1rem - var(--ok-h)) / 2 - .3125rem); }
+.consultation .date-bar > .is-icon { flex: none; }
+.consultation .date-bar > :last-child:not(.is-icon) { margin-left: auto; }
+
+.consultation .date-strip { display: grid; grid-template-columns: repeat(7, 1fr); margin-inline: var(--ok-gutter); background: var(--ok-surface-2); }
+.consultation .date-strip a { display: grid; justify-items: center; gap: .125rem; padding: .625rem 0; color: var(--ok-fg-2); font-size: min(var(--ok-t-caption), max(12px, 3.8vw)); line-height: 1.3; text-decoration: none; }
+.consultation .date-strip b { color: var(--ok-fg); font-size: min(1rem, max(16px, 5vw)); font-weight: var(--ok-strong); }
+.consultation .date-strip small { font-size: inherit; }
+.consultation .date-strip a:hover { background: var(--ok-accent-soft); color: var(--ok-on-accent-soft); }
+.consultation .date-strip a[aria-current] { background: var(--ok-accent); color: var(--ok-on-accent); }
+.consultation .date-strip a:is(:hover, [aria-current]) b { color: inherit; }
+
+/* A visit. The patient's link covers the row, and .visit-actions holds its one button. */
+.consultation .schedule ol { list-style: none; margin: 0; padding: 0; }
+.consultation .schedule > .ok-quiet { padding: .75rem var(--ok-gutter); }
+.consultation .visit { position: relative; display: grid; grid-template: "time name actions" auto "time why actions" auto ". who who" auto ". note note" auto / 2.75rem minmax(0, 1fr) auto; column-gap: .75rem; align-items: start; padding: .625rem var(--ok-gutter); border-bottom: 1px solid var(--ok-hair); color: var(--ok-fg-3); font-size: var(--ok-t-body); line-height: 1.35; overflow-wrap: anywhere; scroll-margin-block: 7rem; }
+.consultation .visit[aria-current] { background: var(--ok-accent-soft); box-shadow: inset 3px 0 var(--ok-accent); }
+.consultation .visit :is(time, .visit-name) { color: var(--ok-fg); font-size: 1rem; font-weight: 500; line-height: 1.3; }
+.consultation .visit time { grid-area: time; }
+.consultation .visit-name { grid-area: name; text-decoration: none; outline: none; }
+.consultation .visit-name::after { content: ""; position: absolute; inset: 0; }
+.consultation .visit-name:focus-visible::after { outline: 2px solid var(--ok-focus); outline-offset: -2px; }
+.consultation .visit-why { grid-area: why; display: flex; flex-wrap: wrap; align-items: center; gap: .125rem .5rem; color: var(--ok-fg); line-height: 1.3; }
+.consultation .visit small { grid-area: who; font-size: inherit; }
+/* What has to be prepared is beside what it is for. */
+.consultation .visit-why .ok-badge { margin-bottom: .125rem; font-weight: 500; }
+.consultation .visit p { grid-area: note; }
+.consultation .visit p span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* As high as its two lines, or a visit with a button would have them wider apart than one without; and at the same height
+   in every visit, also in one with a note under its test. */
+.consultation .visit-actions { grid-area: actions; align-self: start; margin-block: -.125rem -.375rem; position: relative; z-index: 1; display: flex; gap: .5rem; }
+/* «Ha llegado» and «Deshacer» take the same room: nothing moves when one becomes the other. */
+.consultation .visit-actions .ok-btn { min-width: 5.75rem; }
+
+@media (max-width: 44.99rem) {
+  .consultation .date-bar { padding-block: .375rem; }
+  .consultation .date-bar h2 { font-size: var(--ok-t-body); }
+}
+/* Side by side, a visit is a row of two lines: who comes, and what for. */
+@media (min-width: 45rem) {
+  .consultation .visit { grid-template: "time name why actions" auto "time who note actions" auto / 2.75rem minmax(0, 20rem) minmax(0, 1fr) auto; column-gap: 1rem; min-height: 3.5rem; padding-block: .5rem; font-size: var(--ok-t-small); }
+  .consultation .visit :is(time, .visit-name, .visit-why) { font-size: var(--ok-t-body); }
+  .consultation .visit-why .ok-badge { margin-block: -.125rem; }
+  .consultation .visit-actions { margin-block: .125rem -.25rem; }
+  .consultation .visit:hover:not([aria-current]) { background: var(--ok-surface-2); }
+}

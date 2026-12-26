@@ -1,6 +1,8 @@
 // What the invented agency answers about the work of a person: the reads Inicio and Clientes are drawn from, in the shape
 // their owners give them today. It is only for the examples. Everything is kept in memory and shared by whoever opens the
-// example. Dates are counted from today.
+// example. Dates are counted from today, on days and at hours of work (calendar.mjs).
+import { onWorkday, workday } from "./calendar.mjs";
+import { busyTasks } from "./example/busy-day.mjs";
 import { approvalRequest } from "../src/format-approvals.mjs";
 
 const ZONE = "Europe/Madrid", DAY_MS = 86400_000;
@@ -18,7 +20,7 @@ export const FIGURES = [[4212.4, 318, 3890, 287], [3640, 241, 3410, 252], [2318.
 export const ADVERTS = [[["Albor · Dos noches con desayuno", "bad", "210.00", "70.00", false], ["Escapada de invierno · Desayuno en la terraza frente al mar", "warn", "96.50", "48.25", true], ["Dunas · Salida tardía el domingo", "warn", "154.20", "38.55", false]],
   [["Cendal · Gafas de sol graduadas", "warn", "318.00", "35.33", false]]];
 
-// `due` is counted in days from today and `ago` in hours before now, so the example never looks old. The workshop has none
+// `due` is counted in days from today and `ago` in hours before the example started, so it never looks old. The workshop has none
 // of the applications that would answer.
 const START = {
   agency: (client) => ({
@@ -28,6 +30,8 @@ const START = {
       { id: "t3", title: "Entregar el carrusel de desayunos de equipo", client: client(2), due: 1, who: "olga", urgent: true, text: "Son cuatro tarjetas. La última explica cómo pedir pan sin gluten." },
       { id: "t4", title: "Preparar el informe de matrículas del mes", client: client(3), due: 2, who: "olga", text: "Lo pide el cliente antes de la reunión." },
       { id: "t5", title: "Empezar el vídeo de la suite Mirador", client: client(0), due: 12, who: "olga", text: "El guion ya está aprobado." },
+      // Only whoever sees their clients has them: ?datos=muchos (example/directory.mjs).
+      ...busyTasks(),
     ],
     pieces: [
       { n: 1, name: "Carrusel Escapada Salina 239 €", format: "1080 × 1350", client: client(0), author: "marta", ago: 20, note: "Primera versión, con la oferta de enero.", state: "review" },
@@ -74,7 +78,9 @@ export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], 
   for (const kind of Object.values(world)) for (const item of kind) for (const key of ["who", "author"]) if (item[key]) item[key] = ids[item[key]] ?? item[key];
   const today = () => new Intl.DateTimeFormat("sv-SE", { timeZone: ZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(now());
   const day = (offset) => (typeof offset === "number" ? new Date(Date.parse(today() + "T12:00:00Z") + offset * DAY_MS).toISOString().slice(0, 10) : null);
-  const ago = (hours) => new Date(now().getTime() - hours * 3600_000).toISOString();
+  // What there is to do is always as far from today. What has happened stays where it was while the example is open.
+  const due = (offset) => (typeof offset === "number" ? workday(today(), offset) : null), start = now().getTime();
+  const ago = (hours) => new Date(onWorkday(start - hours * 3600_000, start)).toISOString();
   const link = (kind, id) => `/demo/${kind}/${id}/`;
   const error = (status, code) => [status, { error: { code } }];
   const sources = company === "agency" ? Object.values(ROUTES) : [];
@@ -96,7 +102,7 @@ export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], 
     const inside = (instant) => { const on = instant.slice(0, 10); return on >= (query.get("from") ?? day(-30)) && on <= (query.get("to") ?? on); };
     const pieceOf = one => ({ work_item: { id: `p${one.n}`, name: one.name, href: link("browse", `p${one.n}`) },
       project: { id: projectOf(one.client), name: client(one.client)?.name }, client: client(one.client),
-      format: one.format, kind: kindOf(one), due_date: day(one.due), assignees: [person(one.author)] });
+      format: one.format, kind: kindOf(one), due_date: due(one.due), assignees: [person(one.author)] });
     const approvedAt = one => one.approvedAt ?? ago(one.approvedAgo);
     const ready = () => pieces().filter(one => one.state === "approved" && inside(approvedAt(one)))
       .map(one => ({ ...pieceOf(one), approved_at: approvedAt(one), formats: [one.format.replaceAll(" × ", "x")], linked_ads: 0 }));
@@ -117,7 +123,7 @@ export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], 
       if (refused(route)) return refused(route);
       if (route === "tasks") return [200, { schema_version: "nexo-plan.v1", timezone: ZONE, day: today(), state: "available", more: false,
         sources: { hoy: { state: "available" } }, items: mine("tasks").filter(one => one.who === me).map(one => ({
-          id: one.id, title: one.title, reason: one.text, date: day(one.due), client: client(one.client), assignees: [person(one.who)],
+          id: one.id, title: one.title, reason: one.text, date: due(one.due), client: client(one.client), assignees: [person(one.who)],
           href: link("browse", one.id), urgent: Boolean(one.urgent), scope: "own", source: { section: "hoy" },
         })) }];
       if (route === "pieces") {

@@ -1,0 +1,187 @@
+// A company that is not an agency, with the real portal behind: its own word for its clients, its own application in the menu,
+// in Inicio and on the page of each patient, and what each person of the clinic may see and do.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { copyFile } from "node:fs/promises";
+import { join } from "node:path";
+import { account } from "../test-support/work-pages.mjs";
+import { tempDir } from "../test-support/tmp.mjs";
+
+process.env.OIKSYS_INSTALLATION_DIR = fileURLToPath(new URL("../deploy/clinic/", import.meta.url));
+const { noBrowser, sameWork } = await import("../test-support/same-work.mjs");
+const { startClinic } = await import("../deploy/clinic/server.mjs");
+const { applicationRows } = await import("../public/_frame/v1/home-model.js");
+const { createHome } = await import("../public/_frame/v1/home-state.js");
+const { clientReads } = await import("../public/_frame/v1/clients-reads.js");
+const { book } = await import("../deploy/clinic/book.mjs");
+const { loadInstallation, validateMatrix } = await import("../src/installation-roles.mjs");
+
+test("a menu can order an installed application without retaining it after the manifest leaves", async t => {
+  const { base, matrix } = loadInstallation();
+  const order = file => file.roles.find(role => role.id === "reception").menu;
+  assert.deepEqual(order(matrix), ["appointments", "home", "clients"]);
+  assert.deepEqual(order(validateMatrix(base)), ["home", "clients"]);
+  const file = join(await tempDir(t, "clinic-without-app-"), "roles.json");
+  await copyFile("deploy/clinic/roles.json", file);
+  const reports = [];
+  const missing = loadInstallation(file, message => reports.push(message));
+  assert.equal(missing.applications.length, 0);
+  assert.deepEqual(order(validateMatrix(missing.matrix)), ["home", "clients"]);
+  assert.match(reports[0], /appointments.*oiksys-modulo\.json/);
+});
+
+test("appointments follow the installation's calendar across midnight and year boundaries", () => {
+  const clients = Array.from({ length: 8 }, (_, id) => ({ id, name: "Example" }));
+  const schedule = book(clients, clients, new Set(), new Date("2026-12-31T23:15:00Z"));
+  assert.equal(schedule.today, "2027-01-01");
+  assert.ok(schedule.items.some(item => item.date === "2026-12-31"));
+  assert.ok(schedule.items.some(item => item.date === "2027-01-02"));
+  assert.ok(schedule.items.every(item => !("note" in item)));
+});
+
+test("a manifest contributes independent home and client reads, with no arbitrary link or mismatched record", async () => {
+  const app = { id: "visits", href: "/visits/", label: "Visitas" };
+  const schema_version = "oiksys-work.v1";
+  const [row] = applicationRows({ schema_version, items: [{ id: "one & two", title: "Luna", href: "//away.example/", can: ["done"] }] }, app);
+  assert.equal(row.href, "/visits/?item=one%20%26%20two");
+  assert.deepEqual(row.actions, ["open"]);
+  assert.equal(row.source, "app:visits");
+  assert.equal(row.due, null);
+  const blocks = [{ id: "app:visits", endpoint: "/api/visits/v1/client" }];
+  const block = clientReads({ blocks, read: async url => {
+    assert.equal(url, "/api/visits/v1/client?client=first");
+    return { schema_version, client_id: "second", items: [] };
+  } }).block("app:visits");
+  await assert.rejects(block.read({ id: "first" }), { status: 502 });
+});
+
+test("five people, four jobs, one directory and separate appointment and clinical scopes", { timeout: 120000 }, async t => {
+  const demo = await startClinic({ port: 0 });
+  t.after(demo.close);
+  const people = {};
+  const registry = "/api/bff/v1/my-clients", visits = "/api/citas/v1/lista";
+  const record = client => "/api/citas/v1/cliente?client=" + client.id;
+  assert.equal((await fetch(demo.address + visits)).status, 401);
+  for (const [role, count, today, labels] of [
+    ["admin", 8, 5, ["Inicio", "Pacientes", "Citas"]],
+    ["vet", 5, 3, ["Inicio", "Citas", "Pacientes"]],
+    ["assistant", 3, 3, ["Inicio", "Pacientes", "Citas"]],
+    ["reception", 8, 5, ["Citas", "Inicio", "Pacientes"]],
+  ]) {
+    const person = people[role] = await account(demo.address, role);
+    const page = await person.page(), { data, html } = page;
+    const nav = /<nav class="ok-menu"[^>]*>(.*?)<\/nav>/s.exec(html)[1];
+    assert.deepEqual([...nav.matchAll(/<span>([^<]+)<\/span>/g)].map(m => m[1]), labels);
+    assert.ok(html.includes('data-ok-theme-default="company"'));
+    assert.match(html, /Buscar páginas, pacientes/);
+    assert.doesNotMatch(html, /\bPlane\b|connect_plane|>Clientes</);
+    assert.equal(data.can.includes("clients"), role === "admin");
+    assert.deepEqual([data.sources.toSorted(), data.blocks.map(block => block.id), data.plane], [["app:appointments", "todos"], ["app:appointments", "todos"], null]);
+    assert.equal((await person.json(registry)).clients.length, count);
+    await person.checkLinks(page);
+    const { items } = await person.json(visits);
+    assert.equal(items.some(item => "note" in item), ["admin", "vet"].includes(role));
+    // No Plane and no Recepción here, and nobody is told about them.
+    assert.equal((await person.request("/api/reception/v1/summary")).status, 404);
+    const app = data.catalogue.find(group => group.id === "applications").items[0];
+    assert.equal(data.catalogue.flatMap(group => group.items).find(item => item.id === "clients").icon, "paw");
+    assert.equal(app.icon, "calendar");
+    const rows = applicationRows(await person.json(app.home), app);
+    assert.equal(rows.length, today);
+    const tobi = rows.find(row => row.title === "Tobi llega a las 10:30: en ayunas");
+    assert.ok(tobi);
+    assert.equal(tobi.icon, "calendar");
+    assert.equal(tobi.completion?.label, ["admin", "reception"].includes(role) ? "Ha llegado" : undefined);
+    assert.equal(tobi.completion?.past, ["admin", "reception"].includes(role) ? "Tobi ha llegado" : undefined);
+    const visit = await person.request(tobi.href);
+    assert.equal(visit.headers.get("cache-control"), "private, no-store");
+    const agenda = await visit.text();
+    assert.match(agenda, /class="visit" aria-current="true"/);
+    assert.equal(agenda.includes('data-arrival="' + tobi.id + '"'), ["admin", "reception"].includes(role));
+    assert.equal(agenda.includes('data-confirmation="Tobi ha llegado"'), ["admin", "reception"].includes(role));
+    const week = await (await person.request("/citas/?vista=semana")).text();
+    assert.equal((week.match(/class="schedule"/g) ?? []).length, 7);
+    assert.equal(week.includes("Nota clínica"), ["admin", "vet"].includes(role));
+  }
+
+  const { admin, vet, assistant, reception } = people;
+  const app = (await reception.page()).data.catalogue.flatMap(group => group.items).find(item => item.id === "appointments");
+  const home = createHome({
+    sources: { "app:appointments": async () => applicationRows(await reception.json(app.home), app) },
+    address: { search: () => "", push() {}, replace() {} },
+    send: async (url, body) => {
+      const response = await reception.request(url, body);
+      return { status: response.status, body: await response.json() };
+    },
+  });
+  await home.start();
+  const luna = home.state().sources["app:appointments"].rows.find(row => row.title.startsWith("Luna "));
+  const action = { id: luna.id, revision: luna.revision, done: true };
+  await assistant.json(app.home, action, 403);
+  assert.ok(await home.act("done", luna.key));
+  assert.equal(home.state().done.past, "Luna ha llegado");
+  assert.equal(home.state().done.title, undefined);
+  assert.equal(home.find(luna.key), null);
+  assert.equal((await admin.json(app.home)).items.some(item => item.id === luna.id), false);
+  assert.ok((await admin.json(visits)).items.find(item => item.id === luna.id).arrived);
+  assert.match(await (await reception.request("/citas/")).text(), /aria-label="Deshacer: Luna"/);
+  assert.doesNotMatch(await (await admin.request("/citas/")).text(), /aria-label="Deshacer: Luna"/);
+  await admin.json(app.home, action, 409);
+  await admin.json(app.home, { ...action, done: false, revision: 1 }, 403);
+  await home.undo();
+  assert.equal(home.find(luna.key).revision, 2);
+  assert.equal((await admin.json(app.home)).items[0].id, luna.id);
+  const clients = (await admin.json(registry)).clients;
+  for (const client of clients) {
+    const details = await admin.json(record(client));
+    assert.deepEqual(details.items.map(item => item.label), ["Paciente", "Última cita", "Próxima cita"]);
+    assert.ok(details.items.every(item => item.text && !item.text.includes("Sin cita")));
+  }
+  const dog = clients.find(client => client.name.startsWith("Pipo"));
+  await assistant.json(record(dog), undefined, 404);
+  const { people: recipients } = await admin.json("/api/work/v1/people");
+  assert.equal(recipients.length, 5);
+  const other = await account(demo.address, "vet");
+  await other.request("/__entrar?quien=hugo");
+  assert.equal((await other.json(registry)).clients.length, 4);
+  assert.ok((await other.json(visits)).items.some(item => item.client.id === dog.id));
+
+  const grants = "/api/admin/permisos";
+  const { version, apps } = await admin.json(grants);
+  assert.equal(apps.find(app => app.id === "clientes").label, "Pacientes");
+  await admin.json(grants, { version, changes: [{ kind: "persona", user_id: assistant.session.user.id,
+    app: "appointments", action: "leer", clients: [] }] }, 200, "PUT");
+  assert.equal((await assistant.json(registry)).clients.length, 3);
+  assert.doesNotMatch((await assistant.page()).html, /href="\/citas\/"/);
+  for (const path of [visits, "/citas/", "/api/citas/v1/inicio", record(clients[0])])
+    assert.equal((await assistant.request(path)).status, 403);
+});
+
+test("whoever opens an agenda they may not read, or a patient who is not theirs, gets a page and never a code", async (t) => {
+  const demo = await startClinic({ port: 0 });
+  t.after(demo.close);
+  const [admin, reception, assistant] = await Promise.all(["admin", "reception", "assistant"].map(role => account(demo.address, role))), grants = "/api/admin/permisos";
+  const open = (person, path) => person.request(path, undefined, undefined, "text/html,application/xhtml+xml");
+  const stranger = await open(assistant, "/citas/?client=cl_00000000000000000000000000"), page = await stranger.text();
+  assert.equal(stranger.status, 404);
+  assert.match(page, /Ese paciente no está entre los que puedes ver\./);
+  assert.match(page, /href="\/citas\/">Ver toda la agenda/);
+  assert.doesNotMatch(page, /class="visit"/);
+  assert.match(page, /data-arrival-status/, "the script of the agenda writes there as soon as it starts");
+
+  // Without «Ver citas» and with «Registrar llegadas» the entry is still in the menu, and the page is refused by the application.
+  const { version } = await admin.json(grants);
+  await admin.json(grants, { version, changes: [{ kind: "persona", user_id: reception.session.user.id, app: "appointments", action: "leer", clients: [] }] }, 200, "PUT");
+  const refused = await open(reception, "/citas/");
+  assert.deepEqual([refused.status, refused.headers.get("location")], [302, "/_shell/sin-acceso/appointments/"]);
+  const denied = await open(reception, refused.headers.get("location"));
+  assert.match(await denied.text(), /No tienes permiso para entrar en Citas/);
+  assert.equal((await reception.request("/api/citas/v1/lista")).status, 403);
+});
+
+test("Inicio and the list of patients say the same to each person of the clinic", { skip: noBrowser, timeout: 120_000 }, async (t) => {
+  const demo = await startClinic({ port: 0 });
+  t.after(demo.close);
+  await sameWork(t, demo.address, ["admin", "vet", "assistant", "reception"]);
+});

@@ -81,7 +81,8 @@ service uses the application ID as its default DNS peer. The installer can overr
 headers, lets only the exact health GET through unauthenticated, and asks the portal's
 [verify endpoint](contracts/oiksys-identity-v1.md) for all other requests. Probe the protected URL without
 a session and expect 401. The route table is the handoff for a future proxy generator. This repository's
-example supplies no upstream server for Citas.
+agency supplies no upstream server for Citas. The [clinic](../deploy/clinic/README.md) has one that works: a schedule with its rows
+in Inicio, its block on the page of each patient and its own permissions.
 
 **The proxy removes `Cookie` and `Authorization` before it passes a request on to the application.** Asking the portal
 needs the cookie; the application never does. If it goes on, the server of the application receives the session of

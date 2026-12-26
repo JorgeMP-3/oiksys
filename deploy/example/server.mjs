@@ -26,7 +26,7 @@ import { packagedCatalogue } from "../../src/capabilities.mjs";
 import { INSTALLATION } from "../../src/installation.mjs";
 import { CSP } from "../../src/serve.mjs";
 import { bff, toolManifest, publishTool, ANA, BEA, OWNER, GUEST } from "../../test-support/tools.mjs";
-import { accounts, directory, ids, members, names as directoryNames, projects, PROJECTS } from "./directory.mjs";
+import { accounts, directory, ids, members, names as directoryNames, projects, PROJECTS, selectVolume } from "./directory.mjs";
 import { writeFrame } from "../../src/frame-person.mjs";
 import { workRoutes } from "../work-routes.mjs";
 import { ADVERTS, FIGURES } from "../work-demo.mjs";
@@ -345,6 +345,7 @@ async function answer(req, res) {
   }
   if (url.searchParams.has("datos")) {
     const all = { vacio: "vacio", muchos: "muchos" }[url.searchParams.get("datos")] ?? "ok";
+    await selectVolume(all === "muchos");
     mode = planMode = noticesMode = feedMode = inboxMode = plannerMode = deptMode = myClientsMode = adminsMode = teamMode = all;
     if (all === "ok") adminsMode = "bff";   // who administers is known here
     newsMode = all === "muchos" ? "muchas" : all;

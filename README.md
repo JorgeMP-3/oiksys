@@ -60,6 +60,8 @@ To use another port, run `PORT=5000 pnpm start`.
 
 For [Taller Veta](deploy/workshop/README.md), the workshop without Plane, run `pnpm start:workshop` and open <http://localhost:4394/>. This command builds its own temporary copy. See [setting up a company without Plane](docs/without-plane.md) for a persistent installation.
 
+For [Veterinaria Tres Sauces](deploy/clinic/README.md), a clinic with its own words and an application of its own, run `pnpm start:clinic` and open <http://localhost:4395/>.
+
 **If it runs on another computer**, it only answers on that one. Bring its port to yours over SSH, leave that terminal open and use the same address:
 
 ```sh
@@ -127,7 +129,8 @@ To run only some parts, name them. Without Docker, `pnpm test start portal kit e
 | `modulos/` | What the portal needs of two modules: Equipo (the Administración page) and Eventos (notices between pieces) |
 | `deploy/herramientas/` | [Publish, update or withdraw a reviewed tool](deploy/herramientas/README.md) |
 | `deploy/example/` | The invented agency with Plane |
-| `deploy/workshop/` | The invented carpentry workshop with its own roles, clients and cutting calculator |
+| `deploy/workshop/` | The invented carpentry workshop with its own roles, clients and cut lists |
+| `deploy/clinic/` | The invented veterinary clinic, which calls its clients patients and has an application of its own |
 | `mcp/` | The connector for agents |
 | `devkit/` | The kit to build tools |
 | `example/` | A tool made with the kit, kept as a person would keep theirs |

@@ -6,7 +6,7 @@ It opens with the look of OikSys. That of the company is in Mi perfil → Aspect
 
 Anuncios, CRM, Tableros, Recepción and Plane are applications of their own and are not here: their entries of the menu, and the conversations of Inicio, open [a page that says so](app-pages.mjs).
 
-For a company without Plane, use the [workshop example](../workshop/README.md) or follow the [installation guide](../../docs/without-plane.md).
+For a company without Plane, use the [workshop example](../workshop/README.md), or the [clinic](../clinic/README.md), which also has an application of its own. For a real one, follow the [installation guide](../../docs/without-plane.md).
 
 An **installation** is one folder like this one.
 
@@ -70,7 +70,8 @@ Add these to any address while it runs; they stay until you change them:
 | `/__entrar?quien=ana` | The portal as Ana, who works in Paid Media (`dueno`: the owner; `invitado`: a client) |
 | `/__salir` | The sign-in page |
 | `/next/?rol=admin` | A new session for that role. Also `management`, `studio`, `paid`, `accounts`, `agile`, `administration`, `sin` (one client grant, no role) and `client` (guest) |
-| `/next/?datos=vacio` | Nothing to do (`muchos`: a lot; `ok`: back to normal) |
+| `/next/?datos=muchos` | A busy day for who administers and for management: 40 clients, and more than 50 tasks in Inicio. The rest go on with their clients |
+| `/next/?datos=vacio` | Nothing to do (`ok`: back to normal) |
 | `/next/noticias/?noticias=ok` | Invented news of several kinds instead of those of `news.json` (`muchas`: forty) |
 | `/next/?plan=503` | One source that does not answer |
 

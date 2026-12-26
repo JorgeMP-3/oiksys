@@ -1,5 +1,6 @@
-// What the example agency answers in place of Plane, Recepción and the agents, which are not in this repository. It runs in
-// front of its loopback server and asks it, on every request, who is there and what they may see now.
+// What the examples answer in place of what is not in this repository: in the agency, Plane, Recepción and the agents; in any
+// of them, the service of its own tool or application (`extra`). It runs in front of the loopback server of the example and
+// asks it, on every request, who is there and what they may see now.
 import { myClients } from "../src/my-clients.mjs";
 import { workDemo } from "./work-demo.mjs";
 import { demoOrigin } from "./demo.mjs";
@@ -23,20 +24,23 @@ export function together(read) {
   };
 }
 
-/** Return true when this request was answered here. Everything else goes through the normal demo transport. */
+/**
+ * Return true when this request was answered here. Everything else goes through the normal demo transport.
+ * Without `company` nobody stands in for Plane: only what `extra` handles is answered.
+ */
 export function workRoutes({ company, server, base, transport, clients, ids, extra, configure = page => page, mode = () => null }) {
-  const demo = workDemo({ company, clients, ids });
+  const demo = company && workDemo({ company, clients, ids });
   const whose = together(async (cookie) => {
     const response = await fetch(base + "/auth/session", { headers: { cookie } });
     if (!response.ok) return { status: response.status };
     const session = await response.json();
     if (session.user.is_guest !== false) return { status: 403 };
-    const { data } = configure(await server.pageFor(session));
-    return { session, data, visible: (await myClients(server.permisosStore, session.user, session.plane_connected)).clients };
+    const page = configure(await server.pageFor(session));
+    return { session, page, visible: (await myClients(server.permisosStore, session.user, session.plane_connected)).clients };
   });
   return async (req, res, url) => {
     const path = url.pathname, write = !["HEAD", "GET"].includes(req.method);
-    if (!isWork(path) && !extra?.handles(path)) return false;
+    if (!(demo && isWork(path)) && !extra?.handles(path)) return false;
     const json = (status, body) => res.writeHead(status, { "content-type": "application/json", "cache-control": "private, no-store" }).end(JSON.stringify(body));
     const error = (status, code) => json(status, { error: { code } });
     let body;
@@ -52,12 +56,13 @@ export function workRoutes({ company, server, base, transport, clients, ids, ext
       catch { return error(422, "invalid_request"); }
     }
     // Read again after the body. A tab can outlive its account, a section or a client grant.
-    const { status, session, data, visible } = await whose(transport.upstreamCookie(req.headers.cookie));
+    const { status, session, page, visible } = await whose(transport.upstreamCookie(req.headers.cookie));
     if (status) return error(status, status === 401 ? "authentication_required" : "forbidden");
     if (write && (!session.csrf_token || req.headers["x-csrf-token"] !== session.csrf_token
       || (req.headers.origin && req.headers.origin !== demoOrigin(req)))) return error(403, "forbidden");
+    const { data } = page;
     const entries = new Set(data.catalogue.flatMap(group => group.items.map(item => item.id)));
-    if (extra?.handles(path)) return extra.answer({ path, url, req, json, error, visible, entries, user: session.user });
+    if (extra?.handles(path)) return extra.answer({ path, url, req, res, body, json, error, visible, entries, page, user: session.user });
     const allowed = [...data.sources];
     if (data.blocks.some(block => block.id === "studio")) allowed.push("pieces");
     const state = mode(path);
