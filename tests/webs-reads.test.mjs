@@ -110,7 +110,9 @@ function meanwhile({ query = "", versions = ["v2", "v1"], ...own } = {}) {
   const send = async (url, body) => { writes.push(url); return { status: 200, body: { version: { label: url.split("/")[5], state: body.state }, decision: { comment: body.comment } } }; };
   const webs = createWebs({ read, session: async () => ({ user: { projects: [] } }), send, together: 20, address: { search: () => query, push: (next) => { query = next; }, replace: (next) => { query = next; } } });
   const times = (url) => asked.filter((one) => one === url).length, decide = () => webs.decide(webs.current(), webs.chosen(), "aprobada", "Texto", "propuesta");
-  return { webs, server, times, writes, decide, upload: (label) => server.versions.unshift({ label, state: "propuesta" }) };
+  // The browser's own Back: the address has changed already.
+  const go = (to) => { query = to; webs.moved(); };
+  return { webs, server, times, writes, decide, go, upload: (label) => server.versions.unshift({ label, state: "propuesta" }) };
 }
 
 test("a web opened from the list shows the version uploaded since, and nothing is decided until it is known", async () => {
@@ -155,6 +157,39 @@ test("the versions are read once with the page, again on coming in or asking for
   webs.open({ web: "quick", version: "v2" });
   await turn();
   assert.deepEqual([times(url), webs.chosen(), webs.current().versions.map((one) => one.label)], [3, first, ["v4", "v3", "v2", "v1"]]);
+});
+
+test("a first read that had begun before the web was opened does not say which is the last version", async () => {
+  const { webs, server, times, writes, decide, upload } = meanwhile(), url = "/api/webs/quick", first = server.held = Promise.withResolvers();
+  await webs.start();
+  assert.deepEqual([webs.state.kind, webs.state.webs[0].reading], ["ready", true]);
+  // The first read already has v2. Now somebody uploads v3, and only then is the web opened.
+  upload("v3");
+  webs.open({ web: "quick" });
+  const second = server.held = Promise.withResolvers();
+  first.resolve();
+  await turn();
+  assert.deepEqual([webs.chosen().label, Boolean(webs.current().checking), times(url)], ["v2", true, 2]);
+  assert.equal(await decide(), "denied");
+  second.resolve();
+  await turn();
+  assert.deepEqual([webs.chosen().label, webs.current().checking, webs.current().old], ["v3", null, false]);
+  assert.equal(await decide(), undefined);
+  assert.deepEqual(writes, ["/api/webs/quick/versions/v3/decisions"]);
+});
+
+test("the same when somebody goes back to a web while the list is still loading, and not when the page was opened in it", async () => {
+  for (const [query, reads, last] of [["?webs=admin", 2, "v3"], ["?web=quick", 1, "v2"]]) {
+    const { webs, server, times, upload, go } = meanwhile({ query }), held = server.held = Promise.withResolvers(), started = webs.start();
+    await turn();
+    upload("v3");
+    server.held = null;
+    if (query !== "?web=quick") go("?web=quick");
+    held.resolve();
+    await started;
+    await turn();
+    assert.deepEqual([times("/api/webs/quick"), webs.chosen().label, webs.current().checking ?? null], [reads, last, null]);
+  }
 });
 
 test("if the versions cannot be read again nothing is offered, and a web that may no longer be read goes", async () => {

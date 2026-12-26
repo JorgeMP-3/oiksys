@@ -28,7 +28,7 @@ export function createWebs({ read, send, session, ingest, address, together = TO
   }
 
   async function start() {
-    const ticket = ++generation;
+    const ticket = ++generation, from = page;
     const now = () => ticket === generation;
     Object.assign(state, { kind: "loading", caps: {}, webs: [], admin: undefined, renewing: false, done: null });
     draw();
@@ -44,12 +44,14 @@ export function createWebs({ read, send, session, ingest, address, together = TO
         for (const web of order) {
           const answer = await versions(web);
           if (!now()) return;
-          if (answer) Object.assign(web, answer, { reading: false });
+          const { old } = web;
+          if (answer) Object.assign(web, answer, { reading: false, old: false });
           else rows = rows.filter((one) => one !== web);
           if (!web.late) continue;
           // The list is already on screen: this one stays where it was, and if it is the open one, it opens now.
           const open = web === current();
           state.webs = state.webs.filter((one) => one !== web || answer);
+          if (open && old && answer) again(web);
           open ? moved(true) : draw();
         }
       };
@@ -58,7 +60,9 @@ export function createWebs({ read, send, session, ingest, address, together = TO
       if (!now()) return;
       for (const web of rows) web.late = web.reading;
       Object.assign(state, { kind: "ready", caps, webs: rows });
-      moved(true);
+      // Whoever has gone to another place while the list was loading comes into it now.
+      if (page !== from) state.place = {};
+      moved(page === from);
     } catch (error) {
       if (now()) { state.kind = unavailable(error) ? "denied" : "down"; draw(); }
     }
@@ -124,8 +128,9 @@ export function createWebs({ read, send, session, ingest, address, together = TO
     state.place = placeOf(address.search());
     state.done = null;
     const web = current();
-    // Who comes into a web, or asks for its last version, reads its versions again.
-    if (web && !fresh && !web.reading && (web.slug !== before.web || !state.place.version || web.checking)) again(web);
+    // Who comes into a web, or asks for its last version, reads its versions again. A read that had already begun may not
+    // have what was uploaded since: when it comes, another one goes out (`old`).
+    if (web && !fresh && (web.slug !== before.web || !state.place.version || web.checking)) web.reading ? web.old = true : again(web);
     // And who comes into the permissions, the permissions and the space.
     if (state.place.kind === "admin" && before.kind !== "admin" && !fresh && state.caps.can_admin) { state.renewing = true; readAdmin(); }
     draw();
