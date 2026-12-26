@@ -120,7 +120,7 @@ export function mountHome(place, { home, data, read, notes = [], seen: older = f
   // ── The open item ─────────────────────────────────────────────────────────
   const askApprove = (row) => ask({ title: t.confirm.title(row.name), text: t.confirm.text, body: (shut) => askEnd(shut, button({ label: t.confirm.action, variant: "primary", click: () => { shut(); home.act("approve", row.key); } })) });
   function panel(row, view) {
-    const state = home.state(), busy = state.busy.has(row.key), problem = state.problems.get(row.key), has = (id) => row.actions.includes(id), later = view === "later";
+    const state = home.state(), busy = state.busy.has(row.key), problem = state.problems.get(row.key), has = (id) => row.actions.includes(id), later = Boolean(row.until);
     const main = later ? "back" : ["approve", "seen"].find(has), page = clientPageOf(row.client?.id, PAGES.clients), clientOf = (one) => { const href = clientPageOf(one?.id, PAGES.clients); return href ? html`<a href=${href}>${one.name}</a>` : one?.name; }, close = () => home.go({ view, open: null }), said = row.source === "reception" || row.kind === "notice";
     const rest = !later && has("openPlane") && row.href ? [{ id: "plane", label: a.openPlane, icon: "out", href: row.href, out: true }] : [];
     const own = [

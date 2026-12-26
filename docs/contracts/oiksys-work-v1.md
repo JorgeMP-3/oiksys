@@ -191,7 +191,7 @@ If no answer comes, it says that it does not know whether it was saved, and offe
 |---|---|---|
 | «Aprobar» | `/api/sections/studio/format-approvals` | `{ request_id, items: [<approval>] }`, with one item. A `200` can still be a no: it is said item by item |
 | «Visto», of an agent | `/api/agentes/v2/notices/<id>/read` | `{}`. It cannot be taken back |
-| «Más tarde», of any row that offers it | `/api/work/v1/<source>/<id>/later` | `{ until }`, a day after today, `YYYY-MM-DD`. «Deshacer» asks for the next one |
+| «Más tarde», of any row that offers it | `/api/work/v1/<source>/<id>/later` | `{ until }`, a day after today, `YYYY-MM-DD`. «Deshacer» asks for the next one, or for the day it already had |
 | «Traer ahora» | The same | `{ until: null }` |
 
 «Más tarde» offers tomorrow, next Monday, a week from today and any other day. It is only of this person: the row does not change

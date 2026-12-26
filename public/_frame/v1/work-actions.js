@@ -37,7 +37,7 @@ const REQUESTS = {
 /** Which ones take the row off the list it is in: what has been seen goes with the ones already read, and what is put off to its own. */
 export const LEAVES = new Set(["seen", "later", "back", "approve"]);
 /** The action that takes back another one, as [action, input], or null when it cannot be taken back. */
-export const undoOf = (action) => ({ later: ["back", {}] })[action] ?? null;
+export const undoOf = (action, until = null) => (action !== "later" ? null : until ? ["later", { until }] : ["back", {}]);
 
 /**
  * Why it was not done, from the status and the code of the answer. Whoever sends has already asked whether the session is

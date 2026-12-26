@@ -92,12 +92,11 @@ const inZone = (timeZone, options) => { try { return new Intl.DateTimeFormat("sv
 export function taskRows(value, { link, plane = null }) {
   if (value?.schema_version !== "nexo-plan.v1" || !Array.isArray(value.items) || value.state === "unavailable") invalid("plan");
   const zone = text(value.timezone) || undefined, days = inZone(zone, { year: "numeric", month: "2-digit", day: "2-digit" }), hours = inZone(zone, { hour: "2-digit", minute: "2-digit" });
-  const today = day(value.day), seen = new Set(), keys = new Set();
-  const rows = value.items.filter((item) => item && typeof item === "object").map((item) => {
-    // Of two with the same identifier only the first one has it: neither the address of an open row nor what was put off could tell them apart.
-    const id = text(item.id), own = Boolean(id) && !seen.has(id), client = clientOf(item.client), people = peopleOf(item.assignees);
+  const today = day(value.day), items = value.items.filter((item) => item && typeof item === "object"), ids = items.map((item) => text(item.id)), keys = new Set();
+  const rows = items.map((item, i) => {
+    // Of two with the same identifier neither has it: the order may be another one tomorrow, and then what was put off would be the other.
+    const id = ids[i], own = Boolean(id) && ids.indexOf(id) === ids.lastIndexOf(id), client = clientOf(item.client), people = peopleOf(item.assignees);
     const { area = "tasks", icon, arrived = false } = SECTIONS[item.source?.section] ?? {}, at = instant(item.date), on = day(item.date) ?? (at && days.format(new Date(at))), title = text(item.title) || t.untitled;
-    if (own) seen.add(id);
     return row("tasks", own ? id : nameless(item.href, title), area === "tasks" ? "work" : "decision", { title, client, context: client?.name ?? "", body: readableReason(text(item.reason), { timeZone: zone }), people, today, urgent: item.urgent === true, shared: item.scope === "shared",
       ...(area === "tasks" ? {} : { from: area, label: t.sources[area], icon }), ...(arrived ? { waits: true, at, since: at ?? on } : { due: on, hour: at ? hours.format(new Date(at)) : "" }),
       href: link(item.href), out: true, actions: [...(own ? ["later"] : []), "openPlane"] });
@@ -236,7 +235,7 @@ export function laterOf(value) {
   return new Map(value.items.filter((item) => text(item?.source) && text(item.id) && day(item.until)).map((item) => [`${item.source}:${item.id}`, item.until]));
 }
 
-const localDay = (now) => new Intl.DateTimeFormat("sv-SE", { year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+export const localDay = (now) => new Intl.DateTimeFormat("sv-SE", { year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 const newest = (rows) => rows.sort((a, b) => time(b.at) - time(a.at));
 const time = (value) => { const at = Date.parse(value ?? ""); return Number.isFinite(at) ? at : -Infinity; };
 
