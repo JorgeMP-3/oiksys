@@ -147,6 +147,13 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       assert.equal(await who.count(), 0, "three people are found with the eyes");
       await go("/next/guias/?noticias=ok&ver=novedades");
       const news = list(page).getByRole("searchbox", { name: "Buscar en las novedades" }), all = await list(page).locator(".ok-row").count();
+      if (wide) {
+        const box = (selector) => list(page).locator(".ok-row", { hasText: "La interfaz nueva llega a todo el equipo" }).locator(selector).evaluate((own) => { const { top, bottom, height } = own.getBoundingClientRect(); return { top, bottom, height, middle: (top + bottom) / 2 }; });
+        const row = await box("xpath=."), title = await box("b"), whose = await box(".ok-row-context"), when = await box(".ok-row-when");
+        assert.ok(title.height > 30 && title.top - row.top >= 4 && row.bottom - title.bottom >= 4, "a title of two lines does not touch the lines around it");
+        assert.ok(Math.abs(whose.middle - when.middle) <= 1 && Math.abs(title.middle - when.middle) <= 1, "and whose it is goes at the height of its day");
+        assert.equal((await list(page).locator(".ok-row", { hasText: "Plane r1060" }).boundingBox()).height, 40, "the others are as high as they were");
+      }
       await news.fill("plane");
       const left = await list(page).locator(".ok-row").count();
       assert.ok(left > 0 && left < all);

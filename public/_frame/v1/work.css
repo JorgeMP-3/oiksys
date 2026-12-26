@@ -366,7 +366,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 @container ok-list (min-width: 56.25rem) {
   .ok-row { grid-template-columns: 1.125rem minmax(0, 1fr) 4.5rem 8rem; min-height: 3rem; }
   /* Leave room for who the work is for even in a small desktop window. */
-  .ok-row-main { grid-template-columns: minmax(0, min(35rem, 55%)) minmax(0, 1fr); align-items: baseline; gap: 1.5rem; }
+  .ok-row-main { grid-template-columns: minmax(0, min(35rem, 55%)) minmax(0, 1fr); align-items: center; gap: 1.5rem; }
   [data-ok-home] .ok-row-context > span:not(.ok-row-when-in) { white-space: normal; overflow-wrap: anywhere; }
   .ok-row-do > :last-child { min-width: 5.5rem; }
   .ok-row-when-in { display: none; }
@@ -375,7 +375,8 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 }
 @media (hover: hover) and (pointer: fine) {
   @container ok-list (min-width: 56.25rem) {
-    .ok-row { min-height: 2.5rem; padding-block: 0; }
+    /* A title of two lines keeps its distance from the lines around it. */
+    .ok-row { min-height: 2.5rem; padding-block: 0.3125rem; }
     .ok-work .ok-row-do > .ok-btn, .ok-work .ok-row-wait .ok-btn { min-height: 1.75rem; }
     .ok-work .ok-row-wait .ok-btn.is-icon { width: 1.75rem; }
   }
