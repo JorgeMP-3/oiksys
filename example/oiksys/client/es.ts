@@ -1,4 +1,4 @@
-// @oiksys/cliente · what the person reads when an action is tried outside OikSys, and what a wrong call says. Written by
+// @oiksys/client · what the person reads when an action is tried outside OikSys, and what a wrong call says. Written by
 // the kit: do not edit by hand.
 export default {
   confirm: "Confirmar",

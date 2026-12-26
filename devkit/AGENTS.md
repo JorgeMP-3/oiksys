@@ -58,30 +58,30 @@ If each row is about a client, use `cliente`. The rest is in «Full modules», b
 ## Read from OikSys
 
 ```ts
-import { leer, useCapacidad, ErrorOikSys } from "@oiksys/cliente";
+import { readCapability, useCapability, OikSysError } from "@oiksys/client";
 
-const clients = useCapacidad("bff.clientes", {});   // in a component
-const list = await leer("bff.clientes", {});        // outside React
+const clients = useCapability("bff.clientes", {});   // in a component
+const list = await readCapability("bff.clientes", {});        // outside React
 ```
 
-`useCapacidad` gives `{ estado: "cargando" }`, `{ estado: "listo", datos }` or `{ estado: "error", error }`. With `null` instead of the parameters it waits, in `inactivo`.
+`useCapability` gives `{ status: "loading" }`, `{ status: "ready", data }` or `{ status: "error", error }`. With `null` instead of the parameters it waits, in `idle`.
 
-- `./devkit catalogo` lists the capabilities: what each one answers and what permission it asks for. The types of each answer are in `oiksys/cliente/capabilities.ts`. Use them, do not guess.
+- `./devkit catalogo` lists the capabilities: what each one answers and what permission it asks for. The types of each answer are in `oiksys/client/capabilities.ts`. Use them, do not guess.
 - Each capability you use goes in `capacidades` of the manifest, and `permisos` is exactly the union of their permissions, sorted. Writing them grants nothing.
 - **`null` is «not known», never zero.** Do not turn it into 0 or add it up. Show «—».
 - **Do not add up different currencies.** Figures come in groups, one for each.
 - **The sources of the CRM can repeat a lead.** Show them apart and do not add them up.
-- **404 is «whoever is looking does not see it»,** or it does not exist: on purpose, you cannot tell. 401 and 403, no access. 503, something does not answer. `ErrorOikSys` has `sinAcceso` and `noDisponible` to show each case.
+- **404 is «whoever is looking does not see it»,** or it does not exist: on purpose, you cannot tell. 401 and 403, no access. 503, something does not answer. `OikSysError` has `noAccess` and `unavailable` to show each case.
 
 ## Propose an action
 
 An action changes something in another application. The tool only proposes it: the page around it shows a preview, and the person confirms or cancels.
 
 ```ts
-import { ejecutar } from "@oiksys/cliente";
+import { proposeAction } from "@oiksys/client";
 
-const done = await ejecutar("anuncios.comentar", { client_id, ad_id }, { body: "Revisado" });
-console.log(done.resumen);
+const done = await proposeAction("anuncios.comentar", { client_id, ad_id }, { body: "Revisado" });
+console.log(done.summary);
 ```
 
 - It goes in `capacidades`, like a read. `anuncios.comentar` asks for `anuncios:editar` and `anuncios:leer`, and its text has up to 500 characters in one line.
@@ -100,7 +100,7 @@ console.log(done.resumen);
 
 `./devkit comprobar` checks all of these, except where it says «review».
 
-1. For data of OikSys, only `leer("<id>")`, `useCapacidad("<id>")` and `rutaDe("<id>")` to read and `ejecutar("<id>", …)` for actions, with the id written as it is. For the module's own API, `llamar()` or `usePropia()`. No `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource` or `postMessage`, and no `/api/…` address written by hand. Inside OikSys the tool runs in an isolated frame without network, so nothing else would work.
+1. For data of OikSys, only `readCapability("<id>")`, `useCapability("<id>")` and `capabilityPath("<id>")` to read and `proposeAction("<id>", …)` for actions, with the id written as it is. For the module's own API, `callOwnApi()` or `useOwnApi()`. No `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource` or `postMessage`, and no `/api/…` address written by hand. Inside OikSys the tool runs in an isolated frame without network, so nothing else would work.
 2. Only the capabilities of the manifest, with exactly their permissions.
 3. Nothing from another server: no script, style sheet, font or image from a CDN, and no `dns-prefetch`, `preconnect`, `prerender` or `prefetchDNS`. Everything comes out of the build.
 4. Nothing inline in the HTML: no `<script>` without `src`, no `<style>`, no `style=""`. OikSys does not let it run.
@@ -109,13 +109,13 @@ console.log(done.resumen);
 7. No secret in the folder: no token, password or `.env` file.
 8. The tests pass. Review: they show that **without permission nothing is seen** and that **the tool says so when OikSys does not answer**. Each template starts with its own, and you keep them when you change the tool:
    - **Light tool:** `src/App.spec.tsx` tries the screen with the person `carla`, who has no clients, with `invitado` and with the fault `identidad`.
-   - **Full module:** `src/App.spec.tsx` tries the calls to its own API, not the screen: `invitado` gets 403, and with the fault `servidor` it is not available. `servidor/index.test.mjs` tries who reaches each row. `carla` belongs to the team: with `--alcance herramienta` she sees what the others share, and that is right. If the module also reads OikSys with `leer()`, add the tests of the light tool.
+   - **Full module:** `src/App.spec.tsx` tries the calls to its own API, not the screen: `invitado` gets 403, and with the fault `servidor` it is not available. `server/index.test.mjs` tries who reaches each row. `carla` belongs to the team: with `--alcance herramienta` she sees what the others share, and that is right. If the module also reads OikSys with `readCapability()`, add the tests of the light tool.
 
 ## Try it
 
 | What | How |
 |---|---|
-| Tests | `pnpm test`: in Node, against the simulator (`conSimulador()`, in `oiksys/pruebas.mjs`), without a browser |
+| Tests | `pnpm test`: in Node, against the simulator (`startSimulator()`, in `oiksys/testing.mjs`), without a browser |
 | Types | `pnpm typecheck` |
 | By hand | `pnpm dev`, and `/_sim/` to change the person or make something fail |
 | The build | `pnpm build` and `../../devkit simular .` serve it at `/m/<name>/`. Its reads do not work there: outside OikSys a build gets no data. To see data, `pnpm dev` |
@@ -127,15 +127,15 @@ Faults: `identidad` (503 in everything), `crm` (503 in `crm.resultados`), `servi
 
 ## Full modules
 
-- The page calls its own API with `llamar("/notas", { metodo: "POST", cuerpo: { texto: "…" } })` or `usePropia("/notas")`. It still reads OikSys with `leer()`.
-- The server is `servidor/index.ts`. It uses the library `oiksys/servidor`, which is not edited, and reaches only its database and, with scope `cliente`, the portal to ask which clients the person sees. It cannot call other services, use `fetch`, open connections or import other network modules.
-- `pnpm dev` starts the server once, with a new database in memory. After a change in `servidor/`, `migraciones/` or the manifest, stop it and start it again.
+- The page calls its own API with `callOwnApi("/notes", { method: "POST", body: { text: "…" } })` or `useOwnApi("/notes")`. It still reads OikSys with `readCapability()`.
+- The server is `server/index.ts`. It uses the library `oiksys/server`, which is not edited, and reaches only its database and, with scope `cliente`, the portal to ask which clients the person sees. It cannot call other services, use `fetch`, open connections or import other network modules.
+- `pnpm dev` starts the server once, with a new database in memory. After a change in `server/`, `migrations/` or the manifest, stop it and start it again.
 - **It checks the scope in each request.** With `cliente`, both when it reads and when it writes.
-- Migrations go in `migraciones/`, numbered from `0001` without gaps, and only add. The template has `0001_initial.sql`: yours starts at `0002`.
+- Migrations go in `migrations/`, numbered from `0001` without gaps, and only add. The template has `0001_initial.sql`: yours starts at `0002`.
 - The server deletes each day what is older than `retencion_dias`.
-- **Storing something never widens who can see it.** Rows of `herramienta` hold only what people write in the tool, never the result of `leer()` or something worked out from it. A result goes in `cliente` only if the one permission of its capability is `<clientes_de>:leer`; otherwise, only in `persona`. The kit cannot see where a value comes from: try it with two people.
-- **Keep `GET` and `POST /notas` working,** also if the module does something else: `comprobar` uses them to try that nobody reaches the rows of another. `GET` answers `{ notas: [{ id, text }] }`. `POST` takes `{ texto }`, keeps one note and answers 201 with that note, `{ id, text }`.
-- `comprobar` says that its cover is partial: write tests for the other routes in `servidor/index.test.mjs`. That file has to keep a test of «isolation» and one of «retention», with those words in their names. A comment or a test with nothing inside does not count.
+- **Storing something never widens who can see it.** Rows of `herramienta` hold only what people write in the tool, never the result of `readCapability()` or something worked out from it. A result goes in `cliente` only if the one permission of its capability is `<clientes_de>:leer`; otherwise, only in `persona`. The kit cannot see where a value comes from: try it with two people.
+- **Keep `GET` and `POST /notes` working,** also if the module does something else: `comprobar` uses them to try that nobody reaches the rows of another. `GET` answers `{ notes: [{ id, text }] }`. `POST` takes `{ text }`, keeps one note and answers 201 with that note, `{ id, text }`.
+- `comprobar` says that its cover is partial: write tests for the other routes in `server/index.test.mjs`. That file has to keep a test of «isolation» and one of «retention», with those words in their names. A comment or a test with nothing inside does not count.
 - Publishing a full module needs the installation administrator's approval and a separate server, database and proxy configuration for its UUID.
 - The data belongs to the publication, not to the name: using the name of a retired tool again does not bring its data back.
 
@@ -144,7 +144,7 @@ Faults: `identidad` (503 in everything), `crm` (503 in `crm.resultados`), `servi
 The manifest accepts two optional fields. The kit and the portal check them, but **the portal does not use them yet**: they can only be tried here.
 
 - `area: { "id", "titulo" }`: the group of the menu where the tool goes. Without it, «Herramientas».
-- `bloques`: up to four small pages for Inicio (`inicio`) or for the page of a client (`cliente`). The simulator opens them at `/__bloques/<tool>/<lugar>/<id>`. Each one needs a test called exactly `[bloque:<id>] sin permiso`. One for a client uses the client that `contexto()` gives it, and adapts to the size it receives, which may not be the one of the manifest. Try also that asking for another client gives `cliente_no_permitido`. [The template](templates/light-tool/README.md) has one ready to turn on.
+- `bloques`: up to four small pages for Inicio (`inicio`) or for the page of a client (`cliente`). The simulator opens them at `/__bloques/<tool>/<lugar>/<id>`. Each one needs a test called exactly `[block:<id>] without permission`. One for a client uses the client that `toolContext()` gives it, and adapts to the size it receives, which may not be the one of the manifest. Try also that asking for another client gives `cliente_no_permitido`. [The template](templates/light-tool/README.md) has one ready to turn on.
 
 ## Real data
 

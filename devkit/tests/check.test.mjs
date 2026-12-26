@@ -64,16 +64,16 @@ test("a read by a path written by hand, with fetch or of an undeclared capabilit
   assert.match(e, /usa fetch\(\)/);
   assert.match(e, /ruta de OikSys a mano/);
   copyExample();
-  appendFileSync(path.join(dir, "src", "data.ts"), `\nexport const work = () => leer("plane.encargos", { client_id: "cl_x" });\n`);
+  appendFileSync(path.join(dir, "src", "data.ts"), `\nexport const work = () => readCapability("plane.encargos", { client_id: "cl_x" });\n`);
   assert.match((await errorsOf(dir)).reads, /«plane\.encargos», que no está en las capacidades del manifiesto/);
   copyExample();
-  appendFileSync(path.join(dir, "src", "data.ts"), `\nconst id = "crm.resultados";\nexport const x = () => leer(id as "crm.resultados");\n`);
+  appendFileSync(path.join(dir, "src", "data.ts"), `\nconst id = "crm.resultados";\nexport const x = () => readCapability(id as "crm.resultados");\n`);
   assert.match((await errorsOf(dir)).reads, /id que no es literal/);
 });
 
 test('actions must be declared and tests must check cancellation and stale preview', () => {
   copyExample();
-  appendFileSync(path.join(dir, 'src', 'data.ts'), '\nexport const change = () => ejecutar("simulador.marcar", {}, {});\n');
+  appendFileSync(path.join(dir, 'src', 'data.ts'), '\nexport const change = () => proposeAction("simulador.marcar", {}, {});\n');
   const manifest = { capacidades: [] };
   assert.match(checkReads(dir, manifest).errors.join(' '), /no está en las capacidades/);
   manifest.capacidades.push({ id: 'simulador.marcar', version: '1' });
@@ -165,8 +165,8 @@ test("secrets", async () => {
 
 test("the oiksys/ folder is not edited by hand", async () => {
   copyExample();
-  edit("oiksys/cliente/read.ts", (t) => t.replace('credentials: "same-origin"', 'credentials: "include"'));
-  assert.match((await errorsOf(dir)).oiksys, /oiksys\/cliente\/read\.ts no coincide/);
+  edit("oiksys/client/read.ts", (t) => t.replace('credentials: "same-origin"', 'credentials: "include"'));
+  assert.match((await errorsOf(dir)).oiksys, /oiksys\/client\/read\.ts no coincide/);
 });
 
 test("refuses reads that only exist in the simulator", async () => {

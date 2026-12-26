@@ -1,4 +1,4 @@
-// @oiksys/cliente, written by the kit from the catalogue of capabilities (catalogue/capabilities.openapi.json).
+// @oiksys/client, written by the kit from the catalogue of capabilities (catalogue/capabilities.openapi.json).
 // Catalogue 1. Do not edit it: ./devkit preparar writes it again.
 
 export type anuncios_anuncios_v1_json_Totales = {
@@ -118,23 +118,23 @@ export type anuncios_anuncios_v1_json_Encargos = {
 export type bff_bff_v1_json_Error = Record<string, unknown>;
 
 /** Each capability: its path in OikSys, its query parameters and the permissions it asks for. */
-export const CAPACIDADES = {
-  "anuncios.totales": { version: "1", ruta: "/api/anuncios/v1/clients/{client_id}/totals", query: ["period","from","to"], permisos: ["anuncios:leer"], contrato: "oiksys-ads.totals.v1", tipo: "lectura", publicada: true },
-  "crm.resultados": { version: "1", ruta: "/api/anuncios/v1/clients/{client_id}/crm", query: ["period","from","to"], permisos: ["anuncios:leer"], contrato: "oiksys-ads.crm.v1", tipo: "lectura", publicada: true },
-  "plane.encargos": { version: "1", ruta: "/api/anuncios/v1/clients/{client_id}/encargos", query: [], permisos: ["anuncios:leer","plane:leer"], contrato: "oiksys-ads.encargos.v1", tipo: "lectura", publicada: true },
-  "anuncios.comentar": { version: "1", ruta: "/api/anuncios/v1/clients/{client_id}/ads/{ad_id}/comments/accion", query: [], permisos: ["anuncios:leer","anuncios:editar"], contrato: "oiksys.recibo-accion.v1", tipo: "accion", publicada: true },
-  "plane.encargo": { version: "1", ruta: "/api/anuncios/v1/clients/{client_id}/encargos/{work_item_id}", query: [], permisos: ["anuncios:leer","plane:leer"], contrato: "oiksys-ads.encargo.v1", tipo: "lectura", publicada: true },
-  "bff.clientes": { version: "1", ruta: "/api/bff/v1/clientes", query: [], permisos: ["anuncios:leer"], contrato: "oiksys.bff-clientes.v1", tipo: "lectura", publicada: true },
-  "bff.my-tools": { version: "1", ruta: "/api/bff/v1/my-tools", query: [], permisos: [], contrato: "oiksys.bff-my-tools.v1", tipo: "lectura", publicada: true },
-  "bff.my-permissions": { version: "1", ruta: "/api/bff/v1/my-permissions", query: [], permisos: [], contrato: "oiksys.bff-my-permissions.v1", tipo: "lectura", publicada: true },
-  "bff.my-clients": { version: "1", ruta: "/api/bff/v1/my-clients", query: [], permisos: [], contrato: "oiksys.bff-my-clients.v1", tipo: "lectura", publicada: true },
-  "bff.my-pieces": { version: "1", ruta: "/api/bff/v1/my-pieces", query: ["cursor_pending","cursor_to_review"], permisos: [], contrato: "oiksys.bff-my-pieces.v1", tipo: "lectura", publicada: true },
+export const CAPABILITIES = {
+  "anuncios.totales": { version: "1", path: "/api/anuncios/v1/clients/{client_id}/totals", query: ["period","from","to"], permissions: ["anuncios:leer"], contract: "oiksys-ads.totals.v1", kind: "read", published: true },
+  "crm.resultados": { version: "1", path: "/api/anuncios/v1/clients/{client_id}/crm", query: ["period","from","to"], permissions: ["anuncios:leer"], contract: "oiksys-ads.crm.v1", kind: "read", published: true },
+  "plane.encargos": { version: "1", path: "/api/anuncios/v1/clients/{client_id}/encargos", query: [], permissions: ["anuncios:leer","plane:leer"], contract: "oiksys-ads.encargos.v1", kind: "read", published: true },
+  "anuncios.comentar": { version: "1", path: "/api/anuncios/v1/clients/{client_id}/ads/{ad_id}/comments/accion", query: [], permissions: ["anuncios:leer","anuncios:editar"], contract: "oiksys.recibo-accion.v1", kind: "action", published: true },
+  "plane.encargo": { version: "1", path: "/api/anuncios/v1/clients/{client_id}/encargos/{work_item_id}", query: [], permissions: ["anuncios:leer","plane:leer"], contract: "oiksys-ads.encargo.v1", kind: "read", published: true },
+  "bff.clientes": { version: "1", path: "/api/bff/v1/clientes", query: [], permissions: ["anuncios:leer"], contract: "oiksys.bff-clientes.v1", kind: "read", published: true },
+  "bff.my-tools": { version: "1", path: "/api/bff/v1/my-tools", query: [], permissions: [], contract: "oiksys.bff-my-tools.v1", kind: "read", published: true },
+  "bff.my-permissions": { version: "1", path: "/api/bff/v1/my-permissions", query: [], permissions: [], contract: "oiksys.bff-my-permissions.v1", kind: "read", published: true },
+  "bff.my-clients": { version: "1", path: "/api/bff/v1/my-clients", query: [], permissions: [], contract: "oiksys.bff-my-clients.v1", kind: "read", published: true },
+  "bff.my-pieces": { version: "1", path: "/api/bff/v1/my-pieces", query: ["cursor_pending","cursor_to_review"], permissions: [], contract: "oiksys.bff-my-pieces.v1", kind: "read", published: true },
 } as const;
 
-export type IdCapacidad = keyof typeof CAPACIDADES;
+export type CapabilityId = keyof typeof CAPABILITIES;
 
 /** The parameters of each capability: the ones in the path are required, the query ones optional. */
-export interface Parametros {
+export interface CapabilityParams {
   "anuncios.totales": { client_id: string; period?: "today" | "yesterday" | "last_7_days" | "last_30_days" | "month" | "lifetime" | "custom"; from?: string; to?: string };
   "crm.resultados": { client_id: string; period?: "today" | "yesterday" | "last_7_days" | "last_30_days" | "month" | "lifetime" | "custom"; from?: string; to?: string };
   "plane.encargos": { client_id: string };
@@ -148,7 +148,7 @@ export interface Parametros {
 }
 
 /** What each capability answers (the body of its 200). */
-export interface Respuestas {
+export interface CapabilityAnswers {
   "anuncios.totales": anuncios_anuncios_v1_json_Totales;
   "crm.resultados": anuncios_anuncios_v1_json_ResultadosCrm;
   "plane.encargos": anuncios_anuncios_v1_json_Encargos;

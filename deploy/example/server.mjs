@@ -25,7 +25,7 @@ import { packagedCatalogue } from "../../src/capabilities.mjs";
 import { INSTALLATION } from "../../src/installation.mjs";
 import { MATRIX } from "../../src/installation-roles.mjs";
 import { CSP } from "../../src/serve.mjs";
-import { bff, manifiesto, publicar, ANA, BEA, OWNER, GUEST } from "../../test-support/herramientas.mjs";
+import { bff, toolManifest, publishTool, ANA, BEA, OWNER, GUEST } from "../../test-support/tools.mjs";
 import { PREVIEWS, appOf, appPage, guestPlanePage, withOwnAddresses, withOwnPreviews } from "./app-pages.mjs";
 import { exampleAdmin } from "./tool-admin.mjs";
 import { withNews } from "./news-preview.mjs";
@@ -69,9 +69,9 @@ const PROPOSALS = { "propuesta-uno": proposal("Tu próximo viaje empieza aquí",
 // The tools of the team and one web with two versions, created as the owner would.
 async function publishExamples(samples) {
   const standIn = await bundle(new URL("../../test-support/frame-tool/", import.meta.url)), example = await bundle(new URL("../../example/dist/", import.meta.url)).catch(() => null);
-  if (samples) await publicar(f.raiz, manifiesto("muestra", { titulo: "Muestra", capacidades: [], permisos: [] }), standIn);
-  await publicar(f.raiz, example ? JSON.parse(await readFile(new URL("../../example/oiksys-modulo.json", import.meta.url), "utf8")) : manifiesto("ejemplo", { titulo: "Ejemplo", capacidades: [], permisos: [] }), example ?? standIn);
-  const mine = { cookie: `__Host-nexo=${await f.sesion(OWNER)}` }, { csrf_token: csrf } = await (await fetch(f.base + "/auth/session", { headers: mine })).json();
+  if (samples) await publishTool(f.toolsRoot, toolManifest("muestra", { titulo: "Muestra", capacidades: [], permisos: [] }), standIn);
+  await publishTool(f.toolsRoot, example ? JSON.parse(await readFile(new URL("../../example/oiksys-modulo.json", import.meta.url), "utf8")) : toolManifest("ejemplo", { titulo: "Ejemplo", capacidades: [], permisos: [] }), example ?? standIn);
+  const mine = { cookie: `__Host-nexo=${await f.signIn(OWNER)}` }, { csrf_token: csrf } = await (await fetch(f.base + "/auth/session", { headers: mine })).json();
   const created = await (await fetch(f.base + "/api/webs", { method: "POST", headers: { ...mine, origin: PUBLIC_ORIGIN, "x-csrf-token": csrf, "content-type": "application/json" },
     body: JSON.stringify({ slug: "ejemplo-marco", name: "Web de ejemplo", project_id: null, source: { type: "upload" } }) })).json();
   for (const [label, files] of Object.entries(PROPOSALS)) await fetch(`${f.base}/api/webs/ejemplo-marco/ingest?label=${label}&source_type=upload`, { method: "POST",
@@ -663,15 +663,15 @@ async function answer(req, res) {
 export async function startExample({ port = 4393, host = "127.0.0.1", dist = null, signIn = false, person = ANA, news = "vacio", views = "no", names, adminDir, samples = true } = {}) {
   const examples = new Set();
   const closers = [], t = { after: (fn) => closers.push(fn) };
-  f = await bff(t, { construir: !dist, dist, buscador: true, views: true, names,
-    permiso: (person, _name, id, tx) => publishedMode === "ok" && (examples.has(id)
-      || f.server.permisosStore.mayUseTool(person, id, tx)), catalogo: packagedCatalogue });
+  f = await bff(t, { buildPages: !dist, dist, search: true, views: true, names,
+    permission: (person, _name, id, tx) => publishedMode === "ok" && (examples.has(id)
+      || f.server.permisosStore.mayUseTool(person, id, tx)), catalogue: packagedCatalogue });
   Object.assign(options, { signIn, person });
   [newsMode, viewsMode] = [news, views];
   await publishExamples(samples);
   for (const { id } of await f.server.db.query("SELECT id FROM tool_registry WHERE state='active'")) examples.add(id);
   if (adminDir) closers.unshift(await exampleAdmin(adminDir, f));
-  transport = demoTransport("oiksys-example", person => f.sesion(person, { ttl: DEMO_SESSION_MS }));
+  transport = demoTransport("oiksys-example", person => f.signIn(person, { ttl: DEMO_SESSION_MS }));
   return listenDemo(answer, port, host, closers);
 }
 

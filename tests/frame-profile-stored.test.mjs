@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { build } from "../test-support/build.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
-import { ANA, bff } from "../test-support/herramientas.mjs";
+import { ANA, bff } from "../test-support/tools.mjs";
 import { PUBLIC_ORIGIN } from "../src/oauth-client.mjs";
 import { profilePage } from "../src/render-frame.mjs";
 import { MATRIX } from "../src/installation-roles.mjs";
@@ -58,12 +58,12 @@ test("in a browser: somebody of the team reads who sees what, and sees and delet
   t.after(() => browser.close());
   const dist = await tempDir(t, "frame-profile-stored-");
   await build(dist);
-  const f = await bff(t, { dist }), cookie = await f.sesion(ANA);
-  const { csrf_token: csrf } = await (await f.pedir("/auth/session", cookie)).json();
+  const f = await bff(t, { dist }), cookie = await f.signIn(ANA);
+  const { csrf_token: csrf } = await (await f.request("/auth/session", cookie)).json();
   const write = { origin: PUBLIC_ORIGIN, "x-csrf-token": csrf, "content-type": "application/json" };
-  const stored = async () => (await (await f.pedir("/api/profile", cookie)).json()).profile;
+  const stored = async () => (await (await f.request("/api/profile", cookie)).json()).profile;
   for (const width of [1280, 360]) {
-    assert.equal((await f.pedir("/api/profile", cookie, { method: "PUT", headers: write, body: JSON.stringify(PROFILE) })).status, 200);
+    assert.equal((await f.request("/api/profile", cookie, { method: "PUT", headers: write, body: JSON.stringify(PROFILE) })).status, 200);
     const context = await browser.newContext({ viewport: { width, height: 860 }, locale: "es-ES" }), page = await context.newPage(), asked = [], errors = [];
     let failing = 0;
     page.on("pageerror", (error) => errors.push(error.message));
@@ -71,7 +71,7 @@ test("in a browser: somebody of the team reads who sees what, and sees and delet
       const request = route.request(), url = new URL(request.url()), method = request.method();
       asked.push(`${method} ${url.pathname}`);
       if (method === "DELETE" && failing) return route.fulfill({ status: failing, json: { error: { code: "x" } } });
-      const response = await f.pedir(url.pathname + url.search, cookie, method === "GET" ? {} : { method, body: request.postData() ?? undefined, headers: { ...write, "x-csrf-token": await request.headerValue("x-csrf-token") } });
+      const response = await f.request(url.pathname + url.search, cookie, method === "GET" ? {} : { method, body: request.postData() ?? undefined, headers: { ...write, "x-csrf-token": await request.headerValue("x-csrf-token") } });
       return route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: Buffer.from(await response.arrayBuffer()) });
     });
     await page.goto(f.base + "/next/perfil/");

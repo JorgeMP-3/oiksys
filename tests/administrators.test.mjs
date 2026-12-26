@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ANA, BEA, GUEST, OWNER, bff } from '../test-support/herramientas.mjs';
+import { ANA, BEA, GUEST, OWNER, bff } from '../test-support/tools.mjs';
 import { administrators } from '../src/administrators.mjs';
 import { Membership } from '../src/membership.mjs';
 import { RoleStore } from '../src/roles.mjs';
@@ -55,27 +55,27 @@ test('bounded queries and effective role parity for mixed memberships', async ()
 });
 
 test('team sees only active administrators with display names; revocation is immediate', async t => {
-  const { server, pedir, sesion } = await bff(t);
+  const { server, request, signIn } = await bff(t);
   const db = server.db;
-  const cookie = await sesion(ANA);
-  assert.equal((await pedir(path, null)).status, 401);
-  assert.equal((await pedir(path, await sesion(GUEST))).status, 403);
-  assert.equal((await pedir(path + '?x=1', cookie)).status, 400);
+  const cookie = await signIn(ANA);
+  assert.equal((await request(path, null)).status, 401);
+  assert.equal((await request(path, await signIn(GUEST))).status, 403);
+  assert.equal((await request(path + '?x=1', cookie)).status, 400);
   const ids = Array.from({ length: 15 }, (_, n) => `10000000-0000-4000-8000-${String(n).padStart(12, '0')}`);
   for (const [n, id] of ids.entries()) {
     await db.run("INSERT INTO oiksys_users (id, status, created) VALUES ($1,$2,0)", [id, n === 14 ? 'disabled' : 'active']);
     await server.roleStore.seen({ id, display_name: n === 12 ? '' : n === 13 ? 'admin@example.test' : `Name ${String(11 - n).padStart(2, '0')}`, is_guest: false });
     await db.run("INSERT INTO role_assignments VALUES ($1,'admin',$2,0)", [id, OWNER]);
   }
-  const response = await pedir(path, cookie);
+  const response = await request(path, cookie);
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('cache-control'), 'private, no-store');
   assert.deepEqual(await response.json(), { schema_version: 'oiksys.bff-administrators.v1', administrators:
     Array.from({ length: 10 }, (_, n) => ({ name: `Name ${String(n).padStart(2, '0')}` })) });
   await db.run("UPDATE role_assignments SET role='paid' WHERE user_id=$1", [ids[11]]);
-  const after = await (await pedir(path, cookie)).json();
+  const after = await (await request(path, cookie)).json();
   assert.equal(after.administrators.some(p => p.name === 'Name 00'), false);
   assert.equal(after.administrators.at(-1).name, 'Name 10');
   await db.run("UPDATE oiksys_users SET status='disabled'");
-  assert.deepEqual((await (await pedir(path, cookie)).json()).administrators, []);
+  assert.deepEqual((await (await request(path, cookie)).json()).administrators, []);
 });
