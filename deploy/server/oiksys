@@ -15,15 +15,22 @@ import socket
 import ssl
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 import uuid
 
+SERVER = Path(__file__).resolve().parent
+sys.path.insert(0, str(SERVER))
+sys.dont_write_bytecode = True
+import cold
+
 STATE = Path("/var/lib/oiksys")
-REPO = Path(__file__).resolve().parents[2]
+REPO = SERVER.parents[1]
 SITE = STATE / "site"
 RELEASE = STATE / "release"
 SETTINGS = STATE / "settings.json"
+TEXT = json.loads((SERVER / "iam/es.json").read_text())
 HOST = r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}"
 
 
@@ -48,23 +55,71 @@ def relay(args):
     return host, port, user, sender, password
 
 
+def flush_directory(path):
+    directory = os.open(path, os.O_DIRECTORY)
+    try:
+        os.fsync(directory)
+    finally:
+        os.close(directory)
+
+
+def point(path, target):
+    temporary = path.with_name(".relay-link")
+    temporary.unlink(missing_ok=True)
+    temporary.symlink_to(target)
+    temporary.replace(path)
+    flush_directory(path.parent)
+
+
+def save_relay(folder, config, password):
+    folder.mkdir(mode=0o700)
+    secret = folder / "smtp"
+    secret.write_bytes(password)
+    secret.chmod(0o400)
+    os.chown(secret, 1000, 1000)
+    settings = folder / "settings.json"
+    write_json(settings, config)
+    for path in (settings, secret):
+        with path.open("rb") as stream:
+            os.fsync(stream.fileno())
+    flush_directory(folder)
+    flush_directory(STATE)
+
+
+def clean_relay():
+    # The two public paths always follow one pointer, even for an older release.
+    for folder in (STATE, STATE / "secrets"):
+        (folder / ".relay-link").unlink(missing_ok=True)
+    for slot in (STATE / ".mail-a", STATE / ".mail-b"):
+        if slot.exists() and slot != (STATE / "mail").resolve():
+            shutil.rmtree(slot)
+
+
 def change_relay(args):
     config = json.loads(SETTINGS.read_text())
     if config["LAB"] == "1":
         sys.exit("The isolated lab uses only its private inbox.")
     host, port, user, sender, password = relay(args)
+    clean_relay()
+    current = STATE / "mail"
+    secret = STATE / "secrets/smtp"
+    first, second = STATE / ".mail-a", STATE / ".mail-b"
+    # First convert the original two regular files without changing either value.
+    # An interruption at either alias still selects the same original pair.
+    if not current.exists():
+        save_relay(first, config, secret.read_bytes())
+        point(current, first.name)
+    if not SETTINGS.is_symlink():
+        point(SETTINGS, "mail/settings.json")
+    if not secret.is_symlink():
+        point(secret, "../mail/smtp")
+    new = second if current.resolve() == first else first
     config.update(SMTP_HOST=host, SMTP_PORT=str(port), SMTP_USER=user, SMTP_FROM=sender)
-    with tempfile.TemporaryDirectory(dir=STATE) as folder:
-        secret = Path(folder) / "smtp"
-        secret.write_bytes(password.encode())
-        secret.chmod(0o400)
-        os.chown(secret, 1000, 1000)
-        settings = Path(folder) / "settings.json"
-        write_json(settings, config)
-        # A file bind mount retains the old inode even when only the password changed.
-        compose("rm", "-sf", "invitations")
-        secret.replace(STATE / "secrets/smtp")
-        settings.replace(SETTINGS)
+    save_relay(new, config, password.encode())
+    # Remove the old bind mount before publishing, even on a password-only change.
+    compose("rm", "-sf", "invitations")
+    point(current, new.name)
+    clean_relay()
     start()
 
 
@@ -82,7 +137,7 @@ def preflight():
         sys.exit("Use Compose v2 with --wait-timeout.")
 
 
-def setup(args):
+def setup(args, initial_revision=None):
     if STATE.exists():
         sys.exit("Installation already exists. Use start to resume.")
     if args.portal == args.login or not all(re.fullmatch(HOST, h) for h in (args.portal, args.login)):
@@ -102,17 +157,29 @@ def setup(args):
         sys.exit("Cannot read the logo. Check the path, permissions and UTF-8 encoding.")
     if not logo.startswith("<svg ") or len(logo) > 250000:
         sys.exit("Supply a trusted, self-contained SVG beginning with <svg .")
+    try:
+        confirmed = input(TEXT["confirmOwner"])
+    except EOFError:
+        confirmed = ""
+    if confirmed != args.owner:
+        sys.exit(TEXT["wrongOwner"])
     if args.lab:
         host, port, user, sender, password = "mailbox", 1025, "", "portal@workshop.test", ""
     else:
         host, port, user, sender, password = relay(args)
 
-    STATE.mkdir(mode=0o700)
-    write_json(SETTINGS, dict(PORTAL=args.portal, LOGIN=args.login, LAB="1" if args.lab else "0",
-                             TLS="tls internal" if args.lab else "", SMTP_HOST=host, SMTP_PORT=str(port),
-                             SMTP_USER=user, SMTP_FROM=sender, FIRST_ADMIN=args.owner,
-                             OWNER_NAME=args.owner_name.strip()))
-    folder = STATE / "secrets"
+    # No service can use a half-written configuration. A retry before this
+    # rename needs only the original command and has no initialized data to lose.
+    staging = STATE.with_name("." + STATE.name + "-setup")
+    if staging.exists():
+        shutil.rmtree(staging)
+    staging.mkdir(mode=0o700)
+    site = staging / "site"
+    write_json(staging / "settings.json", dict(
+        PORTAL=args.portal, LOGIN=args.login, LAB="1" if args.lab else "0",
+        TLS="tls internal" if args.lab else "", SMTP_HOST=host, SMTP_PORT=str(port),
+        SMTP_USER=user, SMTP_FROM=sender, FIRST_ADMIN=args.owner, OWNER_NAME=args.owner_name.strip()))
+    folder = staging / "secrets"
     folder.mkdir()
 
     def secret(name, data, uid=1000):
@@ -129,28 +196,53 @@ def setup(args):
     secret("sessions", secrets.token_bytes(32))
     secret("owners", json.dumps([str(uuid.uuid4())]).encode())
     secret("smtp", password.encode())
-    (STATE / "postgres").mkdir()
-    os.chown(STATE / "postgres", 70, 70)
-    (STATE / "caddy").mkdir()
-    (SITE / "public/brand").mkdir(parents=True)
-    (SITE / "public/brand/logo.svg").write_text(logo)
-    (SITE / "public/brand/favicon.svg").write_text(logo)
-    (SITE / "theme.css").touch()
-    write_json(SITE / "news.json", {"items": []})
-    write_json(SITE / "site.json", {
+    (staging / "caddy").mkdir()
+    (site / "public/brand").mkdir(parents=True)
+    (site / "public/brand/logo.svg").write_text(logo)
+    (site / "public/brand/favicon.svg").write_text(logo)
+    (site / "theme.css").touch()
+    write_json(site / "news.json", {"items": []})
+    write_json(site / "site.json", {
         "title": "{company} {MARCA}", "issuesEnabled": False,
         "installation": {"origin": "https://" + args.portal, "login": "https://" + args.login,
                          "name": args.name, "logo": "/brand/logo.svg", "theme": "oiksys",
                          # Nobody changes their own second factor here: recover does it.
                          "secondFactor": False},
     })
-    shutil.copyfile(Path(__file__).with_name("roles.json"), SITE / "roles.json")
-    for path in [SITE, *SITE.rglob("*")]:
+    shutil.copyfile(Path(__file__).with_name("roles.json"), site / "roles.json")
+    for path in [site, *site.rglob("*")]:
         path.chmod(0o755 if path.is_dir() else 0o644)
 
+    if initial_revision:
+        (staging / "installing").write_text(initial_revision)
+    for directory, _, files in os.walk(staging, topdown=False):
+        for file in files:
+            with (Path(directory) / file).open("rb") as stream:
+                os.fsync(stream.fileno())
+        flush_directory(directory)
+    staging.rename(STATE)
+    flush_directory(STATE.parent)
 
-def stage(destination=RELEASE):
-    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO, text=True).strip()
+
+def install(args):
+    if (STATE / "installing").exists():
+        settings = json.loads(SETTINGS.read_text())
+        name = json.loads((SITE / "site.json").read_text())["installation"]["name"]
+        if (settings["PORTAL"], settings["LOGIN"], settings["FIRST_ADMIN"], settings["LAB"], name) != (
+                args.portal, args.login, args.owner, "1" if args.lab else "0", args.name):
+            sys.exit(TEXT["continueInstall"])
+    else:
+        setup(args, head())
+    detach()
+    start()
+
+
+def head():
+    return subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO, text=True).strip()
+
+
+def stage(destination, revision=None):
+    revision = revision or head()
     destination.mkdir()
     archive = destination / "source.tar.gz"
     run("git", "archive", "--format=tar.gz", "-o", archive, revision, cwd=REPO)
@@ -158,6 +250,30 @@ def stage(destination=RELEASE):
     (destination / "revision").write_text(revision)
     # Only the committed source tree enters the image builder.
     build(destination)
+
+
+def first_start(marker):
+    if not RELEASE.exists():
+        staging = STATE / ".release"
+        if staging.exists():
+            shutil.rmtree(staging)
+        stage(staging, marker.read_text())
+        staging.rename(RELEASE)
+        flush_directory(STATE)
+    # The upstream entrypoint skips initialization once PG_VERSION exists,
+    # even if init.sql never ran. Publish the cluster only after a clean stop.
+    database = STATE / "postgres"
+    if not database.exists():
+        staging = STATE / ".postgres"
+        if staging.exists():
+            compose("rm", "-sf", "postgres", initializing=True)
+            shutil.rmtree(staging)
+        staging.mkdir()
+        os.chown(staging, 70, 70)
+        compose("up", "-d", "--wait", "--wait-timeout", "180", "postgres", initializing=True)
+        compose("down", initializing=True)
+        staging.rename(database)
+        flush_directory(STATE)
 
 
 def build(destination=RELEASE):
@@ -170,9 +286,9 @@ def revision(destination=None):
     return ((destination or RELEASE) / "revision").read_text().strip()
 
 
-def compose(*args):
+def compose(*args, initializing=False):
     config = json.loads(SETTINGS.read_text())
-    config.update(STATE=str(STATE), REVISION=revision())
+    config.update(STATE=str(STATE), REVISION=revision(), PG_FOLDER=".postgres" if initializing else "postgres")
     files = ["-f", "compose.yaml"]
     if config["LAB"] == "1":
         files.extend(["-f", "test/lab.yaml"])
@@ -203,12 +319,15 @@ def check_https(config, timeout=90):
             finally:
                 conn.close()
             if time.monotonic() >= deadline:
-                raise OperatorError(f"HTTPS unavailable for {name}. Check DNS, ports 80/443 and "
-                                    "docker logs oiksys-proxy-1, then run oiksys start.")
+                raise OperatorError(TEXT["httpsUnavailable"].format(name=name))
             time.sleep(2)
 
 
 def start():
+    clean_relay()
+    marker = STATE / "installing"
+    if marker.is_file():
+        first_start(marker)
     config = json.loads(SETTINGS.read_text())
     if subprocess.run(["docker", "image", "inspect", "oiksys-local:" + revision()],
                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
@@ -232,27 +351,34 @@ def start():
         raise
     compose("up", "-d", "--wait", "--wait-timeout", "120")
     check_https(config)
+    marker.unlink(missing_ok=True)
     print("Portal https://" + config["PORTAL"] + " · " + revision())
+
+
+def check_database():
+    # The pinned PostgreSQL 18 image enables page checksums at initdb. This
+    # read-only check also refuses a cluster that was not shut down cleanly.
+    compose("run", "--rm", "--no-deps", "-T", "postgres", "pg_checksums",
+            "--check", "-D", "/var/lib/postgresql/18/docker")
 
 
 def backup(target):
     if target.resolve().is_relative_to(STATE) or target.exists():
         sys.exit("Choose a new backup file outside the installation.")
-    # One cold snapshot includes both databases, IAM grants, keys, TLS state and the exact code.
-    # Hard-link the completed archive, so a failed backup never replaces an earlier one.
-    with tempfile.NamedTemporaryFile(dir=target.parent) as output:
-        marker = STATE / "maintenance"
-        marker.write_text("backup")
+    clean_relay()
+    marker = STATE / "maintenance"
+    marker.write_text("backup")
+    try:
+        compose("down")
+        check_database()
         try:
-            compose("down")
-            run("tar", "--numeric-owner", "--exclude=oiksys/maintenance",
-                "-C", STATE.parent, "-czf", "-", STATE.name, stdout=output)
-            os.fsync(output.fileno())
-            os.link(output.name, target)
-        finally:
-            compose("up", "-d", "--wait", "--wait-timeout", "300")
-            marker.unlink()
-    print("Private backup written to", target)
+            cold.publish(STATE, target)
+        except (ValueError, KeyError, OSError, tarfile.TarError, EOFError) as error:
+            raise OperatorError(TEXT["backupFailed"]) from error
+    finally:
+        compose("up", "-d", "--wait", "--wait-timeout", "300")
+        marker.unlink()
+    print(TEXT["backupReady"], target)
 
 
 def restore(source):
@@ -261,14 +387,26 @@ def restore(source):
     if source.stat().st_mode & 0o077:
         sys.exit("Only restore a private archive (mode 600).")
     with tempfile.TemporaryDirectory(dir=STATE.parent) as folder:
-        run("tar", "--numeric-owner", "-C", folder, "-xpzf", source)
         candidate = Path(folder) / STATE.name
-        if not all((candidate / file).is_file() for file in (
-                "settings.json", "site/site.json", "site/roles.json", "secrets/sessions", "secrets/owners",
-                "release/revision", "release/source.tar.gz", "postgres/18/docker/PG_VERSION")):
-            sys.exit("Incomplete archive.")
+        try:
+            with source.open("rb") as stream:
+                cold.verify(STATE.name, stream)
+                stream.seek(0)
+                run("tar", "--numeric-owner", "-C", folder, "-xpzf", "-", stdin=stream)
+            cold.validate(candidate)
+        except (ValueError, KeyError, OSError, tarfile.TarError, EOFError) as error:
+            raise OperatorError(TEXT["incomplete"]) from error
+        (candidate / cold.INVENTORY).unlink()
         candidate.rename(STATE)
-    start()
+        try:
+            check_database()
+            start()
+        except BaseException:
+            try:
+                compose("down")
+            finally:
+                STATE.rename(candidate)
+            raise
 
 
 def switch(rollback):
@@ -365,7 +503,7 @@ def detach():
     # The operator waits for the result, but the operation owns no terminal or SSH pipes.
     # The child inherits the open file description holding the installation lock.
     signal.signal(signal.SIGHUP, signal.SIG_IGN)
-    print("Maintenance started. Reconnect and use oiksys status if the terminal closes.", flush=True)
+    print(TEXT["detached"], flush=True)
     with tempfile.TemporaryFile() as output:
         pid = os.fork()
         if pid == 0:
@@ -384,15 +522,15 @@ def detach():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
-    install = commands.add_parser("install")
-    install.add_argument("portal")
-    install.add_argument("login")
-    install.add_argument("name")
-    install.add_argument("owner")
-    install.add_argument("logo", type=Path)
-    install.add_argument("--owner-name", default="", help="how the lists of people name the owner")
-    install.add_argument("--lab", action="store_true")
-    for action in (install, commands.add_parser("smtp")):
+    installer = commands.add_parser("install")
+    installer.add_argument("portal")
+    installer.add_argument("login")
+    installer.add_argument("name")
+    installer.add_argument("owner")
+    installer.add_argument("logo", type=Path)
+    installer.add_argument("--owner-name", default="", help="how the lists of people name the owner")
+    installer.add_argument("--lab", action="store_true")
+    for action in (installer, commands.add_parser("smtp")):
         action.add_argument("--smtp-host")
         action.add_argument("--smtp-user")
         action.add_argument("--smtp-port", type=int, default=587)
@@ -414,19 +552,25 @@ def main():
     if args.action in ("install", "update"):
         preflight()
     if args.action not in ("install", "restore") and not SETTINGS.exists():
-        sys.exit("No installation found. Use install or restore first.")
+        sys.exit(TEXT["noInstall"])
     if (STATE / "maintenance").exists() or (STATE / "recovery").exists():
         if args.action != "start":
             sys.exit("Maintenance was interrupted. Run oiksys start to recover the last confirmed release.")
         detach()
         repair()
         return
+    if (STATE / "installing").exists():
+        if args.action == "status":
+            print(TEXT["continueInstall"])
+            if not RELEASE.exists():
+                return
+        elif args.action not in ("install", "start", "smtp", "stop") or (
+                not RELEASE.exists() and args.action not in ("install", "start")):
+            sys.exit(TEXT["continueInstall"])
     if args.action in ("backup", "update", "rollback"):
         detach()
     if args.action == "install":
-        setup(args)
-        stage()
-        start()
+        install(args)
     elif args.action == "smtp":
         change_relay(args)
     elif args.action == "backup":
@@ -439,6 +583,7 @@ def main():
         finally:
             clean_images()
     elif args.action == "start":
+        detach()
         start()
     elif args.action == "resend":
         compose("run", "--rm", "--no-deps", "-T", "portal", "node", "bootstrap.mjs", "resend")
@@ -451,6 +596,10 @@ def main():
         if args.action == "status" and subprocess.check_output(
                 ["docker", "ps", "-q", "--filter", "name=^/oiksys-portal-1$"]).strip():
             compose("exec", "-T", "portal", "node", "bootstrap.mjs", "status")
+        if args.action == "status" and (RELEASE / "deploy/server/iam/status.py").exists() and subprocess.check_output(
+                ["docker", "ps", "-q", "--filter", "name=^/oiksys-invitations-1$"]).strip():
+            compose("exec", "-T", "invitations", "ak", "shell", "-c",
+                    "import runpy; runpy.run_path('/app/status.py')")
 
 
 if __name__ == "__main__":

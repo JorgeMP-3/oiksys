@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
+import { isDeepStrictEqual } from "node:util";
 import { setTimeout as wait } from "node:timers/promises";
 import { chromium } from "playwright-core";
 import { rehearse } from "./recovery.mjs";
@@ -158,6 +159,41 @@ const order = (page, body) => page.evaluate(async body => {
     headers: { "content-type": "application/json", "x-csrf-token": csrf_token } })).status;
 }, body);
 
+async function checkPasswordPolicy() {
+  step = "check identical password errors and per-source limit";
+  const counters = sql => execFileSync("docker", ["exec", "oiksys-postgres-1", "psql", "-U", "postgres",
+    "-d", "authentik", "-v", "ON_ERROR_STOP=1", "-qtAc", sql], { stdio: "pipe", encoding: "utf8" }).trim();
+  const table = "authentik_policies_reputation_reputation";
+  const page = await newPage();
+  const mistake = randomBytes(24).toString("base64url");
+  async function submitForm(address) {
+    await loginField(page).fill(address);
+    await page.locator('input[type="password"]:visible').first().fill(mistake);
+    const response = page.waitForResponse(r => r.request().method() === "POST"
+      && new URL(r.url()).pathname === "/api/v3/flows/executor/company-login/");
+    await submit(page);
+    return (await response).json();
+  }
+  await page.goto(origin + "/auth/oidc/login");
+  const known = await submitForm(settings.FIRST_ADMIN);
+  const unknown = await submitForm("unused@workshop.test");
+  assert.ok(known.response_errors && isDeepStrictEqual(known, unknown));
+  assert.equal(counters(`SELECT score FROM ${table} WHERE identifier=''`), "2");
+  // Put the lab's own counter at the limit. No repeated password guessing.
+  counters(`UPDATE ${table} SET score=10, expires=now()+interval '60 seconds' WHERE identifier=''`);
+  const denied = await submitForm(settings.FIRST_ADMIN);
+  assert.ok(JSON.stringify(denied).includes(copy.pause));
+  const status = cli("status");
+  assert.ok(status.includes("Direcciones que han superado el límite: 1"));
+  assert.match(status, /Accesos fallidos registrados en 24 h: [1-9]/);
+  assert.ok(status.includes("Veces que se ha superado el límite en 24 h: 1"));
+  assert.ok(!status.includes(settings.FIRST_ADMIN));
+  // Keep the high count on another network. The owner can still sign in from here.
+  counters(`UPDATE ${table} SET ip='192.0.2.1' WHERE identifier=''`);
+  await page.context().close();
+  console.log("The password errors matched, the open form was limited and status reported the attempts");
+}
+
 async function protectOwner(owner, admin) {
   step = "check owner protection from another administrator";
   assert.deepEqual(await session(admin), { status: 200, owner: false, role: "admin", guest: false });
@@ -242,6 +278,15 @@ async function signOut(admin) {
   console.log("Sign-in required credentials again in the same browser");
 }
 
+async function restartDelivery(...addresses) {
+  step = "check unopened links after restarting delivery";
+  const links = await Promise.all(addresses.map(invitation));
+  execFileSync("docker", ["restart", "oiksys-invitations-1"], { stdio: "pipe" });
+  cli("start");
+  for (const [index, address] of addresses.entries())
+    assert.ok(links[index] === await invitation(address), "A restart sent a replacement invitation");
+}
+
 async function recover(admin, guest, id) {
   step = "operator recovery";
   const reset = email => cli("recover", email);
@@ -290,6 +335,7 @@ async function recover(admin, guest, id) {
     console.log("The disabled owner returned after restart");
   }
   reset("luz@workshop.test");
+  await restartDelivery("luz@workshop.test");
   assert.equal((await session(guest)).status, 401);
   const returning = await enroll("luz@workshop.test");
   assert.deepEqual(await session(returning), { status: 200, owner: false, role: "client", guest: true });
@@ -303,6 +349,8 @@ async function recover(admin, guest, id) {
 }
 
 async function check() {
+  await checkPasswordPolicy();
+  await restartDelivery(settings.FIRST_ADMIN);
   const admin = await enroll(settings.FIRST_ADMIN);
   assert.deepEqual(await session(admin), { status: 200, owner: true, role: "admin", guest: false });
   step = "load accounts";
@@ -337,6 +385,7 @@ async function check() {
   await admin.evaluate(() => document.fonts.ready);
   await admin.screenshot({ path: pictures + "/owner.png" });
   console.log("Owner invited a team member and a guest directly");
+  await restartDelivery("sol@workshop.test", "luz@workshop.test");
   const employee = await enroll("sol@workshop.test");
   assert.deepEqual(await session(employee), { status: 200, owner: false, role: "member", guest: false });
   await employee.screenshot({ path: pictures + "/employee.png" });
