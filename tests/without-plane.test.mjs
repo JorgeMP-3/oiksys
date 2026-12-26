@@ -262,6 +262,46 @@ test("a guest invitation is never a team account, even before delivery or after 
     assert.equal((await guest(path)).status, 403);
 });
 
+test("a disabled invitee configured as a second owner can be reactivated after gateway confirmation", async t => {
+  const db = await testDb(t), config = await configFor(t), map = new IdentityMap({ db });
+  const primary = randomUUID(), subject = randomUUID(), invitation = randomUUID();
+  await map.firstOwner(issuer, primary, owner);
+  const { id } = await map.createUser(issuer, subject, owner);
+  await db.run("INSERT INTO local_membership VALUES ($1,'team')", [id]);
+  await db.run(`INSERT INTO invitations (id,user_id,name,email,role,actor,subject,operation_id,state,next_attempt,created,updated)
+    VALUES ($1,$2,'Second','second@veta.example','admin',$3,$4,$1,'sent',0,0,0)`, [invitation, id, owner, subject]);
+  await map.setStatus(id, "disabled", owner);
+  config.ownerIds.push(id);
+  let available = false;
+  const suspensions = [];
+  config.accountsGateway = { async send(order, data) {
+    if (order === "grupo-mfa") return { ok: true };
+    assert.equal(order, "suspend");
+    suspensions.push(data.solicitud);
+    return { ok: available };
+  } };
+  const server = createBffServer(config, { db });
+  await server.membershipReady;
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => { server.closeAllConnections(); return new Promise(resolve => server.close(resolve)); });
+  const session = await server.sessionStore.create({ provider: "oidc", issuer, subject: primary, user: { id: owner }, mfa: true });
+  const post = order => fetch("http://127.0.0.1:" + server.address().port + "/api/admin/identities", { method: "POST",
+    headers: { cookie: "__Host-nexo=" + session.cookie, origin: INSTALLATION.origin,
+      "content-type": "application/json", "x-csrf-token": session.csrf }, body: JSON.stringify({ orden: order, user_id: id }) });
+  // An old invitation must never suspend an account that is no longer linked to this owner.
+  await db.run("UPDATE oiksys_identities SET subject=$1 WHERE user_id=$2", [randomUUID(), id]);
+  assert.equal((await post("activar")).status, 403);
+  await db.run("UPDATE oiksys_identities SET subject=$1 WHERE user_id=$2", [subject, id]);
+  assert.equal((await post("activar")).status, 503);
+  assert.equal(await map.resolve(issuer, subject), null);
+  available = true;
+  assert.equal((await post("activar")).status, 200);
+  assert.equal((await post("desactivar")).status, 403);
+  assert.equal((await map.resolve(issuer, subject)).id, id);
+  assert.deepEqual(suspensions, [invitation, invitation]);
+});
+
 test("an administrator cannot remove an owner or themselves, and reactivation cannot restore prior access", async t => {
   const db = await testDb(t), config = await configFor(t), map = new IdentityMap({ db });
   const primary = randomUUID(), secondary = randomUUID(), subject = randomUUID();

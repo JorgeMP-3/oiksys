@@ -42,14 +42,19 @@ export class Invitations {
   async audit(tx, actor, id, action) {
     await tx.run("INSERT INTO invitation_audit (at, actor, invitation_id, action) VALUES ($1,$2,$3,$4)", [this.now(), actor, id, action]);
   }
-  async suspensionTarget(tx, userId) {
+  async suspensionTarget(tx, userId, { activating = false } = {}) {
     // After retirar + crear the account has a new portal ID. Resolve the
     // gateway's original invitation from the stored link in this issuer.
-    const [row] = await tx.query(`SELECT v.*, u.status AS person_status FROM oiksys_users u
+    const [row] = await tx.query(`SELECT v.*, u.status AS person_status, i.subject AS linked_subject FROM oiksys_users u
       LEFT JOIN oiksys_identities i ON i.user_id=u.id AND i.issuer=$2
       JOIN invitations v ON v.user_id=u.id OR v.subject=i.subject
       WHERE u.id=$1 ORDER BY (v.user_id=u.id) DESC LIMIT 1 FOR UPDATE OF u, v`, [userId, this.issuer]);
-    if (row && this.roles.owners.has(row.user_id)) throw new InvitationError(403, "forbidden");
+    // Reactivation must confirm suspension with IAM, even for an invitee who
+    // became an owner while disabled. Never suspend a different owner's account.
+    if (row && this.roles.owners.has(row.user_id)) {
+      check(activating && row.person_status === "disabled" && row.user_id === userId
+        && row.subject && row.subject === row.linked_subject, 403, "forbidden");
+    }
     return row;
   }
   // Keep the local disable independent of IAM. Discard any queued resend.
@@ -74,7 +79,7 @@ export class Invitations {
     await tx.run("UPDATE invitations SET suspension_pending=false, expires_at=NULL WHERE id=$1", [row.id]);
   }
   async beforeActivation(tx, userId) {
-    const row = await this.suspensionTarget(tx, userId);
+    const row = await this.suspensionTarget(tx, userId, { activating: true });
     if (row?.person_status !== "disabled") return;
     if (!row.subject || row.state === "cancelled" || row.state === "cancel_pending")
       throw new InvitationError(409, "invalid_state");
