@@ -118,6 +118,12 @@ test("the example company", async t => {
       }
     }
     assert.ok(opened.size >= 4, [...opened].join(" "));
+    // The guides link the root of Plane, which takes each person to their workspace: here, to the page that says what Plane is.
+    for (const path of ["/next/guias/interfaz/", "/next/guias/primer-dia/"]) {
+      const html = await (await read(demo, path, ana)).text(), links = [...html.matchAll(/<a\b[^>]*\shref="([^"]+)"[^>]*>Plane</g)].map(([, href]) => href);
+      assert.deepEqual([...new Set(links)], [demo.address + "/demo/"], path);
+      assert.match(await (await read(demo, "/demo/", ana)).text(), /no está instalada en el ejemplo/);
+    }
     for (const path of opened) {
       const page = await read(demo, path, ana);
       assert.equal(page.status, 200, path);
