@@ -58,7 +58,7 @@ export default {
   },
   admin: {
     share: "Por compartir", shareAbout: "Quien lo contó aún no puede leerlo aquí.", shareWith: (name) => `Compartir con ${name}`, shareShort: "Compartir",
-    people: "Quién puede contarlos y leerlos", add: "Añadir a alguien", addTitle: "¿A quién añades?", choose: "Elige a una persona", teamDown: "No se ha podido leer el equipo.", teamAll: "Ya están todas las personas del equipo.",
+    people: "Quién puede contarlos y leerlos", add: "Añadir a alguien", addTitle: "¿A quién añades?", choose: "Elige a una persona", filter: "Buscar a una persona", noMatch: "Nadie con ese nombre.", teamDown: "No se ha podido leer el equipo.", teamAll: "Ya están todas las personas del equipo.",
     down: "No se ha podido leer quién puede contarlos y leerlos.", only: ["Esto lo abre quien administra los problemas", "Los que puedes leer están en la lista."], unknown: ["Esa persona ya no está aquí", "Mira en la lista quién puede contarlos y leerlos."],
     access: { none: "Sin acceso", create: (list) => `Cuenta en ${list}`, read: "Solo lee" }, reads: (n) => (n ? `lee ${many(n, "problema", "problemas")}` : "no lee ninguno"),
     pending: "Sin cuenta enlazada", pendingAbout: "Tenían acceso antes. Añádelas otra vez y quítalas de aquí.", pendingWhy: { "sin-entrada-plane": "Nunca entró con Plane", "sin-vinculo-oiksys": "Su cuenta de Plane no es de nadie de aquí", colision: "Su cuenta choca con la de otra persona" }, pendingOther: "Sin enlazar", could: (list) => `Contaba en ${list}`, didRead: (list) => `leía ${list}`, drop: "Quitar",
@@ -67,7 +67,7 @@ export default {
     person: "Permisos", active: "Puede entrar en Problemas", repos: "Puede contar problemas de", save: "Guardar permisos", readsTitle: "Lo que puede leer", noReads: "Nada todavía.", revoke: "Quitar", revokeOne: (name) => `Quitar ${name}`,
     grant: "Dar a leer otro", grantProject: "Dónde", grantNumber: "Número", grantCheck: "Comprobar", grantSave: "Dar a leer", grantMissing: "Escribe el número del problema.",
   },
-  news: { house: "Aviso", none: "Todavía no hay novedades publicadas. Saldrán aquí en cuanto las haya.", months: ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"], unknown: ["Esa novedad ya no está", "Mira las últimas en la lista."] },
+  news: { house: "Aviso", filter: "Buscar en las novedades", noMatch: ["Ninguna novedad con esas palabras", "Prueba con otra, o con el nombre de la aplicación."], none: "Todavía no hay novedades publicadas. Saldrán aquí en cuanto las haya.", months: ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"], unknown: ["Esa novedad ya no está", "Mira las últimas en la lista."] },
   // What does not exist yet, said where it is pressed.
   needs: {
     problems: "Necesita que OikSys guarde los problemas y avise a quien administra. Hoy no tiene dónde.",

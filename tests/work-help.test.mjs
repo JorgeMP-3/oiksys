@@ -129,6 +129,28 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       await list(page).getByText("Todavía no hay novedades publicadas.").waitFor();
     });
 
+    open("one person among many, and one of the news, are found by writing", "admin", async ({ page, change, go }) => {
+      change("/api/issues/admin", (body) => ({ ...body, users: [...body.users, ...Array.from({ length: 9 }, (_, i) => ({ id: `x${i}`, label: `Persona ${i}`, active: true, createRepos: [], grants: [], revision: 1 }))] }));
+      await go("/next/guias/?ver=problemas");
+      const people = list(page).locator("section[aria-labelledby=ok-g-people]"), who = people.getByRole("searchbox", { name: "Buscar a una persona" });
+      await who.fill("persona 7");
+      assert.deepEqual(await people.locator(".ok-row[data-key] b").allTextContents(), ["Persona 7"]);
+      await who.fill("nadie así");
+      await people.getByText("Nadie con ese nombre.").waitFor();
+      change("/api/issues/admin", null);
+      await who.fill("");
+      await go("/next/guias/?ver=problemas");
+      assert.equal(await who.count(), 0, "three people are found with the eyes");
+      await go("/next/guias/?noticias=ok&ver=novedades");
+      const news = list(page).getByRole("searchbox", { name: "Buscar en las novedades" }), all = await list(page).locator(".ok-row").count();
+      await news.fill("plane");
+      const left = await list(page).locator(".ok-row").count();
+      assert.ok(left > 0 && left < all);
+      await news.fill("nada de esto");
+      await list(page).getByText("Ninguna novedad con esas palabras").waitFor();
+      await go("/next/guias/?noticias=vacio");
+    });
+
     if (!wide) open("the three views fit on a phone, also when there are more problems to read", "admin", async ({ page, change, go }) => {
       change("/api/issues/issues", (body) => ({ items: Array.from({ length: 20 }, (_, i) => ({ ...body.items[0], number: 100 + i, state: "open" })), nextOffset: 20 }));
       await go("/next/guias/?ver=problemas");

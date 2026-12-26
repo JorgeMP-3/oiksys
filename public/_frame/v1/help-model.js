@@ -44,10 +44,15 @@ export function guidesFor(about, has, names = {}) {
     .map((id) => ({ id, name: groups[id], items: [...own, ...about.guides].filter((guide) => guide.group === id) })).filter((group) => group.items.length);
 }
 const OWN = Object.keys(T.groups);
+/** Those whose words, as `said` tells them, have all the ones asked for, whatever the accents and the case. */
+export function having(items, text, said) {
+  const words = fold(text).split(/\s+/).filter(Boolean);
+  return items.filter((item) => { const own = fold(said(item)); return words.every((word) => own.includes(word)); });
+}
 /** What is left with the words asked and the kind of the address. «nexo» was the kind of the guides of OikSys itself. */
 export function matching(groups, text, kind) {
-  const words = fold(text).split(/\s+/).filter(Boolean), kept = (id) => !kind || id === kind || (kind === "nexo" && OWN.includes(id));
-  return groups.filter((group) => kept(group.id)).map((group) => ({ ...group, items: group.items.filter((guide) => { const said = fold([group.name, guide.title, guide.about, ...guide.steps].join(" ")); return words.every((word) => said.includes(word)); }) })).filter((group) => group.items.length);
+  const kept = (id) => !kind || id === kind || (kind === "nexo" && OWN.includes(id));
+  return groups.filter((group) => kept(group.id)).map((group) => ({ ...group, items: having(group.items, text, (guide) => [group.name, guide.title, guide.about, ...guide.steps].join(" ")) })).filter((group) => group.items.length);
 }
 export const kindName = (kind, groups, news) => (kind === "nexo" && groups.length ? "OikSys" : groups.find((group) => group.id === kind)?.name ?? (kind === "house" && news.some((item) => !item.app) ? T.news.house : news.find((item) => item.app === kind)?.name) ?? null);
 

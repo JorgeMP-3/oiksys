@@ -6,7 +6,7 @@ import { keyed } from "./lib/directives/keyed.js";
 import W from "./es-work.js";
 import T from "./es-help.js";
 import { blocks, accessOf, authorIn, inbox, nameOf } from "./issues-model.js";
-import { addressOf, byMonth, groupOf, keyOf, kindName, matching, problemAt } from "./help-model.js";
+import { addressOf, byMonth, groupOf, having, keyOf, kindName, matching, problemAt } from "./help-model.js";
 import { problemText } from "./work-actions.js";
 import { longDay, longMoment, shortDay, shortMoment } from "./work-dates.js";
 import { ask, askEnd, because, button, detailPanel, detailRow, doneLine, empty, focusRow, icon, linkButton, loading, onNarrow, problemLine, walk } from "./work-controls.js";
@@ -19,7 +19,7 @@ const text = (one) => (one.type === "code" ? html`<pre><code>${one.text}</code><
 
 /** @param {Element} place  @param {{ help: object, about: object, news: object[], data: object, guides: () => object[], who: () => string, tell: (title?: string) => void, pages: object }} o */
 export function mountHelp(place, { help, about, news, data, guides, who, tell, pages }) {
-  const seen = { open: null, focus: null, problem: null }, ui = { person: null, grant: null, film: null };
+  const seen = { open: null, focus: null, problem: null }, ui = { person: null, grant: null, film: null, who: "" };
   let question = null;
   const go = (change, how) => help.go(change, how), nowhere = { abrir: null };
   const at = (change) => addressOf(location.search, change) || location.pathname;
@@ -36,15 +36,17 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
     const open = help.state().open === key;
     return detailRow({ ...rest, key, open, href: at({ abrir: key }), context: context.filter(Boolean).join(" · "), toggle: () => go({ abrir: open ? null : key }) });
   }
-  const group = (id, name, n, rows, about_ = "") => html`<section aria-labelledby="ok-g-${id}"><h2 class="ok-group" id="ok-g-${id}">${name}${n ? html` <span>${n}</span>` : nothing}</h2>${about_ ? html`<p class="ok-list-note">${about_}</p>` : nothing}<ul class="ok-rows">${rows}</ul></section>`;
+  const group = (id, name, n, rows, about_ = "", find = nothing) => html`<section aria-labelledby="ok-g-${id}"><h2 class="ok-group" id="ok-g-${id}">${name}${n ? html` <span>${n}</span>` : nothing}</h2>${about_ ? html`<p class="ok-list-note">${about_}</p>` : nothing}${find}<ul class="ok-rows">${rows}</ul></section>`;
   /** `?tipo=` comes from an address of before: it is kept, and it says so with the way back to everything. */
   const only = (name) => (!name ? nothing : html`<p class="ok-list-note is-only">${T.only(name)} <button type="button" @click=${() => go({ tipo: null })}>${T.all}</button></p>`);
 
+  const field = (name, value, change) => html`<p class="ok-filter"><label><span class="ok-sr">${name}</span><input type="search" .value=${value} maxlength="80" placeholder=${name} autocomplete="off" spellcheck="false" enterkeyhint="search" @input=${(event) => change(event.target.value)}></label></p>`;
+  const byAddress = (value) => go({ buscar: value }, { replace: true });
   // Nobody is sent to ask themselves.
   const administers = data.catalogue?.some((own) => own.items.some((item) => item.id === "administration"));
   function guidesList({ filter, kind, without }) {
     const all = guides(), name = kindName(kind, all, []), left = matching(all, filter, name ? kind : null), able = help.state().me?.createRepos.length > 0;
-    return html`<p class="ok-filter"><label><span class="ok-sr">${T.filter}</span><input type="search" .value=${filter} maxlength="80" placeholder=${T.filter} autocomplete="off" spellcheck="false" enterkeyhint="search" @input=${(event) => go({ buscar: event.target.value }, { replace: true })}></label></p>
+    return html`${field(T.filter, filter, byAddress)}
       ${without === "news" ? html`<p class="ok-list-note" role="status">${T.news.none}</p>` : nothing}
       ${only(name)}
       ${left.map((one) => group(one.id, one.name, 0, repeat(one.items, (guide) => guide.id, (guide) => row({ key: guide.id, sign: "guides", title: guide.title, context: [guide.about], when: guide.video ? clock(guide.video.seconds) : "" }))))}
@@ -76,19 +78,23 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
       ${adminDown ? html`<p class="ok-list-note is-only" role="status">${a.down} ${again(help.loadAdmin)}</p>` : nothing}
       ${admin?.repositories?.length ? people(admin, busy) : nothing}`;
   }
+  // The people that fit on a screen are found with the eyes.
+  const FEW = 8;
   // Who administers the problems: who may tell and read them, what was left without an account, and what happened.
   const could = (one) => [one.createRepos?.length ? a.could(one.createRepos.map(help.nameOf).join(", ")) : null, one.grants?.length ? a.didRead(one.grants.map(ref).join(", ")) : null].filter(Boolean).join(" · ") || a.access.none;
   const can = (user) => { const kind = accessOf(user); return kind === "create" ? a.access.create(user.createRepos.map(help.nameOf).join(", ")) : a.access[kind]; };
   const people = (admin, busy) => html`
-    ${group("people", a.people, 0, html`${repeat(admin.users, (user) => user.id, (user) => row({ key: `persona-${user.id}`, sign: "profile", title: user.label, context: [can(user), a.reads(user.grants.length)] }))}
-      <li class="ok-row is-plain"><button class="ok-older" type="button" @click=${addPerson}>${a.add}</button></li>`)}
+    ${group("people", a.people, 0, html`${repeat(having(admin.users, ui.who, (user) => user.label), (user) => user.id, (user) => row({ key: `persona-${user.id}`, sign: "profile", title: user.label, context: [can(user), a.reads(user.grants.length)] }))}
+      <li class="ok-row is-plain"><button class="ok-older" type="button" @click=${addPerson}>${a.add}</button></li>`, "", admin.users.length > FEW || ui.who ? html`${field(a.filter, ui.who, (value) => { ui.who = value; draw(); })}${having(admin.users, ui.who, (user) => user.label).length ? nothing : html`<p class="ok-list-note" role="status">${a.noMatch}</p>`}` : nothing)}
     ${admin.pending.length ? group("pending", a.pending, admin.pending.length, admin.pending.map((one) => html`<li class="ok-row is-plain"><span class="ok-row-source">${icon("profile")}</span><span class="ok-row-main"><b>${one.email}</b><span class="ok-row-context"><span>${a.pendingWhy[one.motivo] ?? a.pendingOther} · ${could(one)}</span></span></span><span class="ok-row-do">${button({ label: a.drop, disabled: busy === "drop", click: () => help.drop(one.email) })}</span>${wrong("drop", ({ email }) => email === one.email)}</li>`), a.pendingAbout) : nothing}
     ${group("activity", a.activity, 0, row({ key: "actividad", sign: "later", title: a.activity, context: [admin.activity[0] ? happened(admin.activity[0], admin) : ""] }))}`;
   function happened(one, admin) {
     const name = (id) => nameOf(id, admin, help.state().team ?? []), did = Object.hasOwn(a.actions, one.action) ? a.actions[one.action](name(one.actor), one.action === "pending.dropped" ? one.target : name(one.target)) : `${name(one.actor)}: ${one.action}`;
     return one.repo ? `${did} · ${one.number ? ref(one) : help.nameOf(one.repo)}` : did;
   }
-  const newsList = ({ kind }) => { const name = kindName(kind, [], news); return html`${only(name)}${byMonth(news, name ? kind : null).map((month) => group(month.key, month.name, 0, repeat(month.items, (item) => item.id, (item) => row({ key: item.id, sign: item.app ? "news" : "notice", title: item.title, context: [item.name ?? T.news.house], when: shortDay(item.date.slice(0, 10)) }))))}`; };
+  // With news of one application only, there is nothing to look for.
+  const kinds = new Set(news.map((item) => item.app)).size, saidOf = (item) => `${item.title} ${item.name ?? T.news.house}`;
+  const newsList = ({ kind, filter }) => { const name = kindName(kind, [], news), left = byMonth(having(news, filter, saidOf), name ? kind : null); return html`${kinds > 1 || filter ? field(T.news.filter, filter, byAddress) : nothing}${only(name)}${left.length ? nothing : empty(T.news.noMatch)}${left.map((month) => group(month.key, month.name, 0, repeat(month.items, (item) => item.id, (item) => row({ key: item.id, sign: item.app ? "news" : "notice", title: item.title, context: [item.name ?? T.news.house], when: shortDay(item.date.slice(0, 10)) }))))}`; };
 
   // ── What is open ──────────────────────────────────────────────────────────
   const panel = ({ kind, sign, title, does }, body) =>

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { newsBodies, newsOf } from "../src/render-help.mjs";
 import { frameRoute, FIRST_DAY_GUIDE, INTERFACE_GUIDE } from "../src/frame-entry.mjs";
-import { kindName, placeOf } from "../public/_frame/v1/help-model.js";
+import { having, kindName, placeOf } from "../public/_frame/v1/help-model.js";
 import T from "../public/_frame/v1/es-help.js";
 
 const ITEMS = [
@@ -25,6 +25,11 @@ test("the kind of an address is only said where there is something of it", () =>
   const groups = [{ id: "plane", name: "Plane", items: [] }], news = newsOf(ITEMS, [{ id: "crm", name: "CRM" }]);
   assert.deepEqual(["nexo", "plane", "crm", "house"].map((kind) => kindName(kind, groups, [])), ["OikSys", "Plane", null, null]);
   assert.deepEqual(["nexo", "plane", "crm", "house"].map((kind) => kindName(kind, [], news)), [null, null, "CRM", T.news.house], "«OikSys» was a kind of the guides, never of the news");
+});
+
+test("the news are found by their words and by their application, as with the buttons of before", () => {
+  const news = newsOf(ITEMS, [{ id: "crm", name: "CRM" }, { id: "boards", name: "Tableros" }]), found = (text) => having(news, text, (item) => `${item.title} ${item.name ?? T.news.house}`).map((item) => item.title);
+  assert.deepEqual([found("crm"), found("TABLÉROS"), found("otra crm"), found("nada"), found("").length], [["El CRM", "Otra del CRM"], ["Los tableros"], ["Otra del CRM"], [], ITEMS.length]);
 });
 
 test("the address of the news, with none published, says so instead of showing something else", () => {
