@@ -36,24 +36,36 @@ export function createClients({ reads, blocks, send, address, manages = false, f
   // ── The list ──
   /** How many the company has. Unread, the list is not either: what fails here says nothing of who may see the page. */
   const registered = () => reads.registry().then(activeIn, () => { throw new Error("The registry could not be read"); });
-  /** With `sure`, what cannot be read again is not left on screen either: somebody has just been told no. */
-  async function readList(sure = false) {
+  /**
+   * With `sure`, what cannot be read again is not left on screen either: somebody has just been told no. With `added`, a client
+   * has just come in: the list that was there does not have it, whichever read fails.
+   */
+  async function readList(sure = false, added = false) {
     const still = last("list");
     try {
       const found = await reads.clients();
       // Whoever registers the clients may see none of them: then only the registry knows whether there is any.
       if (manages && !found.clients.length) found.registered = await registered();
-      if (still()) set({ list: { kind: "ready", ...found } });
+      if (still()) {
+        set({ list: { kind: "ready", ...found } });
+        settle();
+      }
       return true;
     } catch (error) {
       if (!sure && !still()) return true;
-      const kind = listFailure(error);
-      if (sure || kind === "denied" || state.list.kind !== "ready") {
+      const kind = listFailure(error), gone = sure || kind === "denied", { form, done } = state;
+      // A list with somebody in it stays. An empty one says that there is nobody, and that is no longer known.
+      if (gone || added || done?.waits || !state.list.clients.length) {
         answers.clear();
-        set({ list: { kind, clients: [] }, figures: { kind: "absent", of: new Map() }, work: unread(), archived: null, form: null, done: null });
+        set({ list: { kind, clients: [] }, figures: { kind: "absent", of: new Map() }, work: unread(), archived: null, form: !gone && form?.kind === "create" ? form : null, done: gone ? null : done });
       }
       return false;
     }
+  }
+  /** Registering a client does not let anybody see it: that is another permission. Only a list read afterwards knows, also when it is a later one. */
+  function settle() {
+    const { waits, ...done } = state.done ?? {};
+    if (waits) set({ done: state.list.clients.some((one) => one.id === done.of) ? done : { action: done.action, title: done.title, undo: null, problem: { kind: "unseen" } } });
   }
   // What goes beside the names: the figures, and what waits for this person, each source alone, as in Inicio. With
   // a client open the list has only the names (work.css), and none of it is asked for. Two at a time, so that the next page
@@ -97,7 +109,10 @@ export function createClients({ reads, blocks, send, address, manages = false, f
   async function look() {
     // What was asked for before they left, or done, is answered first: it would put back what this is about to take away.
     if (strict) await ended();
-    if (state.list.kind !== "ready") return start();
+    if (state.list.kind !== "ready") {
+      if (strict) set({ done: null });
+      return start();
+    }
     if (!await readList(strict)) return;
     // The name in what was just done is of a minute ago.
     if (strict && state.done) set({ done: null });
@@ -206,14 +221,12 @@ export function createClients({ reads, blocks, send, address, manages = false, f
   async function saved(own, one, body) {
     const { kind } = own, open_ = stays(own);
     const undo = kind === "create" ? null : { id: one.id, version: body.version, ...(kind === "rename" ? { name: one.name } : { state: "active" }) };
-    set({ ...(open_ ? { form: null } : {}), done: { of: one?.id ?? body.id, action: kind, title: body.name ?? one.name, undo } });
+    set({ ...(open_ ? { form: null } : {}), done: { of: one?.id ?? body.id, action: kind, title: body.name ?? one.name, undo, ...(kind === "create" ? { waits: true } : {}) } });
     if (kind === "archive" && state.chosen.id === one.id) { address.replace(query({ cliente: null })); set({ ...place(), focus: { key: null, at: Date.now() } }); }
-    await readList();
+    await readList(false, kind === "create");
     if (kind === "archive" && state.archived) readArchived();
-    if (kind !== "create") return;
-    // Registering a client does not let anybody see it: that is another permission, and the page of one it cannot show would say that it does not exist.
-    if (state.list.kind === "ready" && !state.list.clients.some((other) => other.id === body.id)) set({ done: { action: kind, title: body.name, undo: null, problem: { kind: "unseen" } } });
-    else if (open_ && !state.form) open(body.id);
+    // The page of one it cannot show would say that it does not exist.
+    if (kind === "create" && open_ && !state.form && state.list.clients.some((other) => other.id === body.id)) open(body.id);
   }
 
   // ── What was archived, and its way back ──
@@ -229,8 +242,8 @@ export function createClients({ reads, blocks, send, address, manages = false, f
     const answer = await send(`${REGISTRY}/${encodeURIComponent(id)}`, { version, state: "active" }, "PATCH").catch(() => null), busy = new Set(state.busy), ok = answer?.status === 200;
     busy.delete(id);
     set({ busy, form: state.form?.id === from ? null : state.form, done: { of: id, action: ok ? "recover" : "notRecovered", title: name, undo: null, ...(ok ? {} : { problem: answer ? problemOf(answer.status, answer.body) : { kind: "unknown" } }) } });
-    await Promise.all([readList(), state.archived && readArchived()]);
-    if (ok && !state.form) open(id);
+    await Promise.all([readList(false, ok), state.archived && readArchived()]);
+    if (ok && !state.form && state.list.kind === "ready") open(id);
   }
   async function undo() {
     if (!state.done?.undo) return;
@@ -239,8 +252,8 @@ export function createClients({ reads, blocks, send, address, manages = false, f
     const answer = await send(`${REGISTRY}/${encodeURIComponent(id)}`, change, "PATCH").catch(() => null);
     if (answer?.status !== 200) return set({ done: { ...state.done, undo: { id, ...change }, problem: answer ? problemOf(answer.status, answer.body) : { kind: "unknown" } } });
     set({ done: null });
-    await readList();
-    if (change.state) { if (!state.form) open(id); if (state.archived) readArchived(); }
+    await readList(false, Boolean(change.state));
+    if (change.state) { if (!state.form && state.list.kind === "ready") open(id); if (state.archived) readArchived(); }
   }
 
   /** A no because of who asks: they may no longer see this client, and then nothing of it stays here. */

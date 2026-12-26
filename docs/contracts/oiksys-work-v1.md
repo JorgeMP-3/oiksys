@@ -245,6 +245,8 @@ changed it, so the page says «Alguien». Registering a client gives nobody perm
 see is told so, and where that is given. **An empty list is not a company without clients:** the same person, on any later visit,
 reads how many there are and the way to «Permisos», in Clientes and in Inicio. «Todavía no hay clientes» is only for a registry
 without an active one, and when it cannot be read the list is not said to be empty: it could not be loaded, with «Reintentar».
+So it is, in both pages, when an empty list cannot be read again, and in Clientes when any list cannot be read just after a client
+is created or brought back. «Cliente creado» stays, and «Reintentar» only reads.
 
 ## How it is checked
 

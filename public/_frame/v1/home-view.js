@@ -39,7 +39,10 @@ export function mountHome(place, { home, data, read, notes = [] }) {
     const clients = ((await read("/api/bff/v1/my-clients")).clients ?? []).map(({ id, name }) => ({ id, name }));
     return { clients, registered: clients.length || !data.can?.includes("clients") ? null : activeIn((await read("/api/admin/client-registry")).clients) };
   }
-  const readClients = () => wanted() && theirs().then((found) => set({ tried: true, ...found }), (error) => set({ tried: true, ...([403, 404].includes(error?.status) ? { clients: [], registered: null } : {}) }));
+  const readClients = () => wanted() && theirs().then((found) => set({ tried: true, ...found }), (error) => {
+    // The clients that were there stay. That there was none does not: it is no longer known.
+    set({ tried: true, ...([403, 404].includes(error?.status) ? { clients: [], registered: null } : ui.clients?.length ? {} : { clients: null, registered: null }) });
+  });
   const named = (ids) => new Intl.ListFormat("es").format([...new Set(ids.map((id) => t.missingNames[id === "signals" ? "ads" : id]))]);
   const labelOf = (row) => row.label ?? t.sources[row.source], iconOf = (row) => icon(row.icon ?? SOURCE_ICON[row.source]);
 
