@@ -145,6 +145,23 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.deepEqual([await line.count(), await page.locator(".ok-row", { hasText: "Pregunta uno" }).count()], [0, 1]);
     });
 
+    open("the line of what comes late moves nothing and covers no notice", "agency", "/next/", async ({ page }) => {
+      await page.removeLocatorHandler(page.locator(".is-late button")); // Here nobody asks to see them.
+      let arrive; const slow = new Promise((done) => { arrive = done; });
+      await nothingBut(page, { plan: () => ({ items: [{ title: "Subir el banner", href: "/demo/browse/1", source: { section: "hoy" } }], more: true }), paid: () => 503 });
+      await page.route("**/api/work/v1/todos", async (route) => { await slow; await route.fulfill({ json: { schema_version: "oiksys-work.v1", items: [{ id: "d1", title: "Llamar a la imprenta" }] } }); });
+      await page.reload();
+      await page.waitForSelector(".ok-row");
+      const first = () => page.locator(".ok-row").first().boundingBox(), before = await first();
+      arrive();
+      await page.waitForSelector(".is-late");
+      assert.equal((await first()).y, before.y);
+      // Each notice, where its text begins and in its button or its link: what is seen there is the notice itself.
+      assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll(".ok-list-area > :is(.ok-problem, .ok-own-note):not(.is-late)")].map((one) => [one.innerText.slice(0, 24),
+        ...[one.querySelector("span"), one.querySelector("button, a")].map((part) => { const { left, top, height } = part.getBoundingClientRect(); return one.contains(document.elementFromPoint(left + 8, top + height / 2)); })])),
+      [["No se han podido leer An", true, true], ["Hay más tareas que no sa", true, true]]);
+    });
+
     open("whoever made a piece is not offered to approve it again, once the server has said so", "agency", "/next/", async ({ page, writes }) => {
       await page.route("**/api/sections/studio/format-approvals", (route) => route.fulfill({ json: { schema_version: "nexo-format-approvals.v1", request_id: route.request().postDataJSON().request_id, results: [{ status: "error", error: { code: "author_cannot_approve" } }] } }));
       await page.locator(`${row(PIECE)} .ok-row-main`).click();
