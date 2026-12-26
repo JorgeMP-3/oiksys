@@ -90,8 +90,9 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     });
     await answer(page, "/api/sections/results", async (_, own) => { const value = await own(); for (const segment of value.report?.totals ?? []) if (segment.unit === "opportunity") { delete segment.table; segment.status = "unavailable"; } return value; });
     await page.goto(origin + RESULTS + "?cliente=todos");
+    assert.equal(await page.locator(".ok-rs-wrong > li:visible").count(), 6);
     await page.getByRole("button", { name: /Ver \d+ más/ }).click();
-    assert.ok(await page.locator(".ok-rs-wrong > li").count() >= 12);
+    assert.ok(await page.locator(".ok-rs-wrong > li:visible").count() >= 12);
     await page.locator("[data-block=ads] li a").first().click();
     await page.getByText("No se ha podido leer del CRM: oportunidades.").waitFor();
     await page.getByText("Las cifras de antes no responden ahora").waitFor();
@@ -99,6 +100,21 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     await page.locator(".ok-rs-rest summary").first().click();
     assert.match(await text(page, ".ok-rs-rest"), /Por marca[\s\S]*Por producto/);
     assert.equal(await fits(page), 0);
+  });
+
+  open("on paper both units come out, with their tables open and the name of the client, whatever is seen on screen", PLAN, async ({ page, origin }) => {
+    await page.goto(origin + RESULTS);
+    await page.locator("[data-block=when] svg").first().waitFor();
+    const seen = (of) => page.locator(of).evaluateAll((all) => all.filter((one) => one.checkVisibility()).map((one) => one.innerText?.trim() ?? "drawing"));
+    assert.deepEqual([(await seen(".ok-rs-chart")).length, await seen(".ok-rs-unit")], [1, []]);
+    const client = (await page.title()).split(" · ")[0];
+    await page.emulateMedia({ media: "print" });
+    assert.deepEqual([(await seen(".ok-rs-chart")).length, await seen(".ok-rs-unit")], [2, ["Leads", "Oportunidades"]]);
+    assert.equal((await seen("[data-block=crm] dt")).length, 2);
+    assert.match(await text(page, "#ok-client-title"), new RegExp(client));
+    assert.deepEqual([(await seen(".ok-rs-seg")).length, (await seen(".ok-rs-daily")).length], [0, 0]);
+    const ids = await page.evaluate(() => [...document.querySelectorAll("[id]")].map((one) => one.id));
+    assert.equal(new Set(ids).size, ids.length, "no name is twice in the page");
   });
 
   open("an account without its link to Plane is told so in Resultados, with the button to connect", PLAN, async ({ page, origin }) => {

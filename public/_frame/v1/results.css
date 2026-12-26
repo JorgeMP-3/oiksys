@@ -149,10 +149,24 @@
   .ok-rs-causes li { min-height: 2.75rem; }
 }
 
+/* What is only on paper: the other units, and the alerts that a button unfolds. */
+.ok-work .ok-rs-paper { display: none; }
 @media print {
+  .ok-work div.ok-rs-paper, .ok-work h3.ok-rs-paper { display: block; }
+  .ok-work .ok-rs-wrong > li.ok-rs-paper { display: grid; }
+  .ok-work .ok-rs-unit { margin-block: 1.25rem 0.5rem; font: var(--ok-strong) 1.25rem / 1.2 var(--ok-font); break-after: avoid; }
+  .ok-work .is-results .ok-blocks { display: block; }
+  /* What is folded prints open, as the page before did. The figure of every day stays out: the line says it. */
+  .is-results details::details-content { content-visibility: visible; }
+  .is-results summary .ok-ic, .is-results .ok-rs-daily { display: none; }
+  .is-results .ok-scroll { overflow: visible; }
+  /* These buttons are also names: without them the paper does not say of whom it is, nor which source. */
+  .ok-work :is(.ok-client-top .ok-rs-switch, .ok-sources th button) { display: inline; color: inherit; }
+  .ok-work .ok-client-top .ok-rs-switch .ok-ic { display: none; }
   .ok-work :is(.ok-side, .ok-band, .ok-views, .ok-bar, .ok-crown, .ok-done-place), .is-results > .ok-list-area, .is-results .ok-client-top .ok-btn, .ok-rs-seg { display: none; }
   .ok-work :is(.ok-frame, .ok-page, .ok-stage, .ok-split, .ok-panel) { display: block; height: auto; min-height: 0; overflow: visible; box-shadow: none; background: none; padding: 0; }
   .ok-split.is-results[data-side] > .ok-panel { background: none; box-shadow: none; }
   .ok-work .ok-panel > * + * { margin-top: 0.75rem; }
   .is-results .ok-block-of { break-inside: avoid; }
+  .is-results .ok-rs-rest { break-inside: auto; }
 }
