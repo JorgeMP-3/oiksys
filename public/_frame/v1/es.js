@@ -488,7 +488,7 @@ export default catalogue({
     refresh: "Actualizar",
     filters: "Filtros del plan",
     type: "Tipo de campaña",
-    types: { all: "Todos los tipos", vn: "Catálogo", vo: "Promoción" },
+    types: { all: "VN y VO", vn: "VN", vo: "VO" },
     dealer: "Cliente",
     allDealers: "Todos",
     shows: "Qué piezas",

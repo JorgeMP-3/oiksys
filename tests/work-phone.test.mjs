@@ -46,6 +46,9 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     await page.waitForSelector(".ok-writes", { state: "detached" });
     await page.getByText("Llamar al rotulista").first().waitFor();
     await keyboard(page);
+    // What is said of it ends where the text of the page does.
+    const said = await page.locator(".ok-done-needs").boundingBox();
+    assert.equal(Math.round(said.x + said.width), PAGE.width - 16);
     assert.deepEqual(await page.evaluate(() => { const { documentElement: root } = document; return [root.hasAttribute("data-ok-keyboard"), root.style.length]; }), [false, 0]);
   });
 
@@ -65,7 +68,7 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
   const DIALOGS = {
     "a new client": ["/next/clientes/?rol=admin", ".ok-client", (page) => page.getByRole("button", { name: "Nuevo cliente" }).click()],
     "a problem": ["/next/incidencias/?rol=admin", ".ok-band", (page) => page.getByRole("button", { name: "Contar un problema" }).first().click()],
-    "an invitation": ["/equipo/?rol=admin", ".ok-row", (page) => page.getByRole("button", { name: "Invitar" }).first().click()],
+    "an invitation": ["/equipo/?rol=admin", ".adm-row", (page) => page.getByRole("button", { name: "Invitar" }).first().click()],
   };
   for (const [what, [path, ready, press]] of Object.entries(DIALOGS)) open(`${what} is sent with the keyboard open, wherever the form is`, path, ready, async ({ page }) => {
     await press(page);
@@ -78,6 +81,11 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
       await seen(page, { out, save }, top);
       await own.evaluate((node) => { node.scrollTop = 0; });
     }
+    // Under the form and through the edges of the keyboard, its own ground is seen and not the page behind.
+    await keyboard(page, SEEN);
+    const under = () => page.screenshot({ clip: { x: 0, y: SEEN, width: PAGE.width, height: PAGE.height - SEEN }, animations: "disabled" }), behind = await under();
+    await page.evaluate(() => { document.querySelector(".ok-frame").style.visibility = "hidden"; });
+    assert.ok(behind.equals(await under()), "the page behind is not seen");
     await out.click();
     await own.waitFor({ state: "detached" });
   });
@@ -116,8 +124,8 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     if (!name.startsWith("chromium")) return; // Only Chromium can be told how much the camera and the clock take.
     const own = await page.context().newCDPSession(page), CLOCK = 62;
     await own.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: CLOCK, bottom: 34 } });
-    const top = () => page.evaluate((middle) => { const { top } = document.querySelector(".ok-band-title").getBoundingClientRect(); return { top, over: document.elementFromPoint(200, middle)?.closest(".ok-crown, .ok-band")?.classList[0] ?? null }; }, CLOCK / 2);
-    assert.equal((await top()).over, "ok-crown");
+    const top = () => page.evaluate((middle) => { const { top } = document.querySelector(".ok-band-title").getBoundingClientRect(); return { top, over: document.elementFromPoint(200, middle)?.closest(".pr-strip, .ok-crown, .ok-band")?.classList[0] ?? null }; }, CLOCK / 2);
+    assert.ok((await top()).over, "at the start, what goes over the page: the strip of the example or the crown");
     await page.evaluate(() => scrollTo(0, 400));
     const moved = await top();
     assert.ok(moved.top >= CLOCK, `the title is at ${moved.top}`);
@@ -131,7 +139,24 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     await name.fill("Otra empresa inventada");
     await seen(page, { save }, DRAGGED);
     await name.press("Enter");
-    assert.deepEqual([writes, await name.evaluate((node) => node === document.activeElement)], [[], false]);
+    // How it would be left is asked for with each letter. Nothing else is sent.
+    assert.deepEqual([writes.filter((path) => !path.endsWith("/preview")), await name.evaluate((node) => node === document.activeElement)], [[], false]);
+  });
+
+  open("in the filters of the pieces everything that is pressed is as high, with the same room between them", "/next/estudio/", ".ok-row", async ({ page }) => {
+    await page.getByRole("button", { name: /^Filtrar/ }).click();
+    const own = page.getByRole("dialog");
+    await own.getByLabel("En revisión y por publicar").selectOption("own");
+    const { heights, gaps, spare, looks } = await own.evaluate((box) => {
+      const high = (node) => Math.round(node.getBoundingClientRect().height), form = box.querySelector("form"), of = (node) => node.getBoundingClientRect(), groups = [...box.querySelectorAll("fieldset, label")].filter((one) => !one.closest(".ok-fill-pair") || one.matches(":first-child")).map(of).sort((x, y) => x.top - y.top);
+      return { heights: [...box.querySelectorAll("form :is(select, input, .pz-mine, .pz-kinds, .ok-btn)")].map((one) => [one.className || one.tagName, high(one)]), gaps: groups.slice(1).map((one, i) => Math.round(one.top - groups[i].bottom)),
+        spare: Math.round(of(form).top - of(box.querySelector("h2")).bottom), looks: [...box.querySelectorAll("select, input")].map((one) => getComputedStyle(one).appearance) };
+    });
+    assert.deepEqual(heights.filter(([, height]) => height !== 44), [], "44 px each");
+    assert.equal(new Set(gaps).size, 1, `the same room between them: ${gaps}`);
+    assert.ok(spare <= 16, `nothing empty under the title: ${spare}`);
+    // With its own look, a list on an iPhone is 29 px high, whatever is said here.
+    assert.deepEqual([...new Set(looks)], ["none"]);
   });
 
   open("no field makes Safari bring the page closer, and what the browser paints is of the mode that was chosen", "/next/?rol=admin", ".ok-row", async ({ page, origin }) => {
@@ -146,11 +171,74 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     }
   });
 
-  open("on its side, with a hand of height, there is still the field and its button", "/next/?nuevo=1", ".ok-new", async ({ page }) => {
-    const { own, save } = form(page), title = own.getByLabel("Qué hay que hacer"), low = 150;
+  // The two heights that the keyboard leaves with the phone on its side: in Safari and in the installed application.
+  const SIDE = { width: 874, height: 360 }, STRIPS = [62, 126];
+  /** The field and the button that saves, whole in the strip, in one line and with nothing over them. */
+  const inOneLine = async (field, save, low, top, what) => {
+    const [own, button] = [await field.boundingBox(), await save.boundingBox()];
+    for (const box of [own, button]) assert.ok(box.y >= top && box.y + box.height <= top + low, `${what}, whole in ${low} px from ${top}: ${JSON.stringify([own, button])}`);
+    assert.ok(own.x + own.width < button.x, `${what} is not under the button: ${JSON.stringify([own, button])}`);
+    assert.ok(own.width > 120 && button.height >= 44, `${what} and the button have room: ${JSON.stringify([own, button])}`);
+    for (const one of [field, save]) assert.ok(await one.evaluate((node) => { const { left, top, width, height } = node.getBoundingClientRect(), over = document.elementFromPoint(left + width / 2, top + height / 2); return node.contains(over); }), `nothing is over ${what}`);
+  };
+
+  for (const low of STRIPS) open(`with the phone on its side and ${low} px in sight, whoever writes sees what they write and saves it`, "/next/?nuevo=1", ".ok-new", async ({ page }) => {
+    const { own, save } = form(page), title = own.getByLabel("Qué hay que hacer");
+    // What arrives late moves the list behind, and it is not what is tried here.
+    await page.waitForLoadState("networkidle");
     await title.focus();
     await keyboard(page, low);
-    for (const one of [save, title]) { const box = await one.boundingBox(); assert.ok(box.y >= 0 && box.y + box.height <= low, JSON.stringify(box)); }
-    assert.equal((await own.boundingBox()).width, 874);
-  }, { width: 874, height: 360 });
+    await inOneLine(title, save, low, 0, "the title");
+    assert.equal((await own.boundingBox()).width, SIDE.width);
+    // The arrows of the keyboard go to the next field, and a finger can have taken the page down.
+    for (const [name, top] of [["Cliente", 0], ["Para cuándo", 0], ["Quién lo hace", 120], ["Qué hay que hacer", 120]]) {
+      await keyboard(page, low, top);
+      await own.getByLabel(name).focus();
+      await inOneLine(own.getByLabel(name), save, low, top, name);
+    }
+    // Turned with the keyboard open, and turned back.
+    await page.setViewportSize(PAGE);
+    await keyboard(page, SEEN);
+    await seen(page, { out: own.getByRole("button", { name: "Inicio" }), save, title });
+    await page.setViewportSize(SIDE);
+    await keyboard(page, low);
+    await inOneLine(title, save, low, 0, "the title, turned again");
+    await title.fill("Llamar al rotulista");
+    await save.click();
+    await own.waitFor({ state: "detached" });
+    await page.getByText("Llamar al rotulista").first().waitFor({ state: "attached" });
+  }, SIDE);
+
+  for (const [what, [path, ready, press]] of Object.entries(DIALOGS)) open(`on its side, each field of ${what} is in one line with its button`, path, ready, async ({ page }) => {
+    await press(page);
+    const { own, save } = form(page), fields = own.locator("input:not([type=checkbox], [type=radio]), select, textarea");
+    await own.waitFor();
+    for (const low of STRIPS) for (const field of await fields.all()) {
+      await field.focus();
+      await keyboard(page, low);
+      await inOneLine(field, save, low, 0, await field.evaluate((node) => node.outerHTML.slice(0, 60)));
+    }
+  }, SIDE);
+
+  for (const [where, path] of [["Inicio", "/next/"], ["Piezas", "/next/estudio/"]]) open(`on its side, changes are asked for in one line (${where})`, path, ".ok-row", async ({ page }) => {
+    await page.locator(".ok-row-main", { hasText: "Carrusel Brisa Line 239 €" }).first().click();
+    await page.locator(".ok-panel-do").getByRole("button", { name: "Pedir cambios" }).click();
+    const own = page.locator(".ok-writes-in"), field = own.locator("textarea");
+    for (const [low, top] of [[62, 0], [62, 150], [126, 0]]) {
+      await keyboard(page, low, top);
+      await inOneLine(field, own.locator("[type=submit]"), low, top, "what has to change");
+    }
+    await keyboard(page);
+    assert.equal(await own.evaluate((node) => getComputedStyle(node).position), "static", "without the keyboard it is back in its place");
+  }, SIDE);
+
+  open("on its side, nothing of the page stays over the name of the company", "/next/empresa/?rol=admin", ".ok-company", async ({ page }) => {
+    const name = page.locator(".ok-company input[type=text]").first(), low = 62;
+    await page.waitForLoadState("networkidle");
+    await name.focus();
+    await keyboard(page, low);
+    const box = await name.boundingBox();
+    assert.ok(box.y >= 0 && box.y + box.height <= low, JSON.stringify(box));
+    assert.ok(await name.evaluate((node) => { const { left, top, width, height } = node.getBoundingClientRect(); return document.elementFromPoint(left + width / 2, top + height / 2) === node; }));
+  }, SIDE);
 });
