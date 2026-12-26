@@ -80,7 +80,7 @@ for (const { name, wide, launch, context } of browsers()) {
         await page.getByRole("button", { name: "Filtrar · 1" }).click();
         await page.getByRole("button", { name: "Quitar filtros" }).click();
       }
-      await page.getByRole("button", { name: "Mías" }).click();
+      if (wide) await page.getByRole("button", { name: "Mías" }).click(); else await page.getByRole("dialog").getByLabel("De quién").selectOption({ label: "Las mías" });
       await page.waitForFunction(() => document.querySelectorAll(".ok-row").length === 1);
       assert.match(page.url(), /mias=1/);
       if (!wide) await page.getByRole("button", { name: "Ver las piezas" }).click();
