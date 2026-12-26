@@ -156,11 +156,15 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
   const SIDE = { width: 874, height: 360 }, LINE = 72;
   open("on its side, whatever is written has its field and its button in the only line that the keyboard leaves", "/requests/?rol=video&nueva=1", "[data-rq-form=new]", async ({ page, api }) => {
     await page.setViewportSize(SIDE);
-    // While its keyboard comes up, Safari forgets what a form is scrolled to: here it is never done.
-    const unscrolled = () => page.evaluate(() => { const { get, set } = Object.getOwnPropertyDescriptor(Element.prototype, "scrollTop"); Object.defineProperty(Element.prototype, "scrollTop", { configurable: true, get, set(to) { if (!this.matches(".ok-writes, .ok-writes-in")) set.call(this, to); } }); });
-    const written = async (what, form, field) => {
+    // While its keyboard comes up, Safari may forget what a form is scrolled to, whoever put it there: it is at its beginning.
+    const forgets = (on) => page.evaluate((on) => {
+      const own = window.ownScroll ??= Object.getOwnPropertyDescriptor(Element.prototype, "scrollTop");
+      Object.defineProperty(Element.prototype, "scrollTop", !on ? own : { ...own, set(to) { own.set.call(this, this.matches(".ok-writes, .ok-writes-in") ? 0 : to); } });
+    }, on);
+    const written = async (what, form, field) => { for (const forgotten of [false, true]) await seen(what + (forgotten ? ", forgotten" : ""), form, field, forgotten); };
+    const seen = async (what, form, field, forgotten) => {
       const send = form.locator("[type=submit]");
-      await unscrolled();
+      await forgets(forgotten);
       await field.focus();
       for (const [low, top] of [[62, 0], [62, 150], [126, 0]]) {
         await keyboard(page, low, top);
@@ -170,6 +174,7 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
         for (const one of [field, send]) assert.ok(await one.evaluate((node) => { const { left, top, width, height } = node.getBoundingClientRect(); return [0.1, 0.5, 0.9].every((part) => node.contains(document.elementFromPoint(left + width / 2, top + height * part))); }), `${what}: nothing is over them`);
       }
       await keyboard(page);
+      await field.blur();
     };
     const created = page.locator("[data-rq-form=new]"), reply = page.locator("[data-rq-form=reply]"), own = page.locator(".rq-write");
     await written("the subject", created, created.locator("[name=subject]"));
