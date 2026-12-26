@@ -59,16 +59,17 @@ test("a standalone owner can grant an application without a menu its first clien
   assert.deepEqual(await permissions(), { leer: { all: false, clients: [initial[0].id] }, confirmar: none });
   assert.deepEqual(await clients(), initial);
 
-  // The record shows what has just been done, without reloading.
-  await owner.locator("[data-ok-view=record]").click();
-  await owner.locator(".adm-entry", { hasText: "Citas" }).first().waitFor();
+  // The log shows what has just been done, without reloading.
+  await owner.locator('[data-ok-view="record"]').click();
+  await owner.locator(".adm-entry").filter({ hasText: "Citas" }).first().waitFor();
 
   // Mi perfil of the employee: the clients they were given, by name, and no application this company does not have.
   await employee.goto("/next/perfil/?ver=permisos");
-  const own = employee.locator(".ok-panel"), granted = own.locator(".is-places li", { hasText: "Citas" });
-  await granted.waitFor();
-  assert.match(await granted.innerText(), /Leer/);
-  assert.ok((await granted.textContent()).includes(initial[0].name));
+  const own = employee.locator(".ok-panel"), place = own.locator(".is-places li").filter({ hasText: "Citas" });
+  await place.waitFor();
+  assert.match(await place.textContent(), /Leer/);
+  assert.doesNotMatch(await place.textContent(), /Confirmar/);
+  assert.ok((await place.locator("details").textContent()).includes(initial[0].name));
   assert.doesNotMatch(await own.textContent(), /Plane|Anuncios|CRM|Tableros|MCP/);
 
   // A link kept from the previous interface goes to its page here too (local-home.js), and Inicio alone stays.
