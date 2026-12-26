@@ -218,11 +218,12 @@ export function createClients({ reads, blocks, send, address, manages = false, f
     if (kind === "rename" && name === one.name) return say({ problem: { kind: "same" } });
     say({ saving: true, problem: null });
     // Whoever has read that there is one and presses again wants another one.
-    const twin = kind === "create" && before?.kind !== "repeated" ? await twinOf(name).catch(() => "unread") : null;
+    let unread = null;
+    const twin = kind === "create" && before?.kind !== "repeated" ? await twinOf(name).catch(({ status }) => { unread = { kind: status === 403 ? "denied" : "down" }; }) : null;
     // Cancelled meanwhile: nothing has been sent yet, and nothing is.
     if (!stays(own)) return;
-    // Without knowing which ones there are, nothing is sent: it could be the second one.
-    if (twin === "unread") return say({ saving: false, problem: before?.kind === "unknown" ? before : { kind: "down" } });
+    // Without knowing which ones there are, nothing is sent: it could be the second one. Whoever may not read them may register none.
+    if (unread) { say({ saving: false, problem: before?.kind === "unknown" ? before : unread }); return refused(unread); }
     if (twin && before?.kind === "unknown" && twin.state === "active") return saved(own, null, twin);
     if (twin) return say({ saving: false, problem: { kind: "repeated", name: twin.name, id: twin.id, archived: twin.state === "archived", version: twin.version } });
     const answer = await (kind === "create" ? send(REGISTRY, { name }) : send(`${REGISTRY}/${encodeURIComponent(one.id)}`, { version: version ?? 0, ...(kind === "rename" ? { name } : { state: "archived" }) }, "PATCH")).catch(() => null);

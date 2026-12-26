@@ -304,6 +304,19 @@ test("what is being written stays when the answer about another client comes lat
   assert.deepEqual([clients.state().form.name, clients.state().form.version, clients.client().name, clients.state().done.title], ["Primero", 3, "Uno", "Nueve"]);
 });
 
+test("whoever may no longer register clients is told so when they save, and nothing is sent", async () => {
+  for (const [status, kind] of [[403, "denied"], [503, "down"]]) {
+    let taken = false;
+    const { clients, sent } = setup({ manages: true, registry: () => (taken ? failed(status) : []) });
+    await clients.start();
+    await clients.ask("create");
+    clients.type("Nueve");
+    taken = true;
+    await clients.save();
+    assert.deepEqual([clients.state().form.name, clients.state().form.problem, clients.state().form.saving, sent.length, clients.shown().length], ["Nueve", { kind }, false, 0, 2]);
+  }
+});
+
 test("that there is nobody is not kept when it cannot be read again, and what was being written is", async () => {
   const { clients, list } = setup({ manages: true, registry: [] });
   list([]);
