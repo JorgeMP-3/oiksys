@@ -8,7 +8,7 @@ import { cp, mkdir, readFile, readdir, symlink, writeFile } from "node:fs/promis
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { INSTALLATION, installationAddresses, installationScript, installationText } from "../src/installation.mjs";
+import { INSTALLATION, installationAddresses, installationScript, installationText, installationTimeZone } from "../src/installation.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -273,4 +273,25 @@ test("content prose: another installation's build names its own hosts at every p
   for (const words of ["Abre work.example y entra", "Cada persona lo prepara en mail.example:", "Abre mail.example y escribe", "escribe keys.example.",
     "Entra en mail.example con", "se sirven desde previews.example.", "agents.example", "https://acme.example/"])
     assert.ok(all.includes(words) || all.includes(JSON.stringify(words).slice(1, -1)), words);
+});
+
+test("the day of the company ends at its own midnight, and a wrong zone is named before anything starts", async t => {
+  assert.equal(installationTimeZone(site), "Europe/Madrid");
+  for (const timeZone of ["Canarias", "", null, 1]) {
+    assert.throws(() => installationTimeZone({ installation: { timeZone } }), error =>
+      error.message.includes(`timeZone in site.json: ${JSON.stringify(timeZone)}.`) && error.message.includes("Atlantic/Canary"));
+  }
+  const dir = await tempDir(t, "zone-");
+  await cp(join(root, "deploy/workshop"), dir, { recursive: true });
+  const start = async timeZone => {
+    const settings = JSON.parse(await readFile(join(root, "deploy/workshop/site.json"), "utf8"));
+    await writeFile(join(dir, "site.json"), JSON.stringify({ ...settings, installation: { ...settings.installation, timeZone } }));
+    return promisify(execFile)(process.execPath, ["--input-type=module", "-e",
+      'const { workDay } = await import("./src/work.mjs"); console.log(workDay(Date.parse("2026-07-07T22:30:00Z")))'],
+    { cwd: root, env: { ...process.env, OIKSYS_INSTALLATION_DIR: dir } });
+  };
+  // At that moment it is already the 8th in Madrid.
+  const [madrid, canary, mexico] = [await start(undefined), await start("Atlantic/Canary"), await start("America/Mexico_City")];
+  assert.deepEqual([madrid, canary, mexico].map(run => run.stdout.trim()), ["2026-07-08", "2026-07-07", "2026-07-07"]);
+  await assert.rejects(start("Canarias"), error => error.stderr.includes('Invalid installation timeZone in site.json: "Canarias"'));
 });

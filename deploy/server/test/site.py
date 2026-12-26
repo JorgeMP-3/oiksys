@@ -34,7 +34,7 @@ class Installation(unittest.TestCase):
                                       RELEASE=self.state / "release")
         self.args = SimpleNamespace(lab=True, name="Taller Azul", owner="owner@workshop.test", owner_name="Olmo Ejemplo",
                                     portal="portal.workshop.test", login="id.workshop.test",
-                                    logo=SERVER / "test/workshop.svg")
+                                    logo=SERVER / "test/workshop.svg", time_zone="Atlantic/Canary")
         confirmation = patch("builtins.input", return_value=self.args.owner)
         self.confirm = confirmation.start()
         self.addCleanup(confirmation.stop)
@@ -179,6 +179,12 @@ class Installation(unittest.TestCase):
         self.args.name = "Muebles Ñandú y Faro"
         self.args.logo = self.site / "missing.svg"
         with self.assertRaisesRegex(SystemExit, "Cannot read the logo"):
+            self.setup(self.args)
+        self.assertFalse(self.state.exists())
+
+    def test_unknown_time_zone_leaves_no_state(self):
+        self.args.time_zone = "Canarias"
+        with self.assertRaisesRegex(SystemExit, "Unknown time zone Canarias.*Atlantic/Canary"):
             self.setup(self.args)
         self.assertFalse(self.state.exists())
 
@@ -403,8 +409,9 @@ class Installation(unittest.TestCase):
         self.assertEqual(len(values), len(set(values)))
         self.assertTrue(all(len(value) >= 32 for value in values))
         site = json.loads((self.site / "site.json").read_text())
-        self.assertEqual(set(site["installation"]), {"origin", "login", "name", "logo", "theme", "secondFactor"})
+        self.assertEqual(set(site["installation"]), {"origin", "login", "name", "logo", "theme", "secondFactor", "timeZone"})
         self.assertIs(site["installation"]["secondFactor"], False)
+        self.assertEqual(site["installation"]["timeZone"], "Atlantic/Canary")
         self.assertFalse({"mcpUrl", "correoUrl", "vaultUrl", "workspaceSlug"}.intersection(site))
         revision = "a" * 40
         out = self.state / "dist"

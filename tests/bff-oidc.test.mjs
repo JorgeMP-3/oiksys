@@ -708,7 +708,7 @@ test("a key of Webs from before the update waits for whoever made it to connect 
     const [, query] = /```sql\n([\s\S]*?)```/.exec(await readFile(new URL("../docs/install.md", import.meta.url), "utf8"));
     assert.deepEqual(await db.query(query), [{ web: "owner", made_by: "Propietaria", in_a_project: false },
       { web: "project", made_by: "Publica", in_a_project: true }, { web: "workspace", made_by: "Publica", in_a_project: false }]);
-    assert.deepEqual(await migrate(db), [36]);
+    assert.deepEqual(await migrate(db), [36, 37, 38]);
     return db;
   } });
   let n = 0;

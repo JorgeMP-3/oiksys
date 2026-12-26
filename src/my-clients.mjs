@@ -2,6 +2,7 @@ import { CLIENT_ID } from './clients.mjs';
 import { SERVICES } from './installation.mjs';
 
 export const MY_CLIENTS_SCHEMA = 'oiksys.bff-my-clients.v1';
+export const LOCAL_CLIENT_READS = ['anuncios', 'crm', 'clientes'];
 
 // The current Plane link of each active client: `valid_to IS NULL` is the link in force; `plane_history` is never read.
 const ACTIVE_WITH_LINK = `SELECT c.id, c.name, l.project_id::text AS project_id
@@ -13,7 +14,7 @@ function scope(result) {
     || result.clientes.some(id => typeof id !== 'string' || !CLIENT_ID.test(id))) throw new Error('permisos_invalidos');
   return new Set(result.clientes);
 }
-const byName = (a, b) => {
+export const byClientName = (a, b) => {
   const x = a.name.toLocaleLowerCase('es'), y = b.name.toLocaleLowerCase('es');
   return x < y ? -1 : x > y ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 };
@@ -26,9 +27,9 @@ export async function myClients(permissions, identity, planeKnown) {
     .map(project => typeof project?.id === 'string' ? project.id.toLowerCase() : null).filter(Boolean));
   return permissions.snapshot(async tx => {
     await permissions.checkCatalogue(identity.id, tx);
-    const ads = scope(await permissions.clients(identity.id, 'anuncios', 'leer', tx));
-    const crm = scope(await permissions.clients(identity.id, 'crm', 'leer', tx));
-    const directory = scope(await permissions.clients(identity.id, 'clientes', 'leer', tx));
+    const scopes = [];
+    for (const app of LOCAL_CLIENT_READS) scopes.push(scope(await permissions.clients(identity.id, app, 'leer', tx)));
+    const [ads, crm, directory] = scopes;
     const rows = await tx.query(ACTIVE_WITH_LINK);
     const clients = [];
     for (const row of rows) {
@@ -38,6 +39,6 @@ export async function myClients(permissions, identity, planeKnown) {
       clients.push({ id: row.id, name: row.name, plane_project_id: member ? row.project_id.toLowerCase() : null,
         ...(!throughApp ? { directory_only: true } : {}) });
     }
-    return { schema_version: MY_CLIENTS_SCHEMA, plane_membership_known: known, clients: clients.sort(byName) };
+    return { schema_version: MY_CLIENTS_SCHEMA, plane_membership_known: known, clients: clients.sort(byClientName) };
   });
 }
