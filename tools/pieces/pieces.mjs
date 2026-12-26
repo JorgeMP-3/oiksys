@@ -117,9 +117,11 @@ export function splitter(cwd, manifest) {
    * are three answers: this commit does not touch it, and it stays as the commit before leaves it; it takes it whole, and
    * it is the one of the new revision; or it takes a part, and then two things are merged into that part: what has changed
    * under it, and what the proposal has changed since the last cut. A file settled by hand goes before all three: in every
-   * commit that touches it, and in the last one if none did.
+   * commit that touches it, and in the last one if none did. With a folder PIECE.1, each commit has its own: PIECE.1,
+   * PIECE.2… and PIECE for the last.
    */
-  function carry({ piece, commit, last, old, now, before, resolved }) {
+  function carry({ piece, commit, number, last, old, now, before, resolved }) {
+    const place = !last && resolved && existsSync(join(resolved, `${piece.id}.1`)) ? `${piece.id}.${number}` : piece.id;
     const tree = files(commit), parent = files(`${commit}^`), out = new Map(), clashes = [], unowned = [];
     const { proposal: p0, base: i0 } = old, { proposal: p1, base: i1, names, say } = now;
     const paths = new Set([...i1.keys(), ...p1.keys(), ...before.keys(), ...[...tree.keys()].filter((path) => ![...names.values()].includes(path))]);
@@ -127,7 +129,7 @@ export function splitter(cwd, manifest) {
     const contentOf = (entry) => git(["cat-file", "blob", entry.split(" ")[1]], { raw: true }).stdout;
     /** The file as somebody has settled it by hand, or null. */
     const settled = (path, entry) => {
-      const hand = resolved && join(resolved, piece.id, path);
+      const hand = resolved && join(resolved, place, path);
       return hand && entry && existsSync(hand) && !/^(<{7}|>{7}|\|{7})/m.test(readFileSync(hand, "utf8")) ? `${entry.split(" ")[0]} ${text("hash-object", "-w", hand)}` : null;
     };
     for (const path of paths) {
@@ -170,7 +172,7 @@ export function splitter(cwd, manifest) {
       }
       put(path, entry);
     }
-    return { out, clashes, unowned };
+    return { out, clashes: clashes.map((clash) => ({ place, ...clash })), unowned };
   }
 
   /**
@@ -209,7 +211,7 @@ export function splitter(cwd, manifest) {
         return said.get(key);
       };
       step.commits.forEach((commit, i) => {
-        const last = i === step.commits.length - 1, { out, ...found } = carry({ piece: step.piece, commit, last, old, now: { ...now, names, say }, before, resolved });
+        const last = i === step.commits.length - 1, { out, ...found } = carry({ piece: step.piece, commit, number: i + 1, last, old, now: { ...now, names, say }, before, resolved });
         for (const clash of found.clashes) clashes.push({ piece: step.piece.id, ...clash });
         for (const path of found.unowned) unowned.add(path);
         const message = git(["log", "-1", "--format=%B", commit]).out.trim().replace(/^Cut-from: .*$/m, `Cut-from: ${from}`).replace(/^Cut-base: .*$/m, `Cut-base: ${under}`);
@@ -378,9 +380,9 @@ function main(argv) {
     const rev = rest[0] ?? manifest.source, resolved = join(folder, `${tool.sha(rev).slice(0, 7)}-${tool.started({ joined }).at(-1)?.tip.slice(0, 7) ?? "none"}`);
     const { made, clashes, unowned, asks, from, under } = tool.cut(rev, { resolved, joined });
     if (unowned.length) console.log(`Nobody's (put them in pieces.json):\n  ${unowned.join("\n  ")}`);
-    for (const { piece, path, why, content, left } of clashes) {
-      const place = join(resolved, piece, path);
-      console.log(`${piece}: ${path}: ${why}${left ? `: read ${place}.left-out` : ""}`);
+    for (const { piece, place: of = piece, path, why, content, left } of clashes) {
+      const place = join(resolved, of, path);
+      console.log(`${of}: ${path}: ${why}${left ? `: read ${place}.left-out` : ""}`);
       if (left) { mkdirSync(dirname(place), { recursive: true }); writeFileSync(`${place}.left-out`, left.join("\n…\n")); }
       if (content && !existsSync(place)) { mkdirSync(dirname(place), { recursive: true }); writeFileSync(place, content); }
     }

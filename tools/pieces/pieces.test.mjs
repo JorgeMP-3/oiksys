@@ -85,6 +85,20 @@ test("the same lines changed on both sides are settled by hand, once, and no bra
   assert.equal(git("rev-list", "--count", "integration..piece-a"), "2", "its commits are still two");
 });
 
+test("a piece of two commits, that are not to be mixed, is settled commit by commit", (t) => {
+  const at = repository(t), { cwd, git, commit, show, cut } = at, resolved = join(cwd, ".settled");
+  git("checkout", "-q", "piece-b");
+  commit("What waits for an answer", { "both.txt": text({ eight: "eight of b", nine: "nine, that waits" }) });
+  git("checkout", "-q", "piece-a");
+  commit("What the review asked for", { "both.txt": text({ two: "two of a", eight: "eight, by a" }) });
+  mkdirSync(join(resolved, "b.1"), { recursive: true });
+  assert.deepEqual(cut(at.first, { resolved }).clashes.map(({ place, path }) => [place, path]), [["b.1", "both.txt"], ["b", "both.txt"]]);
+  const own = { "b.1": { eight: "eight, settled" }, b: { eight: "eight, settled", nine: "nine, that waits" } };
+  for (const [place, change] of Object.entries(own)) { mkdirSync(join(resolved, place), { recursive: true }); writeFileSync(join(resolved, place, "both.txt"), text({ two: "two of a", ...change })); }
+  cut(at.first, { resolved });
+  assert.deepEqual([show("piece-b~1", "both.txt"), show("piece-b", "both.txt")], Object.values(own).map((change) => text({ two: "two of a", ...change })));
+});
+
 test("the number of a piece stays while its difference does, and changes when it does not", (t) => {
   const at = repository(t), { git, commit, cut, tool } = at, number = (id) => execFileSync("sh", ["-c", `git diff piece-${id}^ piece-${id} | git patch-id --stable`], { cwd: at.cwd, encoding: "utf8" }).split(" ")[0];
   const before = tool.check("b").patch;
