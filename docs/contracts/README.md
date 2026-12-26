@@ -14,6 +14,7 @@ A contract says what one piece promises to another: the address, the fields, the
 
 | Contract | What it promises | State |
 |---|---|---|
+| [`oiksys-company-v1`](oiksys-company-v1.md) | Company presentation, version history and logo storage | In force (API) |
 | [`oiksys-identity-v1`](oiksys-identity-v1.md) | The signed pass of 15 seconds, what a module can ask about a person, and who is of the team | In force |
 | [`oiksys-mcp-person-v1`](oiksys-mcp-person-v1.md) | What the connector can ask about a person | Off: `OIKSYS_BFF_MCP_PERSON` |
 | [`oiksys-invitaciones-v1`](oiksys-invitaciones-v1.md) | Invitations, the second factor, and the gateway to the accounts service | Needs that gateway: `OIKSYS_BFF_IAM_ORIGIN` |
