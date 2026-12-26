@@ -1,7 +1,8 @@
 // Operator tasks in the installed portal image. Only the manifest is read here.
 import { generateKeyPairSync, createPublicKey } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
-import { INSTALLED, ROUTES } from "../../src/modules.mjs";
+import { CONFIGURED } from "../../src/installation-roles.mjs";
+import { ROUTES } from "../../src/modules.mjs";
 
 const [operation, id] = process.argv.slice(2);
 if (operation === "routes") {
@@ -14,7 +15,8 @@ if (operation === "routes") {
   }
   const key = createPublicKey(readFileSync(path));
   console.log(JSON.stringify({ ...key.export({ format: "jwk" }), kid: "installation", alg: "RS256", use: "sig" }));
-} else if (operation === "revoke" && INSTALLED.has(id)) {
+} else if (operation === "revoke" && CONFIGURED.includes(id)) {
+  // The host policy still names an application whose manifest was damaged.
   // Portal and proxy have stopped. Include obsolete actions, invalid rows and disabled agents.
   const { connect } = await import("../../src/db.mjs");
   const { loadConfig } = await import("../../src/config.mjs");

@@ -9,10 +9,12 @@ import shutil
 import stat
 import subprocess
 import tempfile
+from durable import flush_directory, flush_filesystem
 
 MANIFEST = "oiksys-modulo.json"
 OPERATOR = "deploy/server/application.mjs"
 OVERLAY = "applications.json"
+GATEWAY_MODE = "com.docker.network.bridge.gateway_mode_ipv4"
 
 
 def store(path, content, private=False):
@@ -43,8 +45,12 @@ def status(state):
     for name in names:
         package = state / "applications" / name
         version = read(state / "site/modules" / name / MANIFEST)["version"]
-        used = subprocess.check_output(["du", "-sk", package], text=True).split()[0]
-        print(f"Application {name} uses {used} KiB including private data. Version {version}.")
+        # A running application can remove a file while du is visiting it.
+        usage = subprocess.run(["du", "-sk", package], text=True, capture_output=True)
+        if usage.returncode:
+            print(f"Application {name} disk usage unavailable. Version {version}.")
+        else:
+            print(f"Application {name} uses {usage.stdout.split()[0]} KiB including private data. Version {version}.")
         container = "oiksys-app-" + name + "-1"
         result = subprocess.run(["docker", "inspect", "-f",
                                  "{{.State.Status}} {{.State.ExitCode}} {{.State.OOMKilled}}", container],
@@ -67,6 +73,25 @@ def require_support(release):
     if not (release / OPERATOR).is_file():
         raise ValueError("This release cannot host applications. Use a compatible release or retire "
                          "the installed applications first with remove-app --keep-data.")
+
+
+def require_isolation():
+    # Some engines silently ignore the isolated mode. Test the actual bridge
+    # before stopping the portal or committing to an installation.
+    network = "oiksys-check-" + secrets.token_hex(8)
+    message = "Docker must support isolated internal bridges without a host gateway."
+    try:
+        subprocess.run(["docker", "network", "create", "--internal", "--opt", GATEWAY_MODE + "=isolated",
+                        network], check=True, stdout=subprocess.DEVNULL)
+    except subprocess.CalledProcessError as error:
+        raise ValueError("Could not create a test network. " + message) from error
+    try:
+        pools = json.loads(subprocess.check_output([
+            "docker", "network", "inspect", "-f", "{{json .IPAM.Config}}", network]))
+        if not pools or any(pool.get("Gateway") for pool in pools):
+            raise ValueError(message)
+    finally:
+        subprocess.run(["docker", "network", "rm", network], check=True, stdout=subprocess.DEVNULL)
 
 
 def catalogue(site, revision, names):
@@ -187,6 +212,7 @@ def prepare(state, revision, args):
             store(module / MANIFEST, content)
             route = next(row for row in catalogue(site, revision, names) if row["id"] == name)
             store(pending / "plan", json.dumps(route).encode())
+            flush_filesystem(pending)
             return
         if name in policies or module.exists():
             raise ValueError("This name already belongs to an application.")
@@ -215,9 +241,21 @@ def prepare(state, revision, args):
         store(package / "credential", secrets.token_hex(40).encode(), private=True)
     store(pending / "plan", json.dumps({"id": name, "add": adding, "path": route["path"],
                                         "page": route["page"], "digest": args.digest if adding else None}).encode())
+    # The maintenance marker must never point to a partly written package.
+    flush_filesystem(pending)
 
 
-def apply(state, compose):
+def intact_package(module, source, expected):
+    try:
+        content = manifest_bytes(module)
+        return (digest(content, source / "server") == expected
+                and re.fullmatch(b"[0-9a-f]{80}", (source / "credential").read_bytes()) is not None
+                and (json.loads(content)["datos_propios"] is None or (source / "data").is_dir()))
+    except (FileNotFoundError, NotADirectoryError, IsADirectoryError, ValueError):
+        return False
+
+
+def apply(state, compose, recovering=False):
     """Resume the same change after interruption. Never restart a withdrawn server."""
     pending = state / ".application-change"
     plan = read(pending / "plan")
@@ -227,19 +265,35 @@ def apply(state, compose):
     package = root / name
     module = state / "site/modules" / name
     if plan["add"]:
-        content = manifest_bytes(module if module.exists() else pending / "site/modules" / name)
-        server = (package if package.exists() else pending / "package") / "server"
-        if digest(content, server) != plan["digest"]:
-            raise ValueError("Pending application differs from the reviewed SHA-256 digest.")
-    if not (pending / "stopped").exists():
-        targets = [] if plan["add"] else ["gateway-" + name, "app-" + name]
+        source = package if package.exists() else pending / "package"
+        descriptor = module if module.exists() else pending / "site/modules" / name
+        if not intact_package(descriptor, source, plan.get("digest")):
+            if not recovering:
+                raise ValueError("Pending application failed its SHA-256 or storage check. "
+                                 "Run oiksys start to cancel the installation.")
+            # A cut can leave the package on either side of the rename. Use
+            # the retirement path, even if the original add already stopped
+            # the portal. Make this decision durable before changing anything.
+            plan.update(add=False, cancelled=True)
+            store(pending / "plan", json.dumps(plan).encode())
+            flush_directory(pending)
+    cancelled = plan.get("cancelled", False)
+    stopped = pending / ("cancelled" if cancelled else "stopped")
+    if cancelled:
+        print(f"Cancelled installation of {name}. The package failed its SHA-256 or storage check.")
+    if not stopped.exists():
+        # Before the overlay exists the new application has never been live.
+        retire = not plan["add"] and (not cancelled or (
+            (state / OVERLAY).exists() and "app-" + name in read(state / OVERLAY)["services"]))
+        targets = ["gateway-" + name, "app-" + name] if retire else []
         compose("rm", "-sf", "proxy", "portal", *targets)
-        if not plan["add"]:
+        if retire:
             compose("up", "-d", "--wait", "--wait-timeout", "180", "postgres")
             compose("run", "--rm", "--no-deps", "-T", "portal", "node", OPERATOR, "revoke", name)
             # Even a targeted Compose run can create every network of the old project.
             subprocess.run(["docker", "network", "rm", "--force", "oiksys_app-" + name], check=True)
-        store(pending / "stopped", b"")
+        store(stopped, b"")
+        flush_directory(pending)
     if plan["add"]:
         if not package.exists():
             (pending / "package").rename(package)
@@ -257,7 +311,14 @@ def apply(state, compose):
         for folder in (package, module):
             if folder.exists():
                 shutil.rmtree(folder)
-    store(state / "site/roles.json", (pending / "site/roles.json").read_bytes())
+    roles_file = state / "site/roles.json"
+    if cancelled:
+        # Do not rely on any of the candidate site's files during cancellation.
+        roles = read(roles_file)
+        roles.get("applications", {}).pop(name, None)
+        store(roles_file, json.dumps(roles, ensure_ascii=False).encode())
+    else:
+        store(roles_file, (pending / "site/roles.json").read_bytes())
     # Keep retired addresses closed even for guests and signed-out visitors.
     path = plan["path"]
     withdrawn = state / "caddy/withdrawn"
@@ -285,6 +346,8 @@ def try_update(state, revision, compose):
         if (current / item).exists():
             subprocess.run(["cp", "-a", "--reflink=auto", current / item, candidate], check=True)
     current.rename(pending / "original")
+    flush_directory(pending)
+    flush_directory(current.parent)
     candidate.rename(current)
     compose("up", "-d", "--no-deps", app)
     # Probe from a separate network peer, so a loopback-only listener also fails.
@@ -295,9 +358,12 @@ def try_update(state, revision, compose):
             str(route["timeout"] * 1000)], stdin=script)
     if probe.returncode:
         status(state)
-        raise ValueError("The new application did not answer its health check.")
+        raise ValueError("The new application failed its health check.")
     module = Path("site/modules") / name / MANIFEST
     store(state / module, (pending / module).read_bytes())
+    # The first successful health response may follow a data migration.
+    # Do not let the caller confirm or delete the original until it is durable.
+    flush_filesystem(state)
 
 
 def finish_update(state, compose, confirmed):
@@ -319,6 +385,7 @@ def finish_update(state, compose, confirmed):
             shutil.rmtree(pending / "failed")
         if (pending / "original.json").exists():
             (pending / "original.json").replace(state / "site/modules" / name / MANIFEST)
+        flush_filesystem(state)
     compose("up", "-d", "--no-deps", app, gateway)
     return name
 
@@ -366,8 +433,7 @@ def configure(state, revision):
         credentials[name] = {"token_sha256": hashlib.sha256(token).hexdigest(), "apps": [name]}
         app, gateway = "app-" + name, "gateway-" + name
         peers[name] = [gateway]
-        networks[app] = {"internal": True, "driver_opts": {
-            "com.docker.network.bridge.gateway_mode_ipv4": "isolated"}}
+        networks[app] = {"internal": True, "driver_opts": {GATEWAY_MODE: "isolated"}}
         services[gateway] = {
             "extends": {"file": "application.yaml", "service": "gateway"},
             "environment": {"APP": app, "TIMEOUT": str(timeout) + "s", "HEALTH": route["health"]},

@@ -1,6 +1,6 @@
 # Install one company's OikSys
 
-Use a dedicated **Linux x86-64** server with root access, Docker Engine, Compose v2 with `--wait`, BuildKit, Git, GNU tar and Python 3.10 or later. Allow 4 GB of RAM and 10 GB of free space to start, plus room for data and backups. On Ubuntu with Docker already installed, the extra packages are `docker-compose-v2 docker-buildx git python3`. Run the commands below from the repository root.
+Use a dedicated **Linux x86-64** server with root access, Docker Engine, Compose v2 with `--wait`, BuildKit, Git, GNU tar, `sync -f` (coreutils) and Python 3.10 or later. Allow 4 GB of RAM and 10 GB of free space to start, plus room for data and backups. On Ubuntu with Docker already installed, the extra packages are `docker-compose-v2 docker-buildx git python3`. Run the commands below from the repository root.
 
 ## Install
 
@@ -94,9 +94,9 @@ sudo deploy/server/oiksys add-app /root/cuts --digest "$REVIEWED_SHA256" --roles
 sudo deploy/server/oiksys status
 ```
 
-The installer checks the copied files against the digest, validates the manifest and eligible team roles before
-stopping the portal, assigns a private network
-and service credential, rebuilds the menu and checks the public health and protected addresses. A duplicate name or
+Before stopping the portal, the installer checks the copied files against the digest, validates the manifest and
+eligible team roles, flushes the package to disk and tests that Docker creates a bridge without a host gateway.
+It assigns a private network and service credential, rebuilds the menu and checks the public health and protected addresses. A duplicate name or
 route fails before publication. **Installation grants no access.** In **Administración → Permisos**, grant the required
 actions to roles or people and select their clients. Reload the menu, open **Cortes** as a member and check another
 person's access too. Guests cannot enter. An API-only application has no menu entry.
@@ -106,7 +106,12 @@ exit codes, memory failures and the last recognized error, such as a missing imp
 port 8080, the health path and timeout. Retry `start` or retire the application. The runtime keeps only fixed
 diagnostic messages in a bounded log. It discards standard output, standard error and gateway logs. Reproduce
 unrecognized errors offline with test data. While the application or its gateway is down, authorized visitors see
-the portal's retry page and API calls still return errors. After an interrupted application change, `start` finishes it.
+the portal's retry page and API calls still return errors.
+
+After an interrupted installation run `sudo deploy/server/oiksys start`. It rechecks the pending package.
+If files are missing or the digest differs, it cancels the installation, withdraws any published routes and grants,
+retains private data under `/var/lib/oiksys/retired/` and brings the portal back without that application.
+Resolve the cause and obtain the reviewed files again before retrying `add-app`.
 
 The private installation stores each package and, when declared, its database under
 `/var/lib/oiksys/applications/<id>/`. Stop, start, backup, restore, update and rollback include installed
@@ -119,6 +124,19 @@ the application's own records after recovery. Keep backups private, including th
 filesystem and interrupt the whole installation. Monitor free space and retention before enabling writes.
 `status` reports each installed package's disk use including data and the free space on the installation
 filesystem. Account for backups and retired data separately. Use filesystem quotas where available.
+
+### Recover from a full disk
+
+1. Check both space and inodes with `df -h /var/lib/oiksys` and `df -i /var/lib/oiksys`. If an application is
+   still filling the disk, stop just its container, for example `sudo docker stop oiksys-app-cuts-1`.
+2. Make room **before** running `start` or `remove-app`. Extend the filesystem or move an old backup to another
+   private disk and verify the copy before freeing the original. Check the retention policy before disposing of
+   archived data. Leave the live databases, credentials, maintenance markers and `.application-change` intact.
+   Allow room for PostgreSQL, the portal rebuild and any pending data copy.
+3. Correct the source of growth or apply a storage limit before reopening writes. Run
+   `sudo deploy/server/oiksys start`, then `sudo deploy/server/oiksys status`. Check the portal, records and
+   any writes attempted while full. If recovery returned to the previous version, check the available space
+   before attempting the update again.
 
 ### Update an application
 
@@ -136,10 +154,13 @@ sudo deploy/server/oiksys status
 
 Only this application closes during the change. The installer stops its server and gateway, copies its private
 data and checks the new server from a separate process on its private network. Keep the health endpoint independent
-of the gateway and return 200 only after startup and data migrations succeed. A failed startup returns an error
-and reopens the previous package with the untouched original data. After an interruption run `oiksys start`.
+of the gateway and return 200 only after startup and data migrations succeed. The new server has **15 seconds**
+to pass the check, or `timeout_s` plus 5 seconds if longer. Test the migration against a representative data
+volume first. A failed startup returns an error and reopens the previous package with the untouched original data.
+The installer flushes the code, copied data and startup writes to disk before confirming the update.
+After an interruption run `oiksys start`.
 It restores the previous version unless the new server already passed the check and the installer recorded that
-decision. After confirmation the new data is authoritative. Check the version in `status`, open the page and verify
+decision. A later failure does not trigger an automatic rollback. Check the version in `status`, open the page and verify
 the records with two team accounts. `rollback` changes the portal release only.
 
 ### Remove an application
