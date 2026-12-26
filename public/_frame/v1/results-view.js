@@ -271,13 +271,6 @@ export function mountResults(place, { results, spot, ads: application }) {
     if (body && !body.querySelector(".ok-block-wait")) body.style.minHeight = "";
     sheet?.draw();
   }
-  // What is folded prints open. WebKit does not let the style sheet do it: it is opened for the paper, and closed again.
-  const paper = matchMedia("print"), folded = new Set();
-  const unfold = () => { for (const one of place.querySelectorAll("details:not([open])")) { folded.add(one); one.open = true; } };
-  const fold = () => { for (const one of folded) one.open = false; folded.clear(); };
-  addEventListener("beforeprint", unfold);
-  addEventListener("afterprint", fold);
-  paper.addEventListener("change", () => (paper.matches ? unfold() : fold()));
   results.subscribe(draw);
   onNarrow(draw);
   phone.addEventListener("change", draw);
