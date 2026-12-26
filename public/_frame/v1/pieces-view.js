@@ -34,7 +34,7 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
   // ── The path and the filters ──────────────────────────────────────────────
   // The tabs live outside the list. A person with only Paid Media has no tabs and keeps the inline filters.
   const tabs = document.querySelector(".ok-views"), trigger = document.createElement("span");
-  trigger.className = "pz-trigger";
+  trigger.className = "pz-trigger ok-slim";
   tabs?.append(trigger);
   const active = ({ filters: f, step }) => [f.who !== "0", f.project_id, f.kind !== "all", f.from, step].filter(Boolean).length;
   function path(groups, step) {

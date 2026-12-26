@@ -93,7 +93,7 @@ export function mountPlan(place, { plan, plane, piecesHref }) {
     </div>
     ${month !== now ? button({ label: t.now, variant: "quiet", click: () => plan.go({ month: now, open: null }) }) : nothing}
     ${value && !active && !partial && view === "month" ? html`<div class="ok-plan-risks">${risks("late")}${risks("tight")}</div>` : nothing}
-    ${filterable ? html`<div class="ok-plan-filter">${button({ label: t.narrow.open, popup: "dialog", click: () => filter(state) })}</div>` : nothing}
+    ${filterable ? html`<div class="ok-plan-filter ok-slim">${button({ label: t.narrow.open, popup: "dialog", click: () => filter(state) })}</div>` : nothing}
     </div>${active && value ? html`<div class="ok-plan-selected"><span>${[filters.project !== "all" && (value.projects.find(({ project }) => project.id === filters.project)?.project.name ?? t.hidden), filters.show !== "all" && t.shows[filters.show]].filter(Boolean).join(" · ")}</span>
       ${button({ label: t.narrow.clear, variant: "quiet", click: () => { plan.clear(); place.querySelector(".ok-plan-filter button")?.focus(); } })}</div>${dates && ["late", "tight"].includes(filters.show) ? html`<p class="ok-list-note">${t.needs}</p>` : nothing}` : nothing}`;
   }
@@ -109,7 +109,7 @@ export function mountPlan(place, { plan, plane, piecesHref }) {
         <span class="ok-plan-name"><b>${row.work_item.name}</b>
           ${context || said !== nothing ? html`<small>${context ? html`<span>${context}</span>` : nothing}${said}</small>` : nothing}</span>
         ${chain.map((step) => html`<span class="ok-plan-step" data-mark=${step.mark}><span class="ok-sr">${t.steps[step.id]} </span>${stepText(row, step)}</span>`)}
-        <span class="ok-plan-date">${!previous && "due_date" in row ? html`<span class="ok-sr">${t.cols.out} </span>${due(row)}` : nothing}
+        <span class="ok-plan-date" ?data-said=${hint === next}>${!previous && "due_date" in row ? html`<span class="ok-sr">${t.cols.out} </span>${due(row)}` : nothing}
           ${next ?? html`<small>${t.standing[status]}</small>`}</span>
         <span class="ok-plan-prior">${previous ? leads(row) : prior ? leads(prior) : row.origin ? t.noFigures : row.order_type === "new_campaign" ? t.fresh : "—"}</span>
       </a>
