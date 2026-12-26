@@ -160,12 +160,14 @@ for (const { name, wide, launch, context } of browsers()) {
 
     open("a task that is not only of this person says whose it is behind its client, whole", "agency", "/next/", async ({ page }) => {
       const client = { id: "cl_00000000000000000000000001", name: "Escuela de danza contemporánea Salto de Hilo y de la Rueda" }, people = [{ id: "u2", display_name: "Marta Gil" }];
-      await nothingBut(page, { plan: () => ({ items: [["a", "shared", client], ["b", "personal", client, people], ["c", "shared", null], ["d", "shared", client, people]].map(([id, scope, of, assignees]) => ({ id, title: "Tarea " + id, scope, client: of, assignees, href: "/demo/browse/" + id, source: { section: "hoy" } })) }) });
+      await nothingBut(page, { plan: () => ({ items: [["a", "shared", client], ["b", "personal", client, people], ["c", "shared", null], ["d", "shared", client, people], ["e", "shared", client, people, true]].map(([id, scope, of, assignees, urgent]) => ({ id, title: "Tarea " + id, scope, urgent, client: of, assignees, href: "/demo/browse/" + id, source: { section: "hoy" } })) }) });
       await page.reload();
-      await page.waitForSelector(row("tasks:d"));
+      await page.waitForSelector(row("tasks:e"));
       const said = (id) => page.locator(`${row("tasks:" + id)} .ok-row-context`).evaluate((one) => [...one.children].map((part) => part.textContent));
       assert.deepEqual([await said("a"), await said("b"), await said("c"), await said("d")], [[client.name, "Del equipo"], [client.name], ["Del equipo"], [client.name, "Del equipo"]]);
       assert.ok(await page.locator(`${row("tasks:a")} .ok-row-context`).evaluate((one) => { const [, whose] = one.children, { right } = whose.getBoundingClientRect(); return whose.scrollWidth <= whose.clientWidth && right <= one.closest(".ok-row-main").getBoundingClientRect().right + 1; }), "a long client leaves it its room");
+      assert.deepEqual(await page.locator(".ok-row-whose").evaluateAll((all) => all.filter((one) => one.previousElementSibling && one.getClientRects()[0].left < one.parentElement.getBoundingClientRect().left + 8).length), 0, "no line begins with its dot");
+      assert.match(await page.locator(`${row("tasks:e")} .ok-row-main`).ariaSnapshot(), /Tarea e Urgente Escuela de danza .* Rueda\s?· ?Del equipo/, "each word apart, also when it is read aloud");
       const who = async (id) => { await page.locator(`${row("tasks:" + id)} .ok-row-main`).click(); const fact = page.locator(".ok-panel .ok-about > div", { hasText: "Lleva" }); await page.waitForFunction((title) => document.querySelector("#ok-panel-title")?.textContent === title, "Tarea " + id); const said = await fact.locator("dd").textContent(); if (!wide) { await page.goBack(); await page.waitForSelector(".ok-panel", { state: "detached" }); } return said; };
       assert.deepEqual([await who("a"), await who("d")], ["El equipo", "Marta Gil"]);
     });
@@ -184,7 +186,7 @@ for (const { name, wide, launch, context } of browsers()) {
       // Each notice, where its text begins and in its button or its link: what is seen there is the notice itself.
       assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll(".ok-list-area > :is(.ok-problem, .ok-own-note):not(.is-late)")].map((one) => [one.innerText.slice(0, 24),
         ...[one.querySelector("span"), one.querySelector("button, a")].map((part) => { const { left, top, height } = part.getBoundingClientRect(); return one.contains(document.elementFromPoint(left + 8, top + height / 2)); })])),
-      [["No se han podido leer An", true, true], ["Hay más tareas que no sa", true, true]]);
+      [["No se ha podido leer Anu", true, true], ["Hay más tareas que no sa", true, true]]);
     });
 
     open("whoever made a piece is not offered to approve it again, once the server has said so", "agency", "/next/", async ({ page, writes }) => {
