@@ -91,7 +91,7 @@ export function createHelp({ read, send, address, drafts, offered, projects = {}
     if (state.busy) return false;
     set({ busy: action, problem: null, done: null });
     const answer = await send(API + path, body).catch(() => null), ok = answer?.status >= 200 && answer.status < 300;
-    set({ busy: null, ...(ok ? { done: { action, title, ...(action === "solve" ? { needs: installed ? "problemSolve" : "problems" } : {}) } } : { problem: { action, ...(answer ? problemOf(answer.status, answer.body) : { kind: "unknown" }) } }) });
+    set({ busy: null, ...(ok ? { done: { action, title, ...(action === "solve" ? { needs: installed ? "problemSolve" : "problems" } : {}) } } : { problem: { action, of: body, ...(answer ? problemOf(answer.status, answer.body) : { kind: "unknown" }) } }) });
     if (ok || answer?.status === 409) await (action === "solve" ? load({ quiet: true }).then(openItem) : loadAdmin());
     return ok;
   }

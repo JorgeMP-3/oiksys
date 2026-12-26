@@ -16,9 +16,17 @@ const failed = (status, code) => Object.assign(new Error(code), { status, code }
  */
 export function clientReads({ read, link, blocks = [], work = { sources: {} }, session = null }) {
   const id = (client) => encodeURIComponent(client.id);
+  // Who Anuncios has. It is asked for beside the clients, so that nobody waits for it, and once for each reading of them.
+  let inAds = null;
+  const readInAds = () => { const own = inAds = read(`${ADS}/clients`); own.catch(() => { if (inAds === own) inAds = null; }); return own; };
+  /** Nothing is asked of Anuncios about a client that it does not have. If who it has cannot be read, it is asked as well. */
+  async function known(client) {
+    const all = (await (inAds ?? readInAds()).catch(() => null))?.clients;
+    if (Array.isArray(all) && !all.some((one) => [one?.oiksys_id, one?.id].includes(client.id))) throw failed(404, "not_in_ads");
+  }
   // The figures of every client in one read; an Anuncios without it (404 or 405) gets one read per client.
   async function figures(clients) {
-    const matched = adsOf(clients, (await read(`${ADS}/clients`))?.clients), open = matched.map((entry) => entry.client);
+    const matched = adsOf(clients, (await (inAds ?? readInAds()))?.clients), open = matched.map((entry) => entry.client);
     if (!matched.length) return new Map();
     try {
       const answer = batchAnswers(open, await read(`${ADS}/clients/totals?period=${ADS_PERIOD}`));
@@ -52,11 +60,13 @@ export function clientReads({ read, link, blocks = [], work = { sources: {} }, s
   const BLOCKS = {
     todos: { read: async (client) => { const rows = todoRows(await read(`/api/work/v1/todos?client=${id(client)}`)); return { kind: rows.length ? "ready" : "empty", rows }; } },
     ads: { periodic: true, read: async (client, period) => {
+      await known(client);
       const totals = await read(`${ADS}/clients/${id(client)}/totals?${period.query}`), dates = adsDatesOf(totals);
       return { ...adsBlockOf(totals), totals, dates: dates && periodOf(dates.from, dates.to) };
     } },
     // Which adverts of the client ask for a look, as Jev reads them.
     attention: { periodic: true, read: async (client, period) => {
+      await known(client);
       const body = await read(`${ADS}/clients/${id(client)}/ads?${period.query}&order=attention&limit=${ADS_SHOWN}`), dates = commonPeriodOf(body);
       return { ...attentionOf(body), dates: dates && periodOf(dates.from, dates.to) };
     } },
@@ -78,7 +88,7 @@ export function clientReads({ read, link, blocks = [], work = { sources: {} }, s
     } };
   }
   return {
-    clients: async () => { const body = await read("/api/bff/v1/my-clients"); return { clients: myClientsOf(body), missing: membershipNotice(body, session) }; },
+    clients: async () => { inAds = null; if (blocks.some(({ id }) => id === "ads")) readInAds(); const body = await read("/api/bff/v1/my-clients"); return { clients: myClientsOf(body), missing: membershipNotice(body, session) }; },
     figures,
     people: async () => ((await read("/api/work/v1/people")).people ?? []).map((one) => ({ ...one, client_ids: Array.isArray(one.client_ids) ? one.client_ids : [] })),
     // What waits for this person, read as Inicio reads it (home-reads.js).

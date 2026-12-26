@@ -94,7 +94,7 @@ export function ask({ title, text = "", body, giveBack = () => true, closed }) {
   return { draw, close };
 }
 /** A line opening a detail panel. A real destination keeps the browser's link behavior. */
-export function detailRow({ key, sign, title, href, open, toggle, context, when, does = nothing, busy = false, late = false }) {
+export function detailRow({ key, sign, title, href, open, toggle, context, when, does = nothing, problem = nothing, busy = false, late = false }) {
   const follow = (event) => { if (toggle && plain(event)) { event.preventDefault(); toggle(); } };
   return html`<li class="ok-row" data-key=${key} ?data-open=${open} ?data-busy=${busy}>
     <span class="ok-row-source">${icon(sign)}</span>
@@ -102,7 +102,7 @@ export function detailRow({ key, sign, title, href, open, toggle, context, when,
       <b>${title}</b>${context || when ? html`<span class="ok-row-context">${context ? html`<span ?data-late=${late}>${context}</span>` : nothing}${when ? html`<span class="ok-row-when-in">${when}</span>` : nothing}</span>` : nothing}
     </a>
     ${when ? html`<span class="ok-row-when" aria-hidden="true">${when}</span>` : nothing}
-    <span class="ok-row-do">${does}</span>
+    <span class="ok-row-do">${does}</span>${problem}
   </li>`;
 }
 
