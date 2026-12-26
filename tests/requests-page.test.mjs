@@ -34,6 +34,8 @@ test("a person knows who has it, also when the agent is off, has nothing left or
   assert.equal(doing(row("b", { needs_human: true }), desk("ready"), now), "human");
   assert.equal(ballWords(one, all, desk("off")), "El agente de Paid media está apagado. La petición espera, y Marta puede contestarla a mano.");
   assert.equal(ballWords(one, all, null), "La tiene Marta, de Paid media.");
+  assert.equal(ballWords(one, all, desk("busy", "a")), "El agente de Paid media está preparando la respuesta.");
+  assert.equal(ballWords(one, all, { ...desk("busy", "a"), acted: true }), "El agente de Paid media (simulado) está preparando la respuesta.");
   assert.equal(rowWords(row("c", { state: "waiting", draft_by: agent }), all, null), "Falta que Marta la apruebe");
   assert.equal(ballWords(row("c", { next_action: "answer" }), { ...all, actor: marta }, desk("spent")), T.ball.you.answerSpent);
 });

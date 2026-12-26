@@ -1,12 +1,13 @@
 // What Peticiones says on screen. The page, its rows in Inicio, the acted agents and the guide of the demonstration
 // take their words from here; what is of one company is in its own file (agency.json, requests.json).
 const low = (text) => text[0].toLowerCase() + text.slice(1);
+const theAgent = (agent, acted) => low(agent) + (acted ? " (simulado)" : ""), yours = (acted) => "Tu agente" + (acted ? " (simulado)" : "");
 
 export default {
   title: "Peticiones", new: "Nueva petición",
   views: { open: "En curso", saved: "Respondidas", agent: "Tu agente" },
   kinds: { question: "Pregunta", assignment: "Encargo", problem: "Problema" },
-  you: "Tú", retry: "Volver a intentarlo", cancel: "Cancelar", send: "Enviar", simulated: "Simulado",
+  you: "Tú", retry: "Volver a intentarlo", cancel: "Cancelar", send: "Enviar", simulated: "Simulado", sample: "De ejemplo",
   groups: { mine: "Te toca", changed: "Ha cambiado", waiting: "Espera a otra persona", others: "Del resto del equipo" },
   empty: {
     open: ["Nada en curso", "Aquí aparece lo que se pregunta entre áreas sobre los clientes que llevas."],
@@ -24,8 +25,8 @@ export default {
   // ── A row and who has it now ──
   row: {
     answer: "Contestar", approve: "Revisar", close: "Ver la respuesta", open: "Abrir", asks: (area) => `Pide ${area}`,
-    preparing: (agent) => `La prepara el ${low(agent)}`, has: (name) => `La tiene ${name}`, review: (name) => `Falta que ${name} la apruebe`,
-    mineReview: "Tu agente ha preparado la respuesta", mineAnswer: (name) => `La espera ${name}`, minePreparing: "Tu agente la está preparando", mineTurned: "Ya ha vuelto dos veces: contéstala tú", mineClose: "Ya tienes respuesta",
+    preparing: (agent, acted) => `La prepara el ${theAgent(agent, acted)}`, has: (name) => `La tiene ${name}`, review: (name) => `Falta que ${name} la apruebe`,
+    mineReview: { real: "Tu agente ha preparado la respuesta", acted: "Tu agente (simulado) ha preparado la respuesta", sample: "Una respuesta de ejemplo, por aprobar" }, mineAnswer: (name) => `La espera ${name}`, minePreparing: (acted) => `${yours(acted)} la está preparando`, mineTurned: "Ya ha vuelto dos veces: contéstala tú", mineClose: "Ya tienes respuesta",
     answered: (name) => `Respondida, falta que ${name} la cierre`, changed: (name) => `La cambia ${name}`, due: (day, late) => (late ? `era para ${day}` : `para ${day}`),
   },
   holds: {
@@ -36,7 +37,7 @@ export default {
 
   // ── The line that says who has the ball ──
   ball: {
-    preparing: (agent) => `El ${low(agent)} está preparando la respuesta.`,
+    preparing: (agent, acted) => `El ${theAgent(agent, acted)} está preparando la respuesta.`,
     off: (agent, name) => `El ${low(agent)} está apagado. La petición espera, y ${name} puede contestarla a mano.`,
     spent: (agent, name) => `El ${low(agent)} ha llegado a su tope de hoy y sigue mañana. ${name} puede contestarla a mano.`,
     account: (agent, back, name) => `El ${low(agent)} no puede trabajar ahora: su cuenta ha llegado al límite de uso. ${back} Mientras tanto, ${name} puede contestarla a mano.`,
@@ -46,10 +47,11 @@ export default {
     close: (name) => `Respondida. La cierra ${name} cuando le sirva.`,
     closed: "Cerrada. La respuesta queda guardada.",
     you: {
-      approve: "Tu agente ha preparado esta respuesta. No sale hasta que tú la apruebes.",
+      approve: { real: "Tu agente ha preparado esta respuesta. No sale hasta que tú la apruebes.", acted: "Tu agente (simulado) ha preparado esta respuesta. No sale hasta que tú la apruebes.",
+        sample: "Esta respuesta es de ejemplo: no la ha preparado un agente. No sale hasta que tú la apruebes." },
       answer: "Te toca contestar.", answerOff: "Tu agente está apagado. Contéstala tú, o enciéndelo y la preparará.", answerSpent: "Tu agente ha llegado a su tope de hoy. Contéstala tú, o espera a mañana.",
       answerAccount: (back) => `Tu agente no puede trabajar ahora: su cuenta ha llegado al límite de uso. ${back} Contéstala tú, o espera.`,
-      preparing: "Tu agente está preparando la respuesta. También puedes contestar tú.",
+      preparing: (acted) => `${yours(acted)} está preparando la respuesta. También puedes contestar tú.`,
       human: "Ha vuelto dos veces sin resolverse, así que tu agente ya no contesta. Te toca a ti.",
       close: "Ya tienes respuesta. Si te sirve, ciérrala.",
     },
@@ -68,6 +70,7 @@ export default {
     approved: "aprueba la respuesta", corrected: "corrige la respuesta y la aprueba", answered: "contesta", confirms: "dice que la respuesta guardada sigue valiendo", replaces: "Sustituye a",
     back: "la devuelve: falta algo", closed: "cierra la petición", source: "De dónde sale", sheet: "Ver lo que dice", latest: "Ver la respuesta de ahora",
     acted: "Este agente está simulado: da los mismos pasos que uno de verdad, con los mismos permisos, pero no hay un modelo detrás.",
+    sample: "Ya estaba escrito el primer día, como ejemplo. No lo ha hecho ningún agente.",
   },
   decide: { saved: "Lo que hay guardado", instead: "Sustituye a lo guardado", alike: "Se parece a lo guardado", still: "Esto sigue valiendo", apart: "Aprobar sin sustituirla", answerApart: "Contestar sin sustituirla", approve: "Aprobar", approveReply: "Aprobar la respuesta", correct: "Corregir", answer: "Contestar",
     swapTitle: "¿Sustituye a esta?", swapNote: "Ya hay una respuesta guardada que habla de algo parecido. Si la sustituye, quien la recibió tendrá un aviso.", swapYes: "Sí, la sustituye", swapNo: "No, son dos cosas" },
@@ -133,6 +136,6 @@ export default {
     truth: "Qué es de verdad y qué no",
     real: ["De verdad", "Los permisos, las respuestas guardadas y los avisos. Los comprueba el servidor en cada paso."],
     acted: ["Simulado", "Los agentes. Dan los mismos pasos que uno de verdad, pero no hay un modelo detrás."], actedNot: ["De verdad", "Los agentes. Son programas en marcha, con un modelo, y cada uno tiene su cuenta en Peticiones."],
-    made: ["Inventado", "La empresa, las personas, los clientes y las cifras."], stays: " Nada sale de aquí.", leaves: " Lo que escribes en una petición o a tu agente lo lee un modelo de fuera: que sea inventado también.", dots: ["Con puntos debajo", "En otras pantallas, lo que aún no existe."],
+    made: ["Inventado", "La empresa, las personas, los clientes, las cifras y las peticiones que ya estaban al empezar."], stays: " Nada sale de aquí.", leaves: " Lo que escribes en una petición o a tu agente lo lee un modelo de fuera: que sea inventado también.", dots: ["Con puntos debajo", "En otras pantallas, lo que aún no existe."],
   },
 };

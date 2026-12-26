@@ -14,7 +14,7 @@ All are `POST`, with `Authorization: Bearer <credential>` and a JSON body of 32 
 | `/api/requests/v1/agent` | The same action the server has at this path, for whoever polls without a model |
 | `/api/requests/v1/turns` | What there is to do now, and how each turn goes. See below |
 
-`sample`, which marks the example rows for the screen, does not reach the tools: an agent that reads it doubts real work.
+`sample`, which marks for the screen the example rows and what an agent signs in them, does not reach the tools: an agent that reads it doubts real work.
 
 ## Turns
 

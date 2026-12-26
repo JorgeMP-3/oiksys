@@ -20,36 +20,43 @@ export function actedDesk({ config, team, perform, pace = 2600 }) {
   let world;
   const keyOf = area => areas[area].lead, now = () => new Date().toISOString();
   const withAgent = Object.keys(areas).filter(id => areas[id].agent_id);
-  const fresh = () => Object.fromEntries(withAgent.map(id => [id, { mode: "on", busy: null, turns: [], starts: 0, errands: 0, line: Promise.resolve() }]));
+  const fresh = () => Object.fromEntries(withAgent.map(id => [id, { mode: "on", turns: [], starts: 0, errands: 0, line: Promise.resolve() }]));
   const later = ms => new Promise(done => setTimeout(done, ms).unref());
-  const errands = new Map();
+  // `errands`: the one each request comes from. `under`: the actions on their way to the requests.
+  const errands = new Map(), under = new Set();
+  const live = turn => ["waiting", "working"].includes(turn.state);
+  /** A turn ends once: what it was doing does not change how somebody else has ended it. */
+  const end = (turn, how) => { if (live(turn)) Object.assign(turn, how, { ended_at: now() }); };
   world = fresh();
 
-  /** One after another, as a program that has a single session. After a restart, what was under way is of no one. */
+  /** One after another, as a program that has a single session. A turn that has been ended reads and writes nothing more. */
   function start(area, own, job) {
     const mine = world, one = world[area];
     const record = { id: "t_" + randomUUID(), kind: "open", text: null, request_id: null, errand_id: null, state: "waiting", code: null,
       created_at: now(), started_at: null, ended_at: null, steps: [], answer: null, usage: null, clients: new Set(), ...own };
     one.turns.unshift(record);
-    one.turns.length = Math.min(one.turns.length, 20);
-    const alive = () => mine === world;
-    const step = (action, more = {}) => record.steps.push({ at: now(), action, ok: true, code: null, q: null, count: null, request_id: null, returned: false, ...more });
+    one.turns = one.turns.filter((turn, i) => i < 20 || live(turn));
+    const step = (action, more = {}) => { if (live(record)) record.steps.push({ at: now(), action, ok: true, code: null, q: null, count: null, request_id: null, returned: false, ...more }); };
+    const act = async command => {
+      if (!live(record)) throw new Error("This turn has ended");
+      const doing = perform(keyOf(area), command);
+      under.add(doing);
+      try {
+        const result = await doing;
+        if (mine !== world) throw new Error("The requests have started again");
+        return result;
+      } finally { under.delete(doing); }
+    };
     one.line = one.line.then(async () => {
-      if (!alive()) return;
-      if (one.mode !== "on") return Object.assign(record, { state: "failed", code: one.mode === "spent" ? "daily_limit" : "stopped", ended_at: now() });
+      if (!live(record)) return;
       one.starts++;
-      one.busy = { request_id: record.request_id };
       Object.assign(record, { state: "working", started_at: now() });
       await later(pace);
       try {
-        if (!alive()) return;
-        const answer = await job({ step, record, alive });
-        Object.assign(record, { state: "done", answer });
+        end(record, { answer: await job({ step, record, act }), state: "done" });
       } catch (error) {
-        Object.assign(record, { state: "failed", code: error instanceof Rejection && error.body.error.code === "daily_limit" ? "daily_limit" : "failed" });
+        end(record, { state: "failed", code: error instanceof Rejection && error.body.error.code === "daily_limit" ? "daily_limit" : "failed" });
       }
-      record.ended_at = now();
-      one.busy = null;
     });
     return record;
   }
@@ -68,18 +75,18 @@ export function actedDesk({ config, team, perform, pace = 2600 }) {
   function asked(item) {
     const area = item.to;
     if (!world[area] || item.state !== "open" || item.needs_human) return;
-    if (world[area].mode !== "on") return;
-    start(area, { kind: "open", request_id: item.id, clients: new Set([item.client_id]) }, async ({ step }) => {
-      const { items, guides } = await perform(keyOf(area), { action: "pending" });
+    if (world[area].mode !== "on" || world[area].turns.some(turn => live(turn) && turn.kind === "open" && turn.request_id === item.id)) return;
+    start(area, { kind: "open", request_id: item.id, clients: new Set([item.client_id]) }, async ({ step, act }) => {
+      const { items, guides } = await act({ action: "pending" });
       step("pending", { count: items.length });
       const current = items.find(row => row.id === item.id);
       if (!current) return t.gone;
-      const { items: answers } = await perform(keyOf(area), { action: "search", client_id: current.client_id });
+      const { items: answers } = await act({ action: "search", client_id: current.client_id });
       step("search", { count: answers.length });
       await later(pace);
       const reply = prepare(current, guides.filter(guide => guide.client_id === current.client_id), answers, area);
       if (!reply) return t.nothingWritten;
-      await perform(keyOf(area), { action: "answer", id: item.id, ...reply });
+      await act({ action: "answer", id: item.id, ...reply });
       step("answer", { request_id: item.id });
       return t.prepared;
     });
@@ -87,9 +94,9 @@ export function actedDesk({ config, team, perform, pace = 2600 }) {
 
   function answered(item) {
     const errand = errands.get(item.id), area = item.requester.area;
-    if (!errand || errand.world !== world || item.state !== "answered" || !world[area] || world[area].mode !== "on") return;
-    start(area, { kind: "answered", request_id: item.id, errand_id: errand.id, clients: new Set([item.client_id]) }, async ({ step }) => {
-      const { item: current } = await perform(keyOf(area), { action: "search", id: item.id });
+    if (!errand || item.state !== "answered" || !world[area] || world[area].mode !== "on") return;
+    start(area, { kind: "answered", request_id: item.id, errand_id: errand, clients: new Set([item.client_id]) }, async ({ step, act }) => {
+      const { item: current } = await act({ action: "search", id: item.id });
       step("pending", { count: 1, request_id: item.id });
       const { answer, confirms, replaces } = current;
       return confirms ? t.stillHolds((answer.confirmed_by ?? answer.author).name, answer.text) : t.answered(answer.author.name, answer.text, answer.source, Boolean(replaces));
@@ -97,15 +104,13 @@ export function actedDesk({ config, team, perform, pace = 2600 }) {
   }
 
   function write(area, text) {
-    const key = keyOf(area), one = world[area];
+    const one = world[area];
     if (one.mode === "off") throw new Rejection(409, "agent_off");
-    const busy = one.turns.find(turn => turn.kind === "errand" && ["waiting", "working"].includes(turn.state));
-    if (busy) throw new Rejection(409, "busy");
+    if (one.turns.some(turn => turn.kind === "errand" && live(turn))) throw new Rejection(409, "busy");
     if (one.mode === "spent" || one.errands >= LIMIT.errands || one.starts >= LIMIT.starts) throw new Rejection(429, "daily_limit", { quota: quotaOf(area) });
     one.errands++;
-    const mine = world;
-    return start(area, { kind: "errand", text }, async ({ step, record }) => {
-      const { items } = await perform(key, { action: "search" }), [old] = related(text, items, saved);
+    return start(area, { kind: "errand", text }, async ({ step, record, act }) => {
+      const { items } = await act({ action: "search" }), [old] = related(text, items, saved);
       step("search", { count: items.length ? related(text, items, saved).length : 0 });
       await later(pace);
       if (!old) return t.nothingFound;
@@ -113,9 +118,9 @@ export function actedDesk({ config, team, perform, pace = 2600 }) {
       const place = areas[old.to].name;
       if (old.answer.holds_today) return t.confirmed((old.answer.confirmed_by ?? old.answer.author).name, old.answer.text);
       if (old.to === area) return t.ours(old.answer.text);
-      const { item } = await perform(key, { action: "ask", client_id: old.client_id, to: old.to, kind: "question", subject: old.subject,
+      const { item } = await act({ action: "ask", client_id: old.client_id, to: old.to, kind: "question", subject: old.subject,
         text, previous_id: old.id, due: madrid.format(new Date()) });
-      errands.set(item.id, { id: record.id, world: mine });
+      errands.set(item.id, record.id);
       step("ask", { request_id: item.id });
       asked(item);
       return t.askedFor(old.answer.text, place);
@@ -127,9 +132,9 @@ export function actedDesk({ config, team, perform, pace = 2600 }) {
     return mode === "off" ? null : { day: madrid.format(new Date()), errands: left(LIMIT.errands, errands), starts: left(LIMIT.starts, starts), writes: writes ?? left(20, 0) };
   }
   const shown = (area, clients) => {
-    const { mode, busy, turns } = world[area], turn = busy && turns.find(one => one.state === "working");
+    const { mode, turns } = world[area], busy = turns.find(one => one.state === "working");
     return { id: areas[area].agent_id, area, name: areas[area].agent, program: null, model: null, state: mode === "off" ? "off" : busy ? "busy" : mode === "spent" ? "spent" : "ready",
-      request_id: busy?.request_id && [...turn?.clients ?? []].every(id => clients.includes(id)) ? busy.request_id : null };
+      request_id: busy?.request_id && [...busy.clients].every(id => clients.includes(id)) ? busy.request_id : null };
   };
 
   return {
@@ -146,18 +151,40 @@ export function actedDesk({ config, team, perform, pace = 2600 }) {
       if (own) own.writes = await perform(keyOf(area), { action: "search" }).then(({ quota: { limit, remaining } }) => ({ limit, remaining }), () => null);
       const mine = own ? own.turns.filter(turn => [...turn.clients].every(id => clients.includes(id))) : [];
       const code = !own ? "forbidden" : own.mode === "off" ? "agent_off" : own.mode === "spent" || own.errands >= LIMIT.errands || own.starts >= LIMIT.starts ? "daily_limit"
-        : own.turns.some(turn => turn.kind === "errand" && ["waiting", "working"].includes(turn.state)) ? "busy" : null;
+        : own.turns.some(turn => turn.kind === "errand" && live(turn)) ? "busy" : null;
       return { acted: true, agent: own ? shown(area, clients) : null, accepts: !code, code, quota: own ? quotaOf(area) : null, example: config.agents.errands.change,
         turns: mine.map(({ clients: _, ...turn }) => turn), agents: withAgent.map(id => shown(id, clients)) };
     },
-    /** Off, or without anything left for today, to see what happens then. What waited is taken up again when it is back. */
+    /**
+     * Off, or without anything left for today, to see what happens then, with the rules of the real ones: off ends what was
+     * under way, spent only what had not started, and when this answers nothing that has ended writes any more. What
+     * waited is taken up again when it is back, but not an errand: its person writes it again.
+     */
     async set(area, mode) {
-      if (!world[area] || !["on", "off", "spent"].includes(mode)) throw new Rejection(400, "invalid_request");
-      const back = world[area].mode !== "on" && mode === "on";
-      world[area].mode = mode;
-      if (back) for (const item of (await perform(keyOf(area), { action: "pending" })).items) if (item.state === "open" && item.to === area && !item.sample) asked(item);
+      const one = Object.hasOwn(world, area) ? world[area] : null;
+      if (!one || !["on", "off", "spent"].includes(mode)) throw new Rejection(400, "invalid_request");
+      const back = one.mode !== "on" && mode === "on";
+      one.mode = mode;
+      if (mode !== "on") {
+        for (const turn of one.turns) if (mode === "off" || turn.state === "waiting") end(turn, { state: "failed", code: mode === "off" ? "stopped" : "daily_limit" });
+        await Promise.allSettled([...under]);
+      }
+      if (!back) return;
+      const { items } = await perform(keyOf(area), { action: "pending" });
+      if (one !== world[area]) return;
+      const told = item => one.turns.some(turn => turn.kind === "answered" && turn.request_id === item.id && turn.state !== "failed" && turn.created_at >= item.updated_at);
+      for (const item of items) if (!item.sample || item.updated_at) { if (item.state === "open") asked(item); else if (!told(item)) answered(item); }
     },
     spent: area => world[area]?.mode === "spent",
-    restart() { world = fresh(); errands.clear(); },
+    /** Before the requests start again. When it ends, no turn of before can write: they start right after, with nothing in between. */
+    async restart() {
+      for (;;) {
+        for (const { turns } of Object.values(world)) for (const turn of turns) end(turn, { state: "failed", code: "stopped" });
+        if (!under.size) break;
+        await Promise.allSettled([...under]);
+      }
+      world = fresh();
+      errands.clear();
+    },
   };
 }

@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { openBudget } from "../deploy/example/requests-agents/budget.mjs";
 import { openDesk } from "../deploy/example/requests-agents/desk.mjs";
+import { openDoor } from "../deploy/example/requests-agents/door.mjs";
 import { startPortal } from "../deploy/example/requests-agents/portal.mjs";
 import { ANSWERS, AREAS, ASKS, CHANGE, ERRANDS } from "../deploy/example/requests-agents/texts.mjs";
 
@@ -19,6 +20,18 @@ test("the desk of the real agents, in the portal", async (t) => {
     for (const area of [ANSWERS, ASKS]) assert.equal((await demo.request(lead(area), "simulate", { ...command, to: area === ASKS ? ANSWERS : ASKS })).status, 403);
     assert.deepEqual(await left(), before);
     assert.equal((await demo.request(lead(ANSWERS), "person", command)).status, 200, "the person goes on as always");
+  });
+
+  await t.test("what came with the example is marked for the screen, and an agent does not read it", async () => {
+    const door = await openDoor({ server: demo.address });
+    t.after(() => door.close());
+    const marked = (await demo.threads()).filter((one) => one.draft_by?.sample || one.requester.sample);
+    assert.ok(marked.length > 1);
+    const answer = await fetch(`${door.address}/mcp`, { method: "POST", headers: { authorization: `Bearer ${demo.agents[ANSWERS]}`, "content-type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "search", arguments: {} } }) });
+    const [{ text }] = (await answer.json()).result.content;
+    for (const { id } of marked.filter((one) => one.answer)) assert.ok(text.includes(id), id);
+    assert.doesNotMatch(text, /"sample"/);
   });
 
   await t.test("the errand that names a client is offered only while its person may ask about it", async () => {

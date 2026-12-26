@@ -1,7 +1,7 @@
 // The screen of Peticiones: the shared list, the answers already given and one request read as a thread.
 import { ask, askEnd, because, button, clientPageOf, detailPanel, detailRow, doneLine, empty, enter, facts, focusRow, heights, html, icon, keyed, loading, longDay, longMoment, nothing, onNarrow, PAGES, problemLine, reach, render, repeat, shortDay, shortMoment, walk } from "./frame.js";
 import { again, act, current, draw, go, hrefOf, readGuides, state } from "./store.js";
-import { alike, answers, areaOf, asking, ballWords, before, clientName, doing, events, first, groups, rowWords, search } from "./model.js";
+import { alike, answers, areaOf, asking, ballWords, before, clientName, doing, events, first, groups, rowWords, search, written } from "./model.js";
 import { draftOf, forget, newRequest, replyForm, sendApart } from "./forms.js";
 import { agentView } from "./my-agent.js";
 import T from "./texts.js";
@@ -12,7 +12,11 @@ const place = heights();
 const today = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid" }).format(new Date());
 /** What came as text is shown as text: its line breaks, and nothing else of it. */
 export const quote = (text, struck = false) => html`<p class="rq-text" ?data-old=${struck}>${text}</p>`;
-export const simulated = (who) => (who?.simulated ? because(null, T.simulated, T.thread.acted) : nothing);
+/** Beside the name of an agent, when no real one has done it. */
+function origin(who) {
+  const by = written(who);
+  return by === "real" ? nothing : because(null, by === "acted" ? T.simulated : T.sample, T.thread[by]);
+}
 const sheetOf = (sheet) => (sheet ? html`<details class="rq-sheet"><summary>${T.thread.sheet}</summary><p class="rq-text">${sheet.text}</p></details>` : nothing);
 const sourceOf = (one) => (one.source ? html`<div class="rq-source"><p><span>${T.thread.source}</span> ${one.source}</p>${sheetOf(one.sheet)}</div>` : nothing);
 const day = (iso) => shortDay(new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid" }).format(new Date(iso)));
@@ -75,7 +79,7 @@ function threadOf(one) {
     // The same words are not read twice: when a person approves them as they are, they are where they were approved.
     const repeated = event.what === "prepared" && list[index + 1]?.what === "approved" && list[index + 1].text === event.text;
     return html`<li data-what=${event.what}>${mark(event.who)}<div>
-      <p class="rq-line"><b>${event.who?.name ?? T.someone}</b> ${line[event.what](event)}${simulated(event.who)}</p>${event.at ? html`<time datetime=${event.at}>${longMoment(event.at)}</time>` : nothing}
+      <p class="rq-line"><b>${event.who?.name ?? T.someone}</b> ${line[event.what](event)}${origin(event.who)}</p>${event.at ? html`<time datetime=${event.at}>${longMoment(event.at)}</time>` : nothing}
       ${event.text && !repeated && !shownAbove ? html`<div class="rq-said">${quote(event.text)}${sourceOf(event)}</div>` : nothing}
       ${event.replaces ? html`<p class="rq-note">${t.replaces} «${event.replaces.answer.text}»</p>` : nothing}
       ${event.what === "asked" && cited && cited.id !== one.id ? citedCard(one, cited, board) : nothing}

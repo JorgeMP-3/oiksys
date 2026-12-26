@@ -129,8 +129,12 @@ for (const { name, wide, launch, context } of browsers(["phone", "computer"])) d
       price: [await post("person", { ...ask, kind: "question", subject: saved.subject, text: "Lo voy a usar hoy. ¿Sigue valiendo?", previous_id: change.id }), LONG, change.source, "Aprobar"],
       order: [await post("person", { ...ask, kind: "assignment", subject: order.subject, text: order.text }), order.reply, order.source, "Aprobar la respuesta"],
     };
+    // What came with the example is approved in the same place, and nobody takes it for the work of an agent.
+    const sample = async () => ({ item: (await api(root + "board")).body.items.find((one) => one.sample && one.next_action === "approve") });
     for (const [{ item }, text, source] of Object.values(asked)) assert.equal((await fetch(demo.address + root + "agent", { method: "POST", headers: { authorization: "Bearer " + demo.agents.paid, "content-type": "application/json" }, body: JSON.stringify({ action: "answer", id: item.id, text, source }) })).status, 200);
     await page.goto(demo.address + "/requests/?rol=paid");
+    const ready = await sample();
+    asked.example = [ready, ready.item.draft.text, ready.item.draft.source, "Aprobar"];
     for (const [what, [{ item }, text, , label]] of Object.entries(asked)) {
       await page.goto(demo.address + "/requests/?item=" + item.id);
       await page.locator(".ok-panel-title", { hasText: item.subject }).waitFor();
@@ -140,6 +144,9 @@ for (const { name, wide, launch, context } of browsers(["phone", "computer"])) d
       const parts = { "what is approved": card.getByText(text, { exact: true }), ...(what === "price" && { "what it takes the place of": card.getByText(change.previous, { exact: true }), "saying that it still holds": card.getByRole("button", { name: "Esto sigue valiendo" }), "saying that it is another thing": card.getByRole("button", { name: "Aprobar sin sustituirla" }) }) };
       for (const [part, one] of Object.entries(parts)) { const box = await one.boundingBox(); assert.ok(box && box.y >= from && box.y + box.height <= to, `${what}: ${part} is seen without moving the page: ${JSON.stringify(box)} between ${from} and ${to}`); }
       assert.ok(button.y >= from && button.y + button.height <= size.height, `${what}: the button is seen`);
+      const by = { example: ["Esta respuesta es de ejemplo", "De ejemplo"] }[what] ?? ["Tu agente ha preparado", null];
+      assert.ok((await card.locator("h3").innerText()).startsWith(by[0]), `${what}: ${await card.locator("h3").innerText()}`);
+      if (by[1]) assert.ok(await page.locator(".rq-line", { hasText: "ha preparado una respuesta" }).getByText(by[1], { exact: true }).isVisible(), `${what}: the thread says it too`);
       assert.equal(await page.getByText(text, { exact: true }).count(), 1, "it is not read twice");
       assert.equal(await card.getByRole("button", { name: "Aprobar sin sustituirla" }).count(), what === "price" ? 1 : 0, "nobody is asked what an order does to the price");
     }

@@ -7,6 +7,8 @@ export const areaOf = (board, id) => board.areas.find((area) => area.id === id) 
 export const clientName = (board, id) => board.clients.find((client) => client.id === id)?.name ?? "";
 /** The person behind whoever signs: an agent asks for whoever is responsible for its area. */
 export const personOf = (actor, board) => (actor.agent ? areaOf(board, actor.area).lead || actor.name : actor.name);
+/** Who has written what an agent signs: a real one, an acted one, or nobody, because it came with the example. */
+export const written = (who) => (who?.sample ? "sample" : who?.simulated ? "acted" : "real");
 const isMine = (row, board) => row.requester.person_id === board.actor.person_id;
 
 /** «En curso», in the order in which it matters to this person. A request is in one place only. */
@@ -63,23 +65,23 @@ export function backWords(at, now = Date.now()) {
 /** What a row says besides its subject. */
 export function rowWords(row, board, mine) {
   const t = T.row, area = areaOf(board, row.to), what = doing(row, mine);
-  if (row.next_action === "approve") return t.mineReview;
-  if (row.next_action === "answer") return what === "preparing" ? t.minePreparing : row.needs_human ? t.mineTurned : t.mineAnswer(first(personOf(row.requester, board)));
+  if (row.next_action === "approve") return t.mineReview[written(row.draft_by)];
+  if (row.next_action === "answer") return what === "preparing" ? t.minePreparing(mine.acted) : row.needs_human ? t.mineTurned : t.mineAnswer(first(personOf(row.requester, board)));
   if (row.next_action === "close") return t.mineClose;
   if (row.state === "waiting") return t.review(first(area.lead));
   if (row.state === "answered") return t.answered(first(personOf(row.requester, board)));
-  return what === "preparing" ? t.preparing(area.agent) : t.has(first(area.lead));
+  return what === "preparing" ? t.preparing(area.agent, mine.acted) : t.has(first(area.lead));
 }
 /** Who has the ball, in one sentence, for whoever is reading. */
 export function ballWords(row, board, mine) {
   const t = T.ball, area = areaOf(board, row.to), what = doing(row, mine), lead = first(area.lead), back = backWords(mine?.agents.find((one) => one.area === row.to)?.back_at);
-  if (row.next_action === "approve") return t.you.approve;
+  if (row.next_action === "approve") return t.you.approve[written(row.draft_by)];
   if (row.next_action === "close") return t.you.close;
-  if (row.next_action === "answer") return { preparing: t.you.preparing, off: t.you.answerOff, spent: t.you.answerSpent, account_limit: t.you.answerAccount(back), human: t.you.human }[what] ?? t.you.answer;
+  if (row.next_action === "answer") return { preparing: t.you.preparing(mine?.acted), off: t.you.answerOff, spent: t.you.answerSpent, account_limit: t.you.answerAccount(back), human: t.you.human }[what] ?? t.you.answer;
   if (row.state === "closed") return t.closed;
   if (row.state === "answered") return t.close(first(personOf(row.requester, board)));
   if (row.state === "waiting") return t.review(lead);
-  return { preparing: t.preparing(area.agent), off: t.off(area.agent, lead), spent: t.spent(area.agent, lead), account_limit: t.account(area.agent, back, lead), human: t.human(lead) }[what] ?? t.has(lead, area.name);
+  return { preparing: t.preparing(area.agent, mine?.acted), off: t.off(area.agent, lead), spent: t.spent(area.agent, lead), account_limit: t.account(area.agent, back, lead), human: t.human(lead) }[what] ?? t.has(lead, area.name);
 }
 
 /** The thread, in order: who did what, and what they wrote. */

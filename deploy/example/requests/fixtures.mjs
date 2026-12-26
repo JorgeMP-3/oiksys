@@ -70,8 +70,10 @@ function worked(now, ago) {
   return now - ago - (Date.parse(day) - Date.parse(workday(today, -back)));
 }
 
-/** The threads of the first day: the case of the company, and a few more so that the place looks like a week of work. */
-export function samples({ change, work = [], guides = [], clients }, { actor, lead }, now) {
+/** The threads of the first day: the case of the company, and a few more so that the place looks like a week of work. What an
+ * agent signs in them was written here, and it says so: no agent, real or acted, has done it. */
+export function samples({ change, work = [], guides = [], clients }, team, now) {
+  const signs = who => who.agent ? { ...who, sample: true } : who, actor = (...who) => signs(team.actor(...who)), lead = (...who) => signs(team.lead(...who));
   const time = ms => new Date(atWork(ms)).toISOString();
   const { id: client_id } = clients[change.client];
   const rows = work.map((one, i) => {

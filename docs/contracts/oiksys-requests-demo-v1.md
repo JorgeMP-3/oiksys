@@ -101,7 +101,10 @@ Display the latest reply from `current.answer` when `current` is present,
 otherwise from the thread's own `answer`. Closing a request never changes
 validity. Refresh at Madrid midnight if a view stays open.
 
-An actor is `{id, name, area, agent, person_id}`, where agent is a boolean. Dates with
+An actor is `{id, name, area, agent, person_id}`, where agent is a boolean. The one of an
+agent also says when no real one has written it: `simulated: true`, an acted one did, or
+`sample: true`, it came with the example and no agent did. A screen says it beside the
+name, and over the button of approving. Dates with
 times are ISO UTC. Text limits in UTF-16 units are 160 subject, 4000 text,
 300 source and 160 q. IDs are opaque strings. A thread also has these fields.
 

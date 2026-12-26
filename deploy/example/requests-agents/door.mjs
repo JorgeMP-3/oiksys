@@ -161,7 +161,7 @@ export async function openDoor({ server, limit = 20, now = Date.now, budget = op
   const start = (credential, command) => turns.has(credential) ? report(credential, turns.get(credential), command) : command.next === true ? next(credential, command) : no(400, "invalid_request");
 
   // `sample` is for the screen: an agent that reads it doubts real work.
-  const readable = data => ({ ...data, ...(data.item && { item: { ...data.item, sample: undefined } }), ...(data.items && { items: data.items.map(row => ({ ...row, sample: undefined })) }) });
+  const readable = data => JSON.stringify(data, (key, value) => key === "sample" ? undefined : value);
 
   async function mcp(credential, { method, params = {} }) {
     if (method === "initialize") return { result: { protocolVersion: VERSIONS.includes(params.protocolVersion) ? params.protocolVersion : VERSIONS[0], capabilities: { tools: {} }, serverInfo: { name: "oiksys-requests", version: "1" } } };
@@ -170,7 +170,7 @@ export async function openDoor({ server, limit = 20, now = Date.now, budget = op
     if (method !== "tools/call" || !ACTIONS.includes(params.name)) return { error: { code: -32601, message: "There is no such action" } };
     const command = { ...params.arguments, action: params.name }, answer = await act(credential, command), { status, data } = answer, turn = turns.get(credential);
     if (turn) desk.step(turn.record, command, answer);
-    return { result: { content: [{ type: "text", text: JSON.stringify(status === 200 ? readable(data) : data) }], isError: status !== 200 } };
+    return { result: { content: [{ type: "text", text: readable(data) }], isError: status !== 200 } };
   }
 
   async function answer(req, res) {
