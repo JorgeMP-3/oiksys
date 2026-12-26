@@ -65,6 +65,7 @@ class Installation(unittest.TestCase):
         def compose(*args, initializing):
             self.assertTrue(initializing)
             if args[0] == "up":
+                self.assertEqual(args[-1], "login")
                 database = self.state / ".postgres"
                 self.assertFalse((database / "PG_VERSION").exists())
                 (database / "PG_VERSION").write_text("18")
@@ -84,6 +85,37 @@ class Installation(unittest.TestCase):
         self.assertEqual((self.state / "secrets/owners").read_bytes(), owners)
         self.assertEqual(calls, ["original", "original", "database"])
         self.assertEqual(self.ops["revision"](), "original")
+
+    @patch("os.chown")
+    def test_interrupted_authentik_migration_is_only_restarted_before_the_first_invitation(self, _chown):
+        self.setup(self.args, "original")
+        marker = self.state / "installing"
+        (self.state / "release").mkdir()
+        scratch, live = self.state / ".postgres", self.state / "postgres"
+        attempts = []
+
+        def compose(*args, initializing):
+            self.assertTrue(initializing)
+            if args[0] == "up":
+                self.assertEqual(args[-1], "login")
+                self.assertFalse((scratch / "django_migrations").exists())
+                self.assertFalse(live.exists())
+                (scratch / "django_migrations").touch()
+                attempts.append("first migrations")
+                if len(attempts) == 1:
+                    raise InterruptedError()
+            else:
+                self.assertEqual(args, ("down",))
+
+        self.setup.__globals__.update(compose=compose)
+        with self.assertRaises(InterruptedError):
+            self.ops["first_start"](marker)
+        self.assertFalse(live.exists())
+        self.ops["first_start"](marker)
+        (live / "invited").touch()
+        self.ops["first_start"](marker)
+        self.assertTrue((live / "invited").exists())
+        self.assertEqual(len(attempts), 2)
 
     @patch("os.getuid", return_value=0)
     @patch("fcntl.flock")
