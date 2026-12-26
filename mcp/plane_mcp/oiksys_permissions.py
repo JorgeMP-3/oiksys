@@ -53,6 +53,11 @@ class RegistrySnapshot:
     owners: dict
     ambiguous: frozenset
     current: dict = field(default_factory=dict)  # cl_… -> Plane project linked today
+    names: dict = field(default_factory=dict)  # cl_… -> visible name, which need not be unique
+
+    def named(self, matches):
+        """Every client whose name satisfies ``matches``. One without a readable name could be any of them."""
+        return sorted(cid for cid in self.ids if cid not in self.names or matches(self.names[cid]))
 
     def canonical(self, value):
         if isinstance(value, str) and value.startswith('cl_'):
@@ -89,7 +94,7 @@ class PermissionClient:
                     or type(body.get('revision')) is not int or body['revision'] < 0
                     or not isinstance(body.get('clients'), list) or len(body['clients']) > 10000):
                 raise ValueError('registro inválido')
-            ids, owners, ambiguous, current = set(), {}, set(), {}
+            ids, owners, ambiguous, current, names = set(), {}, set(), {}, {}
             for client in body['clients']:
                 if not isinstance(client, dict):
                     raise ValueError('cliente inválido')
@@ -97,6 +102,8 @@ class PermissionClient:
                 if not isinstance(cid, str) or not cid.startswith('cl_') or _client_id(cid) != cid or cid in ids or not isinstance(history, list):
                     raise ValueError('cliente inválido')
                 ids.add(cid)
+                if isinstance(client.get('name'), str) and client['name'].strip():
+                    names[cid] = client['name']
                 projects = list(history)
                 if plane is not None:
                     if not isinstance(plane, dict):
@@ -112,7 +119,7 @@ class PermissionClient:
                         ambiguous.add(project)
                     else:
                         owners[project] = cid
-            return RegistrySnapshot(body['revision'], frozenset(ids), owners, frozenset(ambiguous), current)
+            return RegistrySnapshot(body['revision'], frozenset(ids), owners, frozenset(ambiguous), current, names)
         except (httpx.HTTPError, ValueError, TypeError, RecursionError):
             return None
 

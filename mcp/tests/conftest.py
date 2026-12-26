@@ -62,6 +62,9 @@ def simulated_plane(monkeypatch, request):
         async def resolved(self, project, action):
             return project
         monkeypatch.setattr(PlaneMCP, 'authorize_resolved_project', resolved)
+        async def clickup_source(self, places, links):
+            return None
+        monkeypatch.setattr(PlaneMCP, 'authorize_clickup_source', clickup_source)
         from plane_mcp import oiksys_listings
         monkeypatch.setattr(oiksys_listings, 'allowed_project', lambda *args: True)
         original_catalog = oiksys_listings.catalog
