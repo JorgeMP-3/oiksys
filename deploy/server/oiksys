@@ -387,7 +387,7 @@ def restore(source):
         sys.exit("Restore needs an empty host.")
     if source.stat().st_mode & 0o077:
         sys.exit("Only restore a private archive (mode 600).")
-    with tempfile.TemporaryDirectory(dir=STATE.parent) as folder:
+    with tempfile.TemporaryDirectory(prefix=f".{STATE.name}-restore-", dir=STATE.parent) as folder:
         candidate = Path(folder) / STATE.name
         try:
             with source.open("rb") as stream:
@@ -568,7 +568,7 @@ def main():
         elif args.action not in ("install", "start", "smtp", "stop") or (
                 not RELEASE.exists() and args.action not in ("install", "start")):
             sys.exit(TEXT["continueInstall"])
-    if args.action in ("backup", "update", "rollback"):
+    if args.action in ("backup", "restore", "update", "rollback"):
         detach()
     if args.action == "install":
         install(args)

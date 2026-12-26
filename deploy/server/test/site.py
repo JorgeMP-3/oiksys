@@ -341,6 +341,17 @@ class Installation(unittest.TestCase):
         self.assertTrue((self.state / "release/deploy/server/compose.yaml").is_file())
         self.assertFalse((self.state / self.ops["cold"].INVENTORY).exists())
 
+    @patch("os.getuid", return_value=0)
+    @patch("fcntl.flock")
+    def test_restore_detaches_before_creating_a_private_candidate(self, *_):
+        self.addCleanup(os.umask, os.umask(0o077))
+        calls = []
+        self.setup.__globals__.update(open=mock_open(), detach=lambda: calls.append("detach"),
+                                      restore=lambda archive: calls.append(archive))
+        with patch("sys.argv", ["oiksys", "restore", "copy.tar.gz"]):
+            self.ops["main"]()
+        self.assertEqual(calls, ["detach", Path("copy.tar.gz")])
+
     def test_incomplete_restore_does_not_claim_the_server(self):
         source = self.state.parent / "empty.tgz"
         with tarfile.open(source, "w:gz"):
