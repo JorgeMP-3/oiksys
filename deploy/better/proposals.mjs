@@ -82,7 +82,7 @@ const HOME = [0, "Inicio, Clientes y Menú"], ALL = {
     note: "Recuerda lo que has abierto en esta pestaña. En el iPhone, con algo abierto no hay lupa, como hoy.",
     base: "Hoy el buscador vacío solo dice «Escribe al menos dos letras». Slack y Linear dejan crear desde cualquier pantalla.",
     piece: [2, "El buscador"], go: ["example", "/next/", "Abre una tarea, vuelve y pulsa la lupa."] },
-  where: { name: "Contar un problema de una aplicación", short: "Al contarlo se puede decir qué aplicación falla. Hoy la lista solo tiene OikSys y Plane.", where: ["^/next/guias/"],
+  where: { name: "Contar un problema de una aplicación", short: "Al contarlo se puede decir qué aplicación falla, y si escribes su nombre se elige sola. Hoy la lista solo tiene OikSys y Plane.", where: ["^/next/guias/"],
     gain: "El problema llega a la lista de OikSys, y dentro pone de qué aplicación es. Quien no lo sepa lo deja como está.",
     note: "No le llega a quien lleva esa aplicación. Y desde aquí no sale de la muestra.",
     base: "En la prueba se buscó «Anuncios» en esa lista y no estaba.",
