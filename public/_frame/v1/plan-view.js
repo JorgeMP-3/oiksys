@@ -65,7 +65,7 @@ export function mountPlan(place, { plan, plane, piecesHref }) {
   };
 
   function filter({ value, filters }) {
-    const field = (name, title, choices) => html`<label><span>${title}</span><select name=${name}>${choices.map(([key, text]) => html`<option value=${key} .selected=${key === filters[name]}>${text}</option>`)}</select></label>`;
+    const field = (name, title, choices) => html`<label><span>${title}</span><span class="ok-select"><select name=${name}>${choices.map(([key, text]) => html`<option value=${key} .selected=${key === filters[name]}>${text}</option>`)}</select></span></label>`;
     ask({ title: t.narrow.title, body: (dismiss) => html`<form class="ok-fill" @submit=${(event) => {
       event.preventDefault();
       const filters = Object.fromEntries(new FormData(event.currentTarget));
