@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { planAnswer } from "../deploy/example/plan-data.mjs";
-import { byClient, byStanding, planState } from "../public/_frame/v1/plan-model.js";
+import { byClient, byStanding, choicesOf, planState } from "../public/_frame/v1/plan-model.js";
 import { planBlockOf } from "../public/_frame/v1/clients-model.js";
 
 const projects = ["a", "b", "c"].map((id) => ({ id, identifier: id.toUpperCase(), name: id }));
@@ -17,7 +17,8 @@ test("the example follows Madrid time, including January, and recognises the pre
     assert.deepEqual(byStanding(state).slice(0, 2).map(({ id, rows }) => [id, rows.length]), [["late", 1], ["tight", 1]]);
     assert.equal(byClient(state).filter((client) => !client.cycle).length, 1);
     assert.deepEqual(current({ now, query: new URLSearchParams({ month: previous }) }).current, value.previous);
-    assert.ok(value.current.every((row) => !row.vehicle && !row.vn_vo));
+    assert.ok(value.current.every((row) => !row.vn_vo));
+    assert.deepEqual(choicesOf(value).products.map(({ brand, models }) => [brand, models.length]), [["Calamiga", 1], ["Nortelia", 2], ["Surna", 4]]);
   }
 });
 

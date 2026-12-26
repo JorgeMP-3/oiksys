@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { before, byClient, byStanding, byTask, figuresOf, find, lacks, planAddress, planState, standing, steps, tasksOf, waiting } from "../public/_frame/v1/plan-model.js";
+import { before, byClient, byStanding, byTask, carriedOf, choicesOf, countsOf, figuresOf, find, lacks, planAddress, planState, standing, steps, tasksOf, waiting } from "../public/_frame/v1/plan-model.js";
 
 const today = "2026-10-30", offer = { state: "available", expired: false, legal_status: "generado" };
 const row = (extra = {}) => ({ work_item: { id: "a", name: "Course" }, project_id: "p", offer, phase: "production", ads: { linked: 0, active: 0 }, ...extra });
@@ -69,20 +70,63 @@ test("one current campaign and its predecessor are shown together, other campaig
   assert.equal(waiting(waitingForOffer, "accounts"), 1);
 });
 
-test("unknown, mixed and partial totals cannot be reported as a sum", () => {
-  const group = { currency: "EUR", spend: "10.00", leads: 2 }, ready = row({ results: [group] });
-  assert.deepEqual(figuresOf(state([ready])), { spend: 10, leads: 2, cpl: 5 });
+test("a campaign without its figures stays out of the sum and is counted, and what cannot be added is not", () => {
+  const group = { currency: "EUR", spend: "10.00", leads: 2 }, ready = row({ results: [group] }), sum = { spend: 10, leads: 2, cpl: 5, mixed: false, without: 0 };
+  assert.deepEqual(figuresOf(state([ready])), sum);
+  assert.deepEqual(figuresOf(state([ready, row({ results: [] })])), sum);
   assert.equal(figuresOf({ ...state([ready]), partial: true }), null);
-  for (const results of [null, [{ ...group, leads: null }], [{ ...group, spend: null }], [{ ...group, currency: "USD" }], [{ ...group, definition_id: "other" }]]) assert.equal(figuresOf(state([ready, row({ results })])), null);
+  for (const results of [null, undefined, [{ ...group, leads: null }], [{ ...group, spend: null }]]) assert.deepEqual(figuresOf(state([ready, row({ results })])), { ...sum, without: 1 });
+  for (const other of [{ currency: "USD" }, { definition_id: "other" }]) { const { mixed, spend } = figuresOf(state([ready, row({ results: [{ ...group, ...other }] })])); assert.deepEqual([mixed, spend], [true, null]); }
+  assert.deepEqual(figuresOf(state([row({ results: null })])), { spend: null, leads: null, cpl: null, mixed: false, without: 1 });
 });
 
-test("an older bookmark keeps its month, client, campaign, status and unrelated parameters", () => {
-  const href = "/next/planificador/?month=2026-10&dealer=p&vista=areas&theme=dark&show=live&brand=old&model=old&type=vn#campaign-previous-a";
+test("an older bookmark keeps its month, client, campaign, status, type, product and unrelated parameters", () => {
+  const href = "/next/planificador/?month=2026-10&dealer=p&vista=areas&theme=dark&show=live&brand=Surna&model=Salina&type=vn#campaign-previous-a";
   const loaded = planState(href);
-  assert.deepEqual(loaded, { month: "2026-10", view: "areas", open: "a", filters: { project: "p", show: "live" } });
+  assert.deepEqual(loaded, { month: "2026-10", view: "areas", open: "a", filters: { project: "p", show: "live", type: "vn", brand: "Surna", model: "Salina" } });
   const to = planAddress(href, { ...loaded, view: "studio" }, "2026-11");
-  assert.equal(to, "/next/planificador/?month=2026-10&vista=studio&theme=dark&show=live&proyecto=p#campaign-a");
+  assert.equal(to, "/next/planificador/?month=2026-10&vista=studio&theme=dark&show=live&brand=Surna&model=Salina&type=vn&proyecto=p#campaign-a");
   assert.deepEqual(planState(to), { ...loaded, view: "studio" });
   assert.equal(planState("/?month=2026-13", "2026-11").month, "2026-11");
   assert.equal(planState("/?vista=personas#%").view, "month");
+  assert.equal(planState("/?type=other").filters.type, "all");
+});
+
+test("the link of a campaign says its month, also this one: next month it still leads to it", () => {
+  const plan = planState("/", "2026-10"), sent = planAddress("/", { ...plan, open: "a" }, "2026-10");
+  assert.equal(sent, "/?month=2026-10#campaign-a");
+  assert.deepEqual([planState(sent, "2026-11").month, planState(sent, "2026-11").open], ["2026-10", "a"]);
+  assert.equal(planAddress(sent, { ...plan, open: null }, "2026-10"), "/", "without one open, it is this month whenever it is opened");
+});
+
+// The month Plane gives today, with its brands, models and types.
+const month = JSON.parse(await readFile(new URL("./fixtures/planificador/noviembre.json", import.meta.url), "utf8"));
+const november = (query = "") => ({ ...planState("/?month=2026-11&" + query), value: month }), names = (state) => byStanding(state).flatMap(({ rows }) => rows.map(({ work_item: { key } }) => key)).sort();
+
+test("the month can be seen by type, by brand and by model, as before", () => {
+  assert.deepEqual(choicesOf(month), { types: ["vn", "vo"], loose: true, products: [{ brand: "Marea", models: ["Mañanas"] }, { brand: "Surna", models: ["Dunas", "Familias", "Mirador", "Salina"] }] });
+  assert.deepEqual(names(november("type=vo")), ["PRUEBAH-418"]);
+  assert.deepEqual(names(november("brand=Marea")), ["BRISA-90", "CARH-214"]);
+  assert.deepEqual(names(november("brand=Surna&model=Mirador")), ["PRUEBAH-415"]);
+  assert.deepEqual(names(november("brand=" + encodeURIComponent("Sin ficha de oferta"))), ["PRUEBAH-420"], "without a card of its offer it has no brand, and it can still be found");
+  assert.equal(byClient(november("brand=Marea")).some((one) => !one.rows.length && !one.previous.length), false, "a client with nothing of that brand is not listed as empty");
+});
+
+test("each choice says how many it leaves, and what became of last month is counted", () => {
+  const counts = countsOf(november()), rows = month.previous;
+  for (const [show, n] of Object.entries(counts)) assert.equal(names(november("show=" + show)).length, n, show);
+  assert.deepEqual(carriedOf(november()), { of: rows.length, on: rows.filter((one) => one.continued).length, undecided: rows.filter((one) => !one.continued && one.ads?.active > 0).length });
+  assert.deepEqual(carriedOf(november("show=late")), carriedOf(november()));
+});
+
+test("a campaign of last month that goes on but still has adverts with its offer ended is not hidden", () => {
+  const old = row({ work_item: { id: "old", name: "Last" }, continued: { id: "a" }, offer: { ...offer, expired: true, valid_until: "2026-09-30" }, ads: { linked: 2, active: 2 } }), now = row({ origin: { id: "old" } });
+  for (const show of ["all", "alerts", "live"]) assert.ok(byStanding(state([now], [old], "show=" + show)).flatMap(({ rows }) => rows).includes(old), show);
+  assert.equal(countsOf(state([now], [old])).alerts, 1);
+});
+
+test("a project without a name is said by its short one, and does not break the list", () => {
+  const nameless = state([]);
+  nameless.value.projects = [{ project: { id: "p", name: null, identifier: "CLI" } }, { project: { id: "q", name: "Another" } }];
+  assert.deepEqual(byClient(nameless).map(({ project }) => project.id), ["q", "p"]);
 });

@@ -2,9 +2,9 @@
 import { html, nothing, render } from "./lib/lit-html.js";
 import { keyed } from "./lib/directives/keyed.js";
 import { ask, askEnd, because, button, closeButton, empty, facts, focusRow, icon, label, linkButton, loading, plain, walk } from "./work-controls.js";
-import { alerts, count, currentMonth, decision, monthLabel, monthName, shiftMonth, shortDate } from "../../planner-model.js";
+import { alerts, count, currentMonth, decision, monthLabel, monthName, NO_BRAND, shiftMonth, shortDate } from "../../planner-model.js";
 import { formatMoney } from "../../dinero.js";
-import { before, byClient, byStanding, byTask, figuresOf, find, narrowed, SHOWS, standing, STEPS, steps, tasksOf } from "./plan-model.js";
+import { before, byClient, byStanding, byTask, carriedOf, choicesOf, countsOf, figuresOf, find, nameOf, narrowed, SHOWS, standing, STEPS, steps, tasksOf } from "./plan-model.js";
 import { connectHref } from "./plane-link.js";
 import T from "./es-work.js";
 import t from "./es-plan.js";
@@ -56,7 +56,7 @@ export function mountPlan(place, { plan, plane, piecesHref }) {
   const close = () => plan.go({ open: null });
   const click = (change) => (event) => { if (plain(event)) { event.preventDefault(); plan.go(change); } };
   const clientName = (project) => {
-    const href = clientHref(project), name = project.name || project.identifier || t.facts.client;
+    const href = clientHref(project), name = nameOf(project) || t.facts.client;
     return href ? html`<a class="ok-plan-link" href=${href}>${name}</a>` : name;
   };
   const reference = (ref, text) => {
@@ -64,16 +64,25 @@ export function mountPlan(place, { plan, plane, piecesHref }) {
     return href ? html`<a class="ok-plan-link" href=${href} target="_blank" rel="noopener">${text}${icon("out")}</a>` : text;
   };
 
-  function filter({ value, filters }) {
-    const field = (name, title, choices) => html`<label><span>${title}</span><span class="ok-select"><select name=${name}>${choices.map(([key, text]) => html`<option value=${key} .selected=${key === filters[name]}>${text}</option>`)}</select></span></label>`;
+  /** A product in words. Those whose offer has no card are one more: Plane gives them no brand. */
+  const brandText = (brand) => brand === NO_BRAND ? t.narrow.loose : brand;
+  const productText = ({ brand, model }) => [brand !== "all" && brandText(brand), model !== "all" && model !== brand && model].filter(Boolean).join(", ");
+  function filter(state) {
+    const { value, filters } = state, many = countsOf(state), { types, products, loose } = choicesOf(value), chosen = JSON.stringify([filters.brand, filters.model]);
+    const option = ([key, text], now) => html`<option value=${key} .selected=${key === now}>${text}</option>`;
+    const field = (name, title, choices, now = filters[name]) => html`<label><span>${title}</span><span class="ok-select"><select name=${name}>${choices.some(([key]) => key === now) ? nothing : option([now, name === "product" ? productText(filters) : now.toUpperCase()], now)}${choices.map((one) => option(one, now))}</select></span></label>`;
+    const all = [[JSON.stringify(["all", "all"]), t.narrow.products], ...products.flatMap(({ brand, models }) => [[JSON.stringify([brand, "all"]), models.length > 1 ? t.narrow.whole(brand) : productText({ brand, model: models[0] })], ...(models.length > 1 ? models.map((model) => [JSON.stringify([brand, model]), productText({ brand, model })]) : [])]),
+      ...(loose ? [[JSON.stringify([NO_BRAND, "all"]), t.narrow.loose]] : [])];
     ask({ title: t.narrow.title, body: (dismiss) => html`<form class="ok-fill" @submit=${(event) => {
       event.preventDefault();
-      const filters = Object.fromEntries(new FormData(event.currentTarget));
+      const { product, ...own } = Object.fromEntries(new FormData(event.currentTarget)), [brand, model] = product ? JSON.parse(product) : ["all", "all"];
       dismiss();
-      plan.go({ filters, open: null });
+      plan.go({ filters: { ...own, brand, model }, open: null });
     }}>
-      ${field("project", t.narrow.client, [["all", t.narrow.clients], ...value.projects.map(({ project }) => [project.id, project.name])])}
-      ${field("show", t.narrow.show, SHOWS.map((id) => [id, t.shows[id]]))}
+      ${field("project", t.narrow.client, [["all", t.narrow.clients], ...value.projects.map(({ project }) => [project.id, nameOf(project)])])}
+      ${types.length || filters.type !== "all" ? field("type", t.narrow.type, [["all", t.narrow.types], ...types.map((id) => [id, id.toUpperCase()])]) : nothing}
+      ${products.length || filters.brand !== "all" || filters.model !== "all" ? field("product", t.narrow.product, all, chosen) : nothing}
+      ${field("show", t.narrow.show, SHOWS.map((id) => [id, `${t.shows[id]} (${numbered(many[id], state.partial)})`]))}
       ${askEnd(dismiss, button({ label: t.narrow.apply, variant: "primary", type: "submit" }))}
     </form>` });
   }
@@ -84,24 +93,21 @@ export function mountPlan(place, { plan, plane, piecesHref }) {
     const move = (to, sign) => button({ label: t.to(monthText(to)), disabled: !/^[1-9]\d{3}-/.test(to), icon: sign, only: true, variant: "quiet", click: () => plan.go({ month: to, open: null }) });
     const filterable = value && (active || value.current.length || value.previous.length);
     const dates = value?.current.some((row) => "due_date" in row);
-    const risks = (id) => {
-      const n = value.current.filter((row) => standing(row, value.today).id === id).length;
-      return n ? html`<button type="button" class="ok-plan-risk" data-risk=${id} @click=${() => plan.go({ filters: { show: id }, open: null })}>${label(dates, t.risk[id](n))}</button>` : nothing;
-    };
+    const many = value && countsOf(state), risks = (id) => many[id] ? html`<button type="button" class="ok-plan-risk" data-risk=${id === "alerts" ? "late" : id} @click=${() => plan.go({ filters: { show: id }, open: null })}>${label(dates && id !== "alerts", t.risk[id](many[id]))}</button>` : nothing;
     return html`<div class="ok-plan-tools"><div class="ok-plan-month">
       ${move(shiftMonth(month, -1), "back")}<strong aria-live="polite">${monthText(month)}</strong>${move(shiftMonth(month, 1), "forward")}
     </div>
     ${month !== now ? button({ label: t.now, variant: "quiet", click: () => plan.go({ month: now, open: null }) }) : nothing}
-    ${value && !active && !partial && view === "month" ? html`<div class="ok-plan-risks">${risks("late")}${risks("tight")}</div>` : nothing}
+    ${value && !active && !partial && view === "month" ? html`<div class="ok-plan-risks">${risks("late")}${risks("tight")}${risks("alerts")}</div>` : nothing}
     ${filterable ? html`<div class="ok-plan-filter ok-slim">${button({ label: t.narrow.open, popup: "dialog", click: () => filter(state) })}</div>` : nothing}
-    </div>${active && value ? html`<div class="ok-plan-selected"><span>${[filters.project !== "all" && (value.projects.find(({ project }) => project.id === filters.project)?.project.name ?? t.hidden), filters.show !== "all" && t.shows[filters.show]].filter(Boolean).join(" · ")}</span>
+    </div>${active && value ? html`<div class="ok-plan-selected"><span>${[filters.project !== "all" && (nameOf(value.projects.find(({ project }) => project.id === filters.project)?.project) || t.hidden), filters.type !== "all" && filters.type.toUpperCase(), productText(filters), filters.show !== "all" && t.shows[filters.show]].filter(Boolean).join(" · ")}</span>
       ${button({ label: t.narrow.clear, variant: "quiet", click: () => { plan.clear(); place.querySelector(".ok-plan-filter button")?.focus(); } })}</div>${dates && ["late", "tight"].includes(filters.show) ? html`<p class="ok-list-note">${t.needs}</p>` : nothing}` : nothing}`;
   }
 
   function campaign(state, row, grouped, previous = false) {
     const { value, open } = state, key = row.work_item.id, change = { open: key }, prior = !previous && before(value, row);
     const status = standing(row, value.today).id, warning = alerts(row)[0], task = tasksOf(row)[0], chain = steps(row);
-    const context = grouped ? null : value.projects.find(({ project }) => project.id === row.project_id)?.project.name;
+    const context = grouped ? null : nameOf(value.projects.find(({ project }) => project.id === row.project_id)?.project);
     const hint = warning || (state.view !== "month" ? t.standing[status] : !previous && task ? t.tasks[task.id] : stepText(row, chain[3], true));
     const next = previous ? t.next[decision(row, value.month).id] : null, said = hint === next ? nothing : html`<span class="ok-plan-hint" ?data-late=${Boolean(warning) || (state.view !== "month" && status === "late")}>${hint}</span>`;
     return html`<li class="ok-row ok-plan-row" data-key=${key} ?data-open=${open === key} data-risk=${warning ? "late" : status}>
@@ -119,12 +125,13 @@ export function mountPlan(place, { plan, plane, piecesHref }) {
   function board(state) {
     const { value, month, view, partial } = state, previous = monthName(value.previous_month), clients = view === "month" ? byClient(state) : [];
     const rows = (items, grouped, prev = false) => html`<ul class="ok-rows">${items.map((row) => campaign(state, row, grouped, prev))}</ul>`;
-    const title = (name, n, late = false) => html`<h2 class="ok-group" ?data-late=${late}>${name}${n ? html`<span>${numbered(n, partial)}</span>` : nothing}</h2>`;
+    const title = (name, n, late = false, sum = nothing) => html`<h2 class="ok-group" ?data-late=${late}>${name}${n ? html`<span>${numbered(n, partial)}</span>` : nothing}${sum}</h2>`;
+    const sumOf = (rows) => { const sum = figuresOf(state, rows); return sum?.spend == null ? nothing : html`<small class="ok-plan-sum">${t.sum(formatMoney(sum.spend), sum.leads, sum.cpl == null ? null : formatMoney(sum.cpl))}</small>`; };
     const head = html`<div class="ok-plan-columns">${[t.cols.campaign, ...STEPS.map((id) => t.short[id]), value.current.some((row) => "due_date" in row) ? html`<button type="button" class="ok-plan-explain" @click=${explain}>${label(true, t.cols.out)}</button>` : t.narrow.show, t.cols.before(previous)].map((name) => html`<span>${name}</span>`)}</div>`;
     const no = () => empty(partial ? t.incomplete : narrowed(state) ? t.noMatch : view === "month" ? t.empty(monthName(month)) : t.emptyArea(t.views[view]));
     if (view !== "month" || phone.matches) {
       const area = view !== "month", groups = area ? byTask(state, view) : byStanding(state);
-      const missing = area ? [] : clients.filter((one) => !one.cycle).map(({ project }) => project.name);
+      const missing = area ? [] : clients.filter((one) => !one.cycle).map(({ project }) => nameOf(project));
       return html`${groups.length ? head : no()}${groups.map(({ id, rows: list }) => html`
         ${title(area ? t.tasks[id] : id === "previous" ? t.previous(previous) : t.groups[id], list.length, id === "late")}
         ${rows(list, false, id === "previous")}`)}
@@ -133,7 +140,7 @@ export function mountPlan(place, { plan, plane, piecesHref }) {
     const any = clients.some((one) => one.rows.length || one.previous.length);
     const shown = any ? clients : clients.filter((one) => !one.cycle);
     return html`${any ? head : no()}${shown.map((one) => html`
-      ${title(clientName(one.project), one.rows.length)}
+      ${title(clientName(one.project), one.rows.length, false, sumOf(one.rows))}
       ${!one.cycle || (!one.rows.length && !narrowed(state)) ? html`<p class="ok-list-note">${(one.cycle ? t.none : t.noCycle)(monthName(month))}</p>` : nothing}
       ${rows(one.rows, true)}
       ${one.previous.length ? html`<h3 class="ok-plan-sub">${t.previous(previous)}</h3>${rows(one.previous, true, true)}` : nothing}`)}`;
@@ -150,8 +157,10 @@ export function mountPlan(place, { plan, plane, piecesHref }) {
     const details = [
       ["due_date" in row && t.cols.out, due(row)],
       [Array.isArray(row.assignees) && t.facts.who, row.assignees?.map((one) => one.display_name).join(", ") || t.nobody],
-      [row.order_type && t.facts.order, t.orders[row.order_type]],
-      [row.origin && t.facts.from, prior ? html`<a class="ok-plan-link" href=${plan.href({ open: prior.work_item.id })} @click=${click({ open: prior.work_item.id })}>${prior.work_item.name}</a>` : reference(row.origin, row.origin?.key)],
+      [t.facts.type, [row.vn_vo?.toUpperCase(), row.piece_type === "video" && t.video].filter(Boolean).join(", ")],
+      [t.facts.product, [row.vehicle?.brand, row.vehicle?.model, row.vehicle?.trim].filter(Boolean).join(", ")],
+      [row.order_type && t.facts.order, t.orders[row.order_type] ?? row.order_type],
+      [row.origin && t.facts.from, row.origin?.state === "unavailable" ? t.unseen : prior ? html`<a class="ok-plan-link" href=${plan.href({ open: prior.work_item.id })} @click=${click({ open: prior.work_item.id })}>${prior.work_item.name}</a>` : reference(row.origin, row.origin?.key)],
       [t.facts.next(monthName(next)), reference(choice.link, t.next[choice.id])],
     ];
     return html`<article class="ok-panel" aria-labelledby="ok-plan-title">
@@ -179,11 +188,13 @@ export function mountPlan(place, { plan, plane, piecesHref }) {
         : kind === "down" ? button({ label: T.retry, click: plan.load }) : nothing;
       return empty(t.failed[kind], action);
     }
-    const sum = state.view === "month" && figuresOf(state);
+    const month = state.view === "month" && !partial, sum = month && figuresOf(state), carried = month && state.filters.show === "all" ? carriedOf(state) : null, about = monthName(value.month);
+    const said = !sum || !value.current.length ? null : sum.mixed ? t.mixed(about) : sum.spend !== null ? t.total(about, formatMoney(sum.spend), sum.leads, sum.cpl == null ? null : formatMoney(sum.cpl)) : value.periods?.current === null ? t.results.notStarted : t.noTotal(about);
     return html`${partial ? html`<p class="ok-list-note" role="status">${t.partial}</p>` : nothing}
       ${board(state)}
       <footer class="ok-list-foot">
-        ${sum ? html`<span>${t.total(monthName(value.month), formatMoney(sum.spend), count(sum.leads), sum.cpl == null ? null : formatMoney(sum.cpl))}</span>` : nothing}
+        ${said ? html`<span>${said}${sum.without && !sum.mixed && value.periods?.current !== null ? t.without(sum.without) : nothing}</span>` : nothing}
+        ${carried?.of ? html`<span>${t.carried(monthName(value.previous_month), carried)}</span>` : nothing}
         ${value.current.some((row) => "due_date" in row) ? simulated(t.dates) : nothing}
         <span role="status">${t.read(new Date(at).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", second: "2-digit" }))}</span>
         ${button({ label: t.refresh, variant: "quiet", click: plan.load })}
