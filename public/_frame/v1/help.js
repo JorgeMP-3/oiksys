@@ -25,21 +25,23 @@ let who = T.problems.anyone, guides = named(who);
 const from = (() => { try { const { origin, pathname } = new URL(document.referrer); return origin === location.origin && pathname !== location.pathname ? (data.catalogue ?? []).flatMap((group) => group.items).find((item) => item.href.split("?")[0] === pathname)?.label ?? null : null; } catch { return null; } })();
 const tell = (title, kind) => help.tell({ title, kind, page: from });
 
+// «#admin»: to what waits to be shared, and without any, to who may tell and read them.
+const toAdmin = (meant) => meant?.at === "admin" && (document.getElementById("ok-g-share") ?? document.getElementById("ok-g-people"))?.scrollIntoView();
 const top = band({ onAction: () => tell(), onView: (view) => help.go({ ver: VIEWS[view], abrir: null, tipo: null, buscar: null }), onBack: () => help.go({ abrir: null }) });
 const show = () => {
-  const { view, open, me } = help.state();
+  const { view, open } = help.state();
   top.view(view, { problems: help.count() });
   top.open(Boolean(open));
-  // Who may only read them has no button; until it is known, it is there and the server decides.
-  top.offer(!me || me.createRepos.length > 0);
+  top.offer(help.mayTell());
 };
 if (!about.issues) document.querySelector("[data-ok-action] > span").classList.add("ok-needs");
 help.subscribe(show);
 show();
 addEventListener("popstate", help.moved);
-addEventListener("hashchange", () => { const again = meantBy(location.hash); if (!again) return; help.go({ ver: again.ver, abrir: again.abrir }, { replace: true }); if (again.form) tell("", again.kind); });
+addEventListener("hashchange", () => { const again = meantBy(location.hash); if (!again) return; help.go({ ver: again.ver, abrir: again.abrir }, { replace: true }); if (again.form) tell("", again.kind); toAdmin(again); });
 const view = mountHelp(place, { help, about, news, data, guides: () => guides, who: () => who, tell, pages: PAGES });
 await help.load();
+toAdmin(meant);
 if (meant?.form && help.state().me?.createRepos.length) tell("", meant.kind);
 // Who else administers, by name: until it is known, the sentence without names.
 readAdministrators().then((names) => { const said = namedSentence("{who}", names.filter((name) => name !== data.person?.name), WORDS); if (said) { who = said; guides = named(who); view.draw(); } });

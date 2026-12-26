@@ -5,12 +5,12 @@ import { CANONICAL_PATHS, ALIASES } from "./frame-pages.mjs";
 
 export const FRAME_ROOT = "/next/";
 // The written guides «La interfaz nueva» (src/render-frame-guide.mjs) and «Tu primer día» (src/render-frame-first-day.mjs):
-// no entry of the menu and no usual address, so they are not in pages.js.
+// no entry of the menu and no usual address, so they are not in pages.js. They teach the menu of before.
 export const INTERFACE_GUIDE = "/next/guias/interfaz/";
 export const FIRST_DAY_GUIDE = "/next/guias/primer-dia/";
-// Two pages that are now views of Ayuda (src/render-help.mjs). Their address leads there with its query, and the browser
-// keeps what follows the «#».
-const IN_HELP = { [PAGES.noticias]: "novedades", [PAGES.incidencias]: "problemas" };
+// Two pages that are now views of Ayuda (src/render-help.mjs), and those two guides, that Ayuda answers with the menu of
+// today. Their address leads there with its query, and the browser keeps what follows the «#».
+const IN_HELP = { [PAGES.noticias]: ["ver", "novedades"], [PAGES.incidencias]: ["ver", "problemas"], [INTERFACE_GUIDE]: ["abrir", "interfaz"], [FIRST_DAY_GUIDE]: ["abrir", "primer-dia"] };
 const BUILT = new Set([...Object.values(PAGES).filter((address) => address !== FRAME_ROOT), INTERFACE_GUIDE, FIRST_DAY_GUIDE]);
 
 /**
@@ -28,7 +28,7 @@ export function frameRoute(clean, { live, search = "" }) {
   if (BUILT.has(page)) {
     if (live && Object.hasOwn(IN_HELP, page)) {
       const query = new URLSearchParams(search);
-      query.set("ver", IN_HELP[page]);
+      query.set(...IN_HELP[page]);
       return { location: `${PAGES.guias}?${query}` };
     }
     const next = page === PAGES.tray && new URLSearchParams(search).get("ver") === "todo" ? page + TRAY_ALL_QUERY : page;
