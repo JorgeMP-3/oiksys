@@ -42,7 +42,7 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     await own.waitFor({ state: "detached" });
     // The page of its client says until when, also when it is the first one that is opened.
     await page.goto(`${origin}/next/clientes/?cliente=${item.client.id}`);
-    await page.locator('[data-block="todos"] li', { hasText: title }).getByText(/^Vuelve /).waitFor();
+    await page.locator('[data-block="todos"] li', { hasText: title }).getByText(/^vuelve /).waitFor();
     await page.goto(origin + "/next/");
     await page.getByRole("link", { name: /Más tarde/ }).click();
     await own.getByRole("button", { name: "Traer ahora" }).click();
