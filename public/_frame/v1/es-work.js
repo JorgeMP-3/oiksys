@@ -82,7 +82,7 @@ export default catalogue({
       why: { unlinked: "El CRM aún no tiene un enlace con este cliente.", no_window: "Sin anuncios en este periodo con los que comparar.", not_in_crm: "Este cliente no está en el CRM." } },
     plan: { name: (month) => `Plan de ${month}`, pieces: "Campañas", published: "Publicadas", alerts: "Con alertas", empty: "Sin campañas este mes.", big: "Este mes tiene demasiadas campañas para contarlas aquí." },
     studio: { pending: "Pendientes", review: "En revisión", none: "Ninguna", empty: "Nada pendiente ni en revisión.", undated: "sin fecha", more: (n) => `y ${n} más` },
-    webs: { empty: "Sin webs publicadas." }, reception: { empty: "Ninguna conversación.", answered: "Contestado", open: "Sin contestar" }, todos: { empty: "Nada pendiente.", add: "Añadir un pendiente", save: "Añadir", mine: "Tú", nobody: "Sin asignar" },
+    webs: { empty: "Sin webs publicadas." }, tool: "Se abre igual desde cualquier cliente.", reception: { empty: "Ninguna conversación.", answered: "Contestado", open: "Sin contestar" }, todos: { empty: "Nada pendiente.", add: "Añadir un pendiente", save: "Añadir", mine: "Tú", nobody: "Sin asignar" },
     form: { name: "Nombre del cliente", create: "Crear cliente", save: "Guardar nombre", missing: "Escribe el nombre.", invalid: "Ese nombre no vale: sin «@» y con un máximo de 200 letras.", same: "Es el nombre que ya tiene.",
       changed: (name) => `Alguien ha cambiado el nombre antes: ahora se llama «${name}». Lo que has escrito sigue aquí.`, archived: agree("Alguien lo ha archivado antes.", "Alguien la ha archivado antes."),
       renamed: (name) => `Alguien le ha cambiado el nombre: ahora se llama «${name}».`, unread: "No se ha podido leer cómo está ahora.",
@@ -122,6 +122,5 @@ export default catalogue({
     agents: "Funciona cuando la empresa tiene instalados los agentes.",
     company: "Necesita que el servidor de OikSys guarde los datos de la empresa. Hoy están en archivos de quien lo instala.",
     reception: "Funciona cuando la empresa tiene instalada Recepción.",
-    toolAlone: "No es solo de este cliente", toolClient: (name) => phrase`${name} aún no sabe de qué cliente se abre: verás lo de siempre.`,
   },
 });
