@@ -244,6 +244,29 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     }
   });
 
+  open("behind the address of Safari, an open item goes on with its own ground, and the list has the one of the page", "/next/clientes/?rol=admin", ".ok-row", async ({ page }) => {
+    // Nothing fixed is at the foot then, so Safari shows there the ground of the document. The strip itself is only seen on an iPhone.
+    const grounds = () => page.evaluate(() => {
+      const of = (node) => getComputedStyle(node).backgroundColor;
+      let seen = document.elementFromPoint(innerWidth / 2, innerHeight - 4);
+      while (seen && of(seen) === "rgba(0, 0, 0, 0)") seen = seen.parentElement;
+      return { root: of(document.documentElement), body: of(document.body), page: of(document.querySelector(".ok-page")), foot: seen && of(seen) };
+    });
+    for (const mode of ["light", "dark"]) {
+      await page.evaluate((to) => globalThis.oiksysTheme.set({ mode: to }), mode);
+      const list = await grounds();
+      assert.equal(list.root, list.body, mode);
+      assert.notEqual(list.root, list.page, mode);
+      await page.locator(".ok-row-main").first().click();
+      await page.locator(".ok-panel").waitFor();
+      const open = await grounds();
+      assert.deepEqual([open.root, open.body, open.foot], [open.page, open.page, open.page], mode);
+      await page.locator("[data-ok-back]").first().click();
+      await page.locator(".ok-panel").waitFor({ state: "detached" });
+      assert.deepEqual(await grounds(), list, mode);
+    }
+  });
+
   // The two heights that the keyboard leaves with the phone on its side, in Safari and in the installed application: what
   // the browser says and what there is.
   const SIDE = { width: 874, height: 360 }, STRIPS = [62, 126], FREE = 72, free = (low) => Math.max(low, FREE);

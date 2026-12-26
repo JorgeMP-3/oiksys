@@ -152,6 +152,8 @@
   .ok-work[data-ok-open] .ok-band-title { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
   .ok-work[data-ok-open] .ok-band-back { display: inline-flex; }
   .ok-work[data-ok-open] { --ok-band-top: 0px; }
+  /* Without the bar, what Safari shows behind its address is the ground of the page: it is then the one of what is open. */
+  :root:has(> .ok-work[data-ok-open]), .ok-work[data-ok-open] { background: var(--ok-surface); }
   .ok-work[data-ok-open] .ok-band { padding-top: env(safe-area-inset-top); min-height: calc(var(--ok-band) + env(safe-area-inset-top)); }
 }
 
