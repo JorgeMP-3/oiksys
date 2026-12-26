@@ -1,5 +1,5 @@
 // OikSys frame v1 · the Spanish text of Resultados. What it shares with the other screens is in es-work.js.
-import { agree, catalogue } from "./client-words.js";
+import { agree, catalogue, phrase } from "./client-words.js";
 
 const UNITS = { lead: ["Leads", "lead", "leads"], opportunity: ["Oportunidades", "oportunidad", "oportunidades"] };
 const some = (unit, n) => (UNITS[unit] ? UNITS[unit][n === 1 ? 1 : 2] : unit);
@@ -22,7 +22,8 @@ export default catalogue({
     incomplete: () => "Faltan datos para saber cómo va", unknown: () => "No hay con qué comparar",
     dearer: (parts) => `${capital(moved(...parts[0]))}, pero más caros`, cheaper: (parts) => `${capital(moved(...parts[0]))}, pero más baratos`,
   },
-  byAds: "Según los anuncios.",
+  byAds: "Según los anuncios.", byPart: (currency) => (currency ? `Según los anuncios en ${currency}. Los de otra moneda van aparte, más abajo.` : "Según una parte de los anuncios. Los demás van aparte, más abajo."),
+  apart: (names, n) => phrase`${n > 3 ? phrase`${n} clientes` : names} ${n > 1 ? "tienen" : "tiene"} también cifras en otra moneda, o contadas de otra forma, que no salen aquí. Se ven al pulsar su nombre.`,
   span: (from, to) => (from === to ? `el ${from}` : `del ${from} al ${to}`),
   why: ({ name, unit, diff, channel }) => `Lo que más pesa: ${name}, ${moved(unit, diff)}${channel ? `, sobre todo en ${channel}` : ""}.`,
   missing: { some: (days) => `Sin datos ${days}. Lo que falta no es cero: no se sabe.`, before: (days) => `Al periodo anterior le faltan datos ${days}. Lo que falta no es cero: no se sabe.`, loose: (n, of) => `Faltan ${n} de ${of} lecturas. Lo que falta no es cero: no se sabe.`, partial: "La lectura no está completa: puede faltar algo.", unread: (units) => `No se ha podido leer del CRM: ${units.map((unit) => (UNITS[unit]?.[0] ?? unit ?? "una de sus cuentas").toLowerCase()).join(" y ")}.` },

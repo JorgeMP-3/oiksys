@@ -83,6 +83,19 @@ test("the page waits only for what is being read: without one of the two parts i
   assert.deepEqual(says({ kind: "down" }, { kind: "ready", groups: [group] }), ["good", false]);
 });
 
+test("with ads in two currencies it is said of the one that can be compared, and which one it is", () => {
+  const euros = { currency: "EUR", leads: { current: 4, previous: 2 }, cpl: { current: 1, previous: 1 } }, dollars = { currency: "USD", leads: { current: 9, previous: null }, cpl: { current: 2, previous: null } };
+  const says = (groups, segments = []) => { const { said, part } = facts.saidOf({ answer: null, segments, ads: { kind: "ready", groups } }); return [said.kind, part]; };
+  assert.deepEqual(says([dollars, euros]), ["good", "EUR"], "the first one has nothing before");
+  assert.deepEqual(says([dollars, { ...dollars, currency: "GBP" }]), ["unknown", "USD"]);
+  assert.deepEqual(says([euros, { ...euros, leads: { current: 1, previous: 3 } }]), ["good", ""], "the same currency, counted in two ways");
+  assert.deepEqual(says([euros]), ["good", null], "it is of everything there is");
+  assert.match(R.byPart("EUR"), /en EUR\. Los de otra moneda/);
+  assert.doesNotMatch(R.byPart(""), /en /);
+  assert.match(R.apart("Uno y Dos", 2), /^Uno y Dos tienen también cifras en otra moneda/);
+  assert.match(R.apart("Uno, Dos, Tres y Cuatro", 4), /^4 clientes tienen/);
+});
+
 test("whoever has one client still sees what comes for a project that is not in their list", () => {
   const [one, two] = [{ project: "p", identifier: "UNO", name: "Uno" }, { project: "q", identifier: "DOS", name: "Dos" }], own = { item: { project: { id: "p" } } }, other = { item: { project: { id: "z", name: "Otra" } } };
   assert.deepEqual(facts.rowsFor([own, other], one, [one]), [own, other]);

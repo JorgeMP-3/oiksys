@@ -32,7 +32,7 @@ function changeOf(comparison, sentiment, sure = true) {
   return html`<span class="ok-change" data-good=${good ?? nothing}>${minus(text)}${good === null ? nothing : html`<span class="ok-sr"> ${good ? R.better : R.worse}</span>`}</span>`;
 }
 /** Figures that stand alone: what it is, how much, how much it has changed and how much it was. */
-const figures = (list) => html`<dl class="ok-figures" data-many=${list.length}>${list.map(({ name, comparison, write, sentiment, sure, lost }) => html`<div><dt>${name}</dt>
+const figures = (list) => html`<dl class="ok-figures" data-many=${list.length} ?data-long=${list.some(({ comparison, write }) => hasReading(comparison.current) && write(comparison.current).length > 9)}>${list.map(({ name, comparison, write, sentiment, sure, lost }) => html`<div><dt>${name}</dt>
   <dd>${known(hasReading(comparison.current) ? write(comparison.current) : null)}<span class="ok-rs-moved">${lost || comparison.previous === 0 ? nothing : changeOf(comparison, sentiment, sure)}${hasReading(comparison.previous) ? html` <span class="ok-rs-was">${R.before(write(comparison.previous))}</span>` : nothing}</span></dd></div>`)}</dl>`;
 const waiting = html`<div class="ok-block-wait" aria-hidden="true"><i></i><i></i></div>`;
 const choices = ({ name, list, chosen, choose }) => html`<div class="ok-rs-seg" role="group" aria-label=${name}>${list.map(([id, text]) => html`<button type="button" aria-pressed=${String(id === chosen)} @click=${() => choose(id)}>${text}</button>`)}</div>`;
@@ -64,22 +64,28 @@ export function mountResults(place, { results, spot, ads: application }) {
   const adsChange = (comparison, lost, sentiment) => (lost ? nothing : changeOf(comparison, sentiment));
   /** What a row says of a client beside its name: its leads of the ads, how they have changed and what asks for a look. */
   function said(client) {
-    const { groups: [first] } = client ? results.ads(client) : { groups: [] }, wrong = wrongOfClient(client).length;
-    return html`${first && hasReading(first.leads.current) ? html`<span class="ok-client-n">${count(first.leads.current)} leads</span>` : nothing}${wrong ? html`<span class="ok-client-n ok-rs-look">${R.toLook(wrong)}</span>` : nothing}
+    const { kind, groups: [first] } = client ? results.ads(client) : { groups: [] }, wrong = wrongOfClient(client).length;
+    return html`${first && hasReading(first.leads.current) ? html`<span class="ok-client-n">${count(first.leads.current)} leads</span>` : kind === "empty" ? html`<span class="ok-client-n">${T.clients.noFigures}</span>` : nothing}${wrong ? html`<span class="ok-client-n ok-rs-look">${R.toLook(wrong)}</span>` : nothing}
       ${first ? html`<span class="ok-client-n is-change">${adsChange(first.leads, first.lost)}</span>` : nothing}`;
   }
+  /** A row says one currency, or one way of counting. Who has more is named, because the rest is only seen on opening it. */
+  function apart() {
+    const more = results.state().clients.filter((client) => results.ads(client).groups.length > 1).map(({ name }) => name);
+    return more.length ? R.apart(new Intl.ListFormat("es").format(more), more.length) : null;
+  }
+  const footOf = () => [R.foot, apart()].filter(Boolean).join(" ");
   const options = () => [...(results.state().wrong.kind === "absent" ? [] : [null]), ...matching(results.state().clients, ui.filter)];
   const filter = (again) => (results.state().clients.length > 4 ? html`<p class="ok-filter"><label><span class="ok-sr">${R.filter}</span><input type="search" .value=${ui.filter} maxlength=${FILTER_MAX} placeholder=${R.filter} autocomplete="off" spellcheck="false" @input=${(event) => { ui.filter = event.target.value; again(); }}></label></p>` : nothing);
   const rows = (choose) => html`<ul class="ok-rows">${repeat(options(), (client) => client?.id ?? ALL, (client) => {
     const id = client?.id ?? ALL, current = id === results.state().place.client;
     return html`<li class="ok-client" data-key=${id} ?data-open=${current}><a class="ok-row-main" href=${results.href({ client: id, source: null })} aria-current=${current ? "true" : nothing} @click=${(event) => { if (plain(event)) { event.preventDefault(); choose(id); } }}><b>${client?.name ?? R.all}</b>${said(client)}</a></li>`;
   })}</ul>${matching(results.state().clients, ui.filter).length ? nothing : html`<p class="ok-list-note" role="status">${R.noMatch}</p>`}`;
-  const list = () => html`<section class="ok-list-area" aria-label=${R.client} @keydown=${walk}>${filter(draw)}${rows(open)}${results.may.ads ? html`<p class="ok-list-foot">${R.foot}</p>` : nothing}</section>`;
+  const list = () => html`<section class="ok-list-area" aria-label=${R.client} @keydown=${walk}>${filter(draw)}${rows(open)}${results.may.ads ? html`<p class="ok-list-foot">${results.state().place.client === ALL ? R.foot : footOf()}</p>` : nothing}</section>`;
   // On the phone the same rows come from below, when the name is pressed. Which leads they are is said before the first
   // figure: the ones of the client that opens are those of the CRM.
   function change() {
     ui.filter = "";
-    sheet = ask({ title: R.change, body: (close) => html`<div class="ok-rs-pick">${results.may.ads ? html`<p class="ok-list-note">${R.foot}</p>` : nothing}${filter(() => sheet.draw())}${rows((id) => { close(); open(id); })}</div>`, closed: () => { sheet = null; ui.filter = ""; } });
+    sheet = ask({ title: R.change, body: (close) => html`<div class="ok-rs-pick">${results.may.ads ? html`<p class="ok-list-note">${footOf()}</p>` : nothing}${filter(() => sheet.draw())}${rows((id) => { close(); open(id); })}</div>`, closed: () => { sheet = null; ui.filter = ""; } });
     document.querySelector(".ok-rs-pick .ok-client[data-open] a")?.focus();
   }
 
@@ -200,10 +206,10 @@ export function mountResults(place, { results, spot, ads: application }) {
     const { place: seen, wrong } = results.state(), may = results.may, answer = may.report ? results.report() : null, report = answer?.report;
     const segments = answer?.kind === "ready" ? segmentsOf(report, seen.source).filter((segment) => segment?.table) : [], segment = segments.find((one) => one.unit === seen.unit) ?? segments[0];
     const source = seen.source === null ? null : report?.sources?.find((one) => sourceKey(one) === seen.source), own = results.ads(client), wide = wrong.kind === "absent", downs = silent(client);
-    const { said, waiting: soon } = saidOf({ answer, segments, ads: own }), unread = answer?.kind === "ready" ? unreadOf(report, seen.source) : [];
+    const { said, part, waiting: soon } = saidOf({ answer, segments, ads: own }), unread = answer?.kind === "ready" ? unreadOf(report, seen.source) : [];
     const why = segments.length && ["good", "bad", "mixed"].includes(said.kind) ? whyOf(segments[0], R.rows) : null, lost = segments.length ? missing(segments) : null;
     const none = !answer || answer.kind === "loading" || downs.includes("report") ? null : answer.kind !== "ready" ? answer.kind : segments.length || unread.length ? null : "none";
-    return html`<div class="ok-rs-says">${said ? says(said) : soon ? waiting : nothing}${why ? html`<p>${R.why(why)}</p>` : said && !segments.length ? html`<p>${R.byAds}</p>` : nothing}${lost ? html`<p class="ok-note">${lost}</p>` : nothing}${unread.length ? html`<p class="ok-note">${R.missing.unread(unread)}</p>` : nothing}
+    return html`<div class="ok-rs-says">${said ? says(said) : soon ? waiting : nothing}${why ? html`<p>${R.why(why)}</p>` : said && !segments.length ? html`<p>${part === null ? R.byAds : R.byPart(part)}</p>` : nothing}${lost ? html`<p class="ok-note">${lost}</p>` : nothing}${unread.length ? html`<p class="ok-note">${R.missing.unread(unread)}</p>` : nothing}
         ${none ? html`<p class="ok-note"><b>${R.report[none][0]}.</b> ${R.report[none][1]}${none === "down" ? html` <button type="button" @click=${results.retry}>${T.retry}</button>` : nothing}</p>` : nothing}${silence(downs)}</div>
       <div class="ok-blocks" ?data-wide=${wide}>${under(() => html`${wrongBlock(client, downs)}
         ${answer?.kind === "loading" ? block("crm", R.crm.name, waiting) : segments.length ? block("crm", R.crm.name, figures(segments.map((one) => ({ name: R.unit(one.unit), comparison: totalOf(one), write: reading, sure: !doubtful(one) }))),
@@ -219,7 +225,7 @@ export function mountResults(place, { results, spot, ads: application }) {
   function allBody() {
     const { clients, lacks } = results.state(), all = [...clients, ...results.others()], { kind } = results.ads({}), downs = silent(null);
     const list = !all.length ? kind === "loading" ? waiting : kind === "empty" ? quiet(R.ads.none) : problemLine(R.ads.down, again) : null;
-    return html`<div class="ok-blocks">${lacks ? html`<div class="ok-block-of ok-rs-lacks">${lacks === "down" ? problemLine(R.empty.down[0] + ".", html`<button type="button" @click=${results.start}>${T.retry}</button>`) : html`${quiet(`${R.empty[lacks][0]}. ${R.empty[lacks][1]}`)}${lacks === "apart" ? mine() : nothing}`}</div>` : nothing}${downs.length ? html`<div class="ok-block-of ok-rs-lacks">${silence(downs)}</div>` : nothing}${under(() => html`${wrongBlock(null, downs)}${!all.length && (downs.includes("ads") || (lacks && kind === "empty")) ? nothing : block("ads", R.ads.name, list ?? html`${kind === "down" && !results.cut() ? (downs.length ? nothing : problemLine(R.ads.down, again)) : lacking(all.some((client) => results.ads(client).lost))}${adsTable(all)}${results.more() && !results.cut() ? quiet(R.ads.more) : nothing}`)}`)}</div>`;
+    return html`<div class="ok-blocks">${lacks ? html`<div class="ok-block-of ok-rs-lacks">${lacks === "down" ? problemLine(R.empty.down[0] + ".", html`<button type="button" @click=${results.start}>${T.retry}</button>`) : html`${quiet(`${R.empty[lacks][0]}. ${R.empty[lacks][1]}`)}${lacks === "apart" ? mine() : nothing}`}</div>` : nothing}${downs.length ? html`<div class="ok-block-of ok-rs-lacks">${silence(downs)}</div>` : nothing}${under(() => html`${wrongBlock(null, downs)}${!all.length && (downs.includes("ads") || (lacks && kind === "empty")) ? nothing : block("ads", R.ads.name, list ?? html`${kind === "down" && !results.cut() ? (downs.length ? nothing : problemLine(R.ads.down, again)) : lacking(all.some((client) => results.ads(client).lost))}${adsTable(all)}${apart() ? quiet(apart()) : nothing}${results.more() && !results.cut() ? quiet(R.ads.more) : nothing}`)}`)}</div>`;
   }
   function page() {
     const client = results.client(), { place: { dates } } = results.state(), before = results.before(), name = client?.name ?? R.all, fiche = client?.page ? clientPageOf(client.page, PAGES.clients) : null;

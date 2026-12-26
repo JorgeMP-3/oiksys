@@ -117,19 +117,34 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     await answer(page, "/api/sections/paid", async (url, own) => {
       const value = await own();
       if (!url.searchParams.has("from")) return value;
-      const all = value.stats.items, one = all.find((item) => item.project.id === (project ??= all[0].project.id)), dollars = { ...one, currency: "USD", source: "google", spend: "120", leads: 4, cpl: "30" };
+      const all = value.stats.items, one = all.find((item) => item.project.id === (project ??= all[0].project.id)), dollars = { ...one, currency: "USD", source: "google", spend: "11240.5", leads: 1038, cpl: "10.83" };
       if (url.searchParams.get("to") < recent) return !url.searchParams.has("cursor_stats") ? { ...value, next_cursor: { stats: "next" } } : down ? { status: 503, json: { error: { code: "request_failed" } } } : { ...value, stats: { items: [{ ...dollars, spend: "90", leads: 3 }] } };
       return { ...value, stats: { items: [...all, dollars] } };
     });
     await page.goto(origin + RESULTS + "?cliente=todos");
     // The rows are there before their figures, and it is the figures that say which project it is.
     await page.locator("[data-block=ads] li .is-leads").first().waitFor({ state: "attached" });
+    const more = /tiene también cifras en otra moneda, o contadas de otra forma, que no salen aquí/;
+    assert.match(await text(page, "[data-block=ads]"), more, "the row says one currency");
+    if (!wide) {
+      await page.locator(".ok-panel .ok-rs-switch").click();
+      assert.match(await text(page, ".ok-rs-pick"), more);
+    }
     await page.goto(origin + RESULTS + `?cliente=${project}`);
     const block = page.locator("[data-block=ads]");
     await block.getByText("Las cifras de antes no responden ahora").waitFor();
     assert.equal(await block.locator(".ok-problem").count(), 1);
-    assert.equal(await block.locator(".ok-figures").first().locator(".ok-change").count() > 0, true, "the euros keep their comparison");
+    assert.equal(await block.locator(".ok-figures").nth(1).locator(".ok-change").count() > 0, true, "the euros keep their comparison");
     assert.doesNotMatch(await block.innerText(), /sin periodo anterior/);
+    // With nothing before of the dollars, the first line is of the euros, and says so.
+    assert.match(await text(page, ".ok-rs-says"), /Va \S+[^]*Según los anuncios en EUR\. Los de otra moneda van aparte/);
+    if (!wide) {
+      await page.setViewportSize({ width: 360, height: 800 });
+      const over = await block.locator(".ok-figures dd").evaluateAll((all) => { const boxes = all.map((one) => { const range = document.createRange(); range.selectNodeContents(one); return range.getBoundingClientRect(); });
+        return boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)).length; });
+      assert.equal(over, 0, "no figure is written over another");
+      assert.equal(await fits(page), 0);
+    }
     down = false;
     await block.locator(".ok-problem button").click();
     await block.getByText("antes 3", { exact: true }).waitFor();

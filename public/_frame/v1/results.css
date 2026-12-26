@@ -52,6 +52,8 @@
 .ok-rs-was { color: var(--ok-fg-3); font-weight: 400; }
 .ok-work .is-results .ok-figures { max-width: none; }
 .ok-figures[data-many="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* «11.241 US$» does not fit in a third of a phone: it would be written over the one beside it. */
+@container ok-client (max-width: 24rem) { .ok-figures[data-long] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .ok-rs-rest .ok-sources .ok-change, .ok-rs-rest .ok-rs-was { font-size: var(--ok-t-small); }
 
 /* What is wrong now. */
@@ -82,7 +84,7 @@
 .ok-work .ok-rs-seg button:focus-visible { outline-offset: -3px; }
 /* With letters twice as big, the figures go one under another and a selector takes the lines it needs. */
 @container ok-client (max-width: 16rem) {
-  .ok-figures[data-many="2"] { grid-template-columns: minmax(0, 1fr); }
+  .ok-figures:is([data-many="2"], [data-long]) { grid-template-columns: minmax(0, 1fr); }
   .ok-rs-seg { flex-wrap: wrap; }
   .ok-work .ok-rs-seg button { flex: 1 0 auto; }
 }

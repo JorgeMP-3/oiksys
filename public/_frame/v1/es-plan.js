@@ -22,7 +22,7 @@ export default catalogue({
   standing: { late: "Con retraso", tight: "Va justa", preparing: "En preparación", live: "En marcha", paused: "Parada", finished: "Terminada", cancelled: "Cancelada", unknown: "Publicación sin confirmar" },
   groups: { late: "Con retraso", tight: "Van justas", preparing: "En preparación", live: "En marcha", paused: "Paradas", finished: "Terminadas", cancelled: "Canceladas", unknown: "Publicación sin confirmar" }, previous: (month) => `Otras de ${month}`,
   leads: (n) => plural(n, "lead", "leads"), chain: "Preparación de la campaña", principal: "Pieza principal",
-  group: (currency, n) => `${currency} · grupo ${n}`, linked: (n) => plural(n, "anuncio vinculado", "anuncios vinculados"),
+  group: (currency, n) => (n ? `${currency} · grupo ${n}` : currency), linked: (n) => plural(n, "anuncio vinculado", "anuncios vinculados"),
   risk: { late: (n) => `${n} con retraso`, tight: (n) => n === 1 ? "1 va justa" : `${n} van justas`, alerts: (n) => plural(n, "con alerta", "con alertas") },
   fresh: "Nueva", noFigures: "Sin cifras", hidden: "Sin referencia",
   noCycle: (month) => `Aún no tiene ciclo de ${month} en Plane.`, noCycles: (names, month) => `Sin ciclo de ${month} en Plane: ${names}.`, none: (month) => `Sin campañas en ${month}.`,

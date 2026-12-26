@@ -44,7 +44,7 @@ function results(value, row, list, prior) {
   const group = (item, which) => {
     const name = monthLabel(which === "current" ? value.month : value.previous_month), groups = item.results;
     if (!groups?.length) return html`<tr><th scope="row">${name}</th><td colspan="3">${value.periods?.[which] === null ? head.notStarted : groups ? head.none : head.unknown}</td></tr>`;
-    return groups.map((one, i) => html`<tr><th scope="row">${name}${groups.length > 1 ? html`<small>${t.group(one.currency, i + 1)}</small>` : nothing}</th>
+    return groups.map((one, i) => html`<tr><th scope="row">${name}${groups.length > 1 ? html`<small>${t.group(one.currency, groups.some((other) => other !== one && other.currency === one.currency) ? i + 1 : null)}</small>` : nothing}</th>
       <td>${count(one.leads)}</td><td>${formatMoney(one.spend, one.currency)}</td><td>${formatMoney(one.cpl, one.currency)}</td></tr>`);
   };
   return html`<div class="ok-scroll"><table class="ok-sources" aria-label=${head.title}><thead><tr>${[head.title, head.leads, head.spend, head.cpl].map((text) => html`<th scope="col">${text}</th>`)}</tr></thead>

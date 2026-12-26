@@ -141,7 +141,8 @@ for (const { name, launch, context, wide } of browsers()) {
       await page.locator("[data-ok-view=accounts][aria-current]").waitFor();
       await page.locator("[data-ok-view=month]").click();
       await page.locator(".ok-row-main").filter({ hasText: "Vídeo de la terraza al amanecer" }).click();
-      assert.match(await page.locator(".ok-sources").innerText(), /USD · grupo 2/);
+      assert.match(await page.locator(".ok-sources").innerText(), /EUR[^]*USD/);
+      assert.doesNotMatch(await page.locator(".ok-sources").innerText(), /grupo/, "the currency says which one it is");
       for (const [status, code, text] of [[503, "failed", "Reintentar"], [409, "plane_link_required", "Conectar"], [403, "forbidden", "No tienes acceso"]]) {
         await page.route("**/api/sections/planner?*", (route) => route.fulfill({ status, json: { error: { code, connect: "/auth/plane/connect" } } }));
         if (status === 503) await page.getByText("Actualizar", { exact: true }).click();

@@ -173,10 +173,15 @@ export function adsVerdictOf({ leads, cpl }) {
 /**
  * What the page says of a client before any figure: by its CRM and, for whoever does not see it or when there is none, by its
  * ads. `waiting` only while one of the two is really on its way: what nobody is reading never comes.
+ *
+ * Ads in two currencies, or counted in two ways, are never added: it is said of one, the first that can be compared, and
+ * `part` is which one: its currency, or `""` when another part has the same. `null`: it is of everything there is.
  */
 export function saidOf({ answer, segments, ads }) {
-  const said = segments.length ? verdictOf(segments) : answer?.kind !== "loading" && ads.kind === "ready" ? adsVerdictOf(ads.groups[0]) : null;
-  return { said, waiting: !said && (answer?.kind === "loading" || ads.kind === "loading") };
+  const groups = segments.length || answer?.kind === "loading" || ads.kind !== "ready" ? [] : ads.groups, all = groups.map((group) => ({ group, said: adsVerdictOf(group) }));
+  const one = all.find(({ said }) => said.kind !== "unknown") ?? all[0], said = segments.length ? verdictOf(segments) : one?.said ?? null;
+  const part = groups.length > 1 ? (groups.filter(({ currency }) => currency === one.group.currency).length > 1 ? "" : one.group.currency) : null;
+  return { said, part, waiting: !said && (answer?.kind === "loading" || ads.kind === "loading") };
 }
 
 /** What is wrong now: ads that ask for a look and offers that ended with ads running. A list that did not come is `null`. */
