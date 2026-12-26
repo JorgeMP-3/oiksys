@@ -108,7 +108,7 @@ test("an approval is taken back only when the server says until when, and the pi
   await home.act("approve", "pieces:e1", { approval: seen });
   assert.deepEqual([sent[0][1].items, home.find("pieces:e1"), home.state().done.needs], [[seen], null, "undo"], "what is approved is what was in front");
   await home.undo();
-  assert.deepEqual([sent[1], home.find("pieces:e1").approval.expected_review_version, home.state().done], [["/api/work/v1/pieces/e1/undo", {}], 2, null]);
+  assert.deepEqual([sent[1], home.find("pieces:e1").approval.expected_review_version, home.state().done], [["/api/work/v1/pieces/e1/undo", {}], 2, { key: "pieces:e1", action: "unapprove", title: "Pieza 1", needs: "undo", undo: null }], "and it is said, as in Piezas");
   const never = await setup({ sources, send: approval({}) });
   await never.home.act("approve", "pieces:e1");
   assert.deepEqual([never.home.state().done.undo, never.home.state().done.needs], [null, null], "it is not promised");
