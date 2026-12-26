@@ -192,6 +192,32 @@ test("the same when somebody goes back to a web while the list is still loading,
   }
 });
 
+// The versions and the one that is open are read at once. The server looks at one of them, somebody else approves it and takes a
+// permission away, and it looks at the other one. The answers can come in any order.
+for (const first of ["the versions", "the version"]) for (const last of ["the older", "the newer"]) test(`with ${first} read before somebody else approves, and ${last} answer coming last, what is left is what there is`, async () => {
+  const list = "/api/webs/quick", now = { state: "propuesta", decisions: [], capabilities: ALL }, waiting = new Map();
+  const look = (url) => {
+    const { state, decisions, capabilities } = structuredClone(now);
+    if (url === "/api/webs") return { webs: names.slice(0, 1), capabilities: ALL };
+    return url === list ? { versions: [{ label: "v2", state }], capabilities } : { version: { label: "v2", state }, decisions, capabilities };
+  };
+  let query = "", hold = false;
+  const read = (url) => (hold ? new Promise((come) => waiting.set(url, come)) : Promise.resolve(look(url)));
+  const webs = createWebs({ read, session: async () => ({ user: { projects: [] } }), together: 20, address: { search: () => query, push: (next) => { query = next; }, replace: (next) => { query = next; } } });
+  await webs.start();
+  hold = true;
+  webs.open({ web: "quick" });
+  hold = false;
+  const urls = [list, list + "/versions/v2"], older = first === "the versions" ? urls[0] : urls[1], newer = urls.find((url) => url !== older), before = look(older);
+  assert.deepEqual([...waiting.keys()].sort(), urls);
+  Object.assign(now, { state: "aprobada", decisions: [{ comment: "Adelante" }], capabilities: { ...ALL, can_upload: false } });
+  const after = look(newer), come = [() => waiting.get(older)(before), () => waiting.get(newer)(after)];
+  for (const one of last === "the newer" ? come : come.reverse()) { one(); await turn(); }
+  await turn();
+  const { state, decisions } = webs.chosen(), { checking, caps } = webs.current();
+  assert.deepEqual([state, decisions, checking, caps.can_upload], ["aprobada", [{ comment: "Adelante" }], null, false]);
+});
+
 test("if the versions cannot be read again nothing is offered, and a web that may no longer be read goes", async () => {
   const { webs, server, decide } = meanwhile();
   await webs.start();
