@@ -48,17 +48,20 @@ export function createHelp({ read, send, address, drafts, offered, projects = {}
     return { items, next };
   }
   const load = (how) => inTurn(() => readList(how));
-  async function readList({ quiet = false } = {}) {
+  /** `quiet`: a failure takes nothing away. With `sure`, after a long while away, what cannot be read again does not stay either. */
+  async function readList({ quiet = false, sure = false } = {}) {
     if (!quiet && state.list.kind === "down") set({ list: { ...state.list, kind: "loading" } });
     try {
       const me = await read(API + "me"), { pages, items } = state.list, page = me.grants.length ? await pagesInView() : { items: [], next: null };
+      if (!page && sure) throw new Error("unread");
       // One that GitHub does not give does not take the others away: the list that was there stays, and it is said.
       set({ me, list: page ? { kind: "ready", ...page, pages } : { ...state.list, kind: "ready", [items.length ? "part" : "unread"]: true } });
-      if (me.admin) await loadAdmin();
+      if (me.admin) await loadAdmin(sure);
+      else if (state.admin) set({ admin: null, team: null });
       const own = problemAt(state.open);
       if (state.view === "problems" && own && !canRead(me, own)) set({ item: { key: state.open, kind: "gone" } });
       else if (!quiet) openItem();
-    } catch (error) { if (!quiet || error?.status === 403) set({ list: { kind: kindOf(error), items: [], next: null, pages: 1 }, me: null, admin: null, adminDown: false }); }
+    } catch (error) { if (!quiet || sure || error?.status === 403) set({ list: { kind: kindOf(error), items: [], next: null, pages: 1 }, me: null, admin: null, team: null, adminDown: false }); }
   }
   const more = () => inTurn(async () => {
     const { next, items, pages } = state.list;
@@ -66,9 +69,9 @@ export function createHelp({ read, send, address, drafts, offered, projects = {}
     const page = await read(`${API}issues?offset=${next}`).catch(() => null);
     set({ list: page ? { kind: "ready", items: joined(items, page.items), next: page.nextOffset, pages: pages + 1 } : { ...state.list, part: true } });
   });
-  async function loadAdmin() {
+  async function loadAdmin(sure = false) {
     const admin = await read(API + "admin").catch(() => null);
-    set({ adminDown: !admin, ...(admin ? { admin } : {}) });
+    set({ adminDown: !admin, ...(admin || sure === true ? { admin } : {}) });
     if (admin && !state.team) await loadTeam();
   }
   /** A team that did not come is not an empty one: it stays `null`, and it is asked for again. */
@@ -79,6 +82,14 @@ export function createHelp({ read, send, address, drafts, offered, projects = {}
     if (state.item?.key !== key) set({ item: { key, kind: "loading" } });
     const item = await read(`${API}issue?repo=${encodeURIComponent(own.repo)}&number=${own.number}`).then((body) => ({ key, kind: "ready", ...body, ...splitBody(body.body) }), (error) => ({ key, kind: error?.status === 403 || error?.status === 404 ? "gone" : "down" }));
     if (mine === run) set({ item });
+  }
+
+  /** Reads again when they come back to the tab. What they are writing stays whatever answers: it is theirs. */
+  async function fresh(sure = false) {
+    if (state.busy && !sure) return;
+    if (sure) set({ done: null });
+    await load({ quiet: true, sure });
+    if (sure) await openItem();
   }
 
   // ── Telling one ──
@@ -143,7 +154,7 @@ export function createHelp({ read, send, address, drafts, offered, projects = {}
   const grant = (id, item, allow) => { const user = userOf(id); return act(allow ? "grant" : "revoke", "admin/grant", { id, revision: user.revision, repo: item.repo, number: item.number, allow }, `${nameOf(item.repo)} #${item.number}`); };
 
   return {
-    state: () => state, subscribe(tell) { listeners.add(tell); return () => listeners.delete(tell); }, go, moved, load, more, loadAdmin, loadTeam, openItem, tell, resume, write, submit, userOf, grant, nameOf,
+    state: () => state, subscribe(tell) { listeners.add(tell); return () => listeners.delete(tell); }, go, moved, load, more, loadAdmin, loadTeam, openItem, fresh, tell, resume, write, submit, userOf, grant, nameOf,
     closeForm, dismiss: () => set({ done: null }), forgive: () => set({ problem: null }),
     share: (id, item, name) => { const user = userOf(id); return act("share", "admin/grant", { id, revision: user.revision, repo: item.repo, number: item.number, allow: true }, name); },
     add: (person) => act("added", "admin/user", { id: person.id, label: person.display_name || person.id, active: false, createRepos: [], revision: 0 }, person.display_name || person.id),

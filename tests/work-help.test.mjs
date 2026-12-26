@@ -189,6 +189,25 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       await page.locator(".ok-done").getByText(/^(OIKSYS|Plane) #\d+ · No se guarda$/).waitFor();
     });
 
+    open("whoever comes back after a while keeps what they were writing, and nothing of the problems that cannot be read again", "ok", async ({ page, change, go }) => {
+      const field = page.getByLabel("Qué ha pasado"), titles = () => page.evaluate(() => /Falta el botón de exportar|El tablero no guarda/.test(document.title + document.body.textContent));
+      const away = () => page.evaluate(() => { const now = Date.now, set = (hidden) => { Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden }); document.dispatchEvent(new Event("visibilitychange")); }; set(true); Date.now = () => now() + 61_000; set(false); Date.now = now; });
+      await go("/next/guias/?ver=problemas");
+      await list(page).getByText("Falta el botón de exportar en Resultados").waitFor();
+      assert.equal(await titles(), true);
+      await page.locator("[data-ok-action]").click();
+      await field.fill("No guarda los cambios");
+      for (const path of ["me", "issues", "issue"]) change("/api/issues/" + path, 503);
+      await away();
+      await list(page).getByText("No se han podido cargar los problemas").waitFor({ state: "attached" });
+      await page.locator(".ok-covered").waitFor({ state: "detached" });
+      assert.deepEqual([await titles(), await field.inputValue(), await field.evaluate((one) => document.activeElement === one)], [false, "No guarda los cambios", true]);
+      for (const path of ["me", "issues", "issue"]) change("/api/issues/" + path, null);
+      await page.getByRole("button", { name: "Enviar" }).click();
+      await page.locator(".ok-done", { hasText: "No guarda los cambios" }).waitFor();
+      await list(page).getByText("Falta el botón de exportar en Resultados").waitFor();
+    });
+
     open("a recording that does not load says so, and marks the part that is being played", "ok", async ({ page, go }) => {
       await page.route("**/guias/video/**", (route) => route.fulfill({ status: 404, body: "" }));
       await go("/next/guias/?abrir=webs-publicar");

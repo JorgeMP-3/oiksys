@@ -1,6 +1,6 @@
 // OikSys frame v1 · Ayuda (/next/guias/): the answers, the problems of the person and the news. What it remembers is in
 // help-state.js, what each thing means in help-model.js, and help-view.js draws it.
-import { band, data, drafts, read, send, session, startFrame, PAGES, T as W } from "./work-frame.js";
+import { band, data, drafts, read, returned, send, session, startFrame, PAGES, T as W } from "./work-frame.js";
 import { namedSentence, readAdministrators } from "./admins-model.js";
 import { createHelp } from "./help-state.js";
 import { addressOf, guidesFor, hasOf, MAP, meantBy, VIEWS } from "./help-model.js";
@@ -45,6 +45,7 @@ const view = mountHelp(place, { help, about, news, data, guides: () => guides, w
 session().then((own) => { if (own.views === true) { about.views = true; guides = named(who); view.draw(); } }).catch(() => { /* It is one answer less. */ });
 // Loaded again while a problem was being written: the form is there with it, before anything is read.
 if (about.issues && performance.getEntriesByType("navigation")[0]?.type === "reload") help.resume(from);
+if (about.issues) returned(help.fresh);
 if (about.issues) await help.load();
 toAdmin(meant);
 // A link to one place of the map, which was not there yet when the browser looked for it.
@@ -53,8 +54,4 @@ if (meant?.form && help.state().me?.createRepos.length) tell("", meant.kind);
 // Who else administers, by name: until it is known, the sentence without names.
 readAdministrators().then((names) => { const said = namedSentence("{who}", names.filter((name) => name !== data.person?.name), WORDS); if (said) { who = said; guides = named(who); view.draw(); } });
 // A problem somebody has just shared shows without loading the page.
-const again = () => document.hidden || help.state().form || help.state().busy || help.load({ quiet: true });
-if (about.issues) {
-  document.addEventListener("visibilitychange", again);
-  setInterval(again, 30_000);
-}
+if (about.issues) setInterval(() => document.hidden || help.state().form || help.state().busy || help.load({ quiet: true }), 30_000);
