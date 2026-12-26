@@ -64,9 +64,9 @@ export function mountResults(place, { results, spot, ads: application }) {
   const adsChange = (comparison, lost, sentiment) => (lost ? nothing : changeOf(comparison, sentiment));
   /** What a row says of a client beside its name: its leads of the ads, how they have changed and what asks for a look. */
   function said(client) {
-    const { groups: [first], lost } = client ? results.ads(client) : { groups: [] }, wrong = wrongOfClient(client).length;
+    const { groups: [first] } = client ? results.ads(client) : { groups: [] }, wrong = wrongOfClient(client).length;
     return html`${first && hasReading(first.leads.current) ? html`<span class="ok-client-n">${count(first.leads.current)} leads</span>` : nothing}${wrong ? html`<span class="ok-client-n ok-rs-look">${R.toLook(wrong)}</span>` : nothing}
-      ${first ? html`<span class="ok-client-n is-change">${adsChange(first.leads, lost)}</span>` : nothing}`;
+      ${first ? html`<span class="ok-client-n is-change">${adsChange(first.leads, first.lost)}</span>` : nothing}`;
   }
   const options = () => [...(results.state().wrong.kind === "absent" ? [] : [null]), ...matching(results.state().clients, ui.filter)];
   const filter = (again) => (results.state().clients.length > 4 ? html`<p class="ok-filter"><label><span class="ok-sr">${R.filter}</span><input type="search" .value=${ui.filter} maxlength=${FILTER_MAX} placeholder=${R.filter} autocomplete="off" spellcheck="false" @input=${(event) => { ui.filter = event.target.value; again(); }}></label></p>` : nothing);
@@ -120,14 +120,14 @@ export function mountResults(place, { results, spot, ads: application }) {
    */
   function adsTable(list) {
     const cols = T.clients.cols;
-    const cells = ({ spend, leads, cpl, currency }, lost) => html`<span class="ok-client-n"><i>${cols.spend} </i>${known(hasReading(spend.current) ? money(spend.current, currency) : null)}</span><span class="ok-client-n is-leads"><i>${cols.leads} </i>${known(hasReading(leads.current) ? count(leads.current) : null)}<em aria-hidden="true"> leads</em></span>
+    const cells = ({ spend, leads, cpl, currency, lost }) => html`<span class="ok-client-n"><i>${cols.spend} </i>${known(hasReading(spend.current) ? money(spend.current, currency) : null)}</span><span class="ok-client-n is-leads"><i>${cols.leads} </i>${known(hasReading(leads.current) ? count(leads.current) : null)}<em aria-hidden="true"> leads</em></span>
       <span class="ok-client-n is-cpl"><i>${cols.cpl} </i>${known(hasReading(cpl.current) ? money(cpl.current, currency) : null)}<em aria-hidden="true"> ${T.clients.units.cpl}</em></span><span class="ok-client-n is-change"><i>${cols.change} </i>${adsChange(leads, lost)}</span>`;
     const rest = ({ impressions, ctr }) => [impressions && [R.ads.impressions, impressions, count], ctr && [R.ads.ctr, ctr, (n) => `${percent.format(n)} %`]].filter(Boolean).map(([name, { current }, write]) => `${name} ${hasReading(current) ? write(current) : "—"}`).join(" · ");
     const without = { loading: "\u00a0", empty: T.clients.noFigures };
     const line = (client) => {
-      const { kind, groups, lost } = results.ads(client);
+      const { kind, groups } = results.ads(client);
       return (groups.length ? (client.id ? groups.slice(0, 1) : groups) : [null]).map((group) => {
-        const body = html`<b>${client.name}</b>${group ? cells(group, lost) : html`<span class="ok-client-next">${without[kind] ?? R.unknown}</span>`}`;
+        const body = html`<b>${client.name}</b>${group ? cells(group) : html`<span class="ok-client-next">${without[kind] ?? R.unknown}</span>`}`;
         return client.id ? html`<li class="ok-client"><a class="ok-row-main" href=${results.href({ client: client.id })} @click=${(event) => { if (plain(event)) { event.preventDefault(); open(client.id); } }}>${body}</a></li>`
           : html`<li class="ok-client ok-rs-outside"><span class="ok-row-main">${body}${group && rest(group) ? html`<span class="ok-client-next">${rest(group)}</span>` : nothing}</span></li>`;
       });
@@ -140,13 +140,13 @@ export function mountResults(place, { results, spot, ads: application }) {
     return list.length ? block("outside", R.ads.outside[0], adsTable(list), html`<span>${R.ads.outside[1]}</span>`) : nothing;
   }
   function adsBlock(client, silent = []) {
-    const { kind, groups, lost } = results.ads(client), whole = [client, ...outside()].every((one) => !results.ads(one).lost);
+    const { kind, groups } = results.ads(client), whole = [client, ...outside()].every((one) => !results.ads(one).lost);
     if (silent.includes("ads") || kind === "absent" || kind === "denied") return nothing;
     const href = application && `${application.href}${client.page ? `?cliente=${encodeURIComponent(client.page)}` : ""}`;
     const body = kind === "loading" ? waiting : kind === "more" ? quiet(R.ads.more) : !["ready", "empty"].includes(kind) ? problemLine(R.ads.down, again)
-      : html`${lacking(!whole)}${kind === "empty" ? quiet(R.ads.none) : nothing}${groups.map((group) => html`${groups.length > 1 ? html`<h4>${R.ads.of(group.currency)}</h4>` : nothing}${figures([{ name: R.ads.leads, comparison: group.leads, write: count, lost },
-        { name: R.ads.spend, comparison: group.spend, write: (n) => money(n, group.currency), sentiment: "neutral", lost }, { name: R.ads.cpl, comparison: group.cpl, write: (n) => money(n, group.currency), sentiment: "lower-good", lost },
-        ...(group.impressions ? [{ name: R.ads.impressions, comparison: group.impressions, write: count, sentiment: "neutral", lost }] : []), ...(group.ctr ? [{ name: R.ads.ctr, comparison: group.ctr, write: (n) => `${percent.format(n)} %`, lost }] : [])])}`)}`;
+      : html`${lacking(!whole)}${kind === "empty" ? quiet(R.ads.none) : nothing}${groups.map((group) => html`${groups.length > 1 ? html`<h4>${R.ads.of(group.currency)}</h4>` : nothing}${figures([{ name: R.ads.leads, comparison: group.leads, write: count, lost: group.lost },
+        { name: R.ads.spend, comparison: group.spend, write: (n) => money(n, group.currency), sentiment: "neutral", lost: group.lost }, { name: R.ads.cpl, comparison: group.cpl, write: (n) => money(n, group.currency), sentiment: "lower-good", lost: group.lost },
+        ...(group.impressions ? [{ name: R.ads.impressions, comparison: group.impressions, write: count, sentiment: "neutral", lost: group.lost }] : []), ...(group.ctr ? [{ name: R.ads.ctr, comparison: group.ctr, write: (n) => `${percent.format(n)} %`, lost: group.lost }] : [])])}`)}`;
     return block("ads", R.ads.name, body, html`<span>${R.ads.about}</span>${href ? html`<a href=${href} aria-label="${T.actions.open} ${R.ads.name}">${T.actions.open}</a>` : nothing}`);
   }
 

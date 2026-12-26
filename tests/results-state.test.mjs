@@ -174,6 +174,25 @@ test("whoever stops reading the ads does not keep the ones that had come cut", a
   assert.deepEqual([page.ads(page.client()).kind, page.others()], ["absent", []]);
 });
 
+test("a currency whose period before did not come is said, and the one that did keeps its comparison", async () => {
+  let down = true;
+  const dollars = { ...stat(1), currency: "USD", source: "google", spend: "120", leads: 4 };
+  const { page, wait } = await visit({ paid: (q) => {
+    if (!dates(q)) return nothing;
+    if (!before(q)) return { ...nothing, stats: { items: [stat(1), dollars] } };
+    if (!q.has("cursor_stats")) return { ...nothing, stats: { items: [{ ...stat(1), leads: 1 }, stat(2)] }, next_cursor: { stats: "next" } };
+    if (down) throw refusal(503, "down");
+    return { ...nothing, stats: { items: [{ ...dollars, spend: "90", leads: 3 }] } };
+  } });
+  const seen = () => { const { kind, lost, groups } = page.ads(page.client()); return [kind, lost, Object.fromEntries(groups.map((group) => [group.currency, [group.leads.previous, group.lost]]))]; };
+  assert.deepEqual([seen(), page.cut()], [["ready", true, { USD: [null, true], EUR: [1, false] }], false]);
+  down = false;
+  page.retry();
+  assert.deepEqual(seen(), ["ready", false, { USD: [null, true], EUR: [1, false] }], "what there is stays while it is asked again");
+  await wait();
+  assert.deepEqual(seen(), ["ready", false, { USD: [3, false], EUR: [1, false] }]);
+});
+
 test("more figures than fit is not a failure to try again", async () => {
   const { page } = await visit({ paid: (q) => (dates(q) ? { ...nothing, stats: { items: [stat(3)] }, next_cursor: { stats: "next" } } : nothing) });
   assert.deepEqual([page.ads(page.client()).kind, page.more(), page.cut()], ["more", true, false]);

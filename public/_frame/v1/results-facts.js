@@ -153,14 +153,14 @@ export function othersOf(items, clients) {
   return [...all.values()].sort((a, b) => a.name.localeCompare(b.name, "es", { sensitivity: "base" }));
 }
 
-/** The figures of the ads of one client in both periods: one group for each currency and platform, never added. */
+/** The figures of the ads of one client in both periods: one group for each currency and platform, never added. `alone`: the period before has no row for it. */
 export function adsOf(client, now, before) {
   const key = (item) => `${item.currency ?? ""}|${item.source ?? ""}`, old = before.filter((item) => isOf(item, client));
   return now.filter((item) => isOf(item, client)).map((item) => {
     const past = old.find((one) => key(one) === key(item)), pair = (name) => ({ current: decimal(item[name]), previous: decimal(past?.[name]) });
     // Not every answer has these two: without them there is no place that says «sin lectura».
     const more = ["impressions", "ctr"].filter((name) => decimal(item[name]) !== null || decimal(past?.[name]) !== null);
-    return { currency: item.currency ?? "EUR", spend: pair("spend"), leads: pair("leads"), cpl: pair("cpl"), ...Object.fromEntries(more.map((name) => [name, pair(name)])) };
+    return { currency: item.currency ?? "EUR", alone: !past, spend: pair("spend"), leads: pair("leads"), cpl: pair("cpl"), ...Object.fromEntries(more.map((name) => [name, pair(name)])) };
   }).sort((a, b) => (b.spend.current ?? 0) - (a.spend.current ?? 0));
 }
 /** The same five seconds for whoever sees the ads and not the report. */
