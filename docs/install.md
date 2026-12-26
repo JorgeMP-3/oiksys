@@ -31,6 +31,8 @@ Port 587 is the default. Use `--smtp-port` to change it. Caddy obtains and renew
 
 All persistent state lives under `/var/lib/oiksys`, accessible only to root. Keep it on a protected disk. The installation has its own network, accounts and data. The `site` subdirectory holds the branding, public addresses and `roles.json` with three initial roles, **Administrador**, **Equipo** and **Invitado**. Leave Plane, the connector, the password manager and personal mail disconnected. Adding an integration later requires its own setup and credentials.
 
+If you later connect agents, check which consent page people will see. The [connector's own page](contracts/oiksys-mcp-connect-v1.md) shows both the program's identity and where the access will go. The older sign-in page in Plane receives the site associated with the program and its verification status, but never receives the destination of the redirect. It cannot show that destination. Changing this flow also requires work in Plane, outside this repository.
+
 ## First account and invitations
 
 - Open the invitation in a private browser window. Press **Continuar**, choose a password of at least 12 characters, scan the QR code with the TOTP app and enter a code. Sign in with the invited address, password and a fresh code. The owner administers the portal. The Authentik console is private.

@@ -22,12 +22,27 @@ services:
       PLANE_MCP_OIKSYS_BFF_URL: ${PLANE_MCP_OIKSYS_BFF_URL:-}
       OIKSYS_MCP_PRINCIPAL: ${OIKSYS_MCP_PRINCIPAL:-plane}
       PLANE_MCP_OIKSYS_BFF_TOKEN_FILE: ${PLANE_MCP_OIKSYS_BFF_TOKEN_FILE:-}
+      # The CRM tools need both: the credential file and the providers with their rules (README.md, "CRM providers").
+      PLANE_MCP_OIKSYS_CRM_TOKEN_FILE: ${PLANE_MCP_OIKSYS_CRM_TOKEN_FILE:-}
+      PLANE_MCP_OIKSYS_CRM_PROVIDERS: ${PLANE_MCP_OIKSYS_CRM_PROVIDERS:-}
       PLANE_MCP_CLICKUP_TOKEN_FILE: /run/secrets/plane-mcp/clickup-token
       # The portal's own client: the secret is read from the mounted directory, never from the environment.
       PLANE_MCP_NEXO_CLIENT_SECRET_FILE: ${PLANE_MCP_NEXO_CLIENT_SECRET_FILE:-}
       PLANE_MCP_NEXO_LOOPBACK_REDIRECT_URI: ""
       # Optional: /run/secrets/plane-mcp/issues-client-secret, once the 0400 file exists.
       PLANE_MCP_ISSUES_CLIENT_SECRET_FILE: ${PLANE_MCP_ISSUES_CLIENT_SECRET_FILE:-}
+      # The other optional parts of README.md. Without a value here, Compose passes the one in .env, or nothing: then
+      # the default of plane_mcp/config.py counts. A setting that is not in this list never reaches the connector.
+      PLANE_MCP_CLICKUP_AUDIOVISUAL_MAPPING_FILE:
+      ANUNCIOS_TOOLS:
+      ANUNCIOS_SERVICE_URL:
+      ANUNCIOS_SERVICE_TOKEN_FILE:
+      PLANE_MCP_EVENTOS_ENABLED:
+      PLANE_MCP_EVENTOS_SECRETOS_FILE:
+      PLANE_MCP_EVENTOS_ORIGENES:
+      OIKSYS_MCP_CAPACIDADES:
+      PLANE_MCP_AGENTS_V2_ENABLED:
+      PLANE_MCP_AGENT_PLANE_USER_ID:
       FORWARDED_ALLOW_IPS: ${MCP_PROXY_IPS:-127.0.0.1}
     volumes:
       - state:/state

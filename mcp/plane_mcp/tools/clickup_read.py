@@ -1,5 +1,6 @@
 """Personal, masked ClickUp archive reads. The service credential is never exposed."""
 import asyncio
+from functools import partial
 from typing import Annotated, Any
 
 from mcp.server.mcpserver.exceptions import ToolError
@@ -7,6 +8,8 @@ from pydantic import Field
 
 from plane_mcp.config import get_settings
 from plane_mcp.mcp_server import READ
+from plane_mcp.clickup_core.audiovisual import mapping_file
+from plane_mcp.clickup_core.clients import client_links
 from plane_mcp.clickup_core.destination import Plane
 from plane_mcp.clickup_core.reading import Reader, date_filters
 from plane_mcp.clickup_core.privacy import attachment
@@ -31,8 +34,11 @@ async def run(bridge, workspace_slug, operation, *, detail):
     def read():
         from plane_mcp.action_scope import clickup_filter
         source = clickup.source(cached=True)  # fail closed before remote I/O without token
-        reader = Reader(source, plane, call.user_id,
-            allow_unmapped_admin=get_settings().clickup_allow_unmapped_admin, project_allowed=clickup_filter.get())
+        projects_of = clickup_filter.get()
+        if projects_of is None:  # Only the guard of the tools sets it.
+            raise ImportFailure('clickup_access_denied')
+        links = client_links(mapping_file(get_settings().clickup_audiovisual_mapping_file, private=True))
+        reader = Reader(source, plane, call.user_id, projects_of=partial(projects_of, links))
         return reader.clean(operation(reader), detail)
 
     try:
@@ -46,7 +52,7 @@ def register(server, bridge):
     async def list_clickup_hierarchy(workspace_slug: Slug, team_id: TeamId,
             page: Page = 0, limit: Limit = 50, detail: bool = False,
             cursor: Annotated[str | None, Field(max_length=4096)] = None) -> dict[str, Any]:
-        """List ClickUp spaces, folders and lists mapped to permitted Plane projects. Follow next_cursor. Uses work:read; unmapped clients are excluded."""
+        """List ClickUp spaces, folders and lists of the clients this person can read. Follow next_cursor. Uses work:read; places of no known client are excluded."""
         def operation(reader):
             nodes, _ = reader.hierarchy(team_id)
             start = page * limit
@@ -69,7 +75,7 @@ def register(server, bridge):
             subtasks: bool = False, page: Page = 0,
             offset: Annotated[int, Field(ge=0, le=99)] = 0, limit: Limit = 20,
             detail: bool = False, cursor: Annotated[str | None, Field(max_length=4096)] = None) -> dict[str, Any]:
-        """List ClickUp tasks in permitted mapped projects. Use filters and follow next_cursor with the same arguments. Requires work:read and current native access."""
+        """List ClickUp tasks of the clients this person can read. Use filters and follow next_cursor with the same arguments. Requires work:read and current native access."""
         def operation(reader):
             query = date_filters(due_from=due_from, due_to=due_to, created_from=created_from,
                 created_to=created_to, updated_from=updated_from, updated_to=updated_to)
@@ -122,7 +128,7 @@ def register(server, bridge):
     async def get_clickup_task(workspace_slug: Slug, task: clickup.Task,
                                subtask_page: Page = 0, subtask_limit: Limit = 20,
                                detail: bool = False, cursor: Annotated[str | None, Field(max_length=4096)] = None) -> dict[str, Any]:
-        """Read a ClickUp task mapped to a permitted Plane project and its permitted subtasks. Follow next_cursor with the same arguments. Requires work:read and current native access."""
+        """Read a ClickUp task of a client this person can read and its permitted subtasks. Follow next_cursor with the same arguments. Requires work:read and current native access."""
         def operation(reader):
             identity = task_id(task)
             row = reader.source.http.get(f'/task/{identity}', include_subtasks='true', include_markdown_description='true')

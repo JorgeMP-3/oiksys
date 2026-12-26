@@ -38,13 +38,34 @@ class Selection:
         return self.comments_by_id[task_id]
 
 
+def client_place(space, folder=None):
+    """What stands for a client in ClickUp: a space or, inside the audiovisual one, a folder."""
+    if canonical(space['name']) not in ('producción audiovisual', 'produccion audiovisual'):
+        return space
+    if not folder or not folder.get('id') or folder.get('hidden'):
+        raise ImportFailure('client_folder_required')
+    return folder
+
+
+def client_places(clickup, tasks, lists, spaces):
+    """The places a selection takes from. A subtask can live in another list than its parent, so each task counts.
+    ``lists`` and ``spaces`` hold what has already been read, by ID."""
+    places = {}
+    for task in tasks:
+        lid, sid = task_id(str(task['list']['id'])), task_id(str(task['space']['id']))
+        if lid not in lists:
+            lists[lid] = clickup.http.get(f'/list/{lid}')
+        if sid not in spaces:
+            spaces[sid] = clickup.http.get(f'/space/{sid}')
+        place = client_place(spaces[sid], lists[lid].get('folder') or task.get('folder'))
+        places[str(place['id'])] = place
+    return list(places.values())
+
+
 def resolve_project(plane, space, folder=None, *, project_id=None, projects=None):
-    """Shared client→project mapping; visibility is always checked as the caller."""
-    source_name = space['name']
-    if canonical(source_name) in ('producción audiovisual', 'produccion audiovisual'):
-        if not folder or not folder.get('id') or folder.get('hidden'):
-            raise ImportFailure('client_folder_required')
-        source_name = folder['name']
+    """The Plane project a campaign goes to; visibility is always checked as the caller. It says nothing about whose
+    the campaign is: a project can be renamed (see ``clients.owners``)."""
+    source_name = client_place(space, folder)['name']
     projects = list(plane.rows('/projects/')) if projects is None else projects
     candidates = [p for p in projects if str(p['id']) == project_id] if project_id else [
         p for p in projects if canonical(p['name']) == canonical(source_name)
@@ -57,8 +78,13 @@ def resolve_project(plane, space, folder=None, *, project_id=None, projects=None
 
 
 def prepare(clickup, plane, requested, *, project_id=None, subtasks='steps', checkpoint=None, files=None,
-            recording_members=None):
-    """Resolve the root campaign and descendants; never inventory an entire client."""
+            recording_members=None, authorize_source=None):
+    """Resolve the root campaign and descendants; never inventory an entire client.
+
+    ClickUp is read with one credential for the whole company. Whoever imports for a person passes
+    ``authorize_source(places)``, which raises if the person may not read the clients of those spaces and folders; it
+    runs before the comments are read. The service that synchronizes acts for nobody and has none.
+    """
     requested = task_id(requested)
     task = clickup.http.get(f'/task/{requested}', include_subtasks='true', include_markdown_description='true')
     ancestors = set()
@@ -85,10 +111,12 @@ def prepare(clickup, plane, requested, *, project_id=None, subtasks='steps', che
             if str(detail.get('parent')) != identity:
                 raise ImportFailure('subtask_parent_mismatch')
             pending.append(detail)
-    source_list = clickup.http.get(f'/list/{task_id(str(task["list"]["id"]))}')
-    space = clickup.http.get(f'/space/{task_id(str(task["space"]["id"]))}')
+    list_id, space_id = task_id(str(task['list']['id'])), task_id(str(task['space']['id']))
+    source_list, space = clickup.http.get(f'/list/{list_id}'), clickup.http.get(f'/space/{space_id}')
     project, source_name = resolve_project(plane, space,
         source_list.get('folder') or task.get('folder'), project_id=project_id)
+    if authorize_source:
+        authorize_source(client_places(clickup, tasks, {list_id: source_list}, {space_id: space}))
     selected = Selection(clickup, tasks)
     runner = Importer(selected, plane, checkpoint=checkpoint, files=files, batch_size=100,
         target_project=str(project['id']), subtasks=subtasks,

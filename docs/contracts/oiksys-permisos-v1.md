@@ -136,8 +136,16 @@ are 404.
 | `jev: "productor"` | Write [the state of the reading of ads](oiksys-jev-lectura-v1.md) |
 | `agent_subjects: "write"` | Only `agente`: register agents, below |
 
-An application that is no longer installed is ignored, with a line in the server's output. A service that is left with
-none, or that is itself that application, loses its credential for everything.
+An application that is no longer installed is ignored, with a line in the server's output. A service that loses its
+last listed application loses its credential for everything. The same applies to the application's own service,
+identified by the same ID in its application list, installation policy, module folder or module and peer settings.
+This includes wildcard credentials when only the folder remains.
+
+**Delete the application's credential first.** Once every reference is gone, the portal cannot distinguish a
+leftover credential with other scopes from an independent service. At startup it names dropped credentials
+and lists active services without a matching built-in or installed application. Check that list against the
+services you run. Other services keep their existing scopes and the registry and permissions APIs through
+the configured proxy, even if no module receives passes.
 
 ### The three questions
 
