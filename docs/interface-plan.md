@@ -453,7 +453,7 @@ Each option that is not chosen is deleted, with the bar.
 
 ## 6. The construction
 
-If the owner says yes. Rewritten on 2026-12-26 against the code of the proposal, and brought up to date the same day to `proposal-join` (`09392c4`) over `integration` (`d847abd`). The first version of this section was written before the screens. The proposal changes 388 files (+26,444 −6,006): too much to review at once. Here it is cut into 13 pieces and a cleaning that are joined one by one, after a change of names. Each one can be used the day it is joined, and leaves the rest as it was.
+If the owner says yes. Rewritten on 2026-12-26 against the code of the proposal, and brought up to date the same day to `proposal-join` (`09392c4`) over `integration` (`d847abd`). The first version of this section was written before the screens. The proposal changes 388 files (+26,444 −6,006): too much to review at once. Here it is cut into 14 pieces and a cleaning that are joined one by one, after a change of names. Each one can be used the day it is joined, and leaves the rest as it was.
 
 **Eleven branches are cut**. Four, one on another over `integration`: `JorgeMP-3/piece-names-of-the-example`, `JorgeMP-3/piece-0-frame-inicio-clientes`, `JorgeMP-3/piece-1-ayuda` and `JorgeMP-3/piece-10-company-words`. Over the last one, each by itself, `JorgeMP-3/piece-9-later-todos`, `JorgeMP-3/piece-3-administracion-perfil`, `JorgeMP-3/piece-4-tools-in-the-frame`, `JorgeMP-3/piece-6-resultados-plan` and `JorgeMP-3/piece-7-webs-guest`. `JorgeMP-3/piece-5-piezas` starts from 9, and `JorgeMP-3/piece-2-search` from 5. 11 is being finished over 9 and 4, and 12 goes over 11. Each one works without the next. They start at `integration` as it is with [#68](https://github.com/JorgeMP-3/oiksys/pull/68), which gave English names to 454 files. This cut has the seven branches that give back what the previous pages did (`nothing-lost`, `lost-admin`, `lost-results`, `lost-webs`, `lost-pieces`, `lost-rest` and `lost-fixes`) and the review of the design (`finish-2`). The others come from the same command when their turn comes ([how](#how-the-branches-are-made)).
 
@@ -466,26 +466,29 @@ If the owner says yes. Rewritten on 2026-12-26 against the code of the proposal,
 | Before | **The clients of the example** | Nothing new: only words and invented data change | – | 47 files, +260 −260, line for line | – |
 | 1 | **0 · The frame, Inicio, Clientes and Menú** | Work in the new frame. Approve a piece and mark an agent's notice as seen. The other pages open inside the same frame, as they were | [S1](#on-the-side-of-the-server) in a new installation | 161 files. Code: 72 files, +4,344 −1,095. Tests: +3,643 −1,023 | The previous Inicio, in its two versions, and the previous Clientes. [Where what they did is](#nobody-loses-a-function) |
 | 2 | **1 · Ayuda** | Find guides, news, their own problems and the map of the applications in one place, also from an old address | 0 | 56 files. Code: 26 files, +897 −74. Tests: +873 −134 | Guías, Noticias, Incidencias |
-| 3 | **10 · The company's words** | Read «pacientes» or «obras» where another company reads «clientes», with the icons of its applications | 0, 1 | 17 files. Code: 11 files, +106 −39. Tests: +107 | – |
-| 4 | **9 · «Más tarde» and the to-dos** | Put something off, write a to-do and pass it to somebody | 0, S2 | 60 files. Code: 29 files, +984 −254. Tests: +1,313 −67. Over #44, and [installed with it](#on-the-side-of-the-server). «Más tarde» is apart from the to-dos, which wait for [the owner](#8-what-the-owner-decides-and-what-is-least-certain) | Bandeja leaves Menú |
-| 5 | **3 · Administración and Mi perfil** | Let somebody in and give a permission from a phone | 0 | 133 files. Code: 55 files, +2,082 −3,552. Tests: +1,361 −3,282 | Administración and Mi perfil of before |
-| 6 | **4 · The tools inside the same frame** | Open a tool without noticing that the page changes hands | 0, and the kit | 36 files. Code: 20 files, +323 −254. Tests: +352 −252 | The previous look inside the tools |
-| 7 | **11 · What an application puts in Inicio and in a client** | See and finish in Inicio what an installed application asks for | 4, 9 | 28 files. Code: 17 files, +226 −64. Tests: +382 −3. Not finished | – |
-| 8 | **12 · The examples** | Open a clinic with its appointments, a workshop with its cuts and an agency on a busy day | 11 | Own 30, +1,552 −8. Shared 15 | – |
-| 9 | **5 · Piezas** | See in which step each piece is and approve several | 9, for the own ones in Inicio. S4 to see them | 48 files. Code: 29 files, +1,072 −536. Tests: +773 −681 | The previous Piezas |
-| 10 | **2 · Search** | Find people, pieces and what the pages say today | 5, for the pieces and who has them. 9 and 3, for the people of a company without Piezas and their record | 10 files. Code: 6 files, +110 −20. Tests: +58 −9 | – |
-| 11 | **6 · Resultados and Plan** | Open Resultados and find the figures, not a form | 0 | 61 files. Code: 33 files, +1,936 −926. Tests: +1,147 −628 | The previous Resultados and Plan. **Resumen, when 5 and 6 are both in** |
-| 12 | **7 · Webs and the guest's page** | Upload, compare and decide a website in the new frame. A guest meets the same product | 0 | 41 files. Code: 25 files, +1,196 −476. Tests: +725 −428 | The previous Webs and guest's page |
-| 13 | **13 · Tu empresa** | Change the name, the logo and the menu of each role | 3, S5 | Own 15, +1,321. Shared 15 | – |
+| 3 | **14 · Telling a problem, in any company** | Tell what does not work or ask for a tool, also without Incidencias, and read the answer. Whoever administers answers it | 1, S6 | Not cut yet: it comes in the next version of the proposal | – |
+| 4 | **10 · The company's words** | Read «pacientes» or «obras» where another company reads «clientes», with the icons of its applications | 0, 1 | 17 files. Code: 11 files, +106 −39. Tests: +107 | – |
+| 5 | **9 · «Más tarde» and the to-dos** | Put something off, write a to-do and pass it to somebody | 0, S2 | 60 files. Code: 29 files, +984 −254. Tests: +1,313 −67. Over #44, and [installed with it](#on-the-side-of-the-server). «Más tarde» is apart from the to-dos, which wait for [the owner](#8-what-the-owner-decides-and-what-is-least-certain) | Bandeja leaves Menú |
+| 6 | **3 · Administración and Mi perfil** | Let somebody in and give a permission from a phone | 0 | 133 files. Code: 55 files, +2,082 −3,552. Tests: +1,361 −3,282 | Administración and Mi perfil of before |
+| 7 | **4 · The tools inside the same frame** | Open a tool without noticing that the page changes hands | 0, and the kit | 36 files. Code: 20 files, +323 −254. Tests: +352 −252 | The previous look inside the tools |
+| 8 | **11 · What an application puts in Inicio and in a client** | See and finish in Inicio what an installed application asks for | 4, 9 | 28 files. Code: 17 files, +226 −64. Tests: +382 −3. Not finished | – |
+| 9 | **12 · The examples** | Open a clinic with its appointments, a workshop with its cuts and an agency on a busy day | 11 | Own 30, +1,552 −8. Shared 15 | – |
+| 10 | **5 · Piezas** | See in which step each piece is and approve several | 9, for the own ones in Inicio. S4 to see them | 48 files. Code: 29 files, +1,072 −536. Tests: +773 −681 | The previous Piezas |
+| 11 | **2 · Search** | Find people, pieces and what the pages say today | 5, for the pieces and who has them. 9 and 3, for the people of a company without Piezas and their record | 10 files. Code: 6 files, +110 −20. Tests: +58 −9 | – |
+| 12 | **6 · Resultados and Plan** | Open Resultados and find the figures, not a form | 0 | 61 files. Code: 33 files, +1,936 −926. Tests: +1,147 −628 | The previous Resultados and Plan. **Resumen, when 5 and 6 are both in** |
+| 13 | **7 · Webs and the guest's page** | Upload, compare and decide a website in the new frame. A guest meets the same product | 0 | 41 files. Code: 25 files, +1,196 −476. Tests: +725 −428 | The previous Webs and guest's page |
+| 14 | **13 · Tu empresa** | Change the name, the logo and the menu of each role | 3, S5 | Not cut yet: its page, with a server behind, comes in the next version of the proposal | – |
 | Last | **8 · Cleaning** | – (less code) | All | Takes away, and sends four addresses to the page that has their work (`RETIRED`, in `src/frame-pages.mjs`) | Bandeja, Aplicaciones, Galería and «Cómo se conecta», which no menu offers by then, and the code nobody loads. Since piece 1, that includes the scripts of the previous Guías and Incidencias (`guides`, `issues`), and the one test of them that is skipped |
 
-**0, 1, 10, 9, 3, 4 and 2 serve every company.** So do 11 and 13, once they have a server. 2 goes after 5 because a result that is a piece opens the new Piezas on it, and a person leads to their pieces there. In a company without Piezas the people are those of the to-dos, and they lead to their record in Administración. Before them, the search box is the one of today, that finds pages, clients and applications. 5 and 6 are only for companies with Plane. In 12, appointments (the clinic) and the list of cuts (the workshop) are examples of applications that are installed, not parts of OikSys. If the first company to use it is the agency, 5 can go after 9.
+**0, 1, 14, 10, 9, 3, 4, 11, 2 and 13 serve every company.** 2 goes after 5 because a result that is a piece opens the new Piezas on it, and a person leads to their pieces there. In a company without Piezas the people are those of the to-dos, and they lead to their record in Administración. Before them, the search box is the one of today, that finds pages, clients and applications. 5 and 6 are only for companies with Plane. In 12, appointments (the clinic) and the list of cuts (the workshop) are examples of applications that are installed, not parts of OikSys. If the first company to use it is the agency, 5 can go after 9.
 
 **The change that goes first, and alone.** The invented agency worked only for car dealers, and some pages said «Concesionario» to any company. Now its clients are a hotel, an optician, a bakery and a drawing school, and the pages say «Cliente». It is read in minutes, and it does not wait for the owner's yes to the interface: it changes no behaviour. Inside the pieces it would touch almost all of them. «VN» and «VO», the two campaign types that Plan reads from Plane, keep their names: they are true only for a company that sells cars, and piece 10 is where each company can say its own.
 
 **Before a page goes**, somebody goes through [what hangs from it](#what-hangs-from-them) as each role, as a person with only one of its permissions, and from its old addresses. The signals of Inicio that lead to Resumen today change on the same day as Resumen.
 
 **A button is added to a page when its piece is joined, not before.** Until then the row has «Abrir».
+
+**14 and 9 both change the database, and the first to be joined takes the lower numbers.** The portal applies the migrations by number, and does not start with one that is lower than the last it applied. `integration` has 36. #44 and 9 bring 37, 38 and 39. The server of the problems brings 37 in its branch and 40 in `installed`. Whichever is joined second takes the next numbers that day, before it is installed anywhere. After that a number never changes. 14 goes first because it waits for no answer of the owner: then the problems are 37, and #44 and 9 are 38, 39 and 40.
 
 ### Nobody loses a function
 
@@ -532,6 +535,7 @@ The exact list is [`tools/pieces/pieces.json`](../tools/pieces/pieces.json). Eve
 | **6** | `results-*`, `plan-*` | `results-*`, `frame-plan*` |
 | **7** | `webs-*`, `guest*`, `src/render-webs-page.mjs`, `src/render-frame-guest.mjs` | `webs-example`, `webs-ui`, `frame-webs-writes` |
 | **13** | `company-*`, `src/render-company.mjs`, `oiksys-company-v1.md` | `company-*` |
+| **14** | The files of #83 and of `problems-server`. They get their place in the list when the next version is published | `problems-state`, `work-problems` |
 
 `english`, `pages`, `frame-pages`, `frame-semantics`, `openapi-bff` and `undefined-names` run with every piece. The last one finds a name that the code uses and nobody declares: what a cut leaves behind when it separates two parts. It has already found one, in Clientes.
 
@@ -541,7 +545,7 @@ The exact list is [`tools/pieces/pieces.json`](../tools/pieces/pieces.json). Eve
 
 | Before | Now | Why |
 |---|---|---|
-| Eight pieces | Thirteen, and a change of names before them | The screens brought things that were in no piece: the company's words (10), what an application puts in the pages (11), the examples (12) and «Tu empresa» (13) |
+| Eight pieces | Fourteen, and a change of names before them | The screens brought things that were in no piece: the company's words (10), what an application puts in the pages (11), the examples (12), «Tu empresa» (13) and telling a problem without Incidencias (14) |
 | 0 included «Más tarde», «Hecho» and the rest, simulated | 0 has only what a server answers today | «Más tarde» and the to-dos touch 30 files and need their server: they are piece 9 |
 | 0 was pull request 22 | They are not the same | [Below](#piece-0-and-pull-request-22) |
 | 1 was «Ayuda and Todo, complete» | Menú is complete in 0 | The server writes it whole for each person, so there was nothing to add later |
@@ -561,8 +565,8 @@ At the same time, because it touches other files.
 | **S2** | «Más tarde» and the to-dos, kept in the portal | [#44](https://github.com/JorgeMP-3/oiksys/pull/44). What it lacks, «Ver lo hecho» and who finished each one, comes from `JorgeMP-3/installed` inside the second commit of 9, with migration 39: it has not been reviewed before. #44 has the server of both: with only «Más tarde», the addresses of the to-dos are there and no page uses them. **#44 and 9 are installed together:** a to-do that is finished between one and the other would never say who finished it | #44: 28 files, +1,341 | 9 |
 | **S3** | [**An application in a real installation**](#an-application-in-a-real-installation) | Done: [#76](https://github.com/JorgeMP-3/oiksys/pull/76), in `integration` since 2026-12-26 (`ae0ff8b`) | 20 files, +1,229 −16 | 11 and 12, which no longer wait for anything of the server |
 | **S4** | Reading the image of a piece and whether this person may approve it. Also the identifier and the version of the tasks and notices of Plane | Not started. The additions to Plane are in another repository | Medium | 5, and the tasks of Plane in 9 |
-| **S5** | «Tu empresa»: keep the name, the logo, the colours and the menus, with their versions, and every page reading them | Contract written, not approved | Large | 13 |
-| **S6** | Telling a problem in a company without Incidencias: keep it, and decide who receives it | No contract | Medium | Then Ayuda offers it to everybody |
+| **S5** | «Tu empresa»: keep the name, the logo, the colours and the menus, with their versions, and every page reading them | Ready, and reviewed: [#79](https://github.com/JorgeMP-3/oiksys/pull/79) (`1c298dd`), with its contract. Not joined | 21 files, +1,406 −5 | 13 |
+| **S6** | Telling a problem in a company without Incidencias: keep it, and decide who receives it | Ready, and reviewed: `JorgeMP-3/problems-server` (`a68ad7c`), with its contract, `oiksys-problems-v1.md`. Its page is [#83](https://github.com/JorgeMP-3/oiksys/pull/83). Not joined | One migration, and its number is [decided the day it is joined](#the-pieces-in-the-order-they-are-joined) | 14 |
 | **S7** | Writing in Plane: «Hecho», «Asignar», «Pedir cambios», «Visto» | Waits for [decision 2](#8-what-the-owner-decides-and-what-is-least-certain) | Large | After 9 and 5 |
 
 S7 is the only one that writes in Plane. Two things are not taken for granted until the owner answers: writing in Plane, and the to-dos of OikSys ([section 8](#8-what-the-owner-decides-and-what-is-least-certain)).
@@ -582,9 +586,9 @@ For the pieces it means two things. 11 can be tried with an application installe
 - the dots, and every button that explains why it does not work;
 - in 0: «Más tarde», «Hecho», «Asignar», the to-dos, the rows of applications with what they say of the ones that do not fit or come badly, and the pieces a person is making;
 - in 0 and 1: the guides «La interfaz nueva» and «Tu primer día» say only what is true with each of them. A later piece that moves something changes its line there;
-- in 1: telling a problem in a company without Incidencias, the answers to a problem and marking it as solved;
+- in 1: telling a problem in a company without Incidencias, the answers to a problem and marking it as solved. They come with 14;
 - in 7: «Pedir cambios» on a website, which the server does not keep yet;
-- in 13: everything, until S5.
+- 13 and 14: everything, until the next version of the proposal is published. The page of this one has no server behind.
 
 **Found on the way.** To put right in the proposal or when its piece is cut:
 
