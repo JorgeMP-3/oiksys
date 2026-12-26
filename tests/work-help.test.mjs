@@ -25,7 +25,8 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
         return route.fulfill({ response: own, json: answer(await own.json()) });
       });
       await use({ page, change: (path, answer) => (answer === null ? answers.delete(path) : answers.set(path, answer)),
-        go: async (path) => { await page.goto(demo.address + path); await page.waitForSelector(".ok-split.is-help .ok-list-area:not([aria-busy])"); } });
+        // On a phone, what is open covers the list.
+        go: async (path) => { await page.goto(demo.address + path); await page.waitForSelector(".ok-split.is-help .ok-list-area:not([aria-busy])", { state: "attached" }); } });
     }));
     const list = (page) => page.locator(".ok-list-area"), panel = (page) => page.locator(".ok-panel");
 
@@ -33,7 +34,7 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       change("/api/issues/issues", (body) => ({ ...body, items: body.items.map((item) => (item.number === 7 ? { ...item, state: "moved" } : item.number === 5 ? { ...item, state: "unavailable" } : item)) }));
       change("/api/issues/issue", (body) => ({ ...body, state: "moved" }));
       await go("/next/incidencias/");
-      assert.equal(await list(page).locator("#ok-g-other").innerText(), "Otros 2");
+      assert.match(await list(page).locator("#ok-g-other").innerText(), /^Otros\s+2$/);
       assert.equal(await list(page).getByText("Resueltos").count(), 0);
       await list(page).locator("[data-key='empresa-ejemplo/portal/7'] a").click();
       await panel(page).getByText("Movido", { exact: true }).waitFor();
@@ -60,7 +61,8 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       change("/api/admin/people", 503);
       await go("/next/incidencias/#admin");
       const pending = await list(page).locator("section[aria-labelledby=ok-g-pending] .ok-row").innerText();
-      assert.match(pending, /Contaba en portal · leía portal #3, portal #9/);
+      assert.match(pending, /Contaba en OikSys · leía OikSys #3, OikSys #9/);
+      assert.ok(await list(page).locator("section[aria-labelledby=ok-g-pending] .ok-row-context > span").evaluate((own) => own.scrollWidth <= own.clientWidth + 1), "whole, also on a phone");
       assert.ok(await page.locator("#ok-g-share").evaluate((own) => { const { top } = own.getBoundingClientRect(); return top >= 0 && top < innerHeight; }), "«#admin» leads to what waits to be shared");
       await list(page).getByRole("button", { name: "Añadir a alguien" }).click();
       const box = page.locator("dialog[open]");
@@ -71,8 +73,8 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       await box.getByRole("button", { name: "Cerrar" }).click();
       await go("/next/guias/?ver=problemas&abrir=actividad");
       const activity = await panel(page).innerText();
-      assert.match(activity, /está enviando un problema de portal\. Si tarda, búscalo en GitHub antes de repetirlo\. 5 ene/);
-      assert.match(activity, /No se sabe si llegó el problema de portal que envió .+\. Búscalo en GitHub antes de repetirlo\. 4 ene/);
+      assert.match(activity, /está enviando un problema de OikSys\. Si tarda, búscalo en GitHub antes de repetirlo\. 5 ene/);
+      assert.match(activity, /No se sabe si llegó el problema de OikSys que envió .+\. Búscalo en GitHub antes de repetirlo\. 4 ene/);
       await go("/next/guias/?ver=problemas&abrir=persona-nadie");
       await panel(page).getByText("Esa persona ya no está aquí").waitFor();
       change("/api/admin/people", (body) => ({ ...body, users: [] }));
@@ -102,7 +104,7 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       await box.getByRole("button", { name: "Enviar" }).click();
       await box.getByText("No se ha enviado. Lo que has escrito sigue aquí. GitHub no ha respondido. Vuelve a intentarlo en unos minutos.").waitFor();
       await box.getByRole("button", { name: "Enviar" }).click();
-      await page.locator(".ok-done").getByText(/^(portal|plane) #\d+ · No se guarda$/).waitFor();
+      await page.locator(".ok-done").getByText(/^(OikSys|Plane) #\d+ · No se guarda$/).waitFor();
     });
 
     open("a recording that does not load says so, and marks the part that is being played", "studio", async ({ page, go }) => {
@@ -125,6 +127,8 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       await panel(page).getByRole("heading", { name: "La interfaz nueva" }).waitFor();
       await go("/next/guias/primer-dia/");
       await panel(page).getByRole("heading", { name: "Tu primer día" }).waitFor();
+      // A company that has not published any yet: the build leaves its list empty.
+      await page.route("**/next/guias/?*", async (route) => { const own = await route.fetch(); return route.fulfill({ response: own, body: (await own.text()).replace(/data-ok-news-list="[^"]*"/, 'data-ok-news-list="[]"') }); });
       await go("/noticias/");
       await list(page).getByText("Todavía no hay novedades publicadas.").waitFor();
     });

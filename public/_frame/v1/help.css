@@ -3,6 +3,8 @@
 .ok-row.is-plain { min-height: 0; }
 .ok-row.is-plain > .ok-older { grid-column: 1 / -1; justify-self: start; margin-inline: 0; margin-block: 0; }
 .ok-row.is-plain:hover { background: none; }
+/* It opens nothing where the rest could be read: it is all here. */
+.ok-row.is-plain .ok-row-context > span { overflow: visible; white-space: normal; }
 .ok-help-end { display: grid; gap: 1rem; padding: 1.5rem var(--ok-gutter) 0; color: var(--ok-fg-3); font-size: var(--ok-t-small); }
 .ok-help-end > p b { color: var(--ok-fg); font-weight: 500; }
 .ok-help-end > a { display: flex; align-items: center; gap: 0.75rem; min-height: 3.5rem; border-top: 1px solid var(--ok-hair); color: var(--ok-fg-2); text-decoration: none; }

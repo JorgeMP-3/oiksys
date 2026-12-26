@@ -18,7 +18,7 @@ export default catalogue({
   newer: (label) => `Hay una más nueva: ${label}.`, seeNewer: "Verla", waits: "Otra persona del equipo decide esta versión.",
   // The real answer names nobody: the start of the identifier tells one person from another.
   who: { someone: (id) => (id ? `Alguien del equipo (${id.slice(0, 8)})` : "Alguien del equipo") },
-  otherClient: agree("De un cliente en el que no estás", "De un cliente en la que no estás"), unreadClient: "Cliente sin leer",
+  otherClient: "Fuera de tus clientes", unreadClient: "Cliente sin leer",
   // What was said of a version: before the comment, who and what.
   said: { aprobada: (who) => `${who} la aprobó`, cambios: (who) => `${who} pidió cambios`, descartada: (who) => `${who} la descartó` },
   saidYou: { aprobada: "La aprobaste", cambios: "Pediste cambios", descartada: "La descartaste" }, saidOf: (label) => `en ${label}`,

@@ -39,7 +39,7 @@ for (const { name, launch, context } of browsers().filter(({ name }) => ["chromi
       await answer(page, "/api/webs/citas/versions/v1", (body) => ({ ...body, decisions: body.decisions.map(({ actor_name: _, ...one }) => ({ ...one, actor_id: "3f2a91bc-0000-4000-8000-000000000000" })) }));
       await page.goto(origin + "/next/webs/?web=citas");
       await page.getByText("Alguien del equipo (3f2a91bc) pidió cambios").first().waitFor();
-      assert.match(await page.locator(".ok-web-summary").innerText(), /De un cliente en el que no estás/);
+      assert.match(await page.locator(".ok-web-summary").innerText(), /Fuera de tus clientes/);
       const apart = page.locator(".ok-web-preview").getByRole("link", { name: "Abrir en otra pestaña" });
       assert.deepEqual([await apart.getAttribute("href"), await apart.getAttribute("target")], [origin + "/__vista/citas/v1/", "_blank"]);
     });
