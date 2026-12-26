@@ -3,7 +3,8 @@ import { randomUUID } from "node:crypto";
 import { onWorkday } from "./calendar.mjs";
 
 export async function seedProblems(db, first = []) {
-  const now = Date.now(), ago = hours => onWorkday(now - hours * 3_600_000);
+  // The example calendar compresses nights into an hour and can return fractions of a millisecond.
+  const now = Date.now(), ago = hours => Math.trunc(onWorkday(now - hours * 3_600_000));
   await db.tx(async tx => {
     await tx.run("DELETE FROM problems");
     await tx.run("DELETE FROM problem_receipts");
