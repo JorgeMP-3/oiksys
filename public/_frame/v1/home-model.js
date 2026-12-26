@@ -112,6 +112,23 @@ export function taskRows(value, { link, plane = null }) {
 /** Which piece an address or a row is about: what is reviewed or, before there is something to review, the work itself. */
 export const pieceKeyOf = (item) => item.approval?.execution_id ?? [item.work_item?.id ?? text(item.work_item?.name), item.what].filter(Boolean).join(".");
 /**
+ * The pieces this person is making that cannot wait: late or for today. The rest is in Piezas. One that is already in
+ * review waits for somebody else.
+ * @param {object} value  GET /api/sections/studio?mine=1
+ * @param {{ page: string, link: (href: string) => string | null, now?: Date }} o  page: the address of Piezas
+ */
+export function ownPieceRows(value, { page, link, now = new Date() }) {
+  if (!["nexo-estudio.v1", "nexo-estudio.v2"].includes(value?.schema_version)) invalid("studio");
+  const items = Array.isArray(value.pending) ? value.pending : value.pending?.items, reviews = Array.isArray(value.to_review) ? value.to_review : list(value.to_review?.items);
+  if (!Array.isArray(items)) invalid("studio");
+  const today = localDay(now), keys = new Set(), waiting = new Set(reviews.map((item) => item?.work_item?.id).filter(Boolean));
+  return items.filter((item) => text(item?.work_item?.name) && !waiting.has(item.work_item.id) && day(item.due_date) && day(item.due_date) <= today).map((item) => {
+    const name = text(item.work_item.name), client = clientOf(item.client ?? item.project), key = pieceKeyOf(item);
+    return row("pieces", key, "work", { title: name, client, context: client?.name ?? "", due: day(item.due_date), people: peopleOf(item.assignees), format: text(item.format), plane: link(item.href ?? item.work_item.href), href: `${page}?abre=${encodeURIComponent(key)}`, actions: ["open"] });
+    // Two parts of one work, with nothing to tell them apart yet, open the same piece.
+  }).filter(({ key }) => !keys.has(key) && keys.add(key));
+}
+/**
  * The pieces that wait for a review, from GET /api/sections/studio (`to_review`), for whoever approves
  * (`capabilities.format_approvals`): for the rest it is not a decision of theirs. Which ones can be decided here, the
  * same rule as in Piezas says it (format-candidates.js); any other piece opens where it lives.
@@ -289,11 +306,13 @@ const time = (value) => { const at = Date.parse(value ?? ""); return Number.isFi
  * @returns {{ mine: { id: string, rows: object[] }[], arrived: object[], seen: object[], later: object[] }}
  */
 export function listsOf(all, later = new Map(), { now = new Date() } = {}) {
-  // What the plan brings from the offers or from the conversations is said by their own source when it has it too, which
-  // knows more of it: only the plan knows that it is urgent or of the whole team.
+  // A piece this person is making that is also one of the tasks of Plane is said once, as the task. What the plan brings from
+  // the offers or from the conversations is said by their own source when it has it too, which knows more of it: only the
+  // plan knows that it is urgent or of the whole team.
+  const tasks = new Set(all.filter((one) => one.source === "tasks" && !one.from && one.href).map((one) => one.href));
   const told = new Set(all.filter((one) => one.source !== "tasks").map((one) => `${one.source} ${one.plane ?? one.href}`));
   const plan = new Map(all.filter((one) => one.from && one.href).map((one) => [`${one.from} ${one.href}`, one])), inPlan = (one) => (one.source === "tasks" ? null : plan.get(`${one.source} ${one.plane ?? one.href}`));
-  const rows = all.filter((one) => !(one.from && one.href && told.has(`${one.from} ${one.href}`))).map((one) => (inPlan(one) ? { ...one, urgent: inPlan(one).urgent, shared: inPlan(one).shared } : one));
+  const rows = all.filter((one) => !(one.source === "pieces" && one.plane && tasks.has(one.plane)) && !(one.from && one.href && told.has(`${one.from} ${one.href}`))).map((one) => (inPlan(one) ? { ...one, urgent: inPlan(one).urgent, shared: inPlan(one).shared } : one));
   const today = localDay(now), waiting = rows.filter((one) => !one.sent && later.get(one.key) > today).map((one) => ({ ...one, until: later.get(one.key) }));
   const held = new Set(waiting.map((one) => one.key)), rest = rows.filter((one) => !held.has(one.key));
   const mine = rest.filter((one) => one.kind !== "notice").map((one) => ({ ...one, urgency: one.sent ? "others" : one.due ? urgencyOf(one.due, { today: one.today ?? today }) : one.waits ? "today" : "undated" }));

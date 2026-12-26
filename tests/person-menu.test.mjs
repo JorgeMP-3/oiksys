@@ -66,6 +66,8 @@ test("Paid Media alone opens Piezas too, with only what is approved and nothing 
 test("Recepción and the agents are asked for without the account of Plane, and with it, everything of Inicio", () => {
   const sources = (more, sees = () => true) => personMenu({ matrix: MATRIX, user: { id: ANA, is_guest: false, role: "admin" }, see: sees, readable: new Set(), workspace: "demo", events: true, approve: true, tools: [], ...more }).data;
   assert.deepEqual(sources({ connected: true }).sources, ["tasks", "pieces", "reception", "signals", "notifications", "agents", "clients"]);
+  const making = sources({ connected: true, approve: false });
+  assert.deepEqual([making.sources.includes("pieces"), making.can.includes("approve")], [true, false], "whoever makes pieces has theirs, and approves none");
   const without = sources({ connected: false });
   assert.deepEqual([without.sources, without.notes], [["reception", "agents", "clients"], ["connect_plane"]]);
   assert.deepEqual(sources({ connected: true }, id => id !== "home").sources, ["pieces", "signals"], "whoever does not have Inicio has none of its lists");

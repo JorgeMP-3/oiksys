@@ -293,7 +293,6 @@ function configure(page) {
   }
   if (linkMode !== "ok" || approveMode === "sin" || projectsMode === "503") {
     data.can = data.can.filter(action => action !== "approve");
-    data.sources = data.sources.filter(source => source !== "pieces");
   }
   return page;
 }

@@ -207,7 +207,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
       : kind === "big" ? quiet(t.plan.big)
       : kind === "down" ? problemLine(t.blockDown(block.label), html`<button type="button" @click=${() => clients.retry(id)}>${T.retry}</button>`)
       : id === "todos" ? todoList(answer) : kind === "why" ? quiet(t.crm.why[answer.status]) : kind === "empty" ? quiet(t[id].empty)
-      : BLOCKS[id](answer, { retry: () => clients.retry(id), href: block.href, opens: data.sources?.includes("pieces"), costs: (own) => costs(own, clients.answer("ads")) });
+      : BLOCKS[id](answer, { retry: () => clients.retry(id), href: block.href, opens: data.can?.includes("approve"), costs: (own) => costs(own, clients.answer("ads")) });
     return html`<section class="ok-block-of" data-block=${id} ?data-alone=${alone} aria-labelledby="ok-b-${id}" aria-busy=${kind === "loading" ? "true" : nothing}>
       <header><h3 id="ok-b-${id}">${name}</h3>${ready && answer && "dates" in answer && !(part && answer.dates === clients.answer("ads")?.dates) ? html`<span>${answer.dates ?? t.noDates}</span>` : nothing}${ready && answer.synthetic ? html`<span>${t.synthetic}</span>` : nothing}${href && !part ? html`<a href=${href} aria-label=${t.open(block.label)}>${a.open}</a>` : nothing}</header>
       ${said()}

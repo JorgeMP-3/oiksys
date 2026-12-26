@@ -88,7 +88,7 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   const local = !plane && home;
   // Their agents and Recepción do not need the account of Plane: where one is not installed it answers 404, and nothing is
   // said about it. Without Recepción, the intake of Plane, which checks its own permission (home-model.js).
-  const sources = [["tasks", linked && home], ["pieces", linked && index.has("studio") && studio && approve], ["reception", plane && home], ["signals", linked && index.has("paid")],
+  const sources = [["tasks", linked && home], ["pieces", linked && index.has("studio") && studio], ["reception", plane && home], ["signals", linked && index.has("paid")],
     ["notifications", linked && home], ["agents", plane && home], ["clients", events && home], ["todos", local]].filter(([, on]) => on).map(([id]) => id);
   const can = [], notes = [], blocks = [];
   // The day is OikSys's own: also without Plane, and without this person's account in it.

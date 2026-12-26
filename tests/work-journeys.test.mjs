@@ -30,17 +30,19 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.deepEqual(answers.filter(([, status]) => status !== 200), []);
     });
 
-    open("a signal of Paid Media leads to its list in Resumen, the second entry of their menu", "/next/?rol=paid", ".ok-row", async ({ page }) => {
+    open("a signal of Paid Media leads to its own list, with what it said: in Piezas or in Resumen, the second entry of their menu", "/next/?rol=paid", ".ok-row", async ({ page }) => {
       assert.deepEqual(await page.locator(wide ? ".ok-side nav a" : ".ok-bar a").evaluateAll((links) => links.slice(0, 2).map((link) => link.getAttribute("href"))), ["/next/", "/next/paid-media/"]);
-      const signal = page.locator('[data-key="ready:pieces"]');
-      await signal.getByRole("button", { name: "Ver" }).click();
-      const names = await page.locator(".ok-panel li").allInnerTexts();
-      await page.locator(".ok-panel-do").getByRole("link", { name: "Ver en Resumen" }).click();
-      await page.waitForURL(/\/next\/paid-media\/#ok-b-ready$/);
-      const list = page.locator("section", { has: page.locator("#ok-b-ready") }).last();
-      await list.locator("table, li, article").first().waitFor();
-      const said = await list.innerText();
-      for (const text of names) assert.ok(said.includes(text.split("\n")[0]), `${text} is not in the list: ${said}`);
+      const lists = [["ready:pieces", "Abrir", /\/next\/estudio\/\?paso=publicar$/, () => page.locator("main")],
+        ["ads:", "Ver en Resumen", /\/next\/paid-media\/#ok-b-alerts$/, () => page.locator("section", { has: page.locator("#ok-b-alerts") }).last()]];
+      for (const [key, label, address, where] of lists) {
+        await page.goto(new URL("/next/", page.url()).href);
+        await page.locator(`[data-key^="${key}"]`).getByRole("button", { name: "Ver" }).click();
+        const names = (await page.locator(".ok-panel li b").allInnerTexts()).map((name) => name.trim());
+        assert.ok(names.length, key);
+        await page.locator(".ok-panel-do").getByRole("link", { name: label, exact: true }).click();
+        await page.waitForURL(address);
+        for (const name of names) await where().getByText(name).first().waitFor();
+      }
     });
 
     open("«Equipo» in Piezas: who has what, and each name opens their pieces", "/next/estudio/?rol=admin", "[data-ok-view=team]", async ({ page }) => {
