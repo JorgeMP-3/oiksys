@@ -11,7 +11,7 @@ import { PublishedTools, validateManifest, mayUse, readBoxCatalogue, boxConfig, 
 import { readRequest, createRelay } from "../public/herramientas/rele.js";
 import { loadToolsConfig } from "../src/config.mjs";
 import { checkBuild } from "../devkit/check/check.mjs";
-import { withBundle } from "../deploy/herramientas/bundle.mjs";
+import { stageBundle } from "../deploy/herramientas/bundle.mjs";
 import { CSP } from "../src/serve.mjs";
 import { PUBLIC_ORIGIN } from "../src/oauth-client.mjs";
 import { testDb } from "../test-support/pg.mjs";
@@ -432,7 +432,7 @@ test("the kit, the publisher and the portal say the same of a page", async t => 
     await writeFile(join(dir, "oiksys-modulo.json"), JSON.stringify(manifest));
     for (const file of ["dist/index.html", "dist/a.js", "dist/a.css", "dist/prerender.css", "dist/a.svg"]) await writeFile(join(dir, file), file.endsWith("html") ? html : "");
     const kit = checkBuild(dir, manifest).errors.filter(error => / el portal no (?:lo )?sirve/.test(error));
-    const publisher = await withBundle(raiz, dir, false, async () => "ok").catch(error => error.message);
+    const publisher = await stageBundle(raiz, dir, false).then(staged => staged.cleanup().then(() => "ok"), error => error.message);
     await publicar(raiz, manifest, { "index.html": html });
     const portal = await pedir(`/m/${name}/index.html`, reader, { headers: { "sec-fetch-dest": "iframe", "sec-fetch-site": "same-origin" } });
     await portal.arrayBuffer();
