@@ -65,7 +65,7 @@
         "public/_frame/v1/help.css",
         "src/{render-help,frame-entry}.mjs",
         "deploy/example/news-preview.mjs",
-        "tests/{bff-oauth,frame-dev-news,frame-first-day,help-state}.test.mjs",
+        "tests/{bff-oauth,frame-dev-news,frame-first-day,help-news,help-problems,help-state}.test.mjs",
         "tests/work-help.test.mjs"
       ]
     },
@@ -153,7 +153,7 @@
       "title": "Piezas",
       "own": [
         "deploy/pieces/*.webp",
-        "public/_frame/v1/{es-pieces,org-model,piece-sheet,pieces,pieces-model,pieces-state,pieces-view}.js",
+        "public/_frame/v1/{es-pieces,org-model,piece-sheet,pieces-model,pieces-state,pieces-view}.js",
         "public/_frame/v1/{piece-sheet,pieces}.css",
         "src/render-pieces.mjs",
         "deploy/example/pieces-data.mjs",
@@ -180,7 +180,7 @@
         "public/webs.js",
         "src/{render-frame-guest,render-webs-page}.mjs",
         "deploy/example/{webs-data,webs-sites}.mjs",
-        "tests/webs-example.test.mjs"
+        "tests/{webs-example,webs-page,webs-reads}.test.mjs"
       ]
     },
     {
@@ -240,6 +240,7 @@
     "public/_frame/v1/search-model.js": "0 2",
     "public/_frame/v1/search.js": "0 2",
     "public/_frame/v1/work-actions.js": "0 9 11 5",
+    "public/_frame/v1/pieces.js": "0 5",
     "public/_frame/v1/work-controls.js": "0 1 9 3",
     "public/_frame/v1/work-frame.js": "0 1 2 4 13",
     "public/_frame/v1/work.css": "0 1 9 3 4 5 6 12",
@@ -273,6 +274,7 @@
     "tests/frame-interface-guide.test.mjs": "0 1",
     "tests/frame-pages.test.mjs": "0 1 13",
     "tests/frame-pieces-model.test.mjs": "names 0 5",
+    "tests/work-rows.test.mjs": "1 7",
     "tests/frame-role.test.mjs": "0 3",
     "tests/frame-search.test.mjs": "0 2",
     "tests/frame-semantics.test.mjs": "0 1 3 4 5 6",
