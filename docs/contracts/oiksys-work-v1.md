@@ -83,6 +83,7 @@ and `data.partial` names what is missing. A page with something missing is not a
 | `can` | What this person may do that does not depend on a row: `approve` (the session's `format_approvals`), `later` (without it no row offers «Más tarde»), `done` (reading what they have finished), `todos` (creating a to-do), `clients` (the registry: create, rename, archive), `tools` (creating a tool), `problems` (telling one and following it in Ayuda, [`oiksys-problems.v1`](oiksys-problems-v1.md)) | All |
 | `blocks` | The blocks of a client's page, in order: `todos`, `ads`, `crm`, `studio`, `plan`, `webs` or `tool:<name>`. `href` is `null` if there is nowhere to open it. `simulated`: its figures are invented and the page says so | Clientes |
 | `notes` | Lines above the list of Inicio: `connect_plane` (the account has no link with Plane), `choose_role` (it can propose its role) | Inicio |
+| `guides` | `true` where the build wrote the sheets of the applications and the guides: with Plane, the mail and the passwords. Ayuda is in every company, and does not say it. Without it the search box offers none of them | All |
 | `partial` | Only when something of this page did not arrive in time: `tools`, `order`. Coming back to the tab does not compare it with a page that lacks something else | All |
 | `catalogue` | **The whole list, not the six of the menu**, in three groups: `pages`, `applications` and `tools`. Todo and the search box use it | All |
 
@@ -346,6 +347,10 @@ It did not. The permission is checked **again** on each request, whatever `can` 
 | `409` | `{ "error": { "code": "changed", "by": "Luis Pardo" }, "item": { "title", "due", "revision", "people" } }` | «Luis Pardo lo ha cambiado antes», and the row as it is now. Without `by`, «Alguien» |
 | `422` | `invalid_request` | It was not saved |
 | `502`, `503` | `result_unknown` if it may have been saved; any other code if it was not | «No se sabe si se ha guardado», or «No se ha guardado» |
+
+An approval is the exception, because its route is the one of today: `approval_unavailable` is also what the portal answers when
+Plane has approved and its answer was lost. With it, or with a `5xx` without a code, the page says «No se sabe si se ha
+guardado» and offers to read again. It is never sent twice by itself.
 
 ## 4. Clientes
 
