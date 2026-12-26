@@ -178,7 +178,13 @@
 
 /* ── said · what has happened is not a button ──────────────────────────────────── */
 [data-ok-better~="said"] .visit-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem; }
-@media (max-width: 44.99rem) { [data-ok-better~="said"] .visit-actions { flex-direction: column; align-items: flex-end; } }
+/* On the phone what has happened is one more line of the visit, as «en ayunas»; the button stays where it was. */
+@media (max-width: 44.99rem) {
+  [data-ok-better~="said"] .consultation .visit:has([data-arrived]:not([hidden])) { grid-template: "time name actions" auto "time why actions" auto ". state state" auto ". who who" auto ". note note" auto / 2.75rem minmax(0, 1fr) auto; }
+  [data-ok-better~="said"] .consultation .visit-actions:has([data-arrived]:not([hidden])) { display: contents; }
+  [data-ok-better~="said"] .consultation .visit-actions > [data-arrived]:not([hidden]) { grid-area: state; justify-self: start; margin-block: 0.125rem; }
+  [data-ok-better~="said"] .consultation .visit-actions > [data-arrived]:not([hidden]) + .ok-btn { position: relative; z-index: 1; grid-area: actions; align-self: start; }
+}
 /* Beside an open person the list is narrow: the button goes under the name, that is what is looked for. */
 @container ok-list (max-width: 20rem) {
   [data-ok-better~="people"] .adm-row[data-does] { grid-template-columns: minmax(0, 1fr); gap: 0; }
