@@ -12,14 +12,14 @@ const { startWorkshop } = await import("../deploy/workshop/server.mjs");
 test("workshop home, client scope, the registry and a guest with no menu", { timeout: 120000 }, async t => {
   const demo = await startWorkshop({ port: 0 });
   t.after(demo.close);
-  const list = "/api/bff/v1/my-clients", registry = "/api/admin/client-registry";
+  const list = "/api/bff/v1/my-clients", tasks = "/api/work/v1/todos", registry = "/api/admin/client-registry";
   const manager = await account(demo.address, "admin"), worker = await account(demo.address, "carpentry");
   for (const person of [manager, worker]) {
     const { html, data } = await person.page();
     const nav = /<nav class="ok-menu"[^>]*>(.*?)<\/nav>/s.exec(html)[1];
     assert.deepEqual([...nav.matchAll(/<span>([^<]+)<\/span>/g)].map(m => m[1]), ["Inicio", "Clientes", "Lista de cortes"]);
-    assert.deepEqual(data.can, person === manager ? ["later", "clients", "tools"] : ["later", "tools"]);
-    assert.deepEqual([data.sources, data.blocks, data.notes, data.plane], [[], [], [], null], "nothing is asked for, nor said about it");
+    assert.deepEqual(data.can, person === manager ? ["later", "todos", "done", "outcome", "clients", "tools"] : ["later", "todos", "done", "outcome", "tools"]);
+    assert.deepEqual([data.sources, data.blocks.map(block => block.id), data.notes, data.plane], [["todos"], ["todos"], [], null], "nothing else is asked for, nor said about it");
     assert.equal(data.guides, undefined, "its search offers no sheet nor guide: they are not there");
     assert.equal(data.person.id, person.session.user.id);
     assert.equal(person.session.views, undefined);
@@ -29,10 +29,18 @@ test("workshop home, client scope, the registry and a guest with no menu", { tim
   for (const role of ["client", "pendiente"]) {
     const person = await account(demo.address, role);
     await checkGuest(person);
-    assert.equal((await person.request(list)).status, 403);
+    for (const path of [list, tasks, "/api/work/v1/people", "/api/work/v1/later", "/api/work/v1/done"]) assert.equal((await person.request(path)).status, 403, path);
   }
   const [shared] = (await worker.json(list)).clients;
-  assert.equal((await manager.json(list)).clients.length, 3);
+  const clients = (await manager.json(list)).clients, other = clients.find(c => c.id !== shared.id), titles = async (person, of = "") => (await person.json(tasks + of)).items.map(item => item.title).sort();
+  assert.equal(clients.length, 3);
+  // Each one sees what waits for them, and beside a client, what everybody has to do for it.
+  assert.deepEqual([await titles(manager), await titles(worker)], [["Entregar la barra", "Llamar al proveedor de herrajes", "Medir las balconeras"], ["Pedir el listón de roble"]]);
+  assert.deepEqual(await titles(manager, "?client=" + shared.id), ["Pedir el listón de roble"]);
+  await worker.json(tasks + "?client=" + other.id, undefined, 404);
+  const given = (client_id, status) => manager.json(tasks, { title: "Lijar", client_id, assignee_id: worker.session.user.id }, status);
+  assert.equal((await given(other.id, 403)).error.code, "recipient_unavailable", "nobody is given what they cannot see");
+  await given(shared.id, 201);
   const first = (await manager.json(registry)).clients.find(c => c.id === shared.id);
   await manager.json(registry + "/" + shared.id, { version: first.version, name: "Río Claro" }, 200, "PATCH");
   assert.deepEqual((await worker.json(list)).clients.map(c => c.name), ["Río Claro"]);
@@ -43,6 +51,7 @@ test("workshop home, client scope, the registry and a guest with no menu", { tim
   await worker.json(registry, { name: "No" }, 403);
   await manager.json(registry + "/" + shared.id, { version: first.version + 1, state: "archived" }, 200, "PATCH");
   assert.deepEqual((await worker.json(list)).clients, []);
+  assert.deepEqual(await titles(worker), [], "the to-dos of an archived client are not seen any more");
 });
 
 test("a company without Incidencias has the answers of Ayuda, and nothing about telling a problem", async (t) => {

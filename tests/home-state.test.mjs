@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { createHome } from "../public/_frame/v1/home-state.js";
-import { agentRows, flat, toClassify } from "../public/_frame/v1/home-model.js";
+import { agentRows, flat, toClassify, todoNoticeRows, todoRows } from "../public/_frame/v1/home-model.js";
 import { INBOX_ANCHOR } from "../public/_frame/v1/notices-model.js";
 import { perform, TOGETHER } from "../public/_frame/v1/work-actions.js";
 
@@ -11,28 +11,34 @@ const PIECE = { id: "e1", key: "pieces:e1", source: "pieces", kind: "decision", 
 const pieces = (...ids) => ids.map((id) => ({ ...PIECE, id, key: "pieces:" + id, approval: { execution_id: id } }));
 const notices = (...titles) => agentRows(titles.map((title, i) => ({ id: "n" + (i + 1), title, agent_name: "Informes", created_at: `2026-12-25T0${9 - i}:00:00Z`, read: false })));
 const approved = { status: "approved" }, failure = (status, code) => ({ status, body: { error: { code } } });
-async function setup({ answers = [], sources = {}, search = "", later } = {}) {
+async function setup({ answers = [], own = { pieces: async () => pieces("e1", "e2"), agents: async () => notices("Uno", "Dos") }, sources = {}, search = "", send, ...more } = {}) {
   let query = search;
-  const sent = [];
-  const home = createHome({ sources: { pieces: async () => pieces("e1", "e2"), agents: async () => notices("Uno", "Dos"), ...sources }, later, now: () => new Date("2026-12-25T11:00:00Z"),
-    send: async (url, body) => {
+  const sent = [], kept = new Map();
+  const home = createHome({ ...more, sources: { ...own, ...sources }, drafts: { get: (key) => kept.get(key) ?? null, set: (key, value) => (value ? kept.set(key, value) : kept.delete(key)) }, now: () => new Date("2026-12-25T11:00:00Z"),
+    send: send ?? (async (url, body) => {
       sent.push([url, body]);
       const answer = answers.shift();
       if (!answer) throw new Error("lost");
       // What Plane says of the one piece that was sent: yes, or no with its reason.
       return typeof answer.status === "string" ? { status: 200, body: { schema_version: "nexo-format-approvals.v1", request_id: body.request_id, results: [answer] } } : answer;
-    },
+    }),
     address: { search: () => query, push: (next) => { query = next; }, replace: (next) => { query = next; } } });
   await home.start();
-  return { home, sent, rows: () => flat(home.lists(), "mine").map((row) => row.id), arrived: () => home.lists().arrived.map((row) => row.id), query: () => query };
+  return { home, sent, kept, rows: () => flat(home.lists(), "mine").map((row) => row.id), arrived: () => home.lists().arrived.map((row) => row.id), query: () => query };
 }
+const ME = { id: "me", name: "Lucía" }, OTHER = { id: "other", name: "Mateo" }, turn = () => new Promise((done) => { setTimeout(done); });
+const items = (...titles) => todoRows({ schema_version: "oiksys-work.v1", items: titles.map((title, i) => ({ id: "d" + (i + 1), title, due: null, revision: 1, can: ["done", "assign"] })) });
+/** The page of whoever writes their own to-dos in OikSys: a company without Plane. */
+const workshop = (o = {}) => setup({ me: ME.id, writes: true, later: async () => new Map(), own: { todos: async () => items("Uno", "Dos") }, ...o });
+const mine = (home) => home.lists().mine.flatMap((group) => (group.id === "others" ? [] : group.rows.map((row) => row.id)));
+const others = (home) => home.lists().mine.flatMap((group) => (group.id === "others" ? group.rows.map((row) => [row.id, row.context, row.actions.includes("later")]) : []));
 
 test("a row leaves when the server says yes, and the focus goes to the next one", async () => {
   const { home, sent, rows } = await setup({ search: "?abre=pieces:e1", answers: [approved] });
   const doing = home.act("approve", "pieces:e1");
   assert.deepEqual([rows(), home.state().busy.has("pieces:e1")], [["e1", "e2"], true]);
   await Promise.all([doing, home.act("approve", "pieces:e1")]);
-  assert.deepEqual([rows(), home.state().focus.key, home.state().open, home.state().done], [["e2"], "pieces:e2", null, { key: "pieces:e1", action: "approve", title: "Cartel", to: "", undo: null }]);
+  assert.deepEqual([rows(), home.state().focus.key, home.state().open, home.state().done], [["e2"], "pieces:e2", null, { key: "pieces:e1", action: "approve", title: "Cartel", to: "", free: null, undo: null }]);
   assert.deepEqual(sent.map(([url, body]) => [url, body.items]), [["/api/sections/studio/format-approvals", [{ execution_id: "e1" }]]], "the second press is none");
 });
 
@@ -275,4 +281,278 @@ test("the old address of the conversations without a client leads to the first o
   assert.deepEqual([home.state().focus?.key, home.state().open, other.state().focus], ["reception:r1", null, null]);
   assert.deepEqual([toClassify({ kind: "notice", source: "reception" }), toClassify({ kind: "decision", source: "tasks", from: "reception" })], [false, true]);
   assert.ok((await readFile(new URL("../public/_frame/v1/home.js", import.meta.url), "utf8")).includes(`"#${INBOX_ANCHOR}"`), "it is the one the links have");
+});
+
+test("a to-do that is done leaves when the server says yes, and comes back once with its new version", async () => {
+  const { home, sent, rows } = await workshop({ answers: [{ status: 200, body: { revision: 2 } }, { status: 200, body: { revision: 3 } }] });
+  await home.act("done", "todos:d1");
+  assert.deepEqual([rows(), home.state().focus.key], [["d2"], "todos:d2"]);
+  await Promise.all([home.undo(), home.undo()]);
+  assert.deepEqual([rows(), home.find("todos:d1").revision], [["d2", "d1"], 3]);
+  assert.deepEqual(sent, [["/api/work/v1/todos/d1/done", { revision: 1, done: true }], ["/api/work/v1/todos/d1/done", { revision: 2, done: false }]]);
+});
+
+test("if somebody was first, the to-do is read again and says who", async () => {
+  let list = items("Uno");
+  const { home } = await workshop({ sources: { todos: async () => list }, send: async () => { list = [{ ...list[0], title: "Otro nombre", revision: 7 }]; return { status: 409, body: { error: { code: "changed", by: "Luis Pardo" } } }; } });
+  await home.act("done", "todos:d1");
+  const row = home.find("todos:d1");
+  assert.deepEqual([home.state().problems.get("todos:d1").who, row.title, row.revision], ["Luis Pardo", "Otro nombre", 7]);
+});
+
+test("what is given to another person waits for them at once, says who has it, and can be taken back", async () => {
+  const { home, sent, rows } = await workshop({ answers: [{ status: 200, body: { revision: 2 } }, { status: 200, body: { revision: 3 } }, { status: 200, body: { revision: 4 } }] });
+  await home.act("assign", "todos:d1", { person: OTHER.id, people: [OTHER], name: OTHER.name });
+  assert.deepEqual([mine(home), others(home), home.state().done.action, home.state().done.to, home.state().focus.key], [["d2"], [["d1", "Lo lleva Mateo", false]], "given", "Mateo", "todos:d2"]);
+  await home.undo();
+  assert.deepEqual([rows(), others(home), sent[1]], [["d2", "d1"], [], ["/api/work/v1/todos/d1/assign", { revision: 2, person_id: null }]]);
+  await home.act("assign", "todos:d1", { person: ME.id, people: [ME] });
+  assert.deepEqual([rows(), home.state().done.action], [["d2", "d1"], "assign"], "what I take stays with me");
+});
+
+test("the same to-do is saved once: trying again is the same request, and the second of two presses is none", async () => {
+  const saved = { status: 201, body: { item: { id: "d9", title: "Barnizar", due: null, revision: 1, can: ["done"] } } }, one = { title: "Barnizar", client_id: null, due: null, assignee_id: ME.id };
+  const { home, sent, rows, kept } = await workshop({ answers: [undefined, saved, saved, saved] });
+  assert.equal((await home.create(one)).kind, "unknown");
+  assert.equal(kept.size, 1, "a refresh does not forget which request it was");
+  await Promise.all([home.create(one), home.create(one)]);
+  await home.create({ ...one, title: "Lijar" });
+  const ids = sent.map(([, body]) => body.request_id);
+  assert.equal(sent.length, 3);
+  assert.equal(ids[0], ids[1]);
+  const lost = await workshop({ answers: [undefined, saved, saved] });
+  for (const title of ["Uno", "Dos", "Uno"]) await lost.home.create({ ...one, title });
+  assert.equal(lost.sent[0][1].request_id, lost.sent[2][1].request_id, "another one in between does not make it forgotten");
+  assert.notEqual(ids[1], ids[2]);
+  assert.deepEqual([rows(), kept.size], [["d1", "d2", "d9"], 0]);
+});
+
+test("a to-do for another person waits for them, and it says whose it is", async () => {
+  const { home } = await workshop({ answers: [{ status: 201, body: { item: { id: "d9", title: "Barnizar", assignee: OTHER, revision: 1, can: [] } } }] });
+  assert.equal(await home.create({ title: "Barnizar", client_id: null, due: null, assignee_id: OTHER.id }), null);
+  assert.deepEqual([mine(home), others(home), home.state().done.action, home.state().done.to], [["d1", "d2"], [["d9", "Lo lleva Mateo", false]], "givenNew", "Mateo"]);
+});
+
+test("a link to something already resolved says who decided it, and what the server does not know is not made up", async () => {
+  const known = { title: "Lijar", by: "Mateo", by_id: "other", at: "2026-12-24T10:00:00Z" }, asked = [];
+  const { home } = await workshop({ search: "?abre=todos:d7", outcome: async (key) => { asked.push(key); return known; } });
+  assert.deepEqual([asked, home.state().open, home.state().gone], [["todos:d7"], null, { outcome: { ...known, mine: false } }]);
+  const own = await workshop({ search: "?abre=todos:d7", outcome: async () => ({ ...known, by_id: ME.id }) });
+  assert.equal(own.home.state().gone.outcome.mine, true);
+  for (const outcome of [async () => null, async () => { throw Object.assign(new Error(), { status: 404 }); }]) assert.deepEqual((await workshop({ search: "?abre=todos:d7", outcome })).home.state().gone, {});
+  let answer;
+  const late = await workshop({ search: "?abre=todos:d7", outcome: () => new Promise((done) => { answer = done; }) });
+  late.home.dismiss();
+  answer(known);
+  await Promise.resolve();
+  assert.equal(late.home.state().gone, null, "what was closed does not come back");
+});
+
+test("what is said of something already resolved is asked again on coming back, and without a yes it names nobody and nothing", async () => {
+  const known = { title: "Lijar", by: "Mateo", by_id: "other", at: "2026-12-24T10:00:00Z" }, no = (status) => Object.assign(new Error(), { status });
+  const said = async (sure, then, asked = async () => known) => {
+    let answer = asked;
+    const { home } = await workshop({ search: "?abre=todos:d7", outcome: (key) => answer(key) });
+    assert.equal(home.state().gone.outcome?.title, asked === then ? undefined : "Lijar");
+    answer = then;
+    await home.fresh(sure);
+    return home.state().gone;
+  };
+  const kept = { outcome: { ...known, mine: false } }, unnamed = {};
+  for (const sure of [false, true]) {
+    assert.deepEqual(await said(sure, async () => known), kept, "it may still be seen");
+    for (const lost of [async () => null, async () => { throw no(403); }, async () => { throw no(404); }]) assert.deepEqual(await said(sure, lost), unnamed, "it may not be seen any more");
+    assert.deepEqual(await said(sure, async () => { throw no(503); }), sure ? unnamed : kept, "nobody answers");
+  }
+  // The answer that was on its way when they left counts for nothing, whether it comes in before the second one or after.
+  for (const sure of [false, true]) for (const order of [[0, 1], [1, 0]]) {
+    const waits = [], { home } = await workshop({ search: "?abre=todos:d7", outcome: () => new Promise((done) => { waits.push(done); }) });
+    const reading = home.fresh(sure);
+    await turn();
+    for (const one of order) { waits[one](one ? null : known); await turn(); }
+    await reading;
+    assert.deepEqual(home.state().gone, unnamed, `${sure} ${order}`);
+  }
+});
+
+test("on coming back at once, what was just done is named and taken back only by whoever may still see it", async () => {
+  const known = { title: "Uno", by: "Lucía", by_id: ME.id, at: "2026-12-25T10:59:00Z" }, no = (status) => async () => { throw Object.assign(new Error(), { status }); };
+  const after = async (action, input, outcome) => {
+    let left = false;
+    const { home } = await workshop({ sources: { todos: async () => (left ? items("Uno", "Dos").slice(1) : items("Uno", "Dos")) }, outcome, answers: [{ status: 200, body: { revision: 2 } }, { status: 403, body: {} }] });
+    await home.act(action, "todos:d1", input);
+    left = true;
+    await home.fresh();
+    return home;
+  };
+  for (const [outcome, title] of [[async () => known, "Uno"], [no(503), "Uno"], [no(404), undefined], [no(403), undefined], [undefined, undefined]]) {
+    const { done } = (await after("done", {}, outcome)).state();
+    assert.deepEqual([done?.title, Boolean(done?.undo)], [title, Boolean(title)]);
+  }
+  // What was given away or deleted is in no list, and nobody can tell: no name, and the server says whether it comes back.
+  for (const [action, input, says] of [["assign", { person: OTHER.id, name: OTHER.name, people: [OTHER] }, "left"], ["delete", {}, "delete"]]) {
+    const home = await after(action, input, no(404)), named = () => { const { undo, ...line } = home.state().done; return JSON.stringify(line); };
+    assert.deepEqual([home.state().done.action, Boolean(home.state().done.undo)], [says, true]);
+    assert.doesNotMatch(named(), /Uno|Mateo/);
+    await home.undo();
+    assert.equal(home.state().done.problem.kind, "denied");
+    assert.doesNotMatch(named(), /Uno|Mateo/);
+  }
+  // What is still in a list needs no question.
+  const { home } = await workshop({ later: async () => new Map([["todos:d1", "2026-12-26"]]), outcome: no(404), answers: [{ status: 200, body: { revision: 2 } }] });
+  await home.act("later", "todos:d1", { until: "2026-12-26" });
+  await home.fresh();
+  assert.deepEqual([home.state().done.title, Boolean(home.state().done.undo)], ["Uno", true]);
+});
+
+test("after more than a minute away, what was still on its way does not bring back what was taken from them", async () => {
+  // «Ver más antiguas» and a button that nobody had answered yet: the phone cuts them, or they are answered on coming back.
+  for (const ends of ["answered", "cut"]) {
+    let taken = false, wait;
+    const later = () => new Promise((done, fail) => { wait = () => (ends === "cut" ? fail(new TypeError("cut")) : done(Object.assign(items("Uno", "Dos", "Tres").slice(2), { next: null }))); });
+    const { home, rows } = await workshop({ sources: { todos: async (from) => (taken ? [] : from ? later() : Object.assign(items("Uno", "Dos"), { next: "2" })) } });
+    home.load("todos", true);
+    await turn();
+    taken = true;
+    const reading = home.fresh(true);
+    await turn();
+    wait();
+    await reading;
+    await turn();
+    assert.deepEqual(rows(), [], `older ones, ${ends}`);
+  }
+  let taken = false, answer;
+  const { home, rows } = await workshop({ sources: { todos: async () => (taken ? [] : items("Uno", "Dos")) }, send: () => new Promise((_, fail) => { answer = fail; }) });
+  home.act("done", "todos:d1");
+  taken = true;
+  const reading = home.fresh(true);
+  await turn();
+  answer(new TypeError("cut"));
+  await reading;
+  assert.deepEqual(rows(), [], "a button");
+});
+
+test("«Comprobar» says whether it was saved", async () => {
+  let later = new Map(), list = items("Uno", "Dos");
+  const { home, sent } = await workshop({ sources: { todos: async () => list }, later: async () => later });
+  await home.act("later", "todos:d1", { until: "2026-12-28" });
+  await home.check("todos:d1");
+  assert.equal(home.state().problems.get("todos:d1").kind, "notSaved");
+  await home.act("later", "todos:d1", { until: "2026-12-28" });
+  later = new Map([["todos:d1", "2026-12-28"]]);
+  await home.check("todos:d1");
+  assert.deepEqual([home.state().problems.size, home.state().done.action, home.lists().later.length], [0, "checked", 1]);
+  await home.act("done", "todos:d2");
+  list = list.slice(0, 1);
+  await home.check("todos:d2");
+  assert.deepEqual([home.state().done.action, sent.length], ["left", 3], "somebody else may have taken it; and nothing is sent again");
+});
+
+test("a to-do is corrected where it is, waits for whoever it is given to, and either can be taken back", async () => {
+  const ok = (revision) => ({ status: 200, body: { revision } }), { home, sent, rows } = await workshop({ answers: [ok(2), ok(3), ok(4)] });
+  await home.act("edit", "todos:d1", { title: "Uno, bien", due: "2026-12-30", client: "c1", at: { id: "c1", name: "Café" }, person: ME.id, people: [ME], name: ME.name });
+  assert.deepEqual([home.find("todos:d1").title, home.find("todos:d1").due, home.find("todos:d1").context, home.state().done.action, home.state().done.title], ["Uno, bien", "2026-12-30", "Café", "edit", "Uno, bien"]);
+  await home.undo();
+  assert.deepEqual([home.find("todos:d1").title, home.find("todos:d1").due], ["Uno", null]);
+  await home.act("edit", "todos:d1", { title: "Uno", due: null, client: null, at: null, person: OTHER.id, people: [OTHER], name: OTHER.name });
+  assert.deepEqual([mine(home), others(home), home.state().done.action, home.state().done.to], [["d2"], [["d1", "Lo lleva Mateo", false]], "given", "Mateo"]);
+  assert.deepEqual(sent.map(([url, body]) => [url.split("/").pop(), body]), [["edit", { revision: 1, title: "Uno, bien", due: "2026-12-30", client_id: "c1", assignee_id: ME.id }], ["edit", { revision: 2, title: "Uno", due: null, client_id: null, assignee_id: null }], ["edit", { revision: 3, assignee_id: OTHER.id }]], "only what changes is sent");
+});
+
+test("correcting the words of what somebody else has gives it to nobody again", async () => {
+  const { home } = await workshop({ sources: { todos: async () => items("Uno").map((one) => ({ ...one, people: [OTHER], sent: true })) }, answers: [{ status: 200, body: { revision: 2 } }] });
+  await home.act("edit", "todos:d1", { title: "Uno, bien", due: null, client: null, at: null, person: OTHER.id, people: [OTHER], name: OTHER.name });
+  assert.deepEqual([home.state().done.action, home.find("todos:d1").sent, home.find("todos:d1").title], ["edit", true, "Uno, bien"]);
+});
+
+test("who gave a to-do and who finished one are notices of the same source: seen, unseen, and the way to reopen it", async () => {
+  const item = (id, done) => ({ id, title: id, due: null, done, revision: 4, can: ["done", "assign"] }), told = todoNoticeRows({ notices: [
+    { id: "n1", kind: "assigned", from: OTHER, item: item("d1", false), at: "2026-12-25T09:00:00Z", seen: false, can: ["seen"] },
+    { id: "n2", kind: "completed", from: null, item: item("d5", true), at: "2026-12-25T10:00:00Z", seen: false, can: ["seen"] }, { id: "n3", kind: "other", item: item("d6", true) }] });
+  assert.deepEqual(told.map((row) => row.title), ["Mateo te ha pasado «d1»", "Alguien ha terminado «d5»"]);
+  let finished = true;
+  const answers = [1, 2, 3].map(() => ({ status: 200, body: { revision: 5 } })), { home, sent } = await workshop({ answers, sources: { todos: async () => [...items("Uno"), ...told.slice(0, finished ? 2 : 1)] } });
+  assert.deepEqual(home.lists().arrived.map((row) => row.id), ["n2", "n1"], "the latest first");
+  await home.act("seen", "todo-notices:n1");
+  assert.deepEqual([home.lists().arrived.length, home.lists().seen.map((row) => row.id)], [1, ["n1"]]);
+  await home.undo();
+  assert.deepEqual([home.lists().arrived.length, sent], [2, [["/api/work/v1/todo-notices/n1/seen", { seen: true }], ["/api/work/v1/todo-notices/n1/seen", { seen: false }]]]);
+  finished = false;
+  await home.reopen(home.find("todo-notices:n2").about);
+  assert.deepEqual([sent[2], home.state().done.action, home.state().finished, home.find("todo-notices:n2")], [["/api/work/v1/todos/d5/done", { revision: 4, done: false }], "reopened", null, null]);
+});
+
+test("a deleted to-do leaves, and taking it back writes another one like it, once", async () => {
+  const { home, sent, rows } = await workshop({ answers: [{ status: 200, body: { id: "d1", revision: 2 } }, undefined, { status: 201, body: { item: { id: "d8", title: "Uno", due: null, revision: 1, can: ["done", "delete"] } } }] });
+  await home.act("delete", "todos:d1");
+  assert.deepEqual([rows(), home.state().done.action], [["d2"], "delete"]);
+  await home.undo();
+  assert.deepEqual([rows(), home.state().done.problem.kind], [["d2"], "unknown"]);
+  await home.undo();
+  assert.deepEqual([rows(), home.state().done], [["d2", "d8"], null]);
+  assert.deepEqual([sent[0], sent[1][1].title, sent[1][1].request_id === sent[2][1].request_id], [["/api/work/v1/todos/d1/delete", { revision: 1 }], "Uno", true]);
+});
+
+test("while nobody knows whether it was saved, pressing again looks and does not send", async () => {
+  const { home, sent } = await workshop({ answers: [undefined, { status: 200, body: {} }] });
+  await home.act("done", "todos:d1");
+  await home.act("done", "todos:d1");
+  assert.deepEqual([sent.length, home.state().problems.get("todos:d1").kind], [1, "notSaved"]);
+  await home.act("done", "todos:d1");
+  assert.deepEqual([sent.length, home.find("todos:d1")], [2, null]);
+});
+
+test("who may not write a to-do has no form, whatever the address says", async () => {
+  assert.equal((await workshop({ search: "?nuevo=1" })).home.state().form, true);
+  const { home } = await workshop({ search: "?nuevo=1", writes: false });
+  home.moved();
+  assert.equal(home.state().form, false);
+});
+
+test("what is written while the one before is being saved stays, with its form; and whoever closed the form is told that it was not saved", async () => {
+  const one = { title: "Una medida", client_id: null, due: null, assignee_id: ME.id }, waits = [];
+  const { home, query } = await workshop({ search: "?nuevo=1", send: () => new Promise((resolve) => waits.push(resolve)) });
+  const saved = { status: 201, body: { item: { id: "d9", title: "Una medida", due: null, revision: 1, can: ["done"] } } };
+  home.draft("new", "Una medida");
+  const first = home.create(one, "new");
+  home.draft("new", "Otra medida");
+  assert.equal((await home.create({ ...one, title: "Otra medida" }, "new")).kind, "busy");
+  waits.shift()(saved);
+  assert.equal(await first, null);
+  assert.deepEqual([home.draftOf("new"), home.state().form, home.state().done.title], ["Otra medida", true, "Una medida"]);
+  const second = home.create({ ...one, title: "Otra medida" }, "new");
+  home.go({ open: null });
+  waits.shift()({ status: 503, body: {} });
+  assert.equal((await second).kind, "down");
+  assert.deepEqual([home.state().done.action, home.draftOf("new")], ["unsaved", "Otra medida"]);
+  home.go({ form: true });
+  const third = home.create({ ...one, title: "Otra medida" }, "new");
+  waits.shift()(saved);
+  await third;
+  assert.deepEqual([home.draftOf("new"), home.state().form, query()], ["", false, ""]);
+});
+
+test("what was done is found again, and reopening it brings it back to the list", async () => {
+  const sent = [], world = { list: items("Uno"), done: [{ key: "todos:d9", source: "todos", id: "d9", title: "Herrajes", context: "", at: "2026-12-25T10:00:00Z", revision: 4, reopens: true }] };
+  const home = createHome({ sources: { todos: async () => world.list }, finished: async () => world.done, address: { search: () => "", push() {}, replace() {} },
+    send: async (url, body) => { sent.push([url, body]); if (body.done) return { status: 200, body: { revision: 2 } }; world.done = []; world.list = [...world.list, { ...world.list[0], key: "todos:d9", id: "d9", title: "Herrajes" }]; return { status: 200, body: { revision: 5 } }; } });
+  await home.start();
+  assert.equal(home.state().finished, null, "it is not read until somebody asks");
+  await home.finished();
+  assert.deepEqual(home.state().finished.rows.map((row) => row.title), ["Herrajes"]);
+  await home.reopen(home.state().finished.rows[0]);
+  assert.deepEqual(sent, [["/api/work/v1/todos/d9/done", { revision: 4, done: false }]]);
+  assert.deepEqual([home.state().finished.rows.length, home.find("todos:d9")?.title, home.state().done.action, home.state().focus.key], [0, "Herrajes", "reopened", "todos:d9"]);
+  await home.finished(false);
+  assert.equal(home.state().finished, null);
+});
+
+test("a to-do left with nobody says who will see it", async () => {
+  for (const [client, free] of [[null, ""], [{ id: "c1", name: "Kira" }, "Kira"]]) {
+    const home = createHome({ sources: { todos: async () => [] }, me: "me", address: { search: () => "", push() {}, replace() {} },
+      send: async () => ({ status: 201, body: { schema_version: "oiksys-work.v1", item: { id: "n1", title: "Llamar", client, assignee: null, revision: 1, can: ["done"] } } }) });
+    await home.start();
+    assert.equal(await home.create({ title: "Llamar", client_id: client?.id ?? null, due: null, assignee_id: null }), null);
+    assert.equal(home.state().done.free, free);
+  }
 });

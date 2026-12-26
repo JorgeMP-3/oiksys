@@ -11,6 +11,7 @@ import { ClientRegistry } from "../../src/clients.mjs";
 import { IdentityMap } from "../../src/auth-oidc/identity-map.mjs";
 import { INSTALLATION, SERVICES } from "../../src/installation.mjs";
 import { MATRIX } from "../../src/installation-roles.mjs";
+import { workDay } from "../../src/work.mjs";
 import { tempDir } from "../../test-support/tmp.mjs";
 import { testDb } from "../../test-support/pg.mjs";
 import { attachToolFixtures, toolManifest, publishTool, OWNER, ANA, BEA, GUEST } from "../../test-support/tools.mjs";
@@ -37,12 +38,25 @@ async function directory(db) {
   await db.run("INSERT INTO role_assignments VALUES ($1, 'carpentry', $2, 0)", [ANA, OWNER]);
   const clients = new ClientRegistry(db);
   const first = await clients.create(OWNER, { name: "Librería Papel de Río" }, async () => true);
-  await clients.create(OWNER, { name: "Café de la Plazuela" }, async () => true);
-  await clients.create(OWNER, { name: "Hostal Las Balconadas" }, async () => true);
+  const second = await clients.create(OWNER, { name: "Café de la Plazuela" }, async () => true);
+  const third = await clients.create(OWNER, { name: "Hostal Las Balconadas" }, async () => true);
   for (const [role, scope] of [["admin", "*"], ["carpentry", [first.id]]]) {
     await db.run("INSERT INTO permisos_rol VALUES ($1,'clientes','leer',$2,$3,0)", [role, JSON.stringify(scope), OWNER]);
     await db.run("INSERT INTO permisos_herramientas_rol SELECT $1,id,true,$2,0 FROM tool_registry WHERE name='cortes'", [role, OWNER]);
   }
+  await firstWork(db, [first, second, third]);
+}
+
+/** What the workshop already had to do. From here on, the portal keeps it as in any installation. */
+async function firstWork(db, [bookshop, cafe, hostel]) {
+  const inDays = n => workDay(Date.now() + n * 86400_000);
+  for (const [title, note, client, due, who] of [
+    ["Llamar al proveedor de herrajes", "Faltan las bisagras de las puertas del aparador.", null, inDays(-1), OWNER],
+    ["Entregar la barra", "Llevar también los dos soportes y el aceite.", cafe, inDays(0), OWNER],
+    ["Pedir el listón de roble", "Doce metros, de 40 × 20.", bookshop, inDays(2), ANA],
+    ["Medir las balconeras", "Son seis. La última hace esquina.", hostel, null, OWNER],
+  ]) await db.run(`INSERT INTO work_todos (id,title,note,client_id,due,assignee_id,created_by,changed_by,assigned_by)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$7,$7)`, [randomUUID(), title, note, client?.id ?? null, due, who, OWNER]);
 }
 
 async function publishCuts(root) {

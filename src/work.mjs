@@ -26,6 +26,8 @@ export const WORK_ROUTES = [
   ["GET", "/api/work/v1/later", "later"],
   ["POST", "/api/work/v1/:source/:id/later", "defer"],
   ["GET", "/api/work/v1/people", "people"],
+  ["GET", "/api/work/v1/done", "finished"],
+  ["GET", "/api/work/v1/outcome", "outcome"],
   ["GET", "/api/work/v1/todos", "list"],
   ["POST", "/api/work/v1/todos", "create"],
   ["POST", "/api/work/v1/todos/:id/done", "done"],
@@ -57,9 +59,11 @@ export async function dispatchWork(context, method, url, readBody) {
     if (source && !/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$/.test(source)) return invalid();
     if (id !== undefined && (!id.trim() || [...id].length > 512 || /[\x00-\x1f\x7f]/.test(id))) return invalid();
     const query = url.searchParams, client = query.get("client"), sent = query.get("sent") === "1";
-    if (query.size && !(action === "list" && query.size === 1 && (client !== null || sent))) return invalid();
+    const asked = action === "outcome" ? { source: query.get("source"), id: query.get("id") } : { source, id };
+    if (action === "outcome" ? query.size !== 2 || !asked.source || !asked.id
+      : query.size && !(action === "list" && query.size === 1 && (client !== null || sent))) return invalid();
     const write = method === "POST";
-    return workRequest(context, { action, source, id, write, client, sent }, write ? await readBody() : null);
+    return workRequest(context, { action, ...asked, write, client, sent }, write ? await readBody() : null);
   }
   return matched ? error(405, "method_not_allowed") : missing();
 }
@@ -127,7 +131,7 @@ const item = (row, access) => ({
 });
 
 const SELECT = `SELECT t.id, t.title, t.note, t.due::text AS due, t.done, t.revision, t.created_by,
-    t.assignee_id, t.assigned_by, t.changed_by, t.client_id, c.name AS client_name
+    t.assignee_id, t.assigned_by, t.changed_by, t.done_by, t.done_at, t.client_id, c.name AS client_name
   FROM work_todos t LEFT JOIN oiksys_clients c ON c.id=t.client_id
   WHERE (t.client_id IS NULL OR c.state='active')`;
 
@@ -145,6 +149,28 @@ async function list(tx, team, me, client, sent) {
   return result({ items, notices: await notices(tx, team, me) });
 }
 
+const iso = ms => ms === null ? null : new Date(Number(ms)).toISOString();
+const FINISHED_DAYS = 14, FINISHED_ROWS = 200;
+
+/** What this person finished in the last two weeks and may still see, the latest first. */
+async function finished(tx, team, me, now) {
+  const rows = await tx.query(SELECT + ` AND t.done AND t.done_by=$1 AND t.done_at>$2
+    ORDER BY t.done_at DESC, t.id LIMIT ${FINISHED_ROWS}`, [me.id, now - FINISHED_DAYS * 86400_000]);
+  return result({ items: rows.filter(row => accessTo(team, me, row)).map(row => ({
+    source: "todos", id: row.id, title: row.title, client: item(row, {}).client,
+    done_at: iso(row.done_at), revision: row.revision, can: ["done"],
+  })) });
+}
+
+/** Who finished something that no longer waits. What still waits, does not exist or is not theirs to see is the same 404. */
+async function outcome(tx, team, me, { source, id }) {
+  if (source !== "todos") return missing();
+  const [row] = await tx.query(SELECT + " AND t.done AND t.id=$1", [id]);
+  if (!row || !accessTo(team, me, row)) return missing();
+  return result({ outcome: { source, id, title: row.title, client: item(row, {}).client, action: "done",
+    by: person(team.get(row.done_by)), at: iso(row.done_at) } });
+}
+
 // A notice holds only references. Recheck the item, recipient and assignment before
 // returning its current contents, even if an old tab still knows the notice ID.
 function currentNotice(team, me, row) {
@@ -152,10 +178,10 @@ function currentNotice(team, me, row) {
   if (!access || (row.kind === "assigned" ? row.done || row.assignee_id !== me.id
     : !row.done || ![row.created_by, row.assigned_by].includes(me.id))) return null;
   return { id: row.notice_id, kind: row.kind, from: person(team.get(row.actor_id)), item: item(row, access),
-    seen: row.seen, can: ["seen"] };
+    at: iso(row.notice_at), seen: row.seen, can: ["seen"] };
 }
 
-const NOTICES = `SELECT todo.*, n.id AS notice_id, n.kind, n.actor_id, n.seen FROM (${SELECT}) todo
+const NOTICES = `SELECT todo.*, n.id AS notice_id, n.kind, n.actor_id, n.seen, n.created_at AS notice_at FROM (${SELECT}) todo
   JOIN work_todo_notices n ON n.todo_id=todo.id WHERE n.user_id=$1`;
 
 async function notices(tx, team, me) {
@@ -170,11 +196,11 @@ async function seen(tx, team, me, id, body) {
   return result({ id, revision: null });
 }
 
-async function notify(tx, actor, itemId, kind, ...recipients) {
+async function notify(tx, now, actor, itemId, kind, ...recipients) {
   await tx.run("DELETE FROM work_todo_notices WHERE todo_id=$1", [itemId]);
   for (const recipient of new Set(recipients)) if (recipient && recipient !== actor) {
-    await tx.run(`INSERT INTO work_todo_notices (id,todo_id,user_id,actor_id,kind) VALUES ($1,$2,$3,$4,$5)`,
-      [randomUUID(), itemId, recipient, actor, kind]);
+    await tx.run(`INSERT INTO work_todo_notices (id,todo_id,user_id,actor_id,kind,created_at) VALUES ($1,$2,$3,$4,$5,$6)`,
+      [randomUUID(), itemId, recipient, actor, kind, now]);
   }
 }
 
@@ -188,7 +214,7 @@ function fields(body) {
   return { title: title.trim(), note, due, client, to };
 }
 
-async function create(tx, team, me, body) {
+async function create(tx, team, me, body, now) {
   const values = fields(body);
   if (!values || (body.request_id !== undefined && !validId(body.request_id))) return invalid();
   const { title, note, due, client, to } = values;
@@ -218,12 +244,12 @@ async function create(tx, team, me, body) {
   await tx.run(`INSERT INTO work_todos (id,title,note,due,client_id,assignee_id,created_by,changed_by,assigned_by)
     VALUES ($1,$2,$3,$4,$5,$6,$7,$7,$8)`, [id, title, note, due, client, to, me.id, to ? me.id : null]);
   if (request) await tx.run("UPDATE work_todo_requests SET todo_id=$1 WHERE user_id=$2 AND request_id=$3", [id, me.id, request]);
-  if (to) await notify(tx, me.id, id, "assigned", to);
+  if (to) await notify(tx, now, me.id, id, "assigned", to);
   const [row] = await tx.query(SELECT + " AND t.id=$1", [id]);
   return result({ item: item(row, accessTo(team, me, row)) }, 201);
 }
 
-async function edit(tx, team, me, row, shown, body) {
+async function edit(tx, team, me, row, shown, body, now) {
   const values = fields({ ...row, assignee_id: shown, ...body });
   if (!values || Object.keys(body).length < 2) return invalid();
   const { title, note, due, client, to } = values;
@@ -242,13 +268,13 @@ async function edit(tx, team, me, row, shown, body) {
   const sender = assignee === row.assignee_id ? row.assigned_by : assignee && me.id;
   await tx.run(`UPDATE work_todos SET title=$1,note=$2,due=$3,client_id=$4,assignee_id=$5,
     assigned_by=$6,changed_by=$7,revision=revision+1 WHERE id=$8`, [title, note, due, client, assignee, sender, me.id, row.id]);
-  if (moved || assignee !== row.assignee_id) await notify(tx, me.id, row.id, "assigned", row.done ? null : assignee);
+  if (moved || assignee !== row.assignee_id) await notify(tx, now, me.id, row.id, "assigned", row.done ? null : assignee);
   const [updated] = await tx.query(SELECT + " AND t.id=$1", [row.id]);
   const access = accessTo(team, me, updated);
   return result({ id: row.id, revision: updated.revision, ...(access && { item: item(updated, access) }) });
 }
 
-async function change(tx, team, me, { action, id }, body) {
+async function change(tx, team, me, { action, id }, body, now) {
   if (!Number.isSafeInteger(body.revision) || body.revision < 1 ||
     (action === "done" && typeof body.done !== "boolean") ||
     (action === "assign" && body.person_id !== null && !validId(body.person_id))) return invalid();
@@ -262,7 +288,7 @@ async function change(tx, team, me, { action, id }, body) {
       ...item(row, access), people: access.assignee ? [access.assignee] : [],
     } } };
   }
-  if (action === "edit") return edit(tx, team, me, row, access.assignee?.id ?? null, body);
+  if (action === "edit") return edit(tx, team, me, row, access.assignee?.id ?? null, body, now);
   if (action === "delete") {
     await tx.run("DELETE FROM work_later WHERE source='todos' AND item_id=$1", [id]);
     await tx.run("DELETE FROM work_todos WHERE id=$1", [id]);
@@ -272,12 +298,13 @@ async function change(tx, team, me, { action, id }, body) {
     if (to === row.assignee_id) return result({ id, revision: row.revision });
     await tx.run(`UPDATE work_todos SET assignee_id=$1, assigned_by=$2, changed_by=$3,
       revision=revision+1 WHERE id=$4`, [to, to ? me.id : null, me.id, id]);
-    await notify(tx, me.id, id, "assigned", row.done ? null : to);
+    await notify(tx, now, me.id, id, "assigned", row.done ? null : to);
   } else {
     // Deactivating somebody releases their open work. What they had finished is released on reopening it.
     const assignee = !body.done && team.left.has(row.assignee_id) ? null : row.assignee_id;
-    await tx.run("UPDATE work_todos SET done=$1,assignee_id=$2,changed_by=$3,revision=revision+1 WHERE id=$4", [body.done, assignee, me.id, id]);
-    await notify(tx, me.id, id, "completed", ...(body.done ? [row.assigned_by, row.created_by] : []));
+    await tx.run("UPDATE work_todos SET done=$1,done_by=$2,done_at=$3,assignee_id=$4,changed_by=$5,revision=revision+1 WHERE id=$6",
+      [body.done, body.done ? me.id : null, body.done ? now : null, assignee, me.id, id]);
+    await notify(tx, now, me.id, id, "completed", ...(body.done ? [row.assigned_by, row.created_by] : []));
   }
   return result({ id, revision: row.revision + 1 });
 }
@@ -347,10 +374,12 @@ async function workRequest(context, route, body) {
         })) });
       }
       if (action === "list") return list(tx, team, me, client, route.sent);
+      if (action === "finished") return finished(tx, team, me, now());
+      if (action === "outcome") return outcome(tx, team, me, route);
       if (action === "later") return marks(tx, identity.id, today, team);
       const answer = action === "defer" ? await defer(tx, identity.id, today, team, route, body)
-        : action === "create" ? await create(tx, team, me, body)
-        : action === "seen" ? await seen(tx, team, me, route.id, body) : await change(tx, team, me, route, body);
+        : action === "create" ? await create(tx, team, me, body, now())
+        : action === "seen" ? await seen(tx, team, me, route.id, body) : await change(tx, team, me, route, body, now());
       committing = answer.status < 300;
       return answer;
     });

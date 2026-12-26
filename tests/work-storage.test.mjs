@@ -398,6 +398,38 @@ test("sent items and current notices follow assignment, completion, undo and cli
   assert.equal((await items(owner))[0].assignee, null);
 });
 
+test("what somebody finished can be read again and reopened, and a link to it says who did it", async t => {
+  const { as, create, a, scope, db } = await setup(t);
+  const done = "/api/work/v1/done", outcome = id => "/api/work/v1/outcome?source=todos&id=" + id;
+  const { id } = await create(owner, { client_id: a, assignee_id: employee });
+  await as(employee, outcome(id), undefined, 404);
+  await as(employee, prefix(id) + "/done", { revision: 1, done: true });
+  assert.deepEqual((await as(employee, done)).items, [{ source: "todos", id, title: "Lijar", client: { id: a, name: "Mesa" },
+    done_at: "2026-07-07T21:59:59.000Z", revision: 2, can: ["done"] }]);
+  // It is of whoever finished it. Whoever gave it learns by the notice, and by the link.
+  assert.deepEqual((await as(owner, done)).items, []);
+  assert.equal((await as(owner, LIST)).notices[0].at, "2026-07-07T21:59:59.000Z");
+  const said = await as(owner, outcome(id));
+  assert.deepEqual(said.outcome, { source: "todos", id, title: "Lijar", client: { id: a, name: "Mesa" }, action: "done",
+    by: { id: employee, name: "Lucas" }, at: "2026-07-07T21:59:59.000Z" });
+  await as(other, outcome(id), undefined, 404);
+  for (const query of ["", "?source=todos", "?source=todos&id=" + id + "&more=1"]) await as(owner, "/api/work/v1/outcome" + query, undefined, 422);
+  await as(owner, "/api/work/v1/outcome?source=tasks&id=" + id, undefined, 404);
+  await scope(employee, []);
+  assert.deepEqual((await as(employee, done)).items, []);
+  await scope(employee, [a]);
+  await as(employee, prefix(id) + "/done", { revision: 2, done: false });
+  assert.deepEqual((await as(employee, done)).items, []);
+  await as(owner, outcome(id), undefined, 404);
+  // After two weeks it leaves the list, and what was finished before this was noted never enters it.
+  await as(employee, prefix(id) + "/done", { revision: 3, done: true });
+  await db.run("UPDATE work_todos SET done_at=done_at-$1", [14 * 86400_000]);
+  assert.deepEqual((await as(employee, done)).items, []);
+  await db.run("UPDATE work_todos SET done_at=NULL, done_by=NULL");
+  assert.deepEqual((await as(employee, done)).items, []);
+  assert.deepEqual([(await as(owner, outcome(id))).outcome.by, (await as(owner, outcome(id))).outcome.at], [null, null]);
+});
+
 test("private work handed on twice stays in sight of whoever created it, also once it is finished", async t => {
   const { as, create, items } = await setup(t);
   const notices = async id => (await as(id, LIST)).notices;

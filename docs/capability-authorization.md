@@ -111,6 +111,7 @@ Only the personal marks exist with Plane. Tested in `work-storage` and `work-lat
 | `GET /api/work/v1/later`, `POST /api/work/v1/{source}/{id}/later` | Own keys only. A local to-do must still be in the caller's open work |
 | `GET /api/work/v1/people` | Active recipients and only shared, active clients |
 | `GET /api/work/v1/todos` | Personal queue and notices, work created or sent to the current assignee by the caller, or a requested client visible to the caller. An owner can recover private work only once everybody in it has been deactivated |
+| `GET /api/work/v1/done`, `GET /api/work/v1/outcome` | What the caller finished in two weeks, or who finished one item. The same access as the row, and 404 while it still waits |
 | `POST /api/work/v1/todos` | Caller and recipient can both open the client, if any |
 | `POST /api/work/v1/todos/{id}/done`, `POST /api/work/v1/todos/{id}/assign` | Current access and revision of the row. Assignment also checks the recipient |
 | `POST /api/work/v1/todos/{id}/edit` | Current manager with access and the right revision. Only the creator can share private work with a client or make it private again. The editor, recipient and creator must see the new client. Only deactivation waives the creator check for moves between clients |

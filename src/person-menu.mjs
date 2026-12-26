@@ -6,7 +6,7 @@ import PAGES from "../public/_frame/v1/pages.js";
 import T from "../public/_frame/v1/es.js";
 import W from "../public/_frame/v1/es-work.js";
 import H from "../public/_frame/v1/es-help.js";
-import about from "./person-menu.es.mjs";
+import about, { tasksBlock } from "./person-menu.es.mjs";
 
 // A slow directory or a broken view must not hold up the rest of the page. Both start together and share a deadline.
 export async function preferences(tools, order, ms = 1000) {
@@ -76,13 +76,16 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   const admin = pages.find(item => item.id === "administration");
   if (admin) foot.push(admin);
 
+  // The to-dos of OikSys are for a company without a task manager of its own (oiksys-work-storage-v1.md).
+  const local = !plane && home;
   // Their agents and Recepción do not need the account of Plane: where one is not installed it answers 404, and nothing is
   // said about it. Without Recepción, the intake of Plane, which checks its own permission (home-model.js).
   const sources = [["tasks", linked && home], ["pieces", linked && index.has("studio") && approve], ["reception", plane && home], ["signals", linked && index.has("paid")],
-    ["notifications", linked && home], ["agents", plane && home], ["clients", events && home]].filter(([, on]) => on).map(([id]) => id);
+    ["notifications", linked && home], ["agents", plane && home], ["clients", events && home], ["todos", local]].filter(([, on]) => on).map(([id]) => id);
   const can = [], notes = [], blocks = [];
   // The day is OikSys's own: also without Plane, and without this person's account in it.
   if (home) can.push("later");
+  if (local) can.push("todos", "done", "outcome");
   if (linked && index.has("studio") && approve) can.push("approve");
   if (plane && !linked) notes.push("connect_plane");
   if (!user.role) notes.push("choose_role");
@@ -93,6 +96,8 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
     const { label, href } = index.get(id);
     blocks.push({ id, label, href });
   }
+  // What each application knows of a client goes before what there is to do for them.
+  if (local) blocks.push({ id: "todos", label: tasksBlock, href: null });
   const name = user.display_name ?? "";
   return { person: { name, role: role?.label ?? "" }, menu, foot, search: search === true,
     data: { schema_version: "oiksys-page.v1", person: { id: user.id, name }, plane, workspace: plane ? workspace : null,

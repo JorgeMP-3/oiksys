@@ -1,10 +1,9 @@
 # Personal deferrals and local to-dos in `oiksys-work.v1`
 
-**In force: the personal deferrals. The local to-dos are a draft that awaits the owner's decision,** and no page offers them.
 What the portal itself keeps of [`oiksys-work.v1`](oiksys-work-v1.md), which is what Inicio and Clientes read and write.
 The other sources keep their own APIs.
-The portal owns these ten operations. They use its existing session, client registry, permissions and
-PostgreSQL database (migrations 37 and 38), with no separate service or scheduler.
+The portal owns these twelve operations. They use its existing session, client registry, permissions and
+PostgreSQL database (migrations 37 to 39), with no separate service or scheduler.
 
 ## Common rules
 
@@ -42,7 +41,7 @@ something was kept when it was not.
 ## Local work
 
 Only installations **without Plane** expose these operations. The frame offers `later` for Inicio in either
-installation. Without Plane it also names `todos` in `sources`, `can` and the client's `blocks`.
+installation. Without Plane it also names `todos` in `sources`, `can` and the client's `blocks`, and `done` and `outcome` in `can`.
 
 | Request | Body | Result |
 |---|---|---|
@@ -50,6 +49,8 @@ installation. Without Plane it also names `todos` in `sources`, `can` and the cl
 | `GET /api/work/v1/todos` | | 200 with `items`, the person's open work, and `notices` |
 | `GET /api/work/v1/todos?client={id}` | | 200 with `items`, the client's work including finished items |
 | `GET /api/work/v1/todos?sent=1` | | 200 with `items` somebody else holds that this person created or sent to the current assignee, including finished work |
+| `GET /api/work/v1/done` | | 200 with `items`: what this person finished in the last 14 days and may still see, the latest first, up to 200 |
+| `GET /api/work/v1/outcome?source=todos&id={id}` | | 200 with `outcome`: who finished it and when. 404 while it waits, and for what this person may not see |
 | `POST /api/work/v1/todos` | `{request_id, title, note, due, client_id, assignee_id}` | 201 with `item`, or 200 if that `request_id` was already saved |
 | `POST /api/work/v1/todos/{id}/assign` | `{revision, person_id}` | 200 with `id` and the resulting `revision`. Use `null` to remove the assignee |
 | `POST /api/work/v1/todos/{id}/done` | `{revision, done}` | 200 with `id` and the new `revision`. Send `false` to undo |
@@ -120,10 +121,17 @@ receipt, and the same key can be sent again. A retry never bypasses current perm
 There is at most one current notice per item and person. Assigning to someone else gives that person an
 `assigned` notice. Finishing the work replaces it with a `completed` notice for its creator and another for its
 latest sender. Nobody receives a notice from themselves. Undoing completion clears them.
-The next read of Inicio includes `notices: [{id, kind, from, item, seen, can: ["seen"]}]`, where `from`
-is a person or `null` and `item` is read under current permissions. A new notice has a new ID. An old
+The next read of Inicio includes `notices: [{id, kind, from, at, item, seen, can: ["seen"]}]`, where `from`
+is a person or `null`, `at` is when it was given and `item` is read under current permissions. A new notice has a new ID. An old
 acknowledgement never marks the replacement. These are current notices in the portal, without push
 delivery or a historical feed.
+
+### What was finished
+
+Finishing records who did it and when. Reopening clears both, whoever does it. Work finished before migration 39
+keeps no person nor moment: it is in no list of «Ver lo hecho», and its `outcome` has `by` and `at` as `null`.
+A read of `done` gives `{source, id, title, client, done_at, revision, can: ["done"]}`, and reopening is `done`
+with `{revision, done: false}`. The two reads ask for the same permission as the to-do itself, each time.
 
 ## Failures
 

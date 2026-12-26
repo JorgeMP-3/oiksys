@@ -1,6 +1,6 @@
 // OikSys frame v1 · what waits for this person: one read per source, each with its own permission, and the server says in
 // the page which ones there are. Inicio lists them and Clientes says them beside each client, so the two say the same.
-import { about, agentRows, clientRows, incomingReader, laterOf, notificationRows, pieceRows, planeLink, signalRows, taskRows } from "./home-model.js";
+import { about, agentRows, clientRows, incomingReader, laterOf, notificationRows, pieceRows, planeLink, sentRows, signalRows, taskRows, todoNoticeRows, todoRows } from "./home-model.js";
 import { readAgentNotices } from "../../agent-notices.js";
 
 /**
@@ -24,6 +24,11 @@ export function homeReads({ data, read, pages }) {
     notifications: async () => notificationRows(await read("/api/sections/notifications"), { link }),
     agents: async () => agentRows(await readAgentNotices()),
     clients: async () => clientRows(await read("/api/inicio/avisos")),
+    // Theirs, what they are told about them, and what they gave to others.
+    todos: async () => {
+      const [own, sent] = await Promise.all(["", "?sent=1"].map((what) => read("/api/work/v1/todos" + what)));
+      return [...todoRows(own), ...todoNoticeRows(own), ...sentRows(sent, data.person?.id)];
+    },
   };
   // Where nothing can be put off, no row offers it.
   const now = (rows) => Object.assign(rows.map((row) => ({ ...row, actions: row.actions.filter((one) => one !== "later") })), about(rows));

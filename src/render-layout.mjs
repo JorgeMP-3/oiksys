@@ -112,7 +112,7 @@ const VIEWS = [["mine", "?"], ["arrived", "?ver=llegado"], ["later", "?ver=tarde
  * Without that page there is nowhere to send anybody, and there is no line.
  */
 export const homePage = ({ guide = INTERFACE_GUIDE, ...o }) => workDocument({ ...o, current: "home", title: T.titles.home, script: "/_frame/v1/home.js",
-  views: VIEWS.map(([id, href]) => ({ id, label: T.home.views[id], href })), main: `<div class="ok-app-root" data-ok-home${guide && installation(o.site).newInterfaceUntil ? ` data-ok-new-interface="${installation(o.site).newInterfaceUntil}" data-ok-new-guide="${esc(guide)}"` : ""}></div>` });
+  views: VIEWS.map(([id, href]) => ({ id, label: T.home.views[id], href })), action: { id: "new-todo", label: T.todo.new }, main: `<div class="ok-app-root" data-ok-home${guide && installation(o.site).newInterfaceUntil ? ` data-ok-new-interface="${installation(o.site).newInterfaceUntil}" data-ok-new-guide="${esc(guide)}"` : ""}></div>` });
 /** Clientes: the list, and beside it the open one (clients-view.js). */
 export const clientsPage = (o) => workDocument({ ...o, current: "clients", title: T.titles.clients, script: "/_frame/v1/clients.js",
   action: { id: "new-client", label: T.clients.new }, main: `<div class="ok-app-root" data-ok-clients></div>` });

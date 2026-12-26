@@ -3,7 +3,7 @@
 // admits; what an action does is in work-actions.js, and how a row is drawn, in home-view.js.
 //
 // Four kinds of row, because they end in different ways (docs/interface-plan.md, section 3):
-//   work      a task with an owner; it ends where it lives
+//   work      a task with an owner; one of Plane ends there, and a to-do of OikSys with «Hecho», for everybody
 //   decision  something that waits for this person; it has its own verb
 //   signal    something is going wrong; the row goes when its cause ends, so it only opens
 //   notice    somebody said something; «Visto» takes it off this person's list and nobody else's
@@ -13,8 +13,8 @@ import { planeLink, readableReason, urgencyOf, URGENCY } from "./work-model.js";
 import T from "./es-work.js";
 
 const t = T.home;
-// By how urgent each one is.
-export const GROUPS = URGENCY;
+// By how urgent each one is, and last what waits for another person.
+export const GROUPS = [...URGENCY, "others"];
 export const VIEWS = ["mine", "arrived", "later"];
 // Each view in the address: none is «Te toca».
 const VIEW_IN_ADDRESS = { mine: "", arrived: "llegado", later: "tarde" };
@@ -25,6 +25,8 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const day = (value) => (typeof value === "string" && DAY.test(value) && displayDate(value) ? value : null);
 const instant = (value) => (typeof value === "string" && !DAY.test(value) && displayDate(value) ? value : null);
 const clientOf = (value) => (text(value?.name) ? { id: text(value.id) || null, name: text(value.name) } : null);
+// What the server says this person may do with a to-do now (oiksys-work.v1): nothing, if it does not say.
+const canOf = (item) => new Set(list(item?.can).filter((one) => typeof one === "string"));
 const peopleOf = (value) => list(value).map((person) => ({ id: text(person?.id) || null, name: text(person?.display_name ?? person?.name) })).filter((person) => person.name);
 // Why Plane gives no list when nothing has failed: it is off there, or not of this person. As with a 403 or a 404 of a
 // whole source, nothing is said of it: the line would be there every day.
@@ -53,12 +55,12 @@ const invalid = (source) => { throw Object.assign(new Error(`${source}_invalid`)
 /** What the address says: the view and the open row. Anything it does not know is «Te toca» with nothing open. */
 export function placeOf(search) {
   const params = new URLSearchParams(search), asked = params.get("ver") ?? "";
-  return { view: VIEWS.find((view) => VIEW_IN_ADDRESS[view] === asked) ?? "mine", open: params.get("abre") || null };
+  return { view: VIEWS.find((view) => VIEW_IN_ADDRESS[view] === asked) ?? "mine", open: params.get("abre") || null, form: params.get("nuevo") === "1" };
 }
 /** The query string of a place, with the rest of the address as it was. */
-export function addressOf(search, { view, open = null }) {
+export function addressOf(search, { view, open = null, form = false }) {
   const params = new URLSearchParams(search);
-  for (const [name, value] of [["ver", VIEW_IN_ADDRESS[view]], ["abre", open]]) value ? params.set(name, value) : params.delete(name);
+  for (const [name, value] of [["ver", VIEW_IN_ADDRESS[view]], ["abre", open], ["nuevo", form ? "1" : ""]]) value ? params.set(name, value) : params.delete(name);
   const query = params.toString();
   return query ? "?" + query : "";
 }
@@ -230,6 +232,42 @@ export function agentRows(notices) {
     actions: [...(item.read ? [] : ["seen", "later"]), ...(item.link ? ["open"] : [])] }));
 }
 
+/** The to-do list of OikSys, for a company without a task manager: GET /api/work/v1/todos (oiksys-work.v1). */
+export function todoRows(value) {
+  if (value?.schema_version !== "oiksys-work.v1" || !Array.isArray(value.items)) invalid("todos");
+  return value.items.filter((item) => !item?.done).map(todoOf).filter(Boolean);
+}
+function todoOf(item) {
+  if (!text(item?.id) || !text(item.title)) return null;
+  const client = clientOf(item.client), can = item.revision == null ? new Set() : canOf(item);
+  return row("todos", item.id, "work", { title: text(item.title), client, context: client?.name ?? "", due: day(item.due), body: text(item.note), people: peopleOf(item.assignee ? [item.assignee] : []), revision: item.revision ?? null, actions: [...(can.has("done") ? ["done"] : []), "later", ...["assign", "edit", "delete"].filter((one) => can.has(one))] });
+}
+/** A to-do where it goes, by who has it: what another person has waits for them, says who, and cannot be put off by this one. */
+export function placed(todo, me) {
+  const [who] = todo.people, sent = Boolean(who) && who.id !== me, rest = todo.actions.filter((one) => one !== "later");
+  return { ...todo, sent, context: [todo.client?.name, sent && t.has(who.name)].filter(Boolean).join(" · "), actions: sent ? rest : [...rest, "later"] };
+}
+/** What this person has given to others and is still to be done: GET /api/work/v1/todos?sent=1. */
+export const sentRows = (value, me) => todoRows(value).filter((one) => one.people.length).map((one) => placed(one, me));
+/** Who gave this person a to-do, and who finished one of theirs: `notices` of GET /api/work/v1/todos. `about` is that to-do. */
+export function todoNoticeRows(value) {
+  return list(value?.notices).filter((item) => text(item?.id) && Object.hasOwn(t.told, item.kind) && todoOf(item.item)).map((item) => {
+    const about = todoOf(item.item), can = canOf(item);
+    return row("todo-notices", item.id, "notice", { title: t.told[item.kind](text(item.from?.name) || t.someone, about.title), client: about.client, context: about.context, at: instant(item.at), body: about.body, unread: item.seen !== true, about: { ...about, done: item.kind === "completed" },
+      actions: !item.seen && can.has("seen") ? ["seen"] : [] });
+  });
+}
+/** What this person finished, from GET /api/work/v1/done: the latest first, and whether it can be done again. */
+export function doneRows(value) {
+  if (value?.schema_version !== "oiksys-work.v1" || !Array.isArray(value.items)) invalid("done");
+  return value.items.filter((item) => item?.source === "todos" && text(item.id) && text(item.title)).map((item) => ({ key: `todos:${item.id}`, source: "todos", id: item.id, title: text(item.title), context: clientOf(item.client)?.name ?? "", at: instant(item.done_at), revision: item.revision ?? null, reopens: item.revision != null && canOf(item).has("done") }));
+}
+/** Who finished a to-do that no longer waits: GET /api/work/v1/outcome. Null when it does not say it whole. */
+export function outcomeOf(value) {
+  const one = value?.schema_version === "oiksys-work.v1" ? value.outcome : null;
+  return one?.action === "done" && text(one.title) ? { title: text(one.title), by: text(one.by?.name), by_id: one.by?.id ?? null, at: instant(one.at) } : null;
+}
+
 /** What this person put off (GET /api/work/v1/later): the key of each row and the day it comes back. */
 export function laterOf(value) {
   if (value?.schema_version !== "oiksys-work.v1" || !Array.isArray(value.items)) invalid("later");
@@ -243,7 +281,8 @@ const time = (value) => { const at = Date.parse(value ?? ""); return Number.isFi
 /**
  * The three lists of Inicio. A row is in one of them: put off until a day that has not come, «Más tarde»; a notice,
  * «Avisos», with the ones already read apart (`seen`); and the rest, «Te toca», by how urgent its day is. What waits for
- * a person and has no day is for today.
+ * a person and has no day is for today, and what waits for somebody else, because they have it, comes last: there is
+ * nothing to do with it here.
  * @param {object[]} all  the rows of every source that answered, in any order
  * @param {Map<string, string>} later  laterOf
  * @returns {{ mine: { id: string, rows: object[] }[], arrived: object[], seen: object[], later: object[] }}
@@ -254,9 +293,9 @@ export function listsOf(all, later = new Map(), { now = new Date() } = {}) {
   const told = new Set(all.filter((one) => one.source !== "tasks").map((one) => `${one.source} ${one.plane ?? one.href}`));
   const plan = new Map(all.filter((one) => one.from && one.href).map((one) => [`${one.from} ${one.href}`, one])), inPlan = (one) => (one.source === "tasks" ? null : plan.get(`${one.source} ${one.plane ?? one.href}`));
   const rows = all.filter((one) => !(one.from && one.href && told.has(`${one.from} ${one.href}`))).map((one) => (inPlan(one) ? { ...one, urgent: inPlan(one).urgent, shared: inPlan(one).shared } : one));
-  const today = localDay(now), waiting = rows.filter((one) => later.get(one.key) > today).map((one) => ({ ...one, until: later.get(one.key) }));
+  const today = localDay(now), waiting = rows.filter((one) => !one.sent && later.get(one.key) > today).map((one) => ({ ...one, until: later.get(one.key) }));
   const held = new Set(waiting.map((one) => one.key)), rest = rows.filter((one) => !held.has(one.key));
-  const mine = rest.filter((one) => one.kind !== "notice").map((one) => ({ ...one, urgency: one.due ? urgencyOf(one.due, { today: one.today ?? today }) : one.waits ? "today" : "undated" }));
+  const mine = rest.filter((one) => one.kind !== "notice").map((one) => ({ ...one, urgency: one.sent ? "others" : one.due ? urgencyOf(one.due, { today: one.today ?? today }) : one.waits ? "today" : "undated" }));
   return {
     mine: GROUPS.map((id) => ({ id, rows: mine.filter((one) => one.urgency === id).sort((a, b) => (a.due ?? "9") < (b.due ?? "9") ? -1 : (a.due ?? "9") > (b.due ?? "9") ? 1 : 0) })).filter((group) => group.rows.length),
     arrived: newest(rest.filter((one) => one.kind === "notice" && one.unread)), seen: newest(rest.filter((one) => one.kind === "notice" && !one.unread)),
@@ -266,11 +305,11 @@ export function listsOf(all, later = new Map(), { now = new Date() } = {}) {
 
 /**
  * The same lists by client, for the list of Clientes: what Inicio has for this person about each one, in the order of
- * Inicio and last what was put off. A signal of several clients says to each one how many are theirs. A source that only
+ * Inicio, then what other people have, and last what was put off. A signal of several clients says to each one how many are theirs. A source that only
  * knows the name counts when it is of one client alone.
  * @param {ReturnType<typeof listsOf>} lists
  * @param {{ id: string, name: string, plane?: string | null }[]} clients  the ones of this person
- * @returns {Map<string, { key: string, title: string, due: string | null, late: boolean, until?: string, place: "mine" | "arrived" | "later" }[]>}
+ * @returns {Map<string, { key: string, title: string, due: string | null, late: boolean, until?: string, place: "mine" | "others" | "arrived" | "later" }[]>}
  */
 export function byClient(lists, clients) {
   const out = new Map(), called = (name) => { const same = clients.filter((one) => one.name === name); return same.length === 1 ? same[0].id : null; };
@@ -279,15 +318,17 @@ export function byClient(lists, clients) {
     const each = row.client ? [idOf(row.client)] : (row.ads ?? []).map((ad) => idOf(ad.client));
     for (const id of new Set(each)) if (id) out.set(id, [...(out.get(id) ?? []), { key: row.key, title: row.client ? row.title : t[row.source](each.filter((one) => one === id).length, row.short), due: row.due, late: row.urgency === "late", until: row.until, place }]);
   };
-  for (const { rows } of lists.mine) for (const row of rows) say(row, "mine");
-  for (const place of ["arrived", "later"]) for (const row of lists[place]) say(row, place);
+  for (const { id, rows } of lists.mine) for (const row of rows) say(row, id === "others" ? "others" : "mine");
+  // The notice that a to-do was given to this person is about one that is already here: the same thing is not counted twice.
+  const here = new Set([...flat(lists, "mine"), ...lists.later].map((row) => row.key));
+  for (const place of ["arrived", "later"]) for (const row of lists[place]) if (!here.has(row.about?.key)) say(row, place);
   return out;
 }
 
 /** A conversation that somebody has to say whose it is: where the old address `/next/#por-clasificar` leads. */
 export const toClassify = (row) => row.kind === "decision" && (row.source === "reception" || row.from === "reception");
-/** How many things wait for this person. */
-export const countOf = (lists) => lists.mine.reduce((sum, group) => sum + group.rows.length, 0);
+/** How many things wait for this person: not what they gave to others. */
+export const countOf = (lists) => lists.mine.reduce((sum, group) => sum + (group.id === "others" ? 0 : group.rows.length), 0);
 /** The rows of a view one after the other, as the arrows walk them. */
 export const flat = (lists, view) => (view === "mine" ? lists.mine.flatMap((group) => group.rows) : lists[view]);
 

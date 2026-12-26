@@ -1,8 +1,8 @@
 // OikSys frame v1 · Inicio: it reads the sources, keeps what the person does (home-state.js) and gives it to whoever
 // draws it (home-view.js). Which sources there are, the server says it in the page.
-import { data, session, read, send, band, returned, startFrame, PAGES } from "./work-frame.js";
+import { data, session, read, send, drafts, band, returned, startFrame, PAGES } from "./work-frame.js";
 import { createHome } from "./home-state.js";
-import { addressOf, countOf, fromTray, toClassify } from "./home-model.js";
+import { addressOf, countOf, doneRows, fromTray, outcomeOf, toClassify } from "./home-model.js";
 import { homeReads } from "./home-reads.js";
 import { connectHref } from "./plane-link.js";
 import { mountHome } from "./home-view.js";
@@ -21,18 +21,21 @@ startFrame({ own: () => home.found() });
 // fingerprint, so it opens at once, and nothing else (/sw.js). A browser tab does not need it.
 if (matchMedia("(display-mode: standalone)").matches || navigator.standalone === true) navigator.serviceWorker?.register("/sw.js", { scope: "/" }).catch(() => { /* it opens without it */ });
 const may = (what) => (data.can ?? []).includes(what);
-const { sources, later } = homeReads({ data, read, pages: PAGES });
+const { sources, later } = homeReads({ data, read, pages: PAGES }), writes = "todos" in sources && may("todos");
 const address = { search: () => location.search, push: (query) => history.pushState(null, "", location.pathname + query), replace: (query) => history.replaceState(null, "", location.pathname + query) };
-const home = createHome({ sources, later, send, address });
+const home = createHome({ sources, me: data.person?.id, writes, later, send, address, drafts, finished: !may("done") ? undefined : () => read("/api/work/v1/done").then(doneRows),
+  // Only a to-do of OikSys says who finished it.
+  outcome: !may("outcome") ? undefined : async (key) => (key.startsWith("todos:") ? outcomeOf(await read(`/api/work/v1/outcome?${new URLSearchParams({ source: "todos", id: key.slice(6) })}`)) : null) });
 
-const top = band({ onView: (view) => home.go({ view }), onBack: () => home.go({ open: null }) });
+const top = band({ onView: (view) => home.go({ view }), onAction: () => home.go({ view: "mine", form: true }), onBack: () => home.go({ open: null }) });
 const show = () => {
-  const { view, open, together } = home.state(), lists = home.lists(), beyond = home.beyond(), mine = countOf(lists);
+  const { view, open, form, together } = home.state(), lists = home.lists(), beyond = home.beyond(), mine = countOf(lists);
   top.view(view, together ? { mine: mine + beyond.mine, arrived: lists.arrived.length + beyond.arrived, later: lists.later.length } : {});
-  top.open(Boolean(open));
+  top.open(Boolean(open || form));
 };
 home.subscribe(show);
 show();
+top.offer(writes);
 addEventListener("popstate", home.moved);
 addEventListener("online", home.back);
 const started = home.start();

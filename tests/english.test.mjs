@@ -16,6 +16,7 @@ import { isCode, oldIssue, pieces, review, spanishName, spanishText } from "../t
 const ALLOWED = {
   api: "the usual acronym", iban: "the usual acronym", nano: "the unit, a billionth",
   minio: "the name of a program",
+  todo: "a to-do, what somebody has pending",
   nexo: "the prefix of technical names that other pieces depend on (`nexo-…`)",
   anuncios: "the name of a piece of the product", cendra: "an invented brand", levante: "an invented client",
   bruno: "an invented person", cai: "an invented person", carla: "an invented person", dora: "an invented person",

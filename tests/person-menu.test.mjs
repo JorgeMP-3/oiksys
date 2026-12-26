@@ -72,6 +72,14 @@ test("whoever has Inicio may put things off, with or without Plane, and Bandeja 
   assert.ok(!page(id => id !== "home", true).data.can.includes("later"), "without Inicio there is nothing to put off");
 });
 
+test("in a company with Plane nobody has a second list of to-dos in OikSys", () => {
+  // Who has them is in work-workshop.test.mjs, with the installation of a company without Plane.
+  for (const connected of [true, false]) {
+    const { sources, can, blocks } = personMenu({ matrix: MATRIX, user: { id: ANA, is_guest: false, role: "admin" }, see: () => true, readable: new Set(), connected, workspace: "demo", tools: [] }).data;
+    assert.deepEqual([...sources, ...can, ...blocks.map(block => block.id)].filter(id => ["todos", "done", "outcome"].includes(id)), []);
+  }
+});
+
 test("Plane, the mail and the passwords are in Menú completo for everybody of the team, also before connecting an account", () => {
   const page = connected => personMenu({ matrix: MATRIX, user: { id: ANA, is_guest: false, role: null }, see: () => false, readable: new Set(), connected, workspace: "demo", tools: [] }).data;
   for (const connected of [true, false]) {

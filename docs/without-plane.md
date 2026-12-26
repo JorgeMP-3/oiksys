@@ -45,6 +45,8 @@ When invitations are enabled, choose the installation’s guest role (**Invitado
 
 Classify people as team or guest. A configured owner cannot be changed to a guest, even by another administrator. An unclassified account sees the guest page and cannot access team data. Changes apply on the next request. Give team members their roles and specific client and tool permissions under **Administración → Permisos**. Being an administrator alone grants no client data. Open **Permisos → Registro de clientes** to [add a client](contracts/oiksys-client-registry-v1.md). Give the appropriate roles or people **Clientes → Leer** for selected clients. Choosing all clients includes future additions. Inicio, Clientes and search use this grant together with any existing `crm:leer` and `anuncios:leer` scopes. The directory permission alone cannot read those applications.
 
+What there is to do is kept in the portal: Inicio and the page of each client have [to-dos](contracts/oiksys-work-storage-v1.md) that one person writes and another finishes. They need no setting. A company with Plane has its tasks there and does not have them.
+
 The tools gallery is available when `OIKSYS_BFF_HERRAMIENTAS=1` and `OIKSYS_BFF_HERRAMIENTAS_DIR` points at an absolute, read-only directory of [registered tools](contracts/oiksys-modulo-v1.md). Supply this company’s `roles.json` to the kit as well. The demo publishes its calculator in temporary storage and does not install it for a real company.
 
 ## Emergency sign-in

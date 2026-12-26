@@ -23,11 +23,21 @@ export function onTheWay() {
 }
 
 const own = (row) => `/api/work/v1/${row.source}/${encodeURIComponent(row.id)}`;
+const versioned = (row, body) => ({ revision: row.revision ?? null, ...body });
 
-/** The request of each action: where, and what. `input` is what the person chose. */
+// The fields of a to-do that can be corrected, by the name each one has in the request.
+const FIELDS = { title: "title", due: "due", client: "client_id", person: "assignee_id" };
+const fieldsOf = (row) => ({ title: row.title, due: row.due ?? null, client: row.client?.id ?? null, person: row.people[0]?.id ?? null });
+/** The request of each action: where, and what. `input` is what the person chose or wrote. */
 const REQUESTS = {
+  done: (row, { undo = false } = {}) => [`${own(row)}/done`, versioned(row, { done: !undo })],
+  assign: (row, { person }) => [`${own(row)}/assign`, versioned(row, { person_id: person })],
+  // Its words, its client, its day and whose it is, in one go, and only what is not as it was. Who had it may be out of
+  // sight for a while: correcting a word must not take it from them.
+  edit: (row, { was = fieldsOf(row), ...now }) => [`${own(row)}/edit`, versioned(row, Object.fromEntries(Object.entries(FIELDS).filter(([key]) => now[key] !== was[key]).map(([key, name]) => [name, now[key]])))],
+  delete: (row) => [`${own(row)}/delete`, versioned(row, {})],
   // The module of the agents has its own route for this, and it cannot be taken back.
-  seen: (row) => [`/api/agentes/v2/notices/${encodeURIComponent(row.id)}/read`, {}],
+  seen: (row, { undo = false } = {}) => (row.source === "agents" ? [`/api/agentes/v2/notices/${encodeURIComponent(row.id)}/read`, {}] : [`${own(row)}/seen`, { seen: !undo }]),
   // OikSys keeps the day, whatever the row comes from (oiksys-work-storage-v1.md).
   later: (row, { until }) => [`${own(row)}/later`, { until }],
   back: (row) => [`${own(row)}/later`, { until: null }],
@@ -35,9 +45,16 @@ const REQUESTS = {
 };
 
 /** Which ones take the row off the list it is in: what has been seen goes with the ones already read, and what is put off to its own. */
-export const LEAVES = new Set(["seen", "later", "back", "approve"]);
-/** The action that takes back another one, as [action, input], or null when it cannot be taken back. */
-export const undoOf = (action) => ({ later: ["back", {}] })[action] ?? null;
+export const LEAVES = new Set(["done", "seen", "later", "back", "approve", "delete"]);
+/** The action that takes back another one, as [action, input], or null when it cannot be taken back. `input`: what that one was done with. */
+export function undoOf(action, row, input = {}) {
+  if (action === "later") return ["back", {}];
+  if (action === "assign") return ["assign", { person: row.people[0]?.id ?? null }];
+  if (action === "edit") return ["edit", { ...fieldsOf(row), was: input }];
+  return ["done", "delete"].includes(action) || (action === "seen" && row.source !== "agents") ? [action, { undo: true }] : null;
+}
+/** What a deleted to-do is written again with: the server keeps nothing of it, so taking it back makes another one like it. */
+export const copyOf = (row) => ({ title: row.title, note: row.body ?? "", client_id: row.client?.id ?? null, due: row.due ?? null, assignee_id: row.people[0]?.id ?? null });
 
 /**
  * Why it was not done, from the status and the code of the answer. Whoever sends has already asked whether the session is
@@ -45,8 +62,9 @@ export const undoOf = (action) => ({ later: ["back", {}] })[action] ?? null;
  */
 export function problemOf(status, body) {
   const code = body?.error?.code;
-  if (status === 409) return { kind: "changed" };
+  if (status === 409) return { kind: "changed", who: typeof body?.error?.by === "string" ? body.error.by : "" };
   if (status === 404) return { kind: "gone" };
+  if (code === "recipient_unavailable") return { kind: "recipient" };
   if (status === 403) return { kind: "denied" };
   if (code === "result_unknown") return { kind: "unknown" };
   return { kind: "down" };
@@ -66,7 +84,7 @@ function approvalProblem(body, request) {
 
 /**
  * @param {(url: string, body: object) => Promise<{ status: number, body: any }>} send  rejects when no answer came
- * @returns {Promise<{ ok: true, body: any } | { ok: false, problem: { kind: string } }>}
+ * @returns {Promise<{ ok: true, body: any } | { ok: false, problem: { kind: string, who?: string } }>}
  */
 export async function perform(send, action, row, input = {}, { uuid = () => crypto.randomUUID() } = {}) {
   const request = action === "approve" ? uuid() : undefined, [url, body] = REQUESTS[action](row, { ...input, request });
@@ -76,9 +94,36 @@ export async function perform(send, action, row, input = {}, { uuid = () => cryp
   return problem ? { ok: false, problem } : { ok: true, body: answer.body };
 }
 
+/**
+ * Creates to-dos, each one once: `request_id` says that two sends are the same one (oiksys-work.v1). It changes with what
+ * is sent, and it is kept until the answer is a yes, so trying again after a lost answer never leaves two.
+ * @param {{ get: (key: string) => string | null, set: (key: string, value: string | null) => void }} [kept]  survives a refresh
+ * @returns {(item: object) => Promise<{ ok: true, item: object } | { ok: false, problem: { kind: string } } | null>}  null: this very one is already on its way
+ */
+export function todoMaker(send, kept = { get: () => null, set() {} }, { uuid = () => crypto.randomUUID() } = {}) {
+  // One for each to-do that nobody knows whether it was saved: another one in between does not make this one forgotten.
+  const KEY = "todo-requests", pending = JSON.parse(kept.get(KEY) ?? "{}"), keep = () => kept.set(KEY, Object.keys(pending).length ? JSON.stringify(pending) : null);
+  let busy = null;
+  return async (item) => {
+    const content = JSON.stringify(item);
+    if (busy) return busy === content ? null : { ok: false, problem: { kind: "busy" } };
+    pending[content] ??= uuid();
+    keep();
+    busy = content;
+    const answer = await send("/api/work/v1/todos", { ...item, request_id: pending[content] }).catch(() => null);
+    busy = null;
+    if (answer && ![200, 201].includes(answer.status)) return { ok: false, problem: problemOf(answer.status, answer.body) };
+    // Neither is a yes without what was saved: it may be of a proxy.
+    if (!answer?.body?.item?.id) return { ok: false, problem: { kind: "unknown" } };
+    delete pending[content];
+    keep();
+    return { ok: true, item: answer.body.item };
+  };
+}
+
 /** What the problem offers next: trying again, reading again, or nothing. */
 export const wayOut = (problem) => ({ down: "retry", notSaved: "retry", unknown: "check" }[problem.kind] ?? null);
-export const problemText = (problem) => T.problems[problem.kind] ?? T.problems.down;
+export const problemText = (problem) => (problem.kind === "changed" ? T.problems.changed(problem.who) : T.problems[problem.kind] ?? T.problems.down);
 
 /** A write of the browser: the session's token, JSON both ways, and an answer that is not JSON is an empty one. */
 export const sender = (csrf, { timeout = 15_000 } = {}) => async (url, body, method = "POST") => {

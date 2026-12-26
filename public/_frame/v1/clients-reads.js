@@ -2,6 +2,7 @@
 // exists today, and each owner checks its own permission. What the answers mean is in clients-model.js. No DOM here.
 import { batchAnswers, batchMissing } from "./inicio-model.js";
 import { ADS_SHOWN, adsBlockOf, adsDatesOf, adsOf, attentionOf, clientWebsOf, commonPeriodOf, crmBlockOf, crmCostsOf, currentMonth, everyDenied, listFigures, merge, monthName, myClientsOf, membershipNotice, periodOf, planBlockOf, publishedWebOf, studioBlockOf, totalsOf } from "./clients-model.js";
+import { todoRows } from "./home-model.js";
 import T from "./es-work.js";
 
 const ADS = "/api/anuncios/v1", ADS_PERIOD = "last_30_days", PLAN_PAGES = 20, SLOW = 65_000;
@@ -54,6 +55,7 @@ export function clientReads({ read, link, work = { sources: {} }, session = null
   }
   /** Each block: its read for one client and one period. `plane`: only for a client whose project the person is in. */
   const BLOCKS = {
+    todos: { read: async (client) => { const rows = todoRows(await read(`/api/work/v1/todos?client=${id(client)}`)); return { kind: rows.length ? "ready" : "empty", rows }; } },
     ads: { periodic: true, read: async (client, period) => {
       known(client);
       const totals = await read(`${ADS}/clients/${id(client)}/totals?${period.query}`), dates = adsDatesOf(totals);
@@ -75,6 +77,7 @@ export function clientReads({ read, link, work = { sources: {} }, session = null
     figures,
     // What waits for this person, read as Inicio reads it (home-reads.js).
     work: work.sources, later: work.later,
+    people: async () => ((await read("/api/work/v1/people")).people ?? []).map((one) => ({ ...one, client_ids: Array.isArray(one.client_ids) ? one.client_ids : [] })),
     registry: async () => (await read("/api/admin/client-registry"))?.clients ?? [],
     block: (name) => BLOCKS[name] ?? null,
     /** What each result of the CRM cost, only beside the same money and days that Anuncios shows. */

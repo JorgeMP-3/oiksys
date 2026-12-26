@@ -31,6 +31,7 @@ export const COMPANIES = {
     site: { installation: { name: "Taller Veta" } }, role: "Encargada", plane: null,
     clients: ["Librería Papel de Río", "Café de la Plazuela", "Hostal Las Balconadas"].map((name, i) => ({ id: id(i + 11), name })),
     menu: [HOME, CLIENTS, entry("tool:cortes", "Lista de cortes", "/m/cortes/", "tool")],
+    // Nothing sends rows here. Its to-dos are kept by the portal: tests/work-installed.test.mjs has them, with the real one.
     data: { sources: [], can: ["later", "clients", "tools"] },
   },
 };

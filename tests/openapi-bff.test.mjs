@@ -322,7 +322,7 @@ test('every work operation is documented with its authorization rule', async () 
   const section = (await read('docs/capability-authorization.md')).split('## Work API\n')[1].split('\n## ')[0];
   const documented = [...section.matchAll(/`((?:GET|POST) \/api\/work\/v1\/[^`]+)`/g)].map(m => m[1]);
   const dispatched = WORK_ROUTES.map(([method, path]) => method + ' ' + path.replace(/:(\w+)/g, '{$1}'));
-  assert.equal(new Set(dispatched).size, 10);
+  assert.equal(new Set(dispatched).size, 12);
   assert.deepEqual(documented.sort(), dispatched.sort());
 });
 

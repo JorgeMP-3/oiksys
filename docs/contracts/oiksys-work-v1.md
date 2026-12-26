@@ -80,8 +80,8 @@ and `data.partial` names what is missing. A page with something missing is not a
 |---|---|---|
 | `plane`, `workspace` | Where links to Plane may lead, or `null`. A link to anywhere else is not shown | All |
 | `sources` | Which reads of Inicio exist for this person. The page asks for no other | Inicio |
-| `can` | What this person may do that does not depend on a row: `later` (whoever has Inicio; without it no row offers «Más tarde»), `approve` (the session's `format_approvals`), `clients` (the registry: create, rename, archive), `tools` (creating a tool) | All |
-| `blocks` | The blocks of a client's page, in order: `ads`, `crm`, `studio`, `plan`, `webs`. `href` is where it is opened whole | Clientes |
+| `can` | What this person may do that does not depend on a row: `later` (whoever has Inicio; without it no row offers «Más tarde»), in a company without Plane also `todos` (writing a to-do), `done` (reading what they have finished) and `outcome` (asking who finished one), `approve` (the session's `format_approvals`), `clients` (the registry: create, rename, archive), `tools` (creating a tool) | All |
+| `blocks` | The blocks of a client's page, in order: `ads`, `crm`, `studio`, `plan`, `webs`, `todos`. `href` is where it is opened whole, or `null` if it is nowhere else | Clientes |
 | `notes` | Lines above the list of Inicio: `connect_plane` (the account has no link with Plane), `choose_role` (it can propose its role) | Inicio |
 | `guides` | `true` where the build wrote the sheets of the applications and the guides: with Plane, the mail and the passwords. Ayuda is in every company, and does not say it. Without it the search box offers none of them | All |
 | `partial` | Only when something of this page did not arrive in time: `tools`, `order`. Coming back to the tab does not compare it with a page that lacks something else. Menú completo says it of the tools, with «Reintentar» | All |
@@ -139,14 +139,15 @@ about it. Any other failure is named above the list.
 | `notifications` | `GET /api/sections/notifications` (`nexo-notificaciones.v1`). `unread`, `{ total, mentions }`, apart from each other: how many wait besides those that came. One of a kind the page does not know says that there is a change | Who has Inicio and a link with Plane | Open in Plane |
 | `agents` | `GET /api/agentes/v2/notices` | Who has Inicio, in a company with Plane, also without the link | «Visto», and open |
 | `clients` | `GET /api/inicio/avisos` | Who has Inicio, with the events of the applications on | Open |
+| `todos` | `GET /api/work/v1/todos`, and the same with `?sent=1`: [the to-dos of OikSys](#the-to-dos-of-oiksys) | Who has Inicio, in a company **without Plane** | What its `can` says: «Hecho», «Asignar», «Editar», «Borrar» |
 
 The older conversations are asked for with `cursor` (or `cursor_items` in the intake) and the `next_cursor` of the answer.
 These fields are used when they come, and nothing is said without them: `client` (`{ id, name }`, the one of the registry), `text`,
 `format`, `note`, `author`, `since`. A link that is not of the person's Plane, or of the application, is not shown.
 
 **Where nothing sends rows**, because the company has none of those applications, Inicio lists the clients of the person. To
-whoever may register clients and sees none, it offers to add the first one. While they could not be read it says so, with
-«Reintentar», and not that there is nothing.
+whoever may register clients and sees none, it offers to add the first one, and to write the first to-do where they are of OikSys.
+While they could not be read it says so, with «Reintentar», and not that there is nothing.
 
 ### The plan, and what is not whole
 
@@ -182,6 +183,37 @@ whoever may register clients and sees none, it offers to add the first one. Whil
 - **The addresses of Bandeja work in Inicio:** `/next/?ver=todo` and its `#en-mis-piezas` and `#avisos` open «Avisos» with what was
   already seen, and `#ha-entrado`, the first conversation without a client. Bandeja is in no written menu; its own page is still at its address.
 
+### The to-dos of OikSys
+
+A company without Plane keeps here what there is to do. With Plane they are not there: its tasks are the list, and two lists of the
+same thing would be one too many. What the portal keeps, who sees each one and who may do what with it are in
+[`oiksys-work-storage-v1`](oiksys-work-storage-v1.md).
+
+```json
+{ "schema_version": "oiksys-work.v1", "items": [
+  { "id": "…", "title": "Entregar la barra", "note": "", "due": "2026-12-25", "client": { "id": "cl_…", "name": "…" },
+    "assignee": { "id": "…", "name": "…" }, "done": false, "revision": 1, "can": ["done", "assign", "edit"] } ],
+  "notices": [
+  { "id": "…", "kind": "completed", "from": { "id": "…", "name": "…" }, "at": "2026-12-25T10:30:00Z", "seen": false, "can": ["seen"],
+    "item": { "id": "…", "title": "…", "done": true, "revision": 3, "can": ["done"] } } ] }
+```
+
+- **A row has only the buttons of its `can`,** and none but «Más tarde» without its `revision`.
+- **What this person gave to somebody else stays in sight** (`?sent=1`), last, under «Espera a otra persona», with «Lo lleva …». It is
+  not counted, it cannot be put off, and it is not finished at a touch: that is of who has it.
+- **`notices` are rows of «Avisos»:** `assigned`, somebody has given it to this person, and `completed`, who had it finished it. With
+  `done` in the `can` of its `item`, a `completed` one offers «Reabrir». Beside its client, a to-do and the notice that it was given are said once.
+- **«Nuevo pendiente» is at `/next/?nuevo=1`,** only with `todos` in `can`. What is half written stays in this browser until it is saved or
+  cancelled. If the one who was chosen may not see the client, or can no longer be read, they stay chosen, the page says so and does not send it.
+- **`GET /api/work/v1/people`** says who may be given something, `{ people: [{ id, name, client_ids }] }`. Of a client, only who has it in
+  `client_ids`; without that list, of none. Until it is read, only this person is offered. The server checks it again.
+- **One saved with nobody says who will see it:** only who wrote it or, with a client, whoever opens that client.
+- **`GET /api/work/v1/done`** is «Ver lo hecho»: what this person finished in the last two weeks, the latest first, and «Reabrir».
+- **`GET /api/work/v1/outcome?source=todos&id=<id>`** says who finished one that no longer waits and when, for whoever opens a link to it.
+  With a 404 the page only says that it no longer waits. It is asked again each time somebody comes back to the tab, and the line that
+  says what was just done follows the same rule: without a yes, neither its title nor taking it back stays. Something given away
+  or deleted keeps «Deshacer» without its name, because nobody can tell whose it is now.
+
 ## 3. What a button asks for
 
 All are `POST`, with the session's `x-csrf-token`, JSON both ways and at most 15 seconds. **The page sends each one once.**
@@ -193,9 +225,18 @@ If no answer comes, it says that it does not know whether it was saved, and offe
 | «Visto», of an agent | `/api/agentes/v2/notices/<id>/read` | `{}`. It cannot be taken back |
 | «Más tarde», of any row that offers it | `/api/work/v1/<source>/<id>/later` | `{ until }`, a day after today, `YYYY-MM-DD`. «Deshacer» asks for the next one |
 | «Traer ahora» | The same | `{ until: null }` |
+| «Nuevo pendiente» | `/api/work/v1/todos` | `{ request_id, title, client_id, due, assignee_id }`, `title` from 1 to 200 characters and the rest `null` if empty |
+| «Hecho», «Reabrir» | `/api/work/v1/todos/<id>/done` | `{ revision, done }`. `done: false` takes it back |
+| «Asignar» | `/api/work/v1/todos/<id>/assign` | `{ revision, person_id }`. `null` leaves it with nobody |
+| «Editar» | `/api/work/v1/todos/<id>/edit` | `{ revision }` and **only what this person has changed** of `title`, `due`, `client_id` and `assignee_id`: sending them all would take the to-do from somebody who has lost access for a while. Only whoever wrote it gives a private one a client, or takes the client away |
+| «Borrar» | `/api/work/v1/todos/<id>/delete` | `{ revision }`. Nothing of it is kept: «Deshacer» creates another one like it |
+| «Visto», of a notice of a to-do | `/api/work/v1/todo-notices/<id>/seen` | `{ seen }`. `seen: false` takes it back |
 
 «Más tarde» offers tomorrow, next Monday, a week from today and any other day. It is only of this person: the row does not change
 in its application, and everybody else goes on seeing it.
+
+**`request_id` says that two sends are the same one.** It is a UUID the page makes, and it does not change while the same to-do is
+tried again after a lost answer, also after a refresh. The server answers `200` with the item it had created, and never a second one.
 
 The permission is checked **again** on each request, whatever the page had:
 
@@ -203,8 +244,9 @@ The permission is checked **again** on each request, whatever the page had:
 |---|---|
 | `401` | The page asks `/auth/session` first. If the session has ended, the sign-in takes its place. If it is still open, the 401 is of that application alone: «No se ha guardado», and never that the session has ended |
 | `403` | «Ya no tienes permiso para esto». It is read again; if that fails too, the row is not kept on screen |
+| `403` with `recipient_unavailable` | «Esa persona no puede recibir tareas de este cliente. Elige a otra» |
 | `404` | It is read again. If it is no longer in the list, «Esto ya no está pendiente» |
-| `409` | «Alguien lo ha cambiado antes», and the row as it is now |
+| `409` | «Alguien lo ha cambiado antes», with the name if `error.by` has it, and the row as it is now |
 | `502`, `503` | With `result_unknown`, «No se sabe si se ha guardado». With any other code, «No se ha guardado» |
 
 An approval is the exception, because its route is the one of today: `approval_unavailable` is also what the portal answers when
@@ -219,17 +261,19 @@ guardado» and offers to read again. It is never sent twice by itself.
 | What waits for this person, beside each client | The same `sources` as Inicio, and what they put off |
 | The version of a client, only with `clients` in `can` | `GET /api/admin/client-registry` |
 | «Nuevo cliente», «Cambiar nombre», «Archivar» | `POST` and `PATCH` of `/api/admin/client-registry` |
+| The to-dos of a client, of everybody, and one line to add another | `GET` and `POST` of `/api/work/v1/todos`, the first with `?client=<id>`. Also of a client that is only in the registry |
 | The figures and each block | Anuncios, CRM, `/api/sections/studio`, `/api/sections/planner`, `/api/webs` |
 
 **Invented figures say so.** Anuncios marks each group of its figures with `data_origin`, and the answer of the CRM may carry the
 same field. With `synthetic`, the list and the block say «Datos de ejemplo». Without the field nothing is said.
 
-**The list says what Inicio says.** Each client carries the first thing Inicio has for this person about it, of any source, in
-the order of Inicio, and how many more there are: what is theirs to do, what has arrived and, last, what they put off, with the day it comes back. A client with nothing says nothing.
-A source that fails, whole or in part, is said once above the list, with «Reintentar»; one that has more than what is here, with a link to Inicio.
-Both pages read through `home-reads.js`, so a new source is in the two. Clientes asks for it two sources at a time, so that the
-next page does not wait for them, and not while a client is open: then the list has only the names. What it said is still
-there when the client is closed, while it is read again. After more than a minute away it is not: it starts empty.
+**The list says what Inicio says.** Each client carries the first thing Inicio has for this person about it, of any source, in the
+order of Inicio, and how many more there are: what is theirs to do, what waits for another person, what has arrived and, last,
+what they put off, with the day it comes back. A client with nothing says nothing. A source that fails, whole or in part, is said
+once above the list, with «Reintentar»; one that has more than what is here, with a link to Inicio. Both pages read through
+`home-reads.js`, so a new source is in the two. Clientes asks for it two sources at a time, so that the next page does not wait
+for them, and not while a client is open: then the list has only the names. What it said is still there when the client is closed,
+while it is read again. After more than a minute away it is not: it starts empty.
 **What the list leaves out is said above it:** that Anuncios did not answer, with «Reintentar»; that some client may be missing
 because the account has no link with Plane, with «Conectar con Plane» for whoever can do it (`plane_connectable` in the session);
 and which clients also have figures in another currency or counted in another way, which are on their page. The filter is there
@@ -259,4 +303,4 @@ see is told so, and where that is given.
 - For each role, for somebody without a role and for a person with one permission: every entry of `menu`, `foot` and `catalogue` opens, and what Administración closes is gone on the next page (`tests/person-menu.test.mjs`, `tests/work-workshop.test.mjs`).
 - The page of one person never has the name, the menu or a row of another, also on going back (`tests/work-frame.test.mjs`).
 - What each source answers, turned into rows (`tests/home-model.test.mjs`), and each way of failing (`tests/home-state.test.mjs`).
-- In the workshop, no answer and no page has the word Plane (`tests/work-home.test.mjs`).
+- In the workshop, no answer and no page has the word Plane (`tests/work-home.test.mjs`), and a to-do goes from one person to another and back (`tests/work-installed.test.mjs`).

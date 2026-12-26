@@ -1,7 +1,7 @@
 // The rows of Inicio, from what each source answers: which button each one may have, and in which list it is.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addressOf, agentRows, byClient, countOf, flat, fromTray, inboxRows, incomingReader, laterDays, laterOf, listsOf, nextTo, notificationRows, pieceRows, placeOf, receptionRows, signalRows, taskRows } from "../public/_frame/v1/home-model.js";
+import { addressOf, agentRows, byClient, countOf, flat, fromTray, inboxRows, incomingReader, laterDays, laterOf, listsOf, nextTo, notificationRows, outcomeOf, pieceRows, placed, placeOf, receptionRows, sentRows, signalRows, taskRows, todoNoticeRows, todoRows } from "../public/_frame/v1/home-model.js";
 import { homeReads } from "../public/_frame/v1/home-reads.js";
 import PAGES from "../public/_frame/v1/pages.js";
 import { approvalsOf } from "../public/format-candidates.js";
@@ -151,10 +151,41 @@ test("a signal leads to its own list in Resumen, which opens with the permission
   for (const id of ["ready", "alerts", "offer_alerts"]) assert.ok(summary.includes(`id="ok-b-${id}"`), id);
 });
 
+test("a to-do has only the buttons the server gives", () => {
+  const actions = (own) => todoRows({ schema_version: "oiksys-work.v1", items: [{ id: "d1", title: "Lijar", ...own }] })[0].actions;
+  assert.deepEqual([actions({ can: ["done", "assign"] }), actions({ revision: 1, can: ["done", "assign"] })], [["later"], ["done", "later", "assign"]]);
+});
+
+test("who finished something is said only when it is known whole, and without a name nobody is made up", () => {
+  const say = (outcome) => outcomeOf({ schema_version: "oiksys-work.v1", outcome });
+  assert.deepEqual(say({ action: "done", title: "Cartel", by: { id: "u1", name: "Olga" }, at: "2026-12-25T10:30:00Z" }), { title: "Cartel", by: "Olga", by_id: "u1", at: "2026-12-25T10:30:00Z" });
+  assert.deepEqual(say({ action: "done", title: "Cartel", by: null, at: null }), { title: "Cartel", by: "", by_id: null, at: null });
+  assert.deepEqual([say({ action: "exploded", title: "Cartel" }), say({ action: "done" }), outcomeOf(null)], [null, null, null]);
+});
+
+test("what this person gave to others comes last, says who has it, is not counted and cannot be put off", () => {
+  const who = { id: "other", name: "Mateo" }, item = (id, own) => ({ id, title: id, due: "2026-12-20", client: { id: "c1", name: "Uno" }, assignee: who, revision: 1, can: ["done", "assign", "edit"], ...own });
+  const rows = sentRows({ schema_version: "oiksys-work.v1", items: [item("a"), item("b", { done: true }), item("c", { assignee: null })] }, "me");
+  assert.deepEqual(rows.map((one) => [one.id, one.context, one.actions]), [["a", "Uno · Lo lleva Mateo", ["done", "assign", "edit"]]]);
+  const lists = listsOf(rows, new Map([["todos:a", "2027-01-01"]]), { now });
+  assert.deepEqual([lists.mine.map((group) => group.id), countOf(lists), lists.later.length], [["others"], 0, 0]);
+  const back = placed({ ...rows[0], people: [{ id: "me", name: "Lucía" }] }, "me");
+  assert.deepEqual([back.sent, back.context, back.actions.includes("later")], [false, "Uno", true]);
+});
+
+test("a to-do and the notice that it was given are one thing beside its client, and the notice that it was finished is the only one", () => {
+  const client = { id: "cl_1", name: "Uno" }, schema_version = "oiksys-work.v1", item = { id: "d1", title: "Medir", client };
+  const said = (items, notices, later = new Map()) => (byClient(listsOf([...todoRows({ schema_version, items }), ...todoNoticeRows({ notices })], later, { now }), [client]).get("cl_1") ?? []).map((one) => [one.place, one.title]);
+  const given = { id: "n1", kind: "assigned", from: { name: "Clara" }, item, seen: false, at: null }, finished = { ...given, id: "n2", kind: "completed" };
+  assert.deepEqual(said([item], [given]), [["mine", "Medir"]]);
+  assert.deepEqual(said([item], [given], new Map([["todos:d1", "2999-01-01"]])), [["later", "Medir"]]);
+  assert.deepEqual(said([], [finished]), [["arrived", "Clara ha terminado «Medir»"]]);
+});
+
 test("the address says the view and the open row, and keeps what it does not know", () => {
-  assert.deepEqual(placeOf(addressOf("?otra=1", { view: "arrived", open: "tasks:t1" })), { view: "arrived", open: "tasks:t1" });
+  assert.deepEqual(placeOf(addressOf("?otra=1", { view: "arrived", open: "tasks:t1" })), { view: "arrived", open: "tasks:t1", form: false });
   assert.equal(addressOf("?otra=1&abre=x&ver=llegado", { view: "mine" }), "?otra=1");
-  assert.deepEqual([placeOf("?ver=tarde"), placeOf("?ver=otra")], [{ view: "later", open: null }, { view: "mine", open: null }]);
+  assert.deepEqual([placeOf("?ver=tarde"), placeOf("?ver=otra")], [{ view: "later", open: null, form: false }, { view: "mine", open: null, form: false }]);
 });
 
 test("the example agency answers rows that can be drawn, and the workshop has none of its applications", () => {

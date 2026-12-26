@@ -48,7 +48,7 @@ export function settling(place) {
     // The keyboard goes to what has the focus, which does not change place by itself.
     if (!event.detail) return;
     const { timeStamp: at, clientX: x, clientY: y } = event, again = last && moved > last.at && at - last.at < TWICE && Math.hypot(x - last.x, y - last.y) < FINGER;
-    if ((again || at - moved < SEEN) && event.target.closest(".ok-rows")) { event.preventDefault(); event.stopPropagation(); } else last = { at, x, y };
+    if ((again || at - moved < SEEN) && event.target.closest(".ok-rows, .ok-todos")) { event.preventDefault(); event.stopPropagation(); } else last = { at, x, y };
   }, { capture: true });
   return (on = true) => { moved = on ? performance.now() : -Infinity; };
 }
@@ -144,6 +144,10 @@ export function facts(items) {
   const known = items.filter(([, value]) => value);
   return known.length ? html`<dl class="ok-about">${known.map(([name, value, late]) => html`<div><dt>${name}</dt><dd ?data-late=${late}>${value}</dd></div>`)}</dl>` : nothing;
 }
+/** What somebody had written for something that is no longer theirs: to be copied, with one press that chooses it all. */
+export const kept = (text) => (text ? html`<span class="ok-kept">${T.written}<q>${text}</q></span>` : nothing);
+/** A day that may be left out. Without one it says so: on an iPhone an empty date is a blank box. */
+export const dayField = (value, change, disabled = false) => html`<span class="ok-day" data-none=${value ? nothing : T.todo.undated}><input type="date" ?disabled=${disabled} .value=${value} @change=${change}></span>`;
 export const askEnd = (close, yes) => html`<div class="ok-ask-end">${button({ label: T.cancel, click: close })}${yes}</div>`;
 
 const narrow = matchMedia("(max-width: 45rem)");
@@ -203,7 +207,7 @@ export const problemLine = (text, way = nothing, id = nothing) => html`<p class=
 
 /** What has just been done, with the way back. It stays until the person closes it or does something else. */
 export const doneLine = ({ done, name, undo, dismiss, left = "", more = "" }) => html`<div role="status" class="ok-done-place">${done ? html`<div class="ok-done">
-  <p><b>${name}</b>${done.title ? html`<span>${together(done.title)}</span>` : nothing}</p>
+  <p><b>${name}</b>${done.title && done.free == null ? html`<span>${together(done.title)}</span>` : nothing}</p>
   ${done.problem ? html`<p class="ok-done-problem">${problemText(done.problem)}</p>` : nothing}
   <div>${undo ? html`<button type="button" @click=${undo}>${T.undo}</button>` : nothing}<button type="button" class="ok-done-close" aria-label=${T.close} @click=${dismiss}>${icon("close")}</button></div>
   ${more ? html`<p class="ok-done-more">${more}</p>` : nothing}
