@@ -48,7 +48,7 @@ installation. Without Plane it also names `todos` in `sources`, `can` and the cl
 | `GET /api/work/v1/people` | | 200 with `people: [{id, name, client_ids}]` |
 | `GET /api/work/v1/todos` | | 200 with `items`, the person's open work, and `notices` |
 | `GET /api/work/v1/todos?client={id}` | | 200 with `items`, the client's work including finished items |
-| `GET /api/work/v1/todos?sent=1` | | 200 with `items` this person created or sent and somebody else has now, also after being passed on, including finished work |
+| `GET /api/work/v1/todos?sent=1` | | 200 with `items` somebody else holds that this person created or sent to the current assignee, including finished work |
 | `POST /api/work/v1/todos` | `{request_id, title, note, due, client_id, assignee_id}` | 201 with `item`, or 200 if that `request_id` was already saved |
 | `POST /api/work/v1/todos/{id}/assign` | `{revision, person_id}` | 200 with `id` and the new `revision`. Use `null` to remove the assignee |
 | `POST /api/work/v1/todos/{id}/done` | `{revision, done}` | 200 with `id` and the new `revision`. Send `false` to undo |
@@ -70,8 +70,10 @@ assignee defaults to `null`. The due date is a day, including a past day. A row 
 
 - A client and an assignee can each be `null`. Client work is shared among those who can open Inicio and
   currently see that active client in [my-clients](oiksys-bff-my-clients-v1.md). Private work without a
-  client stays between its creator, latest sender and assignee. Whoever has just given it back can undo that
-  until somebody else changes it. Administration alone never opens another person's work.
+  client stays between its creator, current assignee and the person who sent it to that assignee. Earlier
+  assignments give no access. When the creator takes it back through `assign` or `edit`, only the creator
+  can read it. Whoever has just given it back can undo that until somebody else changes it.
+  Administration alone never opens another person's work.
 - Recipients are active team members with a sign-in link for this installation and access to Inicio.
   An unreadable role template or personal exception rules out the recipient, just as it prevents them
   from reading their directory. `client_ids` contains only the active clients both people see. Recheck both before saving.
@@ -86,11 +88,8 @@ assignee defaults to `null`. The due date is a day, including a past day. A row 
 - Archiving a client archives its work with it. The original client link, content and completion state
   remain. Restoration brings it back under current permissions. Both transitions invalidate stale forms.
   An archive never converts client work to private work. If nobody has permission, it waits for an eligible reader.
-- **Only the creator deletes, and the latest sender once the creator's account has been deactivated.** Whoever
-  receives work can finish it, give it back or pass it on, so nothing vanishes unknown to whoever asked for it.
-  `can` has `delete` only for those allowed to delete. In both `assign` and `edit`, the sender changes only when
-  someone passes the work to a different person. Taking it yourself, clearing the assignment or repeating the
-  current assignment keeps the previous sender, who will be told when someone else finishes it.
+- **Only the creator can delete a to-do.** `can` includes `delete` only for that person. While their account
+  is deactivated, nobody can delete the item. Whoever holds it can mark it done.
 - The creator, latest sender and person responsible (including a recovery reader) may edit.
   **Only the creator may add a client to private work or remove the client to make it private again.**
   Adding a client shares the whole item, including its note, with everyone who can read work for that client.

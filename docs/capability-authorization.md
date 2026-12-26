@@ -110,11 +110,11 @@ Only the personal marks exist with Plane. Tested in `work-storage` and `work-lat
 |---|---|
 | `GET /api/work/v1/later`, `POST /api/work/v1/{source}/{id}/later` | Own keys only. A local to-do must still be in the caller's open work |
 | `GET /api/work/v1/people` | Active recipients and only shared, active clients |
-| `GET /api/work/v1/todos` | Personal queue and notices, work created or sent by the caller, or a requested client visible to the caller. Private work of others never, except for an owner once everybody in it has been deactivated |
+| `GET /api/work/v1/todos` | Personal queue and notices, work created or sent to the current assignee by the caller, or a requested client visible to the caller. An owner can recover private work only once everybody in it has been deactivated |
 | `POST /api/work/v1/todos` | Caller and recipient can both open the client, if any |
 | `POST /api/work/v1/todos/{id}/done`, `POST /api/work/v1/todos/{id}/assign` | Current access and revision of the row. Assignment also checks the recipient |
 | `POST /api/work/v1/todos/{id}/edit` | Current manager with access and the right revision. Only the creator can share private work with a client or make it private again. The editor, recipient and creator must see the new client. Only deactivation waives the creator check for moves between clients |
-| `POST /api/work/v1/todos/{id}/delete` | The creator, with access and the right revision. The latest sender only once the creator's account has been deactivated |
+| `POST /api/work/v1/todos/{id}/delete` | Only the creator, with access and the right revision. If the creator is deactivated, nobody can delete the item |
 | `POST /api/work/v1/todo-notices/{id}/seen` | Only the intended recipient with continuing access to the item |
 
 ## Outside the catalogue

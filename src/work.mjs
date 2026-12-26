@@ -117,9 +117,7 @@ function accessTo(team, me, row) {
   const returned = !row.assignee_id && row.changed_by === me.id;
   const manage = mine || created || sent || returned;
   if (!client && !manage) return null;
-  // What somebody asked for does not vanish behind their back: only they delete it, or its sender once they have left.
-  const erase = created || (gave && team.left.has(row.created_by));
-  return { assignee: person(assignee), mine, sent, manage, erase };
+  return { assignee: person(assignee), mine, sent, manage, erase: created };
 }
 
 const item = (row, access) => ({
@@ -225,12 +223,6 @@ async function create(tx, team, me, body) {
   return result({ item: item(row, accessTo(team, me, row)) }, 201);
 }
 
-// Taking work, giving it back or repeating an assignment is not a new hand-off.
-// The last sender still needs the completion notice and, if the creator left, the right to delete.
-function senderAfter(row, actor, assignee) {
-  return assignee && assignee !== actor && assignee !== row.assignee_id ? actor : row.assigned_by;
-}
-
 async function edit(tx, team, me, row, shown, body) {
   const values = fields({ ...row, assignee_id: shown, ...body });
   if (!values || Object.keys(body).length < 2) return invalid();
@@ -247,7 +239,7 @@ async function edit(tx, team, me, row, shown, body) {
   // the work until it moves to another client or to another person.
   const assignee = moved || to !== shown ? to : row.assignee_id;
   if (to && !eligible(team.get(to), client)) return unavailable();
-  const sender = senderAfter(row, me.id, assignee);
+  const sender = assignee === row.assignee_id ? row.assigned_by : assignee && me.id;
   await tx.run(`UPDATE work_todos SET title=$1,note=$2,due=$3,client_id=$4,assignee_id=$5,
     assigned_by=$6,changed_by=$7,revision=revision+1 WHERE id=$8`, [title, note, due, client, assignee, sender, me.id, row.id]);
   if (moved || assignee !== row.assignee_id) await notify(tx, me.id, row.id, "assigned", row.done ? null : assignee);
@@ -278,8 +270,8 @@ async function change(tx, team, me, { action, id }, body) {
     const to = body.person_id;
     if (to && !eligible(team.get(to), row.client_id)) return unavailable();
     await tx.run(`UPDATE work_todos SET assignee_id=$1, assigned_by=$2, changed_by=$3,
-      revision=revision+1 WHERE id=$4`, [to, senderAfter(row, me.id, to), me.id, id]);
-    if (to !== row.assignee_id) await notify(tx, me.id, id, "assigned", row.done ? null : to);
+      revision=revision+1 WHERE id=$4`, [to, to ? me.id : null, me.id, id]);
+    await notify(tx, me.id, id, "assigned", row.done ? null : to);
   } else {
     // Deactivating somebody releases their open work. What they had finished is released on reopening it.
     const assignee = !body.done && team.left.has(row.assignee_id) ? null : row.assignee_id;
