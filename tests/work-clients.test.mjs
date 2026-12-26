@@ -31,7 +31,7 @@ for (const { name, wide, launch, context } of browsers()) {
 
     open("the list has the figures of each client, and says that they are invented", "/next/clientes/", async ({ page }) => {
       assert.equal(await page.locator(".ok-client").count(), 5);
-      await page.waitForSelector(".ok-client-n");
+      await page.waitForSelector(".ok-client .ok-client-n"); // The total holds its place before there are figures.
       assert.match(await client(page, "Hotel Cala Surna").innerText(), /318/);
       assert.match(await client(page, "Academia Trazal").innerText(), /Sin anuncios/, "what is not known is not a zero");
       await page.getByText("Cifras simuladas").click();
