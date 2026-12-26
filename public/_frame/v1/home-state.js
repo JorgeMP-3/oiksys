@@ -289,12 +289,12 @@ export function createHome({ sources, later, finished, outcome, send, address, m
     moved: () => { set({ ...place(), ...letIn(), done: null, gone: null }); stillThere(); },
     dismiss: () => set({ done: null, gone: null }),
     /** How many rows of this view came late and wait to be seen, and showing them, with the focus in the first one. */
-    late: () => flat(withHeld(), state.view).length - flat(lists, state.view).length,
+    late: () => (held().length ? flat(withHeld(), state.view).length - flat(lists, state.view).length : 0),
     show: () => { const seen = new Set(flat(lists, state.view).map((row) => row.key)), first = flat(withHeld(), state.view).find((row) => !seen.has(row.key)); set({ ...letIn(), ...(first ? { focus: { key: first.key, at: Date.now() } } : {}) }); },
     /** The network is back: what could not be read is asked for again. */
     back: track(() => Promise.all(Object.keys(state.sources).filter((id) => state.sources[id].kind === "down").map((id) => load(id)))),
-    /** Everything in the lists, for the search box. */
-    found: () => ["mine", "arrived", "later"].flatMap((view) => flat(lists, view).map((row) => ({ title: row.title, url: addressOf("", { view, open: row.key }), context: T.home.views[view] }))),
+    /** Everything in the lists, for the search box: also what is not drawn. The address, only of what is found: there may be thousands. */
+    found: () => ["mine", "arrived", "later"].flatMap((view) => flat(lists, view).map((row) => ({ title: row.title, get url() { return addressOf("", { view, open: row.key }); }, context: T.home.views[view] }))),
   };
 }
 
