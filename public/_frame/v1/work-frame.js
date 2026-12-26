@@ -228,7 +228,8 @@ export function band({ onAction, onView, onBack } = {}) {
   action?.addEventListener("click", () => onAction?.(action.dataset.okAction));
   back?.addEventListener("click", (event) => { if (plain(event) && onBack) { event.preventDefault(); onBack(); } });
   return {
-    count: (n) => { $("[data-ok-count]").textContent = n == null ? "" : n; },
+    // An answer may come when the session has ended and the page has left.
+    count: (n) => { const place = $("[data-ok-count]"); if (place) place.textContent = n == null ? "" : n; },
     view: (id, counts = {}) => { for (const view of views) { view.dataset.okView === id ? view.setAttribute("aria-current", "true") : view.removeAttribute("aria-current"); $("[data-ok-view-count]", view).textContent = counts[view.dataset.okView] || ""; } },
     offer: (on) => { if (action) action.hidden = !on; },
     /** A page is open over the list: where there is no room for both, the band shows the way back (work.css). */

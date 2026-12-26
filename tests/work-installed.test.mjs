@@ -46,7 +46,7 @@ test("the workshop pages use persisted work through the portal", async t => {
           assert.equal(read.body.items.find(entry => entry.id === item.id).revision, 3);
           await page.goto(demo.address + "/next/clientes/");
           await page.locator(".ok-client", { hasText: "Librería Papel de Río" }).getByRole("link").click();
-          await page.getByText(title, { exact: true }).first().waitFor();
+          await page.getByText(title, { exact: true }).filter({ visible: true }).first().waitFor();
         });
     });
   }

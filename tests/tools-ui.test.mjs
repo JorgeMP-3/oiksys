@@ -322,9 +322,9 @@ test("box: a click on its way when the dialog opens does not confirm; one made o
   assert.equal(await answer(), null, "a press that began before and ends after");
   await page.mouse.click(...at);
   await page.waitForFunction(() => window.answer === true);
-  // With the keyboard.
+  // With the keyboard: «Confirmar» comes after «Cancelar», which has the focus.
   await page.evaluate(() => window.ask());
   await yes.and(page.locator(":enabled")).waitFor();
-  await page.keyboard.press("Shift+Tab"); await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab"); await page.keyboard.press("Enter");
   await page.waitForFunction(() => window.answer === true);
 });
