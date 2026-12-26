@@ -26,9 +26,9 @@ for (const { name, launch, context } of browsers()) describe(name, { skip: launc
 
   open("reading the plan again says when it was read", "/next/planificador/?rol=admin", ".ok-list-foot", async ({ page }) => {
     const read = page.locator(".ok-list-foot [role=status]"), before = await read.innerText();
-    assert.match(before, /\d{1,2}:\d{2}:\d{2}/);
-    await page.waitForTimeout(1100);
+    assert.match(before, /^Leído de Plane a las \d{1,2}:\d{2}\.$/);
     await page.getByRole("button", { name: "Actualizar", exact: true }).click();
-    await page.waitForFunction((said) => { const now = document.querySelector(".ok-list-foot [role=status]")?.innerText; return now && now !== said; }, before);
+    // In the same minute too: it is said with another word, and not only with another time.
+    await page.locator(".ok-list-foot [role=status]", { hasText: /^Actualizado a las \d{1,2}:\d{2}\.$/ }).waitFor();
   });
 });
