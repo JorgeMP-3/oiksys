@@ -579,7 +579,9 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 /* It needs something that does not exist yet. It is a note over the page and not a part of its look, so it has a colour
    that OikSys does not use, the same of the strip of the proposal, which says what it means. */
 .ok-work { --ok-pencil: #c2188b; }
-[data-ok-mode="dark"] .ok-work, .ok-work .ok-btn.is-primary:not(:disabled) { --ok-pencil: #ff7ad1; }
+[data-ok-mode="dark"] .ok-work { --ok-pencil: #ff7ad1; }
+/* On the colour of the company, whichever it is, the dots are read as well as the word. */
+.ok-work .ok-btn.is-primary:not(:disabled) { --ok-pencil: currentColor; }
 .ok-needs { text-decoration: underline dotted var(--ok-pencil); text-decoration-thickness: 2px; text-underline-offset: 0.3em; }
 /* The list of a menu goes over the page: work-controls.js puts it beside its button. */
 .dropdown-menu { display: inline-flex; }
