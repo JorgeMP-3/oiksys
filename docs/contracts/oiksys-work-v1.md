@@ -200,7 +200,7 @@ Common optional fields: `client` (`{ id, name }`, the one of the registry, or `n
 
 | Source | Read | Exists | What is added to its answer |
 |---|---|---|---|
-| `tasks` | `GET /api/sections/plan` (`nexo-plan.v1`), the items of `hoy` | Yes | `id`, `revision`, `can` (`done`, `assign`), `client`, `assignees: [{ id, display_name }]` |
+| `tasks` | `GET /api/sections/plan` (`nexo-plan.v1`): [every item](#the-plan-and-what-is-not-whole), under the name of its section | Yes | `id`, `revision`, `can` (`done`, `assign`), `client`, `assignees: [{ id, display_name }]` |
 | `pieces` | `GET /api/sections/studio` (`nexo-estudio.v1`), `to_review` | Yes | `can` (`approve`, `changes`), `blocked` (`author` or `annotations`, why it cannot be approved), `client`, `format`, `note`, `author`, `since`, `preview: { src, width, height }` |
 | `signals` | `GET /api/sections/paid` (`nexo-paid.v1`) | Yes | Optional `client` in each piece ready to publish. Optional `since` in an offer or an advert and `assignees` in an offer: since when, and who takes care of it. A row of offers is `offers:<id>`; the adverts that go badly are one row, `ads:<sign>`, made by the page from their names: with one more it is another row |
 | `notifications` | `GET /api/sections/notifications` (`nexo-notificaciones.v1`) | Yes | `id`, `can` (`seen`), `client`, `text` |
@@ -208,6 +208,27 @@ Common optional fields: `client` (`{ id, name }`, the one of the registry, or `n
 | `agents` | `GET /api/agentes/v2/notices` | With its application | Nothing |
 | `clients` | `GET /api/inicio/avisos` | With its application | Nothing |
 | `todos` | `GET /api/work/v1/todos` | **New** | Below |
+
+### The plan, and what is not whole
+
+- **Every item of the plan is a row.** Those of `hoy` are tasks. Those of `paid` and `recepcion` say «Ofertas» and «Recepción»: they
+  open in Plane, and with an `id` they can wait. One that `signals` or `reception` also has, with the same link, is said once,
+  there. Of two with the same `id` only the first one has buttons, and one without a title says «Revisa en Plane».
+- **A date may have its hour.** `date` is a day or an instant. The instant is read in `timezone`, and what is late is counted
+  from `day`: the zone and the day of the plan, not of the browser. In `recepcion` it is when it arrived, and nothing is late.
+- **A list comes alone or as `{ items }`,** in `signals` and in `pieces`. One with `state: "unavailable"`, or that is not there,
+  could not be read.
+- **What could not be read has its name above the list, with «Reintentar»:** a whole source, a list of `signals` or an area of the
+  plan in `unavailable`. In `partial`, «Solo se ha podido leer una parte de…». An answer in `state: "partial"` that does not say of
+  what is of the tasks. What Plane has off or this person may not see (`reason`: `flag_disabled`, `forbidden` or `not_found`) says
+  nothing, as a 403 or a 404 of the whole source, and neither does `jev`, which Plane retired.
+- **What has more than this page says so.** With `more` in the plan or `next_cursor` in the offers or in the pieces, a line above the
+  list and the way there. With `next_cursor` in the adverts or in what is ready, the row says «Al menos N». When the older
+  conversations do not come, the ones that were there stay, with «Reintentar».
+- **While something is missing nothing is said to be finished:** neither «No tienes nada pendiente» nor «No queda nada», and a
+  link to a row that is not here does not say that it was solved, unless the server knows who did it.
+- **«Aprobar» is not offered again after `author_cannot_approve`.** The piece goes to «Espera a otra persona», also when it is read again.
+- `/next/#por-clasificar`, an address of the previous home, puts the focus on the first conversation without a client.
 
 **`pieces` is for whoever has Piezas.** With `approve` in `can`, Inicio reads what waits for a review. For everybody it also
 reads `?mine=1` and brings from `pending` the pieces of this person that cannot wait: late, for today, or sent back
@@ -331,8 +352,8 @@ It did not. The permission is checked **again** on each request, whatever `can` 
 
 **The list says what Inicio says.** Each client carries the first thing Inicio has for this person about it, of any source, in
 the order of Inicio, and how many more there are: what is theirs to do, what waits for another person, what has arrived and,
-last, what they put off. A client with nothing says nothing. A source that fails is said once above the list, with «Reintentar», and so is one that sent
-something that [cannot be a row](#installed-applications), or that does not say of which client it is: it may be of any of them.
+last, what they put off. A client with nothing says nothing. A source that fails, whole or in part, is said once above the list, with «Reintentar»; one that has more than what is here,
+with a link to Inicio; and so is one that sent something that [cannot be a row](#installed-applications), or that does not say of which client it is: it may be of any of them.
 Both pages read through `home-reads.js`, so a new source is in the two. Clientes asks for it two sources at a time, so that the
 next page does not wait for them, and not while a client is open: then the list has only the names. What it said is still
 there when the client is closed, while it is read again. After more than a minute away it is not: it starts empty.

@@ -18,6 +18,7 @@ const SOURCE_ICON = { tasks: "task", todos: "task", pieces: "piece", reception: 
 const FIRST = ["done", "review", "classify", "seen", "see", "back", "open", "openPlane"];
 // The height of a row, at least (work.css, .ok-row).
 const ROW = 68;
+const dueAt = ({ due, hour }) => [longDay(due), hour].filter(Boolean).join(", ");
 const names = (people) => people.map((person) => person.name).join(", ");
 
 /**
@@ -28,6 +29,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
   const left = settling(place), at = heights();
   const appOf = id => data.catalogue?.flatMap(group => group.items).find(item => "app:" + item.id === id);
   const missingName = id => t.missingNames[id === "signals" ? "ads" : id] ?? appOf(id)?.label;
+  const named = (ids) => new Intl.ListFormat("es").format([...new Set(ids.map(missingName))]);
   // What is only of this screen: who there is to assign to, and what is half chosen in the open item.
   const ui = { people: null, clients: null, tried: false, older: false, writing: false, client: "", saving: false, problem: "" }, seen = { open: null, focus: null, front: null, together: false, rows: 0 };
   const set = (change) => { Object.assign(ui, change); draw(); };
@@ -85,9 +87,12 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
         : !known.rows.length ? html`<p class="ok-list-note" role="status">${w.none}</p>`
         : html`<ul class="ok-rows" aria-label=${w.name}>${repeat(known.rows, (row) => row.key, (row) => html`<li class="ok-client is-archived" ?data-busy=${busy.has(row.key)}><span><b>${row.title}</b><small>${row.context ? `${row.context} · ` : ""}${shortMoment(row.at)}</small></span>${row.reopens ? button({ label: w.back, about: row.title, needs: needsOf("done", row), disabled: busy.has(row.key), click: () => home.reopen(row) }) : nothing}</li>`)}</ul>`}`;
   }
+  const listProblem = (said, retry) => html`<p class="ok-problem is-list" role="alert"><span>${said}</span><button type="button" @click=${retry}>${T.retry}</button></p>`;
   function list(view, open) {
     const state = home.state(), lists = home.lists(), sources = Object.entries(state.sources), of = (kind) => sources.filter(([, source]) => source.kind === kind).map(([id]) => id);
-    const waiting = of("loading").length > 0, down = of("down"), none = !flat(lists, view).length, mine = view === "mine", late = home.late();
+    const { missing, partial, more: further, again } = home.lacks(), none = !flat(lists, view).length, mine = view === "mine", late = home.late();
+    // Where nothing sends rows yet, the page has their clients and not only a sentence. Until they have been read there is nothing to say of them.
+    const instead = mine && !sources.length, unread = instead && !ui.clients, waiting = of("loading").length > 0 || (unread && !ui.tried);
     const rows = (items) => html`<ul class="ok-rows">${repeat(items, (row) => row.key, (row) => rowOf(row, view, row.key === open))}</ul>`;
     // What applications send and does not fit is said above the list, where it is seen without going down, and where it is missing.
     const { groups, more } = fitting(mine ? lists.mine : [{ id: view, rows: flat(lists, view) }], { keep: [open, state.focus?.key] }), wrong = sources.filter(([, source]) => source.wrong);
@@ -104,15 +109,15 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
     return html`<section class="ok-list-area" aria-label=${t.views[view]} aria-busy=${String(waiting)} @keydown=${walk}>
       ${late ? html`<p class="ok-own-note is-late" role="status"><span>${t.held[view](late)}</span><button type="button" @click=${home.show}>${a.see}</button></p>` : nothing}
       ${gone}${own}
-      ${!navigator.onLine && state.read ? html`<p class="ok-problem is-list" role="status"><span>${t.offline(shortMoment(state.read))}</span></p>` : down.length ? html`<p class="ok-problem is-list" role="alert"><span>${t.missing(new Intl.ListFormat("es").format(down.map(missingName)))}</span><button type="button" @click=${() => down.forEach((id) => home.load(id))}>${T.retry}</button></p>` : nothing}
-      ${wrong.map(([source, { wrong: n }]) => above(t.wrong)({ source, n }))}${more.map(above(t.over))}
+      ${!navigator.onLine && state.read ? html`<p class="ok-problem is-list" role="status"><span>${t.offline(shortMoment(state.read))}</span></p>` : again.length ? listProblem([missing.length && t.missing(named(missing)), partial.length && t.partial(named(partial))].filter(Boolean).join(" "), () => again.forEach((id) => home.load(id))) : nothing}
+      ${wrong.map(([source, { wrong: n }]) => above(t.wrong)({ source, n }))}${more.map(above(t.over))}${mine ? further.map(({ id, href }) => html`<p class="ok-own-note" role="status"><span>${t.moreIn[id][0]}</span>${href ? html`<a href=${href} target=${/^https?:/.test(href) ? "_blank" : nothing} rel=${/^https?:/.test(href) ? "noopener" : nothing}>${t.moreIn[id][1]}</a>` : nothing}</p>`) : nothing}
       ${today?.rows.length && before * ROW > innerHeight ? html`<p class="ok-own-note"><span>${t.today(today.all)}</span><a href="#ok-g-today" @click=${(event) => { event.preventDefault(); focusRow(today.rows[0].key); }}>${t.seeToday}</a></p>` : nothing}
       ${mine ? repeat(groups, ({ id }) => id, (one) => group(one.id, t.groups[one.id], one.all, drawn(one), one.id === "late")) : none ? nothing : drawn(groups[0])}
-      ${!none ? nothing : waiting ? loading() : down.length || wrong.length ? nothing : empty(t.empty[view])}
-      ${/* Where nothing sends rows yet, the page has their clients and not only a sentence. */ mine && !sources.length && ui.clients?.length
+      ${!none ? nothing : waiting ? loading() : again.length || wrong.length || (mine && (further.length || sources.some(([, source]) => source.next))) ? nothing : unread ? listProblem(t.noClients, () => readLists()) : empty(t.empty[view])}
+      ${instead && ui.clients?.length
         ? group("clients", t.clients, ui.clients.length, html`<ul class="ok-rows">${ui.clients.map((one) => html`<li class="ok-client"><a class="ok-row-main" href=${clientPageOf(one.id, PAGES.clients)}><b>${one.name}</b></a></li>`)}</ul>`) : nothing}
       ${view !== "arrived" || !lists.seen.length ? nothing : ui.older ? group("seen", t.seen, lists.seen.length, rows(lists.seen)) : html`<button class="ok-older" type="button" @click=${() => set({ older: true })}>${t.seen} <span>${lists.seen.length}</span></button>`}
-      ${mine ? sources.map(([id, source]) => (source.next ? html`<button class="ok-older" type="button" @click=${() => home.load(id, true)}>${t.older}</button>` : nothing)) : nothing}
+      ${mine ? sources.map(([id, source]) => (!source.next ? nothing : source.failed ? listProblem(t.olderDown, () => home.load(id, true)) : html`<button class="ok-older" type="button" @click=${() => home.load(id, true)}>${t.older}</button>`)) : nothing}
       ${mine && home.finished ? finished(state) : nothing}
       ${view === "arrived" ? sources.map(([, { all }]) => (all ? html`<a class="ok-older" href=${all} target="_blank" rel="noopener">${t.allInPlane}</a>` : nothing)) : nothing}
     </section>`;
@@ -171,13 +176,13 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
         ${rest.length ? menu({ title: T.more, items: rest, trigger: { label: T.more, icon: "dots", only: true } }) : nothing}
       </div>
       ${problem ? problemOfRow(row, problem) : nothing}
-      ${row.blocked ? html`<p class="ok-note">${t.notMine[row.blocked] ?? t.notMine.author}</p>` : nothing}
+      ${row.blocked && problem?.kind !== row.blocked ? html`<p class="ok-note">${t.notMine[row.blocked] ?? t.notMine.author}</p>` : nothing}
       ${ui.writing && (has("changes") || home.draftOf(row.key)) ? changes(row) : nothing}
       ${/* What was asked to change goes before the picture: it is what there is to do. */ piece && row.kind === "work" && row.body ? html`<blockquote class="ok-said-text">${row.body}</blockquote>` : nothing}
       ${preview(row)}
       ${piece && row.kind !== "work" && row.body ? html`<p class="ok-panel-text">${row.body}</p>` : nothing}
       ${facts([
-        [t.facts.client, owner?.name && clientOf(owner)], [t.facts.due, row.due && (row.urgency === "late" ? t.late(longDay(row.due)) : longDay(row.due)), row.urgency === "late"],
+        [t.facts.client, owner?.name && clientOf(owner)], [t.facts.due, row.due && (row.urgency === "late" ? t.late(dueAt(row)) : dueAt(row)), row.urgency === "late"],
         [t.facts.who, row.kind === "work" ? names(row.people) || t.nobody : names(row.people)], [t.facts.author, row.author], [row.kind === "signal" ? t.facts.from_ : t.facts.since, row.since && (longDay(row.since) || longMoment(row.since))],
         [t.facts.from, row.sender], [t.facts.channel, row.source === "reception" && row.channel], [t.facts.received, said ? longMoment(row.at) : ""],
       ])}

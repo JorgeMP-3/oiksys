@@ -441,3 +441,14 @@ test("with a client open nothing is asked for what goes beside the names, and th
   await tick();
   assert.deepEqual(asked, ["later", "tasks", "pieces", "todos"]);
 });
+
+test("a part that is missing, or more than what is here, is said beside the names too", async () => {
+  let more = { missing: ["offers"] };
+  const { clients } = setup({ blocks: [], work: { tasks: async () => Object.assign([], more), todos: async () => [] } }), said = () => [clients.workDown(), clients.workMore()];
+  await clients.start();
+  assert.deepEqual(said(), [true, false]);
+  more = { partial: ["tasks"] };
+  await clients.readWork();
+  assert.deepEqual(said(), [true, false]);
+  for (const [next, now] of [[{ more: [{ id: "tasks", href: null }] }, [false, true]], [{ next: "c" }, [false, true]], [{}, [false, false]]]) { more = next; await clients.fresh(); assert.deepEqual(said(), now); }
+});
