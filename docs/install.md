@@ -69,6 +69,53 @@ sudo docker exec oiksys-portal-1 node src/auth-oidc/emergency.mjs <administrator
 
 Replace the placeholder with the administrator's ID. Keep the link private. The reference lets the operator revoke the link or close its session. The proxy accepts the emergency exchange at `POST /auth/callback` and keeps Plane login and its browser callback closed.
 
+## Install a reviewed application
+
+Use only a [reviewed package](contracts/oiksys-modulo-v1.md#package-for-the-standalone-server) trusted as much as the
+portal. **Its page runs on the portal's origin and can act with the visitor's session.** Review the whole package,
+including its browser code, dependencies, licence and data retention. Provide its corresponding source to users as
+required by its licence. The portal source download covers the release, not packages added later.
+
+Take a [backup](#back-up-and-restore) and schedule a short interruption to the portal. Use the installer matching the
+running release. Give the directory and the team roles eligible to open the application. For example, with a reviewed
+package whose manifest says `"nombre": "cuts"`, `"ruta": "/cortes/"` and `"menu": true` in `interfaz`, run
+
+```sh
+sudo deploy/server/oiksys add-app /root/cuts --roles admin member
+sudo deploy/server/oiksys status
+```
+
+The installer checks the manifest and roles before stopping the portal, copies the package, assigns a private network
+and service credential, rebuilds the menu and checks the public health and protected addresses. A duplicate name or
+route fails before publication. **Installation grants no access.** In **Administración → Permisos**, grant the required
+actions to roles or people and select their clients. Reload the menu, open **Cortes** as a member and check another
+person's access too. Guests cannot enter. An API-only application has no menu entry.
+
+If a probe fails after publication, the application stays installed. Inspect `status`, check the package's startup,
+paths and timeout, and retry `start` or retire the application. A stopped or failing application does not prevent
+the portal from starting. Application and gateway logs are disabled to keep credentials and client data private.
+If maintenance is interrupted, `start` finishes the pending change.
+
+The private installation stores each package and, when declared, its database under
+`/var/lib/oiksys/applications/<id>/`. Stop, start, backup, restore, update and rollback include installed
+applications. Updates and rollbacks change the portal release and Node runtime, retaining application code and data.
+The installer refuses a switch to a release without application support while any remain. Check compatibility and
+the application's own records after recovery. Keep backups private, including those from before a removal.
+
+### Remove an application
+
+**The following command revokes all its grants and keeps its data.** It moves the data to a new private directory
+under `/var/lib/oiksys/retired/` and prints the path. Set a retention and disposal date for that directory and for
+old backups. Reinstalling starts with fresh storage and no grants. The installer never reattaches retired data.
+
+```sh
+sudo deploy/server/oiksys remove-app cuts --keep-data
+```
+
+The command removes the page, API, server, gateway, network, active package and credential. The audit history remains.
+Verify that both the page and health URL return 404. Restoring an older backup can reinstate the application and its
+grants. Repeat any later removals before opening the restored host to the team.
+
 ## Stop, start and check
 
 ```sh
@@ -186,5 +233,16 @@ sudo node deploy/server/test/accounts.mjs --recovery
 The last command needs the repository's test dependencies and Chromium installed for the test user, as in the [README](../README.md#test-it). Use a fresh lab once per run. It checks matching login errors, sets the lab counter to its limit, checks the refusal and the operator report, and then checks access from an unaffected network. It restarts delivery before opening the owner's first invitation, the employee and guest invitations, and a guest recovery message. In each case it uses the original link. It consumes the invitations, sets randomly generated passwords in memory and writes screenshots under `test-results/install/`. It never displays the credentials. The separate boundary check verifies certificates with Caddy's local CA and checks public routes and published ports.
 
 **Use `--recovery` only on a disposable lab host.** It removes the owner link in the test database, stops the services, backs up, restores into an empty directory, upgrades, rolls back and tries a broken release. At each step it checks another administrator, a guest and a disabled employee. It interrupts recovery after delivery, stops and starts the server, checks the pending request and signs in with a replacement link. It then disables the owner in the database and recovers again after restart. A test process checks the first outgoing event after restore with the cursor from before the backup. The original data and private archive stay under `/var/lib/oiksys-test-*` until you dispose of that host. Omit the flag for the account checks alone.
+
+For the application rehearsal, use a fresh disposable lab and leave the first invitation unused. In place of the
+account recovery drill, run
+
+```sh
+sudo node deploy/server/test/accounts.mjs --applications
+```
+
+It installs [the cuts test package](../deploy/server/test/cuts), opens it from the menu, checks two team accounts
+and two clients, a guest, immediate revocation, isolation, slow and failed responses, restart, backup and restore,
+upgrade, rollback and retirement. It moves the original installation and retains the private copy on the lab host.
 
 For a quick check without starting services, run `python3 deploy/server/test/site.py` after installing the repository's Node.js dependencies. It generates an isolated installation, checks file permissions and builds the standalone pages.

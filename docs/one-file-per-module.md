@@ -18,7 +18,27 @@ their clients, their permissions and, if they administer, everything in Administ
   runs in a closed frame. An application from outside the company needs an address of its own, which this version does
   not give.
 
-## Try a new application
+## Run on the standalone server
+
+Put the manifest below beside a self-contained `server/index.mjs` in a reviewed directory. The
+[package contract](contracts/oiksys-modulo-v1.md#package-for-the-standalone-server) describes its runtime, private
+storage and identity files. See the [small lab application](../deploy/server/test/cuts) for a working example
+with different names for its permissions and its paths.
+
+```sh
+sudo deploy/server/oiksys add-app /root/cita --roles admin member
+```
+
+The [operator's guide](install.md#install-a-reviewed-application) covers grants, checks and retirement.
+The installer reads `ROUTES` in the installed portal image and generates Caddy and Compose configuration.
+Only the manifest goes into the portal's installation folder. The application runs separately and gets only
+its own service credential, public verification key and, when declared, its own data directory.
+
+On this server `remove-app cita --keep-data` revokes the stored grants as well as closing access, removes the
+credential and archives the data privately. The manual steps below apply to the example or to operators
+supplying their own proxy and runtime.
+
+## Try a new application in the example
 
 1. In a copy of the example installation, add this property alongside `sections` in `roles.json`.
    Every key is an enabled application. The array lists team roles eligible to see it.
@@ -80,8 +100,8 @@ service uses the application ID as its default DNS peer. The installer can overr
 `OIKSYS_IDENTITY_PEERS` entry. Forward `/api/<path>/` and, for a page, `/<path>/`. The proxy strips identity
 headers, lets only the exact health GET through unauthenticated, and asks the portal's
 [verify endpoint](contracts/oiksys-identity-v1.md) for all other requests. Probe the protected URL without
-a session and expect 401. The route table is the handoff for a future proxy generator. This repository's
-example supplies no upstream server for Citas.
+a session and expect 401. The [standalone generator](../deploy/server/applications.py) uses a separate gateway
+as the trusted peer of each application. This repository's example supplies no upstream server for Citas.
 
 **The proxy removes `Cookie` and `Authorization` before it passes a request on to the application.** Asking the portal
 needs the cookie; the application never does. If it goes on, the server of the application receives the session of

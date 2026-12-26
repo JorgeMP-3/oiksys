@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import runpy
 import secrets
+import shutil
 import subprocess
 import tarfile
 import tempfile
@@ -342,6 +343,96 @@ class Installation(unittest.TestCase):
         self.assertEqual(self.ops["revision"](), "previous")
         self.assertEqual(calls, [("down", "previous"), ("start", "broken"),
                                  ("down", "broken"), ("start", "previous")])
+
+    def application_host(self):
+        module = self.ops["applications"]
+        with patch("os.chown"):
+            self.setup(self.args)
+        operator = self.state / "release" / module.OPERATOR
+        operator.parent.mkdir(parents=True)
+        operator.touch()
+        # Exercise the actual catalogue in the local Node installation without Docker.
+        original = subprocess.check_output
+
+        def node(command):
+            self.assertEqual(command[-1], "routes")
+            directory = command[command.index("-v") + 1].split(":")[0]
+            return original(["node", SERVER / "application.mjs", "routes"],
+                            env={**os.environ, "OIKSYS_INSTALLATION_DIR": directory}, stderr=subprocess.PIPE)
+
+        docker = patch("subprocess.check_output", side_effect=node)
+        docker.start()
+        self.addCleanup(docker.stop)
+        args = SimpleNamespace(action="add-app", directory=self.state.parent / "cuts", roles=["admin", "member"])
+        shutil.copytree(SERVER / "test/cuts", args.directory)
+        return module, args
+
+    def test_application_checks_before_touching_the_portal(self):
+        module, args = self.application_host()
+        roles = (self.site / "roles.json").read_bytes()
+        for invalid in (["client"], ["absent"], ["member", "member"]):
+            args.roles = invalid
+            with self.assertRaises(ValueError):
+                module.prepare(self.state, "test", args)
+        args.roles = ["member"]
+        (args.directory / "server/link").symlink_to(self.site)
+        with self.assertRaises(ValueError):
+            module.prepare(self.state, "test", args)
+        self.assertEqual((self.site / "roles.json").read_bytes(), roles)
+        self.assertFalse((self.site / "modules").exists())
+        self.assertEqual(module.installed(self.state), [])
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_application_retry_and_retirement_leave_the_second_service_intact(self, *_):
+        module, args = self.application_host()
+        state = self.state
+        calls = []
+        record = lambda *args: calls.append(args)
+        module.prepare(state, "test", args)
+        module.apply(state, record)
+        module.apply(state, record)
+        self.assertEqual(calls, [("rm", "-sf", "proxy", "portal")])
+        keys = state / "identity"
+        keys.mkdir()
+        for file in ("signing", "public.jwk"):
+            (keys / file).write_text("placeholder")
+        # A conflicting path or name is refused while the first service remains available.
+        with self.assertRaises(ValueError):
+            module.prepare(state, "test", args)
+        manifest = args.directory / module.MANIFEST
+        value = module.read(manifest)
+        value.update(nombre="reserve", titulo="Reservas", interfaz={"menu": False}, datos_propios=None)
+        manifest.write_text(json.dumps(value))
+        with self.assertRaises(ValueError):
+            module.prepare(state, "test", args)
+        manifest.write_text(json.dumps(value).replace("/cortes/", "/reservas/"))
+        module.prepare(state, "test", args)
+        module.apply(state, record)
+        module.configure(state, "test")
+        self.ops["cold"].check_applications(state)
+        self.assertIn("import application reserve reservas /api/reservas/salud 2\n",
+                      (state / "routes/routes.caddy").read_text())
+        services = module.read(keys / "services")
+        self.assertEqual(set(services), {"cuts", "reserve"})
+        self.assertNotEqual(services["cuts"]["token_sha256"], services["reserve"]["token_sha256"])
+        data = state / "applications/cuts/data"
+        data.rename(state / "saved")
+        with self.assertRaises(ValueError):
+            self.ops["cold"].check_applications(state)
+        (state / "saved").rename(data)
+        (data / "example").write_text("one")
+        module.prepare(state, "test", SimpleNamespace(action="remove-app", id="cuts"))
+        with patch("subprocess.run"), redirect_stdout(StringIO()):
+            module.apply(state, record)
+            module.apply(state, record)
+        module.configure(state, "test")
+        self.ops["cold"].check_applications(state)
+        self.assertEqual(len([c for c in calls if "revoke" in c]), 1)
+        self.assertEqual(module.read(keys / "services"), {"reserve": services["reserve"]})
+        self.assertEqual([p.read_text() for p in (state / "retired").glob("*/example")], ["one"])
+        self.assertNotIn("cuts", (state / module.OVERLAY).read_text())
+        self.assertEqual(set(module.policy(self.site)), {"reserve"})
 
     @patch("os.chown")
     def test_bootstrap(self, _chown):

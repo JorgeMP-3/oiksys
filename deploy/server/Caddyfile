@@ -38,6 +38,35 @@
 	request_header -Authorization
 }
 
+(application) {
+	@app-{args[0]} path /api/{args[1]} /api/{args[1]}/* {args[4:]}
+	handle @app-{args[0]} {
+		route {
+			@check-{args[0]} expression `{http.request.orig_method} != 'GET' || {http.request.orig_uri} != '{args[2]}'`
+			forward_auth @check-{args[0]} portal:8080 {
+				uri /internal/auth/v1/verify
+				header_up Host {$PORTAL}
+				header_up X-Oiksys-Module {args[0]}
+				copy_headers X-Oiksys-Identity
+			}
+			header Cache-Control "private, no-store"
+			reverse_proxy gateway-{args[0]}:8080 {
+				header_up -Cookie
+				header_up -Authorization
+				header_up -X-CSRF-Token
+				header_down -Set-Cookie
+				header_down -X-Oiksys-*
+				header_down -Cache-Control
+				transport http {
+					dial_timeout {args[3]}s
+					response_header_timeout {args[3]}s
+					read_timeout {args[3]}s
+				}
+			}
+		}
+	}
+}
+
 {$PORTAL} {
 	import public
 	@private path /internal /internal/* /healthz* /__* /auth/login
@@ -64,6 +93,9 @@
 	handle /source/* {
 		respond 404
 	}
+	import /etc/caddy/applications/*.caddy
+	# Unknown pages otherwise send signed-out visitors to sign-in.
+	import /data/withdrawn/*.caddy
 	handle {
 		reverse_proxy portal:8080 {
 			header_up Host {$PORTAL}
@@ -102,6 +134,17 @@
 
 # The code exchange must see the same issuer as the browser.
 :8081 {
+	@lookup {
+		method GET
+		path /internal/identity/v1/me /internal/permisos/v1/*
+	}
+	handle @lookup {
+		reverse_proxy portal:8080 {
+			header_up Host {$PORTAL}
+			header_up X-Oiksys-Peer {remote_host}
+			header_up -Cookie
+		}
+	}
 	@exchange path /application/o/token/ /application/o/oiksys-app/jwks/
 	handle @exchange {
 		import authentik

@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import re
 import tarfile
+import applications
 
 INVENTORY = ".backup-v1.json"
 CLUSTER = "postgres/18/docker"
@@ -58,6 +59,7 @@ def validate(root):
         require((root / "secrets" / name).read_bytes() == (root / "secrets" / ("pg_" + name)).read_bytes())
     for name in ("site", "news", "roles"):
         json.loads((root / "site" / (name + ".json")).read_text())
+    check_applications(root)
     require((root / "site/theme.css").is_file())
     for name in ("logo", "favicon"):
         require((root / "site/public/brand" / (name + ".svg")).stat().st_size)
@@ -83,6 +85,27 @@ def validate(root):
     for database in databases:
         require((database / "PG_VERSION").read_text().strip() == "18")
         require((database / "pg_filenode.map").stat().st_size)
+
+
+def check_applications(root):
+    names = set(applications.policy(root / "site"))
+    require(names == set(applications.installed(root)))
+    if not names:
+        require(not (root / applications.OVERLAY).exists())
+        return
+    applications.require_support(root / "release")
+    for path in (applications.OVERLAY, "routes/routes.caddy", "identity/signing", "identity/public.jwk"):
+        require((root / path).stat().st_size)
+    services = applications.read(root / "identity/services")
+    require(set(services) == names)
+    for name in names:
+        package = root / "applications" / name
+        manifest = applications.read(root / "site/modules" / name / applications.MANIFEST)
+        require(manifest["nombre"] == name and (package / "server/index.mjs").is_file())
+        if manifest["datos_propios"] is not None:
+            require((package / "data").is_dir())
+        with (package / "credential").open("rb") as stream:
+            require(services[name] == {"apps": [name], "token_sha256": digest(stream)})
 
 
 def entry(item, stream):
