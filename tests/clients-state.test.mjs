@@ -9,7 +9,7 @@ function setup({ search = "", blocks = ["ads", "studio"], block = {}, registry =
   const asked = [], sent = [], history = [];
   const BLOCKS = { ads: { periodic: true, read: async (one, period) => { asked.push(["ads", one.id, period.key]); return block.ads ? block.ads(one, period) : { kind: "ready" }; } }, studio: { plane: true, bff: true, read: async (one) => { asked.push(["studio", one.id]); return { kind: "empty" }; } } };
   const clients = createClients({ blocks: blocks.map((id) => ({ id })), figures: Boolean(figures), manages,
-    reads: { clients: async () => { if (!Array.isArray(list)) throw list; return { clients: list, missing: null }; }, figures: figures ?? (async () => ({ of: new Map(), totals: null })), work, registry: async () => { const now = typeof registry === "function" ? registry() : registry; if (now instanceof Error) throw now; return now; }, block: (id) => BLOCKS[id] ?? null },
+    reads: { clients: async () => { if (typeof list === "function") return { clients: await list(), missing: null }; if (!Array.isArray(list)) throw list; return { clients: list, missing: null }; }, figures: figures ?? (async () => ({ of: new Map(), totals: null })), work, registry: async () => { const now = typeof registry === "function" ? registry() : registry; if (now instanceof Error) throw now; return now; }, block: (id) => BLOCKS[id] ?? null },
     send: send ?? (async (url, body, method = "POST") => { sent.push([method, url, body]); const answer = answers.shift(); if (!answer) throw new Error("lost"); return answer; }),
     address: { search: () => query, push: (next) => { query = next === "?" ? "" : next; history.push(query); }, replace: (next) => { query = next; } } });
   return { clients, asked, sent, history, query: () => query, list: (next) => { list = next; } };
@@ -248,6 +248,42 @@ test("a list that could not be read after a change says that it is the one of be
   list([{ id: ID(1), name: "Uno", plane: null }, { id: ID(9), name: "Nueve", plane: null }]);
   await clients.fresh();
   assert.deepEqual([clients.state().list.old, clients.shown().length, said(more)], [undefined, 2, ["create", "Nueve", null]]);
+});
+
+test("a list that another read overtook says that it is the one of before when that other one fails, whatever the first brings", async () => {
+  const more = setup({ manages: true, registry: [], send: async () => ({ status: 201, body: nine }) }), { clients, list } = more, reads = [], notice = () => [clients.state().list.old ?? false, clients.shown().length];
+  await clients.start();
+  list(() => new Promise((done, fail) => reads.push({ done, fail })));
+  const added = add(more);
+  await tick();
+  const back = clients.fresh();
+  await tick();
+  reads[1].fail(failed());
+  await back;
+  assert.deepEqual(notice(), [true, 2]);
+  reads[0].done([{ id: ID(9), name: "Nueve", plane: null }]);
+  await added;
+  assert.deepEqual([...notice(), said(more)], [true, 2, ["create", "Nueve", null]]);
+  list([{ id: ID(1), name: "Uno", plane: null }, { id: ID(9), name: "Nueve", plane: null }]);
+  await clients.fresh();
+  assert.deepEqual(notice(), [false, 2]);
+  // With nothing changed since the last list, one that fails says nothing: what is on screen is what there was.
+  list(failed());
+  await clients.fresh();
+  assert.deepEqual(notice(), [false, 2]);
+});
+
+test("the open client has the name that was saved, also when the list cannot be read after it, and the old one once it is taken back", async () => {
+  const { clients, list } = setup({ manages: true, search: "?cliente=" + ID(1), registry: [{ id: ID(1), name: "Uno", state: "active", version: 3 }], send: async (_url, { name, version }) => ({ status: 200, body: { id: ID(1), name, state: "active", version: version + 1 } }) });
+  const told = () => [clients.client().name, clients.state().list.old, clients.state().done?.title ?? null];
+  await clients.start();
+  await clients.ask("rename");
+  clients.type("Primero");
+  list(failed());
+  await clients.save();
+  assert.deepEqual(told(), ["Primero", true, "Primero"]);
+  await clients.undo();
+  assert.deepEqual(told(), ["Uno", true, null]);
 });
 
 test("what is being written stays when the answer about another client comes late, and the list after it cannot be read", async () => {

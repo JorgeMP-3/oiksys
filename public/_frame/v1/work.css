@@ -499,6 +499,8 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
   /* As in the menu: what is chosen is the same white sheet as what it opens, on the ground of the list. */
   .ok-split.is-clients[data-side] > .ok-list-area { background: var(--ok-list-ground); }
   .ok-split.is-clients[data-side] > .ok-panel { background: var(--ok-surface); }
+  /* That the list is of before is said in the list, which is beside it. */
+  .ok-panel.is-client > .ok-problem { display: none; }
   /* On a screen of 1440 it ends where the band does. */
   .ok-panel.is-client > * { width: 100%; max-width: 56rem; }
   .ok-client[data-open], .ok-client[data-open]:hover { z-index: 2; margin-right: -1px; background: var(--ok-surface); }

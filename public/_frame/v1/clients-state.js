@@ -36,19 +36,22 @@ export function createClients({ reads, blocks, send, address, manages = false, f
 
   // ── The list ──
   const has = (id) => state.list.clients.some((one) => one.id === id);
-  let reason = null;
+  // `owed`: this person has changed something since the last list that came.
+  let reason = null, owed = false;
   /** What the registry had said is of before, also what it has not answered yet. */
   const unsaid = () => { last("registered"); return { registered: null }; };
   /**
    * With `sure`, what cannot be read again is not left on screen either: somebody has just been told no. With `wrote`, this
-   * person has just changed something: the list that was there does not have it, and a list that cannot be read says so.
+   * person has just changed something, and until a list comes the one on screen is of before: whichever read fails says so,
+   * also one that overtook the first.
    */
   async function readList(sure = false, wrote = false) {
     const still = last("list");
-    if (wrote) set(unsaid());
+    if (wrote) { owed = true; set(unsaid()); }
     try {
       const found = await reads.clients();
       if (!still()) return true;
+      owed = false;
       set({ list: { kind: "ready", ...found } });
       settle();
       reason = why();
@@ -60,7 +63,7 @@ export function createClients({ reads, blocks, send, address, manages = false, f
       if (gone || !state.list.clients.length) {
         answers.clear();
         set({ list: { kind, clients: [] }, ...unsaid(), figures: { kind: "absent", of: new Map() }, work: unread(), archived: null, ...(gone ? { form: null, done: null } : {}) });
-      } else if (wrote) set({ list: { ...state.list, old: true } });
+      } else if (owed) set({ list: { ...state.list, old: true } });
       return false;
     }
   }
@@ -236,6 +239,8 @@ export function createClients({ reads, blocks, send, address, manages = false, f
     const { kind } = own, open_ = stays(own);
     const undo = kind === "create" ? null : { id: one.id, version: body.version, ...(kind === "rename" ? { name: one.name } : { state: "active" }) };
     set({ ...(open_ ? { form: null } : {}), done: { of: one?.id ?? body.id, action: kind, title: body.name ?? one.name, undo, ...(kind === "create" ? { waits: true } : {}) } });
+    // The registry has just said its name: the list may take a while, or not come.
+    if (kind === "rename" && body.name) named(one.id, body.name);
     if (kind === "archive" && state.chosen.id === one.id) { address.replace(query({ cliente: null })); set({ ...place(), focus: { key: null, at: Date.now() } }); }
     await readList(false, true);
     if (kind === "archive" && state.archived) readArchived();
@@ -266,6 +271,7 @@ export function createClients({ reads, blocks, send, address, manages = false, f
     const answer = await send(`${REGISTRY}/${encodeURIComponent(id)}`, change, "PATCH").catch(() => null);
     if (answer?.status !== 200) return set({ done: { ...state.done, undo: { id, ...change }, problem: answer ? problemOf(answer.status, answer.body) : { kind: "unknown" } } });
     set({ done: null });
+    if (change.name && answer.body?.name) named(id, answer.body.name);
     await readList(false, true);
     if (change.state) { if (!state.form && has(id)) open(id); if (state.archived) readArchived(); }
   }

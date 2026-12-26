@@ -104,22 +104,56 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.equal(await focused(), await client(page, "Panadería Calamiga").getAttribute("data-key"));
     });
 
-    open("after a change, a list that cannot be read says that it is the one of before", "/next/clientes/", async ({ page }) => {
+    open("after a change, a list that cannot be read says that it is the one of before, with a client open and without", "/next/clientes/", async ({ page }) => {
+      const problem = page.getByRole("alert").filter({ hasText: "No se ha podido volver a cargar la lista." }), title = page.locator("#ok-client-title"), did = page.locator(".ok-done"), LIST = "**/api/bff/v1/my-clients";
+      const down = () => page.route(LIST, (route) => route.fulfill({ status: 503, json: {} })), named = async (text) => { await title.getByText(text, { exact: true }).waitFor(); await problem.waitFor(); assert.equal(await problem.count(), 1, "it is said once"); };
+      const retry = async () => { await page.unroute(LIST); await problem.getByRole("button", { name: "Reintentar" }).click(); await problem.waitFor({ state: "detached" }); };
+      const rename = async (text) => {
+        await page.getByRole("button", { name: "Más acciones" }).click();
+        await page.getByRole(wide ? "menuitem" : "button", { name: "Cambiar nombre" }).click();
+        await page.getByLabel("Nombre del cliente").fill(text);
+        await page.getByRole("button", { name: "Guardar nombre" }).click();
+        await did.getByText("Nombre cambiado").waitFor();
+      };
       await client(page, "Gimnasio Ritmara").getByRole("link").click();
-      await page.getByRole("button", { name: "Más acciones" }).click();
-      await page.getByRole(wide ? "menuitem" : "button", { name: "Cambiar nombre" }).click();
-      await page.getByLabel("Nombre del cliente").fill("Ritmara Centro");
-      await page.route("**/api/bff/v1/my-clients", (route) => route.fulfill({ status: 503, json: {} }));
-      await page.getByRole("button", { name: "Guardar nombre" }).click();
-      await page.locator(".ok-done").getByText("Nombre cambiado").waitFor();
+      await down();
+      await rename("Ritmara Centro");
+      await named("Ritmara Centro");
+      // Taking it back is a change too.
+      await did.getByRole("button", { name: "Deshacer" }).click();
+      await named("Gimnasio Ritmara");
+      await retry();
+      assert.equal(await title.textContent(), "Gimnasio Ritmara");
+      await down();
+      await rename("Ritmara Norte");
+      await named("Ritmara Norte");
       await back(page, wide);
-      const problem = page.getByRole("alert").filter({ hasText: "No se ha podido volver a cargar la lista." });
       await problem.waitFor();
       assert.equal(await page.locator(".ok-client").count(), 5);
-      await page.unroute("**/api/bff/v1/my-clients");
+      await retry();
+      await client(page, "Ritmara Norte").waitFor();
+    });
+
+    open("coming back to the tab while the list is read after a change does not lose that it is the one of before", "/next/clientes/", async ({ page }) => {
+      const problem = page.getByRole("alert").filter({ hasText: "No se ha podido volver a cargar la lista." }), LIST = "**/api/bff/v1/my-clients", asked = [];
+      await client(page, "Gimnasio Ritmara").getByRole("link").click();
+      await page.route(LIST, (route) => { asked.push(route); });
+      await page.getByRole("button", { name: "Más acciones" }).click();
+      await page.getByRole(wide ? "menuitem" : "button", { name: "Cambiar nombre" }).click();
+      await page.getByLabel("Nombre del cliente").fill("Ritmara Sur");
+      const first = page.waitForRequest(LIST);
+      await page.getByRole("button", { name: "Guardar nombre" }).click();
+      await first;
+      const second = page.waitForRequest(LIST);
+      await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+      await second;
+      await asked[1].fulfill({ status: 503, json: {} });
+      await problem.waitFor();
+      await asked[0].continue();
+      await page.unroute(LIST);
       await problem.getByRole("button", { name: "Reintentar" }).click();
-      await client(page, "Ritmara Centro").waitFor();
-      assert.equal(await problem.count(), 0);
+      await problem.waitFor({ state: "detached" });
+      assert.equal(await page.locator("#ok-client-title").textContent(), "Ritmara Sur");
     });
 
     open("a new name survives loading the page again, and can be taken back", "/next/clientes/", async ({ page }) => {
