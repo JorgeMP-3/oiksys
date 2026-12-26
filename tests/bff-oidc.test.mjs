@@ -2363,7 +2363,7 @@ test("without agente · administrar, the session and the connection with Plane g
 });
 
 test("company changes require an administrator session, origin and CSRF, and survive another server", async t => {
-  const f = await fixture(t);
+  const f = await fixture(t, { configExtra: { matrix: { ...matrix, clientIcon: "paw" } } });
   const api = "/api/company/v1";
   assert.equal((await f.request(api)).status, 401);
   await f.map.linkPlaneUser(ISSUER, SUB, OWNER, ADMIN);
@@ -2374,7 +2374,8 @@ test("company changes require an administrator session, origin and CSRF, and sur
   const initial = await f.request(api, { headers });
   assert.equal(initial.status, 200);
   assert.match(initial.headers.get("cache-control"), /no-store/);
-  const { company, revision, people } = await initial.json();
+  const { company, revision, people, entries } = await initial.json();
+  assert.equal(entries.find(entry => entry.id === "clients").icon, "paw");
   assert.equal(people.some(p => p.role === "client"), false);
   const body = JSON.stringify({ company: { ...company, name: "Example Studio" }, revision, request_id: "save" });
   const put = extra => f.request(api, { headers: { ...headers, ...extra }, method: "PUT", body });

@@ -18,7 +18,7 @@ async function catalogue(tx, matrix, access, published, permissions) {
     id: section.id, label: sectionName(matrix, section), icon: section.icon ?? "apps", about: section.description ?? "",
     application: section.id !== "home", brings: sources[section.id] ?? [],
   }));
-  entries.push({ id: "clients", label: T.frame.entries.clients, icon: "clients", about: "", application: false, brings: [] });
+  entries.push({ id: "clients", label: T.frame.entries.clients, icon: matrix.clientIcon ?? "clients", about: "", application: false, brings: [] });
   for (const tool of tools) entries.push({ id: "tool:" + tool.nombre, label: tool.titulo, icon: "tool",
     application: true, about: tool.descripcion, brings: [] });
   const people = matrix.roles.filter(r => r.id !== "client").map(({ id: role, label }) => {
