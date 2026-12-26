@@ -184,6 +184,8 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
 
   for (const low of STRIPS) open(`with the phone on its side and ${low} px in sight, whoever writes sees what they write and saves it`, "/next/?nuevo=1", ".ok-new", async ({ page }) => {
     const { own, save } = form(page), title = own.getByLabel("Qué hay que hacer");
+    // What arrives late moves the list behind, and it is not what is tried here.
+    await page.waitForLoadState("networkidle");
     await title.focus();
     await keyboard(page, low);
     await inOneLine(title, save, low, 0, "the title");
@@ -232,6 +234,7 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
 
   open("on its side, nothing of the page stays over the name of the company", "/next/empresa/?rol=admin", ".ok-company", async ({ page }) => {
     const name = page.locator(".ok-company input[type=text]").first(), low = 62;
+    await page.waitForLoadState("networkidle");
     await name.focus();
     await keyboard(page, low);
     const box = await name.boundingBox();
