@@ -97,11 +97,12 @@ export default catalogue({
   didNote: { departure: "Ya no puede entrar en OikSys. Falta que Plane lo confirme.", already: "Ya era su cuenta: no ha cambiado nada", hecha: "Ya no entra en OikSys ni en Plane", resuelta: "En Plane ya está resuelto", cancelada: "No se ha pedido a Plane: la persona o su cuenta han cambiado" },
 
   // ── Settings ──
+  // The name of each one, what it is for and, where its row has no value to say, the same in fewer words.
   settings: {
-    company: ["Tu empresa", "Su nombre, su marca, sus palabras, sus puestos y sus aplicaciones."], companyNeeds: "La página se está haciendo aparte. Cuando esté, se abre desde aquí.",
+    company: ["Tu empresa", "Su nombre, su marca, sus palabras, sus puestos y sus aplicaciones.", "Marca, palabras, puestos y aplicaciones"], companyNeeds: "La página se está haciendo aparte. Cuando esté, se abre desde aquí.",
     admins: ["Quién administra", "Los puestos que invitan, dan permisos y cambian estos ajustes. Quien es titular del portal administra siempre."], factor: ["Segundo factor", "Los puestos que tienen que confirmar cada entrada con el móvil o una llave. A quien administra se le pide siempre."],
     guests: ["Personas de fuera del equipo", "Lo que pueden hacer las personas invitadas de fuera del equipo."], guestsPlane: "Con Plane, el cambio vale cuando Plane dice quién es cada persona.", entry: ["Página de entrada", "Qué botones ve quien va a entrar."], jev: ["Análisis de anuncios", "Qué se mira cada mañana y cada tarde, y cuánto lleva gastado."],
-    tokens: ["Accesos temporales", "Los que crea cada persona para sus programas. Duran unas horas y puedes retirarlos."], agents: ["Agentes", "Crear, pausar y configurar los agentes de la empresa."], adoption: ["Unir cuentas de Plane", "Para la mudanza: une de una vez las cuentas de Plane con las de OikSys, con el plan que prepara quien la hace."],
+    tokens: ["Accesos temporales", "Los que crea cada persona para sus programas. Duran unas horas y puedes retirarlos.", "Los de los programas de cada persona"], agents: ["Agentes", "Crear, pausar y configurar los agentes de la empresa."], adoption: ["Unir cuentas de Plane", "Para la mudanza: une de una vez las cuentas de Plane con las de OikSys, con el plan que prepara quien la hace.", "De una vez, para la mudanza"],
   },
   // What has no page of its own in the menu.
   pageNames: { paid: "Alertas de los anuncios" },
