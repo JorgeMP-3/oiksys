@@ -18,7 +18,7 @@ const app = (id, per_client, read = none, edit = none, remove = none) => ({ id, 
 const PERMISSIONS = { schema_version: "oiksys.bff-my-permissions.v1", apps: [
   app("anuncios", true, grant(false, ["cl_a", "cl_b", "cl_x"]), grant(false, ["cl_a"])), app("mcp", false, grant(true)),
   app("plane", true, grant(true, ["cl_a"]), grant(false, ["cl_b", "cl_b"])), app("crm", true), app("tableros", false, grant(true), grant(true)), app("futura", true, grant(true))] };
-const CLIENTS = { schema_version: "oiksys.bff-my-clients.v1", clients: [{ id: "cl_b", name: "Beta Motor" }, { id: "cl_a", name: "Alfa Autos" }, { id: "cl_c", name: "Otro" }] };
+const CLIENTS = { schema_version: "oiksys.bff-my-clients.v1", clients: [{ id: "cl_b", name: "Beta Jardín" }, { id: "cl_a", name: "Alfa Yoga" }, { id: "cl_c", name: "Otro" }] };
 const TOOLS = { schema_version: "oiksys.bff-my-tools.v1", tools: [{ name: "resumen", title: "Resumen", description: "Lo de la semana.", path: "/m/resumen/" }, { name: "sola", title: "", description: "", path: "/m/sola/" }] };
 const ok = (body) => ({ status: 200, body }), failed = (status) => ({ status, body: null });
 
@@ -26,7 +26,7 @@ test("the scope of a permission: all, N clients with their names, none; yes or n
   assert.deepEqual(permissionScope(true, grant(true, ["cl_a"]), CLIENTS.clients), { scope: "all" });
   assert.deepEqual(permissionScope(true, none, CLIENTS.clients), { scope: "none" });
   // The count is the grant's own: a client the list does not name is counted, and a repeated id is one client.
-  assert.deepEqual(permissionScope(true, grant(false, ["cl_a", "cl_b", "cl_x", "cl_a"]), CLIENTS.clients), { scope: "some", count: 3, names: ["Beta Motor", "Alfa Autos"], unnamed: 1 });
+  assert.deepEqual(permissionScope(true, grant(false, ["cl_a", "cl_b", "cl_x", "cl_a"]), CLIENTS.clients), { scope: "some", count: 3, names: ["Beta Jardín", "Alfa Yoga"], unnamed: 1 });
   assert.deepEqual(permissionScope(true, grant(false, ["cl_a"]), null), { scope: "some", count: 1, names: null, unnamed: 1 });
   assert.deepEqual([permissionScope(false, grant(true)), permissionScope(false, none)], [{ scope: "yes" }, { scope: "no" }]);
   // What is not a grant is not «No».
@@ -71,7 +71,7 @@ test("a company without Plane: only what the person has, never a «No» about an
   const none = { all: false, clients: [] }, body = (...apps) => ({ status: 200, body: { ...PERMISSIONS, apps } });
   const view = permissions => permissionsView({ permissions, tools: { status: 404 }, clients: { status: 200, body: CLIENTS }, alone: true });
   const seen = view(body(app("plane", true, none), app("clientes", true, { all: false, clients: ["cl_a"] }), app("mcp", false, none)));
-  assert.deepEqual(seen.rows.map(({ id, cells }) => [id, cells[0].names]), [["clientes", ["Alfa Autos"]]]);
+  assert.deepEqual(seen.rows.map(({ id, cells }) => [id, cells[0].names]), [["clientes", ["Alfa Yoga"]]]);
   assert.deepEqual([view(body(app("plane", true, none))).kind, view(body(app("plane", true, none))).rows], ["ready", []]);
   const html = profilePage({ site: { installation: { name: "Taller Ejemplo" } }, lockup: "<svg></svg>", local: true });
   assert.match(html, /data-ok-permissions-section/);
@@ -118,7 +118,7 @@ test("«Lo que puedes ver y hacer» in a page: the table, the names on demand, t
       Object.values(URLS).map((url) => [url, "GET", "same-origin", "no-store"]));
     assert.deepEqual(page.rows(), [["Aplicación", "Ver", "Editar", "Borrar"], ["Plane", "Todos los clientes", "1 cliente", "No"], ["Anuncios", "3 clientes", "1 cliente", "No"],
       ["CRM", "No", "No", "No"], ["Tableros", "Sí", "Sí", "No"], ["MCP de OikSys", "Sí", "No", "No"]]);
-    assert.deepEqual(page.details(), [["Clientes de Plane", "Editar: Beta Motor"], ["Clientes de Anuncios", `Ver: Beta Motor, Alfa Autos, ${P.unnamed(1)}`, "Editar: Alfa Autos"]]);
+    assert.deepEqual(page.details(), [["Clientes de Plane", "Editar: Beta Jardín"], ["Clientes de Anuncios", `Ver: Beta Jardín, Alfa Yoga, ${P.unnamed(1)}`, "Editar: Alfa Yoga"]]);
     assert.deepEqual(page.links(), [["/m/resumen/", "Resumen"], ["/m/sola/", "sola"]]);
     assert.ok(page.host.textContent.includes(P.tools.title + "ResumenLo de la semana."), page.host.textContent);
     // Read only: nothing to press, nothing written, and no name the reads did not bring.

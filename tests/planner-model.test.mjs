@@ -11,16 +11,16 @@ test("the months cross the year", () => {
   assert.equal(shiftMonth("2026-01", -1), "2025-12");
 });
 
-test("brand, model and dealer come from the offer sheet and the project; with no sheet it goes last", () => {
+test("brand, product and client come from the offer sheet and the project; with no sheet it goes last", () => {
   const brands = board(value);
-  assert.deepEqual(brands.map((b) => b.name), ["Aldora", "Brumela", NO_BRAND]);
-  const lumen = brands[0].models.find((m) => m.name === "Lumen");
-  assert.deepEqual(lumen.dealers.map((d) => d.project.name), ["Prueba Hermanos", "Motordemo"]);
+  assert.deepEqual(brands.map((b) => b.name), ["Surna", "Marea", NO_BRAND]);
+  const lumen = brands[0].models.find((m) => m.name === "Salina");
+  assert.deepEqual(lumen.dealers.map((d) => d.project.name), ["Hotel Cala Surna", "Óptica Nortelia"]);
   const dealer = lumen.dealers[0];
   assert.deepEqual(dealer.current.map((r) => r.work_item.key), ["PRUEBAH-412"]);
   assert.deepEqual(dealer.previous.map((r) => r.work_item.key), ["PRUEBAH-377", "PRUEBAH-380"]);
   // The model with most spending of the month goes first within the brand.
-  assert.equal(brands[0].models[0].name, "Lumen");
+  assert.equal(brands[0].models[0].name, "Salina");
 });
 
 test("the decision is the effect there is in Plane, never an invented decision", () => {
@@ -58,7 +58,7 @@ test("with no read of results the result is unknown, not zero; the sums, only in
   assert.deepEqual(total([row("PRUEBAH-412"), dollars]), { mixed: true });
 });
 
-test("the filters only change what is shown: kind, dealer and which pieces", () => {
+test("the filters only change what is shown: kind, client and which pieces", () => {
   assert.equal(visibleRow(row("PRUEBAH-418"), { type: "vn" }), false);
   assert.equal(visibleRow(row("PRUEBAH-420"), { type: "vo" }), false);
   assert.equal(visibleRow(row("CARH-210"), { dealer: "00000000-0000-4000-8000-0000000000a1" }), false);

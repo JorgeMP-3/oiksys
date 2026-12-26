@@ -1,17 +1,17 @@
 # Qué vive dónde
 
 {marca} App es la entrada del equipo: mantiene la sesión, la identidad y la navegación.
-Cada módulo conserva sus propios datos, API y despliegue. Plane gestiona el trabajo de diseño.
+Cada módulo conserva sus propios datos, API y despliegue. Plane organiza los proyectos del equipo.
 
 ## Quién es dueño de qué
 
 | Dueño | Qué conserva y resuelve | Cómo participa {marca} App |
 | --- | --- | --- |
 | {marca} App (BFF) | Sesión, personas, roles, vínculos y Webs. | Da entrada a las herramientas y módulos. |
-| Plane | Proyectos, encargos, briefing, aprobaciones y adjuntos de diseño. | Se conecta a Plane por su API. |
+| Plane | Proyectos, tareas, aprobaciones y adjuntos. | Se conecta a Plane por su API. |
 | Anuncios | Anuncios de Meta, veredictos y propuestas por cliente. | Da acceso a Anuncios. |
 | CRM | Contactos y resultados de los clientes. | Módulo en marcha, separado de Plane y de Anuncios; sus lecturas siguen en modo sombra. |
-| Tableros | Pizarras de campañas. | Da acceso a Tableros. ClickUp sigue siendo origen de datos. |
+| Tableros | Pizarras de proyectos. | Da acceso a Tableros. ClickUp sigue siendo origen de datos. |
 | Equipo y Administración | Personas, ajustes, roles y permisos. | El panel administra también permisos del MCP. |
 | MCP de {marca} | Acceso de asistentes a las herramientas, según los permisos de cada persona. | Se conecta a las API de los módulos y a Plane. |
 | Correo y Vaultwarden | Buzones y sus permisos; contraseñas del equipo. | Ofrece entradas a sus herramientas. |

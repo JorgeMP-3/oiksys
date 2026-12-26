@@ -69,7 +69,7 @@ test("Plan del mes: three pieces per cell and the rest behind «Ver N más»", a
   await t.test("many pieces: three per cell, the button counts what is left and shows it without asking for anything", async () => {
     const page = await opened(MANY);
     page.check();
-    // Lumen, Pruebah, the month before: sixteen pieces, three in view.
+    // Salina, Hotel Cala Surna, the month before: sixteen pieces, three in view.
     const [first] = page.cells();
     assert.deepEqual([page.pieces(first).length, page.rest(first).map((button) => button.textContent)], [16, ["Ver 13 más"]]);
     assert.equal(first.getAttribute("aria-label"), first.children[0].textContent, "the cell is the group the button belongs to");

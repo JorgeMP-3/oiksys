@@ -61,7 +61,7 @@ test("Plan: real-browser switch, deep links, themes and 360px without horizontal
   const switched = new URL(page.url());
   assert.equal(switched.searchParams.get("vista"), "areas");
   assert.equal(switched.searchParams.get("type"), "vn");
-  assert.equal(switched.searchParams.get("brand"), "Aldora");
+  assert.equal(switched.searchParams.get("brand"), "Surna");
   assert.equal(switched.searchParams.get("month"), "2026-11");
   await page.locator(".ok-plan-area a").first().click();
   await ready();
