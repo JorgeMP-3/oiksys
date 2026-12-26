@@ -65,7 +65,7 @@ export function mountPlan(place, { plan, plane, piecesHref }) {
   };
 
   function filter({ value, filters }) {
-    const field = (name, title, choices) => html`<label><span>${title}</span><select name=${name}>${choices.map(([key, text]) => html`<option value=${key} .selected=${key === filters[name]}>${text}</option>`)}</select></label>`;
+    const field = (name, title, choices) => html`<label><span>${title}</span><span class="ok-select"><select name=${name}>${choices.map(([key, text]) => html`<option value=${key} .selected=${key === filters[name]}>${text}</option>`)}</select></span></label>`;
     ask({ title: t.narrow.title, body: (dismiss) => html`<form class="ok-fill" @submit=${(event) => {
       event.preventDefault();
       const filters = Object.fromEntries(new FormData(event.currentTarget));
@@ -184,7 +184,7 @@ export function mountPlan(place, { plan, plane, piecesHref }) {
       <footer class="ok-list-foot">
         ${sum ? html`<span>${t.total(monthName(value.month), dinero(sum.spend), count(sum.leads), sum.cpl == null ? null : dinero(sum.cpl))}</span>` : nothing}
         ${value.current.some((row) => "due_date" in row) ? simulated(t.dates) : nothing}
-        <span>${t.read(new Date(at).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }))}</span>
+        <span role="status">${t.read(new Date(at).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", second: "2-digit" }))}</span>
         ${button({ label: t.refresh, variant: "quiet", click: plan.load })}
       </footer>`;
   }

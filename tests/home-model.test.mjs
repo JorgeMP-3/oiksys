@@ -126,8 +126,9 @@ test("an application says whether a row is something to do, a notice or somebody
   assert.deepEqual(lists.mine.map((group) => [group.id, group.rows.map((one) => one.id)]), [["today", ["r0", "r1"]], ["others", ["r4"]]]);
   assert.deepEqual(lists.arrived.map((one) => one.id), ["r2", "r3"]);
   assert.equal(countOf(lists), 2);
-  // Without its moment, or with only a part of it, it is not a notice, and it does not turn into something to do either.
-  assert.deepEqual(read({ kind: "notice" }, { kind: "notice", at: "2026-12-25" }, { kind: "notice", at: "ayer" }, { kind: "notice", at: "2026-12-25T10:30:00" }, { kind: "notice", at: "2026-13-25T10:30:00Z" }, { kind: "notice", at: 1766659800000 }), []);
+  // Without its moment, or with only a part of it, it is not a notice, and it does not turn into something to do either:
+  // it is only counted.
+  assert.deepEqual(read({ kind: "notice" }, { kind: "notice", at: "2026-12-25" }, { kind: "notice", at: "ayer" }, { kind: "notice", at: "2026-12-25T10:30:00" }, { kind: "notice", at: "2026-13-25T10:30:00Z" }, { kind: "notice", at: 1766659800000 }).map((one) => [one.id, one.title]), [["", "Hay 6 más en Visitas"]]);
   // What this version does not know stays as something to do.
   assert.deepEqual(read({ kind: "later" }, { kind: ["notice"] }, { kind: "constructor" }, { kind: null }).map((one) => one.kind), Array(4).fill("decision"));
 });
@@ -141,6 +142,8 @@ test("an application that sends too much leaves the soonest rows, says how many 
   assert.deepEqual([last.title, last.href, last.actions, last.due], ["Hay 40 más en Citas", "/visits/", ["open"], null]);
   assert.equal(new Set(rows.map((one) => one.key)).size, rows.length);
   assert.deepEqual(applicationRows({ schema_version, items: sent.slice(0, MOST) }, app).map((one) => one.id), sent.slice(0, MOST).map((one) => one.id), "with no more than that, nothing is added nor moved");
+  const some = applicationRows({ schema_version, items: [sent[0], { id: "v1" }, { title: "Visita" }, null] }, app);
+  assert.deepEqual(some.map((one) => one.title), ["Visita 0", "Hay 3 más en Citas"], "what cannot be drawn is not left out in silence");
 
   const long = "🐕".repeat(3000), [one] = applicationRows({ schema_version, items: [{ id: "a", title: long, context: long, text: long, client: { id: "cl_a", name: long }, completion: { label: long, past: long }, revision: 0 }] }, app);
   assert.deepEqual([one.title, one.context, one.body, one.client.name, one.completion.label, one.completion.past].map((text) => Array.from(text).length), [200, 120, 2000, 200, 60, 200]);

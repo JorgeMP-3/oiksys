@@ -87,7 +87,7 @@
 /* In very big letters the two buttons at the foot of a phone share the line, and none goes out of it. */
 @media (max-width: 44.99rem) { .ok-work .is-request .ok-panel-do > .ok-btn { min-width: min-content; height: auto; padding-block: 0.25rem; line-height: 1.15; white-space: normal; } }
 
-/* ── Tu agente ── */
+/* ── «Tu agente» ── */
 .rq-agent { display: grid; gap: 1.25rem; max-width: 44rem; padding: 1.25rem var(--ok-gutter) 2rem; }
 .rq-agent-top { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.75rem; }
 .rq-agent-top > div { flex: 1; min-width: 10rem; }

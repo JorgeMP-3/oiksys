@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { readFile } from "node:fs/promises";
-import { PermisosStore, createPermisosService, parseServices, tokenHash } from "../src/permisos.mjs";
+import { PermissionsStore, createPermissionsService, parseServices, tokenHash } from "../src/permisos.mjs";
 import { ClientRegistry, allowedClients } from "../src/clientes.mjs";
 import { RoleStore } from "../src/roles.mjs";
 import { testDb } from "../test-support/pg.mjs";
@@ -27,7 +27,7 @@ async function setup(t, { proxy = true } = {}) {
   for (const [id, name, is_guest] of [[OWNER, "Propietaria", false], [PAID, "Paid", false], [GUEST, "Cliente", true], [DEACTIVATED, "Baja", false]])
     await roles.seen({ id, display_name: name, is_guest });
   for (const id of [PAID, DEACTIVATED]) await db.run("INSERT INTO role_assignments VALUES ($1, 'paid', $2, 0)", [id, OWNER]);
-  const store = new PermisosStore(db, matrix, roles, () => 1000);
+  const store = new PermissionsStore(db, matrix, roles, () => 1000);
   const as = tx => roles.effective({ id: OWNER, is_guest: false }, tx).then(me => me.can_manage_roles ? me : null);
   const put = async changes => {
     const { version } = (await store.read(owner)).body;
@@ -43,7 +43,7 @@ async function setup(t, { proxy = true } = {}) {
 
   const services = parseServices(JSON.stringify({ anuncios: { token_sha256: tokenHash(tokens.anuncios), apps: ["anuncios"] },
     crm: { token_sha256: tokenHash(tokens.crm), apps: ["crm"] }, tableros: { token_sha256: tokenHash(tokens.tableros), apps: ["tableros"] } }));
-  const handler = createPermisosService({ store, services, isProxy: async (req, purpose) => purpose === "proxy" && proxy });
+  const handler = createPermissionsService({ store, services, isProxy: async (req, purpose) => purpose === "proxy" && proxy });
   const server = createServer(async (req, res) => { if (!await handler(req, res)) res.writeHead(418).end(); });
   server.listen(0, "127.0.0.1"); await once(server, "listening"); t.after(() => new Promise(r => server.close(r)));
   const get = (query, token = tokens.anuncios, headers = {}) => fetch(`http://127.0.0.1:${server.address().port}/internal/permisos/v1/clientes?` +

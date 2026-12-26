@@ -1,5 +1,5 @@
 // Short descriptions in Todo. The description of a module or tool comes from its installation.
-export const todoBlock = "Pendientes";
+export const tasksBlock = "Pendientes";
 
 import { catalogue } from "../public/_frame/v1/client-words.js";
 

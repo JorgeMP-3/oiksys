@@ -34,7 +34,7 @@ export class AdoptedResends {
     requireValue(actor?.can_manage_roles === true, 403, 'forbidden');
     requireValue(typeof userId === 'string' && UUID.test(userId) && typeof requestId === 'string' && UUID.test(requestId), 400, 'invalid_request');
     userId = userId.toLowerCase(); requestId = requestId.toLowerCase();
-    // Enqueue only: the IAM call takes longer than the proxy waits for response headers (#1433), so the 30 s
+    // Enqueue only: the IAM call takes longer than the proxy waits for response headers, so the 30 s
     // drain sends it with the same UUID and retry rules once the pending row and its audit entry are committed.
     await this.db.tx(async tx => {
       await tx.query("SELECT pg_advisory_xact_lock(hashtext('bff.ajustes'))");
@@ -54,7 +54,7 @@ export class AdoptedResends {
     });
   }
   // The IAM call (~7 s live, 15 s deadline) runs outside any transaction, so it never holds the global settings
-  // or identity-map locks (#1437). A claim leases the row: it stays `pending` (the contract's state) but its
+  // or identity-map locks. A claim leases the row: it stays `pending` (the contract's state) but its
   // next_attempt moves LEASE_MS ahead and attempts goes up, which together stamp the claim. If the process dies
   // before recording the result, the lease expires and the drain sends again with the same UUID; the gate is
   // idempotent on `solicitud`, so a replay sends no second mail.

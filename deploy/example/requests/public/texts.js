@@ -86,7 +86,7 @@ export default {
   done: { asked: "Petición enviada", approved: "Respuesta aprobada", corrected: "Respuesta corregida y aprobada", answered: "Respuesta enviada", confirmed: "Confirmado que sigue valiendo", returned: "Devuelta", closed: "Petición cerrada", seen: "Cambio visto",
     kept: "Queda guardada para todos", both: "Se quedan las dos" },
 
-  // ── Tu agente ──
+  // ── «Tu agente» ──
   agent: {
     write: "Escríbele a tu agente", open: "Escribirle", cancel: "Cancelar", send: "Enviar",
     real: "Lo lee un modelo de verdad. Aquí todo es inventado: no escribas nada real.",

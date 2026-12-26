@@ -51,7 +51,7 @@ export function forms(webs, data) {
     let expected = version.state, text = drafts.get(key) ?? "", other;
     form({ title: t.title[action](W.comparison(web.name, version.label)), confirm: W.acts[action], needs: action === "cambios" ? "websChanges" : null,
       content: () => html`${quote(other)}<label><span>${t.label[action]}</span>
-        <textarea autofocus required rows="4" name="comment" maxlength=${COMMENT_MAX} .value=${text}
+        <textarea data-ok-kept autofocus required rows="4" name="comment" maxlength=${COMMENT_MAX} .value=${text}
           @input=${(event) => { text = event.target.value; drafts.set(key, text); }}></textarea></label>${note(t.hint[action])}`,
       check: () => webs.detail(web, version),
       save: async (box) => {
@@ -88,9 +88,9 @@ export function forms(webs, data) {
       <label><span>${t.name}</span><input autofocus name="name" maxlength=${NAME_MAX} autocomplete="off" @input=${(e) => { if (!manual) { slug = slugOf(e.target.value); box.redraw(); } }}></label>
       <label><span>${t.slug}</span><input name="slug" maxlength="63" .value=${slug} spellcheck="false" autocapitalize="off" @input=${(e) => { manual = true; slug = e.target.value; }}></label>
       ${note(t.slugHint)}
-      <label><span>${t.project}</span><select name="project">${option("", t.none)}${webs.state.projects.map((p) => option(p.id, p.name ?? p.id))}</select></label>
+      <label><span>${t.project}</span><span class="ok-select"><select name="project">${option("", t.none)}${webs.state.projects.map((p) => option(p.id, p.name ?? p.id))}</select></span></label>
       <details><summary>${W.upload.more}</summary>
-        <label><span>${t.from}</span><select name="source" @change=${(e) => { github = e.target.value === "github"; box.redraw(); }}>${option("upload", t.upload)}${option("github", t.github)}</select></label>
+        <label><span>${t.from}</span><span class="ok-select"><select name="source" @change=${(e) => { github = e.target.value === "github"; box.redraw(); }}>${option("upload", t.upload)}${option("github", t.github)}</select></span></label>
         ${github ? html`<label><span>${t.repository}</span><input type="url" name="repository" spellcheck="false"></label>${note(W.noSync)}` : nothing}
       </details>${note(t.public)}`,
       save: async (box, fields) => {
@@ -136,7 +136,7 @@ export function forms(webs, data) {
         <label><span>${t.label}</span><input name="label" autocomplete="off" maxlength="80" spellcheck="false" autocapitalize="off" .value=${label} @input=${(e) => { label = e.target.value; box.redraw(); }}></label>
         ${source === "upload" ? html`<label><span>${t.note}</span><textarea rows="2" name="note" maxlength=${NOTE_MAX}></textarea></label>` : nothing}
         <details><summary>${t.more}</summary><label><span>${t.from}</span>
-          <select name="source" @change=${(e) => { source = e.target.value; box.redraw(); }}>${Object.entries(t.kinds).map(([v, name]) => option(v, name))}</select></label>
+          <span class="ok-select"><select name="source" @change=${(e) => { source = e.target.value; box.redraw(); }}>${Object.entries(t.kinds).map(([v, name]) => option(v, name))}</select></span></label>
           ${source !== "upload" ? html`<label><span>${t.refs[source]}</span><input name="ref" maxlength=${NOTE_MAX} spellcheck="false" autocapitalize="off"></label>` : nothing}
           ${note(t.base(web.slug, label))}
         </details>${note(html`<b>${t.public}</b> ${W.notice}`)}`,
@@ -161,7 +161,7 @@ export function forms(webs, data) {
       if (dialog === question) question.draw();
     }
     const question = ask({ title: t.title, text: t.about(web.name), body: (done) => html`
-      <div class="ok-fill"><p>${t.once}</p><label><span>${t.value}</span>
+      <div class="ok-fill" data-ok-once><p>${t.once}</p><label><span>${t.value}</span>
         <input data-webs-secret type=${visible ? "text" : "password"} autocomplete="off" readonly .value=${token}></label>
         <div class="ok-web-pickers">${button({ label: visible ? t.hide : t.show, click: () => { visible = !visible; question.draw(); } })}${button({ label: t.copy, click: copy })}</div>
         <p role="status">${feedback}</p>${button({ label: t.done, variant: "primary", click: done })}</div>`,
@@ -175,7 +175,7 @@ export function forms(webs, data) {
     let revoke = false;
     form({ title: t.title, confirm: () => revoke ? t.revoke : t.make,
       content: (box) => html`<p>${t.about(web.name)}</p><p>${revoke ? t.revokeAbout : t.makeAbout}</p>
-        <label><span>${t.title}</span><select name="mode" @change=${(e) => { revoke = e.target.value === "DELETE"; box.redraw(); }}>${option("POST", t.make)}${option("DELETE", t.revoke)}</select></label>`,
+        <label><span>${t.title}</span><span class="ok-select"><select name="mode" @change=${(e) => { revoke = e.target.value === "DELETE"; box.redraw(); }}>${option("POST", t.make)}${option("DELETE", t.revoke)}</select></span></label>`,
       save: async (box, fields) => {
         const { value, problem } = await webs.write(api(web) + "/publish-token", fields.mode === "POST" ? {} : undefined, fields.mode);
         if (problem) { box.problem = problem; return problemText(problem); }

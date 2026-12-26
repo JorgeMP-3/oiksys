@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { APPS, ACTIONS, APP_ACTIONS } from "../src/permisos.mjs";
 import { AGENT_APPS, MODULE_PAGES, MODULE_PATHS, CLIENT_MODULES } from "../src/modules.mjs";
 import { IDENTITY_MODULES } from "../src/identity/jwt.mjs";
-import { RESERVADOS } from "../src/herramientas.mjs";
+import { RESERVED_NAMES } from "../src/tools.mjs";
 import { MATRIX } from "../src/installation-roles.mjs";
 import { ViewsStore } from "../src/views.mjs";
 
@@ -29,7 +29,7 @@ test("the example retains the identity audiences, paths, report pages, reserved 
   for (const members of Object.values(IDENTITY_MODULES)) assert.deepEqual(members, ["team"]);
   assert.deepEqual(MODULE_PATHS, { agente: "agentes" });
   assert.deepEqual(MODULE_PAGES, ["anuncios", "crm", "tableros", "equipo", "issues"]);
-  assert.deepEqual([...RESERVADOS].sort(), ["anuncios", "crm", "equipo", "tableros", "issues", "api", "internal", "m", "admin", "auth", "nexo", "_shell"].sort());
+  assert.deepEqual([...RESERVED_NAMES].sort(), ["anuncios", "crm", "equipo", "tableros", "issues", "api", "internal", "m", "admin", "auth", "nexo", "_shell"].sort());
   const access = { matrix: async () => Object.fromEntries(MATRIX.roles.map(r => [r.id, r.access])) };
   const views = new ViewsStore({ matrix: MATRIX, access });
   const { entries } = await views.catalogue({ role: "admin", is_guest: false }, []);

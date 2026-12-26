@@ -110,7 +110,7 @@ inside the application. No HTML or arbitrary link is accepted from a row.
   | `kind` | Where it goes | What else it needs |
   |---|---|---|
   | `"task"`, or none | «Te toca», by its day, and it counts | Nothing |
-  | `"notice"` | «Avisos», the newest first. It does not count in «Te toca» | `at`, an instant with its time zone. Without it, or without a part of it, the row is dropped and not guessed. `due` is not read |
+  | `"notice"` | «Avisos», the newest first. It does not count in «Te toca» | `at`, an instant with its time zone. Without it, or without a part of it, the row is not drawn, only counted as below, and the moment is not guessed. `due` is not read |
   | `"waiting"` | «Espera a otra persona», the last group, and it does not count | Who has it, by name, in `context`. A `completion` is not read: there is nothing for this person to do |
 
   Any other value is read as `"task"`, so a newer application does not make work disappear.
@@ -120,9 +120,11 @@ inside the application. No HTML or arbitrary link is accepted from a row.
   application checks the permission on every read and every action, also for a notice about a client
   that this person no longer sees: that row is not in the answer.
   **Inicio takes at most 200 items of one application.** Of a longer answer it keeps those for the soonest day, then the
-  ones without a day in the order they came, and adds one row, «Hay 40 más en Citas», that opens the application. What is
-  longer than this is cut with «…»: 200 characters for `title`, for the name of the client and for `past`, 120 for
-  `context`, 60 for `label` and 2,000 for `text`. In a notice, the open row keeps the line breaks of `text`.
+  ones without a day in the order they came, and adds one row, «Hay 40 más en Citas», that opens the application. An
+  item without its ID or its title, or a notice without its moment, is not drawn, and is counted in that row: nothing
+  sent is left out without saying so. What is longer than this is cut with «…»: 200 characters for `title`, for the name
+  of the client and for `past`, 120 for `context`, 60 for `label` and 2,000 for `text`. In a notice, the open row keeps
+  the line breaks of `text`.
   An item of the first two kinds can also supply `completion: {label, past}` and a non-negative integer `revision`.
   This offers a reversible action in the list and the detail. `label` names the button and `past`
   is the full, short confirmation shown next to Undo, without repeating the row title.
@@ -292,7 +294,7 @@ If no answer comes, it says that it does not know whether it was saved, and offe
 | «Visto» | `/api/work/v1/<notifications or reception>/<id>/seen` | `{ seen }`. `seen: false` takes it back | New |
 | «Visto», of an agent | `/api/agentes/v2/notices/<id>/read` | `{}` | With its application |
 | «Editar», only a to-do whose `can` has `edit` | `/api/work/v1/todos/<id>/edit` | `{ revision, title, due, client_id, assignee_id }`. The last three may be `null`, and what is not sent stays. Whoever wrote it, has it or gave it last may do it | New |
-| «Borrar», with `delete` in `can` | `/api/work/v1/todos/<id>/delete` | `{ revision }`. Nothing of it is kept: «Deshacer» creates another one like it, with its own `request_id` | New |
+| «Borrar», with `delete` in `can` | `/api/work/v1/todos/<id>/delete` | `{ revision }`. Nothing of it is kept: «Deshacer» creates another one like it, with its own `request_id`. Only whoever wrote it has it, or whoever sent it once the account of the first is closed | New |
 | «Más tarde», «Traer ahora» | `/api/work/v1/<source>/<id>/later` | `{ until }`, a day after today, or `null` | New |
 | «Clasificar» | `/api/work/v1/reception/<id>/classify` | `{ client_id }`. `null` takes it back, for whoever has just classified it | New |
 | «Pedir cambios» | `/api/work/v1/pieces/<id>/changes` | `{ text, approval }`, `text` up to 2,000 characters | New |

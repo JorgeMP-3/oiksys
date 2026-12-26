@@ -17,7 +17,7 @@ const issuer = INSTALLATION.loginIssuer, DAY = 86400_000, WEEK = 7 * DAY, yes = 
 const door = { orden: async (order) => ({ ...(order === "invitar" ? { subject: randomUUID() } : { ok: true }), expires_at: Date.now() + WEEK }) };
 const whatsapp = { key: randomBytes(32) };
 /** The services of the portal that Administración uses, on in the example of the agency. */
-export const adminServices = { oidc: { entrada: false, client: { issuer } }, puertaAltas: door, whatsappBinding: whatsapp, personalTokens: true, altasResend: true };
+export const adminServices = { oidc: { signIn: false, client: { issuer } }, puertaAltas: door, whatsappBinding: whatsapp, personalTokens: true, adoptedResend: true };
 
 /** The sign-in of somebody with an account of OikSys, already with a second factor. Without one, only that of Plane. */
 export async function anchorOf(db, id) {
@@ -27,7 +27,7 @@ export async function anchorOf(db, id) {
 
 // Two people who have not come in yet: one who has the mail, and one whose mail did not go out.
 async function invited(server, sent, failed) {
-  const make = (puerta, now) => new Invitations({ db: server.db, roles: server.roleStore, issuer, puerta, now }), actor = { id: OWNER }, at = daysAgo(2)();
+  const make = (door, now) => new Invitations({ db: server.db, roles: server.roleStore, issuer, puerta: door, now }), actor = { id: OWNER }, at = daysAgo(2)();
   if (sent) await make({ orden: async () => ({ subject: randomUUID(), expires_at: at + WEEK }) }, () => at).create(actor, sent, yes);
   if (!failed) return;
   const { id } = await make({ orden: async () => { throw new PuertaError(503, "iam_unavailable"); } }, daysAgo(1)).create(actor, failed, yes);
@@ -69,7 +69,7 @@ export async function agencyAdmin(server, ids) {
   await createPersonalTokens(db, daysAgo(2)).create(ANA, { hours: 4 });
   const before = createPersonalTokens(db, daysAgo(4)), used = await before.create(OWNER);
   await before.auditUse({ id: used.id, prefix: used.prefix, person_id: OWNER }, "bff.my-clients", 200);
-  await new JevStore(db).guardar({ schema_version: "oiksys.jev-estado.v1", generado_en: new Date(atWork(Date.now() - 3 * 3600_000)).toISOString(), pasada: { id: "ejemplo-1", perfil: "ejemplo" }, ajustes: { origen: "bff", imagenes: true, fotogramas: false },
+  await new JevStore(db).save({ schema_version: "oiksys.jev-estado.v1", generado_en: new Date(atWork(Date.now() - 3 * 3600_000)).toISOString(), pasada: { id: "ejemplo-1", perfil: "ejemplo" }, ajustes: { origen: "bff", imagenes: true, fotogramas: false },
     presupuestos: [{ id: "mensual", gastado_nano: 41.2e9, limite_nano: 60e9, techo_nano: 100e9 }, { id: "visual_mensual", gastado_nano: 17.1e9, limite_nano: 20e9, techo_nano: 40e9 }, { id: "visual_diario", gastado_nano: 0.6e9, limite_nano: 1e9, techo_nano: 2e9 }],
     experimentos: [{ id: "fotogramas", gastado_nano: 0, techo_nano: 5e9 }], resultado: { estado: "ok", clientes: 5, agotadas: 0, fallidas: 0 } });
 }

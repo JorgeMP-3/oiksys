@@ -1,34 +1,34 @@
-export function crearConfirmador(documento, marco, tituloHerramienta) {
-  let abierto = false;
-  return (vista, signal) => new Promise(resolve => {
-    if (abierto || signal.aborted) return resolve(false);
-    abierto = true;
-    const dialogo = documento.createElement('dialog'); dialogo.className = 'ok-ask';
-    const title = documento.createElement('h2'); title.id = 'caja-accion-titulo'; title.className = 'ok-ask-title'; title.textContent = `${tituloHerramienta}: ${vista.titulo}`;
-    dialogo.setAttribute('aria-labelledby', title.id);
-    const resumen = documento.createElement('p'); resumen.textContent = vista.resumen;
-    const detalles = documento.createElement('dl');
-    for (const par of vista.detalles) {
-      if (typeof par?.etiqueta !== 'string' || typeof par?.valor !== 'string') continue;
-      const etiqueta = documento.createElement('dt'), valor = documento.createElement('dd');
-      etiqueta.textContent = par.etiqueta; valor.textContent = par.valor; detalles.append(etiqueta, valor);
+export function createConfirmer(page, frame, toolTitle) {
+  let open = false;
+  return (preview, signal) => new Promise(resolve => {
+    if (open || signal.aborted) return resolve(false);
+    open = true;
+    const dialog = page.createElement('dialog'); dialog.className = 'ok-ask';
+    const title = page.createElement('h2'); title.id = 'caja-accion-titulo'; title.className = 'ok-ask-title'; title.textContent = `${toolTitle}: ${preview.titulo}`;
+    dialog.setAttribute('aria-labelledby', title.id);
+    const summary = page.createElement('p'); summary.textContent = preview.resumen;
+    const details = page.createElement('dl');
+    for (const pair of preview.detalles) {
+      if (typeof pair?.etiqueta !== 'string' || typeof pair?.valor !== 'string') continue;
+      const label = page.createElement('dt'), value = page.createElement('dd');
+      label.textContent = pair.etiqueta; value.textContent = pair.valor; details.append(label, value);
     }
-    const aceptar = documento.createElement('button'), cancelar = documento.createElement('button');
-    aceptar.textContent = 'Confirmar'; cancelar.textContent = 'Cancelar';
-    aceptar.className = 'ok-btn is-primary'; cancelar.className = 'ok-btn'; resumen.className = 'ok-ask-text';
-    const final = documento.createElement('div'); final.className = 'ok-ask-end'; final.append(cancelar, aceptar);
-    dialogo.append(title, resumen, detalles, final); documento.body.append(dialogo);
-    marco.inert = true;
-    const terminar = resultado => {
-      if (!abierto) return;
-      abierto = false; signal.removeEventListener('abort', abortar);
-      marco.inert = false; dialogo.remove(); resolve(resultado);
+    const accept = page.createElement('button'), cancel = page.createElement('button');
+    accept.textContent = 'Confirmar'; cancel.textContent = 'Cancelar';
+    accept.className = 'ok-btn is-primary'; cancel.className = 'ok-btn'; summary.className = 'ok-ask-text';
+    const end = page.createElement('div'); end.className = 'ok-ask-end'; end.append(cancel, accept);
+    dialog.append(title, summary, details, end); page.body.append(dialog);
+    frame.inert = true;
+    const finish = result => {
+      if (!open) return;
+      open = false; signal.removeEventListener('abort', abort);
+      frame.inert = false; dialog.remove(); resolve(result);
     };
-    const abortar = () => terminar(false);
-    aceptar.addEventListener('click', event => { if (event.isTrusted) terminar(true); });
-    cancelar.addEventListener('click', () => terminar(false));
-    dialogo.addEventListener('cancel', event => { event.preventDefault(); terminar(false); });
-    signal.addEventListener('abort', abortar, { once: true });
-    dialogo.showModal(); cancelar.focus();
+    const abort = () => finish(false);
+    accept.addEventListener('click', event => { if (event.isTrusted) finish(true); });
+    cancel.addEventListener('click', () => finish(false));
+    dialog.addEventListener('cancel', event => { event.preventDefault(); finish(false); });
+    signal.addEventListener('abort', abort, { once: true });
+    dialog.showModal(); cancel.focus();
   });
 }

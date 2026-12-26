@@ -1,17 +1,17 @@
-// Access by role×section (oiksys.access.v1, oiksys#140). The sections come from the installation; the
+// Access by role×section (oiksys.access.v1). The sections come from the installation; the
 // access, from the bff database over that seed. If the database does not answer, the seed counts: it never opens more
 // than it did.
 export const ACCESS_SCHEMA = "oiksys.access.v1";
 export const LEVELS = ["full", "partial", "none"];
-// Only the sections that the BFF itself serves and checks (/api/sections/*, canSee). The modules (Anuncios, Tableros,
-// Administración…) stay fixed: identity.v1 decides their entry in the proxy, and can_manage_roles that of
-// Administración. Taking the matrix to the modules would be another step, with a change of contract.
+// Only the sections that the BFF itself serves and checks (/api/sections/*, canSee). The modules («Anuncios», «Tableros»,
+// «Administración»…) stay fixed: identity.v1 decides their entry in the proxy, and can_manage_roles that of
+// «Administración». Taking the matrix to the modules would be another step, with a change of contract.
 export const BFF_SECTIONS = ["home", "plan", "results", "studio", "paid"];
 
 // Who the person is now, inside the transaction of a write: a guest or not (not when the request started), their role,
 // their live session and their OIDC anchor. Returns their current role, or null if they are no longer in the team. FOR
 // SHARE makes a sign-out, or becoming a guest, wait for the write or leave it with no row: they never finish between
-// this check and the INSERT (#247).
+// this check and the INSERT.
 export async function currentPerson(tx, roles, identity, sessionId, at, anchorHolds) {
   const mode = await roles.membership?.current(tx);
   const [person] = mode === '1' ? [] : await tx.query("SELECT is_guest FROM identities WHERE user_id=$1 FOR SHARE", [identity.id]);
@@ -61,7 +61,7 @@ export class AccessStore {
   }
   // authorized(tx): everything that makes the actor valid, again inside the transaction (guest or not, role, session
   // and OIDC anchor); it returns their current role or null. Signing out, being removed or becoming a guest halfway
-  // through the body does not let them write (#247).
+  // through the body does not let them write.
   async update(actor, body, authorized) {
     if (!actor.can_manage_roles) return { status: 403, body: { error: "forbidden" } };
     const changes = body?.changes, seen = new Set();

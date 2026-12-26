@@ -12,7 +12,7 @@ import { build } from "../test-support/build.mjs";
 import { createBffServer } from "../src/server.mjs";
 import { createIdentitySigner } from "../src/identity/jwt.mjs";
 import { ClientRegistry } from "../src/clientes.mjs";
-import { RECIBIR, firmar } from "../src/eventos.mjs";
+import { RECEIVE_PATH, sign } from "../src/events.mjs";
 import { handleProfile } from "../src/profile.mjs";
 import { testDb } from "../test-support/pg.mjs";
 import { PUBLIC_ORIGIN, INTERNAL_ORIGIN } from "../src/oauth-client.mjs";
@@ -30,7 +30,7 @@ async function setup(t, events) {
   await build(dist);
   const keys = generateKeyPairSync("rsa", { modulusLength: 2048 }), signer = createIdentitySigner({ privateKey: keys.privateKey, kid: "synthetic" });
   const server = createBffServer({ dist, websDir: join(directory, "webs"), key: randomBytes(32), secret: "synthetic-eventos-" + "s".repeat(40),
-    ownerIds: [OWNER], matrix, workspace: "demo", identity: { signer, isInternalRequest: async (req, purpose) => purpose === "proxy" }, eventos: events }, {
+    ownerIds: [OWNER], matrix, workspace: "demo", identity: { signer, isInternalRequest: async (req, purpose) => purpose === "proxy" }, events }, {
     db: await testDb(t), fetchImpl: async (url, options) => {
       if (url !== INTERNAL_ORIGIN + "/nexo/me?workspace=demo") return new Response("{}", { status: 503 });
       const id = identities.get(options.headers.authorization.slice(7)); assert(id);
@@ -63,8 +63,8 @@ async function setup(t, events) {
       origen: "salida", entidad: { tipo: "fuente_crm", id: `crm:${randomUUID()}`, cliente: client }, secuencia: null,
       actor: { tipo: "automatizacion", id: "crmnav", via: "servicio" }, ocurrido_en: new Date(Date.now() - 20 * 60_000).toISOString(),
       correlacion: null, datos: { cambio: change, lote: change, origen: "crmnav", desde: "2026-11-03", hasta: "2026-11-04" } });
-    const response = await fetch(origin + RECIBIR, { method: "POST", body, headers: { "content-type": "application/json", "webhook-id": id,
-      "webhook-timestamp": String(ts), "webhook-signature": firmar(SECRET, id, ts, body), "oiksys-suscripcion": "bff-inicio-crm",
+    const response = await fetch(origin + RECEIVE_PATH, { method: "POST", body, headers: { "content-type": "application/json", "webhook-id": id,
+      "webhook-timestamp": String(ts), "webhook-signature": sign(SECRET, id, ts, body), "oiksys-suscripcion": "bff-inicio-crm",
       "oiksys-evento-tipo": "crm.resultados.actualizados" } });
     return response.status;
   }
@@ -97,7 +97,7 @@ async function setup(t, events) {
 }
 
 test("Inicio with notices of Eventos: Ana sees her client with its link to the CRM; Bea, who does not have it, does not see the block", { skip: !browserModule && "PROFILE_BROWSER_MODULE is missing", timeout: 90_000 }, async t => {
-  const { entregar: deliver, persona: person, inicio: home, norte: north } = await setup(t, { secretos: new Map([["bff-inicio-crm", [SECRET]]]) });
+  const { entregar: deliver, persona: person, inicio: home, norte: north } = await setup(t, { secrets: new Map([["bff-inicio-crm", [SECRET]]]) });
   const ana = await person(P1), bea = await person(P2);
   assert.deepEqual([await deliver(north), await deliver(north)], [200, 200]);
 

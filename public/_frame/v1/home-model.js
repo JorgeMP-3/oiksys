@@ -215,16 +215,17 @@ const soonest = (a, b) => { const [x, y] = [a, b].map((item) => (DAY.test(item.d
 
 /**
  * What an installed application says: something to do, a notice or something that somebody else has. A kind that is not
- * known here is something to do, so a newer application does not make work disappear; a notice without its moment is dropped.
+ * known here is something to do, so a newer application does not make work disappear; a notice without its moment is not one.
  * Only the installed home endpoint can receive its own optional, reversible completion. With more rows than MOST, the ones
- * for soonest stay and one more row says how many are only in the application.
+ * for soonest stay. One more row says how many are only in the application: those, and what came without a title or, in a notice, without its moment.
  */
 export function applicationRows(value, app) {
   const source = "app:" + app.id;
   if (value?.schema_version !== "oiksys-work.v1" || !Array.isArray(value.items)) invalid(source);
-  const all = value.items.filter(item => text(item?.id) && text(item.title) && (item.kind !== "notice" || moment(item.at))), left = Math.max(0, all.length - MOST);
+  const all = value.items.filter(item => text(item?.id) && text(item.title) && (item.kind !== "notice" || moment(item.at)));
+  const shown = all.length > MOST ? [...all].sort(soonest).slice(0, MOST) : all, left = value.items.length - shown.length;
   const more = row(source, "", "decision", { title: t.moreOf(left, app.label), label: app.label, icon: app.icon, href: app.href, actions: ["open"] });
-  return (left ? [...all].sort(soonest).slice(0, MOST) : all).map(item => {
+  return shown.map(item => {
     const kind = ["notice", "waiting"].includes(item.kind) ? item.kind : "decision", notice = kind === "notice";
     const action = item.completion, label = cut(action?.label, LONG.label), past = cut(action?.past, LONG.past), client = clientOf(item.client);
     const completion = kind !== "waiting" && app.home && label && past && Number.isSafeInteger(item.revision) && item.revision >= 0
