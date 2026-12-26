@@ -14,7 +14,7 @@
 .ok-work:has(.is-results > .ok-list-area > .ok-none) .ok-views > * { visibility: hidden; }
 
 /* Lines that are read, not a whole wide screen. */
-.ok-work .ok-panel.is-results > * { max-width: 55rem; }
+.ok-work .ok-panel.is-results > * { max-width: 56rem; }
 
 /* The clients. */
 :is(.is-results > .ok-list-area, .ok-rs-pick) .ok-client:has(.ok-client-n) { min-height: 3.5rem; }
