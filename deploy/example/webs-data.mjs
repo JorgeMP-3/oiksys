@@ -75,7 +75,7 @@ export async function websDemo({ server, base, ids, projects, owner }) {
     /** The answers of the real server, with the previews at this address; and the page, which may frame them. */
     async after(req, res, url, upstream, headers) {
       const own = demoOrigin(req) + VISTA;
-      if (url.pathname === "/next/webs/" && upstream.status === 200) headers["content-security-policy"] = headers["content-security-policy"].replace("frame-src " + INSTALLATION.vista, `frame-src ${own}/`);
+      if (/^\/next\/webs\/(?:index\.html)?$/.test(url.pathname) && upstream.status === 200) headers["content-security-policy"] = headers["content-security-policy"].replace("frame-src " + INSTALLATION.vista, `frame-src ${own}/`);
       if (!url.pathname.startsWith("/api/webs/") || !/json/.test(headers["content-type"] ?? "")) return false;
       res.writeHead(upstream.status, headers).end((await upstream.text()).replaceAll(INSTALLATION.vista + "/", own + "/"));
       return true;

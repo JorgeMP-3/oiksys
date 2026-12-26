@@ -40,9 +40,11 @@ test("Estudio prepares, Gerencia decides, and a preview opens closed in a box of
   assert.equal(seen.size, 2);
   assert.equal((await fetch(base + "/escapada-salina/otra/")).status, 404);
 
-  const portal = await manager.request("/next/webs/");
-  assert.ok(portal.headers.get("content-security-policy").includes(`frame-src ${base}/;`));
-  assert.ok(!portal.headers.get("content-security-policy").includes(INSTALLATION.vista));
-  const data = JSON.parse(/<script type="application\/json" id="ok-data">([^<]+)<\/script>/.exec(await portal.text())[1]);
-  assert.equal(data.vista, base);
+  for (const address of ["/next/webs/", "/next/webs/index.html"]) {
+    const portal = await manager.request(address);
+    assert.ok(portal.headers.get("content-security-policy").includes(`frame-src ${base}/;`), address);
+    assert.ok(!portal.headers.get("content-security-policy").includes(INSTALLATION.vista), address);
+    const data = JSON.parse(/<script type="application\/json" id="ok-data">([^<]+)<\/script>/.exec(await portal.text())[1]);
+    assert.equal(data.vista, base, address);
+  }
 });

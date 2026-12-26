@@ -90,12 +90,16 @@ export function administration(webs) {
   }
 
   function page(close) {
-    if (state.admin === undefined) return html`<article class="ok-panel">${loading()}</article>`;
-    if (!state.admin) return html`<article class="ok-panel">${problemLine(W.failedStorage, button({ label: T.retry, click: webs.start }))}${button({ label: T.close, click: close })}</article>`;
-    if (original !== state.admin) { reset(state.admin); load(); }
-    return html`<article class="ok-panel ok-web-panel">
+    const waiting = state.admin === undefined || state.renewing;
+    if (!waiting && state.admin && original !== state.admin) { reset(state.admin); load(); }
+    // The title is the same while it is read and afterwards: the keyboard is already there.
+    return html`<article class="ok-panel ok-web-panel" aria-busy=${waiting ? "true" : nothing}>
       <header class="ok-client-top"><h2 class="ok-panel-title" tabindex="-1">${t.title}</h2>${closeButton(close)}</header>
-      <p>${t.about} <a href=${PAGES["guia-webs"]}>${W.guide}</a></p>
+      ${waiting ? loading() : !state.admin ? problemLine(W.failedStorage, button({ label: T.retry, click: webs.start })) : rules()}
+    </article>`;
+  }
+  function rules() {
+    return html`<p>${t.about} <a href=${PAGES["guia-webs"]}>${W.guide}</a></p>
       ${storage(state.admin.storage)}
       ${!roles ? T.loading : failed ? problemLine(W.noRoles, button({ label: T.retry, click: load })) : keyed(original.revision, html`
         ${unnamed ? problemLine(W.noPeople, button({ label: T.retry, click: load })) : nothing}
@@ -121,8 +125,7 @@ export function administration(webs) {
           ${problem ? problemLine(problem, doubt ? button({ label: T.actions.check, click: webs.start }) : nothing) : nothing}
           <div class="ok-fill-end">${button({ label: saving ? W.saving : t.save, type: "submit", variant: "primary", disabled: saving })}</div>
         </form>
-        <section class="ok-web-history"><h3>${t.history}</h3>${original.audit.length ? html`<ul>${original.audit.map(audit)}</ul>` : t.none}</section>`)}
-    </article>`;
+        <section class="ok-web-history"><h3>${t.history}</h3>${original.audit.length ? html`<ul>${original.audit.map(audit)}</ul>` : t.none}</section>`)}`;
   }
   return { page };
 }
