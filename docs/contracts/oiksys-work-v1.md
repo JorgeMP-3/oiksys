@@ -148,7 +148,7 @@ inside the application. No HTML or arbitrary link is accepted from a row.
 - **The name of a client is written by the application,** in `client: {id, name}`: the `cl_…` and the current name of
   [the registry](oiksys-client-registry-v1.md#reading-for-services-modules-and-mcp), which its server reads with its own
   credential and `client_registry: "read"`. Reading a name is not a permission to show it. The `id` is what puts the row beside its
-  client. **Without the name, Inicio writes that of the clients this person sees,** which an application of the
+  client. **Without the name, Inicio writes that of the clients this person sees,** also before `context`, which an application of the
   [standalone server](oiksys-modulo-v1.md#package-for-the-standalone-server) needs: it only learns identifiers. Of any other, the row is there without a name. A `client` that is not
   `null` and has no `id` in text leaves the row in Inicio, and it is said in Clientes and in the console, `items[3].client.id is undefined`.
 - **A row of a client who is not in the list of that person stays in Inicio,** with the name that the application gives, and

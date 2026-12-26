@@ -19,7 +19,7 @@ test("migration 39 keeps the to-dos, notices and marks written before it, and in
   await db.run("INSERT INTO work_todo_notices (id,todo_id,user_id,actor_id,kind) VALUES ('n1','open',$1,$2,'assigned')", [employee, owner]);
   await db.run("INSERT INTO work_later VALUES ($1,'todos','open','2026-07-08')", [employee]);
 
-  assert.deepEqual(await migrate(db), [39]);
+  assert.deepEqual(await migrate(db), [39, 40]);
   assert.equal(await ready(db), true);
   assert.deepEqual(await db.query("SELECT id,title,assignee_id,done,done_at,done_by,revision FROM work_todos ORDER BY id"), [
     { id: "finished", title: "Barnizar", assignee_id: employee, done: true, done_at: null, done_by: null, revision: 1 },

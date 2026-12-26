@@ -77,10 +77,11 @@ test("Inicio writes the names that an application does not know, only of the cli
       return { clients };
     };
     const rows = await homeReads({ data, read, pages: {} }).sources["app:appointments"]();
-    return [rows.map(({ client }) => client?.name ?? null), asked.length];
+    return [rows.map(({ client }) => client?.name ?? null), asked.length, rows.map(({ context }) => context)];
   };
   const item = (id, client) => ({ id, title: id, client }), names = [{ id: "cl_a", name: "Coral del Puerto" }];
-  assert.deepEqual(await rowsOf([item("1", { id: "cl_a" }), item("2", { id: "cl_z" }), item("3", null), item("4", { id: "cl_a", name: "Suyo" })], names), [["Coral del Puerto", "", null, "Suyo"], 2]);
-  assert.deepEqual(await rowsOf([item("1", { id: "cl_a", name: "Suyo" })], names), [["Suyo"], 1]);
-  assert.deepEqual(await rowsOf([item("1", { id: "cl_a" })], null), [[""], 2], "without the names, the row is there");
+  assert.deepEqual(await rowsOf([item("1", { id: "cl_a" }), item("2", { id: "cl_z" }), item("3", null), item("4", { id: "cl_a", name: "Suyo" }), { ...item("5", { id: "cl_a" }), context: "Aula 2" }], names),
+    [["Coral del Puerto", "", null, "Suyo", "Coral del Puerto"], 2, ["Coral del Puerto", "", "", "", "Coral del Puerto · Aula 2"]], "and where the row is read");
+  assert.deepEqual(await rowsOf([item("1", { id: "cl_a", name: "Suyo" })], names), [["Suyo"], 1, [""]]);
+  assert.deepEqual(await rowsOf([item("1", { id: "cl_a" })], null), [[""], 2, [""]], "without the names, the row is there");
 });

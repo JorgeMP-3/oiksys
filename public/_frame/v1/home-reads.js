@@ -38,7 +38,13 @@ export function homeReads({ data, read, pages }) {
     const unnamed = rows.filter(({ client }) => client?.id && !client.name);
     if (unnamed.length) {
       const names = new Map((await read("/api/bff/v1/my-clients").catch(() => null))?.clients?.map(({ id, name }) => [id, name]));
-      for (const { client } of unnamed) client.name = names.get(client.id) ?? client.name;
+      for (const one of unnamed) {
+        const name = names.get(one.client.id);
+        if (!name) continue;
+        one.client.name = name;
+        // The line under the title is where whose it is can be read, first as in every other row.
+        if (!one.context.includes(name)) one.context = [name, one.context].filter(Boolean).join(" · ");
+      }
     }
     return rows;
   };

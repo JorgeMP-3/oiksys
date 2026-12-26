@@ -84,13 +84,14 @@ function draw(problem = "") {
   const days = Array.from({ length: 7 }, (_, n) => move(from, n)), on = (day) => week.items.filter((visit) => visit.date === day);
   const shown = days.filter((day) => on(day).length || day === week.today), go = (day) => () => { from = day; item = null; load(); };
   const title = `${at(from).getUTCDate()} – ${say(days[6], { day: "numeric", month: "long" }).toLowerCase()}`;
-  host.replaceChildren(el("header", { class: "ok-ph" }, el("div", { class: "ok-ph-main" }, el("h1", { class: "ok-h1" }, t.title)), week.editable.length ? button(t.make, form, "is-primary") : null),
+  // The frame already shows the name of the application: here it is only for whoever listens to the page.
+  host.replaceChildren(el("h1", { class: "ok-sr" }, t.title),
     el("div", { class: "cit-week" }, button("‹", go(move(from, -7)), "is-icon is-quiet", { "aria-label": t.previous }), el("h2", { "aria-live": "polite" }, title), button("›", go(move(from, 7)), "is-icon is-quiet", { "aria-label": t.next }),
-      days.includes(week.today) ? null : button(t.today, go(monday(week.today)), "is-sm", { "data-today": true })),
+      days.includes(week.today) ? null : button(t.today, go(monday(week.today)), "is-sm"), week.editable.length ? button(t.make, form, "is-primary") : null),
     el("p", { class: "ok-alert is-warn", role: "status", hidden: !problem }, problem),
     ...shown.map((day) => el("section", { class: "cit-day" }, el("h3", {}, (day === week.today ? t.today + " · " : "") + say(day, { weekday: "long", day: "numeric", month: "long" })),
       on(day).length ? el("ol", {}, ...on(day).map(row)) : el("p", { class: "cit-quiet" }, t.noneToday))),
-    shown.length ? null : el("p", { class: "cit-quiet" }, t.none));
+    ...(shown.length ? [] : [el("p", { class: "cit-quiet" }, t.none)]));
   host.removeAttribute("aria-busy");
   host.querySelector("li[aria-current]")?.scrollIntoView({ block: "nearest" });
 }

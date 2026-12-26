@@ -317,27 +317,29 @@ as soon as somebody has permission to open it. Where **Tu empresa → Puestos** 
 find the application in **Todo** until an administrator adds it there. The same applies to a person who arranged their own menu
 in **Mi perfil**.
 
-### The name outside the portal
-
-The page where the password is typed, the invitation and recovery mails, the authenticator entry and the AI connector keep the name given
-to `install`. **Tu empresa** does not change them. To change that name too, choose a moment without visitors and run
-
-```sh
-sudo deploy/server/oiksys stop
-sudo nano /var/lib/oiksys/site/site.json   # "name", inside "installation"
-sudo rm -r /var/lib/oiksys/dist
-sudo deploy/server/oiksys start
-```
-
-**Do not leave out `rm`.** The built pages hold the position of the previous name, and `start` builds them again only
-when they are missing. The name saved in **Tu empresa** stays as it was.
-
 Keep the site folder and PostgreSQL together in the normal backup. After a restore, check
 `GET /api/company/v1` as an administrator and open the returned logo URL. A release rollback
 preserves the history. Do not copy uploaded images into a release directory.
-
 
 On a fresh, isolated lab with the first invitation unused, run
 `sudo node deploy/server/test/accounts.mjs --company --recovery`. This is a separate
 rehearsal. It edits the name, logo, accent and vocabulary in Chromium, then checks the
 saved version and image after a restart, physical restore, update, rollback and rejected update.
+
+### The name and logo of the sign-in service
+
+The page where the password is typed, the invitation and recovery mails and the entry in the authenticator app keep the
+name and logo given to `install`. The AI connector has its own site file and keeps the name written there. **Tu empresa**
+changes none of them, so after a rename people press **Entrar** under the new name and type the password under the old one.
+To change it there too, choose a moment without visitors and run
+
+```sh
+sudo deploy/server/oiksys stop
+sudo nano /var/lib/oiksys/site/site.json            # "name", inside "installation"
+sudo cp new-logo.svg /var/lib/oiksys/site/public/brand/logo.svg
+sudo rm -r /var/lib/oiksys/dist
+sudo deploy/server/oiksys start
+```
+
+`rm` makes `start` build the portal's pages again with that name. What was saved in **Tu empresa** stays as it was. Codes
+already enrolled in a phone go on working under the old name.
