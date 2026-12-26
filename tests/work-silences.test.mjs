@@ -34,6 +34,17 @@ for (const { name, launch, context } of browsers()) describe(name, { skip: launc
     await once(page, /Anuncios no responde.*Puede faltar/s, () => page.waitForSelector(".ok-client-n"), answers);
   });
 
+  open("Resultados, one client: the report, the alerts and the ads", "/next/resultados/?rol=admin", async ({ page }) => {
+    const answers = await silence(page, ["/api/sections/paid", "/api/sections/results"]);
+    await once(page, "Ahora no responden el informe, las alertas ni los anuncios.", () => page.waitForSelector("[data-block=ads]"), answers);
+  });
+
+  open("Resultados, all the clients: each row says that it has no figures, and not why", "/next/resultados/?rol=admin&cliente=todos", async ({ page }) => {
+    const answers = await silence(page, ["/api/sections/paid"]);
+    await page.locator("[data-block=ads] li", { hasText: "Sin lectura" }).first().waitFor();
+    await once(page, "Ahora no responden las alertas ni los anuncios.", () => page.waitForSelector("[data-block=ads] .ok-client-n"), answers);
+  });
+
   open("Inicio: there is more of several things", "/next/?rol=admin", async ({ page }) => {
     await page.route("**/api/sections/plan*", async (route) => { const answer = await route.fetch(); await route.fulfill({ response: answer, json: { ...await answer.json(), more: true } }); });
     await page.route("**/api/sections/studio*", async (route) => { const answer = await route.fetch(); await route.fulfill({ response: answer, json: { ...await answer.json(), next_cursor: { to_review: "c" } } }); });

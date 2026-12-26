@@ -1,4 +1,4 @@
-// Whoever presses something is told what happened, also when it did not arrive.
+// Whoever presses something is told what happened, also when it did not arrive and when nothing has changed.
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { browsers, openOn } from "../test-support/work-browser.mjs";
@@ -22,5 +22,13 @@ for (const { name, launch, context } of browsers()) describe(name, { skip: launc
       await row.locator(".ok-problem").waitFor();
       assert.equal(await page.locator(".ok-problem").count(), 1, "only there");
     }
+  });
+
+  open("reading the plan again says when it was read", "/next/planificador/?rol=admin", ".ok-list-foot", async ({ page }) => {
+    const read = page.locator(".ok-list-foot [role=status]"), before = await read.innerText();
+    assert.match(before, /^Leído de Plane a las \d{1,2}:\d{2}\.$/);
+    await page.getByRole("button", { name: "Actualizar", exact: true }).click();
+    // In the same minute too: it is said with another word, and not only with another time.
+    await page.locator(".ok-list-foot [role=status]", { hasText: /^Actualizado a las \d{1,2}:\d{2}\.$/ }).waitFor();
   });
 });

@@ -81,6 +81,8 @@ export function interfaceGuidePage({ site, lockup, matrix }) {
   // A row that is true only for some sessions (es.js: "search", "views") comes hidden: shell.js shows a
   // [data-ok-if] row when the session has that on.
   const WHEN = { search: ' data-ok-if="search" hidden', views: ' data-ok-if="views" hidden' };
+  // A change of a page, or of the applications, only where this installation has them.
+  const there = ([title, text]) => [title, text].every((words) => { const [, name] = /^\{([a-zA-Z]+)\}/.exec(words) ?? []; return !name || names[name]; });
   const mark = (when) => { if (when !== undefined && !WHEN[when]) throw new Error(`interface guide: no such condition «${when}»`); return WHEN[when] ?? ""; };
   const items = (list) => `<ul class="ok-list is-plain">\n${list.map(([title, text, when]) => `<li class="ok-item"${mark(when)}><div><b class="ok-item-title">${say(title)}</b><p>${say(text)}</p></div></li>`).join("\n")}\n</ul>`;
   return frameDocument({ site, lockup, title: t.pageTitle, current: "guias", script: "/_frame/v1/page.js", main: `<header class="ok-ph">
@@ -89,7 +91,7 @@ export function interfaceGuidePage({ site, lockup, matrix }) {
 </header>
 <section class="ok-section" aria-labelledby="ok-s-changes">
 <h2 class="ok-h2" id="ok-s-changes">${esc(t.changesTitle)}</h2>
-${items(t.changes.filter(([, text]) => text !== "{applications}" || names.applications))}
+${items(t.changes.filter(there))}
 </section>
 <section class="ok-section" aria-labelledby="ok-s-profile">
 <h2 class="ok-h2" id="ok-s-profile">${say(t.profileTitle)}</h2>

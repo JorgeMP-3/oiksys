@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {metricDelta, previousPeriod, periodPreset, comparisonSeries, reading} from "../public/results-model.js";
+import {metricDelta, previousPeriod, comparisonSeries, reading, shiftDate} from "../public/results-model.js";
 
 test("metricDelta gives the sign, the rounding and the tone: more is good, unless lower is better or the metric is neutral",()=>{
   assert.deepEqual(metricDelta({current:198,previous:176}),{text:"+12,5 %",tone:"good",direction:"up"});
@@ -18,13 +18,13 @@ test("with no base from before no percentage is invented, and a missing read is 
   assert.equal(reading(0),"0");assert.equal(reading(null),"Sin lectura");
 });
 
-test("inclusive presets and an equivalent previous period, whatever the clock change",()=>{
-  assert.deepEqual(periodPreset(7,"2026-10-26"),{from:"2026-10-20",to:"2026-10-26",compare_from:"2026-10-13",compare_to:"2026-10-19"});
-  assert.deepEqual(periodPreset(28,"2026-10-26"),{from:"2026-09-29",to:"2026-10-26",compare_from:"2026-09-01",compare_to:"2026-09-28"});
+test("an equivalent previous period, both ends included, whatever the clock change",()=>{
+  assert.deepEqual(previousPeriod("2026-10-20","2026-10-26"),{compare_from:"2026-10-13",compare_to:"2026-10-19"});
+  assert.deepEqual(previousPeriod("2026-09-29","2026-10-26"),{compare_from:"2026-09-01",compare_to:"2026-09-28"});
   assert.deepEqual(previousPeriod("2024-03-01","2024-03-01"),{compare_from:"2024-02-29",compare_to:"2024-02-29"});
   for(const days of [7,28,90,180]){
-    const range=periodPreset(days,"2026-03-30");
-    assert.equal((Date.parse(range.to)-Date.parse(range.from))/86400_000+1,days);
+    const range=previousPeriod(shiftDate("2026-03-30",1-days),"2026-03-30");
+    assert.equal(range.compare_to,shiftDate("2026-03-30",-days));
     assert.equal((Date.parse(range.compare_to)-Date.parse(range.compare_from))/86400_000+1,days);
   }
   for(const [from,to] of [["2026-02-30","2026-03-01"],["2026-10-26","2026-10-25"],["2026-01-01","2026-06-30"],["","2026-10-26"]])assert.equal(previousPeriod(from,to),null);

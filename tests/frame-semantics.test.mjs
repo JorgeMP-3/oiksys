@@ -69,13 +69,12 @@ test("the landmarks of the frame: the side bar, its navigation and the top bar, 
   assert.equal(chrome.split('aria-label="Navegación de OikSys"').length - 1, 1);
   // The foot is named by the script, only when it has links (below): the markup brings no empty landmark.
   assert.match(chrome, /<div data-ok-menu-foot><\/div>/);
-  // Resultados: the report is not a live region around other live regions; what happens says itself, once.
-  const results = await readFile(join(dist, "next/resultados/index.html"), "utf8"), report = await readFile(join(dist, "_frame/v1/report.js"), "utf8");
-  assert.match(results, /<div class="ok-report" data-ok-report>/);
-  assert.doesNotMatch(results, /data-ok-report[^>]*aria-live/);
-  assert.equal(report.split('role: "status", text: t.ready').length - 1, 1);
-  assert.ok(report.indexOf('role: "status", text: t.ready') < report.indexOf('el("h2", { class: "ok-h2" }, report.project_name'));
-  assert.match(await readFile(join(dist, "_frame/v1/es.js"), "utf8"), /ready: "Informe cargado\."/);
+  // Resultados: the figures are not a live region; one hidden sentence says the client and how it goes, once.
+  const results = await readFile(join(dist, "next/resultados/index.html"), "utf8"), view = await readFile(join(dist, "_frame/v1/results-view.js"), "utf8");
+  assert.match(results, /data-ok-results/);
+  assert.doesNotMatch(results, /data-ok-results[^>]*aria-live/);
+  assert.equal(view.split('<p class="ok-sr" role="status">').length - 1, 1);
+  assert.doesNotMatch(view, /aria-live/);
   // «Cómo se conecta»: the map has its own heading, for who cannot see it, before the headings of its layers.
   const connections = await readFile(join(dist, "next/conexiones/index.html"), "utf8");
   // Its ownership table is named by the heading above it, «Quién es dueño de qué».
@@ -126,7 +125,7 @@ test("the sheet of an application says that it is a sheet: its name alone is als
 
 test("what the scripts paint: tables with a name in a box that is a group, Plan del mes with no jump from h1 to h3 and a single notice when the read of the notices fails", async () => {
   const source = async (name) => readFile(new URL(`../public/_frame/v1/${name}`, import.meta.url), "utf8");
-  const [homeScript, profile, report, plan] = await Promise.all(["inicio.js", "profile.js", "report.js", "plan.js"].map(source));
+  const [homeScript, profile, plan] = await Promise.all(["inicio.js", "profile.js", "plan-view.js"].map(source));
   // Inicio's clients table has its own name: its heading also holds the period and two links.
   // The box is tableBox of dom.js: a group with the table's name, a keyboard stop while it can scroll.
   assert.match(homeScript, /tableBox\(\{ "aria-label": t\.tableName \},\s*phoneRows\(el\("table", \{ class: "ok-table", "aria-label": t\.tableName \}/);
@@ -134,18 +133,16 @@ test("what the scripts paint: tables with a name in a box that is a group, Plan 
   assert.doesNotMatch(homeScript, /"aria-labelledby": "ok-s-clients"/);
   assert.match(profile, /tableBox\(\{ "aria-labelledby": "ok-permissions-caption" \}, phoneRows\(el\("table", \{ class: "ok-table", "aria-labelledby": "ok-permissions-caption" \}/);
   assert.match(profile, /el\("caption", \{ id: "ok-permissions-caption", text: p\.tableTitle \}/);
-  assert.ok(report.includes('el("div", { class: "ok-table-wrap", tabindex: "0", role: "group", "aria-label": caption },\n    el("table", { class: "ok-table is-dense" }, el("caption"'));
-  for (const script of [homeScript, profile, report]) assert.doesNotMatch(script, /ok-table-wrap[^)]*role: "region"/);
+  for (const script of [homeScript, profile]) assert.doesNotMatch(script, /ok-table-wrap[^)]*role: "region"/);
   // Herramientas: the page has no heading between its title and the list of tools, so a tool's name is a second
   // level, like «Crea la tuya» under it: a third level there would skip one.
   const tools = await source("tools.js");
   assert.match(tools, /el\("h2", \{ class: "ok-item-title", text: tool\.title \}\)/);
   assert.doesNotMatch(tools, /el\("h[3-6]"/);
-  // A board of the plan is a section of the page, right under its h1.
-  assert.match(plan, /el\("h2", \{ class: "ok-h2", text: entry\.name \}\)/);
-  // …and each piece is a heading under its board.
-  assert.match(plan, /el\("h3", \{ class: "ok-item-title" \}, link\(row\.work_item/);
-  assert.doesNotMatch(plan, /el\("h[4-6]"|el\("h3", \{ class: "ok-h2"/);
+  // A group of the plan and the open campaign are right under the h1; the campaigns of the month before, under their group.
+  assert.match(plan, /<h2 class="ok-group"/);
+  assert.match(plan, /<h2 class="ok-panel-title"/);
+  assert.deepEqual(plan.match(/<h[3-6][^>]*>/g), ['<h3 class="ok-plan-sub">']);
   // One reading feeds the whole strip of notices: when it fails, one line takes the place of the strip, so there is
   // one live region and never one per notice. The line can still be told not to announce itself (`said`).
   const notices = homeScript.slice(homeScript.indexOf("export function mountNotices("), homeScript.indexOf("export function mountQuick("));

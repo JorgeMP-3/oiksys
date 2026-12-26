@@ -36,7 +36,7 @@ test("views and tools share one deadline and can fail independently", async () =
 });
 
 test("every icon the frame asks for has its own drawing", async () => {
-  const scripts = new URL("../public/_frame/v1/", import.meta.url), files = (await readdir(scripts)).filter(name => /^(work-|home|clients|all)[a-z-]*\.js$/.test(name)).map(name => new URL(name, scripts));
+  const scripts = new URL("../public/_frame/v1/", import.meta.url), files = (await readdir(scripts)).filter(name => /^(work-|home|clients|all|plan|results)[a-z-]*\.js$/.test(name)).map(name => new URL(name, scripts));
   const asked = new Set([...MATRIX.sections.map(section => section.icon ?? section.id), ...HELP.map(([, , icon]) => icon), "clients", "tray", "tools", "profile", "plane", "all", "help", "tool"]);
   for (const file of [...files, new URL("../src/frame-person.mjs", import.meta.url), new URL("../src/render-layout.mjs", import.meta.url)])
     for (const [, name] of (await readFile(file, "utf8")).matchAll(/(?:\b(?:icon|glyph)\(|icon: )"([a-z]+)"/g)) asked.add(name);
@@ -51,6 +51,16 @@ test("a page that is in no list of the menu is under «Menú», on a computer an
   const marked = current => Array.from(writeFrame(`<body data-ok-current="${current}"><!--ok:menu--><!--ok:foot-->|<!--ok:tabs-->`, page).matchAll(/href="([^"]+)"[^>]* aria-current="page"/g), found => found[1]);
   assert.deepEqual([marked("clients"), marked("help"), marked("perfil")], [["/clients/", "/clients/"], ["/help/", "/all/"], ["/all/", "/all/"]]);
   for (const id of ["guias", "conexiones"]) assert.deepEqual(marked(id), ["/help/", "/all/"], "Ayuda opens it, and it is under it");
+});
+
+test("whoever has only Paid Media opens Resultados too, with that read alone and the words of that part", () => {
+  const items = sees => new Map(personMenu({ matrix: MATRIX, user: { id: ANA, is_guest: false, role: "paid" }, see: id => sees.includes(id), readable: new Set(), connected: true, workspace: "demo", tools: [] }).data.catalogue.flatMap(group => group.items.map(item => [item.id, item])));
+  const said = (...sees) => { const { reads, about } = items(sees).get("results"); return [reads, about]; };
+  assert.deepEqual(said("paid"), [["paid"], "Cifras, alertas y ofertas de los anuncios."]);
+  assert.deepEqual(said("results"), [["results"], "Las cifras del CRM."]);
+  assert.deepEqual(said("results", "paid"), [["results", "paid"], "Cifras, alertas y ofertas."]);
+  assert.ok(!items(["home", "studio"]).has("results"));
+  assert.ok(items(["paid"]).has("paid"), "and Resumen, while it is a page");
 });
 
 test("Recepción and the agents are asked for without the account of Plane, and with it, everything of Inicio", () => {

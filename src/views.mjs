@@ -80,7 +80,9 @@ export class ViewsStore {
   // What this person may arrange. tools: [{ id, title, path }], the published tools they can use now.
   async catalogue(person, tools, handle = this.db) {
     const levels = person.role ? (await this.access.matrix(handle))[person.role] ?? this.access.seedFor(person.role) : null;
-    const visible = this.matrix.sections.filter(s => entryVisible(this.matrix, person, levels, s.id));
+    const sees = id => entryVisible(this.matrix, person, levels, id);
+    // Resultados has two parts, and the permission of Paid Media opens its own (person-menu.mjs).
+    const visible = this.matrix.sections.filter(s => sees(s.id) || (s.id === "results" && s.status !== "soon" && sees("paid")));
     const order = [...TOP, ...menuAreas(this.matrix).flatMap(area => area.entries)];
     const ordered = [...order.map(id => visible.find(s => s.id === id)).filter(Boolean),
       ...visible.filter(s => !order.includes(s.id))];

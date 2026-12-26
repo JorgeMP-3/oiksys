@@ -6,7 +6,7 @@ import PAGES from "../public/_frame/v1/pages.js";
 import T from "../public/_frame/v1/es.js";
 import W from "../public/_frame/v1/es-work.js";
 import H from "../public/_frame/v1/es-help.js";
-import about from "./person-menu.es.mjs";
+import about, { partsOf } from "./person-menu.es.mjs";
 
 // A slow directory or a broken view must not hold up the rest of the page. Both start together and share a deadline.
 export async function preferences(tools, order, ms = 1000) {
@@ -29,6 +29,8 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   const entry = (id, label, href, icon = id, description, out = false) => ({
     id, label, href, icon, out, about: about[id] ?? description ?? "",
   });
+  // Resultados shows part of Paid Media too, to whoever may read it. A place in the menu does not grant the other read.
+  const paid = matrix.sections.some(section => section.id === "paid" && section.status === "ready") && see("paid");
   const plane = INSTALLATION.plane, linked = Boolean(plane && connected);
   for (const section of matrix.sections) {
     const { id, status, description, icon } = section;
@@ -42,8 +44,13 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
       const app = href.split("/")[1], own = [...INSTALLED.values()].find(one => (one.path ?? one.id) === app);
       if (!MODULE_PAGES.includes(app)) continue;
       if (own ? !granted.has(own.id) : CLIENT_MODULES.includes(app) ? !readable.has(app) : !see(id)) continue;
-    } else if (!see(id)) continue;
+    } else if (!see(id) && !(paid && id === "results")) continue;
     const item = entry(id, sectionName(matrix, section), href, icon, description);
+    if (id === "results") {
+      item.reads = ["results", "paid"].filter(key => key === "paid" ? paid : see(key));
+      // Whoever has one of its parts reads what that part is, not what the whole page does.
+      if (item.reads.length === 1) item.about = partsOf[id][item.reads[0]];
+    }
     if (module && section.health) item.health = section.health;
     (module && id !== "administration" ? applications : pages).push(item);
     if (id !== "administration") daily.push(item);

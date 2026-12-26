@@ -149,21 +149,4 @@ test("First day in a page: what is seen and what is removed", async (t) => {
   });
 
   // Plan has the same two cases in frame-plan.test.mjs.
-  // Resultados as the build renders it, as far as report.js reaches.
-  const results = (page) => {
-    page.form = document.querySelector("[data-ok-report-form]");
-    page.form.elements = Object.fromEntries(["project_id", "from", "to", "compare_from", "compare_to"].map((name) => [name, document.createElement(name === "project_id" ? "select" : "input")]));
-    page.host = document.querySelector("[data-ok-report]");
-  };
-
-  await t.test("Resultados with no projects: the state, and without the form, which has nothing to choose", async () => {
-    const unlinked = await opened("report.js", person({ session: { plane_connected: false, plane_connectable: true } }), results);
-    assert.equal(unlinked.host.textContent, LINK.title + LINK.self + LINK.connect);
-    assert.equal(unlinked.form.hidden, true);
-    const linked = await opened("report.js", person(), results);
-    assert.equal(linked.host.textContent, ES.results.noProjects.join(""));
-    assert.equal(linked.form.hidden, true);
-    const projects = await opened("report.js", person({ user: { projects: [{ id: "p1", name: "Hotel Cala Surna" }] } }), results);
-    assert.equal(projects.form.hidden, false);
-  });
 });

@@ -20,7 +20,8 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { existsSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { currentMonth, monthName, shiftMonth } from "../../public/planner-model.js";
+import { currentMonth, shiftMonth } from "../../public/planner-model.js";
+import { previousPeriod } from "../../public/results-model.js";
 import { PUBLIC_ORIGIN } from "../../src/oauth-client.mjs";
 import { packagedCatalogue } from "../../src/capabilities.mjs";
 import { INSTALLATION } from "../../src/installation.mjs";
@@ -29,7 +30,8 @@ import { bff, toolManifest, publishTool, ANA, BEA, OWNER, GUEST } from "../../te
 import { accounts, directory, ids, members, names as directoryNames, projects, PROJECTS } from "./directory.mjs";
 import { writeFrame } from "../../src/frame-person.mjs";
 import { workRoutes } from "../work-routes.mjs";
-import { ADVERTS, FIGURES } from "../work-demo.mjs";
+import { planAnswer } from "./plan-data.mjs";
+import { adsOf, advertsOf, crmOf, FIGURES, reportOf, windowOf } from "./results-data.mjs";
 import { MATRIX } from "../../src/installation-roles.mjs";
 import { PREVIEWS, appOf, appPage, guestPlanePage, withOwnAddresses, withOwnPreviews } from "./app-pages.mjs";
 import { exampleAdmin } from "./tool-admin.mjs";
@@ -83,65 +85,24 @@ async function publishExamples(samples) {
 }
 let mode = "ok", planMode = "ok", noticesMode = "ok", feedMode = "ok", inboxMode = "ok", resultsMode = "ok", plannerMode = "ok", deptMode = "ok", whatsappMode = "verified", entryMode = "propio";
 let approveMode = "ok";
-// The board of the Planificador (GET /api/sections/planner): the fixture of its tests, in the workspace of the
-// synthetic person and with their projects. ?planificador=ok|vacio|403|404|grande|503.
-// The fixture is one day of November 2026. Here its two lists are always the month in course and the one before
-// (plannerMonth), and any address of a month is answered from those two, so that every view tells the same story.
-const PLANNER = JSON.parse([["/ejemplo/", "/demo/"], ...PROJECTS.flatMap(({ id, identifier }, i) => [["00000000-0000-4000-8000-0000000000a" + (i + 1), id], [["PRUEBAH", "CARH", "BRISA"][i], identifier]])]
-  .reduce((text, [from, to]) => text.replaceAll(from, to), await readFile(new URL("../../tests/fixtures/planificador/noviembre.json", import.meta.url), "utf8")));
-const monthsBetween = (from, to) => (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7));
-const lastDay = (month) => new Date(Date.parse(shiftMonth(month, 1) + "-01T00:00:00Z") - 86400_000).toISOString().slice(0, 10);
-const campaignMonth = (month) => `${monthName(month)} ${month.slice(2, 4)}`;   // as the names of the pieces say it: «noviembre 26»
-// The day it is where the plan is: toISOString() is UTC, and between 00:00 and 02:00 in Madrid it is still yesterday there.
-const planDay = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-// What the example company has in a month: its pieces, the cycle of each project and the days with results.
-function plannerMonth(month, today) {
-  const list = { 0: "current", 1: "previous" }[monthsBetween(month, today)], written = list === "previous" ? PLANNER.previous_month : PLANNER.month;
-  const rows = !list || plannerMode === "vacio" ? [] : PLANNER[list].map((row) => ({ ...row,
-    work_item: { ...row.work_item, name: row.work_item.name.replace(campaignMonth(written), campaignMonth(month)) },
-    // Every offer of the fixture ends with a month: the same number of months away, on the last day that month has.
-    offer: row.offer.valid_until ? { ...row.offer, valid_until: lastDay(shiftMonth(month, monthsBetween(written, row.offer.valid_until))) } : row.offer }));
-  const cycle = (entry) => { const own = list && entry.cycles[list]; return own?.name ? { ...own, name: month } : { state: "missing" }; };
-  const from = month + "-01", to = lastDay(month);
-  return { rows, cycle, period: from > today ? null : { from, to: to < today ? to : today } };
-}
-function planner(query) {
-  const failure = { 403: [403, "forbidden"], 404: [404, "not_found"], grande: [409, "read_limit"], 503: [503, "request_failed"] }[plannerMode];
-  if (failure) return [failure[0], { error: { code: failure[1] } }];
-  const today = planDay(), month = query.get("month") ?? today.slice(0, 7), previous_month = shiftMonth(month, -1), project = query.get("project_id");
-  const current = plannerMonth(month, today), previous = plannerMonth(previous_month, today);
-  // Eight times each row, for ?datos=muchos. The page of a client asks for one project and gets the rows Plan has of it.
-  const more = (rows) => Array.from({ length: rows.length * 8 }, (_, i) => { const row = structuredClone(rows[i % rows.length]), n = Math.floor(i / rows.length);
-    if (n) { row.work_item.id = row.work_item.id.slice(0, -4) + String(1000 + i); row.work_item.key = `${row.work_item.key}-${n}`; row.work_item.name = `${row.work_item.name} · ${n + 1}`; }
-    return row; });
-  const shown = ({ rows }) => (plannerMode === "muchos" ? more(rows) : rows).filter((row) => !project || row.project_id === project);
-  return [200, { ...PLANNER, generated_at: new Date().toISOString(), today, month, previous_month, periods: { current: current.period, previous: previous.period },
-    projects: PLANNER.projects.filter((entry) => !project || entry.project.id === project).map((entry) => ({ ...entry, cycles: { current: current.cycle(entry), previous: previous.cycle(entry) } })),
-    current: shown(current), previous: shown(previous) }];
-}
 // A report of a project (GET /api/sections/results). ?resultados=ok|vacio|403|grande|503.
 function results(query) {
   if (resultsMode === "403") return [403, { error: { code: "forbidden" } }];
   if (resultsMode === "503") return [503, { error: { code: "request_failed" } }];
   if (resultsMode === "grande" || (resultsMode === "semanal" && query.get("granularity") !== "week")) return [409, { error: { code: "read_limit" } }];
   if (resultsMode === "vacio") return [200, { report: null }];
-  const weekly = query.get("granularity") === "week", n = weekly ? 4 : 28;
-  const points = (base, gap) => Array.from({ length: n }, (_, i) => ({ date: new Date(Date.parse(query.get(base)) + i * (weekly ? 7 : 1) * 86400_000).toISOString().slice(0, 10), metrics: { total: i === gap ? null : Math.round(8 + 6 * Math.sin(i / 3 + (base === "from" ? 0 : 1)) + i / 4) } }));
-  const cmp = (current, previous) => ({ current, previous });
-  const segment = (unit, k) => ({ unit, status: unit === "lead" ? "complete" : "partial", series: { granularity: weekly ? "week" : "day", current: points("from", 9), previous: points("compare_from", -1) },
-    table: { total: { total: cmp(318 * k, 287 * k) }, rows: [
-      { brand: "Surna", vehicle: "Habitaciones", channels: { total: cmp(180 * k, 150 * k), web: cmp(100 * k, 90 * k), teléfono: cmp(80 * k, 60 * k) }, meta: cmp(64 * k, 71 * k) },
-      { brand: "Surna", vehicle: "Escapadas", channels: { total: cmp(98 * k, 104 * k) } },
-      { brand: null, vehicle: null, channels: { total: cmp(40 * k, 0) } }] },
-    models: { rows: [{ brand: "Surna", model: "Albor", vehicle: "Habitaciones", channels: { total: cmp(74 * k, 61 * k) } }, { brand: "Surna", model: null, vehicle: "Habitaciones", channels: { total: cmp(null, 12) } }] } });
-  const tables = [segment("lead", 1), segment("opportunity", 0.25)];
-  return [200, { report: { project_name: PROJECTS.find((project) => project.id === query.get("project_id"))?.name ?? "Proyecto", totals: tables, sources: [{ name: "CRM del cliente", provider: "Sintético", tables: [segment("lead", 0.5)] }] }, unavailable: [{ dimension: "comercial" }] }];
+  const index = PROJECTS.findIndex((project) => project.id === query.get("project_id"));
+  return [200, reportOf(index, PROJECTS[index]?.name, query)];
 }
-function advertsOf(id, index, query) {
-  const none = mode === "vacio" || !FIGURES[index] || index === 3, rows = none ? [] : ADVERTS[index] ?? [], many = (verdict) => rows.filter((row) => row[1] === verdict).length, { from, to } = windowOf(query);
-  const by_verdict = { good: none ? 0 : 6, warn: many("warn"), bad: many("bad"), insufficient: none ? 0 : 2, unknown: none ? 0 : 1 }, count = Object.values(by_verdict).reduce((sum, n) => sum + n, 0);
-  return { schema: "oiksys-ads.ads.v1", client_id: id, periods: [{ from, to }], count, next_cursor: null, kpis: { ads: count, by_verdict },
-    results: rows.map(([name, verdict, spend, cpl, uncertain], i) => ({ id: `ad-${i + 1}`, name, verdict: { class: verdict, source: "jev", uncertain }, metrics: [{ currency: "EUR", definition_id: "leads", data_origin: "synthetic", current: { spend, cpl } }] })) };
+// The adverts of a client as Anuncios gives them by attention (oiksys-ads.ads.v1), with what Jev says of each: only the
+// ones being shown, and of them it names the ones that ask for a look (ADVERTS in results-data.mjs).
+const CLASSES = { bien: "good", vigilar: "warn", mal: "bad", sin_datos: "insufficient" };
+function attentionOf(id, index, query) {
+  const { from, to } = windowOf(query), shown = mode === "vacio" ? [] : advertsOf(index, from, to).filter((one) => !one.stopped).map((one) => ({ ...one, class: CLASSES[one.verdict] }));
+  const by_verdict = Object.fromEntries([...Object.values(CLASSES), "unknown"].map((name) => [name, shown.filter((one) => one.class === name).length]));
+  return { schema: "oiksys-ads.ads.v1", client_id: id, periods: [{ from, to }], count: shown.length, next_cursor: null, kpis: { ads: shown.length, by_verdict },
+    results: ["bad", "warn"].flatMap((name) => shown.filter((one) => one.class === name)).map((one, i) => ({ id: `ad-${i + 1}`, name: one.name, verdict: { class: one.class, source: "jev", uncertain: Boolean(one.doubt) },
+      metrics: [{ currency: "EUR", definition_id: "leads", data_origin: "synthetic", current: { spend: one.spend, cpl: one.cpl } }] })) };
 }
 // The module reads of Administración (/equipo/), shaped as its API answers them. The rest of
 // what /equipo/ reads (/api/admin/*: roles, permissions, settings, access, audit) is the real BFF of this process.
@@ -162,25 +123,15 @@ async function teamResponse(path, cookie) {
 }
 let batchMode = "si";
 // The CRM results of a client as Anuncios reads them (GET /clients/<id>/crm, oiksys-ads.crm.v1). ?crm-cliente=ok|unlinked|no_window|not_in_crm|404|503:
-// ok has two sources, one without sales yet; «Academia Trazal» is never in the CRM.
+// ok has two sources, one without sales yet, with the same leads as Resultados; «Academia Trazal» is never in the CRM.
 let crmClientMode = "ok";
-// The days a read asks for, as Anuncios takes them (period=last_30_days|month, or custom with from and to), and how
-// much of thirty days they are: the invented figures grow with them, so that changing the period changes something.
-function windowOf(query) {
-  const iso = date => date.toISOString().slice(0, 10), DAY = 86400_000, now = new Date();
-  const today = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())), yesterday = new Date(today - DAY);
-  const custom = query?.get("period") === "custom", month = query?.get("period") === "month";
-  const from = custom ? query.get("from") : iso(month ? new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1)) : new Date(today - 30 * DAY)), to = custom ? query.get("to") : iso(month ? today : yesterday);
-  return { from, to, share: ((Date.parse(to) - Date.parse(from)) / DAY + 1) / 30 };
-}
 function crmOfClient(id, index, query) {
   if (crmClientMode === "404" || crmClientMode === "503") return [Number(crmClientMode), { error: crmClientMode === "404" ? "not_found" : "unavailable" }];
   const status = (index < 0 || index >= 3) ? "not_in_crm" : crmClientMode;
-  const { from, to, share } = windowOf(query), part = n => n == null ? null : Math.round(n * share);
-  const source = (provider, source_name, leads, appointments, sales, complete = true) => ({ source_id: `src-${provider}`, provider, source_name, timezone_name: "Europe/Madrid", complete,
-    counts: { leads_total: part(leads), appointments_total: part(appointments), sales_total: part(sales) }, null_reasons: sales == null ? { sales_total: ["provisional"] } : {} });
-  return [200, { schema: "oiksys-ads.crm.v1", client_id: id, status, data_origin: "synthetic", from, to, spend: { currency: "EUR", amount: "1200.00", reason: null },
-    sources: status === "ok" ? [source("CRM Ejemplo", null, 214, 61, 9), source("CRM Web", "Formulario web", 88, 20, null, false)] : [] }];
+  const { from, to } = windowOf(query), known = status === "ok";
+  return [200, { schema: "oiksys-ads.crm.v1", client_id: id, status, data_origin: "synthetic", from, to, spend: { currency: "EUR", amount: FIGURES[index] ? adsOf(index, FIGURES[index], from, to).spend.toFixed(2) : null, reason: null },
+    sources: known ? crmOf(index, from, to).map(({ leads, appointments, sales, ...source }) => ({ ...source, timezone_name: "Europe/Madrid",
+      counts: { leads_total: leads, appointments_total: appointments, sales_total: sales }, null_reasons: sales == null ? { sales_total: ["provisional"] } : {} })) : [] }];
 }
 // All names and IDs come from my-clients. The invented amounts refer only to the initial records.
 function clientBlocks(clients) {
@@ -194,11 +145,12 @@ function clientBlocks(clients) {
     const indexOf = id => clients.findIndex(client => client.id === id);
     const totals = i => {
       if (mode === "vacio" || !FIGURES[i]) return { groups: [] };
-      const { from, to, share } = windowOf(url.searchParams), [spend, leads, prevSpend, prevLeads] = FIGURES[i].map((n, at) => at % 2 ? Math.round(n * share) : Math.round(n * share * 100) / 100);
+      const { from, to, share } = windowOf(url.searchParams), { compare_from, compare_to } = previousPeriod(from, to) ?? { compare_from: from, compare_to: to };
+      const { spend, leads } = adsOf(i, FIGURES[i], from, to), { spend: prevSpend, leads: prevLeads } = adsOf(i, FIGURES[i], compare_from, compare_to);
       const of = Math.round(share * 30), short = (missing) => ({ coverage: { requested_days: of, days_with_rows: Math.max(0, of - missing), failed_days: 0 } });
       const group = { currency: mode === "moneda" && i === 2 ? "USD" : "EUR", definition_id: "leads",
         data_origin: "synthetic", period: { from, to }, current: { spend, leads }, previous: { spend: prevSpend, leads: prevLeads },
-        change: { leads_percent: (leads - prevLeads) / prevLeads * 100 } };
+        change: { leads_percent: prevLeads ? (leads - prevLeads) / prevLeads * 100 : null } };
       if (i !== 0 || mode !== "moneda") return { groups: [group] };
       // With ?anuncios=moneda the first client lacks a day, and has an account in dollars that lacks five. Without it, no page doubts a figure that the others give for good.
       return { groups: [{ ...group, ...short(1) }, { ...group, currency: "USD", current: { spend: "120.00", leads: 4 }, previous: { spend: "96.00", leads: 3 }, change: { leads_percent: 100 / 3 }, ...short(5) }] };
@@ -214,7 +166,7 @@ function clientBlocks(clients) {
     const index = indexOf(id);
     if (crm) return json(...crmOfClient(id, index, url.searchParams));
     if (mode === "parcial" && index === 1) return error(503, "unavailable");
-    if (route.endsWith("/ads")) return json(200, advertsOf(id, index, url.searchParams));
+    if (route.endsWith("/ads")) return json(200, attentionOf(id, index, url.searchParams));
     return json(200, totals(index));
   }
   return {
@@ -228,22 +180,9 @@ function clientBlocks(clients) {
       const project = url.searchParams.get("project_id");
       if (project && !visible.some(client => client.plane_project_id === project)) return error(404, "not_found");
       if (!plan) return json(...results(url.searchParams));
-      const [status, value] = planner(url.searchParams);
-      if (status !== 200) return json(status, value);
-      return json(200, projectPlan(value, visible));
+      return json(...planAnswer({ query: url.searchParams, mode: plannerMode, projects: PROJECTS, visible, spent: (index, from, to) => adsOf(index, FIGURES[index], from, to) }));
     },
   };
-}
-
-// Only the projects of the clients this person has, with the client and the name the directory gives them.
-function projectPlan(value, visible) {
-  const clientOf = id => visible.find(client => client.plane_project_id === id);
-  const rows = list => list.filter(row => clientOf(row.project_id)).map(row => {
-    const { id, name } = clientOf(row.project_id);
-    return { ...row, client: { id, name } };
-  });
-  return { ...value, current: rows(value.current), previous: rows(value.previous),
-    projects: value.projects.filter(({ project }) => clientOf(project.id)).map(item => ({ ...item, project: { ...item.project, name: clientOf(item.project.id).name } })) };
 }
 
 let myClientsMode = "ok", linkMode = "ok", searchMode = "ok", profileMode = "ok", adminsMode = "bff";

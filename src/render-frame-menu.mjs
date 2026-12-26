@@ -20,7 +20,7 @@ export function guideMenu(matrix) {
   const modules = sections.filter(s => s.status === "module")
     .sort((a, b) => Number(FOOT.includes(a.id)) - Number(FOOT.includes(b.id)) || name(a).localeCompare(name(b), "es"))
     .map(name);
-  return { home: label.home, tray: T.frame.entries.tray, clients: T.frame.entries.clients, all: W.frame.all, allShort: W.frame.allShort, help: W.frame.help,
+  return { home: label.home, tray: T.frame.entries.tray, clients: T.frame.entries.clients, all: W.frame.all, allShort: W.frame.allShort, help: W.frame.help, plan: label.plan, results: label.results,
     mine: W.home.views.mine, arrived: W.home.views.arrived, profile: W.frame.profile, logout: W.frame.logout,
     ...T.menuGuide(list(modules), modules.length, label.administration) };
 }

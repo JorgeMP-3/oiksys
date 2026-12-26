@@ -56,7 +56,7 @@ export function workRoutes({ company, server, base, transport, clients, ids, ext
     if (status) return error(status, status === 401 ? "authentication_required" : "forbidden");
     if (write && (!session.csrf_token || req.headers["x-csrf-token"] !== session.csrf_token
       || (req.headers.origin && req.headers.origin !== demoOrigin(req)))) return error(403, "forbidden");
-    const entries = new Set(data.catalogue.flatMap(group => group.items.map(item => item.id)));
+    const entries = new Set(data.catalogue.flatMap(group => group.items.flatMap(item => item.reads ?? [item.id])));
     if (extra?.handles(path)) return extra.answer({ path, url, req, json, error, visible, entries, user: session.user });
     const allowed = [...data.sources];
     if (data.blocks.some(block => block.id === "studio")) allowed.push("pieces");

@@ -531,63 +531,6 @@ ${sourceLink()}
 }
 
 /**
- * Resultados: compare two periods of a project. The form is built here; the projects of the person and the
- * report arrive through /_frame/v1/report.js, from GET /api/sections/results.
- */
-export function resultsPage({ site, lockup }) {
-  const t = T.results;
-  const date = (name, label) => `<div class="ok-field"><label for="ok-r-${name}">${esc(label)}</label><input class="ok-input" id="ok-r-${name}" name="${name}" type="date" required></div>`;
-  return frameDocument({ site, lockup, title: t.pageTitle, current: "results", script: "/_frame/v1/report.js", main: `<header class="ok-ph">
-<div class="ok-ph-main"><p class="ok-label">${esc(T.frame.groups.paid)}</p><h1 class="ok-h1">${esc(t.title)}</h1><p class="ok-lede">${esc(t.lede)}</p></div>
-</header>
-<form class="ok-card is-sunk ok-form" data-ok-report-form aria-describedby="ok-r-limit">
-<div class="ok-form-row">
-<div class="ok-field"><label for="ok-r-project">${esc(t.project)}</label><span class="ok-select"><select id="ok-r-project" name="project_id" required><option value="">${esc(t.choose)}</option></select></span></div>
-<div class="ok-field"><span class="ok-field-label" id="ok-r-presets">${esc(t.presets)}</span><div class="ok-seg" role="group" aria-labelledby="ok-r-presets">${[7, 28, 90].map((days) => `<button type="button" data-ok-preset="${days}" aria-pressed="${days === 7}">${esc(t.days(days))}</button>`).join("")}</div></div>
-<div class="ok-field"><label for="ok-r-series">${esc(t.series)}</label><span class="ok-select"><select id="ok-r-series" name="granularity">${Object.entries(t.granularity).map(([value, text]) => `<option value="${value}">${esc(text)}</option>`).join("")}</select></span></div>
-</div>
-<div class="ok-form-row">
-<fieldset class="ok-fieldset"><legend>${esc(t.now)}</legend>${date("from", t.from)}${date("to", t.to)}</fieldset>
-<fieldset class="ok-fieldset"><legend>${esc(t.previous)}</legend>${date("compare_from", t.from)}${date("compare_to", t.to)}</fieldset>
-</div>
-<div class="ok-form-row">
-<button class="ok-btn is-primary" type="submit">${esc(t.go)}</button>
-<button class="ok-btn is-sm" type="button" data-ok-previous>${esc(t.usePrevious)}</button>
-<p class="ok-hint" role="status" data-ok-period-status></p>
-</div>
-<p class="ok-hint" id="ok-r-limit">${esc(t.limit)}</p>
-</form>
-<div class="ok-report" data-ok-report><div class="ok-state"><b>${esc(t.start[0])}</b><p>${esc(t.start[1])}</p></div></div>` });
-}
-
-/**
- * Planificador: the campaigns of the month by brand, product and client. The page is the frame of the board;
- * /_frame/v1/plan.js fills it from GET /api/sections/planner, and every piece opens in Plane.
- */
-export function plannerPage({ site, lockup }) {
-  const t = T.plan, { plane } = installation(site);
-  return frameDocument({ site, lockup, title: t.pageTitle, current: "plan", script: "/_frame/v1/plan.js", panel: true, main: `<div data-ok-plan data-ok-plane="${esc(plane)}">
-<header class="ok-ph">
-<div class="ok-ph-main"><div class="ok-plan-heading"><h1 class="ok-h1">${esc(t.title)}</h1><nav class="ok-seg" aria-label="${esc(t.viewsLabel)}" data-ok-plan-views></nav></div><p class="ok-lede" data-ok-plan-lede>${esc(t.lede)}</p></div>
-<div class="ok-filters" data-ok-plan-nav><div class="ok-seg" role="group" aria-label="${esc(t.month)}" data-ok-plan-months></div><button class="ok-btn is-sm" type="button" data-ok-plan-refresh>${esc(t.refresh)}</button></div>
-</header>
-<div class="ok-filters is-bar" role="group" aria-label="${esc(t.filters)}" data-ok-plan-filters>
-<div class="ok-seg" role="group" aria-label="${esc(t.type)}" data-ok-plan-type></div>
-<div class="ok-field is-inline"><label for="ok-plan-dealer">${esc(t.dealer)}</label><span class="ok-select"><select id="ok-plan-dealer" data-ok-plan-dealer><option value="all">${esc(t.allDealers)}</option></select></span></div>
-<div class="ok-chips" role="group" aria-label="${esc(t.shows)}" data-ok-plan-shows></div>
-</div>
-<p class="ok-meta" data-ok-plan-people hidden>${esc(t.peopleUnavailable)}</p>
-<p class="ok-meta">${esc(t.chain.scope)}</p>
-<dl class="ok-metrics" data-ok-plan-kpis hidden></dl>
-<p class="ok-meta" data-ok-plan-cycles hidden></p>
-<div class="ok-chips" role="group" aria-label="${esc(t.brands)}" data-ok-plan-brands></div>
-<div class="ok-chips" role="group" aria-label="${esc(t.models)}" data-ok-plan-models></div>
-<p class="ok-meta" role="status" data-ok-plan-status></p>
-<div class="ok-boards" data-ok-plan-board></div>
-</div>` });
-}
-
-/**
  * Clientes: one address for the list of the person's clients and, with ?cliente=<cl_…>, the page of one. The
  * page is only the place; /_frame/v1/clients.js reads the list and decides which of the two it is, and each block of
  * a client asks its owner. Nothing of the address is written here.

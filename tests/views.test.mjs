@@ -299,10 +299,20 @@ test('the view editor uses the same installed names as the menu', async t => {
     return Object.fromEntries(entries.map(entry => [entry.id, entry.title]));
   };
   const agency = await names();
-  assert.deepEqual([agency.plan, agency.studio, agency.paid], ['Plan', 'Piezas', 'Resumen']);
+  assert.deepEqual([agency.plan, agency.studio, agency.results, agency.paid], ['Plan', 'Piezas', 'Resultados', 'Resumen']);
   store.matrix = structuredClone(matrix);
   store.matrix.sections.find(s => s.id === 'plan').label = 'Agenda';
   assert.equal((await names()).plan, 'Agenda');
+});
+
+test('whoever has only the permission of Paid Media can put Resultados in the menu, and without it nobody can', async t => {
+  const { db, store } = await setup(t);
+  const offered = async () => (await store.catalogueFor(a,[])).body.entries.map(entry => entry.id).filter(id => ['results','paid'].includes(id)).sort();
+  assert.deepEqual(await offered(), ['paid','results']);
+  await db.run("INSERT INTO role_access VALUES ('paid','results','none',$1,1)",[A]);
+  assert.deepEqual(await offered(), ['paid','results']);
+  await db.run("INSERT INTO role_access VALUES ('paid','paid','none',$1,1)",[A]);
+  assert.deepEqual(await offered(), []);
 });
 
 test('with Inicio closed a team member can create and edit views, without restoring any closed blocks', async t => {

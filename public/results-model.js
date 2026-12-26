@@ -24,10 +24,6 @@ export function previousPeriod(from, to) {
   const days = (Date.parse(to) - Date.parse(from)) / day + 1;
   return days >= 1 && days <= 180 ? {compare_from:shiftDate(from,-days), compare_to:shiftDate(from,-1)} : null;
 }
-export function periodPreset(days, to) {
-  const from = shiftDate(to,1-days);
-  return {from, to, ...previousPeriod(from,to)};
-}
 
 // Each period keeps its dates. Relative positions are laid over each other, not calendar dates.
 export function comparisonSeries(series) {

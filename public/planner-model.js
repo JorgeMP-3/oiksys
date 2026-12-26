@@ -2,7 +2,6 @@
 // and the leads of a group are sums of what each piece brings in the same currency, and what is missing is said, it is
 // never zero. No DOM, to test it with node --test.
 import T from "./es.js";
-import { formatMoney } from "./dinero.js";
 const MONTHS = T.planner.months;
 export const NO_BRAND = T.planner.noOffer, NO_MODEL = T.planner.noModel;
 
@@ -18,26 +17,8 @@ export const currentMonth = (now = new Date()) => {
 };
 
 const integer = new Intl.NumberFormat("es-ES");
-// Money, with the shell's single formatter: the «Planificador» only adds up euros.
-export const money = (value) => formatMoney(value, "EUR");
 export const count = (value) => Number.isFinite(value) ? integer.format(value) : "—";
 export const shortDate = (iso) => iso ? new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(iso + "T12:00:00Z")) : "";
-
-const PHASES = T.planner.phases;
-const GROUPS = T.planner.groups;
-export const stateLabel = (row) => PHASES[row.phase] ?? row.state?.name ?? GROUPS[row.state?.group] ?? T.planner.noState;
-export const ORDERS = T.planner.orders;
-export const LEGALS = T.planner.legals;
-const LEGAL_TONE = { generado: "good", aportado: "good", descuadre: "bad", faltan_datos: "warn", condicion_no_cumplida: "warn", sin_plantilla: "warn" };
-
-// Validity of the offer as Plane gives it: inclusive, and with no date = unknown, never in force.
-export function validity(offer) {
-  if (!offer || offer.state !== "available") return { text: T.planner.noOffer, tone: "muted" };
-  if (offer.expired === true) return { text: T.planner.offerExpired(shortDate(offer.valid_until)), tone: "bad" };
-  if (offer.expired === false) return { text: T.planner.offerUntil(shortDate(offer.valid_until)), tone: "good" };
-  return { text: T.planner.offerUndated, tone: "warn" };
-}
-export const legal = (offer) => offer?.state === "available" && offer.legal_status ? { text: LEGALS[offer.legal_status] ?? offer.legal_status, tone: LEGAL_TONE[offer.legal_status] ?? "muted" } : null;
 
 // An alert only if there are active ads: the same as Paid Media warns of.
 export function alerts(row) {
@@ -56,14 +37,6 @@ export function decision(row, nextMonth) {
   return { id: "sin_clon", text: T.planner.notCloned(monthName(nextMonth)), tone: "neutral" };
 }
 
-// The result of a piece: the first group of Analysis (currency, definition of lead, source) and how many more there
-// are.
-export function result(row) {
-  if (row.results == null) return null;
-  const [first, ...rest] = row.results;
-  return first ? { spend: first.spend, leads: first.leads, cpl: first.cpl, currency: first.currency, more: rest.length } : { empty: true };
-}
-
 // Sum of pieces only if all their readings are in euros and of the same definition of lead.
 export function total(rows) {
   const groups = rows.flatMap((row) => row.results ?? []);
@@ -75,65 +48,11 @@ export function total(rows) {
   return { spend, leads, cpl: leads ? spend / leads : null };
 }
 
-const brandOf = (row) => row.vehicle?.brand?.trim() || NO_BRAND;
-const modelOf = (row) => row.vehicle?.brand ? row.vehicle?.model?.trim() || NO_MODEL : NO_BRAND;
-const spendOf = (rows) => rows.reduce((sum, row) => sum + (row.results ?? []).reduce((s, g) => s + (g.currency === "EUR" && g.spend != null ? Number(g.spend) : 0), 0), 0);
-
+export const brandOf = (row) => row.vehicle?.brand?.trim() || NO_BRAND;
+export const modelOf = (row) => row.vehicle?.brand ? row.vehicle?.model?.trim() || NO_MODEL : NO_BRAND;
 // The month in which a piece goes on: the chosen one for those of the previous month, the next one for those of the
 // chosen month.
 export const nextOf = (value, list) => list === "previous" ? value.month : shiftMonth(value.month, 1);
-
-export const SHOWS = T.planner.shows;
-export function visibleRow(row, { type = "all", dealer = "all", show = "all" } = {}, nextMonth = "") {
-  if (type !== "all" && row.vn_vo !== type) return false;
-  if (dealer !== "all" && row.project_id !== dealer) return false;
-  if (show === "alerts") return alerts(row).length > 0;
-  if (show === "live") return (row.ads?.active ?? 0) > 0;
-  if (show === "pending") return row.state?.group !== "completed";
-  if (show === "undecided") return decision(row, nextMonth).id === "pendiente";
-  return true;
-}
-
-// Brand → product → client, with the previous month and the current one in the same row. Order: most spending first; what
-// has no card goes at the end.
-export function board(value, filters = {}) {
-  const projects = new Map((value.projects ?? []).map((p) => [p.project.id, p]));
-  const brands = new Map();
-  const add = (list, row) => {
-    const brand = brandOf(row), model = modelOf(row);
-    if (!brands.has(brand)) brands.set(brand, new Map());
-    const models = brands.get(brand);
-    if (!models.has(model)) models.set(model, new Map());
-    const dealers = models.get(model);
-    if (!dealers.has(row.project_id)) dealers.set(row.project_id, { project: projects.get(row.project_id)?.project ?? { id: row.project_id, name: T.planner.project }, current: [], previous: [] });
-    dealers.get(row.project_id)[list].push(row);
-  };
-  for (const list of ["current", "previous"]) for (const row of value[list] ?? []) if (visibleRow(row, filters, nextOf(value, list))) add(list, row);
-  const last = (name) => name === NO_BRAND || name === NO_MODEL;
-  const rank = (a, b) => last(a.name) - last(b.name) || b.spend - a.spend || b.count - a.count || a.name.localeCompare(b.name, "es");
-  return [...brands].map(([name, models]) => {
-    const list = [...models].map(([model, dealers]) => {
-      const rows = [...dealers.values()].map((d) => ({ ...d, spend: spendOf(d.current), total: total(d.current) }))
-        .sort((a, b) => b.spend - a.spend || a.project.name.localeCompare(b.project.name, "es"));
-      const current = rows.flatMap((d) => d.current), previous = rows.flatMap((d) => d.previous);
-      return { name: model, dealers: rows, count: current.length + previous.length, spend: spendOf(current), total: total(current),
-        alerts: [...current, ...previous].filter((row) => alerts(row).length).length };
-    }).sort(rank);
-    return { name, models: list, count: list.reduce((s, m) => s + m.count, 0), spend: list.reduce((s, m) => s + m.spend, 0),
-      alerts: list.reduce((s, m) => s + m.alerts, 0) };
-  }).sort(rank);
-}
-
-// Header figures of the chosen month, over what passes the filters.
-export function summary(value, filters = {}) {
-  const current = (value.current ?? []).filter((row) => visibleRow(row, filters, nextOf(value, "current")));
-  const previous = (value.previous ?? []).filter((row) => visibleRow(row, filters, nextOf(value, "previous")));
-  const decisions = previous.map((row) => decision(row, value.month).id);
-  return { pieces: current.length, live: current.filter((row) => (row.ads?.active ?? 0) > 0).length,
-    pending: current.filter((row) => row.state?.group !== "completed").length,
-    alerts: [...current, ...previous].filter((row) => alerts(row).length).length, total: total(current),
-    previous: previous.length, continued: decisions.filter((d) => d === "sigue").length, undecided: decisions.filter((d) => d === "pendiente").length };
-}
 
 // Joins the pages of a reading: each page repeats the first one of the list with no cursor, so duplicates are removed.
 export function merge(pages) {

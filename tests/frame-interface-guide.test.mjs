@@ -185,6 +185,9 @@ test("the guide says what there is: sections, names of the menu and of Mi perfil
   const bare = mainOf(interfaceGuidePage({ site: { ...site, issuesEnabled: false }, lockup: "", matrix }));
   assert.doesNotMatch(bare, /incidencias/i);
   assert.deepEqual(interfaceRows({ matrix, site: { ...site, issuesEnabled: false } }).map((r) => r.id).sort(), [...menuEntries(false).map((item) => item.id), "aplicaciones", "guias", "noticias", "conexiones"].sort());
+  // A company without Plan nor Resultados is not told that they have changed.
+  const titles = (sections) => [...mainOf(interfaceGuidePage({ site, lockup: "", matrix: { ...matrix, sections } })).matchAll(/<b class="ok-item-title">([^<]+)<\/b>/g)].map((m) => m[1]).filter((title) => /^(Plan|Resultados) /.test(title));
+  assert.deepEqual([titles(matrix.sections), titles(matrix.sections.filter((s) => !["plan", "results"].includes(s.id)))], [["Resultados se abre con las cifras", "Plan dice qué falta"], []]);
   // Without the address of Plane the menu has no Plane, and neither has the guide.
   assert.equal(interfaceRows({ matrix, site: { issuesEnabled: true } }).some((r) => r.id === "plane"), false);
 });

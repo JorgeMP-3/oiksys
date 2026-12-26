@@ -6,12 +6,12 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { frameRoute } from "../src/frame-entry.mjs";
-import { appsPage, departmentPage, framePage, guidesPage, installation, frameChrome, newsPage, plannerPage, profilePage, resultsPage, websPage } from "../src/render-frame.mjs";
+import { appsPage, departmentPage, framePage, guidesPage, installation, frameChrome, newsPage, profilePage, websPage } from "../src/render-frame.mjs";
 import { BLOCKS, blockOf, rowOf, sectionFailure } from "../public/_frame/v1/dept-model.js";
 import { COLUMNS } from "../public/_frame/v1/pieces-model.js";
 import ES from "../public/_frame/v1/es.js";
 import { reportFailure, reportRows } from "../public/_frame/v1/report-model.js";
-import { periodPreset } from "../public/results-model.js";
+import { DEFAULT, beforeOf, datesOf } from "../public/_frame/v1/results-facts.js";
 import PAGES from "../public/_frame/v1/pages.js";
 import WEBS_CLASSES from "../public/_frame/v1/webs-classes.js";
 import { menuFor, pageOfFragment, sectionVisible } from "../public/_frame/v1/menu-model.js";
@@ -561,15 +561,7 @@ test("WhatsApp agent: only with a verified or accepted number; accepting or revo
   for (const nothing of [null, undefined, {}, { state: "none" }, { state: "pending", last_four: "4821" }, { state: "revoked" }, { error: { code: "not_found" } }]) assert.equal(whatsappBlock(nothing), null);
 });
 
-test("Resultados: its form, and the menu leads to it", () => {
-  const html = resultsPage({ site: { installation: { name: "Empresa Ejemplo", theme: "company" } }, lockup: "<svg></svg>" });
-  assert.match(html, /data-ok-current="results">/);
-  assert.match(html, /<script type="module" src="\/_frame\/v1\/report\.js"><\/script>/);
-  // The same fields that GET /api/sections/results asks for, all required and with their label.
-  for (const name of ["from", "to", "compare_from", "compare_to"]) assert.match(html, new RegExp(`<label for="ok-r-${name}">(Desde|Hasta)</label><input class="ok-input" id="ok-r-${name}" name="${name}" type="date" required>`));
-  assert.match(html, /<label for="ok-r-project">Proyecto<\/label><span class="ok-select"><select id="ok-r-project" name="project_id" required>/);
-  assert.deepEqual([...html.matchAll(/data-ok-preset="(\d+)" aria-pressed="(true|false)"/g)].map((m) => [m[1], m[2]]), [["7", "true"], ["28", "false"], ["90", "false"]]);
-  assert.doesNotMatch(html, /\sstyle=|<style/);
+test("the menu leads to Resultados, and to the usual address of a section with no page of its own", () => {
   const menu = menuFor({ matrix, user: { role: "paid" }, pages: PAGES });
   const entry = (id, m = menu) => [...m.top, ...m.areas.flatMap((area) => area.items)].find((item) => item.id === id);
   assert.equal(entry("results").href, "/next/resultados/");
@@ -594,9 +586,9 @@ test("the report: why it could not be read and how its rows are named", () => {
   for (const segment of [undefined, {}, { table: {} }, { table: { rows: "x" }, models: { rows: null } }]) assert.deepEqual(reportRows(segment, labels), { brands: [], channels: [], models: [] });
 });
 
-test("Results serves the seven-day default and reads that comparison through the BFF", async (t) => {
+test("Results opens with thirty days and reads that comparison through the BFF", async (t) => {
   const data = { schema_version: "nexo-resultados.v1", report: { project_name: "Test group", sources: [] } };
-  const expected = { workspace: "demo", project_id: ANA, from: "2026-11-13", to: "2026-11-19", compare_from: "2026-11-06", compare_to: "2026-11-12" };
+  const expected = { workspace: "demo", project_id: ANA, from: "2026-10-21", to: "2026-11-19", compare_from: "2026-09-21", compare_to: "2026-10-20" };
   const f = await bff(t, { buildPages: true, planeFetch: (url) => {
     const params = new URL(url).searchParams;
     if (params.has("granularity") || Object.entries(expected).some(([key, value]) => params.get(key) !== value))
@@ -607,33 +599,18 @@ test("Results serves the seven-day default and reads that comparison through the
   const cookie = await f.signIn(ANA);
   const html = await (await f.request("/next/resultados/", cookie)).text();
   assert.match(html, /data-ok-current="results"/);
-  const script = await (await f.request(html.match(/src="(\/_frame\/v1\/report\.js\?v=[0-9a-f]{16})"/)[1])).text();
-  for (const path of ["./page.js", "./es.js", "./dom.js", "./report-model.js", "../../results-model.js", "../../display-dates.js"]) assert.ok(new RegExp(`from "${path.replaceAll(".", "\\.")}\\?v=[0-9a-f]{16}"`).test(script), path);
+  const script = await (await f.request(html.match(/src="(\/_frame\/v1\/results\.js\?v=[0-9a-f]{16})"/)[1])).text();
+  for (const path of ["./work-frame.js", "./results-state.js", "./results-facts.js", "./results-view.js", "./es-results.js"]) assert.ok(new RegExp(`from "${path.replaceAll(".", "\\.")}\\?v=[0-9a-f]{16}"`).test(script), path);
   // The report is still for whoever has a session, and without its four dates the API rejects it.
   assert.equal((await f.request("/api/sections/results")).status, 401);
   const bad = await f.request("/api/sections/results?project_id=x", cookie);
   assert.equal(bad.status, 400);
-  const preset = Number(html.match(/data-ok-preset="(\d+)" aria-pressed="true"/)?.[1]);
-  const query = new URLSearchParams({ project_id: ANA, ...periodPreset(preset, expected.to) });
+  const dates = datesOf(DEFAULT, "2026-11-20"), before = beforeOf(dates);
+  const query = new URLSearchParams({ project_id: ANA, ...dates, compare_from: before.from, compare_to: before.to });
   const result = await f.request("/api/sections/results?" + query, cookie);
   assert.equal(result.status, 200);
   assert.deepEqual(await result.json(), data);
   assert.doesNotMatch(await (await f.request("/next/resultados/", await f.signIn(GUEST))).text(), /data-ok-menu|id="ok-data"/);
-});
-
-test("Planificador: the empty board that plan.js fills in, with the installation's Plane", async () => {
-  const site = JSON.parse(await readFile(join(root, "deploy/example/site.json"), "utf8"));
-  const html = plannerPage({ site, lockup: "<svg></svg>" });
-  assert.match(html, /data-ok-current="plan">/);
-  assert.match(html, /<script type="module" src="\/_frame\/v1\/plan\.js"><\/script>/);
-  assert.match(html, /<div data-ok-plan data-ok-plane="https:\/\/plane\.oiksys\.example">/);
-  // Each gap that the script fills exists once.
-  for (const part of ["lede", "months", "refresh", "type", "dealer", "shows", "kpis", "cycles", "brands", "models", "status", "board"]) assert.equal(html.split(`data-ok-plan-${part}`).length, 2, part);
-  assert.match(html, /<label for="ok-plan-dealer">Cliente<\/label><span class="ok-select"><select id="ok-plan-dealer" data-ok-plan-dealer>/);
-  assert.doesNotMatch(html, /\sstyle=|<style/);
-  // With no address of Plane in the installation, the pieces stay as text: none is invented.
-  assert.match(plannerPage({ site: { installation: { plane: "http://plane.example" } }, lockup: "" }), /data-ok-plane=""/);
-  assert.equal(menuFor({ matrix, user: { role: "paid" }, pages: PAGES }).top.find((item) => item.id === "plan").href, "/next/planificador/");
 });
 
 test("the BFF serves the Planificador, with its script and its model", async (t) => {
@@ -642,9 +619,7 @@ test("the BFF serves the Planificador, with its script and its model", async (t)
   const html = await (await f.request("/next/planificador/", await f.signIn(ANA))).text();
   assert.match(html, /data-ok-current="plan"/);
   const script = await (await f.request(html.match(/src="(\/_frame\/v1\/plan\.js\?v=[0-9a-f]{16})"/)[1])).text();
-  for (const path of ["./page.js", "./es.js", "./dom.js", "./work-model.js", "../../planner-model.js"]) assert.ok(new RegExp(`from "${path.replaceAll(".", "\\.")}\\?v=[0-9a-f]{16}"`).test(script), path);
-  // The model that groups and adds up is the one the BFF also uses, served as it is.
-  assert.equal((await f.request("/planner-model.js", await f.signIn(ANA))).status, 200);
+  for (const path of ["./work-frame.js", "./plan-model.js", "./plan-state.js", "./plan-view.js", "./clients-model.js", "./work-model.js", "./es-plan.js"]) assert.ok(new RegExp(`from "${path.replaceAll(".", "\\.")}\\?v=[0-9a-f]{16}"`).test(script), path);
   assert.doesNotMatch(await (await f.request("/next/planificador/", await f.signIn(GUEST))).text(), /data-ok-menu|id="ok-data"/);
 });
 
