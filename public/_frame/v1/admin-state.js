@@ -21,8 +21,9 @@ const SHOWS = { people: [...REST, ...WITH_PLANE], roles: ["access", "config"], s
  */
 export function createAdmin({ read, send, address, me, where, kept = { get: () => null, set() {} } }) {
   const listeners = new Set(), { local, uuid = () => crypto.randomUUID() } = where;
-  const old = placeOfTab(address.hash());
-  if (old) address.replace(addressOf(old));
+  /** An address with a tab of the page before is turned into the one of now, on arriving and with the page already open. */
+  const fromTab = () => { const old = placeOfTab(address.hash()); if (old) address.replace(addressOf(old)); return Boolean(old); };
+  fromTab();
   let state = { ...placeOf(address.search()), kind: "loading", filter: "", people: [], inPlane: [], roles: [], clients: [], archived: new Map(), permits: null, access: null, config: null, missing: [], has: {}, plane: undefined, form: null, done: null, focus: null,
     record: { kind: "loading", rows: [], next: null }, topics: [], tokens: null, jev: null, agentsPage: false, adoption: null, adoptionBack: false };
   let round = 0, bodies = {};
@@ -153,6 +154,14 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
     await load();
   }
 
+  /** The address changed under the page: Back, Forward, or a kept link pasted in the same tab. */
+  function moved() {
+    fromTab();
+    const before = state.open;
+    set({ ...placeOf(address.search()), form: null });
+    if (before && !state.open) set({ focus: { key: before, at: Date.now() } });
+    readHere();
+  }
   return {
     start, go, ask, change, pick, save, check, undo, one, agents, roles, readRecord, readTokens, readJev, me, local,
     state: () => state, filter: (filter) => set({ filter }), closeForm: () => set({ form: null }), dismiss: () => set({ done: null }), forget: () => set({ adoption: null }),
@@ -164,7 +173,6 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
     may: (person) => mayDo(person, me, { ...Object.fromEntries(Object.entries(state.has).map(([id, kind]) => [id, kind === "ready"])), local }),
     href: (open, view = state.view) => addressOf({ view, open }),
     subscribe(tell) { listeners.add(tell); return () => listeners.delete(tell); },
-    /** The address changed under the page (Back, Forward). */
-    moved: () => { const before = state.open; set({ ...placeOf(address.search()), form: null }); if (before && !state.open) set({ focus: { key: before, at: Date.now() } }); readHere(); },
+    moved, turned: () => { if (placeOfTab(address.hash())) moved(); },
   };
 }
