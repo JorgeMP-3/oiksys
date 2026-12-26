@@ -406,8 +406,8 @@ const LOOKUPS = ['<link rel="dns-prefetch" href="//a.invalid">', '<LINK REL=PreC
   // What only looks like a comment to whoever does not read as a browser does.
   '<title><!--</title><link rel=preconnect href="//a.invalid">-->', '<p title="<!--"></p><link rel=preconnect href="//a.invalid">-->', '<!--><link rel=preconnect href="//a.invalid">-->',
   '<svg><![CDATA[<!--]]></svg><link rel=preconnect href="//a.invalid">-->', '<script src=a.js><!--<script></script><!-- </script><link rel=preconnect href="//a.invalid">-->', '<?x <!-- ?><link rel=preconnect href="//a.invalid">',
-  // The browser would look up by itself every link of the page.
-  '<meta http-equiv="X-DNS-Prefetch-Control" content="on">'];
+  // Only the portal sets this header, even when the page requests the same value.
+  '<meta http-equiv="X-DNS-Prefetch-Control" content="on">', '<meta http-equiv="X-DNS-Prefetch-Control" content="off">'];
 // The words, where they ask for nothing.
 const WORDS = ['<main id="prerendered" class="preconnect">Agenda</main>', "<p>Contenido prerenderizado con prerender y dns-prefetch</p>", "<p>Usa &lt;link rel=\"preconnect\"> en tu web</p>",
   '<code>rel="dns-prefetch"</code>', '<meta name="description" content="Qué es preconnect"><title>prerender</title>', '<!-- <link rel="preconnect" href="/"> -->', '<!-- no preconnect -->',

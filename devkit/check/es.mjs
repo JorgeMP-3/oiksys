@@ -102,7 +102,9 @@ export default {
   page: {
     encoding: (file) => `${file}: no es UTF-8 limpio, y el portal no lo sirve`,
     shadowroot: (file, line) => `${file}:${line} dice «shadowroot», y el portal no sirve una página que lo diga`,
-    lookup: (file, line, what) => `${file}:${line} ${what}: el navegador pregunta a otro servidor por adelantado, y el portal no sirve la página`,
+    lookup: (file, line, what) => what.toLowerCase() === "x-dns-prefetch-control"
+      ? `${file}:${line} Quita la etiqueta <meta> de X-DNS-Prefetch-Control porque el portal ya envía la cabecera. Con esa etiqueta, el portal no sirve la página aunque diga «off».`
+      : `${file}:${line} ${what}: el navegador pregunta a otro servidor por adelantado, y el portal no sirve la página`,
   },
   inlineStyle: (file, line) => `${file}:${line} <style> en línea: la CSP no lo deja`,
   styleAttribute: (file, line) => `${file}:${line} style="" en línea: la CSP no lo deja`,

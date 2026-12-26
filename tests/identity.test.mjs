@@ -60,10 +60,10 @@ test('confirmed attempt identity survives logout but stops when the attempt is f
   assert.equal((await get()).status, 401);
   await assert.rejects(handler.issueForAttempt(attempt, { id: USER, is_guest: true }, 'aplicar'));
   const guestToken = await handler.issueForAttempt(attempt, { id: USER, is_guest: true }, 'consultar');
-  assert.equal(f.signer.verify(guestToken).member_type, 'client');
+  assert.equal(f.signer.verify(guestToken, f.now()).member_type, 'client');
   const guestMe = await fetch(`http://127.0.0.1:${server.address().port}/internal/identity/v1/me`, { headers: { 'x-oiksys-identity': guestToken } });
   assert.equal(guestMe.status, 200); assert.equal((await guestMe.json()).user.member_type, 'client');
-  const syntheticOwner = (mode, assertion) => f.signer.verify(assertion).member_type === 'client' && mode === 'aplicar' ? 403 : 200;
+  const syntheticOwner = (mode, assertion) => f.signer.verify(assertion, f.now()).member_type === 'client' && mode === 'aplicar' ? 403 : 200;
   assert.equal(syntheticOwner('consultar', guestToken), 200); assert.equal(syntheticOwner('aplicar', guestToken), 403);
   await f.db.run("UPDATE team_action_attempts SET status='recibido' WHERE confirmation_id=$1", [CLIENT]);
   assert.equal((await get()).status, 401);
@@ -80,7 +80,7 @@ test('a recovery query may use a current team identity even if the audience norm
     panelClients: async () => ({ clientes: [] }), now: f.now });
   const attempt = { id: CLIENT, person_id: USER, tool_id: CLIENT, owner: 'crm' }, person = { id: USER, is_guest: false };
   await assert.rejects(handler.issueForAttempt(attempt, person, 'aplicar'));
-  assert.equal(signer.verify(await handler.issueForAttempt(attempt, person, 'consultar')).member_type, 'team');
+  assert.equal(signer.verify(await handler.issueForAttempt(attempt, person, 'consultar'), f.now()).member_type, 'team');
 });
 
 async function fixture(t, modules = IDENTITY_MODULES, panel = {}) {
@@ -363,18 +363,18 @@ test('module allowlist binds audience to its route and rejects reuse across modu
   const response = await f.request('/internal/auth/v1/verify', headers);
   assert.equal(response.status, 204);
   const token = response.headers.get('x-oiksys-identity');
-  assert.equal(f.signer.verify(token).aud, 'tableros');
-  assert.throws(() => verifyIdentity(token, { publicKey: keys.publicKey, kid: 'test-key', audiences: ['anuncios'] }), /invalid_identity/);
+  assert.equal(f.signer.verify(token, f.now()).aud, 'tableros');
+  assert.throws(() => verifyIdentity(token, { publicKey: keys.publicKey, kid: 'test-key', audiences: ['anuncios'], now: f.now() }), /invalid_identity/);
   assert.equal((await f.request('/internal/identity/v1/me', { 'x-oiksys-identity': token })).status, 200);
   f.source.forbidden = 'tableros';
   assert.equal((await f.request('/internal/identity/v1/me', { 'x-oiksys-identity': token })).status, 404);
   assert.equal((await f.request('/internal/auth/v1/verify', { ...headers, 'x-forwarded-uri': '/anuncios/' })).status, 403);
   const restricted = createIdentitySigner({ privateKey: keys.privateKey, kid: 'test-key', modules: { anuncios: ['team'] } });
-  assert.throws(() => restricted.verify(token), /invalid_identity/);
+  assert.throws(() => restricted.verify(token, f.now()), /invalid_identity/);
   const extended = createIdentitySigner({ privateKey: keys.privateKey, kid: 'test-key', modules: { otro: ['team', 'client'] } });
   const issued = extended.issue({ audience: 'otro', user: { id: USER, member_type: 'client', email: null, email_verified: false, language: 'es' },
-    authorization_version: 'a'.repeat(64), startedAt: Date.now() });
-  assert.equal(extended.verify(issued.token).aud, 'otro');
+    authorization_version: 'a'.repeat(64), startedAt: f.now(), now: f.now() });
+  assert.equal(extended.verify(issued.token, f.now()).aud, 'otro');
 });
 
 test('CRM gets its own audience and cannot use that of Anuncios', async t => {
@@ -383,8 +383,8 @@ test('CRM gets its own audience and cannot use that of Anuncios', async t => {
   const response = await f.request('/internal/auth/v1/verify', headers);
   assert.equal(response.status, 204);
   const token = response.headers.get('x-oiksys-identity');
-  assert.equal(f.signer.verify(token).aud, 'crm');
-  assert.throws(() => verifyIdentity(token, { publicKey: keys.publicKey, kid: 'test-key', audiences: ['anuncios'] }), /invalid_identity/);
+  assert.equal(f.signer.verify(token, f.now()).aud, 'crm');
+  assert.throws(() => verifyIdentity(token, { publicKey: keys.publicKey, kid: 'test-key', audiences: ['anuncios'], now: f.now() }), /invalid_identity/);
   assert.equal((await f.request('/internal/identity/v1/me', { 'x-oiksys-identity': token })).status, 200);
   assert.equal((await f.request('/internal/auth/v1/verify', { ...headers, 'x-forwarded-uri': '/api/anuncios/v1/clients' })).status, 403);
 });
@@ -394,7 +394,7 @@ test('Incidencias: its API in /api/issues/* gets aud=issues, and with no session
   const headers = { ...f.authHeaders, 'x-oiksys-module': 'issues', 'x-forwarded-uri': '/api/issues/me' };
   const response = await f.request('/internal/auth/v1/verify', headers);
   assert.equal(response.status, 204, 'issues is in the default list: without it, 403 module_forbidden');
-  assert.equal(f.signer.verify(response.headers.get('x-oiksys-identity')).aud, 'issues');
+  assert.equal(f.signer.verify(response.headers.get('x-oiksys-identity'), f.now()).aud, 'issues');
   assert.equal((await f.request('/internal/auth/v1/verify', { ...headers, 'x-forwarded-uri': '/api/equipo/v1/' })).status, 403);
   const anonymous = await f.request('/internal/auth/v1/verify', { ...headers, cookie: '', 'x-forwarded-method': 'GET' });
   assert.equal(anonymous.status, 401); assert.equal((await anonymous.json()).error.code, 'authentication_required');
@@ -406,7 +406,7 @@ test('Agentes: audience agente on /agentes and /api/agentes only; without a sess
   for (const uri of ['/api/agentes/v2/agents', '/api/agentes', '/agentes/', '/agentes/x?y=1']) {
     const response = await f.request('/internal/auth/v1/verify', { ...headers, 'x-forwarded-uri': uri });
     assert.equal(response.status, 204, uri);
-    assert.equal(f.signer.verify(response.headers.get('x-oiksys-identity')).aud, 'agente');
+    assert.equal(f.signer.verify(response.headers.get('x-oiksys-identity'), f.now()).aud, 'agente');
   }
   // Anonymous, through the proxy, it must be 401, never 403: whoever puts a new version in use tells the module by
   // that.
@@ -501,7 +501,7 @@ test('with no permission only the navigations go to sin-acceso, of a known modul
   f.source.user.plane_role = 20;
   const allowed = await f.request('/internal/auth/v1/verify', { ...f.authHeaders, 'x-oiksys-module': 'tableros',
     'x-forwarded-uri': '/tableros/', accept: 'text/html' });
-  assert.equal(allowed.status, 204); assert.equal(f.signer.verify(allowed.headers.get('x-oiksys-identity')).aud, 'tableros');
+  assert.equal(allowed.status, 204); assert.equal(f.signer.verify(allowed.headers.get('x-oiksys-identity'), f.now()).aud, 'tableros');
 });
 
 test('invalid native scope fails closed, and revocations change the scope version', async t => {
@@ -648,13 +648,14 @@ test('an assertion about to expire is not used again; another one is issued with
 });
 
 test('with the b slots stopped, /me of Tableros works even if anuncios-b does not resolve; a stranger stays denied', async t => {
-  const db = await testDb(t), now = () => Date.now();
+  let clock = Date.now();
+  const db = await testDb(t), now = () => clock;
   const sessions = new SessionStore({ db, key: randomBytes(32), now });
   const session = await sessions.create({ user: { id: USER }, access_token: 'synthetic' });
   const signer = createIdentitySigner({ privateKey: keys.privateKey, kid: 'test-key', modules: { anuncios: ['team'], tableros: ['team'] } });
   const table = { proxy: ['10.0.0.2'], 'anuncios-a': ['10.0.0.3'], 'tableros-a': ['10.0.0.5'] };
   const check = createPeerCheck(new Map([['proxy', ['proxy']], ['anuncios', ['anuncios-a', 'anuncios-b']], ['tableros', ['tableros-a', 'tableros-b']]]), {
-    resolve: async name => { if (!table[name]) throw Object.assign(new Error('ENOTFOUND'), { code: 'ENOTFOUND' }); return table[name].map(address => ({ address })); } });
+    resolve: async name => { if (!table[name]) throw Object.assign(new Error('ENOTFOUND'), { code: 'ENOTFOUND' }); return table[name].map(address => ({ address })); }, now });
   const handle = createIdentityHandler({ sessions, signer, authenticate: async () => session, isInternalRequest: check, now });
   const { token, claims } = signer.issue({ user: { id: USER, member_type: 'team', email: null, email_verified: false, language: 'es' },
     authorization_version: 'a'.repeat(64), audience: 'tableros', startedAt: now(), now: now() });
@@ -668,7 +669,7 @@ test('with the b slots stopped, /me of Tableros works even if anuncios-b does no
   assert.equal(await me('10.0.0.5'), 200, 'tableros-a alive: the stopped slot of Anuncios does not affect it');
   assert.equal(await me('10.0.0.9'), 503, 'a peer that matches nobody while a name does not resolve: it fails closed');
   table['anuncios-b'] = ['10.0.0.4']; table['tableros-b'] = ['10.0.0.6'];
-  await new Promise(resolve => setTimeout(resolve, 1_100)); // the negative cache expires (1 s)
+  clock += 1_100; // the negative cache expires (1 s)
   assert.equal(await me('10.0.0.9'), 404, 'everything resolves and it does not match: denied');
   assert.equal(await me('10.0.0.3'), 404, 'anuncios-a with an assertion of Tableros: the aud is not theirs (peer not authorized)');
 });
@@ -698,8 +699,8 @@ test('probe: only from the container itself, signed by the process and serving n
   assert.equal(verify('RSA-SHA256', Buffer.from(`${header}.${body}`), keys.publicKey, Buffer.from(signature, 'base64url')), true);
 
   // No module accepts it: neither the core verifier with the audiences of the modules, nor /me.
-  assert.throws(() => signer.verify(token, Date.now()), /invalid_identity/);
-  assert.throws(() => verifyIdentity(token, { publicKey: keys.publicKey, kid: 'test-key', audiences: Object.keys(IDENTITY_MODULES) }), /invalid_identity/);
+  assert.throws(() => signer.verify(token, claims.iat * 1000), /invalid_identity/);
+  assert.throws(() => verifyIdentity(token, { publicKey: keys.publicKey, kid: 'test-key', audiences: Object.keys(IDENTITY_MODULES), now: claims.iat * 1000 }), /invalid_identity/);
   assert.throws(() => createIdentitySigner({ privateKey: keys.privateKey, kid: 'test-key', modules: { [PROBE_AUDIENCE]: ['team'] } }));
   const f = await fixture(t);
   assert.equal((await f.request('/internal/identity/v1/me', { 'x-oiksys-identity': token })).status, 401);
