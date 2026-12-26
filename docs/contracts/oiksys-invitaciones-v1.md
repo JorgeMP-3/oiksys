@@ -97,11 +97,15 @@ the ones verified with the accounts service.
   `{"error": {"code"}}`; `identity_taken` and `plane_user_taken` say that it already belongs to somebody else. Nothing is
   taken from one person to give it to another: it is removed first.
 - `enlazar`, `enlazar-plane` and the last two need Plane, and otherwise are 404.
+- **Which account is an owner's, only an owner decides, or whoever has the server.** For any other administrator
+  `enlazar`, `enlazar-plane` and `adoptar` are 403 `forbidden` when `user_id` or `plane_user_id` is that of a configured
+  owner, with or without an account yet.
 - Disabling, unlinking or undoing adoption of a configured owner or of the caller is 403 `forbidden`.
   The server resolves the target from the stored link for `retirar`, even when `user_id` is absent.
   `crear` cannot claim the standalone owner's original account if its link is missing.
 - Disabling ends existing portal sessions and invalidates unused emergency links. Reactivation never restores them.
   Without Plane, a configured gateway must also confirm suspension before the person can be reactivated.
+  The gateway is asked to suspend the original invitation even when the subject has been linked to a new portal ID.
   A pending initial invitation without a confirmed subject is cancelled by its original request ID.
 - If the person needs the second factor and the accounts service does not confirm it, nothing is saved: 503.
 - `GET` of the same address gives `{"schema_version": "oiksys.identidades.v1", "identities"}`: each person with their
@@ -180,7 +184,9 @@ operator does, with `oiksys recover <address>`, for somebody who lost their phon
   unlinked. Only the original installation address and the subject from the first owner link qualify. A conflict stops recovery.
 - It closes their sessions, deletes their password, their second factor and their earlier links, and sends another link.
   The portal first commits session closure and a pending request. If delivery fails, the gateway rolls back its changes.
-  `oiksys status` reports pending requests. Repeating the command reuses the request ID. Confirmation closes any
-  intervening sessions, repairs the owner's status and link if needed and clears the pending record in one transaction.
+  `oiksys status` reports pending requests. Each explicit retry keeps the pending recovery but assigns a fresh
+  delivery ID, replacing any earlier link even if it expired, was consumed or lost its flow during a restart.
+  Confirmation closes any intervening sessions, repairs the owner's status and link if needed and clears the pending
+  record in one transaction. Disabling a person cancels their pending recovery.
 - The record of identities keeps `recovery_requested` and `recovery_sent`, with `host` as the author, and neither the link
   nor the address.

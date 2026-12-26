@@ -67,6 +67,7 @@ const markup = href => '<link rel="dns&#45;prefetch" href="' + href + '">';
 const parsed = (text, type) => new DOMParser().parseFromString(text, type);
 way("rel", link(l => { l.rel = "dns-prefetch"; }));
 way("preconnect", link(l => { l.rel = "PreConnect"; }));
+way("prerender", link(l => { l.rel = "prerender"; }));
 way("list", link(l => l.relList.add("dns-prefetch")));
 way("list-value", link(l => { l.relList.value = "dns-prefetch"; }));
 way("attribute", link(l => l.setAttribute("REL", "dns-prefetch")));
@@ -285,7 +286,7 @@ test("box: a tool cannot make the browser look up a name, which would take out w
   const body = page.frameLocator("iframe[data-caja]").locator("body");
   await page.frameLocator("iframe[data-caja]").locator("body[data-end]").waitFor({ state: "attached" });
   const done = JSON.parse(await body.getAttribute("data-ran"));
-  assert.ok(done.ran.length >= 17, "every way was tried: " + done.ran);
+  assert.ok(done.ran.length >= 18, "every way was tried: " + done.ran);
   assert.deepEqual([done.text, done.classes, done.loaded], ["it's dns-prefetch", "dns-prefetch", true]);
   assert.match(done.sheet, /^<link rel="stylesheet" href="[^"]+">it's$/);
   // Outside the box the same link does look it up: the log would have shown the others.

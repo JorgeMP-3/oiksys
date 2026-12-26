@@ -121,9 +121,7 @@ function accessTo(team, me, row) {
   const returned = !row.assignee_id && row.changed_by === me.id;
   const manage = mine || created || sent || returned;
   if (!client && !manage) return null;
-  // What somebody asked for does not vanish behind their back: only they delete it, or its sender once they have left.
-  const erase = created || (gave && team.left.has(row.created_by));
-  return { assignee: person(assignee), mine, sent, manage, erase };
+  return { assignee: person(assignee), mine, sent, manage, erase: created };
 }
 
 const item = (row, access) => ({
@@ -256,10 +254,13 @@ async function edit(tx, team, me, row, shown, body, now) {
   if (!values || Object.keys(body).length < 2) return invalid();
   const { title, note, due, client, to } = values;
   if (!eligible(me, client)) return missing();
-  const moved = client !== row.client_id, creator = team.get(row.created_by);
-  // Removing the client would expose private work to its creator, even after losing that client's
-  // permission. Another client can hide it from them. Only the creator may do either.
-  if (moved && me !== creator && (!client || (eligible(creator, row.client_id) && !eligible(creator, client)))) return forbidden();
+  const moved = client !== row.client_id;
+  if (moved && me.id !== row.created_by) {
+    // Only the creator can change whether the note is private or shared with a client's readers.
+    if (!row.client_id || !client) return forbidden();
+    // Losing access to the old client or to Inicio does not mean the creator has left.
+    if (!team.left.has(row.created_by) && !eligible(team.get(row.created_by), client)) return forbidden();
+  }
   // Somebody who is away is not on the page, so what it sends says nothing about them. They keep
   // the work until it moves to another client or to another person.
   const assignee = moved || to !== shown ? to : row.assignee_id;

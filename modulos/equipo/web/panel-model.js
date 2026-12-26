@@ -139,7 +139,7 @@ export function adoptionMessage(status, code, result) {
   if (status === 200 && result === true) return "Deshecha: login retirado y persona desactivada";
   if (status === 200) return "Respuesta inesperada: revisa la persona antes de seguir";
   if (!status) return "Sin respuesta: no sé si se ha hecho. Revisa la persona antes de repetir";
-  if (status === 403) return "Sin permiso: solo quien administra";
+  if (status === 403) return "Sin permiso: solo quien administra; y la cuenta de un propietario, solo otro propietario";
   if (status === 401) return "Tu sesión ha terminado";
   if (code === "identity_taken" || code === "user_has_identity" || code === "plane_user_taken" || code === "user_conflict")
     return "Ya estaba enlazada con otra cosa: no se ha tocado";

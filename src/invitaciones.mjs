@@ -42,10 +42,21 @@ export class Invitations {
   async audit(tx, actor, id, action) {
     await tx.run("INSERT INTO invitation_audit (at, actor, invitation_id, action) VALUES ($1,$2,$3,$4)", [this.now(), actor, id, action]);
   }
+  async suspensionTarget(tx, userId) {
+    // After retirar + crear the account has a new portal ID. Resolve the
+    // gateway's original invitation from the stored link in this issuer.
+    const [row] = await tx.query(`SELECT v.*, u.status AS person_status FROM oiksys_users u
+      LEFT JOIN oiksys_identities i ON i.user_id=u.id AND i.issuer=$2
+      JOIN invitations v ON v.user_id=u.id OR v.subject=i.subject
+      WHERE u.id=$1 ORDER BY (v.user_id=u.id) DESC LIMIT 1 FOR UPDATE OF u, v`, [userId, this.issuer]);
+    if (row && this.roles.owners.has(row.user_id)) throw new InvitationError(403, "forbidden");
+    return row;
+  }
   // Keep the local disable independent of IAM. Discard any queued resend.
   // Without a confirmed subject, cancel by request ID even if delivery timed out.
   async suspend(tx, userId, actor) {
-    const [row] = await tx.query("SELECT * FROM invitations WHERE user_id=$1 FOR UPDATE", [userId]);
+    await tx.run("DELETE FROM pending_recoveries WHERE user_id=$1", [userId]);
+    const row = await this.suspensionTarget(tx, userId);
     if (!row || row.state === "cancelled") return;
     if (!row.subject) {
       await tx.run(`UPDATE invitations SET state='cancel_pending', actor=$2, attempts=0,
@@ -63,9 +74,8 @@ export class Invitations {
     await tx.run("UPDATE invitations SET suspension_pending=false, expires_at=NULL WHERE id=$1", [row.id]);
   }
   async beforeActivation(tx, userId) {
-    const [row] = await tx.query(`SELECT v.* FROM invitations v JOIN oiksys_users u ON u.id=v.user_id
-      WHERE v.user_id=$1 AND u.status='disabled' FOR UPDATE OF u, v`, [userId]);
-    if (!row) return;
+    const row = await this.suspensionTarget(tx, userId);
+    if (row?.person_status !== "disabled") return;
     if (!row.subject || row.state === "cancelled" || row.state === "cancel_pending")
       throw new InvitationError(409, "invalid_state");
     // Include people disabled by a previous release, before there was a queue.

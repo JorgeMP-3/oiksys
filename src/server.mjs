@@ -1395,8 +1395,6 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
                 const [existing] = mode === '1' ? [] : await tx.query("SELECT is_guest FROM identities WHERE user_id=$1 FOR UPDATE", [data.plane_user_id]);
                 if (mode === '1' ? await membership.resolve(data.plane_user_id, null, tx, true, mode) === true : existing?.is_guest)
                   throw new IdentityError("invalid_user");
-                if (data.role !== undefined && roles.owners.has(data.plane_user_id) && !identity.is_owner)
-                  throw new IdentityError("forbidden");
               }
               if (!mfa) return;
               let userId = null, subject = null;

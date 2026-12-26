@@ -689,6 +689,46 @@ test("links through /api/admin/identities: only admin, the actor is the session 
   assert.equal((await (await instance({ oidc: null }))("/api/admin/identities", { headers: { cookie: admin.cookie } })).status, 401);
 });
 
+test("with Plane, only an owner decides which account is an owner's", async t => {
+  const SECOND = "00000000-0000-4000-8000-000000000003", OTHER = "00000000-0000-4000-8000-000000000004", FREE = "00000000-0000-4000-8000-000000000005";
+  const { request, login, map, sessionCookie, db, claims, count } = await fixture(t, { configExtra: { ownerIds: [OWNER, SECOND],
+    puertaAltas: { async orden() { return { ok: true }; } } } });
+  const enter = async sub => { claims.sub = sub; const cookie = sessionCookie(await (await login()).callback());
+    const { csrf_token, user } = await (await request("/auth/session", { headers: { cookie } })).json();
+    return { user, post: body => request("/api/admin/identities", { method: "POST", headers: { cookie, origin: "https://oiksys.example",
+      "x-csrf-token": csrf_token, "content-type": "application/json" }, body: JSON.stringify(body) }) }; };
+  // Two owners, one of them with no sign-in yet, and an administrator who is not an owner.
+  await map.linkPlaneUser(ISSUER, "propietaria", OWNER, ADMIN);
+  await map.linkPlaneUser(ISSUER, "administradora", PLANE, ADMIN);
+  await db.run("INSERT INTO identities VALUES ($1,'Propietaria',false), ($2,'Segunda propietaria',false), ($3,'Administradora',false)", [OWNER, SECOND, PLANE]);
+  await db.run("INSERT INTO role_assignments VALUES ($1,'admin',$2,$3)", [PLANE, OWNER, Date.now()]);
+  const admin = await enter("administradora");
+  assert.deepEqual([admin.user.can_manage_roles, admin.user.is_owner], [true, false]);
+
+  const mine = { issuer: ISSUER, subject: "segunda-cuenta" }, tables = ["oiksys_users", "oiksys_identities", "oiksys_identity_audit", "oiksys_adoptions"];
+  const written = () => Promise.all(tables.map(count)), before = await written();
+  for (const body of [{ orden: "enlazar", ...mine, plane_user_id: SECOND }, { orden: "enlazar", ...mine, plane_user_id: SECOND, role: "admin" },
+    { orden: "adoptar", ...mine, plane_user_id: SECOND, ejecucion: "prueba" }, { orden: "enlazar-plane", user_id: PLANE, plane_user_id: SECOND }]) {
+    const response = await admin.post(body);
+    assert.deepEqual([response.status, await response.json()], [403, { error: { code: "forbidden" } }], JSON.stringify(body));
+  }
+  assert.deepEqual(await written(), before);
+  claims.sub = mine.subject;
+  assert.equal(sessionCookie(await (await login()).callback()), undefined, "that account signs in as nobody");
+
+  // An owner whose account does not say which user of Plane they are: another administrator does not say it either.
+  await db.run("INSERT INTO oiksys_users VALUES ($1,NULL,'active',$2)", [SECOND, Date.now()]);
+  assert.equal((await admin.post({ orden: "enlazar-plane", user_id: SECOND, plane_user_id: FREE })).status, 403);
+  assert.equal((await db.query("SELECT plane_user_id FROM oiksys_users WHERE id=$1", [SECOND]))[0].plane_user_id, null);
+  await db.run("DELETE FROM oiksys_users WHERE id=$1", [SECOND]);
+
+  // Everybody else, as before; and an owner decides about an owner.
+  assert.equal((await admin.post({ orden: "enlazar", issuer: ISSUER, subject: "otra-persona", plane_user_id: OTHER })).status, 200);
+  const owner = await enter("propietaria");
+  assert.equal((await owner.post({ orden: "enlazar", issuer: ISSUER, subject: "segunda-propietaria", plane_user_id: SECOND })).status, 200);
+  assert.equal((await enter("segunda-propietaria")).user.is_owner, true);
+});
+
 test("link with Plane: linking and reactivating create it, deactivating and withdrawing remove it; if Plane fails, the order goes on", async t => {
   const { login, map, sessionCookie, db, request: first, instance } = await fixture(t);
   const calls = [], plane = { failing: false };

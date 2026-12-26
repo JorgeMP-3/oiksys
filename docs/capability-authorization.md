@@ -47,7 +47,7 @@ All need **administrator**, and every write **administrator, again**.
 | `GET /api/admin/membership`, `PUT /api/admin/membership` | An owner cannot become a guest | scope, `membership` |
 | `GET /api/admin/people`, `GET /api/admin/clients` | Names, never addresses | scope, `bff-oauth` |
 | `GET /api/admin/audit`, `GET /api/admin/csp-informes`, `GET /api/admin/jev` | Read only | scope, `bff-oauth`, `jev` |
-| `GET /api/admin/identities`, `POST /api/admin/identities` | Nobody can disable or unlink themselves or an owner. Only host recovery can reclaim a missing first owner link | scope, `bff-oidc`, `without-plane`, `account-recovery` |
+| `GET /api/admin/identities`, `POST /api/admin/identities` | Nobody can disable or unlink themselves or an owner. Only an owner links the account of an owner. Only host recovery can reclaim a missing first owner link | scope, `bff-oidc`, `without-plane`, `account-recovery` |
 | `GET /api/admin/mfa`, `PUT /api/admin/mfa` | | scope, `mfa-sync` |
 | `GET /api/admin/invitations`, `POST /api/admin/invitations`, `POST /api/admin/invitations/{id}/resend`, `POST /api/admin/invitations/{id}/cancel`, `POST /api/admin/invitations/{id}/retry` | An OikSys sign-in that proved the second factor. A session that comes only from Plane is not enough | scope, `bff-oidc` |
 | `GET /api/admin/adopted-enrollments`, `POST /api/admin/adopted-enrollments/{id}/resend` | The same as the invitations | scope, `bff-oidc` |
@@ -110,12 +110,12 @@ Only the personal marks exist with Plane. Tested in `work-storage` and `work-lat
 |---|---|
 | `GET /api/work/v1/later`, `POST /api/work/v1/{source}/{id}/later` | Own keys only. A local to-do must still be in the caller's open work |
 | `GET /api/work/v1/people` | Active recipients and only shared, active clients |
-| `GET /api/work/v1/todos` | Personal queue and notices, work created or sent by the caller, or a requested client visible to the caller. Private work of others never, except for an owner once everybody in it has been deactivated |
+| `GET /api/work/v1/todos` | Personal queue and notices, work created or sent to the current assignee by the caller, or a requested client visible to the caller. An owner can recover private work only once everybody in it has been deactivated |
 | `GET /api/work/v1/done`, `GET /api/work/v1/outcome` | What the caller finished in two weeks, or who finished one item. The same access as the row, and 404 while it still waits |
 | `POST /api/work/v1/todos` | Caller and recipient can both open the client, if any |
 | `POST /api/work/v1/todos/{id}/done`, `POST /api/work/v1/todos/{id}/assign` | Current access and revision of the row. Assignment also checks the recipient |
-| `POST /api/work/v1/todos/{id}/edit` | Current manager of the item, with access and the right revision. Changes of client check the scopes of the editor, the recipient and the creator |
-| `POST /api/work/v1/todos/{id}/delete` | The creator, with access and the right revision. The latest sender only once the creator's account has been deactivated |
+| `POST /api/work/v1/todos/{id}/edit` | Current manager with access and the right revision. Only the creator can share private work with a client or make it private again. The editor, recipient and creator must see the new client. Only deactivation waives the creator check for moves between clients |
+| `POST /api/work/v1/todos/{id}/delete` | Only the creator, with access and the right revision. If the creator is deactivated, nobody can delete the item |
 | `POST /api/work/v1/todo-notices/{id}/seen` | Only the intended recipient with continuing access to the item |
 
 ## Outside the catalogue

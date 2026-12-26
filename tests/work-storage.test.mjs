@@ -23,7 +23,7 @@ async function setup(t) {
   let time = Date.parse("2026-07-07T21:59:59Z");
   const now = () => time, db = await testDb(t), map = new IdentityMap({ db, now });
   await map.firstOwner(issuer, owner, owner);
-  for (const [id, name] of [[owner, "Clara"], [employee, "Lucas"], [other, "Mar"], [guest, "Rosa"], [unknown, "Eloy"]]) {
+  for (const [id, name] of [[owner, "Clara"], [employee, "Lucas"], [other, "Mar"], [guest, "Teo"], [unknown, "Eloy"]]) {
     if (id !== owner) {
       await db.run("INSERT INTO oiksys_users VALUES ($1,NULL,'active',0)", [id]);
       await map.bind(db, issuer, id, id, owner);
@@ -266,8 +266,9 @@ test("private work of two people who left stays with whoever passed it on, befor
   await status(employee, "disabled");
   assert.deepEqual(await items(owner), []);
   const [row] = await items(other);
-  assert.deepEqual([row.id, row.assignee, row.can], [id, null, ["done", "assign", "edit", "delete"]]);
-  await as(other, prefix(id) + "/delete", { revision: row.revision });
+  assert.deepEqual([row.id, row.assignee, row.can], [id, null, ["done", "assign", "edit"]]);
+  await as(other, prefix(id) + "/delete", { revision: row.revision }, 403);
+  await as(other, prefix(id) + "/done", { revision: row.revision, done: true });
 });
 
 test("client work of people who are away or left goes to the client's readers", async t => {
@@ -509,27 +510,67 @@ test("correcting the words says nothing about a person who is away and is not on
   assert.deepEqual(await items(employee), []);
 });
 
-test("only whoever asked for it deletes it, and its last sender once they have left", async t => {
-  const { as, create, items, a, scope, status } = await setup(t);
+test("only the creator can delete client work", async t => {
+  const { as, create, items, a, scope } = await setup(t);
   const can = async (person, client) => (await items(person, client))[0].can;
   const kept = ["done", "assign", "edit"], all = [...kept, "delete"];
   const { id } = await create(owner, { client_id: a, assignee_id: employee });
   await scope(other, [a]);
   const remove = (person, revision, expected) => as(person, prefix(id) + "/delete", { revision }, expected);
   await remove(employee, 1, 403);
-  // Passing it on, or taking it, makes nobody the one who asked for it.
   await as(employee, prefix(id) + "/assign", { revision: 1, person_id: other });
   await remove(employee, 2, 403);
   await as(other, prefix(id) + "/assign", { revision: 2, person_id: other });
   await remove(other, 3, 403);
   assert.deepEqual([await can(other), await can(owner, a), await can(employee, a)], [kept, all, ["done", "assign"]]);
-  const mine = await create(employee, { client_id: a, assignee_id: other });
-  await as(other, prefix(mine.id) + "/assign", { revision: 1, person_id: owner });
-  await status(employee, "disabled");
-  await as(owner, prefix(mine.id) + "/delete", { revision: 2 }, 403);
-  await as(other, prefix(mine.id) + "/delete", { revision: 2 });
   await remove(owner, 3);
 });
+
+test("taking or passing on work never grants deletion after the creator leaves", async t => {
+  const { as, create, a, items, status, scope } = await setup(t);
+  await scope(other, [a]);
+  const work = await Promise.all([null, a].map(client_id => create(employee, { client_id, assignee_id: other })));
+  await status(employee, "disabled");
+  for (const { id } of work) {
+    const assign = prefix(id) + "/assign", remove = prefix(id) + "/delete";
+    await as(other, assign, { revision: 1, person_id: other });
+    await as(other, remove, { revision: 2 }, 403);
+    await as(other, assign, { revision: 2, person_id: owner });
+    await as(other, remove, { revision: 3 }, 403);
+    await as(owner, remove, { revision: 3 }, 403);
+    assert.equal((await items(owner))[0].can.includes("delete"), false);
+    await as(owner, prefix(id) + "/done", { revision: 3, done: true });
+    await as(other, remove, { revision: 4 }, 403);
+  }
+  const { notices } = await as(other, LIST);
+  assert.deepEqual(notices.map(n => n.item.id).sort(), work.map(row => row.id).sort());
+  assert.ok(notices.every(n => n.kind === "completed" && !n.item.can.includes("delete")));
+});
+
+for (const action of ["assign", "edit"]) {
+  test(`only the creator sees private work taken back through ${action} after two hand-offs`, async t => {
+    const { as, create, membership, items } = await setup(t);
+    const creator = employee, sender = other, recipient = guest;
+    await membership(recipient, "team");
+    const { id } = await create(creator, { assignee_id: sender });
+    const assign = prefix(id) + "/assign", edit = prefix(id) + "/edit";
+    await as(sender, assign, { revision: 1, person_id: recipient });
+    assert.equal((await as(sender, sent)).items[0].assignee.name, "Teo");
+    if (action === "assign") await as(creator, assign, { revision: 2, person_id: creator });
+    else await as(creator, edit, { revision: 2, assignee_id: creator });
+    await as(creator, edit, { revision: 3, note: "Solo para mí" });
+    assert.equal((await items(creator))[0].note, "Solo para mí");
+    for (const person of [sender, recipient]) {
+      assert.deepEqual((await as(person, sent)).items, []);
+      assert.deepEqual(await items(person), []);
+      await as(person, edit, { revision: 2, title: "Old" }, 404);
+      await as(person, edit, { revision: 4, title: "New" }, 404);
+      await as(person, assign, { revision: 4, person_id: recipient }, 404);
+    }
+    await as(creator, prefix(id) + "/done", { revision: 4, done: true });
+    assert.deepEqual((await as(sender, LIST)).notices, []);
+  });
+}
 
 test("whoever gives private work back can undo it until somebody else touches it", async t => {
   const { as, create, items } = await setup(t);
@@ -544,16 +585,42 @@ test("whoever gives private work back can undo it until somebody else touches it
   await as(employee, assign, { revision: 5, person_id: employee }, 404);
 });
 
-test("nobody else moves work to a client that its creator cannot see", async t => {
-  const { as, create, items, a, b, scope } = await setup(t);
-  await scope(owner, [a]);
+test("a client move cannot hide work from its creator, even while they are away", async t => {
+  const { as, create, a, b, scope, db, membership, status } = await setup(t);
+  const { id } = await create(employee, { client_id: a, assignee_id: owner });
+  const edit = prefix(id) + "/edit";
+  const refused = async () => assert.equal((await as(owner, edit, { revision: 1, client_id: b }, 403)).error.code, "forbidden");
+  await refused();
+  await membership(employee, "client");
+  await refused();
+  await membership(employee, "team");
+  await db.run("INSERT INTO role_access VALUES ('carpentry','home','none',$1,0)", [owner]);
+  await refused();
+  await db.run("DELETE FROM role_access");
+  await scope(employee, []);
+  await refused();
   await scope(employee, [a, b]);
-  for (const client_id of [null, a]) {
-    const { id } = await create(owner, { client_id, assignee_id: employee });
-    await as(employee, prefix(id) + "/edit", { revision: 1, client_id: b }, 403);
-    await as(employee, prefix(id) + "/edit", { revision: 1, client_id: a });
-    assert.ok((await items(owner, a)).some(row => row.id === id));
-  }
+  assert.deepEqual((await as(employee, sent)).items.map(row => [row.id, row.client.id, row.revision]), [[id, a, 1]]);
+  await as(owner, edit, { revision: 1, client_id: b });
+  await status(employee, "disabled");
+  await as(owner, edit, { revision: 2, client_id: a });
+});
+
+test("only the creator can share private work with a client or make it private again", async t => {
+  const { as, create, items, a, b, scope, status } = await setup(t);
+  await scope(other, [a]);
+  const { id } = await create(employee, { assignee_id: owner, note: "Con cuidado" });
+  const edit = prefix(id) + "/edit";
+  for (const client_id of [a, b]) await as(owner, edit, { revision: 1, client_id }, 403);
+  assert.deepEqual(await items(other, a), []);
+  await as(employee, edit, { revision: 1, client_id: a });
+  assert.deepEqual((await items(other, a)).map(row => [row.id, row.note]), [[id, "Con cuidado"]]);
+  await as(owner, edit, { revision: 2, client_id: null }, 403);
+  await as(employee, edit, { revision: 2, client_id: null });
+  assert.deepEqual(await items(other, a), []);
+  await as(other, prefix(id) + "/done", { revision: 3, done: true }, 404);
+  await status(employee, "disabled");
+  await as(owner, edit, { revision: 3, client_id: a }, 403);
 });
 
 test("a field that does not exist and a malformed address are refused, and nothing is saved", async t => {

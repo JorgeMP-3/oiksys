@@ -26,8 +26,8 @@ the next request, without deploying anything. A version is published only if:
   other link anywhere.
 
 A tool whose level is `personal` is never served. An `.html` that is not clean UTF-8 or that says `shadowroot` in any
-form is 404, because the guard (below) does not see inside a declarative shadow root. So is one that says `dns-prefetch`
-or `preconnect`, which the browser follows before the guard runs.
+form is 404, because the guard (below) does not see inside a declarative shadow root. So is one that says
+`dns-prefetch`, `preconnect` or `prerender`, which the browser follows before the guard runs.
 
 ## Routes
 
@@ -46,7 +46,7 @@ read, 503.
 
 - The page puts the document in an `iframe` with `sandbox="allow-scripts"`: an opaque origin, without cookies, storage,
   access to the page, windows, forms, dialogs or navigation outside.
-- The page's own policy (CSP) lets the frame load only `<origen>/m/<nombre>/`, so it cannot take data out in an address.
+- The page's own policy (CSP) lets the frame load only `<origen>/m/<nombre>/`, so no other address is opened with data in it.
 - The document of the tool carries this policy, without `unsafe-eval`, `unsafe-inline` or any other site:
 
   ```text
@@ -58,10 +58,11 @@ read, 503.
   report-uri /api/bff/v1/csp-informes
   ```
 
-- That policy does not reach **name lookups**: a link with `dns-prefetch` or `preconnect` makes the browser ask for the
-  name of a server, and the name can carry data. For them the document also carries `Connection-Allowlist:
-  (response-origin)`, with which the browser refuses every connection and lookup that is not to the portal, and
-  `X-DNS-Prefetch-Control: off`. Chromium applies the first from version 152.
+- That policy does not reach **name lookups**: a link with `dns-prefetch`, `preconnect` or `prerender` makes the browser
+  ask for the name of a server, and the name can carry data. So does an address that the policy refuses to open. For them
+  the document also carries `Connection-Allowlist: (response-origin)`, with which the browser refuses every connection
+  and lookup that is not to the portal, and `X-DNS-Prefetch-Control: off`. Which browsers apply the first is in
+  [Known limit](#known-limit).
 - Every other file of the tool carries `default-src 'none'; sandbox`, so that opened by itself it does nothing, and all
   carry `X-Content-Type-Options: nosniff`. Files that are not documents carry `Access-Control-Allow-Origin: *`, because
   the frame has an opaque origin.
@@ -69,9 +70,9 @@ read, 503.
   it. The kit leaves it out of the build.
 - **The guard.** The portal puts `/herramientas/guarda.js` as the first script of the document. It removes WebRTC, which
   the policy of Chromium does not stop, any child frame, and the functions that would write a document without it seeing.
-  It never lets a link say `dns-prefetch` or `preconnect`: the attribute is not written, and in a text of HTML that says
-  either word the links come out as an element that means nothing. Everything else stays as the tool wrote it.
-  `XSLTProcessor` does not exist.
+  It never lets a link say `dns-prefetch`, `preconnect` or `prerender`: the attribute is not written, and in a text of
+  HTML that says one of those words the links come out as an element that means nothing. `XSLTProcessor` does not exist.
+  Everything else stays as the tool wrote it.
 
 ## The page
 
@@ -142,12 +143,17 @@ frame: `ok:frame=next;theme=<id>;mode=light|dark`, and nothing else: no person, 
 The box and the policy leave a tool without network, navigation, forms or windows. Two ways out are not closed by them:
 
 - **WebRTC,** only by the guard.
-- **Name lookups,** by the browser where it applies `Connection-Allowlist`, and in the others (Chromium before 152, Firefox
-  and Safari) only by the guard.
+- **Name lookups.** The browser closes them where it applies `Connection-Allowlist`. Measured in Chrome 158: nothing the
+  tool tried got a name out, even without the guard's part for links. Chromium 151 ignores the header. Firefox and Safari
+  have not been measured: count on them ignoring it too.
 
-The guard is code that runs in the same document as the tool: a defence, not a border of the browser. A way around it, or
-a new way of asking for a name that a browser brings, could take out, a little at a time, what the tool reads. Only the
-review of the tool stops that: `devkit comprobar`, which looks for those links in its code, and reading it.
+**Where the header is ignored, a tool that means to can still take data out in a name.** The guard closes the links and
+nothing else. The browser still looks up the name of an address the tool tries to go to, one it gives to a child frame,
+and one behind a link to another site when the person points at it or presses it: the policy refuses the address, but the
+name has already been asked for. Nothing the portal sends to those browsers prevents it.
+
+The guard is code that runs in the same document as the tool: a defence, not a border of the browser. What it does not
+close, only the review of the tool stops: `devkit comprobar`, which looks for those links in its code, and reading it.
 
 ## Its own API: full modules
 
@@ -181,10 +187,9 @@ With its setting on, a tool may ask for an action that is in its manifest and in
 `{v: 1, id, ejecutar: {capacidad, params, cuerpo}}`. **Nothing is done until the person confirms it, outside the box.**
 
 1. The portal asks the owner for a preview and the page shows its text in a dialog, outside the frame, which stays
-   blocked. Only a real click on «Confirmar» goes on. It does nothing
-   during the first second, nor with a press that began in it: the tool chooses when the dialog opens, and could open it
-   under a click already on its way. «Cancelar», closing, or a change of session ends in
-   `cancelada_por_persona`, `cancelada` or `caja_revocada`.
+   blocked. Only a real click on «Confirmar» goes on. It does nothing during the first second, nor with a press that
+   began in it: the tool chooses when the dialog opens, and could open it under a click already on its way. «Cancelar»,
+   closing, or a change of session ends in `cancelada_por_persona`, `cancelada` or `caja_revocada`.
 2. The portal applies it and the tool receives `{resumen}` as `datos`. It never sees the owner's token or the identifier
    of the confirmation.
 
