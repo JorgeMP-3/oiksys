@@ -63,7 +63,9 @@ export function focusRow(key, still = false) {
 }
 const inSight = (row) => { const { top, bottom } = row.getBoundingClientRect(); return top >= 0 && bottom <= innerHeight; };
 
-let asked = 0;
+let asked = 0, touched = false;
+addEventListener("pointerdown", () => { touched = true; }, true);
+addEventListener("keydown", () => { touched = false; }, true);
 // What opens the keyboard of a phone: a day or a choice do not.
 const TYPED = ':is(textarea, input:is(:not([type]), [type="text"], [type="search"], [type="email"], [type="tel"], [type="url"], [type="number"], [type="password"])):not([readonly])';
 /**
@@ -85,6 +87,7 @@ export function ask({ title, text = "", body, giveBack = () => true, closed }) {
   let started = false, leaving = false;
   const leave = () => { if (!written()) return close(); leaving = true; draw(); box.scrollTo(0, 0); };
   box.className = "ok-ask";
+  box.toggleAttribute("data-ok-touched", touched);
   box.setAttribute("aria-labelledby", id);
   if (text) box.setAttribute("aria-describedby", `${id}-text`);
   box.addEventListener("pointerdown", (event) => { started = outside(event); });
@@ -93,7 +96,7 @@ export function ask({ title, text = "", body, giveBack = () => true, closed }) {
   box.addEventListener("input", () => { if (leaving) { leaving = false; draw(); } });
   // A second Escape closes a dialog whatever is said to `cancel`: the key is stopped before.
   const stay = (event) => { if (!event.defaultPrevented && !event.isComposing && written()) { event.preventDefault(); leave(); } };
-  box.addEventListener("keydown", (event) => event.key === "Escape" && stay(event));
+  box.addEventListener("keydown", (event) => { box.removeAttribute("data-ok-touched"); if (event.key === "Escape") stay(event); });
   box.addEventListener("cancel", (event) => event.target === box && stay(event));
   box.addEventListener("close", () => {
     box.remove();

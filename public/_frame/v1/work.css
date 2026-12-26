@@ -596,6 +596,8 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-ask > dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.375rem 1rem; }
 .ok-ask > dl dt { color: var(--ok-fg-3); }
 .ok-ask-close { position: absolute; top: 0.75rem; right: 0.75rem; }
+/* Opened with a finger or the mouse, the first button has the focus and needs no mark; the first key brings it back. */
+.ok-work .ok-ask[data-ok-touched] :is(a, button):focus-visible { outline: none; }
 .ok-ask-end { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.5rem; }
 .ok-choices-list :is(a, button) { display: flex; align-items: center; gap: 0.75rem; width: calc(100% + 1rem); min-height: 3.25rem; margin: 0 -0.5rem; padding: 0 0.5rem; border: 0; border-top: 1px solid var(--ok-line); background: none; color: var(--ok-fg); font: 400 1rem / 1.2 var(--ok-font); text-align: left; text-decoration: none; }
 @media (max-width: 44.99rem) {
