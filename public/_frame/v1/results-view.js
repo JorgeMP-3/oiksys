@@ -94,7 +94,7 @@ export function mountResults(place, { results, spot, ads: application }) {
     if (wrong.kind === "absent" || (wrong.kind === "ready" && !own.length && !wrong.lost.length && !wrong.more && !wrong.late)) return nothing;
     if (wrong.kind !== "ready") return block("now", R.now.name, wrong.kind === "loading" ? waiting : problemLine(R.now.down, html`<button type="button" @click=${results.retry}>${T.retry}</button>`));
     const few = ui.wrong || own.length <= FEW + 1 ? own : own.slice(0, FEW);
-    return block("now", R.now.name, html`${own.length ? html`<ul class="ok-todos ok-rs-wrong">${few.map((row) => wrongRow(row, client ? null : clients.find((one) => isOf(row.item, one)) ?? (row.item.project?.name ? { name: row.item.project.name } : null)))}</ul>` : wrong.lost.length < 2 ? quiet(R.now.none) : nothing}
+    return block("now", R.now.name, html`${own.length ? html`<ul class="ok-todos ok-rs-wrong">${few.map((row) => wrongRow(row, client && isOf(row.item, client) ? null : clients.find((one) => isOf(row.item, one)) ?? (row.item.project?.name || row.item.project?.identifier ? { name: row.item.project.name || row.item.project.identifier } : null)))}</ul>` : wrong.lost.length < 2 ? quiet(R.now.none) : nothing}
       ${wrong.lost.map((part) => quiet(R.now.part[part]))}${few.length < own.length ? html`<button class="ok-older" type="button" @click=${() => { ui.wrong = true; draw(); place.querySelectorAll(".ok-rs-wrong > li")[FEW]?.querySelector("a, summary")?.focus(); }}>${R.cause.rest(own.length - few.length)}</button>` : nothing}${wrong.more ? quiet(R.now.more) : nothing}`, own.length ? html`<span>${own.length}</span>` : nothing);
   }
 
@@ -167,7 +167,7 @@ export function mountResults(place, { results, spot, ads: application }) {
   }
   /** Every client together: what is wrong first, and then the same table as Clientes. */
   function allBody() {
-    const { clients, lacks, wrong } = results.state(), cols = T.clients.cols, all = [...clients, ...results.others()], first = all[0] && results.ads(all[0]);
+    const { clients, lacks } = results.state(), cols = T.clients.cols, all = [...clients, ...results.others()], first = all[0] && results.ads(all[0]);
     const cells = ({ spend, leads, cpl, currency }, lost) => html`<span class="ok-client-n"><i>${cols.spend} </i>${known(hasReading(spend.current) ? money(spend.current, currency) : null)}</span><span class="ok-client-n is-leads"><i>${cols.leads} </i>${known(hasReading(leads.current) ? count(leads.current) : null)}<em aria-hidden="true"> leads</em></span>
       <span class="ok-client-n is-cpl"><i>${cols.cpl} </i>${known(hasReading(cpl.current) ? money(cpl.current, currency) : null)}</span><span class="ok-client-n is-change"><i>${cols.change} </i>${adsChange(leads, lost)}</span>`;
     const line = (client) => { const { kind, groups: [first], lost } = results.ads(client), body = html`<b>${client.name}</b>${first ? cells(first, lost) : html`<span class="ok-client-next">${kind === "loading" ? "\u00a0" : kind === "empty" ? T.clients.noFigures : R.ads.down}</span>`}`;
