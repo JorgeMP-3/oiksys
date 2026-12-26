@@ -6,14 +6,12 @@ import { browsers, openOn } from "../test-support/work-browser.mjs";
 import { startExample } from "../deploy/example/server.mjs";
 
 const TEAM = "/equipo/?rol=admin&equipo=ok", ROWS = ".adm-row .ok-row-main";
-let demo;
-before(async () => { demo = await startExample({ port: 0, signIn: true }); });
-after(() => demo?.close());
 
 for (const { name, launch, context, wide } of browsers()) describe(name, { skip: launch ? false : "the engine is not installed" }, () => {
-  let browser;
-  before(async () => { browser = await launch(); });
-  after(() => browser?.close());
+  // One company for each browser: a mail that waits to be sent, or a menu left behind, would change what the next one finds.
+  let browser, demo;
+  before(async () => { demo = await startExample({ port: 0, signIn: true }); browser = await launch(); });
+  after(async () => { await browser?.close(); await demo?.close(); });
   const open = (what, path, ready, use) => test(what, (t) => openOn(t, { browser, context, origin: demo.address, path, ready }, use));
   const row = (page, who) => page.locator(".adm-row", { hasText: who });
   /** One source fails until it is let go. */
@@ -28,7 +26,9 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     assert.match(await page.locator(".ok-panel").innerText(), /no ha entrado nunca/);
     await page.locator(".ok-panel").getByRole("button", { name: "Reenviar su correo de entrada" }).click();
     await page.locator(".ok-ask").getByRole("button", { name: "Reenviar" }).click();
-    await page.getByText("Correo de entrada reenviado").first().waitFor();
+    // It goes out within half a minute, and may fail: it is not said to be sent before it is.
+    await page.getByText("Reenvío pedido").first().waitFor();
+    await page.locator(".ok-panel").getByText("Se está reenviando su correo de entrada").waitFor();
     assert.equal(sent.length, 1);
     assert.match(sent[0].request_id, /^[0-9a-f-]{36}$/);
   });
@@ -99,7 +99,14 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     await panel.getByText("Usas «Mi menú».").waitFor();
     const saved = panel.locator(".ok-more-of");
     if (!await saved.evaluate((one) => one.open)) await saved.locator("summary").click();
-    const act = async (name) => { await saved.getByRole("button", { name: "Más de Mi menú" }).click(); await page.getByText(name, { exact: true }).click(); };
+    // A list of actions closes when the page moves under it: it is opened with the page still.
+    const act = async (name) => {
+      const dots = saved.getByRole("button", { name: "Más de Mi menú" });
+      await dots.scrollIntoViewIfNeeded();
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      await dots.click();
+      await page.getByText(name, { exact: true }).click();
+    };
     await act("Cambiar el nombre");
     await dialog.getByLabel("Para qué es (opcional)").fill("Los lunes, con las cuentas delante");
     await dialog.getByRole("button", { name: "Guardar" }).click();
