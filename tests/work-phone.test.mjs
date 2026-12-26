@@ -233,8 +233,11 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     }
   });
 
-  // The two heights that the keyboard leaves with the phone on its side: in Safari and in the installed application.
-  const SIDE = { width: 874, height: 360 }, STRIPS = [62, 126], FREE = 76;
+  // The two heights that the keyboard leaves with the phone on its side, in Safari and in the installed application: what
+  // the browser says and what there is.
+  const SIDE = { width: 874, height: 360 }, STRIPS = [62, 126], FREE = 72, free = (low) => Math.max(low, FREE);
+  /** While its keyboard comes up, Safari forgets what a form is scrolled to: here it is never done. */
+  const unscrolled = (page) => page.evaluate(() => { const { get, set } = Object.getOwnPropertyDescriptor(Element.prototype, "scrollTop"); Object.defineProperty(Element.prototype, "scrollTop", { configurable: true, get, set(to) { if (!this.matches(".ok-writes, .ok-writes-in")) set.call(this, to); } }); });
   /** An iPhone takes the focus from the field with the finger already on the button: the keyboard closes, and only then the press arrives. */
   const pressLate = async (page, button) => {
     await page.evaluate(() => addEventListener("focusout", () => { for (const name of ["height", "offsetTop"]) delete visualViewport[name]; visualViewport.dispatchEvent(new Event("resize")); }));
@@ -246,7 +249,7 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
   /** The field and the button that saves, whole in the strip, in one line and with nothing over them. */
   const inOneLine = async (field, save, low, top, what) => {
     const [own, button] = [await field.boundingBox(), await save.boundingBox()];
-    for (const box of [own, button]) assert.ok(box.y >= top && box.y + box.height <= top + low, `${what}, whole in ${low} px from ${top}: ${JSON.stringify([own, button])}`);
+    for (const box of [own, button]) assert.ok(box.y >= top && box.y + box.height <= top + free(low), `${what}, whole in ${free(low)} px from ${top}: ${JSON.stringify([own, button])}`);
     assert.ok(own.x + own.width < button.x, `${what} is not under the button: ${JSON.stringify([own, button])}`);
     assert.ok(own.width > 120 && button.height >= 44, `${what} and the button have room: ${JSON.stringify([own, button])}`);
     for (const one of [field, save]) assert.ok(await one.evaluate((node) => { const { left, top, width, height } = node.getBoundingClientRect(), over = document.elementFromPoint(left + width / 2, top + height / 2); return node.contains(over); }), `nothing is over ${what}`);
@@ -256,6 +259,7 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     const { own, save } = form(page), title = own.getByLabel("Qué hay que hacer");
     // What arrives late moves the list behind, and it is not what is tried here.
     await page.waitForLoadState("networkidle");
+    await unscrolled(page);
     await title.focus();
     await keyboard(page, low);
     await inOneLine(title, save, low, 0, "the title");
@@ -301,10 +305,13 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     await page.locator(".ok-row-main", { hasText: "Carrusel Escapada Salina 239 €" }).first().click();
     await page.locator(".ok-panel-do").getByRole("button", { name: "Pedir cambios" }).click();
     const own = page.locator(".ok-writes-in"), field = own.locator("textarea");
+    await unscrolled(page);
     for (const [low, top] of [[62, 0], [62, 150], [126, 0]]) {
       await keyboard(page, low, top);
       await inOneLine(field, own.locator("[type=submit]"), low, top, "what has to change");
       assert.deepEqual(await cutting(own), []);
+      const lines = await field.evaluate((node) => { const own = getComputedStyle(node); return (node.clientHeight - parseFloat(own.paddingTop) * 2) / parseFloat(own.lineHeight); });
+      assert.ok(lines >= 2, `two lines of what is written are seen: ${lines}`);
     }
     await keyboard(page);
     assert.equal(await own.evaluate((node) => getComputedStyle(node).position), "static", "without the keyboard it is back in its place");
