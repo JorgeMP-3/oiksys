@@ -19,8 +19,10 @@ const record = value => value && typeof value === "object" && !Array.isArray(val
 const plain = value => typeof value === "string" ? tidy(value) : "";
 
 function installationLogo(src) {
-  if (!src) return null;
-  const svg = readFileSync(installationFile("public" + src), "utf8");
+  if (typeof src !== "string" || !/^\/brand\/[\w-]+(?:\/[\w-]+)*\.svg$/.test(src)) return null;
+  let svg;
+  try { svg = readFileSync(installationFile("public" + src), "utf8"); }
+  catch (error) { if (error.code === "ENOENT") return null; throw error; }
   const [, w, h] = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(svg) ?? [null, 160, 40];
   return { id: "first", src, width: Number(w), height: Number(h), on: "light" };
 }
@@ -82,6 +84,7 @@ function prepare(sent, history, first, entries, preview) {
   const apps = new Set([...before.off, ...entries.filter(entry => entry.application).map(entry => entry.id)]);
   requireValue(Object.keys(sent.roles).length === Object.keys(first.roles).length);
   const roles = Object.fromEntries(Object.keys(first.roles).map(id => {
+    requireValue(Object.hasOwn(sent.roles, id));
     const role = sent.roles[id];
     requireValue(record(role));
     let menu = role.menu;

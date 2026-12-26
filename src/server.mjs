@@ -237,7 +237,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   // directory mounted read-only; publishing or going back does not deploy it again. The permission for each tool is
   // PermissionsStore.mayUseTool(personId, toolId).
   const publishedTools = config.tools ? new PublishedTools({ dir: config.tools.dir, b2: config.tools.b2, db, now }) : null;
-  const company = companyService({ db, matrix: config.matrix, access: sectionAccess, published: publishedTools, now });
+  const company = companyService({ db, matrix: config.matrix, access: sectionAccess, published: publishedTools, permissions, now });
   const branding = companyPages({ store: company.store, dist: config.dist, matrix: config.matrix });
   const toolPermission = toolPermissionOverride ?? (typeof permissions.mayUseTool === "function"
     ? (id, name) => permissions.mayUseTool(id, name) : async () => false);
