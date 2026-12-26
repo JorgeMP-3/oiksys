@@ -205,7 +205,7 @@
   "shared": {
     "deploy/calendar.mjs": "3 5 6 12",
     "deploy/demo.mjs": "0 4",
-    "deploy/example/README.md": "0 1 9 12",
+    "deploy/example/README.md": "0 1 10 9 12",
     "deploy/example/app-pages.mjs": "0 1 4",
     "deploy/example/app-pages.es.mjs": "0 4",
     "deploy/example/directory.mjs": "0 12",
