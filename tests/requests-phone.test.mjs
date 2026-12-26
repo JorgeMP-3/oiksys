@@ -121,6 +121,8 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     await whole(page, "what has been approved", page.locator(".rq-card").getByText("Reserva tu mesa"), 0, SEEN);
   });
 
+  /** Another person, in the same tab: while nobody has begun, the guide opens for each one. */
+  const as = async (page, path) => { await page.goto(demo.address + path); await page.locator(".rq-guide[open]").getByRole("button", { name: "Cerrar" }).click(); };
   // The clock and the camera take a part of the page in the application installed on a phone. Only Chromium can be told how much.
   const taken = async (page, insets) => (name.startsWith("chromium") ? (await (await page.context().newCDPSession(page)).send("Emulation.setSafeAreaInsetsOverride", { insets }), insets) : {});
 
@@ -174,7 +176,7 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     await written("what is needed", created, created.locator("[name=text]"));
     await page.goto(demo.address + "/requests/?rol=video&ver=agente");
     await written("what is said to one's agent", own, own.locator("textarea"));
-    await page.goto(demo.address + "/requests/?rol=paid");
+    await as(page, "/requests/?rol=paid");
     const { items } = (await api("/api/requests/v1/board")).body, ready = items.find((one) => one.next_action === "approve");
     await page.goto(demo.address + "/requests/?item=" + ready.id);
     await page.locator(".ok-panel-do").getByRole("button", { name: "Corregir" }).click();
@@ -199,13 +201,15 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
         await page.locator(row).first().click();
         await page.locator(".ok-panel-title").first().waitFor();
         for (const y of [0, 150]) {
-          const { bar, from, back, wide } = await page.evaluate((y) => {
+          const { bar, from, back, named, wide } = await page.evaluate((y) => {
+            document.querySelector(".ok-stage").style.minHeight = "2000px";
             scrollTo(0, y);
             const box = (one) => document.querySelector(one).getBoundingClientRect(), way = box("[data-ok-back]");
-            return { bar: box(".ok-bar").right, from: Math.min(way.left, box(".ok-panel-title").left), back: Boolean(document.elementFromPoint((way.left + way.right) / 2, (way.top + way.bottom) / 2)?.closest("[data-ok-back]")), wide: document.documentElement.scrollWidth - innerWidth };
+            return { bar: box(".ok-bar").right, from: Math.min(way.left, box(".ok-panel-title").left), back: Boolean(document.elementFromPoint((way.left + way.right) / 2, (way.top + way.bottom) / 2)?.closest("[data-ok-back]")), named: box(".ok-panel-title").top >= box(".ok-band").bottom, wide: document.documentElement.scrollWidth - innerWidth };
           }, y);
           assert.equal(bar > 0, stays, `${what}, ${width} px: whether the bar stays`);
           assert.ok(back, `${what}, ${width} px, with ${y}: nothing is over the way back`);
+          assert.ok(!stays || named, `${what}, ${width} px, with ${y}: the band is not over whose page it is`);
           assert.ok(from >= (bar || edge) && from <= (bar || edge) + 24, `${what}, ${width} px: it begins at ${from}, and the bar ends at ${bar}`);
           assert.ok(wide <= 0, `${what}, ${width} px: nothing goes out at the side`);
         }
@@ -233,7 +237,7 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     }, plain);
     const across = async (plain) => { let all = 0, apart = 0; for (let width = 320; width <= 430; width += 5) { await page.setViewportSize({ width, height: 718 }); const now = await parted(plain); all = now.all; apart += now.apart; } return { all, apart }; };
     for (const [where, path] of [["the request", "/requests/?item=" + ready.id], ["Inicio", "/next/?rol=video"]]) {
-      await page.goto(demo.address + path);
+      await (where === "Inicio" ? as(page, path) : page.goto(demo.address + path));
       if (where === "Inicio") await page.locator(".ok-row-main", { hasText: "Texto del botón" }).first().click();
       await page.locator(".ok-panel").getByText("en total").first().waitFor();
       const now = await across(false);

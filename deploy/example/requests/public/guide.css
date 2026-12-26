@@ -89,4 +89,4 @@
   /* With the keyboard there is one line, and it is for the field. */
   [data-ok-keyboard="low"] .rq-strip { position: static; }
 }
-@media (max-width: 44.99rem) and (max-height: 30rem) and (orientation: landscape) { .ok-work[data-ok-open] { --ok-away: var(--ok-strip); } }
+@media (max-width: 44.99rem) and (max-height: 30rem) and (orientation: landscape) { .ok-work[data-ok-open] { --ok-away: var(--ok-strip); --ok-head: calc(var(--ok-strip) + var(--ok-band)); } }
