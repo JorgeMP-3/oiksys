@@ -235,6 +235,8 @@ function keyboard(signal) {
   const seen = globalThis.visualViewport, root = document.documentElement;
   if (!seen) return;
   let height = 0;
+  // Only what is written or chosen in: a button that moved under the finger would not be pressed.
+  const FIELDS = "input, select, textarea";
   /** A field in the middle of what is seen: first moves what it is in, and then the page, unless it is fixed over it. */
   const bring = (field) => {
     const away = () => { const own = field.getBoundingClientRect(); return own.top + own.height / 2 - Math.max(0, seen.offsetTop) - seen.height / 2; };
@@ -255,11 +257,11 @@ function keyboard(signal) {
     const changes = open && seen.height !== height;
     height = open ? seen.height : 0;
     // It opens, or the phone is turned with it open. After that, the finger decides what is seen.
-    if (changes && low && field) bring(field);
+    if (changes && low && field?.matches(FIELDS)) bring(field);
     else if (changes && field?.closest(".ok-writes")) field.scrollIntoView({ block: "nearest" });
   };
   for (const change of ["resize", "scroll"]) seen.addEventListener(change, tell, { signal });
-  addEventListener("focusin", ({ target }) => { if (!root.hasAttribute("data-ok-keyboard")) return; tell(); if (root.dataset.okKeyboard === "low") bring(target); }, { signal });
+  addEventListener("focusin", ({ target }) => { if (!root.hasAttribute("data-ok-keyboard")) return; tell(); if (root.dataset.okKeyboard === "low" && target.matches?.(FIELDS)) bring(target); }, { signal });
   // The filter of a list has already filtered: there its key only puts the keyboard away.
   addEventListener("keydown", (event) => {
     if (event.key === "Enter" && !event.isComposing && !event.defaultPrevented && root.hasAttribute("data-ok-keyboard") && event.target.matches?.('input[type="search"]')) { event.preventDefault(); event.target.blur(); }
