@@ -32,7 +32,7 @@
 .consultation .visit-why { grid-area: why; display: flex; flex-wrap: wrap; align-items: center; gap: .125rem .5rem; color: var(--ok-fg); line-height: 1.3; }
 .consultation .visit small { grid-area: who; font-size: inherit; }
 /* What has to be prepared is beside what it is for. */
-.consultation .visit-why .ok-badge { margin-block: -.125rem; font-weight: 500; }
+.consultation .visit-why .ok-badge { margin-bottom: .125rem; font-weight: 500; }
 .consultation .visit p { grid-area: note; }
 .consultation .visit p span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* As high as its two lines, or a visit with a button would have them wider apart than one without. */
@@ -48,5 +48,6 @@
 @media (min-width: 45rem) {
   .consultation .visit { grid-template: "time name why actions" auto "time who note actions" auto / 2.75rem minmax(0, 20rem) minmax(0, 1fr) auto; column-gap: 1rem; min-height: 3.5rem; padding-block: .5rem; font-size: var(--ok-t-small); }
   .consultation .visit :is(time, .visit-name, .visit-why) { font-size: var(--ok-t-body); }
+  .consultation .visit-why .ok-badge { margin-block: -.125rem; }
   .consultation .visit:hover:not([aria-current]) { background: var(--ok-surface-2); }
 }
