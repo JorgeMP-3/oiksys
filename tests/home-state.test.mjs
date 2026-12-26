@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { test } from "node:test";
 import { createHome } from "../public/_frame/v1/home-state.js";
-import { applicationRows, flat, todoRows } from "../public/_frame/v1/home-model.js";
+import { applicationRows, flat, pieceRows, todoRows } from "../public/_frame/v1/home-model.js";
+import { homeReads } from "../public/_frame/v1/home-reads.js";
 import { perform, TOGETHER } from "../public/_frame/v1/work-actions.js";
 
 const items = (...titles) => todoRows({ schema_version: "oiksys-work.v1", items: titles.map((title, i) => ({ id: "d" + (i + 1), title, due: null, revision: 1, can: ["done", "assign"] })) });
@@ -32,7 +33,7 @@ test("a row leaves when the server says yes, and comes back with its new version
 });
 
 test("each no is said beside its row, which stays; it is sent once", async () => {
-  for (const [answer, kind] of [[{ status: 403, body: {} }, "denied"], [{ status: 404, body: {} }, "gone"], [{ status: 403, body: { error: { code: "recipient_unavailable" } } }, "recipient"], [{ status: 503, body: { error: { code: "unavailable" } } }, "down"], [{ status: 503, body: { error: { code: "result_unknown" } } }, "unknown"], [undefined, "unknown"], [{ status: 401, body: {} }, "session"]]) {
+  for (const [answer, kind] of [[{ status: 403, body: {} }, "denied"], [{ status: 404, body: {} }, "gone"], [{ status: 403, body: { error: { code: "recipient_unavailable" } } }, "recipient"], [{ status: 503, body: { error: { code: "unavailable" } } }, "down"], [{ status: 503, body: { error: { code: "result_unknown" } } }, "unknown"], [undefined, "unknown"], [{ status: 401, body: {} }, "down"]]) {
     const { home, sent, rows } = await setup({ answers: [answer] });
     await home.act("done", "todos:d1");
     assert.deepEqual([home.state().problems.get("todos:d1").kind, rows(), sent.length], [kind, ["d1", "d2"], 1]);
@@ -56,6 +57,73 @@ test("an application is believed only when it says that it did what it was asked
   await home.undo();
   assert.deepEqual([home.state().done, rows()], [null, ["v1"]]);
   assert.deepEqual(sent.at(-1), [app.home, { id: "v1", revision: 1, done: false }]);
+});
+
+test("what an application sends badly is counted, also when it is read again, and the search finds what is not drawn", async () => {
+  const app = { id: "visits", href: "/visits/", home: "/api/visits/v1/home", label: "Visitas", icon: "calendar" }, sent = Array.from({ length: 3000 }, (_, i) => ({ id: "v" + i, title: "Visita " + i }));
+  const answers = [[...sent, { id: 7, title: "Luna" }], [...sent, { id: 7, title: "Luna" }, null], sent], warned = [], { warn } = console;
+  console.warn = (line) => warned.push(line);
+  try {
+    for (const can of [[], ["later"]]) {
+      let turn = 0;
+      const { sources } = homeReads({ data: { can, sources: ["app:visits"], catalogue: [{ id: "applications", items: [app] }] }, read: async () => ({ schema_version: "oiksys-work.v1", items: answers[turn++] }), pages: {} });
+      const { home } = await setup({ sources: { todos: async () => [], ...sources } }), wrong = () => home.state().sources["app:visits"].wrong, seen = [wrong()];
+      await home.fresh(); seen.push(wrong());
+      await home.load("app:visits"); seen.push(wrong());
+      assert.deepEqual(seen, [1, 2, 0]);
+      assert.equal(home.found().find((one) => one.title === "Visita 2999").url, "?abre=app%3Avisits%3Av2999");
+    }
+  } finally { console.warn = warn; }
+  assert.deepEqual(warned.slice(0, 2), ["oiksys-work.v1: 1 items of /api/visits/v1/home are not shown. items[3000].id is number", "oiksys-work.v1: 2 items of /api/visits/v1/home are not shown. items[3000].id is number; items[3001] is null"]);
+});
+
+test("a visit without its title is not lost in silence, whether it is one or all of them", async () => {
+  const app = { id: "visits", href: "/visits/", home: "/api/visits/v1/home", label: "Visitas", icon: "calendar" }, five = ["Luna", "Miel", "Nube", "Kira", "Sol"].map((title, i) => ({ id: "v" + i, title }));
+  const read = async (items) => { const { home } = await setup({ sources: { "app:visits": async () => applicationRows({ schema_version: "oiksys-work.v1", items }, app) } }), { kind, rows, wrong } = home.state().sources["app:visits"]; return [kind, rows.length, wrong, home.state().sources.todos.rows.length]; };
+  assert.deepEqual(await read(five), ["ready", 5, 0, 2]);
+  assert.deepEqual(await read([...five.slice(0, 4), { id: "v4" }]), ["ready", 4, 1, 2]);
+  assert.deepEqual(await read(five.map(({ id }) => ({ id }))), ["ready", 0, 5, 2]);
+});
+
+test("nobody is told that something was solved when it may only have come badly", async () => {
+  const app = { id: "visits", href: "/visits/", home: "/api/visits/v1/home", label: "Visitas", icon: "calendar" }, key = "app:visits:v2", search = "?abre=app%3Avisits%3Av2";
+  const luna = { id: "v1", title: "Luna", revision: 0, completion: { label: "Ha llegado", past: "Luna ha llegado" } }, tobi = { ...luna, id: "v2", title: "Tobi" }, bad = { ...tobi, title: null };
+  const start = async (first, { wait = 0, ...more } = {}) => { let sent = first; const all = await setup({ sources: { todos: async () => items("Uno"), "app:visits": async () => { if (wait) await new Promise((done) => { setTimeout(done, wait); }); return applicationRows({ schema_version: "oiksys-work.v1", items: sent }, app); } }, ...more }); return { ...all, now: (next) => { sent = next; } }; };
+  const open = await start([luna, tobi], { search });
+  open.now([luna, bad]);
+  await open.home.fresh();
+  assert.deepEqual([open.home.state().open, open.home.state().gone], [null, null], "it was open, and is sent again without its title");
+  assert.equal((await start([luna, bad], { search })).home.state().gone, null, "by its address");
+  const slow = await start([luna, bad], { search, wait: TOGETHER + 100 });
+  assert.deepEqual([slow.home.state().sources["app:visits"].kind, slow.home.state().gone], ["held", null], "in what is held");
+  assert.equal((await start([luna], { search })).home.state().gone.who, "", "with everything well sent, it is not pending any more");
+
+  const pressed = await start([luna, tobi], { answers: [{ status: 409, body: { error: { code: "changed", by: "Elia" } } }] });
+  pressed.now([luna, bad]);
+  await pressed.home.act("done", key);
+  assert.deepEqual([pressed.home.state().gone, pressed.home.state().problems.size], [{ who: "", badly: true }, 0], "what was pressed was not saved, and that is said");
+
+  const doubt = await start([luna, tobi], { search, answers: [{ status: 200, body: { done: true } }, { status: 200, body: { done: true } }] });
+  await doubt.home.act("done", key);
+  assert.equal(doubt.home.state().problems.get(key).kind, "unknown", "an answer that does not say its revision");
+  doubt.now([luna, bad]);
+  await doubt.home.check(key);
+  assert.deepEqual([doubt.home.state().gone, doubt.home.state().done, doubt.home.state().problems.size, doubt.home.state().open], [{ who: "", doubt: true }, null, 0, null], "nobody knows whether it was saved, nor that it has gone");
+
+  const last = await start([luna, bad], { answers: [{ status: 200, body: { revision: 1, done: true } }] });
+  last.now([bad]);
+  await last.home.act("done", "app:visits:v1");
+  assert.equal(last.home.left(), 2, "a to-do and what came badly");
+});
+
+test("what is left is what waits for this person: a piece that waits for somebody else is in the list and not in the number", async () => {
+  const own = { schema_version: "nexo-estudio.v1", to_review: [{ work_item: { id: "p1", name: "Banner", href: "/demo/2" }, approval: null, blocked: "author", can: [] }] };
+  const { home, rows } = await setup({ sources: { pieces: async () => pieceRows(own, { link: (href) => href, approves: true }) }, answers: [{ status: 200, body: { revision: 2 } }, { status: 200, body: { revision: 3 } }] });
+  assert.deepEqual([rows().length, home.left()], [3, 2]);
+  await home.act("done", "todos:d1");
+  assert.deepEqual([rows().length, home.left()], [2, 1]);
+  await home.undo();
+  assert.equal(home.left(), 2);
 });
 
 test("what an application has finished loses its name when its rows are read again, and may still be taken back", async () => {
@@ -108,7 +176,7 @@ test("an approval is taken back only when the server says until when, and the pi
   await home.act("approve", "pieces:e1", { approval: seen });
   assert.deepEqual([sent[0][1].items, home.find("pieces:e1"), home.state().done.needs], [[seen], null, "undo"], "what is approved is what was in front");
   await home.undo();
-  assert.deepEqual([sent[1], home.find("pieces:e1").approval.expected_review_version, home.state().done], [["/api/work/v1/pieces/e1/undo", {}], 2, null]);
+  assert.deepEqual([sent[1], home.find("pieces:e1").approval.expected_review_version, home.state().done], [["/api/work/v1/pieces/e1/undo", {}], 2, { key: "pieces:e1", action: "unapprove", title: "Pieza 1", needs: "undo", undo: null }], "and it is said, as in Piezas");
   const never = await setup({ sources, send: approval({}) });
   await never.home.act("approve", "pieces:e1");
   assert.deepEqual([never.home.state().done.undo, never.home.state().done.needs], [null, null], "it is not promised");

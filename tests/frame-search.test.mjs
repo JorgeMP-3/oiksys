@@ -79,6 +79,9 @@ test("pages: the menu of the person and the sheets and guides with a name, by th
   const only = withoutPages(resultsOf(answer([], [tool("cuotas", "Motor de cuotas")])), [{ title: "Motor de cuotas", url: "/m/cuotas/", context: "" }]);
   assert.deepEqual([only.groups, only.total, noteOf(only, T)], [[], 1, { text: T.one, quiet: true }]);
   assert.deepEqual(noteOf(withoutPages(resultsOf(answer([], [])), []), T), { text: T.empty, quiet: false });
+  // With more of them than the box shows, as when an application sends hundreds of rows, it says so.
+  assert.equal(pagesFor(Array.from({ length: 9 }, (_, i) => ({ title: "Visita " + i })), "visita", PAGES_MAX + 1).length, PAGES_MAX + 1);
+  assert.deepEqual(noteOf(withoutPages(resultsOf(answer([], [])), [{ title: "Visita 1", url: "/" }], true), T), { text: `${T.one}. ${T.more} «${T.groups.pages}».`, quiet: false });
 });
 
 test("what is asked: never with fewer than two letters, trimmed, and to the two sources of the contract", () => {
@@ -275,6 +278,15 @@ test("the search box in a page: hidden without the signal, nothing asked until i
     page.type("g");
     t.mock.timers.tick(1000);
     assert.deepEqual([page.options().length, page.note.textContent, page.note.classList.contains("ok-sr"), page.asked.length], [0, T.short, false, 4]);
+  });
+
+  await t.test("the same results again are the same links: a finger that was already on one of them opens it", async () => {
+    const page = await started({ search: true }, { use: true });
+    const ask = async (text, clients) => { page.type(text); t.mock.timers.tick(200); page.asked.at(-1).answer(200, answer(clients, [])); await settled(); return page.options(); };
+    const [first] = await ask("su", [client("a", "Sur")]);
+    assert.equal((await ask("sur", [client("a", "Sur")]))[0], first);
+    const [changed] = await ask("sur", [client("a", "Sur nuevo")]);
+    assert.ok(changed !== first && changed.textContent === "Sur nuevo");
   });
 
   await t.test("no results, the search could not be made and the ended session are different states; the list is never empty with no reason", async () => {

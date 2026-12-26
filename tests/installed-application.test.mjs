@@ -58,9 +58,12 @@ test("only the installation admits applications, with isolated diagnostics for b
     ["cliente", /"menu": true/, { interfaz: { menu: false, cliente } }], ["cliente", /"leer"/, { acceso: unread, interfaz: { menu: true, cliente } }], ["cliente", /"por_cliente": true/, { acceso: plain, interfaz: { menu: true, cliente } }]]) {
     assert.throws(() => application({ ...manifest, ...bad }), error => error.message.startsWith("interfaz." + field) && missing.test(error.message));
   }
-  await put(dir, "cita", { ...manifest, interfaz: { menu: false, inicio } });
-  assert.deepEqual(discover(dir, matrix, m => messages.push(m)), []);
-  assert.match(messages.at(-1), /oiksys-modulo\.json field interfaz\.inicio \(it needs "menu": true/);
+  // It leaves the whole application out, so the line names it and says only what is missing.
+  for (const [bad, missing] of [[{ interfaz: { menu: false, inicio } }, '"menu": true'], [{ acceso: unread, interfaz: { menu: false, inicio } }, '"menu": true and an action called "leer"'], [{ acceso: plain, interfaz: { menu: true, inicio, cliente } }, '"por_cliente": true']]) {
+    await put(dir, "cita", { ...manifest, ...bad });
+    assert.deepEqual(discover(dir, matrix, m => messages.push(m)), []);
+    assert.equal(messages.at(-1), `The application "cita" is left out. Invalid ${join(dir, "modules/cita/oiksys-modulo.json")} field interfaz.${bad.interfaz.cliente ? "cliente" : "inicio"} (it needs ${missing})`);
+  }
   for (const roles of [["client"], ["unknown"], ["admin", "admin"], true])
     assert.deepEqual(discover(dir, { ...matrix, applications: { cita: { roles } } }, m => messages.push(m)), []);
 });

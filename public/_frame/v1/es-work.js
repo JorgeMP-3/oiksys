@@ -33,7 +33,9 @@ export default catalogue({
       arrived: ["No ha llegado nada nuevo", "Aquí verás lo que te digan otras personas y tus agentes."],
       later: ["No has aplazado nada", "Con «Más tarde», algo sale de tu lista y vuelve el día que elijas."],
     },
-    moreOf: (n, app) => `Hay ${n} más en ${app}`,
+    moreOf: (n, app) => `Hay ${n} más en ${app}`, over: (n, app) => `En ${app} hay ${n} más que no ${n === 1 ? "cabe" : "caben"} aquí.`, openApp: (app) => `Abrir ${app}`,
+    wrong: (n, app) => (n === 1 ? `Una cosa de ${app} ha llegado mal y no sale aquí.` : `${n} cosas de ${app} han llegado mal y no salen aquí.`),
+    today: (n) => `Para hoy hay ${n}, después de lo que va con retraso.`, seeToday: "Ir a lo de hoy",
     missing: (names) => `No se ${/^(los|las|tus) | y /.test(names) ? "han" : "ha"} podido leer ${names}. Puede faltar algo en la lista.`,
     offline: (hour) => `Sin conexión. Lista de las ${hour}.`,
     missingNames: { tasks: "tus tareas", todos: "los pendientes", pieces: "las piezas por revisar", reception: "Recepción", ads: "Anuncios", notifications: "los avisos de Plane", agents: "los avisos de tus agentes", clients: "los avisos de tus clientes" },
@@ -47,6 +49,8 @@ export default catalogue({
       const [they, you] = { approve: ["aprobó", "Aprobaste"], changes: ["pidió cambios en", "Pediste cambios en"], done: ["terminó", "Terminaste"], classify: ["clasificó", "Clasificaste"] }[action];
       return `${mine ? you : `${by || "Alguien"} ${they}`} «${title}»${when ? `, ${when}` : ""}.`;
     },
+    badly: "No se ha guardado, y al leerlo otra vez puede haber llegado mal. Míralo en su aplicación.",
+    doubt: "No se sabe si se ha guardado, y al leerlo otra vez puede haber llegado mal. Míralo en su aplicación.",
     unsure: "Ya no tienes permiso para eso, y no se ha podido comprobar si aún puedes verlo.",
     draft: "Qué hay que cambiar", draftHint: "Lo que escribas se guarda en esta pestaña mientras no lo envíes.", draftKept: "Ya no puedes pedir cambios en esta pieza. Copia lo que has escrito antes de borrarlo.", discard: "Borrar", sinceDay: (day) => `desde ${day}`,
     confirm: { title: (name) => `¿Aprobar ${name}?`, text: "Quien prepara los anuncios la verá como lista para publicar. Se guarda tu nombre.", action: "Aprobar" },
@@ -61,7 +65,7 @@ export default catalogue({
   clients: {
     new: "Nuevo cliente", rename: "Cambiar nombre", archive: "Archivar", kind: "Cliente", list: "Todos los clientes", untitled: "Pieza sin nombre",
     filter: "Filtrar clientes", noMatch: "Ningún cliente se llama así.", backOn: (day) => `vuelve ${day}`,
-    places: { mine: "Te toca", others: "Espera a otra persona", arrived: "Aviso", later: "Más tarde" }, andMore: (n) => `y ${n} más`, workDown: "No se ha podido leer todo lo que te toca. Puede faltar algo junto a cada nombre.",
+    places: { mine: "Te toca", others: "Espera a otra persona", arrived: "Aviso", later: "Más tarde" }, andMore: (n) => `y ${n} más`, workDown: "No se ha podido leer todo lo que te toca. Puede faltar algo junto a cada nombre.", workWrong: "Algo de lo que te toca ha llegado mal. Puede faltar junto a cualquier nombre.",
     archived: { show: agree("Ver archivados", "Ver archivadas"), name: agree("Archivados", "Archivadas"), none: "No hay nada archivado.", back: "Recuperar", down: agree("No se han podido leer los archivados.", "No se han podido leer las archivadas.") },
     cols: { client: "Cliente", spend: "Gasto", leads: "Leads", cpl: "Coste por lead", change: "Leads, frente a antes" }, better: "mejor", worse: "peor",
     figures: "Anuncios, últimos 30 días.", simulated: "Cifras simuladas", simulatedAbout: (app) => `En el ejemplo, ${app} no está instalada: estas cifras son inventadas.`,
@@ -82,7 +86,7 @@ export default catalogue({
       why: { unlinked: "El CRM aún no tiene un enlace con este cliente.", no_window: "Sin anuncios en este periodo con los que comparar.", not_in_crm: "Este cliente no está en el CRM." } },
     plan: { name: (month) => `Plan de ${month}`, pieces: "Campañas", published: "Publicadas", alerts: "Con alertas", empty: "Sin campañas este mes.", big: "Este mes tiene demasiadas campañas para contarlas aquí." },
     studio: { pending: "Pendientes", review: "En revisión", none: "Ninguna", empty: "Nada pendiente ni en revisión.", undated: "sin fecha", more: (n) => `y ${n} más` },
-    webs: { empty: "Sin webs publicadas." }, reception: { empty: "Ninguna conversación.", answered: "Contestado", open: "Sin contestar" }, todos: { empty: "Nada pendiente.", add: "Añadir un pendiente", save: "Añadir", mine: "Tú", nobody: "Sin asignar" },
+    webs: { empty: "Sin webs publicadas." }, tool: "Se abre igual desde cualquier cliente.", reception: { empty: "Ninguna conversación.", answered: "Contestado", open: "Sin contestar" }, todos: { empty: "Nada pendiente.", add: "Añadir un pendiente", save: "Añadir", mine: "Tú", nobody: "Sin asignar" },
     form: { name: "Nombre del cliente", create: "Crear cliente", save: "Guardar nombre", missing: "Escribe el nombre.", invalid: "Ese nombre no vale: sin «@» y con un máximo de 200 letras.", same: "Es el nombre que ya tiene.",
       changed: (name) => `Alguien ha cambiado el nombre antes: ahora se llama «${name}». Lo que has escrito sigue aquí.`, archived: agree("Alguien lo ha archivado antes.", "Alguien la ha archivado antes."),
       renamed: (name) => `Alguien le ha cambiado el nombre: ahora se llama «${name}».`, unread: "No se ha podido leer cómo está ahora.",
@@ -100,18 +104,18 @@ export default catalogue({
   actions: {
     done: "Hecho", later: "Más tarde", seen: "Visto", approve: "Aprobar", review: "Revisar", changes: "Pedir cambios", classify: "Clasificar", assign: "Asignar", edit: "Editar", delete: "Borrar", see: "Ver", open: "Abrir", openClient: "Abrir el cliente",
     back: "Traer ahora", openPlane: "Abrir en Plane", check: "Comprobar",
-    did: { done: "Hecho", later: "Aplazado", seen: "Visto", approve: "Aprobada", changes: "Cambios pedidos", classify: "Clasificada", assign: "Ahora es tuya", edit: "Cambiado", delete: "Borrado", back: "De vuelta en tu lista", reopened: "Reabierto", notReopened: "Sin reabrir", saved: "Guardado", unsaved: "Pendiente sin guardar", checked: "Sí se guardó", left: "Ya no está en tu lista",
+    did: { done: "Hecho", later: "Aplazado", seen: "Visto", approve: "Aprobada", changes: "Cambios pedidos", classify: "Clasificada", assign: "Ahora es tuya", edit: "Cambiado", delete: "Borrado", back: "De vuelta en tu lista", reopened: "Reabierto", notReopened: "Sin reabrir", saved: "Guardado", unsaved: "Pendiente sin guardar", unapprove: "De vuelta en revisión", checked: "Sí se guardó", left: "Ya no está en tu lista",
       given: (name) => `Se lo has pasado a ${name}`, classifiedIn: (name) => `Clasificada en ${name}`, free: (client) => (client ? `Sin nadie: se ve en ${client}` : "Sin nadie: solo lo ves tú"), until: (day) => `Aplazado hasta ${day}` },
   },
   problems: {
     denied: "Ya no tienes permiso para esto.", recipient: "Esa persona no puede recibir tareas de este cliente. Elige a otra.", gone: "Ya no se puede. Quizá alguien lo ha resuelto.",
     changed: (who) => `${who || "Alguien"} lo ha cambiado antes. Esto es lo que hay ahora.`,
-    busy: "Se está guardando el anterior. Prueba otra vez.", down: "No se ha guardado.", notSaved: "No se guardó.", unknown: "No se sabe si se ha guardado.", session: "Tu sesión ha terminado. Vuelve a entrar.",
+    busy: "Se está guardando el anterior. Prueba otra vez.", down: "No se ha guardado.", notSaved: "No se guardó.", unknown: "No se sabe si se ha guardado.",
     taken: "Ya no se puede deshacer: ha pasado el rato o la pieza ya ha salido.", author: "Es tuya: la tiene que aprobar otra persona.", annotations: "Tiene anotaciones sin resolver.",
   },
   // What a button needs that does not exist yet. The proposal says it when the button is pressed.
   needs: {
-    title: "Aún no existe",
+    title: "Aún no existe", ask: (name) => `${name}: qué necesita`,
     websChanges: "Webs aún no guarda las peticiones de cambios. Solo las aprobaciones y los descartes.",
     version: "Necesita que el servidor guarde qué versión es y junte con cada pieza lo que llega después. Hoy solo conoce la última.",
     undo: "Necesita que el servidor deje retirar una aprobación mientras nadie haya recogido la pieza. Hoy no se puede.",
@@ -122,6 +126,5 @@ export default catalogue({
     agents: "Funciona cuando la empresa tiene instalados los agentes.",
     company: "Necesita que el servidor de OikSys guarde los datos de la empresa. Hoy están en archivos de quien lo instala.",
     reception: "Funciona cuando la empresa tiene instalada Recepción.",
-    toolAlone: "No es solo de este cliente", toolClient: (name) => phrase`${name} aún no sabe de qué cliente se abre: verás lo de siempre.`,
   },
 });

@@ -22,7 +22,9 @@ const VIEW_IN_ADDRESS = { mine: "", arrived: "llegado", later: "tarde" };
 const text = (value) => (typeof value === "string" && value.trim() ? value.trim() : "");
 const list = (value) => (Array.isArray(value) ? value : []);
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const day = (value) => (typeof value === "string" && DAY.test(value) && displayDate(value) ? value : null);
+// Whether that day exists, without writing it: there can be thousands of rows, and a formatter for each one is what takes long.
+const exists = (value) => { const at = Date.parse(value + "T12:00:00Z"); return Number.isFinite(at) && new Date(at).toISOString().slice(0, 10) === value; };
+const day = (value) => (typeof value === "string" && DAY.test(value) && exists(value) ? value : null);
 const instant = (value) => (typeof value === "string" && !DAY.test(value) && displayDate(value) ? value : null);
 // The moment of a notice, whole: without its time zone, each browser would understand another one.
 const moment = (value) => (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/.test(value) ? instant(value) : null);
@@ -207,34 +209,74 @@ export function todoRows(value) {
   });
 }
 
-// How much of one application Inicio takes, whatever it sends: the page has to answer, and a row is one line.
-export const MOST = 200;
 const LONG = { title: 200, context: 120, client: 200, text: 2000, label: 60, past: 200 };
 const cut = (value, most) => { const whole = text(value); return whole.length > most ? Array.from(whole).slice(0, most - 1).join("").trimEnd() + "…" : whole; };
-const soonest = (a, b) => { const [x, y] = [a, b].map((item) => (DAY.test(item.due) ? item.due : "9")); return x < y ? -1 : x > y ? 1 : 0; };
+const kindOf = (value) => (value === null ? "null" : Array.isArray(value) ? "array" : typeof value === "string" ? "blank" : typeof value);
+/** Why an item cannot be a row, for whoever programs the application: which field and what it is, and never what it says. */
+function faultOf(item, seen) {
+  if (item === null || typeof item !== "object" || Array.isArray(item)) return ` is ${kindOf(item)}`;
+  if (!text(item.id)) return `.id is ${kindOf(item.id)}`;
+  // Half of a character cannot go in an address.
+  if (item.id.isWellFormed?.() === false) return ".id is not well-formed text";
+  if (seen.has(item.id)) return ".id is repeated";
+  if (!text(item.title)) return `.title is ${kindOf(item.title)}`;
+  // A notice says when it was, and it is not guessed.
+  return item.kind === "notice" && !moment(item.at) ? ".at is not a moment with its time zone" : null;
+}
+/** Whose a row is. Its `id` is enough: Clientes knows the name. `null`: of nobody, as the application says. */
+const ownerOf = (value) => (text(value?.id) || text(value?.name) ? { id: text(value.id) || null, name: cut(value.name, LONG.client) } : null);
+/** Why it cannot be known for sure whose a row is. It stays in Inicio, and Clientes says that something may be missing. */
+const strayOf = (value) => (value == null || text(value.id) ? null : typeof value !== "object" || Array.isArray(value) ? ` is ${typeof value === "string" ? "string" : kindOf(value)}` : `.id is ${kindOf(value.id)}`);
 
 /**
- * What an installed application says: something to do, a notice or something that somebody else has. A kind that is not
- * known here is something to do, so a newer application does not make work disappear; a notice without its moment is not one.
- * Only the installed home endpoint can receive its own optional, reversible completion. With more rows than MOST, the ones
- * for soonest stay. One more row says how many are only in the application: those, and what came without a title or, in a notice, without its moment.
+ * Every row of an application, however many: how many of them are drawn, `fitting` says. A row is something to do, a notice
+ * or something that somebody else has; a kind that is not known here is something to do, so a newer application does not
+ * make work disappear. Only the installed home endpoint can receive its own optional, reversible completion. `wrong` says
+ * which items could not be a row and why: nobody would find out otherwise. Of two with the same `id` the first one is the
+ * row, because a button could not tell them apart.
+ * `stray` says the same of the rows that do not say well of which client they are.
+ * @returns {object[] & { wrong: string[], stray: string[] }}
  */
 export function applicationRows(value, app) {
   const source = "app:" + app.id;
   if (value?.schema_version !== "oiksys-work.v1" || !Array.isArray(value.items)) invalid(source);
-  const all = value.items.filter(item => text(item?.id) && text(item.title) && (item.kind !== "notice" || moment(item.at)));
-  const shown = all.length > MOST ? [...all].sort(soonest).slice(0, MOST) : all, left = value.items.length - shown.length;
-  const more = row(source, "", "decision", { title: t.moreOf(left, app.label), label: app.label, icon: app.icon, href: app.href, actions: ["open"] });
-  return shown.map(item => {
+  const seen = new Set(), wrong = [], stray = [];
+  const good = value.items.filter((item, i) => {
+    const fault = faultOf(item, seen), lost = fault ? null : strayOf(item.client);
+    if (fault) wrong.push(`items[${i}]${fault}`); else seen.add(item.id);
+    if (lost) stray.push(`items[${i}].client${lost}`);
+    return !fault;
+  });
+  return Object.assign(good.map(item => {
     const kind = ["notice", "waiting"].includes(item.kind) ? item.kind : "decision", notice = kind === "notice";
-    const action = item.completion, label = cut(action?.label, LONG.label), past = cut(action?.past, LONG.past), client = clientOf(item.client);
+    const action = item.completion, label = cut(action?.label, LONG.label), past = cut(action?.past, LONG.past);
     const completion = kind !== "waiting" && app.home && label && past && Number.isSafeInteger(item.revision) && item.revision >= 0
       ? { endpoint: app.home, label, past } : null;
     return row(source, item.id, kind, { title: cut(item.title, LONG.title), label: app.label, icon: app.icon, body: cut(item.text, LONG.text),
-      client: client && { ...client, name: cut(client.name, LONG.client) }, context: cut(item.context, LONG.context), ...(notice ? { at: moment(item.at), unread: true } : { due: day(item.due) }),
+      client: ownerOf(item.client), context: cut(item.context, LONG.context), ...(notice ? { at: moment(item.at), unread: true } : { due: day(item.due) }),
       ...(completion && { completion, revision: item.revision }),
       href: app.href + "?item=" + encodeURIComponent(item.id), actions: completion ? ["done", "open"] : ["open"] });
-  }).concat(left ? more : []);
+  }), { wrong, stray });
+}
+
+// How many rows of applications Inicio draws at once. The rest is counted, found by the search and said beside each client.
+// It was chosen, not measured: it is more than anybody reads at once, and the measure was not clear (oiksys-work-v1.md).
+export const MOST = 100;
+/**
+ * What a list draws when the applications send more than fits. The rest of the sources are always whole. What is for today
+ * has its room before what is late, and then each group in its order; with several applications, what one does not need is
+ * for the others. The rows of `keep` (the open one, the one with the focus) are always there.
+ * @param {{ id: string, rows: object[] }[]} groups
+ * @returns {{ groups: { id: string, rows: object[], all: number, more: { source: string, n: number }[] }[], more: { source: string, n: number }[] }}  more: how many of each application are not drawn
+ */
+export function fitting(groups, { most = MOST, keep = [] } = {}) {
+  const own = (one) => one.source.startsWith("app:"), sent = new Map(), drawn = new Set(keep);
+  for (const { rows } of [...groups].sort((a, b) => (b.id === "today") - (a.id === "today"))) for (const one of rows) if (own(one)) sent.has(one.source) ? sent.get(one.source).push(one.key) : sent.set(one.source, [one.key]);
+  let room = most;
+  [...sent.values()].sort((a, b) => a.length - b.length).forEach((keys, i, all) => { const share = Math.min(keys.length, Math.floor(room / (all.length - i))); room -= share; for (const key of keys.slice(0, share)) drawn.add(key); });
+  const count = (rows) => { const left = new Map(); for (const { source } of rows) left.set(source, (left.get(source) ?? 0) + 1); return [...left].map(([source, n]) => ({ source, n })); };
+  const out = groups.map((group) => { const shown = (one) => !own(one) || drawn.has(one.key); return { ...group, all: group.rows.length, rows: group.rows.filter(shown), more: count(group.rows.filter((one) => !shown(one))) }; });
+  return { groups: out, more: count(groups.flatMap((group) => group.rows).filter((one) => own(one) && !drawn.has(one.key))) };
 }
 
 /** What this person put off (GET /api/work/v1/later): the key of each row and the day it comes back. */
@@ -262,7 +304,9 @@ export function listsOf(all, later = new Map(), { now = new Date() } = {}) {
   const tasks = new Set(all.filter((one) => one.source === "tasks" && one.href).map((one) => one.href)), rows = all.filter((one) => !(one.plane && tasks.has(one.plane)));
   const today = localDay(now), waiting = rows.filter((one) => later.get(one.key) > today).map((one) => ({ ...one, until: later.get(one.key) }));
   const held = new Set(waiting.map((one) => one.key)), rest = rows.filter((one) => !held.has(one.key));
-  const mine = rest.filter((one) => one.kind !== "notice").map((one) => ({ ...one, urgency: one.kind === "waiting" || one.blocked === "author" ? "others" : one.due ? urgencyOf(one.due, { today }) : one.waits ? "today" : "undated" }));
+  // Many rows and few different days: each day is looked at once.
+  const days = new Map(), urgency = (due) => days.get(due) ?? days.set(due, urgencyOf(due, { today })).get(due);
+  const mine = rest.filter((one) => one.kind !== "notice").map((one) => ({ ...one, urgency: one.kind === "waiting" || one.blocked === "author" ? "others" : one.due ? urgency(one.due) : one.waits ? "today" : "undated" }));
   return {
     mine: GROUPS.map((id) => ({ id, rows: mine.filter((one) => one.urgency === id).sort((a, b) => (a.due ?? "9") < (b.due ?? "9") ? -1 : (a.due ?? "9") > (b.due ?? "9") ? 1 : 0) })).filter((group) => group.rows.length),
     arrived: newest(rest.filter((one) => one.kind === "notice" && one.unread)), seen: newest(rest.filter((one) => one.kind === "notice" && !one.unread)),
@@ -279,11 +323,17 @@ export function listsOf(all, later = new Map(), { now = new Date() } = {}) {
  * @returns {Map<string, { key: string, title: string, due: string | null, until?: string, place: "mine" | "others" | "arrived" | "later" }[]>}
  */
 export function byClient(lists, clients) {
-  const out = new Map(), called = (name) => { const same = clients.filter((one) => one.name === name); return same.length === 1 ? same[0].id : null; };
-  const idOf = (client) => (!client ? null : client.id ? clients.find((one) => one.id === client.id || one.plane === client.id)?.id : called(client.name));
+  // Looked up and not searched: with thousands of rows and hundreds of clients, each row would go through all of them.
+  const out = new Map(), ids = new Map(), names = new Map();
+  for (const one of [...clients].reverse()) { if (one.plane) ids.set(one.plane, one.id); names.set(one.name, names.has(one.name) ? null : one.id); }
+  for (const one of clients) ids.set(one.id, one.id);
+  const idOf = (client) => (!client ? null : client.id ? ids.get(client.id) : names.get(client.name));
   const say = (row, place) => {
     const each = row.client ? [idOf(row.client)] : (row.ads ?? []).map((ad) => idOf(ad.client));
-    for (const id of new Set(each)) if (id) out.set(id, [...(out.get(id) ?? []), { key: row.key, title: row.client ? row.title : t[row.source](each.filter((one) => one === id).length), due: row.due, until: row.until, place }]);
+    for (const id of new Set(each)) if (id) {
+      if (!out.has(id)) out.set(id, []);
+      out.get(id).push({ key: row.key, title: row.client ? row.title : t[row.source](each.filter((one) => one === id).length), due: row.due, until: row.until, place });
+    }
   };
   for (const { id, rows } of lists.mine) for (const row of rows) say(row, id === "others" ? "others" : "mine");
   for (const place of ["arrived", "later"]) for (const row of lists[place]) say(row, place);

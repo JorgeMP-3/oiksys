@@ -328,3 +328,15 @@ export function planClientPageOf(project, clients, base) {
   const matches = clients.filter((client) => client.plane === project?.id);
   return matches.length === 1 ? clientPageOf(matches[0].id, base) : null;
 }
+
+const SHORT = ["studio", "plan", "webs", "reception"];
+/**
+ * On a computer two short blocks share a row. The ones left without a pair take it whole, so that their line is as long
+ * as the others.
+ * @param {string[]} ids  the blocks that are shown, in order
+ */
+export function aloneOf(ids) {
+  const alone = new Set();
+  for (let i = 0; i < ids.length; i++) if (SHORT.includes(ids[i])) SHORT.includes(ids[i + 1]) ? i++ : alone.add(ids[i]);
+  return alone;
+}
