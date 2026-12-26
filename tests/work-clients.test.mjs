@@ -180,6 +180,71 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.ok(asked.length <= 13, `the list asks ${asked.length} times: ${asked.join(" ")}`);
     });
 
+    open("what the address filters is seen and can be taken away, however few clients there are", "/next/clientes/?rol=paid", async ({ page }) => {
+      const field = page.getByLabel("Filtrar clientes"), all = await page.locator(".ok-client").count();
+      assert.ok(all > 0 && all <= 4, `the example gives this role few clients: ${all}`);
+      assert.equal(await field.count(), 0);
+      await page.goto(page.url().split("?")[0] + "?buscar=academia");
+      await page.getByText("Ningún cliente se llama así.").waitFor();
+      assert.equal(await field.inputValue(), "academia");
+      await field.fill("");
+      await page.waitForFunction((n) => document.querySelectorAll(".ok-client").length === n, all);
+      assert.ok(await field.evaluate((node) => node === document.activeElement), "the field stays while it is being used");
+      assert.doesNotMatch(page.url(), /buscar/);
+    });
+
+    open("the list says which clients have figures that it leaves out, and that Anuncios does not answer, with the way to ask again", "/next/clientes/", async ({ page }) => {
+      let down = false;
+      await page.route("**/api/anuncios/v1/clients/totals?*", async (route) => {
+        if (down) return route.fulfill({ status: 503, json: {} });
+        const answer = await route.fetch(), body = await answer.json(), own = body.clients.find((one) => one.totals?.groups?.length);
+        own.totals.groups.push({ ...own.totals.groups[0], currency: "USD", current: { spend: "1.00", leads: 1 }, previous: null });
+        return route.fulfill({ response: answer, json: body });
+      });
+      const other = page.getByText(/ tiene también cifras en otra moneda, o contadas de otra forma, que no salen en esta lista\. Están en su ficha\.$/);
+      await page.reload();
+      await other.waitFor();
+      down = true;
+      await page.reload();
+      const line = page.locator(".ok-problem.is-list", { hasText: "Anuncios no responde" });
+      await line.waitFor();
+      down = false;
+      await line.getByRole("button", { name: "Reintentar" }).click();
+      await page.waitForSelector(".ok-client-n");
+      assert.deepEqual([await line.count(), await other.count()], [0, 1]);
+    });
+
+    open("in a client, a list of pieces with another page says so, and one that could not be read says it in its place", "/next/clientes/", async ({ page }) => {
+      let half = false;
+      await page.route("**/api/sections/studio?project_id=*", (route) => route.fulfill({ json: { schema_version: "nexo-estudio.v1", pending: [{ work_item: { name: "Cartel" } }], to_review: half ? { state: "unavailable" } : [], next_cursor: { pending: "c" } } }));
+      await client(page, "Hotel Cala Surna").getByRole("link").click();
+      const block = page.locator('[data-block="studio"]');
+      await block.getByText("Y más en Piezas.").waitFor();
+      half = true;
+      await page.reload();
+      await block.getByText("No se han podido leer.").waitFor();
+      assert.match(await block.innerText(), /Cartel/);
+      half = false;
+      await block.getByRole("button", { name: "Reintentar" }).click();
+      await block.getByText("Ninguna").waitFor();
+    });
+
+    open("whoever can connect their account with Plane does it from here, and comes back", "/next/clientes/", async ({ page }) => {
+      const list = page.url().split("?")[0], link = page.getByRole("link", { name: "Conectar con Plane" }), to = "/auth/plane/connect?next=%2Fnext%2Fclientes%2F";
+      try {
+        await page.goto(list + "?vinculo=falta&clientes=sin-plane");
+        await page.getByText("Sin tu cuenta de Plane puede faltar algún cliente.").waitFor();
+        assert.equal(await link.getAttribute("href"), to);
+        await client(page, "Hotel Cala Surna").getByRole("link").click();
+        assert.equal(await page.locator(".ok-panel").getByRole("link", { name: "Conectar con Plane" }).getAttribute("href"), to);
+        await page.goto(list + "?vinculo=falta-admin");
+        await page.getByText("Sin tu cuenta de Plane puede faltar algún cliente.").waitFor();
+        await client(page, "Hotel Cala Surna").getByRole("link").click();
+        await page.locator(".ok-panel").getByText("Pídeselo a quien administra.").waitFor();
+        assert.equal(await link.count(), 0);
+      } finally { await page.goto(list + "?vinculo=ok&clientes=ok"); }
+    });
+
     open("a role without the registry has no button, and one without an application has no block", "/next/clientes/?rol=accounts", async ({ page }) => {
       assert.equal(await page.getByRole("button", { name: "Nuevo cliente" }).count(), 0);
       await client(page, "Hotel Cala Surna").getByRole("link").click();
