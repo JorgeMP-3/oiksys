@@ -38,6 +38,10 @@ export default catalogue({
     },
     // The first day of a company: what nobody has done yet, and where it is done.
     start: { name: "Para empezar", client: ["Añade tu primer cliente", "Con su nombre basta"], todo: ["Apunta lo primero que hay que hacer", "Para ti o para otra persona"] },
+    // What the applications of the installation send: what does not fit, and what cannot be a row.
+    moreOf: (n, app) => `Hay ${n} más en ${app}`, over: (n, app) => `En ${app} hay ${n} más que no ${n === 1 ? "cabe" : "caben"} aquí.`, openApp: (app) => `Abrir ${app}`,
+    wrong: (n, app) => (n === 1 ? `Una cosa de ${app} ha llegado mal y no sale aquí.` : `${n} cosas de ${app} han llegado mal y no salen aquí.`),
+    today: (n) => `Para hoy hay ${n}, después de lo que va con retraso.`, seeToday: "Ir a lo de hoy",
     missing: (names) => `No se ${/^(los|las|tus) | y /.test(names) ? "han" : "ha"} podido leer ${names}. Puede faltar algo en la lista.`,
     partial: (names) => `Solo se ha podido leer una parte de ${names}. Puede faltar algo en la lista.`,
     moreIn: { tasks: ["Hay más tareas que no salen aquí.", "Abrir Plane"], offers: ["Hay más ofertas que no salen aquí.", "Abrir Resumen"], pieces: ["Hay más piezas que no salen aquí.", "Abrir Piezas"] },
@@ -50,6 +54,8 @@ export default catalogue({
     held: { mine: (n) => `Hay ${plural(n, "pendiente", "pendientes")} más`, arrived: (n) => `Hay ${plural(n, "aviso", "avisos")} más`, later: (n) => `Hay ${n} más` },
     gone: (who) => `Esto ya no está pendiente. ${who ? `El último cambio es de ${who}.` : "Puede que alguien lo haya resuelto."}`,
     resolved: ({ title, by, mine }, when) => `${mine ? "Terminaste" : `${by || "Alguien"} terminó`} «${title}»${when ? `, ${when}` : ""}.`,
+    badly: "No se ha guardado, y al leerlo otra vez puede haber llegado mal. Míralo en su aplicación.",
+    doubt: "No se sabe si se ha guardado, y al leerlo otra vez puede haber llegado mal. Míralo en su aplicación.",
     unsure: "Ya no tienes permiso para eso, y no se ha podido comprobar si aún puedes verlo.",
     sinceDay: (day) => `desde ${day}`,
     when: { tomorrow: "Mañana", monday: "El lunes", week: "En una semana", other: "Elegir día" }, otherDay: "¿Hasta qué día?",
@@ -62,7 +68,7 @@ export default catalogue({
   clients: {
     new: "Nuevo cliente", rename: "Cambiar nombre", archive: "Archivar", kind: "Cliente", list: "Todos los clientes", untitled: "Pieza sin nombre",
     filter: "Filtrar clientes", noMatch: "Ningún cliente se llama así.",
-    places: { mine: "Te toca", others: "Espera a otra persona", arrived: "Aviso", later: "Más tarde" }, backOn: (day) => `vuelve ${day}`, andMore: (n) => `y ${n} más`, workDown: "No se ha podido leer todo lo que te toca. Puede faltar algo junto a cada nombre.", workMore: "Hay más de lo que sale junto a cada nombre.", workWhere: "Verlo en Inicio",
+    places: { mine: "Te toca", others: "Espera a otra persona", arrived: "Aviso", later: "Más tarde" }, backOn: (day) => `vuelve ${day}`, andMore: (n) => `y ${n} más`, workDown: "No se ha podido leer todo lo que te toca. Puede faltar algo junto a cada nombre.", workMore: "Hay más de lo que sale junto a cada nombre.", workWrong: "Algo de lo que te toca ha llegado mal. Puede faltar junto a cualquier nombre.", workWhere: "Verlo en Inicio",
     archived: { show: agree("Ver archivados", "Ver archivadas"), name: agree("Archivados", "Archivadas"), none: "No hay nada archivado.", back: "Recuperar", down: agree("No se han podido leer los archivados.", "No se han podido leer las archivadas.") },
     cols: { client: "Cliente", spend: "Gasto", leads: "Leads", cpl: "Coste por lead", change: "Leads, frente a antes" }, better: "mejor", worse: "peor",
     figures: "Anuncios, últimos 30 días.", synthetic: "Datos de ejemplo",

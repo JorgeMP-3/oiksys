@@ -60,7 +60,7 @@ export function createClients({ reads, blocks, send, address, figures = false, d
     const still = last("beside " + id);
     if (id === "figures") return reads.figures(state.list.clients.filter((one) => !one.directoryOnly)).then(({ of, totals }) => still() && set({ figures: { kind: of.size ? "ready" : "absent", of, totals } }), (error) => still() && set({ figures: { kind: error?.status === 403 ? "denied" : "down", of: new Map() } }));
     if (id === "later") return reads.later().then((later) => still() && set({ later, laterDown: false }), () => still() && set({ laterDown: true }));
-    const answer = await reads.work[id]().then((rows) => { const { missing, partial, more, next } = about(rows); return { kind: "ready", rows, short: missing.length + partial.length > 0, more: more.length > 0 || Boolean(next) }; }, (error) => (isAbsent(error) ? { kind: "absent", rows: [] } : { kind: "down", rows: strict ? [] : state.work[id].rows }));
+    const answer = await reads.work[id]().then((rows) => { const { wrong, stray, missing, partial, more, next } = about(rows); return { kind: "ready", rows, wrong: wrong.length + stray.length, short: missing.length + partial.length > 0, more: more.length > 0 || Boolean(next) }; }, (error) => (isAbsent(error) ? { kind: "absent", rows: [] } : { kind: "down", rows: strict ? [] : state.work[id].rows }));
     if (still()) set({ work: { ...state.work, [id]: answer } });
   }
   /** After a long while away, what has to wait for the list to be back does not keep what it said: it may be of nobody here any more. */
@@ -118,7 +118,7 @@ export function createClients({ reads, blocks, send, address, figures = false, d
   /** Reads a block again. What it said stays on screen meanwhile, and an answer that another one overtook is dropped. */
   async function readBlock(one, id) {
     const block = reads.block(id);
-    if (!block || (block.plane && !one.plane) || (one.directoryOnly && id !== "todos")) return;
+    if (!block || (block.plane && !one.plane) || (one.directoryOnly && id !== "todos" && !id.startsWith("app:"))) return;
     const key = keyOf(one, id), run = (runs.get(key) ?? 0) + 1;
     runs.set(key, run);
     if (!answers.has(key) || answers.get(key).kind === "down") { answers.set(key, { kind: "loading" }); set({}); }
@@ -370,6 +370,8 @@ export function createClients({ reads, blocks, send, address, figures = false, d
     workDown: () => state.laterDown || WORK.some(unsure), readWork: () => readBeside([...(state.laterDown ? ["later"] : []), ...WORK.filter(unsure)]),
     /** Whether a source has more than what it has given: the rest is where Inicio says. */
     workMore: () => WORK.some((id) => state.work[id].more),
+    /** Whether something came that cannot be a row, or that does not say well whose it is. It may be of any client, and reading it again would not help. */
+    workWrong: () => WORK.some((id) => state.work[id].wrong > 0),
     href: (id) => query({ cliente: id }) || "?",
     // For another person: the client and its period, and not what this one was filtering.
     link: (id) => query({ cliente: id, buscar: null }),

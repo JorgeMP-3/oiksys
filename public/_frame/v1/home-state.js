@@ -45,17 +45,18 @@ export function createHome({ sources, later, finished, outcome, send, address, m
   // Who finished it and its title are of whoever may still see it. Without a yes, only that it is gone is said.
   async function leftAgain() {
     const { gone } = state;
-    if (!gone || gone.unsure) return;
+    if (!gone || gone.unsure || gone.badly || gone.doubt) return;
     const { outcome: _, who: __, ...unnamed } = gone, sure = strict, still = last("outcome");
     const said = !outcome ? (sure ? unnamed : gone) : await decided(goneKey).then((known) => (known ? { ...unnamed, outcome: known } : unnamed), (error) => (sure || [403, 404].includes(error?.status) ? unnamed : gone));
     if (still() && state.gone === gone && said !== gone) set({ gone: said });
   }
   // So is the title of what was just done, with taking it back. Nobody can tell that of something given away or deleted,
-  // which is in no list: then it is not named, and the server says whether it may be taken back.
+  // which is in no list: then it is not named, and the server says whether it may be taken back. An application keeps to
+  // itself what it has finished, so it is the same with its rows.
   async function doneAgain() {
     const { done } = state;
-    if (!done || done.action === "unsaved" || !done.title || find(done.key)) return;
-    const said = ["given", "givenNew", "delete"].includes(done.action) ? { ...done, action: done.action === "delete" ? "delete" : "left", title: "", to: "" }
+    if (!(done?.title || done?.past) || done.action === "unsaved" || find(done.key)) return;
+    const said = done.past || ["given", "givenNew", "delete"].includes(done.action) ? { ...done, action: done.action === "delete" ? "delete" : "left", title: "", past: undefined, to: "" }
       : await decided(done.key).then((known) => (known ? done : null), (error) => ([403, 404].includes(error?.status) ? null : done));
     if (state.done === done && said !== done) set({ done: said });
   }
@@ -89,8 +90,8 @@ export function createHome({ sources, later, finished, outcome, send, address, m
   const refused = new Set(), known = (rows) => rows.map((row) => (refused.has(row.key) ? mineToo(row) : row));
   // `beyond`: how many wait there and have not come, when the source says how many there are in all.
   const answered = (found, before = []) => {
-    const { total, ...rest } = about(found), rows = [...before, ...known(found.filter((row) => !before.some((one) => one.key === row.key)))];
-    return { kind: "ready", rows, ...rest, beyond: total === null ? 0 : Math.max(0, total - rows.filter((row) => row.kind !== "notice" || row.unread).length) };
+    const { stray: _, wrong, total, ...rest } = about(found), rows = [...before, ...known(found.filter((row) => !before.some((one) => one.key === row.key)))];
+    return { kind: "ready", rows, ...rest, wrong: wrong.length, beyond: total === null ? 0 : Math.max(0, total - rows.filter((row) => row.kind !== "notice" || row.unread).length) };
   };
   // As many pages as there are on screen: a row of the second one is not gone because the first one is read again.
   const whole = async (id, pages = state.sources[id].pages ?? 1) => { let all = { rows: [], next: null, pages: 0 }; do all = { ...answered(await sources[id](all.next ?? undefined), all.rows), pages: all.pages + 1 }; while (all.next && all.pages < pages); return all; };
@@ -136,13 +137,15 @@ export function createHome({ sources, later, finished, outcome, send, address, m
   const withHeld = (more = []) => listsOf([...new Map([...more, ...held(), ...rows()].map((row) => [row.key, row])).values()], state.later, { now: now() });
   const pushes = (answer) => state.together && flat(lists, state.view).length > 0 && !answer.rows.some((row) => row.key === state.open) && flat(withHeld(answer.rows), state.view).length > flat(lists, state.view).length;
   const letIn = () => (held().length ? { sources: Object.fromEntries(Object.entries(state.sources).map(([id, source]) => [id, source.held ?? source])) } : {});
+  // Whether what a row comes from sent something badly: that row may be among it, still waiting. A slow source has it in what is held.
+  const cameBadly = (key) => Object.entries(state.sources).some(([id, source]) => key.startsWith(id + ":") && (source.wrong || source.held?.wrong));
   /** What is open and is in no list any more, once everything has answered: the list as always, and one line that says it. */
   function stillThere() {
     const kinds = Object.values(state.sources).map((source) => source.kind), key = state.open;
     if (!key || find(key) || kinds.includes("loading")) return;
     go({ open: null }, { replace: true });
-    // What could not be read, or was read by halves, may still be waiting, and the list already says that something is missing.
-    if (!kinds.includes("down")) leave(key, { gone: {} }, !partly(key));
+    // What could not be read, was read by halves or came badly may still be waiting, and the list already says that something is missing.
+    if (!kinds.includes("down") && !cameBadly(key)) leave(key, { gone: {} }, !partly(key));
   }
   async function start() {
     const show = () => state.together || set({ together: true }), limit = setTimeout(show, TOGETHER);
@@ -212,7 +215,8 @@ export function createHome({ sources, later, finished, outcome, send, address, m
       // Somebody was first: it is read again.
       if (["changed", "gone"].includes(problem.kind)) {
         await load(sourceOf(key));
-        if (!find(key)) leave(key, { problems: with_(state.problems, key, null), gone: problem.who ? { who: problem.who } : {} });
+        // Of what comes badly only this is known: that it was not saved.
+        if (!find(key)) cameBadly(key) ? set({ problems: with_(state.problems, key, null), gone: { badly: true } }) : leave(key, { problems: with_(state.problems, key, null), gone: problem.who ? { who: problem.who } : {} });
       }
       if (problem.kind === "author" && find(key)) { refused.add(key); put(key, mineToo(row)); }
       // What the server refuses is not offered again, and whether they may still see the row is asked again.
@@ -235,7 +239,9 @@ export function createHome({ sources, later, finished, outcome, send, address, m
     const given = (action === "assign" || (action === "edit" && input.people[0]?.id !== row.people[0]?.id)) && input.people.length > 0 && !input.people.some((person) => person.id === me), leaves = LEAVES.has(action) || given;
     // Opened with an address of before, it may not be in this list, and bringing it back puts it here.
     const focus = leaves && !(action === "back" && state.view !== "later") ? nextTo(flat(lists, state.view), key) : key, wasOpen = state.open === key, now_ = { ...row, revision: result.body?.revision ?? row.revision };
-    set({ busy, focus: { key: focus, at: Date.now() }, done: { key, action: given ? "given" : action, title: input.title ?? row.title, to: input.name ?? input.until ?? "", free: action === "edit" && !input.people.length ? input.at?.name ?? "" : null,
+    // An application says in its own words what it has done.
+    const said = row.completion ? { past: row.completion.past } : { title: input.title ?? row.title };
+    set({ busy, focus: { key: focus, at: Date.now() }, done: { key, action: given ? "given" : action, ...said, to: input.name ?? input.until ?? "", free: action === "edit" && !input.people.length ? input.at?.name ?? "" : null,
       undo: sure && undoOf(action, row) ? { action, row: now_, until, input } : null } });
     if (action === "later") set(putOff(key, input.until));
     else if (action === "back") set(putOff(key, null));
@@ -266,6 +272,8 @@ export function createHome({ sources, later, finished, outcome, send, address, m
     }
     const [action, input] = undoOf(last.action, last.row, last.input, until), result = await perform(send, action, last.row, input);
     if (!result.ok) return not(result.problem);
+    // How it is now, only its application knows.
+    if (last.row.completion) { await load(last.row.source); return set({ done: null, focus: { key: last.row.key, at: Date.now() } }); }
     set({ ...(last.action === "later" ? putOff(last.row.key, until) : withRow(sourceOf(last.row.key), { ...last.row, revision: result.body?.revision ?? last.row.revision })), done: null, focus: { key: last.row.key, at: Date.now() } });
     if (last.action === "done" && state.finished) readFinished();
   }
@@ -286,6 +294,11 @@ export function createHome({ sources, later, finished, outcome, send, address, m
       // Somebody else may have changed the rest of it since.
       edit: () => Object.entries(fieldsOf(now_)).every(([field, value]) => value === input[field] || input.was?.[field] === input[field]) };
     const saved = Boolean(["later", "back"].includes(action) || now_) && Boolean(has[action]?.());
+    // It may be among what came badly: then nobody knows that it has gone, nor whether it was saved.
+    if (!saved && !now_ && cameBadly(key)) {
+      if (state.open === key) go({ open: null }, { replace: true });
+      return set({ problems: with_(state.problems, key, null), gone: { doubt: true } });
+    }
     // A row that is no longer here may have gone for another reason: only that is known, and only that is said.
     const said = saved ? "checked" : now_ ? null : "left";
     set({ problems: with_(state.problems, key, said ? null : { kind: "notSaved", action, input }), ...(said ? { gone: null, done: { key, action: said, title: row.title } } : {}) });
@@ -342,8 +355,8 @@ export function createHome({ sources, later, finished, outcome, send, address, m
     /** The address changed under the page (Back, Forward). */
     moved: () => { set({ ...place(), ...letIn(), done: null, gone: null }); stillThere(); },
     dismiss: () => set({ done: null, gone: null }),
-    /** How many things are left in this view: of «Te toca», what its number says. Null when there may be more that is not here. */
-    left: () => (lacks().again.length || (state.view === "mine" && told().some(isShort)) ? null : state.view === "mine" ? countOf(lists) : flat(lists, state.view).length),
+    /** How many things are left in this view: of «Te toca», what its number says and what came badly and cannot be drawn. Null when there may be more that is not here. */
+    left: () => (lacks().again.length || (state.view === "mine" && told().some(isShort)) ? null : state.view === "mine" ? countOf(lists) + Object.values(state.sources).reduce((sum, { wrong = 0 }) => sum + wrong, 0) : flat(lists, state.view).length),
     lacks,
     /** How many more wait in each view and have not come: conversations in «Te toca», what is unread in Plane in «Avisos». */
     beyond: () => Object.entries(state.sources).reduce((all, [id, { beyond = 0 }]) => { all[id === "reception" ? "mine" : "arrived"] += beyond; return all; }, { mine: 0, arrived: 0 }),
@@ -354,7 +367,7 @@ export function createHome({ sources, later, finished, outcome, send, address, m
     point: (is) => { const first = state.view === "mine" && !state.open && !state.form && flat(withHeld(), "mine").find(is); if (first) set({ ...letIn(), focus: { key: first.key, at: Date.now() } }); },
     /** The network is back: what could not be read is asked for again. */
     back: track(() => Promise.all([...Object.keys(state.sources).filter((id) => state.sources[id].kind === "down"), ...(state.laterDown ? ["later"] : [])].map((id) => load(id)))),
-    /** Everything in the lists, for the search box. */
-    found: () => ["mine", "arrived", "later"].flatMap((view) => flat(lists, view).map((row) => ({ title: row.title, url: addressOf("", { view, open: row.key }), context: T.home.views[view] }))),
+    /** Everything in the lists, for the search box: also what is not drawn. The address, only of what is found: there may be thousands. */
+    found: () => ["mine", "arrived", "later"].flatMap((view) => flat(lists, view).map((row) => ({ title: row.title, get url() { return addressOf("", { view, open: row.key }); }, context: T.home.views[view] }))),
   };
 }

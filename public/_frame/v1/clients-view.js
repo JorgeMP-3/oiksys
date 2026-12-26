@@ -130,6 +130,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
       ${all.missing === "link" ? note(t.missing.link, ui.connect ? html`<a href=${ui.connect}>${t.connect}</a>` : nothing) : nothing}
       ${known.kind === "denied" && all.clients.length ? note(named(t.adsDenied)) : nothing}
       ${others.length ? note(t.otherGroups(new Intl.ListFormat("es").format(others.map((one) => one.name)), others.length)) : nothing}
+      ${/* What was not read already says that something may be missing. */ !clients.workDown() && clients.workWrong() ? html`<p class="ok-problem is-list" role="status"><span>${t.workWrong}</span></p>` : nothing}
       ${clients.workMore() ? note(t.workMore, html`<a href=${PAGES.home}>${t.workWhere}</a>`) : nothing}
       ${columns && shown.length ? html`<div class="ok-client-head" aria-hidden="true">${["client", "spend", "leads", "cpl", "change"].map((id) => html`<span>${t.cols[id]}</span>`)}</div>` : nothing}
       ${columns ? totals(known, state) : nothing}
@@ -189,7 +190,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
     ${ui.problem ? problemLine(problemText(ui.problem)) : nothing}`;
   }
   /** Whether a block can say anything of this client: some need it to be in Plane. */
-  const fits = ({ id }, one) => (!one.directoryOnly || id === "todos") && (one.plane || !["studio", "plan", "webs"].includes(id));
+  const fits = ({ id }, one) => (!one.directoryOnly || id === "todos" || id.startsWith("app:")) && (one.plane || !["studio", "plan", "webs"].includes(id));
   /** The blocks come out together, so that none pushes another: the ones that take longer than `TOGETHER` hold their place. */
   function allBlocks(one) {
     ui.whole ||= !blocks.some((block) => fits(block, one) && (clients.answer(block.id)?.kind ?? "loading") === "loading");
@@ -199,13 +200,14 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
   }
   /** A block of the client: which application it comes from, what it says, and the way in. It loads alone and fails alone. */
   function blockOf(block, one, alone) {
-    const answer = clients.answer(block.id), { id } = block;
+    const answer = clients.answer(block.id), { id } = block, app = id.startsWith("app:");
     const kind = answer?.kind ?? "loading";
     const ready = !["loading", "down", "big"].includes(kind);
-    const href = block.href && (["ads", "crm"].includes(id) ? `${block.href}?cliente=${encodeURIComponent(one.id)}` : PROJECT_IN[id] && one.plane ? `${block.href}?${PROJECT_IN[id]}=${encodeURIComponent(one.plane)}` : block.href), part = id === "attention", name = part ? t.attention.name : id === "plan" && answer?.month ? t.plan.name(answer.month) : block.label;
+    const href = block.href && (app ? `${block.href}?client=${encodeURIComponent(one.id)}` : ["ads", "crm"].includes(id) ? `${block.href}?cliente=${encodeURIComponent(one.id)}` : PROJECT_IN[id] && one.plane ? `${block.href}?${PROJECT_IN[id]}=${encodeURIComponent(one.plane)}` : block.href), part = id === "attention", name = part ? t.attention.name : id === "plan" && answer?.month ? t.plan.name(answer.month) : block.label;
     const said = () => kind === "loading" ? html`<div class="ok-block-wait" aria-hidden="true"><i></i><i></i></div>`
       : kind === "big" ? quiet(t.plan.big)
       : kind === "down" ? problemLine(t.blockDown(block.label), html`<button type="button" @click=${() => clients.retry(id)}>${T.retry}</button>`)
+      : app ? html`<dl class="ok-about">${answer.items.map((item) => html`<div><dt>${item.label}</dt><dd>${item.text}</dd></div>`)}</dl>`
       : id === "todos" ? todoList(answer) : kind === "why" ? quiet(t.crm.why[answer.status]) : kind === "empty" ? quiet(t[id].empty)
       : BLOCKS[id](answer, { retry: () => clients.retry(id), href: block.href, opens: data.sources?.includes("pieces"), costs: (own) => costs(own, clients.answer("ads")) });
     return html`<section class="ok-block-of" data-block=${id} ?data-alone=${alone} aria-labelledby="ok-b-${id}" aria-busy=${kind === "loading" ? "true" : nothing}>
