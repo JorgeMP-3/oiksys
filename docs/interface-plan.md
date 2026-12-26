@@ -453,7 +453,7 @@ Each option that is not chosen is deleted, with the bar.
 
 ## 6. The construction
 
-If the owner says yes. Rewritten on 2026-12-26 against the code of the proposal (`ae95830`) over `integration` (`8e4be7b`). The first version of this section was written before the screens. The proposal changes 363 files (+21,532 −5,574): too much to review at once. Here it is cut into 13 pieces that are joined one by one, after a change of names. Each one can be used the day it is joined, and leaves the rest as it was.
+If the owner says yes. Rewritten on 2026-12-26 against the code of the proposal (`915e016`) over `integration` (`8e4be7b`). The first version of this section was written before the screens. The proposal changes 364 files (+22,022 −5,583): too much to review at once. Here it is cut into 13 pieces that are joined one by one, after a change of names. Each one can be used the day it is joined, and leaves the rest as it was.
 
 **Three branches are cut and on GitHub**, one on another over `integration`: `JorgeMP-3/piece-names-of-the-example`, `JorgeMP-3/piece-0-frame-inicio-clientes` and `JorgeMP-3/piece-1-ayuda`. Each one works without the next, and joins today's `integration` (`0d6dbf9`) without conflicts. The others come from the same command when their turn comes ([how](#how-the-branches-are-made)).
 
@@ -464,16 +464,16 @@ If the owner says yes. Rewritten on 2026-12-26 against the code of the proposal 
 | Order | Piece | What a person can do at the end | Needs | Weight | Which old page goes with it |
 |---:|---|---|---|---|---|
 | Before | **The clients of the example** | Nothing new: only words and invented data change | – | 48 files, +267 −267, line for line | – |
-| 1 | **0 · The frame, Inicio, Clientes and Menú** | Work in the new frame. Approve a piece and mark an agent's notice as seen. The other pages open inside the same frame, as they were | [S1](#on-the-side-of-the-server) in a new installation | 136 files. Code: 49 files, +3,109 −524. Tests: +2,272 −839 | The previous Inicio, in its two versions, and the previous Clientes |
-| 2 | **1 · Ayuda** | Find guides, news and their own problems in one place, also from an old address | 0 | 36 files. Code: 15 files, +659 −32. Tests: +263 −106 | Guías, Noticias, Incidencias |
+| 1 | **0 · The frame, Inicio, Clientes and Menú** | Work in the new frame. Approve a piece and mark an agent's notice as seen. The other pages open inside the same frame, as they were | [S1](#on-the-side-of-the-server) in a new installation | 137 files. Code: 49 files, +3,151 −524. Tests: +2,395 −843 | The previous Inicio, in its two versions, and the previous Clientes |
+| 2 | **1 · Ayuda** | Find guides, news and their own problems in one place, also from an old address | 0 | 37 files. Code: 15 files, +659 −32. Tests: +264 −106 | Guías, Noticias, Incidencias |
 | 3 | **10 · The company's words** | Read «pacientes» or «obras» where another company reads «clientes», with the icons of its applications | 0, 1 | Own 7, +204 −3. Shared 10 | – |
-| 4 | **9 · «Más tarde» and the to-dos** | Put something off, write a to-do and pass it to somebody | 0, S2 | Own 1, +51. Shared 29 | Bandeja leaves Menú, once somebody has checked that Inicio has all it had |
+| 4 | **9 · «Más tarde» and the to-dos** | Put something off, write a to-do and pass it to somebody | 0, S2 | Own 1, +51. Shared 30 | Bandeja leaves Menú, once somebody has checked that Inicio has all it had |
 | 5 | **2 · Search** | Find people, pieces and what the pages say today | 0 | Own 4, +51 −2. Shared 6 | – |
-| 6 | **3 · Administración and Mi perfil** | Let somebody in and give a permission from a phone | 0 | Own 32, +2,384 −337. Shared 25 | Administración and Mi perfil of before |
+| 6 | **3 · Administración and Mi perfil** | Let somebody in and give a permission from a phone | 0 | Own 32, +2,384 −337. Shared 26 | Administración and Mi perfil of before |
 | 7 | **4 · The tools inside the same frame** | Open a tool without noticing that the page changes hands | 0, and the kit | Own 16, +430 −310. Shared 16 | The previous look inside the tools |
-| 8 | **11 · What an application puts in Inicio and in a client** | See and finish in Inicio what an installed application asks for | 4, 9. S3 to use it for real | Own 4, +63 −4. Shared 21 | – |
-| 9 | **12 · The examples** | Open a clinic with its appointments, a workshop with its cuts and an agency on a busy day | 11 | Own 30, +1,486 −8. Shared 14 | – |
-| 10 | **5 · Piezas** | See in which step each piece is and approve several | 9, S4 to see them | Own 22, +1,195 −288. Shared 33 | The previous Piezas |
+| 8 | **11 · What an application puts in Inicio and in a client** | See and finish in Inicio what an installed application asks for | 4, 9. S3 to use it for real | Own 4, +77 −7. Shared 21 | – |
+| 9 | **12 · The examples** | Open a clinic with its appointments, a workshop with its cuts and an agency on a busy day | 11 | Own 30, +1,542 −8. Shared 14 | – |
+| 10 | **5 · Piezas** | See in which step each piece is and approve several | 9, S4 to see them | Own 22, +1,208 −288. Shared 33 | The previous Piezas |
 | 11 | **6 · Resultados and Plan** | Open Resultados and find the figures, not a form | 0 | Own 23, +2,045 −762. Shared 14 | The previous Resultados and Plan. **Resumen, when 5 and 6 are both in** |
 | 12 | **7 · Webs and the guest's page** | Upload, compare and decide a website in the new frame. A guest meets the same product | 0 | Own 17, +1,165 −387. Shared 13 | The previous Webs and guest's page |
 | 13 | **13 · Tu empresa** | Change the name, the logo and the menu of each role | 3, S5 | Own 15, +1,321. Shared 15 | – |
@@ -523,7 +523,7 @@ The exact list is [`tools/pieces/pieces.json`](../tools/pieces/pieces.json). Eve
 | Each old page goes with its piece | Bandeja, Aplicaciones, Galería and «Cómo se conecta» go in 8 | The proposal still writes them, and only took them out of the menu. Bandeja is in Menú until 9 |
 | Sign-in and the error pages in 7 | Sign-in is in 0. The error pages stay as they are | The proposal changes six lines of the first and nothing of the second |
 
-**Why 0 is not smaller.** The frame alone would need the previous Inicio and Clientes adapted to it, with their tests, to throw them away in the next piece. So it is joined whole and read in three parts: the frame (36 files of code, +1,793, of which 596 are style), Inicio (7 files, +727) and Clientes (6 files, +578 −405).
+**Why 0 is not smaller.** The frame alone would need the previous Inicio and Clientes adapted to it, with their tests, to throw them away in the next piece. So it is joined whole and read in three parts: the frame (36 files of code, +1,833, of which 627 are style), Inicio (7 files, +732) and Clientes (5 files, +584 −404).
 
 ### On the side of the server
 
@@ -559,7 +559,7 @@ It goes after piece 4 and before 11. It touches no file of the interface, so it 
 **Not yet,** because it is simulated or has no server. The cut has left it out of 0 and 1:
 
 - the dots, and every button that explains why it does not work;
-- in 0: «Más tarde», «Hecho», «Asignar», the to-dos, the rows of applications, and the pieces a person is making;
+- in 0: «Más tarde», «Hecho», «Asignar», the to-dos, the rows of applications with what they say of the ones that do not fit or come badly, and the pieces a person is making;
 - in 1: the guide «La interfaz nueva» says only what is true with 0 and 1. Pieces 5 and 6 add their line;
 - in 1: telling a problem in a company without Incidencias, the answers to a problem and marking it as solved;
 - in 7: «Pedir cambios» on a website, which the server does not keep yet;
@@ -572,7 +572,7 @@ It goes after piece 4 and before 11. It touches no file of the interface, so it 
 | An application that does not answer covers the whole of Inicio for up to 15 seconds when somebody comes back after a minute. With piece 0 it can happen with any source that hangs | `look`, in `home-state.js` and `work-frame.js` | 0 |
 | The proposal waits for a `can` in each piece to offer «Revisar», and Plane does not send it: in a real company nobody could approve. Piece 0 asks for the permission the server already knows | `pieceRows`, in `home-model.js` | 5 and S4 |
 | «Tu empresa» is offered in installations that have no server for it | `src/person-menu.mjs` | 13. Done in `installed` (`49f0bc9`) |
-| The 200 rows that Inicio takes from an application were chosen without measuring | `home-model.js` | 11 |
+| How many rows of applications Inicio draws was chosen without measuring. The proposal has measured it since: 100, and it says what does not fit and what has come badly | `home-model.js` | 11, done in the proposal (`915e016`) |
 | When the server is slow, a page came without the tools and did not say so, and on coming back to the tab it loaded itself again | `preferences` in `src/person-menu.mjs`, `renew` in `work-frame.js` | 0, done, and in the proposal (`ee689a1`) |
 | Each page asks the database 14 things, where it asked 7: the server now writes it for the person. In the example each one costs milliseconds, because its database runs inside the same program. In a real PostgreSQL it has not been measured | `src/frame-person.mjs` | 0 |
 | The pictures of the example weigh 4.7 MB since `4f1a3d7`. They were 0.3 MB, at the same size in pixels | `deploy/pieces` | 5 |
@@ -601,7 +601,7 @@ node tools/pieces/pieces.mjs cut --push      # makes every branch again from the
 node tools/pieces/pieces.mjs start 10        # opens the branch of the next piece
 ```
 
-`cut` takes any revision of the proposal. It keeps what each branch has decided, adds what the proposal has changed since, and stops where both have changed the same lines. Then somebody settles only those files, and gives the same order again. The first time it was used in earnest, on 2026-12-26, the proposal had changed 28 files: 11 had to be settled for the two branches. The second time, `integration` had moved too, and there were 14. The third, three, and the last, four. How it works: [`tools/pieces/README.md`](../tools/pieces/README.md).
+`cut` takes any revision of the proposal. It keeps what each branch has decided, adds what the proposal has changed since, and stops where both have changed the same lines. Then somebody settles only those files, and gives the same order again. The first time it was used in earnest, on 2026-12-26, the proposal had changed 28 files: 11 had to be settled for the two branches. The second time, `integration` had moved too, and there were 14. After that, between three and twelve each time. How it works: [`tools/pieces/README.md`](../tools/pieces/README.md).
 
 ### Checks that are the same for every piece
 
