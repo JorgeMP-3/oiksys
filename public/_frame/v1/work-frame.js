@@ -227,6 +227,7 @@ export function tell(text, root = document.body) {
 }
 /** For the frame around an application (bridge.js): whether it is put again in its place, and what is said then. */
 export const keeps = () => better("kept") && ((shell) => tell(B.kept.stays, shell));
+const whoIn = (data) => JSON.parse(data).person?.id;
 let offered = "";
 /** The menu this person has now, in its place, with the page as it was: only what the server has written for them. */
 function swap(page, next) {
@@ -243,7 +244,8 @@ async function renew() {
   const page = now && new DOMParser().parseFromString(now, "text/html"), next = page && written(page);
   // It does not end: nothing is to be seen again before it is loaded.
   if (next && next !== written(document) && without(next) === without(written(document))) {
-    if (better("kept") && writing()) return swap(page, next);
+    // Only for the same person: with anybody else here, nothing of what was on screen stays.
+    if (better("kept") && writing() && whoIn(next) && whoIn(next) === whoIn(written(document))) return swap(page, next);
     location.reload();
     return closed;
   }
