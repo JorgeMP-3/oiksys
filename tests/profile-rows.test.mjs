@@ -22,6 +22,14 @@ test("what they may open and what they do not have are never the same place", ()
   assert.deepEqual([missing, tools.length], [["CRM"], 1]);
 });
 
+test("what a page shows with another permission is not lacking, and a permission without a page is not called as one", () => {
+  const catalogue = (...reads) => [{ id: "pages", items: [{ id: "results", label: "Resultados", href: "/next/resultados/", reads }] }], sections = [["results", "Resultados"], ["paid", "Alertas de los anuncios"]];
+  assert.deepEqual(placesOf({ catalogue: catalogue("results", "paid"), sections }).missing, []);
+  assert.deepEqual(placesOf({ catalogue: catalogue("results"), sections }).missing, ["Alertas de los anuncios"]);
+  const [role] = rolesOf({ menuLabels: { "Paid Media": "Resumen" }, sections: [{ id: "results", label: "Resultados", status: "ready" }, { id: "paid", label: "Paid Media", status: "ready" }], roles: [{ id: "ads", label: "Anuncios", menu: ["paid", "results"], access: { results: "full", paid: "full" } }] });
+  assert.deepEqual([role.menu, role.full], [["Resultados"], ["Resultados", "Alertas de los anuncios"]]);
+});
+
 test("a key works until it is withdrawn or its time comes", () => {
   const { active, old } = keysOf([{ id: 1, expires_at: 20 }, { id: 2, expires_at: 5 }, { id: 3, expires_at: 20, revoked_at: 1 }], 10);
   assert.deepEqual([active.map((one) => one.id), old.map((one) => one.id)], [[1], [2, 3]]);

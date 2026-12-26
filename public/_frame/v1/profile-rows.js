@@ -55,7 +55,8 @@ export function placesOf({ catalogue = [], sections = [], view = null, of = 0 })
   const open = items.map((item) => { const row = rowOf(item); return { ...item, text: (row && grantText(row, of)) || (row ? "" : item.about ?? ""), clients: row ? namesOf(row) : null }; });
   const clientsTitle = catalogue.flatMap(group => group.items).find(item => item.id === "clients")?.label;
   const used = new Set(items.map(rowOf).filter(Boolean)), rest = rows.filter((row) => !used.has(row)).map((row) => ({ id: row.id, label: row.id === "clientes" && clientsTitle ? clientsTitle : row.label ?? T.can.apps[row.id] ?? row.id, href: null, text: grantText(row, of), clients: namesOf(row) }));
-  const has = new Set(items.map((item) => item.id)), missing = sections.filter(([id]) => !has.has(id)).map(([, name]) => name);
+  // A page can show what several permissions read: whoever has one of them does not lack it.
+  const has = new Set(items.flatMap((item) => [item.id, ...(item.reads ?? [])])), missing = sections.filter(([id]) => !has.has(id)).map(([, name]) => name);
   return { open: [...open, ...rest.filter((one) => one.text)], missing: [...new Set([...missing, ...rest.filter((one) => !one.text).map((one) => one.label)])],
     tools: toolsOf(catalogue, view) };
 }
