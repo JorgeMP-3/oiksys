@@ -198,7 +198,7 @@ A session that turns out to have ended while the page is asked for counts as non
 The usual addresses, those people know and keep (`/`, `/noticias/`, `/apps/crm/`…), answer 302 to their page with the same query, and are the ones to link: **`/` for Inicio, not `/next/`.** `src/frame-pages.mjs` has the list. A guest gets their own page at any of them.
 
 - `/api/`, `/auth/`, `/m/<tool>/` and the addresses of the modules are not in that list. The page of a tool or of a module, without a session, does go to the sign-in, by `/?next=<path>`, and comes back.
-- The fragments of the home that came before still lead to their page: `/#plan`, `/#results`, `/#studio`, `/#paid`, `/#webs`, `/#perfil`, `/#tus-incidencias`, and `/movil/#cliente`. They also survive the sign-in, unless the address says another `next`.
+- The fragments of the home that came before still lead to their page: `/#plan`, `/#results`, `/#studio`, `/#paid`, `/#webs`, `/#perfil`, `/#tus-incidencias`, and `/movil/#cliente`. `/#por-clasificar` stays in Inicio, on the first conversation without a client. They also survive the sign-in, unless the address says another `next`.
 - `/#emergencia=<code>` is the [emergency sign-in](../without-plane.md#emergency-sign-in). The page takes the code out of the address and the history, and sends it once, in the body of `POST /auth/callback`.
 - Every page of the portal links `/manifest.webmanifest`, so it can be installed. A phone that has it opens `/movil/`, or `/next/` in an installation without Plane. Once installed, `/sw.js` keeps only files with `?v=` that the portal marks as public and unchanging, and is emptied on signing out.
 

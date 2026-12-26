@@ -2,7 +2,7 @@
 // draws it (home-view.js). Which sources there are, the server says it in the page.
 import { data, session, read, send, drafts, band, returned, startFrame, PAGES } from "./work-frame.js";
 import { createHome } from "./home-state.js";
-import { countOf, doneRows, outcomeOf } from "./home-model.js";
+import { countOf, doneRows, outcomeOf, toClassify } from "./home-model.js";
 import { homeReads } from "./home-reads.js";
 import { connectHref } from "./plane-link.js";
 import { mountHome } from "./home-view.js";
@@ -36,7 +36,7 @@ show();
 top.offer("todos" in sources && may("todos"));
 addEventListener("popstate", home.moved);
 addEventListener("online", home.back);
-home.start();
+const started = home.start();
 // Whether they can connect their account by themselves, only the session knows.
 const NOTES = { choose_role: async () => {
   // Whoever has already said which one waits for it to be confirmed: they are not asked again.
@@ -44,5 +44,12 @@ const NOTES = { choose_role: async () => {
   return role ? { id: "role_said", what: role } : { id: "choose_role", href: PAGES.perfil };
 }, connect_plane: async () => ((await session()).plane_connectable === true ? { id: "connect_plane", href: connectHref("/auth/plane/connect") } : { id: "connect_ask" }) };
 const notes = await Promise.all((data.notes ?? []).filter((id) => Object.hasOwn(NOTES, id)).map((id) => NOTES[id]().catch(() => null)));
-const shown = mountHome(document.querySelector("[data-ok-home]"), { home, data, read, sheet: () => sheet, notes: notes.filter(Boolean) });
+const place = document.querySelector("[data-ok-home]"), { okNewInterface: until, okNewGuide: guide } = place.dataset;
+// The first days of the new interface: one line with the way to the written guide, until the person closes it.
+if (until) await import("./new-interface.js").then(({ stillNew, closedBy, close }) => { const user = data.person; if (user?.id && stillNew(until) && !closedBy(user)) notes.unshift({ id: "new_interface", href: guide, close: () => close(user) }); }).catch(() => { /* Inicio works without it */ });
+const shown = mountHome(place, { home, data, read, sheet: () => sheet, notes: notes.filter(Boolean) });
+// The conversations without a client had their own block in the previous home, and links that lead to it.
+const pointed = () => { if (location.hash === "#por-clasificar") started.then(() => home.point(toClassify)); };
+addEventListener("hashchange", pointed);
+pointed();
 returned((sure) => Promise.all([home.fresh(sure), shown.again()]));

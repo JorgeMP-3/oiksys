@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { test } from "node:test";
 import { createHome } from "../public/_frame/v1/home-state.js";
-import { applicationRows, flat, pieceRows, todoRows } from "../public/_frame/v1/home-model.js";
+import { applicationRows, flat, pieceRows, toClassify, todoRows } from "../public/_frame/v1/home-model.js";
+import { INBOX_ANCHOR } from "../public/_frame/v1/notices-model.js";
 import { homeReads } from "../public/_frame/v1/home-reads.js";
 import { perform, TOGETHER } from "../public/_frame/v1/work-actions.js";
 
@@ -540,4 +541,62 @@ test("a to-do left with nobody says who will see it", async () => {
     assert.equal(await home.create({ title: "Llamar", client_id: client?.id ?? null, due: null, assignee_id: null }), null);
     assert.equal(home.state().done.free, free);
   }
+});
+
+const talks = (ids, next = null) => Object.assign(ids.map((id) => ({ key: "reception:" + id, source: "reception", id, kind: "decision", title: id, due: null, at: null, waits: true, client: null, context: "", people: [], actions: ["classify", "later"] })), { next });
+test("a page that does not come is said and can be asked again, and what was here stays", async () => {
+  let down = true;
+  const { home, rows } = await setup({ sources: { todos: async () => [], reception: async (from) => { if (!from) return talks(["r1"], "c2"); if (down) throw Object.assign(new Error("lost"), { status: 503 }); return talks(["r2"]); } } });
+  const own = () => { const { failed, next, kind } = home.state().sources.reception; return [rows(), failed ?? false, next, kind]; };
+  assert.deepEqual([own(), home.left()], [[["r1"], false, "c2", "ready"], null], "nobody knows how many are left");
+  await home.load("reception", true);
+  assert.deepEqual(own(), [["r1"], true, "c2", "ready"]);
+  down = false;
+  await home.load("reception", true);
+  assert.deepEqual([own(), home.left()], [[["r1", "r2"], false, null, "ready"], 2]);
+  // What is read again is as many pages as there were: the second one is not lost, nor what was open in it.
+  await home.load("reception");
+  assert.deepEqual(own()[0], ["r1", "r2"]);
+  await home.fresh();
+  assert.deepEqual(own()[0], ["r1", "r2"]);
+});
+
+test("what could not be read, by halves or whole, is named, and nothing is said to be finished or gone", async () => {
+  const short = (more) => async () => Object.assign(items("Uno"), more), read = async (more, search) => { const { home } = await setup({ sources: { todos: async () => [], tasks: short(more), signals: async () => [] }, search }); return home; };
+  const lacks = async (more) => { const { missing, partial, again, ...rest } = (await read(more)).lacks(); return [missing, partial, rest.more.length, again]; };
+  assert.deepEqual([await lacks({}), await lacks({ missing: ["offers"] }), await lacks({ partial: ["tasks"] }), await lacks({ more: [{ id: "tasks", href: null }] })], [[[], [], 0, []], [["offers"], [], 0, ["tasks"]], [[], ["tasks"], 0, ["tasks"]], [[], [], 1, []]]);
+  assert.deepEqual([(await read({})).left(), (await read({ missing: ["offers"] })).left(), (await read({ more: [{ id: "tasks", href: null }] })).left()], [1, null, null]);
+  for (const more of [{ missing: ["offers"] }, { partial: ["tasks"] }, { more: [{ id: "tasks", href: null }] }]) assert.deepEqual([(await read(more, "?abre=tasks:t9")).state().gone, (await read(more, "?abre=tasks:t9")).state().open], [null, null], "it may be in what is not here");
+  assert.equal((await read({}, "?abre=tasks:t9")).state().gone.who, "");
+  // Who decided it is known all the same.
+  const { home } = await setup({ sources: { todos: async () => [], tasks: short({ more: [{ id: "tasks", href: null }] }) }, search: "?abre=tasks:t9", outcome: async () => ({ action: "done", title: "Cartel", by: "Olga", by_id: "o", at: null }) });
+  await turn();
+  assert.equal(home.state().gone.outcome.by, "Olga");
+  const { home: down } = await setup({ sources: { todos: async () => { throw new Error("down"); } } });
+  assert.deepEqual([down.lacks().missing, down.left()], [["todos"], null]);
+});
+
+test("a piece that is of whoever wanted to approve it is not offered again, whatever is read later", async () => {
+  const review = { key: "pieces:e1", source: "pieces", id: "e1", kind: "decision", title: "Banner", client: { id: "cl_1", name: "Hotel" }, context: "Hotel · Alguien", due: null, waits: true, people: [], approval: { execution_id: "e1" }, blocked: null, actions: ["review", "approve", "changes", "later", "openPlane"] };
+  const { home, sent } = await setup({ sources: { todos: async () => [], pieces: async () => [{ ...review }] }, send: async (url, body) => { sent.push(url); return { status: 200, body: { schema_version: "nexo-format-approvals.v1", request_id: body.request_id, results: [{ status: "error", error: { code: "author_cannot_approve" } }] } }; } });
+  const said = () => { const row = home.find("pieces:e1"); return [row.actions, row.blocked, row.context, home.lists().mine.map((group) => group.id)]; }, theirs = [["later", "openPlane"], "author", "Hotel · Hecha por ti", ["others"]];
+  await home.act("approve", "pieces:e1", { approval: review.approval });
+  assert.deepEqual([said(), home.state().problems.get("pieces:e1").kind], [theirs, "author"]);
+  await home.fresh();
+  await home.load("pieces");
+  assert.deepEqual([said(), sent.length], [theirs, 1]);
+});
+
+test("the old address of the conversations without a client leads to the first one", async () => {
+  const { home } = await setup({ sources: { reception: async () => talks(["r1", "r2"]) } }), { home: none } = await setup();
+  home.point(toClassify);
+  none.point(toClassify);
+  assert.deepEqual([home.state().focus?.key, home.state().open, none.state().focus], ["reception:r1", null, null]);
+  assert.deepEqual([toClassify({ kind: "notice", source: "reception" }), toClassify({ kind: "decision", source: "tasks", from: "reception" })], [false, true]);
+  assert.ok((await readFile(new URL("../public/_frame/v1/home.js", import.meta.url), "utf8")).includes(`"#${INBOX_ANCHOR}"`), "it is the one the links have");
+});
+
+test("Inicio reads the first page of the pieces, and says that there are more", async () => {
+  const studio = (more) => ({ schema_version: "nexo-estudio.v1", pending: [], to_review: [], ...more }), read = async (mine, all) => (await homeReads({ data: { can: ["approve"], sources: ["pieces"] }, pages: { studio: "/p/" }, read: async (url) => (url.endsWith("mine=1") ? studio(mine) : studio(all)) }).sources.pieces()).more;
+  assert.deepEqual([await read(), await read({ next_cursor: { pending: "c" } }), await read({}, { next_cursor: { to_review: "c" } })], [[], [{ id: "pieces", href: "/p/" }], [{ id: "pieces", href: "/p/" }]]);
 });

@@ -2,7 +2,7 @@
 // went wrong. No DOM and no React: whoever draws it subscribes (tests/clients-state.test.mjs). The open client, the
 // filter and the period live in the address, so Back, a refresh and a copied link lead to the same place.
 import { blockFailure, chosenOf, clientOf, clientPeriodOf, clientsAddress, listFailure, listFilterOf, matching } from "./clients-model.js";
-import { byClient, listsOf } from "./home-model.js";
+import { about, byClient, listsOf } from "./home-model.js";
 import { copyOf, onTheWay, perform, problemOf, todoMaker, undoOf, TOGETHER } from "./work-actions.js";
 
 const REGISTRY = "/api/admin/client-registry";
@@ -58,9 +58,9 @@ export function createClients({ reads, blocks, send, address, figures = false, d
   const BESIDE = [...(figures ? ["figures"] : []), ...(reads.later ? ["later"] : []), ...WORK], due = new Set(), hidden = () => state.chosen.kind !== "list";
   async function readOne(id) {
     const still = last("beside " + id);
-    if (id === "figures") return reads.figures(state.list.clients.filter((one) => !one.directoryOnly)).then((of) => still() && set({ figures: { kind: of.size ? "ready" : "absent", of } }), (error) => still() && set({ figures: { kind: error?.status === 403 ? "absent" : "down", of: new Map() } }));
+    if (id === "figures") return reads.figures(state.list.clients.filter((one) => !one.directoryOnly)).then(({ of, totals }) => still() && set({ figures: { kind: of.size ? "ready" : "absent", of, totals } }), (error) => still() && set({ figures: { kind: error?.status === 403 ? "absent" : "down", of: new Map() } }));
     if (id === "later") return reads.later().then((later) => still() && set({ later }), () => {});
-    const answer = await reads.work[id]().then((rows) => ({ kind: "ready", rows, wrong: (rows.wrong?.length ?? 0) + (rows.stray?.length ?? 0) }), (error) => ([403, 404].includes(error?.status) ? { kind: "absent", rows: [] } : { kind: "down", rows: strict ? [] : state.work[id].rows }));
+    const answer = await reads.work[id]().then((rows) => { const { wrong, stray, missing, partial, more, next } = about(rows); return { kind: "ready", rows, wrong: wrong.length + stray.length, short: missing.length + partial.length > 0, more: more.length > 0 || Boolean(next) }; }, (error) => ([403, 404].includes(error?.status) ? { kind: "absent", rows: [] } : { kind: "down", rows: strict ? [] : state.work[id].rows }));
     if (still()) set({ work: { ...state.work, [id]: answer } });
   }
   /** After a long while away, what has to wait for the list to be back does not keep what it said: it may be of nobody here any more. */
@@ -308,6 +308,8 @@ export function createClients({ reads, blocks, send, address, figures = false, d
     return null;
   }
 
+  // A source that has not answered, or that says that a part of it is missing.
+  const unsure = (id) => state.work[id].kind === "down" || Boolean(state.work[id].short);
   const draftOf = (id) => drafts?.get(`todo:${id}`) ?? "";
   const back = (row) => { const until = state.later.get(row.key); return until > today() ? { ...row, until } : row; };
 
@@ -322,11 +324,13 @@ export function createClients({ reads, blocks, send, address, figures = false, d
     undo: track(() => (state.done?.todo ? unfinish() : undo())),
     state: () => state, shown: () => matching(state.list.clients, state.filter),
     answer: (id) => { const one = client(); return one ? answers.get(keyOf(one, id)) ?? null : null; },
-    retry: (id) => readBlock(client(), id),
+    retry: (id) => readBlock(client(), id), readFigures: () => readBeside(["figures"]),
     /** What Inicio has for this person about a client, in its order. */
     workOf: (id) => (state.together ? beside.get(id) ?? [] : []),
     /** Whether something of that could not be read: what is missing is not said to be nothing. */
-    workDown: () => WORK.some((id) => state.work[id].kind === "down"), readWork: () => readBeside(WORK.filter((id) => state.work[id].kind === "down")),
+    workDown: () => WORK.some(unsure), readWork: () => readBeside(WORK.filter(unsure)),
+    /** Whether a source has more than what it has given: the rest is where Inicio says. */
+    workMore: () => WORK.some((id) => state.work[id].more),
     /** Whether something came that cannot be a row, or that does not say well whose it is. It may be of any client, and reading it again would not help. */
     workWrong: () => WORK.some((id) => state.work[id].wrong > 0),
     back,
