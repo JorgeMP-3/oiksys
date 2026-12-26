@@ -127,7 +127,7 @@ export function cardOf(column, item, { today, link, labels, projects = [], piece
     key: rowKey(item),
     name: typeof work.name === "string" && work.name ? work.name : labels.untitled,
     href: link(item.href ?? work.href),
-    client: project?.name || identifier || labels.noClient,
+    client: project?.name || item.project?.name || own.project?.name || identifier || labels.noClient,
     kind: own.kind === "video" ? labels.video : own.kind === "design" ? labels.design : null,
     // Where exactly it is inside its column: the phase, or what waits for review.
     step: column === "review" ? (labels.what[item.what] ?? labels.review) : column === "approved" ? null : (labels.phases[item.phase] ?? labels.openWork),
@@ -182,7 +182,9 @@ const STEP_IN_ADDRESS = { todo: "hacer", doing: "curso", review: "revision", app
 /** What the address says: the view, the step, the filters, the open piece and whether several are being approved. */
 export function placeOf(search) {
   const params = new URLSearchParams(search), view = { rendimiento: "performance", equipo: "team" }[params.get("vista")] ?? "flow";
-  return { view, step: COLUMNS.find((step) => STEP_IN_ADDRESS[step] === params.get("paso")) ?? "", filters: filtersOf(search), open: params.get("abre") || null, sheet: view === "flow" && params.get("aprobar") === "1" };
+  // Half a period, or one that no read takes, is not asked for: every list would fail for it.
+  const filters = filtersOf(search);
+  return { view, step: COLUMNS.find((step) => STEP_IN_ADDRESS[step] === params.get("paso")) ?? "", filters: validDates(filters) ? filters : { ...filters, from: "", to: "" }, open: params.get("abre") || null, sheet: view === "flow" && params.get("aprobar") === "1" };
 }
 /** The query string of a place, with the rest of the address as it was (the choices of the proposal live there). */
 export function addressOf(search, { view = "flow", step = "", filters = {}, open = null, sheet = false }) {
@@ -195,6 +197,10 @@ export function addressOf(search, { view = "flow", step = "", filters = {}, open
 }
 
 const text = (value) => (typeof value === "string" ? value.trim() : ""), people = (value) => (Array.isArray(value) ? value : []).map((one) => ({ id: text(one?.id).toLowerCase() || null, name: text(one?.display_name) })).filter((one) => one.name);
+// What the server compares before it approves (src/format-approvals.mjs). One item that lacks some of it stops the whole request.
+const COMPARED = ["project_id", "work_item_id", "execution_id", "expected_review_version", "expected_issue_revision", "artifact_sha256"];
+/** Whether whoever approves may decide this piece here: a format, with all that is compared, that nothing blocks. `can`, when the server says it, counts too. */
+const decidable = (item) => item.what === "format" && !item.blocked && COMPARED.every((name) => Object.hasOwn(item.approval ?? {}, name)) && (!Array.isArray(item.can) || item.can.includes("approve"));
 /**
  * The list of the page: a group for each step that this person may read, in GROUPS' order, with its rows. A row has the
  * shape of the ones of Inicio (home-model.js), so the same actions and the same panel serve it.
@@ -206,7 +212,7 @@ export function groupsOf(lists, { today, link, projects = [], words, approves = 
   const columns = flowOf({ pending: lists.pending ?? none, review: lists.review ?? none, approved: lists.approved }, { today, link, labels, projects }).filter(({ key }) => (key === "approved" ? lists.approved : lists.pending));
   const pending = new Map((lists.pending?.rows ?? []).map((item) => [item.work_item?.id, item]));
   return GROUPS.flatMap((step) => columns.filter(({ key }) => key === step)).map((column) => ({ ...column, rows: column.cards.map((card) => {
-    const { item } = card, own = column.key === "review" ? { ...pending.get(item.work_item?.id), ...item } : item, format = item.approval?.execution_id, blocked = format ? text(item.blocked) || null : null, decides = approves && Boolean(format) && item.what === "format" && !blocked;
+    const { item } = card, own = column.key === "review" ? { ...pending.get(item.work_item?.id), ...item } : item, format = item.approval?.execution_id, blocked = format ? text(item.blocked) || null : null, decides = approves && decidable(item);
     return { key: pieceKeyOf(item), source: "pieces", id: format ?? null, step: column.key, title: card.name, name: card.name, href: card.href, kind: own.kind === "video" ? "video" : own.kind === "design" ? "design" : null,
       client: { id: item.client?.id ?? null, name: text(item.client?.name) || card.client }, people: people(own.assignees), assigned: Array.isArray(own.assignees), reviewers: people(item.reviewers), author: text(item.author?.display_name),
       format: text(item.format) || (Array.isArray(item.formats) ? item.formats.join(" · ") : ""), said: item.changes ? words.asked : blocked === "author" ? words.own : card.step, asked: item.changes?.text ? { text: text(item.changes.text), by: text(item.changes.by?.display_name), at: item.changes.at ?? null } : null,
@@ -222,6 +228,13 @@ export function peopleIn(lists, known = new Map()) {
   return all;
 }
 
+/** The clients a read names, for when the session has not brought its own list, and for the one of an address. */
+export function clientsIn(lists, known = new Map()) {
+  const all = new Map(known);
+  for (const item of [...(lists.pending?.rows ?? []), ...(lists.review?.rows ?? []), ...(lists.approved?.rows ?? [])]) { const id = text(item.project?.id).toLowerCase(), name = text(item.project?.name) || text(item.project?.identifier); if (id && name) all.set(id, name); }
+  return all;
+}
+
 const DAYS = (day, n) => new Date(Date.parse(day + "T12:00:00Z") + n * 86400_000).toISOString().slice(0, 10);
 /** The period of the filters: the name of a known one, or «own». The read takes both days or none, and 180 at most. */
 export const periodOf = ({ from, to }, today) => (!from && !to ? "30" : ["90", "180"].find((days) => to === today && from === DAYS(today, 1 - Number(days))) ?? "own");
@@ -229,9 +242,15 @@ export const periodOf = ({ from, to }, today) => (!from && !to ? "30" : ["90", "
 export const datesOf = (period, today, now = {}) => (period === "30" ? { from: "", to: "" } : period !== "own" ? { from: DAYS(today, 1 - Number(period)), to: today } : now.from && now.to ? { from: now.from, to: now.to } : { from: DAYS(today, -29), to: today });
 export const validDates = ({ from, to }) => (!from && !to) || Boolean(from && to && from <= to && DAYS(from, 179) >= to);
 
-/** One row of «Rendimiento creativo», as figures: a figure without a reading is null, never zero. */
+/**
+ * One row of «Rendimiento creativo», as figures: a figure without a reading is null, never zero. A piece has one row for
+ * each of its adverts, so its identifier alone is not the key of a row.
+ */
 export function performanceRows(list, { link, words }) {
-  return list.map((item, i) => { const own = item.metrics ?? {}, number = (value) => (value == null || value === "" || !Number.isFinite(Number(value)) ? null : Number(value));
-    return { key: text(item.work_item?.id ?? item.href) || String(i), title: text(item.work_item?.name ?? item.ad?.name ?? item.creative?.name ?? item.name) || words.untitled, client: text(item.client?.name ?? item.project?.name ?? item.project?.identifier), href: link(item.href ?? item.work_item?.href), currency: text(item.currency) || "EUR", period: item.period ?? null,
+  return list.map((item, i) => { const own = item.metrics ?? {}, number = (value) => (value == null || value === "" || !Number.isFinite(Number(value)) ? null : Number(value)), period = dayIn(item.period?.from) && dayIn(item.period?.to) ? { from: item.period.from, to: item.period.to } : null;
+    const advert = text(item.ad?.name ?? item.creative?.name), title = text(item.work_item?.name) || advert || text(item.name) || words.untitled;
+    return { key: `${i}|${text(item.work_item?.id ?? item.href)}`, title, advert: advert === title ? "" : advert, client: text(item.client?.name ?? item.project?.name ?? item.project?.identifier), href: link(item.href ?? item.work_item?.href), currency: text(item.currency) || "EUR", period,
       verdict: ["bien", "vigilar", "mal"].includes(item.verdict?.state ?? item.verdict) ? item.verdict?.state ?? item.verdict : "sin_datos", ...Object.fromEntries(["spend", "impressions", "ctr", "leads", "cpl"].map((name) => [name, number(own[name])])) }; });
 }
+/** The period that all of them share, to say it once; null when each one has to say its own. */
+export const onePeriod = (rows) => (rows[0]?.period && rows.every(({ period }) => period?.from === rows[0].period.from && period.to === rows[0].period.to) ? rows[0].period : null);

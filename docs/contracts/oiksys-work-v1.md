@@ -346,6 +346,10 @@ It did not. The permission is checked **again** on each request, whatever `can` 
 | `422` | `invalid_request` | It was not saved |
 | `502`, `503` | `result_unknown` if it may have been saved; any other code if it was not | «No se sabe si se ha guardado», or «No se ha guardado» |
 
+An approval is the exception, because its route is the one of today: `approval_unavailable` is also what the portal answers when
+Plane has approved and its answer was lost. With it, or with a `5xx` without a code, the page says «No se sabe si se ha
+guardado» and offers to read again. It is never sent twice by itself.
+
 ## 4. Clientes
 
 | What | Read or write | Exists |

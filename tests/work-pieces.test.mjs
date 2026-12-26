@@ -22,7 +22,8 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.equal((await tools.api("/demo/restart", "POST", {})).status, 200);
       await tools.page.reload();
       await tools.page.waitForSelector(".ok-row, .pz-person, .pz-card");
-      await use(tools);
+      // What a test changes in the example, which all of them share, does not reach the next one.
+      try { await use(tools); } finally { await fetch(demo.address + PAGE + "?vinculo=ok&proyectos=si"); }
     }));
 
     open("a piece is approved seeing its version and what nobody has answered, the next one opens, and it can be taken back", PAGE, async ({ page, writes }) => {
@@ -120,6 +121,121 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.ok(writes.filter((path) => path.includes("approvals")).length <= 1);
     });
 
+    // What Plane answers, changed on its way: the list of a company with more pieces, or with less in each one.
+    const answered = (page, change) => page.route(/\/api\/sections\/studio(\?|$)/, async (route) => { const response = await route.fetch(), url = new URL(route.request().url()), given = await change(await response.json(), url.searchParams); return given ? route.fulfill({ json: given }) : route.fulfill({ status: 503, json: { error: { code: "unavailable" } } }); });
+    // On a phone the filters are behind one button.
+    const choose = async (page, name, label) => {
+      if (!wide) await page.getByRole("button", { name: /^Filtrar/ }).click();
+      await page.locator(wide ? ".pz-choose" : "dialog label", { hasText: name }).locator("select").selectOption({ label });
+      if (!wide) await page.getByRole("button", { name: "Ver las piezas" }).click();
+    };
+
+    open("how the pieces went keeps its filters and says all its figures", PAGE + "?vista=rendimiento", async ({ page }) => {
+      const all = await page.locator(".pz-person").count();
+      await choose(page, "Cliente", "Óptica Nortelia");
+      await page.waitForFunction((n) => { const now = document.querySelectorAll(".pz-person").length; return now > 0 && now < n; }, all);
+      assert.match(page.url(), /vista=rendimiento.*proyecto=/);
+      const first = page.locator(".pz-person").first();
+      for (const id of ["spend", "impressions", "ctr", "leads", "cpl", "verdict"]) assert.ok(await first.locator(`.is-${id}`).isVisible(), id);
+      for (const width of wide ? [1440, 1280, 1024] : [390]) {
+        await page.setViewportSize({ width, height: 844 });
+        assert.ok((await first.locator("b").boundingBox()).width > 160, `the name of the piece has room at ${width}`);
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+      }
+      await answered(page, (value) => ({ ...value, performance: [] }));
+      await page.reload();
+      await page.getByText("Ninguna pieza con resultados con estos filtros").waitFor();
+      await page.unrouteAll();
+      if (wide) await page.getByRole("button", { name: "Quitar filtros" }).click();
+      else { await page.getByRole("button", { name: "Filtrar · 1" }).click(); await page.getByRole("button", { name: "Quitar filtros" }).click(); }
+      await page.waitForFunction((n) => document.querySelectorAll(".pz-person").length === n, all);
+    });
+
+    open("a link to a piece that is further down opens it, and one that is not there says why", PAGE, async ({ page }) => {
+      const link = await row(page, "Vídeo de Elena en la óptica").locator("a").first().getAttribute("href"), at = (query) => page.goto(demo.address + PAGE + query);
+      await answered(page, (value, query) => (query.has("cursor_to_review") ? value : { ...value, to_review: value.to_review.filter((one) => one.work_item.name !== "Vídeo de Elena en la óptica"), next_cursor: { to_review: "next" } }));
+      await at(link);
+      await page.locator("#ok-panel-title", { hasText: "Vídeo de Elena en la óptica" }).waitFor();
+      await page.unrouteAll();
+      await at("?abre=pieces:none");
+      await page.getByText("Esa pieza ya no está en la lista.").waitFor();
+      await at(link + "&mias=1");
+      await page.getByText("La pieza que abrías no sale con estos filtros.").waitFor();
+      await page.getByRole("status").getByRole("button", { name: "Quitar filtros" }).click();
+      await page.locator("#ok-panel-title", { hasText: "Vídeo de Elena en la óptica" }).waitFor();
+      assert.doesNotMatch(page.url(), /mias/);
+    });
+
+    open("the list says which days it is of, what is late also in review, and keeps the filters when it cannot be read", PAGE, async ({ page }) => {
+      await page.getByText("En revisión y por publicar solo salen las de los últimos 30 días.").waitFor();
+      await page.getByRole("button", { name: "Cambiar fechas" }).click();
+      await page.getByRole("dialog").getByLabel("Periodo").selectOption("90");
+      await page.getByRole("button", { name: "Ver las piezas" }).click();
+      await page.getByText("solo salen las de estas fechas: del").waitFor();
+      await answered(page, (value, query) => (query.has("mine") ? null : { ...value, to_review: value.to_review.map((one) => ({ ...one, due_date: "2026-01-02", preview: one.preview && { ...one.preview, src: "/none.png" } })), pending: [] }));
+      await page.goto(demo.address + PAGE);
+      await row(page, "Vídeo de Elena en la óptica").filter({ hasText: "Con retraso" }).waitFor();
+      await row(page, "Vídeo de Elena en la óptica").locator("a").first().click();
+      await page.locator(".ok-panel").getByText("No se ha podido cargar la imagen.").waitFor();
+      await page.goto(demo.address + PAGE + "?mias=1");
+      await page.getByText("No se han podido leer las piezas").waitFor();
+      if (!wide) await page.getByRole("button", { name: "Filtrar · 1" }).click();
+      await page.getByRole("button", { name: "Quitar filtros" }).click();
+      await page.waitForSelector(".ok-row", { state: "attached" });
+    });
+
+    open("without the account of Plane, or without a project there, it says what to do and who can do it", PAGE, async ({ page }) => {
+      const at = (query) => page.goto(demo.address + PAGE + query), connect = page.locator(".ok-none").getByRole("link", { name: "Conectar" });
+      // Whoever cannot link the account by themselves is told whom to ask, by name.
+      await page.route("**/api/bff/v1/administrators", (route) => route.fulfill({ json: { schema_version: "oiksys.bff-administrators.v1", administrators: [{ name: "Ana Ejemplo" }] } }));
+      await at("?vinculo=falta-admin");
+      await page.getByText("Pídeselo a Ana Ejemplo.").waitFor();
+      assert.equal(await connect.count(), 0);
+      await at("?vinculo=ok");
+      await page.waitForSelector(".ok-row", { state: "attached" });
+      // The link may be lost with the page open: the server says where to put it back, and only an address of this site is followed.
+      for (const [given, href] of [["/auth/plane/connect", /^\/auth\/plane\/connect/], ["https://other.example/connect", null]]) {
+        await page.route(/\/api\/sections\/studio(\?|$)/, (route) => route.fulfill({ status: 409, json: { error: { code: "plane_link_required", connect: given } } }));
+        await at("");
+        await page.getByText("Tu cuenta no está conectada con Plane").first().waitFor();
+        if (href) assert.match(await connect.getAttribute("href"), href); else assert.equal(await connect.count(), 0);
+      }
+      await page.unrouteAll();
+      await answered(page, (value) => ({ ...value, pending: [], to_review: [] }));
+      await page.route(/\/api\/sections\/paid(\?|$)/, async (route) => { const value = await (await route.fetch()).json(); return route.fulfill({ json: { ...value, ready_to_publish: { items: [] } } }); });
+      await at("?proyectos=ninguno");
+      await page.getByText("Aún no estás en ningún proyecto de Plane").waitFor();
+      await at("?proyectos=503");
+      await page.getByText("No hay piezas", { exact: true }).waitFor();
+      assert.equal(await page.getByText("Aún no estás en ningún proyecto de Plane").count(), 0, "Plane did not say so");
+    });
+
+    open("on paper all the pieces are there, and a list with more pages says what it has read", PAGE, async ({ page }) => {
+      await answered(page, (value) => ({ ...value, to_review: [], next_cursor: { to_review: "next" }, pending: Array.from({ length: 9 }, (_, i) => ({ ...value.pending[0], work_item: { ...value.pending[0].work_item, id: `many${i}`, name: `Pieza ${i}` }, phase: "briefing" })) }));
+      await page.reload();
+      const todo = page.locator("section[aria-labelledby='ok-g-todo'] .ok-row");
+      await todo.first().waitFor();
+      assert.equal(await todo.count(), 6);
+      assert.match(await page.locator("#ok-g-review").innerText(), /ninguna entre las leídas/);
+      await page.evaluate(() => dispatchEvent(new Event("beforeprint")));
+      assert.equal(await todo.count(), 9);
+    });
+
+    open("an approval that nobody answered may be saved: it says so, and it is read again without sending it twice", PAGE + "?aprobar=1", async ({ page, writes }) => {
+      await page.route("**/format-approvals", (route) => route.fulfill({ status: 503, json: { error: { code: "approval_unavailable" } } }));
+      await page.getByRole("button", { name: "Marcar las que siguen igual" }).click();
+      await page.getByRole("button", { name: "Aprobar 2 piezas" }).click();
+      await page.getByText("No se sabe si se ha guardado.").first().waitFor();
+      await page.getByRole("button", { name: "Comprobar" }).first().click();
+      await page.getByText("No se ha guardado.").first().waitFor();
+      assert.deepEqual([await page.getByText("No se sabe si se ha guardado.").count(), writes.filter((path) => path.includes("approvals")).length], [0, 1]);
+      // Whoever made one is told so, and it is not offered again.
+      const { items: [{ execution_id: id }] } = await (async () => { await page.unrouteAll(); await page.route("**/format-approvals", async (route) => { const { request_id, items } = route.request().postDataJSON(); await route.fulfill({ json: { schema_version: "nexo-format-approvals.v1", request_id, results: items.map((one) => ({ execution_id: one.execution_id, status: "rejected", error: { code: "author_cannot_approve" } })) } }); }); const sent = page.waitForRequest("**/format-approvals"); await page.locator(".pz-card input:enabled").first().check(); await page.getByRole("button", { name: "Aprobar 1 pieza" }).click(); return (await sent).postDataJSON(); })();
+      const card = page.locator(`.pz-card[data-key="${id}"], .pz-card:has(.ok-problem)`).first();
+      await card.getByText("Es tuya: la tiene que aprobar otra persona.").waitFor();
+      assert.equal(await card.locator("input").isDisabled(), true);
+    });
+
     open("the team says what each person has open, and leads to their pieces", PAGE + "?vista=equipo", async ({ page }) => {
       await page.locator(".pz-person", { hasText: "Marta Gil" }).getByRole("link").click();
       await page.waitForURL(/persona=/);
@@ -138,5 +254,12 @@ test("who only prepares the adverts sees what is ready to publish, and nothing e
   await page.goto(demo.address + PAGE + "?rol=paid");
   await page.waitForSelector(".ok-row");
   assert.deepEqual([await page.locator(".ok-group").count(), await page.locator(".ok-row").count(), await page.locator(".pz-path").count(), await page.locator(".ok-views").count()], [1, 2, 0, 0], "two of the three: the other one is of a client that this role does not see");
+  // The old addresses of the views they have not open their list, and none stays waiting.
+  for (const query of ["?vista=equipo", "?vista=rendimiento", "?paso=revision"]) {
+    await page.goto(demo.address + PAGE + query);
+    await page.waitForSelector(".ok-row");
+    assert.equal(await page.locator(".ok-row").count(), 2, query);
+  }
+  await page.getByText("Solo salen las aprobadas en los últimos 30 días.").waitFor();
   assert.deepEqual(said, []);
 });
