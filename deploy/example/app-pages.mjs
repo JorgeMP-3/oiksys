@@ -68,7 +68,11 @@ export function withOwnAddresses(text, origin) {
     for (const group of data.catalogue ?? []) for (const item of group.items) { const address = here(item.href); if (address) Object.assign(item, { href: address, out: false }); }
     return data;
   };
-  const linked = text.replaceAll(/((?:href|data-ok-plane)=\\?")(https:[^"\\]+)/g, (whole, attribute, address) => { const mine = here(address); return mine ? attribute + mine : whole; });
+  const linked = text.replaceAll(/((?:href|data-ok-plane)=\\?")(https:[^"\\]+)/g, (whole, attribute, address) => {
+    // The root of Plane takes each person to their workspace. Here the root is Inicio, so its link goes to the workspace of the example.
+    const root = attribute.startsWith("href") && [INSTALLATION.plane, INSTALLATION.plane + "/"].includes(address), mine = root ? `${local}/${WORKSPACES[0]}/` : here(address);
+    return mine ? attribute + mine : whole;
+  });
   if (linked.startsWith("{")) return JSON.stringify(localLinks(JSON.parse(linked)));
   return linked.replace(/<script type="application\/json" id="ok-data">([^<]+)<\/script>/, (whole, json) => {
     const data = JSON.parse(json);

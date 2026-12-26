@@ -46,7 +46,7 @@ export default {
     unsure: "Ya no tienes permiso para eso, y no se ha podido comprobar si aún puedes verlo.",
     sinceDay: (day) => `desde ${day}`,
     confirm: { title: (name) => `¿Aprobar ${name}?`, text: "Quien prepara los anuncios la verá como lista para publicar. Se guarda tu nombre.", action: "Aprobar" },
-    notes: { new_interface: ["{marca} estrena interfaz.", "Mira qué cambia y dónde está ahora cada cosa", "Entendido"], connect_plane: ["Tu cuenta no está conectada con Plane: faltan tus tareas y tus avisos.", "Conectar"], connect_ask: (who) => [`Tu cuenta no está conectada con Plane: faltan tus tareas y tus avisos. Pídeselo a ${who}.`], choose_role: ["Aún no tienes un puesto asignado.", "Decir cuál es"], role_said: (role) => [`Has dicho que tu puesto es ${role}. Lo confirma quien administra.`] },
+    notes: { new_interface: ["{marca} estrena interfaz. El menú ya no se agrupa por áreas y en Inicio ya no se eligen los bloques. Lo elegido se guarda, pero no se ve.", "Mira qué cambia y dónde está ahora cada cosa", "Entendido"], connect_plane: ["Tu cuenta no está conectada con Plane: faltan tus tareas y tus avisos.", "Conectar"], connect_ask: (who) => [`Tu cuenta no está conectada con Plane: faltan tus tareas y tus avisos. Pídeselo a ${who}.`], choose_role: ["Aún no tienes un puesto asignado.", "Decir cuál es"], role_said: (role) => [`Has dicho que tu puesto es ${role}. Lo confirma quien administra.`] },
     clients: "Tus clientes", noClients: "No se han podido leer tus clientes.",
   },
   all: { filter: "Filtrar", none: "Nada con ese nombre", groups: { pages: "OikSys", applications: "Aplicaciones", tools: "Herramientas del equipo" }, tool: "Crear una herramienta",
@@ -62,9 +62,12 @@ export default {
     otherGroups: (names, n) => `${n > 3 ? `${n} clientes` : names} ${n > 1 ? "tienen" : "tiene"} también cifras en otra moneda, o contadas de otra forma, que no salen junto a su nombre. Están en ${n > 1 ? "sus fichas" : "su ficha"}.`,
     totalApart: "No hay un total: las cifras no se cuentan igual en todos los clientes.", units: { leads: "leads", cpl: "por lead" }, noFigures: "Sin anuncios", figuresFailed: "Anuncios no responde", missing: { link: "Sin tu cuenta de Plane puede faltar algún cliente.", down: "Plane no responde: puede faltar algún cliente." },
     empty: ["Todavía no ves ningún cliente", "Aparecen aquí cuando alguien te da acceso. Si falta alguno, pídeselo a {who}."], emptyNew: ["Todavía no hay clientes", "Para empezar, pulsa «Nuevo cliente»."],
-    denied: ["Esta página es del equipo", "Tu cuenta no tiene acceso a los clientes. Si lo necesitas, pídeselo a {who}."], adsDenied: "No tienes acceso a Anuncios, así que la lista va sin sus cifras. Si lo necesitas, pídeselo a {who}.", down: ["No se han podido cargar los clientes", "Suele volver en unos minutos."],
+    unseen: (n) => (n === 1 ? "Hay un cliente y no lo ves" : `Hay ${n} clientes y no ves ninguno`), toPermissions: "Abrir Permisos",
+    // `own`: they may give it to themselves. `apart`: what Plane says of them is not known, and with it they could see them too.
+    lacking: (n, { own, apart }) => `${apart ? "Sin Plane, hace falta" : "No tienes"} permiso para ${n === 1 ? "verlo" : "verlos"}. ${own ? "Dátelo en Administración, en «Permisos», por rol o por persona." : "En Administración, en «Permisos», te lo puede dar {who}."}`,
+    denied: ["Esta página es del equipo", "Tu cuenta no tiene acceso a los clientes. Si lo necesitas, pídeselo a {who}."], adsDenied: "No tienes acceso a Anuncios, así que la lista va sin sus cifras. Si lo necesitas, pídeselo a {who}.", down: ["No se han podido cargar los clientes", "Suele volver en unos minutos."], old: "No se ha podido volver a cargar la lista.",
     // {who}: the names of who administers, joined with `admins`, or `anyone` while they are not known.
-    anyone: "quien administra", admins: { and: ", ", or: " o ", orBeforeO: " u ", more: " u otra persona que administra" },
+    anyone: "quien administra", another: "otra persona que administra", admins: { and: ", ", or: " o ", orBeforeO: " u ", more: " u otra persona que administra" },
     unknown: ["No encontramos ese cliente", "Puede estar archivado, o no estar entre los que puedes ver."], choose: "Periodo",
     periods: { last_7_days: "Últimos 7 días", last_30_days: "Últimos 30 días", month: "Este mes", last_month: "Mes pasado", last_90_days: "Últimos 90 días" },
     noPlane: "No tiene un proyecto de Plane en el que estés: aquí no salen sus piezas ni su plan.", link: "Para ver sus piezas y su plan, conecta tu cuenta de Plane.", linkAsk: "Para ver sus piezas y su plan, tu cuenta tiene que estar conectada con Plane. Pídeselo a quien administra.", connect: "Conectar con Plane", reference: "Copiar referencia",
@@ -94,7 +97,6 @@ export default {
   problems: {
     denied: "Ya no tienes permiso para esto.", gone: "Ya no se puede. Quizá alguien lo ha resuelto.", changed: "Alguien lo ha cambiado antes. Esto es lo que hay ahora.",
     down: "No se ha guardado.", notSaved: "No se guardó.", unknown: "No se sabe si se ha guardado.",
-    unseen: "Está creado, pero tu puesto no tiene permiso para verlo. Dáselo en Administración, en «Permisos».",
     author: "Es tuya: la tiene que aprobar otra persona.", annotations: "Tiene anotaciones sin resolver.",
   },
 };

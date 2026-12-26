@@ -6,6 +6,7 @@ import { mkdir, readFile } from "node:fs/promises";
 import { isDeepStrictEqual } from "node:util";
 import { setTimeout as wait } from "node:timers/promises";
 import { chromium } from "playwright-core";
+import { firstClient } from "../../../test-support/first-client.mjs";
 import { rehearse } from "./recovery.mjs";
 import copy from "../iam/es.json" with { type: "json" };
 
@@ -361,6 +362,8 @@ async function check() {
   await restartDelivery(settings.FIRST_ADMIN);
   const admin = await enroll(settings.FIRST_ADMIN);
   assert.deepEqual(await session(admin), { status: 200, owner: true, role: "admin", guest: false });
+  await firstClient(admin, { origin, name: "Nogal", step: label => { step = label; } });
+  console.log("The owner added the first client, read why it was not in sight, gave the permission and saw it");
   step = "load accounts";
   await admin.locator('a[href="/equipo/"]:visible').first().click();
   await admin.goto(origin + "/equipo/#altas");
@@ -412,6 +415,10 @@ async function check() {
       assert.equal(await person.evaluate(async path => (await fetch(path)).status, path), 403);
   }
   console.log("Employee and guest could sign in and could not administer");
+  if (process.argv.includes("--applications")) {
+    const { applications } = await import("./applications.mjs");
+    return applications({ admin, employee, guest, origin, newPage, cli, database, session, step: label => { step = label; } });
+  }
   await invite("Mar Taller", "mar@workshop.test", "admin");
   const second = await enroll("mar@workshop.test");
   const id = await protectOwner(admin, second);
@@ -463,8 +470,9 @@ try {
   await check();
   assert.equal(external.size, 0, "A page requested an external resource");
 } catch (error) {
-  console.error("Failed at", step, error.name, error.cause?.code ?? "", error.stack?.match(/accounts.mjs:\d+/g)?.join(", "));
+  console.error("Failed at", step, error.name, error.cause?.code ?? "", error.stack?.match(/(?:accounts|applications).mjs:\d+/g)?.join(", "));
   for (const page of pages) {
+    if (page.isClosed()) continue;
     console.error(new URL(page.url()).pathname, await page.title());
     if (new URL(page.url()).pathname === "/equipo/")
       console.error((await page.locator("[data-accounts]").allTextContents()).map(s => s.slice(0, 360)));

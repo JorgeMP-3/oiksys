@@ -4,12 +4,12 @@ import { test } from "node:test";
 import { createClients } from "../public/_frame/v1/clients-state.js";
 
 const ID = (n) => "cl_" + String(n).padStart(26, "0"), tick = () => new Promise((done) => setTimeout(done));
-function setup({ search = "", blocks = ["ads", "studio"], block = {}, registry = [{ id: ID(1), name: "Uno", state: "active", version: 3 }], answers = [], send, work = {}, figures } = {}) {
+function setup({ search = "", blocks = ["ads", "studio"], block = {}, registry = [{ id: ID(1), name: "Uno", state: "active", version: 3 }], answers = [], send, work = {}, figures, manages } = {}) {
   let query = search, list = [{ id: ID(1), name: "Uno", plane: "p1" }, { id: ID(2), name: "Dos", plane: null }];
   const asked = [], sent = [], history = [];
   const BLOCKS = { ads: { periodic: true, read: async (one, period) => { asked.push(["ads", one.id, period.key]); return block.ads ? block.ads(one, period) : { kind: "ready" }; } }, studio: { plane: true, bff: true, read: async (one) => { asked.push(["studio", one.id]); return { kind: "empty" }; } } };
-  const clients = createClients({ blocks: blocks.map((id) => ({ id })), figures: Boolean(figures),
-    reads: { clients: async () => { if (!Array.isArray(list)) throw list; return { clients: list, missing: null }; }, figures: figures ?? (async () => ({ of: new Map(), totals: null })), work, registry: async () => registry, block: (id) => BLOCKS[id] ?? null },
+  const clients = createClients({ blocks: blocks.map((id) => ({ id })), figures: Boolean(figures), manages,
+    reads: { clients: async () => { if (!Array.isArray(list)) throw list; return { clients: list, missing: null }; }, figures: figures ?? (async () => ({ of: new Map(), totals: null })), work, registry: async () => { const now = typeof registry === "function" ? registry() : registry; if (now instanceof Error) throw now; return now; }, block: (id) => BLOCKS[id] ?? null },
     send: send ?? (async (url, body, method = "POST") => { sent.push([method, url, body]); const answer = answers.shift(); if (!answer) throw new Error("lost"); return answer; }),
     address: { search: () => query, push: (next) => { query = next === "?" ? "" : next; history.push(query); }, replace: (next) => { query = next; } } });
   return { clients, asked, sent, history, query: () => query, list: (next) => { list = next; } };
@@ -127,12 +127,13 @@ test("when it is not known which clients there are, none is created", async () =
 
 test("what was archived is seen when it is asked for, and comes back", async () => {
   const registry = [{ id: ID(1), name: "Uno", state: "active", version: 3 }, { id: ID(5), name: "Cinco", state: "archived", version: 2 }];
-  const { clients, sent } = setup({ registry, answers: [{ status: 200, body: { id: ID(5), name: "Cinco", state: "active", version: 3 } }] });
+  const { clients, sent, list } = setup({ registry, answers: [{ status: 200, body: { id: ID(5), name: "Cinco", state: "active", version: 3 } }] });
   await clients.start();
   assert.equal(clients.state().archived, null);
   await clients.archived(true);
   assert.deepEqual(clients.state().archived.rows.map((one) => one.name), ["Cinco"]);
   registry[1] = { ...registry[1], state: "active" };
+  list([{ id: ID(1), name: "Uno", plane: "p1" }, { id: ID(5), name: "Cinco", plane: null }]);
   await clients.recover(clients.state().archived.rows[0]);
   assert.deepEqual([sent[0][2], clients.state().archived.rows, clients.state().done.action, clients.state().chosen.id], [{ version: 2, state: "active" }, [], "recover", ID(5)]);
 });
@@ -177,6 +178,134 @@ test("whoever registers a client that nobody lets them see is told so, and the c
   clients.type("Nueve");
   await clients.save();
   assert.deepEqual([clients.state().done.title, clients.state().done.problem, clients.state().form, query()], ["Nueve", { kind: "unseen" }, null, ""]);
+});
+
+const failed = (status = 503) => Object.assign(new Error("failed"), { status }), nine = { id: ID(9), name: "Nueve", state: "active", version: 1 };
+const add = async ({ clients }) => { await clients.ask("create"); clients.type("Nueve"); await clients.save(); await tick(); };
+const said = ({ clients }) => { const { done } = clients.state(); return done && [done.action, done.title, done.problem?.kind ?? null]; };
+
+test("why a list is empty is asked to the registry, and only by whoever registers the clients", async () => {
+  const state = async (manages, registry, seen = []) => { const { clients, list } = setup({ manages, registry }); list(seen); await clients.start(); const { registered, list: { kind } } = clients.state(); return [kind, registered]; };
+  const rows = [1, 2, 3].map((n) => ({ id: ID(n), name: "Uno", state: n === 3 ? "archived" : "active", version: 1 }));
+  assert.deepEqual(await state(true, rows), ["ready", 2], "what was archived does not count");
+  assert.deepEqual(await state(true, rows.slice(2)), ["ready", 0]);
+  // Not known is not zero, and a no of the registry is not a no of the page.
+  for (const status of [503, 403]) assert.deepEqual(await state(true, failed(status)), ["ready", "down"]);
+  for (const [manages, seen] of [[false, []], [true, [{ id: ID(1), name: "Uno", plane: null }]]]) assert.deepEqual(await state(manages, failed(), seen), ["ready", null]);
+});
+
+test("what has just been created is said, and what could not be read after it is not said to be none", async () => {
+  // The first one, which its own creator does not see: the registry fails, and then their list.
+  let registry = [], sent = 0;
+  const first = setup({ manages: true, registry: () => registry, send: async () => { sent += 1; registry = failed(); return { status: 201, body: nine }; } }), { clients, list } = first;
+  list([]);
+  await clients.start();
+  assert.equal(clients.state().registered, 0);
+  await add(first);
+  assert.deepEqual([clients.state().registered, said(first)], ["down", ["create", "Nueve", "unseen"]]);
+  registry = [nine];
+  list(failed());
+  await clients.start();
+  assert.deepEqual([clients.state().list, clients.state().registered, said(first)], [{ kind: "down", clients: [] }, null, ["create", "Nueve", "unseen"]]);
+  // Another read, by itself, says it. Nothing is sent again.
+  list([]);
+  await clients.start();
+  assert.deepEqual([clients.state().registered, said(first), sent], [1, ["create", "Nueve", "unseen"], 1]);
+  // Somebody gives them the permission meanwhile: it is on screen, and it is not said that it is not.
+  list([{ id: ID(9), name: "Nueve", plane: null }]);
+  await clients.fresh();
+  assert.deepEqual([clients.shown().length, clients.state().registered, said(first)], [1, null, ["create", "Nueve", null]]);
+  // And it goes with its name when it is taken from them.
+  list([]);
+  await clients.fresh();
+  assert.deepEqual([clients.shown().length, said(first)], [0, null]);
+});
+
+test("until the registry has answered after a new client, that there is none is not said, whatever it answers to a question of before", async () => {
+  const waits = [], registry = { then: (yes) => waits.push(yes) }, own = setup({ manages: true, registry, send: async () => ({ status: 201, body: nine }) }), { clients, list } = own;
+  list([]);
+  const first = clients.start();
+  await tick();
+  assert.deepEqual([clients.state().list.kind, clients.state().registered], ["ready", null]);
+  // The question about whether there is one of that name is another read.
+  const saving = add(own);
+  await tick();
+  waits.pop()([]);
+  await saving;
+  waits.shift()([]);
+  await first;
+  assert.deepEqual([clients.state().registered, said(own)], [null, ["create", "Nueve", "unseen"]]);
+  waits.shift()([nine]);
+  await tick();
+  assert.equal(clients.state().registered, 1);
+});
+
+test("a list that could not be read after a change says that it is the one of before, and nobody is told that they may not see it", async () => {
+  const more = setup({ manages: true, registry: [], send: async () => { more.list(failed()); return { status: 201, body: nine }; } }), { clients, list, query } = more;
+  await clients.start();
+  await add(more);
+  assert.deepEqual([clients.state().list.kind, clients.state().list.old, clients.shown().length, said(more), query()], ["ready", true, 2, ["create", "Nueve", null], ""]);
+  list([{ id: ID(1), name: "Uno", plane: null }, { id: ID(9), name: "Nueve", plane: null }]);
+  await clients.fresh();
+  assert.deepEqual([clients.state().list.old, clients.shown().length, said(more)], [undefined, 2, ["create", "Nueve", null]]);
+});
+
+test("what is being written stays when the answer about another client comes late, and the list after it cannot be read", async () => {
+  let answer;
+  const { clients, list } = setup({ manages: true, registry: [{ id: ID(1), name: "Uno", state: "active", version: 3 }], send: () => new Promise((done) => { answer = done; }) });
+  await clients.start();
+  await clients.ask("create");
+  clients.type("Nueve");
+  const saving = clients.save();
+  await tick();
+  clients.closeForm();
+  clients.open(ID(1));
+  await clients.ask("rename");
+  clients.type("Primero");
+  list(failed());
+  answer({ status: 201, body: nine });
+  await saving;
+  assert.deepEqual([clients.state().form.name, clients.state().form.version, clients.client().name, clients.state().done.title], ["Primero", 3, "Uno", "Nueve"]);
+});
+
+test("that there is nobody is not kept when it cannot be read again, and what was being written is", async () => {
+  const { clients, list } = setup({ manages: true, registry: [] });
+  list([]);
+  await clients.start();
+  await clients.ask("create");
+  clients.type("Nue");
+  list(failed());
+  await clients.fresh();
+  assert.deepEqual([clients.state().list.kind, clients.state().form.name], ["down", "Nue"]);
+});
+
+test("a client that is no longer theirs leaves with its old name and its new one, whatever the registry answers, also when it does not", async () => {
+  for (const registry of [failed(), { then: () => {} }]) {
+    let rows = [{ id: ID(1), name: "Uno", state: "active", version: 3 }];
+    const own = setup({ manages: true, search: "?cliente=" + ID(1), registry: () => rows, answers: [{ status: 200, body: { id: ID(1), name: "Primero", version: 4 } }] }), { clients, list } = own;
+    await clients.start();
+    await clients.ask("rename");
+    clients.type("Primero");
+    await clients.save();
+    assert.deepEqual(said(own), ["rename", "Primero", null]);
+    list([]);
+    rows = registry;
+    clients.fresh();
+    await tick();
+    await tick();
+    assert.deepEqual([clients.shown(), clients.client(), clients.state().done, clients.state().registered], [[], null, null, registry instanceof Error ? "down" : null]);
+  }
+});
+
+test("a client brought back is not said to be missing when the list cannot be read after it, nor when they may not see it", async () => {
+  const away = { id: ID(2), name: "Dos", version: 3 };
+  for (const [after, kind, problem] of [[failed(), "down", null], [[], "ready", "unseen"]]) {
+    const own = setup({ manages: true, registry: [], send: async () => { own.list(after); return { status: 200, body: { ...away, version: 4 } }; } });
+    own.list([]);
+    await own.clients.start();
+    await own.clients.recover(away);
+    assert.deepEqual([own.clients.state().list.kind, said(own), own.query()], [kind, ["recover", "Dos", problem], ""]);
+  }
 });
 
 test("a client taken from somebody who does nothing leaves when they come back to the tab", async () => {

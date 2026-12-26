@@ -17,12 +17,13 @@ const address = { search: () => location.search, push: (query) => history.pushSt
 const work = homeReads({ data, read, pages: PAGES });
 delete work.sources.agents;
 const reads = clientReads({ read, work, link: (href) => planeLink(href, { plane: data.plane, workspace: data.workspace }), session: { installed: { plane: Boolean(data.plane) }, plane_connected: !(data.notes ?? []).includes("connect_plane") } });
-const clients = createClients({ reads, blocks, send, address, figures: has("ads") });
+const clients = createClients({ reads, blocks, send, address, manages, figures: has("ads") });
 
 const top = band({ onAction: () => clients.ask("create"), onBack: () => clients.open(null) });
 const show = () => {
-  const { list, chosen } = clients.state(), one = clients.client();
-  top.count(list.kind === "ready" ? list.clients.length : null);
+  const { list, chosen, registered } = clients.state(), one = clients.client();
+  // A zero says that there is none: whoever registers them sees it when the registry says so.
+  top.count(list.kind === "ready" && (list.clients.length || !manages || registered === 0) ? list.clients.length : null);
   top.open(chosen.kind !== "list");
   document.title = one ? `${one.name} · ${T.titles.clients} · OikSys` : `${T.titles.clients} · OikSys`;
 };

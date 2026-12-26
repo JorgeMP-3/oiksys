@@ -398,6 +398,9 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-client-head { display: none; }
 .ok-client .ok-row-main { grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 0.1875rem 0.75rem; align-items: baseline; }
 .ok-client .ok-row-main b, .ok-client-next { grid-column: 1 / -1; }
+/* What there is to do on the first day, under its name and whole: the end of the sentence is where to do it. */
+.ok-client .ok-row-context { grid-column: 1 / -1; }
+.ok-client .ok-row-context > span { white-space: normal; }
 .ok-client-n, .ok-client-next { color: var(--ok-fg-3); font-size: var(--ok-t-small); font-variant-numeric: tabular-nums; }
 .ok-client-next { grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Its day and how many more there are stay in sight: only the title gives way. */

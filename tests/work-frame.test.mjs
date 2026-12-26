@@ -144,6 +144,8 @@ for (const { name, launch, context } of browsers(["computer"])) {
       }, name);
       await page.route(page.url(), async (route) => { await new Promise((done) => { setTimeout(done, 500); }); await route.continue(); });
       await other.goto(origin + "/next/perfil/");
+      // Its sections push the button down as they come, and a press that begins on it and ends beside it is none.
+      await other.waitForLoadState("networkidle");
       const loaded = page.waitForEvent("load");
       await other.locator("main [data-ok-logout]").click();
       await loaded;
@@ -194,7 +196,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
     open("a page that is not for somebody any more is not seen again, and one that fails stays", "/next/clientes/", async ({ page }) => {
       const back = () => page.evaluate(() => dispatchEvent(new Event("focus"))), rows = page.locator(".ok-client"), loads = []; page.on("load", () => loads.push(page.url()));
       const own = (url) => url.pathname === "/next/clientes/";
-      const gives = async (status, body) => { await page.unrouteAll(); await page.goto(page.url()); await rows.first().waitFor(); loads.length = 0; await page.route(own, (route) => route.fulfill({ status, contentType: "text/html", body: `<!doctype html><title>OikSys</title><h1>${body}</h1>` })); };
+      const gives = async (status, body) => { await page.unrouteAll(); await page.goto(page.url()); await rows.first().waitFor(); loads.length = 0; await page.route(own, (route) => route.fulfill({ status, contentType: "text/html; charset=utf-8", body: `<!doctype html><meta charset="utf-8"><title>OikSys</title><h1>${body}</h1>` })); };
       await gives(503, "Fuera de servicio");
       await Promise.all([page.waitForResponse((one) => one.request().resourceType() === "fetch" && own(new URL(one.url()))), back()]);
       await page.waitForTimeout(300);

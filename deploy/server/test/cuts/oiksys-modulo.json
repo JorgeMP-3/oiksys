@@ -1,0 +1,10 @@
+{
+  "schema": "oiksys-modulo.v1", "nombre": "cuts", "tipo": "aplicacion", "version": "1.0.0",
+  "titulo": "Cortes", "descripcion": "Los cortes del taller.", "ruta": "/cortes/",
+  "dueno": { "nombre": "Persona", "correo": "persona@example.invalid" },
+  "capacidades": [], "permisos": [], "publicacion": { "nivel": "general" },
+  "datos_propios": {"base": "SQLite", "que": "Número de cortes por cliente", "datos_personales": false, "retencion_dias": 30},
+  "servidor": { "salud": "/api/cortes/salud", "protegida": "/api/cortes/v1/lista", "timeout_s": 2 },
+  "acceso": { "por_cliente": true, "acciones": { "leer": "Leer", "editar": "Editar" } },
+  "interfaz": { "menu": true }
+}
