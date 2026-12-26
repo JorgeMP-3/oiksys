@@ -60,7 +60,7 @@ export default {
     did: { solved: (who) => (who === "Tú" ? "Lo diste por resuelto" : `${who} lo dio por resuelto`), open: (who) => (who === "Tú" ? "Lo abriste otra vez" : `${who} lo abrió otra vez`) },
     done: { tell: "Contado", reply: "Enviado", solve: "Resuelto", reopen: "Abierto otra vez", delete: "Borrado", pass: "Pasado a Incidencias" },
     delete: { title: "¿Borrar este problema?", own: "Se borra lo que has escrito y la captura. No se puede recuperar.", text: (name) => `Se borra todo, también las capturas, y ${name} dejará de verlo. No se puede recuperar.` },
-    pass: { open: "Pasar a Incidencias", title: "Pasar a Incidencias", text: "Va a GitHub, fuera de OikSys. No van la captura ni quién lo contó. Quita los nombres y los datos de nadie.", name: "Título", body: "Qué pasa", send: "Pasar", said: (ref) => `Lo hemos apuntado en Incidencias (${ref}). Te contestaremos aquí.` },
+    pass: { open: "Pasar a Incidencias", title: "Pasar a Incidencias", text: "Va a GitHub, fuera de OikSys. No van la captura ni quién lo contó. Quita los nombres y los datos personales.", name: "Título", body: "Qué pasa", send: "Pasar", said: (ref) => `Lo hemos apuntado en Incidencias (${ref}). Te contestaremos aquí.` },
     older: ["Incidencias", "Lo contado antes, y lo que se lleva en GitHub"], olderBack: "Incidencias",
     why: {
       missing: "Escribe algo o añade una captura.", failed: "No se ha enviado. Lo que has escrito sigue aquí.", unknown: "No se sabe si ha llegado. Puedes enviarlo otra vez: no saldrá dos veces.", denied: "Ya no tienes permiso para esto. Lo que has escrito sigue aquí.",
