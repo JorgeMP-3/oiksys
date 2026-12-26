@@ -183,7 +183,7 @@ for (const { name, wide, launch, context } of browsers()) {
       const talk = page.locator(".ok-row", { hasText: "¿Quedan plazas para la escapada Salina?" }).locator(".ok-row-do a"), task = page.locator(row("tasks:t1")).locator(".ok-row-do a");
       assert.match(await talk.getAttribute("href"), /^\/reception\/#rcp_a{26}$/);
       assert.deepEqual([await talk.getAttribute("target"), await task.getAttribute("target")], [null, "_blank"]);
-      assert.equal(await page.getByRole("button", { name: /Más tarde|Hecho|Asignar|Pedir cambios|Nuevo pendiente/ }).count(), 0, "what does not exist yet is not offered");
+      assert.equal(await page.getByRole("button", { name: /Hecho|Asignar|Pedir cambios|Nuevo pendiente/ }).count(), 0, "what does not exist yet is not offered");
     });
 
     open("a signal says whose it is, and leads to that client and to its list in Resumen", "agency", "/next/", async ({ page }) => {
@@ -192,7 +192,7 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.deepEqual(await links(), [["Abrir el cliente", "/next/clientes/?cliente=cl_"], ["Ver en Resumen", "/next/paid-media/#ok-b-offer_alerts"]]);
       // Several clients in one row: it leads to the list, and not to one of them.
       await page.keyboard.press("Escape");
-      await page.locator(row("ads:alerts")).getByRole("button", { name: "Ver" }).click();
+      await page.locator("[data-key^='ads:']").getByRole("button", { name: "Ver" }).click();
       assert.deepEqual(await links(), [["Ver en Resumen", "/next/paid-media/#ok-b-alerts"]]);
     });
 
@@ -337,6 +337,80 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.waitForSelector(".ok-row");
       assert.equal(await line.count(), 0);
     }, { installation: { newInterfaceUntil: "2999-12-31" } });
+
+    open("the addresses of Bandeja open here what they opened there, with what was already seen", "agency", "/next/?ver=todo#avisos", async ({ page }) => {
+      await page.waitForSelector(row("notifications:n3"));
+      assert.deepEqual([new URL(page.url()).search, new URL(page.url()).hash], ["?ver=llegado", ""]);
+      await page.goto(new URL("/next/?ver=todo#ha-entrado", page.url()).href);
+      await page.waitForFunction(() => document.activeElement?.closest("[data-key^='reception:']"));
+    });
+
+    open("«Más tarde» opens with the keyboard, takes the row away and it can be brought back", "agency", "/next/?abre=tasks:t1", async ({ page, focused, writes }) => {
+      const button = page.locator(".ok-panel-do").getByRole("button", { name: "Más tarde" });
+      await button.focus();
+      await page.keyboard.press("Enter");
+      const choice = page.getByRole(wide ? "menuitem" : "button", { name: /En una semana/ });
+      await choice.waitFor();
+      const box = await choice.boundingBox();
+      assert.ok(box.x >= 0 && box.x + box.width <= viewport.width && box.y + box.height <= viewport.height, "the list fits in the screen");
+      await page.keyboard.press("Escape");
+      await choice.waitFor({ state: "hidden" });
+      assert.ok(await button.evaluate((node) => node === document.activeElement), "without choosing, the focus is back in the button");
+      await page.keyboard.press("Enter");
+      await choice.click();
+      await page.waitForSelector(".ok-panel", { state: "detached" });
+      await page.waitForFunction(() => document.activeElement?.closest("[data-key]"));
+      assert.equal(await focused(), "tasks:t2");
+      assert.match(await page.locator(".ok-done").innerText(), /Aplazado hasta el /);
+      await page.getByRole("link", { name: /Más tarde/ }).click();
+      await page.waitForSelector(row("tasks:t1"));
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+      await page.locator(row("tasks:t1")).getByRole("button", { name: "Traer ahora" }).click();
+      await page.waitForSelector(".ok-none");
+      await page.getByRole("link", { name: /Te toca/ }).click();
+      await page.waitForSelector(row("tasks:t1"));
+      assert.deepEqual(writes, ["/api/work/v1/tasks/t1/later", "/api/work/v1/tasks/t1/later"]);
+    });
+
+    open("a signal can wait until the day somebody chooses, also after loading the page again, and be taken back at once", "agency", "/next/?abre=offers:o1", async ({ page }) => {
+      const put = async (name) => { await page.locator(".ok-panel-do").getByRole("button", { name: "Más tarde" }).click(); await page.getByRole(wide ? "menuitem" : "button", { name }).click(); };
+      await put(/Mañana/);
+      await page.waitForSelector(row("offers:o1"), { state: "detached" });
+      await page.locator(".ok-done").getByRole("button", { name: "Deshacer" }).click();
+      await page.waitForSelector(row("offers:o1"));
+      await page.keyboard.press("Enter"); // It has the focus.
+      await put("Elegir día");
+      const day = page.locator("dialog[open] input[type=date]"), chosen = new Date(Date.now() + 40 * 86400_000).toISOString().slice(0, 10);
+      assert.ok(await day.getAttribute("min") > new Date().toISOString().slice(0, 10), "today is not another day");
+      await day.fill(chosen);
+      await page.locator("dialog[open]").getByRole("button", { name: "Más tarde" }).click();
+      await page.waitForSelector(row("offers:o1"), { state: "detached" });
+      await page.reload();
+      await page.waitForSelector(".ok-row");
+      assert.equal(await page.locator(row("offers:o1")).count(), 0);
+      await page.goto(new URL("/next/?ver=tarde", page.url()).href);
+      await page.waitForSelector(row("offers:o1"));
+    });
+
+    if (wide) open("on a computer the row itself offers «Más tarde» when the pointer is over it, and its list does not cover its own button", "agency", "/next/", async ({ page }) => {
+      const one = page.locator(row("tasks:t2")), wait = one.getByRole("button", { name: /^Más tarde: / });
+      assert.equal(await one.locator(".ok-row-wait").evaluate((node) => getComputedStyle(node).opacity), "0");
+      await one.hover();
+      await wait.click();
+      await page.getByRole("menuitem", { name: /Mañana/ }).click();
+      await one.waitFor({ state: "detached" });
+      assert.equal(await page.locator(`${row("ready:ready")} .ok-row-wait`).count(), 0, "what cannot be recognised another day does not offer it");
+    });
+
+    open("what was put off and cannot be read is said, and nobody is told that there is nothing", "agency", "/next/?ver=tarde", async ({ page }) => {
+      await page.route("**/api/work/v1/later", (route) => route.fulfill({ status: 503, json: { error: { code: "unavailable" } } }));
+      await page.reload();
+      await page.getByText("No se ha podido leer lo que has aplazado").waitFor();
+      assert.equal(await page.locator(".ok-none").count(), 0);
+      await page.unroute("**/api/work/v1/later");
+      await page.getByRole("button", { name: "Reintentar" }).click();
+      await page.getByText("No has aplazado nada").waitFor();
+    });
 
     open("where nothing sends rows, the clients that could not be read are said, and can be asked again", "workshop", "/next/", async ({ page }) => {
       let down = true;

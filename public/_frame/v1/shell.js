@@ -185,7 +185,8 @@ async function writtenAgain() {
 }
 // «Ver como»: the entries another role would have, in the order of that role, in the menu and in the bar of the phone.
 function writtenAs(menu, role) {
-  const all = [...menu.top, ...menu.areas.flatMap((area) => area.items)], order = menuSource.matrix.roles.find((one) => one.id === role)?.menu, mine = order ? order.map((id) => all.find((item) => item.id === id)).filter(Boolean) : all;
+  // Bandeja is in Inicio, and only the menu of a module's page still has it.
+  const all = [...menu.top, ...menu.areas.flatMap((area) => area.items)].filter(({ id }) => id !== "tray"), order = menuSource.matrix.roles.find((one) => one.id === role)?.menu, mine = order ? order.map((id) => all.find((item) => item.id === id)).filter(Boolean) : all;
   $(".ok-menu:not(.is-foot)").replaceChildren(el("ul", {}, ...mine.slice(0, 6).map((item) => link(item))));
   // «Todo» is everybody's, and always the last of the bar.
   const bar = $(".ok-bar ul"), manages = $(`.ok-menu.is-foot a[href="${ownMenu.foot.find(({ id }) => id === "administration")?.href}"]`);

@@ -22,15 +22,22 @@ export function onTheWay() {
   };
 }
 
-/** The request of each action: where, and what. */
+const own = (row) => `/api/work/v1/${row.source}/${encodeURIComponent(row.id)}`;
+
+/** The request of each action: where, and what. `input` is what the person chose. */
 const REQUESTS = {
   // The module of the agents has its own route for this, and it cannot be taken back.
   seen: (row) => [`/api/agentes/v2/notices/${encodeURIComponent(row.id)}/read`, {}],
+  // OikSys keeps the day, whatever the row comes from (oiksys-work-storage-v1.md).
+  later: (row, { until }) => [`${own(row)}/later`, { until }],
+  back: (row) => [`${own(row)}/later`, { until: null }],
   approve: (row, { request }) => ["/api/sections/studio/format-approvals", { request_id: request, items: [row.approval] }],
 };
 
-/** Which ones take the row off the list it is in: what has been seen goes with the ones already read. */
-export const LEAVES = new Set(["seen", "approve"]);
+/** Which ones take the row off the list it is in: what has been seen goes with the ones already read, and what is put off to its own. */
+export const LEAVES = new Set(["seen", "later", "back", "approve"]);
+/** The action that takes back another one, as [action, input], or null when it cannot be taken back. */
+export const undoOf = (action) => ({ later: ["back", {}] })[action] ?? null;
 
 /**
  * Why it was not done, from the status and the code of the answer. Whoever sends has already asked whether the session is
@@ -61,8 +68,8 @@ function approvalProblem(body, request) {
  * @param {(url: string, body: object) => Promise<{ status: number, body: any }>} send  rejects when no answer came
  * @returns {Promise<{ ok: true, body: any } | { ok: false, problem: { kind: string } }>}
  */
-export async function perform(send, action, row, { uuid = () => crypto.randomUUID() } = {}) {
-  const request = action === "approve" ? uuid() : undefined, [url, body] = REQUESTS[action](row, { request });
+export async function perform(send, action, row, input = {}, { uuid = () => crypto.randomUUID() } = {}) {
+  const request = action === "approve" ? uuid() : undefined, [url, body] = REQUESTS[action](row, { ...input, request });
   let answer;
   try { answer = await send(url, body); } catch { return { ok: false, problem: { kind: "unknown" } }; }
   const problem = answer.status >= 200 && answer.status < 300 ? (action === "approve" ? approvalProblem(answer.body, request) : null) : unsure(action, answer) ? { kind: "unknown" } : problemOf(answer.status, answer.body);

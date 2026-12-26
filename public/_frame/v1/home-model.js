@@ -15,9 +15,9 @@ import T from "./es-work.js";
 const t = T.home;
 // By how urgent each one is.
 export const GROUPS = URGENCY;
-export const VIEWS = ["mine", "arrived"];
+export const VIEWS = ["mine", "arrived", "later"];
 // Each view in the address: none is «Te toca».
-const VIEW_IN_ADDRESS = { mine: "", arrived: "llegado" };
+const VIEW_IN_ADDRESS = { mine: "", arrived: "llegado", later: "tarde" };
 
 const text = (value) => (typeof value === "string" && value.trim() ? value.trim() : "");
 const list = (value) => (Array.isArray(value) ? value : []);
@@ -63,6 +63,14 @@ export function addressOf(search, { view, open = null }) {
   return query ? "?" + query : "";
 }
 
+// Where each section of the previous Bandeja is now. Its address leads to Inicio with what it had behind it.
+const OF_TRAY = { "#ha-entrado": "mine", "#en-mis-piezas": "arrived", "#avisos": "arrived" };
+/** The view an address of Bandeja asks for, and whether it is with what was already seen (`?ver=todo`). Null for any other address. */
+export function fromTray(search, hash = "") {
+  const view = Object.hasOwn(OF_TRAY, hash) ? OF_TRAY[hash] : new URLSearchParams(search).get("ver") === "todo" ? "arrived" : null;
+  return view && { view, seen: view === "arrived" };
+}
+
 const base = { client: null, context: "", due: null, at: null, href: null, out: false, body: "", facts: [], people: [], actions: [], unread: false, urgent: false, shared: false };
 const row = (source, id, kind, own) => ({ ...base, key: `${source}:${id}`, source, id, kind, ...own });
 // What a source sends without an identifier can only be opened. Its key is made of what does not change between two reads.
@@ -86,13 +94,13 @@ export function taskRows(value, { link, plane = null }) {
   const zone = text(value.timezone) || undefined, days = inZone(zone, { year: "numeric", month: "2-digit", day: "2-digit" }), hours = inZone(zone, { hour: "2-digit", minute: "2-digit" });
   const today = day(value.day), seen = new Set(), keys = new Set();
   const rows = value.items.filter((item) => item && typeof item === "object").map((item) => {
-    // Of two with the same identifier only the first one has it: the address of an open row could not tell them apart.
+    // Of two with the same identifier only the first one has it: neither the address of an open row nor what was put off could tell them apart.
     const id = text(item.id), own = Boolean(id) && !seen.has(id), client = clientOf(item.client), people = peopleOf(item.assignees);
     const { area = "tasks", icon, arrived = false } = SECTIONS[item.source?.section] ?? {}, at = instant(item.date), on = day(item.date) ?? (at && days.format(new Date(at))), title = text(item.title) || t.untitled;
     if (own) seen.add(id);
     return row("tasks", own ? id : nameless(item.href, title), area === "tasks" ? "work" : "decision", { title, client, context: client?.name ?? "", body: readableReason(text(item.reason), { timeZone: zone }), people, today, urgent: item.urgent === true, shared: item.scope === "shared",
       ...(area === "tasks" ? {} : { from: area, label: t.sources[area], icon }), ...(arrived ? { waits: true, at, since: at ?? on } : { due: on, hour: at ? hours.format(new Date(at)) : "" }),
-      href: link(item.href), out: true, actions: ["openPlane"] });
+      href: link(item.href), out: true, actions: [...(own ? ["later"] : []), "openPlane"] });
   }).filter(({ key }) => !keys.has(key) && keys.add(key));
   const parts = Object.entries(value.sources ?? {}).filter(([id, part]) => AREAS[id] && !NOT_THEIRS.has(part?.reason)), named = (state) => parts.filter(([, part]) => part?.state === state).map(([id]) => AREAS[id]);
   // An answer that says it is not whole and does not say what is missing: it is of the tasks, whose plan it is.
@@ -115,7 +123,7 @@ export function pieceRows(value, { link, approves = false }) {
     const id = text(approval?.execution_id) || nameless(item.work_item.href, name);
     return row("pieces", id, "decision", { title: name, client, context: [client?.name, text(item.author?.display_name)].filter(Boolean).join(" · "), due: day(item.due_date), body: text(item.note), waits: true, name, format: text(item.format),
       author: text(item.author?.display_name), since: item.since ?? null, approval, href: link(item.work_item.href), out: true,
-      actions: [...(approval ? ["review", "approve"] : []), "openPlane"] });
+      actions: [...(approval ? ["review", "approve", "later"] : []), "openPlane"] });
   });
 }
 /** Looking at a piece to approve it and approving it are one permission. */
@@ -135,7 +143,7 @@ export function receptionRows(value) {
   if (value?.schema_version !== "oiksys.reception.summary.v1" || !Array.isArray(value.items)) invalid("reception");
   return Object.assign(value.items.filter((item) => text(item?.id)).map((item) => {
     const channel = t.channels[item.channel] ?? t.sources.reception, arrived = item.unassigned ? null : clientOf(item.client), client = arrived ?? (item.unassigned ? null : clientOf({ name: item.client_name }));
-    const own = { title: text(item.title) || channel, client, body: text(item.text), at: instant(item.last_message_at), channel, sender: writes(item.sender_display, item), href: CONVERSATION.test(item.href ?? "") ? item.href : null, actions: ["open"] };
+    const own = { title: text(item.title) || channel, client, body: text(item.text), at: instant(item.last_message_at), channel, sender: writes(item.sender_display, item), href: CONVERSATION.test(item.href ?? "") ? item.href : null, actions: ["later", "open"] };
     return arrived ? row("reception", item.id, "notice", { ...own, context: `${client.name} · ${channel}`, unread: true })
       : row("reception", item.id, "decision", { ...own, proposed: Boolean(client), context: [client ? t.proposed(client.name) : t.noClient, own.sender].filter(Boolean).join(" · "), waits: true });
   }), { next: text(value.next_cursor) || null, total: count(value.pending_total) });
@@ -165,9 +173,12 @@ export function incomingReader({ read, link }) {
   };
 }
 
+// The adverts that go badly are one row without an identifier. This one changes when one more does, so what was put off is
+// never the news of today.
+const signOf = (names) => "alerts-" + [...names.sort().join("|")].reduce((sum, letter) => (sum * 31 + letter.codePointAt(0)) >>> 0, 7).toString(36);
 /**
  * What asks for a look, from GET /api/sections/paid: offers that ended with ads running, ads that go badly and pieces that
- * can already be published. Nobody marks a signal: it goes when its cause ends. Like a decision, it is for today.
+ * can already be published. Nobody marks a signal: it goes when its cause ends, or it can wait. Like a decision, it is for today.
  * A list that could not be read is `missing`. When a list has another page, its count is «at least», and the offers say that there are more.
  * `hrefs` says where each kind is looked at (home-reads.js): `offers`, `ads` and `ready`.
  */
@@ -177,12 +188,12 @@ export function signalRows(value, { link = () => null, ...hrefs }) {
   const offers = list(parts.offers).filter((item) => text(item?.work_item?.name) && item.active_ads > 0).map((item) => {
     const client = clientOf(item.client ?? item.project), name = text(item.work_item.name);
     return row("offers", text(item.work_item.id) || name, "signal", { waits: true, plane: link(item.work_item.href ?? item.href), title: item.state === "vencida" ? t.expired(name) : t.undatedOffer(name), client, context: [client?.name, t.running(item.active_ads)].filter(Boolean).join(" · "),
-      ads: list(item.ads).map((ad) => ({ name: text(ad?.name) })).filter((ad) => ad.name), since: instant(item.since) ?? day(item.since), people: peopleOf(item.assignees), href: hrefs.offers, actions: ["see"] });
+      ads: list(item.ads).map((ad) => ({ name: text(ad?.name) })).filter((ad) => ad.name), since: instant(item.since) ?? day(item.since), people: peopleOf(item.assignees), href: hrefs.offers, actions: ["see", ...(text(item.work_item.id) ? ["later"] : [])] });
   });
   const alerts = list(parts.ads).filter((item) => text(item?.ad?.name));
   const clients = [...new Map(alerts.map((item) => clientOf(item.client)).filter(Boolean).map((one) => [one.id ?? one.name, one])).values()];
-  const ads = alerts.length ? [row("ads", "alerts", "signal", { waits: true, title: t.ads(alerts.length, Boolean(next.alerts)), short: Boolean(next.alerts), client: clients.length === 1 ? clients[0] : null, context: clients.map((one) => one.name).join(" · "),
-    ads: alerts.map((item) => ({ name: text(item.ad.name), about: text(item.value), client: clientOf(item.client), since: instant(item.since) ?? day(item.since) })), href: hrefs.ads, actions: ["see"] })] : [];
+  const ads = alerts.length ? [row("ads", signOf(alerts.map((item) => item.ad.name)), "signal", { waits: true, title: t.ads(alerts.length, Boolean(next.alerts)), short: Boolean(next.alerts), client: clients.length === 1 ? clients[0] : null, context: clients.map((one) => one.name).join(" · "),
+    ads: alerts.map((item) => ({ name: text(item.ad.name), about: text(item.value), client: clientOf(item.client), since: instant(item.since) ?? day(item.since) })), href: hrefs.ads, actions: ["see", "later"] })] : [];
   const ready = list(parts.ready).filter((item) => text(item?.work_item?.name)).map((item) => ({ name: text(item.work_item.name), client: clientOf(item.client ?? item.project) }));
   return Object.assign([...offers, ...ads, ...(ready.length ? [row("ready", "pieces", "signal", { waits: true, title: t.ready(ready.length, Boolean(next.ready_to_publish)), short: Boolean(next.ready_to_publish), context: [...new Set(ready.map((one) => one.client?.name).filter(Boolean))].join(" · ") || t.readyAbout, ads: ready, href: hrefs.ready, actions: ["see"] })] : [])],
     about({ missing, more: next.offer_alerts ? [{ id: "offers", href: hrefs.offers }] : [] }));
@@ -207,16 +218,22 @@ export function notificationRows(value, { link }) {
   // What it changed to, when it says it: a state or a priority.
   const to = ({ kind, value: now }) => (kind === "state" && text(now) ? t.toState(text(now)) : kind === "priority" && Object.hasOwn(t.priorities, now ?? "") ? t.toPriority(t.priorities[now]) : "");
   return Object.assign(value.items.filter((item) => item && typeof item === "object").map((item) => {
-    const work = item.work_item ?? {}, name = text(work.name) || text(work.key) || t.aPiece, who = text(item.actor?.display_name) || t.someone, client = clientOf(item.client ?? item.project);
-    return row("notifications", text(item.id) || nameless(item.created_at, work.href, item.kind), "notice", { title: `${who} ${t.changes[item.kind] ?? t.changes.other} ${name}${to(item)}`, code: text(work.key),
-      client, context: client?.name ?? "", at: instant(item.created_at), body: text(item.text), unread: !item.read, href: link(work.href), out: true, actions: ["openPlane"] });
+    const work = item.work_item ?? {}, name = text(work.name) || text(work.key) || t.aPiece, who = text(item.actor?.display_name) || t.someone, client = clientOf(item.client ?? item.project), id = text(item.id);
+    return row("notifications", id || nameless(item.created_at, work.href, item.kind), "notice", { title: `${who} ${t.changes[item.kind] ?? t.changes.other} ${name}${to(item)}`, code: text(work.key),
+      client, context: client?.name ?? "", at: instant(item.created_at), body: text(item.text), unread: !item.read, href: link(work.href), out: true, actions: [...(id && !item.read ? ["later"] : []), "openPlane"] });
   }), { all: link(value.href), total: unread.length ? unread.reduce((sum, n) => sum + n) : null });
 }
 
 /** The notices of the agents: the list /agent-notices.js has already checked. */
 export function agentRows(notices) {
   return list(notices).map((item) => row("agents", item.id, "notice", { title: item.title, context: item.agent_name, body: item.body, at: instant(item.created_at), unread: !item.read, href: item.link,
-    actions: [...(item.read ? [] : ["seen"]), ...(item.link ? ["open"] : [])] }));
+    actions: [...(item.read ? [] : ["seen", "later"]), ...(item.link ? ["open"] : [])] }));
+}
+
+/** What this person put off (GET /api/work/v1/later): the key of each row and the day it comes back. */
+export function laterOf(value) {
+  if (value?.schema_version !== "oiksys-work.v1" || !Array.isArray(value.items)) invalid("later");
+  return new Map(value.items.filter((item) => text(item?.source) && text(item.id) && day(item.until)).map((item) => [`${item.source}:${item.id}`, item.until]));
 }
 
 const localDay = (now) => new Intl.DateTimeFormat("sv-SE", { year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
@@ -224,42 +241,46 @@ const newest = (rows) => rows.sort((a, b) => time(b.at) - time(a.at));
 const time = (value) => { const at = Date.parse(value ?? ""); return Number.isFinite(at) ? at : -Infinity; };
 
 /**
- * The two lists of Inicio: a notice is in «Avisos», with the ones already read apart (`seen`); and the rest, in «Te
- * toca», by how urgent its day is. What waits for a person and has no day is for today.
+ * The three lists of Inicio. A row is in one of them: put off until a day that has not come, «Más tarde»; a notice,
+ * «Avisos», with the ones already read apart (`seen`); and the rest, «Te toca», by how urgent its day is. What waits for
+ * a person and has no day is for today.
  * @param {object[]} all  the rows of every source that answered, in any order
- * @returns {{ mine: { id: string, rows: object[] }[], arrived: object[], seen: object[] }}
+ * @param {Map<string, string>} later  laterOf
+ * @returns {{ mine: { id: string, rows: object[] }[], arrived: object[], seen: object[], later: object[] }}
  */
-export function listsOf(all, { now = new Date() } = {}) {
+export function listsOf(all, later = new Map(), { now = new Date() } = {}) {
   // What the plan brings from the offers or from the conversations is said by their own source when it has it too, which
   // knows more of it: only the plan knows that it is urgent or of the whole team.
   const told = new Set(all.filter((one) => one.source !== "tasks").map((one) => `${one.source} ${one.plane ?? one.href}`));
   const plan = new Map(all.filter((one) => one.from && one.href).map((one) => [`${one.from} ${one.href}`, one])), inPlan = (one) => (one.source === "tasks" ? null : plan.get(`${one.source} ${one.plane ?? one.href}`));
   const rows = all.filter((one) => !(one.from && one.href && told.has(`${one.from} ${one.href}`))).map((one) => (inPlan(one) ? { ...one, urgent: inPlan(one).urgent, shared: inPlan(one).shared } : one));
-  const today = localDay(now);
-  const mine = rows.filter((one) => one.kind !== "notice").map((one) => ({ ...one, urgency: one.due ? urgencyOf(one.due, { today: one.today ?? today }) : one.waits ? "today" : "undated" }));
+  const today = localDay(now), waiting = rows.filter((one) => later.get(one.key) > today).map((one) => ({ ...one, until: later.get(one.key) }));
+  const held = new Set(waiting.map((one) => one.key)), rest = rows.filter((one) => !held.has(one.key));
+  const mine = rest.filter((one) => one.kind !== "notice").map((one) => ({ ...one, urgency: one.due ? urgencyOf(one.due, { today: one.today ?? today }) : one.waits ? "today" : "undated" }));
   return {
     mine: GROUPS.map((id) => ({ id, rows: mine.filter((one) => one.urgency === id).sort((a, b) => (a.due ?? "9") < (b.due ?? "9") ? -1 : (a.due ?? "9") > (b.due ?? "9") ? 1 : 0) })).filter((group) => group.rows.length),
-    arrived: newest(rows.filter((one) => one.kind === "notice" && one.unread)), seen: newest(rows.filter((one) => one.kind === "notice" && !one.unread)),
+    arrived: newest(rest.filter((one) => one.kind === "notice" && one.unread)), seen: newest(rest.filter((one) => one.kind === "notice" && !one.unread)),
+    later: waiting.sort((a, b) => (a.until < b.until ? -1 : 1)),
   };
 }
 
 /**
  * The same lists by client, for the list of Clientes: what Inicio has for this person about each one, in the order of
- * Inicio and with the notices last. A signal of several clients says to each one how many are theirs. A source that only
+ * Inicio and last what was put off. A signal of several clients says to each one how many are theirs. A source that only
  * knows the name counts when it is of one client alone.
  * @param {ReturnType<typeof listsOf>} lists
  * @param {{ id: string, name: string, plane?: string | null }[]} clients  the ones of this person
- * @returns {Map<string, { key: string, title: string, due: string | null, late: boolean, place: "mine" | "arrived" }[]>}
+ * @returns {Map<string, { key: string, title: string, due: string | null, late: boolean, until?: string, place: "mine" | "arrived" | "later" }[]>}
  */
 export function byClient(lists, clients) {
   const out = new Map(), called = (name) => { const same = clients.filter((one) => one.name === name); return same.length === 1 ? same[0].id : null; };
   const idOf = (client) => (!client ? null : client.id ? clients.find((one) => one.id === client.id || one.plane === client.id)?.id : called(client.name));
   const say = (row, place) => {
     const each = row.client ? [idOf(row.client)] : (row.ads ?? []).map((ad) => idOf(ad.client));
-    for (const id of new Set(each)) if (id) out.set(id, [...(out.get(id) ?? []), { key: row.key, title: row.client ? row.title : t[row.source](each.filter((one) => one === id).length, row.short), due: row.due, late: row.urgency === "late", place }]);
+    for (const id of new Set(each)) if (id) out.set(id, [...(out.get(id) ?? []), { key: row.key, title: row.client ? row.title : t[row.source](each.filter((one) => one === id).length, row.short), due: row.due, late: row.urgency === "late", until: row.until, place }]);
   };
   for (const { rows } of lists.mine) for (const row of rows) say(row, "mine");
-  for (const row of lists.arrived) say(row, "arrived");
+  for (const place of ["arrived", "later"]) for (const row of lists[place]) say(row, place);
   return out;
 }
 
@@ -274,6 +295,13 @@ export const flat = (lists, view) => (view === "mine" ? lists.mine.flatMap((grou
 export function nextTo(rows, key) {
   const at = rows.findIndex((one) => one.key === key);
   return at < 0 ? null : (rows[at + 1] ?? rows[at - 1] ?? null)?.key ?? null;
+}
+
+/** The days «Más tarde» offers: tomorrow, next Monday when it is another day, and in a week. */
+export function laterDays(now = new Date()) {
+  const noon = Date.parse(localDay(now) + "T12:00:00Z"), plus = (days) => new Date(noon + days * 86400_000).toISOString().slice(0, 10);
+  const monday = plus((8 - new Date(noon).getUTCDay()) % 7 || 7), out = [{ id: "tomorrow", until: plus(1) }, { id: "monday", until: monday }, { id: "week", until: plus(7) }];
+  return out.filter((one, i) => out.findIndex((other) => other.until === one.until) === i);
 }
 
 export { planeLink };

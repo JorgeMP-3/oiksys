@@ -4,12 +4,12 @@ import { test } from "node:test";
 import { createClients } from "../public/_frame/v1/clients-state.js";
 
 const ID = (n) => "cl_" + String(n).padStart(26, "0"), tick = () => new Promise((done) => setTimeout(done));
-function setup({ search = "", blocks = ["ads", "studio"], block = {}, registry = [{ id: ID(1), name: "Uno", state: "active", version: 3 }], answers = [], send, work = {}, figures } = {}) {
+function setup({ search = "", blocks = ["ads", "studio"], block = {}, registry = [{ id: ID(1), name: "Uno", state: "active", version: 3 }], answers = [], send, work = {}, later, figures } = {}) {
   let query = search, list = [{ id: ID(1), name: "Uno", plane: "p1" }, { id: ID(2), name: "Dos", plane: null }];
   const asked = [], sent = [], history = [];
   const BLOCKS = { ads: { periodic: true, read: async (one, period) => { asked.push(["ads", one.id, period.key]); return block.ads ? block.ads(one, period) : { kind: "ready" }; } }, studio: { plane: true, bff: true, read: async (one) => { asked.push(["studio", one.id]); return { kind: "empty" }; } } };
   const clients = createClients({ blocks: blocks.map((id) => ({ id })), figures: Boolean(figures),
-    reads: { clients: async () => { if (!Array.isArray(list)) throw list; return { clients: list, missing: null }; }, figures: figures ?? (async () => ({ of: new Map(), totals: null })), work, registry: async () => registry, block: (id) => BLOCKS[id] ?? null },
+    reads: { clients: async () => { if (!Array.isArray(list)) throw list; return { clients: list, missing: null }; }, figures: figures ?? (async () => ({ of: new Map(), totals: null })), work, later, registry: async () => registry, block: (id) => BLOCKS[id] ?? null },
     send: send ?? (async (url, body, method = "POST") => { sent.push([method, url, body]); const answer = answers.shift(); if (!answer) throw new Error("lost"); return answer; }),
     address: { search: () => query, push: (next) => { query = next === "?" ? "" : next; history.push(query); }, replace: (next) => { query = next; } } });
   return { clients, asked, sent, history, query: () => query, list: (next) => { list = next; } };
@@ -337,6 +337,17 @@ test("without access to the adverts the list says so, which is not that they do 
     await tick();
     assert.deepEqual([clients.state().figures.kind, clients.state().list.kind], [kind, "ready"]);
   }
+});
+
+test("what this person put off is last beside its client, and when it cannot be read the page says so", async () => {
+  const row = (id) => ({ key: "tasks:" + id, source: "tasks", kind: "work", client: { id: ID(1), name: "Uno" }, title: id, due: null, people: [], actions: ["later"] });
+  let down = true;
+  const { clients } = setup({ blocks: [], work: { tasks: async () => [row("t1"), row("t2")] }, later: async () => { if (down) throw Object.assign(new Error(), { status: 503 }); return new Map([["tasks:t1", "2999-01-01"]]); } }), said = () => clients.workOf(ID(1)).map((one) => [one.place, one.title, one.until]);
+  await clients.start();
+  assert.deepEqual([said(), clients.workDown()], [[["mine", "t1", undefined], ["mine", "t2", undefined]], true]);
+  down = false;
+  await clients.readWork();
+  assert.deepEqual([said(), clients.workDown()], [[["mine", "t2", undefined], ["later", "t1", "2999-01-01"]], false]);
 });
 
 test("a part that is missing, or more than what is here, is said beside the names too", async () => {

@@ -1,7 +1,7 @@
 // The rows of Inicio, from what each source answers: which button each one may have, and in which list it is.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addressOf, agentRows, byClient, countOf, flat, inboxRows, incomingReader, listsOf, nextTo, notificationRows, pieceRows, placeOf, receptionRows, signalRows, taskRows } from "../public/_frame/v1/home-model.js";
+import { addressOf, agentRows, byClient, countOf, flat, fromTray, inboxRows, incomingReader, laterDays, laterOf, listsOf, nextTo, notificationRows, pieceRows, placeOf, receptionRows, signalRows, taskRows } from "../public/_frame/v1/home-model.js";
 import { homeReads } from "../public/_frame/v1/home-reads.js";
 import PAGES from "../public/_frame/v1/pages.js";
 import { approvalsOf } from "../public/format-candidates.js";
@@ -14,25 +14,25 @@ const studio = (...to_review) => ({ schema_version: "nexo-estudio.v1", to_review
 const approvalOf = (execution_id) => ({ project_id: "p", work_item_id: "w", execution_id, expected_review_version: 0, expected_issue_revision: "r", artifact_sha256: "a" });
 
 test("a task opens where it lives, whatever its answer says: OikSys changes nothing in Plane", () => {
-  assert.deepEqual(tasks({}, { id: "t1", revision: 1, can: ["done", "assign"] }).map((row) => [row.actions, row.href]), [[["openPlane"], "https://plane.example/demo/1"], [["openPlane"], "https://plane.example/demo/1"]]);
+  assert.deepEqual(tasks({}, { id: "t1", revision: 1, can: ["done", "assign"] }).map((row) => [row.actions, row.href]), [[["openPlane"], "https://plane.example/demo/1"], [["later", "openPlane"], "https://plane.example/demo/1"]]);
 });
 
 test("a piece is decided only by whoever approves, and only with the data of its approval", () => {
   const format = { what: "format", work_item: { name: "Banner", href: "/demo/2" }, project: { name: "Uno" }, approval: approvalOf("e1") }, proposal = { work_item: { name: "Propuesta", href: "/demo/3" }, what: "proposal" };
   assert.deepEqual(pieceRows(studio(format), { link, approves: false }), []);
-  assert.deepEqual(pieceRows(studio(format, proposal), { link, approves: true }).map((row) => row.actions), [["review", "approve", "openPlane"], ["openPlane"]], "as Plane answers today");
+  assert.deepEqual(pieceRows(studio(format, proposal), { link, approves: true }).map((row) => row.actions), [["review", "approve", "later", "openPlane"], ["openPlane"]], "as Plane answers today");
 });
 
 test("a conversation opens in its application, and only at the address of one", () => {
   const id = "rcp_" + "a".repeat(26), talk = (own) => receptionRows({ schema_version: "oiksys.reception.summary.v1", items: [{ id, title: "Hola", href: "/reception/#" + id, ...own }] })[0];
-  assert.deepEqual([talk({}).kind, talk({}).actions, talk({}).href], ["decision", ["open"], "/reception/#" + id]);
+  assert.deepEqual([talk({}).kind, talk({}).actions, talk({}).href], ["decision", ["later", "open"], "/reception/#" + id]);
   for (const href of [null, "https://otro.example/", "/reception/#otra", "javascript:alert(1)"]) assert.equal(talk({ href }).href, null);
 });
 
 test("a conversation opens in Recepción, says who passed it on, and a client that is only proposed still waits for somebody", () => {
   const id = "rcp_" + "a1".repeat(13), read = (...items) => receptionRows({ schema_version: "oiksys.reception.summary.v1", pending_total: 40, next_cursor: "c", items: items.map((own, i) => ({ id: "r" + i, channel: "mail", title: "Oferta", unassigned: true, ...own })) });
   const [one] = read({ href: "/reception/#" + id, sender_display: "Ventas", forwarded: true });
-  assert.deepEqual([one.href, one.actions, one.context, one.channel], ["/reception/#" + id, ["open"], "Sin cliente · Ventas · Reenviado por el equipo", "Correo"]);
+  assert.deepEqual([one.href, one.actions, one.context, one.channel], ["/reception/#" + id, ["later", "open"], "Sin cliente · Ventas · Reenviado por el equipo", "Correo"]);
   for (const href of ["https://evil.example/reception/#" + id, "/reception/", "/reception/#rcp_1", null, 7]) assert.equal(read({ href })[0].href, null, String(href));
   const place = (own) => { const [row] = read({ client_name: "Óptica Norte", unassigned: false, ...own }); return [row.kind, row.waits ?? false, row.client.name, row.context]; };
   const proposed = (own) => read({ client_name: "Óptica Norte", unassigned: false, ...own })[0].proposed ?? false;
@@ -70,13 +70,13 @@ test("without Recepción, what waits to be classified comes from Plane, with its
 });
 
 test("a list that is not the one of the contract is a failure, never an empty list", () => {
-  for (const read of [() => taskRows({}, { link }), () => pieceRows({ schema_version: "nexo-estudio.v1" }, { link }), () => receptionRows({ items: [] }), () => notificationRows(null, { link }), () => signalRows({}, {})]) assert.throws(read, { status: 502 });
+  for (const read of [() => taskRows({}, { link }), () => pieceRows({ schema_version: "nexo-estudio.v1" }, { link }), () => receptionRows({ items: [] }), () => notificationRows(null, { link }), () => signalRows({}, {}), () => laterOf({})]) assert.throws(read, { status: 502 });
 });
 
 test("work, decisions and signals are yours; what somebody said has arrived", () => {
   const rows = [...tasks(...[["a", "2026-12-24"], ["b", "2026-12-25"], ["c", null], ["d", "2027-02-01"]].map(([id, date]) => ({ id, title: id, date }))), ...pieceRows(studio({ what: "format", work_item: { name: "Banner" }, approval: approvalOf("e") }), { link, approves: true }),
     ...agentRows([{ id: "n1", title: "Listo", created_at: "2026-12-25T08:00:00Z", read: false }, { id: "n2", title: "Visto", created_at: "2026-12-24T08:00:00Z", read: true }])];
-  const lists = listsOf(rows, { now });
+  const lists = listsOf(rows, undefined, { now });
   assert.deepEqual(lists.mine.map((group) => [group.id, group.rows.map((row) => row.id)]), [["late", ["a"]], ["today", ["b", "e"]], ["later", ["d"]], ["undated", ["c"]]]);
   assert.deepEqual([lists.arrived, lists.seen].map((part) => part.map((row) => row.id)), [["n1"], ["n2"]]);
   assert.equal(countOf(lists), 5);
@@ -84,10 +84,51 @@ test("work, decisions and signals are yours; what somebody said has arrived", ()
   assert.equal(nextTo(flat(lists, "mine"), "tasks:c"), "tasks:d", "the last one leaves the focus in the one before");
 });
 
+test("what was put off is in its own list until its day, which is of this person and of one row", () => {
+  const mark = (id, until, source = "tasks") => ({ source, id, until }), known = laterOf({ schema_version: "oiksys-work.v1", items: [mark("a", "2026-12-28"), mark("b", "2026-12-26"), mark("c", "2026-12-25"), mark("n1", "2026-12-27", "agents"), mark("gone", "2026-12-27"), { source: "tasks", id: "d", until: "pronto" }, { until: "2026-12-27" }, null] });
+  const rows = [...tasks(...["a", "b", "c", "d"].map((id) => ({ id, title: id, date: "2026-12-24" }))), ...agentRows([{ id: "n1", title: "Listo", created_at: "2026-12-25T08:00:00Z", read: false }])], lists = listsOf(rows, known, { now });
+  assert.deepEqual(flat(lists, "later").map((row) => [row.id, row.until]), [["b", "2026-12-26"], ["n1", "2026-12-27"], ["a", "2026-12-28"]], "the first to come back goes first");
+  assert.deepEqual([flat(lists, "mine").map((row) => row.id), lists.arrived, countOf(lists)], [["c", "d"], [], 2], "on its day it is back, and a day that is not one puts nothing off");
+  assert.deepEqual(listsOf(rows, known, { now: new Date("2026-12-28T11:00:00Z") }).later, []);
+});
+
+test("«Más tarde» offers tomorrow, Monday and a week, and no day twice", () => {
+  assert.deepEqual(laterDays(now).map((day) => day.until), ["2026-12-26", "2026-12-28", "2027-01-01"]);
+  assert.deepEqual(laterDays(new Date("2026-12-27T11:00:00Z")).map((day) => day.id), ["tomorrow", "week"], "on Sunday, tomorrow is Monday");
+  assert.deepEqual(laterDays(new Date("2026-12-28T11:00:00Z")).map((day) => day.until), ["2026-12-29", "2027-01-04"], "on Monday, the next one is in a week");
+});
+
+test("only what can be recognised another day is put off, and what is already read is not", () => {
+  const offers = [{ id: "o1", name: "Una" }, { name: "Otra" }].map((work_item) => ({ work_item, state: "vencida", active_ads: 1 })), alerts = (...names) => names.map((name) => ({ ad: { name } })), can = (row) => row.actions.includes("later");
+  assert.deepEqual(tasks({ id: "t1" }, {}).map(can), [true, false]);
+  assert.deepEqual(signalRows({ schema_version: "nexo-paid.v1", offer_alerts: offers, alerts: alerts("A"), ready_to_publish: [{ work_item: { name: "Pieza" } }] }, { offers: "/o", ads: "/a", ready: "/r" }).map(can), [true, false, true, false]);
+  const notices = notificationRows({ schema_version: "nexo-notificaciones.v1", items: [{ id: "n1", kind: "dates" }, { kind: "dates" }, { id: "n2", kind: "dates", read: true }] }, { link });
+  assert.deepEqual(notices.map(can), [true, false, false]);
+  assert.deepEqual(agentRows([{ id: "n1", title: "Listo", read: false }, { id: "n2", title: "Visto", read: true }]).map(can), [true, false]);
+  // The adverts that go badly are one row: when there is another one, it is the news of today and not what was put off.
+  const [key, same, more] = [["A", "B"], ["B", "A"], ["A", "B", "C"]].map((names) => signalRows({ schema_version: "nexo-paid.v1", alerts: alerts(...names) }, { ads: "/a" })[0].key);
+  assert.equal(key, same);
+  assert.notEqual(key, more);
+});
+
+test("without a place to keep what is put off no row offers it, and nothing is asked", async () => {
+  const read = async (url) => (url === "/api/work/v1/later" ? { schema_version: "oiksys-work.v1", items: [{ source: "tasks", id: "t1", until: "2026-12-28" }] } : { schema_version: "nexo-plan.v1", items: [{ id: "t1", title: "Una", source: { section: "hoy" } }], more: true });
+  const of = async (can) => { const { sources, later } = homeReads({ data: { can, sources: ["tasks"], workspace: "demo", plane: "https://plane.example" }, read, pages: PAGES }), rows = await sources.tasks(); return [rows[0].actions, rows.more.map(({ id }) => id), later ? [...await later()] : null]; };
+  assert.deepEqual(await of([]), [["openPlane"], ["tasks"], null], "what else there is to say of the list stays");
+  assert.deepEqual(await of(["later"]), [["later", "openPlane"], ["tasks"], [["tasks:t1", "2026-12-28"]]]);
+});
+
+test("an address of Bandeja leads to the view where each of its sections is now", () => {
+  assert.deepEqual([["", ""], ["?ver=llegado", ""], ["?ver=otro", "#otra"], ["", "#constructor"]].map((one) => fromTray(...one)), [null, null, null, null], "any other address is not one of them");
+  assert.deepEqual([fromTray("?ver=todo"), fromTray("?ver=todo", "#ha-entrado"), fromTray("?ver=todo", "#en-mis-piezas"), fromTray("?ver=todo", "#avisos")],
+    [{ view: "arrived", seen: true }, { view: "mine", seen: false }, { view: "arrived", seen: true }, { view: "arrived", seen: true }]);
+  assert.equal(addressOf("?ver=todo&x=1", fromTray("?ver=todo", "#ha-entrado")), "?x=1");
+});
+
 test("the adverts that go badly are one row, and it says whose each one is", () => {
   const read = (...ads) => signalRows({ schema_version: "nexo-paid.v1", alerts: { items: ads.map(([name, client]) => ({ ad: { name }, value: "sube", client: { id: "cl_" + client, name: client } })) } }, { ads: "/r" });
   const [two, ...none] = read(["Nova", "Uno"], ["Cero", "Dos"]);
-  assert.deepEqual([two.client, two.ads.map((ad) => ad.client.name), two.actions, two.href, none], [null, ["Uno", "Dos"], ["see"], "/r", []]);
+  assert.deepEqual([two.client, two.ads.map((ad) => ad.client.name), two.actions, two.href, none], [null, ["Uno", "Dos"], ["see", "later"], "/r", []]);
   assert.equal(read(["Nova", "Uno"], ["Otro", "Uno"])[0].client.name, "Uno");
 });
 
@@ -113,7 +154,7 @@ test("a signal leads to its own list in Resumen, which opens with the permission
 test("the address says the view and the open row, and keeps what it does not know", () => {
   assert.deepEqual(placeOf(addressOf("?otra=1", { view: "arrived", open: "tasks:t1" })), { view: "arrived", open: "tasks:t1" });
   assert.equal(addressOf("?otra=1&abre=x&ver=llegado", { view: "mine" }), "?otra=1");
-  assert.deepEqual(placeOf("?ver=tarde"), { view: "mine", open: null });
+  assert.deepEqual([placeOf("?ver=tarde"), placeOf("?ver=otra")], [{ view: "later", open: null }, { view: "mine", open: null }]);
 });
 
 test("the example agency answers rows that can be drawn, and the workshop has none of its applications", () => {
@@ -149,14 +190,15 @@ test("in the example, what is approved can then be published, and every page cou
 test("the list of Clientes gets what Inicio has about each one: any source, in its order, and nothing for who has nothing", () => {
   const clients = [{ id: "cl_1", name: "Uno" }, { id: "cl_2", name: "Dos", plane: "p2" }, { id: "cl_3", name: "Tres" }, { id: "cl_4", name: "Igual" }, { id: "cl_5", name: "Igual" }], open = { link: (href) => href };
   const rows = [
-    ...taskRows({ schema_version: "nexo-plan.v1", sources: { hoy: { state: "available" } }, items: [{ id: "t1", title: "Medir", date: "2026-12-29", client: { id: "cl_1", name: "Uno" }, source: { section: "hoy" } }] }, open),
+    ...taskRows({ schema_version: "nexo-plan.v1", sources: { hoy: { state: "available" } }, items: [{ id: "t1", title: "Medir", date: "2026-12-29", client: { id: "cl_1", name: "Uno" }, source: { section: "hoy" } }, { id: "t2", title: "Llamar", client: { id: "cl_1", name: "Uno" }, source: { section: "hoy" } }] }, open),
     // Plane names the project, and Recepción only the name: it counts when it can only be of one.
     ...pieceRows({ schema_version: "nexo-estudio.v1", to_review: [{ what: "format", work_item: { id: "w", name: "Carrusel" }, project: { id: "p2", name: "Otro nombre" }, approval: approvalOf("e1"), can: ["approve"] }] }, { ...open, approves: true }),
     ...receptionRows({ schema_version: "oiksys.reception.summary.v1", items: ["Tres", "Igual"].map((name) => ({ id: "r" + name, title: "Hola", client: { name }, unassigned: false })) }),
     ...signalRows({ schema_version: "nexo-paid.v1", alerts: { items: ["cl_1", "cl_2", "cl_2"].map((id, i) => ({ ad: { name: "ad" + i }, client: { id, name: id } })) } }, { ads: "/r/" }),
   ];
-  const said = byClient(listsOf(rows, { now }), clients), of = (id) => (said.get(id) ?? []).map((one) => [one.place, one.title]);
-  assert.deepEqual(of("cl_1"), [["mine", "Un anuncio necesita que lo mires"], ["mine", "Medir"]]);
+  const said = byClient(listsOf(rows, new Map([["tasks:t2", "2026-12-28"]]), { now }), clients), of = (id) => (said.get(id) ?? []).map((one) => [one.place, one.title]);
+  assert.deepEqual(of("cl_1"), [["mine", "Un anuncio necesita que lo mires"], ["mine", "Medir"], ["later", "Llamar"]], "what was put off, the last");
+  assert.equal(said.get("cl_1")[2].until, "2026-12-28", "with the day it comes back");
   assert.deepEqual(of("cl_2"), [["mine", "Carrusel"], ["mine", "2 anuncios necesitan que los mires"]]);
   assert.deepEqual([of("cl_3"), of("cl_4"), of("cl_5")], [[["arrived", "Hola"]], [], []]);
 });
@@ -164,23 +206,23 @@ test("the list of Clientes gets what Inicio has about each one: any source, in i
 const plan = (items, more = {}) => ({ schema_version: "nexo-plan.v1", day: "2026-12-25", timezone: "Europe/Madrid", state: "available", more: false, sources: { hoy: { state: "available" } }, items, ...more }), from = (section, own) => ({ title: "Cosa " + section, href: "/demo/" + section, source: { section }, ...own });
 const paid = (own) => signalRows({ schema_version: "nexo-paid.v1", offer_alerts: [], alerts: [], ready_to_publish: [], ...own }, { offers: "/o", ads: "/a", ready: "/r", link }), offer = { work_item: { id: "o1", name: "Oferta", href: "/demo/paid" }, state: "vencida", active_ads: 2 };
 test("what the plan says is urgent is so in its row, also when another source says that row", () => {
-  const urgent = (items, more = []) => listsOf([...taskRows(plan(items), { link }), ...more], { now }).mine.flatMap((group) => group.rows).map((one) => [one.title, one.urgent]);
+  const urgent = (items, more = []) => listsOf([...taskRows(plan(items), { link }), ...more], undefined, { now }).mine.flatMap((group) => group.rows).map((one) => [one.title, one.urgent]);
   assert.deepEqual(urgent([from("hoy", { id: "a", urgent: true }), from("hoy", { id: "b", title: "Otra", urgent: "true" }), from("hoy", { id: "c", title: "Sin decir" })]), [["Cosa hoy", true], ["Otra", false], ["Sin decir", false]], "only what it says for sure");
   assert.deepEqual(urgent([from("paid", { urgent: true })], paid({ offer_alerts: [offer] })), [["Oferta ha caducado y sus anuncios siguen", true]]);
   assert.deepEqual(urgent([from("paid", {})], paid({ offer_alerts: [offer] })), [["Oferta ha caducado y sus anuncios siguen", false]]);
 });
 
 test("what is of the whole team says so, also when another source says that row", () => {
-  const shared = (items, more = []) => listsOf([...taskRows(plan(items), { link }), ...more], { now }).mine.flatMap((group) => group.rows).map((one) => one.shared);
+  const shared = (items, more = []) => listsOf([...taskRows(plan(items), { link }), ...more], undefined, { now }).mine.flatMap((group) => group.rows).map((one) => one.shared);
   assert.deepEqual(shared(["shared", "personal", "own", undefined, true].map((scope, n) => from("hoy", { id: "s" + n, title: "Cosa " + n, scope }))), [true, false, false, false, false]);
   assert.deepEqual([shared([from("paid", { scope: "shared" })], paid({ offer_alerts: [offer] })), shared([from("paid", { scope: "personal" })], paid({ offer_alerts: [offer] }))], [[true], [false]]);
 });
 
 test("what the plan brings from the offers and from the conversations is a row too, once", () => {
   const rows = taskRows(plan([from("hoy", { id: "a" }), from("paid", { id: "b", date: "2026-12-20" }), from("recepcion", { date: "2026-12-20T10:00:00Z" }), from("hoy", { id: "a", title: "Repetida" })]), { link });
-  assert.deepEqual(rows.map((one) => [one.title, one.label ?? "Tarea", one.due, one.actions]), [["Cosa hoy", "Tarea", null], ["Cosa paid", "Ofertas", "2026-12-20"], ["Cosa recepcion", "Recepción", null], ["Repetida", "Tarea", null]].map((own) => [...own, ["openPlane"]]));
+  assert.deepEqual(rows.map((one) => [one.title, one.label ?? "Tarea", one.due, one.actions]), [["Cosa hoy", "Tarea", null, ["later", "openPlane"]], ["Cosa paid", "Ofertas", "2026-12-20", ["later", "openPlane"]], ["Cosa recepcion", "Recepción", null, ["openPlane"]], ["Repetida", "Tarea", null, ["openPlane"]]]);
   assert.equal(new Set(rows.map((one) => one.key)).size, 4, "each one has its own address");
-  const mine = (all) => listsOf(all, { now }).mine.map((group) => [group.id, group.rows.map((one) => one.title)]);
+  const mine = (all) => listsOf(all, undefined, { now }).mine.map((group) => [group.id, group.rows.map((one) => one.title)]);
   assert.deepEqual(mine(rows), [["late", ["Cosa paid"]], ["today", ["Cosa recepcion"]], ["undated", ["Cosa hoy", "Repetida"]]], "the day a message arrived is not a deadline");
   const inbox = inboxRows({ schema_version: "nexo-recepcion.v1", items: [{ id: "m1", title: "Mensaje", href: "/demo/recepcion" }] }, { link });
   assert.deepEqual(mine([...rows, ...paid({ offer_alerts: [offer] }), ...inbox]).flatMap(([, titles]) => titles).sort(), ["Cosa hoy", "Mensaje", "Oferta ha caducado y sus anuncios siguen", "Repetida"], "its own source knows more of it");
@@ -191,7 +233,7 @@ test("what the plan brings from the offers and from the conversations is a row t
 });
 
 test("a date with its hour is read in the zone of the plan, against its own day", () => {
-  const read = (date, more) => { const [row] = taskRows(plan([from("hoy", { id: "a", date, reason: "Vence 2026-12-25T10:00:00Z" })], more), { link }), [group] = listsOf([row], { now: new Date("2026-12-26T11:00:00Z") }).mine; return [row.due, row.hour, group.id]; };
+  const read = (date, more) => { const [row] = taskRows(plan([from("hoy", { id: "a", date, reason: "Vence 2026-12-25T10:00:00Z" })], more), { link }), [group] = listsOf([row], undefined, { now: new Date("2026-12-26T11:00:00Z") }).mine; return [row.due, row.hour, group.id]; };
   assert.deepEqual(read("2026-12-25T10:00:00Z", { day: "2026-12-26" }), ["2026-12-25", "11:00", "late"]);
   assert.deepEqual(read("2026-12-25T23:30:00Z", { day: "2026-12-26" }), ["2026-12-26", "00:30", "today"], "half past midnight in Madrid");
   assert.deepEqual(read("2026-12-25T23:30:00Z", { day: "2026-12-25", timezone: "America/Los_Angeles" }), ["2026-12-25", "15:30", "today"], "in the browser it is already the 26th");
@@ -216,7 +258,7 @@ test("a list comes alone or as items, and with another page its count is «at le
   const short = paid({ ...lists, next_cursor: { alerts: "c", ready_to_publish: "c", offer_alerts: "c" } });
   assert.deepEqual([titles(short), short.more], [[whole[0], "Al menos un anuncio necesita que lo mires", "Al menos 2 piezas listas para publicar"], [{ id: "offers", href: "/o" }]]);
   const several = paid({ alerts: [ad, { ad: { name: "Cero" }, client: { id: "cl_2", name: "Dos" } }], next_cursor: { alerts: "c" } });
-  assert.equal(byClient(listsOf(several, { now }), [{ id: "cl_1", name: "Uno" }]).get("cl_1")[0].title, "Al menos un anuncio necesita que lo mires");
+  assert.equal(byClient(listsOf(several, undefined, { now }), [{ id: "cl_1", name: "Uno" }]).get("cl_1")[0].title, "Al menos un anuncio necesita que lo mires");
 });
 
 test("Inicio reads the first page of the pieces, and says that there are more to whoever approves them", async () => {

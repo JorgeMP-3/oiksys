@@ -1,7 +1,8 @@
 # Personal deferrals and local to-dos in `oiksys-work.v1`
 
-**Draft, awaiting the owner's decision on local to-dos.** This is the persistent subset of the
-[interface proposal](https://github.com/JorgeMP-3/oiksys/pull/22). The other sources keep their own APIs.
+**In force: the personal deferrals. The local to-dos are a draft that awaits the owner's decision,** and no page offers them.
+What the portal itself keeps of [`oiksys-work.v1`](oiksys-work-v1.md), which is what Inicio and Clientes read and write.
+The other sources keep their own APIs.
 The portal owns these ten operations. They use its existing session, client registry, permissions and
 PostgreSQL database (migrations 37 and 38), with no separate service or scheduler.
 

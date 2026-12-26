@@ -21,6 +21,6 @@ export function guideMenu(matrix) {
     .sort((a, b) => Number(FOOT.includes(a.id)) - Number(FOOT.includes(b.id)) || name(a).localeCompare(name(b), "es"))
     .map(name);
   return { home: label.home, tray: T.frame.entries.tray, clients: T.frame.entries.clients, all: W.frame.all, allShort: W.frame.allShort, help: W.frame.help,
-    mine: W.home.views.mine, arrived: W.home.views.arrived, profile: W.frame.profile, logout: W.frame.logout,
+    mine: W.home.views.mine, arrived: W.home.views.arrived, later: W.home.views.later, back: W.actions.back, profile: W.frame.profile, logout: W.frame.logout,
     ...T.menuGuide(list(modules), modules.length, label.administration) };
 }

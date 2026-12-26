@@ -18,7 +18,7 @@ if (meant) address.replace(addressOf(location.search, { ver: meant.ver, abrir: m
 const help = createHelp({ read, send, address, drafts, offered, projects: about.projects });
 const WORDS = { and: ", ", or: " o ", orBeforeO: " u ", more: " u otra persona que administra" };
 const clients = data.catalogue?.flatMap((group) => group.items).find((item) => item.id === "clients")?.label ?? "";
-const named = (who) => guidesFor(about, hasOf(data, about), { who, clients, all: W.frame.all, mine: W.home.views.mine, arrived: W.home.views.arrived });
+const named = (who) => guidesFor(about, hasOf(data, about), { who, clients, all: W.frame.all, mine: W.home.views.mine, arrived: W.home.views.arrived, later: W.home.views.later, back: W.actions.back });
 let who = T.problems.anyone, guides = named(who);
 
 // The page a person comes from, to say it with the problem: its name, never what was open in it.

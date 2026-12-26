@@ -44,7 +44,7 @@ export function hasOf(data, about) {
 const openOf = (open, say, { kit }) => (open?.[1] === "kit" ? (kit ? [say(open[0]), kit, true] : null) : open ? [say(open[0]), open[1]] : null);
 /** The answers and the guides of this person, in groups. Each one: { id, group, title, about, steps, points, open: [name, page of pages.js or address, whether it leaves], href, video, old } */
 export function guidesFor(about, has, names = {}) {
-  const say = (text) => text.replace(/\{(who|clients|all|mine|arrived)\}/g, (mark, name) => names[name] ?? mark);
+  const say = (text) => text.replace(/\{(who|clients|all|mine|arrived|later|back)\}/g, (mark, name) => names[name] ?? mark);
   const own = Object.entries(T.answers).filter(([, answer]) => !answer[4]?.when || has.has(answer[4].when))
     .map(([id, [group, title, text, steps, more = {}]]) => ({ id, group, title: say(title), about: say(text), steps: steps.map(say), points: more.points === true, open: openOf(more.open, say, about), ...(about.whole?.[id] ? { href: about.whole[id] } : {}) }));
   const groups = { ...T.groups, ...about.tools };

@@ -48,7 +48,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
       await page.waitForSelector(".ok-row");
       await page.keyboard.press("/");
       await page.keyboard.type("bandeja");
-      await page.getByRole("option", { name: /Bandeja/ }).waitFor();
+      await page.getByRole("option", { name: /^Inicio/ }).waitFor();
       await page.locator("[data-ok-search-input]").fill("calamiga");
       await page.getByRole("option", { name: /Panadería Calamiga/ }).click();
       await page.waitForFunction(() => document.querySelector("#ok-client-title")?.textContent === "Panadería Calamiga");

@@ -21,11 +21,11 @@ export function createClients({ reads, blocks, send, address, figures = false })
   const place = () => { const search = address.search(); return { chosen: chosenOf(search), period: clientPeriodOf(search) }; };
   const WORK = Object.keys(reads.work ?? {}), unread = () => Object.fromEntries(WORK.map((id) => [id, { kind: "loading", rows: [] }]));
   let beside = new Map();
-  let state = { ...place(), filter: listFilterOf(address.search()), list: { kind: "loading", clients: [] }, figures: { kind: figures ? "loading" : "absent", of: new Map() }, work: unread(), together: false, archived: null,
+  let state = { ...place(), filter: listFilterOf(address.search()), list: { kind: "loading", clients: [] }, figures: { kind: figures ? "loading" : "absent", of: new Map() }, work: unread(), later: new Map(), laterDown: false, together: false, archived: null,
     busy: new Set(), form: null, done: null, focus: null };
   const set = (change) => {
     state = { ...state, ...change };
-    if (change.work || change.list) beside = byClient(listsOf(Object.values(state.work).flatMap((source) => source.rows)), state.list.clients);
+    if (change.work || change.later || change.list) beside = byClient(listsOf(Object.values(state.work).flatMap((source) => source.rows), state.later), state.list.clients);
     for (const tell of listeners) tell();
   };
   const query = (changes) => { const params = new URLSearchParams(address.search()); for (const [name, value] of Object.entries(changes)) value ? params.set(name, value) : params.delete(name); const text = params.toString(); return text ? "?" + text : ""; };
@@ -53,17 +53,18 @@ export function createClients({ reads, blocks, send, address, figures = false })
   // What goes beside the names: the figures, and what waits for this person, each source alone, as in Inicio. With
   // a client open the list has only the names (work.css), and none of it is asked for. Two at a time, so that the next page
   // somebody opens does not wait for all of them. Only the last answer that was asked for counts.
-  const BESIDE = [...(figures ? ["figures"] : []), ...WORK], due = new Set(), hidden = () => state.chosen.kind !== "list";
+  const BESIDE = [...(figures ? ["figures"] : []), ...(reads.later ? ["later"] : []), ...WORK], due = new Set(), hidden = () => state.chosen.kind !== "list";
   async function readOne(id) {
     const still = last("beside " + id);
     if (id === "figures") return reads.figures(state.list.clients.filter((one) => !one.directoryOnly)).then(({ of, totals }) => still() && set({ figures: { kind: of.size ? "ready" : "absent", of, totals } }), (error) => still() && set({ figures: { kind: error?.status === 403 ? "denied" : "down", of: new Map() } }));
+    if (id === "later") return reads.later().then((later) => still() && set({ later, laterDown: false }), () => still() && set({ laterDown: true }));
     const answer = await reads.work[id]().then((rows) => { const { missing, partial, more, next } = about(rows); return { kind: "ready", rows, short: missing.length + partial.length > 0, more: more.length > 0 || Boolean(next) }; }, (error) => (isAbsent(error) ? { kind: "absent", rows: [] } : { kind: "down", rows: strict ? [] : state.work[id].rows }));
     if (still()) set({ work: { ...state.work, [id]: answer } });
   }
   /** After a long while away, what has to wait for the list to be back does not keep what it said: it may be of nobody here any more. */
   function drop() {
     const has = (id) => due.has(id);
-    if (strict && due.size) set({ work: { ...state.work, ...Object.fromEntries(WORK.filter(has).map((id) => [id, { kind: "loading", rows: [] }])) }, ...(has("figures") ? { figures: { kind: "loading", of: new Map() } } : {}), together: state.together && !WORK.every(has) });
+    if (strict && due.size) set({ work: { ...state.work, ...Object.fromEntries(WORK.filter(has).map((id) => [id, { kind: "loading", rows: [] }])) }, ...(has("later") ? { later: new Map() } : {}), ...(has("figures") ? { figures: { kind: "loading", of: new Map() } } : {}), together: state.together && !WORK.every(has) });
   }
   async function readBeside(ids = BESIDE) {
     for (const id of ids) due.add(id);
@@ -254,7 +255,7 @@ export function createClients({ reads, blocks, send, address, figures = false })
     /** What Inicio has for this person about a client, in its order. */
     workOf: (id) => (state.together ? beside.get(id) ?? [] : []),
     /** Whether something of that could not be read: what is missing is not said to be nothing. */
-    workDown: () => WORK.some(unsure), readWork: () => readBeside(WORK.filter(unsure)),
+    workDown: () => state.laterDown || WORK.some(unsure), readWork: () => readBeside([...(state.laterDown ? ["later"] : []), ...WORK.filter(unsure)]),
     /** Whether a source has more than what it has given: the rest is where Inicio says. */
     workMore: () => WORK.some((id) => state.work[id].more),
     href: (id) => query({ cliente: id }) || "?",

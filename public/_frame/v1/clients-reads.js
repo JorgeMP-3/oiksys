@@ -74,7 +74,7 @@ export function clientReads({ read, link, work = { sources: {} }, session = null
     clients: async () => { inAds = null; const body = await read("/api/bff/v1/my-clients"); return { clients: myClientsOf(body), missing: membershipNotice(body, session) }; },
     figures,
     // What waits for this person, read as Inicio reads it (home-reads.js).
-    work: work.sources,
+    work: work.sources, later: work.later,
     registry: async () => (await read("/api/admin/client-registry"))?.clients ?? [],
     block: (name) => BLOCKS[name] ?? null,
     /** What each result of the CRM cost, only beside the same money and days that Anuncios shows. */

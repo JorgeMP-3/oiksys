@@ -105,7 +105,7 @@ ${main}
 `;
 }
 
-const VIEWS = [["mine", "?"], ["arrived", "?ver=llegado"]];
+const VIEWS = [["mine", "?"], ["arrived", "?ver=llegado"], ["later", "?ver=tarde"]];
 /**
  * Inicio: what waits for the person. The list and the open item are drawn by home-view.js in its place, and above them, until
  * the day the installation says, the line of the first days (new-interface.js). `guide`: where the change is explained.

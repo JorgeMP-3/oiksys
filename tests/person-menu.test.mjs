@@ -37,12 +37,12 @@ test("views and tools share one deadline and can fail independently", async () =
 
 test("every icon the frame asks for has its own drawing", async () => {
   const scripts = new URL("../public/_frame/v1/", import.meta.url), files = (await readdir(scripts)).filter(name => /^(work-|home|clients|all)[a-z-]*\.js$/.test(name)).map(name => new URL(name, scripts));
-  const asked = new Set([...MATRIX.sections.map(section => section.icon ?? section.id), ...HELP.map(([, , icon]) => icon), "clients", "tray", "tools", "profile", "plane", "all", "help", "tool"]);
+  const asked = new Set([...MATRIX.sections.map(section => section.icon ?? section.id), ...HELP.map(([, , icon]) => icon), "clients", "tools", "profile", "plane", "all", "help", "tool"]);
   for (const file of [...files, new URL("../src/frame-person.mjs", import.meta.url), new URL("../src/render-layout.mjs", import.meta.url)])
     for (const [, name] of (await readFile(file, "utf8")).matchAll(/(?:\b(?:icon|glyph)\(|icon: )"([a-z]+)"/g)) asked.add(name);
   assert.ok(asked.size > 25);
   assert.deepEqual([...asked].filter(name => !ICONS[name]), []);
-  const pages = ["clients", "tray", "tools", "profile", "administration", "home", ...HELP.map(([, , icon]) => icon)].map(name => ICONS[name]);
+  const pages = ["clients", "tools", "profile", "administration", "home", ...HELP.map(([, , icon]) => icon)].map(name => ICONS[name]);
   assert.equal(new Set(pages).size, pages.length);
 });
 
@@ -59,6 +59,17 @@ test("Recepción and the agents are asked for without the account of Plane, and 
   const without = sources({ connected: false });
   assert.deepEqual([without.sources, without.notes], [["reception", "agents", "clients"], ["connect_plane"]]);
   assert.deepEqual(sources({ connected: true }, id => id !== "home").sources, ["pieces", "signals"], "whoever does not have Inicio has none of its lists");
+});
+
+test("whoever has Inicio may put things off, with or without Plane, and Bandeja is in no menu", () => {
+  const page = (sees, connected) => personMenu({ matrix: MATRIX, user: { id: ANA, is_guest: false, role: "admin" }, see: sees, readable: new Set(), connected, workspace: "demo", tools: [], order: ["home", "tray", "clients"] });
+  for (const connected of [true, false]) {
+    const own = page(() => true, connected);
+    assert.ok(own.data.can.includes("later"));
+    assert.deepEqual(own.menu.map(item => item.id), ["home", "clients"], "nor when somebody had it in their order");
+    assert.ok(own.data.catalogue.every(group => group.items.every(item => item.id !== "tray")));
+  }
+  assert.ok(!page(id => id !== "home", true).data.can.includes("later"), "without Inicio there is nothing to put off");
 });
 
 test("Plane, the mail and the passwords are in Menú completo for everybody of the team, also before connecting an account", () => {

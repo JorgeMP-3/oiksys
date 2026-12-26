@@ -4,11 +4,11 @@ import { html, nothing, render } from "./lib/lit-html.js";
 import { repeat } from "./lib/directives/repeat.js";
 import { keyed } from "./lib/directives/keyed.js";
 import T from "./es-work.js";
-import { flat, addressOf } from "./home-model.js";
+import { addressOf, flat, laterDays } from "./home-model.js";
 import { clientPageOf } from "./client-id.js";
 import PAGES from "./pages.js";
 import { problemText, wayOut } from "./work-actions.js";
-import { longDay, longMoment, shortDay, shortMoment } from "./work-dates.js";
+import { datedDay, longDay, longMoment, namedDay, shortDay, shortMoment } from "./work-dates.js";
 import { ask, askEnd, button, closeButton, doneLine, empty, enter, facts, focusRow, icon, linkButton, loading, menu, onNarrow, plain, problemLine, heights, settling, walk } from "./work-controls.js";
 import { together } from "./together.js";
 
@@ -21,12 +21,12 @@ const names = (people) => people.map((person) => person.name).join(", ");
 
 /**
  * @param {Element} place
- * @param {{ home: object, data: object, read: (url: string) => Promise<any>, notes?: { id: string, href?: string, what?: string, close?: () => void }[] }} o
+ * @param {{ home: object, data: object, read: (url: string) => Promise<any>, notes?: { id: string, href?: string, what?: string, close?: () => void }[], seen?: boolean }} o  seen: with what was already seen in sight
  */
-export function mountHome(place, { home, data, read, notes = [] }) {
+export function mountHome(place, { home, data, read, notes = [], seen: older = false }) {
   const left = settling(place), at = heights();
   // What is only of this screen: their clients, where nothing sends rows yet or none is registered.
-  const ui = { clients: null, tried: false, older: false, closed: new Set() }, seen = { open: null, focus: null, asked: false, rows: 0 };
+  const ui = { clients: null, tried: false, older, closed: new Set() }, seen = { open: null, focus: null, asked: false, rows: 0 };
   const set = (change) => { Object.assign(ui, change); draw(); };
 
   // Where nothing sends rows yet: this company has none of the applications that would.
@@ -39,8 +39,17 @@ export function mountHome(place, { home, data, read, notes = [] }) {
   const labelOf = (row) => row.label ?? t.sources[row.source], iconOf = (row) => icon(row.icon ?? SOURCE_ICON[row.source]);
 
   // ── The list ──────────────────────────────────────────────────────────────
+  const laterItems = (row) => [...laterDays().map(({ id, until }) => ({ id, label: t.when[id], hint: datedDay(until), run: () => home.act("later", row.key, { until }) })),
+    { id: "other", label: t.when.other, run: () => otherDay(row) }];
+  function otherDay(row) {
+    const [{ until: first }] = laterDays();
+    ask({ title: t.otherDay, body: (shut) => html`<form class="ok-fill" @submit=${(event) => { event.preventDefault(); const { value: until } = event.currentTarget.querySelector("input"); shut(); home.act("later", row.key, { until }); }}>
+      <label><span class="ok-sr">${t.otherDay}</span><input type="date" required min=${first} .value=${first}></label>${askEnd(shut, button({ label: a.later, type: "submit", variant: "primary" }))}</form>` });
+  }
+
   /** The button of a row in the list. A decision and a signal open; the rest is done there and then. */
   function rowButton(row, view, disabled) {
+    if (view === "later") return button({ label: a.back, about: row.title, disabled, click: () => home.act("back", row.key) });
     const id = FIRST.find((one) => row.actions.includes(one));
     if (!id) return nothing;
     if (["review", "see"].includes(id)) return button({ label: a[id], about: row.title, click: () => home.go({ view, open: row.key }) });
@@ -49,12 +58,12 @@ export function mountHome(place, { home, data, read, notes = [] }) {
   }
   function problemOfRow(row, problem) {
     const way = wayOut(problem);
-    return problemLine(problemText(problem), way === "retry" ? html`<button type="button" @click=${() => home.act(problem.action, row.key)}>${T.retry}</button>`
+    return problemLine(problemText(problem), way === "retry" ? html`<button type="button" @click=${() => home.act(problem.action, row.key, problem.input)}>${T.retry}</button>`
       : way === "check" ? html`<button type="button" @click=${() => home.check(row.key)}>${a.check}</button>` : nothing);
   }
   function rowOf(row, view, open) {
     const state = home.state(), busy = state.busy.has(row.key), problem = state.problems.get(row.key), late = row.urgency === "late";
-    const when = row.due ? shortDay(row.due) : row.at ? shortMoment(row.at) : "";
+    const when = view === "later" ? shortDay(row.until) : row.due ? shortDay(row.due) : row.at ? shortMoment(row.at) : "";
     return html`<li class="ok-row" data-key=${row.key} ?data-open=${open} ?data-busy=${busy} ?data-new=${row.unread}>
       <span class="ok-row-source" title=${labelOf(row)}>${iconOf(row)}</span>
       <a class="ok-row-main" href=${addressOf(location.search, { view, open: row.key }) || location.pathname} aria-current=${open ? "true" : nothing} @click=${(event) => { if (plain(event)) { event.preventDefault(); home.go({ view, open: open ? null : row.key }); } }}>
@@ -62,7 +71,7 @@ export function mountHome(place, { home, data, read, notes = [] }) {
         <span class="ok-row-context">${/* «Con retraso» already says why. */ row.urgent && !late ? html`<span data-warn>${t.urgent}</span> ` : nothing}${row.context ? html`<span>${row.context}</span>` : nothing}${row.shared ? html`<span class="ok-row-whose">${t.team}</span>` : nothing}${when ? html`<span class="ok-row-when-in" ?data-late=${late}>${when}</span>` : nothing}</span>
       </a>
       ${when ? html`<span class="ok-row-when" ?data-late=${late} aria-hidden="true">${when}</span>` : nothing}
-      <span class="ok-row-do">${rowButton(row, view, busy)}</span>
+      <span class="ok-row-do">${view !== "later" && row.actions.includes("later") ? html`<span class="ok-row-wait">${menu({ title: a.later, items: laterItems(row), trigger: { label: a.later, about: row.title, icon: "later", only: true, variant: "quiet", disabled: busy } })}</span>` : nothing}${rowButton(row, view, busy)}</span>
       ${problem && !open ? problemOfRow(row, problem) : nothing}
     </li>`;
   }
@@ -80,8 +89,8 @@ export function mountHome(place, { home, data, read, notes = [] }) {
     const instead = mine && bare(), unread = instead && !ui.clients, waiting = of("loading").length > 0 || (unread && !ui.tried);
     const rows = (items) => html`<ul class="ok-rows">${repeat(items, (row) => row.key, (row) => rowOf(row, view, row.key === open))}</ul>`;
     const group = (id, name, count, content, late = false) => html`<section aria-labelledby="ok-g-${id}"><h2 class="ok-group" id="ok-g-${id}" ?data-late=${late}>${name} <span>${count}</span></h2>${content}</section>`;
-    // It moves no row. In «Te toca» it lies over the name of a group, so it goes after the notices; «Avisos» has no groups,
-    // and there it would cover the first row: it is at the end, and stays in sight at the foot.
+    // It moves no row. In «Te toca» it lies over the name of a group, so it goes after the notices; the other views have no
+    // groups, and there it would cover the first row: it is at the end, and stays in sight at the foot.
     const held = late ? html`<p class="ok-own-note is-late" ?data-foot=${!mine} role="status"><span>${t.held[view](late)}</span><button type="button" @click=${home.show}>${a.see}</button></p>` : nothing;
     // What this person can put right about their own account: one line above the list, with where it is done.
     const gone = state.gone ? html`<p class="ok-own-note" role="status"><span>${state.gone.unsure ? t.unsure : t.gone}</span><button type="button" class="ok-note-close" aria-label=${T.close} @click=${home.dismiss}>${icon("close")}</button></p>` : nothing;
@@ -111,14 +120,15 @@ export function mountHome(place, { home, data, read, notes = [] }) {
   // ── The open item ─────────────────────────────────────────────────────────
   const askApprove = (row) => ask({ title: t.confirm.title(row.name), text: t.confirm.text, body: (shut) => askEnd(shut, button({ label: t.confirm.action, variant: "primary", click: () => { shut(); home.act("approve", row.key); } })) });
   function panel(row, view) {
-    const state = home.state(), busy = state.busy.has(row.key), problem = state.problems.get(row.key), has = (id) => row.actions.includes(id);
-    const main = ["approve", "seen"].find(has), page = clientPageOf(row.client?.id, PAGES.clients), clientOf = (one) => { const href = clientPageOf(one?.id, PAGES.clients); return href ? html`<a href=${href}>${one.name}</a>` : one?.name; }, close = () => home.go({ view, open: null }), said = row.source === "reception" || row.kind === "notice";
-    const rest = has("openPlane") && row.href ? [{ id: "plane", label: a.openPlane, icon: "out", href: row.href, out: true }] : [];
+    const state = home.state(), busy = state.busy.has(row.key), problem = state.problems.get(row.key), has = (id) => row.actions.includes(id), later = view === "later";
+    const main = later ? "back" : ["approve", "seen"].find(has), page = clientPageOf(row.client?.id, PAGES.clients), clientOf = (one) => { const href = clientPageOf(one?.id, PAGES.clients); return href ? html`<a href=${href}>${one.name}</a>` : one?.name; }, close = () => home.go({ view, open: null }), said = row.source === "reception" || row.kind === "notice";
+    const rest = !later && has("openPlane") && row.href ? [{ id: "plane", label: a.openPlane, icon: "out", href: row.href, out: true }] : [];
     const own = [
       main ? button({ label: a[main], variant: "primary", disabled: busy, click: main === "approve" ? () => askApprove(row) : () => home.act(main, row.key) }) : nothing,
       has("see") && page ? linkButton({ label: a.openClient, href: page, variant: "primary" }) : nothing,
       has("see") ? linkButton({ label: a.openSummary, href: row.href, variant: page ? undefined : "primary" }) : nothing,
       has("open") && row.href ? linkButton({ label: a.open, href: row.href }) : nothing,
+      !later && has("later") ? menu({ title: a.later, items: laterItems(row), trigger: { label: a.later, disabled: busy } }) : nothing,
     ];
     // «…» alone does not say what can be done: with no other button, the first of what it had is the button.
     const alone = own.every((one) => one === nothing) ? rest.shift() : null;
@@ -145,12 +155,12 @@ export function mountHome(place, { home, data, read, notes = [] }) {
   // ── The page ──────────────────────────────────────────────────────────────
   function draw() {
     const state = home.state(), { view, focus, done } = state, lists = home.lists(), found = state.open ? home.find(state.open) : null;
-    const row = found && { ...found, ...flat(lists, "mine").find((one) => one.key === found.key) };
+    const row = found && { ...found, ...[...flat(lists, "mine"), ...lists.later].find((one) => one.key === found.key) };
     const open = row ? row.key : null, opened = open !== seen.open;
     render(html`<div class="ok-split" ?data-side=${Boolean(open)}>
       ${list(view, state.open)}
       ${keyed(open, row ? panel(row, view) : nothing)}
-      ${doneLine({ done, name: done && a.did[done.action], dismiss: home.dismiss, left: t.left(home.left()) })}
+      ${doneLine({ done, name: done && (done.action === "later" ? a.did.until(namedDay(done.to)) : a.did[done.action]), undo: done?.undo && home.undo, dismiss: home.dismiss, left: t.left(home.left()) })}
     </div>`, place);
     const rows = flat(lists, view).length;
     // Another view is another list: nothing comes up under the finger there.

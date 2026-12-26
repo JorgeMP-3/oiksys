@@ -77,7 +77,8 @@ export default catalogue({
     changes: [
       ["Un menú corto, el de tu trabajo", "Tu menú tiene las páginas que más usa tu rol: seis en el ordenador y cuatro en la barra del móvil. Lo demás que puedes abrir está en «{all}», por grupos y con un filtro: páginas, aplicaciones y herramientas del equipo."],
       ["{home} es una lista", "En «{mine}», lo que espera por ti, lo más urgente primero: tus tareas, las piezas por aprobar, las conversaciones sin cliente y lo que hay que mirar en los anuncios. En «{arrived}», lo que te dicen otras personas y tus agentes. Cada fila se abre al lado, sin salir de la lista."],
-      ["{tray}, en «{all}»", "Lo que ha entrado, los cambios en tus tareas y los avisos salen ya en {home}. {tray} sigue ahí, con todo separado por apartados."],
+      ["«{later}»", "Quita algo de tu lista hasta el día que elijas: mañana, el lunes o cualquier otro. Solo lo dejas de ver tú, y vuelve solo. Lo que has aplazado está en su propia pestaña, y con «{back}» lo recuperas antes."],
+      ["{tray} está en {home}", "Lo que ha entrado está en «{mine}», y los cambios en tus tareas y los avisos, en «{arrived}», con los que ya has visto al final."],
       ["{clients}, con lo que te toca", agree("La lista dice las cifras de cada cliente y lo primero que te toca de él. Abre uno y verás al lado lo que sabe de él cada aplicación.", "La lista dice las cifras de cada cliente y lo primero que te toca de ella. Abre una y verás al lado lo que sabe de ella cada aplicación.")],
       ["Hay un buscador arriba", "Encuentra {found}. Escribe al menos dos letras, muévete con las flechas y pulsa Intro para abrir. En el móvil se abre con la lupa.", "search"],
       ["Lo tuyo está en tu nombre", "Púlsalo, al pie del menú o arriba en el móvil: ahí están el modo claro u oscuro, {profile} y «{logout}». En {profile} tienes tu rol, tus permisos y tu agente."],
@@ -166,7 +167,7 @@ export default catalogue({
     menuNote: "En tu menú solo sale lo que tu rol incluye: no es raro que otra persona vea alguna entrada más o menos que tú.",
     homeTitle: "{home} y {views}",
     home: [
-      ["{home} es una lista", "En «{mine}», lo que espera por ti, lo más urgente primero. En «{arrived}», lo que te dicen otras personas y tus agentes. Cada fila se abre al lado."],
+      ["{home} es una lista", "En «{mine}», lo que espera por ti, lo más urgente primero. En «{arrived}», lo que te dicen otras personas y tus agentes. Cada fila se abre al lado. Con «{later}», algo sale de tu lista y vuelve el día que elijas."],
       ["{views}", "En {profile} › {views} ordenas tu menú. No da ni quita acceso: lo que no pongas en él sigue en «{all}».", "views"],
       ["{clients}", agree("La lista de clientes a la que tienes acceso. Abre uno y verás al lado el trabajo pendiente y los datos de sus aplicaciones.", "La lista de clientes a la que tienes acceso. Abre una y verás al lado el trabajo pendiente y los datos de sus aplicaciones.")],
     ],
@@ -302,7 +303,7 @@ export default catalogue({
     all: "Menú completo",
     connections: "Cómo se conecta",
     // What a page is also found by: the names it had before (by the id of its entry in the menu).
-    also: { guias: "Guías", all: "Aplicaciones Herramientas Galería" },
+    also: { home: "Bandeja", guias: "Guías", all: "Aplicaciones Herramientas Galería" },
     // The views of Ayuda: [the entry that whoever has it needs, name, its `ver`, the name it had before].
     views: [["guias", "Novedades", "novedades", "Noticias"], ["incidencias", "Problemas", "problemas", "Incidencias"]],
     sheet: "Ficha de la aplicación",

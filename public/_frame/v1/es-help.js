@@ -1,6 +1,6 @@
 // OikSys frame v1 · the Spanish text of Ayuda: its views, the answers written for the people who use OikSys, and the
 // problems they tell. `{who}` is who administers, by name, and
-// `{clients}`, what this company calls its clients in the menu; `{all}`, `{mine}` and `{arrived}` are
+// `{clients}`, what this company calls its clients in the menu; `{all}`, `{mine}`, `{arrived}`, `{later}` and `{back}` are
 // the names that the frame and Inicio give to those places (es-work.js). An answer with `when` is only for whoever has that
 // (help-model.js), so nobody reads about something they, or their company, do not have.
 const many = (n, one, more) => `${n} ${n === 1 ? one : more}`;
@@ -27,6 +27,7 @@ export default {
     android: ["first", "Instalarlo en un Android", "Con su icono, como otra aplicación", ["Abre esta página en Chrome.", "Pulsa el menú de los tres puntos, arriba a la derecha.", "Elige «Instalar aplicación» o «Añadir a pantalla de inicio».", "Confírmalo."]],
     interfaz: ["first", "La interfaz nueva", "Dónde está ahora cada cosa", ["Bandeja está en Inicio, en «{mine}» y «{arrived}».", "Las guías y las noticias están aquí, en Ayuda.", "Las aplicaciones que no salen en tu menú están en {all}."], { points: true, when: "guides", open: ["Abrir {all}", "all"] }],
     inicio: ["work", "Qué sale en Inicio y cuándo se va", "«{mine}» y «{arrived}»", ["«{mine}» es lo que espera por ti: trabajo, decisiones y lo que va mal.", "Sigue ahí hasta que está resuelto.", "«{arrived}» es lo que te cuentan otras personas y las aplicaciones.", "Algunos se van con «Visto»; los demás, cuando los lees donde llegaron."], { points: true, open: ["Abrir Inicio", "home"] }],
+    aplazar: ["work", "Dejar algo para otro día", "Con «{later}»", ["En Inicio, abre lo que quieras dejar y pulsa «{later}». En el ordenador también está en su fila.", "Elige el día.", "Sale de tu lista y vuelve ese día. Los demás lo siguen viendo.", "Si lo quieres antes, está en «{later}»: pulsa «{back}»."], { when: "later", open: ["Abrir Inicio", "home"] }],
     aprobar: ["work", "Aprobar una pieza", "Viéndola antes", ["En Inicio, abre la pieza que espera tu revisión.", "Mírala y pulsa «Aprobar».", "Confírmalo. Se guarda tu nombre.", "Si la has hecho tú, la aprueba otra persona."], { when: "approve", open: ["Abrir Inicio", "home"] }],
     cliente: ["work", "Ver todo junto en {clients}", "Lo que sabe cada aplicación de una ficha", ["Abre {clients} y elige una.", "Cada bloque dice de qué aplicación viene.", "Con «Abrir» sigues en esa aplicación."], { open: ["Abrir {clients}", "clients"] }],
     herramienta: ["work", "Abrir una herramienta del equipo", "Las que ha hecho tu empresa", ["Abre {all}.", "Baja hasta «Herramientas del equipo».", "Elige una. Se abre aquí mismo."], { when: "tool", open: ["Abrir {all}", "all"] }],

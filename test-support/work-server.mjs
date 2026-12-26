@@ -25,13 +25,13 @@ export const COMPANIES = {
     site: { installation: { name: "Empresa Ejemplo" } }, role: "Administrador", plane: "http://plane.example.test",
     clients: ["Hotel Cala Surna", "Óptica Nortelia", "Panadería Calamiga", "Academia Trazal", "Gimnasio Ritmara"].map((name, i) => ({ id: id(i + 1), name })),
     menu: [HOME, CLIENTS, entry("studio", "Piezas", PAGES.studio, "studio"), entry("results", "Resultados", PAGES.results, "results"), entry("plan", "Plan", PAGES.plan, "plan"), entry("webs", "Webs", PAGES.webs, "webs")],
-    data: { sources: ["tasks", "pieces", "reception", "signals", "notifications", "agents"], can: ["approve", "clients", "tools"] },
+    data: { sources: ["tasks", "pieces", "reception", "signals", "notifications", "agents"], can: ["later", "approve", "clients", "tools"] },
   },
   workshop: {
     site: { installation: { name: "Taller Veta" } }, role: "Encargada", plane: null,
     clients: ["Librería Papel de Río", "Café de la Plazuela", "Hostal Las Balconadas"].map((name, i) => ({ id: id(i + 11), name })),
     menu: [HOME, CLIENTS, entry("tool:cortes", "Lista de cortes", "/m/cortes/", "tool")],
-    data: { sources: [], can: ["clients", "tools"] },
+    data: { sources: [], can: ["later", "clients", "tools"] },
   },
 };
 
@@ -42,6 +42,8 @@ export async function workServer(name, more = {}) {
   const brand = async (file) => (await readFile(at(`public/_frame/v1/brand/${file}`), "utf8")).trim();
   const lockup = brandLockup({ site: company.site, mark: await brand("oiksys-mark-small.svg"), wordmark: await brand("oiksys-wordmark.svg") });
   const [me, person] = PEOPLE[name][0], pages = { [PAGES.home]: homePage };
+  // What the portal keeps of «Más tarde»: only that it is kept. Its rules have their own tests (work-later.test.mjs).
+  const later = new Map();
   let fails = "ok", over = false;
   return createServer(async (req, res) => {
     const url = new URL(req.url, "http://localhost"), path = url.pathname;
@@ -65,6 +67,13 @@ export async function workServer(name, more = {}) {
       if (req.method === "POST" && fails !== "ok") {
         if (fails === "perdido") return req.socket.destroy();
         return json(Number(fails), { error: { code: { 403: "forbidden", 409: "changed", 503: "unavailable" }[fails] ?? "failed" } });
+      }
+      if (path === "/api/work/v1/later") return json(200, { schema_version: "oiksys-work.v1", items: [...later.values()] });
+      const [, source, item] = /^\/api\/work\/v1\/([\w-]+)\/([^/]+)\/later$/.exec(path) ?? [];
+      if (source && req.method === "POST") {
+        const one = { source, id: decodeURIComponent(item), until: JSON.parse(body).until };
+        one.until ? later.set(source + ":" + one.id, one) : later.delete(source + ":" + one.id);
+        return json(200, { schema_version: "oiksys-work.v1", id: one.id, revision: null });
       }
       const answer = demo.answer(req.method, url, body ? JSON.parse(body) : undefined);
       return answer ? json(...answer) : json(404, { error: { code: "not_found" } });

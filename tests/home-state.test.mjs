@@ -11,10 +11,10 @@ const PIECE = { id: "e1", key: "pieces:e1", source: "pieces", kind: "decision", 
 const pieces = (...ids) => ids.map((id) => ({ ...PIECE, id, key: "pieces:" + id, approval: { execution_id: id } }));
 const notices = (...titles) => agentRows(titles.map((title, i) => ({ id: "n" + (i + 1), title, agent_name: "Informes", created_at: `2026-12-25T0${9 - i}:00:00Z`, read: false })));
 const approved = { status: "approved" }, failure = (status, code) => ({ status, body: { error: { code } } });
-async function setup({ answers = [], sources = {}, search = "" } = {}) {
+async function setup({ answers = [], sources = {}, search = "", later } = {}) {
   let query = search;
   const sent = [];
-  const home = createHome({ sources: { pieces: async () => pieces("e1", "e2"), agents: async () => notices("Uno", "Dos"), ...sources }, now: () => new Date("2026-12-25T11:00:00Z"),
+  const home = createHome({ sources: { pieces: async () => pieces("e1", "e2"), agents: async () => notices("Uno", "Dos"), ...sources }, later, now: () => new Date("2026-12-25T11:00:00Z"),
     send: async (url, body) => {
       sent.push([url, body]);
       const answer = answers.shift();
@@ -32,7 +32,7 @@ test("a row leaves when the server says yes, and the focus goes to the next one"
   const doing = home.act("approve", "pieces:e1");
   assert.deepEqual([rows(), home.state().busy.has("pieces:e1")], [["e1", "e2"], true]);
   await Promise.all([doing, home.act("approve", "pieces:e1")]);
-  assert.deepEqual([rows(), home.state().focus.key, home.state().open, home.state().done], [["e2"], "pieces:e2", null, { key: "pieces:e1", action: "approve", title: "Cartel" }]);
+  assert.deepEqual([rows(), home.state().focus.key, home.state().open, home.state().done], [["e2"], "pieces:e2", null, { key: "pieces:e1", action: "approve", title: "Cartel", to: "", undo: null }]);
   assert.deepEqual(sent.map(([url, body]) => [url, body.items]), [["/api/sections/studio/format-approvals", [{ execution_id: "e1" }]]], "the second press is none");
 });
 
@@ -72,6 +72,60 @@ test("what cannot be read again after a no is not on screen", async () => {
   const { home } = await setup({ search: "?abre=pieces:e1", sources: { pieces: async () => { if (reads++) throw Object.assign(new Error(), { status: 503 }); return pieces("e1", "e2"); } }, answers: [failure(403)] });
   await home.act("approve", "pieces:e1");
   assert.deepEqual([home.find("pieces:e1"), home.find("pieces:e2").id, home.state().open, home.state().gone], [null, "e2", null, { unsure: true }]);
+});
+
+const ok = { status: 200, body: { schema_version: "oiksys-work.v1", id: "e1", revision: null } }, MONDAY = "2026-12-28", URL_ = "/api/work/v1/pieces/e1/later";
+test("what is put off waits in its own list, and is taken back or brought back when the server says so", async () => {
+  const { home, sent, rows } = await setup({ later: async () => new Map([["pieces:e2", MONDAY]]), answers: [ok, failure(503, "unavailable"), ok, ok, ok], search: "?abre=pieces:e1" }), later = () => home.lists().later.map((row) => [row.id, row.until]);
+  assert.deepEqual([rows(), later()], [["e1"], [["e2", MONDAY]]], "as it was left");
+  const doing = home.act("later", "pieces:e1", { until: "2026-12-26" });
+  assert.deepEqual(rows(), ["e1"], "not before the server says yes");
+  await doing;
+  assert.deepEqual([rows(), later(), home.state().open, home.state().done.to, home.left()], [[], [["e1", "2026-12-26"], ["e2", MONDAY]], null, "2026-12-26", 0]);
+  await home.undo();
+  assert.deepEqual([home.state().done.problem.kind, rows()], ["down", []], "taking it back can fail too, and is offered again");
+  await Promise.all([home.undo(), home.undo()]);
+  assert.deepEqual([rows(), later(), home.state().done, home.state().focus.key], [["e1"], [["e2", MONDAY]], null, "pieces:e1"]);
+  await home.act("back", "pieces:e2");
+  assert.deepEqual([rows(), later(), home.state().done.undo], [["e1", "e2"], [], null]);
+  assert.deepEqual(sent, [[URL_, { until: "2026-12-26" }], [URL_, { until: null }], [URL_, { until: null }], ["/api/work/v1/pieces/e2/later", { until: null }]]);
+});
+
+test("a day that nobody knows whether it was saved is looked at, and tried again with the same day", async () => {
+  let known = new Map();
+  const { home, sent } = await setup({ later: async () => known });
+  await home.act("later", "pieces:e1", { until: MONDAY });
+  assert.equal(home.state().problems.get("pieces:e1").kind, "unknown");
+  await home.check("pieces:e1");
+  assert.deepEqual([home.state().problems.get("pieces:e1").kind, home.state().problems.get("pieces:e1").input], ["notSaved", { until: MONDAY }]);
+  await home.act("later", "pieces:e1", home.state().problems.get("pieces:e1").input);
+  known = new Map([["pieces:e1", MONDAY]]);
+  await home.act("later", "pieces:e1", { until: MONDAY });
+  assert.deepEqual([sent.length, home.state().problems.size, home.state().done.action, home.lists().later.length], [2, 0, "checked", 1]);
+});
+
+test("when what was put off cannot be read, the page says so and does not say that there is nothing", async () => {
+  let down = true;
+  const { home, rows } = await setup({ later: async () => { if (down) throw Object.assign(new Error(), { status: 503 }); return new Map([["pieces:e1", MONDAY]]); } });
+  assert.deepEqual([rows(), home.lacks().missing, home.lacks().again, home.left()], [["e1", "e2"], ["later"], ["later"], null]);
+  down = false;
+  await home.load("later");
+  assert.deepEqual([rows(), home.lacks().missing, home.lists().later.map((row) => row.id)], [["e2"], [], ["e1"]]);
+  down = true;
+  await home.fresh();
+  assert.deepEqual([rows(), home.lacks().missing], [["e2"], ["later"]], "what was known of it stays meanwhile");
+  down = false;
+  await home.back();
+  assert.deepEqual(home.lacks().missing, []);
+  const without = await setup();
+  assert.deepEqual([without.home.lacks().missing, without.home.lists().later], [[], []], "without a place to keep it nothing is missing");
+});
+
+test("a notice that has been seen can no longer be put off", async () => {
+  const { home } = await setup({ later: async () => new Map(), answers: [{ status: 200, body: {} }] });
+  assert.ok(home.find("agents:n1").actions.includes("later"));
+  await home.act("seen", "agents:n1");
+  assert.ok(!home.find("agents:n1").actions.includes("later"));
 });
 
 test("while nobody knows whether it was saved, pressing again looks and does not send", async () => {

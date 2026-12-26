@@ -253,6 +253,7 @@
   /* A line around a word, because the title is what is read first. */
   .ok-work .ok-row-do > :is(a, button) { padding: 0 0.625rem; border-color: var(--ok-line); background: none; }
 }
+.ok-row-wait { display: none; color: var(--ok-fg-3); }
 .ok-row[data-busy] { opacity: 0.55; }
 .ok-row > .ok-problem { position: relative; z-index: 1; grid-column: 2 / -1; margin-top: 0.5rem; }
 .ok-own-note { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; padding: 0.75rem var(--ok-gutter); border-bottom: 1px solid var(--ok-hair); color: var(--ok-fg-2); font-size: var(--ok-t-small); }
@@ -347,6 +348,10 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
   .ok-panel-text, .ok-said-text { font-size: var(--ok-t-body); line-height: 1.55; }
   .ok-wait > span { height: 3.5rem; }
 }
+@media (min-width: 60rem) and (hover: hover) {
+  .ok-row-wait { display: block; opacity: 0; transition: opacity var(--ok-dur) var(--ok-ease); }
+  .ok-row:is(:hover, :focus-within) .ok-row-wait, .ok-row-wait:has([aria-expanded="true"]) { opacity: 1; }
+}
 /* The last row can be brought out from under what has just been done. */
 @media (max-width: 59.99rem) { .ok-split:has(.ok-done) > .ok-list-area { padding-bottom: 8.5rem; } }
 /* What has the focus is never under a bar that stays: whoever scrolls keeps room for its bars, above and below. */
@@ -379,7 +384,8 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
     .ok-row { min-height: 2.5rem; padding-block: 0; }
     .ok-row > .ok-row-main { padding-block: 0.625rem; }
     .ok-row > .ok-problem { margin-block: 0 0.5rem; }
-    .ok-work .ok-row-do > .ok-btn { min-height: 1.75rem; }
+    .ok-work .ok-row-do > .ok-btn, .ok-work .ok-row-wait .ok-btn { min-height: 1.75rem; }
+    .ok-work .ok-row-wait .ok-btn.is-icon { width: 1.75rem; }
   }
 }
 
@@ -581,6 +587,9 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-fill :is(input:not([type="radio"], [type="checkbox"]), select, textarea) { width: 100%; min-width: 0; min-height: 2.75rem; padding: 0 0.75rem; border: 1px solid var(--ok-line-strong); border-radius: var(--ok-r-ctl); background: var(--ok-surface); color: var(--ok-fg); font: 400 1rem / 1.4 var(--ok-font); color-scheme: var(--ok-scheme); }
 .ok-fill .ok-select { display: flex; }
 .ok-fill .ok-select select { padding-right: 2.25rem; }
+/* With its own look, a day on an iPhone keeps the width of its longest date and the height of its letters, whatever is said here. */
+.ok-work .ok-fill input[type="date"] { appearance: none; }
+.ok-fill input[type="date"]::-webkit-date-and-time-value { text-align: start; }
 .ok-work .ok-fill textarea { padding-block: 0.625rem; resize: vertical; }
 .ok-fill [aria-invalid] { border-color: var(--ok-bad); }
 .ok-fill-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }

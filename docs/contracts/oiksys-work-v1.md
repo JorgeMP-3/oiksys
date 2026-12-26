@@ -69,7 +69,7 @@ and `data.partial` names what is missing. A page with something missing is not a
   "plane": "https://plane.example.test",
   "workspace": "demo",
   "sources": ["tasks", "pieces", "reception", "signals", "notifications", "agents"],
-  "can": ["approve", "clients"],
+  "can": ["later", "approve", "clients"],
   "blocks": [{ "id": "ads", "label": "Anuncios", "href": "/anuncios/" }],
   "notes": ["connect_plane"],
   "catalogue": [{ "id": "pages", "items": [{ "id": "clients", "label": "Clientes", "href": "/next/clientes/", "icon": "clients", "about": "…" }] }]
@@ -80,7 +80,7 @@ and `data.partial` names what is missing. A page with something missing is not a
 |---|---|---|
 | `plane`, `workspace` | Where links to Plane may lead, or `null`. A link to anywhere else is not shown | All |
 | `sources` | Which reads of Inicio exist for this person. The page asks for no other | Inicio |
-| `can` | What this person may do that does not depend on a row: `approve` (the session's `format_approvals`), `clients` (the registry: create, rename, archive), `tools` (creating a tool) | All |
+| `can` | What this person may do that does not depend on a row: `later` (whoever has Inicio; without it no row offers «Más tarde»), `approve` (the session's `format_approvals`), `clients` (the registry: create, rename, archive), `tools` (creating a tool) | All |
 | `blocks` | The blocks of a client's page, in order: `ads`, `crm`, `studio`, `plan`, `webs`. `href` is where it is opened whole | Clientes |
 | `notes` | Lines above the list of Inicio: `connect_plane` (the account has no link with Plane), `choose_role` (it can propose its role) | Inicio |
 | `guides` | `true` where the build wrote the sheets of the applications and the guides: with Plane, the mail and the passwords. Ayuda is in every company, and does not say it. Without it the search box offers none of them | All |
@@ -167,20 +167,35 @@ whoever may register clients and sees none, it offers to add the first one. Whil
 - **What has more than this page says so.** With `more` in the plan or `next_cursor` in the offers or in the pieces, a line above the
   list and the way there. With `next_cursor` in the adverts or in what is ready, the row says «Al menos N». When the older
   conversations do not come, the ones that were there stay, with «Reintentar».
+- **What was put off waits in «Más tarde» until its day.** `GET /api/work/v1/later` says which rows and until when, only of this
+  person ([the server's part](oiksys-work-storage-v1.md)). On that day the row is back where it was. The page keeps nothing of it, and a
+  mark whose row no source sends any more is not shown. When it cannot be read the page says so, with «Reintentar», and everything
+  is in its list as if nothing were put off.
+- **Only a row that can be recognised another day may be put off:** one with the identifier its source gives it. That leaves out what
+  the plan brings without an `id`, or twice; the offers without theirs; the intake of Plane; the pieces ready to publish, which are one row
+  that only counts; the notices of the clients; a piece to review without its `approval`; and any notice already read. The adverts that go badly are
+  one row, whose identifier is made of their names: with one more it is another row, and it is there today.
 - **While something is missing nothing is said to be finished:** neither «No tienes nada pendiente» nor «No queda nada», and a
   link to a row that is not here does not say that it was solved.
 - **«Aprobar» is not offered again after `author_cannot_approve`.** The piece says why, also when it is read again.
 - `/next/#por-clasificar`, an address of the previous home, puts the focus on the first conversation without a client.
+- **The addresses of Bandeja work in Inicio:** `/next/?ver=todo` and its `#en-mis-piezas` and `#avisos` open «Avisos» with what was
+  already seen, and `#ha-entrado`, the first conversation without a client. Bandeja is in no written menu; its own page is still at its address.
 
 ## 3. What a button asks for
 
-Both are `POST`, with the session's `x-csrf-token`, JSON both ways and at most 15 seconds. **The page sends each one once.**
+All are `POST`, with the session's `x-csrf-token`, JSON both ways and at most 15 seconds. **The page sends each one once.**
 If no answer comes, it says that it does not know whether it was saved, and offers to read again.
 
 | Button | Address | Body |
 |---|---|---|
 | «Aprobar» | `/api/sections/studio/format-approvals` | `{ request_id, items: [<approval>] }`, with one item. A `200` can still be a no: it is said item by item |
 | «Visto», of an agent | `/api/agentes/v2/notices/<id>/read` | `{}`. It cannot be taken back |
+| «Más tarde», of any row that offers it | `/api/work/v1/<source>/<id>/later` | `{ until }`, a day after today, `YYYY-MM-DD`. «Deshacer» asks for the next one |
+| «Traer ahora» | The same | `{ until: null }` |
+
+«Más tarde» offers tomorrow, next Monday, a week from today and any other day. It is only of this person: the row does not change
+in its application, and everybody else goes on seeing it.
 
 The permission is checked **again** on each request, whatever the page had:
 
@@ -201,7 +216,7 @@ guardado» and offers to read again. It is never sent twice by itself.
 | What | Read or write |
 |---|---|
 | The list | `GET /api/bff/v1/my-clients` |
-| What waits for this person, beside each client | The same `sources` as Inicio |
+| What waits for this person, beside each client | The same `sources` as Inicio, and what they put off |
 | The version of a client, only with `clients` in `can` | `GET /api/admin/client-registry` |
 | «Nuevo cliente», «Cambiar nombre», «Archivar» | `POST` and `PATCH` of `/api/admin/client-registry` |
 | The figures and each block | Anuncios, CRM, `/api/sections/studio`, `/api/sections/planner`, `/api/webs` |
@@ -210,7 +225,7 @@ guardado» and offers to read again. It is never sent twice by itself.
 same field. With `synthetic`, the list and the block say «Datos de ejemplo». Without the field nothing is said.
 
 **The list says what Inicio says.** Each client carries the first thing Inicio has for this person about it, of any source, in
-the order of Inicio, and how many more there are: what is theirs to do and, last, what has arrived. A client with nothing says nothing.
+the order of Inicio, and how many more there are: what is theirs to do, what has arrived and, last, what they put off, with the day it comes back. A client with nothing says nothing.
 A source that fails, whole or in part, is said once above the list, with «Reintentar»; one that has more than what is here, with a link to Inicio.
 Both pages read through `home-reads.js`, so a new source is in the two. Clientes asks for it two sources at a time, so that the
 next page does not wait for them, and not while a client is open: then the list has only the names. What it said is still

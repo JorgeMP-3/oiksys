@@ -40,7 +40,7 @@ A contract says what one piece promises to another: the address, the fields, the
 | [`oiksys-bff-my-clients-v1`](oiksys-bff-my-clients-v1.md) | Every client a person can see | In force |
 | [`oiksys-bff-my-permissions-v1`](oiksys-bff-my-permissions-v1.md) | What I may do | In force |
 | [`oiksys-bff-my-pieces-v1`](oiksys-bff-my-pieces-v1.md) | My pieces of design work | Needs Plane |
-| [`oiksys-work.v1`](oiksys-work-storage-v1.md) | Personal deferrals and the short to-do list without Plane | Draft, awaiting the owner’s decision |
+| [`oiksys-work-storage-v1`](oiksys-work-storage-v1.md) | What the portal keeps of `oiksys-work.v1`: personal deferrals and, without Plane, a short to-do list | Deferrals, in force. The list is a draft awaiting the owner’s decision, and no page offers it |
 | [`oiksys-bff-my-tools-v1`](oiksys-bff-my-tools-v1.md) | The tools I may open | In force |
 | [`oiksys-bff-administrators-v1`](oiksys-bff-administrators-v1.md) | Whom to ask for access | In force |
 | [`oiksys-capacidades-v1`](oiksys-capacidades-v1.md) | The catalogue of what can be read or done | Off: `OIKSYS_BFF_CAPACIDADES` |

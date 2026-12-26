@@ -20,7 +20,7 @@ export async function sameWork(t, origin, roles) {
     await page.goto(`${origin}/next/?rol=${role}`);
     await page.waitForSelector(".ok-row, .ok-none");
     await settled();
-    for (const view of ["mine", "arrived"]) {
+    for (const view of ["mine", "arrived", "later"]) {
       if (view !== "mine") await page.locator(`[data-ok-view="${view}"]:visible`).click();
       // What a slow source brings waits to be asked for.
       const late = page.locator(".is-late button");

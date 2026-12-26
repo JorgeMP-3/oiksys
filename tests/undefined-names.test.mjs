@@ -16,7 +16,7 @@ const PLACES = "{public,src,deploy,devkit,example,modulos,mcp,content,tools}/**/
 const SKIPPED = /(^|\/)(node_modules|dist|vendor|test-results|\.[^/]+)(\/|$)|\.d\.ts$/;
 // «Cannot find name», with and without a suggestion, and a shorthand property without a value.
 const UNDECLARED = new Set([2304, 2552, 2580, 2581, 2582, 2583, 2584, 2591, 18004]);
-const NODE = new Set(["process", "Buffer", "setImmediate", "clearImmediate", "global", "require", "module", "__dirname", "__filename"]);
+const NODE = new Set(["process", "Buffer", "URLPattern", "setImmediate", "clearImmediate", "global", "require", "module", "__dirname", "__filename"]);
 // What is served to a browser as it is: Node's names do not exist there.
 const inBrowser = (file) => file.startsWith("public/") || file.endsWith(".html");
 

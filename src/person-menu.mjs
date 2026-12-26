@@ -52,7 +52,6 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   pages.push(clients);
   daily.push(clients);
   const home = see("home");
-  if (SERVICES.plane && home) pages.push(entry("tray", T.frame.entries.tray, PAGES.tray));
   // Guías, Noticias and Incidencias are one page, Ayuda, that every company has. Telling a problem has its own line.
   pages.push(entry("guias", W.frame.help, PAGES.guias, "help"));
   if (SITE.issuesEnabled) pages.push(entry("incidencias", H.tell, `${PAGES.guias}?ver=problemas#crear`, "issues"));
@@ -82,6 +81,8 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   const sources = [["tasks", linked && home], ["pieces", linked && index.has("studio") && approve], ["reception", plane && home], ["signals", linked && index.has("paid")],
     ["notifications", linked && home], ["agents", plane && home], ["clients", events && home]].filter(([, on]) => on).map(([id]) => id);
   const can = [], notes = [], blocks = [];
+  // The day is OikSys's own: also without Plane, and without this person's account in it.
+  if (home) can.push("later");
   if (linked && index.has("studio") && approve) can.push("approve");
   if (plane && !linked) notes.push("connect_plane");
   if (!user.role) notes.push("choose_role");
