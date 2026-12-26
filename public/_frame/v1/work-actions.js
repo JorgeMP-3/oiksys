@@ -54,10 +54,12 @@ export const undoOf = (action, row) => (action === "later" ? ["back", {}] : acti
 /** What a deleted to-do is written again with: the server keeps nothing of it, so taking it back makes another one like it. */
 export const copyOf = (row) => ({ title: row.title, note: row.body ?? "", client_id: row.client?.id ?? null, due: row.due ?? null, assignee_id: row.people[0]?.id ?? null });
 
-/** Why it was not done, from the status and the code of the answer. */
+/**
+ * Why it was not done, from the status and the code of the answer. Whoever sends has already asked whether the session is
+ * open (`send` in work-frame.js): a 401 that arrives here is of that application alone, and it was not saved.
+ */
 export function problemOf(status, body) {
   const code = body?.error?.code;
-  if (status === 401) return { kind: "session" };
   if (status === 409) return { kind: "changed", who: typeof body?.error?.by === "string" ? body.error.by : "", item: body?.item ?? null };
   if (status === 404) return { kind: "gone" };
   if (code === "recipient_unavailable") return { kind: "recipient" };

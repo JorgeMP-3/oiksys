@@ -33,7 +33,9 @@ export default catalogue({
       arrived: ["No ha llegado nada nuevo", "Aquí verás lo que te digan otras personas y tus agentes."],
       later: ["No has aplazado nada", "Con «Más tarde», algo sale de tu lista y vuelve el día que elijas."],
     },
-    moreOf: (n, app) => `Hay ${n} más en ${app}`,
+    moreOf: (n, app) => `Hay ${n} más en ${app}`, over: (n, app) => `En ${app} hay ${n} más que no ${n === 1 ? "cabe" : "caben"} aquí.`, openApp: (app) => `Abrir ${app}`,
+    wrong: (n, app) => (n === 1 ? `Una cosa de ${app} ha llegado mal y no sale aquí.` : `${n} cosas de ${app} han llegado mal y no salen aquí.`),
+    today: (n) => `Para hoy hay ${n}, después de lo que va con retraso.`, seeToday: "Ir a lo de hoy",
     missing: (names) => `No se ${/^(los|las|tus) | y /.test(names) ? "han" : "ha"} podido leer ${names}. Puede faltar algo en la lista.`,
     offline: (hour) => `Sin conexión. Lista de las ${hour}.`,
     missingNames: { tasks: "tus tareas", todos: "los pendientes", pieces: "las piezas por revisar", reception: "Recepción", ads: "Anuncios", notifications: "los avisos de Plane", agents: "los avisos de tus agentes", clients: "los avisos de tus clientes" },
@@ -47,6 +49,7 @@ export default catalogue({
       const [they, you] = { approve: ["aprobó", "Aprobaste"], changes: ["pidió cambios en", "Pediste cambios en"], done: ["terminó", "Terminaste"], classify: ["clasificó", "Clasificaste"] }[action];
       return `${mine ? you : `${by || "Alguien"} ${they}`} «${title}»${when ? `, ${when}` : ""}.`;
     },
+    badly: "No se ha guardado. Al leerlo otra vez ha llegado mal: míralo en su aplicación.",
     unsure: "Ya no tienes permiso para eso, y no se ha podido comprobar si aún puedes verlo.",
     draft: "Qué hay que cambiar", draftHint: "Lo que escribas se guarda en esta pestaña mientras no lo envíes.", draftKept: "Ya no puedes pedir cambios en esta pieza. Copia lo que has escrito antes de borrarlo.", discard: "Borrar", sinceDay: (day) => `desde ${day}`,
     confirm: { title: (name) => `¿Aprobar ${name}?`, text: "Quien prepara los anuncios la verá como lista para publicar. Se guarda tu nombre.", action: "Aprobar" },
@@ -61,7 +64,7 @@ export default catalogue({
   clients: {
     new: "Nuevo cliente", rename: "Cambiar nombre", archive: "Archivar", kind: "Cliente", list: "Todos los clientes", untitled: "Pieza sin nombre",
     filter: "Filtrar clientes", noMatch: "Ningún cliente se llama así.", backOn: (day) => `vuelve ${day}`,
-    places: { mine: "Te toca", others: "Espera a otra persona", arrived: "Aviso", later: "Más tarde" }, andMore: (n) => `y ${n} más`, workDown: "No se ha podido leer todo lo que te toca. Puede faltar algo junto a cada nombre.",
+    places: { mine: "Te toca", others: "Espera a otra persona", arrived: "Aviso", later: "Más tarde" }, andMore: (n) => `y ${n} más`, workDown: "No se ha podido leer todo lo que te toca. Puede faltar algo junto a cada nombre.", workWrong: "Algo de lo que te toca ha llegado mal. Puede faltar junto a cualquier nombre.",
     archived: { show: agree("Ver archivados", "Ver archivadas"), name: agree("Archivados", "Archivadas"), none: "No hay nada archivado.", back: "Recuperar", down: agree("No se han podido leer los archivados.", "No se han podido leer las archivadas.") },
     cols: { client: "Cliente", spend: "Gasto", leads: "Leads", cpl: "Coste por lead", change: "Leads, frente a antes" }, better: "mejor", worse: "peor",
     figures: "Anuncios, últimos 30 días.", simulated: "Cifras simuladas", simulatedAbout: (app) => `En el ejemplo, ${app} no está instalada: estas cifras son inventadas.`,
@@ -106,7 +109,7 @@ export default catalogue({
   problems: {
     denied: "Ya no tienes permiso para esto.", recipient: "Esa persona no puede recibir tareas de este cliente. Elige a otra.", gone: "Ya no se puede. Quizá alguien lo ha resuelto.",
     changed: (who) => `${who || "Alguien"} lo ha cambiado antes. Esto es lo que hay ahora.`,
-    busy: "Se está guardando el anterior. Prueba otra vez.", down: "No se ha guardado.", notSaved: "No se guardó.", unknown: "No se sabe si se ha guardado.", session: "Tu sesión ha terminado. Vuelve a entrar.",
+    busy: "Se está guardando el anterior. Prueba otra vez.", down: "No se ha guardado.", notSaved: "No se guardó.", unknown: "No se sabe si se ha guardado.",
     taken: "Ya no se puede deshacer: ha pasado el rato o la pieza ya ha salido.", author: "Es tuya: la tiene que aprobar otra persona.", annotations: "Tiene anotaciones sin resolver.",
   },
   // What a button needs that does not exist yet. The proposal says it when the button is pressed.

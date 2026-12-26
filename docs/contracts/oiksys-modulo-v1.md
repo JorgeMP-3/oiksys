@@ -155,11 +155,13 @@ and `dueno` as above, and:
 - `interfaz` also takes `inicio` and `cliente`, two such addresses, and `busqueda`, a list of its actions without repeats.
   [Work rows and blocks](oiksys-work-v1.md#installed-applications) says what each one answers. Both need `"menu": true`,
   because a row opens the page, and an action called `leer`, because the portal asks only for whoever has it. `cliente` also
-  needs `por_cliente`; `inicio` does not. A manifest without what it needs is not valid, and the line in the output says what
-  is missing.
+  needs `por_cliente`; `inicio` does not. A manifest without what it needs is not valid, also one that
+  [was valid before](../one-file-per-module.md#compatibility), and the line in the output says what is missing.
   `busqueda` remains reserved.
 - Neither the name nor the path can be one of the portal's. The title cannot be that of a built-in application or of a
   section of the menu.
 - If two applications want the same name or path, the first valid one of `roles.json` keeps it.
 - The file is a regular one, in UTF-8, of 64 KiB at most. The portal reads it when it starts. One that is not valid leaves
-  only that application out, with a line in the server's output that says which file and field.
+  only that application out, whole: its page, its permissions and its rows. A line in the server's output names it, with the
+  file, the field and what is missing: `The application "citas" is left out. Invalid …/oiksys-modulo.json field
+  interfaz.inicio (it needs "menu": true)`.
