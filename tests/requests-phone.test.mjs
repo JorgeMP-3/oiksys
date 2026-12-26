@@ -92,16 +92,39 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
 
   for (const [what, path] of [["a new request", "/requests/?rol=video&nueva=1"], ["a new to-do", "/next/?rol=video&nuevo=1"]]) open(`${what} leaves the strip in sight, and its own paper under it`, path, ".ok-panel.ok-writes", async ({ page }) => {
     // What is painted, because a shadow over the strip is not found by asking what is there.
-    for (const size of [PAGE, { width: 750, height: 342 }]) {
+    const box = await page.locator(".rq-strip").boundingBox(), form = await page.locator(".ok-writes").boundingBox(), painted = () => page.screenshot({ clip: box, animations: "disabled" });
+    assert.deepEqual([box.y, box.width, form.y, form.y + form.height], [0, PAGE.width, box.height, PAGE.height], "one ends where the other begins");
+    const now = await painted();
+    await page.evaluate(() => { document.querySelector(".ok-writes").style.visibility = "hidden"; });
+    assert.ok(now.equals(await painted()), "nothing is painted over the strip");
+    await page.evaluate(() => { document.querySelector(".ok-writes").style.visibility = ""; });
+    // On its side there is no height to spare: the form has the whole page, with its own way out.
+    for (const width of [874, 750, 664]) {
+      const size = { width, height: 330 }, out = page.locator(".ok-writes-back button");
       await page.setViewportSize(size);
       await page.waitForFunction(() => !document.documentElement.hasAttribute("data-ok-keyboard"));
-      const box = await page.locator(".rq-strip").boundingBox(), form = await page.locator(".ok-writes").boundingBox(), painted = () => page.screenshot({ clip: box, animations: "disabled" });
-      assert.deepEqual([box.y, box.width, form.y, form.y + form.height], [0, size.width, box.height, size.height], "one ends where the other begins");
-      const now = await painted();
-      await page.evaluate(() => { document.querySelector(".ok-writes").style.visibility = "hidden"; });
-      assert.ok(now.equals(await painted()), `nothing is painted over the strip: ${JSON.stringify(size)}`);
-      await page.evaluate(() => { document.querySelector(".ok-writes").style.visibility = ""; });
+      assert.deepEqual(await page.locator(".ok-writes").boundingBox(), { x: 0, y: 0, ...size });
+      await whole(page, "the way out", out, 0, 60);
+      assert.ok(await out.evaluate((node) => { const { left, top, right, bottom } = node.getBoundingClientRect(); return node.contains(document.elementFromPoint((left + right) / 2, (top + bottom) / 2)); }), "nothing is over the way out");
     }
+  });
+
+  open("with the keyboard open, the strip goes with what is seen and nothing of the page shows over the band", "/requests/?rol=video&ver=agente", ".rq-write", async ({ page }) => {
+    await page.locator(".rq-write textarea").focus();
+    // Safari shows a lower part of the page, and does not scroll it: 63 px is what it was in the simulator (q7.png).
+    for (const top of [0, 63, 150]) {
+      await keyboard(page, SEEN, top);
+      const { bare, strip, band, who, colours } = await page.evaluate((top) => {
+        const box = (one) => document.querySelector(one).getBoundingClientRect(), at = (x, y) => document.elementFromPoint(x, y), bare = [], band = box(".ok-band"), who = box(".rq-strip > p b");
+        // From the top of the page, because under the clock Safari shows what is over the part that is seen.
+        for (let high = 1; high < band.bottom; high += 3) for (const x of [6, 130, 200, 396]) if (!at(x, high)?.closest(".rq-strip, .ok-band")) bare.push([x, high]);
+        return { bare, strip: box(".rq-strip").top, band: band.top - box(".rq-strip").bottom, who: Boolean(at((who.left + who.right) / 2, (who.top + who.bottom) / 2)?.closest(".rq-strip")) && who.top >= top, colours: [".rq-strip", null].map((pseudo) => getComputedStyle(document.querySelector(".rq-strip"), pseudo ? null : "::before").backgroundColor) };
+      }, top);
+      assert.deepEqual({ bare, strip, band, who }, { bare: [], strip: top, band: 0, who: true }, `with ${top} px over what is seen`);
+      assert.equal(colours[1], colours[0], "what is over it is of its colour");
+    }
+    await keyboard(page);
+    assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector(".rq-strip"), "::before").height), "0px");
   });
 
   open("an answer is corrected with its field and its buttons in one sight", "/requests/?rol=paid", ".ok-row", async ({ page }) => {
@@ -220,6 +243,92 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
         }
       }
     }
+  });
+
+  // Safari gives the place of its address the colour of the page, and never the one of what is over it.
+  open("the guide is the page while it is open, and when it closes the strip and the page are as they were", "/requests/?rol=paid", ".ok-row", async ({ page }) => {
+    const guide = page.locator(".rq-guide"), look = () => page.evaluate(() => {
+      const box = document.querySelector(".rq-guide"), colour = (node) => getComputedStyle(node).backgroundColor;
+      return { open: box.open, over: box.matches(":modal"), place: getComputedStyle(box).position, others: [...document.body.children].filter((node) => node !== box && node.getClientRects().length).length,
+        colours: new Set([document.documentElement, document.body, box].map(colour)).size, whole: box.getBoundingClientRect().height >= innerHeight && document.documentElement.scrollHeight === Math.round(box.getBoundingClientRect().height), wide: document.documentElement.scrollWidth - innerWidth };
+    });
+    const isPage = { open: true, over: false, place: "static", others: 0, colours: 1, whole: true, wide: 0 };
+    const focused = () => page.evaluate(() => document.activeElement?.matches("[data-rq-open]"));
+    await page.evaluate(() => { document.querySelector(".ok-stage").style.minHeight = "2000px"; scrollTo(0, 260); });
+    for (const [mode, how] of [["light", "Cerrar"], ["dark", "Escape"]]) {
+      await page.evaluate((mode) => { document.documentElement.dataset.okMode = mode; }, mode);
+      await page.locator(".rq-strip [data-rq-open]").click();
+      assert.deepEqual(await look(), isPage, mode);
+      assert.equal(await page.evaluate(() => scrollY), 0, "it is read from its beginning");
+      assert.equal(await page.evaluate(() => document.activeElement?.id), "rq-guide-title");
+      // It moves as a page does, and its way out stays.
+      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+      await whole(page, "the way out", guide.getByRole("button", { name: "Cerrar" }), 0, 60);
+      assert.ok(await guide.evaluate((node) => Math.abs(node.getBoundingClientRect().bottom - innerHeight) <= 1), "it ends where the page ends");
+      if (how === "Escape") await page.keyboard.press(how); else await guide.getByRole("button", { name: how }).click();
+      assert.deepEqual(await page.evaluate(() => [document.querySelector(".rq-guide").open, scrollY, document.querySelectorAll(".ok-row").length > 0]), [false, 260, true], `closed with ${how}, the page is where it was`);
+      assert.ok(await focused(), "and the focus on what opens it");
+      assert.ok(await page.locator(".rq-strip").isVisible());
+    }
+    // Over a form that takes the whole screen it moves as well, and turning the phone does not close it.
+    await page.goto(demo.address + "/requests/?nueva=1");
+    await page.locator("[data-rq-form=new] [name=subject]").fill("Medio escrito");
+    await page.locator(".rq-strip [data-rq-open]").click();
+    assert.deepEqual(await look(), isPage, "over a form");
+    await page.evaluate(() => scrollTo(0, 200));
+    assert.equal(await page.evaluate(() => scrollY), 200);
+    await page.setViewportSize({ width: 874, height: 330 });
+    assert.deepEqual(await look(), isPage, "on its side");
+    await page.setViewportSize(PAGE);
+    await page.keyboard.press("Escape");
+    assert.equal(await page.locator("[data-rq-form=new] [name=subject]").inputValue(), "Medio escrito", "Escape closes the guide, and only it");
+    // On a wide screen it is a window over the page.
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.locator(".rq-strip [data-rq-open]").click();
+    const { over, place, others } = await look();
+    assert.deepEqual([over, place, others > 0], [true, "fixed", true]);
+    // If the screen changes with it open, it goes on open as it has to be there.
+    await page.setViewportSize(PAGE);
+    await page.waitForFunction(() => document.querySelector(".rq-guide[open]:not(:modal)"));
+    assert.deepEqual(await look(), isPage, "from wide to narrow");
+    await page.keyboard.press("Escape");
+    assert.equal(await page.locator(".rq-guide[open]").count(), 0);
+  });
+
+  // With its address in sight, Safari leaves some 330 px to a phone on its side, and the five entries of the bar need them all.
+  open("on its side, the strip is two buttons in the line of the company and covers nothing", "/requests/?rol=paid", ".ok-row", async ({ page }) => {
+    await taken(page, { left: 62, right: 62, bottom: 20 });
+    /** What is not seen whole of the bar, of the line of the company or of the way back, and where the strip is. */
+    const look = () => page.evaluate(() => {
+      const shown = (one) => [...document.querySelectorAll(one)].filter((node) => node.getClientRects().length && getComputedStyle(node).visibility === "visible"), hidden = [], strip = document.querySelector(".rq-strip"), own = strip.getBoundingClientRect();
+      const parts = [...shown(".ok-bar .ok-ic"), ...shown(".ok-bar a > span"), ...shown(".ok-crown .ok-brand-mark, .ok-crown .ok-brandset, .ok-crown .ok-brand-company, .ok-crown .ok-avatar"), ...shown("[data-ok-back]"), ...shown(".ok-band-end .ok-btn"), ...shown(".rq-strip :is(a, button)")];
+      for (const node of parts) {
+        const { left, top, right, bottom } = node.getBoundingClientRect(), mine = node.closest(".rq-strip");
+        for (const [x, y] of [[(left + right) / 2, top + 1], [(left + right) / 2, bottom - 1], [left + 1, (top + bottom) / 2], [right - 1, (top + bottom) / 2]]) {
+          const over = document.elementFromPoint(x, y);
+          if (top < 0 || bottom > innerHeight || right > innerWidth || !over || (mine ? !mine.contains(over) : over.closest(".rq-strip"))) hidden.push([node.closest("[class]").className?.baseVal ?? node.closest("[class]").className, node.textContent.trim().slice(0, 20), Math.round(x), Math.round(y)]);
+        }
+      }
+      return { hidden, bar: shown(".ok-bar a").length, buttons: shown(".rq-strip :is(a, button)").map((node) => node.textContent), line: own.top >= 0 && own.bottom <= 48, wide: document.documentElement.scrollWidth - innerWidth };
+    });
+    for (const [width, height] of [[874, 330], [874, 390], [750, 320], [667, 331]]) {
+      await page.setViewportSize({ width, height });
+      for (const [what, path, open, bar] of [["the list", "/requests/", null, 5], ["the answers", "/requests/?ver=respondidas", null, 5], ["Inicio", "/next/", null, 5], ["a request", "/requests/", ".ok-row-main", 0], ["a client", "/next/clientes/", ".ok-client a", 5]]) {
+        await page.goto(demo.address + path);
+        await page.locator(open ?? ".ok-row").first().waitFor();
+        if (open) { await page.locator(open).first().click(); await page.locator(".ok-panel-title").first().waitFor(); }
+        await page.locator(".rq-next").waitFor();
+        assert.deepEqual(await look(), { hidden: [], bar: width < 720 ? bar : 5, buttons: ["Ahora, Lucía", "Guía"], line: true, wide: 0 }, `${what}, ${width} x ${height}`);
+      }
+    }
+    // The guide opens from there, and says who one is.
+    await page.locator(".rq-strip [data-rq-open]").click();
+    await page.locator(".rq-guide[open]").getByText("Eres tú").waitFor();
+    await page.locator(".rq-guide").getByRole("button", { name: "Cerrar" }).click();
+    // With letters of twice the size there are half as many rem across, as here: only the guide fits, and the next step is in it.
+    await page.setViewportSize({ width: 568, height: 320 });
+    const { hidden, buttons, wide } = await look();
+    assert.deepEqual({ hidden, buttons, wide }, { hidden: [], buttons: ["Guía"], wide: 0 });
   });
 
   open("a number and its sign are on the same line at any width, whoever wrote them", "/requests/?rol=paid", ".ok-row", async ({ page, api }) => {

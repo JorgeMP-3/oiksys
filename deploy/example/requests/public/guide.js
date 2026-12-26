@@ -15,11 +15,32 @@ const box = document.createElement("dialog");
 box.className = "rq-guide";
 box.setAttribute("aria-labelledby", "rq-guide-title");
 document.body.append(box);
+// On a phone the guide is the page, and not something over it: only so does Safari give the place of its address the
+// colour of the guide (seen in its simulator, among nine ways). What a window would do by itself is done here then: the
+// page is as it was when it closes, at the same height and with the focus on what opened it, and Escape closes it.
+const root = document.documentElement, phone = matchMedia("(max-width: 44.99rem), (max-width: 59.99rem) and (max-height: 30rem) and (orientation: landscape)");
+let from = null;
+function show() {
+  if (phone.matches) { from = scrollY; root.dataset.rqPage = ""; box.show(); scrollTo(0, 0); } else { box.showModal(); box.scrollTop = 0; }
+  opener.setAttribute("aria-expanded", "true");
+  box.querySelector("h2").focus({ preventScroll: true });
+}
+function shut() {
+  const back = from;
+  from = null;
+  delete root.dataset.rqPage;
+  box.close();
+  if (back === null) return;
+  scrollTo(0, back);
+  opener.focus({ preventScroll: true });
+}
 box.addEventListener("close", () => opener.setAttribute("aria-expanded", "false"));
-box.addEventListener("click", (event) => event.target === box && box.close());
+box.addEventListener("click", (event) => event.target === box && from === null && shut());
+addEventListener("keydown", (event) => { if (event.key !== "Escape" || from === null) return; event.preventDefault(); event.stopPropagation(); shut(); }, { capture: true });
+phone.addEventListener("change", () => { if (box.open) { shut(); show(); } });
 // It opens by itself once: whoever goes on from here to a step finds the step, not this again.
-function open() { drafts.set(SEEN, "1"); draw(); box.showModal(); opener.setAttribute("aria-expanded", "true"); box.scrollTop = 0; box.querySelector("h2").focus({ preventScroll: true }); }
-opener.addEventListener("click", () => { if (box.open) return box.close(); open(); again(); });
+function open() { drafts.set(SEEN, "1"); draw(); show(); }
+opener.addEventListener("click", () => { if (box.open) return shut(); open(); again(); });
 
 const later = async (work) => { if (busy) return; busy = true; failed = false; draw(); try { await work(); } catch { failed = true; } busy = false; await again(); draw(); };
 const control = async (body) => { const answer = await send(API + "demo", body); if (answer.status !== 200) throw new Error(String(answer.status)); dispatchEvent(new Event("focus")); };
@@ -49,9 +70,9 @@ const stepLine = (one, index) => html`<li ?data-done=${one.done} ?data-now=${one
 const option = ([title, about, does], act) => html`<li><div><b>${title}</b><p>${about}</p></div>${act(does)}</li>`;
 const truth = ([title, text], dots = false) => html`<div><dt class=${dots ? "is-dots" : ""}>${title}</dt><dd>${text}</dd></div>`;
 function guide() {
-  if (!story) return html`<header><h2 id="rq-guide-title" tabindex="-1">${t.title}</h2><button type="button" class="rq-shut" @click=${() => box.close()}>${t.close}</button></header><p>${failed ? t.failed : ""}</p>`;
+  if (!story) return html`<header><h2 id="rq-guide-title" tabindex="-1">${t.title}</h2><button type="button" class="rq-shut" @click=${shut}>${t.close}</button></header><p>${failed ? t.failed : ""}</p>`;
   const { steps, people, agent, acted, other, me, writer } = story, link = (id) => (label) => html`<a class="rq-do" href=${step(id)}>${label}</a>`;
-  return html`<header><h2 id="rq-guide-title" tabindex="-1">${t.title}</h2><button type="button" class="rq-shut" @click=${() => box.close()}>${t.close}</button></header>
+  return html`<header><h2 id="rq-guide-title" tabindex="-1">${t.title}</h2><button type="button" class="rq-shut" @click=${shut}>${t.close}</button></header>
     <div class="rq-intro"><p>${together(story.intro)}</p><p>${t.invented(story.name)}</p></div>
     ${failed ? html`<p class="rq-failed" role="alert">${t.failed}</p>` : nothing}
     <ol class="rq-story">${steps.map(stepLine)}</ol>${steps.every((one) => one.done || one.skipped) ? html`<p role="status">${t.all}</p>` : nothing}

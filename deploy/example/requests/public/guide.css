@@ -15,6 +15,13 @@
 
 .rq-guide { position: fixed; z-index: 60; box-sizing: border-box; inset: 0 0 0 auto; width: min(26rem, 100%); max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0 1.25rem 2rem; overflow-y: auto; overscroll-behavior: contain; border: 0; background: #0b0b0f; color: #fff; font: 400 var(--ok-t-body) / 1.45 var(--ok-font); }
 .rq-guide::backdrop { background: rgb(11 11 15 / 0.45); }
+/* On a phone it is the page, and not something over it (guide.js): what was there leaves, and all that is under it is black,
+   because Safari paints the place of its address with the colour of the page. */
+:root[data-rq-page], :root[data-rq-page] body { overflow: visible; background: #0b0b0f; }
+:root[data-rq-page][data-ok-mode="dark"], :root[data-rq-page][data-ok-mode="dark"] body { background: #262932; }
+[data-rq-page] body > :not(.rq-guide) { display: none; }
+[data-rq-page] .rq-guide { --rq-left: max(1.25rem, env(safe-area-inset-left)); --rq-right: max(1.25rem, env(safe-area-inset-right)); position: static; width: auto; height: auto; min-height: 100dvh; padding: 0 var(--rq-right) calc(2rem + env(safe-area-inset-bottom)) var(--rq-left); overflow: visible; }
+[data-rq-page] .rq-guide > header { margin: 0 calc(var(--rq-right) * -1) 0 calc(var(--rq-left) * -1); padding-inline: var(--rq-left) calc(var(--rq-right) - 0.75rem); }
 .rq-guide :is(h2, h3, p, ol, ul, dl, dd) { margin: 0; padding: 0; list-style: none; }
 .rq-guide > header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; min-height: 3.25rem; margin: 0 -1.25rem; padding: env(safe-area-inset-top) 0.5rem 0 1.25rem; background: inherit; }
 .rq-guide h2, .rq-guide h2:focus-visible { font-size: 1.125rem; font-weight: 650; line-height: 1.2; outline: none; }
@@ -59,34 +66,42 @@
 .rq-truth .is-dots { text-decoration: underline dotted #ff7ad1; text-decoration-thickness: 2px; text-underline-offset: 0.3em; }
 .rq-failed { padding: 0.5rem 0.75rem; border-left: 3px solid #ff8f8f; background: rgb(255 255 255 / 0.12); }
 
-@media (max-width: 59.99rem) {
-  /* It stays at the top, and the line of the company and the band of the page go under it. The place of the clock is in the
-     strip, so nothing below leaves it again. */
+/* On a phone it stays at the top, and the line of the company and the band of the page go under it. The place of the clock
+   is in the strip, so nothing below leaves it again. */
+@media (max-width: 59.99rem) { .rq-strip { font-size: min(var(--ok-t-small), 16px); } .rq-strip :is(button, a) { font-size: inherit; } }
+@media (max-width: 59.99rem) and (min-height: 30.01rem), (max-width: 59.99rem) and (orientation: portrait) {
   .ok-work { --ok-strip: calc(min(2.75rem, 48px) + env(safe-area-inset-top)); --ok-away: calc(var(--ok-strip) + min(0px, (100vw - 20rem) * 100)); --ok-band-top: var(--ok-away); --ok-head: max(var(--ok-strip), calc(var(--ok-band) + var(--ok-away))); }
-  .rq-strip { position: sticky; top: 0; padding: env(safe-area-inset-top) 0 0 1rem; font-size: min(var(--ok-t-small), 16px); }
-  .rq-strip :is(button, a) { font-size: inherit; }
+  .rq-strip { position: sticky; top: var(--ok-seen-top, 0px); padding: env(safe-area-inset-top) 0 0 1rem; }
+  /* With the keyboard open Safari shows a lower part of the page, under the clock too: it follows what is seen, like the
+     band (work.css), and its black goes on to the top of the page. */
+  .rq-strip::before { content: ""; position: absolute; inset: auto 0 100%; height: var(--ok-seen-top, 0px); background: inherit; }
   .ok-crown { min-height: 3.25rem; padding-top: 0.25rem; }
   .ok-work[data-ok-open] .ok-band { padding-top: 0; min-height: var(--ok-band); }
   :root:has(> .ok-work) { scroll-padding-top: 9.5rem; }
 }
-/* What is written on the whole screen of a phone leaves the strip in sight until the keyboard needs its place. The paper
-   that the frame puts around it (work.css) goes on under it, where Safari shows through, and not over the strip. */
-@media (max-width: 44.99rem), (max-width: 59.99rem) and (max-height: 30rem) and (orientation: landscape) {
+@media (max-width: 44.99rem) { .rq-strip > p span { display: none; } }
+@media (max-width: 44.99rem) and (min-height: 30.01rem), (max-width: 44.99rem) and (orientation: portrait) {
+  /* What is open takes the page, and its way back stays under the strip. */
+  .ok-work[data-ok-open] { --ok-band-top: var(--ok-strip); }
+  /* What is written on the whole screen leaves the strip in sight until the keyboard needs its place. The paper that the
+     frame puts around it (work.css) goes on under it, where Safari shows through, and not over the strip. */
   :root:not([data-ok-keyboard]) .ok-work .ok-panel.ok-writes { top: var(--ok-strip); height: calc(100% - var(--ok-strip)); box-shadow: 0 50vh 0 var(--ok-paper); }
   :root:not([data-ok-keyboard]) .ok-work .ok-panel.ok-writes .ok-fill-end { padding-top: 0.375rem; }
 }
-@media (max-width: 44.99rem) {
-  /* What is open takes the page, and its way back stays under the strip. */
-  .ok-work[data-ok-open] { --ok-band-top: var(--ok-strip); }
-  .rq-strip > p span { display: none; }
-  .rq-guide { width: 100%; padding-bottom: calc(2rem + env(safe-area-inset-bottom)); }
-}
+/* On its side there is no height for it, and it would be over the first entry of the bar: its two buttons go in the line
+   of the company, beside the account, and the page is the one of the frame. */
 @media (max-width: 59.99rem) and (max-height: 30rem) and (orientation: landscape) {
-  .ok-work { --ok-strip: 2.25rem; --ok-away: -100rem; --ok-head: var(--ok-strip); }
-  .rq-strip { padding-left: calc(1rem + env(safe-area-inset-left)); padding-right: env(safe-area-inset-right); }
-  .rq-strip :is(button, a) { min-height: 2.25rem; }
-  .rq-strip .rq-next { min-height: 1.75rem; }
-  /* With the keyboard there is one line, and it is for the field. */
-  [data-ok-keyboard="low"] .rq-strip { position: static; }
+  .ok-work { --ok-strip: 0px; }
+  .rq-strip { position: absolute; top: calc(0.25rem + env(safe-area-inset-top)); right: calc(4rem + env(safe-area-inset-right)); height: 2.25rem; padding: 0; }
+  .rq-strip > p { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+  .rq-strip :is(button, a) { position: relative; min-height: 2.25rem; }
+  .rq-strip .rq-next { min-height: 1.75rem; margin-left: 0.25rem; }
+  /* What a finger can press is as high as the line. */
+  .rq-strip :is(button, a)::after { content: ""; position: absolute; inset: 50% 0 auto; height: 2.75rem; transform: translateY(-50%); }
 }
-@media (max-width: 44.99rem) and (max-height: 30rem) and (orientation: landscape) { .ok-work[data-ok-open] { --ok-away: var(--ok-strip); --ok-head: calc(var(--ok-strip) + var(--ok-band)); } }
+/* With something open that takes the page, the line of the company leaves, and they go beside the way back, which stays. */
+@media (max-width: 44.99rem) and (max-height: 30rem) and (orientation: landscape) {
+  .ok-work[data-ok-open] .rq-strip { position: fixed; top: calc(0.375rem + env(safe-area-inset-top) + var(--ok-seen-top, 0px)); right: calc(1rem + env(safe-area-inset-right)); }
+}
+/* With very big letters the line has no room for the next step, which is also in the guide. */
+@media (max-width: 36rem) and (max-height: 30rem) and (orientation: landscape) { .rq-strip [data-rq-next] { display: none; } }
