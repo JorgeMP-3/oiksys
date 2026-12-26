@@ -306,7 +306,7 @@ export function describe(entry, labels = {}) {
     const text = Object.hasOwn(ES.audit.client, entry.action) ? ES.audit.client[entry.action] : null;
     // The first load of the registry is an order of the server, with a name of its own that is not a person's.
     const by = uuid(entry.actor?.id) ? who(entry.actor) : ES.audit.host, quoted = value => typeof value === "string" && value ? `«${value}»` : "«Sin nombre»";
-    return text ? text(by, quoted(entry.client), quoted(entry.before), quoted(entry.after)) : `${by}: ${entry.action} (${quoted(entry.client)})`;
+    return text ? `${by} ${text}${entry.action === "client_renamed" ? `: ${quoted(entry.before)} → ${quoted(entry.after)}` : ` ${quoted(entry.client)}`}` : `${by}: ${entry.action} (${quoted(entry.client)})`;
   }
   if (Object.hasOwn(ES.audit.probe, entry.action)) return ES.audit.probe[entry.action];
   if (entry.action === "email_set") return ES.audit.emailSet(who(entry.target));

@@ -57,12 +57,12 @@ const messages = {
     probe: { probe_created: "Se abrió una sesión de prueba de un módulo", probe_expired: "Caducó una sesión de prueba de un módulo",
       probe_revoked: "Se cerró una sesión de prueba de un módulo" },
     client: {
-      client_created: (who, client) => `${who} añadió el cliente ${client}`,
-      client_renamed: (who, client, before, after) => `${who} cambió el nombre de un cliente: ${before} → ${after}`,
-      client_archived: (who, client) => `${who} archivó el cliente ${client}`,
-      client_restored: (who, client) => `${who} recuperó el cliente ${client}`,
-      plane_linked: (who, client) => `${who} enlazó con Plane el cliente ${client}`,
-      plane_unlinked: (who, client) => `${who} quitó el enlace con Plane del cliente ${client}`,
+      client_created: "añadió el cliente",
+      client_renamed: "cambió el nombre de un cliente",
+      client_archived: "archivó el cliente",
+      client_restored: "recuperó el cliente",
+      plane_linked: "enlazó con Plane el cliente",
+      plane_unlinked: "quitó el enlace con Plane del cliente",
     },
   },
 };
