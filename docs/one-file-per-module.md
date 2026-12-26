@@ -72,7 +72,14 @@ Built-in names are reserved for the corresponding product components. Newly inst
 [application variant](contracts/oiksys-modulo-v1.md#installation-applications) of the kit manifest.
 The installation controls activation, roles and agent eligibility. Publication requests cannot grant access.
 
-Existing tool bundles and manifests remain valid. When developing a tool with a newer kit, run
+Existing tool bundles and manifests remain valid, except these. The line in the server's output names each application that is
+left out and what its manifest needs.
+
+| Since | A manifest that was valid and is not | What to do |
+|---|---|---|
+| 2026-12-25 | One of an application with `interfaz.inicio` or `interfaz.cliente` and without `"menu": true` or an action called `leer`. The portal never asked for those rows, and nothing said so | Give it a page and that action, or take the field out |
+
+When developing a tool with a newer kit, run
 `./devkit/devkit preparar <tool-directory>` from the repository root before checking it. This refreshes
 the generated `oiksys/` directory, including the client types for application-defined actions.
 It leaves the tool's manifest and source files unchanged.
