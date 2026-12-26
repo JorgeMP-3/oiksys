@@ -374,10 +374,11 @@ for (const { name, wide, launch, context } of browsers()) {
     open("only a company without clients is offered its first one, and only to whoever may create it", "workshop", "/next/", async ({ page }) => {
       let registry = { json: { clients: [{ id: "cl_1", name: "Uno", state: "archived", version: 2 }] } };
       await page.route("**/api/admin/client-registry", (route) => route.fulfill(registry));
-      await page.route("**/api/bff/v1/my-clients", (route) => route.fulfill({ json: { schema_version: "oiksys.bff-my-clients.v1", plane_membership_known: true, clients: [] } }));
+      let known = true;
+      await page.route("**/api/bff/v1/my-clients", (route) => route.fulfill({ json: { schema_version: "oiksys.bff-my-clients.v1", plane_membership_known: known, clients: [] } }));
       await page.route((url) => url.pathname === "/next/", async (route) => {
         const answer = await route.fetch(), items = [{ id: "clients", label: "Clientes", href: "/next/clientes/", icon: "clients" }, { id: "administration", label: "Administración", href: "/equipo/", icon: "administration" }];
-        await route.fulfill({ response: answer, body: (await answer.text()).replace('"catalogue":[]', `"catalogue":[{"id":"pages","items":${JSON.stringify(items)}}]`) });
+        await route.fulfill({ response: answer, body: (await answer.text()).replace('"catalogue":[]', `"catalogue":[{"id":"pages","items":${JSON.stringify(items)}}]`).replace('"plane":null', known ? '"plane":null' : '"plane":"https://plane.example"') });
       });
       const first = page.locator("#ok-g-start + ul a");
       await page.reload();
@@ -385,9 +386,14 @@ for (const { name, wide, launch, context } of browsers()) {
       // Seeing none is not that there is none.
       registry = { json: { clients: Array.from({ length: 61 }, (_, n) => ({ id: "cl_" + n, name: "Cliente " + n, state: "active", version: 1 })) } };
       await page.reload();
-      assert.match(await first.innerText(), /^Hay 61 clientes y no ves ninguno\s+Tu puesto no tiene permiso para verlos\. Dáselo en Administración, en «Permisos»\.$/);
+      assert.match(await first.innerText(), /^Hay 61 clientes y no ves ninguno\s+No tienes permiso para verlos\. En Administración, en «Permisos», te lo puede dar otra persona que administra\.$/);
       assert.equal(await first.getAttribute("href"), "/equipo/#permisos");
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+      // Without knowing of which ones they are in Plane, that they may not see them is not known.
+      known = false;
+      await page.reload();
+      await first.getByText("Sin Plane, hace falta permiso para verlos.").waitFor();
+      known = true;
       registry = { status: 503, json: {} };
       await page.reload();
       await page.getByText("No se han podido leer tus clientes.").waitFor();

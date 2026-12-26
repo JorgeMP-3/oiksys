@@ -9,7 +9,7 @@ import { hashOf } from "../src/asset-hash.mjs";
 import { build } from "../test-support/build.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 import T from "../public/_frame/v1/es.js";
-import { ADMINISTRATORS, administratorNames, nameAdministrators, namedSentence, readAdministrators, whoAdministers } from "../public/_frame/v1/admins-model.js";
+import { ADMINISTRATORS, administratorNames, asking, nameAdministrators, namedSentence, readAdministrators, whoAdministers } from "../public/_frame/v1/admins-model.js";
 
 const body = (...names) => ({ schema_version: "oiksys.bff-administrators.v1", administrators: names.map((name) => ({ name })) });
 const answer = (status, value) => async () => ({ ok: status >= 200 && status < 300, status, json: async () => { if (value === undefined) throw new SyntaxError("not JSON"); return value; } });
@@ -34,6 +34,17 @@ test("whom: one, «A o B», «A, B o C» and, with more than three, the first th
   // A name is never a pattern of the replacement.
   assert.equal(namedSentence("a {who}.", ["$& $1"], T.admins), "a $& $1.");
   for (const template of [T.standIn.denied.named, T.role.waitsNamed, T.role.changeNamed]) assert.equal(template.split("{who}").length, 2, template);
+});
+
+test("whom to ask is read once, only when a sentence needs it, and the general words stay without names", async () => {
+  for (const [answer, last] of [["Ana o Luis", "Pídeselo a Ana o Luis."], [null, "Pídeselo a otra persona."]]) {
+    let asked = 0, told = 0;
+    const who = asking({ names: async () => { asked += 1; return answer; }, anyone: "otra persona", tell: () => { told += 1; } });
+    assert.deepEqual([who("Nada que pedir."), asked], ["Nada que pedir.", 0]);
+    assert.equal(who("Pídeselo a {who}."), "Pídeselo a otra persona.");
+    await new Promise(setImmediate);
+    assert.deepEqual([who("Pídeselo a {who}."), asked, told], [last, 1, answer ? 1 : 0]);
+  }
 });
 
 test("the read: one request to the route of the contract; everything that is not names is read as nobody", async () => {

@@ -27,13 +27,13 @@ export async function firstClient(page, { origin, name, step = () => {} }) {
   // As they come back, on another day too: neither page asks for the first one again, nor says that there is none.
   step("read in Clientes and in Inicio why it is not there");
   await go(CLIENTS, none);
-  assert.match(await said(none), /^Hay un cliente y no lo ves Tu puesto no tiene permiso para verlo\./);
+  assert.match(await said(none), /^Hay un cliente y no lo ves No tienes permiso para verlo\. Dátelo en Administración, en «Permisos», por rol o por persona\./);
   assert.equal(await none.getByRole("link").getAttribute("href"), PERMISSIONS);
   await go("/next/", start);
   assert.match(await said(start), /^Hay un cliente y no lo ves/);
   assert.equal(await page.getByText("Añade tu primer cliente").count(), 0);
   const [whole, lines] = await start.locator(".ok-row-context > span").evaluate((one) => [one.scrollWidth <= one.clientWidth, Math.round(one.getBoundingClientRect().height / parseFloat(getComputedStyle(one).lineHeight))]);
-  assert.ok(whole && lines <= 2, `what to do is read to the end, and not in a narrow column: ${lines} lines`);
+  assert.ok(whole && lines <= 3, `what to do is read to the end, and not in a narrow column: ${lines} lines`);
 
   step("give the permission where Inicio says, and see the client");
   await start.getByRole("link").click();
