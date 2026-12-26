@@ -18,7 +18,7 @@ export default catalogue({
   kinds: { team: "Del equipo", guest: "De fuera del equipo", unknown: "Sin clasificar", agent: "Agente", paused: "En pausa", role: "Puesto", owner: "Del equipo, titular del portal", setting: "Ajuste" },
   noRole: "Sin puesto", sees: (names) => first(names, 4), nothing: "Nada todavía", apart: { more: (names) => `además, ${names}`, less: (names) => `sin ${names}` },
   status: { in: "Entra", invited: "Invitación enviada", failed: "Invitación sin enviar", out: "Sin acceso", plane: "Entra con Plane", none: "Sin cuenta", unknown: "Sin dato" },
-  asks: { failed: "Su invitación no ha salido", unknown: "Di si es del equipo o de fuera", departure: "Falta cerrar su acceso en Plane", role: "Dale un puesto", invalid: "Tiene un permiso que no se entiende" },
+  asks: { failed: "Repite la invitación", unknown: "Di si es del equipo o de fuera", departure: "Falta cerrar su acceso en Plane", role: "Dale un puesto", invalid: "Tiene un permiso que no se entiende" },
   you: "Tú",
   facts: { role: "Puesto", status: "Acceso", mail: "Correo", factor: "Segundo factor", plane: "Plane", whatsapp: "WhatsApp", people: "Personas", admins: "Administra" },
   statusAbout: {
@@ -36,7 +36,7 @@ export default catalogue({
   },
   recover: "Recuperar en Plane",
 
-  // ── Lo que puede ver, y por qué ──
+  // ── What the person may see, and why ──
   permits: {
     title: "Lo que puede ver", none: "Todavía nada. Dale un puesto o un permiso.", noneRole: "Este puesto no da ninguna aplicación.", noneAgent: "Este agente no puede consultar nada.",
     given: (n) => (n === 1 ? "Un permiso solo suyo" : "Permisos solo suyos"), role: (role) => `Por su puesto, ${role}`, taken: "Su puesto lo da, pero se le ha quitado",
@@ -52,7 +52,7 @@ export default catalogue({
   levels: { full: "Todo", partial: "Una parte", none: "Nada" },
   roles: { people: (n) => (n ? plural(n, "persona", "personas") : "Nadie"), admins: "Administra", adminsYes: "Sí: invita, da permisos y cambia los ajustes", adminsNo: "No", pages: "Páginas de OikSys", apps: "Aplicaciones y herramientas", fixed: "Esto lo decide cada aplicación con los permisos de abajo", level: (section, role) => `${section}, para ${role}`, levelLegend: "Qué ve de esta página" },
 
-  // ── Preguntas y formularios. Cada una dice a quién y qué ──
+  // ── Questions and forms. Each one says to whom and what ──
   forms: {
     invite: { title: "Invitar a alguien", text: "Le llega un correo para crear su cuenta.", yes: "Enviar invitación", name: "Nombre", email: "Correo", role: "Puesto", pick: "Elige un puesto", guest: "De fuera del equipo. Solo ve lo suyo." },
     denied: "· Sin acceso",
@@ -92,26 +92,27 @@ export default catalogue({
   },
   didNote: { departure: "Ya no puede entrar en OikSys. Falta que Plane lo confirme." },
 
-  // ── Ajustes ──
+  // ── Settings ──
   settings: {
     company: ["Tu empresa", "Su nombre, su marca, sus palabras, sus puestos y sus aplicaciones."], companyNeeds: "La página se está haciendo aparte. Cuando esté, se abre desde aquí.",
     admins: ["Quién administra", "Los puestos que invitan, dan permisos y cambian estos ajustes. Quien es titular del portal administra siempre."], factor: ["Segundo factor", "Los puestos que tienen que confirmar cada entrada con el móvil o una llave. A quien administra se le pide siempre."],
-    guests: ["Personas de fuera del equipo", "Lo que pueden hacer las personas invitadas de fuera del equipo."], entry: ["Página de entrada", "Qué botones ve quien va a entrar."], jev: ["Lectura de Jev", "Qué mira Jev cada mañana y cada tarde, y cuánto lleva gastado."],
+    guests: ["Personas de fuera del equipo", "Lo que pueden hacer las personas invitadas de fuera del equipo."], entry: ["Página de entrada", "Qué botones ve quien va a entrar."], jev: ["Análisis de anuncios", "Qué se mira cada mañana y cada tarde, y cuánto lleva gastado."],
     tokens: ["Accesos temporales", "Los que crea cada persona para sus programas. Duran unas horas y puedes retirarlos."], agents: ["Agentes", "Crear, pausar y configurar los agentes de la empresa."], adoption: ["Unir cuentas de Plane", "Para la mudanza: une de una vez las cuentas de Plane con las de OikSys, con el plan que prepara quien la hace."],
   },
   // What has no page of its own in the menu.
   pageNames: { paid: "Alertas de los anuncios" },
   settingNames: { "administran.roles": ["Quién administra", ""], "mfa.roles": ["Segundo factor", ""], "clientes.pueden_entrar": ["Pueden entrar", "Si lo quitas, su cuenta sigue ahí y ven que su acceso no está activo."], "personas.incluir_clientes": ["Salen en el directorio del equipo", ""], "entrada.un_boton": ["Un solo botón, «Entrar»", "Con la cuenta de OikSys. Entrar con Plane queda solo para una emergencia."], "jev.imagenes": ["Las imágenes de los anuncios", "Además de sus cifras."], "jev.fotogramas": ["Los fotogramas de los vídeos", "Necesita las imágenes y tiene su propio tope de gasto."] },
-  yes: "Sí", no: "No", noneRoles: "Ninguno, además de quien administra", save: "Guardar", notMine: "Vas a dejar de administrar: tu puesto no está marcado.",
-  jev: { rows: { mensual: "Todo el mes", visual_mensual: "Imágenes, este mes", visual_diario: "Imágenes, hoy", fotogramas: "Fotogramas, en total" }, spent: "Gastado", cols: ["Presupuesto", "Gastado", "Tope", "Queda"], over: "agotado", near: "casi agotado", ceiling: "Los topes los fija la empresa al instalar Jev. Desde aquí no se suben.", none: "Todavía no ha llegado ninguna lectura.", stale: (when) => `La última lectura es de ${when}: hace demasiado para enseñar sus cifras.`, down: "No se ha podido leer el gasto.", at: (when) => `Lectura de ${when}.`,
-    result: { failed: (n, of) => `La última lectura falló en ${n} de ${plural(of, "cliente", "clientes")}.`, over: (n, of) => `La última lectura se quedó sin presupuesto en ${n} de ${plural(of, "cliente", "clientes")}.`, origin: "La última lectura no pudo leer estos ajustes y usó los anteriores.", other: "La última lectura se hizo con otros ajustes. Los de aquí valen desde la próxima." } },
+  settingNow: { guests: ["No pueden entrar", "Pueden entrar"], entry: ["Con dos botones, «Entrar» y «Entrar con Plane»", "Con un solo botón, «Entrar»"], jev: ["Mira las cifras de los anuncios", "Mira las cifras y las imágenes de los anuncios", "Mira las cifras, las imágenes y los fotogramas de los vídeos"] },
+  yes: "Sí", no: "No", noneRoles: "Solo quien administra", save: "Guardar", notMine: "Vas a dejar de administrar: tu puesto no está marcado.",
+  jev: { rows: { mensual: "Todo el mes", visual_mensual: "Imágenes, este mes", visual_diario: "Imágenes, hoy", fotogramas: "Fotogramas, en total" }, spent: "Gastado", cols: ["Presupuesto", "Gastado", "Tope", "Queda"], over: "agotado", near: "casi agotado", ceiling: "Los topes se fijan en el servidor. Desde aquí no se suben.", none: "Todavía no ha llegado ningún análisis.", stale: (when) => `El último análisis es de ${when}: hace demasiado para enseñar sus cifras.`, down: "No se ha podido leer el gasto.", at: (when) => `Análisis de ${when}.`,
+    result: { failed: (n, of) => `El último análisis falló en ${n} de ${plural(of, "cliente", "clientes")}.`, over: (n, of) => `El último análisis se quedó sin presupuesto en ${n} de ${plural(of, "cliente", "clientes")}.`, origin: "El último análisis no pudo leer estos ajustes y usó los anteriores.", other: "El último análisis se hizo con otros ajustes. Los de aquí valen desde el próximo." } },
   tokens: { none: "Nadie ha creado ninguno.", until: (when) => `Caduca ${when}`, past: "Caducado", gone: "Retirado", take: "Retirar", used: "Qué se ha hecho con ellos", more: "Ver más", down: "No se han podido leer.", acts: { create: "creó el acceso", revoke: "retiró el acceso", use: "usó el acceso" }, nothing: "Todavía nada." },
   adoption: { plan: "Plan", review: "Revisar", bad: "Ese plan no vale: no se hará nada.", people: (n) => plural(n, "persona en el plan", "personas en el plan"), join: "Unir", back: "Deshacer", done: "Unida", again: "Ya estaba unida", undone: "Separada y sin acceso", failed: "No se ha hecho", lost: "No se sabe si se ha hecho: comprueba a esta persona antes de repetir", stopped: "Se ha parado aquí. Las siguientes no se han tocado." },
   guests: { none: "Todavía no ha entrado nadie de fuera del equipo.", who: "Quiénes son" },
 
-  // ── Registro ──
+  // ── Log ──
   record: {
-    none: ["Todavía no hay nada", "Aquí queda quién cambia qué, y no se puede borrar."], down: "No se ha podido leer el registro.", more: "Ver más antiguas", someone: "Alguien", system: "El servidor", nothing: "nada", noRole: "sin puesto", asRole: "lo de su puesto",
+    none: ["Todavía no hay nada", "Aquí queda quién cambia qué, y no se puede borrar."], down: "No se ha podido leer el registro.", more: "Ver más antiguas", someone: "Alguien", system: "El servidor", host: "Quien administra el servidor", nothing: "nada", noRole: "sin puesto", asRole: "lo de su puesto",
     role: (who, whom, before, after) => `${who} cambió el puesto de ${whom}: de ${before} a ${after}`, firstRole: (who, whom, after) => `${who} dio a ${whom} el puesto ${after}`,
     setting: (who, what, after) => `${who} cambió «${what}»: ${after}`, level: (who, role, section, after) => `${who} cambió la página ${section} para ${role}: ${after}`,
     permit: (who, whom, thing, action, before, after) => `${who} cambió ${thing} (${action}) ${whom}: antes, ${before}; ahora, ${after}`, personOf: (name) => `de ${name}`, roleOf: (role) => `del puesto ${role}`, agentOf: (name) => `del agente ${name}`,
@@ -121,7 +122,10 @@ export default catalogue({
       user_disabled: "quitó el acceso a", user_active: "devolvió el acceso a", identity_linked: "unió la cuenta de", identity_unlinked: "separó la cuenta de", user_created: "creó la cuenta de", user_created_from_plane: "creó desde Plane la cuenta de", user_adopted: "unió con Plane la cuenta de", plane_linked: "unió con Plane a",
       created: "invitó a", sent: "envió la invitación a", resend_requested: "pidió reenviar la invitación de", resent: "reenvió la invitación a", cancel_requested: "pidió anular la invitación de", cancelled: "anuló la invitación de", rejected: "no pudo invitar a", retry_scheduled: "dejó para luego la invitación de", retry_requested: "volvió a intentar la invitación de",
       adopted_resend_requested: "pidió reenviar el correo de entrada de", adopted_resent: "reenvió el correo de entrada de", adopted_resend_rejected: "no pudo reenviar el correo de entrada de", adopted_resend_retry_scheduled: "dejó para luego el correo de entrada de", mfa_required: "exigió segundo factor a", mfa_by_role: "dejó el segundo factor según el puesto a", emergency_issued: "abrió una entrada de emergencia para", emergency_login: "usó una entrada de emergencia para",
+      recovery_requested: "pidió recuperar la cuenta de", recovery_sent: "envió un enlace de recuperación a",
     },
+    emailSet: (whom) => `Se actualizó el correo de ${whom} al entrar`, emailCleared: (whom) => `Se quitó el correo de ${whom} al entrar`,
+    probe: { probe_created: "Se abrió una sesión de prueba de un módulo", probe_expired: "Caducó una sesión de prueba de un módulo", probe_revoked: "Se cerró una sesión de prueba de un módulo" },
     other: (who, action, whom) => `${who}: ${action}${whom ? ` (${whom})` : ""}`,
     quiet: ["sent", "resent", "cancelled", "enrollment_factor_optional_by_role"],
   },

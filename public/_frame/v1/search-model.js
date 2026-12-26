@@ -1,4 +1,4 @@
-// OikSys frame v1 · the decisions of the search box, kept apart from the DOM so test/ can run them
+// OikSys frame v1 · the decisions of the search box, kept apart from the DOM so tests/ can run them
 // (docs/contracts/oiksys-busqueda-v1.md is what the BFF answers; search.js is the box).
 import { clientPageOf } from "./client-id.js";
 
@@ -29,7 +29,7 @@ const inside = (url) => typeof url === "string" && /^\/(?![/\\])/.test(url);
 /**
  * The answer of the BFF as the box shows it. A source that failed, or that the answer does not bring, is named
  * as failed: it is never an empty group that would read as «nothing exists». `sin_permiso` shows nothing.
- * In the frame a client goes to its own page (`clients`: the address of Clientes in pages.js) when its ID is an
+ * In the frame a client goes to its own page (`clients`: the address of Clients in pages.js) when its ID is an
  * OikSys client ID; any other result keeps the address the BFF gives.
  * @param {{ clients?: string }} [o]
  * @returns {{ groups: { id: string, items: { title: string, url: string, context: string }[] }[], failed: string[],
@@ -72,7 +72,7 @@ const wordsOf = (text) => fold(text).split(/[^a-z0-9]+/).filter(Boolean);
 
 /**
  * Every page the box can lead to: the entries of this person's menu (so only what they may see), then the
- * person's own page (Mi perfil), the application sheets and written guides of pages.js that have a name in
+ * person's own page (My profile), the application sheets and written guides of pages.js that have a name in
  * es.js (`search.pages`), and the guides of Guías, recorded or not.
  * @param {object | null} menu  the whole list the server wrote for this person (`catalogue`), what menuFor returned, or
  *   null while it is not known
@@ -93,7 +93,7 @@ export function pagesOf(menu, pages, t, groups = {}, guides = null) {
   for (const area of menu?.areas ?? []) for (const item of area.items) add(item.label, item.href, groups[area.id] ?? "");
   for (const item of menu?.tools ?? []) add(item.label, item.href, groups.tools ?? "");
   for (const item of menu?.foot ?? []) add(item.label, item.href);
-  // Mi perfil is not an entry of the menu (it is the link under it) and every person has it.
+  // My profile is not an entry of the menu (it is the link under it) and every person has it.
   add(t.profile, pages?.perfil);
   for (const item of menu?.help ?? []) add(item.label, item.href, groups.help ?? "");
   for (const [key, url] of Object.entries(pages ?? {})) {

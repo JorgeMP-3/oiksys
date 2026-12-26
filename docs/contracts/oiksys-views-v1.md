@@ -28,7 +28,7 @@ person is of the team. Without Plane no page uses them.
 | `shared` | `false` by default. The whole team reads the name and the description of a shared one: no client belongs there |
 | `menu` | 1 to 40 entries, without repeats. `home` always |
 | `inicio` | 0 to 12 blocks, without repeats |
-| `author` | `null` if they are no longer of the team |
+| `author` | `null` if they are no longer of the team. Its `name` is `""` if the person is only known by an address: an address is never shown |
 | `revision` | Goes up with each change |
 
 - An **entry** is a section or a module of the [installation's `roles.json`](oiksys-access-v1.md#installation-matrix), or a

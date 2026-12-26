@@ -21,7 +21,7 @@ import { INBOX_ANCHOR, noticesBlock } from "../public/_frame/v1/notices-model.js
 import { BLOCKS as VIEW_BLOCKS } from "../public/_frame/v1/views-model.js";
 import { whatsappBlock } from "../public/_frame/v1/profile-model.js";
 import { inboxBlock, notificationsBlock, receptionBlock } from "../public/_frame/v1/day-model.js";
-import { bff, ANA, GUEST } from "../test-support/herramientas.mjs";
+import { bff, ANA, GUEST } from "../test-support/tools.mjs";
 import { CSP } from "../src/serve.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -304,31 +304,31 @@ test("Inicio is the panel: the notices above, the day and the notifications, the
 });
 
 test("the BFF: sign-in with no session, frame with a session, and nothing else under /next/", async (t) => {
-  const f = await bff(t, { construir: true });
-  const entry = await f.pedir("/next/");
+  const f = await bff(t, { buildPages: true });
+  const entry = await f.request("/next/");
   assert.equal(entry.status, 200);
   const entryHtml = await entry.text();
   assert.match(entryHtml, /data-ok-login-plane/);
   assert.doesNotMatch(entryHtml, /data-ok-menu|class="ok-menu|id="ok-data"|\sstyle=|<style/);
   assert.match(entryHtml, /data-ok-theme-default="oiksys"/);
-  assert.equal((await f.pedir("/next")).headers.get("location"), "/next/");
+  assert.equal((await f.request("/next")).headers.get("location"), "/next/");
   const wholeTray = "/next/bandeja/?ver=todo";
   const entryToWholeTray = "/next/?" + new URLSearchParams({ next: wholeTray });
   for (const path of [wholeTray, "/next/bandeja/index.html?ver=todo", wholeTray + "&unrelated=value"]) {
-    assert.equal((await f.pedir(path)).headers.get("location"), entryToWholeTray, path);
+    assert.equal((await f.request(path)).headers.get("location"), entryToWholeTray, path);
   }
-  const viewer = await f.sesion(ANA);
+  const viewer = await f.signIn(ANA);
   for (const session of [undefined, viewer]) {
-    assert.equal((await f.pedir("/next/bandeja?ver=todo", session)).headers.get("location"), wholeTray);
+    assert.equal((await f.request("/next/bandeja?ver=todo", session)).headers.get("location"), wholeTray);
   }
-  assert.equal((await f.pedir(wholeTray, viewer)).status, 200);
-  assert.equal((await f.pedir("/next/bandeja?ver=otro", viewer)).headers.get("location"), "/next/bandeja/");
-  assert.equal((await f.pedir("/next/noticias?ver=todo", viewer)).headers.get("location"), "/next/guias/?ver=novedades");
-  for (const path of ["/next/entrada/", "/next/entrada/index.html", "/next/otra/"]) assert.equal((await f.pedir(path)).status, 404, path);
+  assert.equal((await f.request(wholeTray, viewer)).status, 200);
+  assert.equal((await f.request("/next/bandeja?ver=otro", viewer)).headers.get("location"), "/next/bandeja/");
+  assert.equal((await f.request("/next/noticias?ver=todo", viewer)).headers.get("location"), "/next/guias/?ver=novedades");
+  for (const path of ["/next/entrada/", "/next/entrada/index.html", "/next/otra/"]) assert.equal((await f.request(path)).status, 404, path);
   // What the entry links is served with no session.
-  for (const asset of [...entryHtml.matchAll(/(?:href|src)="(\/_frame\/v1\/[^"]+)"/g)].map((m) => m[1])) assert.equal((await f.pedir(asset)).status, 200, asset);
+  for (const asset of [...entryHtml.matchAll(/(?:href|src)="(\/_frame\/v1\/[^"]+)"/g)].map((m) => m[1])) assert.equal((await f.request(asset)).status, 200, asset);
 
-  const frame = await f.pedir("/next/", await f.sesion(ANA));
+  const frame = await f.request("/next/", await f.signIn(ANA));
   assert.equal(frame.status, 200);
   const frameHtml = await frame.text();
   // The menu and the name are of who asks, so nobody else may keep the answer.
@@ -337,34 +337,34 @@ test("the BFF: sign-in with no session, frame with a session, and nothing else u
   assert.equal(frame.headers.get("cache-control"), "private, no-store");
   assert.doesNotMatch(frameHtml, /data-ok-login-plane|\sstyle=|<style|<!--ok:/);
   // The entry and the frame carry the shell's policy, whole, and say where to report what breaks it.
-  for (const page of [entry, frame, await f.pedir(PAGES.plan, await f.sesion(ANA))]) {
+  for (const page of [entry, frame, await f.request(PAGES.plan, await f.signIn(ANA))]) {
     assert.equal(page.headers.get("content-security-policy"), CSP);
     assert.match(CSP, /^default-src 'self'; script-src 'self'; style-src 'self'; .*; report-uri \/api\/bff\/v1\/csp-informes; report-to csp$/);
     assert.equal(page.headers.get("reporting-endpoints"), 'csp="/api/bff/v1/csp-informes"');
   }
   // Each import of the frame carries the version of what it loads.
-  const script = await (await f.pedir(frameHtml.match(/src="(\/_frame\/v1\/home\.js\?v=[0-9a-f]{16})"/)[1])).text();
+  const script = await (await f.request(frameHtml.match(/src="(\/_frame\/v1\/home\.js\?v=[0-9a-f]{16})"/)[1])).text();
   for (const name of ["work-frame", "home-view"]) assert.match(script, new RegExp(`from "\\./${name}\\.js\\?v=[0-9a-f]{16}"`));
-  const shell = await (await f.pedir("/_frame/v1/shell.js")).text();
+  const shell = await (await f.request("/_frame/v1/shell.js")).text();
   for (const name of ["es", "icons", "pages", "menu-model", "dom", "session-model"]) assert.match(shell, new RegExp(`from "\\./${name}\\.js\\?v=[0-9a-f]{16}"`));
   assert.match(frameHtml, /<body class="ok ok-work" data-ok-issues="[01]" data-ok-current="home">/);
 
   // A page of a module receives the same frame by frame.json and mounts it with mount.js (oiksys-frame.v1). It asks
   // for a session: without it there is no frame to mount.
-  assert.notEqual((await f.pedir("/_frame/v1/frame.json")).status, 200);
-  const manifest = await (await f.pedir("/_frame/v1/frame.json", await f.sesion(ANA))).json();
+  assert.notEqual((await f.request("/_frame/v1/frame.json")).status, 200);
+  const manifest = await (await f.request("/_frame/v1/frame.json", await f.signIn(ANA))).json();
   assert.deepEqual(Object.keys(manifest).sort(), ["bar", "catalogue", "current", "issues", "rail", "search", "theme", "top", "version"]);
   assert.deepEqual([manifest.version, manifest.theme], [1, "oiksys"]);
   assert.match(manifest.top, /class="ok-band"/);
   assert.match(manifest.bar, /class="ok-bar"/);
   assert.doesNotMatch(manifest.rail + manifest.top, /\sstyle=|<style|<script|\son[a-z]+=|\{marca\}/i);
-  const mount = await (await f.pedir("/_frame/v1/mount.js")).text();
+  const mount = await (await f.request("/_frame/v1/mount.js")).text();
   assert.match(mount, /import\("\.\/bridge\.js\?v=[0-9a-f]{16}"\)/);
   // The default theme of the installation travels in pre.js: a page that the build does not paint does not flicker with
   // the other one.
-  assert.match(await (await f.pedir("/_frame/v1/pre.js")).text(), /^document\.documentElement\.dataset\.okThemeDefault \|\|= "oiksys";\n/);
+  assert.match(await (await f.request("/_frame/v1/pre.js")).text(), /^document\.documentElement\.dataset\.okThemeDefault \|\|= "oiksys";\n/);
   // A guest gets their own page, whatever they ask for.
-  const guest = await (await f.pedir("/next/", await f.sesion(GUEST))).text();
+  const guest = await (await f.request("/next/", await f.signIn(GUEST))).text();
   assert.doesNotMatch(guest, /data-ok-menu|id="ok-data"/);
 });
 
@@ -420,19 +420,19 @@ test("Noticias: by months, the most recent first, with a filter only if there ar
 });
 
 test("the BFF serves Ayuda, with the news in it, only with a team session", async (t) => {
-  const f = await bff(t, { construir: true });
-  const without = await f.pedir("/next/noticias/");
+  const f = await bff(t, { buildPages: true });
+  const without = await f.request("/next/noticias/");
   assert.deepEqual([without.status, without.headers.get("location")], [302, "/next/?next=%2Fnext%2Fnoticias%2F"]);
-  assert.equal((await f.pedir("/next/noticias", await f.sesion(ANA))).headers.get("location"), "/next/guias/?ver=novedades");
-  const page = await f.pedir("/next/guias/", await f.sesion(ANA));
+  assert.equal((await f.request("/next/noticias", await f.signIn(ANA))).headers.get("location"), "/next/guias/?ver=novedades");
+  const page = await f.request("/next/guias/", await f.signIn(ANA));
   assert.equal(page.status, 200);
   const html = await page.text();
   assert.match(html, /data-ok-current="help"/);
   assert.match(html, /data-ok-news-list="/);
   assert.match(html, /<nav class="ok-menu"[^>]*><ul>/);
-  const script = await (await f.pedir(html.match(/src="(\/_frame\/v1\/help\.js\?v=[0-9a-f]{16})"/)[1])).text();
+  const script = await (await f.request(html.match(/src="(\/_frame\/v1\/help\.js\?v=[0-9a-f]{16})"/)[1])).text();
   assert.match(script, /from "\.\/work-frame\.js\?v=[0-9a-f]{16}"/);
-  assert.doesNotMatch(await (await f.pedir("/next/guias/", await f.sesion(GUEST))).text(), /data-ok-menu|id="ok-data"/);
+  assert.doesNotMatch(await (await f.request("/next/guias/", await f.signIn(GUEST))).text(), /data-ok-menu|id="ok-data"/);
 });
 
 test("Guías: a main video, a group per tool, the written ones and the player", async () => {
@@ -461,24 +461,24 @@ test("Guías: a main video, a group per tool, the written ones and the player", 
 });
 
 test("the BFF serves Ayuda, with its versioned script and the guides in it", async (t) => {
-  const f = await bff(t, { construir: true });
-  assert.equal((await f.pedir("/next/guias/")).headers.get("location"), "/next/?next=%2Fnext%2Fguias%2F");
-  const html = await (await f.pedir("/next/guias/", await f.sesion(ANA))).text();
+  const f = await bff(t, { buildPages: true });
+  assert.equal((await f.request("/next/guias/")).headers.get("location"), "/next/?next=%2Fnext%2Fguias%2F");
+  const html = await (await f.request("/next/guias/", await f.signIn(ANA))).text();
   assert.match(html, /data-ok-current="help"/);
-  const script = await (await f.pedir(html.match(/src="(\/_frame\/v1\/help\.js\?v=[0-9a-f]{16})"/)[1])).text();
+  const script = await (await f.request(html.match(/src="(\/_frame\/v1\/help\.js\?v=[0-9a-f]{16})"/)[1])).text();
   for (const name of ["work-frame"]) assert.match(script, new RegExp(`from "\\./${name}\\.js\\?v=[0-9a-f]{16}"`));
   // The list of videos asks for a session.
-  assert.notEqual((await f.pedir("/guias/videos.json")).status, 200);
-  const videos = await (await f.pedir("/guias/videos.json", await f.sesion(ANA))).json();
+  assert.notEqual((await f.request("/guias/videos.json")).status, 200);
+  const videos = await (await f.request("/guias/videos.json", await f.signIn(ANA))).json();
   assert.ok(Object.values(videos).every((one) => one.src));
   // The titles the search box finds: every guide of the page, recorded or only in writing, and only with a session.
-  assert.notEqual((await f.pedir("/guias/titles.json")).status, 200);
-  const titles = await (await f.pedir("/guias/titles.json", await f.sesion(ANA))).json();
+  assert.notEqual((await f.request("/guias/titles.json")).status, 200);
+  const titles = await (await f.request("/guias/titles.json", await f.signIn(ANA))).json();
   const written = JSON.parse(/data-ok-help="([^"]*)"/.exec(html)[1].replaceAll("&quot;", '"').replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&#39;", "'").replaceAll("&amp;", "&")).guides.map((one) => one.id);
   assert.ok(Object.keys(titles).length > Object.keys(videos).length, "the example has guides without a recording");
   assert.deepEqual(Object.keys(videos).filter((id) => !written.includes(id)), [], "every recorded guide is in Ayuda");
   for (const [id, { title, video }] of Object.entries(titles)) assert.deepEqual([Boolean(title.trim()), video], [true, Object.hasOwn(videos, id)], id);
-  assert.doesNotMatch(await (await f.pedir("/next/guias/", await f.sesion(GUEST))).text(), /data-ok-menu|id="ok-data"/);
+  assert.doesNotMatch(await (await f.request("/next/guias/", await f.signIn(GUEST))).text(), /data-ok-menu|id="ok-data"/);
 });
 
 test("Aplicaciones: one card per application, in its groups, with its entry and its guide", async (t) => {
@@ -535,9 +535,9 @@ test("Mi perfil: the theme and mode are in Aspecto, and the mode also in the acc
   assert.match(html, /<button class="ok-btn" type="button" data-ok-logout disabled>Salir<\/button>/);
   assert.doesNotMatch(html, /\sstyle=|<style/);
   // The BFF serves it only with a session, like the other pages.
-  const f = await bff(t, { construir: true });
-  assert.equal((await f.pedir("/next/perfil/")).headers.get("location"), "/next/?next=%2Fnext%2Fperfil%2F");
-  const page = await f.pedir("/next/perfil/", await f.sesion(ANA));
+  const f = await bff(t, { buildPages: true });
+  assert.equal((await f.request("/next/perfil/")).headers.get("location"), "/next/?next=%2Fnext%2Fperfil%2F");
+  const page = await f.request("/next/perfil/", await f.signIn(ANA));
   assert.equal(page.status, 200);
   const served = await page.text();
   assert.match(served, /data-ok-profile="[^"]*&quot;themes&quot;:\[&quot;oiksys&quot;,&quot;company&quot;\]/);
@@ -546,10 +546,10 @@ test("Mi perfil: the theme and mode are in Aspecto, and the mode also in the acc
   // work-frame.js, which adds the CSRF header.
   const src = served.match(/<script type="module" src="(\/_frame\/v1\/profile\.js\?v=[0-9a-f]{16})"/)?.[1];
   assert.ok(src, "«Mi perfil» does not load a versioned profile.js");
-  const script = await (await f.pedir(src, await f.sesion(ANA))).text();
+  const script = await (await f.request(src, await f.signIn(ANA))).text();
   for (const path of ["./work-frame.js", "./profile-state.js", "./profile-view.js"]) assert.ok(new RegExp(`from "${path.replaceAll(".", "\\.")}\\?v=[0-9a-f]{16}"`).test(script), path);
   assert.match(await readFile(join(root, "public/_frame/v1/work-frame.js"), "utf8"), /"x-csrf-token"/i);
-  assert.equal((await f.pedir("/_frame/v1/profile-model.js", await f.sesion(ANA))).status, 200);
+  assert.equal((await f.request("/_frame/v1/profile-model.js", await f.signIn(ANA))).status, 200);
 });
 
 test("WhatsApp agent: only with a verified or accepted number; accepting or revoking carries the link and its version", () => {
@@ -596,28 +596,28 @@ test("the report: why it could not be read and how its rows are named", () => {
 test("Results opens with thirty days and reads that comparison through the BFF", async (t) => {
   const data = { schema_version: "nexo-resultados.v1", report: { project_name: "Test group", sources: [] } };
   const expected = { workspace: "demo", project_id: ANA, from: "2026-10-21", to: "2026-11-19", compare_from: "2026-09-21", compare_to: "2026-10-20" };
-  const f = await bff(t, { construir: true, planeFetch: (url) => {
+  const f = await bff(t, { buildPages: true, planeFetch: (url) => {
     const params = new URL(url).searchParams;
     if (params.has("granularity") || Object.entries(expected).some(([key, value]) => params.get(key) !== value))
       return Response.json({ error: { code: "read_limit" } }, { status: 409 });
     return Response.json(data);
   } });
-  assert.equal((await f.pedir("/next/resultados/")).headers.get("location"), "/next/?next=%2Fnext%2Fresultados%2F");
-  const cookie = await f.sesion(ANA);
-  const html = await (await f.pedir("/next/resultados/", cookie)).text();
+  assert.equal((await f.request("/next/resultados/")).headers.get("location"), "/next/?next=%2Fnext%2Fresultados%2F");
+  const cookie = await f.signIn(ANA);
+  const html = await (await f.request("/next/resultados/", cookie)).text();
   assert.match(html, /data-ok-current="results"/);
-  const script = await (await f.pedir(html.match(/src="(\/_frame\/v1\/results\.js\?v=[0-9a-f]{16})"/)[1])).text();
+  const script = await (await f.request(html.match(/src="(\/_frame\/v1\/results\.js\?v=[0-9a-f]{16})"/)[1])).text();
   for (const path of ["./work-frame.js", "./results-state.js", "./results-facts.js", "./results-view.js", "./es-results.js"]) assert.ok(new RegExp(`from "${path.replaceAll(".", "\\.")}\\?v=[0-9a-f]{16}"`).test(script), path);
   // The report is still for whoever has a session, and without its four dates the API rejects it.
-  assert.equal((await f.pedir("/api/sections/results")).status, 401);
-  const bad = await f.pedir("/api/sections/results?project_id=x", cookie);
+  assert.equal((await f.request("/api/sections/results")).status, 401);
+  const bad = await f.request("/api/sections/results?project_id=x", cookie);
   assert.equal(bad.status, 400);
   const dates = datesOf(DEFAULT, "2026-11-20"), before = beforeOf(dates);
   const query = new URLSearchParams({ project_id: ANA, ...dates, compare_from: before.from, compare_to: before.to });
-  const result = await f.pedir("/api/sections/results?" + query, cookie);
+  const result = await f.request("/api/sections/results?" + query, cookie);
   assert.equal(result.status, 200);
   assert.deepEqual(await result.json(), data);
-  assert.doesNotMatch(await (await f.pedir("/next/resultados/", await f.sesion(GUEST))).text(), /data-ok-menu|id="ok-data"/);
+  assert.doesNotMatch(await (await f.request("/next/resultados/", await f.signIn(GUEST))).text(), /data-ok-menu|id="ok-data"/);
 });
 
 test("Planificador: the empty board that plan.js fills in, with the installation's Plane", async () => {
@@ -636,15 +636,15 @@ test("Planificador: the empty board that plan.js fills in, with the installation
 });
 
 test("the BFF serves the Planificador, with its script and its model", async (t) => {
-  const f = await bff(t, { construir: true });
-  assert.equal((await f.pedir("/next/planificador/")).headers.get("location"), "/next/?next=%2Fnext%2Fplanificador%2F");
-  const html = await (await f.pedir("/next/planificador/", await f.sesion(ANA))).text();
+  const f = await bff(t, { buildPages: true });
+  assert.equal((await f.request("/next/planificador/")).headers.get("location"), "/next/?next=%2Fnext%2Fplanificador%2F");
+  const html = await (await f.request("/next/planificador/", await f.signIn(ANA))).text();
   assert.match(html, /data-ok-current="plan"/);
-  const script = await (await f.pedir(html.match(/src="(\/_frame\/v1\/plan\.js\?v=[0-9a-f]{16})"/)[1])).text();
+  const script = await (await f.request(html.match(/src="(\/_frame\/v1\/plan\.js\?v=[0-9a-f]{16})"/)[1])).text();
   for (const path of ["./work-frame.js", "./plan-model.js", "./plan-state.js", "./plan-view.js", "./clients-model.js", "./work-model.js", "./es-plan.js"]) assert.ok(new RegExp(`from "${path.replaceAll(".", "\\.")}\\?v=[0-9a-f]{16}"`).test(script), path);
   // Other consumers can still load the original planner model.
-  assert.equal((await f.pedir("/planner-model.js", await f.sesion(ANA))).status, 200);
-  assert.doesNotMatch(await (await f.pedir("/next/planificador/", await f.sesion(GUEST))).text(), /data-ok-menu|id="ok-data"/);
+  assert.equal((await f.request("/planner-model.js", await f.signIn(ANA))).status, 200);
+  assert.doesNotMatch(await (await f.request("/next/planificador/", await f.signIn(GUEST))).text(), /data-ok-menu|id="ok-data"/);
 });
 
 test("Paid Media: its filters and one card per list", async () => {
@@ -710,47 +710,47 @@ test("the lists of a department: what is missing is not empty, and each row says
 });
 
 test("the BFF serves Paid Media and Estudio", async (t) => {
-  const f = await bff(t, { construir: true });
-  assert.equal((await f.pedir("/next/paid-media/")).headers.get("location"), "/next/?next=%2Fnext%2Fpaid-media%2F");
-  const html = await (await f.pedir("/next/paid-media/", await f.sesion(ANA))).text();
+  const f = await bff(t, { buildPages: true });
+  assert.equal((await f.request("/next/paid-media/")).headers.get("location"), "/next/?next=%2Fnext%2Fpaid-media%2F");
+  const html = await (await f.request("/next/paid-media/", await f.signIn(ANA))).text();
   assert.match(html, /data-ok-current="paid"/);
-  const script = await (await f.pedir(html.match(/src="(\/_frame\/v1\/dept\.js\?v=[0-9a-f]{16})"/)[1])).text();
+  const script = await (await f.request(html.match(/src="(\/_frame\/v1\/dept\.js\?v=[0-9a-f]{16})"/)[1])).text();
   for (const path of ["./page.js", "./es.js", "./dom.js", "./work-model.js", "./dept-model.js"]) assert.ok(new RegExp(`from "${path.replaceAll(".", "\\.")}\\?v=[0-9a-f]{16}"`).test(script), path);
-  const model = await (await f.pedir(script.match(/from "\.(\/dept-model\.js\?v=[0-9a-f]{16})"/)[1].replace(/^/, "/_frame/v1"))).text();
+  const model = await (await f.request(script.match(/from "\.(\/dept-model\.js\?v=[0-9a-f]{16})"/)[1].replace(/^/, "/_frame/v1"))).text();
   for (const path of ["../../display-dates.js", "../../display-numbers.js"]) assert.ok(new RegExp(`from "${path.replaceAll(".", "\\.")}\\?v=[0-9a-f]{16}"`).test(model), path);
-  const studio = await (await f.pedir("/next/estudio/", await f.sesion(ANA))).text();
+  const studio = await (await f.request("/next/estudio/", await f.signIn(ANA))).text();
   assert.match(studio, /data-ok-current="studio"/);
   assert.match(studio, /<div class="ok-app-root" data-ok-pieces>/);
   // Estudio › Piezas is the path of a piece: its own script, with what it reads, what it remembers and what it draws.
-  const pieces = await (await f.pedir(studio.match(/src="(\/_frame\/v1\/pieces\.js\?v=[0-9a-f]{16})"/)[1])).text();
+  const pieces = await (await f.request(studio.match(/src="(\/_frame\/v1\/pieces\.js\?v=[0-9a-f]{16})"/)[1])).text();
   for (const path of ["./work-frame.js", "./pieces-model.js", "./pieces-state.js", "./pieces-view.js", "./es-pieces.js"]) assert.ok(new RegExp(`from "${path.replaceAll(".", "\\.")}\\?v=[0-9a-f]{16}"`).test(pieces), path);
   assert.match(studio, /href="\/_frame\/v1\/pieces\.css\?v=[0-9a-f]{16}"/);
   assert.deepEqual([...studio.matchAll(/data-ok-view="([a-z]+)"/g)].map((m) => m[1]), ["flow", "team"]);
   // Approving formats does not change with the page: without the function on in the BFF the route does not exist, with
   // or without a session.
-  for (const cookie of [null, await f.sesion(ANA)]) assert.equal((await f.pedir("/api/sections/studio/format-approvals", cookie, { method: "POST", body: "{}" })).status, 404);
-  assert.doesNotMatch(await (await f.pedir("/next/paid-media/", await f.sesion(GUEST))).text(), /data-ok-menu|id="ok-data"/);
+  for (const cookie of [null, await f.signIn(ANA)]) assert.equal((await f.request("/api/sections/studio/format-approvals", cookie, { method: "POST", body: "{}" })).status, 404);
+  assert.doesNotMatch(await (await f.request("/next/paid-media/", await f.signIn(GUEST))).text(), /data-ok-menu|id="ok-data"/);
 });
 
 // --- «Cómo se conecta» and the connector guides --------------------------------------------------------------
 
 test("the BFF serves «Cómo se conecta» and the guides of the connectors", async (t) => {
-  const f = await bff(t, { construir: true }), cookie = await f.sesion(ANA), guest = await f.sesion(GUEST);
+  const f = await bff(t, { buildPages: true }), cookie = await f.signIn(ANA), guest = await f.signIn(GUEST);
   const pages = { "/next/conexiones/": "conexiones", "/next/conectar/": "guias", "/next/conectar/plane/": "guias", "/next/conectar/correo/": "guias", "/next/conectar/clickup/": "guias" };
   for (const [next, current] of Object.entries(pages)) {
-    const noSession = await f.pedir(next);
+    const noSession = await f.request(next);
     assert.deepEqual([noSession.status, noSession.headers.get("location")], [302, "/next/?" + new URLSearchParams({ next })], next);
-    const page = await f.pedir(next, cookie), html = await page.text();
+    const page = await f.request(next, cookie), html = await page.text();
     assert.equal(page.status, 200, next);
     assert.ok(html.includes(`data-ok-current="${current}"`), next);
     assert.doesNotMatch(html, /\sstyle=|<style|\son[a-z]+=|<script(?![^>]*\ssrc=)(?! type="application\/json" id="ok-data">)|\{marca\}|\{MARCA\}/i, next);
     // Every class of the page is the frame's.
     const classes = [...html.matchAll(/class="([^"]+)"/g)].flatMap((m) => m[1].split(/\s+/));
     assert.deepEqual(classes.filter((name) => !/^(ok(-[a-z0-9-]+)?|is-[a-z-]+)$/.test(name)), [], next);
-    assert.doesNotMatch(await (await f.pedir(next, guest)).text(), /data-ok-menu|id="ok-data"/, next);
+    assert.doesNotMatch(await (await f.request(next, guest)).text(), /data-ok-menu|id="ok-data"/, next);
   }
   // The map (its drawing: tests/architecture.test.mjs) and a card for each application, which leads to the one of Aplicaciones.
-  const html = await (await f.pedir("/next/conexiones/", cookie)).text();
+  const html = await (await f.request("/next/conexiones/", cookie)).text();
   for (const mark of ["data-architecture-edge", "data-architecture-node"]) {
     const drawing = html.slice(html.indexOf('class="ok-dg-wide"'));
     assert.ok([...drawing.slice(0, drawing.indexOf("</svg>")).matchAll(new RegExp(`${mark}="([^"]+)"`, "g"))].length > 5, mark);
@@ -764,9 +764,9 @@ test("the BFF serves «Cómo se conecta» and the guides of the connectors", asy
   // Its phone form: each cell names its column.
   assert.match(html, /<td role="cell" data-ok-label="[^"]+">/);
   // Each guide leads to the others, and the address to copy has its button and its script.
-  const hub = await (await f.pedir("/next/conectar/", cookie)).text();
+  const hub = await (await f.request("/next/conectar/", cookie)).text();
   for (const href of ["/next/conectar/plane/", "/next/conectar/correo/", "/next/conectar/clickup/"]) assert.ok(hub.includes(`<a class="ok-btn is-sm" href="${href}">Ver la guía</a>`), href);
-  const [plane, mail, clickup] = await Promise.all(["plane", "correo", "clickup"].map(async (id) => (await f.pedir(`/next/conectar/${id}/`, cookie)).text()));
+  const [plane, mail, clickup] = await Promise.all(["plane", "correo", "clickup"].map(async (id) => (await f.request(`/next/conectar/${id}/`, cookie)).text()));
   assert.match(plane, /<ol class="ok-crumbs"><li><a href="\/next\/guias\/">Guías<\/a><\/li><li><a href="\/next\/conectar\/">Guías de IA<\/a><\/li><li aria-current="page">MCP de [A-Za-z]+<\/li><\/ol>/);
   assert.match(plane, /<code id="ok-mcp-url">https:\/\/[a-z.]+\/mcp<\/code><button class="ok-btn is-sm" type="button" data-ok-copy="ok-mcp-url">Copiar<\/button>/);
   assert.match(mail, /<code>https:\/\/[a-z.]+\/mcp\/…<\/code> \(la tuya, la que copiaste\)/);
@@ -778,9 +778,9 @@ test("the BFF serves «Cómo se conecta» and the guides of the connectors", asy
     assert.ok(!page.includes("Modo desarrollador"), "the way of OpenAI today does not ask for the developer mode");
   }
   for (const page of [plane, mail]) for (const text of ["Customize → Connectors", "Add custom connector", "23 oct 2026"]) assert.ok(page.includes(text), text);
-  const script = await (await f.pedir(plane.match(/src="(\/_frame\/v1\/connect\.js\?v=[0-9a-f]{16})"/)[1])).text();
+  const script = await (await f.request(plane.match(/src="(\/_frame\/v1\/connect\.js\?v=[0-9a-f]{16})"/)[1])).text();
   for (const name of ["page", "es"]) assert.match(script, new RegExp(`from "\\./${name}\\.js\\?v=[0-9a-f]{16}"`));
-  assert.ok((await (await f.pedir("/next/aplicaciones/", cookie)).text()).includes('<a class="ok-link" href="/next/conexiones/">'));
+  assert.ok((await (await f.request("/next/aplicaciones/", cookie)).text()).includes('<a class="ok-link" href="/next/conexiones/">'));
 });
 
 test("Webs uses the server-written frame and offers a main action only after reading permissions", async () => {
@@ -804,23 +804,23 @@ test("Webs uses the server-written frame and offers a main action only after rea
 });
 
 test("the BFF serves Webs, with its module versioned; the API of Webs does not change", async (t) => {
-  const f = await bff(t, { construir: true });
-  assert.equal((await f.pedir("/next/webs/")).headers.get("location"), "/next/?next=%2Fnext%2Fwebs%2F");
-  assert.equal((await f.pedir("/next/webs")).headers.get("location"), "/next/webs/");
-  const cookie = await f.sesion(ANA), html = await (await f.pedir("/next/webs/", cookie)).text();
+  const f = await bff(t, { buildPages: true });
+  assert.equal((await f.request("/next/webs/")).headers.get("location"), "/next/?next=%2Fnext%2Fwebs%2F");
+  assert.equal((await f.request("/next/webs")).headers.get("location"), "/next/webs/");
+  const cookie = await f.signIn(ANA), html = await (await f.request("/next/webs/", cookie)).text();
   assert.match(html, /data-ok-current="webs"/);
-  const sheet = await f.pedir(html.match(/href="(\/_frame\/v1\/webs\.css\?v=[0-9a-f]{16})"/)[1]);
+  const sheet = await f.request(html.match(/href="(\/_frame\/v1\/webs\.css\?v=[0-9a-f]{16})"/)[1]);
   assert.equal(sheet.status, 200);
   assert.match(sheet.headers.get("content-type"), /^text\/css/);
-  const script = await (await f.pedir(html.match(/src="(\/_frame\/v1\/webs\.js\?v=[0-9a-f]{16})"/)[1])).text();
+  const script = await (await f.request(html.match(/src="(\/_frame\/v1\/webs\.js\?v=[0-9a-f]{16})"/)[1])).text();
   for (const path of ["./work-frame.js", "./webs-state.js", "./webs-view.js", "./es-webs.js"]) assert.ok(new RegExp(`from "${path.replaceAll(".", "\\.")}\\?v=[0-9a-f]{16}"`).test(script), path);
-  const module = await f.pedir("/_frame/v1" + script.match(/from "\.(\/webs-view\.js\?v=[0-9a-f]{16})"/)[1]);
+  const module = await f.request("/_frame/v1" + script.match(/from "\.(\/webs-view\.js\?v=[0-9a-f]{16})"/)[1]);
   assert.equal(module.status, 200);
   assert.match(await module.text(), /export function mountWebs/);
   // The page brings no data: Webs answers the person through its own API.
-  const list = await f.pedir("/api/webs", cookie);
+  const list = await f.request("/api/webs", cookie);
   assert.equal(list.status, 200);
   assert.deepEqual((await list.json()).webs, []);
-  assert.equal((await f.pedir("/api/webs")).status, 401);
-  assert.doesNotMatch(await (await f.pedir("/next/webs/", await f.sesion(GUEST))).text(), /data-ok-webs/);
+  assert.equal((await f.request("/api/webs")).status, 401);
+  assert.doesNotMatch(await (await f.request("/next/webs/", await f.signIn(GUEST))).text(), /data-ok-webs/);
 });

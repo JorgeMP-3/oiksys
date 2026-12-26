@@ -49,7 +49,7 @@
     "id": "crm",
     "group": "plane",
     "name": "CRM",
-    "tagline": "Contactos y resultados de clientes",
+    "tagline": "Contactos y resultados de los clientes",
     "url": "/crm/",
     "action": "Abrir",
     "what": "CRM reúne los contactos y resultados de los clientes.",

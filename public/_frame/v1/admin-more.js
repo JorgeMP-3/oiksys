@@ -5,6 +5,7 @@ import { repeat } from "./lib/directives/repeat.js";
 import T from "./es-work.js";
 import A from "./es-admin.js";
 import { adoptionOf, nameOf, settingChanges } from "./admin-model.js";
+import { sentenceOf } from "./admin-record.js";
 import { problemText } from "./work-actions.js";
 import { longDay, longMoment } from "./work-dates.js";
 import { button, empty, label, loading, problemLine } from "./work-controls.js";
@@ -19,21 +20,7 @@ export function moreOf({ admin, name, roleName, scope, verb }) {
   const state = () => admin.state(), who = (one, nobody = r.someone) => (one ? nameOf(one.display_name) || state().people.find((person) => person.id === one.id)?.name || nobody : nobody);
 
   // ── The record ──
-  const plainValue = (value) => (value === true ? A.yes : value === false ? A.no : Array.isArray(value) ? A.list(value.map(roleName)) || r.nothing : value == null ? r.nothing : String(value));
-  function sentence(entry) {
-    const actor = who(entry.actor, r.system), target = who(entry.target);
-    if (entry.kind === "rol") return entry.before ? r.role(actor, target, roleName(entry.before), roleName(entry.after)) : r.firstRole(actor, target, roleName(entry.after));
-    if (entry.kind === "ajuste") return r.setting(actor, A.settingNames[entry.key]?.[0] ?? state().config?.settings?.find((one) => one.key === entry.key)?.label ?? entry.key, plainValue(entry.after));
-    if (entry.kind === "acceso") return r.level(actor, roleName(entry.role), state().access?.sections?.find((one) => one.id === entry.section)?.label ?? entry.section, A.levels[entry.after] ?? entry.after);
-    if (entry.kind === "membresia") return r.type(actor, target, r.types[entry.after] ?? entry.after);
-    if (entry.kind === "cliente") return r.client(actor, r.clientVerbs[entry.action] ?? entry.action, entry.client?.name || r.someone);
-    if (entry.kind === "permiso") {
-      const { permits } = state(), thing = [...permits.apps, ...permits.tools].find((one) => one.id === entry.app) ?? { label: entry.app, byClient: true, names: {} };
-      const value = (one) => (one == null ? (entry.scope === "persona" ? r.asRole : r.nothing) : one === true ? A.yes.toLowerCase() : one === false ? A.no.toLowerCase() : scope(thing, one) || A.yes.toLowerCase()).replace(/^de /, "");
-      return r.permit(actor, entry.scope === "rol" ? r.roleOf(roleName(entry.role)) : entry.scope === "agente" ? r.agentOf(permits.agentList.find((one) => one.id === entry.target?.id)?.name ?? target) : r.personOf(target), thing.label, verb(thing, entry.operation).toLowerCase(), value(entry.before), value(entry.after));
-    }
-    return r.verbs[entry.action] ? `${actor} ${r.verbs[entry.action]} ${target}` : r.other(actor, entry.action, entry.target ? target : "");
-  }
+  const sentence = (entry) => sentenceOf(entry, { ...state(), who, roleName, scope, verb });
   function record() {
     const { kind, rows, next } = state().record, shown = rows.filter((entry) => !r.quiet.includes(entry.action)), days = new Map();
     for (const entry of shown) days.set(dayOf(entry.at), [...(days.get(dayOf(entry.at)) ?? []), entry]);
@@ -46,7 +33,8 @@ export function moreOf({ admin, name, roleName, scope, verb }) {
 
   // ── The settings ──
   const value = (setting) => (Array.isArray(setting.value) ? A.first(setting.value.map(roleName), 3) || A.noneRoles : setting.value ? A.yes : A.no);
-  const summary = (topic) => (topic.id === "guests" ? `${A.settingNames[topic.settings[0].key][0]}: ${value(topic.settings[0]).toLowerCase()}` : topic.id === "entry" ? `${A.settingNames["entrada.un_boton"][0]}: ${value(topic.settings[0]).toLowerCase()}` : topic.id === "jev" ? topic.settings.map((one) => `${A.settingNames[one.key][0]}: ${value(one).toLowerCase()}`).join(". ") : topic.settings.length ? value(topic.settings[0]) : s[topic.id][1]);
+  // How it is now, in a sentence. Each setting of Jev needs the one before, so counting them is enough.
+  const summary = (topic) => (topic.settings.length && A.settingNow[topic.id] ? A.settingNow[topic.id][topic.id === "jev" ? topic.settings.filter((one) => one.value).length : Number(topic.settings[0].value)] : topic.settings.length ? value(topic.settings[0]) : s[topic.id][1].replace(/^([^.]*)\.$/, "$1"));
   const topics = (row) => html`<ul class="ok-rows">${repeat(state().topics, (one) => one.id, (one) => row(one, html`<b>${label(one.needs, s[one.id][0])}</b><span class="ok-client-next">${summary(one)}</span>`))}</ul>`;
 
   function settingForm(topic) {

@@ -1,5 +1,5 @@
 import { UUID } from './roles.mjs';
-import { PuertaError } from './auth-oidc/puerta-altas.mjs';
+import { GatewayError } from './auth-oidc/accounts-gateway.mjs';
 
 const MAX_ATTEMPTS = 5;
 // Longer than the IAM client's 15 s deadline, so a live claim is never taken twice.
@@ -17,8 +17,8 @@ const ELIGIBLE = `SELECT a.user_id, a.issuer, a.subject, a.link_generation
   WHERE a.undone_at IS NULL AND u.status='active' AND i.last_seen IS NULL AND a.issuer=$1`;
 
 export class AdoptedResends {
-  constructor({ db, puerta, issuer, now = Date.now }) {
-    this.db = db; this.puerta = puerta; this.issuer = issuer; this.now = now;
+  constructor({ db, gateway, issuer, now = Date.now }) {
+    this.db = db; this.gateway = gateway; this.issuer = issuer; this.now = now;
   }
   async list() {
     return this.db.query(`SELECT a.user_id, COALESCE(r.state, 'ready') AS state, r.id AS request_id
@@ -63,11 +63,11 @@ export class AdoptedResends {
     if (!claim) return;
     let failure = null;
     try {
-      const result = await this.puerta.orden('reenviar', { subject: claim.subject, solicitud: claim.id });
+      const result = await this.gateway.send('reenviar', { subject: claim.subject, solicitud: claim.id });
       // Like the resend of an invitation: the gateway may add when the link expires.
-      if (result?.ok !== true) throw new PuertaError(503, 'iam_invalid_response');
+      if (result?.ok !== true) throw new GatewayError(503, 'iam_invalid_response');
     } catch (error) {
-      if (!(error instanceof PuertaError)) throw error; // unexpected: the lease brings it back
+      if (!(error instanceof GatewayError)) throw error; // unexpected: the lease brings it back
       failure = error;
     }
     await this.record(claim, failure);

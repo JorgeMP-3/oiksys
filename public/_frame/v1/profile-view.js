@@ -39,7 +39,7 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
     const state = roleState(session.user, own.value);
     return state.pending ? r.waiting(labelOf(ROLE_OPTIONS, state.role)) : state.confirmed ? roleName(state.confirmed) : r.none;
   }
-  // Each company calls them its own way (clientes, pacientes, socios): the word is the one of its menu.
+  // Each company calls them its own way («clientes», «pacientes», «socios»): the word is the one of its menu.
   const clientsName = data.catalogue?.flatMap((own) => own.items).find((item) => item.id === "clients")?.label ?? "";
   // Who administers does not ask for it: they are told where it is changed.
   const desk = data.catalogue?.flatMap((own) => own.items).find((item) => item.id === "administration") ?? null;
@@ -140,7 +140,7 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
       ${quiet(r.note)}`);
   }
 
-  // Qué puedes ver: whom to ask, first; then the clients, and each place with what may be done in it.
+  // «Qué puedes ver»: whom to ask, first; then the clients, and each place with what may be done in it.
   const names = (all, unnamed = 0) => { const said = [...all, ...(unnamed ? [c.unnamed(unnamed)] : [])]; return said.length <= 8 ? html`<p>${T.list(said)}.</p>` : html`<p>${said.slice(0, 6).join(", ")}…</p><details class="ok-more-of"><summary>${c.moreClients(said.length)}</summary><p>${T.list(said)}.</p></details>`; };
   function canPart(state) {
     const { can, clients } = state, { open, tools, missing } = places(state);
@@ -161,13 +161,14 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
     return panel({ sign: "plane", title: on ? p.on(null) : p.off, does }, html`<p class="ok-panel-text">${on ? (n === null ? p.unknown : n ? p.ready(n) : asked(p.none)) : p.why}</p>${!on && !session.plane_connectable ? html`<p class="ok-panel-text">${asked(p.ask)}</p>` : nothing}`);
   }
 
-  // Claves de acceso: one press makes one, and it is shown once.
+  // «Claves de acceso»: one press makes one, and it is shown once.
   function keysPart(state) {
     const { keys, secret, busy, problem } = state, sign = "vault";
     if (keys.kind === "loading") return panel({ sign, title: k.title }, waits);
     if (keys.kind !== "ready") return panel({ sign, title: k.title }, keys.kind === "down" ? problemLine(T.unreadLong, retry(profile.readKeys)) : quiet(k.denied));
     const { active, old } = keysOf(keys.items), copy = async () => { ui.copied = await navigator.clipboard.writeText(secret).then(() => true, () => false); if (!ui.copied) getSelection().selectAllChildren(place.querySelector(".ok-secret code")); draw(); };
-    const enter = problem?.kind === "again" ? html`<a class="ok-btn" href="/auth/oidc/login?reauth=1&next=${encodeURIComponent(location.pathname)}">${k.enter}</a>` : nothing;
+    const enter = problem?.kind === "again" ? html`<a class="ok-btn" href="/auth/oidc/login?reauth=1&next=${encodeURIComponent(location.pathname)}">${k.enter}</a>`
+      : problem?.kind === "factor" && about.second ? html`<a class="ok-btn" href=${about.second}>${k.addFactor}</a>` : nothing;
     return panel({ sign, title: k.title, does: button({ label: k.create, variant: secret ? undefined : "primary", disabled: busy === "create", click: () => { ui.copied = false; profile.createKey(); } }) }, html`
       ${secret ? html`<section class="ok-secret" data-ok-once aria-label=${k.fresh}><b>${k.fresh}</b><code tabindex="0">${secret}</code><p>${k.once}</p>${button({ label: ui.copied ? k.copied : k.copy, variant: "primary", click: copy })}</section>` : html`<p class="ok-panel-text">${k.about}</p>`}
       ${wrong(state, ["create", "withdraw"], k, enter)}

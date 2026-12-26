@@ -1,6 +1,5 @@
-// OikSys frame v1 · Estudio › Piezas as the flow of a piece (#1236): which column a piece is in, what its card says
-// and how true each count is, decided without DOM. It reads what GET /api/sections/studio (`pending`, `to_review`)
-// and GET /api/sections/paid (`ready_to_publish`) already give; it asks for nothing new and writes nothing.
+// OikSys frame v1 · Group Studio cards by stage and determine which counts are complete.
+// Read pending and to_review from GET /api/sections/studio and ready_to_publish from GET /api/sections/paid.
 import { displayDate } from "../../display-dates.js";
 import { blockOf } from "./dept-model.js";
 import { pieceKeyOf, versionOf } from "./home-model.js";

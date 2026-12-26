@@ -7,11 +7,11 @@ import { clientFixture, dummyServerTests, removeClientCheck } from "./full-modul
 
 test('a server that typecheck changes has to pass isolation again', async (t) => {
   const tool = clientFixture(t);
-  const server = path.join(tool, 'servidor/index.ts');
+  const server = path.join(tool, 'server/index.ts');
   const safe = readFileSync(server, 'utf8');
   const unsafe = removeClientCheck(safe);
   assert.notEqual(unsafe, safe);
-  writeFileSync(path.join(tool, 'generate.mjs'), `import { writeFileSync } from 'node:fs'; writeFileSync('servidor/index.ts', ${JSON.stringify(unsafe)});`);
+  writeFileSync(path.join(tool, 'generate.mjs'), `import { writeFileSync } from 'node:fs'; writeFileSync('server/index.ts', ${JSON.stringify(unsafe)});`);
   const pkgFile = path.join(tool, 'package.json');
   const pkg = JSON.parse(readFileSync(pkgFile));
   pkg.scripts.typecheck = 'node generate.mjs && tsc -p .';

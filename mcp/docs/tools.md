@@ -77,28 +77,64 @@ Anuncios serves the ad tools enabled in `ANUNCIOS_TOOLS`. An unknown name preven
 
 | Tools | Worth knowing |
 |---|---|
-| `list_clickup_hierarchy`, `list_clickup_tasks`, `get_clickup_task`, `list_clickup_task_comments`, `preview_clickup_import`, `import_clickup_task` | ClickUp is only read. `list_clickup_tasks` goes on with `next_page` **and** `next_offset`, and an empty part can have more after it. Importing twice does not duplicate. [Who can import](#who-can-import-from-clickup) |
+| `list_clickup_hierarchy`, `list_clickup_tasks`, `get_clickup_task`, `list_clickup_task_comments`, `preview_clickup_import`, `import_clickup_task` | ClickUp is only read. The first three go on with `next_cursor` and the same arguments, until it is `null`; the comments, with `next_start` **and** `next_start_id`. Importing twice does not duplicate. [Who reads and imports what](#whose-a-clickup-campaign-is) |
 | `list_client_changes` | What changed for the person's clients, up to 7 days back. It exists only with `PLANE_MCP_EVENTOS_ENABLED` |
 | `get_project_status` | The status of the project itself, from the file that `tools/project-status/generate.py` writes |
 
-## Who can import from ClickUp
+## Whose a ClickUp campaign is
 
-ClickUp is read with one credential for the whole company, so `preview_clickup_import` and `import_clickup_task` check
-the person twice: that they may read or edit the destination project, and that they may read the client the campaign
-belongs to. `project_id` chooses the destination and changes nothing in the second check.
+ClickUp is read with one credential for the whole company, so the connector decides what each person may take out of
+it. A campaign belongs to the client of its space or, inside «Producción Audiovisual», of its folder. **The portal's
+[registry of clients](../../docs/contracts/oiksys-client-registry-v1.md) says which one it is:** the client with the
+same name, without counting capitals, accents, signs or «Grupo» in front. The name of a Plane project decides nothing,
+because whoever manages one can change it. Each subtask is checked on its own.
 
-The client is the name of the ClickUp space or, inside «Producción Audiovisual», of the folder. The name is compared
-with the Plane projects the person sees and with every client in the portal's registry. To read it, the connector's
-credential needs [`client_registry: "read"`](../../docs/contracts/oiksys-permisos-v1.md) in the portal; without it every
-import is refused.
+| The space or folder | To read it | To import it |
+|---|---|---|
+| Is of one client | `plane · leer` on it, and its Plane project within the person's reach | `plane · leer` on it |
+| Has the name of several | `plane · leer` on all of them, and the project of at least one | `plane · leer` on all of them |
+| Is of no known client | Nobody | `plane · leer` and `plane · editar`, both on all clients: `"*"`, not a list with every one |
 
-| The campaign and each of its subtasks | Needs |
-|---|---|
-| Has the name of one or more clients or projects | `plane · leer` on all of them |
-| Has the name of none | `plane · leer` and `plane · editar`, both on all clients: `"*"`, not a list with every one |
-
-Otherwise the answer is `Permission denied`, also when the registry does not answer. Without `project_id`, a campaign
-that matches no visible project is `project_mapping_required`, as before. Both are the same for a client the person must
-not know about and for one that does not exist. If a campaign of one's own is refused, the client's name in the
-registry is usually different from the one in ClickUp. The service that keeps Plane in step with ClickUp acts for no
+An import also needs to edit the destination project, or to read it for the preview. `project_id` chooses the
+destination and does not change whose the campaign is. The connector's credential needs
+[`client_registry: "read"`](../../docs/contracts/oiksys-permisos-v1.md) in the portal: without the registry everything
+is refused. No refusal tells whether a client exists. The service that keeps Plane in step with ClickUp acts for no
 person and does not go through here.
+
+A refusal is the same whatever the reason, and says to ask whoever administers the installation.
+
+### Before turning the ClickUp archive on
+
+Compare the spaces of ClickUp, and the folders inside «Producción Audiovisual», with the registry of clients. This also
+goes for an installation that already had it on: until now a Plane project called like the space was enough.
+
+| What stops being seen | What to do |
+|---|---|
+| A space or folder with another name than its client in the registry, even if a Plane project is called like it | Link it, as below |
+| The one of a client that is not in the registry | Add the client to the registry. If the names differ, link it too |
+| The one of a client without a Plane project, or whose project the person cannot reach | Create the project, or let the person in. Until then it can only be imported, into another project |
+
+An import without `project_id` looks for a project called like the space or folder. Without one it answers
+`project_mapping_required`: repeat it with the `project_id` of the destination.
+
+**To link by ID,** which counts more than the name and also tells apart two clients called the same:
+
+1. Write the file on the server, outside any clone. The ID is in the address of the space (`/v/s/<ID>`) or the folder
+   (`/v/f/<ID>`), and `cl_…` is the client in the registry:
+
+   ```json
+   { "clients": { "<ID of the ClickUp space or folder>": "cl_…" } }
+   ```
+2. Give it to the container's user, and to nobody else:
+
+   ```sh
+   chown 10001 /etc/oiksys/plane-mcp/clickup.json && chmod 0400 /etc/oiksys/plane-mcp/clickup.json
+   ```
+3. Tell the connector where **it** sees the file, in the `.env` beside `compose.yaml`, and start it again with `up.sh`:
+
+   ```sh
+   PLANE_MCP_CLICKUP_AUDIOVISUAL_MAPPING_FILE=/run/secrets/plane-mcp/clickup.json
+   ```
+
+The file is read on every call, so a later change needs no restart. If the setting names a file that is missing, wrong
+or readable by others, every ClickUp tool refuses. To check it, `list_clickup_hierarchy` shows what each person reaches.

@@ -4,7 +4,7 @@
 //     manifest       oiksys-modulo.json follows oiksys-modulo.v1 and its capabilities are in the catalogue
 //     continuity     the name and the address are the ones of origin/main, when there is one
 //     oiksys         the oiksys/ folder is the kit's, untouched
-//     reads          it only reads with leer()/useCapacidad() and only the manifest's capabilities; no other network
+//     reads          it only reads with readCapability()/useCapability() and only the manifest's capabilities; no other network
 //     server         (full module) migrations, tests and imports of its server
 //     block-tests    each block has its test without permission
 //     no-cdn         nothing from another server, neither in the code nor in the page
@@ -21,6 +21,7 @@ import { fileURLToPath } from "node:url";
 import { installedModules, teamRoles } from "../installation.mjs";
 import { loadCatalogue } from "../catalogue/catalogue.mjs";
 import { oiksysDifferences } from "../bin/prepare.mjs";
+import { readDocument } from "../modules/document.mjs";
 import es from "./es.mjs";
 import { stripComments, testCode, testsOf } from "./source.mjs";
 
@@ -34,8 +35,8 @@ const MIN_RELEASE_AGE = 20160; // 14 days, in minutes
 const CODE = /\.(m?[jt]sx?)$/;
 const TEST_FILE = /\.(spec|test)\.[mc]?[jt]sx?$/;
 // The name a tool gives to the test of a block without permission (oiksys-modulo.v1): what comes between brackets and
-// "sin permiso" are fixed.
-const BLOCK_TEST = (id) => `[bloque:${id}] sin permiso`;
+// "without permission" are fixed.
+const BLOCK_TEST = (id) => `[block:${id}] without permission`;
 const IGNORED = new Set(["node_modules", "dist", ".git", "oiksys"]);
 
 function listFiles(dir, filter = () => true, base = dir, ignored = IGNORED) {
@@ -192,8 +193,8 @@ export function checkReads(dir, manifest) {
     }
     const r = t.match(INTERNAL_PATH);
     if (r) errors.push(es.handWrittenPath(rel, line(t, r.index)));
-    for (const m of t.matchAll(/\b(leer|useCapacidad|rutaDe|ejecutar)\s*(<[^>]*>)?\s*\(\s*([^,)\s]*)/g)) {
-      if (m[1] === 'ejecutar') usesActions = true;
+    for (const m of t.matchAll(/\b(readCapability|useCapability|capabilityPath|proposeAction)\s*(<[^>]*>)?\s*\(\s*([^,)\s]*)/g)) {
+      if (m[1] === 'proposeAction') usesActions = true;
       const lit = m[3].match(/^["'`]([a-z0-9.-]+)["'`]$/);
       if (!lit) {
         errors.push(es.idNotLiteral(rel, line(t, m.index), m[1]));
@@ -210,7 +211,7 @@ export function checkReads(dir, manifest) {
   }
   if (manifest?.tipo !== "modulo-completo") {
     for (const rel of listFiles(path.join(dir, "src"), (f) => CODE.test(f) && !TEST_FILE.test(f))) {
-      if (/\b(?:llamar|usePropia)\b/.test(stripComments(read(dir, path.join("src", rel))))) errors.push(es.ownApiOnlyFull(rel));
+      if (/\b(?:callOwnApi|useOwnApi)\b/.test(stripComments(read(dir, path.join("src", rel))))) errors.push(es.ownApiOnlyFull(rel));
     }
   }
   for (const id of declared) if (!used.has(id)) warnings.push(es.unusedCapability(id));
@@ -220,7 +221,7 @@ export function checkReads(dir, manifest) {
 // B2: migrations and the server's direct imports are reviewed again before publication.
 export function checkServer(dir) {
   const errors = [];
-  const migrationDir = path.join(dir, "migraciones");
+  const migrationDir = path.join(dir, "migrations");
   const files = existsSync(migrationDir) ? readdirSync(migrationDir).sort() : [];
   if (!files.length) errors.push(es.noMigrations);
   for (const [i, file] of files.entries()) {
@@ -229,22 +230,22 @@ export function checkServer(dir) {
       .replace(/'(?:[^']|'')*'|--[^\n]*|\/\*[\s\S]*?\*\//g, (m) => m[0] === "'" ? m : " "); // «--» inside a text is not a comment
     if (/\b(?:DROP|RENAME|TRUNCATE)\b|\bALTER\b[\s\S]*?\bTYPE\b/i.test(sql)) errors.push(es.migrationAdditive(file));
   }
-  const sources = listFiles(path.join(dir, "servidor"), (f) => CODE.test(f));
+  const sources = listFiles(path.join(dir, "server"), (f) => CODE.test(f));
   if (!sources.some((f) => !TEST_FILE.test(f))) errors.push(es.noServerCode);
-  const testFiles = sources.filter((f) => TEST_FILE.test(f)).map((f) => read(dir, path.join("servidor", f)));
+  const testFiles = sources.filter((f) => TEST_FILE.test(f)).map((f) => read(dir, path.join("server", f)));
   const names = testFiles.flatMap(testsOf).map((t) => t.fullName);
   if (![/isolation/i, /retention/i].every((word) => names.some((name) => word.test(name)))) errors.push(es.noServerTests);
   if (/\b(?:test|it|describe)\s*\.\s*(?:skip|todo)|\b(?:t|context)\s*\.\s*skip\s*\(/.test(testFiles.map(testCode).join("\n"))) errors.push(es.skippedServerTests);
   for (const file of sources.filter((f) => !TEST_FILE.test(f))) {
-    const source = stripComments(read(dir, path.join("servidor", file)));
+    const source = stripComments(read(dir, path.join("server", file)));
     if (/\b(?:fetch|require)\s*\(|\bimport\s*\(/.test(source)) errors.push(es.serverForbiddenCall(file));
     for (const match of source.matchAll(/\b(?:from\s*|import\s*)["']([^"']+)["']/g)) {
       const name = match[1];
-      const relative = name.startsWith(".") && name !== "../oiksys/servidor/index.mjs";
-      const destination = path.resolve(dir, "servidor", path.dirname(file), name);
-      const insideServer = destination.startsWith(path.resolve(dir, "servidor") + path.sep);
+      const relative = name.startsWith(".") && name !== "../oiksys/server/index.mjs";
+      const destination = path.resolve(dir, "server", path.dirname(file), name);
+      const insideServer = destination.startsWith(path.resolve(dir, "server") + path.sep);
       const safeBuiltin = /^(?:node:)?(?:crypto|url|fs(?:\/promises)?)$/.test(name);
-      if ((relative && !insideServer) || (!name.startsWith(".") && !safeBuiltin && name !== "postgres" && name !== "oiksys/servidor")) errors.push(es.serverForbiddenImport(file, name));
+      if ((relative && !insideServer) || (!name.startsWith(".") && !safeBuiltin && name !== "postgres" && name !== "oiksys/server")) errors.push(es.serverForbiddenImport(file, name));
     }
   }
   return { errors };
@@ -264,12 +265,19 @@ export function checkNoCdn(dir) {
     const t = CODE.test(rel) ? stripComments(read(dir, rel)) : read(dir, rel);
     const m = t.match(EXTERNAL_URL);
     if (m) errors.push(es.otherServer(rel, line(t, m.index), m[0].slice(0, 60)));
+    if (/\.html$/.test(rel)) errors.push(...page(dir, rel));
   }
   if (existsSync(path.join(dir, "index.html"))) {
     const html = read(dir, "index.html");
     errors.push(...csp(html, "index.html", { development: true }));
   }
   return { errors };
+}
+
+/** What the portal would not serve: the same check, so that it is known here and not after publishing. */
+function page(dir, rel, name = rel) {
+  const bytes = readFileSync(path.join(dir, rel)), { problem, index, word } = readDocument(bytes);
+  return problem ? [es.page[problem](name, line(bytes.toString("utf8"), index), word)] : [];
 }
 
 /** What the shell's CSP does not allow in a page: inline scripts and styles. */
@@ -292,13 +300,16 @@ function csp(original, rel, { development = false } = {}) {
 /** The build: no page, stylesheet or script asks another server for anything, and nothing is inline. */
 export function checkBuild(dir, manifest = {}) {
   const errors = [];
+  let firstInvalidFile;
   const dist = path.join(dir, "dist");
   if (!existsSync(path.join(dist, "index.html"))) return { errors: [es.noBuild] };
   // Source exclusions do not apply to the bytes a browser will receive.
   const files = listFiles(dist, f => /\.(html|m?js|css)$/i.test(f), dist, new Set());
   for (const rel of files) {
     const t = readFileSync(path.join(dist, rel), "utf8");
-    if (/\.html$/i.test(rel)) errors.push(...csp(t, `dist/${rel}`));
+    if (/\.html$/i.test(rel)) {
+      errors.push(...csp(t, `dist/${rel}`), ...page(dist, rel, `dist/${rel}`));
+    }
     if (/\.css$/i.test(rel)) {
       const m = t.match(/(@import\s+(url\()?["']?|url\(\s*["']?)(https?:)?\/\/[^)"'\s]+/i);
       if (m) errors.push(es.buildAsksOther(rel, m[0].slice(0, 60)));
@@ -307,6 +318,7 @@ export function checkBuild(dir, manifest = {}) {
       const m = t.match(/\b(import\s*(?:\(\s*)?|from\s*)["'](https?:)?\/\/[^"']+["']/i);
       if (m) errors.push(es.buildImportsOther(rel, m[0].slice(0, 60)));
     }
+    if (errors.length) firstInvalidFile ??= rel;
   }
   const blocks = Array.isArray(manifest.bloques) ? manifest.bloques : [];
   for (const b of blocks) {
@@ -324,10 +336,13 @@ export function checkBuild(dir, manifest = {}) {
           return url.origin === "https://tool.invalid" && (pathname === `/${b.documento}` || (manifest.ruta && pathname === `${manifest.ruta}${b.documento}`));
         } catch { return false; }
       });
-      if (linksBlock) errors.push(es.blockLinked(b.id, rel));
+      if (linksBlock) {
+        firstInvalidFile ??= rel;
+        errors.push(es.blockLinked(b.id, rel));
+      }
     }
   }
-  return { errors };
+  return { errors, firstInvalidFile };
 }
 
 // 5 · Dependencies --------------------------------------------------------------------------------------------------
@@ -463,7 +478,7 @@ export async function check(dir, { quick = false, rename = false, report = () =>
       ["install", "pnpm", ["install", "--frozen-lockfile", "--ignore-scripts"]],
       ["types", "pnpm", ["run", "typecheck"]],
       ["tests", "pnpm", ["run", "test"]],
-      ...(manifest?.tipo === "modulo-completo" ? [["server-tests", "node", ["--test", ...listFiles(path.join(dir, "servidor"), (f) => TEST_FILE.test(f)).map((f) => path.join("servidor", f))]]] : []),
+      ...(manifest?.tipo === "modulo-completo" ? [["server-tests", "node", ["--test", ...listFiles(path.join(dir, "server"), (f) => TEST_FILE.test(f)).map((f) => path.join("server", f))]]] : []),
       ["build", "pnpm", ["run", "build"]],
     ];
     for (const [name, command, args] of batch) {

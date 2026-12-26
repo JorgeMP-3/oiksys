@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import vm from "node:vm";
-import { bff, ANA, GUEST, OWNER } from "../test-support/herramientas.mjs";
+import { bff, ANA, GUEST, OWNER } from "../test-support/tools.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const text = (path) => readFile(join(root, path), "utf8"), strip = (sheet) => sheet.replace(/\/\*[\s\S]*?\*\//g, "");
@@ -79,8 +79,8 @@ test("the content of the module paints with the tokens of the frame: each proper
 // What the build serves as shell.css and pre.js: the source of each, byte for byte, and after it what makes the first
 // paint. `stored` is this browser's storage; the page is a page of a module before anything is painted.
 async function served(t) {
-  const f = await bff(t, { construir: true });
-  const get = async (path) => (await f.pedir(path)).text();
+  const f = await bff(t, { buildPages: true });
+  const get = async (path) => (await f.request(path)).text();
   return { f, get, css: await get("/_shell/v1/shell.css"), pre: await get("/_shell/v1/pre.js") };
 }
 function firstPaint(pre, stored, { dark = false, framed = false } = {}) {
@@ -153,7 +153,7 @@ test("the title always has its place, independent of a previous person's search 
 });
 
 test("the BFF serves the bridge with one stylesheet, and the shell of the modules imports nothing until it is needed", async (t) => {
-  const f = await bff(t, { construir: true }), cookie = await f.sesion(ANA), get = async (path) => (await f.pedir(path, cookie)).text();
+  const f = await bff(t, { buildPages: true }), cookie = await f.signIn(ANA), get = async (path) => (await f.request(path, cookie)).text();
   const script = await get("/_frame/v1/bridge.js");
   assert.match(script, /^import \{ guard, startFrame, T \} from "\.\/work-frame\.js\?v=[0-9a-f]+";$/m);
   assert.match(script, /sheet\("work\.css\?v=[a-f0-9]{16}"\)/);
@@ -167,17 +167,17 @@ test("the BFF serves the bridge with one stylesheet, and the shell of the module
   assert.doesNotMatch(entry, /^\s*(?:import|export)\b(?!\()/m);
   assert.deepEqual([...entry.matchAll(/\bimport\(new URL\("([^"?]+)/g)].map((m) => m[1]), ["../../_frame/v1/bridge.js"]);
   // Its markup needs the person's session.
-  assert.equal((await f.pedir("/_frame/v1/frame.json", cookie)).status, 200);
-  assert.notEqual((await f.pedir("/_frame/v1/frame.json")).status, 200);
+  assert.equal((await f.request("/_frame/v1/frame.json", cookie)).status, 200);
+  assert.notEqual((await f.request("/_frame/v1/frame.json")).status, 200);
 });
 
 test("frame.json uses the live session, also for HEAD and Range, and never reflects the page's hint", async (t) => {
   const name = 'Ana <img src=x> & "';
-  const f = await bff(t, { construir: true, buscador: true, names: { [ANA]: name, [OWNER]: "Olga" } });
-  const [ana, admin, guest] = await Promise.all([ANA, OWNER, GUEST].map(f.sesion));
+  const f = await bff(t, { buildPages: true, search: true, names: { [ANA]: name, [OWNER]: "Olga" } });
+  const [ana, admin, guest] = await Promise.all([ANA, OWNER, GUEST].map(f.signIn));
   const path = "/_frame/v1/frame.json?current=" + encodeURIComponent('"><img src=x>');
   const read = async (person, options, status = 200) => {
-    const response = await f.pedir(path, person, options);
+    const response = await f.request(path, person, options);
     assert.equal(response.status, status);
     assert.equal(response.headers.get("cache-control"), "private, no-store");
     for (const header of ["etag", "content-range", "last-modified"]) assert.equal(response.headers.get(header), null);

@@ -3,8 +3,8 @@ import test from "node:test";
 import { createPlan } from "../public/_frame/v1/plan-state.js";
 
 const page = (extra = {}) => ({ schema_version: "nexo-planificador.v1", month: "2026-10", projects: [], current: [], previous: [], ...extra });
-function planner(read) {
-  const history = ["/next/planificador/?month=2026-10"], address = {
+function planner(read, more = "") {
+  const history = ["/next/planificador/?month=2026-10" + more], address = {
     href: () => history.at(-1), push: (to) => history.push(to), replace: (to) => { history[history.length - 1] = to; },
   };
   return { ...createPlan({ read, address }), history };
@@ -66,5 +66,14 @@ test("a failed refresh clears the old month and offers a connection only if the 
   for (answer of [page({ month: "2026-11" }), page({ schema_version: "bad" }), page({ current: null })]) {
     await plan.load();
     assert.equal(plan.state().kind, "down");
+  }
+});
+
+test("a client in the address who is not in the list is «Todos», also in the address, and one who is still filters", async () => {
+  const projects = [{ project: { id: "p", name: "Ejemplo" } }];
+  for (const [asked, kept, address] of [["q", "all", "/next/planificador/?month=2026-10&show=late"], ["p", "p", "/next/planificador/?month=2026-10&show=late&proyecto=p"]]) {
+    const plan = planner(async () => page({ projects }), "&show=late&proyecto=" + asked);
+    await plan.load();
+    assert.deepEqual([plan.state().kind, plan.state().filters, plan.history], ["ready", { project: kept, show: "late" }, [address]]);
   }
 });

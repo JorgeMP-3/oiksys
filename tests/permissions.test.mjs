@@ -3,13 +3,13 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { readFile } from "node:fs/promises";
-import { PermissionsStore, createPermissionsService, parseServices, tokenHash, scope } from "../src/permisos.mjs";
+import { PermissionsStore, createPermissionsService, parseServices, tokenHash, scope } from "../src/permissions.mjs";
 import { RoleStore } from "../src/roles.mjs";
 import { auditLog } from "../src/audit-log.mjs";
 import { testDb } from "../test-support/pg.mjs";
 import { Membership, seedMembership } from '../src/membership.mjs';
 import { currentActor } from '../src/access.mjs';
-import { ClientRegistry } from '../src/clientes.mjs';
+import { ClientRegistry } from '../src/clients.mjs';
 
 const matrix = JSON.parse(await readFile(new URL("../content/roles.json", import.meta.url), "utf8"));
 const OWNER = "00000000-0000-4000-8000-000000000001", PAID = "00000000-0000-4000-8000-000000000002",

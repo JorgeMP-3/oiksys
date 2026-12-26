@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { test } from "node:test";
 import { createHome } from "../public/_frame/v1/home-state.js";
-import { applicationRows, flat, todoRows } from "../public/_frame/v1/home-model.js";
+import { applicationRows, flat, pieceRows, todoRows } from "../public/_frame/v1/home-model.js";
 import { homeReads } from "../public/_frame/v1/home-reads.js";
 import { perform, TOGETHER } from "../public/_frame/v1/work-actions.js";
 
@@ -116,6 +116,16 @@ test("nobody is told that something was solved when it may only have come badly"
   assert.equal(last.home.left(), 2, "a to-do and what came badly");
 });
 
+test("what is left is what waits for this person: a piece that waits for somebody else is in the list and not in the number", async () => {
+  const own = { schema_version: "nexo-estudio.v1", to_review: [{ work_item: { id: "p1", name: "Banner", href: "/demo/2" }, approval: null, blocked: "author", can: [] }] };
+  const { home, rows } = await setup({ sources: { pieces: async () => pieceRows(own, { link: (href) => href, approves: true }) }, answers: [{ status: 200, body: { revision: 2 } }, { status: 200, body: { revision: 3 } }] });
+  assert.deepEqual([rows().length, home.left()], [3, 2]);
+  await home.act("done", "todos:d1");
+  assert.deepEqual([rows().length, home.left()], [2, 1]);
+  await home.undo();
+  assert.equal(home.left(), 2);
+});
+
 test("what an application has finished loses its name when its rows are read again, and may still be taken back", async () => {
   const app = { id: "visits", href: "/visits/", home: "/api/visits/v1/home", label: "Visitas", icon: "calendar" }, key = "app:visits:v1";
   let rows = [{ id: "v1", title: "Luna", revision: 0, completion: { label: "Ha llegado", past: "Luna ha llegado" } }];
@@ -166,7 +176,7 @@ test("an approval is taken back only when the server says until when, and the pi
   await home.act("approve", "pieces:e1", { approval: seen });
   assert.deepEqual([sent[0][1].items, home.find("pieces:e1"), home.state().done.needs], [[seen], null, "undo"], "what is approved is what was in front");
   await home.undo();
-  assert.deepEqual([sent[1], home.find("pieces:e1").approval.expected_review_version, home.state().done], [["/api/work/v1/pieces/e1/undo", {}], 2, null]);
+  assert.deepEqual([sent[1], home.find("pieces:e1").approval.expected_review_version, home.state().done], [["/api/work/v1/pieces/e1/undo", {}], 2, { key: "pieces:e1", action: "unapprove", title: "Pieza 1", needs: "undo", undo: null }], "and it is said, as in Piezas");
   const never = await setup({ sources, send: approval({}) });
   await never.home.act("approve", "pieces:e1");
   assert.deepEqual([never.home.state().done.undo, never.home.state().done.needs], [null, null], "it is not promised");

@@ -8,6 +8,8 @@ export default catalogue({
     proposal: "Puedes proponer tu función y tu departamento. Los permisos los decide quien administra.",
     start: "Inicio",
     clientsHelp: "Clientes que puedes consultar.",
+    noClients: "Aparecen aquí cuando te dan acceso a un cliente. Si falta alguno, pídeselo a quien administra {marca}.",
+    noClientsNamed: "Aparecen aquí cuando te dan acceso a un cliente. Si falta alguno, pídeselo a {who}.",
     allClients: agree("Ver todos", "Ver todas"),
     activeClient: "Cliente activo", reference: "Referencia del cliente",
     directoryLabel: "Clientes en el directorio", guestLabel: "Los clientes pueden entrar",
@@ -88,7 +90,7 @@ export default catalogue({
       ["Lo tuyo está en {profile}", "Es tu nombre, al pie del menú. Ahí están tu rol, tus permisos, el aspecto, tu agente y la salida."],
       ["El mismo menú en todas partes", "{applications}"],
     ],
-    // What Mi perfil has, in the order of the page: [the name of its section, what it is for].
+    // Profile sections in display order, each with a name and a description.
     profileTitle: "Qué hay en {profile}",
     profile: [
       ["{role}", "Propones tu rol y tu departamento, y lo confirma quien administra {marca}. No cambia tus permisos de Plane."],
@@ -109,7 +111,7 @@ export default catalogue({
     outside: " (se abre en otra pestaña)",
     columns: ["Antes", "Ahora"],
     top: "Arriba del menú",
-    // Where the frame's own pages were before: nowhere (Clientes).
+    // Pages unique to this frame have no earlier address.
     fresh: "No existía",
     foot: "Al pie del menú",
     portal: "Portal",
@@ -225,7 +227,7 @@ export default catalogue({
     first: "¿Primera vez? Pide tu alta a quien administra.",
     foot: "{marca} · instalación de",
     notices: {
-      "sin-vinculo": "Tu cuenta de {marca} existe, pero todavía no tiene acceso al equipo. Pide a un administrador que la enlace y vuelve a entrar.",
+      "sin-vinculo": "Esta cuenta no tiene acceso a {marca}. Si crees que debería tenerlo, habla con quien administra.",
       "segundo-factor": "Para administrar, vuelve a entrar y confirma tu segundo factor.",
       "sesion-terminada": "Tu sesión ha terminado. Al entrar vuelves a esta página, con lo que tenías a medio escribir.",
       "cuenta-lista": "Tu cuenta de {marca} ya está lista: entra con tu correo y tu contraseña. Si no llegaste a ponerla, pide un enlace nuevo a quien te dio de alta.",
@@ -665,7 +667,7 @@ export default catalogue({
       notice: (role) => `Vista de ${role}. Sigues usando tu identidad y tus permisos.` },
     session: "Sesión",
   },
-  // Mi perfil → Mi vista (oiksys-views.v1): which view applies, the person's views and the shared ones, and the editor.
+  // My profile → My view (oiksys-views.v1): which view applies, the person's views and the shared ones, and the editor.
   // Names and descriptions of views are typed by people and go in as text.
   views: {
     title: "Mi vista",
@@ -729,7 +731,7 @@ export default catalogue({
     // Inicio with a view that has no blocks.
     empty: { title: "Tu vista no tiene bloques", text: "Elige qué quieres ver en Inicio desde Mi perfil.", open: "Ir a Mi vista" },
   },
-  // Mi perfil → Tu rol: what the person proposes and what who administers has confirmed; and the notice of Inicio.
+  // Profile role proposal, administrator confirmation and home page notice.
   role: {
     title: "Tu rol",
     confirmed: "Confirmado",
@@ -754,7 +756,7 @@ export default catalogue({
       pending: ["Tu rol está pendiente de confirmar: lo hace quien administra {marca}.", "Ver mi propuesta"],
     },
   },
-  // Mi perfil → Lo que puedes ver y hacer: the person's own permissions and tools, read only.
+  // My profile → Your permissions: the person's own permissions and tools, read only.
   permissions: {
     title: "Lo que puedes ver y hacer",
     tableTitle: "Permisos de Administración",
@@ -762,17 +764,18 @@ export default catalogue({
     // The same once the names of who administers are known ({who}: `admins`).
     ledeNamed: "Los permisos los da {who}. Esto es lo que se te aplica ahora.",
     app: "Aplicación",
-    apps: { plane: "Plane", anuncios: "Anuncios", crm: "CRM", tableros: "Tableros", mcp: "MCP de {marca}" },
+    apps: { clientes: "Lista de clientes", plane: "Plane", anuncios: "Anuncios", crm: "CRM", tableros: "Tableros", mcp: "MCP de {marca}" },
     actions: { leer: "Ver", editar: "Editar", borrar: "Borrar" },
     scopes: { all: "Todos los clientes", none: "No", yes: "Sí", no: "No" },
     some: (n) => (n === 1 ? phrase`1 cliente` : phrase`${n} clientes`),
-    clientsOf: (app) => phrase`Clientes de ${app}`,
+    clientsOf: (app) => phrase`Clientes de ${app}`, clientsListed: phrase`Clientes de tu lista`,
     unnamed: (n) => (n === 1 ? phrase`1 cliente cuyo nombre no se muestra aquí` : phrase`${n} clientes cuyo nombre no se muestra aquí`),
     namesUnread: "Los nombres de los clientes no se han podido leer ahora.",
+    none: "Todavía no tienes ningún permiso.",
     down: "Tus permisos no se han podido leer.",
     tools: { title: "Tus herramientas", none: "Todavía no tienes herramientas: te las da quien administra {marca}, desde Administración → Permisos.", down: "Tus herramientas no se han podido leer." },
   },
-  // Mi perfil → Quién ve qué: the sections of each role in the installation's matrix, to read and nothing else.
+  // Read-only list of sections per role in the installation's access matrix.
   whoSees: {
     title: "Quién ve qué",
     local: "Las secciones de cada rol del equipo. Los permisos de cada persona se ajustan en Administración.",
@@ -782,7 +785,7 @@ export default catalogue({
     role: "Rol",
     levels: { full: "Sí", partial: "En parte", none: "No" },
   },
-  // Mi perfil → Lo que {marca} guarda de tu perfil: the stored profile (GET and DELETE /api/profile), whole.
+  // My profile → Stored profile data: the stored profile (GET and DELETE /api/profile), whole.
   stored: {
     title: "Lo que {marca} guarda de tu perfil",
     text: "Tu propuesta de rol y lo que elegiste en la interfaz anterior. Si lo borras, no cambian tu rol confirmado, tus permisos ni tus vistas.",
@@ -798,7 +801,7 @@ export default catalogue({
     removed: "Borrado: ya no hay nada guardado de tu perfil.",
     failed: "No se ha podido borrar. Inténtalo de nuevo.",
   },
-  // Mi perfil → Mi agente: the connector guides and the person's access to the WhatsApp agent.
+  // My profile → My agent: the connector guides and the person's access to the WhatsApp agent.
   agent: {
     title: "Mi agente",
     connect: "Conecta tu asistente",
@@ -838,7 +841,7 @@ export default catalogue({
       blocks: {
         ready: ["Listas para publicar", "La aprobación de una pieza no significa que ya esté publicada."],
         stats: ["Estadísticas", "Resultados de las campañas por proyecto."],
-        alerts: ["Alertas de Jev", "Los anuncios que necesitan una mirada."],
+        alerts: ["Alertas de los anuncios", "Los anuncios que necesitan una mirada."],
         offer_alerts: ["Ofertas con anuncios activos", "Ofertas vencidas o sin fecha de validez. Revisa la validez antes de mantener los anuncios activos."],
       },
     },
@@ -929,10 +932,10 @@ export default catalogue({
       ad: "Anuncio",
     },
   },
-  // Clientes (/next/clientes/): the list of the person's clients and the page of one (?cliente=cl_…). Each block of a
+  // Clients (/next/clientes/): the list of the person's clients and the page of one (?cliente=cl_…). Each block of a
   // client's page is said by its own source: [title, the source and the period it covers].
-  // Herramientas, the gallery: the team tools the person may use, and how to make one.
-  // Bandeja (/next/bandeja/): what is waiting for the person. The words of each source are Inicio's
+  // Tools, the gallery: the team tools the person may use, and how to make one.
+  // Inbox (/next/bandeja/): what is waiting for the person. The words of each source are Inicio's
   // (inicio.inbox, inicio.notifications, inicio.notices, agentNotices); these are the page's own.
   tray: {
     pageTitle: "Bandeja · {marca}",
@@ -1061,8 +1064,8 @@ export default catalogue({
       group: (currency) => `Gasto en ${currency}`,
       coverage: (days, of) => `Cifras incompletas: con datos ${days} de ${of} días.` },
     // The verdict of Jev on each advert, in the words Anuncios uses.
-    attention: { title: "Lo que pide una mirada", source: "Según Jev, en Anuncios", open: "Ver sus anuncios",
-      verdicts: { bad: "Cara", warn: "Vigilar", insufficient: "Pocos datos", good: "En rumbo", unknown: "Sin lectura de Jev" }, doubt: "Jev duda",
+    attention: { title: "Lo que pide una mirada", source: "Según el análisis de Anuncios", open: "Ver sus anuncios",
+      verdicts: { bad: "Cara", warn: "Vigilar", insufficient: "Pocos datos", good: "En rumbo", unknown: "Sin analizar" }, doubt: "Con dudas",
       figures: (spend, cpl) => `${spend} de gasto · ${cpl} por lead`, unnamed: "Anuncio sin nombre",
       none: "Ningún anuncio caro ni por vigilar en este periodo.", empty: "Ningún anuncio en entrega en este periodo.",
       more: (n) => (n === 1 ? "Y 1 más en Anuncios." : `Y ${n} más en Anuncios.`) },
@@ -1145,7 +1148,7 @@ export default catalogue({
       what: {
         inbox: ["conversación por clasificar", "conversaciones por clasificar"],
         to_review: ["pieza en revisión", "piezas en revisión"],
-        alerts: ["alerta de Jev", "alertas de Jev"],
+        alerts: ["alerta de los anuncios", "alertas de los anuncios"],
         offer_alerts: ["oferta con anuncios activos", "ofertas con anuncios activos"],
         ready_to_publish: ["pieza lista para publicar", "piezas listas para publicar"],
       },
@@ -1154,7 +1157,7 @@ export default catalogue({
       down: "Los avisos no están disponibles ahora.",
       retry: "Reintentar",
     },
-    // The way from each short block of Inicio to its section of Bandeja.
+    // The way from each short block of Inicio to its section of Inbox.
     tray: "Ver todo en Bandeja",
     notifications: {
       title: "Notificaciones",
@@ -1203,7 +1206,7 @@ export default catalogue({
       title: "Te toca hoy",
       order: "por urgencia",
       groups: { late: "Con retraso", today: "Hoy", week: "Esta semana", later: "Más adelante", undated: "Sin fecha" },
-      sources: { hoy: "Tus tareas", jev: "Jev", ofertas: "Ofertas", recepcion: "Recepción" },
+      sources: { hoy: "Tus tareas", jev: "Anuncios", ofertas: "Ofertas", recepcion: "Recepción" },
       plane: "Plane",
       mine: "Asignado a ti",
       shared: "Del proyecto",

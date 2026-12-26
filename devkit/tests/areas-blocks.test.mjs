@@ -55,7 +55,9 @@ test("build checks include folders normally ignored in the source tree", t => {
     mkdirSync(path.join(dist, folder));
     const file = path.join(dist, folder, "app.js");
     writeFileSync(file, 'import "https://other.invalid/app.js";');
-    assert.match(checkBuild(dir).errors.join(), new RegExp(folder));
+    const result = checkBuild(dir);
+    assert.match(result.errors.join(), new RegExp(folder));
+    assert.equal(result.firstInvalidFile, path.join(folder, "app.js"));
     rmSync(file);
   }
 });
@@ -149,7 +151,7 @@ test("a declared block requires its own no-permission test", async t => {
   m.bloques = [block]; writeFileSync(manifestPath, JSON.stringify(m));
   const testFile = path.join(dir, "src", "App.spec.tsx");
   const original = readFileSync(testFile, "utf8");
-  writeFileSync(testFile, original.replace("[bloque:resumen] sin permiso", "otro"));
+  writeFileSync(testFile, original.replace("[block:resumen] without permission", "otro"));
   let result = await check(dir, { quick: true });
   assert.match(result.results.find(x => x.name === "block-tests").errors.join(), /resumen/);
   writeFileSync(testFile, original);

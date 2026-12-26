@@ -14,30 +14,52 @@ import { isCode, oldIssue, pieces, review, spanishName, spanishText } from "../t
 
 // Words that the dictionary only has in Spanish and are right in the code. Each one with its reason.
 const ALLOWED = {
-  api: "the usual acronym", nano: "the unit, a billionth",
+  api: "the usual acronym", iban: "the usual acronym", nano: "the unit, a billionth",
+  minio: "the name of a program", todo: "a to-do, what somebody has pending",
   nexo: "the prefix of technical names that other pieces depend on (`nexo-…`)",
-  cai: "an invented person", dora: "an invented person", luis: "an invented person",
+  anuncios: "the name of a piece of the product", cendra: "an invented brand", levante: "an invented client",
+  bruno: "an invented person", cai: "an invented person", carla: "an invented person", dora: "an invented person",
+  luis: "an invented person",
 };
 
-// What is still to be translated. A folder leaves the list when it is done, and the last test says when that happens.
-const PENDING = [
-  "devkit/", "example/", "mcp/",
-  // Shared byte for byte with the copies that «Anuncios» and the CRM keep, whose tests compare them: all change at once.
-  "modulos/eventos/",
-  // Other branches are changing these or importing them. They follow when those are in.
-  "deploy/example/server.mjs", "modulos/equipo/", "public/_frame/", "public/inicio-anuncios.js",
-  "src/auth-oidc/emergencia.mjs", "src/auth-oidc/identity-map.mjs", "src/auth-oidc/puerta-altas.mjs", "src/clientes.mjs", "src/config.mjs",
-  "src/eventos-salida.mjs", "src/installation.mjs", "src/invitaciones.mjs", "src/migraciones/", "src/my-clients.mjs",
-  "src/permisos.mjs", "src/server.mjs", "src/session-store.mjs",
-  "test-support/frame-muestra/", "test-support/herramientas.mjs", "tests/frame-incidencias.test.mjs",
-];
-// Files whose name is an address: pages, tools and installed modules ask for them by it. Their content is looked at.
+// What stays as it is, and why. Not work to do: what has to change first is outside this repository, or it is not written here.
+const KEPT = {
+  "modulos/eventos/eventos/sobre.py": "shared byte for byte with the copies that «Anuncios» and the CRM keep, whose tests compare them: all change at once",
+  "example/oiksys/client/capabilities.ts": "written by the kit: its names are the ones of the contracts of the capabilities",
+};
+
+// Keep shipped migrations byte for byte, including the original issue reference on the first line.
+// Only that reference is exempt. All migration names and comments still go through the language check.
+const KEPT_MIGRATION_REFERENCES = {
+  "src/migrations/1_state.sql": "#164",
+  "src/migrations/2_identity.sql": "#153",
+  "src/migrations/3_revocation_owner.sql": "#173",
+  "src/migrations/4_settings.sql": "#205",
+  "src/migrations/5_plane_audit.sql": "#217",
+  "src/migrations/6_adoptions.sql": "oiksys#131",
+  "src/migrations/7_access.sql": "oiksys#140",
+  "src/migrations/8_permissions.sql": "oiksys-app#255",
+  "src/migrations/9_client_registry.sql": "#261",
+  "src/migrations/12_link_email.sql": "oiksys-app#446",
+  "src/migrations/14_jev_state.sql": "#634",
+  "src/migrations/15_permission_changes.sql": "#664",
+  "src/migrations/16_event_notices.sql": "oiksys-app#672",
+  "src/migrations/27_views.sql": "oiksys-app#981",
+  "src/migrations/32_emergency_issuances.sql": "#1544",
+};
+
+const PENDING = [];
+
+// Files whose name is an address: pages, tools, installed modules and the programs that connect ask for them by it. Their
+// content is looked at.
 const SERVED = new Set([
-  "modulos/equipo/web/marca.js", "public/_shell/v1/marca.js", "public/dinero.js", "public/inicio-anuncios.js",
+  "public/_frame/v1/inicio.js", "public/_frame/v1/inicio-model.js", "public/_frame/v1/inicio-view.js",
+  "mcp/web/widgets/piezas.html", "mcp/web/widgets/resultados.html",
+  "modulos/equipo/web/marca.js", "public/_shell/v1/marca.js", "devkit/simulator/shell/marca.js", "public/dinero.js", "public/inicio-anuncios.js",
   ...["caja.css", "caja.js", "dialogo.js", "guarda.js", "rele.js"].map((name) => `public/herramientas/${name}`),
 ]);
-// Not ours, or made by a program.
-const SKIPPED = /(^|\/)(node_modules|dist|test-results|vendor|\.[^/]+)(\/|$)/;
+// Not ours, or made by a program. `devkit/herramientas/` holds the tools of whoever uses the kit, and Git ignores it.
+const SKIPPED = /^devkit\/herramientas\/|(^|\/)(node_modules|dist|test-results|vendor|\.[^/]+)(\/|$)/;
 
 const HELP = [
   "Write it in English. If it is right as it is:",
@@ -53,21 +75,23 @@ const files = (await readdir(root, { recursive: true, withFileTypes: true }))
   .map((entry) => path.relative(root, path.join(entry.parentPath, entry.name)).replaceAll(path.sep, "/"))
   .filter((file) => !SKIPPED.test(file)).sort();
 const read = async (file) => review(file, await readFile(path.join(root, file), "utf8"), allowed)
-  .filter((found) => !(SERVED.has(file) && found.includes(" file in Spanish ")));
-const isPending = (file) => PENDING.some((start) => file.startsWith(start));
+  .filter((found) => !(SERVED.has(file) && found.includes(" file in Spanish ")))
+  .filter((found) => !found.startsWith(`${file}:1 comment that points at ${KEPT_MIGRATION_REFERENCES[file]}:`));
+const exceptions = [...PENDING, ...Object.keys(KEPT)];
+const matches = (entry, file) => entry.endsWith("/") ? file.startsWith(entry) : entry === file;
 
-test("the code that is not on the pending list is in English and points at no issue of the previous repository", async () => {
-  const looked = files.filter((file) => !isPending(file));
+test("the code is in English and only preserved migration headers refer to issues of the previous repository", async () => {
+  const looked = files.filter((file) => !exceptions.some((entry) => matches(entry, file)));
   assert.ok(looked.length > 0);
   const wrong = (await Promise.all(looked.map(read))).flat();
   assert.equal(wrong.length, 0, `${wrong.length} to correct:\n${wrong.join("\n")}\n${HELP}`);
 });
 
-test("every entry of the pending list still has something to translate", async (t) => {
-  for (const start of PENDING) {
-    const left = (await Promise.all(files.filter((file) => file.startsWith(start)).map(read))).flat();
+test("every entry of the lists of what is pending and what is kept still has something in Spanish", async (t) => {
+  for (const start of exceptions) {
+    const left = (await Promise.all(files.filter((file) => matches(start, file)).map(read))).flat();
     t.diagnostic(`${start} ${left.length} left`);
-    assert.notEqual(left.length, 0, `${start} is done: take it off the pending list`);
+    assert.notEqual(left.length, 0, `${start} is done: take it off its list`);
   }
 });
 

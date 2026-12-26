@@ -1,4 +1,4 @@
-/* OikSys frame v1 · the entry page without a session (#946). Tokens only; the theme decides field and marker. */
+/* OikSys frame v1 · the entry page without a session. Tokens only; the theme decides field and marker. */
 .ok .ok-entry { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); min-height: 100vh; min-height: 100dvh; background: var(--ok-surface); }
 .ok .ok-entry-hero { position: relative; display: flex; flex-direction: column; overflow: hidden; padding: clamp(1.5rem, 4vw, 3.5rem) clamp(1.5rem, 4.5vw, 4rem); background: var(--ok-hero); color: var(--ok-on-hero); }
 .ok .ok-entry-hero .ok-brandset { position: relative; align-self: flex-start; }

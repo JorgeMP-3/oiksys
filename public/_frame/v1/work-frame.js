@@ -285,28 +285,31 @@ export function band({ onAction, onView, onBack } = {}) {
 // The keyboard of a phone covers the page and does not make it shorter, so what is at the bottom stays under it, and what
 // is at the top can be dragged out of sight. While it is open the document says which part is seen, for work.css.
 const KEYBOARD = 120;
-// On its side it leaves less than two buttons: 76 px in Safari on an iPhone 17, which says 62, or 34 when it has just been
-// turned, and 126 in the installed application.
+// On its side it leaves less than two buttons: from 72 to 76 px in Safari on an iPhone 17, which says 62, or 34 when it has
+// just been turned, and 126 in the installed application.
 const LOW = 160;
 function keyboard(signal) {
   const seen = globalThis.visualViewport, root = document.documentElement;
   if (!seen) return;
   let height = 0, side = false, late;
   const FIELDS = "input, select, textarea", isSide = () => root.dataset.okKeyboard === "low";
-  /** On its side: a field, in the first line of its form. It is measured against the form, because Safari moves by itself
-      what is seen and says so later. A field of the page is left to Safari, which brings it. */
-  const bring = (field) => {
-    const form = field.matches(FIELDS) && field.closest(".ok-writes, .ok-writes-in");
-    if (form) form.scrollTop += field.getBoundingClientRect().top - form.getBoundingClientRect().top - (parseFloat(getComputedStyle(form).scrollPaddingTop) || 0);
-  };
-  /** Upright: the form from its beginning, or as little further as shows the field. Safari can move it while the keyboard
-      comes up, after saying that it has come up: it is put back once, unless a finger has moved it meanwhile. */
-  const settle = (field, form) => {
-    const put = () => { if (document.activeElement !== field || isSide()) return; form.scrollTop = 0; field.scrollIntoView({ block: "nearest" }); };
+  /** While the keyboard comes up, Safari moves the form by itself or forgets where it was put, and says nothing: it is put
+      there again once, unless a finger has moved it meanwhile. */
+  const twice = (field, form, put) => {
+    const on = isSide();
+    clearTimeout(late);
     put();
-    late = setTimeout(put, 500);
+    late = setTimeout(() => { if (document.activeElement === field && isSide() === on) put(); }, 500);
     form.addEventListener("touchmove", () => clearTimeout(late), { once: true, passive: true, signal });
   };
+  /** On its side: a field, in the first line of its form. work.css has it there, unless it is inside a group. It is measured
+      against the form, because Safari moves what is seen and says so later. A field of the page is left to Safari. */
+  const bring = (field) => {
+    const form = field.matches(FIELDS) && field.closest(".ok-writes, .ok-writes-in");
+    if (form) twice(field, form, () => { form.scrollTop += field.getBoundingClientRect().top - form.getBoundingClientRect().top - (parseFloat(getComputedStyle(form).scrollPaddingTop) || 0); });
+  };
+  /** Upright: the form from its beginning, or as little further as shows the field. */
+  const settle = (field, form) => twice(field, form, () => { form.scrollTop = 0; field.scrollIntoView({ block: "nearest" }); });
   const tell = () => {
     // Brought closer with two fingers, less is seen as well: there the browser moves the page by itself.
     const open = seen.scale < 1.05 && root.clientHeight - seen.height > KEYBOARD, field = document.activeElement === document.body ? null : document.activeElement;

@@ -14,23 +14,23 @@ test("holidays that belong to no client reach Inicio with their own grant, and l
   await writeFile(join(dir, "roles.json"), JSON.stringify(roles));
   await put(dir, "cita", manifest);
   await put(dir, "vacaciones", { ...manifest, nombre: "vacaciones", titulo: "Vacaciones", ruta: "/vacaciones/", servidor: { salud: "/api/vacaciones/salud", protegida: "/api/vacaciones/v1/lista", timeout_s: 5 },
-    acceso: { por_cliente: false, acciones: { leer: "Ver vacaciones", aprobar: "Aprobar vacaciones" } }, interfaz: { menu: true, inicio: "/api/vacaciones/v1/inicio" } });
+    acceso: { por_cliente: false, actions: { leer: "Ver vacaciones", aprobar: "Aprobar vacaciones" } }, interfaz: { menu: true, inicio: "/api/vacaciones/v1/inicio" } });
   process.env.OIKSYS_INSTALLATION_DIR = dir;
   t.after(() => { delete process.env.OIKSYS_INSTALLATION_DIR; });
-  const { bff, OWNER, ANA, BEA } = await import("../test-support/herramientas.mjs"), { PUBLIC_ORIGIN } = await import("../src/oauth-client.mjs");
+  const { bff, OWNER, ANA, BEA } = await import("../test-support/tools.mjs"), { PUBLIC_ORIGIN } = await import("../src/oauth-client.mjs");
   const { INSTALLED } = await import("../src/modules.mjs");
   assert.deepEqual([...INSTALLED.keys()], ["cita", "vacaciones"]);
   // Nobody here has a project in Plane.
-  const f = await bff(t, { construir: true }), owner = await f.sesion(OWNER), ana = await f.sesion(ANA), bea = await f.sesion(BEA), client = "cl_00000000000000000000000000";
+  const f = await bff(t, { buildPages: true }), owner = await f.signIn(OWNER), ana = await f.signIn(ANA), bea = await f.signIn(BEA), client = "cl_00000000000000000000000000";
   await f.server.db.run("INSERT INTO oiksys_clients VALUES ($1,'Cliente','active',1,1,1)", [client]);
-  const csrf = (await (await f.pedir("/auth/session", owner)).json()).csrf_token;
+  const csrf = (await (await f.request("/auth/session", owner)).json()).csrf_token;
   const grant = async (app, action, clients) => {
-    const { version } = await (await f.pedir("/api/admin/permisos", owner)).json();
-    const answer = await f.pedir("/api/admin/permisos", owner, { method: "PUT", headers: { origin: PUBLIC_ORIGIN, "x-csrf-token": csrf, "content-type": "application/json" }, body: JSON.stringify({ version, changes: [{ kind: "persona", user_id: ANA, app, action, clients }] }) });
+    const { version } = await (await f.request("/api/admin/permisos", owner)).json();
+    const answer = await f.request("/api/admin/permisos", owner, { method: "PUT", headers: { origin: PUBLIC_ORIGIN, "x-csrf-token": csrf, "content-type": "application/json" }, body: JSON.stringify({ version, changes: [{ kind: "persona", user_id: ANA, app, action, clients }] }) });
     assert.equal(answer.status, 200);
   };
   const home = async cookie => {
-    const { sources, catalogue } = JSON.parse(/id="ok-data">([^<]+)</.exec(await (await f.pedir("/next/", cookie)).text())[1]);
+    const { sources, catalogue } = JSON.parse(/id="ok-data">([^<]+)</.exec(await (await f.request("/next/", cookie)).text())[1]);
     return { sources: sources.filter(id => id.startsWith("app:")), menu: catalogue.flatMap(group => group.items).filter(item => INSTALLED.has(item.id)).map(item => [item.id, item.home ?? null]) };
   };
   assert.deepEqual(await home(ana), { sources: [], menu: [] });

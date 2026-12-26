@@ -76,7 +76,28 @@ test("there and back: PKCE S256, Basic and verified claims", async t => {
   assert.equal(url.searchParams.get("redirect_uri"), CALLBACK);
   assert.ok(!location.includes(flow.verifier), "the verifier does not go out to the browser");
   const result = await finishLogin(client, flow, authorize(location));
-  assert.deepEqual(result, { issuer: ISSUER, subject: SUB, email: "persona@ejemplo.test", email_verified: true, mfa: false, name: "Persona Sintética" });
+  assert.deepEqual(result, { issuer: ISSUER, subject: SUB, email: "persona@ejemplo.test", email_verified: true, mfa: false, name: "Persona Sintética",
+    authenticated_at: null, reauthenticated_at: null });
+});
+
+test("signing in again counts only with the signed time of a sign-in made for that request", async t => {
+  const { client, authorize, state } = await idp(t), second = () => Math.floor(Date.now() / 1000);
+  assert.equal(new URL(startLogin(client).location).searchParams.has("max_age"), false, "an ordinary sign-in asks for nothing");
+  const asked = new URL(startLogin(client, Date.now(), true).location).searchParams;
+  assert.deepEqual([asked.get("prompt"), asked.get("max_age")], ["login", "30"]);
+  async function again(auth_time, reauthenticate = true) {
+    state.claims = { auth_time };
+    const { flow, location } = startLogin(client, Date.now(), reauthenticate);
+    return (await finishLogin(client, flow, authorize(location))).reauthenticated_at;
+  }
+  const typed = second();
+  assert.equal(await again(typed), typed * 1000, "it counts from when the password was typed");
+  assert.equal(await again(typed, false), null, "an ordinary sign-in does not count");
+  // The session of the identity provider was already open: nobody typed anything for this request.
+  for (const old of [second() - 90, second() - 3600]) assert.equal(await again(old), null);
+  for (const unknown of [undefined, null, String(second()), second() + 0.5, second() + 3600]) assert.equal(await again(unknown), null, String(unknown));
+  const ahead = await again(second() + 20);
+  assert.ok(ahead !== null && ahead <= Date.now(), "a clock slightly ahead never gives a time in the future");
 });
 
 test("only the verified amr with mfa proves the second factor", async t => {

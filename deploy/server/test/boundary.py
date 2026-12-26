@@ -15,13 +15,13 @@ context = ssl.create_default_context(cafile=root / "caddy/caddy/pki/authorities/
 revision = (root / "release/revision").read_text().strip()
 
 
-def check(host, path, expected, headers=None, tls=True):
+def check(host, path, expected, headers=None, tls=True, method="GET"):
     port = 443 if tls else 80
     conn = HTTPConnection(host, port, timeout=10)
     sock = socket.create_connection(("127.0.0.1", port), timeout=10)
     conn.sock = context.wrap_socket(sock, server_hostname=host) if tls else sock
     try:
-        conn.request("GET", path, headers=headers or {})
+        conn.request(method, path, headers=headers or {})
         response = conn.getresponse()
         print(host, path, response.status)
         assert response.status in expected, (path, response.status)
@@ -40,11 +40,11 @@ def docker(*args):
 
 bindings = set()
 for container in docker("ps", "--filter", "label=com.docker.compose.project=oiksys", "-q").split():
-    ports = json.loads(docker("inspect", "-f", "{{json .HostConfig.PortBindings}}", container))
+    ports = json.loads(docker("inspect", "-f", "{{json .NetworkSettings.Ports}}", container))
     for port, targets in (ports or {}).items():
-        for target in targets:
-            bindings.add((port, target["HostPort"]))
-assert bindings == {("80/tcp", "80"), ("443/tcp", "443")}, bindings
+        for target in targets or []:
+            bindings.add((port, target["HostIp"], target["HostPort"]))
+assert bindings == {("80/tcp", "0.0.0.0", "80"), ("443/tcp", "0.0.0.0", "443")}, bindings
 notices = ["LICENSE", "devkit/LICENSE", "THIRD_PARTY_NOTICES.md", "licenses/node-LICENSE.txt",
            "licenses/postgres-LICENSE.txt", "public/_frame/v1/fonts/archivo-LICENSE.txt",
            "public/_frame/v1/fonts/jetbrains-mono-LICENSE.txt"]
@@ -60,9 +60,12 @@ check(portal, "/", [200, 302])
 check(portal, "/auth/metodos", [200])
 check(portal, "/equipo/", [302])
 check(portal, "/auth/oidc/login", [302])
+# Only a POST reaches the portal, which still checks its origin and request body.
+check(portal, "/auth/callback", [403], method="POST")
+check(portal, "/auth/callback", [404], method="PUT")
 for path in ["/auth/session", "/api/admin/invitations", "/source/oiksys-" + revision + ".tar.gz"]:
     check(portal, path, [401], {"X-Oiksys-Identity": "untrusted", "X-Forwarded-Host": login, "Remote-User": "unknown"})
-for path in ["/internal/auth/v1/verify", "/internal/identity/v1/me", "/healthz", "/__entrar", "/auth/login"]:
+for path in ["/internal/auth/v1/verify", "/internal/identity/v1/me", "/healthz", "/__entrar", "/auth/login", "/auth/callback"]:
     check(portal, path, [404])
 for path in ["/", "/if/admin/", "/if/flow/initial-setup/", "/api/v3/flows/executor/initial-setup/",
              "/api/v3/core/users/", "/application/o/token/", "/application/o/oiksys-app/jwks/"]:

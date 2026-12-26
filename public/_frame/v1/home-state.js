@@ -3,7 +3,7 @@
 // The view and the open row live in the address, so Back, a refresh and a copied link all lead to the same place; what
 // is half written lives in this browser until it is sent.
 import T from "./es-work.js";
-import { listsOf, flat, nextTo, placeOf, addressOf, todoRows } from "./home-model.js";
+import { listsOf, countOf, flat, nextTo, placeOf, addressOf, todoRows } from "./home-model.js";
 import { copyOf, lastAsked, perform, needsOf, todoMaker, undoable, undoOf, LEAVES, TOGETHER } from "./work-actions.js";
 
 /**
@@ -216,7 +216,8 @@ export function createHome({ sources, later, finished, outcome, send, address, m
       const { source, key } = last.row, back = { ...last.row, revision: result.body?.revision ?? last.row.revision };
       set({ sources: { ...state.sources, [source]: { ...state.sources[source], rows: [...state.sources[source].rows.filter((row) => row.key !== key), back] } } });
     }
-    set({ done: null, focus: { key: last.row.key, at: Date.now() } });
+    // Taking back an approval is what does not exist yet: it says so, as in Piezas.
+    set({ done: last.action === "approve" ? { key: last.row.key, action: "unapprove", title: last.row.title, needs: needsOf("unapprove", last.row), undo: null } : null, focus: { key: last.row.key, at: Date.now() } });
     if (last.action === "done" && state.finished) readFinished();
   }
   /** After an answer that never came: it reads again, and says whether it was saved. */
@@ -290,8 +291,8 @@ export function createHome({ sources, later, finished, outcome, send, address, m
     /** The address changed under the page (Back, Forward). */
     moved: () => { set({ ...place(), ...letIn(), done: null, gone: null }); stillThere(); },
     dismiss: () => set({ done: null, gone: null }),
-    /** How many things are left in this view, also what came badly and cannot be drawn. */
-    left: () => flat(lists, state.view).length + (state.view === "mine" ? Object.values(state.sources).reduce((sum, { wrong = 0 }) => sum + wrong, 0) : 0),
+    /** How many things are left in this view: of «Te toca», what its number says and what came badly and cannot be drawn. */
+    left: () => (state.view === "mine" ? countOf(lists) + Object.values(state.sources).reduce((sum, { wrong = 0 }) => sum + wrong, 0) : flat(lists, state.view).length),
     /** How many rows of this view came late and wait to be seen, and showing them, with the focus in the first one. */
     late: () => (held().length ? flat(withHeld(), state.view).length - flat(lists, state.view).length : 0),
     show: () => { const seen = new Set(flat(lists, state.view).map((row) => row.key)), first = flat(withHeld(), state.view).find((row) => !seen.has(row.key)); set({ ...letIn(), ...(first ? { focus: { key: first.key, at: Date.now() } } : {}) }); },

@@ -55,7 +55,7 @@ async def mutate_offer(bridge, *, tool, area, method, path, payload):
         raise ToolError('Conflict (409): ficha de oferta changed; use get_offer_sheet to read its current revision')
     if not before['revision'] and 'offer_type' not in payload:
         if not before['offer_type']:
-            raise ToolError('Indica offer_type para crear la primera ficha de oferta de esta pieza')
+            raise ToolError('Pass offer_type to create the first offer sheet of this piece')
         payload = {**payload, 'offer_type': before['offer_type']}
     fields = set(payload.get('data', {})) | set(payload.get('provenance', {}))
     restore = restore_fields(before, fields, payload.get('offer_type'))

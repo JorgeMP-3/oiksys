@@ -14,14 +14,15 @@
 .ok-work:has(.is-results > .ok-list-area > .ok-none) .ok-views > * { visibility: hidden; }
 
 /* Lines that are read, not a whole wide screen. */
-.ok-work .ok-panel.is-results > * { max-width: 55rem; }
+.ok-work .ok-panel.is-results > * { max-width: 56rem; }
 
 /* The clients. */
 :is(.is-results > .ok-list-area, .ok-rs-pick) .ok-client:has(.ok-client-n) { min-height: 3.5rem; }
 .ok-work :is(.is-results > .ok-list-area, .ok-rs-pick) .ok-row-main { column-gap: 0.5rem; }
 .ok-client-n.ok-rs-look { color: var(--ok-fg); }
-.ok-client-n + .ok-rs-look::before { content: "· "; margin-left: -0.25rem; color: var(--ok-fg-3); }
+.ok-client-n + .ok-rs-look::before { content: "·"; margin: 0 var(--ok-dot) 0 calc(var(--ok-dot) - 0.5rem); color: var(--ok-fg-3); }
 .ok-rs-pick { margin-inline: calc(-1 * var(--ok-gutter)); }
+.ok-rs-pick > .ok-list-note:first-child { padding-top: 0; }
 .ok-rs-pick .ok-rows { border-top: 1px solid var(--ok-line); }
 .ok-rs-pick .ok-client[data-open] { background: var(--ok-surface-2); }
 
@@ -33,9 +34,6 @@
 .ok-work .is-results .ok-client-top { gap: 0.5rem; }
 .ok-work .is-results .ok-client-top > :last-child { margin-right: -0.5rem; }
 .ok-rs-dates { margin-top: -0.75rem; color: var(--ok-fg-3); font-size: var(--ok-t-small); font-variant-numeric: tabular-nums; }
-
-/* The focus comes back to the name when its list closes: chosen with a finger, it needs no mark. */
-.ok-work .ok-rs-switch[data-touched]:focus-visible { outline: none; }
 
 /* What is understood in five seconds. */
 .ok-rs-says { display: grid; gap: 0.375rem; min-height: 4.75rem; align-content: start; padding-block: 0.25rem 1.25rem; }
@@ -49,7 +47,7 @@
 .is-results .ok-panel .ok-note { background: var(--ok-surface); }
 
 /* The figures. */
-.ok-rs-moved { display: flex; flex-wrap: wrap; gap: 0 0.375rem; font: 400 var(--ok-t-small) / 1.45 var(--ok-font); letter-spacing: 0; }
+.ok-rs-moved { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.375rem; font: 400 var(--ok-t-small) / 1.45 var(--ok-font); letter-spacing: 0; }
 .ok-work .is-results .ok-figures .ok-change { display: inline; }
 .ok-rs-was { color: var(--ok-fg-3); font-weight: 400; }
 .ok-work .is-results .ok-figures { max-width: none; }
@@ -60,7 +58,8 @@
 .ok-work .ok-rs-wrong small a { color: var(--ok-link); }
 .ok-work .ok-rs-wrong li { align-items: start; padding-block: 0.625rem; }
 .ok-work .ok-rs-wrong small { display: block; }
-.ok-work .ok-rs-wrong small > span + span::before { position: static; margin: 0 0.375rem; }
+.ok-work .ok-rs-wrong small > span + span::before { position: static; margin: 0 var(--ok-dot); }
+.ok-work .ok-rs-wrong > li:first-child { padding-top: 0; }
 .ok-work .ok-rs-wrong > li:last-child { border-bottom: 0; padding-bottom: 0; }
 .ok-rs-wrong [data-late] { font-weight: 500; }
 /* As tall as what was waiting there: the figures under it stay where they are. */

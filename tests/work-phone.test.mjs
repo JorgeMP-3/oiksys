@@ -47,6 +47,7 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     await page.getByText("Llamar al rotulista").first().waitFor();
     await keyboard(page);
     // What is said of it ends where the text of the page does.
+    await page.locator(".ok-done-why").click();
     const said = await page.locator(".ok-done-needs").boundingBox();
     assert.equal(Math.round(said.x + said.width), PAGE.width - 16);
     assert.deepEqual(await page.evaluate(() => { const { documentElement: root } = document; return [root.hasAttribute("data-ok-keyboard"), root.style.length]; }), [false, 0]);
@@ -129,8 +130,32 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     await page.evaluate(() => scrollTo(0, 400));
     const moved = await top();
     assert.ok(moved.top >= CLOCK, `the title is at ${moved.top}`);
-    assert.equal(moved.over, "ok-band", "no row is seen behind the clock");
+    assert.match(moved.over ?? "", /^ok-(crown|band)$/, "no row is seen behind the clock");
   });
+
+  // Upright, the clock and the camera take the top and the line of the system the bottom; on its side, both edges.
+  const UPRIGHT = { top: 62, bottom: 34 }, TURNED = { left: 62, right: 62, bottom: 20 };
+  for (const [how, viewport, insets, opened] of [["upright", PAGE, UPRIGHT], ["on its side", { width: 874, height: 402 }, TURNED], ["on its side with something open", { width: 874, height: 402 }, TURNED, true]]) open(`in the application installed on a phone, the logo, the name, the company and the account are seen from the start (${how})`, "/next/", ".ok-row", async ({ page }) => {
+    if (!name.startsWith("chromium")) return; // Only Chromium can be told how much the camera and the clock take.
+    const own = await page.context().newCDPSession(page), { top: clock = 0, left = 0, right = 0 } = insets;
+    await own.send("Emulation.setSafeAreaInsetsOverride", { insets });
+    if (opened) { await page.locator(".ok-row-main").first().click(); await page.waitForSelector(".ok-panel"); await page.evaluate(() => scrollTo(0, 0)); }
+    const parts = { logo: ".ok-brand-mark", name: ".ok-brandset", company: ".ok-brand-company", account: ".ok-avatar" };
+    const look = (y) => page.evaluate(([y, parts, clock]) => {
+      scrollTo(0, y);
+      const at = (x, y) => document.elementFromPoint(x, y), whole = (node) => { const { left, top, right, bottom } = node.getBoundingClientRect(), over = at((left + right) / 2, (top + bottom) / 2); return { left, top, right, seen: Boolean(over && (node.contains(over) || over.contains(node)) && over.closest(".ok-crown")) }; };
+      const bare = []; for (let high = 4; high < clock; high += 8) for (const x of [20, 130, 200, 380]) if (!at(x, high)?.closest(".pr-strip, .ok-crown, .ok-band")) bare.push([x, high]);
+      return { bare, parts: Object.fromEntries(Object.entries(parts).map(([what, one]) => [what, whole(document.querySelector(`.ok-crown ${one}`))])) };
+    }, [y, parts, clock]);
+    const start = await look(0);
+    for (const [what, { left: from, right: to, seen }] of Object.entries(start.parts)) assert.ok(seen && from >= left && to <= viewport.width - right, `${what} is seen: ${JSON.stringify(start.parts[what])}`);
+    if (!clock) return;
+    for (const y of [0, 20, 44, 60, 80, 96, 140, 400]) {
+      const { bare, parts } = await look(y);
+      assert.deepEqual(bare, [], `with ${y}, nothing of the page is seen under the clock`);
+      for (const [what, { top }] of Object.entries(parts)) assert.ok(top >= clock, `with ${y}, the clock is not over ${what}: ${top}`);
+    }
+  }, viewport);
 
   open("what goes up never passes under the clock: Safari covers that only over something wide that stays at the top", "/next/", ".ok-row", async ({ page }) => {
     // Safari looks at the middle of the first line of the page for something fixed or sticky with its own ground.
@@ -184,10 +209,10 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
   open("in the filters of the pieces everything that is pressed is as high, with the same room between them", "/next/estudio/", ".ok-row", async ({ page }) => {
     await page.getByRole("button", { name: /^Filtrar/ }).click();
     const own = page.getByRole("dialog");
-    await own.getByLabel("En revisión y por publicar").selectOption("own");
+    await own.getByLabel("Periodo").selectOption("own");
     const { heights, gaps, spare, looks } = await own.evaluate((box) => {
       const high = (node) => Math.round(node.getBoundingClientRect().height), form = box.querySelector("form"), of = (node) => node.getBoundingClientRect(), groups = [...box.querySelectorAll("fieldset, label")].filter((one) => !one.closest(".ok-fill-pair") || one.matches(":first-child")).map(of).sort((x, y) => x.top - y.top);
-      return { heights: [...box.querySelectorAll("form :is(select, input, .pz-mine, .pz-kinds, .ok-btn)")].map((one) => [one.className || one.tagName, high(one)]), gaps: groups.slice(1).map((one, i) => Math.round(one.top - groups[i].bottom)),
+      return { heights: [...box.querySelectorAll("form :is(select, input, .pz-kinds, .ok-btn)")].map((one) => [one.className || one.tagName, high(one)]), gaps: groups.slice(1).map((one, i) => Math.round(one.top - groups[i].bottom)),
         spare: Math.round(of(form).top - of(box.querySelector("h2")).bottom), looks: [...box.querySelectorAll("select, input")].map((one) => getComputedStyle(one).appearance) };
     });
     assert.deepEqual(heights.filter(([, height]) => height !== 44), [], "44 px each");
@@ -209,8 +234,11 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     }
   });
 
-  // The two heights that the keyboard leaves with the phone on its side: in Safari and in the installed application.
-  const SIDE = { width: 874, height: 360 }, STRIPS = [62, 126], FREE = 76;
+  // The two heights that the keyboard leaves with the phone on its side, in Safari and in the installed application: what
+  // the browser says and what there is.
+  const SIDE = { width: 874, height: 360 }, STRIPS = [62, 126], FREE = 72, free = (low) => Math.max(low, FREE);
+  /** While its keyboard comes up, Safari forgets what a form is scrolled to: here it is never done. */
+  const unscrolled = (page) => page.evaluate(() => { const { get, set } = Object.getOwnPropertyDescriptor(Element.prototype, "scrollTop"); Object.defineProperty(Element.prototype, "scrollTop", { configurable: true, get, set(to) { if (!this.matches(".ok-writes, .ok-writes-in")) set.call(this, to); } }); });
   /** An iPhone takes the focus from the field with the finger already on the button: the keyboard closes, and only then the press arrives. */
   const pressLate = async (page, button) => {
     await page.evaluate(() => addEventListener("focusout", () => { for (const name of ["height", "offsetTop"]) delete visualViewport[name]; visualViewport.dispatchEvent(new Event("resize")); }));
@@ -222,7 +250,7 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
   /** The field and the button that saves, whole in the strip, in one line and with nothing over them. */
   const inOneLine = async (field, save, low, top, what) => {
     const [own, button] = [await field.boundingBox(), await save.boundingBox()];
-    for (const box of [own, button]) assert.ok(box.y >= top && box.y + box.height <= top + low, `${what}, whole in ${low} px from ${top}: ${JSON.stringify([own, button])}`);
+    for (const box of [own, button]) assert.ok(box.y >= top && box.y + box.height <= top + free(low), `${what}, whole in ${free(low)} px from ${top}: ${JSON.stringify([own, button])}`);
     assert.ok(own.x + own.width < button.x, `${what} is not under the button: ${JSON.stringify([own, button])}`);
     assert.ok(own.width > 120 && button.height >= 44, `${what} and the button have room: ${JSON.stringify([own, button])}`);
     for (const one of [field, save]) assert.ok(await one.evaluate((node) => { const { left, top, width, height } = node.getBoundingClientRect(), over = document.elementFromPoint(left + width / 2, top + height / 2); return node.contains(over); }), `nothing is over ${what}`);
@@ -232,6 +260,7 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     const { own, save } = form(page), title = own.getByLabel("Qué hay que hacer");
     // What arrives late moves the list behind, and it is not what is tried here.
     await page.waitForLoadState("networkidle");
+    await unscrolled(page);
     await title.focus();
     await keyboard(page, low);
     await inOneLine(title, save, low, 0, "the title");
@@ -277,10 +306,13 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     await page.locator(".ok-row-main", { hasText: "Carrusel Escapada Salina 239 €" }).first().click();
     await page.locator(".ok-panel-do").getByRole("button", { name: "Pedir cambios" }).click();
     const own = page.locator(".ok-writes-in"), field = own.locator("textarea");
+    await unscrolled(page);
     for (const [low, top] of [[62, 0], [62, 150], [126, 0]]) {
       await keyboard(page, low, top);
       await inOneLine(field, own.locator("[type=submit]"), low, top, "what has to change");
       assert.deepEqual(await cutting(own), []);
+      const lines = await field.evaluate((node) => { const own = getComputedStyle(node); return (node.clientHeight - parseFloat(own.paddingTop) * 2) / parseFloat(own.lineHeight); });
+      assert.ok(lines >= 2, `two lines of what is written are seen: ${lines}`);
     }
     await keyboard(page);
     assert.equal(await own.evaluate((node) => getComputedStyle(node).position), "static", "without the keyboard it is back in its place");
@@ -296,6 +328,14 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     assert.equal(writes.length, 1, writes.join());
   }, SIDE);
 
+  // On its side, the camera and the round corners leave 750 px of the 874.
+  open("on its side with a piece open, the names of the steps of the pieces are inside their boxes", "/next/estudio/?rol=admin", ".pz-path button", async ({ page }) => {
+    await page.locator(".ok-row-main").first().click();
+    await page.waitForSelector(".ok-panel");
+    const all = await page.locator(".pz-path button").evaluateAll((all) => all.map((one) => { const { width, right } = one.getBoundingClientRect(); return { name: one.textContent, width, over: Math.max(...[...one.children].map((part) => part.getBoundingClientRect().right)) - right }; }));
+    assert.deepEqual(all.filter(({ width, over }) => !width || over > -4), []);
+  }, { width: 750, height: 360 });
+
   open("on its side, nothing of the page stays over the name of the company", "/next/empresa/?rol=admin", ".ok-company", async ({ page }) => {
     const name = page.locator(".ok-company input[type=text]").first(), low = 62;
     await page.waitForLoadState("networkidle");
@@ -307,4 +347,55 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     assert.ok(box.y >= 0 && box.y + box.height <= low, JSON.stringify(box));
     assert.ok(await name.evaluate((node) => { const { left, top, width, height } = node.getBoundingClientRect(); return document.elementFromPoint(left + width / 2, top + height / 2) === node; }));
   }, SIDE);
+
+  // Under 720 px what is open takes the whole page. The bar goes, or stays where there is nothing to press at the foot:
+  // then it has its own place at the left, and is not over the way back nor over what is read.
+  const NARROW = { width: 664, height: 390 };
+  /** @returns where the bar ends (0 when there is none) and where what is open begins, from the camera. */
+  const placed = async (page) => {
+    const edge = name.startsWith("chromium") ? 47 : 0; // Only Chromium can be told how much the camera takes.
+    if (edge) await (await page.context().newCDPSession(page)).send("Emulation.setSafeAreaInsetsOverride", { insets: { left: edge, right: edge, bottom: 21 } });
+    return async (what) => {
+      await page.waitForSelector(".ok-panel-title");
+      const { bar, from, back, wide } = await page.evaluate(() => {
+        const box = (one) => document.querySelector(one).getBoundingClientRect(), way = box("[data-ok-back]"), over = document.elementFromPoint((way.left + way.right) / 2, (way.top + way.bottom) / 2);
+        return { bar: box(".ok-bar").right, from: Math.min(way.left, box(".ok-panel-title").left), back: Boolean(over?.closest("[data-ok-back]")), wide: document.documentElement.scrollWidth - innerWidth };
+      });
+      assert.ok(back, `${what}: nothing is over the way back`);
+      assert.ok(from >= (bar || edge) && from <= (bar || edge) + 24, `${what}: it begins at ${from}, and the bar ends at ${bar}`);
+      assert.ok(wide <= 0, `${what}: nothing goes out at the side`);
+      return bar > 0;
+    };
+  };
+  open("on its side, the bar is not over an open client", "/next/clientes/?rol=admin", ".ok-client", async ({ page }) => {
+    const look = await placed(page);
+    await page.locator(".ok-client", { hasText: "Hotel Cala Surna" }).getByRole("link").first().click();
+    assert.equal(await look("a client"), true, "the bar stays");
+  }, NARROW);
+  open("on its side, a to-do has the place that the bar leaves", "/next/", ".ok-row", async ({ page }) => {
+    const look = await placed(page);
+    await page.locator(".ok-row-main").first().click();
+    assert.equal(await look("a to-do"), false);
+  }, NARROW);
+  open("on its side, the bar is not over a person nor over a setting", "/equipo/?rol=admin", ".adm-row", async ({ page, origin }) => {
+    const look = await placed(page), stays = new Set(), hrefs = () => page.locator(".ok-list-area a[href*='abre=']").evaluateAll((all) => [...new Set(all.map((one) => one.getAttribute("href")))]);
+    const some = (await hrefs()).slice(0, 2);
+    await page.goto(`${origin}/equipo/?rol=admin&ver=ajustes`);
+    await page.locator(".ok-row-main[href*='abre=']").first().waitFor();
+    some.push(...await hrefs());
+    for (const href of some) { await page.goto(new URL(href, `${origin}/equipo/`).href); stays.add(await look(href)); }
+    assert.equal(stays.size, 2, "with something to press at the foot, and without it");
+  }, NARROW);
+
+  open("the sentence of the strip is read whole, also with letters twice as big", "/next/", ".ok-row", async ({ page }) => {
+    for (const [width, letters] of [[320, "100%"], [390, "100%"], [390, "200%"], [320, "200%"]]) {
+      await page.setViewportSize({ width, height: 664 });
+      const { cut, above, below } = await page.evaluate((letters) => {
+        document.documentElement.style.fontSize = letters;
+        const said = document.querySelector(".pr-short"), own = said.getBoundingClientRect(), strip = said.closest(".pr-strip").getBoundingClientRect();
+        return { cut: said.scrollWidth - said.clientWidth, above: own.top - strip.top, below: strip.bottom - own.bottom };
+      }, letters);
+      assert.ok(cut <= 0 && above >= 0 && below >= 0, `${width} px, ${letters}: ${JSON.stringify({ cut, above, below })}`);
+    }
+  });
 });

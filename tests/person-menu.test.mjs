@@ -4,8 +4,8 @@ import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { generateKeyPairSync } from "node:crypto";
 import { createIdentitySigner } from "../src/identity/jwt.mjs";
-import { ClientRegistry } from "../src/clientes.mjs";
-import { bff, publicar, manifiesto, ANA, BEA, OWNER, GUEST } from "../test-support/herramientas.mjs";
+import { ClientRegistry } from "../src/clients.mjs";
+import { bff, publishTool, toolManifest, ANA, BEA, OWNER, GUEST } from "../test-support/tools.mjs";
 import { MATRIX, validateMatrix } from "../src/installation-roles.mjs";
 import { personMenu, preferences } from "../src/person-menu.mjs";
 import { frameManifest } from "../src/render-frame.mjs";
@@ -72,21 +72,21 @@ test("Todo lists first what a person uses, and last the administration and their
 for (const panel of ["0", "sombra", "1"]) test("the page follows the module's identity scope with client panel " + panel, async t => {
   const project = { id: "11111111-1111-4111-8111-111111111111", name: "Uno", identifier: "UNO" };
   const signer = createIdentitySigner({ privateKey: generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey, kid: "test" });
-  const f = await bff(t, { signer, clientesPanel: panel, projects: () => [project] });
+  const f = await bff(t, { signer, clientsPanel: panel, projects: () => [project] });
   await mkdir(join(f.dist, "next"));
   await writeFile(join(f.dist, "next/index.html"), template);
   const { db } = f.server;
   const client = await new ClientRegistry(db).create(OWNER, { name: "Uno", plane_project_id: project.id }, async () => true);
   await db.run("UPDATE role_assignments SET role='agile' WHERE user_id=$1", [BEA]);
   async function check(person, grant) {
-    const cookie = await f.sesion(person);
-    const html = await (await f.pedir("/next/", cookie)).text();
+    const cookie = await f.signIn(person);
+    const html = await (await f.request("/next/", cookie)).text();
     for (const [module, section] of [["anuncios", "ads"], ["tableros", "boards"], ["crm", "crm"]]) {
-      const pass = await f.pedir("/internal/auth/v1/verify", cookie, { headers: {
+      const pass = await f.request("/internal/auth/v1/verify", cookie, { headers: {
         "x-oiksys-module": module, "x-forwarded-method": "GET", "x-forwarded-uri": "/" + module + "/",
       } });
       assert.equal(pass.status, 204);
-      const identity = await (await f.pedir("/internal/identity/v1/me", null, { headers: {
+      const identity = await (await f.request("/internal/identity/v1/me", null, { headers: {
         "x-oiksys-identity": pass.headers.get("x-oiksys-identity"),
       } })).json();
       const scope = panel === "1" ? identity.clientes : identity.clients;
@@ -109,12 +109,12 @@ test("the frame reads the grants for twenty published tools in one snapshot", as
   await mkdir(join(f.dist, "next"));
   await writeFile(join(f.dist, "next/index.html"), template);
   const names = Array.from({ length: 20 }, (_, i) => "tool-" + i).sort();
-  for (const name of names) await publicar(f.raiz, manifiesto(name));
+  for (const name of names) await publishTool(f.toolsRoot, toolManifest(name));
   const { db, permisosStore } = f.server;
   await db.run("INSERT INTO permisos_herramientas_rol SELECT 'paid',id,true,$1,0 FROM tool_registry", [OWNER]);
-  const cookie = await f.sesion(ANA);
+  const cookie = await f.signIn(ANA);
   const snapshots = t.mock.method(permisosStore, "snapshot");
-  const tools = async () => data(await (await f.pedir("/next/", cookie)).text()).catalogue[2].items.map(t => t.id);
+  const tools = async () => data(await (await f.request("/next/", cookie)).text()).catalogue[2].items.map(t => t.id);
   assert.deepEqual(await tools(), names.map(n => "tool:" + n));
   assert.equal(snapshots.mock.callCount(), 1);
   await db.run("INSERT INTO permisos_herramientas_persona SELECT $1,id,false,$2,0 FROM tool_registry WHERE name='tool-0'", [ANA, OWNER]);
@@ -124,7 +124,7 @@ test("the frame reads the grants for twenty published tools in one snapshot", as
 
 test("the first document uses this session and the current panel, even with a chosen view", async t => {
   const name = 'Ana </script><img src=x> & "';
-  const f = await bff(t, { views: true, buscador: true, clientesPanel: "1", names: { [ANA]: name, [OWNER]: "Olga", [BEA]: "Bea" } });
+  const f = await bff(t, { views: true, search: true, clientsPanel: "1", names: { [ANA]: name, [OWNER]: "Olga", [BEA]: "Bea" } });
   const { db } = f.server;
   for (const dir of ["next", "next/clientes", "next/invitado", "next/entrada"]) {
     await mkdir(join(f.dist, dir), { recursive: true });
@@ -132,21 +132,21 @@ test("the first document uses this session and the current panel, even with a ch
   }
   await mkdir(join(f.dist, "_frame/v1"), { recursive: true });
   await writeFile(join(f.dist, "_frame/v1/frame.json"), JSON.stringify(frameManifest({ site: {}, lockup: "" })));
-  await publicar(f.raiz, manifiesto("propia"));
+  await publishTool(f.toolsRoot, toolManifest("propia"));
   const [{ id: tool }] = await db.query("SELECT id FROM tool_registry WHERE name='propia'");
   await db.run("INSERT INTO permisos_herramientas_persona VALUES ($1,$2,true,$3,0)", [ANA, tool, OWNER]);
   await db.run("INSERT INTO permisos_rol VALUES ('paid','anuncios','leer',$1,$2,0)", [JSON.stringify("*"), OWNER]);
   await db.run("DELETE FROM role_assignments WHERE user_id=$1", [BEA]);
   await db.run("INSERT INTO permisos_persona VALUES ($1,'crm','leer',$2,$3,0)", [BEA, JSON.stringify("*"), OWNER]);
-  const [ana, bea, admin, guest] = await Promise.all([ANA, BEA, OWNER, GUEST].map(f.sesion));
+  const [ana, bea, admin, guest] = await Promise.all([ANA, BEA, OWNER, GUEST].map(f.signIn));
   async function write(cookie, path, method, body) {
-    const session = await (await f.pedir("/auth/session", cookie)).json();
-    const res = await f.pedir(path, cookie, { method, headers: { origin: PUBLIC_ORIGIN, "x-csrf-token": session.csrf_token, "content-type": "application/json" }, body: JSON.stringify(body) });
+    const session = await (await f.request("/auth/session", cookie)).json();
+    const res = await f.request(path, cookie, { method, headers: { origin: PUBLIC_ORIGIN, "x-csrf-token": session.csrf_token, "content-type": "application/json" }, body: JSON.stringify(body) });
     assert.ok(res.ok, path + " " + res.status);
     return res.json();
   }
   async function open(cookie, path = "/next/", options) {
-    const res = await f.pedir(path, cookie, options);
+    const res = await f.request(path, cookie, options);
     assert.equal(res.status, 200);
     assert.equal(res.headers.get("cache-control"), "private, no-store");
     assert.equal(res.headers.get("etag"), null);
@@ -176,7 +176,7 @@ test("the first document uses this session and the current panel, even with a ch
   const publication = data(await open(ana));
   assert.deepEqual(publication.catalogue.flatMap(group => group.items).find(item => item.id === "studio").reads, ["paid"]);
   assert.ok(!publication.blocks.some(block => block.id === "studio"));
-  assert.equal((await f.pedir("/api/sections/studio", ana)).status, 403);
+  assert.equal((await f.request("/api/sections/studio", ana)).status, 403);
   await write(admin, "/api/admin/access", "PUT", { version: 1, changes: [{ role: "paid", section: "paid", level: "none" }] });
   await db.run("UPDATE permisos_herramientas_persona SET permitido=false WHERE user_id=$1", [ANA]);
   await db.run("INSERT INTO permisos_persona VALUES ($1,'anuncios','leer','[]',$2,0)", [ANA, OWNER]);
@@ -186,13 +186,13 @@ test("the first document uses this session and the current panel, even with a ch
   const revoked = await frame("current=ads");
   assert.equal(revoked.current, "");
   assert.doesNotMatch(JSON.stringify(revoked), /"studio"|"ads"|tool:propia|\/anuncios\/|\/m\/propia\//);
-  assert.equal((await f.pedir("/api/sections/studio", ana)).status, 403);
+  assert.equal((await f.request("/api/sections/studio", ana)).status, 403);
   const query = db.query.bind(db);
   const failLevels = t.mock.method(db, "query", (sql, ...args) => {
     if (sql.includes("FROM role_access")) throw new Error("Cannot read the current levels");
     return query(sql, ...args);
   });
-  const unavailable = await f.pedir("/next/clientes/", ana);
+  const unavailable = await f.request("/next/clientes/", ana);
   assert.equal(unavailable.status, 503);
   assert.doesNotMatch(await unavailable.text(), /id="ok-data"|Ana|"studio"/);
   failLevels.mock.restore();

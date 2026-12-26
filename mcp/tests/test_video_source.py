@@ -40,7 +40,7 @@ def test_source_signed_upload_preserves_one_object_fields(video, monkeypatch):
     assert len(action_rows()) == 1
 
 
-def test_source_submit_confirmation_binds_terna_anchors_and_policy(video):
+def test_source_submit_confirmation_binds_the_three_identifiers_anchors_and_policy(video):
     project, data = str(uuid4()), str(uuid4())
     current = video.records[ITEM + f'video-review/{E}/']
     current.update(source={'assets': {'project': {'asset_id': project}, 'data': {'asset_id': data}}},

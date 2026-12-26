@@ -1,8 +1,8 @@
 // Every entry in the role switch signs in a different person. The portal still owns their assignments and grants.
-import { ClientRegistry, newClientId } from "../../src/clientes.mjs";
+import { ClientRegistry, newClientId } from "../../src/clients.mjs";
 import { MATRIX } from "../../src/installation-roles.mjs";
 import { CLIENT_MODULES } from "../../src/modules.mjs";
-import { OWNER, ANA, BEA, GUEST } from "../../test-support/herramientas.mjs";
+import { OWNER, ANA, BEA, GUEST } from "../../test-support/tools.mjs";
 import { PEOPLE } from "../work-demo.mjs";
 import { daysAgo } from "../calendar.mjs";
 import { busyClients } from "./busy-day.mjs";
@@ -18,8 +18,9 @@ export const PROJECTS = [
   { id: "22222222-2222-4222-8222-222222222222", name: "Óptica Nortelia", identifier: "NOR" },
   { id: "33333333-3333-4333-8333-333333333333", name: "Panadería Calamiga", identifier: "MOT" },
 ];
-// A single client through the panel for the person with no confirmed role. Other accounts also have native projects.
-export const projects = id => [OWNER, ids.luis, BEA, ids.marta].includes(id) ? PROJECTS : id === ANA ? PROJECTS.slice(0, 2) : id === ids.eva ? PROJECTS.slice(0, 1) : [];
+// A single client through the panel for the person with no confirmed role. Other accounts also have native projects, and
+// whoever is not of the team, theirs.
+export const projects = id => [OWNER, ids.luis, BEA, ids.marta].includes(id) ? PROJECTS : id === ANA ? PROJECTS.slice(0, 2) : [ids.eva, GUEST].includes(id) ? PROJECTS.slice(0, 1) : [];
 
 // Like the account selector, the data mode belongs to this instance of the example server.
 export let selectVolume;
@@ -28,7 +29,8 @@ export async function directory(server) {
   const { db } = server;
   for (const [role, id] of Object.entries(accounts)) {
     if ([OWNER, ANA, BEA, GUEST].includes(id)) continue;
-    await server.roleStore.seen({ id, display_name: names[id], is_guest: false });
+    // With what Plane says of them: a key that publishes a web does what its owner may do now.
+    await server.roleStore.seen({ id, display_name: names[id], is_guest: false, plane_role: members[id] ?? null, projects: projects(id) });
     if (role !== "sin") await db.run("INSERT INTO role_assignments VALUES ($1,$2,$3,0)", [id, role, OWNER]);
   }
   await db.run("UPDATE role_assignments SET role='accounts' WHERE user_id=$1", [BEA]);

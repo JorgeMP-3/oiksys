@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { APPS, ACTIONS, APP_ACTIONS } from './permisos.mjs';
+import { APPS, ACTIONS, APP_ACTIONS } from './permissions.mjs';
 import { isTeamAction } from './tools.mjs';
 import { installationFile } from './installation.mjs';
 
@@ -45,7 +45,7 @@ export async function availableCapabilities(snapshot, permissions, person) {
   // A single transaction: the same computation as /internal/permisos/v1/clientes, with the same registry and
   // permissions.
   return permissions.snapshot(async tx => {
-    await permissions.comprobarCatalogo(person, tx);
+    await permissions.checkCatalogue(person, tx);
     const cache = new Map(), visible = [];
     for (const cap of catalogue.capacidades) {
       let allowed = true, all = true, clients = null;

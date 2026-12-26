@@ -7,7 +7,7 @@ import { problemOf } from "./work-actions.js";
 export const URLS = { roles: "/api/admin/roles", permits: "/api/admin/permisos", access: "/api/admin/access", config: "/api/admin/config", clients: "/api/admin/client-registry", matrix: "/roles.json", accounts: "/api/admin/identities",
   factor: "/api/admin/mfa", invites: "/api/admin/invitations", membership: "/api/admin/membership", guests: "/api/admin/clients", whatsapp: "/api/admin/whatsapp-binding", adopted: "/api/admin/adopted-enrollments", departures: "/api/equipo/v1/bajas",
   plane: "/api/equipo/v1/personas", record: "/api/admin/audit", tokens: "/api/admin/personal-tokens", jev: "/api/admin/jev" };
-const order = (orden, more) => [URLS.accounts, { orden, ...more }], invite = (what) => ({ person }) => [`${URLS.invites}/${encodeURIComponent(person.invite.id)}/${what}`, {}];
+const order = (command, more) => [URLS.accounts, { orden: command, ...more }], invite = (what) => ({ person }) => [`${URLS.invites}/${encodeURIComponent(person.invite.id)}/${what}`, {}];
 const good = (answer) => answer?.status >= 200 && answer?.status < 300;
 const wrong = (code) => ({ status: 400, body: { error: { code } } });
 

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { browsers, openOn } from "../test-support/work-browser.mjs";
 import { startExample } from "../deploy/example/server.mjs";
-import { OWNER } from "../test-support/herramientas.mjs";
+import { OWNER } from "../test-support/tools.mjs";
 
 let demo;
 before(async () => { demo = await startExample({ port: 0, signIn: true, person: OWNER, news: "vacio" }); });
@@ -80,7 +80,7 @@ for (const { name, wide, launch, context } of browsers()) {
         await page.getByRole("button", { name: "Filtrar · 1" }).click();
         await page.getByRole("button", { name: "Quitar filtros" }).click();
       }
-      await page.getByRole("button", { name: "Mías" }).click();
+      if (wide) await page.getByRole("button", { name: "Mías" }).click(); else await page.getByRole("dialog").getByLabel("De quién").selectOption({ label: "Las mías" });
       await page.waitForFunction(() => document.querySelectorAll(".ok-row").length === 1);
       assert.match(page.url(), /mias=1/);
       if (!wide) await page.getByRole("button", { name: "Ver las piezas" }).click();

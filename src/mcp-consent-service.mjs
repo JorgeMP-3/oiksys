@@ -1,5 +1,5 @@
 // Closed internal HTTP boundary for the proposed consent binding of the BFF.
-import { authenticatedService } from './permisos.mjs';
+import { authenticatedService } from './permissions.mjs';
 import { parseFlat, verifyConsentReceipt } from './mcp-consent-receipt.mjs';
 
 const PREFIX = '/internal/mcp-connect/v1/';

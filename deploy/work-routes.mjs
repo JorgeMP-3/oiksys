@@ -1,7 +1,7 @@
 // The only adapter for proposed work routes. It runs in front of the two loopback example servers.
 import { readFile } from "node:fs/promises";
 import { myClients } from "../src/my-clients.mjs";
-import { ClientRegistry } from "../src/clientes.mjs";
+import { ClientRegistry } from "../src/clients.mjs";
 import { writeFrame } from "../src/frame-person.mjs";
 import { tasksBlock } from "../src/person-menu.es.mjs";
 import W from "../public/_frame/v1/es-work.js";
