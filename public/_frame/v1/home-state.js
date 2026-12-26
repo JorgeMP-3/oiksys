@@ -3,7 +3,7 @@
 // The view and the open row live in the address, so Back, a refresh and a copied link all lead to the same place; what
 // is half written lives in this browser until it is sent.
 import T from "./es-work.js";
-import { about, DECIDES, listsOf, flat, mineToo, nextTo, placeOf, addressOf, todoRows } from "./home-model.js";
+import { about, countOf, DECIDES, listsOf, flat, mineToo, nextTo, placeOf, addressOf, todoRows } from "./home-model.js";
 import { copyOf, onTheWay, perform, needsOf, todoMaker, undoable, undoOf, LEAVES, TOGETHER } from "./work-actions.js";
 
 /**
@@ -310,8 +310,8 @@ export function createHome({ sources, later, finished, outcome, send, address, m
     /** The address changed under the page (Back, Forward). */
     moved: () => { set({ ...place(), ...letIn(), done: null, gone: null }); stillThere(); },
     dismiss: () => set({ done: null, gone: null }),
-    /** How many things are left in this view, also what came badly and cannot be drawn. Null when there may be more that is not here. */
-    left: () => (lacks().again.length || (state.view === "mine" && told().some(isShort)) ? null : flat(lists, state.view).length + (state.view === "mine" ? Object.values(state.sources).reduce((sum, { wrong = 0 }) => sum + wrong, 0) : 0)),
+    /** How many things are left in this view: of «Te toca», what its number says and what came badly and cannot be drawn. Null when there may be more that is not here. */
+    left: () => (lacks().again.length || (state.view === "mine" && told().some(isShort)) ? null : state.view === "mine" ? countOf(lists) + Object.values(state.sources).reduce((sum, { wrong = 0 }) => sum + wrong, 0) : flat(lists, state.view).length),
     lacks,
     /** How many rows of this view came late and wait to be seen, and showing them, with the focus in the first one. */
     late: () => (held().length ? flat(withHeld(), state.view).length - flat(lists, state.view).length : 0),

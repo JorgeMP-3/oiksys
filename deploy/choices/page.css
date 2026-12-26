@@ -29,7 +29,10 @@
 @media (max-width: 59.99rem) { .ok-work { --ok-strip: min(2.75rem, 48px); } .pr-strip { padding: 0 0 0 1rem; font-size: min(var(--ok-t-small), 16px); } .pr-panel { padding-inline: 1rem; } }
 @media (max-width: 44.99rem) {
   .pr-long { display: none; }
-  .pr-short { display: block; }
+  /* With large type it takes two lines, and the button gives it room. */
+  .pr-strip { gap: min(1rem, 16px); padding-left: min(1rem, 16px); }
+  .pr-strip summary { padding-inline: min(1rem, 16px); }
+  .pr-strip > .pr-short { display: block; white-space: normal; }
   .ok-work[data-ok-open] { --ok-strip: 0px; }
   .ok-work[data-ok-open] .pr-strip { display: none; }
   .pr-panel { width: 100%; }

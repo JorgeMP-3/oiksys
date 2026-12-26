@@ -328,6 +328,14 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     assert.equal(writes.length, 1, writes.join());
   }, SIDE);
 
+  // On its side, the camera and the round corners leave 750 px of the 874.
+  open("on its side with a piece open, the names of the steps of the pieces are inside their boxes", "/next/estudio/?rol=admin", ".pz-path button", async ({ page }) => {
+    await page.locator(".ok-row-main").first().click();
+    await page.waitForSelector(".ok-panel");
+    const all = await page.locator(".pz-path button").evaluateAll((all) => all.map((one) => { const { width, right } = one.getBoundingClientRect(); return { name: one.textContent, width, over: Math.max(...[...one.children].map((part) => part.getBoundingClientRect().right)) - right }; }));
+    assert.deepEqual(all.filter(({ width, over }) => !width || over > -4), []);
+  }, { width: 750, height: 360 });
+
   open("on its side, nothing of the page stays over the name of the company", "/next/empresa/?rol=admin", ".ok-company", async ({ page }) => {
     const name = page.locator(".ok-company input[type=text]").first(), low = 62;
     await page.waitForLoadState("networkidle");
@@ -339,4 +347,55 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     assert.ok(box.y >= 0 && box.y + box.height <= low, JSON.stringify(box));
     assert.ok(await name.evaluate((node) => { const { left, top, width, height } = node.getBoundingClientRect(); return document.elementFromPoint(left + width / 2, top + height / 2) === node; }));
   }, SIDE);
+
+  // Under 720 px what is open takes the whole page. The bar goes, or stays where there is nothing to press at the foot:
+  // then it has its own place at the left, and is not over the way back nor over what is read.
+  const NARROW = { width: 664, height: 390 };
+  /** @returns where the bar ends (0 when there is none) and where what is open begins, from the camera. */
+  const placed = async (page) => {
+    const edge = name.startsWith("chromium") ? 47 : 0; // Only Chromium can be told how much the camera takes.
+    if (edge) await (await page.context().newCDPSession(page)).send("Emulation.setSafeAreaInsetsOverride", { insets: { left: edge, right: edge, bottom: 21 } });
+    return async (what) => {
+      await page.waitForSelector(".ok-panel-title");
+      const { bar, from, back, wide } = await page.evaluate(() => {
+        const box = (one) => document.querySelector(one).getBoundingClientRect(), way = box("[data-ok-back]"), over = document.elementFromPoint((way.left + way.right) / 2, (way.top + way.bottom) / 2);
+        return { bar: box(".ok-bar").right, from: Math.min(way.left, box(".ok-panel-title").left), back: Boolean(over?.closest("[data-ok-back]")), wide: document.documentElement.scrollWidth - innerWidth };
+      });
+      assert.ok(back, `${what}: nothing is over the way back`);
+      assert.ok(from >= (bar || edge) && from <= (bar || edge) + 24, `${what}: it begins at ${from}, and the bar ends at ${bar}`);
+      assert.ok(wide <= 0, `${what}: nothing goes out at the side`);
+      return bar > 0;
+    };
+  };
+  open("on its side, the bar is not over an open client", "/next/clientes/?rol=admin", ".ok-client", async ({ page }) => {
+    const look = await placed(page);
+    await page.locator(".ok-client", { hasText: "Hotel Cala Surna" }).getByRole("link").first().click();
+    assert.equal(await look("a client"), true, "the bar stays");
+  }, NARROW);
+  open("on its side, a to-do has the place that the bar leaves", "/next/", ".ok-row", async ({ page }) => {
+    const look = await placed(page);
+    await page.locator(".ok-row-main").first().click();
+    assert.equal(await look("a to-do"), false);
+  }, NARROW);
+  open("on its side, the bar is not over a person nor over a setting", "/equipo/?rol=admin", ".adm-row", async ({ page, origin }) => {
+    const look = await placed(page), stays = new Set(), hrefs = () => page.locator(".ok-list-area a[href*='abre=']").evaluateAll((all) => [...new Set(all.map((one) => one.getAttribute("href")))]);
+    const some = (await hrefs()).slice(0, 2);
+    await page.goto(`${origin}/equipo/?rol=admin&ver=ajustes`);
+    await page.locator(".ok-row-main[href*='abre=']").first().waitFor();
+    some.push(...await hrefs());
+    for (const href of some) { await page.goto(new URL(href, `${origin}/equipo/`).href); stays.add(await look(href)); }
+    assert.equal(stays.size, 2, "with something to press at the foot, and without it");
+  }, NARROW);
+
+  open("the sentence of the strip is read whole, also with letters twice as big", "/next/", ".ok-row", async ({ page }) => {
+    for (const [width, letters] of [[320, "100%"], [390, "100%"], [390, "200%"], [320, "200%"]]) {
+      await page.setViewportSize({ width, height: 664 });
+      const { cut, above, below } = await page.evaluate((letters) => {
+        document.documentElement.style.fontSize = letters;
+        const said = document.querySelector(".pr-short"), own = said.getBoundingClientRect(), strip = said.closest(".pr-strip").getBoundingClientRect();
+        return { cut: said.scrollWidth - said.clientWidth, above: own.top - strip.top, below: strip.bottom - own.bottom };
+      }, letters);
+      assert.ok(cut <= 0 && above >= 0 && below >= 0, `${width} px, ${letters}: ${JSON.stringify({ cut, above, below })}`);
+    }
+  });
 });
