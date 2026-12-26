@@ -68,9 +68,9 @@ export function actedDesk({ config, team, perform, pace = 2600 }) {
       : { text: t.notMine(team.lead(area).name), source: t.notMineSource };
     const about = answers.filter(row => row.id !== item.id && names(item.subject, [row.subject, row.text])), [old] = about, cited = item.reference ?? item.cites;
     if (about.length !== 1 || (cited && cited.id !== old.id) || item.rounds.length) return null;
-    // The sheet of the case, while it is newer than what is saved. Without it, whoever points to a saved answer has already
-    // read it, and only a person knows if it still holds.
-    const sheet = names(old.subject, [change.subject]) && guides.find(guide => guide.source === change.source && guide.created_at > old.answer.created_at);
+    // The sheet of the case, unless a person has decided something else after it. Without it, whoever points to a saved
+    // answer has already read it, and only a person knows if it still holds.
+    const sheet = names(old.subject, [change.subject]) && guides.find(guide => guide.source === change.source && (guide.text === old.answer.text || guide.created_at > old.answer.created_at));
     return sheet ? { text: sheet.text, source: sheet.source } : cited ? null : { text: old.answer.text, source: t.savedSource(old.subject) };
   }
   function asked(item) {

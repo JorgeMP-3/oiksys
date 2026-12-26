@@ -175,9 +175,10 @@ for (const [file, { near, apart, nothing, asks }] of Object.entries(COMPANIES)) 
     assert.equal(await prepared(as(asker, false)({ action: "answer", id: back, feedback: "¿Y en el otro sitio?" }).item), null);
   });
 
-  await t.test("once a person has decided after the sheet, the sheet is no news", async () => {
-    const reply = "Otra cifra, que se acordó ayer.";
-    const decided = () => { const { item } = as(asker, false)({ action: "ask", client_id: change.client, to: change.to, kind: "question", subject: change.subject, text: change.followUp, previous_id: change.id }); lead()({ action: "answer", id: item.id, text: reply, source: "Una llamada", replaces: change.id }); };
-    assert.equal(await draft(change.subject, { first: decided }), reply);
+  await t.test("the sheet goes on being the draft once it is what is saved, and not when a person has decided something else after it", async () => {
+    const decided = (text, source) => () => { const { item } = as(asker, false)({ action: "ask", client_id: change.client, to: change.to, kind: "question", subject: change.subject, text: change.followUp, previous_id: change.id }); lead()({ action: "answer", id: item.id, text, source, replaces: change.id }); };
+    assert.equal(await draft(change.subject, { first: decided(change.current, change.source) }), change.current);
+    // Also when they correct it and leave where it comes from as it was.
+    for (const source of ["Una llamada", change.source]) assert.equal(await draft(change.subject, { first: decided("Otra cifra, que se acordó ayer.", source) }), "Otra cifra, que se acordó ayer.", source);
   });
 });
