@@ -54,8 +54,8 @@ test("all directory phrases in both genders, preserving the original default and
   assert.equal(f["work.clients.did.archive"], "Archivada");
   assert.equal(f["work.todo.none"], "Ninguna");
   assert.equal(f["work.todo.away.client"], "Esa comunidad ya no está entre las tuyas. Elige otra.");
-  assert.equal(f["admin.jev.result.failed.1"], "La última lectura falló en 1 de 1 comunidad.");
-  assert.equal(m["admin.jev.result.failed.2"], "La última lectura falló en 1 de 2 pacientes.");
+  assert.equal(f["admin.jev.result.failed.1"], "El último análisis falló en 1 de 1 comunidad.");
+  assert.equal(m["admin.jev.result.failed.2"], "El último análisis falló en 1 de 2 pacientes.");
   assert.equal(f["pieces.noClient"], "Sin comunidad");
   assert.equal(f["plan.narrow.clients"], "Todas las comunidades");
   assert.equal(f["results.empty.unknown.1"], "Puede estar archivada, o no estar entre las que puedes ver.");
