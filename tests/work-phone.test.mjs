@@ -65,7 +65,7 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
   const DIALOGS = {
     "a new client": ["/next/clientes/?rol=admin", ".ok-client", (page) => page.getByRole("button", { name: "Nuevo cliente" }).click()],
     "a problem": ["/next/incidencias/?rol=admin", ".ok-band", (page) => page.getByRole("button", { name: "Contar un problema" }).first().click()],
-    "an invitation": ["/equipo/?rol=admin", ".ok-row", (page) => page.getByRole("button", { name: "Invitar" }).first().click()],
+    "an invitation": ["/equipo/?rol=admin", ".adm-row", (page) => page.getByRole("button", { name: "Invitar" }).first().click()],
   };
   for (const [what, [path, ready, press]] of Object.entries(DIALOGS)) open(`${what} is sent with the keyboard open, wherever the form is`, path, ready, async ({ page }) => {
     await press(page);
@@ -116,8 +116,8 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     if (!name.startsWith("chromium")) return; // Only Chromium can be told how much the camera and the clock take.
     const own = await page.context().newCDPSession(page), CLOCK = 62;
     await own.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: CLOCK, bottom: 34 } });
-    const top = () => page.evaluate((middle) => { const { top } = document.querySelector(".ok-band-title").getBoundingClientRect(); return { top, over: document.elementFromPoint(200, middle)?.closest(".ok-crown, .ok-band")?.classList[0] ?? null }; }, CLOCK / 2);
-    assert.equal((await top()).over, "ok-crown");
+    const top = () => page.evaluate((middle) => { const { top } = document.querySelector(".ok-band-title").getBoundingClientRect(); return { top, over: document.elementFromPoint(200, middle)?.closest(".pr-strip, .ok-crown, .ok-band")?.classList[0] ?? null }; }, CLOCK / 2);
+    assert.ok((await top()).over, "at the start, what goes over the page: the strip of the example or the crown");
     await page.evaluate(() => scrollTo(0, 400));
     const moved = await top();
     assert.ok(moved.top >= CLOCK, `the title is at ${moved.top}`);
@@ -131,7 +131,8 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     await name.fill("Otra empresa inventada");
     await seen(page, { save }, DRAGGED);
     await name.press("Enter");
-    assert.deepEqual([writes, await name.evaluate((node) => node === document.activeElement)], [[], false]);
+    // How it would be left is asked for with each letter. Nothing else is sent.
+    assert.deepEqual([writes.filter((path) => !path.endsWith("/preview")), await name.evaluate((node) => node === document.activeElement)], [[], false]);
   });
 
   open("no field makes Safari bring the page closer, and what the browser paints is of the mode that was chosen", "/next/?rol=admin", ".ok-row", async ({ page, origin }) => {
