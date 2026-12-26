@@ -46,7 +46,7 @@ export function mountWebs(host, webs, data) {
           ${latest ? html`<span class="ok-row-when-in">${moment(latest.created_at)}</span>` : nothing}</span>
       </a>
       <span class="ok-row-when">${latest ? moment(latest.created_at) : nothing}</span>
-      <span class="ok-row-do">${status === "unread" ? retry : upload ? button({ label: W.acts.upload, click: () => ask.upload(web) })
+      <span class="ok-row-do">${status === "unread" ? retry : upload ? button({ label: W.acts.upload, disabled: !!web.checking, click: () => ask.upload(web) })
         : button({ label: review ? W.acts.review : W.open, click: () => open(where) })}</span>
     </li>`;
   }
@@ -81,14 +81,14 @@ export function mountWebs(host, webs, data) {
     if (!upload && !decide) return version?.state === "propuesta" ? html`<p class="ok-quiet">${W.waits}</p>` : nothing;
     return html`<div class="ok-panel-do">
       ${decisions.map((action) => button({ label: W.acts[action], variant: action === "aprobada" ? "primary" : "quiet",
-        disabled: !version.decisions, click: () => ask.decide(web, version, action) }))}
-      ${upload && !decide ? button({ label: W.acts.upload, variant: "primary", click: () => ask.upload(web) }) : nothing}
+        disabled: !version.decisions || !!web.checking, click: () => ask.decide(web, version, action) }))}
+      ${upload && !decide ? button({ label: W.acts.upload, variant: "primary", disabled: !!web.checking, click: () => ask.upload(web) }) : nothing}
     </div>`;
   }
 
   function tools(web, version) {
     const url = version && previewUrl(web, version, path, data.vista), items = [];
-    if (web.caps.can_upload && web.caps.can_decide && version) items.push({ label: W.acts.upload, icon: "plus", run: () => ask.upload(web) });
+    if (web.caps.can_upload && web.caps.can_decide && version && !web.checking) items.push({ label: W.acts.upload, icon: "plus", run: () => ask.upload(web) });
     if (url) items.push(
       { label: t.apart, href: url, out: true, icon: "out" },
       { label: t.link, hint: t.linkHint, run: async () => { try { await navigator.clipboard.writeText(url); webs.done("link"); } catch { webs.done("notCopied", url); } } },
@@ -155,15 +155,15 @@ export function mountWebs(host, webs, data) {
     const previous = version && web.versions[web.versions.indexOf(version) + 1];
     const quote = version?.decisions?.at(-1), before = !quote && version?.state === "propuesta" && previous?.decisions?.at(-1);
     const meta = [project(web, state.projects), web.source?.repository].filter(Boolean).join(" · ");
-    return html`<article class="ok-panel ok-web-panel" aria-labelledby="ok-web-title">
+    return html`<article class="ok-panel ok-web-panel" aria-labelledby="ok-web-title" aria-busy=${web.checking ? "true" : nothing}>
       <header class="ok-client-top"><h2 class="ok-panel-title" id="ok-web-title" tabindex="-1">${web.name}</h2>
         ${tools(web, version)}${closeButton(closePanel)}</header>
-      ${web.reading ? loading() : !web.versions ? problemLine(W.unread, retry) : html`
+      ${web.reading || (web.checking && !web.versions) ? loading() : !web.versions ? problemLine(W.unread, retry) : html`
         <div class="ok-web-summary">
           ${meta ? html`<span class="ok-quiet">${meta}</span>` : nothing}
           ${version ? html`<b>${version.label}</b>${stateName(version)}<span class="ok-quiet">${moment(version.created_at)}</span>` : W.noVersions}
         </div>
-        ${place.version && version?.label !== place.version ? problemLine(W.unknownVersion) : nothing}
+        ${place.version && version?.label !== place.version && !web.checking ? problemLine(W.unknownVersion) : nothing}
         ${version !== latest ? html`<p class="ok-note">${W.newer(latest.label)} ${button({ label: W.seeNewer, variant: "quiet", click: () => open(href(web)) })}</p>` : nothing}
         ${actions(web, version)}
         ${!version ? nothing : html`
