@@ -126,24 +126,21 @@ describe("in a browser, every page: nothing of the person stays, and the way bac
   after(async () => { await browser?.close(); await example?.close(); });
   const step = (name, run) => test(name, { timeout: 120_000 }, run);
   async function visit(t, viewport) {
-    // `over`: the portal no longer knows the person. `fails`: what one address answers. `held`: reads that wait.
-    const now = { over: false, fails: null, held: null };
+    // `over`: the portal no longer knows the person. `fails`: what one address answers.
+    const now = { over: false, fails: null };
     // The visit goes through a door of its own, which answers instead of the portal when the step says so. The `route` of
     // Playwright would do it too, but it turns the cache of the browser off, and every page would ask for its forty files.
-    const door = createServer(async (req, res) => {
-      const { pathname } = new URL(req.url, "http://localhost"), wait = now.held;
+    const door = createServer((req, res) => {
+      const { pathname } = new URL(req.url, "http://localhost");
       const say = (status, code) => res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify({ error: { code } }));
-      const pass = (until) => {
-        const { connection, ...headers } = req.headers;
-        const asked = request(example.address + req.url, { method: req.method, headers }, async (answer) => { await until; res.writeHead(answer.statusCode, answer.headers); answer.pipe(res); });
-        asked.on("error", () => res.destroy());
-        req.pipe(asked);
-      };
-      if (!/^\/(api\/|auth\/session|roles\.json)/.test(pathname)) return pass();
-      if (now.fails?.[0].test(pathname)) return say(now.fails[1], "x");
-      // It leaves with the session still open and comes back when the test says so.
-      if (wait && /^\/api\/(sections|bff|anuncios)/.test(pathname) && !/buscar/.test(pathname)) return pass(wait);
-      return now.over ? say(401, "authentication_required") : pass();
+      if (/^\/(api\/|auth\/session|roles\.json)/.test(pathname)) {
+        if (now.fails?.[0].test(pathname)) return say(now.fails[1], "x");
+        if (now.over) return say(401, "authentication_required");
+      }
+      const { connection, ...headers } = req.headers;
+      const asked = request(example.address + req.url, { method: req.method, headers }, (answer) => { res.writeHead(answer.statusCode, answer.headers); answer.pipe(res); });
+      asked.on("error", () => res.destroy());
+      req.pipe(asked);
     });
     await once(door.listen(0, "127.0.0.1"), "listening");
     const base = `http://localhost:${door.address().port}`;
@@ -159,15 +156,15 @@ describe("in a browser, every page: nothing of the person stays, and the way bac
     await context.request.get(base + "/__entrar?quien=dueno");
     // A page is there when its menu is and nothing in sight is still being read.
     const waiting = () => (document.querySelector("[data-ok-menu] a") ? [...document.querySelectorAll("[aria-busy=true]")].find((node) => node.getClientRects().length)?.outerHTML.slice(0, 200) ?? "" : "no menu");
-    const open = async (path) => {
+    const open = async (path, missing = waiting) => {
       const until = Date.now() + 30_000;
-      let left;
+      let lacks;
       do {
         dropped = false;
         await page.goto(base + path).catch((error) => { if (!error.message.includes(DROPPED)) throw error; dropped = true; });
-        while ((left = await page.evaluate(waiting)) && !dropped && Date.now() < until) await page.waitForTimeout(50);
-      } while (left && dropped && Date.now() < until);
-      assert.equal(left, "", path);
+        while ((lacks = await page.evaluate(missing)) && !dropped && Date.now() < until) await page.waitForTimeout(50);
+      } while (lacks && dropped && Date.now() < until);
+      assert.equal(lacks, "", path);
     };
     const lines = () => page.evaluate(() => document.body.innerText.split("\n").map((line) => line.trim()).filter((line) => line && line !== "Saltar al contenido"));
     // The search box is in every page: it is how a page that is already open asks for something. A read of the page that
@@ -263,15 +260,20 @@ describe("in a browser, every page: nothing of the person stays, and the way bac
   });
 
   step("answers that come after the end paint nothing", async (t) => {
-    const { now, base, page, search, ended } = await visit(t, WIDE);
+    const { now, context, page, open, search, ended } = await visit(t, WIDE), late = [];
     let release;
-    now.held = new Promise((resolve) => { release = resolve; });
-    await page.goto(base + "/next/");
-    await page.locator("[data-ok-search-input]").waitFor();
+    const end = new Promise((resolve) => { release = resolve; });
+    // The reads leave with the session still open and come back when the test says so. Here it is `route` that holds them:
+    // a browser keeps six connections with a site, and held in the door they would leave none for the search.
+    await context.route((url) => /^\/api\/(sections|bff|anuncios)/.test(url.pathname) && !/buscar/.test(url.pathname), (route) => {
+      late.push(route.fetch().then(async (response) => { await end; await route.fulfill({ response }); return response.status(); }).catch(() => 0));
+    });
+    await open("/next/", () => (document.querySelector("[data-ok-search-input]")?.getClientRects().length ? "" : "no search"));
     now.fails = [/\/buscar$/, 401];
     await search();
     await ended("/next/");
     release();
+    assert.ok((await Promise.all(late)).includes(200), "some answer came after the end");
     await page.waitForTimeout(600);
     await ended("/next/");
   });
