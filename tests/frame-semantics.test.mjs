@@ -27,7 +27,8 @@ test("each page under /next/: one h1, levels with no jumps, one main, a language
   const titles = new Map();
   for (const [address, html] of pages) {
     assert.match(html, /<html[^>]*\slang="es"/, address);
-    const levels = [...html.matchAll(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/g)].map((m) => [Number(m[1]), text(m[2])]);
+    // What waits in a <template> is read in the panel of its page, under the title of the panel, which is an h2.
+    const levels = [...html.replaceAll(/<template\b[^>]*>/g, "<h2>Panel</h2>").matchAll(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/g)].map((m) => [Number(m[1]), text(m[2])]);
     assert.equal(levels.filter(([level]) => level === 1).length, 1, `${address}: one h1`);
     assert.equal(levels[0][0], 1, `${address}: the first heading is the h1`);
     levels.reduce((before, [level, name]) => { assert.ok(level <= before + 1, `${address}: from h${before} to h${level} in «${name}»`); return level; }, 0);

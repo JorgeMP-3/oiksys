@@ -216,10 +216,20 @@ These can be linked and shared. Nothing in an address gives access: the page ask
 | `/next/incidencias/#ver=<owner>/<repository>/<number>` | An issue. `#crear`: the form. `#admin`: its administration |
 | `/next/noticias/?tipo=<application>` | The news of that application |
 | `/next/guias/?tipo=<application>` | The guides of that application |
-| `/next/conexiones/#app-<application>` | Its place in the map |
+| `/next/guias/?abrir=conexiones#app-<application>` | Its place in the map. `#component-<part>`: another part. `#que-vive-donde`: who owns what |
 | `/next/perfil/?ver=<part>` | A part of Mi perfil: `menu`, `puesto`, `permisos`, `plane`, `claves`, `asistente`, `puestos` or `guardado`. The older `#mi-vista` leads to `menu` |
 
 A filter that is not one of these is ignored.
+
+**Four pages end with the proposed design,** and what linked them goes on working, with what follows `?` and `#`. Until then each one
+still opens. The table is `RETIRED`, in [`src/frame-pages.mjs`](../../src/frame-pages.mjs).
+
+| Address | Where it leads |
+|---|---|
+| `/next/bandeja/` | Inicio. `#ha-entrado`: «Te toca». `#en-mis-piezas` and `#avisos`: «Ha llegado». `?ver=todo`: the same, with what was already seen |
+| `/next/aplicaciones/` | The applications in Ayuda. `#app-<application>`: that one |
+| `/next/herramientas/` | «Menú completo» |
+| `/next/conexiones/` | The map in Ayuda, at the same places |
 
 ## What the server says
 

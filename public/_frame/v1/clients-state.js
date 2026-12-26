@@ -2,7 +2,7 @@
 // went wrong. No DOM and no React: whoever draws it subscribes (tests/clients-state.test.mjs). The open client, the
 // filter and the period live in the address, so Back, a refresh and a copied link lead to the same place.
 import { blockFailure, chosenOf, clientOf, clientPeriodOf, clientsAddress, listFailure, listFilterOf, matching } from "./clients-model.js";
-import { about, byClient, listsOf } from "./home-model.js";
+import { about, byClient, isAbsent, listsOf } from "./home-model.js";
 import { copyOf, onTheWay, perform, problemOf, todoMaker, undoOf, TOGETHER } from "./work-actions.js";
 
 const REGISTRY = "/api/admin/client-registry";
@@ -60,7 +60,7 @@ export function createClients({ reads, blocks, send, address, figures = false, d
     const still = last("beside " + id);
     if (id === "figures") return reads.figures(state.list.clients.filter((one) => !one.directoryOnly)).then(({ of, totals }) => still() && set({ figures: { kind: of.size ? "ready" : "absent", of, totals } }), (error) => still() && set({ figures: { kind: error?.status === 403 ? "denied" : "down", of: new Map() } }));
     if (id === "later") return reads.later().then((later) => still() && set({ later }), () => {});
-    const answer = await reads.work[id]().then((rows) => { const { wrong, stray, missing, partial, more, next } = about(rows); return { kind: "ready", rows, wrong: wrong.length + stray.length, short: missing.length + partial.length > 0, more: more.length > 0 || Boolean(next) }; }, (error) => ([403, 404].includes(error?.status) ? { kind: "absent", rows: [] } : { kind: "down", rows: strict ? [] : state.work[id].rows }));
+    const answer = await reads.work[id]().then((rows) => { const { wrong, stray, missing, partial, more, next } = about(rows); return { kind: "ready", rows, wrong: wrong.length + stray.length, short: missing.length + partial.length > 0, more: more.length > 0 || Boolean(next) }; }, (error) => (isAbsent(error) ? { kind: "absent", rows: [] } : { kind: "down", rows: strict ? [] : state.work[id].rows }));
     if (still()) set({ work: { ...state.work, [id]: answer } });
   }
   /** After a long while away, what has to wait for the list to be back does not keep what it said: it may be of nobody here any more. */

@@ -63,6 +63,40 @@ test("Paid Media alone gives both destinations, only the paid feed and no creati
   assert.ok(!page.data.blocks.some(block => block.id === "studio"));
 });
 
+test("Recepción and the agents are asked for without the account of Plane, and with it, everything of Inicio", () => {
+  const sources = (more, sees = () => true) => personMenu({ matrix: MATRIX, user: { id: ANA, is_guest: false, role: "admin" }, see: sees, readable: new Set(), workspace: "demo", events: true, tools: [], ...more }).data;
+  assert.deepEqual(sources({ connected: true }).sources, ["tasks", "pieces", "reception", "signals", "notifications", "agents", "clients"]);
+  const without = sources({ connected: false });
+  assert.deepEqual([without.sources, without.notes], [["reception", "agents", "clients"], ["connect_plane"]]);
+  assert.deepEqual(sources({ connected: true }, id => id !== "home").sources, ["pieces", "signals"], "whoever does not have Inicio has none of its lists");
+});
+
+test("Plane, the mail and the passwords are in Menú completo for everybody of the team, also before connecting an account", () => {
+  const page = connected => personMenu({ matrix: MATRIX, user: { id: ANA, is_guest: false, role: null }, see: () => false, readable: new Set(), connected, workspace: "demo", tools: [] }).data;
+  for (const connected of [true, false]) {
+    const outside = page(connected).catalogue.find(group => group.id === "applications").items.filter(item => item.out);
+    assert.deepEqual(outside.map(item => item.id), ["plane", "correo", "vault"]);
+    assert.ok(outside.every(item => item.href.startsWith("https://") && item.about && ICONS[item.icon]), "each with its address, its words and its drawing");
+  }
+  assert.equal(page(true).guides, true);
+});
+
+test("Menú completo says which module does not answer, and the pages that hang from Ayuda leave it marked", () => {
+  const person = { name: "Ana", role: "Admin" }, foot = [{ id: "all", label: "Menú completo", href: "/next/menu/", icon: "all" }, { id: "help", label: "Ayuda", href: "/next/guias/", icon: "help" }];
+  const items = [{ id: "crm", label: "CRM", href: "/crm/", icon: "crm", health: "crm" }, { id: "boards", label: "Tableros", href: "/tableros/", icon: "boards" }];
+  const page = current => writeFrame(`<body data-ok-current="${current}"><nav><!--ok:menu--></nav><footer><!--ok:foot--></footer><main><!--ok:catalogue--></main></body>`, { person, menu: [], foot, data: { catalogue: [{ id: "applications", items }] } });
+  const main = page("all").split("<main>")[1];
+  assert.match(main, /href="\/crm\/" data-ok-health="crm"/);
+  assert.equal(main.match(/data-ok-health/g).length, 1);
+  // The tools that are not there: none given yet, or a read that did not arrive. Where there are none for anybody, nothing.
+  const tools = (data) => writeFrame("<main><!--ok:catalogue--></main>", { person, menu: [], foot, data: { catalogue: [{ id: "tools", items: data.items ?? [] }], ...data } });
+  assert.match(tools({ can: ["tools"] }), /Todavía no tienes ninguna\. Quien administra da el permiso/);
+  for (const can of [["tools"], []]) assert.match(tools({ can, partial: ["tools"] }), /no se han podido leer ahora\. <a href="\/next\/menu\/">Reintentar<\/a>/);
+  assert.doesNotMatch(tools({ can: ["tools"], items: [{ id: "tool:x", label: "X", href: "/m/x/", icon: "tool" }] }), /ok-all-note/);
+  assert.doesNotMatch(tools({}), /<section/);
+  for (const current of ["guias", "aplicaciones", "conexiones", "help"]) assert.match(page(current).split("<main>")[0], /href="\/next\/guias\/"[^>]*aria-current="page"/, current);
+});
+
 test("whoever kept Resumen in their menu finds Resultados in its place, once, and only with the permission", () => {
   const menuOf = (order, sees) => personMenu({ matrix: MATRIX, user: { id: ANA, is_guest: false, role: "paid" }, see: id => sees.includes(id), readable: new Set(), connected: true, workspace: "demo", tools: [], order }).menu.map(({ id }) => id);
   assert.deepEqual(menuOf(["home", "paid", "clients"], ["home", "paid"]), ["home", "results", "clients"]);

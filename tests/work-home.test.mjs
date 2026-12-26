@@ -231,6 +231,33 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.equal(await page.locator(".ok-panel").count(), 0);
     });
 
+    open("the addresses of Bandeja open here what they opened there, with what was already seen", "agency", "/next/?ver=todo#avisos", async ({ page }) => {
+      await page.waitForSelector(row("notifications:n3"));
+      assert.deepEqual([new URL(page.url()).search, new URL(page.url()).hash], ["?ver=llegado", ""]);
+      await page.goto(new URL("/next/?ver=todo#ha-entrado", page.url()).href);
+      await page.waitForFunction(() => document.activeElement?.closest("[data-key^='reception:']"));
+    });
+
+    open("a conversation opens where it is, says who sent it on, and the button of the older ones says how many wait", "agency", "/next/", async ({ page }) => {
+      const id = "rcp_0123456789abcdefghjkmnpqrs", talk = { id, title: "Pregunta de la web", channel: "mail", unassigned: true, can: ["classify"], href: "/reception/#" + id, forwarded: true, last_message_at: new Date().toISOString() };
+      await nothingBut(page, { summary: () => ({ items: [talk], next_cursor: "c", pending_total: 13 }) });
+      await page.reload();
+      await page.getByRole("button", { name: "Ver 12 conversaciones más antiguas" }).waitFor();
+      assert.match(await page.locator("[data-ok-view=mine]").innerText(), /13/);
+      await page.locator(`${row("reception:" + id)} .ok-row-main`).click();
+      const panel = page.locator(".ok-panel");
+      assert.match(await panel.innerText(), /Correo[\s\S]*Reenviado por el equipo|Reenviado por el equipo[\s\S]*Correo/);
+      assert.equal(await panel.getByRole("link", { name: "Abrir" }).getAttribute("href"), "/reception/#" + id);
+    });
+
+    open("without the account of Plane, Recepción is there all the same, and whom to ask is said by name", "agency", "/next/", async ({ page }) => {
+      await page.route("**/auth/session", async (route) => { const own = await route.fetch(); return route.fulfill({ response: own, json: { ...await own.json(), plane_connected: false, plane_connectable: false } }); });
+      await page.route("**/api/bff/v1/administrators", (route) => route.fulfill({ json: { schema_version: "oiksys.bff-administrators.v1", administrators: [{ name: "Irene Ejemplo" }] } }));
+      await page.reload();
+      await page.waitForSelector(row("reception:rcp_1"));
+      await page.getByText("faltan tus tareas y tus avisos. Pídeselo a Irene Ejemplo.").waitFor();
+    }, { data: { sources: ["reception", "agents"], notes: ["connect_plane"] } });
+
     open("the first days say what has changed, until somebody closes it", "agency", "/next/", async ({ page }) => {
       const line = page.locator(".ok-own-note", { hasText: "estrena interfaz" });
       await line.waitFor();
