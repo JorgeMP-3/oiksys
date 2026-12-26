@@ -210,5 +210,19 @@ the same database) are functions that the second file already has, and they are 
 
 With the real PostgreSQL (`OIKSYS_TEST_PG_URL`), which has several connections at once: the two cases of the same instant prove little without it.
 
-Also: the operations in [`openapi/bff.v1.json`](../../openapi/bff.v1.json) and their rows in
-[which check protects each operation](../capability-authorization.md), which two tests compare with the server.
+### What a server touches
+
+Nothing of the pages. Everything on this list is on the side of the server:
+
+1. **A migration** with its own tables: the problems, their messages, their pictures and the receipts of what was sent.
+2. **`src/problems.mjs`**, with the rules of this contract. The page and the examples check what is written with
+   [`problems-model.js`](../../public/_frame/v1/problems-model.js): the limits, `titleProblem`, `textProblem`. Use the same.
+   [`deploy/problems-demo.mjs`](../../deploy/problems-demo.mjs) answers all of it in memory, in some 230 lines.
+3. **The routes in `src/server.mjs`**, with a body of up to `LIMITS.body` (the usual limit is 16 KB) and the codes of the table above: `requestBody` gives
+   `body_too_large` and `invalid_json`, and here they are `too_large` and `invalid_request`.
+4. **`problems: true`** for `personMenu`, and `config.problems` goes, with `problemsRoute` in the three examples.
+5. **The picture:** the check of the logo, with `LIMITS.picture` in the place of `LOGO`. A picture never goes through `/brand/`, which anybody opens.
+6. **The record:** the kind `problema` in `src/audit-log.mjs`, in the query and in its cursor. The page has its sentence.
+7. **The operations** in [`openapi/bff.v1.json`](../../openapi/bff.v1.json) and their rows in [which check protects each operation](../capability-authorization.md), which two
+   tests compare with the server.
+8. The state at the beginning of this document, and its row in the [list of contracts](README.md).
