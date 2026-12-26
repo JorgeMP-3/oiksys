@@ -138,6 +138,8 @@ for (const { name, launch, context } of browsers(["computer"])) {
       }, name);
       await page.route(page.url(), async (route) => { await new Promise((done) => { setTimeout(done, 500); }); await route.continue(); });
       await other.goto(origin + "/next/perfil/");
+      // Its sections push the button down as they come, and a press that begins on it and ends beside it is none.
+      await other.waitForLoadState("networkidle");
       const loaded = page.waitForEvent("load");
       await other.locator("main [data-ok-logout]").click();
       await loaded;

@@ -55,7 +55,7 @@ for (const { name, wide, launch, context } of browsers()) {
       let further = false; // Whether it is in another page of what Inicio reads.
       const proposal = { what: "proposal", work_item: { key: "SUR-50", name: "Propuesta de enero", href: "/demo/browse/SUR-50/" }, project: { name: "Hotel Cala Surna" }, approval: { execution_id: EXECUTION } };
       await page.route("**/api/sections/studio*", (route) => { const project = route.request().url().includes("project_id="), here = project || !further; return route.fulfill({ json: { schema_version: "nexo-estudio.v1", pending: [], to_review: { items: here ? [proposal] : [] }, next_cursor: here ? {} : { to_review: "c" } } }); });
-      const link = page.locator('[data-block="studio"]').getByRole("link", { name: "Propuesta de enero" }), open = async () => { await page.goto(`${origin}/next/clientes/`); await page.locator(".ok-client", { hasText: "Hotel Cala Surna" }).getByRole("link").click(); await link.waitFor(); };
+      const link = page.locator('[data-block="studio"]').getByRole("link", { name: "Propuesta de enero" }), open = async () => { await page.goto(`${origin}/next/clientes/`); await page.waitForLoadState("networkidle"); await page.locator(".ok-client", { hasText: "Hotel Cala Surna" }).getByRole("link").click(); await link.waitFor(); };
       await open();
       await link.click();
       await page.waitForURL(new RegExp(`/next/\\?abre=pieces%3A${EXECUTION}$`));
