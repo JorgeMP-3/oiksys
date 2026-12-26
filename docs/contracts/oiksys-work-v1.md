@@ -116,6 +116,11 @@ A document of the build has marks (`<!--ok:menu-->`, `foot`, `tabs`, `name`, `ro
   sight, what was there stays and is put right. After more, `<body data-ok-covered>` hides all but the frame until `tell(true)`
   ends; what cannot be read then does not come back, and the page offers to try again. `tell` returns its promise. The page of
   a guest does the same.
+  When the server would write the document otherwise now, the page is loaded again: at once, unless **something is being written
+  in a question**. Then the question stays, with what is written and the keyboard where they were, and everything else gives way to
+  the document of now with nothing read in it: no row, name or result of the search is left of what they may no longer see. The
+  page is loaded when the question closes, with the client it has just created open and what it was saying of it. A page that is
+  no longer for them does not wait.
 - **An entry whose module does not answer** has `data-ok-health` with its address, and gets «No disponible» beside its name.
 - **«Ver como» and Mi vista** change the written menu in its place: the entries of the role, or the page asked again to the
   server. The person, the session and the permissions stay the same.
@@ -173,6 +178,8 @@ whoever may register clients and sees none, it offers to add the first one. Whil
 - **A piece has the name of its execution** (`approval.execution_id`) in the address of Inicio, also when it can only be opened. The
   page of a client leads to it there when it is in what Inicio reads, and to Plane when it is not: in another page of the
   list, or not for this person.
+- **A source that answers late moves nothing.** The rows it brings wait behind a line, «Hay 3 pendientes más», with «Ver». When some
+  of them are late the line says how many: «Hay 3 pendientes más, 1 con retraso».
 - `/next/#por-clasificar`, an address of the previous home, puts the focus on the first conversation without a client.
 
 ## 3. What a button asks for

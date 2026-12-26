@@ -202,8 +202,9 @@ for (const { name, launch, context } of browsers(["computer"])) {
       const before = await page.evaluate(() => document.body.textContent);
       for (const word of ["Calamiga", "Nortelia", "Piezas"]) assert.match(before, new RegExp(word));
       await back();
-      await page.waitForFunction(() => !document.body.textContent.includes("Piezas"));
-      assert.deepEqual([loads.length, await field.inputValue(), await field.evaluate((one) => document.activeElement === one)], [0, "Taller", true]);
+      await page.waitForFunction(() => document.body && !document.body.textContent.includes("Piezas"));
+      assert.deepEqual([loads.length, await field.count()], [0, 1], "the page is not loaded again under what is being written");
+      assert.deepEqual([await field.inputValue(), await field.evaluate((one) => document.activeElement === one)], ["Taller", true]);
       assert.doesNotMatch(await page.evaluate(() => document.title + document.body.textContent), /Calamiga|Nortelia/, "neither the rows, nor the open client, nor what the search had found");
       assert.equal(await page.locator(".ok-side").getByRole("link", { name: "Clientes" }).count(), 1, "the menu they have now");
       // It goes on being the same form, also when they come back once more.
@@ -211,6 +212,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
       await page.keyboard.type(" de prueba");
       await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: "Crear cliente" }).click()]);
       await page.waitForFunction(() => document.querySelector("#ok-client-title")?.textContent === "Taller de prueba");
+      await page.locator(".ok-done").getByText("Cliente creado").waitFor();
       const { clients } = (await api("/api/admin/client-registry")).body, made = clients.filter((one) => one.name === "Taller de prueba");
       assert.equal(made.length, 1);
       await api("/api/admin/client-registry/" + made[0].id, "PATCH", { version: made[0].version, state: "archived" });
@@ -220,8 +222,10 @@ for (const { name, launch, context } of browsers(["computer"])) {
       await page.goto(page.url().replace(/\?.*/, ""));
       await write("Otro");
       await page.route(own, taken);
-      await back();
-      await page.waitForFunction(() => !document.body.textContent.includes("Piezas"));
+      // After more than a minute too, when nothing is seen until it has been read again.
+      await page.evaluate(() => { const now = Date.now, set = (hidden) => { Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden }); document.dispatchEvent(new Event("visibilitychange")); }; set(true); Date.now = () => now() + 61_000; set(false); Date.now = now; });
+      await page.waitForFunction(() => document.body && !document.body.textContent.includes("Piezas") && !document.querySelector(".ok-covered"));
+      assert.deepEqual([await field.isVisible(), await field.inputValue(), await field.evaluate((one) => document.activeElement === one), await page.title()], [true, "Otro", true, "OikSys"]);
       loads.length = 0;
       await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: "Cancelar" }).click()]);
       await write("Otro");
