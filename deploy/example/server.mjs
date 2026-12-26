@@ -20,6 +20,7 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { existsSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { monthName, shiftMonth } from "../../public/planner-model.js";
 import { PUBLIC_ORIGIN } from "../../src/oauth-client.mjs";
 import { packagedCatalogue } from "../../src/capabilities.mjs";
 import { INSTALLATION } from "../../src/installation.mjs";
@@ -140,29 +141,44 @@ function approve(body) {
   if (approveMode === "503") return [503, { error: { code: "approval_unavailable" } }];
   return [200, { schema_version: "nexo-format-approvals.v1", request_id: body.request_id, results: body.items.map((item, i) => (i ? { execution_id: item.execution_id, status: "failed", error: { code: "author_cannot_approve", status: 403 } } : { execution_id: item.execution_id, status: "approved", review_version: 1 })) }];
 }
+// The projects of the synthetic person: those of their clients, in Plan and in Resultados.
+const PROJECTS = [{ id: "11111111-1111-4111-8111-111111111111", name: "Grupo Ejemplo Sur", identifier: "SUR" }, { id: "22222222-2222-4222-8222-222222222222", name: "Concesionario Norte", identifier: "NOR" }];
 // The board of the Planificador (GET /api/sections/planner): the fixture of its tests, in the workspace of the
-// synthetic person. ?planificador=ok|vacio|403|404|grande|503.
-const PLANNER = JSON.parse((await readFile(new URL("../../tests/fixtures/planificador/noviembre.json", import.meta.url), "utf8")).replaceAll('"/ejemplo/', '"/demo/'));
+// synthetic person and with their projects. ?planificador=ok|vacio|403|404|grande|503.
+// The fixture is one day of November 2026. Here its two lists are always the month in course and the one before
+// (plannerMonth), and any address of a month is answered from those two, so that every view tells the same story.
+const PLANNER = JSON.parse([["/ejemplo/", "/demo/"], ["00000000-0000-4000-8000-0000000000a1", PROJECTS[0].id], ["Prueba Hermanos", PROJECTS[0].name], ["PRUEBAH", PROJECTS[0].identifier],
+  ["00000000-0000-4000-8000-0000000000a2", PROJECTS[1].id], ["Motordemo", PROJECTS[1].name], ["CARH", PROJECTS[1].identifier]]
+  .reduce((text, [from, to]) => text.replaceAll(from, to), await readFile(new URL("../../tests/fixtures/planificador/noviembre.json", import.meta.url), "utf8")));
+const monthsBetween = (from, to) => (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7));
+const lastDay = (month) => new Date(Date.parse(shiftMonth(month, 1) + "-01T00:00:00Z") - 86400_000).toISOString().slice(0, 10);
+const campaignMonth = (month) => `${monthName(month)} ${month.slice(2, 4)}`;   // as the names of the pieces say it: «noviembre 26»
+// What the example company has in a month: its pieces, the cycle of each project and the days with results.
+function plannerMonth(month, today) {
+  const list = { 0: "current", 1: "previous" }[monthsBetween(month, today)], written = list === "previous" ? PLANNER.previous_month : PLANNER.month;
+  const rows = !list || plannerMode === "vacio" ? [] : PLANNER[list].map((row) => ({ ...row,
+    work_item: { ...row.work_item, name: row.work_item.name.replace(campaignMonth(written), campaignMonth(month)) },
+    // Every offer of the fixture ends with a month: the same number of months away, on the last day that month has.
+    offer: row.offer.valid_until ? { ...row.offer, valid_until: lastDay(shiftMonth(month, monthsBetween(written, row.offer.valid_until))) } : row.offer }));
+  const cycle = (entry) => { const own = list && entry.cycles[list]; return own?.name ? { ...own, name: month } : { state: "missing" }; };
+  const from = month + "-01", to = lastDay(month);
+  return { rows, cycle, period: from > today ? null : { from, to: to < today ? to : today } };
+}
 function planner(query) {
   const failure = { 403: [403, "forbidden"], 404: [404, "not_found"], grande: [409, "read_limit"], 503: [503, "request_failed"] }[plannerMode];
   if (failure) return [failure[0], { error: { code: failure[1] } }];
-  const month = query.get("month") ?? PLANNER.month;
-  // Limited to one project (the page of a client): the fixture's rows of the project that stands for it.
-  if (query.has("project_id")) {
-    const own = { [PROJECTS[0].id]: "00000000-0000-4000-8000-0000000000a1", [PROJECTS[1].id]: "00000000-0000-4000-8000-0000000000a2" }[query.get("project_id")];
-    const only = (rows) => (own && plannerMode !== "vacio" && month === PLANNER.month ? rows.filter((row) => row.project_id === own) : []);
-    return [200, { ...PLANNER, month, projects: PLANNER.projects.filter((entry) => entry.project.id === own), current: only(PLANNER.current), previous: only(PLANNER.previous), next_cursor: {} }];
-  }
-  if (plannerMode === "muchos" && month === PLANNER.month) {
-    const more = (rows) => Array.from({ length: rows.length * 8 }, (_, i) => { const row = structuredClone(rows[i % rows.length]), n = Math.floor(i / rows.length);
-      if (n) { row.work_item.id = row.work_item.id.slice(0, -4) + String(1000 + i); row.work_item.key = `${row.work_item.key}-${n}`; row.work_item.name = `${row.work_item.name} · ${n + 1}`; }
-      return row; });
-    return [200, { ...PLANNER, current: more(PLANNER.current), previous: more(PLANNER.previous) }];
-  }
-  return [200, plannerMode === "vacio" || month !== PLANNER.month ? { ...PLANNER, month, previous_month: new Date(Date.parse(month + "-01T00:00:00Z") - 86400_000).toISOString().slice(0, 7), current: [], previous: [], next_cursor: {} } : PLANNER];
+  const today = planDay(), month = query.get("month") ?? today.slice(0, 7), previous_month = shiftMonth(month, -1), project = query.get("project_id");
+  const current = plannerMonth(month, today), previous = plannerMonth(previous_month, today);
+  // Eight times each row, for ?datos=muchos. The page of a client asks for one project and gets the rows Plan has of it.
+  const more = (rows) => Array.from({ length: rows.length * 8 }, (_, i) => { const row = structuredClone(rows[i % rows.length]), n = Math.floor(i / rows.length);
+    if (n) { row.work_item.id = row.work_item.id.slice(0, -4) + String(1000 + i); row.work_item.key = `${row.work_item.key}-${n}`; row.work_item.name = `${row.work_item.name} · ${n + 1}`; }
+    return row; });
+  const shown = ({ rows }) => (plannerMode === "muchos" ? more(rows) : rows).filter((row) => !project || row.project_id === project);
+  return [200, { ...PLANNER, generated_at: new Date().toISOString(), today, month, previous_month, periods: { current: current.period, previous: previous.period },
+    projects: PLANNER.projects.filter((entry) => !project || entry.project.id === project).map((entry) => ({ ...entry, cycles: { current: current.cycle(entry), previous: previous.cycle(entry) } })),
+    current: shown(current), previous: shown(previous) }];
 }
-// The projects of the synthetic person and a report (GET /api/sections/results). ?resultados=ok|vacio|403|grande|503.
-const PROJECTS = [{ id: "11111111-1111-4111-8111-111111111111", name: "Grupo Ejemplo Sur", identifier: "SUR" }, { id: "22222222-2222-4222-8222-222222222222", name: "Concesionario Norte", identifier: "NOR" }];
+// A report of a project (GET /api/sections/results). ?resultados=ok|vacio|403|grande|503.
 function results(query) {
   if (resultsMode === "403") return [403, { error: { code: "forbidden" } }];
   if (resultsMode === "503") return [503, { error: { code: "request_failed" } }];
