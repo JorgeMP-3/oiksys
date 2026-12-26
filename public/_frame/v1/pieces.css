@@ -56,7 +56,7 @@
 
 /* ── A row: the piece itself, small, and what matters of its step ───────── */
 .is-pieces .ok-row { grid-template-columns: 3.5rem minmax(0, 1fr) auto; min-height: 5rem; }
-.is-pieces .ok-row-main { grid-template-columns: minmax(0, 1fr); gap: 0.1875rem; }
+.is-pieces .ok-row-main { grid-template-columns: minmax(0, 1fr); gap: 0.1875rem; padding-block: 0; }
 @media (min-width: 60rem) { .is-pieces .ok-row-main b { -webkit-line-clamp: 2; } }
 .is-pieces .ok-row-do { grid-column: auto; }
 .pz-thumb { display: grid; place-items: center; width: 3.5rem; height: 3.5rem; overflow: hidden; background: var(--ok-surface-2); color: var(--ok-fg-3); }
@@ -153,6 +153,10 @@
   .pz-person { min-height: 3rem; }
   .pz-person:has(a):hover { background: var(--ok-surface-2); }
   .is-pieces .ok-row { min-height: 4.5rem; }
+}
+/* The picture already gives its row the height: the text only keeps off the lines when the title takes two. */
+@media (hover: hover) and (pointer: fine) {
+  @container ok-list (min-width: 56.25rem) { .is-pieces .ok-row-main { padding-block: 0.3125rem; } }
 }
 /* A row in one line only when its title still has room; whose the piece is comes right after it. */
 @container ok-list (min-width: 70rem) {

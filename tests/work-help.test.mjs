@@ -127,9 +127,11 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       await panel(page).getByRole("heading", { name: "La interfaz nueva" }).waitFor();
       await go("/next/guias/primer-dia/");
       await panel(page).getByRole("heading", { name: "Tu primer día" }).waitFor();
+      await go("/noticias/");
+      assert.equal(new URL(page.url()).search, "?ver=novedades");
       // A company that has not published any yet: the build leaves its list empty.
       await page.route("**/next/guias/?*", async (route) => { const own = await route.fetch(); return route.fulfill({ response: own, body: (await own.text()).replace(/data-ok-news-list="[^"]*"/, 'data-ok-news-list="[]"') }); });
-      await go("/noticias/");
+      await go("/next/guias/?ver=novedades");
       await list(page).getByText("Todavía no hay novedades publicadas.").waitFor();
     });
 
