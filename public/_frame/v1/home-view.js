@@ -4,7 +4,8 @@ import { html, nothing, render } from "./lib/lit-html.js";
 import { repeat } from "./lib/directives/repeat.js";
 import { keyed } from "./lib/directives/keyed.js";
 import T from "./es-work.js";
-import { flat, addressOf } from "./home-model.js";
+import { asking } from "./admins-model.js";
+import { activeIn, flat, addressOf, pageOf } from "./home-model.js";
 import { clientPageOf } from "./client-id.js";
 import PAGES from "./pages.js";
 import { problemText, wayOut } from "./work-actions.js";
@@ -23,10 +24,10 @@ const names = (people) => people.map((person) => person.name).join(", ");
  * @param {Element} place
  * @param {{ home: object, data: object, read: (url: string) => Promise<any>, notes?: { id: string, href?: string, what?: string, close?: () => void }[] }} o
  */
-export function mountHome(place, { home, data, read, notes = [] }) {
+export function mountHome(place, { home, data, read, notes = [], administrators = async () => null }) {
   const left = settling(place), at = heights();
   // What is only of this screen: their clients, where nothing sends rows yet or none is registered.
-  const ui = { clients: null, tried: false, older: false, closed: new Set() }, seen = { open: null, focus: null, asked: false, rows: 0 };
+  const ui = { clients: null, registered: null, apart: false, tried: false, older: false, closed: new Set() }, seen = { open: null, focus: null, asked: false, rows: 0 };
   const set = (change) => { Object.assign(ui, change); draw(); };
 
   // Where nothing sends rows yet: this company has none of the applications that would.
@@ -34,7 +35,27 @@ export function mountHome(place, { home, data, read, notes = [] }) {
   const bare = () => Object.entries(home.state().sources).every(([id, { kind }]) => id === "agents" || kind === "absent");
   // With something to list, the clients are only asked for by whoever may register the first one.
   const wanted = () => bare() || data.can?.includes("clients");
-  const readClients = () => wanted() && read("/api/bff/v1/my-clients").then((body) => set({ tried: true, clients: (body.clients ?? []).map(({ id, name }) => ({ id, name })) }), (error) => set({ tried: true, ...([403, 404].includes(error?.status) ? { clients: [] } : {}) }));
+  const whom = asking({ names: administrators, anyone: T.clients.another, tell: () => draw() });
+  let reading = 0;
+  /**
+   * Their clients, and with none of them, for whoever registers them, how many there are (`registered`): only the registry
+   * knows whether there is any. It is asked apart: a name that is no longer theirs does not wait for its answer to leave.
+   * With `sure`, nothing stays that could not be read again.
+   */
+  async function readClients(sure = false) {
+    if (!wanted()) return;
+    const mine = ++reading, late = () => mine !== reading;
+    const found = await read("/api/bff/v1/my-clients").then(({ clients, plane_membership_known: known }) => ({ clients: clients.map(({ id, name }) => ({ id, name })), known }))
+      .catch((error) => ({ clients: [403, 404].includes(error?.status) ? [] : null, failed: true }));
+    if (late()) return;
+    const asks = !found.failed && !found.clients.length && data.can?.includes("clients");
+    // The clients that were there stay. That there was none does not: it is no longer known.
+    set({ tried: true, clients: found.clients ?? (!sure && ui.clients?.length ? ui.clients : null), apart: Boolean(data.plane) && found.known === false,
+      registered: !asks ? null : Number.isInteger(ui.registered) ? ui.registered : "loading" });
+    if (!asks) return;
+    const registered = await read("/api/admin/client-registry").then((body) => activeIn(body.clients)).catch(() => "down");
+    if (!late()) set({ registered });
+  }
   const named = (ids) => new Intl.ListFormat("es").format([...new Set(ids.map((id) => t.missingNames[id === "signals" ? "ads" : id]))]);
   const labelOf = (row) => row.label ?? t.sources[row.source], iconOf = (row) => icon(row.icon ?? SOURCE_ICON[row.source]);
 
@@ -68,21 +89,22 @@ export function mountHome(place, { home, data, read, notes = [] }) {
   }
   /** What a company that has just started has not done yet: only for whoever can do it, and while there is nothing else to see. */
   function start() {
-    const page = data.catalogue?.flatMap((group) => group.items).find((item) => item.id === "clients")?.href;
-    if (!page || !data.can?.includes("clients") || !ui.clients || ui.clients.length) return nothing;
-    return html`<section aria-labelledby="ok-g-start"><h2 class="ok-group" id="ok-g-start">${t.start.name}</h2><ul class="ok-rows"><li class="ok-client"><a class="ok-row-main" href=${page}><b>${t.start.client[0]}</b><span class="ok-row-context"><span>${t.start.client[1]}</span></span></a></li></ul></section>`;
+    const { registered: n, apart } = ui, own = data.can?.includes("own_permissions"), page = pageOf(data, "clients");
+    if (!Number.isInteger(n) || !page) return nothing;
+    const [name, text, href] = n ? [T.clients.unseen(n), whom(T.clients.lacking(n, { own, apart })), pageOf(data, "permissions") ?? page] : [...t.start.client, page];
+    return html`<section aria-labelledby="ok-g-start"><h2 class="ok-group" id="ok-g-start">${t.start.name}</h2><ul class="ok-rows"><li class="ok-client"><a class="ok-row-main" href=${href}><b>${name}</b><span class="ok-row-context"><span>${text}</span></span></a></li></ul></section>`;
   }
   const listProblem = (said, retry) => html`<p class="ok-problem is-list" role="alert"><span>${said}</span><button type="button" @click=${retry}>${T.retry}</button></p>`;
   function list(view, open) {
     const state = home.state(), lists = home.lists(), sources = Object.entries(state.sources), of = (kind) => sources.filter(([, source]) => source.kind === kind).map(([id]) => id);
     const { missing, partial, more: further, again } = home.lacks(), none = !flat(lists, view).length, mine = view === "mine", late = home.late();
     // With no rows to come, the page has their clients and not only a sentence. Until they have been read there is nothing to say of them.
-    const instead = mine && bare(), unread = instead && !ui.clients, waiting = of("loading").length > 0 || (unread && !ui.tried);
+    const instead = mine && bare(), unread = instead && (!ui.clients || ["loading", "down"].includes(ui.registered)), waiting = of("loading").length > 0 || (unread && (!ui.tried || ui.registered === "loading"));
     const rows = (items) => html`<ul class="ok-rows">${repeat(items, (row) => row.key, (row) => rowOf(row, view, row.key === open))}</ul>`;
     const group = (id, name, count, content, late = false) => html`<section aria-labelledby="ok-g-${id}"><h2 class="ok-group" id="ok-g-${id}" ?data-late=${late}>${name} <span>${count}</span></h2>${content}</section>`;
     // It moves no row. In «Te toca» it lies over the name of a group, so it goes after the notices; «Avisos» has no groups,
     // and there it would cover the first row: it is at the end, and stays in sight at the foot.
-    const held = late ? html`<p class="ok-own-note is-late" ?data-foot=${!mine} role="status"><span>${t.held[view](late)}</span><button type="button" @click=${home.show}>${a.see}</button></p>` : nothing;
+    const held = late ? html`<p class="ok-own-note is-late" ?data-foot=${!mine} role="status"><span>${t.held[view](late, home.overdue())}</span><button type="button" @click=${home.show}>${a.see}</button></p>` : nothing;
     // What this person can put right about their own account: one line above the list, with where it is done.
     const gone = state.gone ? html`<p class="ok-own-note" role="status"><span>${state.gone.unsure ? t.unsure : t.gone}</span><button type="button" class="ok-note-close" aria-label=${T.close} @click=${home.dismiss}>${icon("close")}</button></p>` : nothing;
     const own = mine ? notes.filter(({ id }) => !ui.closed.has(id)).map(({ id, href, what, close }) => {
@@ -98,7 +120,7 @@ export function mountHome(place, { home, data, read, notes = [] }) {
       ${mine && further.length ? html`<p class="ok-own-note" role="status"><span>${further.length > 1 ? t.moreOfAll(new Intl.ListFormat("es").format(further.map(({ id }) => t.moreNames[id]))) : t.moreIn[further[0].id][0]}</span>${further.map(({ id, href }) => (href ? html`<a href=${href} target=${/^https?:/.test(href) ? "_blank" : nothing} rel=${/^https?:/.test(href) ? "noopener" : nothing}>${t.moreIn[id][1]}</a>` : nothing))}</p>` : nothing}
       ${mine ? held : nothing}
       ${mine ? repeat(lists.mine, ({ id }) => id, ({ id, rows: items }) => group(id, t.groups[id], items.length, rows(items), id === "late")) : none ? nothing : rows(flat(lists, view))}
-      ${!none ? nothing : waiting ? loading() : again.length || (mine && (further.length || sources.some(([, source]) => source.next))) ? nothing : unread ? listProblem(t.noClients, readClients) : html`${empty(t.empty[view])}${mine ? start() : nothing}`}
+      ${!none ? nothing : waiting ? loading() : again.length || (mine && (further.length || sources.some(([, source]) => source.next))) ? nothing : unread ? listProblem(t.noClients, () => readClients()) : html`${empty(t.empty[view])}${mine ? start() : nothing}`}
       ${instead && ui.clients?.length
         ? group("clients", t.clients, ui.clients.length, html`<ul class="ok-rows">${ui.clients.map((one) => html`<li class="ok-client"><a class="ok-row-main" href=${clientPageOf(one.id, PAGES.clients)}><b>${one.name}</b></a></li>`)}</ul>`) : nothing}
       ${view !== "arrived" || !lists.seen.length ? nothing : ui.older ? group("seen", t.seen, lists.seen.length, rows(lists.seen)) : html`<button class="ok-older" type="button" @click=${() => set({ older: true })}>${t.seen} <span>${lists.seen.length}</span></button>`}
@@ -171,5 +193,5 @@ export function mountHome(place, { home, data, read, notes = [] }) {
   for (const change of ["online", "offline"]) addEventListener(change, draw);
   onNarrow(draw);
   draw();
-  return { again: () => seen.asked && readClients() };
+  return { again: (sure) => seen.asked && readClients(sure) };
 }

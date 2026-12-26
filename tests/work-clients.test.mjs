@@ -57,6 +57,30 @@ for (const { name, wide, launch, context } of browsers()) {
       await said("Aparecen aquí cuando alguien te da acceso. Si falta alguno, pídeselo a quien administra.");
     });
 
+    open("whoever registers the clients and sees none is told how many there are, and never that there is none when it is not known", "/next/clientes/", async ({ page }) => {
+      let down = false, known = true;
+      await page.route("**/api/bff/v1/my-clients", (route) => route.fulfill({ json: { schema_version: "oiksys.bff-my-clients.v1", plane_membership_known: known, clients: [] } }));
+      await page.route("**" + REGISTRY, (route) => (down ? route.fulfill({ status: 503, json: {} }) : route.continue()));
+      const none = page.locator(".ok-none"), there = none.getByText("Hay 5 clientes y no ves ninguno");
+      await page.reload();
+      await there.waitFor();
+      assert.equal(await none.getByRole("link", { name: "Abrir Permisos" }).getAttribute("href"), "/equipo/#permisos");
+      assert.equal(await page.locator("[data-ok-count]").textContent(), "", "a zero would say that there is none");
+      await none.getByText("No tienes permiso para verlos. Dátelo en Administración, en «Permisos», por rol o por persona.").waitFor();
+      // While Plane does not say of which ones they are, that they may not see them is not known.
+      known = false;
+      await page.reload();
+      await none.getByText("Sin Plane, hace falta permiso para verlos. Dátelo en Administración, en «Permisos», por rol o por persona.").waitFor();
+      await page.getByText("Plane no responde: puede faltar algún cliente.").waitFor();
+      known = true;
+      down = true;
+      await page.reload();
+      await none.getByText("No se han podido cargar los clientes").waitFor();
+      down = false;
+      await none.getByRole("button", { name: "Reintentar" }).click();
+      await there.waitFor();
+    });
+
     open("a client opens beside the list and going back finds everything as it was", "/next/clientes/", async ({ page, focused }) => {
       await page.getByLabel("Filtrar clientes").fill("cal");
       assert.equal(await page.locator(".ok-client").count(), 2);
@@ -78,6 +102,124 @@ for (const { name, wide, launch, context } of browsers()) {
       await back(page, wide);
       assert.equal(await page.getByLabel("Filtrar clientes").inputValue(), "cal", "and the filter");
       assert.equal(await focused(), await client(page, "Panadería Calamiga").getAttribute("data-key"));
+    });
+
+    open("after a change, a list that cannot be read says that it is the one of before, with a client open and without", "/next/clientes/", async ({ page }) => {
+      const problem = page.getByRole("alert").filter({ hasText: "No se ha podido volver a cargar la lista." }), title = page.locator("#ok-client-title"), did = page.locator(".ok-done"), LIST = "**/api/bff/v1/my-clients";
+      const down = () => page.route(LIST, (route) => route.fulfill({ status: 503, json: {} })), named = async (text) => { await title.getByText(text, { exact: true }).waitFor(); await problem.waitFor(); assert.equal(await problem.count(), 1, "it is said once"); };
+      const retry = async () => { await page.unroute(LIST); await problem.getByRole("button", { name: "Reintentar" }).click(); await problem.waitFor({ state: "detached" }); };
+      const rename = async (text) => {
+        await page.getByRole("button", { name: "Más acciones" }).click();
+        await page.getByRole(wide ? "menuitem" : "button", { name: "Cambiar nombre" }).click();
+        await page.getByLabel("Nombre del cliente").fill(text);
+        await page.getByRole("button", { name: "Guardar nombre" }).click();
+        await did.getByText("Nombre cambiado").waitFor();
+      };
+      await client(page, "Gimnasio Ritmara").getByRole("link").click();
+      await down();
+      await rename("Ritmara Centro");
+      await named("Ritmara Centro");
+      // Taking it back is a change too.
+      await did.getByRole("button", { name: "Deshacer" }).click();
+      await named("Gimnasio Ritmara");
+      await retry();
+      assert.equal(await title.textContent(), "Gimnasio Ritmara");
+      await down();
+      await rename("Ritmara Norte");
+      await named("Ritmara Norte");
+      await back(page, wide);
+      await problem.waitFor();
+      assert.equal(await page.locator(".ok-client").count(), 5);
+      await retry();
+      await client(page, "Ritmara Norte").waitFor();
+    });
+
+    open("what is being written is not taken by a list that fails when they come back, and it is saved without it", "/next/clientes/", async ({ page }) => {
+      const LIST = "**/api/bff/v1/my-clients", field = page.getByLabel("Nombre del cliente"), down = page.locator(".ok-none", { hasText: "No se han podido cargar los clientes" });
+      const kept = async (text) => assert.deepEqual([await field.isVisible(), await field.inputValue(), await field.evaluate((one) => document.activeElement === one)], [true, text, true]);
+      const away = async () => {
+        await page.route(LIST, (route) => route.fulfill({ status: 503, json: {} }));
+        await page.evaluate(() => { const now = Date.now, set = (hidden) => { Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden }); document.dispatchEvent(new Event("visibilitychange")); }; set(true); Date.now = () => now() + 61_000; set(false); Date.now = now; });
+        await down.waitFor({ state: "attached" });
+        await page.locator(".ok-covered").waitFor({ state: "detached" });
+      };
+      const again = async () => { await page.unroute(LIST); await down.getByRole("button", { name: "Reintentar" }).click(); await page.locator(".ok-client").first().waitFor({ state: "attached" }); };
+      await page.getByRole("button", { name: "Nuevo cliente" }).click();
+      await field.fill("Flores Estrella");
+      await away();
+      await kept("Flores Estrella");
+      await page.getByRole("button", { name: "Cancelar" }).click();
+      await again();
+      await client(page, "Gimnasio Ritmara").getByRole("link").click();
+      await page.getByRole("button", { name: "Más acciones" }).click();
+      await page.getByRole(wide ? "menuitem" : "button", { name: "Cambiar nombre" }).click();
+      await field.fill("Ritmara Playa");
+      await away();
+      await kept("Ritmara Playa");
+      assert.doesNotMatch(await page.evaluate(() => document.title + document.body.textContent), /Gimnasio Ritmara|Panadería Calamiga/, "nothing of what the list had");
+      await page.getByRole("button", { name: "Guardar nombre" }).click();
+      await page.locator(".ok-done").getByText("Nombre cambiado").waitFor();
+      await again();
+      await page.locator("#ok-client-title").getByText("Ritmara Playa", { exact: true }).waitFor();
+    });
+
+    open("whoever is refused when they save keeps what they wrote also when the list fails, and a notice names nobody they may not read", "/next/clientes/", async ({ page }) => {
+      const field = page.getByLabel("Nombre del cliente"), form = page.locator(".ok-ask"), refuse = (address, status) => page.route(address, (route) => route.fulfill({ status, json: {} }));
+      await page.getByRole("button", { name: "Nuevo cliente" }).click();
+      await field.fill("panadería calamiga");
+      await page.getByRole("button", { name: "Crear cliente" }).click();
+      await form.getByText("Ya hay uno que se llama «Panadería Calamiga»").waitFor();
+      await refuse("**" + REGISTRY, 403);
+      await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+      await form.getByText("Ya no tienes permiso para esto").waitFor();
+      assert.deepEqual([await field.inputValue(), await form.getByText("Panadería Calamiga").count()], ["panadería calamiga", 0]);
+      await refuse("**/api/bff/v1/my-clients", 503);
+      await field.fill("Flores Estrella");
+      await page.getByRole("button", { name: "Crear cliente" }).click();
+      await page.locator(".ok-none", { hasText: "No se han podido cargar los clientes" }).waitFor({ state: "attached" });
+      await form.getByText("Ya no tienes permiso para esto").waitFor();
+      assert.equal(await field.inputValue(), "Flores Estrella");
+    });
+
+    open("coming back to the tab while the list is read after a change does not lose that it is the one of before", "/next/clientes/", async ({ page }) => {
+      const problem = page.getByRole("alert").filter({ hasText: "No se ha podido volver a cargar la lista." }), LIST = "**/api/bff/v1/my-clients", asked = [], came = async (n) => { while (asked.length < n) await page.waitForTimeout(20); };
+      await client(page, "Gimnasio Ritmara").getByRole("link").click();
+      await page.route(LIST, (route) => { asked.push(route); });
+      await page.getByRole("button", { name: "Más acciones" }).click();
+      await page.getByRole(wide ? "menuitem" : "button", { name: "Cambiar nombre" }).click();
+      await page.getByLabel("Nombre del cliente").fill("Ritmara Sur");
+      await page.getByRole("button", { name: "Guardar nombre" }).click();
+      await came(1);
+      await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+      await came(2);
+      await asked[1].fulfill({ status: 503, json: {} });
+      await problem.waitFor();
+      await asked[0].continue();
+      await page.unroute(LIST);
+      await problem.getByRole("button", { name: "Reintentar" }).click();
+      await problem.waitFor({ state: "detached" });
+      assert.equal(await page.locator("#ok-client-title").textContent(), "Ritmara Sur");
+    });
+
+    open("a press that begins on a client opens it, whatever arrives before the finger is up", "/next/clientes/", async ({ page }) => {
+      // What waits for each client makes the rows above it taller: the last one moves down.
+      let arrive;
+      const slow = new Promise((done) => { arrive = done; }), row = client(page, "Panadería Calamiga").getByRole("link"), top = async () => (await row.boundingBox()).y;
+      await page.route("**/api/**", async (route) => { if (!/my-clients|client-registry/.test(route.request().url())) await slow; await route.continue(); });
+      await page.reload();
+      await row.waitFor();
+      const { x, y, width } = await row.boundingBox();
+      await page.mouse.move(x + width / 3, y + 8);
+      await page.mouse.down();
+      const read = page.waitForResponse((answer) => /sections\/plan/.test(answer.url()));
+      arrive();
+      await read;
+      await page.waitForTimeout(400);
+      assert.equal(await top(), y, "nothing moves under a finger");
+      await page.mouse.up();
+      await page.locator("#ok-client-title").getByText("Panadería Calamiga").waitFor();
+      await back(page, wide);
+      assert.ok(await top() > y, "what arrived meanwhile is there afterwards");
     });
 
     open("a new name survives loading the page again, and can be taken back", "/next/clientes/", async ({ page }) => {
@@ -166,7 +308,8 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.goto(new URL(href, origin + "/next/clientes/").href);
       await page.waitForSelector('[data-block="ads"] .ok-figures');
       await page.waitForLoadState("networkidle");
-      assert.deepEqual(asked.filter((one) => besideNames.test(one)), []);
+      // The pieces of Inicio, once: a piece of this client opens there only when Inicio has it, and in Plane when it does not.
+      assert.deepEqual(asked.filter((one) => besideNames.test(one)), ["/api/sections/studio"]);
       assert.ok(asked.length <= 15, `an open client asks ${asked.length} times: ${asked.join(" ")}`);
       asked.length = 0;
       await back(page, wide);
@@ -281,6 +424,12 @@ for (const { name, wide, launch, context } of browsers()) {
         await client(page, "Hotel Cala Surna").getByRole("link").click();
         await page.locator(".ok-panel").getByText("Pídeselo a quien administra.").waitFor();
         assert.equal(await link.count(), 0);
+        // With none in sight, that it is for lack of a permission is not known: they may be of one of them in Plane.
+        await page.goto(list + "?vinculo=falta&clientes=vacio");
+        await page.getByText("Sin tu cuenta de Plane puede faltar algún cliente.").waitFor();
+        assert.equal(await link.getAttribute("href"), to);
+        await page.locator(".ok-none").getByText("Sin Plane, hace falta permiso para verlos.").waitFor();
+        assert.equal(await page.getByText("No tienes permiso").count(), 0);
       } finally { await page.goto(list + "?vinculo=ok&clientes=ok"); }
     });
 

@@ -7,11 +7,12 @@ import { keyed } from "./lib/directives/keyed.js";
 import T from "./es-work.js";
 import { count, delta, money } from "../../inicio-anuncios.js";
 import { aloneOf, CLIENT_PERIODS, FILTER_MAX } from "./clients-model.js";
-import { addressOf } from "./home-model.js";
+import { asking } from "./admins-model.js";
+import { addressOf, pageOf } from "./home-model.js";
 import PAGES from "./pages.js";
 import { problemText, TOGETHER } from "./work-actions.js";
 import { shortDay } from "./work-dates.js";
-import { ask, askEnd, button, closeButton, doneLine, empty, enter, focusRow, icon, loading, menu, onNarrow, plain, problemLine, heights, walk } from "./work-controls.js";
+import { ask, askEnd, button, closeButton, doneLine, empty, enter, focusRow, icon, linkButton, loading, menu, onNarrow, plain, problemLine, heights, unmoved, walk } from "./work-controls.js";
 import { together } from "./together.js";
 
 const t = T.clients, a = T.actions;
@@ -73,15 +74,12 @@ const formProblem = (problem) => (problem.kind === "repeated" ? t.form[problem.a
  */
 export function mountClients(place, { clients, blocks, data, costs, manages, connect = async () => null, administrators = async () => null }) {
   // What is only of this screen: whether the blocks of the open client are out, and the question that is open.
-  const ui = { whole: false, filter: false, connect: undefined, who: "" }, seen = { open: null, focus: null, problem: null }, at = heights();
+  const ui = { whole: false, filter: false, connect: undefined }, seen = { open: null, focus: null, problem: null }, at = heights();
   let question = null;
   const has = (...ids) => blocks.some((block) => ids.includes(block.id));
 
-  // Whom to ask for access. The names are read once, and only when there is something to ask for. Without them, «quien administra».
-  function named(sentence) {
-    if (!ui.who) { ui.who = t.anyone; administrators().then((names) => { if (names) { ui.who = names; draw(); } }); }
-    return sentence.replace("{who}", () => ui.who);
-  }
+  // Whom to ask for access. Without their names, «quien administra»; whoever administers too asks somebody else.
+  const named = asking({ names: administrators, anyone: manages ? t.another : t.anyone, tell: () => draw() });
 
   // ── The list ──────────────────────────────────────────────────────────────
   function clientRow(one, open, known) {
@@ -115,17 +113,26 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
     if (kind === "loading") return every.filter((one) => !one.directoryOnly).length > 1 ? totalRow({}) : nothing;
     return !all ? nothing : all.apart ? html`<p class="ok-list-note">${t.totalApart}</p>` : all.rows.map((row) => totalRow(row, { failed: all.failed, named: all.rows.length > 1 }));
   }
+  const notRead = (said, again) => html`<p class="ok-problem is-list" role="alert"><span>${said}</span><button type="button" @click=${again}>${T.retry}</button></p>`;
   const note = (said, way = nothing) => html`<p class="ok-own-note" role="status"><span>${said}</span>${way}</p>`;
+  const lacking = (n) => named(t.lacking(n, { own: data.can?.includes("own_permissions"), apart: Boolean(clients.state().list.missing) }));
+  /** Seeing none is not that there is none: whoever registers them is told how many there are, and who gives the permission to see them, and where. */
+  function none(registered) {
+    const page = registered && pageOf(data, "permissions");
+    return registered ? empty([t.unseen(registered), lacking(registered)], page ? linkButton({ label: t.toPermissions, href: page }) : nothing) : empty(manages ? t.emptyNew : t.empty.map(named));
+  }
   function list() {
-    const state = clients.state(), { list: all, figures: known } = state, shown = clients.shown(), others = all.clients.filter((one) => known.of.get(one.id)?.figures?.otherGroups), own = blocks.find((block) => block.id === "ads"), columns = Boolean(own) && ["ready", "loading"].includes(known.kind);
-    if (all.kind === "loading") return html`<section class="ok-list-area" aria-busy="true">${loading()}</section>`;
-    if (all.kind !== "ready") return html`<section class="ok-list-area">${empty(all.kind === "denied" ? t.denied.map(named) : t.down, all.kind === "denied" ? nothing : button({ label: T.retry, click: clients.start }))}</section>`;
+    const state = clients.state(), { list: all, figures: known, registered } = state, shown = clients.shown(), others = all.clients.filter((one) => known.of.get(one.id)?.figures?.otherGroups), own = blocks.find((block) => block.id === "ads"), columns = Boolean(own) && ["ready", "loading"].includes(known.kind);
+    // An empty list is not told until it is known whether there is anybody.
+    const kind = !manages || all.kind !== "ready" || all.clients.length ? all.kind : registered === null ? "loading" : registered === "down" ? "down" : "ready";
+    if (kind === "loading") return html`<section class="ok-list-area" aria-busy="true">${loading()}</section>`;
+    if (kind !== "ready") return html`<section class="ok-list-area">${empty(kind === "denied" ? t.denied.map(named) : t.down, kind === "denied" ? nothing : button({ label: T.retry, click: clients.start }))}</section>`;
     // Everything that could not be read is one notice, with one button that asks for all of it.
-    const lacks = [all.missing === "down" && t.missing.down, known.kind === "down" && t.figuresDown, clients.workDown() && t.workDown].filter(Boolean);
-    const again = () => (all.missing === "down" ? clients.fresh() : Promise.all([known.kind === "down" && clients.readFigures(), clients.workDown() && clients.readWork()]));
+    const lacks = [all.old && t.old, all.missing === "down" && t.missing.down, known.kind === "down" && t.figuresDown, clients.workDown() && t.workDown].filter(Boolean);
+    const again = () => (all.old || all.missing === "down" ? clients.fresh() : Promise.all([known.kind === "down" && clients.readFigures(), clients.workDown() && clients.readWork()]));
     return html`<section class="ok-list-area" aria-label=${T.titles.clients} ?data-figures=${columns} @keydown=${walk}>
       ${/* With few clients too when something is filtered: what was looked for can be read and taken away. */ (ui.filter ||= all.clients.length > 4 || Boolean(state.filter)) ? html`<p class="ok-filter"><label><span class="ok-sr">${t.filter}</span><input type="search" .value=${state.filter} maxlength=${FILTER_MAX} placeholder=${t.filter} autocomplete="off" spellcheck="false" @input=${(event) => clients.filter(event.target.value)}></label></p>` : nothing}
-      ${lacks.length ? html`<p class="ok-problem is-list" role="alert"><span>${lacks.join(" ")}</span><button type="button" @click=${again}>${T.retry}</button></p>` : nothing}
+      ${lacks.length ? notRead(lacks.join(" "), again) : nothing}
       ${all.missing === "link" ? note(t.missing.link, ui.connect ? html`<a href=${ui.connect}>${t.connect}</a>` : nothing) : nothing}
       ${known.kind === "denied" && all.clients.length ? note(named(t.adsDenied)) : nothing}
       ${others.length ? note(t.otherGroups(new Intl.ListFormat("es").format(others.map((one) => one.name)), others.length)) : nothing}
@@ -133,7 +140,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
       ${columns && shown.length ? html`<div class="ok-client-head" aria-hidden="true">${["client", "spend", "leads", "cpl", "change"].map((id) => html`<span>${t.cols[id]}</span>`)}</div>` : nothing}
       ${columns ? totals(known, state) : nothing}
       <ul class="ok-rows">${repeat(shown, (one) => one.id, (one) => clientRow(one, one.id === state.chosen.id, columns ? known : null))}</ul>
-      ${shown.length ? nothing : all.clients.length ? html`<p class="ok-list-note" role="status">${t.noMatch}</p>` : empty(manages ? t.emptyNew : t.empty.map(named))}
+      ${shown.length ? nothing : all.clients.length ? html`<p class="ok-list-note" role="status">${t.noMatch}</p>` : none(registered)}
       ${columns && shown.length ? html`<div class="ok-list-foot"><span>${t.figures}</span>${invented(shown, known) ? html`<span>${t.synthetic}</span>` : nothing}</div>` : nothing}
       ${manages ? archived(state) : nothing}
     </section>`;
@@ -183,6 +190,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
         ${menu({ title: T.more, items: [...(manages ? ["rename", "archive"] : []).map((id) => ({ id, label: t[id], run: () => clients.ask(id) })), { id: "link", label: t.link_, run: () => copy(link, "link") }, { id: "reference", label: t.reference, hint: one.id, run: () => copy(one.id, "reference") }], trigger: { label: T.more, icon: "dots", only: true, variant: "quiet" } })}
         ${closeButton(close)}
       </header>
+      ${/* The list says it too, and on a phone it is not on screen: only one of them is (work.css). */ state.list.old ? notRead(t.old, () => clients.fresh()) : nothing}
       ${apps && has("ads", "crm") ? html`<p class="ok-period"><label><span class="ok-sr">${t.choose}</span><span class="ok-select"><select @change=${(event) => clients.choosePeriod(event.target.value)}>${CLIENT_PERIODS.map((key) => html`<option value=${key} .selected=${key === state.period.key}>${t.periods[key]}</option>`)}</select></span></label></p>` : nothing}
       ${allBlocks(one)}
       ${one.directoryOnly && has("ads", "crm", "studio", "plan", "webs") ? quiet(t.directoryOnly) : has("studio", "plan", "webs") && !one.plane ? !data.notes?.includes("connect_plane") ? quiet(t.noPlane) : ui.connect === null ? quiet(t.linkAsk) : html`<p class="ok-quiet">${t.link}${ui.connect ? html` <a href=${ui.connect}>${t.connect}</a>` : nothing}</p>` : nothing}
@@ -212,7 +220,8 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
   }
 
   // ── The page ──────────────────────────────────────────────────────────────
-  function draw() {
+  // The rows grow when what waits for each client arrives: not under a finger.
+  const draw = unmoved(place, () => {
     const state = clients.state(), { list: all, chosen, done, focus } = state, one = clients.client(), side = chosen.kind !== "list" && all.kind === "ready", open = one && side ? one.id : null, opened = open !== seen.open;
     if (opened) {
       ui.whole = false;
@@ -223,7 +232,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
     render(html`<div class="ok-split is-clients" ?data-side=${side}>
       ${list()}
       ${keyed(open, !side ? nothing : one ? page(one) : html`<article class="ok-panel">${empty(t.unknown, button({ label: t.list, click: () => clients.open(null) }))}</article>`)}
-      ${doneLine({ done, name: done && t.did[done.action], undo: done?.undo && clients.undo, dismiss: clients.dismiss })}
+      ${doneLine({ done, name: done && t.did[done.action], problem: done?.problem?.kind === "unseen" ? lacking(1) : undefined, undo: done?.undo && clients.undo, dismiss: clients.dismiss })}
     </div>`, place);
     // The focus: to the client that has just opened, and back to its row when it closes.
     if (opened) open ? at.opened() : at.closed();
@@ -231,7 +240,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
     if (focus !== seen.focus && focus && !chosen.id) focusRow(focus.key, opened);
     Object.assign(seen, { open, focus });
     askWhatIsAsked(one);
-  }
+  });
   clients.subscribe(draw);
   if (data.notes?.includes("connect_plane")) connect().then((href) => { ui.connect = href; draw(); }, () => {});
   enter(place);

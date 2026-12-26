@@ -127,6 +127,39 @@ test("who loses the permission while writing stops having the button", async () 
   assert.deepEqual([out.state().list.kind, out.mayTell()], ["denied", false]);
 });
 
+test("after a long while away nothing stays that could not be read again, but what is being written", async () => {
+  for (const [what, status, sure, left] of [["me", 503, true, "down"], ["issues 0", 503, true, "down"], ["me", 403, false, "denied"], ["me", 503, false, "ready"], ["issues 0", 503, false, "ready"]]) {
+    const { help, broken } = page({ items: [problem(1)], admin: administration(), search: `?ver=problemas&abrir=${REPO}/1` });
+    await help.load();
+    help.tell();
+    help.write({ title: "No guarda" });
+    broken.set(what, status).set("issue", status);
+    await help.fresh(sure);
+    const { list, admin, team, item, form } = help.state(), stays = left === "ready";
+    assert.deepEqual([list.kind, list.items.length, Boolean(admin), Boolean(team), form.title], [left, stays ? 1 : 0, stays, stays, "No guarda"], `${what} ${status} ${sure}`);
+    if (sure) assert.deepEqual([item.kind, item.title], ["down", undefined]);
+  }
+  // What only who administers sees goes too when it alone cannot be read, and what was just done names nobody.
+  const { help, broken } = page({ items: [problem(1)], admin: administration({ requests: [] }) });
+  await help.load();
+  await help.share("ana", problem(1), "Ana");
+  assert.equal(help.state().done.title, "Ana");
+  broken.set("admin", 503);
+  await help.fresh();
+  assert.deepEqual([Boolean(help.state().admin), help.state().adminDown, help.state().done.title], [true, true, "Ana"]);
+  await help.fresh(true);
+  assert.deepEqual([help.state().admin, help.state().adminDown, help.state().done], [null, true, null]);
+});
+
+test("whoever stops administering the problems is left without what only who administers sees", async () => {
+  const { help, module } = page({ items: [problem(1)], admin: administration(), search: "?ver=problemas&abrir=actividad" });
+  await help.load();
+  assert.equal(help.administers(), "ready");
+  module.admin = null;
+  await help.fresh();
+  assert.deepEqual([help.administers(), help.state().admin, help.state().team, numbers(help)], ["denied", null, null, [1]]);
+});
+
 test("the pages of who administers never stay loading for who does not", async () => {
   const { help } = page({ search: "?ver=problemas&abrir=actividad" });
   assert.equal(help.administers(), "loading");

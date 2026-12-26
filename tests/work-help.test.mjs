@@ -37,8 +37,14 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.getByText("Di qué ha pasado, con una frase.").waitFor();
       assert.deepEqual(writes, []);
       await page.getByLabel("Qué ha pasado").fill("No guarda los cambios");
-      // Half written, it is still there after loading the page again.
+      // Half written, it goes on where it was after loading the page again. Closed, it waits to be opened.
       await page.reload();
+      await page.getByLabel("Qué ha pasado").waitFor();
+      assert.equal(await page.getByLabel("Qué ha pasado").inputValue(), "No guarda los cambios");
+      await page.getByRole("button", { name: "Cancelar" }).click();
+      await page.reload();
+      await page.locator("[data-ok-action]").waitFor();
+      assert.equal(await page.getByLabel("Qué ha pasado").count(), 0);
       await page.locator("[data-ok-action]").click();
       assert.equal(await page.getByLabel("Qué ha pasado").inputValue(), "No guarda los cambios");
       await page.getByRole("button", { name: "Enviar" }).click();
@@ -47,6 +53,32 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.waitForURL((url) => url.searchParams.get("ver") === "problemas");
       await row(page, "Falta el botón de exportar en Resultados").locator(".ok-row-main").click();
       await page.locator(".ok-panel", { hasText: "Resuelto" }).getByText("no hay forma de descargar la tabla").waitFor();
+    });
+
+    open("the form of a problem stays as it is when the menu changes, and the page of now says what was told", "/next/guias/", async ({ page, writes }) => {
+      const loads = [], field = page.getByLabel("Qué ha pasado"), own = (url) => url.pathname === "/next/guias/", back = () => page.evaluate(() => dispatchEvent(new Event("focus")));
+      const write = async (text) => { await page.locator("[data-ok-action]").click(); await field.fill(text); };
+      await write("No guarda");
+      page.on("load", () => loads.push(page.url()));
+      await page.route(own, async (route) => { const answer = await route.fetch(); await route.fulfill({ response: answer, body: (await answer.text()).replace('"can":[', '"can":["x",') }); });
+      await back();
+      await page.waitForFunction(() => !document.querySelector(".ok-row"));
+      assert.deepEqual([loads.length, await field.inputValue(), await field.evaluate((one) => document.activeElement === one)], [0, "No guarda", true]);
+      await page.keyboard.type(" los cambios");
+      await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: "Enviar" }).click()]);
+      await page.locator(".ok-done", { hasText: "No guarda los cambios" }).getByText("Lo recibe quien administra").waitFor();
+      assert.deepEqual([writes, await field.count(), new URL(page.url()).searchParams.get("ver")], [["/api/issues/create"], 0, "problemas"]);
+      // Whoever leaves it gets the page of now, with the form closed and what was written in it kept.
+      await page.unroute(own);
+      await write("Otro");
+      await page.route(own, async (route) => { const answer = await route.fetch(); await route.fulfill({ response: answer, body: (await answer.text()).replace('"can":[', '"can":["y",') }); });
+      await back();
+      await page.waitForFunction(() => !document.querySelector(".ok-list-area"));
+      await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: "Cancelar" }).click()]);
+      await page.locator("[data-ok-action]").waitFor();
+      assert.equal(await field.count(), 0);
+      await page.locator("[data-ok-action]").click();
+      assert.equal(await field.inputValue(), "Otro");
     });
 
     open("the first day and what has changed are told in a few lines that lead to the whole guide", "/next/guias/", async ({ page, origin }) => {
@@ -181,6 +213,25 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       await box.getByText("No se ha enviado. Lo que has escrito sigue aquí. GitHub no ha respondido. Vuelve a intentarlo en unos minutos.").waitFor();
       await box.getByRole("button", { name: "Enviar" }).click();
       await page.locator(".ok-done").getByText(/^(OIKSYS|Plane) #\d+ · No se guarda$/).waitFor();
+    });
+
+    open("whoever comes back after a while keeps what they were writing, and nothing of the problems that cannot be read again", "ok", async ({ page, change, go }) => {
+      const field = page.getByLabel("Qué ha pasado"), titles = () => page.evaluate(() => /Falta el botón de exportar|El tablero no guarda/.test(document.title + document.body.textContent));
+      const away = () => page.evaluate(() => { const now = Date.now, set = (hidden) => { Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden }); document.dispatchEvent(new Event("visibilitychange")); }; set(true); Date.now = () => now() + 61_000; set(false); Date.now = now; });
+      await go("/next/guias/?ver=problemas");
+      await list(page).getByText("Falta el botón de exportar en Resultados").waitFor();
+      assert.equal(await titles(), true);
+      await page.locator("[data-ok-action]").click();
+      await field.fill("No guarda los cambios");
+      for (const path of ["me", "issues", "issue"]) change("/api/issues/" + path, 503);
+      await away();
+      await list(page).getByText("No se han podido cargar los problemas").waitFor({ state: "attached" });
+      await page.locator(".ok-covered").waitFor({ state: "detached" });
+      assert.deepEqual([await titles(), await field.inputValue(), await field.evaluate((one) => document.activeElement === one)], [false, "No guarda los cambios", true]);
+      for (const path of ["me", "issues", "issue"]) change("/api/issues/" + path, null);
+      await page.getByRole("button", { name: "Enviar" }).click();
+      await page.locator(".ok-done", { hasText: "No guarda los cambios" }).waitFor();
+      await list(page).getByText("Falta el botón de exportar en Resultados").waitFor();
     });
 
     open("a recording that does not load says so, and marks the part that is being played", "ok", async ({ page, go }) => {

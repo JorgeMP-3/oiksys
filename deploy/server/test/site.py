@@ -362,6 +362,22 @@ class Installation(unittest.TestCase):
             self.ops["restore"](source)
         self.assertFalse(self.state.exists())
 
+    def test_failed_flush_does_not_publish_a_restored_installation(self):
+        target = self.installation()
+        with redirect_stdout(StringIO()):
+            self.ops["backup"](target)
+        self.state.rename(self.state.parent / "original")
+
+        def fail(candidate):
+            self.assertTrue((candidate / "site/roles.json").exists())
+            self.assertFalse(self.state.exists())
+            raise OSError("write failed")
+
+        self.setup.__globals__.update(flush_filesystem=fail, start=self.fail)
+        with self.assertRaisesRegex(OSError, "write failed"):
+            self.ops["restore"](target)
+        self.assertFalse(self.state.exists())
+
     def test_failed_release_restarts_previous_even_with_invalid_candidate_manifest(self):
         def release(path, revision):
             folder = path / "deploy/server"
@@ -386,6 +402,316 @@ class Installation(unittest.TestCase):
         self.assertEqual(self.ops["revision"](), "previous")
         self.assertEqual(calls, [("down", "previous"), ("start", "broken"),
                                  ("down", "broken"), ("start", "previous")])
+
+    def application_host(self):
+        module = self.ops["applications"]
+        with patch("os.chown"):
+            self.setup(self.args)
+        operator = self.state / "release" / module.OPERATOR
+        operator.parent.mkdir(parents=True)
+        operator.touch()
+        # Exercise the actual catalogue in the local Node installation without Docker.
+        original = subprocess.check_output
+
+        def node(command):
+            self.assertEqual(command[-1], "routes")
+            directory = command[command.index("-v") + 1].split(":")[0]
+            return original(["node", SERVER / "application.mjs", "routes"],
+                            env={**os.environ, "OIKSYS_INSTALLATION_DIR": directory}, stderr=subprocess.PIPE)
+
+        docker = patch("subprocess.check_output", side_effect=node)
+        docker.start()
+        self.addCleanup(docker.stop)
+        args = SimpleNamespace(action="add-app", directory=self.state.parent / "cuts", roles=["admin", "member"])
+        shutil.copytree(SERVER / "test/cuts", args.directory)
+        args.digest = module.digest(module.manifest_bytes(args.directory), args.directory / "server")
+        return module, args
+
+    def test_application_digest_matches_the_kit_and_checks_the_staged_copy(self):
+        module, args = self.application_host()
+        reviewed = subprocess.run(["node", "--input-type=module", "-e",
+                                   "import { bundleDigest } from './src/tool-registry.mjs';"
+                                   "console.log(await bundleDigest(process.argv[1]))", args.directory],
+                                  cwd=REPO, check=True, text=True, capture_output=True)
+        self.assertEqual(args.digest, reviewed.stdout.strip())
+        with patch("os.getuid", return_value=1000), patch("sys.argv", ["oiksys", "review-app", str(args.directory)]), \
+                redirect_stdout(StringIO()) as output:
+            self.ops["main"]()
+        self.assertIn(args.digest, output.getvalue())
+        with patch("sys.argv", ["oiksys", "add-app", str(args.directory), "--roles", "admin"]), \
+                redirect_stderr(StringIO()) as errors, self.assertRaises(SystemExit):
+            self.ops["main"]()
+        self.assertIn("--digest", errors.getvalue())
+        copy = module.copy_server
+
+        def changed(source, target):
+            copy(source, target)
+            (target / "index.mjs").write_text("changed")
+
+        with patch.object(module, "copy_server", changed), self.assertRaisesRegex(ValueError, "SHA-256"):
+            module.prepare(self.state, "test", args)
+        for file in (args.directory / module.MANIFEST, args.directory / "server/index.html"):
+            before = file.read_bytes()
+            file.write_bytes(before + b" ")
+            with self.assertRaisesRegex(ValueError, "SHA-256"):
+                module.prepare(self.state, "test", args)
+            file.write_bytes(before)
+        self.assertEqual(module.installed(self.state), [])
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_application_restart_checks_the_pending_package(self, *_):
+        module, args = self.application_host()
+        module.prepare(self.state, "test", args)
+        (self.state / ".application-change/package/server/index.mjs").write_text("changed")
+        with self.assertRaisesRegex(ValueError, "SHA-256"):
+            module.apply(self.state, self.fail)
+        self.assertEqual(module.installed(self.state), [])
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_start_abandons_an_unreadable_add_at_each_rename(self, *_):
+        module, args = self.application_host()
+        state = self.state
+        pending = state / ".application-change"
+        marker = state / "maintenance"
+        calls = []
+        self.setup.__globals__.update(compose=lambda *cmd: calls.append(cmd), rebuild=lambda: calls.append("rebuilt"))
+        for stage in ("staged", "missing-site", "package", "manifest", "published"):
+            with self.subTest(stage=stage):
+                calls.clear()
+                module.prepare(state, "test", args)
+                marker.write_text("application")
+                if stage == "staged":
+                    (pending / "package/server/index.mjs").write_bytes(b"")
+                elif stage == "missing-site":
+                    shutil.rmtree(pending / "site")
+                elif stage == "package":
+                    (pending / "stopped").touch()
+                    (pending / "package").rename(state / "applications/cuts")
+                    (state / "applications/cuts/server/index.mjs").unlink()
+                else:
+                    module.apply(state, lambda *cmd: None)
+                    (state / "site/modules/cuts" / module.MANIFEST).write_bytes(b"")
+                    if stage == "published":
+                        (state / module.OVERLAY).write_text(json.dumps({"services": {"app-cuts": {}}}))
+                        (state / "applications/cuts/data/record").write_text("keep")
+                with patch("subprocess.run"), redirect_stdout(StringIO()) as output:
+                    self.ops["repair"]()
+                self.assertIn("Cancelled installation of cuts", output.getvalue())
+                self.assertEqual("revoke" in str(calls), stage == "published")
+                self.assertEqual(calls[-1], "rebuilt")
+                self.assertFalse(marker.exists() or pending.exists())
+                self.assertFalse((state / "site/modules/cuts").exists())
+                self.assertEqual(module.installed(state), [])
+                self.assertEqual(module.policy(self.site), {})
+        self.assertEqual([p.read_text() for p in (state / "retired").glob("*/record")], ["keep"])
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_interrupted_cancellation_does_not_retry_the_damaged_server(self, *_):
+        module, args = self.application_host()
+        module.prepare(self.state, "test", args)
+        pending = self.state / ".application-change"
+        (pending / "package/server/index.mjs").write_bytes(b"")
+        (self.state / "maintenance").write_text("application")
+        def stop(*cmd):
+            raise InterruptedError()
+
+        self.setup.__globals__.update(rebuild=lambda: [], compose=stop)
+        with redirect_stdout(StringIO()), self.assertRaises(InterruptedError):
+            self.ops["repair"]()
+        self.assertTrue(module.read(pending / "plan")["cancelled"])
+        self.setup.__globals__.update(compose=lambda *cmd: None)
+        with redirect_stdout(StringIO()):
+            self.ops["repair"]()
+        self.assertFalse((self.state / "maintenance").exists())
+        self.assertEqual(module.installed(self.state), [])
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_sync_failure_cannot_publish_an_add_or_confirm_an_update(self, *_):
+        module, args = self.application_host()
+        state, marker = self.state, self.state / "maintenance"
+        calls = []
+        self.setup.__globals__.update(revision=lambda: "test", compose=lambda *cmd: calls.append(cmd))
+        with patch.object(module, "flush_filesystem", side_effect=OSError("write failed")), self.assertRaises(OSError):
+            self.ops["change_application"](args)
+        self.assertEqual(calls, [])
+        self.assertFalse(marker.exists())
+        module.prepare(state, "test", args)
+        module.apply(state, lambda *cmd: None)
+        data = state / "applications/cuts/data/record"
+        data.write_text("old")
+        manifest = args.directory / module.MANIFEST
+        manifest.write_text(json.dumps({**module.read(manifest), "version": "1.0.1"}))
+        args.action, args.id = "update-app", "cuts"
+        args.digest = module.digest(manifest.read_bytes(), args.directory / "server")
+        original = subprocess.run
+
+        def probe(command, **options):
+            if command[0] == "docker":
+                data.write_text("migrated")
+                return subprocess.CompletedProcess(command, 0)
+            return original(command, **options)
+
+        def sync(path):
+            if path == state and data.read_text() == "migrated":
+                self.assertEqual(marker.read_text(), "application-update")
+                self.assertTrue((state / ".application-change/original/data/record").is_file())
+                raise OSError("write failed")
+
+        with patch.object(module, "flush_filesystem", side_effect=sync), patch("subprocess.run", side_effect=probe), \
+                redirect_stdout(StringIO()), self.assertRaisesRegex(OSError, "write failed"):
+            self.ops["change_application"](args)
+        self.assertEqual(data.read_text(), "old")
+        self.assertFalse(marker.exists())
+        self.assertEqual(module.read(self.site / "modules/cuts" / module.MANIFEST)["version"], "1.0.0")
+
+    def test_refuse_an_engine_that_silently_supplies_a_gateway(self):
+        module = self.ops["applications"]
+        for gateway in ("", "172.20.0.1"):
+            with patch("subprocess.run") as run, patch("subprocess.check_output",
+                                                      return_value=json.dumps([{"Gateway": gateway}])):
+                if gateway:
+                    with self.assertRaisesRegex(ValueError, "isolated"):
+                        module.require_isolation()
+                else:
+                    module.require_isolation()
+                self.assertEqual(run.call_args.args[0][:3], ["docker", "network", "rm"])
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_status_survives_a_file_disappearing_during_du(self, *_):
+        module, args = self.application_host()
+        module.prepare(self.state, "test", args)
+        module.apply(self.state, lambda *cmd: None)
+        results = [subprocess.CompletedProcess([], 1, "1234 partial"), subprocess.CompletedProcess([], 0, "running 0 false")]
+        with patch("subprocess.run", side_effect=results), redirect_stdout(StringIO()) as output:
+            module.status(self.state)
+        self.assertIn("Application cuts disk usage unavailable", output.getvalue())
+        self.assertIn("Free on the installation filesystem", output.getvalue())
+
+    def test_application_checks_before_touching_the_portal(self):
+        module, args = self.application_host()
+        roles = (self.site / "roles.json").read_bytes()
+        for invalid in (["client"], ["absent"], ["member", "member"]):
+            args.roles = invalid
+            with self.assertRaisesRegex(ValueError, "admin, member"):
+                module.prepare(self.state, "test", args)
+        args.roles = ["member"]
+        (args.directory / "server/link").symlink_to(self.site)
+        with self.assertRaisesRegex(ValueError, "server/link"):
+            module.prepare(self.state, "test", args)
+        self.assertEqual((self.site / "roles.json").read_bytes(), roles)
+        self.assertFalse((self.site / "modules").exists())
+        self.assertEqual(module.installed(self.state), [])
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_application_update_restores_the_original_even_after_a_partial_swap(self, *_):
+        module, args = self.application_host()
+        state = self.state
+        pending = state / ".application-change"
+        current = state / "applications/cuts"
+        manifest = args.directory / module.MANIFEST
+        installed = self.site / "modules/cuts" / module.MANIFEST
+        calls = []
+        record = lambda *call: calls.append(call)
+        module.prepare(state, "test", args)
+        module.apply(state, record)
+        (current / "data/record").write_text("original")
+        before = installed.read_bytes()
+        args.action, args.id = "update-app", "cuts"
+        value = module.read(manifest)
+
+        def prepare(**fields):
+            manifest.write_text(json.dumps({**value, **fields}))
+            args.digest = module.digest(manifest.read_bytes(), args.directory / "server")
+            module.prepare(state, "test", args)
+
+        with self.assertRaisesRegex(ValueError, "same manifest"):
+            prepare(datos_propios=None)
+        args.id = "other"
+        with self.assertRaisesRegex(ValueError, "matching"):
+            prepare(version="1.0.1")
+        args.id = "cuts"
+        for stage in ("copy", "moved", "swapped", "confirmed"):
+            prepare(version="1.0.1")
+            if stage != "copy":
+                current.rename(pending / "original")
+            if stage in ("swapped", "confirmed"):
+                (pending / "package").rename(current)
+                (current / "data").mkdir()
+                (current / "data/record").write_text("modified")
+                installed.write_bytes(manifest.read_bytes())
+            confirmed = stage == "confirmed"
+            self.setup.__globals__.update(compose=record)
+            (state / "maintenance").write_text("application-ready" if confirmed else "application-update")
+            with redirect_stdout(StringIO()):
+                self.ops["repair"]()
+            self.assertEqual(installed.read_bytes(), manifest.read_bytes() if confirmed else before)
+            self.assertEqual((current / "data/record").read_text(), "modified" if confirmed else "original")
+            self.assertFalse(pending.exists())
+            self.assertFalse((state / "maintenance").exists())
+        self.assertNotIn("revoke", str(calls))
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_application_retry_and_retirement_leave_the_second_service_intact(self, *_):
+        module, args = self.application_host()
+        state = self.state
+        calls = []
+        record = lambda *args: calls.append(args)
+        module.prepare(state, "test", args)
+        module.apply(state, record)
+        module.apply(state, record)
+        self.assertEqual(calls, [("rm", "-sf", "proxy", "portal")])
+        keys = state / "identity"
+        keys.mkdir()
+        for file in ("signing", "public.jwk"):
+            (keys / file).write_text("placeholder")
+        # A conflicting path or name is refused while the first service remains available.
+        with self.assertRaises(ValueError):
+            module.prepare(state, "test", args)
+        manifest = args.directory / module.MANIFEST
+        value = module.read(manifest)
+        value.update(nombre="reserve", titulo="Reservas", interfaz={"menu": False}, datos_propios=None)
+        manifest.write_text(json.dumps(value))
+        args.digest = module.digest(manifest.read_bytes(), args.directory / "server")
+        with self.assertRaises(ValueError):
+            module.prepare(state, "test", args)
+        manifest.write_text(json.dumps(value).replace("/cortes/", "/reservas/"))
+        args.digest = module.digest(manifest.read_bytes(), args.directory / "server")
+        module.prepare(state, "test", args)
+        module.apply(state, record)
+        module.configure(state, "test")
+        self.ops["cold"].check_applications(state)
+        self.assertIn("import application reserve reservas /api/reservas/salud 2\n",
+                      (state / "routes/routes.caddy").read_text())
+        services = module.read(keys / "services")
+        self.assertEqual(set(services), {"cuts", "reserve"})
+        self.assertNotEqual(services["cuts"]["token_sha256"], services["reserve"]["token_sha256"])
+        data = state / "applications/cuts/data"
+        data.rename(state / "saved")
+        with self.assertRaises(ValueError):
+            self.ops["cold"].check_applications(state)
+        (state / "saved").rename(data)
+        (data / "example").write_text("one")
+        module.prepare(state, "test", SimpleNamespace(action="remove-app", id="cuts"))
+        with patch("subprocess.run"), redirect_stdout(StringIO()):
+            module.apply(state, record)
+            module.apply(state, record)
+        module.configure(state, "test")
+        self.ops["cold"].check_applications(state)
+        self.assertEqual(len([c for c in calls if "revoke" in c]), 1)
+        self.assertEqual(module.read(keys / "services"), {"reserve": services["reserve"]})
+        self.assertEqual([p.read_text() for p in (state / "retired").glob("*/example")], ["one"])
+        self.assertNotIn("cuts", (state / module.OVERLAY).read_text())
+        withdrawn = (state / "caddy/withdrawn/cortes.caddy").read_text()
+        self.assertIn("/api/cortes/* /cortes /cortes/*", withdrawn)
+        self.assertIn("respond 404", withdrawn)
+        self.assertEqual(set(module.policy(self.site)), {"reserve"})
 
     @patch("os.chown")
     def test_bootstrap(self, _chown):

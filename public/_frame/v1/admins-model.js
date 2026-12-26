@@ -31,6 +31,20 @@ export function namedSentence(template, names, t) {
   return who ? template.replace("{who}", () => who) : null;
 }
 
+/**
+ * What puts in a sentence whom to ask, where it says {who}. The names are read once, and only when a sentence needs them:
+ * until they come, and without them, it is `anyone`.
+ * @param {{ names: () => Promise<string | null>, anyone: string, tell: () => void }} o  `tell`, when the names have come
+ */
+export function asking({ names, anyone, tell }) {
+  let who = "";
+  return (sentence) => {
+    if (!sentence.includes("{who}")) return sentence;
+    if (!who) { who = anyone; names().then((known) => { if (known) { who = known; tell(); } }); }
+    return sentence.replace("{who}", () => who);
+  };
+}
+
 /** The names, or none: a 404 of an older BFF, 401, 403, a failure and an answer that is not the contract all read the same. */
 export async function readAdministrators(ask = askSite) {
   try {

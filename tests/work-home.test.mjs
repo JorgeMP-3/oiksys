@@ -279,6 +279,39 @@ for (const { name, wide, launch, context } of browsers()) {
       [["No se ha podido leer Anu", true, true], ["Hay más tareas que no sa", true, true]]);
     });
 
+    open("what comes late and is already late says so in its line, and only then", "agency", "/next/", async ({ page }) => {
+      await page.removeLocatorHandler(page.locator(".is-late button"));
+      const on = (days) => new Date(Date.now() + days * 864e5).toISOString().slice(0, 10), task = (id, days) => ({ id, title: "Tarea " + id, date: on(days), href: "/demo/browse/" + id, source: { section: "hoy" } });
+      let arrive, items;
+      await nothingBut(page, { summary: () => ({ items: [talk("uno")] }) });
+      await page.route("**/api/sections/plan", async (route) => { await new Promise((done) => { arrive = done; }); await route.fulfill({ json: { schema_version: "nexo-plan.v1", state: "available", sources: {}, more: false, day: on(0), timezone: "Europe/Madrid", items } }); });
+      const line = page.locator(".is-late span");
+      for (const [days, said] of [[[-3, 1, 2], "Hay 3 pendientes más, 1 con retraso"], [[-3, -2, 1], "Hay 3 pendientes más, 2 con retraso"], [[-3, -2], "Hay 2 pendientes más, los 2 con retraso"], [[-3], "Hay 1 pendiente más, con retraso"], [[1, 2], "Hay 2 pendientes más"]]) {
+        items = days.map((one, i) => task("t" + i, one));
+        await page.reload();
+        await page.waitForSelector(".ok-row");
+        arrive();
+        await line.waitFor();
+        assert.equal(await line.innerText(), said);
+      }
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+    });
+
+    open("an offer that is late in the plan and that Anuncios brings afterwards is not counted among what comes late", "agency", "/next/", async ({ page }) => {
+      await page.removeLocatorHandler(page.locator(".is-late button"));
+      let arrive;
+      const day = new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10), offer = "/demo/browse/oferta";
+      await nothingBut(page, { plan: () => ({ items: [{ id: "o1", title: "Oferta de otoño", date: day, href: offer, source: { section: "paid" } }] }) });
+      await page.route("**/api/sections/paid", async (route) => { await new Promise((done) => { arrive = done; }); await route.fulfill({ json: { schema_version: "nexo-paid.v1", alerts: [], offer_alerts: [{ state: "vencida", since: day, active_ads: 2, href: offer, work_item: { id: "o1", name: "Oferta de otoño" } }], ready_to_publish: [{ work_item: { name: "Cartel" } }] } }); });
+      await page.reload();
+      await page.waitForSelector(".ok-row");
+      assert.match(await page.locator(".ok-group").first().innerText(), /Con retraso/i);
+      arrive();
+      const line = page.locator(".is-late span");
+      await line.waitFor();
+      assert.equal(await line.innerText(), "Hay 1 pendiente más");
+    });
+
     open("where the rows have no groups, that line is at the foot, and the first row is seen and pressed", "agency", "/next/", async ({ page }) => {
       await page.removeLocatorHandler(page.locator(".is-late button"));
       let arrive; const slow = new Promise((done) => { arrive = done; });
@@ -351,6 +384,15 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.equal(await line.count(), 0);
     });
 
+    open("clients that are no longer theirs leave Inicio, also when nobody can say how many there are", "workshop", "/next/", async ({ page }) => {
+      await page.locator(".ok-client", { hasText: "Café de la Plazuela" }).waitFor();
+      await page.route("**/api/bff/v1/my-clients", (route) => route.fulfill({ json: { schema_version: "oiksys.bff-my-clients.v1", plane_membership_known: true, clients: [] } }));
+      await page.route("**/api/admin/client-registry", (route) => route.fulfill({ status: 503, json: {} }));
+      await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+      await page.getByText("No se han podido leer tus clientes.").waitFor();
+      assert.equal(await page.locator(".ok-client").count(), 0);
+    });
+
     open("a company with none of the applications sees its clients, and the word Plane nowhere", "workshop", "/next/", async ({ page }) => {
       const none = async () => assert.equal(await page.evaluate(() => /plane/i.test(document.title + document.body.innerText + [...document.querySelectorAll("a, [aria-label], [title]")].map((one) => [one.href, one.title, one.ariaLabel]).join())), false, "the word Plane");
       await page.getByRole("heading", { name: /^Tus clientes/ }).waitFor();
@@ -362,14 +404,36 @@ for (const { name, wide, launch, context } of browsers()) {
       await none();
     });
 
-    open("a company with nothing yet is offered its first client, and whoever may not create it is not", "workshop", "/next/", async ({ page }) => {
-      await page.route("**/api/bff/v1/my-clients", (route) => route.fulfill({ json: { schema_version: "oiksys.bff-my-clients.v1", plane_membership_known: true, clients: [] } }));
+    open("only a company without clients is offered its first one, and only to whoever may create it", "workshop", "/next/", async ({ page }) => {
+      let registry = { json: { clients: [{ id: "cl_1", name: "Uno", state: "archived", version: 2 }] } };
+      await page.route("**/api/admin/client-registry", (route) => route.fulfill(registry));
+      let known = true;
+      await page.route("**/api/bff/v1/my-clients", (route) => route.fulfill({ json: { schema_version: "oiksys.bff-my-clients.v1", plane_membership_known: known, clients: [] } }));
       await page.route((url) => url.pathname === "/next/", async (route) => {
-        const answer = await route.fetch(), item = { id: "clients", label: "Clientes", href: "/next/clientes/", icon: "clients" };
-        await route.fulfill({ response: answer, body: (await answer.text()).replace('"catalogue":[]', `"catalogue":[{"id":"pages","items":[${JSON.stringify(item)}]}]`) });
+        const answer = await route.fetch(), items = [{ id: "clients", label: "Clientes", href: "/next/clientes/", icon: "clients" }, { id: "administration", label: "Administración", href: "/equipo/", icon: "administration" }];
+        await route.fulfill({ response: answer, body: (await answer.text()).replace('"catalogue":[]', `"catalogue":[{"id":"pages","items":${JSON.stringify(items)}}]`).replace('"plane":null', known ? '"plane":null' : '"plane":"https://plane.example"') });
       });
+      const first = page.locator("#ok-g-start + ul a");
       await page.reload();
-      assert.equal(await page.locator("#ok-g-start + ul a").getAttribute("href"), "/next/clientes/");
+      assert.equal(await first.getAttribute("href"), "/next/clientes/", "what was archived is not a client they do not see");
+      // Seeing none is not that there is none.
+      registry = { json: { clients: Array.from({ length: 61 }, (_, n) => ({ id: "cl_" + n, name: "Cliente " + n, state: "active", version: 1 })) } };
+      await page.reload();
+      assert.match(await first.innerText(), /^Hay 61 clientes y no ves ninguno\s+No tienes permiso para verlos\. En Administración, en «Permisos», te lo puede dar otra persona que administra\.$/);
+      assert.equal(await first.getAttribute("href"), "/equipo/#permisos");
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+      // Without knowing of which ones they are in Plane, that they may not see them is not known.
+      known = false;
+      await page.reload();
+      await first.getByText("Sin Plane, hace falta permiso para verlos.").waitFor();
+      known = true;
+      registry = { status: 503, json: {} };
+      await page.reload();
+      await page.getByText("No se han podido leer tus clientes.").waitFor();
+      assert.equal(await first.count(), 0, "what is not known is not said to be none");
+      registry = { json: { clients: [] } };
+      await page.getByRole("button", { name: "Reintentar" }).click();
+      assert.equal(await first.getAttribute("href"), "/next/clientes/");
       await page.route((url) => url.pathname === "/next/", async (route) => { const answer = await route.fetch(); await route.fulfill({ response: answer, body: (await answer.text()).replace('"can":["clients","tools"]', '"can":[]') }); });
       await page.reload();
       await page.waitForSelector(".ok-none");

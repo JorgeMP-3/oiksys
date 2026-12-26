@@ -87,6 +87,8 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   if (!user.role) notes.push("choose_role");
   if (user.can_manage_roles === true) can.push("clients");
   if (gallery) can.push("tools");
+  // Only an owner gives themselves a permission (src/permissions.mjs): anybody else is told who can.
+  if (user.is_owner === true) can.push("own_permissions");
   for (const id of ["ads", "crm", "studio", "plan", "webs"]) {
     if (!index.has(id) || (!linked && ["studio", "plan"].includes(id))) continue;
     const { label, href } = index.get(id);

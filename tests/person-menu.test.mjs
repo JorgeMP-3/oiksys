@@ -94,6 +94,11 @@ test("Todo lists first what a person uses, and last the administration and their
   assert.equal(page.data.guides, true, "this company has the sheets and the written guides");
 });
 
+test("only an owner is said to be able to give themselves a permission", () => {
+  const can = (more) => personMenu({ matrix: MATRIX, user: { id: ANA, is_guest: false, role: "admin", can_manage_roles: true, ...more }, see: () => true, readable: new Set(), workspace: "demo", tools: [] }).data.can;
+  assert.deepEqual([can({ is_owner: true }), can({ is_owner: false }), can({})], [["clients", "own_permissions"], ["clients"], ["clients"]]);
+});
+
 for (const panel of ["0", "sombra", "1"]) test("the page follows the module's identity scope with client panel " + panel, async t => {
   const project = { id: "11111111-1111-4111-8111-111111111111", name: "Uno", identifier: "UNO" };
   const signer = createIdentitySigner({ privateKey: generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey, kid: "test" });

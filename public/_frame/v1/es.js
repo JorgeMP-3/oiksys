@@ -69,14 +69,16 @@ export default catalogue({
   interfaceGuide: {
     pageTitle: "La interfaz nueva · {marca}",
     title: "La interfaz nueva",
-    lede: "{marca} estrena menú y un {home} nuevo. Todo lo que usabas sigue ahí: aquí tienes qué cambia y dónde está ahora cada cosa.",
+    lede: "{marca} estrena menú y un {home} nuevo. Aquí tienes qué cambia, qué ya no se elige y dónde está ahora cada cosa.",
     card: "Qué cambia y dónde está ahora cada cosa.",
     changesTitle: "Qué cambia",
     // A third element says when the row is true: "search" (the session has the search box) or "views" (Views are on).
     // Such a row comes hidden and shell.js shows it (data-ok-if).
     changes: [
       ["Un menú corto, el de tu trabajo", "Tu menú tiene las páginas que más usa tu rol: seis en el ordenador y cuatro en la barra del móvil. Lo demás que puedes abrir está en «{all}», por grupos y con un filtro: páginas, aplicaciones y herramientas del equipo."],
+      ["El menú ya no se agrupa por áreas", "Las áreas que tenía el menú se guardan, pero no se ven. Tu menú va en el orden de tu rol, o en el tuyo si lo has cambiado."],
       ["{home} es una lista", "En «{mine}», lo que espera por ti, lo más urgente primero: tus tareas, las piezas por aprobar, las conversaciones sin cliente y lo que hay que mirar en los anuncios. En «{arrived}», lo que te dicen otras personas y tus agentes. Cada fila se abre al lado, sin salir de la lista."],
+      ["En {home} ya no se eligen los bloques", "{home} es la misma lista para todo el equipo, y cada persona ve en ella lo suyo. Los bloques que había elegido cada una se guardan, pero no se ven."],
       ["{tray}, en «{all}»", "Lo que ha entrado, los cambios en tus tareas y los avisos salen ya en {home}. {tray} sigue ahí, con todo separado por apartados."],
       ["{clients}, con lo que te toca", agree("La lista dice las cifras de cada cliente y lo primero que te toca de él. Abre uno y verás al lado lo que sabe de él cada aplicación.", "La lista dice las cifras de cada cliente y lo primero que te toca de ella. Abre una y verás al lado lo que sabe de ella cada aplicación.")],
       ["Hay un buscador arriba", "Encuentra {found}. Escribe al menos dos letras, muévete con las flechas y pulsa Intro para abrir. En el móvil se abre con la lupa.", "search"],
@@ -1095,7 +1097,7 @@ export default catalogue({
   inicio: {
     // The line of the first days of the interface: [the sentence] [the link to the written guide] [the button
     // that closes it for good].
-    newInterface: { text: "{marca} estrena interfaz.", link: "Mira qué cambia y dónde está ahora cada cosa", close: "Entendido" },
+    newInterface: { text: "{marca} estrena interfaz. El menú ya no se agrupa por áreas y en Inicio ya no se eligen los bloques. Lo elegido se guarda, pero no se ve.", link: "Mira qué cambia y dónde está ahora cada cosa", close: "Entendido" },
     // «Tus aplicaciones»: each application the person signs in to with their {marca} account.
     apps: { title: "Tus aplicaciones", text: "Entras con tu cuenta de {marca}, sin otra contraseña",
       connected: "Conectada", pending: "Sin conectar", connect: "Conectar", connectNamed: (name) => `Conectar ${name}`,
