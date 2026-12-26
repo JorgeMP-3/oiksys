@@ -246,7 +246,8 @@ see is told so, and where that is given. **An empty list is not a company withou
 reads how many there are and the way to «Permisos», in Clientes and in Inicio. «Todavía no hay clientes» is only for a registry
 without an active one, and when it cannot be read the list is not said to be empty: it could not be loaded, with «Reintentar».
 So it is, in both pages, when an empty list cannot be read again, and in Clientes when any list cannot be read just after a client
-is created or brought back. «Cliente creado» stays, and «Reintentar» only reads.
+is created or brought back. «Cliente creado» stays, and «Reintentar» only reads. The names of clients who are no longer theirs go,
+whatever the registry answers.
 
 ## How it is checked
 

@@ -351,6 +351,15 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.equal(await line.count(), 0);
     });
 
+    open("clients that are no longer theirs leave Inicio, also when nobody can say how many there are", "workshop", "/next/", async ({ page }) => {
+      await page.locator(".ok-client", { hasText: "Café de la Plazuela" }).waitFor();
+      await page.route("**/api/bff/v1/my-clients", (route) => route.fulfill({ json: { schema_version: "oiksys.bff-my-clients.v1", plane_membership_known: true, clients: [] } }));
+      await page.route("**/api/admin/client-registry", (route) => route.fulfill({ status: 503, json: {} }));
+      await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+      await page.getByText("No se han podido leer tus clientes.").waitFor();
+      assert.equal(await page.locator(".ok-client").count(), 0);
+    });
+
     open("a company with none of the applications sees its clients, and the word Plane nowhere", "workshop", "/next/", async ({ page }) => {
       const none = async () => assert.equal(await page.evaluate(() => /plane/i.test(document.title + document.body.innerText + [...document.querySelectorAll("a, [aria-label], [title]")].map((one) => [one.href, one.title, one.ariaLabel]).join())), false, "the word Plane");
       await page.getByRole("heading", { name: /^Tus clientes/ }).waitFor();

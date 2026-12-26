@@ -227,6 +227,15 @@ test("that there is nobody is not kept when it cannot be read again, and what wa
   assert.deepEqual([clients.state().list.kind, clients.state().form.name], ["down", "Nue"]);
 });
 
+test("clients that are no longer theirs leave, also when the registry does not say how many there are", async () => {
+  const { clients, list } = setup({ manages: true, registry: new Error("down") });
+  await clients.start();
+  assert.equal(clients.shown().length, 2);
+  list([]);
+  await clients.fresh();
+  assert.deepEqual(clients.state().list, { kind: "down", clients: [] });
+});
+
 test("a client brought back is not said to be missing when the list cannot be read after it", async () => {
   const away = { id: ID(2), name: "Dos", version: 3 }, down = Object.assign(new Error("down"), { status: 503 });
   const { clients, list, query } = setup({ manages: true, registry: [], send: async () => { list(down); return { status: 200, body: { ...away, version: 4 } }; } });

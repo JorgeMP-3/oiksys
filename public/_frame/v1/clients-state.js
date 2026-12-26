@@ -42,10 +42,12 @@ export function createClients({ reads, blocks, send, address, manages = false, f
    */
   async function readList(sure = false, added = false) {
     const still = last("list");
+    let none = false;
     try {
       const found = await reads.clients();
       // Whoever registers the clients may see none of them: then only the registry knows whether there is any.
-      if (manages && !found.clients.length) found.registered = await registered();
+      none = !found.clients.length;
+      if (manages && none) found.registered = await registered();
       if (still()) {
         set({ list: { kind: "ready", ...found } });
         settle();
@@ -54,8 +56,8 @@ export function createClients({ reads, blocks, send, address, manages = false, f
     } catch (error) {
       if (!sure && !still()) return true;
       const kind = listFailure(error), gone = sure || kind === "denied", { form, done } = state;
-      // A list with somebody in it stays. An empty one says that there is nobody, and that is no longer known.
-      if (gone || added || done?.waits || !state.list.clients.length) {
+      // A list with somebody in it stays, unless they see nobody now. An empty one says that there is nobody, and that is no longer known.
+      if (gone || added || none || done?.waits || !state.list.clients.length) {
         answers.clear();
         set({ list: { kind, clients: [] }, figures: { kind: "absent", of: new Map() }, work: unread(), archived: null, form: !gone && form?.kind === "create" ? form : null, done: gone ? null : done });
       }

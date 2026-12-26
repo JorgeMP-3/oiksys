@@ -34,10 +34,11 @@ export function mountHome(place, { home, data, read, notes = [] }) {
   const bare = () => Object.entries(home.state().sources).every(([id, { kind }]) => id === "agents" || kind === "absent");
   // With something to list, the clients are only asked for by whoever may register the first one.
   const wanted = () => bare() || data.can?.includes("clients");
-  /** Whoever may register a client may not see it. Seeing none, only the registry knows whether there is none. */
+  /** Whoever may register a client may not see it. Seeing none, only the registry knows whether there is none: without it, the clients have not been read. */
   async function theirs() {
     const clients = ((await read("/api/bff/v1/my-clients")).clients ?? []).map(({ id, name }) => ({ id, name }));
-    return { clients, registered: clients.length || !data.can?.includes("clients") ? null : activeIn((await read("/api/admin/client-registry")).clients) };
+    if (clients.length || !data.can?.includes("clients")) return { clients, registered: null };
+    return read("/api/admin/client-registry").then((body) => ({ clients, registered: activeIn(body.clients) })).catch(() => ({ clients: null, registered: null }));
   }
   const readClients = () => wanted() && theirs().then((found) => set({ tried: true, ...found }), (error) => {
     // The clients that were there stay. That there was none does not: it is no longer known.
