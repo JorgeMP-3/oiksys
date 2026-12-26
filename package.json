@@ -27,6 +27,7 @@
   },
   "dependencies": {
     "parse5": "7.3.0",
+    "pngjs": "7.0.0",
     "postgres": "3.4.9"
   }
 }
