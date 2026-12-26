@@ -2,8 +2,8 @@
 
 «Jev» reads the ads of each client with a model and leaves its notes. The program that does it, **the producer**, runs
 apart, in passes. This contract is what it exchanges with the portal's server: it **reads** two switches when a pass
-starts and **leaves** what it spent when the pass ends. Whoever administers sees both in Administración → «Lectura de
-Jev». It exists only in an installation with Plane.
+starts and **leaves** what it spent when the pass ends. Whoever administers sees both in Administración → «Ajustes» →
+«Análisis de anuncios». It exists only in an installation with Plane.
 
 | Data | Who owns it |
 |---|---|

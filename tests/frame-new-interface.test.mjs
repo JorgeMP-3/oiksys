@@ -5,7 +5,9 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { INTERFACE_GUIDE } from "../src/frame-entry.mjs";
 import { framePage, installation } from "../src/render-frame.mjs";
-import { mountNewInterface, stillNew } from "../public/_frame/v1/new-interface.js";
+import { homePage } from "../src/render-layout.mjs";
+import { close, closedBy, mountNewInterface, stillNew } from "../public/_frame/v1/new-interface.js";
+import W from "../public/_frame/v1/es-work.js";
 import T from "../public/_frame/v1/es.js";
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
@@ -83,4 +85,17 @@ test("Inicio carries the line only where the installation says until which day, 
   const print = css.slice(css.indexOf("@media print {"));
   assert.match(print.slice(0, print.indexOf("{ display: none; }")), /, \.ok \.ok-new $/);
   assert.match(css, /^\.ok \.ok-new \{ align-items: center; margin: 0 0 var\(--ok-sp-5\); \}$/m);
+});
+
+test("the Inicio that is built has the line, with its day and its guide, and only where there is one", async () => {
+  const example = JSON.parse(await read("deploy/example/site.json")), site = (newInterfaceUntil) => ({ ...example, installation: { ...example.installation, newInterfaceUntil } }), page = (until, more) => homePage({ site: site(until), lockup: "", ...more });
+  assert.ok(page("2026-11-21").includes(`<div class="ok-app-root" data-ok-home data-ok-new-interface="2026-11-21" data-ok-new-guide="${INTERFACE_GUIDE}"></div>`));
+  for (const html of [page(""), page("2026-02-30"), page("2026-11-21", { guide: null })]) assert.ok(html.includes('<div class="ok-app-root" data-ok-home></div>'));
+  assert.match(await read("src/build.mjs"), /"next\/index\.html": homePage\(\{ \.\.\.common, \.\.\.\(complete \? \{\} : \{ guide: null \}\) \}\)/);
+  assert.deepEqual(W.home.notes.new_interface, Object.values(T.inicio.newInterface), "the same words");
+  const store = { data: {}, getItem(key) { return this.data[key] ?? null; }, setItem(key, value) { this.data[key] = value; } }, none = { getItem() { throw new Error("denied"); }, setItem() { throw new Error("denied"); } };
+  assert.equal(closedBy(ANA, store), false);
+  close(ANA, store);
+  close(ANA, none);
+  assert.deepEqual([closedBy(ANA, store), closedBy(LUIS, store), closedBy(ANA, none)], [true, false, false]);
 });

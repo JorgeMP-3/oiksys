@@ -1,6 +1,7 @@
 // OikSys frame v1 · what each thing of Mi perfil means, without the DOM (tests/profile-rows.test.mjs): where the page is,
 // what a person may open and with which clients, which keys still work and what the menu looks like while it is ordered.
 // The rules of the views are in views-model.js, and those of the permissions, in profile-model.js.
+import { roleState } from "./profile-model.js";
 import { shortDay } from "./work-dates.js";
 import T from "./es-profile.js";
 
@@ -11,6 +12,12 @@ export const addressOf = (search, open) => { const params = new URLSearchParams(
 /** The addresses of before pointed inside the page: each one opens what follows it. */
 const BEFORE = { "mi-vista": "menu", "ok-s-views": "menu", "ok-s-role": "puesto", "ok-s-permissions": "permisos", "ok-s-agent": "asistente", "ok-s-who": "puestos", "ok-s-view-as": "puestos", "ok-s-stored": "guardado" };
 export const meantBy = (hash) => { const id = hash.slice(1); return Object.hasOwn(BEFORE, id) ? BEFORE[id] : null; };
+
+/** Where the person's role stands. What could not be read is not «none»: they may have asked for one already. */
+export function postOf(user, { kind, value }) {
+  const { confirmed, role, pending } = roleState(user, value);
+  return pending ? { kind: "waiting", role } : confirmed ? { kind: "confirmed", role: confirmed } : kind === "ready" ? { kind: "none", free: !user.is_owner } : { kind: kind === "down" ? "unread" : "loading" };
+}
 
 /** «Ver y editar · todo; borrar · 3 de 12». Null: this person can do nothing there. `of`: how many files they have in all. */
 export function grantText(row, of = 0) {
@@ -48,9 +55,16 @@ export function placesOf({ catalogue = [], sections = [], view = null, of = 0 })
   const open = items.map((item) => { const row = rowOf(item); return { ...item, text: (row && grantText(row, of)) || (row ? "" : item.about ?? ""), clients: row ? namesOf(row) : null }; });
   const clientsTitle = catalogue.flatMap(group => group.items).find(item => item.id === "clients")?.label;
   const used = new Set(items.map(rowOf).filter(Boolean)), rest = rows.filter((row) => !used.has(row)).map((row) => ({ id: row.id, label: row.id === "clientes" && clientsTitle ? clientsTitle : row.label ?? T.can.apps[row.id] ?? row.id, href: null, text: grantText(row, of), clients: namesOf(row) }));
-  const has = new Set(items.map((item) => item.id)), missing = sections.filter(([id]) => !has.has(id)).map(([, name]) => name);
+  // A page can show what several permissions read: whoever has one of them does not lack it.
+  const has = new Set(items.flatMap((item) => [item.id, ...(item.reads ?? [])])), missing = sections.filter(([id]) => !has.has(id)).map(([, name]) => name);
   return { open: [...open, ...rest.filter((one) => one.text)], missing: [...new Set([...missing, ...rest.filter((one) => !one.text).map((one) => one.label)])],
-    tools: catalogue.find((group) => group.id === "tools")?.items ?? [] };
+    tools: toolsOf(catalogue, view) };
+}
+
+/** The tools of the menu or, when the server could not put them in it and they have been read since, those. */
+function toolsOf(catalogue, view) {
+  const own = catalogue.find((group) => group.id === "tools")?.items ?? [];
+  return own.length ? own : (view?.tools?.items ?? []).map(({ title, description, path }) => ({ id: path, label: title, about: description, href: path }));
 }
 
 /** The keys that still work, the newest first, and the others. */

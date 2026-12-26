@@ -198,7 +198,7 @@ A session that turns out to have ended while the page is asked for counts as non
 The usual addresses, those people know and keep (`/`, `/noticias/`, `/apps/crm/`…), answer 302 to their page with the same query, and are the ones to link: **`/` for Inicio, not `/next/`.** `src/frame-pages.mjs` has the list. A guest gets their own page at any of them.
 
 - `/api/`, `/auth/`, `/m/<tool>/` and the addresses of the modules are not in that list. The page of a tool or of a module, without a session, does go to the sign-in, by `/?next=<path>`, and comes back.
-- The fragments of the home that came before still lead to their page: `/#plan`, `/#results`, `/#studio`, `/#paid`, `/#webs`, `/#perfil`, `/#tus-incidencias`, and `/movil/#cliente`. They also survive the sign-in, unless the address says another `next`.
+- The fragments of the home that came before still lead to their page: `/#plan`, `/#results`, `/#studio`, `/#paid`, `/#webs`, `/#perfil`, `/#tus-incidencias`, and `/movil/#cliente`. `/#por-clasificar` stays in Inicio, on the first conversation without a client. They also survive the sign-in, unless the address says another `next`.
 - `/#emergencia=<code>` is the [emergency sign-in](../without-plane.md#emergency-sign-in). The page takes the code out of the address and the history, and sends it once, in the body of `POST /auth/callback`.
 - Every page of the portal links `/manifest.webmanifest`, so it can be installed. A phone that has it opens `/movil/`, or `/next/` in an installation without Plane. Once installed, `/sw.js` keeps only files with `?v=` that the portal marks as public and unchanging, and is emptied on signing out.
 
@@ -209,8 +209,8 @@ These can be linked and shared. Nothing in an address gives access: the page ask
 | `/next/clientes/?cliente=<cl_…>` | The page of a client. The same answer if it does not exist and if the person may not see it. `periodo`: `last_7_days`, `last_30_days`, `month`, `last_month` or `last_90_days` |
 | `/next/clientes/?buscar=<text>` | The list, filtered, 80 characters at most |
 | `/next/estudio/?persona=<uuid>` | The pieces of a person, by their identifier in Plane. `mias=1`: those of who opens it. Also `proyecto=<uuid>`, `tipo=design` or `video`, `desde` and `hasta` (`YYYY-MM-DD`), `paso=hacer`, `curso`, `revision` or `publicar`, and `vista=equipo` or `rendimiento` |
-| `/next/planificador/?vista=accounts` | What one area has to do, instead of the month: `accounts`, `studio` or `paid`. Also `month=YYYY-MM`, `proyecto=<uuid>`, `show=late`, `tight`, `pending`, `live`, `alerts` or `undecided`, and `#campaign-<uuid>` |
-| `/next/resultados/?cliente=<cl_…>` | The results of a client, or of `todos`. Also `periodo`, as in Clientes, or `desde` and `hasta`; `antes_desde` and `antes_hasta`, `dato`, `fuente`, `por=channels` or `models`, and `serie=day` or `week` |
+| `/next/planificador/?vista=accounts` | What one area has to do, instead of the month: `accounts`, `studio` or `paid`. Also `month=YYYY-MM`, `proyecto=<uuid>`, `show=late`, `tight`, `pending`, `live`, `alerts` or `undecided`, `type=vn` or `vo`, `brand` and `model` by their names in Plane, and `#campaign-<uuid>` |
+| `/next/resultados/?cliente=<cl_…>` | The results of a client, or of `todos`, which any page may link: whoever does not read the ads, or has one client, gets their own. Also `periodo`, as in Clientes, or `desde` and `hasta`; `antes_desde` and `antes_hasta`, `dato`, `fuente`, `por=channels` or `models`, and `serie=day` or `week` |
 | `/next/bandeja/?ver=todo` | Everything that waits, by section: `#ha-entrado`, `#en-mis-piezas`, `#avisos` |
 | `/next/webs/?web=<slug>` | The last version of a web. Also `version=<label>` and, to compare it, `con=<label>`. `?webs=admin`: its administration |
 | `/next/incidencias/#ver=<owner>/<repository>/<number>` | An issue. `#crear`: the form. `#admin`: its administration |

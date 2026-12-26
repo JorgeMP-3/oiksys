@@ -2,12 +2,14 @@
 // campaign lacks to go out, how it stands against the calendar, and whose turn it is. No DOM, no text and no requests
 // (tests/frame-plan-model.test.mjs). A campaign is one root work item: its pieces are not enumerated, native completion does
 // not prove approval, and what the read does not say is unknown, never done.
-import { alerts, currentMonth, decision, nextOf, total } from "../../planner-model.js";
+import { alerts, brandOf, currentMonth, decision, modelOf, nextOf, total } from "../../planner-model.js";
 
 export const AREAS = ["accounts", "studio", "paid"], STEPS = ["offer", "legal", "piece", "ads"];
 /** How a campaign stands, the most urgent first. */
 export const STANDING = ["late", "tight", "preparing", "live", "paused", "finished", "cancelled", "unknown"];
 export const SHOWS = ["all", "late", "tight", "pending", "live", "alerts", "undecided"];
+/** What a month can be narrowed by. The product is the brand and the model of its offer, when Plane has them. */
+export const EVERY = Object.freeze({ project: "all", show: "all", type: "all", brand: "all", model: "all" });
 const DAY_MS = 86400_000, SOON = 3, OFFER_ENDS = 7;
 const daysTo = (day, today) => (day && today ? Math.round((Date.parse(day + "T12:00:00Z") - Date.parse(today + "T12:00:00Z")) / DAY_MS) : null);
 
@@ -71,12 +73,15 @@ export function tasksOf(row) {
 const TASKS = ["offer-expired", "offer-missing", "offer-undated", "legal", "review", "needs_attention", "needs_information", "producing", "ready_for_design", "briefing", "completed", "unknown", "expired", "publish", "blocked", "waiting"];
 
 // ── The month ──
-function passes(row, list, { value, filters: { show, project } }) {
-  if (project !== "all" && row.project_id !== project) return false;
+function passes(row, list, { value, filters }) {
+  const { show, project, type, brand, model } = { ...EVERY, ...filters };
+  if (project !== "all" && row.project_id !== project || type !== "all" && row.vn_vo !== type) return false;
+  if (brand !== "all" && brandOf(row) !== brand || model !== "all" && modelOf(row) !== model) return false;
   if (show === "alerts") return alerts(row).length > 0;
   if (show === "undecided") return decision(row, nextOf(value, list)).id === "pendiente";
-  if (list === "previous") return show === "all";
   if (show === "pending") return steps(row)[3].state === "missing" && row.state?.group !== "cancelled";
+  // An advert of last month that is still running is still being paid for.
+  if (list === "previous") return show === "all" || show === "live" && row.ads?.active > 0;
   return show === "all" || standing(row, value.today).id === show;
 }
 const byDay = (today) => (a, b) => STANDING.indexOf(standing(a, today).id) - STANDING.indexOf(standing(b, today).id) || String(a.due_date ?? "9999").localeCompare(String(b.due_date ?? "9999")) || a.work_item.name.localeCompare(b.work_item.name, "es");
@@ -85,12 +90,33 @@ export const narrowed = ({ filters }) => Object.values(filters).filter((one) => 
 
 /** The campaign of the month before that this one goes on from, when the read brings it. */
 export const before = (value, row) => (value.previous ?? []).find((one) => one.continued?.id === row.work_item.id || row.origin?.id === one.work_item.id) ?? null;
-/** Those of the month before that do not go on in a campaign that is already here: each one asks for a decision. */
+/**
+ * Those of the month before that do not go on in a campaign that is already here: each one asks for a decision. And those
+ * that do go on but have something wrong: nothing in the row of the new one says it.
+ */
 const left = (state) => {
   const prior = new Set(state.value.current.map((row) => before(state.value, row)?.work_item.id));
-  return rowsOf(state, "previous").filter((row) => !prior.has(row.work_item.id));
+  return rowsOf(state, "previous").filter((row) => !prior.has(row.work_item.id) || alerts(row).length > 0);
 };
 
+/** How many campaigns each choice of «Cómo van» would leave, with the other filters as they are. */
+export const countsOf = (state) => Object.fromEntries(SHOWS.map((show) => { const own = { ...state, filters: { ...state.filters, show } }; return [show, rowsOf(own, "current").length + left(own).length]; }));
+/** What became of the campaigns of the month before: how many there were, go on in this one and wait for a decision. */
+export function carriedOf(state) {
+  const next = state.value.month, choices = rowsOf({ ...state, filters: { ...state.filters, show: "all" } }, "previous").map((row) => decision(row, next).id);
+  return { of: choices.length, on: choices.filter((id) => id === "sigue").length, undecided: choices.filter((id) => id === "pendiente").length };
+}
+/** What there is to choose from: the types and the products of the campaigns of both months, by name. */
+export function choicesOf({ current = [], previous = [] }) {
+  const rows = [...current, ...previous], byName = (a, b) => a.localeCompare(b, "es"), brands = new Map();
+  for (const row of rows) if (row.vehicle?.brand?.trim()) { const brand = brandOf(row); brands.set(brand, (brands.get(brand) ?? new Set()).add(modelOf(row))); }
+  const loose = brands.size > 0 && rows.some((row) => !row.vehicle?.brand?.trim());
+  return { types: [...new Set(rows.map((row) => row.vn_vo).filter(Boolean))].sort(byName), loose,
+    products: [...brands].sort(([a], [b]) => byName(a, b)).map(([brand, models]) => ({ brand, models: [...models].sort(byName) })) };
+}
+
+/** The name of a client, or the short one of its project in Plane. */
+export const nameOf = (project) => project?.name || project?.identifier || "";
 /** Client by client: its campaigns, those of the month before that nobody has decided, and whether it has a cycle. */
 export function byClient(state) {
   const { value } = state, clients = new Map((value.projects ?? []).map(({ project, cycles }) => [project.id, { project, cycle: cycles?.current?.state !== "missing", rows: [], previous: [] }]));
@@ -98,7 +124,7 @@ export function byClient(state) {
   for (const row of rowsOf(state, "current")) of(row.project_id).rows.push(row);
   for (const row of left(state)) of(row.project_id).previous.push(row);
   const rank = (one) => one.rows.length ? STANDING.indexOf(standing(one.rows[0], value.today).id) : STANDING.length;
-  return [...clients.values()].filter((one) => one.rows.length || one.previous.length || (state.filters.show === "all" && ["all", one.project.id].includes(state.filters.project))).sort((a, b) => rank(a) - rank(b) || a.project.name.localeCompare(b.project.name, "es"));
+  return [...clients.values()].filter((one) => one.rows.length || one.previous.length || (narrowed({ filters: { ...state.filters, project: "all" } }) === 0 && ["all", one.project.id].includes(state.filters.project))).sort((a, b) => rank(a) - rank(b) || nameOf(a.project).localeCompare(nameOf(b.project), "es"));
 }
 /** The same month by what presses: what somebody looks at on the phone. */
 export function byStanding(state) {
@@ -112,12 +138,15 @@ export function byTask(state, area) {
 }
 /** How many campaigns wait for each area, without those that wait for another one. */
 export const waiting = (state, area) => rowsOf(state, "current").filter((row) => tasksOf(row).some((task) => task.area === area && task.id !== "waiting" && task.id !== "blocked")).length;
-/** An incomplete group cannot become a zero in a total. */
-export function figuresOf(state) {
-  const rows = rowsOf(state, "current");
-  if (state.partial || rows.some(({ results }) => !results || results.some((g) => g.spend == null || !Number.isFinite(g.leads)))) return null;
-  const sum = total(rows);
-  return sum && !sum.mixed ? sum : null;
+/**
+ * The spend and the leads of some campaigns of the month, or of all that are seen. One whose reading is missing is not a
+ * zero: it stays out of the sum, and `without` says how many there are. `mixed`: they cannot be added up. Null: with
+ * pages still to be read, no sum is true.
+ */
+export function figuresOf(state, rows = rowsOf(state, "current")) {
+  if (state.partial) return null;
+  const whole = rows.filter(({ results }) => results?.every((group) => group.spend != null && Number.isFinite(group.leads)));
+  return { spend: null, leads: null, cpl: null, mixed: false, ...total(whole), without: rows.length - whole.length };
 }
 /** One campaign of either month, with the list it is in. */
 export function find(value, id) {
@@ -134,11 +163,13 @@ export function planState(address, now = currentMonth()) {
   // «previous-» is from the page before this one, which kept the two months apart.
   try { open = /^#campaign-(?:previous-)?(.+)$/.exec(decodeURIComponent(url.hash))?.[1] ?? null; } catch { /* not an address of ours */ }
   return { month: MONTH.test(q.get("month")) ? q.get("month") : now, view: [...AREAS, "areas"].includes(view) ? view : "month", open,
-    filters: { project: q.get("proyecto") || q.get("dealer") || "all", show: one("show", SHOWS) } };
+    filters: { project: q.get("proyecto") || q.get("dealer") || "all", show: one("show", SHOWS), type: one("type", ["vn", "vo"]), brand: q.get("brand") || "all", model: q.get("model") || "all" } };
 }
 export function planAddress(address, { month, view, open = null, filters }, now = currentMonth()) {
   const url = new URL(address, "http://local.invalid");
-  for (const [key, value] of Object.entries({ month: month === now ? null : month, vista: view === "month" ? null : view, brand: null, model: null, type: null, dealer: null, proyecto: filters.project, show: filters.show })) {
+  const { project, ...own } = { ...EVERY, ...filters };
+  // A campaign is of one month: its link says which, or next month it would lead to nothing.
+  for (const [key, value] of Object.entries({ month: month === now && !open ? null : month, vista: view === "month" ? null : view, dealer: null, proyecto: project, ...own })) {
     if (value == null || value === "all") url.searchParams.delete(key); else url.searchParams.set(key, value);
   }
   url.hash = open ? `campaign-${open}` : "";

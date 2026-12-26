@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { EVERY } from "../public/_frame/v1/plan-model.js";
 import { createPlan } from "../public/_frame/v1/plan-state.js";
 
 const page = (extra = {}) => ({ schema_version: "nexo-planificador.v1", month: "2026-10", projects: [], current: [], previous: [], ...extra });
@@ -74,6 +75,6 @@ test("a client in the address who is not in the list is «Todos», also in the a
   for (const [asked, kept, address] of [["q", "all", "/next/planificador/?month=2026-10&show=late"], ["p", "p", "/next/planificador/?month=2026-10&show=late&proyecto=p"]]) {
     const plan = planner(async () => page({ projects }), "&show=late&proyecto=" + asked);
     await plan.load();
-    assert.deepEqual([plan.state().kind, plan.state().filters, plan.history], ["ready", { project: kept, show: "late" }, [address]]);
+    assert.deepEqual([plan.state().kind, plan.state().filters, plan.history], ["ready", { ...EVERY, project: kept, show: "late" }, [address]]);
   }
 });

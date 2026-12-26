@@ -30,7 +30,7 @@ import { exampleAdmin } from "./tool-admin.mjs";
 import { companyDemo, companyFrame, laterPage } from "./company-data.mjs";
 import { SITE } from "../../src/installation.mjs";
 import { withNews } from "./news-preview.mjs";
-import { adminRoutes, adminServices, agencyAdmin, anchorOf } from "./admin-data.mjs";
+import { adminRoutes, adminServices, agencyAdmin, anchorOf, JOINED } from "./admin-data.mjs";
 import { answerHelp, helpDesk } from "./help-data.mjs";
 import { adsOf, advertsOf, crmOf, FIGURES, paidOf, reportOf, windowOf } from "./results-data.mjs";
 import { currentMonth, shiftMonth } from "../../public/planner-model.js";
@@ -98,8 +98,8 @@ async function teamResponse(path, cookie) {
   if (!known.ok) return [known.status, { error: { code: "forbidden" } }];
   const ours = teamMode === "vacio" ? [] : (await known.json()).users ?? [];
   const people = ours.map((user, i) => ({ id: user.id, display_name: user.display_name, first_name: "", last_name: "", role: i === 0 ? "admin" : "member", active: i !== 1 }));
-  if (ours.length) people.push({ id: "00000000-0000-4000-8000-0000000000aa", display_name: "", first_name: "Solo", last_name: "en Plane", role: "member", active: true },
-    { id: "00000000-0000-4000-8000-0000000000ab", display_name: "Cliente invitado", first_name: "", last_name: "", role: "guest", active: true });
+  if (ours.length) people.push({ id: JOINED, display_name: "Olga Prado", first_name: "", last_name: "", role: "member", active: true }, { id: "00000000-0000-4000-8000-0000000000aa", display_name: "", first_name: "Solo", last_name: "en Plane", role: "member", active: true },
+    { id: "00000000-0000-4000-8000-0000000000ab", display_name: "Invitada de Plane", first_name: "", last_name: "", role: "guest", active: true });
   return [200, { schema_version: "oiksys-team.personas.v1", include_clients: false, plane: { people } }];
 }
 let batchMode = "si";

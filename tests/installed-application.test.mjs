@@ -170,7 +170,7 @@ test("one folder adds and removes a real menu entry, scoped grants, health and a
   assert.equal((await verify(ana, "/api/cita/otro")).status, 403);
   const allowed = await verify(ana);
   assert.equal(allowed.status, 204);
-  const token = allowed.headers.get("x-oiksys-identity");
+  let token = allowed.headers.get("x-oiksys-identity");
   assert.equal(signer.verify(token).aud, "cita");
   const me = () => f.request("/internal/identity/v1/me", null, { headers: { "x-oiksys-identity": token } });
   assert.deepEqual((await (await me()).json()).clientes, [{ id: clients[0], nivel: "read" }]);
@@ -186,6 +186,9 @@ test("one folder adds and removes a real menu entry, scoped grants, health and a
     assert.equal(await entry.count() === 1 && await entry.isVisible(), visible);
     await page.close();
   }
+  // A pass lasts 15 s and the browser may have taken them: the one that has to stop being of use is given just before.
+  token = (await verify(ana)).headers.get("x-oiksys-identity");
+  assert.equal((await me()).status, 200);
   assert.equal((await write([{ ...grant, clients: [] }])).status, 200);
   assert.equal((await verify(ana)).status, 403);
   assert.equal((await me()).status, 403);

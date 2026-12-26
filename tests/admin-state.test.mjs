@@ -5,7 +5,7 @@ import { createAdmin } from "../public/_frame/v1/admin-state.js";
 
 const ME = "11111111-1111-4111-8111-111111111111", ANA = "22222222-2222-4222-8222-222222222222", NORTH = "cl_" + "a".repeat(26), SOUTH = "cl_" + "b".repeat(26);
 /** A page over a server that keeps what it is sent. `fail`: how the next write ends. */
-function page({ search = "", down = [], fail = null, more = {}, pages } = {}) {
+function page({ search = "", down = [], fail = null, more = {}, pages, local = true, kept, uuid = () => "r" } = {}) {
   const server = { version: 1, exceptions: {}, writes: [], invitations: [], fail };
   const answers = {
     "/roles.json": () => ({ roles: [{ id: "admin", label: "Administrador" }, { id: "studio", label: "Estudio" }], sections: [] }),
@@ -27,7 +27,7 @@ function page({ search = "", down = [], fail = null, more = {}, pages } = {}) {
   };
   let query = search;
   const address = { search: () => query, hash: () => "", push: (next) => (query = next), replace: (next) => (query = next) };
-  return { server, admin: createAdmin({ read, send, address, me: { id: ME, owner: true, role: "admin" }, where: { local: true, issuer: "", installed: ["crm"], uuid: () => "r", pages } }), query: () => query };
+  return { server, admin: createAdmin({ read, send, address, kept, me: { id: ME, owner: true, role: "admin" }, where: { local, issuer: "", installed: ["crm"], uuid, pages } }), query: () => query };
 }
 const ana = (admin) => admin.state().people.find((one) => one.id === ANA);
 const give = (admin, clients) => { admin.pick(null, { target: ana(admin), give: true }); admin.pick("crm"); admin.change({ clients }); };
@@ -110,4 +110,57 @@ test("the open person is in the address", async () => {
   admin.go({ view: "roles", open: "studio" });
   assert.equal(query(), "?ver=puestos&abre=studio");
   assert.deepEqual(admin.one().people.map((one) => one.name), ["Ana"]);
+});
+
+const PLANE = "/api/equipo/v1/personas";
+test("each view says what it lacks, and reading again brings it back", async () => {
+  const down = ["/api/admin/access", "/api/admin/identities", "/api/admin/clients"], { admin } = page({ down, more: { "/api/admin/access": () => ({ sections: [], access: {} }), "/api/admin/clients": () => ({ clients: [] }) } });
+  await admin.start();
+  assert.deepEqual(admin.lacks().down, ["access", "accounts", "guests"]);
+  admin.go({ view: "roles", open: null });
+  assert.deepEqual(admin.lacks().down, ["access"]);
+  admin.go({ view: "settings", open: null });
+  assert.deepEqual(admin.lacks().down, ["guests"]);
+  down.length = 0;
+  await admin.start();
+  assert.deepEqual(admin.lacks(), { down: [], factor: false });
+});
+
+test("the invitations that only a second factor shows are not silently missing", async () => {
+  const refused = () => { throw Object.assign(new Error(), { status: 403, code: "mfa_required" }); };
+  const { admin } = page({ more: { "/api/admin/invitations": refused } });
+  await admin.start();
+  assert.deepEqual(admin.lacks(), { down: [], factor: true });
+  assert.deepEqual([admin.state().people.find((one) => one.id === ANA).unsure, admin.state().people.find((one) => one.id === ME).unsure], [true, false]);
+  admin.go({ view: "settings", open: null });
+  assert.equal(admin.lacks().factor, false);
+});
+
+test("Plane that does not answer is said; a company without the service that asks it lacks nothing", async () => {
+  const kinds = [];
+  for (const more of [{}, { [PLANE]: () => { throw Object.assign(new Error(), { status: 424 }); } }, { [PLANE]: () => ({ schema_version: "oiksys-team.personas.v1", plane: { people: [{ id: "55555555-5555-4555-8555-555555555555", display_name: "Pol", active: true }] } }) }]) {
+    const { admin } = page({ more, local: false });
+    await admin.start();
+    kinds.push([admin.state().has.plane, admin.state().inPlane.map((one) => one.name)]);
+  }
+  assert.deepEqual(kinds, [["absent", []], ["down", []], ["ready", ["Pol"]]]);
+});
+
+test("a change of the record without a date does not take the others with it", async () => {
+  const { admin } = page({ search: "?ver=registro", more: { "/api/admin/audit": () => ({ entries: [{ at: null, kind: "rol" }, { at: 5, kind: "rol", action: "role_confirmed" }], next: null }) } });
+  await admin.start();
+  assert.deepEqual(admin.state().record.rows.map((one) => one.at), [5]);
+});
+
+test("the mail to come in is asked for once: the same request goes again until the server says what it did", async () => {
+  const store = new Map(), kept = { get: (key) => store.get(key) ?? null, set: (key, value) => (value ? store.set(key, value) : store.delete(key)) };
+  let n = 0;
+  const uuid = () => `r${++n}`, one = { id: ANA, name: "Ana" }, sent = [];
+  for (const fail of ["lost", 503, null, null]) {
+    // Each time as if the page had been opened again.
+    const { admin, server } = page({ fail, kept, uuid });
+    await admin.start(); admin.ask("adopted", { person: one }); await admin.save();
+    sent.push(server.writes[0][2].request_id);
+  }
+  assert.deepEqual([sent[0] === sent[1], sent[1] === sent[2], sent[2] === sent[3]], [true, true, false]);
 });

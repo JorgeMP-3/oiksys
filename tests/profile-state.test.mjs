@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createProfile } from "../public/_frame/v1/profile-state.js";
+import { placesOf } from "../public/_frame/v1/profile-rows.js";
 
 const refusal = (status) => Object.assign(new Error("http_" + status), { status });
 const VIEW = { id: null, name: "", description: "", shared: false, menu: ["home", "clients", "tool:a"], inicio: [], revision: 0 };
@@ -30,7 +31,7 @@ test("each part opens in the address, and one that does not exist is the list", 
 test("a company without Plane is not asked for what it does not have", async () => {
   const { profile, reads } = page({ about: { local: true, guides: null } });
   await profile.start();
-  assert.deepEqual(reads.filter((url) => /tokens|my-permissions|my-tools|whatsapp/.test(url)), []);
+  assert.deepEqual(reads.filter((url) => /tokens|whatsapp/.test(url)), []);
   assert.equal(profile.state().keys.kind, "off");
 });
 
@@ -147,4 +148,31 @@ test("the saved menus: use one, go back to the one of the role, copy and delete,
     assert.equal(await other.profile.changeMenu("rename", one, { name: "Otra" }), false);
     assert.deepEqual([other.profile.state().problem.kind, other.menus()], [kind, 0]);
   }
+});
+
+const grant = (all) => ({ all, clients: [] }), APPS = (...apps) => ({ schema_version: "oiksys.bff-my-permissions.v1", apps });
+test("in a company without Plane the person sees what they can do in its applications, and nothing about those it does not have", async () => {
+  const crm = { id: "crm", per_client: true, actions: { leer: grant(false), editar: grant(false), borrar: grant(false) } };
+  const visits = { id: "visits", label: "Citas", per_client: true, action_labels: { leer: "Ver citas", notes: "Ver notas" }, actions: { leer: grant(true), notes: grant(false) } };
+  const { profile } = page({ about: { local: true, guides: null }, answers: { "/api/bff/v1/my-permissions": APPS(crm, visits) } });
+  await profile.start();
+  const { can } = profile.state();
+  assert.deepEqual([can.kind, can.rows.map((row) => [row.id, row.cells.map((cell) => cell.scope)])], ["ready", [["visits", ["all", "none"]]]]);
+});
+
+test("tools that could not be read are said, and are there once they are read", async () => {
+  const { profile, all } = page({ answers: { "/api/bff/v1/my-permissions": APPS(), "/api/bff/v1/my-tools": 503 } });
+  await profile.start();
+  assert.equal(profile.state().can.tools.kind, "down");
+  all["/api/bff/v1/my-tools"] = { schema_version: "oiksys.bff-my-tools.v1", tools: [{ name: "cuts", title: "Cortes", path: "/m/cuts/" }] };
+  await profile.readCan();
+  assert.deepEqual(placesOf({ catalogue: [], view: profile.state().can }).tools.map((one) => [one.label, one.href]), [["Cortes", "/m/cuts/"]]);
+});
+
+test("the next page of the keys that does not come is said, and what was there stays", async () => {
+  const { profile, all } = page({ answers: { "/api/bff/v1/personal-tokens": { tokens: [{ id: 1 }], tokens_next: "c", audit: [], audit_next: null } } });
+  await profile.start();
+  all["/api/bff/v1/personal-tokens?part=tokens&cursor=c"] = 503;
+  await profile.more("tokens");
+  assert.deepEqual([profile.state().problem.kind, profile.state().keys.items.length, profile.state().keys.next], ["notMore", 1, "c"]);
 });

@@ -62,6 +62,13 @@ test("Paid Media alone gives both destinations, only the paid feed and no creati
   assert.ok(!page.data.blocks.some(block => block.id === "studio"));
 });
 
+test("whoever kept Resumen in their menu finds Resultados in its place, once, and only with the permission", () => {
+  const menuOf = (order, sees) => personMenu({ matrix: MATRIX, user: { id: ANA, is_guest: false, role: "paid" }, see: id => sees.includes(id), readable: new Set(), connected: true, workspace: "demo", tools: [], order }).menu.map(({ id }) => id);
+  assert.deepEqual(menuOf(["home", "paid", "clients"], ["home", "paid"]), ["home", "results", "clients"]);
+  assert.deepEqual(menuOf(["home", "paid", "clients", "results"], ["home", "paid", "results"]), ["home", "results", "clients"]);
+  assert.deepEqual(menuOf(["home", "paid"], ["home", "results"]), ["home"]);
+});
+
 test("Todo lists first what a person uses, and last the administration and their account", () => {
   const page = personMenu({ matrix: MATRIX, user: { id: ANA, is_guest: false, role: "admin", can_manage_roles: true }, see: () => true, readable: new Set(["anuncios", "crm"]), connected: true, workspace: "demo", gallery: true, tools: [], order: ["home", "clients", "studio"] });
   const [pages] = page.data.catalogue;

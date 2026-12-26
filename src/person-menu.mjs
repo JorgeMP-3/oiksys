@@ -69,8 +69,9 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   }
   const index = new Map([...daily, ...published].map(item => [item.id, item]));
   // Views refer to stable registry IDs. Reusing the retired name of a tool never restores its old place.
-  const lookup = id => order && id.startsWith("tool:") ? stable.get(id) : index.get(id);
-  const menu = (order ?? role?.menu)?.map(lookup).filter(Boolean) ?? [...index.values()];
+  // Resumen, of Paid Media, is Resultados now: who has it in their menu keeps the place, and only once.
+  const lookup = id => order && id.startsWith("tool:") ? stable.get(id) : index.get(id === "paid" && paid ? "results" : id);
+  const chosen = (order ?? role?.menu)?.map(lookup).filter(Boolean), menu = chosen ? [...new Set(chosen)] : [...index.values()];
   // Todo lists first what this person uses, in their order, and last who administers and their own account.
   const place = new Map(menu.map((item, i) => [item.id, i])), last = ["company", "administration", "perfil"];
   const rank = ({ id }) => place.get(id) ?? menu.length + 1 + last.indexOf(id);
