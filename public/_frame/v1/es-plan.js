@@ -39,7 +39,7 @@ export default catalogue({
   without: (n) => ` Sin contar ${plural(n, "campaña que no tiene", "campañas que no tienen")} las cifras completas.`,
   mixed: (month) => `En ${month} hay varias monedas o maneras de contar los leads: las cifras están en cada campaña.`, noTotal: (month) => `En ${month} todavía no hay cifras de anuncios.`,
   carried: (month, { of, on, undecided }) => `De ${month} ${on === 1 ? "sigue" : "siguen"} ${on} de ${of}${undecided ? `, y ${undecided === 1 ? "1 está" : `${undecided} están`} sin decidir` : ""}.`,
-  total: (month, spend, leads, cpl) => `En ${month}: ${spend} de gasto y ${plural(leads, "lead", "leads")}${cpl ? `, a ${cpl} por lead` : ""}.`, refresh: "Actualizar", read: (time) => `Leído de Plane a las ${time}.`,
+  total: (month, spend, leads, cpl) => `En ${month}: ${spend} de gasto y ${plural(leads, "lead", "leads")}${cpl ? `, a ${cpl} por lead` : ""}.`, refresh: "Actualizar", read: (time) => `Leído de Plane a las ${time}.`, readAgain: (time) => `Actualizado a las ${time}.`,
   dates: "Fechas de salida y personas simuladas", missing, needs: `Aún no existe. ${missing}`,
   partial: "Hay más campañas de las que se han podido leer: los números son al menos estos.", least: (n) => `al menos ${n}`,
   incomplete: ["Sin coincidencias en las páginas leídas", ""], empty: (month) => [`No hay campañas en ${month}`, clientText("Salen de los ciclos del mes de cada cliente en Plane.")], emptyArea: (area) => [`Nada pendiente para ${area}`, "Lo que haya que preparar este mes aparecerá aquí."], noMatch: ["Ninguna campaña con esos filtros", ""],

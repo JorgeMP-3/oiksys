@@ -53,7 +53,7 @@ function results(value, row, list, prior) {
 }
 
 export function mountPlan(place, { plan, plane, piecesHref }) {
-  let clientHref = () => null, seen = null;
+  let clientHref = () => null, seen = null, waits = false;
   const close = () => plan.go({ open: null });
   const click = (change) => (event) => { if (plain(event)) { event.preventDefault(); plan.go(change); } };
   const clientName = (project) => {
@@ -182,7 +182,7 @@ export function mountPlan(place, { plan, plane, piecesHref }) {
   }
 
   function content(state) {
-    const { kind, value, partial, at, connect } = state;
+    const { kind, value, partial, at, asked, connect } = state;
     if (kind === "loading") return loading();
     if (!value) {
       const action = kind === "link" ? connect ? linkButton({ href: connectHref(connect), label: t.connect }) : t.askLink
@@ -197,8 +197,8 @@ export function mountPlan(place, { plan, plane, piecesHref }) {
         ${said ? html`<span>${said}${sum.without && !sum.mixed && value.periods?.current !== null ? t.without(sum.without) : nothing}</span>` : nothing}
         ${carried?.of ? html`<span>${t.carried(monthName(value.previous_month), carried)}</span>` : nothing}
         ${value.current.some((row) => "due_date" in row) ? simulated(t.dates) : nothing}
-        <span role="status">${t.read(new Date(at).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", second: "2-digit" }))}</span>
-        ${button({ label: t.refresh, variant: "quiet", click: plan.load })}
+        <span role="status">${t[asked ? "readAgain" : "read"](new Date(at).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }))}</span>
+        ${button({ label: t.refresh, variant: "quiet", click: plan.refresh })}
       </footer>`;
   }
 
@@ -218,6 +218,12 @@ export function mountPlan(place, { plan, plane, piecesHref }) {
         else place.querySelector("[aria-current=true]")?.scrollIntoView({ block: "nearest" });
       } else if (seen && state.value) focusRow(seen);
       seen = open;
+    }
+    // Whoever asked for it again was at the end of the list, that is where it says when it was read.
+    if (state.asked && state.kind === "loading") waits = true;
+    else if (waits) {
+      waits = false;
+      if (state.asked && state.value) { const again = place.querySelector(".ok-list-foot > .ok-btn"); again?.scrollIntoView({ block: "center" }); again?.focus({ preventScroll: true }); }
     }
   }
   document.addEventListener("keydown", (event) => {
