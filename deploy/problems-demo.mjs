@@ -1,9 +1,7 @@
-// The problems people tell, as the examples answer them: all of docs/contracts/oiksys-problems-v1.md, in memory and until it
-// stops. `trial` says so to the page. A server that keeps them for real passes the same cases (test-support/problems-cases.mjs).
+// Independent, in-memory model for the page and contract tests. All three examples now use the portal.
 import { createHash, randomUUID } from "node:crypto";
 import { API, KINDS, LIMITS, oneLine, SCHEMA, textProblem, titleProblem, UUID, written } from "../public/_frame/v1/problems-model.js";
 import { onWorkday } from "./calendar.mjs";
-import { demoOrigin } from "./demo.mjs";
 import { cleanPng } from "./example/company-data.mjs";
 
 const HOUR = 3_600_000, no = (status, code, more) => { throw Object.assign(new Error(code), { status, code, more }); };
@@ -215,20 +213,4 @@ export async function answerProblems(desk, req, res, { url, session, origin, fai
     if (!error.status) throw error;
     return refuse(error.status, error.code, error.more);
   }
-}
-
-/**
- * All of it in front of the portal of an example: who they are and what they are called, as the directory says it now.
- * @param {{ transport: object, base: string, db: { query: Function }, first?: object[], now?: () => number, rival?: string[] }} o  `rival`: who may answer first
- */
-export function problemsRoute({ transport, base, db, first, now, rival = [] }) {
-  let people = new Map();
-  const desk = problemsDesk({ person: (id) => people.get(id) ?? null, first, now, rival: ({ author }, me) => [...rival, author].find((id) => id !== me.id) ?? null });
-  const route = async (req, res, url) => {
-    if (url.pathname !== API && !url.pathname.startsWith(API + "/")) return false;
-    const response = await fetch(base + "/auth/session", { headers: { cookie: transport.upstreamCookie(req.headers.cookie) } });
-    people = new Map((await db.query("SELECT i.user_id, i.name, u.status FROM identities i LEFT JOIN oiksys_users u ON u.id = i.user_id")).map(({ user_id, name, status }) => [user_id, { name, active: status !== "disabled" }]));
-    return answerProblems(desk, req, res, { url, session: response.ok ? await response.json() : null, origin: demoOrigin(req), failure: transport.failure(req) });
-  };
-  return Object.assign(route, { restart: desk.restart });
 }

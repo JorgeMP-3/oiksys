@@ -1,6 +1,7 @@
 // Local demos only. The real BFF owns sessions, permissions, documents and tool responses.
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
+import { API as PROBLEMS } from "../public/_frame/v1/problems-model.js";
 import { PUBLIC_ORIGIN } from "../src/oauth-client.mjs";
 
 // Local examples only. A tab left open overnight is still usable the following day.
@@ -64,6 +65,10 @@ export function demoTransport(prefix, session) {
 export const demoOrigin = req => `${req.headers["x-forwarded-proto"] === "https" ? "https" : "http"}://${req.headers.host}`;
 
 export async function respond(req, res, url, upstream, headers, transform) {
+  if (req.method === "GET" && upstream.ok && [PROBLEMS, PROBLEMS + "/home"].includes(url.pathname)) {
+    const body = await upstream.json();
+    return res.writeHead(upstream.status, headers).end(JSON.stringify({ ...body, trial: true }));
+  }
   // The BFF writes its public origin in the policy of a tool and of the page that frames it; here that is this address.
   if (headers["content-security-policy"] && /^\/m\//.test(url.pathname)) headers["content-security-policy"] = headers["content-security-policy"].replaceAll(PUBLIC_ORIGIN, demoOrigin(req));
   if (transform && (/^text\/html/.test(headers["content-type"]) || url.pathname === "/_frame/v1/frame.json"))

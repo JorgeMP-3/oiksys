@@ -32,7 +32,7 @@ import { SITE } from "../../src/installation.mjs";
 import { withNews } from "./news-preview.mjs";
 import { adminRoutes, adminServices, agencyAdmin, anchorOf, JOINED } from "./admin-data.mjs";
 import { answerHelp, helpDesk } from "./help-data.mjs";
-import { problemsRoute } from "../problems-demo.mjs";
+import { seedProblems } from "../problem-fixtures.mjs";
 import { adsOf, advertsOf, crmOf, FIGURES, paidOf, reportOf, windowOf } from "./results-data.mjs";
 import { currentMonth, shiftMonth } from "../../public/planner-model.js";
 import { previousPeriod } from "../../public/results-model.js";
@@ -203,7 +203,7 @@ const TOLD = [
   { who: ids.marta, hours: 28, title: "El informe del mes sale sin el nombre del cliente", text: "Al imprimirlo.", page: "Resultados", device: "Safari 26 en Mac, 1440 × 813", answers: [{ who: OWNER, hours: 26, text: "¿Te pasa con todos o solo con uno?" }] },
   { who: ids.ana, hours: 75, title: "Un botón que junte los avisos de la semana", kind: "tool", text: "Los lunes los copio a mano en un documento.", page: "Inicio", device: "Chrome 141 en Windows, 1440 × 900", answers: [{ who: OWNER, hours: 73, text: "Está en Inicio: «Más tarde» los deja para el lunes, todos juntos.", did: "solved" }] },
 ];
-let transport, work, admin, webs, problems;
+let transport, work, admin, webs;
 function configure(page) {
   if (searchMode === "no") page.search = false;
   const { data } = page;
@@ -325,7 +325,7 @@ async function answer(req, res) {
   if (url.pathname === "/auth/metodos") return res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify({ plane: true, propio: entryMode !== "plane", unico: entryMode === "unico" }));
   if (await webs.answer(req, res, url)) return;
   if (await transport.enter(req, res, url, options, PEOPLE)) return;
-  if (await admin(req, res, url) || await problems(req, res, url)) return;
+  if (await admin(req, res, url)) return;
   if (await work(req, res, url)) return url.pathname === "/demo/restart" && res.statusCode === 200 ? webs.restart() : undefined;
   // The page of a module is behind the sign-in, as the proxy serves it.
   if (/^\/__modulo(-v1)?\/$/.test(url.pathname) && !(await fetch(f.base + "/auth/session", { headers: { cookie: transport.upstreamCookie(req.headers.cookie) } })).ok)
@@ -417,7 +417,7 @@ export async function startExample({ port = 4393, host = "127.0.0.1", dist = nul
     permission: (person, _name, id, tx) => publishedMode === "ok" && (examples.has(id)
       || f.server.permisosStore.mayUseTool(person, id, tx)),
     projects: personProjects,
-    renderFrame: companyFrame("agency", page => company.configure(page)), services: { ...adminServices, problems: true },
+    renderFrame: companyFrame("agency", page => company.configure(page)), services: adminServices,
     catalogue: packagedCatalogue });
   Object.assign(options, { signIn, person });
   started = Date.now();
@@ -433,9 +433,10 @@ export async function startExample({ port = 4393, host = "127.0.0.1", dist = nul
   const company = companyDemo({ kind: "agency", site: SITE, matrix: MATRIX, server: f.server, base: f.base, transport, accounts,
     session: person => f.signIn(person, { ttl: DEMO_SESSION_MS }), configure,
     links: (text, origin) => withOwnAddresses(webs.page(text, origin), origin) });
+  const restart = () => seedProblems(f.server.db, TOLD);
+  await restart();
   work = workRoutes({ company: "agency", server: f.server, base: f.base, transport, clients, ids, owner: OWNER,
-    configure: company.configure, mode: sourceMode, extra: clientBlocks(clients), projects: personProjects, restart: () => problems.restart() });
-  problems = problemsRoute({ transport, base: f.base, db: f.server.db, rival: [OWNER, ids.luis], first: TOLD });
+    configure: company.configure, mode: sourceMode, extra: clientBlocks(clients), projects: personProjects, restart });
   return listenDemo(company.around(answer), port, host, closers);
 }
 
