@@ -13,7 +13,7 @@ Bring the last of GitHub first (`git fetch`). Without a revision, they take the 
 | `node tools/pieces/pieces.mjs list [REVISION]` | What each piece weighs, and the files of the proposal that are nobody's | No |
 | `node tools/pieces/pieces.mjs cut [REVISION]` | Makes again, from that revision, every branch there is | Yes, all or none. `--try` moves nothing, `--push` leaves them on GitHub |
 | `node tools/pieces/pieces.mjs start PIECE [REVISION]` | Opens the branch of the next piece, on the last one there is, or on the one that `--over` says | Only the new one |
-| `node tools/pieces/pieces.mjs check PIECE` | What a branch asks for and does not have, what it touches and is not its own, and what it leaves out of the proposal | No |
+| `node tools/pieces/pieces.mjs check PIECE` | What a branch asks for and does not have, the styles it draws with and left behind, what it touches and is not its own, and what it leaves out of the proposal | No |
 
 It reads and writes git objects and branches, never the files of a folder. If a branch is open in a folder, it says where: `git reset --hard` there brings it up to date.
 

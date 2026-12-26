@@ -120,6 +120,14 @@ test("a piece that asks for a file, or for a name, of a later one stops the cut"
   assert.deepEqual(cut(at.first).asks, ["a: a/more.js asks a/one.js for «other», and it is not there"]);
 });
 
+test("a style that the scripts of a piece need, and that was left behind, is said", (t) => {
+  const at = repository(t), { git, tool, commit, cut } = at;
+  cut(propose(at, { "a/one.js": "export const one = 1;\n", "a/page.css": ".ok-form input { a: b; }\n.ok-form textarea { a: b; }\n.ok-later .ok-form { a: b; }\n", "a/page.js": 'draw("ok-form");\n' }));
+  git("checkout", "-q", "piece-a");
+  commit("Half of the styles", { "a/page.css": ".ok-form input { a: b; }\n", "a/page.js": 'draw("ok-form");\n' });
+  assert.deepEqual(tool.check("a").unstyled, ["page.css: .ok-form textarea"]);
+});
+
 test("several pieces are cut at the same time from one, each says what it lacks, and the next cut puts them in order", (t) => {
   const { git, put, tool, show, cut } = repository(t), manifest = { ...MANIFEST, pieces: [...MANIFEST.pieces, { id: "c", branch: "piece-c", title: "Third", own: ["c/*"] }, { id: "d", branch: "piece-d", title: "Fourth", own: ["d/*"] }], shared: { "both.txt": "a b", "late.txt": "c d" } };
   const wide = splitter(tool.git(["rev-parse", "--show-toplevel"]).out.trim(), manifest), amend = (branch, files) => { git("checkout", "-q", branch); put(files); git("add", "-A"); git("commit", "-q", "--amend", "--no-edit"); };

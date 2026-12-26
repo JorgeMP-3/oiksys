@@ -264,6 +264,18 @@ export function splitter(cwd, manifest) {
   }
 
   /**
+   * The rules of style of the proposal that a tree does not have, for what its changed scripts draw: a form whose
+   * `textarea` has no rule looks like the browser's, and no test says it. Some are of a later piece: they are to be read.
+   */
+  function unstyled(tree, before, proposal) {
+    const all = files(tree), was = files(before), source = (entry) => git(["cat-file", "blob", entry.split(" ")[1]]).out;
+    const drawn = new Set([...all].filter(([path, entry]) => /\.m?js$/.test(path) && !/\.test\.mjs$|^test-support\//.test(path) && was.get(path) !== entry).flatMap(([, entry]) => source(entry).match(/[a-z][a-z0-9-]*/g)));
+    const rules = (some) => [...some].filter(([path]) => /^(?!deploy\/).*\.css$/.test(path) && all.has(path)).flatMap(([path, entry]) => [...source(entry).replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{[^{}]*\}/g)].map(([, rule]) => `${basename(path)}: ${rule.trim().replace(/\s+/g, " ")}`));
+    const here = new Set(rules(all));
+    return [...new Set(rules(proposal))].filter((rule) => { const names = rule.slice(rule.indexOf(": ")).match(/(?<=\.)[a-z][a-z0-9-]*/g); return names?.every((name) => drawn.has(name)) && !here.has(rule); });
+  }
+
+  /**
    * The branch of a piece that has none: the one before it, with its own files whole. The shared ones are cut by hand.
    * `over`: the piece it goes on, when several are cut at the same time from one. The next `cut` puts them in their order.
    */
@@ -298,7 +310,7 @@ export function splitter(cwd, manifest) {
     if (!step) throw new Stop(`Piece ${id} has no branch.`);
     const proposal = files(step.from), touched = numbers(step.start, step.tip), left = new Map(numbers(step.tip, step.from).map((one) => [one.path, one]));
     const marks = git(["grep", "-lE", "^(<{7}|>{7}) ", step.tip], { ok: [0, 1] }).out.split("\n").filter(Boolean).map((line) => line.slice(step.tip.length + 1));
-    return { piece: step.piece, tip: step.tip, from: step.from, touched, marks, asks: missing(step.tip, step.start, proposal),
+    return { piece: step.piece, tip: step.tip, from: step.from, touched, marks, asks: missing(step.tip, step.start, proposal), unstyled: unstyled(step.tip, step.start, proposal),
       foreign: touched.filter(({ path }) => !ownerOf(path)?.includes(id)).map(({ path }) => path),
       left: [...left.values()].filter(({ path }) => ownerOf(path)?.includes(id)) };
   }
@@ -387,11 +399,12 @@ function main(argv) {
     return 0;
   }
   if (command === "check" && rest[0]) {
-    const { piece, tip, from, touched, marks, asks, foreign, left } = tool.check(rest[0]), say = (title, lines) => lines.length && console.log(`\n${title}\n  ${lines.join("\n  ")}`);
+    const { piece, tip, from, touched, marks, asks, unstyled, foreign, left } = tool.check(rest[0]), say = (title, lines) => lines.length && console.log(`\n${title}\n  ${lines.join("\n  ")}`);
     console.log(`${piece.branch} ${tip.slice(0, 7)}, from ${from.slice(0, 7)}: ${touched.length} files, +${touched.reduce((n, one) => n + one.added, 0)} −${touched.reduce((n, one) => n + one.deleted, 0)}`);
     say("With marks to settle:", marks);
     say("Asked for, and not there:", asks);
     say("Touched, and not of this piece in pieces.json (say why, or give them to it):", foreign);
+    say("Rules of style of the proposal, for classes that its scripts draw, that it does not have (of a later piece, or forgotten):", unstyled);
     say("Not as the proposal has it (what is still to take, of a later piece, or left out):", left.map(({ path, added, deleted }) => `${path} +${added} −${deleted}`));
     return marks.length || asks.length ? 1 : 0;
   }
