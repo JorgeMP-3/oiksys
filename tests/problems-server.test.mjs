@@ -19,7 +19,7 @@ const { API } = await import("../public/_frame/v1/problems-model.js");
 
 const DAY = 86_400_000, issuer = INSTALLATION.loginIssuer;
 const NAMES = { olga: "Olga Ejemplo", luis: "Luis Ejemplo", noa: "Noa Ejemplo", nuria: "Nuria Ejemplo", clara: "Clara Ejemplo", bruno: "Bruno Ejemplo" };
-const close = (server) => new Promise((done) => { server.close(done); server.closeAllConnections(); });
+const close = server => new Promise(done => server.close(done));
 async function listen(server) { server.listen(0, "127.0.0.1"); await once(server, "listening"); return `http://127.0.0.1:${server.address().port}`; }
 
 /** A company with two who administer (olga, its owner, and luis), two who do not, a guest, and somebody nobody has classified. */
@@ -102,6 +102,13 @@ test("on an installation without applications, a teammate sends a screenshot and
       });
       return page;
     }
+    // A changed status is already visible while the page is refreshing Inicio.
+    // Leave the document and drain its HTTP requests before stopping the portal.
+    async function leave(page) {
+      await page.goto("about:blank");
+      await page.unrouteAll({ behavior: "wait" });
+      await page.close();
+    }
     const member = await open("noa", 390), owner = await open("olga", 1440);
     const title = "No puedo abrir mi perfil", answer = "Ya se puede entrar.";
     const row = page => page.locator(".ok-row", { hasText: title });
@@ -124,14 +131,17 @@ test("on an installation without applications, a teammate sends a screenshot and
     await owner.getByLabel(/^Contestar a /).fill(answer);
     await owner.getByRole("button", { name: "Está resuelto" }).click();
     await owner.locator(".ok-state-word", { hasText: "Resuelto" }).waitFor();
+    await Promise.all([leave(member), leave(owner)]);
     await portal.restart();
-    await member.goto(PUBLIC_ORIGIN + "/next/?ver=llegado");
-    await row(member).getByText("lo da por resuelto").waitFor();
-    await member.goto(problems);
-    const seen = member.waitForResponse("**/seen");
-    await row(member).locator(".ok-row-main").click();
+    const reader = await open("noa", 390);
+    await reader.goto(PUBLIC_ORIGIN + "/next/?ver=llegado");
+    await row(reader).getByText("lo da por resuelto").waitFor();
+    await reader.goto(problems);
+    const seen = reader.waitForResponse("**/seen");
+    await row(reader).locator(".ok-row-main").click();
     assert.equal((await seen).status(), 200);
-    await member.locator(".ok-said[data-fresh]").getByText(answer).waitFor();
-    await member.locator(".ok-said-picture img").evaluate(img => img.decode());
+    await reader.locator(".ok-said[data-fresh]").getByText(answer).waitFor();
+    await reader.locator(".ok-said-picture img").evaluate(img => img.decode());
+    await leave(reader);
     assert.equal(await portal.outside(), 0);
   });
