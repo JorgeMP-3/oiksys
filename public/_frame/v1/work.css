@@ -427,7 +427,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-figures dt { color: var(--ok-fg-3); font-size: var(--ok-t-small); }
 .ok-figures dd { color: var(--ok-fg); font: var(--ok-strong) 1.375rem / 1.2 var(--ok-figure-font); letter-spacing: -0.014em; font-variant-numeric: tabular-nums; }
 .ok-figures .ok-change { display: block; font: 500 var(--ok-t-small) / 1.4 var(--ok-font); letter-spacing: 0; }
-.ok-simulated { position: relative; }
+.ok-simulated { position: relative; color: var(--ok-fg-3); font-size: var(--ok-t-small); }
 .ok-simulated > summary { list-style: none; cursor: pointer; }
 .ok-simulated > summary::-webkit-details-marker { display: none; }
 /* Room for the finger, without moving what is around. */
