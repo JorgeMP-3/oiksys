@@ -179,3 +179,8 @@
 /* ── said · what has happened is not a button ──────────────────────────────────── */
 [data-ok-better~="said"] .visit-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem; }
 @media (max-width: 44.99rem) { [data-ok-better~="said"] .visit-actions { flex-direction: column; align-items: flex-end; } }
+/* Beside an open person the list is narrow: the button goes under the name, that is what is looked for. */
+@container ok-list (max-width: 20rem) {
+  [data-ok-better~="people"] .adm-row[data-does] { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  [data-ok-better~="people"] .adm-row[data-does] > .ok-btn { justify-self: start; margin-bottom: 0.625rem; }
+}

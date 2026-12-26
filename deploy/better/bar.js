@@ -44,12 +44,15 @@ const turn = () => {
 const wait = () => { const at = Number(sessionStorage.getItem(SOON)); if (at) { soon.textContent = t.menuSoon; setTimeout(turn, Math.max(0, at - Date.now())); } };
 const menu = make("button", { type: "button", textContent: t.menu, onclick: () => { if (!sessionStorage.getItem(SOON)) { sessionStorage.setItem(SOON, String(Date.now() + 15_000)); wait(); } sheet.close(); } });
 wait();
+// Two platforms, and a period with days missing: the invented ads have neither, and it is where the figures mislead.
+const isOdd = /(?:^|;\s*)better-odd=1/.test(document.cookie);
+const odd = make("button", { type: "button", textContent: isOdd ? t.even : t.odd, onclick: () => { document.cookie = isOdd ? "better-odd=; Path=/; Max-Age=0" : "better-odd=1; Path=/; SameSite=Lax; Max-Age=86400"; again(); } });
 sheet.append(
   make("header", {}, make("h2", { textContent: here.length ? (here.length === 1 ? t.one : t.many.replace("{n}", here.length)) : t.none }), make("button", { type: "button", className: "bt-close", ariaLabel: t.close, textContent: "✕", onclick: () => sheet.close() })),
   make("p", { className: "bt-about", textContent: side === "before" ? t.aboutBefore : t.aboutAfter }),
   list(here),
   ...(rest.length ? [make("details", {}, make("summary", { textContent: t.rest.replace("{n}", rest.length) }), list(rest))] : []),
-  make("div", { className: "bt-end" }, who, ...(here.some(({ id }) => id === "kept") ? [menu, make("small", { textContent: t.menuAbout })] : []), restart, make("a", { href: "/muestra/", textContent: t.guide })), said);
+  make("div", { className: "bt-end" }, who, ...(here.some(({ id }) => id === "kept") ? [menu, make("small", { textContent: t.menuAbout })] : []), ...(here.some(({ id }) => id === "figures") ? [odd, make("small", { textContent: t.oddAbout })] : []), restart, make("a", { href: "/muestra/", textContent: t.guide })), said);
 // Each switch is one change; the page is drawn again once, when the window closes.
 sheet.addEventListener("close", () => { if ("changed" in sheet.dataset) again(); });
 sheet.addEventListener("click", (event) => { if (event.target === sheet) sheet.close(); });

@@ -58,7 +58,9 @@ const TURN = "better-menu", LINK = /<a\b[\s\S]*?<\/a>/g;
 const swapped = (nav) => { const links = nav.match(LINK) ?? []; if (links.length < 2) return nav; const [a, b] = links.slice(-2), at = nav.lastIndexOf(a, nav.lastIndexOf(b) - 1); return nav.slice(0, at) + b + nav.slice(at + a.length, nav.lastIndexOf(b)) + a + nav.slice(nav.lastIndexOf(b) + b.length); };
 const turned = (html) => html.replace(/<nav class="ok-menu"[\s\S]*?<\/nav>/, swapped)
   .replace(/(<script type="application\/json" id="ok-data">)([\s\S]*?)(<\/script>)/, (all, start, text, end) => { const data = JSON.parse(text), items = data.catalogue?.[0]?.items; if (items?.length > 1) items.push(items.splice(-2, 1)[0]); return start + JSON.stringify(data).replaceAll("<", "\\u003c") + end; });
-const CHANGES = COMPANY === "example" ? [[/^\/api\/sections\/paid\?/, platforms]] : [];
+const ODD = "better-odd";
+/** What is changed in an answer of the server, on both sides: the figures that mislead, only for whoever asks for them, and the menu. */
+const changeOf = (req) => (COMPANY === "example" && cookie(req, ODD) && /^\/api\/sections\/paid\?/.test(req.url) ? platforms : cookie(req, TURN) && /^\/_frame\/v1\/frame\.json/.test(req.url) ? (frame) => ({ ...frame, rail: turned(frame.rail) }) : null);
 
 function pass(req, res) {
   const target = SIDES[sideOf(req)], headers = { ...req.headers };
@@ -70,7 +72,7 @@ function pass(req, res) {
     const own = { ...from.headers }, html = /^text\/html/.test(own["content-type"] ?? "") && req.method !== "HEAD";
     // Both sides answer at the same address: what has no version in its name is always asked for again.
     if (/^\/_frame\//.test(req.url) && !/[?&]v=/.test(req.url)) own["cache-control"] = "no-cache";
-    const change = from.statusCode === 200 && req.method === "GET" && (CHANGES.find(([path]) => path.test(req.url))?.[1] ?? (cookie(req, TURN) && /^\/_frame\/v1\/frame\.json/.test(req.url) ? (frame) => ({ ...frame, rail: turned(frame.rail) }) : null));
+    const change = from.statusCode === 200 && req.method === "GET" && changeOf(req);
     if (!html && !change) { res.writeHead(from.statusCode, own); return from.pipe(res); }
     const parts = [];
     from.on("data", (part) => parts.push(part)).on("end", () => {
@@ -89,6 +91,7 @@ createServer(async (req, res) => {
   // From the guide to a screen, on the side that was asked for: /better/go?lado=antes&a=/next/&solo=id
   if (path === "/better/go") {
     const to = query.get("a") ?? "/next/", only = query.get("solo"), cookies = [keep(SIDE, query.get("lado") === "antes" ? "before" : "after")];
+    cookies.push(only === "figures" ? keep(ODD, "1") : `${ODD}=; Path=/; Max-Age=0`);
     if (only !== null) cookies.push(keep(OFF, only && IDS.includes(only) ? IDS.filter((id) => id !== only).join(".") : ""));
     return res.writeHead(302, { "set-cookie": cookies, "cache-control": "no-store", location: /^\/(?!\/)[^\\]*$/.test(to) ? to : "/next/" }).end();
   }

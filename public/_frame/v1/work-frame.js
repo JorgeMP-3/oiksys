@@ -225,6 +225,8 @@ export function tell(text, root = document.body) {
   root.append(note);
   setTimeout(() => note.remove(), 8_000);
 }
+/** For the frame around an application (bridge.js): whether it is put again in its place, and what is said then. */
+export const keeps = () => better("kept") && ((shell) => tell(B.kept.stays, shell));
 let offered = "";
 /** The menu this person has now, in its place, with the page as it was: only what the server has written for them. */
 function swap(page, next) {

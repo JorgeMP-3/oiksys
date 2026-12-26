@@ -1,9 +1,7 @@
 // Both generations of module pages receive the three pieces the portal writes for this person.
 // Only the frame is inserted. Moving the module could drop focus, reload an iframe or lose an error.
 import { ask } from "./session.js";
-import { guard, startFrame, tell, T } from "./work-frame.js";
-import { better } from "./better.js";
-import B from "./es-better.js";
+import { guard, startFrame, T } from "./work-frame.js";
 
 async function personalFrame(host, signal) {
   const url = new URL("frame.json", import.meta.url);
@@ -88,8 +86,15 @@ export async function bridge(host, failed) {
         if (JSON.stringify(latest) === JSON.stringify(frame)) shell.inert = false;
         // Another menu does not need another page: the frame is put again, and what is written in the application stays.
         // Without this application in the menu, or for somebody else, the server decides again what is seen here.
-        else if (better("kept") && ofSame(latest, frame)) { frame = latest; put(); shell.inert = false; tell(B.kept.stays, shell); }
-        else location.reload();
+        else {
+          const stays = ofSame(latest, frame) && (await import("./work-frame.js")).keeps();
+          if (mine !== turn || signal.aborted) return;
+          if (!stays) { location.reload(); return; }
+          frame = latest;
+          put();
+          shell.inert = false;
+          stays(shell);
+        }
       } catch (error) {
         if (mine !== turn || signal.aborted) return;
         remove();

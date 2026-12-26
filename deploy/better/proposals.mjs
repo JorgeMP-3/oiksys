@@ -8,8 +8,8 @@
 //   works   what does not really work in the sample
 //   only    "phone" or "computer" when the other one does not change
 const list = [
-  { id: "rows", name: "Inicio de un vistazo", short: "Casi el doble de tareas en cada pantalla, con la imagen de cada pieza y una casilla para acabar.", where: ["^/next/($|\\?)"],
-    gain: "En el móvil se ven ocho tareas sin bajar, y hoy cinco. Cada pieza se reconoce por su imagen. Lo tuyo se acaba con la casilla.",
+  { id: "rows", name: "Inicio de un vistazo", short: "Más tareas en cada pantalla, con la imagen de cada pieza y una casilla para acabar.", where: ["^/next/($|\\?)"],
+    gain: "En el iPhone, con Safari, se ven seis tareas enteras sin bajar, y hoy cuatro. Cada pieza se reconoce por su imagen. Lo tuyo se acaba con la casilla.",
     lose: "Se van los botones «Revisar», «Abrir», «Ver» y «Clasificar» de cada fila: se toca la fila entera, con los mismos toques. «Hecho» pasa a ser una casilla.",
     base: "En la prueba de una mañana, el mensaje que más costó encontrar estaba en «Te toca», más abajo de lo que se veía.",
     piece: [0, "Inicio, Clientes y Menú"], go: ["example", "/next/", "Toca una fila, y luego una casilla."] },
@@ -22,7 +22,7 @@ const list = [
     gain: "Se lee qué va bien en Meta y qué va mal en Google. Si solo han llegado siete días de treinta, lo dice, y no pone una caída del 75 % que no existe. El titular aclara que cuenta todo lo que entra, y no solo los anuncios.",
     lose: "Un cliente con dos plataformas ya no tiene un porcentaje único en la lista.",
     base: "Es uno de los tres fallos que ya conoces. En la prueba, el titular decía 48 menos y la lista 11 menos, sin explicar la diferencia.",
-    piece: [6, "Resultados y Plan"], go: ["example", "/next/resultados/", "Mira el hotel y después la panadería."], works: "Google y los días que faltan son datos inventados, iguales en las dos versiones." },
+    piece: [6, "Resultados y Plan"], go: ["example", "/next/resultados/", "Mira el hotel y después la panadería."], works: "Google y los días que faltan se han añadido para verlo, iguales en las dos versiones. Se quitan en «Qué cambia»." },
   { id: "kept", name: "Lo que escribes no se pierde", short: "Si te cambian el menú mientras escribes, cambia el menú y no la página.", where: ["^/m/", "^/citas/", "^/equipo/", "^/next/($|\\?|empresa|clientes|estudio|guias)"],
     gain: "Hoy, si alguien te cambia el menú o un permiso, la página se vuelve a cargar al volver a ella. Se borra lo que escribías al invitar a alguien, crear un cliente o contar un problema. En la nueva se queda.",
     lose: "Nada que se vea. La página recibe lo demás que haya cambiado cuando acabas y la vuelves a abrir.",
