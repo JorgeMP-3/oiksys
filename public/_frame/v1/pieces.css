@@ -1,0 +1,209 @@
+/* OikSys frame v1 · Piezas: only what this page adds to the rows, the panel and the buttons of work.css. */
+
+/* The main button keeps its words on the phone: a tick alone does not say that it approves several. */
+@media (max-width: 44.99rem) {
+  .ok-work[data-ok-current="studio"] .ok-band-action { width: auto; padding: 0 0.75rem; }
+  .ok-work[data-ok-current="studio"] .ok-band-action > span { position: static; width: auto; height: auto; clip-path: none; }
+  .ok-work[data-ok-current="studio"] .ok-band-action > .ok-ic { display: none; }
+}
+
+/* ── The path and the filters ───────────────────────────────────────────── */
+.pz-trigger { display: none; }
+.ok-ask .pz-filters { display: grid; gap: 0.875rem; }
+.ok-fill label > span > small { color: var(--ok-fg-3); font-size: inherit; font-weight: 400; }
+@media (max-width: 44.99rem) {
+  /* It stays at the edge while the tabs go under it, with letters twice as big. What is pressed takes the whole height of
+     the tabs; what is drawn leaves the same room above and below, and does not touch their line. */
+  .pz-trigger { position: sticky; z-index: 1; right: 0; display: flex; align-items: center; flex: none; margin-left: auto; padding-left: 0.5rem; background: var(--ok-surface); box-shadow: var(--ok-gutter) 0 var(--ok-surface); }
+  .ok-work .pz-trigger > .ok-btn { align-self: stretch; min-height: 0; font-size: min(var(--ok-t-small), 20px); }
+  .ok-work:has(.pz-trigger) .pz-tools, .ok-work:has(.pz-trigger) .pz-clear { display: none; }
+}
+.pz-tools { display: grid; gap: 0.625rem; min-height: 7.25rem; align-content: start; padding: 0.75rem var(--ok-gutter) 0.25rem; }
+/* The filters alone, without the path: for who has one list, and in «Rendimiento creativo». */
+.pz-tools:has(> .pz-filters:first-child) { min-height: 0; }
+.pz-path { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border: 1px solid var(--ok-line); border-radius: var(--ok-r-ctl); }
+.pz-path button { position: relative; display: grid; align-content: center; justify-items: start; gap: 0.125rem; min-height: 3rem; padding: 0 0.625rem; border: 0; border-left: 1px solid var(--ok-line); background: none; color: var(--ok-fg-2); font: 500 var(--ok-t-caption) / 1.2 var(--ok-font); text-align: left; white-space: nowrap; cursor: pointer; }
+.pz-path button:first-child { border-left: 0; }
+/* In a narrow list each step takes what its name needs, and not a quarter. */
+@media (max-width: 59.99rem) {
+  @container ok-list (max-width: 24rem) {
+    .pz-path { grid-auto-columns: auto; }
+    .pz-path button { padding: 0 0.375rem; white-space: normal; }
+  }
+}
+.pz-path b { order: -1; color: var(--ok-fg); font: var(--ok-strong) 1rem / 1.1 var(--ok-figure-font); font-variant-numeric: tabular-nums; }
+.pz-path i { font-style: normal; }
+.pz-path button[aria-pressed="true"] { background: var(--ok-surface-2); color: var(--ok-fg); }
+.pz-path button[aria-pressed="true"]::after { content: ""; position: absolute; inset: auto -1px -1px; height: 2px; background: var(--ok-accent); }
+.pz-path button:focus-visible { z-index: 1; }
+.pz-filters { display: flex; gap: 0.5rem; min-width: 0; }
+.pz-mine, .pz-choose { display: flex; align-items: center; min-height: 2.75rem; border: 1px solid var(--ok-line); border-radius: var(--ok-r-ctl); background: var(--ok-surface); color: var(--ok-fg); font: 500 var(--ok-t-small) / 1 var(--ok-font); }
+.pz-mine { flex: none; justify-content: center; gap: 0.25rem; padding: 0 0.75rem; cursor: pointer; }
+.pz-others { min-width: 2.75rem; padding: 0 0.625rem; }
+.pz-choose { position: relative; flex: 1 1 0; min-width: 0; }
+.pz-choose select { width: 100%; min-width: 0; min-height: 2.625rem; padding: 0 1.75rem 0 0.75rem; overflow: hidden; border: 0; border-radius: var(--ok-r-ctl); background: none; color: inherit; font: inherit; line-height: 1.3; text-overflow: ellipsis; color-scheme: var(--ok-scheme); appearance: none; cursor: pointer; }
+.pz-choose option { background: var(--ok-raised); color: var(--ok-fg); }
+.pz-choose .ok-ic { position: absolute; right: 0.5rem; width: 1rem; height: 1rem; color: var(--ok-fg-3); pointer-events: none; }
+@media (hover: hover) { :is(.pz-mine, .pz-choose):hover { border-color: var(--ok-line-strong); } }
+/* What is chosen is dark, so that nobody forgets that the list is not whole. */
+:is(.pz-mine[aria-pressed="true"], .pz-mine[data-on], .pz-choose[data-on]) { border-color: var(--ok-fg); background: var(--ok-fg); color: var(--ok-surface); }
+.pz-choose[data-on] .ok-ic { color: inherit; }
+.pz-clear { padding: 0 var(--ok-gutter); }
+.pz-clear button { min-height: 2.25rem; padding: 0; border: 0; background: none; color: var(--ok-link); font: 500 var(--ok-t-small) / 1 var(--ok-font); cursor: pointer; }
+.pz-span button { min-height: 2.75rem; margin-block: -0.75rem; padding: 0 0.25rem; border: 0; background: none; color: var(--ok-link); font: inherit; font-weight: 500; cursor: pointer; }
+.ok-list-area[data-waiting] .ok-rows { opacity: 0.55; }
+.pz-kinds { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--ok-line-strong); border-radius: var(--ok-r-ctl); }
+.pz-kinds button { min-height: 2.625rem; border: 0; border-left: 1px solid var(--ok-line); background: none; color: var(--ok-fg); font: 500 var(--ok-t-small) / 1 var(--ok-font); cursor: pointer; }
+.pz-kinds button:first-child { border-left: 0; }
+.pz-kinds button[aria-pressed="true"] { background: var(--ok-fg); color: var(--ok-surface); }
+
+/* ── A row: its kind, and what matters of its step ──────────────────────── */
+.is-pieces .ok-row { min-height: 5rem; }
+.is-pieces .ok-row-main { grid-template-columns: minmax(0, 1fr); gap: 0.1875rem; padding-block: 0; }
+@media (min-width: 60rem) { .is-pieces .ok-row-main b { -webkit-line-clamp: 2; } }
+.is-pieces .ok-row-do { grid-column: auto; }
+/* The dot goes after a word, never first in a line. */
+.pz-when > span:not(:last-child)::after { content: "·"; margin-left: var(--ok-dot); color: var(--ok-fg-3); }
+.is-pieces .ok-row-context > span + span::before { content: "·"; margin-right: var(--ok-dot); }
+.is-pieces .ok-row-context > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.is-pieces .ok-row-context > span + span { flex: none; }
+.pz-when { display: flex; flex-wrap: wrap; gap: 0.1875rem var(--ok-dot); color: var(--ok-fg-3); font-size: var(--ok-t-small); line-height: 1.35; font-variant-numeric: tabular-nums; }
+.is-pieces .ok-list-foot { justify-content: flex-end; padding-top: 1.5rem; }
+.is-pieces .ok-list-foot a { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--ok-link); font-weight: 500; text-decoration: none; }
+.is-pieces .ok-row:has(.ok-row-do:empty) { grid-template-columns: 1.125rem minmax(0, 1fr); }
+.is-pieces .ok-row-do:empty { display: none; }
+/* With very large type the title takes the width, and what to do goes under it, as in every list (work.css). */
+@container ok-list (max-width: 17rem) {
+  .is-pieces .ok-row, .is-pieces .ok-row:has(.ok-row-do:empty) { grid-template-columns: 1.125rem minmax(0, 1fr); align-items: start; }
+  .is-pieces .ok-row-do { grid-column: 2; }
+  .is-pieces .ok-row-context { display: grid; }
+  .is-pieces .ok-row-context > span + span::before { content: none; }
+}
+
+/* ── The open piece: its turn among the ones that wait ──────────────────── */
+.pz-turn { display: flex; align-items: center; margin-left: auto; color: var(--ok-fg-3); font-size: var(--ok-t-small); font-variant-numeric: tabular-nums; }
+.pz-turn > span { margin-right: 0.375rem; }
+@media (max-width: 44.99rem) { .pz-turn { margin-right: -0.875rem; } }
+
+/* ── Approving several ──────────────────────────────────────────────────── */
+.pz-sheet-top { display: grid; gap: 0.25rem; padding: 1rem var(--ok-gutter) 0.75rem; }
+.pz-sheet-top p { max-width: 42rem; color: var(--ok-fg-2); font-size: var(--ok-t-small); }
+.pz-link { display: inline-flex; align-items: center; gap: 0.25rem; color: inherit; text-underline-offset: 0.18em; }
+.pz-link:hover { color: var(--ok-link); }
+.ok-work .pz-link .ok-ic { width: 0.875rem; height: 0.875rem; }
+@media (max-width: 59.99rem) { .pz-link { min-height: 2.75rem; margin-block: -0.5rem; } }
+.pz-sheet-top .ok-older { justify-self: start; margin: 0; }
+.pz-cards { margin: 0; padding: 0; border-top: 1px solid var(--ok-hair); list-style: none; }
+/* The line opens the piece. What marks it, at the left, and the way to see it, at the right, are over the line. */
+.pz-card { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 0.75rem; min-height: 4.25rem; padding: 0.5rem var(--ok-gutter); border-bottom: 1px solid var(--ok-hair); }
+.pz-card[data-on] { background: var(--ok-surface-2); box-shadow: inset 3px 0 var(--ok-accent); }
+.pz-card[data-busy] { opacity: 0.55; }
+.pz-card > :is(.pz-pick, .pz-link, .ok-problem) { position: relative; z-index: 1; }
+.pz-card > .ok-problem { grid-column: 2 / -1; margin-top: 0.5rem; }
+.pz-pick { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin-left: -0.8125rem; cursor: pointer; }
+.pz-pick:has(:disabled) { cursor: default; }
+.pz-pick input { width: 1.125rem; height: 1.125rem; margin: 0; accent-color: var(--ok-accent); color-scheme: var(--ok-scheme); }
+.pz-card > .pz-link { min-height: 2.75rem; margin-block: 0; color: var(--ok-link); font-size: var(--ok-t-small); font-weight: 500; text-decoration: none; white-space: nowrap; }
+/* It takes the lines it needs, as running text: the dot goes with the word before it, and no line begins with one. */
+.pz-card .ok-row-context { display: block; }
+.pz-card .ok-row-context > span { white-space: normal; }
+.pz-card .ok-row-context > span + span::before { content: "\00a0· "; margin: 0; }
+/* With very large type the way to Plane goes under the title. */
+@container ok-list (max-width: 17rem) {
+  .pz-card { grid-template-columns: auto minmax(0, 1fr); }
+  .pz-card > .pz-link { grid-column: 2; }
+}
+.pz-bar { position: sticky; z-index: 10; bottom: 0; display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1.5rem; padding: 0.75rem var(--ok-gutter); border-top: 1px solid var(--ok-line); background: var(--ok-surface); }
+.pz-sheet { display: flex; flex-direction: column; padding-bottom: 0; }
+.pz-sheet > .ok-list-note + .pz-bar { margin-top: 0; }
+.pz-sheet > .pz-bar { margin-top: auto; }
+
+/* ── The team, and how the pieces went ──────────────────────────────────── */
+.pz-head { display: none; }
+.pz-person { position: relative; display: grid; align-items: center; min-height: 4.25rem; padding: 0.5rem var(--ok-gutter); border-bottom: 1px solid var(--ok-hair); }
+.pz-person .ok-row-main { display: flex; flex-wrap: wrap; gap: 0.1875rem calc(var(--ok-t-small) * 0.27); }
+.pz-person div.ok-row-main::after { content: none; }
+.pz-person b { flex-basis: 100%; }
+.pz-person b .ok-ic { width: 0.875rem; height: 0.875rem; margin-left: 0.25rem; color: var(--ok-fg-3); vertical-align: -0.125rem; }
+.pz-n { color: var(--ok-fg-3); font-size: var(--ok-t-small); font-variant-numeric: tabular-nums; }
+.pz-n :is(i, em) { font-style: normal; }
+.pz-n:not(:last-child)::after { content: "·"; margin-left: var(--ok-dot); color: var(--ok-fg-3); }
+.pz-n[data-null] { display: none; }
+.pz-n:has(+ .pz-n[data-null]:last-child)::after { content: none; }
+.pz-n.is-verdict { font-weight: 500; }
+.pz-n[data-verdict="bien"] { color: var(--ok-good); }
+.pz-n[data-verdict="vigilar"] { color: var(--ok-warn); }
+.pz-n[data-verdict="mal"] { color: var(--ok-bad); }
+.pz-n[data-verdict="sin_datos"] { color: var(--ok-fg-3); font-weight: 400; }
+
+@media (max-width: 44.99rem) {
+  /* The sheet takes the page, as an open piece does: its two buttons are where the bar was. */
+  .pz-bar { position: fixed; z-index: 21; inset: auto 0 0; padding: 0.625rem 1rem calc(0.625rem + env(safe-area-inset-bottom)); }
+  .pz-bar > .is-primary { flex: 1; }
+  .pz-sheet { padding-bottom: 6rem; }
+  .pz-sheet > .pz-sheet-top { padding-top: 0.25rem; }
+  .pz-n.is-client, .pz-when > [data-warn] { flex-basis: 100%; }
+  .pz-when > [data-warn]:not(:last-child)::after { content: none; }
+  .pz-n.is-client::after { content: none; }
+}
+@media (min-width: 60rem) {
+  .pz-mine, .pz-choose { min-height: var(--ok-h); }
+  .pz-choose select, .pz-kinds button { min-height: calc(var(--ok-h) - 2px); }
+  .pz-others { min-width: var(--ok-h); }
+  .pz-person { min-height: 3rem; }
+  .pz-person:has(a):hover { background: var(--ok-surface-2); }
+  .is-pieces .ok-row { min-height: 4.5rem; }
+}
+/* A row in one line only when its title still has room; whose the piece is comes right after it. */
+@container ok-list (min-width: 70rem) {
+  .is-pieces .ok-row, .is-pieces .ok-row:has(.ok-row-do:empty) { grid-template-columns: 1.125rem minmax(0, 1fr) 6rem; min-height: 2.75rem; padding-block: 0.25rem; }
+  .is-pieces .ok-row .ok-row-main { grid-template-columns: minmax(0, 35rem) minmax(0, 11rem) minmax(0, 8rem) minmax(19.5rem, 1fr); align-items: baseline; gap: 1.25rem; padding-block: 0; }
+  .is-pieces .ok-row .ok-row-context { display: contents; }
+  .is-pieces .ok-row .ok-row-context > span { color: var(--ok-fg-3); font-size: var(--ok-t-small); }
+  .is-pieces .ok-row .ok-row-context > span + span::before { content: none; }
+  .pz-when { grid-column: 4; justify-content: flex-end; }
+  .is-pieces .ok-row-do { grid-column: 3; }
+  .is-pieces .ok-row-main b { -webkit-line-clamp: 1; }
+}
+@container ok-list (min-width: 56.25rem) {
+  .pz-tools { grid-template-columns: auto minmax(0, 1fr); align-items: center; min-height: 3.75rem; padding-block: 0.875rem 0; }
+  .pz-path { justify-self: start; }
+  .pz-path button { display: flex; align-items: center; gap: 0.5rem; min-height: calc(var(--ok-h) - 2px); padding: 0 0.875rem; font-size: var(--ok-t-small); }
+  .pz-path b { order: 0; color: inherit; font-size: var(--ok-t-small); font-weight: 400; }
+  .pz-filters { justify-content: flex-end; }
+  .pz-choose { flex: 0 1 11.5rem; }
+  .pz-tools:has(> .pz-filters:first-child) { grid-template-columns: minmax(0, 1fr); }
+  .pz-filters:first-child { justify-content: flex-start; }
+}
+/* On a phone, how each piece is doing beside its name, and its five figures always in the same place, to go down them with the eye. */
+@container ok-list (min-width: 22rem) and (max-width: 45.99rem) {
+  .pz-person.is-performance .ok-row-main { display: grid; grid-template-columns: 1.1fr 1.2fr 0.8fr 0.65fr 1.5fr; gap: 0 0.5rem; align-items: baseline; }
+  .is-performance .ok-row-main > b { grid-area: 1 / 1 / 2 / 5; min-width: 0; }
+  .is-performance .pz-n.is-verdict { grid-area: 1 / 5; text-align: right; }
+  .is-performance .pz-n.is-client { grid-area: 2 / 1 / 3 / -1; }
+  .is-performance .pz-n:not(.is-client, .is-verdict) { display: grid; grid-row: 3; min-width: 0; margin-top: 0.375rem; white-space: nowrap; }
+  .is-performance .pz-n.is-cpl { text-align: right; }
+  .is-performance .pz-n > i { font-size: var(--ok-t-caption); }
+  .is-performance .pz-n > em { color: var(--ok-fg); }
+  .is-performance .pz-n::after { content: none; }
+}
+@container ok-list (min-width: 46rem) {
+  .pz-head { display: grid; padding: 0.875rem var(--ok-gutter) 0.5rem; border-bottom: 1px solid var(--ok-line); color: var(--ok-fg-3); font-size: var(--ok-t-small); }
+  .pz-head, .pz-person .ok-row-main { display: grid; grid-template-columns: minmax(0, 24rem) 7rem 7rem 7rem; gap: 0 1rem; align-items: baseline; }
+  .pz-head.is-performance, .pz-person.is-performance .ok-row-main { grid-template-columns: minmax(0, 1fr) 5rem 5.5rem 4rem 3rem 6.5rem 4rem; gap: 0 0.75rem; }
+  /* Whose the piece is goes under its name until there is a column for it. */
+  .pz-head.is-performance > span:nth-child(2) { display: none; }
+  .is-performance .pz-n.is-client { grid-area: 2 / 1; font-size: var(--ok-t-small); }
+  .pz-head > span + span, .pz-n { text-align: right; }
+  .pz-head.is-performance > span:nth-child(2), .pz-n.is-client { text-align: left; }
+  .pz-n { color: var(--ok-fg); font-size: var(--ok-t-body); }
+  .pz-n.is-client, .pz-n[data-none] { color: var(--ok-fg-3); }
+  .pz-n:not(:last-child)::after { content: none; }
+  .pz-n[data-null] { display: block; }
+  .pz-n > i { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@container ok-list (min-width: 68rem) {
+  .pz-head.is-performance, .pz-person.is-performance .ok-row-main { grid-template-columns: minmax(0, 1fr) 11rem 5.5rem 6rem 4rem 4rem 7rem 5rem; gap: 0 1rem; }
+  .pz-head.is-performance > span:nth-child(2) { display: block; }
+  .is-performance .pz-n.is-client { grid-area: auto; font-size: var(--ok-t-body); }
+}

@@ -670,53 +670,34 @@ export function websPage({ site, lockup }) {
 <div class="ok-webs" data-ok-webs aria-busy="true"></div>` });
 }
 
-// The pages of a department: section of the BFF → its lists, in order.
-// Estudio › Piezas is the flow of a piece: its columns in the order of the flow, and creative performance as
-// a second view of the same page (?vista=rendimiento).
-const DEPARTMENTS = { paid: { blocks: ["ready", "stats", "alerts", "offer_alerts"] }, studio: { blocks: ["todo", "doing", "review", "approved"] } };
+// The page of a department: section of the BFF → its lists, in order.
+const DEPARTMENTS = { paid: { blocks: ["ready", "stats", "alerts", "offer_alerts"] } };
 
 /**
- * The page of a department (Paid Media, Estudio): the filters and one card per list. Paid Media is filled by
- * /_frame/v1/dept.js from GET /api/sections/paid. Estudio is filled by
- * /_frame/v1/pieces.js: the columns of the flow from GET /api/sections/studio and, for who may read Paid Media,
- * `ready_to_publish` of GET /api/sections/paid. The columns follow one another in the document, so the keyboard
- * and a narrow screen go through them in the order of the flow.
- * @param {{ site: object, lockup: string, section: "paid" | "studio" }} o
+ * The page of a department (Paid Media): the filters and one card per list, filled by /_frame/v1/dept.js from
+ * GET /api/sections/paid.
+ * @param {{ site: object, lockup: string, section: "paid" }} o
  */
 export function departmentPage({ site, lockup, section }) {
-  const t = T.dept, own = t[section], { blocks } = DEPARTMENTS[section], { plane } = installation(site), studio = section === "studio";
+  const t = T.dept, own = t[section], { blocks } = DEPARTMENTS[section], { plane } = installation(site);
   const select = (name, label, options) => `<div class="ok-field is-inline"><label for="ok-d-${name}">${esc(label)}</label><span class="ok-select"><select id="ok-d-${name}" name="${name}">${options.map(([value, text]) => `<option value="${esc(value)}">${esc(text)}</option>`).join("")}</select></span></div>`;
-  // A column of the flow says how many pieces it holds beside its heading; pieces.js writes it. The approved column
-  // and the second view wait hidden until the script knows whether they are for this person and this address.
-  // A column of the path draws where it stands in it (the steps before it done, its own on now); its heading says it in words.
-  const STEPS = ["todo", "doing", "review", "approved"];
-  const track = (key) => (STEPS.includes(key) ? `<span class="ok-track" aria-hidden="true">${STEPS.map((step, i) => `<span${i < STEPS.indexOf(key) ? ' class="is-done"' : step === key ? ' class="is-now"' : ""}></span>`).join("")}</span>\n` : "");
-  const block = (key, [title, note], { count = false, hidden = false, next = t.next } = {}) => `<section class="ok-card ok-block" data-ok-block="${key}" aria-labelledby="ok-b-${key}"${hidden ? " hidden" : ""}>
-${studio ? track(key) : ""}<h2 class="ok-h2" id="ok-b-${key}">${count ? `<span>${esc(title)}</span> <span class="ok-meta" data-ok-count></span>` : esc(title)}</h2>
+  const block = (key, [title, note]) => `<section class="ok-card ok-block" data-ok-block="${key}" aria-labelledby="ok-b-${key}">
+<h2 class="ok-h2" id="ok-b-${key}">${esc(title)}</h2>
 <p class="ok-meta">${esc(note)}</p>
 <div data-ok-block-content aria-busy="true"></div>
-<button class="ok-btn is-sm" type="button" data-ok-next="${key}" hidden>${esc(next)}</button>
+<button class="ok-btn is-sm" type="button" data-ok-next="${key}" hidden>${esc(t.next)}</button>
 </section>`;
-  const cards = studio
-    ? [...blocks.map((key) => block(key, own.columns[key], { count: true, hidden: key === "approved", next: own.more })), block("performance", own.performance, { hidden: true })]
-    : blocks.map((key) => block(key, own.blocks[key]));
-  return frameDocument({ site, lockup, title: own.pageTitle, current: section, script: studio ? "/_frame/v1/pieces.js" : "/_frame/v1/dept.js", panel: true, main: `<header class="ok-ph">
-<div class="ok-ph-main"><p class="ok-label">${esc(own.area)}</p><h1 class="ok-h1">${esc(own.title)}</h1><p class="ok-lede">${esc(own.lede)}</p></div>${studio ? `
-<nav class="ok-app-actions" data-ok-pieces-views aria-label="${esc(own.views)}"><a class="ok-btn is-sm" href="?vista=rendimiento" data-ok-view="performance">${esc(own.performanceLink)}</a><a class="ok-btn is-sm" href="?vista=equipo" data-ok-view="team">${esc(T.inicio.org.title)}</a><a class="ok-btn is-sm" href="./" data-ok-view="flow" hidden>${esc(own.flowLink)}</a></nav>` : ""}
+  return frameDocument({ site, lockup, title: own.pageTitle, current: section, script: "/_frame/v1/dept.js", panel: true, main: `<header class="ok-ph">
+<div class="ok-ph-main"><p class="ok-label">${esc(own.area)}</p><h1 class="ok-h1">${esc(own.title)}</h1><p class="ok-lede">${esc(own.lede)}</p></div>
 </header>
 <form class="ok-filters is-bar" data-ok-dept-filters aria-label="${esc(t.filters)}">
 ${select("project_id", t.project, [["", t.allProjects]])}
 ${select("mine", t.pieces, [["0", t.team], ["1", t.mine]])}
-${studio ? select("kind", t.kind, Object.entries(t.kinds)) : ""}
 <fieldset class="ok-fieldset is-inline"><legend>${esc(t.dates)}</legend><input class="ok-input" name="from" type="date" aria-label="${esc(t.from)}"><span aria-hidden="true">–</span><input class="ok-input" name="to" type="date" aria-label="${esc(t.to)}"></fieldset>
 <button class="ok-btn is-sm" type="submit">${esc(t.apply)}</button>
 </form>
-<p class="ok-hint" data-ok-dept-scope>${esc(studio ? own.scope : t.scope)}</p>
-<div class="ok-grid${studio || blocks.length % 2 ? "" : " is-pairs"}" data-ok-dept="${section}" data-ok-plane="${esc(plane)}">
-${cards.join("\n")}
-</div>${studio ? `
-<section class="ok-section" aria-labelledby="ok-s-org" data-ok-org-section hidden>
-<h2 class="ok-h2" id="ok-s-org">${esc(T.inicio.org.title)} <span class="ok-meta">${esc(T.inicio.org.text)}</span></h2>
-<div class="ok-card ok-org" data-ok-org aria-busy="true"></div>
-</section>` : ""}` });
+<p class="ok-hint" data-ok-dept-scope>${esc(t.scope)}</p>
+<div class="ok-grid${blocks.length % 2 ? "" : " is-pairs"}" data-ok-dept="${section}" data-ok-plane="${esc(plane)}">
+${blocks.map((key) => block(key, own.blocks[key])).join("\n")}
+</div>` });
 }

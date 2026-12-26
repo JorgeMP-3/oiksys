@@ -148,8 +148,24 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     assert.equal(await own.evaluate((node) => node.scrollTop), 63);
   });
 
+  open("in the filters of the pieces everything that is pressed is as high, with the same room between them", "/next/estudio/?rol=admin", ".ok-row", async ({ page }) => {
+    await page.getByRole("button", { name: /^Filtrar/ }).click();
+    const own = page.getByRole("dialog");
+    await own.getByLabel("Periodo").selectOption("own");
+    const { heights, gaps, spare, looks } = await own.evaluate((box) => {
+      const high = (node) => Math.round(node.getBoundingClientRect().height), form = box.querySelector("form"), of = (node) => node.getBoundingClientRect(), groups = [...box.querySelectorAll("fieldset, label")].filter((one) => !one.closest(".ok-fill-pair") || one.matches(":first-child")).map(of).sort((x, y) => x.top - y.top);
+      return { heights: [...box.querySelectorAll("form :is(select, input, .pz-kinds, .ok-btn)")].map((one) => [one.className || one.tagName, high(one)]), gaps: groups.slice(1).map((one, i) => Math.round(one.top - groups[i].bottom)),
+        spare: Math.round(of(form).top - of(box.querySelector("h2")).bottom), looks: [...box.querySelectorAll("select, input")].map((one) => getComputedStyle(one).appearance) };
+    });
+    assert.deepEqual(heights.filter(([, height]) => height !== 44), [], "44 px each");
+    assert.equal(new Set(gaps).size, 1, `the same room between them: ${gaps}`);
+    assert.ok(spare <= 16, `nothing empty under the title: ${spare}`);
+    // With its own look, a list on an iPhone is 29 px high, whatever is said here.
+    assert.deepEqual([...new Set(looks)], ["none"]);
+  });
+
   open("no field makes Safari bring the page closer, and what the browser paints is of the mode that was chosen", "/next/?rol=admin", ".ok-row", async ({ page, origin }) => {
-    for (const path of ["/next/", "/next/clientes/", "/next/guias/"]) {
+    for (const path of ["/next/", "/next/clientes/", "/next/estudio/", "/next/guias/"]) {
       await page.goto(origin + path);
       await page.waitForLoadState("networkidle");
       assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll(".ok-work :is(input:not([type=checkbox], [type=radio]), select, textarea)")].filter((one) => parseFloat(getComputedStyle(one).fontSize) < 15).map((one) => one.outerHTML.slice(0, 90))), [], path);
@@ -195,4 +211,12 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     await Promise.all([page.waitForRequest((one) => one.method() === "POST"), pressLate(page, save)]);
     assert.equal(writes.length, 1, writes.join());
   }, SIDE);
+
+  // On its side, the camera and the round corners leave 750 px of the 874.
+  open("on its side with a piece open, the names of the steps of the pieces are inside their boxes", "/next/estudio/?rol=admin", ".pz-path button", async ({ page }) => {
+    await page.locator(".ok-row-main").first().click();
+    await page.waitForSelector(".ok-panel");
+    const all = await page.locator(".pz-path button").evaluateAll((all) => all.map((one) => { const { width, right } = one.getBoundingClientRect(); return { name: one.textContent, width, over: Math.max(...[...one.children].map((part) => part.getBoundingClientRect().right)) - right }; }));
+    assert.deepEqual(all.filter(({ width, over }) => !width || over > -4), []);
+  }, { width: 750, height: 360 });
 });

@@ -9,7 +9,7 @@ import ES from "../public/_frame/v1/es.js";
 import { meantBy as helpOf, placeOf as helpPlace } from "../public/_frame/v1/help-model.js";
 import { frameRoute } from "../src/frame-entry.mjs";
 import PAGES, { TRAY_ALL_QUERY } from "../public/_frame/v1/pages.js";
-import { filtersOf, opening } from "../public/_frame/v1/pieces-model.js";
+import { COLUMNS, filtersOf, opening, placeOf } from "../public/_frame/v1/pieces-model.js";
 import { planAddress, planState } from "../public/_frame/v1/plan-model.js";
 import { SECTIONS, trayView } from "../public/_frame/v1/tray-model.js";
 import { aloneOf, totalsOf, FILTER_MAX, ADS_SHOWN, CLIENT_PERIODS, attentionOf, commonPeriodOf, coverageOf, clientPeriodOf, clientsAddress, listFilterOf, adsDatesOf, crmCostsOf, clientWebsOf, publishedWebOf, planClientPageOf, figureColumns, periodOf, adsBlockOf, adsOf, blockFailure, chosenOf, clientOf, clientPageOf, crmBlockOf, everyDenied, listFailure, listFigures, matching, membershipNotice, myClientsOf, planBlockOf, studioBlockOf } from "../public/_frame/v1/clients-model.js";
@@ -105,8 +105,9 @@ test("the addresses the contract lets a module link are pages of the portal, and
   assert.ok(row(PAGES.clients, "?buscar").includes(`${FILTER_MAX} characters`));
   assert.deepEqual(filtersOf(`?persona=${P1}&proyecto=${P2}&tipo=video&desde=2026-01-02&hasta=2026-01-03`),
     { who: P1, project_id: P2, kind: "video", from: "2026-01-02", to: "2026-01-03" });
-  assert.deepEqual([opening("?mias=1").who, opening("?vista=rendimiento").view], ["1", "performance"]);
-  says(row(PAGES.studio, "?persona"), ["mias=1", "proyecto=", "tipo=design", "video", "desde", "hasta", "vista=rendimiento"]);
+  assert.deepEqual([opening("?mias=1").who, ...["?vista=rendimiento", "?vista=equipo"].map((search) => placeOf(search).view)], ["1", "performance", "team"]);
+  assert.deepEqual(["hacer", "curso", "revision", "publicar"].map((step) => placeOf("?paso=" + step).step), COLUMNS);
+  says(row(PAGES.studio, "?persona"), ["mias=1", "proyecto=", "tipo=design", "video", "desde", "hasta", "paso=hacer", "curso", "revision", "publicar", "vista=equipo", "rendimiento", "aprobar=1", "abre="]);
   const plan = planState(`${PAGES.plan}?vista=areas&month=2026-01&brand=x&model=y&dealer=z&type=vo&show=undecided`);
   assert.deepEqual(plan, { month: "2026-01", view: "areas", brand: "x", model: "y", filters: { type: "vo", dealer: "z", show: "undecided" } });
   assert.equal(planAddress(PAGES.plan, planState(PAGES.plan, "2026-01"), { campaign: P1 }), `${PAGES.plan}?month=2026-01#campaign-${P1}`);

@@ -53,6 +53,16 @@ test("a page that is in no list of the menu is under «Menú», on a computer an
   for (const id of ["guias", "conexiones"]) assert.deepEqual(marked(id), ["/help/", "/all/"], "Ayuda opens it, and it is under it");
 });
 
+test("Paid Media alone opens Piezas too, with only what is approved and nothing to approve", () => {
+  const page = sees => personMenu({ matrix: MATRIX, user: { id: ANA, is_guest: false, role: "paid" }, see: id => sees.includes(id), readable: new Set(), connected: true, workspace: "demo", approve: true, tools: [] });
+  const of = sees => page(sees).data.catalogue[0].items.find(item => item.id === "studio"), { data } = page(["paid"]);
+  assert.deepEqual([of(["paid"]).reads, of(["paid"]).about], [["paid"], "Las piezas listas para publicar."]);
+  assert.deepEqual([of(["studio", "paid"]).reads, of(["studio", "paid"]).about], [["studio", "paid"], "Revisa, aprueba y publica."]);
+  assert.deepEqual([of(["studio"]).reads, of(["studio"]).about], [["studio"], "Revisa, aprueba y publica."]);
+  assert.equal(of(["home", "results"]), undefined);
+  assert.ok(!data.sources.includes("pieces") && !data.can.includes("approve") && !data.blocks.some(block => block.id === "studio"));
+});
+
 test("Recepción and the agents are asked for without the account of Plane, and with it, everything of Inicio", () => {
   const sources = (more, sees = () => true) => personMenu({ matrix: MATRIX, user: { id: ANA, is_guest: false, role: "admin" }, see: sees, readable: new Set(), workspace: "demo", events: true, approve: true, tools: [], ...more }).data;
   assert.deepEqual(sources({ connected: true }).sources, ["tasks", "pieces", "reception", "signals", "notifications", "agents", "clients"]);
@@ -207,6 +217,12 @@ test("the first document uses this session and the current panel, even with a ch
   await write(ana, "/api/views/v1/active", "PUT", { view_id: view.id });
   assert.deepEqual(links(await open(ana)), ["/next/", "/next/clientes/", "/next/estudio/", "/m/propia/", "/anuncios/"]);
   await write(admin, "/api/admin/access", "PUT", { version: 0, changes: [{ role: "paid", section: "studio", level: "none" }] });
+  // Without Estudio, Piezas is still where the approved ones of Paid Media are.
+  const publication = data(await open(ana));
+  assert.deepEqual(publication.catalogue.flatMap(group => group.items).find(item => item.id === "studio").reads, ["paid"]);
+  assert.ok(!publication.blocks.some(block => block.id === "studio"));
+  assert.equal((await f.request("/api/sections/studio", ana)).status, 403);
+  await write(admin, "/api/admin/access", "PUT", { version: 1, changes: [{ role: "paid", section: "paid", level: "none" }] });
   await db.run("UPDATE permisos_herramientas_persona SET permitido=false WHERE user_id=$1", [ANA]);
   await db.run("INSERT INTO permisos_persona VALUES ($1,'anuncios','leer','[]',$2,0)", [ANA, OWNER]);
   const closed = await open(ana, "/next/clientes/", { headers: { range: "bytes=0-9", "if-none-match": "*" } });

@@ -594,6 +594,9 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-fill legend { margin-bottom: 0.375rem; padding: 0; }
 .ok-fill :is(input:not([type="radio"], [type="checkbox"]), select, textarea) { width: 100%; min-width: 0; min-height: 2.75rem; padding: 0 0.75rem; border: 1px solid var(--ok-line-strong); border-radius: var(--ok-r-ctl); background: var(--ok-surface); color: var(--ok-fg); font: 400 1rem / 1.4 var(--ok-font); color-scheme: var(--ok-scheme); }
 .ok-fill .ok-select { display: flex; }
+/* With its own look, a day on an iPhone keeps the width of its longest date and the height of its letters, whatever is said here. */
+.ok-work .ok-fill input[type="date"] { appearance: none; }
+.ok-fill input[type="date"]::-webkit-date-and-time-value { text-align: start; }
 .ok-fill .ok-select select { padding-right: 2.25rem; }
 /* With its own look, a day on an iPhone keeps the width of its longest date and the height of its letters, whatever is said here. */
 .ok-work .ok-fill input[type="date"] { appearance: none; }

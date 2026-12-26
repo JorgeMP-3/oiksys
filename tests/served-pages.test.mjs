@@ -15,7 +15,7 @@ import PAGES from "../public/_frame/v1/pages.js";
 // last step of docs/interface-plan.md, with the tests that look at them: what those check is on no screen. Nothing is
 // added here: a page or a script that stops being used goes away with the change that stops using it.
 const RETIRED = {
-  scripts: ["apps-model.js", "apps.js", "client-notices.js", "frame.js", "guides.js", "inicio-view.js", "inicio.js", "issues.js", "local-home.js", "role-notice.js"],
+  scripts: ["apps-model.js", "apps.js", "client-notices.js", "frame.js", "guides.js", "inicio-view.js", "inicio.js", "issues.js", "local-home.js", "org.js", "role-notice.js"],
   pages: ["render-frame-issues.mjs issuesPage", "render-frame.mjs clientsPage", "render-frame.mjs framePage", "render-frame.mjs guidesPage", "render-frame.mjs newsPage", "render-local.mjs localHomePage"],
   tests: ["frame-carried-over", "frame-clients", "frame-entry", "frame-first-day", "frame-home-batch", "frame-home-inbox", "frame-home-reception", "frame-issues-page", "frame-new-interface", "frame-plane-link", "frame-role", "frame-views", "home-panel"],
 };
@@ -66,8 +66,8 @@ test("the pages of the build: what each one promises is in the file that is serv
 
   await t.test("what the Inicio of before had, and is now in another page, is there", async () => {
     const [studio, paid] = await Promise.all([page(PAGES.studio), page(PAGES.paid)]);
-    assert.match(studio, /<a class="ok-btn is-sm" href="\?vista=equipo" data-ok-view="team">Mi organización<\/a>/);
-    assert.match(studio, /data-ok-org-section hidden>/);
+    // «Mi organización» is the view «Equipo» of Piezas.
+    assert.match(studio, /<a href="\?vista=equipo" data-ok-view="team"[^>]*>Equipo/);
     // The three signals of Inicio lead to these lists.
     for (const list of ["ready", "alerts", "offer_alerts"]) assert.ok(paid.includes(`id="ok-b-${list}"`), list);
   });

@@ -8,7 +8,6 @@ import test from "node:test";
 import { frameRoute } from "../src/frame-entry.mjs";
 import { appsPage, departmentPage, framePage, guidesPage, installation, frameChrome, newsPage, plannerPage, profilePage, resultsPage, websPage } from "../src/render-frame.mjs";
 import { BLOCKS, blockOf, rowOf, sectionFailure } from "../public/_frame/v1/dept-model.js";
-import { COLUMNS } from "../public/_frame/v1/pieces-model.js";
 import ES from "../public/_frame/v1/es.js";
 import { reportFailure, reportRows } from "../public/_frame/v1/report-model.js";
 import { periodPreset } from "../public/results-model.js";
@@ -656,10 +655,9 @@ test("Paid Media: its filters and one card per list", async () => {
   // One card per list of the answer, with its gap and its «Siguiente página».
   assert.deepEqual([...html.matchAll(/data-ok-block="([a-z_]+)"/g)].map((m) => m[1]), Object.keys(BLOCKS.paid));
   assert.deepEqual([...html.matchAll(/data-ok-next="([a-z_]+)" hidden/g)].map((m) => m[1]), Object.keys(BLOCKS.paid));
-  // The fields admitted by GET /api/sections/paid; «Tipo» is only of Estudio.
+  // The fields admitted by GET /api/sections/paid.
   const fields = (page) => [...page.slice(page.indexOf("<form")).matchAll(/ name="([a-z_]+)"/g)].map((m) => m[1]);
   assert.deepEqual(fields(html), ["project_id", "mine", "from", "to"]);
-  assert.deepEqual(fields(departmentPage({ site, lockup: "", section: "studio" })), ["project_id", "mine", "kind", "from", "to"]);
   assert.doesNotMatch(html, /\sstyle=|<style/);
   assert.equal(menuFor({ matrix, user: { role: "paid" }, pages: PAGES }).areas.find((area) => area.id === "paid").items[0].href, "/next/paid-media/");
 });
@@ -721,15 +719,12 @@ test("the BFF serves Paid Media and Estudio", async (t) => {
   for (const path of ["../../display-dates.js", "../../display-numbers.js"]) assert.ok(new RegExp(`from "${path.replaceAll(".", "\\.")}\\?v=[0-9a-f]{16}"`).test(model), path);
   const studio = await (await f.request("/next/estudio/", await f.signIn(ANA))).text();
   assert.match(studio, /data-ok-current="studio"/);
-  assert.match(studio, /<div class="ok-grid" data-ok-dept="studio"/);
-  // Estudio › Piezas is the flow of a piece: its own script, with its model and the approval of formats.
+  assert.match(studio, /<div class="ok-app-root" data-ok-pieces>/);
+  // Estudio › Piezas is the path of a piece: its own script, with what it reads, what it remembers and what it draws.
   const pieces = await (await f.request(studio.match(/src="(\/_frame\/v1\/pieces\.js\?v=[0-9a-f]{16})"/)[1])).text();
-  for (const path of ["./page.js", "./shell.js", "./menu-model.js", "./dept-model.js", "./pieces-model.js", "../../format-approvals.js"]) assert.ok(new RegExp(`from "${path.replaceAll(".", "\\.")}\\?v=[0-9a-f]{16}"`).test(pieces), path);
-  const piecesModel = await (await f.request(pieces.match(/from "\.(\/pieces-model\.js\?v=[0-9a-f]{16})"/)[1].replace(/^/, "/_frame/v1"))).text();
-  for (const path of ["../../display-dates.js", "./dept-model.js"]) assert.ok(new RegExp(`from "${path.replaceAll(".", "\\.")}\\?v=[0-9a-f]{16}"`).test(piecesModel), path);
-  // The columns in the order of the flow, then the second view; the last column and that view wait hidden.
-  assert.deepEqual([...studio.matchAll(/data-ok-block="([a-z_]+)"/g)].map((m) => m[1]), [...COLUMNS, "performance"]);
-  assert.deepEqual([...studio.matchAll(/data-ok-block="([a-z_]+)" aria-labelledby="ok-b-[a-z]+" hidden/g)].map((m) => m[1]), ["approved", "performance"]);
+  for (const path of ["./work-frame.js", "./pieces-model.js", "./pieces-state.js", "./pieces-view.js", "./es-pieces.js"]) assert.ok(new RegExp(`from "${path.replaceAll(".", "\\.")}\\?v=[0-9a-f]{16}"`).test(pieces), path);
+  assert.match(studio, /href="\/_frame\/v1\/pieces\.css\?v=[0-9a-f]{16}"/);
+  assert.deepEqual([...studio.matchAll(/data-ok-view="([a-z]+)"/g)].map((m) => m[1]), ["flow", "team"]);
   // Approving formats does not change with the page: without the function on in the BFF the route does not exist, with
   // or without a session.
   for (const cookie of [null, await f.signIn(ANA)]) assert.equal((await f.request("/api/sections/studio/format-approvals", cookie, { method: "POST", body: "{}" })).status, 404);

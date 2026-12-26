@@ -11,7 +11,7 @@ const covered = (page) => page.evaluate(() => {
   const bar = document.elementFromPoint(left + width / 2, top + height / 2)?.closest(".ok-band, .ok-views, .ok-bar, .ok-done-place, .ok-own-note.is-late");
   return bar && !bar.contains(own) ? `«${(own.ariaLabel || own.innerText).trim().slice(0, 40)}» under ${bar.className}` : null;
 });
-const PAGES = ["/next/", "/next/clientes/"];
+const PAGES = ["/next/", "/next/estudio/", "/next/clientes/"];
 
 for (const { name, launch, context } of browsers(["computer"])) {
   // On a Mac, Safari goes through the links with Option and Tab.

@@ -7,6 +7,7 @@
 // The names the texts mention are never written by hand: they are the menu's and the pages' own (es.js).
 import T from "../public/_frame/v1/es.js";
 import W from "../public/_frame/v1/es-work.js";
+import P from "../public/_frame/v1/es-pieces.js";
 import PAGES from "../public/_frame/v1/pages.js";
 import { guideMenu, inHelp, PROBLEMS } from "./render-frame-menu.mjs";
 import { sectionName, FOOT, HELP } from "../public/_frame/v1/menu-model.js";
@@ -59,7 +60,8 @@ export function aliasRows({ matrix }) {
 export function interfaceGuidePage({ site, lockup, matrix }) {
   const t = T.interfaceGuide, f = T.frame, g = T.guides, i = T.inicio;
   // The names the texts mention are the menu's own, and those of the blocks, the ones they had.
-  const names = { ...guideMenu(matrix), look: T.profile.look,
+  const pieces = matrix.sections.find((s) => s.id === "studio" && s.status === "ready");
+  const names = { ...guideMenu(matrix), look: T.profile.look, studio: pieces && sectionName(matrix, pieces), many: P.many, team: P.views.team,
     notices: i.notices.title, quick: i.quick.title, work: i.work.title, notifications: i.notifications.title, org: i.org.title, ownClients: i.clients, inbox: i.inbox.title,
     role: T.role.title, permissions: T.permissions.title, agent: T.agent.title, session: T.profile.session, skip: f.skip, issues: PROBLEMS,
     views: T.views.title, apps: T.profile.apps, viewAs: T.profile.viewAs.title, whoSees: T.whoSees.title, stored: T.stored.title, secondFactor: T.profile.secondFactor.title,
@@ -89,7 +91,7 @@ export function interfaceGuidePage({ site, lockup, matrix }) {
 </header>
 <section class="ok-section" aria-labelledby="ok-s-changes">
 <h2 class="ok-h2" id="ok-s-changes">${esc(t.changesTitle)}</h2>
-${items(t.changes.filter(([, text]) => text !== "{applications}" || names.applications))}
+${items(t.changes.filter(([title, text]) => (text !== "{applications}" || names.applications) && (!title.startsWith("{studio}") || names.studio)))}
 </section>
 <section class="ok-section" aria-labelledby="ok-s-profile">
 <h2 class="ok-h2" id="ok-s-profile">${say(t.profileTitle)}</h2>

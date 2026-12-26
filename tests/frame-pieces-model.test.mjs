@@ -1,13 +1,15 @@
 // Estudio › Piezas as the flow of a piece: the model, without DOM. Which column a piece is in, how true
 // each count is, what a card says and how a link opens the page.
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import test from "node:test";
 import ES from "../public/_frame/v1/es.js";
-import { COLUMNS, SECTION, SOURCE, addPage, cardOf, columnOfPhase, emptyList, filtersOf, flowOf, opening, pieceAddress, queries } from "../public/_frame/v1/pieces-model.js";
+import P from "../public/_frame/v1/es-pieces.js";
+import { COLUMNS, SECTION, SOURCE, addPage, cardOf, clientsIn, columnOfPhase, emptyList, filtersOf, flowOf, groupsOf, onePeriod, opening, performanceRows, pieceAddress, queries } from "../public/_frame/v1/pieces-model.js";
 
 const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-const labels = { ...ES.dept.labels, ...ES.dept.studio.labels };
+// The words of a card on its own. The page has shorter ones and says the rest in its columns (groupsOf).
+const labels = { ...ES.dept.labels, noClient: "Sin cliente", assigned: (names) => `La lleva: ${names}`, unassigned: "Sin asignar", due: (date) => `Entrega: ${date}`, late: (date) => `Con retraso: vencía el ${date}`,
+  noDue: "Sin fecha de entrega", since: (date) => `En revisión desde el ${date}`, approvedOn: (date) => `Aprobada el ${date}` };
 const link = (href) => (typeof href === "string" && href.startsWith("/demo/") ? "https://plane.example" + href : null);
 const context = { today: "2026-11-17", link, labels, projects: [{ id: uuid(900), name: "Prueba Textil", identifier: "PRU" }] };
 const work = (n, name = `Pieza ${n}`) => ({ id: uuid(n), key: `PRU-${n}`, name, href: `/demo/browse/PRU-${n}/` });
@@ -56,7 +58,7 @@ test("a count is whole, «al menos» while its list has more pages, or only what
   const down = flow({ pending: whole(rows), review: whole(undefined), approved: null });
   assert.deepEqual([down.review.state, down.review.count, down.doing.count], ["down", null, { n: 1, bound: "inView" }]);
   // The words of the count.
-  assert.deepEqual(["exact", "atLeast", "inView"].map((bound) => ES.dept.studio.count[bound](3)), ["3", "al menos 3", "3 a la vista"]);
+  assert.deepEqual(["exact", "atLeast", "inView"].map((bound) => P.count[bound](3)), ["3", "al menos 3", "3 a la vista"]);
 });
 
 test("whoever cannot read Paid Media does not have the column of approved ones; if its read fails, the column says so", () => {
@@ -113,6 +115,13 @@ test("in review and approved: what their read brings, and of the piece what `pen
   assert.deepEqual([approved.since, approved.formats, approved.step, approved.due, approved.who], [{ iso: "2026-11-12", text: "Aprobada el 12 nov 2026" }, "1080x1080 · 1080x1920", null, null, null]);
 });
 
+test("an approved piece leads to what was delivered, inside Plane and nowhere else", () => {
+  const row = (href) => ({ work_item: work(7), approved_at: "2026-11-12T10:00:00+00:00", delivery: { href } });
+  const seen = (item) => groupsOf({ pending: null, review: null, approved: whole([item]) }, { today: context.today, link, projects: context.projects, words: P })[0].rows[0].delivery;
+  assert.equal(seen(row("/demo/browse/PRU-7/entrega/")), "https://plane.example/demo/browse/PRU-7/entrega/");
+  assert.deepEqual([seen(row("https://other.example/")), seen({ work_item: work(7) })], [null, null]);
+});
+
 test("inside a column: first what is late, then by date; the review, by what has waited longest", () => {
   const lists = {
     pending: whole([pending(1, "briefing"), pending(2, "briefing", { due_date: "2026-12-01" }), pending(3, "briefing", { due_date: "2026-11-20" }), pending(4, "briefing", { due_date: "2026-11-10" })]),
@@ -129,7 +138,6 @@ test("a link opens the page already filtered: ?mias=1, ?persona=<id> and the sec
   assert.deepEqual(opening("?mias=1"), { view: "flow", who: "1" });
   assert.deepEqual(opening(`?persona=${uuid(50).toUpperCase()}`), { view: "flow", who: uuid(50) });
   assert.deepEqual(opening("?vista=rendimiento&mias=1"), { view: "performance", who: "1" });
-  assert.deepEqual(opening("?vista=equipo"), { view: "team", who: "0" });
   // What is not an identifier does not reach the read; with both, mine win.
   for (const search of ["?persona=x", "?persona=", "?mias=si", "?persona=" + uuid(50) + ",", "?vista=otra"]) assert.deepEqual(opening(search), { view: "flow", who: "0" }, search);
   assert.equal(opening(`?mias=1&persona=${uuid(50)}`).who, "1");
@@ -142,7 +150,6 @@ test("the filters live in the address: they are read, they are written in one or
   assert.equal(pieceAddress("flow"), "");
   const all = { who: uuid(50), project_id: uuid(900), kind: "video", from: "2026-10-01", to: "2026-10-31" };
   const address = pieceAddress("performance", all);
-  assert.equal(pieceAddress("team"), "?vista=equipo");
   assert.equal(address, `?vista=rendimiento&persona=${uuid(50)}&proyecto=${uuid(900)}&tipo=video&desde=2026-10-01&hasta=2026-10-31`);
   // What is written is what is read back, in either view.
   assert.deepEqual([filtersOf(address), opening(address).view], [all, "performance"]);
@@ -164,13 +171,32 @@ test("the filters reach each read with their parameters; Paid Media has no kind"
   assert.deepEqual([queries({ kind: "design" }).chosen, queries({ kind: "design" }).paid], [true, ""]);
 });
 
-test("on a laptop the columns go in a row of equal widths; only the flow, only on a screen", async () => {
-  const css = await readFile(new URL("../public/_frame/v1/frame.css", import.meta.url), "utf8");
-  const rule = '.ok .ok-grid[data-ok-dept="studio"]:has(> [data-ok-block="todo"]) { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }';
-  // As many columns as there are (three without that of Paid Media), not a fixed four; the second view has no «todo»
-  // and goes on with the usual grid.
-  assert.ok(css.includes(`@media screen and (min-width: 78rem) {\n  ${rule}\n}`), "the rule of the row is not there, or not inside its screen media query");
-  assert.equal(css.split('[data-ok-dept="studio"]').length - 1, 2, "another rule touches the grid of Piezas");
-  // In a narrow column, the late notice wraps into two lines instead of going out.
-  assert.ok(css.includes('.ok .ok-grid[data-ok-dept="studio"] .ok-badge { white-space: normal; }'));
+test("only what the server can approve offers it: whole, and not what it has already said no to", () => {
+  const approval = { project_id: uuid(900), work_item_id: uuid(7), execution_id: uuid(70), expected_review_version: 0, expected_issue_revision: "2026-11-01T00:00:00Z", artifact_sha256: "a".repeat(64) };
+  const offers = (more) => groupsOf({ pending: emptyList(), review: whole([{ work_item: work(7), what: "format", approval, ...more }]), approved: null }, { today: context.today, link, projects: [], words: P, approves: true })[0].rows[0].actions.includes("approve");
+  assert.deepEqual([offers({}), offers({ refused: "author" }), offers({ refused: "denied" }), offers({ what: "proposal" })], [true, false, false, false]);
+  // One of these in a request of several stops all of them: it is never sent.
+  const { artifact_sha256: _, ...half } = approval;
+  assert.equal(offers({ approval: half }), false);
+});
+
+test("the filter of whose pieces and who administers have each their words", () => {
+  assert.deepEqual([P.who, P.whoRuns], ["De quién", "quien administra"]);
+});
+
+test("a client is said by its name, also when the session has not brought its projects", () => {
+  const piece = { ...pending(1, "briefing"), project: { id: uuid(900), identifier: "PRU", name: "Luna" } }, own = groupsOf({ pending: whole([piece]), review: emptyList(), approved: null }, { today: context.today, link, projects: [], words: P });
+  assert.deepEqual(own.flatMap((group) => group.rows.map((row) => [row.client.name, row.said])), [["Luna", "En briefing"]]);
+  assert.deepEqual([...clientsIn({ pending: whole([piece]), review: null, approved: null })], [[uuid(900), "Luna"]]);
+});
+
+test("creative performance: a row for each advert, no figure is made up, and the period is said once only when it is one", () => {
+  const advert = (from, metrics) => ({ work_item: work(7), period: { from, to: "2026-11-15" }, metrics }), rows = performanceRows([advert("2026-11-01", { spend: "12.5", impressions: 900, leads: 0 }), advert("2026-11-01", {})], { link, words: P });
+  assert.equal(new Set(rows.map((row) => row.key)).size, 2, "two adverts of the same piece");
+  assert.deepEqual(["spend", "impressions", "leads", "ctr"].map((name) => rows[0][name]), [12.5, 900, 0, null]);
+  assert.deepEqual(onePeriod(rows), { from: "2026-11-01", to: "2026-11-15" });
+  assert.equal(onePeriod(performanceRows([advert("2026-11-01", {}), advert("2026-10-01", {})], { link, words: P })), null);
+  assert.equal(onePeriod([]), null);
+  const [one, alone] = performanceRows([{ work_item: work(7), creative: { name: "Vertical" } }, { creative: { name: "Vertical" } }], { link, words: P });
+  assert.deepEqual([one.title, one.advert, alone.title, alone.advert], [work(7).name, "Vertical", "Vertical", ""], "which of its adverts it is");
 });

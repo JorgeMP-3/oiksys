@@ -85,7 +85,7 @@ and `data.partial` names what is missing. A page with something missing is not a
 | `notes` | Lines above the list of Inicio: `connect_plane` (the account has no link with Plane), `choose_role` (it can propose its role) | Inicio |
 | `guides` | `true` where the build wrote the sheets of the applications and the guides: with Plane, the mail and the passwords. Ayuda is in every company, and does not say it. Without it the search box offers none of them | All |
 | `partial` | Only when something of this page did not arrive in time: `tools`, `order`. Coming back to the tab does not compare it with a page that lacks something else. Menú completo says it of the tools, with «Reintentar» | All |
-| `catalogue` | **The whole list, not the six of the menu**, in three groups: `pages`, `applications` and `tools`. Menú completo and the search box use it | All |
+| `catalogue` | **The whole list, not the six of the menu**, in three groups: `pages`, `applications` and `tools`. Menú completo and the search box use it. The entry of [Piezas](#5-piezas) has `reads` | All |
 
 The id is `ok-data` and the type, `application/json`: the browser never runs it.
 
@@ -133,7 +133,7 @@ about it. Any other failure is named above the list.
 | Source | Read | Who has it | What a row can do |
 |---|---|---|---|
 | `tasks` | `GET /api/sections/plan` (`nexo-plan.v1`): [every item](#the-plan-and-what-is-not-whole), under the name of its section | Who has Inicio and a link with Plane | Open in Plane |
-| `pieces` | `GET /api/sections/studio` (`nexo-estudio.v1`), `to_review` | Who has Piezas and may approve | «Aprobar», with the rule of Piezas (`format-candidates.js`): only a `format` whose `approval` is whole, and once per `execution_id`; and open in Plane |
+| `pieces` | `GET /api/sections/studio` (`nexo-estudio.v1`), `to_review` | Who sees Estudio and may approve | «Aprobar», with the rule of Piezas (`format-candidates.js`): only a `format` whose `approval` is whole, and once per `execution_id`; and open in Plane |
 | `reception` | `GET /api/reception/v1/summary`, with an optional `client` (`{ id, name }`): without it, `client_name` is a proposal, the row says «Propuesta» and somebody still has to say yes in Recepción; the name counts only when one client alone is called so. `forwarded`: who sent it on. `pending_total`: how many wait, with those that did not come. When its first page answers 403 or 404, `GET /api/sections/inbox` (`nexo-recepcion.v1`), which Plane authorizes | Who has Inicio, in a company with Plane, also without the link | Open where it is: in Recepción, only at `/reception/#<rcp_…>` |
 | `signals` | `GET /api/sections/paid` (`nexo-paid.v1`): offers that ended with adverts running, adverts that go badly, and pieces ready to publish, each with an optional `client` | Who has Paid | Open its client, and its own list in Resumen (`/next/paid-media/`), which opens with that same permission |
 | `notifications` | `GET /api/sections/notifications` (`nexo-notificaciones.v1`). `unread`, `{ total, mentions }`, apart from each other: how many wait besides those that came. One of a kind the page does not know says that there is a change | Who has Inicio and a link with Plane | Open in Plane |
@@ -299,9 +299,33 @@ After creating or renaming, the list gives the new name on its next read. The `4
 changed it, so the page says «Alguien». Registering a client gives nobody permission to see it: whoever creates one they may not
 see is told so, and where that is given.
 
+## 5. Piezas
+
+`/next/estudio/` reads what exists today, each part with its own permission: whoever has only one of them has a page with that part.
+
+| Part | Read | Who has it |
+|---|---|---|
+| The steps «Por hacer», «En curso» and «En revisión», «Equipo» and «Rendimiento creativo» | `GET /api/sections/studio` (`nexo-estudio.v1` or `v2`): `pending`, `to_review`, `performance` | Who sees Estudio |
+| The step «Por publicar» | `ready_to_publish` of `GET /api/sections/paid` (`nexo-paid.v1`) | Who sees Paid Media, also without Estudio |
+| «Aprobar» and «Aprobar varias» | [The same request as in Inicio](#3-what-a-button-asks-for), with up to twenty items and at most 65 seconds, because Plane checks them one by one | Who sees Estudio, with `approve` in `can` |
+
+- **`reads` in the entry `studio` of the catalogue** says which of `studio` and `paid` this person may read. It opens nothing: the
+  server checks each read.
+- **A count is true.** A list that is not read to its end says «al menos N», and a piece that may be in two steps is counted
+  only «a la vista».
+- **What Plane does not send is not offered.** Neither the image of a piece nor who may approve it comes in the read, so the piece has
+  its link to Plane beside «Aprobar», and the page learns from the answer what this person may not do: after
+  `author_cannot_approve` or a `403` it does not offer that piece again.
+- **What is approved is what was in front.** The lists are read again when somebody comes back to the tab. A piece that was open
+  or marked is sent with the `approval` it had then: if its file or its revision changed meanwhile the answer is `changed`,
+  the page says so, and it is approved only when somebody asks again.
+- **An answer that never came is not repeated.** The page says that it does not know whether it was saved, reads the lists, and only says
+  «Aprobada» of a piece that is now in «Por publicar».
+
 ## How it is checked
 
 - For each role, for somebody without a role and for a person with one permission: every entry of `menu`, `foot` and `catalogue` opens, and what Administración closes is gone on the next page (`tests/person-menu.test.mjs`, `tests/work-workshop.test.mjs`).
 - The page of one person never has the name, the menu or a row of another, also on going back (`tests/work-frame.test.mjs`).
 - What each source answers, turned into rows (`tests/home-model.test.mjs`), and each way of failing (`tests/home-state.test.mjs`).
+- What Piezas remembers, asks for and sends (`tests/pieces-state.test.mjs`), and its page with a keyboard, a phone and each way of failing (`tests/work-pieces.test.mjs`).
 - In the workshop, no answer and no page has the word Plane (`tests/work-home.test.mjs`), and a to-do goes from one person to another and back (`tests/work-installed.test.mjs`).

@@ -77,7 +77,7 @@ const personOf = (value) => {
  *   totals: { open: number | null, late: number | null, review: number | null },
  *   partial: { open: boolean, review: boolean }, missing: { open: boolean, review: boolean },
  *   people: { id: string | null, name: string | null, open: number | null, late: number | null, review: number | null, href: string | null }[],
- *   unassigned: { open: number, late: number } | null }}
+ *   unassigned: { open: number | null, late: number | null, review: number | null } | null }}
  *   A figure is null when its list did not arrive. `partial` marks the figures that are a minimum. A piece counts
  *   once however many pages repeat it and once for each person assigned to it; it is late when its due date is
  *   before today. `people` goes from the most late pieces to the fewest, then open, then to review, then by name.
@@ -95,18 +95,22 @@ export function orgBlock(state, { today, page } = {}) {
   const distinct = (list) => [...new Set((Array.isArray(list) ? list : []).map(rowOf).filter(Boolean))];
   const totals = { open: pending ? 0 : null, late: pending ? 0 : null, review: review ? 0 : null };
   let unassigned = null;
+  const none = () => { unassigned ??= { open: pending ? 0 : null, late: pending ? 0 : null, review: review ? 0 : null }; };
   for (const item of pending?.items ?? []) {
     const id = item?.work_item?.id;
     if (typeof id === "string" && id) { if (seen.has(id)) continue; seen.add(id); }
     const late = DAY.test(item?.due_date) && DAY.test(today) && item.due_date < today, who = distinct(item?.assignees);
     totals.open++;
     if (late) totals.late++;
-    if (!who.length) { unassigned ??= { open: 0, late: 0 }; unassigned.open++; if (late) unassigned.late++; }
+    if (!who.length) { none(); unassigned.open++; if (late) unassigned.late++; }
     for (const person of who) { person.open++; if (late) person.late++; }
   }
   for (const item of review?.items ?? []) {
     totals.review++;
-    for (const person of distinct(item?.reviewers)) person.review++;
+    const who = distinct(item?.reviewers);
+    // A review that nobody has counts below, so it is said here too.
+    if (!who.length) { none(); unassigned.review++; }
+    for (const person of who) person.review++;
   }
   const partial = { open: Boolean(pending && (pending.next || pending.cut)), review: Boolean(review && (review.next || review.cut)) };
   const missing = { open: !pending, review: !review };

@@ -11,7 +11,7 @@ export default {
   notice: '<path d="M6.5 16V11a5.5 5.5 0 0 1 11 0v5l1.5 2H5z"/><path d="M10.2 20.2h3.6"/>',
   agent: '<path d="M12 3.8 13.9 9l5.3 1.9-5.3 1.9L12 18l-1.9-5.2-5.3-1.9L10.1 9z"/><path d="M18.5 16.5v4M16.5 18.5h4"/>',
   later: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/>',
-  back: '<path d="m14.5 5.5-6.5 6.5 6.5 6.5"/>', down: '<path d="m6 9.5 6 6 6-6"/>',
+  back: '<path d="m14.5 5.5-6.5 6.5 6.5 6.5"/>', forward: '<path d="m9.5 5.5 6.5 6.5-6.5 6.5"/>', down: '<path d="m6 9.5 6 6 6-6"/>',
   edit: '<path d="m5 19 .8-3.6L16.4 4.8l2.8 2.8L8.6 18.2z"/><path d="m14.4 6.8 2.8 2.8"/>', trash: '<path d="M5 7h14M9.5 7V4.5h5V7M6.8 7l.8 12.5h8.8L17.2 7"/><path d="M10.3 10.5v5.5M13.7 10.5v5.5"/>',
   dots: '<g fill="currentColor" stroke="none"><circle cx="5.5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18.5" cy="12" r="1.6"/></g>', close: '<path d="m6 6 12 12M18 6 6 18"/>', check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>', plus: '<path d="M12 5v14M5 12h14"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>', profile: '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>',
