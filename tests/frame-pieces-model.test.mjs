@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import ES from "../public/_frame/v1/es.js";
-import { COLUMNS, SECTION, SOURCE, addPage, cardOf, columnOfPhase, emptyList, filtersOf, flowOf, opening, pieceAddress, queries } from "../public/_frame/v1/pieces-model.js";
+import P from "../public/_frame/v1/es-pieces.js";
+import { COLUMNS, SECTION, SOURCE, addPage, cardOf, columnOfPhase, emptyList, filtersOf, flowOf, groupsOf, opening, pieceAddress, queries } from "../public/_frame/v1/pieces-model.js";
 
 const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const labels = { ...ES.dept.labels, ...ES.dept.studio.labels };
@@ -111,6 +112,13 @@ test("in review and approved: what their read brings, and of the piece what `pen
   // An approved one is done: even if its row brings a past delivery date, it is not «con retraso».
   assert.equal(cardOf("approved", { work_item: work(7), approved_at: "2026-11-12T10:00:00+00:00", due_date: "2026-11-01" }, context).due, null);
   assert.deepEqual([approved.since, approved.formats, approved.step, approved.due, approved.who], [{ iso: "2026-11-12", text: "Aprobada el 12 nov 2026" }, "1080x1080 · 1080x1920", null, null, null]);
+});
+
+test("an approved piece leads to what was delivered, inside Plane and nowhere else", () => {
+  const row = (href) => ({ work_item: work(7), approved_at: "2026-11-12T10:00:00+00:00", delivery: { href } });
+  const seen = (item) => groupsOf({ pending: null, review: null, approved: whole([item]) }, { today: context.today, link, projects: context.projects, words: P })[0].rows[0].delivery;
+  assert.equal(seen(row("/demo/browse/PRU-7/entrega/")), "https://plane.example/demo/browse/PRU-7/entrega/");
+  assert.deepEqual([seen(row("https://other.example/")), seen({ work_item: work(7) })], [null, null]);
 });
 
 test("inside a column: first what is late, then by date; the review, by what has waited longest", () => {

@@ -13,7 +13,7 @@ export default catalogue({
   period: "Periodo", all: "Todos los clientes", client: "Cliente", change: "Cambiar de cliente", filter: "Filtrar clientes", noMatch: "Ningún cliente se llama así.",
   unit: (id) => UNITS[id]?.[0] ?? id ?? "Unidad", units: "Qué se mira",
   dates: (now, before) => `${now}, frente a ${before}`,
-  toLook: (n) => (n === 1 ? "1 alerta" : `${n} alertas`), foot: "Leads de los anuncios, frente a antes.", better: "mejor", worse: "peor", before: (value) => `antes ${value}`, noBefore: "sin periodo anterior", unknown: "Sin lectura",
+  toLook: (n) => (n === 1 ? "1 alerta" : `${n} alertas`), foot: "Leads de los anuncios, frente a antes.", better: "mejor", worse: "peor", before: (value) => `antes ${value}`, noBefore: "sin periodo anterior", fromZero: "desde cero", unknown: "Sin lectura",
   // What a person understands in five seconds. `parts`: [unit, how many more or fewer].
   goes: { good: "Va mejor", bad: "Va peor" },
   says: {

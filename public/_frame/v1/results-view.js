@@ -26,12 +26,13 @@ const known = (value) => (value == null ? html`<span aria-hidden="true">—</spa
 /** How much something has changed. The word says it as well as the colour, and what is not sure has no colour. */
 function changeOf(comparison, sentiment, sure = true) {
   const { text, tone } = metricDelta(comparison, sentiment), good = !sure || tone === "neutral" ? null : tone === "good";
-  if (tone === "missing") return hasReading(comparison?.current) ? html`<span class="ok-rs-was">${R.noBefore}</span>` : nothing;
+  // With nothing before there is no percentage, and that is not the same as not knowing what there was.
+  if (tone === "missing") return !hasReading(comparison?.current) || (comparison.previous === 0 && comparison.current === 0) ? nothing : html`<span class="ok-rs-was">${comparison.previous === 0 ? R.fromZero : R.noBefore}</span>`;
   return html`<span class="ok-change" data-good=${good ?? nothing}>${minus(text)}${good === null ? nothing : html`<span class="ok-sr"> ${good ? R.better : R.worse}</span>`}</span>`;
 }
 /** Figures that stand alone: what it is, how much, how much it has changed and how much it was. */
 const figures = (list) => html`<dl class="ok-figures" data-many=${list.length}>${list.map(({ name, comparison, write, sentiment, sure, lost }) => html`<div><dt>${name}</dt>
-  <dd>${known(hasReading(comparison.current) ? write(comparison.current) : null)}<span class="ok-rs-moved">${lost ? nothing : changeOf(comparison, sentiment, sure)}${hasReading(comparison.previous) ? html` <span class="ok-rs-was">${R.before(write(comparison.previous))}</span>` : nothing}</span></dd></div>`)}</dl>`;
+  <dd>${known(hasReading(comparison.current) ? write(comparison.current) : null)}<span class="ok-rs-moved">${lost || comparison.previous === 0 ? nothing : changeOf(comparison, sentiment, sure)}${hasReading(comparison.previous) ? html` <span class="ok-rs-was">${R.before(write(comparison.previous))}</span>` : nothing}</span></dd></div>`)}</dl>`;
 const waiting = html`<div class="ok-block-wait" aria-hidden="true"><i></i><i></i></div>`;
 const choices = ({ name, list, chosen, choose }) => html`<div class="ok-rs-seg" role="group" aria-label=${name}>${list.map(([id, text]) => html`<button type="button" aria-pressed=${String(id === chosen)} @click=${() => choose(id)}>${text}</button>`)}</div>`;
 const block = (id, name, body, beside = nothing) => html`<section class="ok-block-of" data-block=${id} aria-labelledby="ok-b-${id}"><header><h3 id="ok-b-${id}">${name}</h3>${beside}</header>${body}</section>`;

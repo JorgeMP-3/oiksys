@@ -66,4 +66,4 @@ export function studioAnswer({ rows, query, me, approve, at }) {
 
 /** `ready_to_publish` of GET /api/sections/paid: approved in the period and with no advert yet. */
 export const readyPieces = ({ rows, query, me, at }) => chosen({ rows, query, me, at }).filter((one) => one.state === "approved")
-  .map((one) => ({ ...pieceOf(one, at), ...extras(one, at), execution_id: at.approval(one).execution_id, approved_by: at.person(one.approvedBy ?? at.id("olga")), undo_until: undoUntil(one, me), approved_at: one.approvedAt ?? at.ago(one.approvedAgo ?? 0), formats: one.format ? [one.format] : [] })).filter((one) => inside(query, one.approved_at));
+  .map((one) => ({ ...pieceOf(one, at), ...extras(one, at), execution_id: at.approval(one).execution_id, approved_by: at.person(one.approvedBy ?? at.id("olga")), undo_until: undoUntil(one, me), approved_at: one.approvedAt ?? at.ago(one.approvedAgo ?? 0), formats: one.format ? [one.format] : [], delivery: { href: at.link("browse", `p${one.n}-entrega`) } })).filter((one) => inside(query, one.approved_at));
