@@ -218,17 +218,25 @@ function reopen() {
   if (!note.isConnected) document.body.append(note);
   waits = setTimeout(reopen, 500);
 }
-// Where the page was scrolled to. It comes back there as soon as there is page enough, unless a finger is first.
-const SPOT = "ok:spot";
-function spot() { try { sessionStorage.setItem(SPOT, JSON.stringify([location.href, scrollY])); } catch { /* private mode */ } }
+// Where each part was scrolled to: the page on a phone, and on a computer its work, or the list and what is open beside
+// it. Each one comes back there as soon as it is long enough, unless a finger is first.
+const SPOT = "ok:spot", parts = () => [document.scrollingElement, $(".ok-stage"), $(".ok-split > .ok-list-area"), $(".ok-split > .ok-panel")];
+function spot() { try { sessionStorage.setItem(SPOT, JSON.stringify([location.href, parts().map((one) => one?.scrollTop ?? 0)])); } catch { /* private mode */ } }
 function land() {
-  let at, y;
-  try { [at, y] = JSON.parse(sessionStorage.getItem(SPOT)) ?? []; sessionStorage.removeItem(SPOT); } catch { /* private mode */ }
-  if (!y || at !== location.href) return;
-  const over = new AbortController(), grown = new ResizeObserver(() => { if (document.documentElement.scrollHeight - innerHeight >= y) { scrollTo(0, y); over.abort(); } });
-  over.signal.addEventListener("abort", () => grown.disconnect());
+  let at, left;
+  try { [at, left] = JSON.parse(sessionStorage.getItem(SPOT)) ?? []; sessionStorage.removeItem(SPOT); } catch { /* private mode */ }
+  if (at !== location.href || !left?.some(Boolean)) return;
+  const over = new AbortController(), put = () => {
+    parts().forEach((one, i) => { if (left[i] && one && one.scrollHeight - one.clientHeight >= left[i]) { one.scrollTop = left[i]; left[i] = 0; } });
+    if (!left.some(Boolean)) over.abort();
+  };
+  const drawn = new MutationObserver(put), grown = new ResizeObserver(put);
+  over.signal.addEventListener("abort", () => { drawn.disconnect(); grown.disconnect(); });
   for (const first of ["wheel", "touchstart", "keydown", "pointerdown"]) addEventListener(first, () => over.abort(), { passive: true, signal: over.signal });
+  drawn.observe(document.body, { childList: true, subtree: true });
   grown.observe(document.body);
+  // A picture that comes makes its part longer, and nothing else tells it.
+  addEventListener("load", put, { capture: true, signal: over.signal });
 }
 
 const returns = new Set();

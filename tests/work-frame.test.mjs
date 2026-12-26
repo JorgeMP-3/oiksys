@@ -217,12 +217,21 @@ for (const { name, launch, context } of browsers(["computer"])) {
     });
 
     open("back after more than a minute, the page is where it was", "/next/", async ({ page }) => {
-      await page.setViewportSize({ width: 1024, height: 500 });
+      const back = async (...parts) => {
+        const was = await page.evaluate((all) => all.map((one) => { const part = document.querySelector(one); part.scrollTop = 160; return part.scrollTop; }), parts);
+        assert.ok(was.every((y) => y > 100), `they can be scrolled: ${was}`);
+        await Promise.all([page.waitForEvent("load"), away(page, 61_000)]);
+        await page.waitForFunction(([all, tops]) => all.every((one, i) => Math.abs((document.querySelector(one)?.scrollTop ?? 0) - tops[i]) < 2), [parts, was]);
+      };
+      await page.setViewportSize({ width: 390, height: 500 });
       await page.waitForSelector(".ok-row");
-      const y = await page.evaluate(() => { scrollTo(0, 260); return scrollY; });
-      assert.ok(y > 100, `it can be scrolled: ${y}`);
-      await Promise.all([page.waitForEvent("load"), away(page, 61_000)]);
-      await page.waitForFunction((at) => Math.abs(scrollY - at) < 2, y);
+      await back("html");
+      await page.setViewportSize({ width: 1024, height: 360 });
+      await page.waitForSelector(".ok-row");
+      await back(".ok-stage");
+      await page.locator('[data-key^="pieces:"] .ok-row-main').first().click();
+      await page.locator(".ok-panel").waitFor();
+      await back(".ok-split > .ok-list-area", ".ok-split > .ok-panel");
     });
 
     open("«Lo ve» as somebody else tells no page that another person has signed in", "/next/empresa/", async ({ page, origin }) => {
