@@ -123,15 +123,61 @@ for (const [file, { near, apart, nothing, asks }] of Object.entries(COMPANIES)) 
     for (const text of nothing) assert.deepEqual(offered(text), [], text);
   });
 
-  await t.test("an acted agent prepares what is written for the very question asked by hand, and in doubt it leaves it to its person", async () => {
-    const draft = async (subject) => {
-      await anew();
-      const { item } = as(asker, false)({ action: "ask", client_id: change.client, to: change.to, kind: "question", subject, text: "Lo necesito hoy." });
-      desk.asked(item);
-      for (let i = 0; i < 200; i++) { const [turn] = (await desk.page({ area: change.to, clients: own })).turns; if (turn?.state === "done") break; await wait(2); }
-      return as(areas[change.to].lead, false)({ action: "search", id: item.id }).item.draft?.source ?? null;
-    };
-    for (const text of [change.subject, change.question]) assert.equal(await draft(text), change.source, text);
-    for (const text of [apart[0], apart[1], nothing[0]]) assert.equal(await draft(text), null, text);
+  // What the agent of the area that is asked leaves for its person to approve, when somebody asks by hand.
+  const draft = async (subject, { text = "Lo necesito hoy.", previous_id, first = () => {} } = {}) => {
+    await anew();
+    first();
+    const { item } = as(asker, false)({ action: "ask", client_id: change.client, to: change.to, kind: "question", subject, text, previous_id });
+    return prepared(item);
+  };
+  async function prepared(item) {
+    desk.asked(item);
+    for (let i = 0; i < 400; i++) { const [turn] = (await desk.page({ area: change.to, clients: own })).turns; if (turn?.state === "done" && turn.request_id === item.id) break; await wait(2); }
+    const { state, draft: made } = lead()({ action: "search", id: item.id }).item;
+    return state === "waiting" ? made.text : null;
+  }
+  const lead = () => as(areas[change.to].lead, false), others = board.items.filter((row) => row.answer && !row.reference && row.client_id === change.client && row.to === change.to && row.state === "closed" && row.id !== change.id);
+
+  await t.test("the draft for the very subject or question of the case is its new sheet, by hand or through an agent", async () => {
+    for (const text of [change.subject, change.question]) assert.equal(await draft(text), change.current, text);
+    assert.equal(await draft(change.subject, { text: change.followUp, previous_id: change.id }), change.current);
+    await errand(change.subject);
+    for (let i = 0; i < 400 && waiting()[0].state === "open"; i++) await wait(2);
+    assert.equal(lead()({ action: "search", id: waiting()[0].id }).item.draft.text, change.current);
+  });
+
+  await t.test("the draft for any other saved subject is what that one says, and never what another one does", async () => {
+    assert.ok(others.length > 1);
+    for (const { id, subject, answer } of others) {
+      assert.equal(await draft(subject), answer.text, subject);
+      // Whoever asks if it still holds has it in front. That is for a person, whoever asked.
+      assert.equal(await draft(subject, { text: "¿Sigue valiendo?", previous_id: id }), null, subject);
+      assert.equal((await errand(subject)).asked, id);
+      await wait(20);
+      assert.equal(waiting()[0].state, "open", subject);
+    }
+  });
+
+  await t.test("in doubt there is no draft: what only looks like it, what points to another one and what has come back are for a person", async () => {
+    const [{ id, subject, answer }] = others;
+    for (const text of [...apart, ...nothing]) assert.equal(await draft(text), null, text);
+    assert.equal(await draft(apart[0], { previous_id: change.id }), null);
+    assert.equal(await draft(change.subject, { previous_id: id }), null);
+    // The same hurry in two requests does not make them the same one.
+    const answered = (name, text, reply) => { const { item } = as(asker, false)({ action: "ask", client_id: change.client, to: change.to, kind: "question", subject: name, text }); lead()({ action: "answer", id: item.id, text: reply, source: "Una llamada" }); return item.id; };
+    assert.equal(await draft("Otro asunto", { text: "Corre mucha prisa.", first: () => answered("Un asunto", "Corre mucha prisa.", "Sí.") }), null);
+    // Two saved answers with the same name: which one it is, a person knows.
+    assert.equal(await draft(subject, { first: () => answered(subject, "¿Y ahora?", "Otro.") }), null);
+    // What came back asks for something that the draft did not say.
+    assert.equal(await draft(subject), answer.text);
+    const [{ id: back }] = waiting();
+    lead()({ action: "approve", id: back, draft_id: lead()({ action: "search", id: back }).item.draft.id });
+    assert.equal(await prepared(as(asker, false)({ action: "answer", id: back, feedback: "¿Y en el otro sitio?" }).item), null);
+  });
+
+  await t.test("once a person has decided after the sheet, the sheet is no news", async () => {
+    const reply = "Otra cifra, que se acordó ayer.";
+    const decided = () => { const { item } = as(asker, false)({ action: "ask", client_id: change.client, to: change.to, kind: "question", subject: change.subject, text: change.followUp, previous_id: change.id }); lead()({ action: "answer", id: item.id, text: reply, source: "Una llamada", replaces: change.id }); };
+    assert.equal(await draft(change.subject, { first: decided }), reply);
   });
 });

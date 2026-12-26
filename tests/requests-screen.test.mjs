@@ -13,7 +13,10 @@ const { areas, change, guide, order } = JSON.parse(await readFile(new URL("../de
 const root = "/api/requests/v1/", HOTEL = /Cala Surna|[Ss]alina|Mirador|terraza/;
 
 test("the screen of Peticiones", { timeout: 120_000 }, async t => {
-  const demo = await startRequests({ port: 0, desk: o => actedDesk({ ...o, pace: 15 }) });
+  // While it is held, the agent of whoever writes is working and does not get to ask, however slow the machine is.
+  let held = null;
+  const holding = async work => { const { promise, resolve } = Promise.withResolvers(); held = promise; try { return await work(); } finally { held = null; resolve(); } };
+  const demo = await startRequests({ port: 0, desk: o => actedDesk({ ...o, pace: 15, perform: async (key, command) => { if (command.action === "ask") await held; return o.perform(key, command); } }) });
   t.after(demo.close);
   // The portal reads its installation when it is loaded, so this comes after starting it.
   const { applicationRows } = await import("../public/_frame/v1/home-model.js");
@@ -121,8 +124,11 @@ test("the screen of Peticiones", { timeout: 120_000 }, async t => {
     assert.equal((await api(ines, "my-agent")).agent, null);
     await api(ines, "my-agent", { text: "Hola" }, 403);
     for (const body of [{}, { text: " " }, { text: "x".repeat(2001) }, { text: "x", area: "paid" }, null, []]) await api(lucia, "my-agent", body, 400);
-    const { turn } = await api(lucia, "my-agent", { text: first.example });
-    await api(lucia, "my-agent", { text: "Otra cosa" }, 409);
+    const { turn } = await holding(async () => {
+      const sent = await api(lucia, "my-agent", { text: first.example });
+      await api(lucia, "my-agent", { text: "Otra cosa" }, 409);
+      return sent;
+    });
     const done = await until(async () => (await api(lucia, "my-agent")).turns.find(one => one.id === turn.id && one.state === "done"), "the errand ends");
     assert.deepEqual(done.steps.map(step => step.action), ["search", "ask"]);
     assert.match(done.answer, /239 €/);
@@ -144,7 +150,7 @@ test("the screen of Peticiones", { timeout: 120_000 }, async t => {
       assert.equal((await api(marta, "my-agent")).code, mode === "off" ? "agent_off" : "daily_limit");
       assert.equal((await marta.call({ action: "answer", id: item.id, text: "Sí.", source: "Una llamada" })).item.state, "answered");
     }
-    const { item } = await lucia.call({ ...ask, previous_id: undefined, subject: "La que espera" });
+    const { item } = await lucia.call(ask);
     await api(lucia, "demo", { area: "paid", mode: "on" });
     await until(async () => (await marta.get(item.id)).item.state === "waiting", "what waited is taken up again");
     for (const body of [{ area: "paid", mode: "delete" }, { area: "nobody", mode: "on" }, { restart: false }, { area: "paid", mode: "on", more: 1 }]) await api(lucia, "demo", body, 400);
@@ -163,8 +169,10 @@ test("the screen of Peticiones", { timeout: 120_000 }, async t => {
     await api(lucia, "demo", { area: "video", mode: "on" });
     await api(lucia, "demo", { area: "paid", mode: "off" });
     assert.deepEqual(await first(), led);
-    await api(lucia, "my-agent", { text: (await api(lucia, "my-agent")).example });
-    assert.deepEqual(await first(), { ...led, working: true }, "while it works there is nothing to press");
+    await holding(async () => {
+      await api(lucia, "my-agent", { text: (await api(lucia, "my-agent")).example });
+      assert.deepEqual(await first(), { ...led, working: true }, "while it works there is nothing to press");
+    });
     await until(async () => (await story())[1] === "decide", "it has asked, and Marta answers by hand");
     assert.deepEqual(await first(), { ...led, now: false });
     // Asked by hand, the step says so, whatever the agent can do.

@@ -118,7 +118,7 @@ export default {
     nothingSaved: "Todavía no hay nada guardado. Pregúntalo con «Nueva petición»: así eliges tú a quién le llega.",
     stillHolds: (name, text) => `${name} confirma que sigue valiendo: «${text}»`,
     answered: (name, text, source, changed) => `${changed ? "Ha cambiado. " : ""}${name} ha contestado: «${text}» Sale de: ${source}.`,
-    prepared: "He preparado una respuesta con lo que tiene escrito tu área. Falta que la apruebes.", nothingWritten: "No sé si hay algo escrito sobre esto: estoy simulado y solo comparo palabras. Contéstala tú.", gone: "Ya no hacía falta.",
+    prepared: "He preparado una respuesta con lo que tiene escrito tu área. Falta que la apruebes.", nothingWritten: "No sé si hay algo escrito que conteste a esto: estoy simulado y solo comparo palabras. Contéstala tú.", gone: "Ya no hacía falta.",
     notMine: (name) => `Yo no lo hago: desde aquí solo puedo preparar una respuesta. Lo decide ${name}.`, notMineSource: "Lo que puede hacer un agente en Peticiones", savedSource: (subject) => `Respuesta guardada: ${subject}`,
   },
 

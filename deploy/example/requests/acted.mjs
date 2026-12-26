@@ -4,11 +4,10 @@
 // (docs/contracts/oiksys-requests-my-agent-v1.md, ../requests-agents/desk.mjs), with `acted: true` besides.
 import { randomUUID } from "node:crypto";
 import { Rejection } from "./board.mjs";
-import { names, near, related } from "./public/words.js";
+import { names, near } from "./public/words.js";
 import T from "./public/texts.js";
 
 const t = T.acted, LIMIT = { errands: 10, starts: 20 };
-const saved = row => [row.subject, row.text + " " + row.answer.text];
 const madrid = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid" });
 
 /**
@@ -62,19 +61,17 @@ export function actedDesk({ config, team, perform, pace = 2600 }) {
     return record;
   }
 
-  /** What it would answer to a request that waits for its area, from the sheets of that area or from what is already saved.
-   * If it is about a saved answer, where that one came from says which sheet to look at, and the answer itself is no news. */
+  /** What it would answer to a request that waits for its area: what is written about that very subject, and nothing that only
+   * looks like it. In doubt there is no draft, and its person answers. The same when it has come back: that was not enough. */
   function prepare(item, guides, answers, area) {
     if (item.kind === "assignment") return item.text === order?.text ? { text: order.reply, source: order.source }
       : { text: t.notMine(team.lead(area).name), source: t.notMineSource };
-    // Written by hand and pointing to none, it is about one only if it is that very subject or question.
-    const cited = item.reference ?? item.cites ?? answers.find(row => row.id !== item.id && (names(item.subject, [row.subject, row.text]) || names(item.text, [row.subject, row.text])));
-    if (!cited) return null;
-    const about = [item.subject, item.text, cited.answer.source].join(" ");
-    const [sheet] = related(about, guides, guide => [guide.source, guide.text]);
-    if (sheet) return { text: sheet.text, source: sheet.source };
-    const [old] = related(about, answers.filter(row => ![item.id, cited.id].includes(row.id)), saved);
-    return old ? { text: old.answer.text, source: t.savedSource(old.subject) } : null;
+    const about = answers.filter(row => row.id !== item.id && names(item.subject, [row.subject, row.text])), [old] = about, cited = item.reference ?? item.cites;
+    if (about.length !== 1 || (cited && cited.id !== old.id) || item.rounds.length) return null;
+    // The sheet of the case, while it is newer than what is saved. Without it, whoever points to a saved answer has already
+    // read it, and only a person knows if it still holds.
+    const sheet = names(old.subject, [change.subject]) && guides.find(guide => guide.source === change.source && guide.created_at > old.answer.created_at);
+    return sheet ? { text: sheet.text, source: sheet.source } : cited ? null : { text: old.answer.text, source: t.savedSource(old.subject) };
   }
   function asked(item) {
     const area = item.to;

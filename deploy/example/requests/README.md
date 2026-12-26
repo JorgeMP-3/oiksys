@@ -18,7 +18,8 @@ on a public address**.
 The agents are acted: [`acted.mjs`](acted.mjs) takes the same five steps with the same
 permissions, without a model. It asks another area only what is, word by word, the
 subject or the question of a saved answer, or the errand that the page offers. For
-anything else it shows what is near and asks nobody. With two real ones, see
+anything else it shows what is near and asks nobody. The draft it prepares is only what
+is written about that same subject; without it, a person answers. With two real ones, see
 [the agents](../requests-agents/README.md#with-the-page).
 
 | File | What it is |
