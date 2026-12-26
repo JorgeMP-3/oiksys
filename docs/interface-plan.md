@@ -141,7 +141,7 @@ What a person can do today inside Bandeja, Inicio and Resumen, and where they wi
 | «En mis tareas» (`#en-mis-piezas`), with the link to all of them in Plane | «Ha llegado», with the same link |
 | «Avisos» (`#avisos`) | Those of the departments are signals in «Te toca». Those of the agents, in «Ha llegado» |
 | «Te toca hoy», with its group «Más adelante» for after this week | «Te toca», with the same five groups |
-| «Mi organización»: the open pieces of each person, for whoever sees Estudio | Piezas. The same block moves there with the new Inicio |
+| «Mi organización»: the open pieces of each person, for whoever sees Estudio | Piezas, in its view «Mi organización» (`?vista=equipo`). The block moves there with the new Inicio, in piece 0, and piece 5 keeps the view and its address |
 | «Avisos de tus clientes», what the applications say about them | «Ha llegado», and the page of each client |
 | «Tus clientes», with the figures of 30 days | The list of Clientes, which already has them |
 | «Accesos rápidos» and «Tus aplicaciones» | The menu, and Todo |
@@ -464,8 +464,8 @@ If the owner says yes. Rewritten on 2026-12-26 against the code of the proposal 
 | Order | Piece | What a person can do at the end | Needs | Weight | Which old page goes with it |
 |---:|---|---|---|---|---|
 | Before | **The clients of the example** | Nothing new: only words and invented data change | – | 48 files, +267 −267, line for line | – |
-| 1 | **0 · The frame, Inicio, Clientes and Menú** | Work in the new frame. Approve a piece and mark an agent's notice as seen. The other pages open inside the same frame, as they were | [S1](#on-the-side-of-the-server) in a new installation | 137 files. Code: 49 files, +3,151 −524. Tests: +2,395 −843 | The previous Inicio, in its two versions, and the previous Clientes |
-| 2 | **1 · Ayuda** | Find guides, news and their own problems in one place, also from an old address | 0 | 37 files. Code: 15 files, +659 −32. Tests: +264 −106 | Guías, Noticias, Incidencias |
+| 1 | **0 · The frame, Inicio, Clientes and Menú** | Work in the new frame. Approve a piece and mark an agent's notice as seen. The other pages open inside the same frame, as they were | [S1](#on-the-side-of-the-server) in a new installation | 151 files. Code: 59 files, +3,371 −705. Tests: +2,729 −920 | The previous Inicio, in its two versions, and the previous Clientes. [Where what they did is](#nobody-loses-a-function) |
+| 2 | **1 · Ayuda** | Find guides, news and their own problems in one place, also from an old address | 0 | 42 files. Code: 19 files, +684 −43. Tests: +313 −124 | Guías, Noticias, Incidencias |
 | 3 | **10 · The company's words** | Read «pacientes» or «obras» where another company reads «clientes», with the icons of its applications | 0, 1 | Own 7, +204 −3. Shared 10 | – |
 | 4 | **9 · «Más tarde» and the to-dos** | Put something off, write a to-do and pass it to somebody | 0, S2 | Own 1, +51. Shared 30 | Bandeja leaves Menú, once somebody has checked that Inicio has all it had |
 | 5 | **2 · Search** | Find people, pieces and what the pages say today | 0 | Own 4, +51 −2. Shared 6 | – |
@@ -487,13 +487,35 @@ If the owner says yes. Rewritten on 2026-12-26 against the code of the proposal 
 
 **A button is added to a page when its piece is joined, not before.** Until then the row has «Abrir».
 
+### Nobody loses a function
+
+The owner's rule for the whole product, and for each piece on the day it enters: what one piece takes away and a later one gives back is missing in between. So **a function moves with the piece that takes its page away**. This was gone through again on 2026-12-26, piece by piece, after the review of piece 0. The order does not change. Two pieces have grown a little: 0 takes «Mi organización» to the previous Piezas, and 1 keeps the two long guides and the search of people that Ayuda had left out.
+
+| Piece | What it takes away | Where it is from that same day |
+|---|---|---|
+| **0** | The previous Inicio | «Te toca hoy», the notices, the conversations and the figures of the departments: rows of Inicio. «Mi organización»: Piezas, `?vista=equipo`. «Tus clientes»: Clientes. «Accesos rápidos» and «Tus aplicaciones»: the menu and Menú completo. The signals lead to Resumen, which is the second entry of Paid Media until 5 and 6 are both in. The two written guides say where each block is now |
+| **0** | The previous Clientes | The new one: its figures, its periods, its applications, and Plan already filtered by that client |
+| **1** | Guías, Noticias, Incidencias | Ayuda: the videos and the written guides, the news, and telling, reading and sharing a problem, with who may do it. `?tipo=` and the `#` of before still open the same thing |
+| **9** | Bandeja leaves Menú completo | Inicio. Until then Bandeja is one click away, so whoever misses something has it. It leaves when somebody has gone through [its rows](#what-hangs-from-them) as each role |
+| **3, 4, 7** | Administración, Mi perfil, the look of the tools, Webs and the guest's page | The new page does the same. **When each one is cut, its list is made as here,** from what the scripts of the previous page ask for and write |
+| **5** | The previous Piezas | The new one has the three views (the steps, «Mi organización» and «Rendimiento creativo») and the same addresses. The signal «Listas para publicar» still leads to Resumen: it changes with 6 |
+| **6** | The previous Resultados and Plan, and Resumen | Only when 5 is in. Whoever has only `paid` opens Piezas with «Listas para publicar» alone and Resultados with the figures, the alerts and the offers alone. If 6 goes before 5, Resumen stays |
+| **8** | Aplicaciones, Galería, «Cómo se conecta», Bandeja | Menú completo has the applications and the tools with what they are for; Ayuda, the sheets, how to make a tool and the map. The sheets still lead to Aplicaciones today: that link changes in 8 |
+
+**Two things have no new place, because the design leaves them out.** They are said here so that the owner sees them before the yes to piece 0:
+
+- **Choosing the blocks of Inicio.** Inicio is one list. In Mi vista a person still orders their menu. What they had chosen for Inicio is kept, and is not drawn.
+- **The areas of the menu.** An installation can name areas (`areas`, in its `roles.json`) that used to group the menu. The menu is now six entries in the order of each role, and Menú completo has three groups: pages, applications and tools. The areas are still accepted, and are not drawn.
+
+**How it is checked.** `tests/served-pages.test.mjs`, new in 0, looks at the pages that the build really writes, with Plane and without it. A script that no page loads, a page that is written and not served, or a test about one of those, makes it fail unless it is in its list of what leaves in 8. `tests/work-journeys.test.mjs` follows every link of Inicio in the two browsers.
+
 ### What each piece carries, and its tests
 
 The exact list is [`tools/pieces/pieces.json`](../tools/pieces/pieces.json). Every file of the proposal has an owner there, and the command stops at one that has none. Names without a folder are in `public/_frame/v1`, and the tests in `tests`.
 
 | Piece | Its files | Its tests |
 |---|---|---|
-| **0** | In three commits, to be read in this order. **The frame:** `src/person-menu.mjs`, `src/frame-person.mjs`, `src/render-layout.mjs`, `work-frame`, `work-controls`, `work.css`, `all`, and the two free libraries that draw it, `lit-html` and Basecoat, through `src/frame-libraries.mjs`. **Inicio:** `home-*`, `work-actions`, `work-dates`, and the contract `oiksys-work-v1.md` with only what exists. **Clientes:** `clients-*` | `person-menu`, `work-frame`, `work-bars`, `frame-*`; `home-model`, `home-state`, `work-home`, `work-workshop`; `clients-state`, `work-clients`, `work-phone` |
+| **0** | In three commits, to be read in this order. **The frame:** `src/person-menu.mjs`, `src/frame-person.mjs`, `src/render-layout.mjs`, `work-frame`, `work-controls`, `work.css`, `all`, and the two free libraries that draw it, `lit-html` and Basecoat, through `src/frame-libraries.mjs`. **Inicio:** `home-*`, `work-actions`, `work-dates`, and the contract `oiksys-work-v1.md` with only what exists. **Clientes:** `clients-*` | `person-menu`, `work-frame`, `work-bars`, `frame-*`; `home-model`, `home-state`, `work-home`, `work-workshop`; `clients-state`, `work-clients`, `work-phone`. For the three: `served-pages` and `work-journeys` |
 | **1** | `help-*`, `es-help`, `src/render-help.mjs`, and where the old addresses lead (`src/frame-entry.mjs`) | `help-state`, `work-help`, `pressed-answers`, `frame-dev-news`, `frame-incidencias`, `frame-sheets`, `frame-first-day` |
 | **10** | `client-words`, the icons of `src/icons.mjs`, and what the installation may say (`installation-vocabulary.md`) | `installation-vocabulary` |
 | **9** | `todo-edit`, and the parts of Inicio and Clientes that put off, finish, pass on and take back | Its part of `home-model`, `home-state`, `work-home`, `work-workshop`, `work-phone` |
@@ -523,7 +545,7 @@ The exact list is [`tools/pieces/pieces.json`](../tools/pieces/pieces.json). Eve
 | Each old page goes with its piece | Bandeja, Aplicaciones, Galería and «Cómo se conecta» go in 8 | The proposal still writes them, and only took them out of the menu. Bandeja is in Menú until 9 |
 | Sign-in and the error pages in 7 | Sign-in is in 0. The error pages stay as they are | The proposal changes six lines of the first and nothing of the second |
 
-**Why 0 is not smaller.** The frame alone would need the previous Inicio and Clientes adapted to it, with their tests, to throw them away in the next piece. So it is joined whole and read in three parts: the frame (36 files of code, +1,833, of which 627 are style), Inicio (7 files, +732) and Clientes (5 files, +584 −404).
+**Why 0 is not smaller.** The frame alone would need the previous Inicio and Clientes adapted to it, with their tests, to throw them away in the next piece. So it is joined whole and read in three parts: the frame (36 files of code, +1,833, of which 627 are style), Inicio (20 files, +949 −182, with what the previous one had and goes to other pages) and Clientes (5 files, +591 −407).
 
 ### On the side of the server
 
@@ -560,7 +582,7 @@ It goes after piece 4 and before 11. It touches no file of the interface, so it 
 
 - the dots, and every button that explains why it does not work;
 - in 0: «Más tarde», «Hecho», «Asignar», the to-dos, the rows of applications with what they say of the ones that do not fit or come badly, and the pieces a person is making;
-- in 1: the guide «La interfaz nueva» says only what is true with 0 and 1. Pieces 5 and 6 add their line;
+- in 0 and 1: the guides «La interfaz nueva» and «Tu primer día» say only what is true with each of them. A later piece that moves something changes its line there;
 - in 1: telling a problem in a company without Incidencias, the answers to a problem and marking it as solved;
 - in 7: «Pedir cambios» on a website, which the server does not keep yet;
 - in 13: everything, until S5.
