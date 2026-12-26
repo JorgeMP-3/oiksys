@@ -102,7 +102,8 @@ inside the application. No HTML or arbitrary link is accepted from a row.
   Each item needs a distinct non-empty string ID and a title. The rest are optional. The day is
   `YYYY-MM-DD` or `null`. The item opens at the application's `ruta` with `?item=<id>`.
   **Inicio takes at most 200 items of one application.** Of a longer answer it keeps those for the soonest day, then the
-  ones without a day in the order they came, and adds one row, «Hay 40 más en Citas», that opens the application. What is
+  ones without a day in the order they came, and adds one row, «Hay 40 más en Citas», that opens the application. An item
+  without its ID or its title is not drawn, and is counted in that row: nothing sent is left out without saying so. What is
   longer than this is cut with «…»: 200 characters for `title`, for the name of the client and for `past`, 120 for
   `context`, 60 for `label` and 2,000 for `text`.
   An item can also supply `completion: {label, past}` and a non-negative integer `revision`.
