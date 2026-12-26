@@ -127,7 +127,7 @@
       "own": [
         "deploy/clinic/**",
         "deploy/workshop/cut/*",
-        "deploy/{calendar,workshop/cut-lists}.mjs",
+        "deploy/workshop/cut-lists.mjs",
         "deploy/example/{busy-day,local-desks}.mjs",
         "deploy/example/site.json",
         "tests/{example-calendar,work-clinic,work-demo-data}.test.mjs"
@@ -203,6 +203,7 @@
     "tests/work-example.test.mjs"
   ],
   "shared": {
+    "deploy/calendar.mjs": "3 5 6 12",
     "deploy/demo.mjs": "0 4",
     "deploy/example/README.md": "0 1 9 12",
     "deploy/example/app-pages.mjs": "0 1 4",
@@ -243,7 +244,7 @@
     "public/_frame/v1/search.js": "0 1 2",
     "public/_frame/v1/work-actions.js": "0 9 11 5",
     "public/_frame/v1/pieces.js": "0 5",
-    "public/_frame/v1/work-controls.js": "0 1 9 3",
+    "public/_frame/v1/work-controls.js": "0 1 9 3 5 6",
     "public/_frame/v1/work-frame.js": "0 1 2 4 13",
     "public/_frame/v1/work.css": "0 1 9 3 4 5 6 12",
     "src/build.mjs": "0 1 10 3 4 5 6 7 13",
