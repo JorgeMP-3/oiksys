@@ -65,8 +65,9 @@ test("Architecture in Ayuda: every part, every connection and every owner of the
     for (const said of [node.name, node.sub, node.what]) assert.ok(own.includes(esc(said)), `${node.id}: ${said}`);
     assert.equal([...own.matchAll(/href="#/g)].length, model.edges.filter(edge => [edge.from, edge.to].includes(node.id)).length, node.id);
     const app = model.apps.find(one => one.id === node.app);
-    for (const said of app ? [app.public_url, ...app.data_sources, ...app.connections] : []) assert.ok(own.includes(esc(said)), `${node.id}: ${said}`);
+    for (const said of app ? [app.public_url, ...app.data_sources, ...app.connections.map(type => type === "sync" ? "sincronización" : type)] : []) assert.ok(own.includes(esc(said)), `${node.id}: ${said}`);
   }
+  assert.doesNotMatch(html, /\bsync\b/, "what the team reads is in Spanish");
   // The owners: each cell of the table of before, with the name of its column.
   const where = html.slice(html.indexOf('id="que-vive-donde"')), cells = [...before.matchAll(/<td role="cell" data-ok-label="([^"]+)">([^<]+)<\/td>/g)];
   assert.ok(cells.length > 10);

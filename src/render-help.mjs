@@ -39,13 +39,13 @@ export const newsAttribute = (items, apps) => `data-ok-news-list="${esc(JSON.str
  * @param {{ model: object, text: string }} o  model: src/architecture.mjs; text: content/what-lives-where.md
  */
 export function connectionsText({ model, text }) {
-  const t = F.connections, nodes = new Map(model.nodes.map((node) => [node.id, node]));
+  const t = F.connections, nodes = new Map(model.nodes.map((node) => [node.id, node])), kind = (type) => t.kinds[type] ?? type;
   const block = (id, name, body) => `<section class="ok-block-of" id="${id}" aria-labelledby="${id}-t"><header><h3 id="${id}-t">${name}</h3></header>\n${body}</section>`;
   const links = (node) => model.edges.filter((edge) => [edge.from, edge.to].includes(node.id)).map((edge) => {
     const out = edge.from === node.id, other = nodes.get(out ? edge.to : edge.from);
-    return `<li><i>${out ? "→" : "←"}</i><span><a href="#${esc(other.target)}">${esc(other.name)}</a> <small>${esc(`${edge.label} · ${edge.type}`)}</small></span></li>`;
+    return `<li><i>${out ? "→" : "←"}</i><span><a href="#${esc(other.target)}">${esc(other.name)}</a> <small>${esc(`${edge.label} · ${kind(edge.type)}`)}</small></span></li>`;
   });
-  const facts = (app) => [[t.address, `<a href="${esc(app.public_url)}">${esc(hostOf(app.public_url) || app.public_url)}</a>`], [t.data, esc(app.data_sources.join(" · "))], [t.how, esc(app.connections.join(" · "))]];
+  const facts = (app) => [[t.address, `<a href="${esc(app.public_url)}">${esc(hostOf(app.public_url) || app.public_url)}</a>`], [t.data, esc(app.data_sources.join(" · "))], [t.how, esc(app.connections.map(kind).join(" · "))]];
   const part = (node) => {
     const app = model.apps.find((one) => one.id === node.app), sheet = app && PAGES["app-" + app.id], own = links(node);
     return `<li id="${esc(node.target)}"><div class="ok-net-name"><b>${esc(node.name)}</b>${sheet ? `<a class="ok-net-sheet" href="${sheet}">${esc(F.apps.sheet)}</a>` : ""}</div><small>${esc(node.sub)}</small><p>${esc(node.what)}</p>${own.length ? `<ul>${own.join("")}</ul>` : ""}${app ? `<dl class="ok-about">${facts(app).map(([name, value]) => `<div><dt>${esc(name)}</dt><dd>${value}</dd></div>`).join("")}</dl>` : ""}</li>`;
