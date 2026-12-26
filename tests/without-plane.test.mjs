@@ -4,7 +4,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { join } from "node:path";
 import { readFile, writeFile } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import test from "node:test";
 import { tempDir } from "../test-support/tmp.mjs";
 
@@ -13,9 +13,9 @@ const { build } = await import("../src/build.mjs");
 const { loadConfig } = await import("../src/config.mjs");
 const { INSTALLATION, SITE, SERVICES, installationAddresses } = await import("../src/installation.mjs");
 const { IdentityMap } = await import("../src/auth-oidc/identity-map.mjs");
-const { issueForInstallation } = await import("../src/auth-oidc/emergencia.mjs");
-const { APPS, APP_ACTIONS, parseServices, tokenHash } = await import("../src/permisos.mjs");
-const { ClientRegistry } = await import("../src/clientes.mjs");
+const { issueForInstallation } = await import("../src/auth-oidc/emergency.mjs");
+const { APPS, APP_ACTIONS, parseServices, tokenHash } = await import("../src/permissions.mjs");
+const { ClientRegistry } = await import("../src/clients.mjs");
 const { guestView } = await import("../public/_frame/v1/guest-model.js");
 const { createBffServer } = await import("../src/server.mjs");
 const { testDb } = await import("../test-support/pg.mjs");
@@ -129,6 +129,10 @@ test("own login checks the directory, owner MFA, current classification and per-
   const adminPage = await get("/equipo/", admin);
   assert.equal(adminPage.status, 200);
   assert.match(await adminPage.text(), /data-local/);
+  // The workshop serves a generated brand module. Check it through the same import the panel uses.
+  const { confirmText } = await import(pathToFileURL(join(config.dist, "equipo/admin-model.js")));
+  const { PRODUCT_NAME } = await import("../src/product-name.mjs");
+  assert.ok(confirmText({ name: "Ana" }, "desactivar").includes(PRODUCT_NAME));
   for (const [path, status] of [["/equipo/", 403], ["/webs/", 404], ["/next/webs/", 404]]) {
     const page = await fetch(base + path, { headers: { cookie: employee, accept: "text/html" } });
     assert.equal(page.status, status);
@@ -219,7 +223,7 @@ test("a guest invitation is never a team account, even before delivery or after 
   let invitation;
   config.oidc.client = { issuer, authorizationUrl: ({ state }) => "/callback?" + new URLSearchParams({ state }),
     exchange: async () => ({ issuer, subject, name: "Inés Oliva", mfa: false }) };
-  config.puertaAltas = { orden: async (operation, body) => {
+  config.accountsGateway = { send: async (operation, body) => {
     assert.equal(operation, "invitar");
     invitation = body.solicitud;
     assert.equal(body.admin, false);
@@ -274,7 +278,7 @@ test("an administrator cannot remove an owner or themselves, and reactivation ca
   let available = false;
   config.oidc.client = { issuer, authorizationUrl: ({ state }) => "/callback?" + new URLSearchParams({ state }),
     exchange: async () => ({ issuer, subject, name: "Third", mfa: true }) };
-  config.puertaAltas = { async orden(order, data) {
+  config.accountsGateway = { async send(order, data) {
     if (order === "invitar") return { subject };
     if (order === "grupo-mfa") return { ok: true };
     assert.equal(order, "suspend");

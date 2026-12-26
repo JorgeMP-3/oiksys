@@ -1,4 +1,4 @@
-/* The panel's tabs and what admin.js draws (#205; oiksys-app#1287). Only the frame's tokens and components. The
+/* The panel's tabs and what admin.js draws. Only the frame's tokens and components. The
    tabs are the frame's (.ok-tabs, .ok-tab): one row that scrolls when they do not fit. */
 
 /* Buttons inside a row: those of the shell, small, together and on the right. */
@@ -6,7 +6,7 @@
 .adm .ok-table td.adm-acts .ok-btn + .ok-btn { margin-left: 6px; }
 span.adm-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 
-/* ───── Altas y bajas ───── */
+/* ───── Account activation and deactivation ───── */
 /* Rows with controls: 40 px (--ok-row) so that the drop-down and the buttons of 28 have air. */
 .adm-accounts .ok-table :is(td, tbody th) { height: var(--ok-row); }
 .adm-accounts .ok-table { min-width: 760px; }
@@ -19,9 +19,7 @@ span.adm-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 
 .adm-tag { display: inline-flex; align-items: center; height: 18px; margin-left: 8px; padding: 0 7px; border: 1px solid var(--ok-line); border-radius: var(--ok-r-pill);
   background: var(--ok-surface-2); color: var(--ok-fg-2); font-size: var(--ok-t-caption); font-weight: 500; vertical-align: 1px; }
 
-/* Invitations (#515 and #605): a subsection of Altas y bajas, not a card inside another. Above, the form in a row;
-   below, the invitations as rows of a table: person and address, state and actions, each thing in its column in every
-   row (subgrid). */
+/* Invitations in «Altas y bajas». Align each person's details, status and actions with subgrid. */
 .adm-invites { margin-top: var(--ok-sp-5); padding-top: var(--ok-sp-5); border-top: 1px solid var(--ok-line); }
 /* A part of a block with its own heading (adopted accounts, WhatsApp agent, personal tokens): set apart from what
    is above it, and smaller than the block's title. */
@@ -43,10 +41,10 @@ span.adm-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 
 .adm-invites + .adm-table-wrap { margin-top: var(--ok-sp-6); }
 .adm-invites .ok-alert { margin: var(--ok-sp-3) 0 0; }
 
-/* ───── Clientes ───── */
+/* ───── Clients ───── */
 .adm-clients .ok-table-wrap { max-width: 36rem; }
 
-/* ───── Roles y secciones (oiksys#140) ───── The level with its dot: complete (green), partial (orange), no access (a
+/* ───── Roles and sections ───── The level with its dot: complete (green), partial (orange), no access (a
    ring, and the text muted). The columns of the modules, fixed here, go apart after a line. */
 .adm-access .ok-table :is(td, tbody th) { height: var(--ok-row); white-space: nowrap; }
 /* Thirteen sections do not fit across: the table scrolls in its box and the role stays fixed on the left. */
@@ -71,7 +69,7 @@ span.adm-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 
 .adm-level[data-level="none"]::before { background: none; box-shadow: inset 0 0 0 1.5px var(--ok-fg-3); }
 .adm-access .ok-table :is(th, td):not(.adm-fixed) + .adm-fixed { padding-left: 20px; box-shadow: inset 1px 0 var(--ok-line); }
 
-/* ───── Permisos (oiksys.permisos.v1, #256) ───── One row per application and one column per action; stacked on the
+/* ───── Permissions (oiksys.permisos.v1) ───── One row per application and one column per action; stacked on the
    phone. */
 .adm-perm-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: var(--ok-sp-4) 0 var(--ok-sp-3); }
 .adm-perm-pick { min-width: 220px; max-width: 100%; height: var(--ok-h); font-size: var(--ok-t-small); }
@@ -103,7 +101,7 @@ span.adm-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 
 .adm-perm-pending { min-height: 1.4em; margin: var(--ok-sp-3) 0 0; color: var(--ok-fg-2); }
 .adm-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-/* ───── Registro (oiksys#137) ───── The most recent first; the text wraps instead of making the table longer. */
+/* ───── Audit log ───── The most recent first; the text wraps instead of making the table longer. */
 .adm-audit .ok-table td.adm-when { width: 11rem; color: var(--ok-fg-2); white-space: nowrap; }
 .adm-audit .ok-table td.adm-what { padding-block: 7px; line-height: 1.45; white-space: normal; }
 .adm-audit > .ok-btn { margin-top: var(--ok-sp-3); }
@@ -123,8 +121,7 @@ span.adm-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 
 .adm-sub { font-family: var(--ok-font-num); font-size: var(--ok-t-small); }
 
 @media (max-width: 720px) {
-  /* Tables (#487): they scroll in their box and the name of the row stays fixed, to know whose is each cell that is out
-     of view at 390. */
+  /* Keep the row label visible when scrolling a narrow table sideways. */
   .adm-block .ok-table :is(thead, tbody) th:first-child { position: sticky; left: 0; box-shadow: inset -1px 0 var(--ok-line); }
   .adm-block .ok-table thead th:first-child { z-index: 2; }
   .adm-block .ok-table tbody th:first-child { z-index: 1; background: var(--ok-surface); }
@@ -143,9 +140,7 @@ span.adm-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 
   .adm-perm-pick { flex: 1 1 100%; }
 }
 
-/* ───── States (#614) ───── While it loads, each thing already takes its place: the row of tabs with its moulds and
-   Personas with five rows of table (.adm-load, of panel.css, and .ok-skel, of the frame). Here, the width of the lines
-   inside something that fits its text. */
+/* ───── Loading states ───── Reserve the tab strip and five rows for the people table while data loads. */
 .adm .ok-skel.adm-sk-w5 { width: 5em; } .adm .ok-skel.adm-sk-w6 { width: 6em; } .adm .ok-skel.adm-sk-w7 { width: 7em; } .adm .ok-skel.adm-sk-w9 { width: 9em; }
 .adm-tab-skel { pointer-events: none; }
 .adm-tab-skel .ok-skel { height: 0.85em; }
@@ -153,7 +148,7 @@ span.adm-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 
 /* The columns of the mould do not depend on its cells, which are empty: painted halfway through a row, they would move
    when the row ends. */
 .adm-mold .ok-table { table-layout: fixed; }
-/* Empty and error of Personas or of a block of settings: inside the card, in the place reserved by the mould. */
+/* Keep empty and error states inside the space reserved for the table or settings. */
 .adm .adm-load > .ok-state.is-center, .adm-people-body > .ok-state.is-center { margin: 0; }
 .adm-block[data-state="error"]:has(.adm-error) { border-style: solid; box-shadow: var(--ok-shadow-1); }
 /* Plane down (Equipo without 5xx): the error line over the table of OikSys. The sentence wraps on its side of the dot,
@@ -161,9 +156,8 @@ span.adm-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 
 .adm-people-body > .ok-alert { display: flex; flex-wrap: wrap; gap: var(--ok-sp-2) var(--ok-sp-3); align-items: center; margin: var(--ok-sp-2) 0 var(--ok-sp-3); }
 .adm-people-body > .ok-alert > span { flex: 1 1 12rem; min-width: 0; }
 
-/* ───── Lectura de Jev (#634) ───── Notices above, as a sober list with its dot (red: used up or no budget; orange:
-   almost, or failures; grey: information). The tables, with a thin bar of use: ink if it goes well, orange near the
-   limit and red if it was used up. */
+/* ───── Jev analysis ───── Red marks an exhausted or missing budget. Orange flags a near limit or
+   a failed run. Grey marks informational notices. */
 .jev-avisos { display: grid; gap: var(--ok-sp-2); margin: var(--ok-sp-4) 0 0; padding: 0; list-style: none; }
 .jev-aviso { position: relative; padding: 10px 12px 10px 30px; border: 1px solid var(--ok-line); border-radius: var(--ok-r-ctl);
   background: var(--ok-surface-2); color: var(--ok-fg-2); font-size: var(--ok-t-small); line-height: var(--ok-lh-body); }
@@ -199,8 +193,7 @@ span.adm-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 
   .jev-table.is-rows { min-width: 0; }
   .adm-block .ok-table.is-rows tbody th:first-child { position: static; box-shadow: none; }
   .jev-table.is-rows .jev-uso { white-space: normal; }
-  /* Altas y bajas: «Confirmar» goes below the role, where it is seen, and takes no room while there is nothing to
-     confirm; the buttons of the row wrap instead of leaving the card. */
+  /* Show «Confirmar» below the role only while a change is pending. Keep the other buttons inside the card. */
   [data-accounts] .adm-role { flex-wrap: wrap; }
   [data-accounts] .adm-role select { width: 10rem; }
   [data-accounts] .adm-role .ok-btn:disabled { display: none; }

@@ -83,7 +83,7 @@ export default {
       ["Lo tuyo está en {profile}", "Es tu nombre, al pie del menú. Ahí están tu rol, tus permisos, el aspecto, tu agente y la salida."],
       ["El mismo menú en todas partes", "{applications}"],
     ],
-    // What Mi perfil has, in the order of the page: [the name of its section, what it is for].
+    // Profile sections in display order, each with a name and a description.
     profileTitle: "Qué hay en {profile}",
     profile: [
       ["{role}", "Propones tu rol y tu departamento, y lo confirma quien administra {marca}. No cambia tus permisos de Plane."],
@@ -104,7 +104,7 @@ export default {
     outside: " (se abre en otra pestaña)",
     columns: ["Antes", "Ahora"],
     top: "Arriba del menú",
-    // Where the frame's own pages were before: nowhere (Clientes).
+    // Pages unique to this frame have no earlier address.
     fresh: "No existía",
     foot: "Al pie del menú",
     portal: "Portal",
@@ -658,7 +658,7 @@ export default {
       notice: (role) => `Vista de ${role}. Sigues usando tu identidad y tus permisos.` },
     session: "Sesión",
   },
-  // Mi perfil → Mi vista (oiksys-views.v1): which view applies, the person's views and the shared ones, and the editor.
+  // My profile → My view (oiksys-views.v1): which view applies, the person's views and the shared ones, and the editor.
   // Names and descriptions of views are typed by people and go in as text.
   views: {
     title: "Mi vista",
@@ -722,7 +722,7 @@ export default {
     // Inicio with a view that has no blocks.
     empty: { title: "Tu vista no tiene bloques", text: "Elige qué quieres ver en Inicio desde Mi perfil.", open: "Ir a Mi vista" },
   },
-  // Mi perfil → Tu rol: what the person proposes and what who administers has confirmed; and the notice of Inicio.
+  // Profile role proposal, administrator confirmation and home page notice.
   role: {
     title: "Tu rol",
     confirmed: "Confirmado",
@@ -747,7 +747,7 @@ export default {
       pending: ["Tu rol está pendiente de confirmar: lo hace quien administra {marca}.", "Ver mi propuesta"],
     },
   },
-  // Mi perfil → Lo que puedes ver y hacer: the person's own permissions and tools, read only.
+  // My profile → Your permissions: the person's own permissions and tools, read only.
   permissions: {
     title: "Lo que puedes ver y hacer",
     tableTitle: "Permisos de Administración",
@@ -766,7 +766,7 @@ export default {
     down: "Tus permisos no se han podido leer.",
     tools: { title: "Tus herramientas", none: "Todavía no tienes herramientas: te las da quien administra {marca}, desde Administración → Permisos.", down: "Tus herramientas no se han podido leer." },
   },
-  // Mi perfil → Quién ve qué: the sections of each role in the installation's matrix, to read and nothing else.
+  // Read-only list of sections per role in the installation's access matrix.
   whoSees: {
     title: "Quién ve qué",
     text: "Las secciones que tiene cada rol en el reparto de {marca}. Quien administra puede haber cambiado alguna después. Un cliente no está en la tabla: solo ve su propia página.",
@@ -775,7 +775,7 @@ export default {
     role: "Rol",
     levels: { full: "Sí", partial: "En parte", none: "No" },
   },
-  // Mi perfil → Lo que {marca} guarda de tu perfil: the stored profile (GET and DELETE /api/profile), whole.
+  // My profile → Stored profile data: the stored profile (GET and DELETE /api/profile), whole.
   stored: {
     title: "Lo que {marca} guarda de tu perfil",
     text: "Tu propuesta de rol y lo que elegiste en la interfaz anterior. Si lo borras, no cambian tu rol confirmado, tus permisos ni tus vistas.",
@@ -791,7 +791,7 @@ export default {
     removed: "Borrado: ya no hay nada guardado de tu perfil.",
     failed: "No se ha podido borrar. Inténtalo de nuevo.",
   },
-  // Mi perfil → Mi agente: the connector guides and the person's access to the WhatsApp agent.
+  // My profile → My agent: the connector guides and the person's access to the WhatsApp agent.
   agent: {
     title: "Mi agente",
     connect: "Conecta tu asistente",
@@ -922,10 +922,10 @@ export default {
       ad: "Anuncio",
     },
   },
-  // Clientes (/next/clientes/): the list of the person's clients and the page of one (?cliente=cl_…). Each block of a
+  // Clients (/next/clientes/): the list of the person's clients and the page of one (?cliente=cl_…). Each block of a
   // client's page is said by its own source: [title, the source and the period it covers].
-  // Herramientas, the gallery: the team tools the person may use, and how to make one.
-  // Bandeja (/next/bandeja/): what is waiting for the person. The words of each source are Inicio's
+  // Tools, the gallery: the team tools the person may use, and how to make one.
+  // Inbox (/next/bandeja/): what is waiting for the person. The words of each source are Inicio's
   // (inicio.inbox, inicio.notifications, inicio.notices, agentNotices); these are the page's own.
   tray: {
     pageTitle: "Bandeja · {marca}",
@@ -1145,7 +1145,7 @@ export default {
       down: "Los avisos no están disponibles ahora.",
       retry: "Reintentar",
     },
-    // The way from each short block of Inicio to its section of Bandeja.
+    // The way from each short block of Inicio to its section of Inbox.
     tray: "Ver todo en Bandeja",
     notifications: {
       title: "Notificaciones",

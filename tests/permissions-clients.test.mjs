@@ -5,8 +5,8 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { readFile } from "node:fs/promises";
-import { PermissionsStore, createPermissionsService, parseServices, tokenHash } from "../src/permisos.mjs";
-import { ClientRegistry, allowedClients } from "../src/clientes.mjs";
+import { PermissionsStore, createPermissionsService, parseServices, tokenHash } from "../src/permissions.mjs";
+import { ClientRegistry, allowedClients } from "../src/clients.mjs";
 import { RoleStore } from "../src/roles.mjs";
 import { testDb } from "../test-support/pg.mjs";
 

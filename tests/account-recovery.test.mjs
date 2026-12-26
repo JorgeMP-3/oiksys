@@ -15,7 +15,7 @@ async function setup(t) {
   const other = (await map.createUser(issuer, randomUUID(), owner)).id;
   const calls = [];
   const config = { ownerIds: [owner], oidc: { client: { issuer } }, key: randomBytes(32),
-    puertaAltas: { async orden(order, data) {
+    accountsGateway: { async send(order, data) {
       assert.equal(order, "recover");
       assert.deepEqual([data.subject, data.email], [subject, email]);
       calls.push(data.solicitud);
@@ -74,8 +74,8 @@ test("a lost recovery response leaves one pending recovery and the retry replace
   const first = await signIn(owner), unrelated = await signIn(other);
   await db.run("DELETE FROM oiksys_identities WHERE user_id=$1", [owner]);
   await db.run("UPDATE oiksys_users SET status='disabled' WHERE id=$1", [owner]);
-  const deliver = config.puertaAltas.orden;
-  config.puertaAltas.orden = async (...args) => {
+  const deliver = config.accountsGateway.send;
+  config.accountsGateway.send = async (...args) => {
     await deliver(...args);
     throw new Error("response lost");
   };
@@ -85,7 +85,7 @@ test("a lost recovery response leaves one pending recovery and the retry replace
   assert.equal((await map.list(owner))[0].status, "disabled");
   assert.deepEqual(await db.query("SELECT user_id, request_id FROM pending_recoveries"), [{ user_id: owner, request_id: calls[0] }]);
   const between = await signIn(owner);
-  config.puertaAltas.orden = deliver;
+  config.accountsGateway.send = deliver;
   await reset();
   assert.equal(calls.length, 2);
   assert.notEqual(calls[0], calls[1]);

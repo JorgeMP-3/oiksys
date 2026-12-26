@@ -121,7 +121,7 @@ To run only some parts, name them. Without Docker, `pnpm test start portal kit e
 
 | Folder | What it has |
 |---|---|
-| `src/` | The server of the portal, the build of its pages and, in `src/migraciones/`, the changes of its database |
+| `src/` | The server of the portal, the build of its pages and, in `src/migrations/`, the changes of its database |
 | `public/` | What the browser loads. `_frame/v1` is the interface; `_shell/v1` is what tools and modules load to look like it |
 | `content/` | The texts and catalogues of the product, in Spanish |
 | `modulos/` | What the portal needs of two modules: Equipo (the Administración page) and Eventos (notices between pieces) |

@@ -8,9 +8,9 @@
 //   ?lento=si|<ms>|no                 every read of /api/sections/ waits (4 s with «si»), to see the grey rows of a list that loads
 //   ?rol=<id>|sin|si                  the role of the session (content/roles.json), or none confirmed
 //   ?vinculo=ok|falta|falta-admin     whether the person's account is linked to Plane
-//   ?proyectos= ?perfil= ?permisos= ?mias= ?administradores= ?clientes= ?crm-cliente= ?vistas= ?buscador=
-//   ?anuncios= ?lote= ?equipo= ?incidencias= ?herramientas= ?noticias= ?plan= ?avisos= ?notificaciones=
-//   ?recepcion= ?planificador= ?departamento= ?aprobar= ?resultados= ?whatsapp= ?entrada=
+//   `?proyectos= ?perfil= ?permisos= ?mias= ?administradores= ?clientes= ?crm-cliente= ?vistas= ?buscador=`
+//   `?anuncios= ?lote= ?equipo= ?incidencias= ?herramientas= ?noticias= ?plan= ?avisos= ?notificaciones=`
+//   `?recepcion= ?planificador= ?departamento= ?aprobar= ?resultados= ?whatsapp= ?entrada=`
 //                                     one source: ok, vacio, muchos, or a failure (401, 403, 503…)
 import { spawnSync } from "node:child_process";
 import { get } from "node:http";
@@ -220,13 +220,13 @@ const CLIENTS = [["cl_sur", "Grupo Ejemplo Sur", 4212.4, 318, 3890, 287], ["cl_n
 // ?equipo=ok|vacio|plane|503: Plane's side of Personas (oiksys-team.personas.v1) crossed with the people of the BFF:
 // ok has one person who matches, one deactivated in Plane and one only in Plane; vacio, nobody in Plane; plane, Plane
 // down (424 plane_unavailable: only the BFF's people show); 503, the module down. Bajas (oiksys-team.bajas.v1): none.
-let equipoMode = "ok";
-async function equipo(path, cookie) {
-  if (equipoMode === "503") return [503, { error: { code: "module_unavailable" } }];
+let teamMode = "ok";
+async function teamResponse(path, cookie) {
+  if (teamMode === "503") return [503, { error: { code: "module_unavailable" } }];
   if (path === "/bajas") return [200, { schema_version: "oiksys-team.bajas.v1", bajas: [] }];
   if (path !== "/personas") return [404, { error: { code: "not_found" } }];
-  if (equipoMode === "plane") return [424, { error: { code: "plane_unavailable" } }];
-  const ours = equipoMode === "vacio" ? [] : (await (await fetch(f.base + "/api/admin/people", { headers: { cookie } })).json()).users ?? [];
+  if (teamMode === "plane") return [424, { error: { code: "plane_unavailable" } }];
+  const ours = teamMode === "vacio" ? [] : (await (await fetch(f.base + "/api/admin/people", { headers: { cookie } })).json()).users ?? [];
   const people = ours.map((user, i) => ({ id: user.id, display_name: user.display_name, first_name: "", last_name: "", role: i === 0 ? "admin" : "member", active: i !== 1 }));
   if (ours.length) people.push({ id: "00000000-0000-4000-8000-0000000000aa", display_name: "", first_name: "Solo", last_name: "en Plane", role: "member", active: true },
     { id: "00000000-0000-4000-8000-0000000000ab", display_name: "Cliente invitado", first_name: "", last_name: "", role: "guest", active: true });
@@ -234,7 +234,7 @@ async function equipo(path, cookie) {
 }
 let batchMode = "si";
 // The CRM results of a client as Anuncios reads them (GET /clients/<id>/crm, oiksys-ads.crm.v1). ?crm-cliente=ok|unlinked|no_window|not_in_crm|404|503:
-// ok has two sources, one without sales yet; Talleres de Prueba is never in the CRM.
+// ok has two sources, one without sales yet; «Talleres de Prueba» is never in the CRM.
 let crmClientMode = "ok";
 function crmOfClient(id) {
   if (!adsClients().some(([own]) => own === id)) return [404, { error: "not_found" }];
@@ -248,8 +248,8 @@ function crmOfClient(id) {
 const MANY = ["Alba", "Brisa", "Cierzo", "Duero", "Ebro", "Faro", "Gredos", "Hispalis", "Ibérica", "Júcar", "Lumbre", "Miño"]
   .map((name, i) => [`cl_extra${i + 1}`, i === 2 ? LONG : `Concesionario ${name}`, 900 + 317.35 * i, 40 + 23 * i, 1000 + 290 * i, 38 + 25 * i]);
 const adsClients = () => (mode === "muchos" ? [...CLIENTS, ...MANY] : CLIENTS);
-// The adverts of a client as Anuncios gives them by attention (oiksys-ads.ads.v1), with what Jev says of each. Motor
-// Ejemplo has none that asks for a look, and Talleres de Prueba has none being shown.
+// The adverts of a client as Anuncios gives them by attention (oiksys-ads.ads.v1), with what Jev says of each.
+// «Motor Ejemplo» has no adverts needing attention. «Talleres de Prueba» has none on display.
 const ADVERTS = { cl_sur: [["VN · Modelo compacto · Oferta de octubre", "bad", "210.00", "70.00", false], ["Taller · Revisión de invierno con un nombre bastante largo", "warn", "96.50", "48.25", true], ["VO · Seminuevos con garantía", "warn", "154.20", "38.55", false]],
   cl_norte: [["VN · Todocamino · Entrega inmediata", "warn", "318.00", "35.33", false]] };
 function advertsOf(id) {
@@ -306,7 +306,7 @@ async function searchAnswer(query, cookie) {
   const real = await fetch(f.base + "/api/bff/v1/buscar?" + new URLSearchParams({ q: query }), { headers: { cookie } });
   const tools = real.ok ? (await real.json()).fuentes.find(({ fuente }) => fuente === "herramientas")?.resultados ?? [] : [];
   return [200, { schema_version: "oiksys-busqueda.v1", fuentes: [
-    { fuente: "clientes", estado: searchMode === "parcial" ? "parcial" : "ok", resultados: CLIENTS.filter(has).map(([id, titulo]) => ({ tipo: "cliente", id, titulo, url: `/anuncios/?cliente=${id}` })) },
+    { fuente: "clientes", estado: searchMode === "parcial" ? "parcial" : "ok", resultados: CLIENTS.filter(has).map(([id, title]) => ({ tipo: "cliente", id, titulo: title, url: `/anuncios/?cliente=${id}` })) },
     searchMode === "parcial" ? { fuente: "herramientas", estado: "error", resultados: [] }
       : { fuente: "herramientas", estado: "ok", resultados: searchMode === "vacio" ? [] : tools.map((tool) => ({ ...tool, contexto: "Herramienta del equipo" })) }] }];
 }
@@ -411,7 +411,7 @@ async function answer(req, res) {
   }
   if (url.searchParams.has("datos")) {
     const all = { vacio: "vacio", muchos: "muchos" }[url.searchParams.get("datos")] ?? "ok";
-    mode = planMode = noticesMode = feedMode = inboxMode = plannerMode = deptMode = myClientsMode = adminsMode = equipoMode = all;
+    mode = planMode = noticesMode = feedMode = inboxMode = plannerMode = deptMode = myClientsMode = adminsMode = teamMode = all;
     if (all === "ok") adminsMode = "bff";   // who administers is known here
     newsMode = all === "muchos" ? "muchas" : all;
     resultsMode = toolsMode = issuesMode = all === "vacio" ? "vacio" : "ok";
@@ -489,7 +489,7 @@ async function answer(req, res) {
   if (url.searchParams.has("anuncios")) mode = url.searchParams.get("anuncios");
   if (url.searchParams.has("lote")) batchMode = url.searchParams.get("lote");
   if (url.searchParams.has("herramientas")) publishedMode = url.searchParams.get("herramientas");
-  if (url.searchParams.has("equipo")) equipoMode = url.searchParams.get("equipo");
+  if (url.searchParams.has("equipo")) teamMode = url.searchParams.get("equipo");
   if (url.searchParams.has("plan")) planMode = url.searchParams.get("plan");
   // The notices of the departments (nexo-avisos.v1). ?avisos=ok|vacio|503.
   if (url.searchParams.has("avisos")) noticesMode = url.searchParams.get("avisos");
@@ -614,7 +614,7 @@ async function answer(req, res) {
   // The menu asks each module whether it is up. The modules are pretended here, so they all are.
   if (MATRIX.sections.some(section => section.health === url.pathname)) return res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end('{"ok":true}');
   if (url.pathname.startsWith("/api/equipo/v1/")) {
-    const [status, body] = await equipo(url.pathname.slice("/api/equipo/v1".length), transport.upstreamCookie(req.headers.cookie));
+    const [status, body] = await teamResponse(url.pathname.slice("/api/equipo/v1".length), transport.upstreamCookie(req.headers.cookie));
     return res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body));
   }
   if (url.searchParams.has("incidencias")) issuesMode = url.searchParams.get("incidencias");

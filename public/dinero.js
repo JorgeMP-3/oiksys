@@ -8,7 +8,7 @@ function formatFor(currency, decimals) {
   return formats.get(key);
 }
 
-export function dinero(value, currency, empty = "—") {
+export function formatMoney(value, currency, empty = "—") {
   if (value == null || value === "") return empty;
   const n = Number(value);
   if (!Number.isFinite(n)) return empty;

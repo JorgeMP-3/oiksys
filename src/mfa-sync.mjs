@@ -1,10 +1,10 @@
-import { PuertaError } from "./auth-oidc/puerta-altas.mjs";
+import { GatewayError } from "./auth-oidc/accounts-gateway.mjs";
 import { UUID } from "./roles.mjs";
 
 // Every caller keeps bff.ajustes until it finishes: so a delayed demotion does not undo a promotion.
 export class MfaSync {
-  constructor({ db, roles, puerta, issuer, now = Date.now }) {
-    Object.assign(this, { db, roles, puerta, issuer, now });
+  constructor({ db, roles, gateway, issuer, now = Date.now }) {
+    Object.assign(this, { db, roles, gateway, issuer, now });
   }
   async subject(tx, userId) {
     return (await tx.query(`SELECT i.subject FROM oiksys_identities i JOIN oiksys_users u ON u.id=i.user_id
@@ -20,8 +20,8 @@ export class MfaSync {
   async beforeRequired(tx, userId) {
     const subject = await this.subject(tx, userId);
     if (subject) {
-      if (!this.puerta) throw new Error("iam_unavailable");
-      const response = await this.puerta.orden("grupo-mfa", { subject, opcional: false });
+      if (!this.gateway) throw new Error("iam_unavailable");
+      const response = await this.gateway.send("grupo-mfa", { subject, opcional: false });
       if (response?.ok !== true) throw new Error("iam_invalid_response");
     }
   }
@@ -67,11 +67,11 @@ export class MfaSync {
         const values = await this.roles.settings.values(tx);
         const required = await this.required(tx, userId, person?.role ?? null, values);
         try {
-          const response = await this.puerta.orden("grupo-mfa", { subject, opcional: !required });
-          if (response?.ok !== true) throw new PuertaError(503, "iam_unavailable");
+          const response = await this.gateway.send("grupo-mfa", { subject, opcional: !required });
+          if (response?.ok !== true) throw new GatewayError(503, "iam_unavailable");
         }
         catch (error) {
-          if (!(error instanceof PuertaError)) throw error;
+          if (!(error instanceof GatewayError)) throw error;
           await tx.run("UPDATE mfa_sync_queue SET attempts=attempts+1,next_attempt=$2 WHERE user_id=$1",
             [userId, this.now() + Math.min(3600000, 30000 * 2 ** Math.min(job.attempts, 7))]);
           return;

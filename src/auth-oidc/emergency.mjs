@@ -202,7 +202,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const issuing = process.argv.length === 3 && UUID.test(first ?? "");
   if (process.argv.length === 3 && first === "pending") process.exitCode = await operate(pending);
   else if (!issuing && !(process.argv.length === 4 && Object.hasOwn(actions, first) && REFERENCE.test(second ?? ""))) {
-    console.error("usage: node src/auth-oidc/emergencia.mjs <administrator-uuid>\n       node src/auth-oidc/emergencia.mjs status|close|revoke <emg_…>\n       node src/auth-oidc/emergencia.mjs pending");
+    console.error("usage: node src/auth-oidc/emergency.mjs <administrator-uuid>\n       node src/auth-oidc/emergency.mjs status|close|revoke <emg_…>\n       node src/auth-oidc/emergency.mjs pending");
     process.exitCode = 2;
   } else if (issuing) {
     const { loadConfig } = await import("../config.mjs");

@@ -64,7 +64,7 @@ The original owner can recover even when disabled or unlinked. Start, restore an
 With the portal and database running, use the [emergency link](without-plane.md#emergency-sign-in) in a private browser window. An active team administrator who has already signed in can use it even while the sign-in service is down. On this server run the command in the portal container from a private terminal.
 
 ```sh
-sudo docker exec oiksys-portal-1 node src/auth-oidc/emergencia.mjs <administrator-uuid>
+sudo docker exec oiksys-portal-1 node src/auth-oidc/emergency.mjs <administrator-uuid>
 ```
 
 Replace the placeholder with the administrator's ID. Keep the link private. The reference lets the operator revoke the link or close its session. The proxy accepts the emergency exchange at `POST /auth/callback` and keeps Plane login and its browser callback closed.

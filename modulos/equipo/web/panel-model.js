@@ -1,6 +1,6 @@
-// Rules of the panel with no DOM (#205): which owners there are, how oiksys.config.v1 is read and what is sent on
+// Rules of the panel with no DOM: which owners there are, how oiksys.config.v1 is read and what is sent on
 // saving. Each owner keeps its settings; the panel only gathers them (docs/contracts/oiksys-config-v1.md).
-import { MARCA } from "./marca.js?v=asset-cache-1411";
+import { BRAND } from "./marca.js?v=asset-cache-1411";
 export const SCHEMA = "oiksys.config.v1";
 export const OWNERS = [
   { id: "bff", title: "Acceso y personas", url: "/api/admin/config" },
@@ -36,13 +36,13 @@ export function message(status) {
   return "Estos ajustes no están disponibles ahora. El resto del panel sigue funcionando.";
 }
 
-// Personas (#205): OikSys (the BFF, /api/admin/roles) and Plane (the module, /api/equipo/v1/personas) side by side.
+// People: OikSys (the BFF, /api/admin/roles) and Plane (the module, /api/equipo/v1/personas) side by side.
 // Read-only.
 export const PEOPLE_URLS = { oiksys: "/api/admin/people", plane: "/api/equipo/v1/personas" };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export const ISSUES = {
-  solo_plane: `Está en Plane y no en ${MARCA}`,
-  solo_oiksys: `Está en ${MARCA} y no en Plane`,
+  solo_plane: `Está en Plane y no en ${BRAND}`,
+  solo_oiksys: `Está en ${BRAND} y no en Plane`,
   baja_plane: "Desactivada en Plane",
 };
 export const PLANE_ROLES = { admin: "Administra el workspace", member: "Miembro", guest: "Invitado (cliente)", unknown: "Rol desconocido" };
@@ -76,7 +76,7 @@ export function compare(oiksys, plane, { includeClients = false } = {}) {
 
 // What the block shows with both answers ({status, body}). Only a 424 `plane_unavailable` lets OikSys be seen without
 // crossing (424 so that the proxy does not change it for `module_unavailable`); anything else (401, 403, identity,
-// schema) closes the block with no data (#225). The guests already come filtered by the server (include_clients); here
+// schema) closes the block with no data. The guests already come filtered by the server (include_clients); here
 // what it says is only respected.
 export function peopleView(oiksys, plane) {
   const closed = (status, code) => ({ rows: null, note: peopleMessage(status, code) });
@@ -90,17 +90,17 @@ export function peopleView(oiksys, plane) {
   let rows;
   try { rows = compare(ours, parsePlane(plane.body), { includeClients: plane.body.include_clients === true }); } catch { return closed(503); }
   const issues = rows.filter(row => row.issue).length;
-  return { rows, note: issues ? `${issues} ${issues === 1 ? "persona no casa" : "personas no casan"} entre ${MARCA} y Plane.` : `${MARCA} y Plane coinciden.` };
+  return { rows, note: issues ? `${issues} ${issues === 1 ? "persona no casa" : "personas no casan"} entre ${BRAND} y Plane.` : `${BRAND} y Plane coinciden.` };
 }
 
 export function peopleMessage(status, code) {
   if (status === 403) return "Solo quien administra puede ver el directorio.";
   if (status === 401) return "Tu sesión ha terminado. Vuelve a entrar.";
-  if (code === "plane_unavailable") return `Plane no está disponible ahora: se muestran solo las personas de ${MARCA}.`;
+  if (code === "plane_unavailable") return `Plane no está disponible ahora: se muestran solo las personas de ${BRAND}.`;
   return "El directorio no está disponible ahora. El resto del panel sigue funcionando.";
 }
 
-// Adoption (#205; oiksys#131): linking the login of each adopted Plane account with its OikSys person, through the
+// Adoption: linking the login of each adopted Plane account with its OikSys person, through the
 // orders that the BFF already has (POST /api/admin/identities). Whoever administers does it with their session, so that
 // the audit keeps that person. The kit makes the plan (`conciliacion/adoptar.py plan`): no email addresses, only
 // issuer, sub of Authentik and UUID of Plane.
@@ -128,9 +128,9 @@ export function parseAdoption(text) {
 // and their login (`adoptar`), and undoing only acts on that (`deshacer-adopcion`). What already existed answers
 // `preexisting` or `not_adopted`, and is not touched.
 export function adoptionOrders(links, mode) {
-  const orden = { enlazar: "adoptar", deshacer: "deshacer-adopcion" }[mode];
-  if (!orden) throw new Error("modo");
-  return links.map(l => ({ orden, issuer: l.issuer, subject: l.subject, plane_user_id: l.plane_user_id, ejecucion: l.ejecucion }));
+  const order = { enlazar: "adoptar", deshacer: "deshacer-adopcion" }[mode];
+  if (!order) throw new Error("modo");
+  return links.map(l => ({ orden: order, issuer: l.issuer, subject: l.subject, plane_user_id: l.plane_user_id, ejecucion: l.ejecucion }));
 }
 
 export function adoptionMessage(status, code, result) {

@@ -7,7 +7,7 @@ import { pathToFileURL } from "node:url";
 import { DEMO_SESSION_MS, demoTransport, listenDemo, respond } from "../demo.mjs";
 import { build } from "../../src/build.mjs";
 import { createBffServer } from "../../src/server.mjs";
-import { ClientRegistry } from "../../src/clientes.mjs";
+import { ClientRegistry } from "../../src/clients.mjs";
 import { IdentityMap } from "../../src/auth-oidc/identity-map.mjs";
 import { INSTALLATION, SERVICES } from "../../src/installation.mjs";
 import { MATRIX } from "../../src/installation-roles.mjs";
@@ -66,7 +66,7 @@ export async function startWorkshop({ port = 4394, host = "127.0.0.1" } = {}) {
   const server = createBffServer({
     key: randomBytes(32), dist, ownerIds: [OWNER], matrix: MATRIX, membershipMode: "1", clientsPanel: "1",
     // The local directory accepts an invitation, without delivering mail to the example address.
-    puertaAltas: { orden: async order => order === "invitar" ? { subject: randomUUID() } : { ok: true } },
+    accountsGateway: { send: async order => order === "invitar" ? { subject: randomUUID() } : { ok: true } },
     tools: { dir }, oidc: { signIn: true, client: { issuer } },
   }, { db, fetchImpl: async () => { throw new Error("Unexpected external request"); } });
   if (!await server.membershipReady) throw new Error("Could not start the membership directory");

@@ -23,11 +23,11 @@ try {
     if (!owner?.subject || owner.status !== 'active') {
       console.error(text.ownerUnavailable);
       process.exitCode = 1;
-    } else await config.puertaAltas.orden('reenviar', { subject: owner.subject, solicitud: randomUUID() });
+    } else await config.accountsGateway.send('reenviar', { subject: owner.subject, solicitud: randomUUID() });
   } else if (!owner && !action) {
     if (!process.env.FIRST_ADMIN || (await db.query('SELECT 1 FROM oiksys_users LIMIT 1')).length)
       throw new Error('Expected the original owner');
-    const { subject } = await config.puertaAltas.orden('invitar', {
+    const { subject } = await config.accountsGateway.send('invitar', {
       solicitud: id, correo: process.env.FIRST_ADMIN, nombre: process.env.OWNER_NAME || text.owner, admin: true,
     });
     await new IdentityMap({ db }).firstOwner(issuer, subject, id);

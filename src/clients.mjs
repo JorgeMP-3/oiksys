@@ -2,7 +2,7 @@
 // 26 of Crockford's base32, opaque and never reused) and zero or one current link to a Plane project, versioned and
 // with history. The modules read it through the internal listener; whoever administers edits it.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { emitirCliente } from "./eventos-salida.mjs";
+import { emitClientEvent } from "./events-outbox.mjs";
 
 export const SCHEMA = "oiksys.client-registry.v1", LINKS_SCHEMA = "oiksys.client-registry.links.v1";
 export const CLIENT_ID = /^cl_[0-9a-hjkmnp-tv-z]{26}$/;
@@ -113,7 +113,7 @@ export class ClientRegistry {
       await this.audit(tx, at, actorId, id, "client_created", null, name);
       if (project) await this.link(tx, id, null, project, actorId, reason, at);
       const client = view((await tx.query(SELECT + " WHERE c.id=$1", [id]))[0]);
-      if (this.outbox) await emitirCliente(tx, client, ["client_created", ...(project ? ["plane_linked"] : [])], actorId, at);
+      if (this.outbox) await emitClientEvent(tx, client, ["client_created", ...(project ? ["plane_linked"] : [])], actorId, at);
       return client;
     });
   }
@@ -142,7 +142,7 @@ export class ClientRegistry {
       const client = view((await tx.query(SELECT + " WHERE c.id=$1", [id]))[0]);
       const actions = [changes[0] && "client_renamed", changes[1] && (body.state === "archived" ? "client_archived" : "client_restored"),
         changes[2] && (project ? "plane_linked" : "plane_unlinked")].filter(Boolean);
-      if (this.outbox) await emitirCliente(tx, client, actions, actorId, at);
+      if (this.outbox) await emitClientEvent(tx, client, actions, actorId, at);
       return client;
     });
   }
@@ -164,7 +164,7 @@ export class ClientRegistry {
         await tx.run("INSERT INTO oiksys_clients VALUES ($1, $2, 'active', 1, $3, $3)", [id, name, at]);
         await this.audit(tx, at, actor, id, "client_created", null, name);
         await this.link(tx, id, null, project, actor, "alta inicial desde Anuncios", at);
-        if (this.outbox) await emitirCliente(tx, view((await tx.query(SELECT + " WHERE c.id=$1", [id]))[0]), ["client_created", "plane_linked"], actor, at);
+        if (this.outbox) await emitClientEvent(tx, view((await tx.query(SELECT + " WHERE c.id=$1", [id]))[0]), ["client_created", "plane_linked"], actor, at);
         report.push({ plane_project_id: project, id, action: "created", name });
       }
       if (!apply) throw Object.assign(new Error("rehearsal"), { rehearsal: true });

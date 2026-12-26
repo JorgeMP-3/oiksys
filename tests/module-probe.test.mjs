@@ -9,7 +9,7 @@ import { SessionStore } from '../src/session-store.mjs';
 import { createIdentitySigner } from '../src/identity/jwt.mjs';
 import { createIdentityHandler } from '../src/identity/routes.mjs';
 import { startProbe, endProbe, probePerson, removeAllProbes, filteredCorrectly } from '../src/identity/probe.mjs';
-import { PermissionsStore, createPermissionsService, parseServices, tokenHash } from '../src/permisos.mjs';
+import { PermissionsStore, createPermissionsService, parseServices, tokenHash } from '../src/permissions.mjs';
 import { RoleStore } from '../src/roles.mjs';
 import { PublishedTools } from '../src/tools.mjs';
 import { bff, publishTool, toolManifest } from '../test-support/tools.mjs';

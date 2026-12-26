@@ -28,19 +28,32 @@ const KEPT = {
   "example/oiksys/client/capabilities.ts": "written by the kit: its names are the ones of the contracts of the capabilities",
 };
 
-// What is still to be translated. A folder leaves the list when it is done, and the last test says when that happens.
-const PENDING = [
-  // What this product adds to the shared file above, with the call in `__init__.py`.
-  "modulos/eventos/eventos/reception_types.py",
-  // Other branches are changing these or importing them. They follow when those are in.
-  "deploy/example/server.mjs", "modulos/equipo/", "public/_frame/", "public/inicio-anuncios.js",
-  "src/auth-oidc/emergencia.mjs", "src/auth-oidc/identity-map.mjs", "src/auth-oidc/puerta-altas.mjs", "src/clientes.mjs", "src/config.mjs",
-  "src/eventos-salida.mjs", "src/installation.mjs", "src/invitaciones.mjs", "src/migraciones/", "src/my-clients.mjs",
-  "src/permisos.mjs", "src/server.mjs", "src/session-store.mjs",
-];
+// Keep shipped migrations byte for byte, including the original issue reference on the first line.
+// Only that reference is exempt. All migration names and comments still go through the language check.
+const KEPT_MIGRATION_REFERENCES = {
+  "src/migrations/1_state.sql": "#164",
+  "src/migrations/2_identity.sql": "#153",
+  "src/migrations/3_revocation_owner.sql": "#173",
+  "src/migrations/4_settings.sql": "#205",
+  "src/migrations/5_plane_audit.sql": "#217",
+  "src/migrations/6_adoptions.sql": "oiksys#131",
+  "src/migrations/7_access.sql": "oiksys#140",
+  "src/migrations/8_permissions.sql": "oiksys-app#255",
+  "src/migrations/9_client_registry.sql": "#261",
+  "src/migrations/12_link_email.sql": "oiksys-app#446",
+  "src/migrations/14_jev_state.sql": "#634",
+  "src/migrations/15_permission_changes.sql": "#664",
+  "src/migrations/16_event_notices.sql": "oiksys-app#672",
+  "src/migrations/27_views.sql": "oiksys-app#981",
+  "src/migrations/32_emergency_issuances.sql": "#1544",
+};
+
+const PENDING = [];
+
 // Files whose name is an address: pages, tools, installed modules and the programs that connect ask for them by it. Their
 // content is looked at.
 const SERVED = new Set([
+  "public/_frame/v1/inicio.js", "public/_frame/v1/inicio-model.js", "public/_frame/v1/inicio-view.js",
   "mcp/web/widgets/piezas.html", "mcp/web/widgets/resultados.html",
   "modulos/equipo/web/marca.js", "public/_shell/v1/marca.js", "devkit/simulator/shell/marca.js", "public/dinero.js", "public/inicio-anuncios.js",
   ...["caja.css", "caja.js", "dialogo.js", "guarda.js", "rele.js"].map((name) => `public/herramientas/${name}`),
@@ -62,19 +75,21 @@ const files = (await readdir(root, { recursive: true, withFileTypes: true }))
   .map((entry) => path.relative(root, path.join(entry.parentPath, entry.name)).replaceAll(path.sep, "/"))
   .filter((file) => !SKIPPED.test(file)).sort();
 const read = async (file) => review(file, await readFile(path.join(root, file), "utf8"), allowed)
-  .filter((found) => !(SERVED.has(file) && found.includes(" file in Spanish ")));
-const isPending = (file) => [...PENDING, ...Object.keys(KEPT)].some((start) => file.startsWith(start));
+  .filter((found) => !(SERVED.has(file) && found.includes(" file in Spanish ")))
+  .filter((found) => !found.startsWith(`${file}:1 comment that points at ${KEPT_MIGRATION_REFERENCES[file]}:`));
+const exceptions = [...PENDING, ...Object.keys(KEPT)];
+const matches = (entry, file) => entry.endsWith("/") ? file.startsWith(entry) : entry === file;
 
-test("the code that is not on the pending list is in English and points at no issue of the previous repository", async () => {
-  const looked = files.filter((file) => !isPending(file));
+test("the code is in English and only preserved migration headers refer to issues of the previous repository", async () => {
+  const looked = files.filter((file) => !exceptions.some((entry) => matches(entry, file)));
   assert.ok(looked.length > 0);
   const wrong = (await Promise.all(looked.map(read))).flat();
   assert.equal(wrong.length, 0, `${wrong.length} to correct:\n${wrong.join("\n")}\n${HELP}`);
 });
 
 test("every entry of the lists of what is pending and what is kept still has something in Spanish", async (t) => {
-  for (const start of [...PENDING, ...Object.keys(KEPT)]) {
-    const left = (await Promise.all(files.filter((file) => file.startsWith(start)).map(read))).flat();
+  for (const start of exceptions) {
+    const left = (await Promise.all(files.filter((file) => matches(start, file)).map(read))).flat();
     t.diagnostic(`${start} ${left.length} left`);
     assert.notEqual(left.length, 0, `${start} is done: take it off its list`);
   }

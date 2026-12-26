@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// The login's providers are OikSys's own (deploy/iam/configurar.py): only the login's address is the installation's.
+// The login's providers are OikSys's own (deploy/server/iam/configure.py): only the login's address is the installation's.
 const LOGIN_APP = "/application/o/oiksys-app/", LOGIN_PLANE = "/application/o/oiksys-plane/";
 // Where a person adds or removes their second factor by themselves. An accounts service without that page says
 // `"secondFactor": false`, and nothing offers it.
@@ -31,7 +31,7 @@ export function installationAddresses(site) {
   const optional = (object, key) => Object.hasOwn(object, key) ? httpsOrigin(object[key], key) : null;
   const plane = optional(settings, "plane");
   // Vista serves the Webs previews on its own host; the mail connector is where each person prepares their mailbox.
-  const vista = plane ? httpsOrigin(settings.vista, "vista") : optional(settings, "vista"), correo = optional(site, "correoUrl");
+  const vista = plane ? httpsOrigin(settings.vista, "vista") : optional(settings, "vista"), mail = optional(site, "correoUrl");
   // The password manager the guides send people to.
   const vault = optional(site, "vaultUrl");
   // The MCP's address keeps its path (/mcp); the URL itself is checked before its origin is taken, so a blob: URL or one
@@ -51,7 +51,7 @@ export function installationAddresses(site) {
     // The BFF's own login callback and the issuer of the identity it signs for the modules: the installation itself.
     oidcCallback: origin + "/auth/oidc/callback", identityIssuer: origin,
     login, loginIssuer: login + LOGIN_APP, planeLoginIssuer: login + LOGIN_PLANE, secondFactor: settings.secondFactor === false ? null : login + SECOND_FACTOR,
-    plane, workspace, mcp, vista, vistaHost: vista && new URL(vista).host, correo, vault,
+    plane, workspace, mcp, vista, vistaHost: vista && new URL(vista).host, correo: mail, vault,
   });
 }
 
