@@ -33,7 +33,8 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.equal(await page.evaluate(() => document.activeElement.id), "ok-panel-title");
       await panel.getByRole("button", { name: "Aprobar" }).click();
       await page.getByRole("dialog").getByRole("button", { name: "Aprobar la versión 1" }).click();
-      await page.locator("#ok-panel-title", { hasText: "Carrusel Dunas con desayuno" }).waitFor();
+      // The list goes by days and then by name: which of the two is next depends on the hour at which the example was started.
+      await page.locator("#ok-panel-title", { hasText: /^\s*Carrusel (Escapada Salina|Dunas con desayuno)/ }).waitFor();
       assert.deepEqual(writes.filter((path) => path.includes("approvals")), ["/api/sections/studio/format-approvals"]);
       await steps(page, "4,5,5,4");
       await page.getByRole("button", { name: "Deshacer", exact: true }).click();

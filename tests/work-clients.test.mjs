@@ -35,7 +35,7 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.match(await client(page, "Hotel Cala Surna").innerText(), /318/);
       assert.match(await client(page, "Academia Trazal").innerText(), /Sin anuncios/, "what is not known is not a zero");
       await page.getByText("Cifras simuladas").click();
-      assert.match(await page.locator(".ok-simulated p").innerText(), /inventadas/);
+      await page.locator(".ok-simulated p", { hasText: "inventadas" }).waitFor();
     });
 
     open("a client opens beside the list and going back finds everything as it was", "/next/clientes/", async ({ page, focused }) => {
