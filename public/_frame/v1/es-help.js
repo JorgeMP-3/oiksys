@@ -6,13 +6,13 @@
 const many = (n, one, more) => `${n} ${n === 1 ? one : more}`;
 
 export default {
-  title: "Ayuda", tell: "Contar un problema",
+  title: "Ayuda", least: (n) => `al menos ${n}`, tell: "Contar un problema",
   views: { guides: "Guías", problems: "Problemas", news: "Novedades" },
   filter: "Buscar en la ayuda", only: (name) => `Solo ${name}.`, all: "Ver todo",
   noMatch: "Nada con esas palabras", noMatchAbout: "Prueba con otra, o cuenta qué te pasa.", noMatchAsk: "Prueba con otra palabra.",
   ask: "¿No está aquí?", askWho: "Pregúntaselo a {who}.", askAnyone: "Pregúntaselo a quien administra.",
   connections: ["Cómo se conecta cada aplicación", "El mapa técnico, para quien administra"],
-  steps: "Pasos", open: "Abrir", whole: "Guía completa", video: "Vídeo", chapters: "Partes del vídeo", old: "Se grabó con la interfaz anterior.", captions: "Español",
+  steps: "Pasos", open: "Abrir", whole: "Guía completa", video: "Vídeo", chapters: "Partes del vídeo", old: "Se grabó con la interfaz anterior.", oldNow: "Dónde está ahora cada cosa", videoDown: "El vídeo no se ha podido cargar.", captions: "Español",
   unknown: ["Esa guía ya no está", "Búscala por otra palabra en la lista."],
   groups: { first: "Lo primero", work: "Tu trabajo", account: "Tu cuenta", admin: "Si administras" },
 
@@ -34,17 +34,17 @@ export default {
     crear: ["work", "Crear una herramienta tú", "Si trabajas con un agente", ["Abre el kit de herramientas con tu agente. Explícale qué quieres ver o calcular.", "Pruébala con los datos de ejemplo del kit.", "Pídele que compruebe los permisos y prepare la propuesta.", "Cuando se apruebe, aparecerá en {all} para quienes tengan permiso."], { when: "tools" }],
     aspecto: ["account", "Ponerlo en claro o en oscuro", "Se recuerda en este navegador", ["Pulsa tu nombre.", "Elige «Claro» u «Oscuro»."], { open: ["Abrir Mi perfil", "perfil"] }],
     menu: ["account", "Ordenar tu menú", "Lo que usas, arriba", ["Abre Mi perfil y entra en «Tu menú».", "Sube, baja, pon o quita lo que quieras.", "Guarda. Lo que quites sigue en {all}."], { open: ["Ordenar mi menú", "perfil?ver=menu"] }],
-    plane: ["account", "Conectar tu cuenta de Plane", "Para ver tus tareas y tus avisos", ["Abre Mi perfil y entra en «Plane».", "Pulsa «Conectar» y entra con tu cuenta."], { when: "connect_plane", open: ["Abrir Mi perfil", "perfil?ver=plane"] }],
+    "cuenta-plane": ["account", "Conectar tu cuenta de Plane", "Para ver tus tareas y tus avisos", ["Abre Mi perfil y entra en «Plane».", "Pulsa «Conectar» y entra con tu cuenta."], { when: "connect_plane", open: ["Abrir Mi perfil", "perfil?ver=plane"] }],
     clave: ["account", "Crear una clave de acceso", "Para probar una herramienta con tus datos", ["Abre Mi perfil y entra en «Claves de acceso».", "Pulsa «Crear clave» y cópiala: no se vuelve a enseñar.", "Dura 8 horas. Puedes retirarla antes."], { when: "keys", open: ["Abrir las claves", "perfil?ver=claves"] }],
     alta: ["admin", "Añadir una ficha en {clients}", "Y decir quién la ve", ["Abre {clients} y pulsa el botón de arriba a la derecha.", "Escribe el nombre y guarda.", "En Administración, di quién puede verla."], { when: "clients", open: ["Abrir {clients}", "clients"] }],
     persona: ["admin", "Dejar entrar a otra persona", "O cambiar lo que puede ver", ["Abre Administración.", "Busca a la persona, o invítala.", "Elige su puesto: de él sale lo que puede ver."], { when: "administration", open: ["Abrir Administración", "/equipo/"] }],
   },
 
   problems: {
-    states: { open: "Abierto", closed: "Resuelto" }, groups: { open: "Abiertos", closed: "Resueltos" },
-    none: ["No has contado ningún problema", "Si algo no funciona o no se entiende, cuéntalo. Aquí verás en qué queda."], noneAdmin: ["Nadie ha contado ningún problema", "Cuando alguien cuente uno, saldrá aquí."],
+    states: { open: "Abierto", closed: "Resuelto", moved: "Movido", unavailable: "No disponible" }, groups: { open: "Abiertos", closed: "Resueltos", other: "Otros" },
+    none: ["No has contado ningún problema", "Si algo no funciona o no se entiende, cuéntalo. Aquí verás en qué queda."], noneShared: ["Todavía no hay ninguno que puedas leer", "Lo que cuentes saldrá aquí cuando quien administra lo comparta contigo."], noneAdmin: ["Nadie ha contado ningún problema", "Cuando alguien cuente uno, saldrá aquí."],
     down: ["No se han podido cargar los problemas", "Lo que contaste está guardado."], part: "No se han podido leer todos. Puede faltar alguno.",
-    denied: ["Tu cuenta no puede contar problemas", "Pide acceso a {who}."], readOnly: "Puedes leer problemas, pero no contarlos. Pide acceso a {who}.", anyone: "quien administra",
+    denied: ["Tu cuenta no puede contar problemas", "Pide acceso a {who}."], mayNot: "Tu cuenta no puede contar problemas. Pide acceso a {who}.", readOnly: "Puedes leer problemas, pero no contarlos. Pide acceso a {who}.", anyone: "quien administra",
     more: "Ver más", mine: "Lo contaste tú", by: (name) => `Lo contó ${name}`, updated: (when) => `Cambió ${when}`, noText: "Sin más detalle.", unread: "No se ha podido abrir.",
     unknown: ["No encontramos ese problema", "Puede que aún no lo hayan compartido contigo."], reply: (name) => (name ? `Respuesta de ${name}` : "Respuesta"), list: "Todos los problemas",
     solve: "Marcar como resuelto", solveTitle: "¿Está resuelto?", solveText: "Quien lo contó verá que está resuelto y lo que escribas.", solveLabel: "Qué se ha hecho", one: "Problema", did: { tell: "Contado",  solve: "Resuelto", share: "Compartido", grant: "Ya puede leerlo", revoke: "Ya no puede leerlo", person: "Permisos guardados", added: "Añadida. Di qué puede hacer", drop: "Quitada de la lista" },
@@ -58,15 +58,16 @@ export default {
   },
   admin: {
     share: "Por compartir", shareAbout: "Quien lo contó aún no puede leerlo aquí.", shareWith: (name) => `Compartir con ${name}`, shareShort: "Compartir",
-    people: "Quién puede contarlos y leerlos", add: "Añadir a alguien", addTitle: "¿A quién añades?", choose: "Elige a una persona", teamDown: "No se ha podido leer el equipo.",
+    people: "Quién puede contarlos y leerlos", add: "Añadir a alguien", addTitle: "¿A quién añades?", choose: "Elige a una persona", filter: "Buscar a una persona", noMatch: "Nadie con ese nombre.", teamDown: "No se ha podido leer el equipo.", teamAll: "Ya están todas las personas del equipo.",
+    down: "No se ha podido leer quién puede contarlos y leerlos.", only: ["Esto lo abre quien administra los problemas", "Los que puedes leer están en la lista."], unknown: ["Esa persona ya no está aquí", "Mira en la lista quién puede contarlos y leerlos."],
     access: { none: "Sin acceso", create: (list) => `Cuenta en ${list}`, read: "Solo lee" }, reads: (n) => (n ? `lee ${many(n, "problema", "problemas")}` : "no lee ninguno"),
-    pending: "Sin cuenta enlazada", pendingAbout: "Tenían acceso antes. Añádelas otra vez y quítalas de aquí.", pendingWhy: { "sin-entrada-plane": "Nunca entró con Plane", "sin-vinculo-oiksys": "Su cuenta de Plane no es de nadie de aquí", colision: "Su cuenta choca con la de otra persona" }, pendingOther: "Sin enlazar", drop: "Quitar",
-    activity: "Actividad", sending: (who, where) => `${who} está enviando un problema de ${where}. Si no llega, búscalo en GitHub antes de repetirlo.`,
+    pending: "Sin cuenta enlazada", pendingAbout: "Tenían acceso antes. Añádelas otra vez y quítalas de aquí.", pendingWhy: { "sin-entrada-plane": "Nunca entró con Plane", "sin-vinculo-oiksys": "Su cuenta de Plane no es de nadie de aquí", colision: "Su cuenta choca con la de otra persona" }, pendingOther: "Sin enlazar", could: (list) => `Contaba en ${list}`, didRead: (list) => `leía ${list}`, drop: "Quitar",
+    activity: "Actividad", sending: (going, who, where) => (going ? `${who} está enviando un problema de ${where}. Si tarda, búscalo en GitHub antes de repetirlo.` : `No se sabe si llegó el problema de ${where} que envió ${who}. Búscalo en GitHub antes de repetirlo.`),
     actions: { "issue.create.requested": (who) => `${who} empezó a contar un problema`, "issue.created": (who) => `${who} contó un problema`, "issue.grant": (who, to) => `${who} lo compartió con ${to}`, "issue.revoke": (who, to) => `${who} dejó de compartirlo con ${to}`, "user.permissions": (who, to) => `${who} cambió los permisos de ${to}`, "pending.dropped": (who, to) => `${who} quitó el permiso antiguo de ${to}` },
     person: "Permisos", active: "Puede entrar en Problemas", repos: "Puede contar problemas de", save: "Guardar permisos", readsTitle: "Lo que puede leer", noReads: "Nada todavía.", revoke: "Quitar", revokeOne: (name) => `Quitar ${name}`,
     grant: "Dar a leer otro", grantProject: "Dónde", grantNumber: "Número", grantCheck: "Comprobar", grantSave: "Dar a leer", grantMissing: "Escribe el número del problema.",
   },
-  news: { house: "Aviso", months: ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"], unknown: ["Esa novedad ya no está", "Mira las últimas en la lista."] },
+  news: { house: "Aviso", filter: "Buscar en las novedades", noMatch: ["Ninguna novedad con esas palabras", "Prueba con otra, o con el nombre de la aplicación."], none: "Todavía no hay novedades publicadas. Saldrán aquí en cuanto las haya.", months: ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"], unknown: ["Esa novedad ya no está", "Mira las últimas en la lista."] },
   // What does not exist yet, said where it is pressed.
   needs: {
     problems: "Necesita que OikSys guarde los problemas y avise a quien administra. Hoy no tiene dónde.",

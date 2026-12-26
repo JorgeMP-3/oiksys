@@ -31,11 +31,29 @@ for (const { name, wide, launch, context } of browsers()) {
 
     open("the list has the figures of each client, and says that they are invented", "/next/clientes/", async ({ page }) => {
       assert.equal(await page.locator(".ok-client").count(), 5);
-      await page.waitForSelector(".ok-client-n");
+      await page.waitForSelector(".ok-client .ok-client-n"); // The total holds its place before there are figures.
       assert.match(await client(page, "Hotel Cala Surna").innerText(), /318/);
       assert.match(await client(page, "Academia Trazal").innerText(), /Sin anuncios/, "what is not known is not a zero");
       await page.getByText("Cifras simuladas").click();
       await page.locator(".ok-simulated p", { hasText: "inventadas" }).waitFor();
+    });
+
+    open("whoever has no access is told whom to ask, by name", "/next/clientes/?rol=paid", async ({ page }) => {
+      const me = await page.evaluate(() => JSON.parse(document.querySelector("#ok-data").textContent).person.name), names = [me, "Berta Prueba", "Olga Prueba"];
+      let status = 200, clients = { status: 403, json: {} };
+      await page.route("**/api/bff/v1/administrators", (route) => route.fulfill({ status, json: { schema_version: "oiksys.bff-administrators.v1", administrators: names.map((name) => ({ name })) } }));
+      await page.route("**/api/anuncios/v1/clients", (route) => route.fulfill({ status: 403, json: {} }));
+      const said = async (sentence) => { await page.reload(); await page.getByText(sentence, { exact: true }).waitFor(); };
+      // Nobody is told to ask themselves.
+      await said("No tienes acceso a Anuncios, así que la lista va sin sus cifras. Si lo necesitas, pídeselo a Berta Prueba u Olga Prueba.");
+      assert.ok(await page.locator(".ok-client").count() > 0);
+      assert.equal(await page.locator(".ok-client-head, .ok-client-total").count(), 0, "no columns without figures");
+      await page.route("**/api/bff/v1/my-clients", (route) => route.fulfill(clients));
+      await said("Tu cuenta no tiene acceso a los clientes. Si lo necesitas, pídeselo a Berta Prueba u Olga Prueba.");
+      clients = { json: { schema_version: "oiksys.bff-my-clients.v1", plane_membership_known: true, clients: [] } };
+      await said("Aparecen aquí cuando alguien te da acceso. Si falta alguno, pídeselo a Berta Prueba u Olga Prueba.");
+      status = 503;
+      await said("Aparecen aquí cuando alguien te da acceso. Si falta alguno, pídeselo a quien administra.");
     });
 
     open("a client opens beside the list and going back finds everything as it was", "/next/clientes/", async ({ page, focused }) => {
@@ -180,6 +198,102 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.ok(asked.length <= 13, `the list asks ${asked.length} times: ${asked.join(" ")}`);
     });
 
+    open("what the address filters is seen and can be taken away, however few clients there are", "/next/clientes/?rol=paid", async ({ page }) => {
+      const field = page.getByLabel("Filtrar clientes"), all = await page.locator(".ok-client").count();
+      assert.ok(all > 0 && all <= 4, `the example gives this role few clients: ${all}`);
+      assert.equal(await field.count(), 0);
+      await page.goto(page.url().split("?")[0] + "?buscar=academia");
+      await page.getByText("Ningún cliente se llama así.").waitFor();
+      assert.equal(await field.inputValue(), "academia");
+      await field.fill("");
+      await page.waitForFunction((n) => document.querySelectorAll(".ok-client").length === n, all);
+      assert.ok(await field.evaluate((node) => node === document.activeElement), "the field stays while it is being used");
+      assert.doesNotMatch(page.url(), /buscar/);
+    });
+
+    open("above the names is what the adverts add up to, no higher than a client, one currency at a time", "/next/clientes/", async ({ page }) => {
+      const total = page.locator(".ok-client-total:not([data-waits])"), list = page.url().split("?")[0], text = async (one) => (await one.innerText()).replace(/\s+/g, " ");
+      await total.waitFor();
+      for (const part of ["Total", "Anuncios de 3 clientes", "10.171 €", "+4,9 %", "746", "+3,9 %", "13,63 €", "+0,9 %"]) assert.ok((await text(total)).includes(part), `${part} in ${await text(total)}`);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+      const high = async (one) => (await one.boundingBox()).height;
+      await client(page, "Hotel Cala Surna").locator(".is-work").waitFor();
+      assert.ok(await high(total) <= await high(client(page, "Hotel Cala Surna")) + 1, `${await high(total)} and ${await high(client(page, "Hotel Cala Surna"))}`);
+      await page.getByLabel("Filtrar clientes").fill("cal");
+      assert.equal(await total.count(), 0, "what is filtered is not all of them");
+      await page.getByLabel("Filtrar clientes").fill("");
+      await total.waitFor();
+      if (wide) { await client(page, "Hotel Cala Surna").getByRole("link").click(); await total.waitFor({ state: "hidden" }); }
+      try {
+        await page.goto(list + "?anuncios=moneda");
+        await page.getByText("Total en USD").waitFor();
+        assert.deepEqual((await total.locator("p").allInnerTexts()).map((one) => one.replace(/\s+/g, " ").trim()), ["Total en EUR Anuncios de 2 clientes", "Total en USD Anuncios de 2 clientes"]);
+      } finally { await page.goto(list + "?anuncios=ok"); }
+    });
+
+    open("the names of the clients do not move when their figures come", "/next/clientes/", async ({ page }) => {
+      let arrive; const held = new Promise((done) => { arrive = done; });
+      await page.route("**/api/anuncios/v1/clients/totals?*", async (route) => { await held; await route.continue(); });
+      await page.reload();
+      await client(page, "Academia Trazal").locator(".is-work").waitFor();
+      const top = async () => (await client(page, "Academia Trazal").boundingBox()).y, before = await top();
+      arrive();
+      await page.locator(".ok-client-total:not([data-waits])").waitFor();
+      assert.ok(Math.abs(await top() - before) <= 1, `${before} and ${await top()}`);
+    });
+
+    open("the list says which clients have figures that it leaves out, and that Anuncios does not answer, with the way to ask again", "/next/clientes/", async ({ page }) => {
+      let down = false;
+      await page.route("**/api/anuncios/v1/clients/totals?*", async (route) => {
+        if (down) return route.fulfill({ status: 503, json: {} });
+        const answer = await route.fetch(), body = await answer.json(), own = body.clients.find((one) => one.totals?.groups?.length);
+        own.totals.groups.push({ ...own.totals.groups[0], currency: "USD", current: { spend: "1.00", leads: 1 }, previous: null });
+        return route.fulfill({ response: answer, json: body });
+      });
+      const other = page.getByText(/ tiene también cifras en otra moneda, o contadas de otra forma, que no salen junto a su nombre\. Están en su ficha\.$/);
+      await page.reload();
+      await other.waitFor();
+      down = true;
+      await page.reload();
+      const line = page.locator(".ok-problem.is-list", { hasText: "Anuncios no responde" });
+      await line.waitFor();
+      down = false;
+      await line.getByRole("button", { name: "Reintentar" }).click();
+      await page.waitForSelector(".ok-client-n");
+      assert.deepEqual([await line.count(), await other.count()], [0, 1]);
+    });
+
+    open("in a client, a list of pieces with another page says so, and one that could not be read says it in its place", "/next/clientes/", async ({ page }) => {
+      let half = false;
+      await page.route("**/api/sections/studio?project_id=*", (route) => route.fulfill({ json: { schema_version: "nexo-estudio.v1", pending: [{ work_item: { name: "Cartel" } }], to_review: half ? { state: "unavailable" } : [], next_cursor: { pending: "c" } } }));
+      await client(page, "Hotel Cala Surna").getByRole("link").click();
+      const block = page.locator('[data-block="studio"]');
+      await block.getByText("Y más en Piezas.").waitFor();
+      half = true;
+      await page.reload();
+      await block.getByText("No se han podido leer.").waitFor();
+      assert.match(await block.innerText(), /Cartel/);
+      half = false;
+      await block.getByRole("button", { name: "Reintentar" }).click();
+      await block.getByText("Ninguna").waitFor();
+    });
+
+    open("whoever can connect their account with Plane does it from here, and comes back", "/next/clientes/", async ({ page }) => {
+      const list = page.url().split("?")[0], link = page.getByRole("link", { name: "Conectar con Plane" }), to = "/auth/plane/connect?next=%2Fnext%2Fclientes%2F";
+      try {
+        await page.goto(list + "?vinculo=falta&clientes=sin-plane");
+        await page.getByText("Sin tu cuenta de Plane puede faltar algún cliente.").waitFor();
+        assert.equal(await link.getAttribute("href"), to);
+        await client(page, "Hotel Cala Surna").getByRole("link").click();
+        assert.equal(await page.locator(".ok-panel").getByRole("link", { name: "Conectar con Plane" }).getAttribute("href"), to);
+        await page.goto(list + "?vinculo=falta-admin");
+        await page.getByText("Sin tu cuenta de Plane puede faltar algún cliente.").waitFor();
+        await client(page, "Hotel Cala Surna").getByRole("link").click();
+        await page.locator(".ok-panel").getByText("Pídeselo a quien administra.").waitFor();
+        assert.equal(await link.count(), 0);
+      } finally { await page.goto(list + "?vinculo=ok&clientes=ok"); }
+    });
+
     open("a role without the registry has no button, and one without an application has no block", "/next/clientes/?rol=accounts", async ({ page }) => {
       assert.equal(await page.getByRole("button", { name: "Nuevo cliente" }).count(), 0);
       await client(page, "Hotel Cala Surna").getByRole("link").click();
@@ -188,7 +302,9 @@ for (const { name, wide, launch, context } of browsers()) {
       // A menu on a computer and a panel on a phone.
       const choices = page.locator('.ok-menu-list [role="menuitem"], .ok-choices-list button');
       await choices.filter({ visible: true }).first().waitFor();
-      assert.deepEqual(await choices.filter({ visible: true }).allInnerTexts(), ["Copiar enlace"]);
+      // The reference tells two clients of the same name apart: it is read here, and copied.
+      const own = new URL(page.url()).searchParams.get("cliente");
+      assert.deepEqual((await choices.filter({ visible: true }).allInnerTexts()).map((one) => one.replace(/\s+/g, " ").trim()), ["Copiar enlace", `Copiar referencia ${own}`]);
     });
   });
 }

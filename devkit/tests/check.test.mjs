@@ -145,6 +145,12 @@ test("nor a name looked up in advance, which would take out what it says", async
   assert.deepEqual(await errorsOf(dir), {});
 });
 
+test("the portal sets DNS prefetch control even when a template already says off", async () => {
+  copyExample();
+  edit("index.html", text => text.replace("</head>", '<meta http-equiv="X-DNS-Prefetch-Control" content="off"></head>'));
+  assert.match((await errorsOf(dir))["no-cdn"], /index\.html:\d+ .*X-DNS-Prefetch-Control.*el portal ya envía/);
+});
+
 test("dependencies without an exact version, without a lockfile or with install scripts", async () => {
   copyExample();
   edit("package.json", (t) => t.replace('"react": "19.3.1"', '"react": "^19.3.1"').replace('"dev": "vite"', '"dev": "vite", "postinstall": "node x.js"'));

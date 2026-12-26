@@ -1,0 +1,174 @@
+// Ayuda in a browser: what the pages of the guides, the news and the problems of before said and let do, in the one that
+// takes their place. What it decides without a screen is in tests/help-*.test.mjs. The module `issues` is not in this
+// repository: where the example does not give one of its answers, the test puts it (shapes, tests/frame-issues-page.test.mjs).
+import assert from "node:assert/strict";
+import { after, before, describe, test } from "node:test";
+import { browsers, openOn } from "../test-support/work-browser.mjs";
+import { startExample } from "../deploy/example/server.mjs";
+
+let demo;
+before(async () => { demo = await startExample({ port: 0, signIn: true }); });
+after(() => demo?.close());
+
+for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["chromium, computer", "webkit, phone"].includes(name))) {
+  describe(name, { skip: launch ? false : "the engine is not installed" }, () => {
+    let browser;
+    before(async () => { browser = await launch(); });
+    after(() => browser?.close());
+    /** `change`: what the module answers instead, by the end of its address; a number is a failure. */
+    const open = (title, role, use) => test(title, (t) => openOn(t, { browser, context, origin: demo.address, path: `/next/?rol=${role}`, ready: ".ok-band" }, async ({ page }) => {
+      const answers = new Map();
+      await page.route((url) => answers.has(url.pathname), async (route) => {
+        const answer = answers.get(new URL(route.request().url()).pathname);
+        if (typeof answer === "number") return route.fulfill({ status: answer, json: { error: "unavailable" } });
+        const own = await route.fetch();
+        return route.fulfill({ response: own, json: answer(await own.json()) });
+      });
+      await use({ page, change: (path, answer) => (answer === null ? answers.delete(path) : answers.set(path, answer)),
+        // On a phone, what is open covers the list.
+        go: async (path) => { await page.goto(demo.address + path); await page.waitForSelector(".ok-split.is-help .ok-list-area:not([aria-busy])", { state: "attached" }); } });
+    }));
+    const list = (page) => page.locator(".ok-list-area"), panel = (page) => page.locator(".ok-panel");
+
+    open("one that moved or cannot be read is not solved, and neither the list nor its page says so", "admin", async ({ page, change, go }) => {
+      change("/api/issues/issues", (body) => ({ ...body, items: body.items.map((item) => (item.number === 7 ? { ...item, state: "moved" } : item.number === 5 ? { ...item, state: "unavailable" } : item)) }));
+      change("/api/issues/issue", (body) => ({ ...body, state: "moved" }));
+      await go("/next/incidencias/");
+      assert.match(await list(page).locator("#ok-g-other").innerText(), /^Otros\s+2$/);
+      assert.equal(await list(page).getByText("Resueltos").count(), 0);
+      await list(page).locator("[data-key='empresa-ejemplo/portal/7'] a").click();
+      await panel(page).getByText("Movido", { exact: true }).waitFor();
+    });
+
+    open("what could not be read is said, each part by itself and with a way to try again", "admin", async ({ page, change, go }) => {
+      change("/api/issues/admin", 503);
+      await go("/next/guias/?ver=problemas");
+      const wrong = list(page).getByText("No se ha podido leer quién puede contarlos y leerlos.");
+      await wrong.waitFor();
+      change("/api/issues/admin", null);
+      await wrong.getByRole("button", { name: "Reintentar" }).click();
+      await list(page).getByRole("heading", { name: "Quién puede contarlos y leerlos" }).waitFor();
+      change("/api/issues/issues", 503);
+      await go("/next/guias/?ver=problemas");
+      await list(page).getByText("No se han podido cargar los problemas").waitFor();
+      assert.equal(await list(page).getByText(/^(Nadie ha|No has) contado ningún problema$/).count(), 0, "it is not an empty list");
+      assert.ok(await list(page).getByRole("heading", { name: "Quién puede contarlos y leerlos" }).isVisible());
+    });
+
+    open("who administers sees what each one had, what is on its way, and why somebody cannot be added", "admin", async ({ page, change, go }) => {
+      change("/api/issues/admin", (body) => ({ ...body, pending: [{ ...body.pending[0], grants: [{ repo: "empresa-ejemplo/portal", number: 3 }, { repo: "empresa-ejemplo/portal", number: 9 }] }],
+        requests: [{ status: "pending", person: body.users[0].id, repo: "empresa-ejemplo/portal", created: "2026-01-05T09:00:00Z" }, { status: "unknown", person: body.users[1].id, repo: "empresa-ejemplo/portal", created: "2026-01-04T09:00:00Z" }] }));
+      change("/api/admin/people", 503);
+      await go("/next/incidencias/#admin");
+      const pending = await list(page).locator("section[aria-labelledby=ok-g-pending] .ok-row").innerText();
+      assert.match(pending, /Contaba en OikSys · leía OikSys #3, OikSys #9/);
+      assert.ok(await list(page).locator("section[aria-labelledby=ok-g-pending] .ok-row-context > span").evaluate((own) => own.scrollWidth <= own.clientWidth + 1), "whole, also on a phone");
+      assert.ok(await page.locator("#ok-g-share").evaluate((own) => { const { top } = own.getBoundingClientRect(); return top >= 0 && top < innerHeight; }), "«#admin» leads to what waits to be shared");
+      await list(page).getByRole("button", { name: "Añadir a alguien" }).click();
+      const box = page.locator("dialog[open]");
+      await box.getByText("No se ha podido leer el equipo.").waitFor();
+      change("/api/admin/people", null);
+      await box.getByRole("button", { name: "Reintentar" }).click();
+      await box.locator(".ok-choices-list button").first().waitFor();
+      await box.getByRole("button", { name: "Cerrar" }).click();
+      await go("/next/guias/?ver=problemas&abrir=actividad");
+      const activity = await panel(page).innerText();
+      assert.match(activity, /está enviando un problema de OikSys\. Si tarda, búscalo en GitHub antes de repetirlo\. 5 ene/);
+      assert.match(activity, /No se sabe si llegó el problema de OikSys que envió .+\. Búscalo en GitHub antes de repetirlo\. 4 ene/);
+      await go("/next/guias/?ver=problemas&abrir=persona-nadie");
+      await panel(page).getByText("Esa persona ya no está aquí").waitFor();
+      change("/api/admin/people", (body) => ({ ...body, users: [] }));
+      await go("/next/guias/?ver=problemas");
+      await list(page).getByRole("button", { name: "Añadir a alguien" }).click();
+      await box.getByText("Ya están todas las personas del equipo.").waitFor();
+    });
+
+    open("who does not administer is told so, and whose list is empty is told what to expect", "studio", async ({ page, change, go }) => {
+      await go("/next/guias/?ver=problemas&abrir=actividad");
+      await panel(page).getByText("Esto lo abre quien administra los problemas").waitFor();
+      change("/api/issues/me", (body) => ({ ...body, grants: [] }));
+      await go("/next/guias/?ver=problemas");
+      await list(page).getByText("Todavía no hay ninguno que puedas leer").waitFor();
+      change("/api/issues/me", 403);
+      await go("/next/guias/?abrir=problema");
+      await panel(page).getByText(/^Tu cuenta no puede contar problemas\. Pide acceso a /).waitFor();
+      assert.equal(await page.locator("[data-ok-action]").isVisible(), false, "and it has no button for it");
+    });
+
+    open("telling one says which one it is, and a refusal says what the module says", "studio", async ({ page, change, go }) => {
+      await go("/next/guias/?ver=problemas");
+      await page.locator("[data-ok-action]").click();
+      const box = page.locator("dialog[open]");
+      await box.getByLabel("Qué ha pasado").fill("No se guarda");
+      await page.route("**/api/issues/create", (route) => route.fulfill({ status: 502, json: { error: "GitHub no ha respondido. Vuelve a intentarlo en unos minutos." } }), { times: 1 });
+      await box.getByRole("button", { name: "Enviar" }).click();
+      await box.getByText("No se ha enviado. Lo que has escrito sigue aquí. GitHub no ha respondido. Vuelve a intentarlo en unos minutos.").waitFor();
+      await box.getByRole("button", { name: "Enviar" }).click();
+      await page.locator(".ok-done").getByText(/^(OikSys|Plane) #\d+ · No se guarda$/).waitFor();
+    });
+
+    open("a recording that does not load says so, and marks the part that is being played", "studio", async ({ page, go }) => {
+      await page.route("**/guias/video/**", (route) => route.fulfill({ status: 404, body: "" }));
+      await go("/next/guias/?abrir=webs-publicar");
+      const film = panel(page).locator("video");
+      await film.evaluate((own) => { Object.defineProperty(own, "currentTime", { configurable: true, value: 1e6 }); own.dispatchEvent(new Event("timeupdate")); });
+      const parts = panel(page).locator(".ok-parts button");
+      assert.equal(await parts.last().getAttribute("aria-current"), "true");
+      assert.equal(await panel(page).locator(".ok-parts [aria-current]").count(), 1);
+      await parts.first().click();
+      await panel(page).getByText("El vídeo no se ha podido cargar.").waitFor();
+      assert.ok(await panel(page).getByRole("button", { name: "Reintentar" }).isVisible());
+      await panel(page).getByRole("link", { name: "Dónde está ahora cada cosa" }).click();
+      await panel(page).getByRole("heading", { name: "La interfaz nueva" }).waitFor();
+    });
+
+    open("the addresses of before open what they opened, also with nothing in it", "studio", async ({ page, go }) => {
+      await go("/next/guias/interfaz/");
+      await panel(page).getByRole("heading", { name: "La interfaz nueva" }).waitFor();
+      await go("/next/guias/primer-dia/");
+      await panel(page).getByRole("heading", { name: "Tu primer día" }).waitFor();
+      await go("/noticias/");
+      assert.equal(new URL(page.url()).search, "?ver=novedades");
+      // A company that has not published any yet: the build leaves its list empty.
+      await page.route("**/next/guias/?*", async (route) => { const own = await route.fetch(); return route.fulfill({ response: own, body: (await own.text()).replace(/data-ok-news-list="[^"]*"/, 'data-ok-news-list="[]"') }); });
+      await go("/next/guias/?ver=novedades");
+      await list(page).getByText("Todavía no hay novedades publicadas.").waitFor();
+    });
+
+    open("one person among many, and one of the news, are found by writing", "admin", async ({ page, change, go }) => {
+      change("/api/issues/admin", (body) => ({ ...body, users: [...body.users, ...Array.from({ length: 9 }, (_, i) => ({ id: `x${i}`, label: `Persona ${i}`, active: true, createRepos: [], grants: [], revision: 1 }))] }));
+      await go("/next/guias/?ver=problemas");
+      const people = list(page).locator("section[aria-labelledby=ok-g-people]"), who = people.getByRole("searchbox", { name: "Buscar a una persona" });
+      await who.fill("persona 7");
+      assert.deepEqual(await people.locator(".ok-row[data-key] b").allTextContents(), ["Persona 7"]);
+      await who.fill("nadie así");
+      await people.getByText("Nadie con ese nombre.").waitFor();
+      change("/api/issues/admin", null);
+      await who.fill("");
+      await go("/next/guias/?ver=problemas");
+      assert.equal(await who.count(), 0, "three people are found with the eyes");
+      await go("/next/guias/?noticias=ok&ver=novedades");
+      const news = list(page).getByRole("searchbox", { name: "Buscar en las novedades" }), all = await list(page).locator(".ok-row").count();
+      if (wide) {
+        const box = (selector) => list(page).locator(".ok-row", { hasText: "La interfaz nueva llega a todo el equipo" }).locator(selector).evaluate((own) => { const { top, bottom, height } = own.getBoundingClientRect(); return { top, bottom, height, middle: (top + bottom) / 2 }; });
+        const row = await box("xpath=."), title = await box("b"), whose = await box(".ok-row-context"), when = await box(".ok-row-when");
+        assert.ok(title.height > 30 && title.top - row.top >= 9 && row.bottom - title.bottom >= 9, "a title of two lines does not touch the lines around it");
+        assert.ok(Math.abs(whose.middle - when.middle) <= 1 && Math.abs(title.middle - when.middle) <= 1, "and whose it is goes at the height of its day");
+        assert.equal((await list(page).locator(".ok-row", { hasText: "Plane r1060" }).boundingBox()).height, 40, "the others are as high as they were");
+      }
+      await news.fill("plane");
+      const left = await list(page).locator(".ok-row").count();
+      assert.ok(left > 0 && left < all);
+      await news.fill("nada de esto");
+      await list(page).getByText("Ninguna novedad con esas palabras").waitFor();
+      await go("/next/guias/?noticias=vacio");
+    });
+
+    if (!wide) open("the three views fit on a phone, also when there are more problems to read", "admin", async ({ page, change, go }) => {
+      change("/api/issues/issues", (body) => ({ items: Array.from({ length: 20 }, (_, i) => ({ ...body.items[0], number: 100 + i, state: "open" })), nextOffset: 20 }));
+      await go("/next/guias/?ver=problemas");
+      assert.match(await page.locator("[data-ok-view=problems]").innerText(), /al menos 20/);
+      assert.ok(await page.locator(".ok-views").evaluate((own) => own.scrollWidth <= own.clientWidth + 1));
+    });
+  });
+}

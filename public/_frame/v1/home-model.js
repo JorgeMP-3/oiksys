@@ -8,7 +8,8 @@
 //   signal    something is going wrong; the row goes when its cause ends, so it only opens
 //   notice    somebody said something; «Visto» takes it off this person's list and nobody else's
 import { displayDate } from "../../display-dates.js";
-import { planeLink, urgencyOf, URGENCY } from "./work-model.js";
+import { planeLink, readableReason, urgencyOf, URGENCY } from "./work-model.js";
+import { CLIENT_ID } from "./client-id.js";
 import T from "./es-work.js";
 
 const t = T.home;
@@ -29,6 +30,22 @@ const clientOf = (value) => (text(value?.name) ? { id: text(value.id) || null, n
 const peopleOf = (value) => list(value).map((person) => ({ id: text(person?.id) || null, name: text(person?.display_name ?? person?.name) })).filter((person) => person.name);
 // What the server says this person may do with it now (oiksys-work.v1): nothing, if it does not say.
 const canOf = (item) => new Set(list(item?.can).filter((one) => typeof one === "string"));
+// Why Plane gives no list when nothing has failed: it is off there, or not of this person. As with a 403 or a 404 of a
+// whole source, nothing is said of it: the line would be there every day.
+const NOT_THEIRS = new Set(["flag_disabled", "forbidden", "not_found"]);
+/** The items of a list, that comes alone or as `{ items }`. Null when it could not be read, which is not an empty one. */
+const partOf = (part) => {
+  const items = Array.isArray(part) ? part : part?.items;
+  return Array.isArray(items) && !part.error && part.state !== "unavailable" ? items : NOT_THEIRS.has(part?.reason) ? [] : null;
+};
+/**
+ * What there is to say of an answer besides its rows, and goes with them (`rows.missing`):
+ * - `next`, the address of the older ones, and `all`, where all of them are;
+ * - `wrong` and `stray`, the items that came badly (`applicationRows`);
+ * - `missing`, the parts that could not be read, and `partial`, the ones read by halves: names of `missingNames`;
+ * - `more`, what there is besides and where: `{ id, href }`.
+ */
+export const about = ({ next = null, all = null, wrong = [], stray = [], missing = [], partial = [], more = [] }) => ({ next, all, wrong, stray, missing, partial, more });
 const invalid = (source) => { throw Object.assign(new Error(`${source}_invalid`), { status: 502 }); };
 
 /** What the address says: the view and the open row. Anything it does not know is «Te toca» with nothing open. */
@@ -44,20 +61,42 @@ export function addressOf(search, { view, open = null, form = false }) {
   return query ? "?" + query : "";
 }
 
-const base = { client: null, context: "", due: null, at: null, href: null, out: false, body: "", facts: [], people: [], revision: null, actions: [], unread: false };
+const base = { client: null, context: "", due: null, at: null, href: null, out: false, body: "", facts: [], people: [], revision: null, actions: [], unread: false, urgent: false, shared: false };
 const row = (source, id, kind, own) => ({ ...base, key: `${source}:${id}`, source, id, kind, ...own });
 // What a source sends without an identifier can only be opened. Its key is made of what does not change between two reads.
 const nameless = (...parts) => "?" + parts.filter(Boolean).join("|");
 
-/** «Te toca» from GET /api/sections/plan (nexo-plan.v1): the person's tasks. The rest of that answer has its own source. */
-export function taskRows(value, { link }) {
+// What the plan takes from another section, under its name: whose it is is not known, and its button is in its own source.
+// The date of a conversation is the day it arrived, and not a deadline: what came in before today is for today.
+const SECTIONS = { hoy: { area: "tasks" }, paid: { area: "offers", icon: "signal" }, recepcion: { area: "reception", icon: "chat", arrived: true }, "hoy-jev": { area: "ads", icon: "ads", arrived: true } };
+// The areas of the plan by the name each one has here. Plane still lists `jev`, that it does not serve any more: it is not missing.
+const AREAS = { hoy: "tasks", ofertas: "offers", recepcion: "reception" };
+const inZone = (timeZone, options) => { try { return new Intl.DateTimeFormat("sv-SE", { ...options, ...(timeZone ? { timeZone } : {}) }); } catch { return new Intl.DateTimeFormat("sv-SE", options); } };
+/**
+ * «Te toca» from GET /api/sections/plan (nexo-plan.v1): the person's tasks, and what the plan brings from the offers and
+ * from the conversations without a client. Its days are the ones of its own zone (`day`, `timezone`), not of the browser.
+ * With an area that could not be read, no row is not «nothing to do»: `missing`, `partial` and `more` say it (`about`).
+ * @param {object} value
+ * @param {{ link: (href: unknown) => string | null, plane?: string | null }} o  plane: where the rest of it is
+ */
+export function taskRows(value, { link, plane = null }) {
   if (value?.schema_version !== "nexo-plan.v1" || !Array.isArray(value.items) || value.state === "unavailable") invalid("plan");
-  return value.items.filter((item) => item?.source?.section === "hoy" && text(item.title)).map((item) => {
+  const zone = text(value.timezone) || undefined, days = inZone(zone, { year: "numeric", month: "2-digit", day: "2-digit" }), hours = inZone(zone, { hour: "2-digit", minute: "2-digit" });
+  const today = day(value.day), seen = new Set(), keys = new Set();
+  const rows = value.items.filter((item) => item && typeof item === "object").map((item) => {
     // A button needs three things: whose row it is, which version was seen and that this person may. Without them it only opens.
-    const can = canOf(item), own = Boolean(text(item.id)), versioned = own && item.revision != null, client = clientOf(item.client), people = peopleOf(item.assignees);
-    return row("tasks", text(item.id) || nameless(item.href, item.title), "work", { title: text(item.title), client, context: client?.name ?? "", due: day(item.date), body: text(item.reason), people, revision: item.revision ?? null,
+    // Of two with the same identifier only the first one has it: a button could not tell them apart.
+    const id = text(item.id), own = Boolean(id) && !seen.has(id), can = canOf(item), versioned = own && item.revision != null, client = clientOf(item.client), people = peopleOf(item.assignees);
+    const { area = "tasks", icon, arrived = false } = SECTIONS[item.source?.section] ?? {}, at = instant(item.date), on = day(item.date) ?? (at && days.format(new Date(at))), title = text(item.title) || t.untitled;
+    if (own) seen.add(id);
+    return row("tasks", own ? id : nameless(item.href, title), area === "tasks" ? "work" : "decision", { title, client, context: client?.name ?? "", body: readableReason(text(item.reason), { timeZone: zone }), people, revision: item.revision ?? null, today, urgent: item.urgent === true, shared: item.scope === "shared",
+      ...(area === "tasks" ? {} : { from: area, label: t.sources[area], icon }), ...(arrived ? { waits: true, at, since: at ?? on } : { due: on, hour: at ? hours.format(new Date(at)) : "" }),
       href: link(item.href), out: true, actions: [...(versioned && can.has("done") ? ["done"] : []), ...(own ? ["later"] : []), ...(versioned && can.has("assign") ? ["assign"] : []), "openPlane"] });
-  });
+  }).filter(({ key }) => !keys.has(key) && keys.add(key));
+  const parts = Object.entries(value.sources ?? {}).filter(([id, part]) => AREAS[id] && !NOT_THEIRS.has(part?.reason)), named = (state) => parts.filter(([, part]) => part?.state === state).map(([id]) => AREAS[id]);
+  // An answer that says it is not whole and does not say what is missing: it is of the tasks, whose plan it is.
+  const unsaid = value.state === "partial" && !Object.values(value.sources ?? {}).some((part) => ["partial", "unavailable"].includes(part?.state));
+  return Object.assign(rows, about({ missing: named("unavailable"), partial: [...named("partial"), ...(unsaid ? ["tasks"] : [])], more: value.more === true ? [{ id: "tasks", href: plane }] : [] }));
 }
 
 /**
@@ -102,6 +141,10 @@ export function pieceRows(value, { link, approves = false }) {
       actions: [...(decides ? ["review", "approve"] : []), ...(decides && can.has("changes") ? ["changes"] : []), ...(item.approval?.execution_id ? ["later"] : []), "openPlane"] });
   });
 }
+// Whoever may not approve a piece may not ask for changes either: it is one permission.
+export const DECIDES = new Set(["review", "approve", "changes"]);
+/** A piece that turned out to be of this person, once the server has said so: it waits for somebody else, and nothing is decided here. */
+export const mineToo = (piece) => ({ ...piece, blocked: "author", context: [piece.client?.name, t.byYou].filter(Boolean).join(" · "), actions: piece.actions.filter((one) => !DECIDES.has(one)) });
 
 /** What this person has finished: GET /api/work/v1/done. */
 export function doneRows(value) {
@@ -153,23 +196,29 @@ export function incomingReader({ read, link }) {
 // The adverts that go badly are one row without an identifier. This one changes when one more does, so what was put off is
 // never the news of today.
 const signOf = (names) => "alerts-" + [...names.sort().join("|")].reduce((sum, letter) => (sum * 31 + letter.codePointAt(0)) >>> 0, 7).toString(36);
+const PROJECT = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 /**
  * What asks for a look, from GET /api/sections/paid: offers that ended with ads running, ads that go badly and pieces that
  * can already be published. Nobody marks a signal: it goes when its cause ends, or it can wait. Like a decision, it is for today.
+ * A list that could not be read is `missing`. When a list has another page, its count is «at least», and the offers say that there are more.
  */
-export function signalRows(value, { results, pieces }) {
+export function signalRows(value, { results, pieces, link = () => null }) {
   if (value?.schema_version !== "nexo-paid.v1") invalid("paid");
-  const offers = list(value.offer_alerts?.items).filter((item) => text(item?.work_item?.name) && item.active_ads > 0).map((item) => {
+  const parts = { offers: partOf(value.offer_alerts), ads: partOf(value.alerts), ready: partOf(value.ready_to_publish) }, missing = Object.keys(parts).filter((id) => !parts[id]), next = value.next_cursor ?? {};
+  // Without a client in the address, Resultados opens the last one this person looked at, which may be another.
+  const resultsOf = (client) => results && `${results}?cliente=${CLIENT_ID.test(client?.id ?? "") || PROJECT.test(client?.id ?? "") ? client.id : "todos"}`;
+  const offers = list(parts.offers).filter((item) => text(item?.work_item?.name) && item.active_ads > 0).map((item) => {
     const client = clientOf(item.client ?? item.project), name = text(item.work_item.name);
-    return row("offers", text(item.work_item.id) || name, "signal", { waits: true, title: item.state === "vencida" ? t.expired(name) : t.undatedOffer(name), client, context: [client?.name, t.running(item.active_ads)].filter(Boolean).join(" · "),
-      ads: list(item.ads).map((ad) => ({ name: text(ad?.name) })).filter((ad) => ad.name), since: instant(item.since) ?? day(item.since), people: peopleOf(item.assignees), href: results, actions: ["see", ...(text(item.work_item.id) ? ["later"] : [])] });
+    return row("offers", text(item.work_item.id) || name, "signal", { waits: true, plane: link(item.work_item.href ?? item.href), title: item.state === "vencida" ? t.expired(name) : t.undatedOffer(name), client, context: [client?.name, t.running(item.active_ads)].filter(Boolean).join(" · "),
+      ads: list(item.ads).map((ad) => ({ name: text(ad?.name) })).filter((ad) => ad.name), since: instant(item.since) ?? day(item.since), people: peopleOf(item.assignees), href: resultsOf(client), actions: ["see", ...(text(item.work_item.id) ? ["later"] : [])] });
   });
-  const alerts = list(value.alerts?.items).filter((item) => text(item?.ad?.name));
+  const alerts = list(parts.ads).filter((item) => text(item?.ad?.name));
   const clients = [...new Map(alerts.map((item) => clientOf(item.client)).filter(Boolean).map((one) => [one.id ?? one.name, one])).values()];
-  const ads = alerts.length ? [row("ads", signOf(alerts.map((item) => item.ad.name)), "signal", { waits: true, title: t.ads(alerts.length), client: clients.length === 1 ? clients[0] : null, context: clients.map((one) => one.name).join(" · "),
-    ads: alerts.map((item) => ({ name: text(item.ad.name), about: text(item.value), client: clientOf(item.client), since: instant(item.since) ?? day(item.since) })), href: results, actions: ["see", "later"] })] : [];
-  const ready = list(value.ready_to_publish?.items).filter((item) => text(item?.work_item?.name)).map((item) => ({ name: text(item.work_item.name), client: clientOf(item.client ?? item.project) }));
-  return [...offers, ...ads, ...(ready.length ? [row("ready", "pieces", "signal", { waits: true, title: t.ready(ready.length), context: [...new Set(ready.map((one) => one.client?.name).filter(Boolean))].join(" · ") || t.readyAbout, ads: ready, href: pieces, actions: ["see"] })] : [])];
+  const ads = alerts.length ? [row("ads", signOf(alerts.map((item) => item.ad.name)), "signal", { waits: true, title: t.ads(alerts.length, Boolean(next.alerts)), short: Boolean(next.alerts), client: clients.length === 1 ? clients[0] : null, context: clients.map((one) => one.name).join(" · "),
+    ads: alerts.map((item) => ({ name: text(item.ad.name), about: text(item.value), client: clientOf(item.client), since: instant(item.since) ?? day(item.since) })), href: resultsOf(clients.length === 1 ? clients[0] : null), actions: ["see", "later"] })] : [];
+  const ready = list(parts.ready).filter((item) => text(item?.work_item?.name)).map((item) => ({ name: text(item.work_item.name), client: clientOf(item.client ?? item.project) }));
+  return Object.assign([...offers, ...ads, ...(ready.length ? [row("ready", "pieces", "signal", { waits: true, title: t.ready(ready.length, Boolean(next.ready_to_publish)), short: Boolean(next.ready_to_publish), context: [...new Set(ready.map((one) => one.client?.name).filter(Boolean))].join(" · ") || t.readyAbout, ads: ready, href: pieces && pieces + "?paso=publicar", actions: ["see"] })] : [])],
+    about({ missing, more: next.offer_alerts ? [{ id: "offers", href: resultsOf() }] : [] }));
 }
 
 /** What the applications say about the person's clients, from GET /api/inicio/avisos: seven days, one line per client and matter. It has no identifier, so it only opens. */
@@ -291,13 +340,16 @@ const time = (value) => { const at = Date.parse(value ?? ""); return Number.isFi
  * @returns {{ mine: { id: string, rows: object[] }[], arrived: object[], seen: object[], later: object[] }}
  */
 export function listsOf(all, later = new Map(), { now = new Date() } = {}) {
-  // A piece that is also one of the tasks of Plane is said once, as the task.
-  const tasks = new Set(all.filter((one) => one.source === "tasks" && one.href).map((one) => one.href)), rows = all.filter((one) => !(one.plane && tasks.has(one.plane)));
+  // A piece that is also one of the tasks of Plane is said once, as the task. What the plan brings from the offers or from
+  // the conversations is said by their own source when it has it too, which knows more of it: only the plan knows that it is urgent or of the whole team.
+  const tasks = new Set(all.filter((one) => one.source === "tasks" && !one.from && one.href).map((one) => one.href)), told = new Set(all.filter((one) => one.source !== "tasks").map((one) => `${one.source} ${one.plane ?? one.href}`));
+  const plan = new Map(all.filter((one) => one.from && one.href).map((one) => [`${one.from} ${one.href}`, one])), inPlan = (one) => (one.source === "tasks" ? null : plan.get(`${one.source} ${one.plane ?? one.href}`));
+  const rows = all.filter((one) => (one.source === "pieces" ? !(one.plane && tasks.has(one.plane)) : !(one.from && one.href && told.has(`${one.from} ${one.href}`)))).map((one) => (inPlan(one) ? { ...one, urgent: inPlan(one).urgent, shared: inPlan(one).shared } : one));
   const today = localDay(now), waiting = rows.filter((one) => later.get(one.key) > today).map((one) => ({ ...one, until: later.get(one.key) }));
   const held = new Set(waiting.map((one) => one.key)), rest = rows.filter((one) => !held.has(one.key));
   // Many rows and few different days: each day is looked at once.
-  const days = new Map(), urgency = (due) => days.get(due) ?? days.set(due, urgencyOf(due, { today })).get(due);
-  const mine = rest.filter((one) => one.kind !== "notice").map((one) => ({ ...one, urgency: one.blocked === "author" ? "others" : one.due ? urgency(one.due) : one.waits ? "today" : "undated" }));
+  const days = new Map(), urgency = (due, from = today) => { const key = due + from; return days.get(key) ?? days.set(key, urgencyOf(due, { today: from })).get(key); };
+  const mine = rest.filter((one) => one.kind !== "notice").map((one) => ({ ...one, urgency: one.blocked === "author" ? "others" : one.due ? urgency(one.due, one.today ?? today) : one.waits ? "today" : "undated" }));
   return {
     mine: GROUPS.map((id) => ({ id, rows: mine.filter((one) => one.urgency === id).sort((a, b) => (a.due ?? "9") < (b.due ?? "9") ? -1 : (a.due ?? "9") > (b.due ?? "9") ? 1 : 0) })).filter((group) => group.rows.length),
     arrived: newest(rest.filter((one) => one.kind === "notice" && one.unread)), seen: newest(rest.filter((one) => one.kind === "notice" && !one.unread)),
@@ -311,7 +363,7 @@ export function listsOf(all, later = new Map(), { now = new Date() } = {}) {
  * knows the name counts when it is of one client alone.
  * @param {ReturnType<typeof listsOf>} lists
  * @param {{ id: string, name: string, plane?: string | null }[]} clients  the ones of this person
- * @returns {Map<string, { key: string, title: string, due: string | null, until?: string, place: "mine" | "others" | "arrived" | "later" }[]>}
+ * @returns {Map<string, { key: string, title: string, due: string | null, late: boolean, until?: string, place: "mine" | "others" | "arrived" | "later" }[]>}
  */
 export function byClient(lists, clients) {
   // Looked up and not searched: with thousands of rows and hundreds of clients, each row would go through all of them.
@@ -323,7 +375,7 @@ export function byClient(lists, clients) {
     const each = row.client ? [idOf(row.client)] : (row.ads ?? []).map((ad) => idOf(ad.client));
     for (const id of new Set(each)) if (id) {
       if (!out.has(id)) out.set(id, []);
-      out.get(id).push({ key: row.key, title: row.client ? row.title : t[row.source](each.filter((one) => one === id).length), due: row.due, until: row.until, place });
+      out.get(id).push({ key: row.key, title: row.client ? row.title : t[row.source](each.filter((one) => one === id).length, row.short), due: row.due, late: row.urgency === "late", until: row.until, place });
     }
   };
   for (const { id, rows } of lists.mine) for (const row of rows) say(row, id === "others" ? "others" : "mine");
@@ -331,6 +383,8 @@ export function byClient(lists, clients) {
   return out;
 }
 
+/** A conversation that somebody has to say whose it is: where the old address `/next/#por-clasificar` leads. */
+export const toClassify = (row) => row.kind === "decision" && (row.source === "reception" || row.from === "reception");
 /** How many things wait for this person. */
 export const countOf = (lists) => lists.mine.reduce((sum, group) => sum + (group.id === "others" ? 0 : group.rows.length), 0);
 /** The rows of a view one after the other, as the arrows walk them. */

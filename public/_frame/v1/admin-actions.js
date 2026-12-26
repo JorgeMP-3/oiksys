@@ -59,7 +59,8 @@ export const ACTIONS = {
   role: { ask: ({ person, role }) => [URLS.roles, { user_id: person.id, role }, "PUT"], missing: ({ person, role }) => (!role ? "role" : role === person.role ? "same" : null), undo: ({ person }) => (person.role ? ["role", { person: { ...person, role: null }, role: person.role }] : null) },
   permit: {
     ask: (form, { permits }) => [URLS.permits, { version: permits.version, changes: form.changes ?? permitValues(permits, form).filter(({ thing, action, value }) => changed(permits, form.target, thing, action, value)).map(({ thing, action, value }) => permitChange(permits, form.target, thing, action, value)) }, "PUT"],
-    missing: (form, { permits }) => (form.changes ? null : !thingOf(permits, form.thing) ? "thing" : !form.actions.length ? "action" : form.scope === "some" && !form.clients.length ? "clients" : !permitValues(permits, form).some(({ thing, action, value }) => changed(permits, form.target, thing, action, value)) ? "same" : null),
+    // Without the list of clients nobody knows whose data they are giving: what is taken away needs no list.
+    missing: (form, { permits, has }) => (form.changes ? null : !thingOf(permits, form.thing) ? "thing" : thingOf(permits, form.thing).byClient && has.clients !== "ready" ? "registry" : !form.actions.length ? "action" : form.scope === "some" && !form.clients.length ? "clients" : !permitValues(permits, form).some(({ thing, action, value }) => changed(permits, form.target, thing, action, value)) ? "same" : null),
     undo: (form, { permits }) => { const own = thingOf(permits, form.thing), actions = form.changes ? form.actions : permitValues(permits, form).filter(({ thing, action, value }) => changed(permits, form.target, thing, action, value)).map(({ action }) => action); return ["permit", { target: form.target, changes: actions.map((action) => permitBack(permits, form.target, own, action)) }]; } },
   level: { ask: ({ role, section, level }, { access }) => [URLS.access, { version: access.version, changes: [{ role, section, level }] }, "PUT"], missing: ({ level, before }) => (level === before ? "same" : null), undo: ({ role, section, before }) => ["level", { role, section, level: before, before: null }] },
   config: { ask: ({ values }, { config }) => [URLS.config, { version: config.version, values }, "PUT"], undo: ({ values }, { config }) => ["config", { values: Object.fromEntries(Object.keys(values).map((key) => [key, config.settings.find((one) => one.key === key).value])) }] },
@@ -79,18 +80,22 @@ export const ACTIONS = {
 
 // An order that is accepted and changes nothing says so: the person had already changed.
 const useless = (id, body) => ["off", "on", "unlink"].includes(id) && body?.resultado === false;
-const CODES = { own_permissions: "own", own_role: "own", mfa_required: "secondFactor", email_taken: "taken", iam_unavailable: "login", identity_taken: "linked", user_has_identity: "linked", plane_user_taken: "linked", user_conflict: "linked", preexisting: "linked", departure: "departure" };
+const CODES = { own_permissions: "own", own_role: "own", mfa_required: "secondFactor", email_taken: "taken", iam_unavailable: "login", identity_taken: "linked", user_has_identity: "linked", plane_user_taken: "linked", user_conflict: "linked", preexisting: "linked", invalid_identity: "identity", not_adopted: "notAdopted", departure: "departure" };
 /** Why it was not done. `body.error` is a code or an object with one: the routes write it in both ways. */
 export function whyNot(status, body) {
   const code = typeof body?.error === "string" ? body.error : body?.error?.code;
   if (CODES[code]) return { kind: CODES[code] };
   return status === 400 ? { kind: "invalid", field: { nombre: "name", correo: "email", role: "role" }[body?.error?.field] ?? null } : problemOf(status, { error: { code } });
 }
+/** What a yes does not say by itself: how it is now in Plane, or that the account was already theirs. */
+const noteOf = (id, body) => (id === "link" && body?.resultado?.created === false ? "already" : id === "departure" ? departureOf(body?.baja) : null);
+/** How the leaving of somebody stands in Plane: its state and, where it says more, its result. */
+export const departureOf = (row) => (row?.estado === "reactivada" && row.resultado === "vinculo_cambiado" ? "moved" : row?.resultado === "conflicto_clave" && !["reactivada", "verificar_bff"].includes(row.estado) ? "clash" : row?.estado ?? null);
 /** @returns {Promise<{ ok: true, body: any, note?: string | null, results?: object[] } | { ok: false, problem: { kind: string } }>} */
 export async function perform(send, id, input, state) {
   const { ask, run } = ACTIONS[id];
   let answer;
   try { answer = await (run ? run(send, input) : send(...ask(input, state))); } catch { return { ok: false, problem: { kind: "unknown" } }; }
   if (!good(answer)) return { ok: false, problem: whyNot(answer?.status, answer?.body) };
-  return useless(id, answer.body) ? { ok: false, problem: { kind: "already" } } : { ok: true, body: answer.body, note: answer.note ?? null, results: answer.results };
+  return useless(id, answer.body) ? { ok: false, problem: { kind: "already" } } : { ok: true, body: answer.body, note: answer.note ?? noteOf(id, answer.body), results: answer.results };
 }

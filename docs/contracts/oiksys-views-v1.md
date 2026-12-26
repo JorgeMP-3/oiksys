@@ -33,6 +33,9 @@ person is of the team. Without Plane no page uses them.
 
 - An **entry** is a section or a module of the [installation's `roles.json`](oiksys-access-v1.md#installation-matrix), or a
   tool: `tool:<uuid>`. Administración, the profile, the help and signing out are not entries: no view moves or hides them.
+- `paid`, Resumen, is not an entry any more: what it had is in Resultados and in Piezas, and its permission alone offers
+  both, `results` and `studio`. A view that was saved with it, or is still written with it, has `results` in its place,
+  once.
 - The **blocks**, in the order of the portal's own arrangement:
 
   | Block | What it shows | For whoever sees |

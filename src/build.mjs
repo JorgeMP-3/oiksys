@@ -148,7 +148,7 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
     "403.html": accessDeniedPage(common),
     "404.html": notFoundPage(common),
     "next/entrada/index.html": entryPage({ ...common, mark: frameMark, company: frameCompany, ownOnly: !SERVICES.plane }),
-    "next/index.html": homePage(common),
+    "next/index.html": homePage({ ...common, ...(complete ? {} : { guide: null }) }),
     "next/todo/index.html": allPage(common),
     "next/empresa/index.html": companyPage(common),
     "_frame/v1/tool.html": toolPage(common), // half a page: the BFF puts the tool in it

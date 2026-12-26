@@ -37,9 +37,10 @@ export function createProfile({ read, send, session, address, about, ownName = "
   const readProfile = async () => { const { status, body } = await quiet(PROFILE); set({ profile: status === 200 ? { kind: "ready", value: body?.profile ?? null } : { kind: "down" } }); };
   async function readCan() {
     if (state.can.kind === "down") set({ can: waiting });
-    const [clients, permissions, tools] = await Promise.all(["/api/bff/v1/my-clients", ...(about.local ? [] : ["/api/bff/v1/my-permissions", "/api/bff/v1/my-tools"])].map(quiet));
+    const [clients, permissions, tools] = await Promise.all(["/api/bff/v1/my-clients", "/api/bff/v1/my-permissions", "/api/bff/v1/my-tools"].map(quiet));
     set({ clients: clients.status === 200 && Array.isArray(clients.body?.clients) ? { kind: "ready", items: clients.body.clients } : { kind: "down" },
-      can: about.local ? { kind: "ready", rows: [], tools: null } : permissionsView({ permissions, tools, clients }) });
+      // Without Plane the answer still names the applications of the product: the ones this person cannot use are not said.
+      can: permissionsView({ permissions, tools, clients, alone: about.local }) });
   }
   async function readKeys() {
     if (about.local) return;
@@ -120,7 +121,8 @@ export function createProfile({ read, send, session, address, about, ownName = "
   async function more(part) {
     const { keys } = state, [list, next] = part === "tokens" ? ["items", "next"] : ["log", "logNext"];
     const page = await quiet(`${KEYS}?${new URLSearchParams({ part, cursor: keys[next] })}`);
-    if (page.status === 200) set({ keys: { ...keys, [list]: [...keys[list], ...page.body[part]], [next]: page.body[`${part}_next`] } });
+    if (page.status !== 200) return set({ done: null, problem: { action: "more", kind: "notMore" } });
+    set({ problem: null, keys: { ...keys, [list]: [...keys[list], ...page.body[part]], [next]: page.body[`${part}_next`] } });
   }
   const whatsapp = (block) => act(block.action, async () => { if (!good(await send(WHATSAPP, block.request))) return "failed"; await readWhatsapp(); return null; }, { title: "WhatsApp" });
 

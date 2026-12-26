@@ -51,8 +51,8 @@ node deploy/herramientas/tool.mjs publish "$dir" "$digest" --example
 
 Keep the returned `id` (the publication UUID). Sign in as the example owner at
 <http://localhost:4393/>. The direct link `/m/citas-demo/` returns 404 until a grant exists.
-Open [Administración → Permisos](http://localhost:4393/equipo/#permisos), choose **Por rol**,
-**Administrador**, set **Usar** to **Sí** for **Citas de prueba** and save. Return to Inicio and open
+Open [Administración → Puestos](http://localhost:4393/equipo/?ver=puestos), choose **Administrador**, press
+**Dar un permiso**, pick **Citas de prueba** and confirm. Return to Inicio and open
 the tool from its menu. Tool grants and permissions to read client data are separate.
 
 Set `id` below to the UUID printed by the publish command. Change the version and the visible title,

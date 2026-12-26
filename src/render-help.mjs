@@ -23,8 +23,13 @@ const written = () => [["webs", "guia-webs", "Administrar Webs", "Permisos, deci
   .map(([group, page, title, about, href = PAGES[page]]) => ({ id: page, group, title, about, steps: [], href }));
 
 /** The news as the page needs them: the text goes apart, already written as HTML by the build (newsBodies). */
-export const newsOf = (items, apps = []) => sortNews(items).map((item, i) => ({ id: item.tag || `n${i}`, app: item.app ?? null, name: apps.find((app) => app.id === item.app)?.name ?? item.app, title: item.title, date: item.date }));
-export const newsBodies = (items) => sortNews(items).map((item, i) => (item.body ? `<template data-ok-news="${esc(item.tag || `n${i}`)}">${renderMarkdown(item.body)}</template>` : "")).join("\n");
+const named = (items) => {
+  const sorted = sortNews(items), own = (item) => [item.app ?? "house", item.tag].join("-"), times = (name, of) => sorted.filter((item) => of(item) === name).length;
+  // Two applications can publish the same version: then each one says whose it is.
+  return sorted.map((item, i) => [!item.tag || times(own(item), own) > 1 ? `n${i}` : times(item.tag, (one) => one.tag) > 1 ? own(item) : item.tag, item]);
+};
+export const newsOf = (items, apps = []) => named(items).map(([id, item]) => ({ id, app: item.app ?? null, name: apps.find((app) => app.id === item.app)?.name ?? item.app, title: item.title, date: item.date }));
+export const newsBodies = (items) => named(items).map(([id, item]) => (item.body ? `<template data-ok-news="${esc(id)}">${renderMarkdown(item.body)}</template>` : "")).join("\n");
 export const newsAttribute = (items, apps) => `data-ok-news-list="${esc(JSON.stringify(newsOf(items, apps)))}"`;
 
 /**

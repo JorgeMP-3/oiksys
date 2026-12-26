@@ -211,7 +211,7 @@ export function groupsOf(lists, { today, link, projects = [], words, approves = 
       client: { id: item.client?.id ?? null, name: text(item.client?.name) || card.client }, people: people(own.assignees), assigned: Array.isArray(own.assignees), reviewers: people(item.reviewers), author: text(item.author?.display_name),
       format: text(item.format) || (Array.isArray(item.formats) ? item.formats.join(" · ") : ""), said: item.changes ? words.asked : blocked === "author" ? words.own : card.step, asked: item.changes?.text ? { text: text(item.changes.text), by: text(item.changes.by?.display_name), at: item.changes.at ?? null } : null,
       due: card.due?.iso ?? null, late: Boolean(card.due?.late), dated: Boolean(card.due), since: item.since ?? null, approvedAt: item.approved_at ?? null, body: text(item.note), preview: item.preview?.src ? item.preview : null, approval: item.approval ?? null, blocked,
-      work: item.work_item?.id ?? null, ...versionOf(item), approvedBy: text(item.approved_by?.display_name), undo: item.execution_id && Date.parse(item.undo_until) > now ? { id: item.execution_id, until: item.undo_until } : null,
+      work: item.work_item?.id ?? null, delivery: link(item.delivery?.href), ...versionOf(item), approvedBy: text(item.approved_by?.display_name), undo: item.execution_id && Date.parse(item.undo_until) > now ? { id: item.execution_id, until: item.undo_until } : null,
       actions: [...(decides ? ["approve"] : []), ...(decides && item.can?.includes("changes") ? ["changes"] : []), ...(card.href ? ["openPlane"] : [])] };
   }).sort((x, y) => y.actions.includes("approve") - x.actions.includes("approve")) }));
 }

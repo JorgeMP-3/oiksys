@@ -16,7 +16,8 @@ const moment = (when) => html`<time datetime=${when} title=${longMoment(when)}>$
 const stateName = (v) => html`<span class="ok-web-state" data-state=${v.state}>${W.states[v.state] ?? W.unknownState}</span>`;
 const versionNote = (v) => v.source?.type === "upload" ? v.source.ref : [W.source[v.source?.type], v.source?.ref].filter(Boolean).join(" · ");
 const select = (run) => (event) => { if (plain(event)) { event.preventDefault(); run(); } };
-const project = (web, projects) => projects.find((p) => p.id === web.project_id)?.name;
+/** Whose it is. Whoever owns the company also sees those of clients they are not in, and the session does not name them. */
+const project = (web, projects) => (!web.project_id || projects === undefined ? "" : projects === null ? W.unreadClient : projects.find((p) => p.id === web.project_id)?.name ?? W.otherClient);
 const mode = (title, items, selected, pick) => html`<div class="ok-modes" role="group" aria-label=${title}>
   ${items.map(([id, name]) => html`<button type="button" aria-pressed=${String(id === selected)} @click=${() => pick(id)}>${name}</button>`)}</div>`;
 
@@ -36,12 +37,12 @@ export function mountWebs(host, webs, data) {
   function row(web) {
     const status = stateOf(web), latest = web.versions?.[0], current = state.place.web === web.slug;
     const review = web.caps.can_decide && status === "propuesta", upload = web.caps.can_upload && ["cambios", "empty", "descartada"].includes(status);
-    const where = href(web), context = [project(web, state.projects), latest?.label].filter(Boolean).join(" · ");
+    const where = href(web), context = [web.late && latest ? W.states[status] : "", project(web, state.projects), latest?.label].filter(Boolean).join(" · ");
     return html`<li class="ok-row" data-key=${web.slug} ?data-open=${current} ?data-new=${review}>
       <span class="ok-row-source">${icon("webs")}</span>
       <a class="ok-row-main" href=${webs.href(where)} aria-current=${current ? "true" : nothing} @click=${select(() => open(where))}>
         <b>${web.name}</b>
-        <span class="ok-row-context"><span>${context || (status === "unread" ? W.unread : W.noVersions)}</span>
+        <span class="ok-row-context"><span>${status === "reading" ? T.loading : status === "unread" ? W.unread : context || W.noVersions}</span>
           ${latest ? html`<span class="ok-row-when-in">${moment(latest.created_at)}</span>` : nothing}</span>
       </a>
       <span class="ok-row-when">${latest ? moment(latest.created_at) : nothing}</span>
@@ -56,7 +57,7 @@ export function mountWebs(host, webs, data) {
     if (kind !== "ready") return html`<section class="ok-list-area">${empty(W[kind], kind === "down" ? retry : nothing)}</section>`;
     const groups = grouped(matching(all, filter), caps);
     return html`<section class="ok-list-area" aria-label=${W.list} @keydown=${walk}>
-      ${all.length > 4 ? html`<p class="ok-filter"><input type="search" aria-label=${W.filter} placeholder=${W.filter} maxlength="120" spellcheck="false"
+      ${all.length > 4 || filter ? html`<p class="ok-filter"><input type="search" aria-label=${W.filter} placeholder=${W.filter} maxlength="120" spellcheck="false"
         .value=${filter} @input=${(e) => { state.filter = e.target.value; draw(); }}></p>` : nothing}
       ${repeat(groups, (group) => group.id, ({ id, webs: items }) => html`
         <h2 class="ok-group">${id === "propuesta" && caps.can_decide ? W.mine : W.groups[id]}<span>${items.length}</span></h2>
@@ -64,13 +65,13 @@ export function mountWebs(host, webs, data) {
       ${groups.length ? nothing : all.length ? html`<p class="ok-list-note" role="status">${W.noMatch}</p>` : empty(caps.can_add ? W.emptyNew : W.empty)}
       <footer class="ok-list-foot">
         ${caps.can_admin ? html`<a href=${webs.href({ admin: true })} @click=${select(() => open({ admin: true }))}>${W.admin}</a>` : nothing}
-        <a href=${guide}>${W.guide}</a>${caps.can_admin ? storage(state.admin?.storage) : nothing}
+        <a href=${guide}>${W.guide}</a>${caps.can_admin && state.admin !== undefined ? storage(state.admin?.storage) : nothing}
       </footer>
     </section>`;
   }
 
   function said(item, label) {
-    const who = item.actor_id === data.person?.id ? W.saidYou[item.to_state] : W.said[item.to_state]?.(item.actor_name || W.who.someone);
+    const who = item.actor_id === data.person?.id ? W.saidYou[item.to_state] : W.said[item.to_state]?.(item.actor_name || W.who.someone(item.actor_id));
     return html`<blockquote class="ok-said-text"><p class="ok-quiet">${who} ${label ? W.saidOf(label) : ""} · ${moment(item.created_at)}</p><p>${item.comment}</p></blockquote>`;
   }
 
@@ -108,7 +109,7 @@ export function mountWebs(host, webs, data) {
     const other = compare ?? web.versions[web.versions.indexOf(version) + 1] ?? web.versions.find((item) => item !== version);
     const change = (item) => open(href(web, item, version), true);
     const sizes = mode(t.size, [["phone", t.phone], ["computer", t.computer]], size, (next) => { size = next; draw(); });
-    const pair = compare ? [compare, version].sort((a, b) => web.versions.indexOf(b) - web.versions.indexOf(a)) : [version];
+    const apart = previewUrl(web, version, path, data.vista), pair = compare ? [compare, version].sort((a, b) => web.versions.indexOf(b) - web.versions.indexOf(a)) : [version];
     const toggle = () => {
       large = !large;
       draw();
@@ -130,6 +131,7 @@ export function mountWebs(host, webs, data) {
             ${version === v ? html`<span class="ok-quiet">${W.current}</span>` : button({ label: W.open, click: () => change(v) })}</div>` : nothing}
           ${frame(web, v)}
         </div>`)}</div>
+      ${apart ? html`<p class="ok-quiet">${t.blank} <a href=${apart} target="_blank" rel="noopener">${t.apart}</a></p>` : nothing}
     </div>`;
     return large ? html`<dialog class="ok-ask ok-web-large" aria-label=${t.name} @cancel=${toggle}>${screen}</dialog>` : screen;
   }
@@ -156,7 +158,7 @@ export function mountWebs(host, webs, data) {
     return html`<article class="ok-panel ok-web-panel" aria-labelledby="ok-web-title">
       <header class="ok-client-top"><h2 class="ok-panel-title" id="ok-web-title" tabindex="-1">${web.name}</h2>
         ${tools(web, version)}${closeButton(closePanel)}</header>
-      ${!web.versions ? problemLine(W.unread, retry) : html`
+      ${web.reading ? loading() : !web.versions ? problemLine(W.unread, retry) : html`
         <div class="ok-web-summary">
           ${meta ? html`<span class="ok-quiet">${meta}</span>` : nothing}
           ${version ? html`<b>${version.label}</b>${stateName(version)}<span class="ok-quiet">${moment(version.created_at)}</span>` : W.noVersions}

@@ -65,6 +65,8 @@ function ids(value, max, allowed) {
   if (!Array.isArray(value) || value.length > max || new Set(value).size !== value.length) return null;
   return value.every(id => typeof id === "string" && allowed.has(id)) ? value : null;
 }
+// A menu that still has Resumen has Resultados in its place, and only once.
+const placed = (menu, paid) => (paid && Array.isArray(menu) && menu.includes("paid") ? [...new Set(menu.map(id => id === "paid" ? "results" : id))] : menu);
 const parse = value => { try { const list = JSON.parse(value); return Array.isArray(list) ? list.filter(id => typeof id === "string") : []; } catch { return []; } };
 
 export class ViewsStore {
@@ -80,7 +82,9 @@ export class ViewsStore {
   // What this person may arrange. tools: [{ id, title, path }], the published tools they can use now.
   async catalogue(person, tools, handle = this.db) {
     const levels = person.role ? (await this.access.matrix(handle))[person.role] ?? this.access.seedFor(person.role) : null;
-    const visible = this.matrix.sections.filter(s => entryVisible(this.matrix, person, levels, s.id));
+    const sees = id => entryVisible(this.matrix, person, levels, id);
+    // Resumen, of Paid Media, is in Resultados and Piezas now (person-menu.mjs): its permission opens both, and it is no entry.
+    const paid = sees("paid"), visible = this.matrix.sections.filter(s => s.id !== "paid" && (sees(s.id) || (paid && s.status !== "soon" && ["results", "studio"].includes(s.id))));
     const order = [...TOP, ...menuAreas(this.matrix).flatMap(area => area.entries)];
     const ordered = [...order.map(id => visible.find(s => s.id === id)).filter(Boolean),
       ...visible.filter(s => !order.includes(s.id))];
@@ -90,9 +94,9 @@ export class ViewsStore {
     const seen = new Set(entries.map(e => e.id));
     const blocks = BLOCKS.filter(b => seen.has(b.section)).filter(b => person.role ? ["full", "partial"].includes(levels?.[b.section]) : ["home", "results", "studio", "paid"].includes(b.section)).map(({ id, title, route }) => (route ? { id, title, route } : { id, title }));
     const roleMenu = this.matrix.roles.find(role => role.id === person.role)?.menu;
-    const builtin = roleMenu?.map(id => id.startsWith("tool:") ? entries.find(e => e.path === "/m/" + id.slice(5) + "/")?.id : id)
-      .filter(id => seen.has(id)) ?? [...seen];
-    return { entries, blocks, builtin, entryIds: seen, blockIds: new Set(blocks.map(b => b.id)) };
+    const builtin = roleMenu && placed(roleMenu.map(id => id.startsWith("tool:") ? entries.find(e => e.path === "/m/" + id.slice(5) + "/")?.id : id), paid)
+      .filter(id => seen.has(id));
+    return { entries, blocks, paid, builtin: builtin ?? [...seen], entryIds: seen, blockIds: new Set(blocks.map(b => b.id)) };
   }
 
   // A stored view as this reader may see it: only the IDs of their own catalogue.
@@ -100,7 +104,7 @@ export class ViewsStore {
     return { id: row.id, name: row.name, description: row.description,
       // A name with @ is an address: it does not come out, as in the directory.
       author: row.author_id && row.author_active ? { id: row.author_id, name: row.author_name?.includes("@") ? "" : row.author_name ?? "" } : null, shared: row.shared === true,
-      menu: parse(row.menu).filter(id => catalogue.entryIds.has(id)), inicio: parse(row.inicio).filter(id => catalogue.blockIds.has(id)),
+      menu: placed(parse(row.menu), catalogue.paid).filter(id => catalogue.entryIds.has(id)), inicio: parse(row.inicio).filter(id => catalogue.blockIds.has(id)),
       revision: Number(row.revision), updated_at: new Date(Number(row.updated_at)).toISOString() };
   }
   // Without a saved view, use the installed role order, limited to entries in this catalogue.
@@ -180,7 +184,7 @@ export class ViewsStore {
   // answer as an ID that does not exist.
   #fields(body, catalogue, fallback = {}) {
     const name = text(body?.name, LIMITS.name, true), description = text(body?.description ?? "", LIMITS.description, false);
-    const menu = ids(body?.menu, LIMITS.menu, catalogue.entryIds), home = ids(body?.inicio ?? [], LIMITS.inicio, catalogue.blockIds);
+    const menu = ids(placed(body?.menu, catalogue.paid), LIMITS.menu, catalogue.entryIds), home = ids(body?.inicio ?? [], LIMITS.inicio, catalogue.blockIds);
     const shared = body?.shared ?? fallback.shared ?? false;
     if (name === null || description === null || !menu || !home || !menu.includes("home") || typeof shared !== "boolean") return null;
     return { name, description, menu, inicio: home, shared };

@@ -88,7 +88,8 @@ export function forms(webs, data) {
       <label><span>${t.name}</span><input autofocus name="name" maxlength=${NAME_MAX} autocomplete="off" @input=${(e) => { if (!manual) { slug = slugOf(e.target.value); box.redraw(); } }}></label>
       <label><span>${t.slug}</span><input name="slug" maxlength="63" .value=${slug} spellcheck="false" autocapitalize="off" @input=${(e) => { manual = true; slug = e.target.value; }}></label>
       ${note(t.slugHint)}
-      <label><span>${t.project}</span><span class="ok-select"><select name="project">${option("", t.none)}${webs.state.projects.map((p) => option(p.id, p.name ?? p.id))}</select></span></label>
+      <label><span>${t.project}</span><span class="ok-select"><select name="project">${option("", t.none)}${(webs.state.projects ?? []).map((p) => option(p.id, p.name ?? p.id))}</select></span></label>
+      ${webs.state.projects ? nothing : webs.state.projects === undefined ? note(T.loading) : problemLine(t.unreadClients, button({ label: T.retry, click: async () => { await webs.readProjects(); box.redraw(); } }))}
       <details><summary>${W.upload.more}</summary>
         <label><span>${t.from}</span><span class="ok-select"><select name="source" @change=${(e) => { github = e.target.value === "github"; box.redraw(); }}>${option("upload", t.upload)}${option("github", t.github)}</select></span></label>
         ${github ? html`<label><span>${t.repository}</span><input type="url" name="repository" spellcheck="false"></label>${note(W.noSync)}` : nothing}
@@ -96,7 +97,7 @@ export function forms(webs, data) {
       save: async (box, fields) => {
         const missing = newWebProblem(fields);
         if (missing) return t.missing[missing];
-        const { value, problem } = await webs.write(api(), newWebBody(fields));
+        const { value, problem } = await webs.write(api(), newWebBody(fields), "POST", null);
         if (problem) { box.problem = problem; return problem === "slug_exists" ? t.exists : problemText(problem); }
         if (!box.active()) return;
         close();
@@ -143,7 +144,7 @@ export function forms(webs, data) {
       save: async (box, fields) => {
         const missing = uploadProblem({ ...fields, files: packed && files }, web.versions);
         if (missing) return missing === "ref" ? t.missing.ref[source] : t.missing[missing];
-        const { value, problem } = await webs.write(api(web) + "/ingest?" + uploadQuery(fields), packed.body, "gzip");
+        const { value, problem } = await webs.write(api(web) + "/ingest?" + uploadQuery(fields), packed.body, "gzip", web);
         if (problem) { box.problem = problem; return problem === "exists" ? t.missing.exists : problemText(problem); }
         if (!box.active()) return;
         close();
@@ -177,7 +178,7 @@ export function forms(webs, data) {
       content: (box) => html`<p>${t.about(web.name)}</p><p>${revoke ? t.revokeAbout : t.makeAbout}</p>
         <label><span>${t.title}</span><span class="ok-select"><select name="mode" @change=${(e) => { revoke = e.target.value === "DELETE"; box.redraw(); }}>${option("POST", t.make)}${option("DELETE", t.revoke)}</select></span></label>`,
       save: async (box, fields) => {
-        const { value, problem } = await webs.write(api(web) + "/publish-token", fields.mode === "POST" ? {} : undefined, fields.mode);
+        const { value, problem } = await webs.write(api(web) + "/publish-token", fields.mode === "POST" ? {} : undefined, fields.mode, web);
         if (problem) { box.problem = problem; return problemText(problem); }
         if (!box.active()) return;
         close();

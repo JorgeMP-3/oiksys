@@ -2,7 +2,7 @@
 // whoever draws it subscribes (tests/frame-plan.test.mjs). All that is chosen lives in the address.
 import { planeLinkNeeded } from "./plane-link.js";
 import { merge } from "../../planner-model.js";
-import { planAddress, planState, remainingCursors } from "./plan-model.js";
+import { EVERY, planAddress, planState, remainingCursors } from "./plan-model.js";
 
 const PAGES = 20, SLOW = 65_000;
 const failure = ({ status, code } = {}) => (status === 409 ? { plane_link_required: "link", read_limit: "big" }[code] : { 403: "denied", 404: "missing" }[status]) ?? "down";
@@ -49,7 +49,7 @@ export function createPlan({ read, address }) {
   }
   return {
     load: () => load(), go, state: () => state,
-    clear: () => go({ open: null, filters: { project: "all", show: "all" } }),
+    clear: () => go({ open: null, filters: { ...EVERY } }),
     href: (change) => planAddress(address.href(), { ...state, ...change }),
     subscribe(tell) { listeners.add(tell); return () => listeners.delete(tell); },
     /** The address changed under the page (Back, Forward). */
