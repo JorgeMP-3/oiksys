@@ -1,0 +1,11 @@
+{
+  "schema": "oiksys-modulo.v1", "nombre": "cita", "tipo": "aplicacion", "version": "1.0.0",
+  "titulo": "Citas", "descripcion": "Las citas del día.", "ruta": "/citas/",
+  "dueno": { "nombre": "Persona", "correo": "persona@example.invalid" },
+  "capacidades": [], "permisos": [],
+  "datos_propios": { "base": "Archivo JSON", "que": "Citas por cliente", "datos_personales": false, "retencion_dias": 90 },
+  "publicacion": { "nivel": "general" },
+  "servidor": { "salud": "/api/citas/salud", "protegida": "/api/citas/v1/lista", "timeout_s": 5 },
+  "acceso": { "por_cliente": true, "acciones": { "leer": "Leer", "confirmar": "Confirmar" } },
+  "interfaz": { "menu": true }
+}
