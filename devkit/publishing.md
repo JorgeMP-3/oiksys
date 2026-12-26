@@ -18,6 +18,8 @@ The roles are the ones of your company, without `client`. If one is not, `compro
 
 Ask for only the capabilities it uses. Writing a permission does not grant it.
 
+Remove any `<meta http-equiv="X-DNS-Prefetch-Control" content="off">` from the HTML and from templates that generate it. The portal sends `X-DNS-Prefetch-Control: off` as a response header and refuses pages that set it themselves, even to `off`.
+
 Then, from the folder of the tool:
 
 ```sh
