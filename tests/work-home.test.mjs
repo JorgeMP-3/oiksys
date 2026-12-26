@@ -82,9 +82,9 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.locator(".ok-done").getByRole("button", { name: "Deshacer" }).click();
       await page.waitForSelector(row(PIECE));
       assert.match(await page.locator(".ok-done").innerText(), /^De vuelta en revisión/);
+      assert.equal(await focused(), PIECE);
       await page.locator(".ok-done").getByRole("button", { name: "qué necesita" }).click();
       assert.match(await page.locator(".ok-done").innerText(), /Necesita que el servidor deje retirar una aprobación/);
-      assert.equal(await focused(), PIECE);
     });
 
     open("what nobody has answered is above the buttons, also when it came before the version, and a newer version is offered", "agency", "/next/", async ({ page }) => {
