@@ -2,7 +2,7 @@
 // changing the publication rule, including reordering it, invalidates the automation keys.
 import { html, nothing } from "./lib/lit-html.js";
 import { keyed } from "./lib/directives/keyed.js";
-import { button, closeButton, problemLine } from "./work-controls.js";
+import { button, closeButton, loading, problemLine } from "./work-controls.js";
 import { read, T, PAGES } from "./work-frame.js";
 import { formatBytes, rulesChanged, COMMENT_MAX } from "./webs-model.js";
 import { problemText } from "./webs-forms.js";
@@ -16,14 +16,14 @@ export const storage = (s) => !s ? html`<p>${W.failedStorage}</p>` : html`<p cla
 
 export function administration(webs) {
   const { state, draw } = webs;
-  let original, permissions, warning, people, roles, ids, problem, comment, extra, saving, failed;
+  let original, permissions, warning, people, roles, ids, problem, doubt, unnamed, comment, extra, saving, failed;
   function reset(value) {
     original = value;
     permissions = structuredClone(value.permissions);
     ids = new Set(actions.flatMap((id) => permissions[id].user_ids));
     warning = value.storage_warning_bytes / GB;
     problem = comment = extra = "";
-    saving = false;
+    saving = doubt = false;
   }
   async function load() {
     roles = null;
@@ -31,6 +31,7 @@ export function administration(webs) {
     roles = new Map([["*", t.everybody], ["workspace_admin", t.plane], ...(matrix?.roles ?? []).map((r) => [r.id, r.label])]);
     people = new Map((directory?.users ?? []).filter((p) => !p.is_guest).map((p) => [p.id, p.display_name || t.person(p.id)]));
     failed = !matrix?.roles;
+    unnamed = !directory;
     draw();
   }
   function toggle(rule, id, type, on) {
@@ -63,10 +64,11 @@ export function administration(webs) {
     if (saving || failed) return;
     const bytes = Math.round(Number(warning) * GB);
     problem = !Number.isSafeInteger(bytes) || bytes < 1 ? t.missing.warning : !comment.trim() ? t.missing.comment : "";
+    doubt = false;
     if (problem) return draw();
     saving = true;
     draw();
-    const { value, problem: code } = await webs.write(url, { expected_revision: original.revision, permissions, storage_warning_bytes: bytes, comment: comment.trim() }, "PUT");
+    const { value, problem: code } = await webs.write(url, { expected_revision: original.revision, permissions, storage_warning_bytes: bytes, comment: comment.trim() }, "PUT", null);
     saving = false;
     if (!code) {
       reset(state.admin = value);
@@ -79,10 +81,13 @@ export function administration(webs) {
       else failed = true;
       problem = t.changed;
     } else problem = problemText(code);
+    // Only who does not know whether it was saved has something to check: checking reads all of it again.
+    doubt = code === "unknown";
     draw();
   }
 
   function page(close) {
+    if (state.admin === undefined) return html`<article class="ok-panel">${loading()}</article>`;
     if (!state.admin) return html`<article class="ok-panel">${problemLine(W.failedStorage, button({ label: T.retry, click: webs.start }))}${button({ label: T.close, click: close })}</article>`;
     if (original !== state.admin) { reset(state.admin); load(); }
     return html`<article class="ok-panel ok-web-panel">
@@ -90,6 +95,7 @@ export function administration(webs) {
       <p>${t.about} <a href=${PAGES["guia-webs"]}>${W.guide}</a></p>
       ${storage(state.admin.storage)}
       ${!roles ? T.loading : failed ? problemLine(W.noRoles, button({ label: T.retry, click: load })) : keyed(original.revision, html`
+        ${unnamed ? problemLine(W.noPeople, button({ label: T.retry, click: load })) : nothing}
         <form class="ok-fill ok-web-form" novalidate @submit=${save}>
           <table class="ok-web-rules">
             <thead><tr><th scope="col">${t.who}</th>${actions.map((key) => html`<th scope="col">${t.acts[key]}</th>`)}</tr></thead>
@@ -102,13 +108,14 @@ export function administration(webs) {
           ${extra === "other" ? html`<label><span>${W.id}</span><input name="person" autocomplete="off"></label>${button({ label: W.add, click: (event) => {
             const id = event.target.form.elements.person.value.trim();
             problem = uuid.test(id) ? "" : W.invalidId;
+            doubt = false;
             if (!problem) { ids.add(id); extra = ""; }
             draw();
           } })}` : nothing}
           <label><span>${t.warning}</span><input type="number" step="any" min="0.000000001" required .value=${String(warning)} @input=${(e) => { warning = e.target.value; }}></label>
           <label><span>${t.comment}</span><textarea rows="2" required maxlength=${COMMENT_MAX} .value=${comment} @input=${(e) => { comment = e.target.value; }}></textarea></label>
           ${JSON.stringify(original.permissions.publish) !== JSON.stringify(permissions.publish) ? html`<p class="ok-note">${t.keys}</p>` : nothing}
-          ${problem ? problemLine(problem, button({ label: T.actions.check, click: webs.start })) : nothing}
+          ${problem ? problemLine(problem, doubt ? button({ label: T.actions.check, click: webs.start }) : nothing) : nothing}
           <div class="ok-fill-end">${button({ label: saving ? W.saving : t.save, type: "submit", variant: "primary", disabled: saving })}</div>
         </form>
         <section class="ok-web-history"><h3>${t.history}</h3>${original.audit.length ? html`<ul>${original.audit.map(audit)}</ul>` : t.none}</section>`)}

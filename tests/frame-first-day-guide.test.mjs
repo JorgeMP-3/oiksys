@@ -28,14 +28,14 @@ const textOf = (html) => html.replace(/<[^>]+>/g, "");
 test("the guide needs a session, and Ayuda answers it by itself instead of leading to it", async (t) => {
   assert.equal(FIRST_DAY_GUIDE, "/next/guias/primer-dia/");
   assert.ok(!Object.values(PAGES).includes(FIRST_DAY_GUIDE), "it is not an entry of the menu nor in the table of the change");
-  assert.deepEqual(frameRoute("/next/guias/primer-dia", { live: true }), { location: FIRST_DAY_GUIDE });
-  assert.deepEqual(frameRoute(FIRST_DAY_GUIDE, { live: true }), { file: FIRST_DAY_GUIDE + "index.html", session: true });
+  // It teaches the menu of before: its address leads to the answer of Ayuda, with the menu of today (tests/help-news.test.mjs).
+  assert.deepEqual(frameRoute("/next/guias/primer-dia", { live: true }), { location: PAGES.guias + "?abrir=primer-dia" });
   const on = await bff(t, { buildPages: true });
   const cookie = await on.signIn(ANA);
   const noSession = await on.request(FIRST_DAY_GUIDE, undefined, { redirect: "manual" });
   assert.deepEqual([noSession.status, noSession.headers.get("location")], [302, "/next/?next=%2Fnext%2Fguias%2Fprimer-dia%2F"]);
-  const served = await on.request(FIRST_DAY_GUIDE, cookie), html = await served.text();
-  assert.equal(served.status, 200);
+  assert.equal((await on.request(FIRST_DAY_GUIDE, cookie)).headers.get("location"), PAGES.guias + "?abrir=primer-dia");
+  const html = firstDayGuidePage({ site, lockup: "", matrix }).replaceAll("{marca}", installation(site).name);
   assert.match(html, /<body class="ok ok-work" data-ok-issues="[01]" data-ok-current="guias">\n<div class="ok-frame">/);
   assert.match(html, /<title>Tu primer día · OikSys<\/title>/);
   assert.deepEqual([...html.matchAll(/<script[^>]*src="([^"?]+)/g)].map((m) => m[1]), ["/_frame/v1/pre.js", "/_frame/v1/page.js"]);

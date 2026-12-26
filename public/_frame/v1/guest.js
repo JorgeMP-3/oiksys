@@ -9,7 +9,7 @@ import { sessionProblem, signedOut } from "./session-model.js";
 const t = T.guestPage, root = document.querySelector("[data-ok-guest]"), $ = (selector) => root.querySelector(selector);
 const title = $("[data-ok-guest-title]"), lede = $("[data-ok-guest-lede]"), status = $("[data-ok-guest-status]");
 const connect = $("[data-ok-guest-connect]"), projects = $("[data-ok-guest-projects]"), logout = $("[data-ok-guest-logout]");
-let session = null;
+let session = null, drawn = null;
 
 // In the place of everything else: the session is not there, or it could not be asked.
 function stop([heading, text], action) {
@@ -24,6 +24,10 @@ function draw() {
   const view = guestView(session, { plane: root.dataset.okPlane, path: location.pathname });
   // Someone of the team who gets here (their role in Plane has just changed) goes to their own Inicio.
   if (view.kind === "team") return location.replace("/");
+  // On coming back to the page nothing is put again in the place of what is already there: somebody may be pressing it.
+  const now = JSON.stringify([view, session.user.display_name]);
+  if (now === drawn) return;
+  drawn = now;
   // With no project there is nothing to open and nothing for the guide to explain. Before Plane is connected nobody knows yet.
   const none = view.kind === "ready" && !view.projects.length;
   const words = view.kind !== "ready" ? t[view.kind] : !none ? t : view.connect ? { title: t.title, lede: "" } : t.empty;
@@ -57,7 +61,7 @@ async function look() {
   const now = await read("/auth/session").catch((error) => (sessionProblem(error) === "ended" ? null : session));
   if (now?.user?.id !== id) return leave();
   // What they may see may have changed too.
-  if (now !== session) { session = now; draw(); } else if (hidden) unread();
+  if (now !== session) { session = now; try { draw(); } catch { unread(); } } else if (hidden) unread();
   stage.style.visibility = "";
 }
 addEventListener("storage", (event) => { if (session && event.key === WHO && event.newValue !== session.user.id) leave(); });
