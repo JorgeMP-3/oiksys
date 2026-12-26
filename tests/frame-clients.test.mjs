@@ -14,7 +14,7 @@ import { PARTS, meantBy, openOf } from "../public/_frame/v1/profile-rows.js";
 import { placeOf as resultsPlace, queryOf } from "../public/_frame/v1/results-facts.js";
 import { placeOf as websPlace } from "../public/_frame/v1/webs-model.js";
 import { SECTIONS, trayView } from "../public/_frame/v1/tray-model.js";
-import { FILTER_MAX, ADS_SHOWN, CLIENT_PERIODS, attentionOf, commonPeriodOf, coverageOf, clientPeriodOf, clientsAddress, listFilterOf, adsDatesOf, crmCostsOf, clientWebsOf, publishedWebOf, planClientPageOf, figureColumns, periodOf, adsBlockOf, adsOf, blockFailure, chosenOf, clientOf, clientPageOf, crmBlockOf, everyDenied, listFailure, listFigures, matching, membershipNotice, myClientsOf, planBlockOf, studioBlockOf } from "../public/_frame/v1/clients-model.js";
+import { aloneOf, FILTER_MAX, ADS_SHOWN, CLIENT_PERIODS, attentionOf, commonPeriodOf, coverageOf, clientPeriodOf, clientsAddress, listFilterOf, adsDatesOf, crmCostsOf, clientWebsOf, publishedWebOf, planClientPageOf, figureColumns, periodOf, adsBlockOf, adsOf, blockFailure, chosenOf, clientOf, clientPageOf, crmBlockOf, everyDenied, listFailure, listFigures, matching, membershipNotice, myClientsOf, planBlockOf, studioBlockOf } from "../public/_frame/v1/clients-model.js";
 import { frameRoute } from "../src/frame-entry.mjs";
 import { clientsPage } from "../src/render-frame.mjs";
 
@@ -263,4 +263,13 @@ test("the address of Clientes: the period of a client and the filter of the list
   assert.equal(clientsAddress("?buscar=x", { otro: "1" }), "?buscar=x");
   // One value, short; a repeated one is none.
   assert.deepEqual([listFilterOf(""), listFilterOf("?buscar=a&buscar=b"), listFilterOf("?buscar=" + "a".repeat(200)).length], ["", "", 80]);
+});
+
+test("two short blocks share a row, and the ones without a pair take it whole", () => {
+  const alone = (...ids) => [...aloneOf(ids)];
+  assert.deepEqual(alone("ads", "attention", "crm", "studio", "plan", "todos"), []);
+  assert.deepEqual(alone("ads", "studio", "plan", "webs", "todos", "reception", "tool:cortes"), ["webs", "reception"]);
+  assert.deepEqual(alone("studio", "plan", "webs", "reception"), []);
+  assert.deepEqual(alone("app:citas", "todos", "reception"), ["reception"], "what is long is never on this list");
+  assert.deepEqual(alone(), []);
 });

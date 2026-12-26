@@ -472,7 +472,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-block-wait i + i { height: 0.75rem; width: 36%; }
 @container ok-client (min-width: 44rem) {
   .ok-blocks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ok-block-of:is([data-block="ads"], [data-block="attention"], [data-block="crm"], [data-block="todos"], [data-block^="tool:"], [data-block^="app:"]) { grid-column: 1 / -1; }
+  .ok-block-of:is([data-block="ads"], [data-block="attention"], [data-block="crm"], [data-block="todos"], [data-block^="tool:"], [data-block^="app:"], [data-alone]) { grid-column: 1 / -1; }
   .ok-figures { max-width: 40rem; }
 }
 /* The open client is what is being looked at: beside it, the list is only the names. */
