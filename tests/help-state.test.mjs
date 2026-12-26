@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHelp } from "../public/_frame/v1/help-state.js";
-import { guidesFor, hasOf, meantBy, placeOf } from "../public/_frame/v1/help-model.js";
+import { guidesFor, hasOf, matching, meantBy, placeOf } from "../public/_frame/v1/help-model.js";
 import T from "../public/_frame/v1/es-help.js";
 
 function page({ write, issues = [] } = {}) {
@@ -73,6 +73,20 @@ test("the first day and where each thing is now are told with the menu of today,
 
 test("the addresses of before open what they opened, and #pedir asks for a tool", () => {
   assert.deepEqual([meantBy("#crear").form, meantBy("#pedir").kind, meantBy("#v-nexo")?.ver ?? null], [true, "tool", null]);
+});
+
+test("the kind of the guides of Incidencias opens the answer that took their place, and it is found by that word", () => {
+  const about = { guides: [], tools: {}, issues: true }, groups = guidesFor(about, hasOf({}, about));
+  assert.deepEqual(meantBy("", "?tipo=incidencias"), { ver: null, abrir: "problema", tipo: null });
+  // In the news it is an application, and what is already open stays.
+  for (const search of ["?tipo=incidencias&ver=novedades", "?tipo=incidencias&abrir=nexo", "?tipo=paid", ""]) assert.equal(meantBy("", search), null);
+  assert.deepEqual(matching(groups, "Incidéncias", null).flatMap((group) => group.items.map((one) => one.id)), ["problema"]);
+});
+
+test("nobody is sent to put their menu in order, or to add a client, where they cannot", () => {
+  const page = { items: [{ id: "clients" }] }, ids = (data, about = {}) => { const all = { guides: [], tools: {}, ...about }; return guidesFor(all, hasOf({ catalogue: [page], ...data }, all)).flatMap((group) => group.items.map((one) => one.id)); };
+  assert.deepEqual(["menu", "alta"].map((id) => ids({}).includes(id)), [false, false]);
+  assert.deepEqual(["menu", "alta"].map((id) => ids({ can: ["clients"] }, { views: true }).includes(id)), [true, true]);
 });
 
 test("the applications and «Cómo se conecta» open here at the addresses of their pages, and inside the map a fragment is a place of it", () => {

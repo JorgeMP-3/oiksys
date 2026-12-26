@@ -159,6 +159,18 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       assert.equal(await page.locator("[data-ok-action]").isVisible(), false, "and it has no button for it");
     });
 
+    open("the filter of the guides of before leads to the answer there is now, and the menu is explained only where it can be put in order", "ok", async ({ page, change, go }) => {
+      await go("/next/guias/?tipo=incidencias");
+      await panel(page).locator(".ok-panel-title", { hasText: "Contar un problema y seguirlo" }).waitFor();
+      assert.equal(new URL(page.url()).search, "?abrir=problema");
+      const menu = row(page, "Ordenar tu menú"), all = async (views) => { change("/auth/session", ({ views: before, ...own }) => ({ ...own, ...(views ? { views } : {}) })); const answered = page.waitForResponse("**/auth/session"); await go("/next/guias/"); await (await answered).finished(); };
+      await all(true);
+      await menu.waitFor();
+      await all(false);
+      await row(page, "Ponerlo en claro o en oscuro").waitFor();
+      assert.equal(await menu.count(), 0);
+    });
+
     open("telling one says which one it is, and a refusal says what the module says", "ok", async ({ page, change, go }) => {
       await go("/next/guias/?ver=problemas");
       await page.locator("[data-ok-action]").click();
