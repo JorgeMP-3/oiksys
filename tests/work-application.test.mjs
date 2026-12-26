@@ -39,7 +39,7 @@ for (const { name, launch, context } of browsers()) describe(name, { skip: launc
   });
   after(() => browser?.close());
   /** Opens the portal with the application behind: `app.items` are its rows, and `app.asked` what has reached it. */
-  const open = (t, use, { role = "admin", path = "/next/" } = {}) => openOn(t, { browser, context, origin: demo.address, path: "/next/ayuda/?rol=" + role, ready: ".ok-bar, .ok-side" }, async (tools) => {
+  const open = (t, use, { role = "admin" } = {}) => openOn(t, { browser, context, origin: demo.address, path: "/next/perfil/?rol=" + role, ready: ".ok-bar, .ok-side" }, async (tools) => {
     const { page, origin } = tools, app = { items: [], blocks: [], asked: [], answer: null }, reply = (route, json) => route.fulfill({ json: { schema_version, ...json } });
     await page.route("**/api/citas/**", (route) => {
       const url = new URL(route.request().url()), body = route.request().postDataJSON();
@@ -59,7 +59,7 @@ for (const { name, launch, context } of browsers()) describe(name, { skip: launc
 
   test("a row of an application opens it, or does there and then what the application says, and it can be taken back", (t) => open(t, async ({ page, app, go, visit, focused }) => {
     await go([luna, sol], "/next/");
-    assert.match(await visit("sol").innerText(), /Sol llega a las 12:00/);
+    await visit("sol").getByText("Sol llega a las 12:00").waitFor();
     await visit("sol").locator(".ok-row-main").press("Enter");
     const panel = page.locator(".ok-panel");
     await panel.getByText("Trae los planos.").waitFor();
@@ -118,8 +118,9 @@ for (const { name, launch, context } of browsers()) describe(name, { skip: launc
   test("an application says what it knows of a client on its page, and a row has the name of the portal", (t) => open(t, async ({ page, app, go, visit, clients }) => {
     const [client] = clients;
     app.blocks = [{ label: "Próxima cita", text: "Lunes a las 10:30" }];
-    await go([{ ...luna, client: { id: client.id } }], "/next/clientes/", ".ok-client");
-    assert.match(await page.locator(`.ok-client[data-key="${client.id}"] .is-work`).innerText(), /Luna llega/);
+    // Late, it is the first thing of that client: beside the name goes only one.
+    await go([{ ...luna, due: day(-1), client: { id: client.id } }], "/next/clientes/", ".ok-client");
+    assert.match(await page.locator(`.ok-client[data-key="${client.id}"] .is-work`).innerText(), /Luna\s+llega/);
     await go(app.items, "/next/clientes/?cliente=" + client.id, '[data-block="app:cita"] dd');
     const block = page.locator('[data-block="app:cita"]');
     assert.match(await block.innerText(), /Citas[^]*Próxima cita[^]*Lunes a las 10:30/);
