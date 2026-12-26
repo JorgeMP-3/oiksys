@@ -6,6 +6,9 @@ import assert from "node:assert/strict";
 import { createServer, request as httpRequest } from "node:http";
 import { once } from "node:events";
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import { syncBuiltinESMExports } from "node:module";
+import timers from "node:timers";
+import timersPromises from "node:timers/promises";
 import { gzipSync } from "node:zlib";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -38,6 +41,24 @@ const close = server => new Promise(resolve => { server.close(resolve); server.c
 // How long something that should happen by itself is waited for before it is taken as stuck. It is not a speed that is
 // asked for: a busy machine takes seconds for what takes milliseconds.
 const STUCK_MS = 30_000;
+
+// From here until what it returns is called, no timer that the code of src/ starts fires: what waits for one waits for
+// ever, and that is seen on any machine. Those of Node, of the driver of PostgreSQL and of the test go on.
+const SRC = new URL("../src/", import.meta.url).href;
+function holdTimers() {
+  const undo = [];
+  const hold = (object, name, never) => {
+    const real = object[name];
+    object[name] = function (...args) { return new Error().stack.split("\n")[2]?.includes(SRC) ? never() : real.apply(this, args); };
+    undo.push(() => { object[name] = real; });
+  };
+  const idle = setTimeout(() => {}, 0);
+  for (const object of [globalThis, timers]) for (const name of ["setTimeout", "setInterval"]) hold(object, name, () => idle);
+  hold(timersPromises, "setTimeout", () => new Promise(() => {}));
+  hold(AbortSignal, "timeout", () => new AbortController().signal);
+  syncBuiltinESMExports();
+  return () => { for (const back of undo) back(); syncBuiltinESMExports(); };
+}
 
 async function fixture(t, { oidc = true, entrada = true, identity = false, planeAutolink = false, configExtra = {}, serverOptions = {}, database = testDb } = {}) {
   // To reproduce races: while `hold.gate` exists, cancelFlow (logout) waits before writing. With `hold.failSave`,
@@ -1977,7 +1998,7 @@ test('invitations and adopted resends refuse an administrator whose session prov
 
 // The proxy stops waiting for BFF response headers after 5 s and the IAM gate takes ~7 s, so the
 // route answers once the request is durable, the worker's IAM call blocks no other write, and it sends exactly once.
-test('adopted resend answers 202 before IAM answers, does not block during a send, and sends once', async t => {
+test('adopted resend answers 202 before IAM answers, does not block during a send, and sends once', { timeout: 4 * STUCK_MS }, async t => {
   const { request, login, map, sessionCookie, db, instance } = await fixture(t);
   await map.linkPlaneUser(ISSUER, SUB, OWNER, ADMIN);
   await db.run("INSERT INTO identities VALUES ($1,'Owner',false)", [OWNER]);
@@ -2022,12 +2043,16 @@ test('adopted resend answers 202 before IAM answers, does not block during a sen
   assert.deepEqual(calls, [{ order: 'reenviar', body: { subject, solicitud: requestId } }]);
 
   // Submissions during the held send: an ambiguous browser retry (same UUID) and another person. The IAM call holds
-  // no lock, so both answer while it is held and neither causes a second IAM call.
-  assert.equal((await post(person, requestId)).status, 202);
-  assert.equal((await post(other, otherRequest)).status, 202);
-  const listing0 = await (await server('/api/admin/adopted-enrollments', { headers })).json();
-  assert.deepEqual(listing0.people.find(row => row.user_id === person), { user_id: person, state: 'pending', request_id: requestId },
-    'a claimed request still reads as pending');
+  // no lock, so both answer while it is held and neither causes a second IAM call. Meanwhile the timers of the portal do
+  // not fire, so a route that waited for IAM only for a while would not answer either.
+  const goOn = holdTimers();
+  try {
+    assert.equal((await post(person, requestId)).status, 202);
+    assert.equal((await post(other, otherRequest)).status, 202);
+    const listing0 = await (await server('/api/admin/adopted-enrollments', { headers })).json();
+    assert.deepEqual(listing0.people.find(row => row.user_id === person), { user_id: person, state: 'pending', request_id: requestId },
+      'a claimed request still reads as pending');
+  } finally { goOn(); }
   release();
   const deadline = Date.now() + STUCK_MS;
   while ((await rows()).find(row => row.id === requestId)?.state !== 'sent' && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 20));
