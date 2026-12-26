@@ -77,6 +77,14 @@ test("what an application sends badly is counted, also when it is read again, an
   assert.deepEqual(warned.slice(0, 2), ["oiksys-work.v1: 1 items of /api/visits/v1/home are not shown. items[3000].id is number", "oiksys-work.v1: 2 items of /api/visits/v1/home are not shown. items[3000].id is number; items[3001] is null"]);
 });
 
+test("a visit without its title is not lost in silence, whether it is one or all of them", async () => {
+  const app = { id: "visits", href: "/visits/", home: "/api/visits/v1/home", label: "Visitas", icon: "calendar" }, five = ["Luna", "Miel", "Nube", "Kira", "Sol"].map((title, i) => ({ id: "v" + i, title }));
+  const read = async (items) => { const { home } = await setup({ sources: { "app:visits": async () => applicationRows({ schema_version: "oiksys-work.v1", items }, app) } }), { kind, rows, wrong } = home.state().sources["app:visits"]; return [kind, rows.length, wrong, home.state().sources.todos.rows.length]; };
+  assert.deepEqual(await read(five), ["ready", 5, 0, 2]);
+  assert.deepEqual(await read([...five.slice(0, 4), { id: "v4" }]), ["ready", 4, 1, 2]);
+  assert.deepEqual(await read(five.map(({ id }) => ({ id }))), ["ready", 0, 5, 2]);
+});
+
 test("what an application has finished loses its name when its rows are read again, and may still be taken back", async () => {
   const app = { id: "visits", href: "/visits/", home: "/api/visits/v1/home", label: "Visitas", icon: "calendar" }, key = "app:visits:v1";
   let rows = [{ id: "v1", title: "Luna", revision: 0, completion: { label: "Ha llegado", past: "Luna ha llegado" } }];

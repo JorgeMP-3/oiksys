@@ -8,8 +8,9 @@ import { tempDir } from "../test-support/tmp.mjs";
 
 process.env.OIKSYS_INSTALLATION_DIR = fileURLToPath(new URL("../deploy/clinic/", import.meta.url));
 const { noBrowser, sameWork } = await import("../test-support/same-work.mjs");
+const { browsers } = await import("../test-support/work-browser.mjs");
 const { startClinic } = await import("../deploy/clinic/server.mjs");
-const { applicationRows } = await import("../public/_frame/v1/home-model.js");
+const { applicationRows, MOST } = await import("../public/_frame/v1/home-model.js");
 const { createHome } = await import("../public/_frame/v1/home-state.js");
 const { clientReads } = await import("../public/_frame/v1/clients-reads.js");
 const { book } = await import("../deploy/clinic/book.mjs");
@@ -199,4 +200,44 @@ test("Inicio and the list of patients say the same to each person of the clinic"
   const demo = await startClinic({ port: 0 });
   t.after(demo.close);
   await sameWork(t, demo.address, ["admin", "vet", "assistant", "reception"]);
+});
+
+test("Inicio says above the list what does not fit and what came badly, and leads to what is for today", { skip: noBrowser, timeout: 120_000 }, async (t) => {
+  const demo = await startClinic({ port: 0 });
+  t.after(demo.close);
+  const engine = browsers(["phone"]).find((one) => one.launch), browser = await engine.launch();
+  t.after(() => browser.close());
+  const page = await (await browser.newContext(engine.context)).newPage(), day = (days) => new Date(Date.now() + days * 86400_000).toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" });
+  page.setDefaultTimeout(15_000);
+  let items = [];
+  await page.route("**/api/citas/v1/inicio", (route) => route.fulfill({ json: { schema_version: "oiksys-work.v1", items } }));
+  const visits = page.locator('.ok-row[data-key^="app:appointments:"]'), above = () => page.locator(".ok-list-area > .ok-own-note").allInnerTexts().then((all) => all.map((one) => one.replace(/\s+/g, " ").trim()));
+  const open = async (sent, path = "/next/", first = ".ok-row") => { items = sent; await page.goto(demo.address + path); await page.waitForSelector(first); await page.waitForLoadState("networkidle");
+    // On a busy machine a source can answer after the list is on screen, and its rows wait to be asked for.
+    const held = page.locator(".is-late button"); if (await held.count()) await held.click(); };
+  await page.goto(demo.address + "/next/?rol=reception");
+
+  const late = Array.from({ length: MOST + 50 }, (_, i) => ({ id: "v" + i, title: "Visita " + i, due: day(-3) })), today = Array.from({ length: 5 }, (_, i) => ({ id: "h" + i, title: "Urgencia " + i, due: day(0) }));
+  await open([...late, ...today]);
+  assert.equal(await visits.count(), MOST);
+  assert.equal(await visits.filter({ hasText: "Urgencia" }).count(), 5);
+  const [over, jump] = await above();
+  assert.equal(over, "En Citas hay 55 más que no caben aquí. Abrir Citas");
+  assert.match(jump, /^Para hoy hay \d+, después de lo que va con retraso\. Ir a lo de hoy$/);
+  assert.match(await page.locator("#ok-g-late").innerText(), new RegExp(`${MOST + 50}$`));
+  assert.ok(await page.locator(".ok-own-note").first().evaluate((one) => one.getBoundingClientRect().bottom < innerHeight), "it is seen without going down");
+  await page.locator('a[href="#ok-g-today"]').click();
+  assert.ok(await page.evaluate(() => { const row = document.activeElement.closest(".ok-row"), { top, bottom } = row.getBoundingClientRect(); return row.closest("section").getAttribute("aria-labelledby") === "ok-g-today" && top >= 0 && bottom <= innerHeight; }));
+
+  // Without their titles they cannot be drawn: whether it is one or all of them, it is said.
+  await open([...today.slice(0, 4), { id: "h4", due: day(0) }]);
+  assert.deepEqual([await visits.count(), await above()], [4, ["Una cosa de Citas ha llegado mal y no sale aquí. Abrir Citas"]]);
+  await open(today.map(({ id, due }) => ({ id, due })), "/next/", ".ok-own-note");
+  assert.deepEqual([await visits.count(), await above()], [0, ["5 cosas de Citas han llegado mal y no salen aquí. Abrir Citas"]]);
+  // With nothing else in the list, it is not said that there is nothing to do.
+  for (const url of ["**/api/work/v1/todos", "**/api/reception/v1/summary"]) await page.route(url, (route) => route.fulfill({ json: { schema_version: url.includes("work") ? "oiksys-work.v1" : "oiksys.reception.summary.v1", items: [] } }));
+  await open(items, "/next/", ".ok-own-note");
+  assert.deepEqual([await page.locator(".ok-row").count(), await page.locator(".ok-none").count()], [0, 0]);
+  await open(items, "/next/clientes/", ".ok-client");
+  assert.match(await page.locator(".ok-problem.is-list").innerText(), /^Algo de lo que te toca ha llegado mal/);
 });
