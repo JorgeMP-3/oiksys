@@ -470,7 +470,7 @@ If the owner says yes. Rewritten on 2026-12-26 against the code of the proposal,
 | 4 | **9 · «Más tarde» and the to-dos** | Put something off, write a to-do and pass it to somebody | 0, S2 | Own 1, +51. Shared 31 | Bandeja leaves Menú, once somebody has checked that Inicio has all it had |
 | 5 | **3 · Administración and Mi perfil** | Let somebody in and give a permission from a phone | 0 | Own 39, +2,952 −357. Shared 28 | Administración and Mi perfil of before |
 | 6 | **4 · The tools inside the same frame** | Open a tool without noticing that the page changes hands | 0, and the kit | Own 16, +430 −310. Shared 18 | The previous look inside the tools |
-| 7 | **11 · What an application puts in Inicio and in a client** | See and finish in Inicio what an installed application asks for | 4, 9. S3 to use it for real | Own 4, +77 −7. Shared 21 | – |
+| 7 | **11 · What an application puts in Inicio and in a client** | See and finish in Inicio what an installed application asks for | 4, 9 | Own 4, +77 −7. Shared 21 | – |
 | 8 | **12 · The examples** | Open a clinic with its appointments, a workshop with its cuts and an agency on a busy day | 11 | Own 30, +1,552 −8. Shared 15 | – |
 | 9 | **5 · Piezas** | See in which step each piece is and approve several | 9, S4 to see them | Own 21, +1,669 −3. Shared 35 | The previous Piezas |
 | 10 | **2 · Search** | Find people, pieces and what the pages say today | 9, for the people. 5, for the pieces | Own 3, +43 −2. Shared 7 | – |
@@ -559,7 +559,7 @@ At the same time, because it touches other files.
 |---|---|---|---|---|
 | **S1** | The installer gives the team «see the clients», and asks for the owner's name. Without it, whoever registers the first client reads that it does not exist | Written in `JorgeMP-3/installed` (`8265eb8`). It is a default permission: the owner confirms it | 8 files, +55 −16 | 0, in a new installation |
 | **S2** | «Más tarde» and the to-dos, kept in the portal | [#44](https://github.com/JorgeMP-3/oiksys/pull/44), and what joins it to the screens in `JorgeMP-3/installed` (`205aedc`, `6029e88`) | #44: 28 files, +1,341. The rest: some 375 lines | 9 |
-| **S3** | [**An application in a real installation**](#what-a-real-installation-lacks-to-have-an-application) | Nobody has started it | Medium. An estimate: 400 to 700 lines and their tests | 11 and 12, to use them for real |
+| **S3** | [**An application in a real installation**](#an-application-in-a-real-installation) | Done: [#76](https://github.com/JorgeMP-3/oiksys/pull/76), in `integration` since 2026-12-26 (`ae0ff8b`) | 20 files, +1,229 −16 | 11 and 12, which no longer wait for anything of the server |
 | **S4** | Reading the image of a piece and whether this person may approve it. Also the identifier and the version of the tasks and notices of Plane | Not started. The additions to Plane are in another repository | Medium | 5, and the tasks of Plane in 9 |
 | **S5** | «Tu empresa»: keep the name, the logo, the colours and the menus, with their versions, and every page reading them | Contract written, not approved | Large | 13 |
 | **S6** | Telling a problem in a company without Incidencias: keep it, and decide who receives it | No contract | Medium | Then Ayuda offers it to everybody |
@@ -567,16 +567,11 @@ At the same time, because it touches other files.
 
 S7 is the only one that writes in Plane. Two things are not taken for granted until the owner answers: writing in Plane, and the to-dos of OikSys ([section 8](#8-what-the-owner-decides-and-what-is-least-certain)).
 
-#### What a real installation lacks to have an application
+#### An application in a real installation
 
-**S3 is what makes OikSys worth it for any company, and today it does not exist.** The kit makes an application, the portal gives it permissions and identity, and the example shows it. But the installed server (`deploy/server`) sends every address to the portal, so an application has no way in. In the example the clinic works because the example server does that job. It needs:
+Until 2026-12-26 an application only opened in the example. Now `oiksys add-app` puts one in the installed server and `remove-app` takes it out ([how](install.md#install-a-reviewed-application)): the proxy asks the portal who it is before the page and the API, and the application runs in its own container, with its own network, data and credential. It touches no file of the interface.
 
-1. **A way in.** For each application of `modules.json`, the proxy sends its page and its API to it, after asking the portal who it is ([`oiksys-identity-v1`](contracts/oiksys-identity-v1.md)). It takes away the identity headers that come from outside, and leaves open only its health check. The addresses are already in `ROUTES` of `src/modules.mjs`.
-2. **A place to run.** Its container, on a network of its own, with its database and its service credential.
-3. **Putting it in and taking it out** with one order of the `oiksys` command. [#65](https://github.com/JorgeMP-3/oiksys/pull/65), in `integration` since 2026-12-26, does the careful part of taking it out: it keeps the services that others share.
-4. **Its test:** the appointments of the clinic in a real installation. Without a session, 401. Without the permission, 403. Taken out, nothing of it left.
-
-It goes after piece 4 and before 11. It touches no file of the interface, so it can start now.
+For the pieces it means two things. 11 can be tried with an application installed for real, and not only with those of the example. And the rehearsal of the installed server (`deploy/server/test/accounts.mjs`, also with `--applications`) goes through the menu, the person's name and Administración, and `pnpm test` does not run it: **0 and 3 change what it looks for, so each one carries its lines**, and the rehearsal is run with each of them before it is joined.
 
 ### What is not joined
 
