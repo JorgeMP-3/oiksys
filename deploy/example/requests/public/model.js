@@ -23,7 +23,7 @@ export function groups(board) {
 /** The answers in force. One that points to another, or that is being asked again, is not a second one. */
 export const answers = (board) => board.items.filter((row) => row.answer && !row.reference && !GOING.includes(row.state) && row.answer.holds_today !== false);
 const said = (row) => [row.subject, [row.text, row.answer.text, row.answer.source, row.replaces?.answer.text].join(" ")];
-const plain = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+const plain = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").replace(/\s+/gu, " ").toLowerCase();
 /** What was typed, as it is, or the words it shares: whoever searches does not know how the other one wrote it. */
 export function search(board, q) {
   const all = answers(board), text = plain(q.trim());

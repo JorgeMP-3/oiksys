@@ -65,7 +65,8 @@ test("the screen of Peticiones", { timeout: 120_000 }, async t => {
     assert.equal((await home(lucia)).find(row => row.id === id).title, `Ya tienes respuesta: ${change.subject}`);
     const [notice] = (await home(ines)).filter(row => row.id === id);
     assert.deepEqual([notice.kind, notice.completion.label], ["notice", "Visto"]);
-    assert.match(notice.text, /^Antes: .*239 €.*\nAhora: .*249 €/, "one line for each");
+    assert.match(notice.text, /^Antes: .*239\u00a0€.*\nAhora: .*249\u00a0€/, "one line for each, and each number with its sign");
+    assert.match((await marta.get(id)).item.answer.text, /249 €/, "what is kept is what was written");
     const seen = (done, status) => api(ines, "home", { id, revision: notice.revision, done }, status);
     assert.deepEqual(await seen(true), { revision: notice.revision, done: true });
     assert.ok(!(await home(ines)).some(row => row.id === id));
@@ -94,7 +95,7 @@ test("the screen of Peticiones", { timeout: 120_000 }, async t => {
     const { client_id, items } = await api(lucia, "client?client=" + sur);
     assert.equal(client_id, sur);
     const own = items.find(item => item.label === change.subject);
-    assert.match(own.text, /249 €.*Marta Gil.*confirmada hoy/);
+    assert.match(own.text, /249\u00a0€.*Marta Gil.*confirmada hoy/);
     await api(hugo, "client?client=" + sur, undefined, 404);
     assert.ok((await api(hugo, "client?client=" + north)).items.length);
   });

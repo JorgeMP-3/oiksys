@@ -4,21 +4,22 @@ import { again, act, current, draw, go, hrefOf, readGuides, state } from "./stor
 import { alike, answers, areaOf, asking, ballWords, before, clientName, doing, events, first, groups, rowWords, search, written } from "./model.js";
 import { draftOf, forget, newRequest, replyForm, sendApart } from "./forms.js";
 import { agentView } from "./my-agent.js";
+import { together } from "./words.js";
 import T from "./texts.js";
 
 const SIGNS = { question: "chat", assignment: "task", problem: "issues" };
 const close = () => go({ view: state.place.view });
 const place = heights();
 const today = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid" }).format(new Date());
-/** What came as text is shown as text: its line breaks, and nothing else of it. */
-export const quote = (text, struck = false) => html`<p class="rq-text" ?data-old=${struck}>${text}</p>`;
+/** What came as text is shown as text: its line breaks, each number with its sign, and nothing else of it. */
+export const quote = (text, struck = false) => html`<p class="rq-text" ?data-old=${struck}>${together(text)}</p>`;
 /** Beside the name of an agent, when no real one has done it. */
 function origin(who) {
   const by = written(who);
   return by === "real" ? nothing : because(null, by === "acted" ? T.simulated : T.sample, T.thread[by]);
 }
-const sheetOf = (sheet) => (sheet ? html`<details class="rq-sheet"><summary>${T.thread.sheet}</summary><p class="rq-text">${sheet.text}</p></details>` : nothing);
-const sourceOf = (one) => (one.source ? html`<div class="rq-source"><p><span>${T.thread.source}</span> ${one.source}</p>${sheetOf(one.sheet)}</div>` : nothing);
+const sheetOf = (sheet) => (sheet ? html`<details class="rq-sheet"><summary>${T.thread.sheet}</summary>${quote(sheet.text)}</details>` : nothing);
+const sourceOf = (one) => (one.source ? html`<div class="rq-source"><p><span>${T.thread.source}</span> ${together(one.source)}</p>${sheetOf(one.sheet)}</div>` : nothing);
 const day = (iso) => shortDay(new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid" }).format(new Date(iso)));
 export const validity = (answer) => html`<span class="rq-holds" data-holds=${String(answer.holds_today)}>${T.holds[answer.holds_today].short}</span>`;
 
@@ -27,8 +28,8 @@ const rowHref = (row) => hrefOf({ view: state.place.view, open: row.id });
 const openRow = (row) => () => (state.place.open === row.id ? close() : go({ view: state.place.view, open: row.id }));
 function row(one, does = nothing, context = rowWords(one, state.board, state.mine), title = one.subject) {
   const { board, place: { open } } = state;
-  return detailRow({ key: one.id, sign: SIGNS[one.kind], title, href: rowHref(one), open: open === one.id, toggle: openRow(one),
-    context: [context, board.clients.length > 1 ? clientName(board, one.client_id) : null].filter(Boolean).join(" · "), when: one.due && one.state !== "closed" ? T.row.due(shortDay(one.due), one.due < today()) : shortMoment(one.updated_at ?? one.created_at), does, late: Boolean(one.due && one.due < today() && one.next_action) });
+  return detailRow({ key: one.id, sign: SIGNS[one.kind], title: together(title), href: rowHref(one), open: open === one.id, toggle: openRow(one),
+    context: together([context, board.clients.length > 1 ? clientName(board, one.client_id) : null].filter(Boolean).join(" · ")), when: one.due && one.state !== "closed" ? T.row.due(shortDay(one.due), one.due < today()) : shortMoment(one.updated_at ?? one.created_at), does, late: Boolean(one.due && one.due < today() && one.next_action) });
 }
 const go_ = { answer: T.row.answer, approve: T.row.approve, close: T.row.close };
 const does = (one, name) => (state.place.open ? nothing : button({ label: name, about: one.subject, click: openRow(one) }));
@@ -46,14 +47,14 @@ function savedList() {
   return html`<p class="ok-filter"><label><span class="ok-sr">${T.search}</span><input type="search" .value=${q} maxlength="80" placeholder=${T.search} autocomplete="off" spellcheck="false" enterkeyhint="search" @input=${(event) => { state.q = event.target.value; draw(); }}></label></p>
     <p class="ok-sr" role="status">${q ? T.found(found.length) : ""}</p>
     ${found.length ? split.filter(([, rows]) => rows.length).map(([id, rows]) => html`<section aria-label=${T.savedGroups[id]}><h2 class="ok-group">${T.savedGroups[id]} <span>${rows.length}</span></h2>
-      <ul class="ok-rows">${repeat(rows, (one) => one.id, (one) => detailRow({ key: one.id, sign: SIGNS[one.kind], title: one.subject, href: rowHref(one), open: state.place.open === one.id, toggle: openRow(one), context: one.answer.text, when: day(one.answer.last_confirmed_at) }))}</ul></section>`)
+      <ul class="ok-rows">${repeat(rows, (one) => one.id, (one) => detailRow({ key: one.id, sign: SIGNS[one.kind], title: together(one.subject), href: rowHref(one), open: state.place.open === one.id, toggle: openRow(one), context: together(one.answer.text), when: day(one.answer.last_confirmed_at) }))}</ul></section>`)
       : empty(T.empty.none, noneMore())}`;
 }
 
 // ── One request ──
 const mark = (who) => html`<span class="rq-mark" ?data-agent=${who?.agent} aria-hidden="true">${who?.agent ? icon("agent") : (who?.name ?? "").split(" ").map((part) => part[0]).slice(0, 2).join("")}</span>`;
 /** An answer with everything that lets somebody trust it: from where, who said it and whether it holds. */
-const answerCard = (answer, { title, old = false, more = nothing, about = nothing } = {}) => html`<section class="rq-card" ?data-old=${old}><header><h3>${title}</h3>${validity(answer)}</header>
+const answerCard = (answer, { title, old = false, more = nothing, about = nothing } = {}) => html`<section class="rq-card" ?data-old=${old}><header><h3>${together(title)}</h3>${validity(answer)}</header>
   ${about}${quote(answer.text, old)}
   <p class="rq-by">${T.said(first(answer.author.name), day(answer.created_at))}${answer.confirmed_by && answer.last_confirmed_at !== answer.created_at ? html` ${T.confirmedBy(first(answer.confirmed_by.name), day(answer.last_confirmed_at))}` : nothing}</p>
   ${sourceOf(answer)}${more}</section>`;
@@ -81,7 +82,7 @@ function threadOf(one) {
     return html`<li data-what=${event.what}>${mark(event.who)}<div>
       <p class="rq-line"><b>${event.who?.name ?? T.someone}</b> ${line[event.what](event)}${origin(event.who)}</p>${event.at ? html`<time datetime=${event.at}>${longMoment(event.at)}</time>` : nothing}
       ${event.text && !repeated && !shownAbove ? html`<div class="rq-said">${quote(event.text)}${sourceOf(event)}</div>` : nothing}
-      ${event.replaces ? html`<p class="rq-note">${t.replaces} «${event.replaces.answer.text}»</p>` : nothing}
+      ${event.replaces ? html`<p class="rq-note">${t.replaces} «${together(event.replaces.answer.text)}»</p>` : nothing}
       ${event.what === "asked" && cited && cited.id !== one.id ? citedCard(one, cited, board) : nothing}
     </div></li>`;
   })}</ol></section>`;
@@ -175,7 +176,7 @@ function requestPanel() {
   const settled = ["answered", "closed"].includes(one.state), saved = settled && one.answer && !one.reference && !superseded, own = form?.id === one.id && (form.name === "more" ? one.next_action === "close" : ["answer", "approve"].includes(one.next_action)) ? form.name : null;
   const forms = { reply: own === "reply", more: own === "more" }, old = before(one), now = superseded ? one.reference.answer : one.answer;
   const href = clientPageOf(one.client_id, PAGES.clients), name = clientName(board, one.client_id);
-  return detailPanel({ section: "request", kind: T.kinds[one.kind], sign: SIGNS[one.kind], title: one.subject, close, actions: actionsOf(one, { changed, saved, forms }), body: html`
+  return detailPanel({ section: "request", kind: T.kinds[one.kind], sign: SIGNS[one.kind], title: together(one.subject), close, actions: actionsOf(one, { changed, saved, forms }), body: html`
     ${problemOf()}
     ${one.next_action === "approve" ? proposalCard(one, { correcting: forms.reply }) : superseded || (saved && one.state === "closed") ? nothing : html`<p class="rq-ball" ?data-mine=${Boolean(one.next_action)} data-doing=${doing(one, mine) ?? nothing}>${ballWords(one, board, mine)}</p>`}
     ${changed && old ? html`<section class="rq-change"><h3>${T.changed.title}</h3>${one.next_action ? nothing : html`<p class="rq-by">${T.changed.why}</p>`}

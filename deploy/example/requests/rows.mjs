@@ -1,9 +1,11 @@
 // What Peticiones contributes to the rest of the portal (docs/contracts/oiksys-work-v1.md, «Installed applications»):
 // the rows of Inicio and the block on the page of a client. Both come out of the same list the page reads, so whoever
-// loses a client loses them too, on the next read.
+// loses a client loses them too, on the next read. They are only to be drawn, so a number goes with its sign.
 import T from "./public/texts.js";
+import { together } from "./public/words.js";
 
 const t = T.home, schema_version = "oiksys-work.v1";
+const drawn = row => ({ ...row, ...Object.fromEntries(["title", "label", "context", "text"].filter(key => row[key]).map(key => [key, together(row[key])])) });
 
 /** @param {object} board  what this person may see now (createBoard, `board`) */
 export function homeRows({ actor, clients, areas, items, changes }) {
@@ -21,7 +23,7 @@ export function homeRows({ actor, clients, areas, items, changes }) {
     revision: row.answer.revision, completion: { label: T.changed.seen, past: T.changed.past } }));
   const waiting = items.filter(row => !row.next_action && row.requester.person_id === actor.person_id && ["open", "waiting"].includes(row.state))
     .map(row => ({ ...about(row), kind: "waiting", title: row.subject, due: row.due, text: row.text, context: [t.of(area(row.to)?.lead, area(row.to)?.name), place(row)].filter(Boolean).join(" · ") }));
-  return { schema_version, items: [...mine, ...notices, ...waiting] };
+  return { schema_version, items: [...mine, ...notices, ...waiting].map(drawn) };
 }
 
 const day = new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", day: "numeric", month: "long" });
@@ -30,5 +32,5 @@ export function clientRows({ items }, client_id) {
   const own = items.filter(row => row.client_id === client_id), open = own.filter(row => ["open", "waiting"].includes(row.state)).length;
   const saved = own.filter(row => row.answer && !row.reference && row.answer.holds_today !== false).slice(0, 4);
   return { schema_version, client_id, items: [...(open ? [{ label: T.title, text: T.client.open(open) }] : []), ...saved.map(({ subject, answer }) => ({ label: subject,
-    text: `${answer.text} ${answer.author.name}, ${day.format(new Date(answer.last_confirmed_at))}, ${T.client.holds[answer.holds_today]}.` }))] };
+    text: `${answer.text} ${answer.author.name}, ${day.format(new Date(answer.last_confirmed_at))}, ${T.client.holds[answer.holds_today]}.` }))].map(drawn) };
 }

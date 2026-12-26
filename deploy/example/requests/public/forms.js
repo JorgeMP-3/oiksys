@@ -3,6 +3,7 @@ import { button, closeButton, dayField, drafts, html, linkButton, nothing, probl
 import { act, draw, go, hrefOf, readOrder, state } from "./store.js";
 import { areaOf, first, matching } from "./model.js";
 import { decide, formEnd, quote, validity } from "./view.js";
+import { together } from "./words.js";
 import T from "./texts.js";
 
 /** What is half written for something, as an object. */
@@ -42,7 +43,7 @@ export function replyForm(one, { correcting }) {
     const command = { action: one.next_action, id: one.id, text: words, source: from, ...(correcting ? { draft_id: one.draft.id } : {}) };
     decide(one, command, { done: correcting ? "corrected" : "answered" }, { apart });
   };
-  return html`${sheets.length && !correcting ? html`<section class="rq-have"><h3>${t.have}</h3><ul>${sheets.map((sheet) => html`<li><div><b>${sheet.source}</b>${quote(sheet.text)}</div>${button({ label: t.use, about: sheet.source, click: () => { draft.put({ text: sheet.text, source: sheet.source }); missing = {}; draw(); } })}</li>`)}</ul></section>` : nothing}
+  return html`${sheets.length && !correcting ? html`<section class="rq-have"><h3>${t.have}</h3><ul>${sheets.map((sheet) => html`<li><div><b>${together(sheet.source)}</b>${quote(sheet.text)}</div>${button({ label: t.use, about: sheet.source, click: () => { draft.put({ text: sheet.text, source: sheet.source }); missing = {}; draw(); } })}</li>`)}</ul></section>` : nothing}
   <form class="ok-fill ok-writes-in rq-form" data-rq-form="reply" novalidate @submit=${save}>
     <label><span>${t.text}</span><textarea name="text" rows="5" maxlength="4000" aria-invalid=${bad("text")} aria-describedby=${why("text")} .value=${text} @input=${(event) => draft.put({ text: event.target.value })}></textarea>${fault("text")}</label>
     <label><span>${t.source}</span><input name="source" maxlength="300" autocomplete="off" placeholder=${t.sourceHint} aria-invalid=${bad("source")} aria-describedby=${why("source")} .value=${source} @input=${(event) => draft.put({ source: event.target.value })}>${fault("source")}</label>
@@ -93,7 +94,7 @@ export function newRequest({ close, ask }) {
       <label><span>${t.subject}</span><input name="subject" maxlength="160" autocomplete="off" aria-invalid=${bad("subject")} aria-describedby=${why("subject")} .value=${now.subject ?? ""} @input=${(event) => put({ subject: event.target.value })}>${fault("subject")}</label>
       <label><span>${t.text}</span><textarea name="text" rows="4" maxlength="4000" aria-invalid=${bad("text")} aria-describedby=${why("text")} .value=${now.text ?? ""} @input=${(event) => put({ text: event.target.value })}></textarea>${fault("text")}</label>
       ${state.mine?.acted === false ? html`<p class="ok-fill-note">${T.agent.real}</p>` : nothing}
-      <div role="status">${found.length ? html`<section class="rq-found"><h3>${t.found}</h3><ul>${found.map((one) => html`<li><p><b>${one.subject}</b> ${validity(one.answer)}</p>${quote(one.answer.text)}
+      <div role="status">${found.length ? html`<section class="rq-found"><h3>${t.found}</h3><ul>${found.map((one) => html`<li><p><b>${together(one.subject)}</b> ${validity(one.answer)}</p>${quote(one.answer.text)}
         ${one.answer.holds_today === null && one.to !== board.actor.area ? button({ label: T.still.button, click: () => ask(one) }) : button({ label: T.row.open, about: one.subject, click: () => go({ view: "saved", open: one.id }) })}</li>`)}</ul></section>` : nothing}</div>
       <label><span>${t.due}</span>${dayField(now.due ?? "", (event) => put({ due: event.target.value }))}</label>
       ${to ? html`<p class="ok-fill-note">${t.reaches(first(areaOf(board, to).lead), areaOf(board, to).name)}</p>` : nothing}

@@ -3,6 +3,7 @@
 import { drafts, read, returned, send } from "/_frame/v1/work-frame.js";
 import { icon } from "/_frame/v1/work-controls.js";
 import { html, nothing, render } from "/_frame/v1/lib/lit-html.js";
+import { together } from "./words.js";
 import T from "./texts.js";
 
 const t = T.guide, strip = document.querySelector("[data-rq-guide]"), home = strip.dataset.rqGuide, API = "/api/requests/v1/";
@@ -41,7 +42,7 @@ function next() {
   return html`<a class="rq-next" href=${placeOf(now)}>${now.who !== story.me ? t.next(now.name) : story.steps[0].now ? t.start : t.go}</a>`;
 }
 const stepLine = (one, index) => html`<li ?data-done=${one.done} ?data-now=${one.now}><span class="rq-n" aria-hidden="true">${one.done ? icon("check") : index + 1}</span>
-  <div><b>${name(one)}${one.done ? html`<span class="ok-sr"> · ${t.done}</span>` : nothing}</b><p>${one.text}</p></div>
+  <div><b>${name(one)}${one.done ? html`<span class="ok-sr"> · ${t.done}</span>` : nothing}</b><p>${together(one.text)}</p></div>
   ${!one.now ? nothing : one.working ? html`<p class="rq-on" role="status">${t.working}</p>`
     : one.id === "ask" && one.agent ? html`<div class="rq-both"><a class="rq-do is-now" href=${step("write")}>${t.withAgent}</a><a class="rq-do" href=${step("ask")}>${t.byHand}</a></div>`
     : html`<a class="rq-do is-now" href=${step(one.id)}>${one.who !== story.me ? t.be(one.name) : index ? t.go : t.start}</a>`}</li>`;
@@ -51,7 +52,7 @@ function guide() {
   if (!story) return html`<header><h2 id="rq-guide-title" tabindex="-1">${t.title}</h2><button type="button" class="rq-shut" @click=${() => box.close()}>${t.close}</button></header><p>${failed ? t.failed : ""}</p>`;
   const { steps, people, agent, acted, other, me, writer } = story, link = (id) => (label) => html`<a class="rq-do" href=${step(id)}>${label}</a>`;
   return html`<header><h2 id="rq-guide-title" tabindex="-1">${t.title}</h2><button type="button" class="rq-shut" @click=${() => box.close()}>${t.close}</button></header>
-    <div class="rq-intro"><p>${story.intro}</p><p>${t.invented(story.name)}</p></div>
+    <div class="rq-intro"><p>${together(story.intro)}</p><p>${t.invented(story.name)}</p></div>
     ${failed ? html`<p class="rq-failed" role="alert">${t.failed}</p>` : nothing}
     <ol class="rq-story">${steps.map(stepLine)}</ol>${steps.every((one) => one.done || one.skipped) ? html`<p role="status">${t.all}</p>` : nothing}
     <h3>${t.more}</h3><ul class="rq-options">

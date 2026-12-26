@@ -6,6 +6,14 @@ const COMMON = new Set(("para que con los las del una uno por como esta este est
 export const wordsOf = text => new Set((String(text ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().match(/[a-z0-9]{3,}/g) ?? [])
   .filter(word => !COMMON.has(word)).map(word => word.replace(/(es|s)$/, "")));
 
+// What goes with a number on its line: the sign of a currency or of a share, and the short measures.
+const SIGN = "[€$£%‰°]|(?:[mcdk]?m[²³2]?|[mk]?g|[mc]?l|h|min|s|px)(?![\\p{L}\\p{N}])", AFTER = new RegExp(`(\\d)[ \\t]+(?=${SIGN})`, "gu"), BEFORE = /([€$£])[ \t]+(?=\d)/gu;
+/**
+ * A text as it is drawn: a number and its sign never go on two lines, whoever wrote them. Only what is drawn: what is kept,
+ * what is sent and what is written in a form stay as they were written.
+ */
+export const together = text => (typeof text === "string" ? text.replace(AFTER, "$1\u00a0").replace(BEFORE, "$1\u00a0") : text);
+
 /** Whether a text speaks about the very same thing as a title: it has half of its words. Two words in common are little to say so. */
 export const same = (text, title) => {
   const asked = wordsOf(text), own = [...wordsOf(title)];

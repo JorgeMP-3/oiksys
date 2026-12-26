@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import T from "../deploy/example/requests/public/texts.js";
 import { alike, answers, asking, backWords, ballWords, before, doing, events, groups, matching, rowWords, search } from "../deploy/example/requests/public/model.js";
+import { together } from "../deploy/example/requests/public/words.js";
 
 const at = (hour) => `2026-12-25T${String(hour).padStart(2, "0")}:00:00.000Z`;
 const lucia = { id: "1", person_id: "1", name: "Lucía Prado", area: "video", agent: false }, marta = { id: "2", person_id: "2", name: "Marta Gil", area: "paid", agent: false };
@@ -89,6 +90,18 @@ test("only the answer in force is found, with the words of whoever searches or w
   assert.equal(asks("Precio de la escapada", { reference: { id: "now", answer: saved.answer } }), null);
   const long = board([row("page", { subject: "El anuncio de la terraza abría la página de verano", state: "closed", answer: reply("Corregido.") })]);
   assert.equal(alike(long, row("new", { subject: "Texto del botón en el anuncio de la terraza", text: "" })), null);
+});
+
+test("a number is drawn with its sign or its measure, and nothing else of the text changes", () => {
+  const drawn = (text) => together(text).replaceAll("\u00a0", "~");
+  assert.equal(drawn("No: hoy, 26 de diciembre, cuesta 249 € en total."), "No: hoy, 26 de diciembre, cuesta 249~€ en total.");
+  assert.equal(drawn("Un 4 % más, de 115 cm a 1,20 m; 12 m² y 22 mm."), "Un 4~% más, de 115~cm a 1,20~m; 12~m² y 22~mm.");
+  assert.equal(drawn("$ 20 y 3 mesas, 2 hombres y 5 minutos"), "$~20 y 3 mesas, 2 hombres y 5 minutos");
+  assert.equal(drawn("Quedan 5\n€ y nada más"), "Quedan 5\n€ y nada más", "a line that somebody ended stays ended");
+  assert.deepEqual([together(null), together(undefined), together("")], [null, undefined, ""]);
+  // Whoever copies it from the page finds it as well.
+  const saved = row("now", { state: "closed", subject: "Tarifa", answer: reply("Cuesta 249 € para dos.") });
+  assert.deepEqual(search(board([saved, row("other", { state: "closed", subject: "Otra", answer: reply("Son 249 noches.") })]), together("249 €")).map((one) => one.id), ["now"]);
 });
 
 test("what is read on screen is in its file, and nothing there is of one company", async () => {

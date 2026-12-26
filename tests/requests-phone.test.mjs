@@ -121,6 +121,127 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     await whole(page, "what has been approved", page.locator(".rq-card").getByText("Reserva tu mesa"), 0, SEEN);
   });
 
+  // The clock and the camera take a part of the page in the application installed on a phone. Only Chromium can be told how much.
+  const taken = async (page, insets) => (name.startsWith("chromium") ? (await (await page.context().newCDPSession(page)).send("Emulation.setSafeAreaInsetsOverride", { insets }), insets) : {});
+
+  open("the company, the account and the way back are seen under the strip, also where the clock takes a place of the page", "/requests/?rol=paid", ".ok-row", async ({ page }) => {
+    const { top: clock = 0 } = await taken(page, { top: 62, bottom: 34 });
+    /** What is seen of each part with the page moved, and the points over the end of the band where the page shows through. */
+    const look = (y, parts) => page.evaluate(([y, parts]) => {
+      document.querySelector(".ok-stage").style.minHeight = "2000px";
+      scrollTo(0, y);
+      const at = (x, y) => document.elementFromPoint(x, y), end = document.querySelector(".ok-band").getBoundingClientRect().bottom, bare = [];
+      for (let high = 2; high < end; high += 4) for (const x of [6, 130, 200, 396]) if (!at(x, high)?.closest(".rq-strip, .ok-crown, .ok-band")) bare.push([x, high]);
+      return { bare, parts: parts.map((one) => { const node = document.querySelector(one), { left, top, right, bottom } = node.getBoundingClientRect(), over = at((left + right) / 2, (top + bottom) / 2); return [one, Math.round(top), Boolean(over && (node.contains(over) || over.contains(node)) && !over.contains(document.body))]; }) };
+    }, [y, parts]);
+    const strip = clock + 44, always = [".rq-strip > p b", ".rq-strip [data-rq-open]"];
+    for (const y of [0, 10, 30, 52, 60, 120, 400]) {
+      const { bare, parts } = await look(y, [...always, ".ok-band-title", ...(y ? [] : [".ok-crown .ok-brand-mark", ".ok-crown .ok-brandset", ".ok-crown .ok-brand-company", ".ok-crown .ok-avatar"])]);
+      assert.deepEqual(bare, [], `with ${y}, no row is seen over the band`);
+      for (const [what, top, seen] of parts) assert.ok(seen && top >= (what.startsWith(".rq") ? clock : strip), `with ${y}, ${what} is seen: ${JSON.stringify(parts)}`);
+    }
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.locator(".ok-row-main", { hasText: "Texto del botón" }).first().click();
+    await page.locator(".is-request .ok-panel-title").waitFor();
+    for (const y of [0, 20, 60, 300]) {
+      const { bare, parts } = await look(y, [...always, "[data-ok-back]"]);
+      assert.deepEqual(bare, [], `with ${y}, nothing of the request is seen over its way back`);
+      for (const [what, top, seen] of parts) assert.ok(seen && top >= (what.startsWith(".rq") ? clock : strip), `with ${y}, ${what} is seen in a request: ${JSON.stringify(parts)}`);
+    }
+  });
+
+  // On its side the keyboard leaves one line (work-phone.test.mjs): the field and its button are there, whatever is written.
+  const SIDE = { width: 874, height: 360 }, LINE = 72;
+  open("on its side, whatever is written has its field and its button in the only line that the keyboard leaves", "/requests/?rol=video&nueva=1", "[data-rq-form=new]", async ({ page, api }) => {
+    await page.setViewportSize(SIDE);
+    // While its keyboard comes up, Safari forgets what a form is scrolled to: here it is never done.
+    const unscrolled = () => page.evaluate(() => { const { get, set } = Object.getOwnPropertyDescriptor(Element.prototype, "scrollTop"); Object.defineProperty(Element.prototype, "scrollTop", { configurable: true, get, set(to) { if (!this.matches(".ok-writes, .ok-writes-in")) set.call(this, to); } }); });
+    const written = async (what, form, field) => {
+      const send = form.locator("[type=submit]");
+      await unscrolled();
+      await field.focus();
+      for (const [low, top] of [[62, 0], [62, 150], [126, 0]]) {
+        await keyboard(page, low, top);
+        const [own, button] = [await field.boundingBox(), await send.boundingBox()], end = top + Math.max(low, LINE);
+        for (const [part, one] of [["the field", own], ["the button", button]]) assert.ok(one.y >= top && one.y + one.height <= end, `${what}: ${part} is between ${top} and ${end}: ${JSON.stringify(one)}`);
+        assert.ok(own.width > 120 && own.x + own.width < button.x, `${what}: they are one beside the other: ${JSON.stringify([own, button])}`);
+        for (const one of [field, send]) assert.ok(await one.evaluate((node) => { const { left, top, width, height } = node.getBoundingClientRect(); return [0.1, 0.5, 0.9].every((part) => node.contains(document.elementFromPoint(left + width / 2, top + height * part))); }), `${what}: nothing is over them`);
+      }
+      await keyboard(page);
+    };
+    const created = page.locator("[data-rq-form=new]"), reply = page.locator("[data-rq-form=reply]"), own = page.locator(".rq-write");
+    await written("the subject", created, created.locator("[name=subject]"));
+    await written("what is needed", created, created.locator("[name=text]"));
+    await page.goto(demo.address + "/requests/?rol=video&ver=agente");
+    await written("what is said to one's agent", own, own.locator("textarea"));
+    await page.goto(demo.address + "/requests/?rol=paid");
+    const { items } = (await api("/api/requests/v1/board")).body, ready = items.find((one) => one.next_action === "approve");
+    await page.goto(demo.address + "/requests/?item=" + ready.id);
+    await page.locator(".ok-panel-do").getByRole("button", { name: "Corregir" }).click();
+    await written("what is corrected", reply, reply.locator("textarea"));
+    await written("where it comes from", reply, reply.locator("[name=source]"));
+    // A field of the page has no form of its own, and the strip leaves it the line.
+    await page.goto(demo.address + "/requests/?ver=respondidas");
+    const search = page.locator(".ok-filter input");
+    await search.focus();
+    await keyboard(page, 62, 0);
+    await search.evaluate((node) => node.scrollIntoView({ block: "start" }));
+    assert.ok(await search.evaluate((node) => { const { left, top, width, height } = node.getBoundingClientRect(); return node === document.elementFromPoint(left + width / 2, top + height / 2); }), "nothing is over what is searched for");
+    await keyboard(page);
+  });
+
+  open("on its side, the bar is not over what is open nor over its way back", "/requests/?rol=paid", ".ok-row", async ({ page }) => {
+    const { left: edge = 0 } = await taken(page, { left: 47, right: 47, bottom: 21 });
+    for (const width of [664, 719]) {
+      await page.setViewportSize({ width, height: 390 });
+      for (const [what, path, row, stays] of [["a request", "/requests/", ".ok-row-main", false], ["a to-do", "/next/", ".ok-row-main", false], ["a client", "/next/clientes/", ".ok-client a", true]]) {
+        await page.goto(demo.address + path);
+        await page.locator(row).first().click();
+        await page.locator(".ok-panel-title").first().waitFor();
+        for (const y of [0, 150]) {
+          const { bar, from, back, wide } = await page.evaluate((y) => {
+            scrollTo(0, y);
+            const box = (one) => document.querySelector(one).getBoundingClientRect(), way = box("[data-ok-back]");
+            return { bar: box(".ok-bar").right, from: Math.min(way.left, box(".ok-panel-title").left), back: Boolean(document.elementFromPoint((way.left + way.right) / 2, (way.top + way.bottom) / 2)?.closest("[data-ok-back]")), wide: document.documentElement.scrollWidth - innerWidth };
+          }, y);
+          assert.equal(bar > 0, stays, `${what}, ${width} px: whether the bar stays`);
+          assert.ok(back, `${what}, ${width} px, with ${y}: nothing is over the way back`);
+          assert.ok(from >= (bar || edge) && from <= (bar || edge) + 24, `${what}, ${width} px: it begins at ${from}, and the bar ends at ${bar}`);
+          assert.ok(wide <= 0, `${what}, ${width} px: nothing goes out at the side`);
+        }
+      }
+    }
+  });
+
+  open("a number and its sign are on the same line at any width, whoever wrote them", "/requests/?rol=paid", ".ok-row", async ({ page, api }) => {
+    const { items } = (await api("/api/requests/v1/board")).body, ready = items.find((one) => one.next_action === "approve"), text = "No: los 239 € son de la semana pasada. Hoy son 249 € en total, un 4 % más, para una cama de 150 cm y 2 noches.";
+    await api("/api/requests/v1/person", "POST", { action: "approve", id: ready.id, draft_id: ready.draft.id, text, source: "Ficha · 249 €" });
+    assert.equal((await api("/api/requests/v1/board")).body.items.find((one) => one.id === ready.id).answer.text, text, "what is kept is what was written");
+    // What the browser paints: how many numbers have their sign on another line, and how many there are.
+    const parted = (plain) => page.evaluate((plain) => {
+      let all = 0, apart = 0;
+      const walk = document.createTreeWalker(document.querySelector(".ok-panel"), NodeFilter.SHOW_TEXT);
+      while (walk.nextNode()) {
+        if (plain) walk.currentNode.data = walk.currentNode.data.replaceAll("\u00a0", " ");
+        for (const { index, 0: { length } } of walk.currentNode.data.matchAll(/\d\s(?:€|%|cm)/g)) {
+          const top = (at) => { const range = document.createRange(); range.setStart(walk.currentNode, at); range.setEnd(walk.currentNode, at + 1); return range.getBoundingClientRect().top; };
+          all++;
+          if (Math.abs(top(index) - top(index + length - 1)) > 4) apart++;
+        }
+      }
+      return { all, apart };
+    }, plain);
+    const across = async (plain) => { let all = 0, apart = 0; for (let width = 320; width <= 430; width += 5) { await page.setViewportSize({ width, height: 718 }); const now = await parted(plain); all = now.all; apart += now.apart; } return { all, apart }; };
+    for (const [where, path] of [["the request", "/requests/?item=" + ready.id], ["Inicio", "/next/?rol=video"]]) {
+      await page.goto(demo.address + path);
+      if (where === "Inicio") await page.locator(".ok-row-main", { hasText: "Texto del botón" }).first().click();
+      await page.locator(".ok-panel").getByText("en total").first().waitFor();
+      const now = await across(false);
+      assert.ok(now.all >= 3 && now.apart === 0, `${where}: ${JSON.stringify(now)}`);
+      assert.ok((await across(true)).apart > 0, `${where}: with an ordinary space some would be parted, so this can fail`);
+    }
+  });
+
   open("each answer that is kept says what it is about", "/requests/?rol=video&ver=respondidas", ".ok-row", async ({ page }) => {
     const names = await page.locator(".ok-row-main > b").allInnerTexts();
     assert.ok(names.length > 1 && names.every((name) => name.trim()), JSON.stringify(names));

@@ -4,6 +4,7 @@ import { because, button, drafts, empty, html, icon, loading, longMoment, nothin
 import { draw, go, hrefOf, state, writeToAgent } from "./store.js";
 import { backWords } from "./model.js";
 import { quote } from "./view.js";
+import { together } from "./words.js";
 import T from "./texts.js";
 
 const t = T.agent;
@@ -60,13 +61,13 @@ export function agentView() {
       <p><span class="rq-state" data-state=${agent.state}>${t.states[agent.state]}</span>${agent.program ? html`<span>${agent.program}</span>` : nothing}${quota ? html`<span>${t.quota(quota.errands.remaining, quota.errands.limit)}</span>` : html`<span>${t.quotaUnknown}</span>`}</p></div>
       ${turns.length ? button({ label: shown ? t.cancel : t.open, disabled: !shown && !accepts && code === "busy", click: () => write(!shown) }) : nothing}${acted ? because(null, T.simulated, t.acted) : nothing}</header>
     ${lost ? html`<p class="ok-note" role="status">${t.lost}</p>` : nothing}
-    ${!shown ? nothing : html`<form class="ok-fill rq-write" novalidate @submit=${submit}>
+    ${!shown ? nothing : html`<form class="ok-fill ok-writes-in rq-write" novalidate @submit=${submit}>
       <label><span>${t.write}</span><textarea rows="3" maxlength="2000" .value=${text} aria-describedby="rq-write-note" @input=${(event) => { offered = false; drafts.set("agent", event.target.value); if (problem) { problem = null; draw(); } }}></textarea></label>
       ${problem ? problemLine(t.problems[problem]) : nothing}
       ${about ? html`<p class="ok-note" role="status">${about}</p>` : nothing}
-      <div class="rq-write-end"><p class="ok-fill-note" id="rq-write-note">${acted ? t.actedShort : t.real}</p>${button({ label: t.send, variant: "primary", type: "submit", disabled: busy || !accepts })}</div>
+      <div class="ok-fill-end rq-write-end"><p class="ok-fill-note" id="rq-write-note">${acted ? t.actedShort : t.real}</p>${button({ label: t.send, variant: "primary", type: "submit", disabled: busy || !accepts })}</div>
     </form>`}
-    ${!turns.length && mine.example && !text ? html`<div class="rq-offer"><p>${t.offer}</p><button type="button" @click=${() => { offered = true; draw(); document.querySelector(".rq-write textarea")?.focus(); }}>${mine.example}</button></div>` : nothing}
+    ${!turns.length && mine.example && !text ? html`<div class="rq-offer"><p>${t.offer}</p><button type="button" @click=${() => { offered = true; draw(); document.querySelector(".rq-write textarea")?.focus(); }}>${together(mine.example)}</button></div>` : nothing}
     ${cards.length ? html`<ol class="rq-turns">${repeat(cards, (turn) => turn.id, (turn) => {
       const next = turns.filter((other) => other.kind !== "errand" && other.errand_id === turn.id);
       return html`<li tabindex="-1"><p class="rq-when">${turn.kind === "errand" ? T.you : turn.kind === "open" ? t.alone : t.alsoAnswered} · <time datetime=${turn.created_at}>${longMoment(turn.created_at)}</time></p>
