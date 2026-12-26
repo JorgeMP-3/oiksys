@@ -307,6 +307,31 @@ open the next page as a team member to check the menu, name and vocabulary.
 The company page can restore a version as a new save. The portal reads the result on each new page. Older interfaces still use their build.
 The choice of visible applications is independent of installing their services and granting access.
 
+**From the first save, the database wins over the site folder** for the name, the logo, the accent, the word for clients
+and the label and menu of each role. Later edits to those values in `site.json`, `theme.css` or `roles.json` change
+nothing on the portal's pages. `roles.json` still decides which roles exist, and a role added later starts with its own
+label and menu. Access is unaffected: it is granted in **Administración → Permisos**.
+
+**A new application does not enter a menu that was already saved.** After `add-app`, a role without a saved menu shows it
+as soon as somebody has permission to open it. Where **Tu empresa → Puestos** has an arrangement for the role, its people
+find the application in **Todo** until an administrator adds it there. The same applies to a person who arranged their own menu
+in **Mi perfil**.
+
+### The name outside the portal
+
+The page where the password is typed, the invitation and recovery mails, the authenticator entry and the AI connector keep the name given
+to `install`. **Tu empresa** does not change them. To change that name too, choose a moment without visitors and run
+
+```sh
+sudo deploy/server/oiksys stop
+sudo nano /var/lib/oiksys/site/site.json   # "name", inside "installation"
+sudo rm -r /var/lib/oiksys/dist
+sudo deploy/server/oiksys start
+```
+
+**Do not leave out `rm`.** The built pages hold the position of the previous name, and `start` builds them again only
+when they are missing. The name saved in **Tu empresa** stays as it was.
+
 Keep the site folder and PostgreSQL together in the normal backup. After a restore, check
 `GET /api/company/v1` as an administrator and open the returned logo URL. A release rollback
 preserves the history. Do not copy uploaded images into a release directory.

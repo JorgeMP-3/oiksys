@@ -10,7 +10,7 @@ import { execFileSync } from "node:child_process";
 
 const [ana, bea] = ["11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"], TODAY = "2026-12-28";
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`, all = new Set(["cl_a", "cl_b"]), none = new Set();
-const can = { editar: all, llegada: all };
+const can = { edit: all, arrive: all };
 const visits = (day = () => TODAY) => book(new DatabaseSync(":memory:"), { retention: 30, day });
 const refused = (status) => (error) => error instanceof Refused && error.status === status;
 
@@ -22,7 +22,7 @@ test("an appointment is written once, is seen only with its client and leaves In
   app.make({ id: id(2), client: "cl_b", date: TODAY, time: "08:00", reason: "Ensayo" }, bea);
   app.make({ id: id(3), client: "cl_a", date: addDays(TODAY, 3), time: "17:00", reason: "Segunda clase" }, ana);
   assert.deepEqual(app.home({ reads: all, can }).items.map(({ title, client }) => [title, client]), [["08:00 · Ensayo", { id: "cl_b" }], ["09:15 · Primera clase", { id: "cl_a" }]]);
-  assert.deepEqual(app.home({ reads: new Set(["cl_a"]), can: { ...can, llegada: none } }).items, [{ id: id(1), title: "09:15 · Primera clase", due: TODAY, client: { id: "cl_a" } }]);
+  assert.deepEqual(app.home({ reads: new Set(["cl_a"]), can: { ...can, arrive: none } }).items, [{ id: id(1), title: "09:15 · Primera clase", due: TODAY, client: { id: "cl_a" } }]);
 
   assert.deepEqual(app.arrive({ id: id(1), revision: 0, done: true }, ana), { revision: 1, done: true });
   assert.throws(() => app.arrive({ id: id(1), revision: 0, done: true }, bea), refused(409), "somebody pressed first");
@@ -33,7 +33,7 @@ test("an appointment is written once, is seen only with its client and leaves In
     { label: "Última cita", text: "28 dic · 09:15 · Primera clase" }, { label: "Próxima cita", text: "31 dic · 17:00 · Segunda clase" }] });
   assert.deepEqual(app.arrive({ id: id(1), revision: 1, done: false }, ana), { revision: 2, done: false });
 
-  const week = app.list({ from: TODAY, reads: new Set(["cl_a"]), can: { editar: none, llegada: all }, person: bea });
+  const week = app.list({ from: TODAY, reads: new Set(["cl_a"]), can: { edit: none, arrive: all }, person: bea });
   assert.deepEqual(week.items.map((one) => [one.id, one.can]), [[id(1), ["llegada"]], [id(3), []]]);
   app.cancel({ id: id(3), revision: 0 });
   assert.equal(app.find(id(3)), null);

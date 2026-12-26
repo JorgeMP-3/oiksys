@@ -1,10 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { crc32 } from "node:zlib";
 import { PNG } from "pngjs";
 import { testDb } from "../test-support/pg.mjs";
+import { tempDir } from "../test-support/tmp.mjs";
 import { CompanyStore, initialCompany } from "../src/company-store.mjs";
 import { companyLogo } from "../src/company-logo.mjs";
+import { companyPages } from "../src/company-pages.mjs";
 import { MATRIX } from "../src/installation-roles.mjs";
 import { SettingsStore } from "../src/admin-settings.mjs";
 
@@ -101,4 +105,15 @@ test("an upgrade and rollback preserve dormant settings, role names and historic
   assert.equal(back.company.roles.night.label, "Evening");
   assert.deepEqual(back.company.logo, first.logo);
   await assert.rejects(put(old, "unknown", { off: ["unknown"] }, entries), { status: 422 });
+});
+
+test("a name edited in the site folder after the build does not move the name in the pages", async t => {
+  const dist = await tempDir(t, "dist-"), html = "<title>Taller Azul</title><p>Taller Azul, Planes</p>";
+  await mkdir(join(dist, "_frame/v1"), { recursive: true });
+  await writeFile(join(dist, "_frame/v1/company-brand.css"), "");
+  await writeFile(join(dist, "_frame/v1/company-slots.json"), JSON.stringify({ name: "Taller Azul", at: { "/index.html": [7, 29] } }));
+  const store = new CompanyStore(await testDb(t), { ...first, name: "Un nombre mucho más largo" });
+  await call(store, "put", { revision: 1, request_id: "one", company: { ...store.first, name: "Plan" } });
+  const show = await companyPages({ store, dist, matrix: MATRIX }).current();
+  assert.equal(show.template(html, "/index.html"), "<title>Plan</title><p>Plan, Planes</p>");
 });

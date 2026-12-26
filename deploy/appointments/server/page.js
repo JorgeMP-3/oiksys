@@ -44,7 +44,7 @@ function dialog(title, body, foot) {
 }
 
 function form() {
-  const allowed = week.editar.filter((id) => names.has(id)).sort((a, b) => names.get(a).localeCompare(names.get(b), "es"));
+  const allowed = week.editable.filter((id) => names.has(id)).sort((a, b) => names.get(a).localeCompare(names.get(b), "es"));
   const id = crypto.randomUUID(), wrong = el("p", { class: "ok-field-error", role: "alert", hidden: true });
   const field = (label, control) => el("label", { class: "ok-field" }, el("span", { class: "ok-field-label" }, label), control);
   const who = el("select", { required: true, name: "client" }, el("option", { value: "" }, t.form.pick), ...allowed.map((one) => el("option", { value: one }, names.get(one))));
@@ -84,7 +84,7 @@ function draw(problem = "") {
   const days = Array.from({ length: 7 }, (_, n) => move(from, n)), on = (day) => week.items.filter((visit) => visit.date === day);
   const shown = days.filter((day) => on(day).length || day === week.today), go = (day) => () => { from = day; item = null; load(); };
   const title = `${at(from).getUTCDate()} – ${say(days[6], { day: "numeric", month: "long" }).toLowerCase()}`;
-  host.replaceChildren(el("header", { class: "ok-ph" }, el("div", { class: "ok-ph-main" }, el("h1", { class: "ok-h1" }, t.title)), week.editar.length ? button(t.make, form, "is-primary") : null),
+  host.replaceChildren(el("header", { class: "ok-ph" }, el("div", { class: "ok-ph-main" }, el("h1", { class: "ok-h1" }, t.title)), week.editable.length ? button(t.make, form, "is-primary") : null),
     el("div", { class: "cit-week" }, button("‹", go(move(from, -7)), "is-icon is-quiet", { "aria-label": t.previous }), el("h2", { "aria-live": "polite" }, title), button("›", go(move(from, 7)), "is-icon is-quiet", { "aria-label": t.next }),
       days.includes(week.today) ? null : button(t.today, go(monday(week.today)), "is-sm", { "data-today": true })),
     el("p", { class: "ok-alert is-warn", role: "status", hidden: !problem }, problem),

@@ -47,12 +47,13 @@ export const stillEntry = (html, mode) => withoutLinks(still(html, mode));
 
 export function companyPages({ store, dist, matrix }) {
   const first = store.first, original = originalCopy(first.noun);
-  let slots, brandVersion;
+  // The pages carry the name they were built with. The site folder can have another since then.
+  let built = { name: first.name, at: {} }, brandVersion;
   try {
-    slots = JSON.parse(readFileSync(join(dist, "_frame/v1/company-slots.json"), "utf8"));
+    built = JSON.parse(readFileSync(join(dist, "_frame/v1/company-slots.json"), "utf8"));
     brandVersion = hashOfBytes(readFileSync(join(dist, "_frame/v1/company-brand.css")));
   }
-  catch (error) { if (error.code !== "ENOENT") throw error; slots = {}; }
+  catch (error) { if (error.code !== "ENOENT") throw error; }
   const snapshots = new Map();
 
   function script(text, path, company) {
@@ -89,8 +90,8 @@ export function companyPages({ store, dist, matrix }) {
 
     function template(text, path) {
       // Positions refer to UTF-16 offsets before any substitutions.
-      for (const at of (slots[path] ?? []).toReversed())
-        text = text.slice(0, at) + "\0" + text.slice(at + first.name.length);
+      for (const at of (built.at[path] ?? []).toReversed())
+        text = text.slice(0, at) + "\0" + text.slice(at + built.name.length);
       text = copy(text, word).replaceAll("\0", () => escape(name));
       if (chosen) text = text.replace('data-ok-theme-default="company"', 'data-ok-theme-default="oiksys"');
       if (logo?.id !== "first") {
@@ -144,7 +145,7 @@ export function companyPages({ store, dist, matrix }) {
       manifest(text) {
         const data = JSON.parse(text);
         return JSON.stringify({ ...data, name: name + " OikSys", short_name: name,
-          description: data.description === first.name ? name : word(data.description) });
+          description: data.description === built.name ? name : word(data.description) });
       },
     };
   }

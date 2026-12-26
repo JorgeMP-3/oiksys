@@ -39,7 +39,7 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
       const today = day();
       return { today, from, days, items: between.all(from, addDays(from, days - 1)).filter(({ client }) => reads.has(client)).map((visit) => ({
         id: visit.id, client: visit.client, date: visit.date, time: visit.time, reason: visit.reason, revision: visit.revision, arrived: Boolean(visit.arrived_by),
-        can: [...(can.llegada.has(visit.client) && visit.date === today && mayUndo(visit, person) ? ["llegada"] : []), ...(can.editar.has(visit.client) ? ["editar"] : [])] })) };
+        can: [...(can.arrive.has(visit.client) && visit.date === today && mayUndo(visit, person) ? ["llegada"] : []), ...(can.edit.has(visit.client) ? ["editar"] : [])] })) };
     },
     /** The browser names each new one, so asking twice for the same makes one. */
     make({ id, client, date, time, reason }, person) {
@@ -63,7 +63,7 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
     /** The rows of Inicio: who is still to come today. The portal puts the name of each client. */
     home: ({ reads, can }) => work(between.all(day(), day()).filter((visit) => reads.has(visit.client) && !visit.arrived_by).map((visit) => ({
       id: visit.id, title: t.row(visit.time, visit.reason), due: visit.date, client: { id: visit.client },
-      ...(can.llegada.has(visit.client) && { completion: { label: t.arrived, past: t.registered }, revision: visit.revision }) }))),
+      ...(can.arrive.has(visit.client) && { completion: { label: t.arrived, past: t.registered }, revision: visit.revision }) }))),
     /** The block of a client's page: the last one they came to and the next one. */
     record(client) {
       const today = day(), visits = ofClient.all(client), came = (visit) => visit.date < today || Boolean(visit.arrived_by);

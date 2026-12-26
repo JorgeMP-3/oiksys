@@ -38,12 +38,12 @@ async function whoAsks(token = "") {
 }
 /** Which clients a person may change, only to draw the buttons: each change asks again for its own. */
 async function drawn(person) {
-  const lists = await Promise.all(["editar", "llegada"].map((accion) => portal("permisos/v1/clientes?" + new URLSearchParams({ persona: person, app, accion }), { authorization })));
-  const [editar, llegada] = lists.map(({ clientes }) => new Set(clientes));
-  return { editar, llegada };
+  const lists = await Promise.all(["editar", "llegada"].map((action) => portal("permisos/v1/clientes?" + new URLSearchParams([["persona", person], ["app", app], ["accion", action]]), { authorization })));
+  const [edit, arrive] = lists.map(({ clientes }) => new Set(clientes));
+  return { edit, arrive };
 }
-async function must(person, accion, cliente) {
-  if ((await portal("permisos/v1/comprobar?" + new URLSearchParams({ persona: person, app, accion, cliente }), { authorization })).permitido !== true) throw new Refused(403, "forbidden");
+async function must(person, action, client) {
+  if ((await portal("permisos/v1/comprobar?" + new URLSearchParams([["persona", person], ["app", app], ["accion", action], ["cliente", client]]), { authorization })).permitido !== true) throw new Refused(403, "forbidden");
 }
 async function bodyOf(req) {
   const chunks = [];
@@ -66,7 +66,7 @@ async function answer(req, url, { person, reads }) {
     if (path === "inicio") return [200, visits.home({ reads, can })];
     if (path !== "lista") throw new Refused(405, "method_not_allowed");
     const item = ask.has("item") ? visits.find(ask.get("item")) : null, seen = item && reads.has(item.client) ? item : null;
-    return [200, { ...visits.list({ from: seen?.date ?? ask.get("desde") ?? localDay(), days: Number(ask.get("dias") ?? 7), reads, can, person }), item: seen?.id ?? null, editar: [...can.editar] }];
+    return [200, { ...visits.list({ from: seen?.date ?? ask.get("desde") ?? localDay(), days: Number(ask.get("dias") ?? 7), reads, can, person }), item: seen?.id ?? null, editable: [...can.edit] }];
   }
   if (req.method !== "POST" || path === "cliente") throw new Refused(405, "method_not_allowed");
   const body = await bodyOf(req);

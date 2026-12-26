@@ -266,7 +266,7 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
     assertCspSafeHtml(document, path);
     await writeFile(file, document);
   }
-  await writeFile(join(frameDir, "company-slots.json"), JSON.stringify(slots));
+  await writeFile(join(frameDir, "company-slots.json"), JSON.stringify({ name: SITE.installation.name, at: slots }));
   return { outDir, pages: Object.keys(pages), example: Boolean(news.example) };
 }
 

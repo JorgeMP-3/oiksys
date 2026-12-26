@@ -100,7 +100,8 @@ both use `private, no-store`. A restart discards drafts. A preview is never a ve
 ## Live rendering
 
 The build records company-name offsets in `_frame/v1/company-slots.json` before writing
-the original site name. Only these positions are substituted in the template. The server
+the original site name, together with that name, so that a site folder edited later cannot move them. Only these
+positions are substituted in the template. The server
 inserts the person's data afterwards. Each changed document carries a presentation digest
 in its page data. Script and stylesheet URLs include the build version plus a company key
 (`&c=`) that is propagated through module imports and preload links. A concurrent save does
