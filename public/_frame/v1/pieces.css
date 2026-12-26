@@ -98,6 +98,10 @@
 /* ── Approving several: each piece as big as it fits ────────────────────── */
 .pz-sheet-top { display: grid; gap: 0.25rem; padding: 1rem var(--ok-gutter) 0.75rem; }
 .pz-sheet-top p { max-width: 42rem; color: var(--ok-fg-2); font-size: var(--ok-t-small); }
+.pz-link { display: inline-flex; align-items: center; gap: 0.25rem; color: inherit; text-underline-offset: 0.18em; }
+.pz-link:hover { color: var(--ok-link); }
+.ok-work .pz-link .ok-ic { width: 0.875rem; height: 0.875rem; }
+@media (max-width: 59.99rem) { .pz-link { min-height: 2.75rem; margin-block: -0.5rem; } }
 .pz-sheet-top .ok-older { justify-self: start; margin: 0; }
 .pz-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: 1.5rem 1rem; padding: 0 var(--ok-gutter); }
 .pz-card { position: relative; display: grid; align-content: start; gap: 0.5rem; }

@@ -114,6 +114,13 @@ test("in review and approved: what their read brings, and of the piece what `pen
   assert.deepEqual([approved.since, approved.formats, approved.step, approved.due, approved.who], [{ iso: "2026-11-12", text: "Aprobada el 12 nov 2026" }, "1080x1080 · 1080x1920", null, null, null]);
 });
 
+test("an approved piece leads to what was delivered, inside Plane and nowhere else", () => {
+  const row = (href) => ({ work_item: work(7), approved_at: "2026-11-12T10:00:00+00:00", delivery: { href } });
+  const seen = (item) => groupsOf({ pending: null, review: null, approved: whole([item]) }, { today: context.today, link, projects: context.projects, words: P })[0].rows[0].delivery;
+  assert.equal(seen(row("/demo/browse/PRU-7/entrega/")), "https://plane.example/demo/browse/PRU-7/entrega/");
+  assert.deepEqual([seen(row("https://other.example/")), seen({ work_item: work(7) })], [null, null]);
+});
+
 test("inside a column: first what is late, then by date; the review, by what has waited longest", () => {
   const lists = {
     pending: whole([pending(1, "briefing"), pending(2, "briefing", { due_date: "2026-12-01" }), pending(3, "briefing", { due_date: "2026-11-20" }), pending(4, "briefing", { due_date: "2026-11-10" })]),

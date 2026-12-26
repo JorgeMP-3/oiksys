@@ -12,9 +12,9 @@ export default catalogue({
   // How true a count is: whole, a floor while its list has more pages, or only what has been read.
   count: { exact: (n) => String(n), atLeast: (n) => `al menos ${n}`, inView: (n) => `${n} a la vista`, none: "ninguna entre las leídas" },
   phases: { briefing: "En briefing", needs_information: "Falta información", ready_for_design: "Lista para diseñar", needs_attention: "Necesita atención" }, asked: "Cambios pedidos", own: "Es tuya",
-  what: { proposal: "Propuesta", final_package: "Paquete final" }, kinds: { design: "Diseño", video: "Vídeo" }, untitled: "Pieza sin nombre", noClient: "Sin cliente",
+  what: { proposal: "Propuesta", final_package: "Paquete final" }, kinds: { design: "Diseño", video: "Vídeo" }, untitled: "Pieza sin nombre", seeDelivery: "Ver los archivos en Plane", noClient: "Sin cliente",
   unassigned: "Sin asignar", late: (day) => `Con retraso, ${day}`, undated: "Sin fecha", waits: (when) => `Espera desde ${when}`, approved: (when) => `Aprobada ${when}`,
-  facts: { step: "Paso", kind: "Tipo", reviewers: "Revisa", approved: "Aprobada", asked: "Cambios pedidos por" },
+  facts: { step: "Paso", kind: "Tipo", reviewers: "Revisa", approved: "Aprobada", delivery: "Entrega", asked: "Cambios pedidos por" },
   more: (n) => `Ver ${n} más`, next: "Cargar más",
   // The filters. Whose, of which client, and the ones used now and then.
   filters: "Filtros", mine: "Mías", who: "De quién", everybody: "Todo el equipo", me: "Las mías", someone: "La persona del enlace", client: "Cliente", clients: "Todos los clientes", linkedClient: "El cliente del enlace",

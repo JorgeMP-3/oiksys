@@ -75,8 +75,8 @@ export function total(rows) {
   return { spend, leads, cpl: leads ? spend / leads : null };
 }
 
-const brandOf = (row) => row.vehicle?.brand?.trim() || NO_BRAND;
-const modelOf = (row) => row.vehicle?.brand ? row.vehicle?.model?.trim() || NO_MODEL : NO_BRAND;
+export const brandOf = (row) => row.vehicle?.brand?.trim() || NO_BRAND;
+export const modelOf = (row) => row.vehicle?.brand ? row.vehicle?.model?.trim() || NO_MODEL : NO_BRAND;
 const spendOf = (rows) => rows.reduce((sum, row) => sum + (row.results ?? []).reduce((s, g) => s + (g.currency === "EUR" && g.spend != null ? Number(g.spend) : 0), 0), 0);
 
 // The month in which a piece goes on: the chosen one for those of the previous month, the next one for those of the

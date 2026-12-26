@@ -211,7 +211,7 @@ export function companyDemo({ kind, site, matrix, server, base, transport, accou
 
   /** The example's server, with the company around it. */
   // Old bookmarks, role choices and previews follow the work to its current page. The technical map stays in Help.
-  const moved = new Map([[PAGES.paid, PAGES.results], [PAGES.tray, PAGES.home + "?ver=llegado"],
+  const moved = new Map([[PAGES.paid, PAGES.results + "?cliente=todos"], [PAGES.tray, PAGES.home + "?ver=llegado"],
     [PAGES.tools, PAGES.all], [PAGES.aplicaciones, PAGES.guias + "?tipo=aplicaciones"]]);
   const around = (answer) => async (req, res) => {
     const url = new URL(req.url, "http://localhost"), path = url.pathname;
