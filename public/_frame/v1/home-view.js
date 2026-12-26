@@ -198,7 +198,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [], seen: ol
     const write = () => { set({ writing: true }); reach(place.querySelector(".ok-fill textarea")); };
     const rest = [
       ...(!later && has("openPlane") && row.href ? [{ id: "plane", label: a.openPlane, icon: "out", href: row.href, out: true }] : []),
-      ...(has("assign") ? able(row.client?.id).filter((person) => !row.people.some((one) => one.id === person.id)).map((person) => ({ id: "to-" + person.id, label: better("who") && person.role ? html`${a.assign} a ${person.name}<small class="ok-role"> · ${person.role}</small>` : `${a.assign} a ${person.name}`, icon: "profile", needs: needsOf("assign", row), run: () => home.act("assign", row.key, { person: person.id, people: [person], name: person.name }) })) : []),
+      ...(has("assign") ? able(row.client?.id).filter((person) => !row.people.some((one) => one.id === person.id)).map((person) => ({ id: "to-" + person.id, label: better("who") && person.role ? `${a.assign} a ${person.name} · ${person.role}` : `${a.assign} a ${person.name}`, icon: "profile", needs: needsOf("assign", row), run: () => home.act("assign", row.key, { person: person.id, people: [person], name: person.name }) })) : []),
       ...(has("edit") ? [{ id: "edit", label: a.edit, icon: "edit", needs: needsOf("edit", row), run: () => editTodo(row, { people: ui.people, clients: ui.clients, save: async (change) => (await home.act("edit", row.key, change) ? null : home.state().problems.get(row.key) ?? { kind: "gone" }) }) }] : []),
       ...(has("delete") ? [{ id: "delete", label: a.delete, icon: "trash", needs: needsOf("delete", row), run: () => home.act("delete", row.key) }] : []),
     ];

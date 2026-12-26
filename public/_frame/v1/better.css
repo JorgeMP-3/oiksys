@@ -176,8 +176,6 @@
 /* ── find · what is offered before writing anything ────────────────────────────── */
 [data-ok-better~="find"] .ok .ok-search-option { align-items: center; }
 
-/* ── who · whom something is given to, with their role ─────────────────────────── */
-[data-ok-better~="who"] .ok-role { color: var(--ok-fg-3); font-size: inherit; font-weight: 400; }
-
 /* ── said · what has happened is not a button ──────────────────────────────────── */
 [data-ok-better~="said"] .visit-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem; }
+@media (max-width: 44.99rem) { [data-ok-better~="said"] .visit-actions { flex-direction: column; align-items: flex-end; } }

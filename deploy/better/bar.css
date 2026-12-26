@@ -44,6 +44,8 @@
 .bt-end select { color-scheme: light dark; }
 [data-ok-mode="dark"] .bt-end select option { background: #1f2128; }
 .bt-said:empty { display: none; }
+.bt-soon { position: absolute; z-index: 1; top: 100%; right: 0; left: 0; margin: 0; padding: 0.5rem 0.75rem; background: #0047ff; color: #fff; font-weight: 500; pointer-events: none; }
+.bt-soon:empty { display: none; }
 
 @media (max-width: 44.99rem) {
   .bt-sheet { inset: auto 0 0; width: 100%; height: auto; max-height: 88dvh; }

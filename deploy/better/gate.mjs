@@ -1,13 +1,14 @@
 // The door of the sample «antes y después». One per company, before two servers that run at the same time: the version the
 // owner has open today and the new one. The same address shows one or the other, so that changing side keeps the screen.
 // Which side, and which proposals are off, travel in two cookies. It is only of the sample: the product knows nothing of it.
+// PORTS are the ones the owner opens, by company; PICTURES, the folder with the ones of the guide.
 // usage: PORT=8101 COMPANY=example BEFORE=http://127.0.0.1:4511 AFTER=http://127.0.0.1:4521 node gate.mjs
 import { createServer, request } from "node:http";
 import { readFile } from "node:fs/promises";
 import t from "./texts.mjs";
 import PROPOSALS from "./proposals.mjs";
 
-const { PORT = "8101", HOST = "127.0.0.1", COMPANY = "example", BEFORE = "http://127.0.0.1:4511", AFTER = "http://127.0.0.1:4521", PICTURES = "" } = process.env;
+const { PORT = "8101", HOST = "127.0.0.1", COMPANY = "example", BEFORE = "http://127.0.0.1:4511", AFTER = "http://127.0.0.1:4521", PICTURES = "", PORTS = "{}" } = process.env;
 const SIDES = { before: new URL(BEFORE), after: new URL(AFTER) }, SIDE = "better-side", OFF = "better-off", IDS = PROPOSALS.map(({ id }) => id);
 const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const cookie = (req, name) => new RegExp(`(?:^|;\\s*)${name}=([^;]*)`).exec(req.headers.cookie ?? "")?.[1] ?? "";
@@ -92,9 +93,12 @@ createServer(async (req, res) => {
     return res.writeHead(302, { "set-cookie": cookies, "cache-control": "no-store", location: /^\/(?!\/)[^\\]*$/.test(to) ? to : "/next/" }).end();
   }
   if (path === "/muestra" || path === "/muestra/") {
-    const { guide } = await import("./guide.mjs");
-    return res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'self'; frame-ancestors 'none'; base-uri 'none'" }).end(guide());
+    const { guide } = await import("./guide.mjs"), ports = JSON.parse(PORTS);
+    // One guide for the three companies, so that the marks are in one place.
+    if (COMPANY !== "example" && ports.example) return res.writeHead(302, { location: `https://${String(req.headers.host).split(":")[0]}:${ports.example}/muestra/`, "cache-control": "no-store" }).end();
+    return res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'self'; frame-ancestors 'none'; base-uri 'none'" }).end(guide({ ports }));
   }
+  if (path === "/") return res.writeHead(302, { location: "/muestra/", "cache-control": "no-store" }).end();
   const picture = /^\/muestra\/([a-z0-9-]+\.(?:webp|png|jpg))$/.exec(path)?.[1];
   if (picture && PICTURES) return readFile(`${PICTURES}/${picture}`).then((body) => res.writeHead(200, { "content-type": "image/" + picture.split(".")[1].replace("jpg", "jpeg"), "cache-control": "no-cache" }).end(body), () => res.writeHead(404).end());
   pass(req, res);

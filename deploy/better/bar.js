@@ -33,12 +33,17 @@ const restart = make("button", { type: "button", textContent: t.restart, onclick
 } });
 // Another menu while this page is open, as when somebody changes what this person may open: the door turns it round, and the
 // page is told what the browser tells it when somebody comes back to it.
-const menu = make("button", { type: "button", textContent: t.menu, onclick: () => {
+// It waits a little, because what is written in a window of the page cannot be left to press here.
+const SOON = "better-soon", soon = make("p", { className: "bt-soon", role: "status" });
+const turn = () => {
   document.cookie = /(?:^|;\s*)better-menu=1/.test(document.cookie) ? "better-menu=; Path=/; Max-Age=0" : "better-menu=1; Path=/; SameSite=Lax; Max-Age=3600";
-  delete sheet.dataset.changed;
-  sheet.close();
+  sessionStorage.removeItem(SOON);
+  soon.textContent = "";
   document.dispatchEvent(new Event("visibilitychange"));
-} });
+};
+const wait = () => { const at = Number(sessionStorage.getItem(SOON)); if (at) { soon.textContent = t.menuSoon; setTimeout(turn, Math.max(0, at - Date.now())); } };
+const menu = make("button", { type: "button", textContent: t.menu, onclick: () => { if (!sessionStorage.getItem(SOON)) { sessionStorage.setItem(SOON, String(Date.now() + 15_000)); wait(); } sheet.close(); } });
+wait();
 sheet.append(
   make("header", {}, make("h2", { textContent: here.length ? (here.length === 1 ? t.one : t.many.replace("{n}", here.length)) : t.none }), make("button", { type: "button", className: "bt-close", ariaLabel: t.close, textContent: "✕", onclick: () => sheet.close() })),
   make("p", { className: "bt-about", textContent: side === "before" ? t.aboutBefore : t.aboutAfter }),
@@ -52,6 +57,6 @@ sheet.addEventListener("click", (event) => { if (event.target === sheet) sheet.c
 sheet.addEventListener("keydown", (event) => event.stopPropagation());
 
 const open = make("button", { type: "button", className: "bt-open", ariaHasPopup: "dialog", onclick: () => sheet.showModal() }, make("span", { textContent: t.what }), make("b", { textContent: String(here.length) }));
-bar.append(sides, open, sheet);
+bar.append(sides, open, sheet, soon);
 // A page kept by the browser may be of the other side.
 addEventListener("pageshow", (event) => { if (event.persisted && (/(?:^|;\s*)better-side=(\w+)/.exec(document.cookie)?.[1] ?? "after") !== side) again(); });

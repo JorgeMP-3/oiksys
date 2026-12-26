@@ -215,8 +215,8 @@ export const returned = (tell) => { returns.add(tell); };
 const written = (from) => from.querySelector("#ok-data")?.textContent;
 // With the server slow the page comes without the tools or the order of this person, and says so: only alike ones are compared.
 const without = (data) => (data ? String(JSON.parse(data).partial ?? "") : "");
-/** Whether somebody has something written here that is only on screen. */
-const writing = () => $$(".ok-stage :is(textarea, input), dialog[open] :is(textarea, input)").some((field) => (field.localName === "textarea" || /^(text|email|tel|url|number|date|time)$/.test(field.type)) && field.value.trim() && !field.closest("[data-ok-search]"));
+/** Whether somebody has something written here that is only on screen. What a tool holds in its box cannot be seen: it counts. */
+const writing = () => Boolean($(".ok-stage iframe")) || $$(".ok-stage :is(textarea, input), dialog[open] :is(textarea, input)").some((field) => (field.localName === "textarea" || /^(text|email|tel|url|number|date|time)$/.test(field.type)) && field.value.trim() && !field.closest("[data-ok-search]"));
 /** What is said at the foot for a moment, in the place of what has just been done. */
 export function tell(text, root = document.body) {
   const note = Object.assign(document.createElement("div"), { className: "ok-done-place" });
