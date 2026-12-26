@@ -10,6 +10,7 @@ import { clientText, originalCopy } from "../../public/_frame/v1/client-words.js
 import { changedParts, coloursOf, LOGO, problemOf, tidy } from "../../public/_frame/v1/company-model.js";
 import PAGES from "../../public/_frame/v1/pages.js";
 import { RETIRED } from "../../src/frame-pages.mjs";
+import { stillEntry } from "../../src/company-pages.mjs";
 import { writeFrame } from "../../src/frame-person.mjs";
 import { installationFile } from "../../src/installation.mjs";
 import { demoOrigin } from "../demo.mjs";
@@ -140,7 +141,7 @@ export function companyDemo({ kind, site, matrix, server, base, transport, accou
     return { people: people.map(({ items, may, ...person }) => ({ ...person, may: may.filter((id) => places.has(id)) })),
       entries: [...places].filter((id) => every.has(id)).map((id) => { const { label, icon, about } = every.get(id); return { id, label: id.startsWith("tool:") ? label : original(label), icon, about: original(about ?? ""), application: !["home", "clients"].includes(id), brings: SOURCES[id] ?? [] }; }) };
   }
-  const body = async () => { const { company, at, by, parts } = versions[0]; return { schema_version: "oiksys-company.v1", revision, company, last: at && { at, by, parts },
+  const body = async () => { const { company, at, by, parts } = versions[0]; return { schema_version: "oiksys-company.v1", trial: true, revision, company, last: at && { at, by, parts },
     versions: versions.slice(1).map((one, i) => ({ id: one.id, name: one.company.name, parts: changedParts(one.company, company), changed: changedParts(one.company, versions[i].company), until: versions[i].at })), ...await open() }; };
   function logoOf(sent) {
     if (sent == null) return null;
@@ -201,12 +202,18 @@ export function companyDemo({ kind, site, matrix, server, base, transport, accou
     return body();
   }
 
-  /** Where a preview is asked for: in the address of its page, or in the page that asks. `<draft>.<role>`. */
+  /** Where a preview is asked for: in the address of its page, or in the page that asks. `<draft>.<role>`, or `<draft>` for the sign-in page. */
   function previewOf(req, url) {
     let from = url;
     if (!url.searchParams.has("vista")) { try { from = new URL(req.headers.referer); } catch { return null; } if (from.host !== req.headers.host) return null; }
     const asked = from.searchParams.get("vista"), [draft, role] = asked?.split(".") ?? [];
-    return drafts.has(draft) && Object.hasOwn(FIRST.roles, role) ? { asked, company: drafts.get(draft), person: accounts[role] } : null;
+    return drafts.has(draft) && (role === undefined || Object.hasOwn(FIRST.roles, role)) ? { asked, company: drafts.get(draft), person: accounts[role] ?? null } : null;
+  }
+  /** The sign-in page of a preview, as a server gives it: without scripts, so nobody is asked who they are. */
+  async function entryOf(preview, url, res) {
+    const built = await fetch(base + "/next/"), policy = built.headers.get("content-security-policy") ?? "", text = await built.text();
+    const html = scope.run({ preview, company: preview.company }, () => stillEntry(dress(text), url.searchParams.get("modo")));
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store", "referrer-policy": "same-origin", "content-security-policy": policy.replace("frame-ancestors 'none'", "frame-ancestors 'self'") }).end(html);
   }
   const json = (res, status, value) => res.writeHead(status, { "content-type": "application/json", "cache-control": "private, no-store" }).end(JSON.stringify(value));
 
@@ -232,7 +239,12 @@ export function companyDemo({ kind, site, matrix, server, base, transport, accou
       // Nothing is saved from a preview, and a link of it opens inside it. It is read as the person who has that role.
       if (!["GET", "HEAD"].includes(req.method) && path !== "/api/bff/v1/csp-informes") return json(res, 503, { error: { code: "preview" } });
       if (req.headers["sec-fetch-dest"] === "iframe" && !url.searchParams.has("vista")) { url.searchParams.set("vista", preview.asked); return res.writeHead(302, { location: path + url.search, "cache-control": "no-store" }).end(); }
-      req.headers.cookie = transport.cookieOf(await tokenOf(preview.person));
+      if (preview.person) req.headers.cookie = transport.cookieOf(await tokenOf(preview.person));
+      else if (path === "/next/") return entryOf(preview, url, res);
+      // The example has consumed its own draft. The portal only recognizes
+      // private drafts created in the current administrator session.
+      url.searchParams.delete("vista");
+      req.url = path + url.search;
     }
     if (Object.hasOwn(FILES, path)) delete req.headers["if-none-match"];
     return scope.run({ preview, company: preview?.company ?? versions[0].company }, () => {
