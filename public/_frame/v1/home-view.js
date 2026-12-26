@@ -4,7 +4,7 @@ import { html, nothing, render } from "./lib/lit-html.js";
 import { repeat } from "./lib/directives/repeat.js";
 import { keyed } from "./lib/directives/keyed.js";
 import T from "./es-work.js";
-import { flat, addressOf } from "./home-model.js";
+import { activeIn, flat, addressOf, pageOf } from "./home-model.js";
 import { clientPageOf } from "./client-id.js";
 import PAGES from "./pages.js";
 import { problemText, wayOut } from "./work-actions.js";
@@ -26,7 +26,7 @@ const names = (people) => people.map((person) => person.name).join(", ");
 export function mountHome(place, { home, data, read, notes = [] }) {
   const left = settling(place), at = heights();
   // What is only of this screen: their clients, where nothing sends rows yet or none is registered.
-  const ui = { clients: null, tried: false, older: false, closed: new Set() }, seen = { open: null, focus: null, asked: false, rows: 0 };
+  const ui = { clients: null, registered: null, tried: false, older: false, closed: new Set() }, seen = { open: null, focus: null, asked: false, rows: 0 };
   const set = (change) => { Object.assign(ui, change); draw(); };
 
   // Where nothing sends rows yet: this company has none of the applications that would.
@@ -34,7 +34,12 @@ export function mountHome(place, { home, data, read, notes = [] }) {
   const bare = () => Object.entries(home.state().sources).every(([id, { kind }]) => id === "agents" || kind === "absent");
   // With something to list, the clients are only asked for by whoever may register the first one.
   const wanted = () => bare() || data.can?.includes("clients");
-  const readClients = () => wanted() && read("/api/bff/v1/my-clients").then((body) => set({ tried: true, clients: (body.clients ?? []).map(({ id, name }) => ({ id, name })) }), (error) => set({ tried: true, ...([403, 404].includes(error?.status) ? { clients: [] } : {}) }));
+  /** Whoever may register a client may not see it. Seeing none, only the registry knows whether there is none. */
+  async function theirs() {
+    const clients = ((await read("/api/bff/v1/my-clients")).clients ?? []).map(({ id, name }) => ({ id, name }));
+    return { clients, registered: clients.length || !data.can?.includes("clients") ? null : activeIn((await read("/api/admin/client-registry")).clients) };
+  }
+  const readClients = () => wanted() && theirs().then((found) => set({ tried: true, ...found }), (error) => set({ tried: true, ...([403, 404].includes(error?.status) ? { clients: [], registered: null } : {}) }));
   const named = (ids) => new Intl.ListFormat("es").format([...new Set(ids.map((id) => t.missingNames[id === "signals" ? "ads" : id]))]);
   const labelOf = (row) => row.label ?? t.sources[row.source], iconOf = (row) => icon(row.icon ?? SOURCE_ICON[row.source]);
 
@@ -68,9 +73,10 @@ export function mountHome(place, { home, data, read, notes = [] }) {
   }
   /** What a company that has just started has not done yet: only for whoever can do it, and while there is nothing else to see. */
   function start() {
-    const page = data.catalogue?.flatMap((group) => group.items).find((item) => item.id === "clients")?.href;
-    if (!page || !data.can?.includes("clients") || !ui.clients || ui.clients.length) return nothing;
-    return html`<section aria-labelledby="ok-g-start"><h2 class="ok-group" id="ok-g-start">${t.start.name}</h2><ul class="ok-rows"><li class="ok-client"><a class="ok-row-main" href=${page}><b>${t.start.client[0]}</b><span class="ok-row-context"><span>${t.start.client[1]}</span></span></a></li></ul></section>`;
+    if (ui.registered === null) return nothing;
+    const [page, [name, text]] = ui.registered ? [pageOf(data, "permissions"), T.clients.unseen(ui.registered)] : [pageOf(data, "clients"), t.start.client];
+    if (!page) return nothing;
+    return html`<section aria-labelledby="ok-g-start"><h2 class="ok-group" id="ok-g-start">${t.start.name}</h2><ul class="ok-rows"><li class="ok-client"><a class="ok-row-main" href=${page}><b>${name}</b><span class="ok-row-context"><span>${text}</span></span></a></li></ul></section>`;
   }
   const listProblem = (said, retry) => html`<p class="ok-problem is-list" role="alert"><span>${said}</span><button type="button" @click=${retry}>${T.retry}</button></p>`;
   function list(view, open) {

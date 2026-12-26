@@ -57,6 +57,23 @@ for (const { name, wide, launch, context } of browsers()) {
       await said("Aparecen aquí cuando alguien te da acceso. Si falta alguno, pídeselo a quien administra.");
     });
 
+    open("whoever registers the clients and sees none is told how many there are, and never that there is none when it is not known", "/next/clientes/", async ({ page }) => {
+      let down = false;
+      await page.route("**/api/bff/v1/my-clients", (route) => route.fulfill({ json: { schema_version: "oiksys.bff-my-clients.v1", plane_membership_known: true, clients: [] } }));
+      await page.route("**" + REGISTRY, (route) => (down ? route.fulfill({ status: 503, json: {} }) : route.continue()));
+      const none = page.locator(".ok-none"), there = none.getByText("Hay 5 clientes y no ves ninguno");
+      await page.reload();
+      await there.waitFor();
+      assert.equal(await none.getByRole("link", { name: "Abrir Permisos" }).getAttribute("href"), "/equipo/#permisos");
+      assert.equal(await page.locator("[data-ok-count]").textContent(), "", "a zero would say that there is none");
+      down = true;
+      await page.reload();
+      await none.getByText("No se han podido cargar los clientes").waitFor();
+      down = false;
+      await none.getByRole("button", { name: "Reintentar" }).click();
+      await there.waitFor();
+    });
+
     open("a client opens beside the list and going back finds everything as it was", "/next/clientes/", async ({ page, focused }) => {
       await page.getByLabel("Filtrar clientes").fill("cal");
       assert.equal(await page.locator(".ok-client").count(), 2);

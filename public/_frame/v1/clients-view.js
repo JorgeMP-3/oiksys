@@ -7,11 +7,11 @@ import { keyed } from "./lib/directives/keyed.js";
 import T from "./es-work.js";
 import { count, delta, money } from "../../inicio-anuncios.js";
 import { aloneOf, CLIENT_PERIODS, FILTER_MAX } from "./clients-model.js";
-import { addressOf } from "./home-model.js";
+import { addressOf, pageOf } from "./home-model.js";
 import PAGES from "./pages.js";
 import { problemText, TOGETHER } from "./work-actions.js";
 import { shortDay } from "./work-dates.js";
-import { ask, askEnd, button, closeButton, doneLine, empty, enter, focusRow, icon, loading, menu, onNarrow, plain, problemLine, heights, walk } from "./work-controls.js";
+import { ask, askEnd, button, closeButton, doneLine, empty, enter, focusRow, icon, linkButton, loading, menu, onNarrow, plain, problemLine, heights, walk } from "./work-controls.js";
 import { together } from "./together.js";
 
 const t = T.clients, a = T.actions;
@@ -116,6 +116,11 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
     return !all ? nothing : all.apart ? html`<p class="ok-list-note">${t.totalApart}</p>` : all.rows.map((row) => totalRow(row, { failed: all.failed, named: all.rows.length > 1 }));
   }
   const note = (said, way = nothing) => html`<p class="ok-own-note" role="status"><span>${said}</span>${way}</p>`;
+  /** Seeing none is not that there is none: whoever registers them is told how many there are, and where the permission to see them is given. */
+  function none(registered) {
+    const page = registered && pageOf(data, "permissions");
+    return registered ? empty(t.unseen(registered), page ? linkButton({ label: t.toPermissions, href: page }) : nothing) : empty(manages ? t.emptyNew : t.empty.map(named));
+  }
   function list() {
     const state = clients.state(), { list: all, figures: known } = state, shown = clients.shown(), others = all.clients.filter((one) => known.of.get(one.id)?.figures?.otherGroups), own = blocks.find((block) => block.id === "ads"), columns = Boolean(own) && ["ready", "loading"].includes(known.kind);
     if (all.kind === "loading") return html`<section class="ok-list-area" aria-busy="true">${loading()}</section>`;
@@ -133,7 +138,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
       ${columns && shown.length ? html`<div class="ok-client-head" aria-hidden="true">${["client", "spend", "leads", "cpl", "change"].map((id) => html`<span>${t.cols[id]}</span>`)}</div>` : nothing}
       ${columns ? totals(known, state) : nothing}
       <ul class="ok-rows">${repeat(shown, (one) => one.id, (one) => clientRow(one, one.id === state.chosen.id, columns ? known : null))}</ul>
-      ${shown.length ? nothing : all.clients.length ? html`<p class="ok-list-note" role="status">${t.noMatch}</p>` : empty(manages ? t.emptyNew : t.empty.map(named))}
+      ${shown.length ? nothing : all.clients.length ? html`<p class="ok-list-note" role="status">${t.noMatch}</p>` : none(all.registered)}
       ${columns && shown.length ? html`<div class="ok-list-foot"><span>${t.figures}</span>${invented(shown, known) ? html`<span>${t.synthetic}</span>` : nothing}</div>` : nothing}
       ${manages ? archived(state) : nothing}
     </section>`;

@@ -277,6 +277,13 @@ export function byClient(lists, clients) {
 export const toClassify = (row) => row.kind === "decision" && (row.source === "reception" || row.from === "reception");
 /** How many things wait for this person. */
 export const countOf = (lists) => lists.mine.reduce((sum, group) => sum + group.rows.length, 0);
+/** How many clients there are in what the registry answers: what was archived is in no list. */
+export const activeIn = (rows) => rows.filter((one) => one.state === "active").length;
+/** The address of a page this person has, from what the server wrote in this one. `permissions` is the part of Administración where they are given. */
+export const pageOf = ({ catalogue = [] }, id) => {
+  const href = catalogue.flatMap((group) => group.items).find((item) => item.id === (id === "permissions" ? "administration" : id))?.href;
+  return href && id === "permissions" ? href + "#permisos" : href;
+};
 /** The rows of a view one after the other, as the arrows walk them. */
 export const flat = (lists, view) => (view === "mine" ? lists.mine.flatMap((group) => group.rows) : lists[view]);
 

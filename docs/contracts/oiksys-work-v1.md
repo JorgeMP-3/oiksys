@@ -144,9 +144,11 @@ The older conversations are asked for with `cursor` (or `cursor_items` in the in
 These fields are used when they come, and nothing is said without them: `client` (`{ id, name }`, the one of the registry), `text`,
 `format`, `note`, `author`, `since`. A link that is not of the person's Plane, or of the application, is not shown.
 
-**Where nothing sends rows**, because the company has none of those applications, Inicio lists the clients of the person. To
-whoever may register clients and sees none, it offers to add the first one. While they could not be read it says so, with
-«Reintentar», and not that there is nothing.
+**Where nothing sends rows**, because the company has none of those applications, Inicio lists the clients of the person. While
+they could not be read it says so, with «Reintentar», and not that there is nothing. Whoever may register clients and sees none is
+offered to add the first one **only when the registry has no active client**. When it has some, Inicio says how many there are, that
+this person sees none and where the permission is given (Administración, «Permisos»). A registry that cannot be read is a list that
+could not be read.
 
 ### The plan, and what is not whole
 
@@ -205,7 +207,7 @@ guardado» and offers to read again. It is never sent twice by itself.
 |---|---|
 | The list | `GET /api/bff/v1/my-clients` |
 | What waits for this person, beside each client | The same `sources` as Inicio |
-| The version of a client, only with `clients` in `can` | `GET /api/admin/client-registry` |
+| The version of a client, and how many there are when the list comes empty, only with `clients` in `can` | `GET /api/admin/client-registry` |
 | «Nuevo cliente», «Cambiar nombre», «Archivar» | `POST` and `PATCH` of `/api/admin/client-registry` |
 | The figures and each block | Anuncios, CRM, `/api/sections/studio`, `/api/sections/planner`, `/api/webs`. A client opened without the list also reads the `pieces` of Inicio: a piece opens there only when Inicio has it, and in Plane when it does not |
 
@@ -240,7 +242,9 @@ gives for each client the first thing, its place and how many more, with the per
 It can be read and copied in «Más acciones», «Copiar referencia»: it tells two clients of the same name apart.
 After creating or renaming, the list gives the new name on its next read. The `409` of the registry gives the version and not who
 changed it, so the page says «Alguien». Registering a client gives nobody permission to see it: whoever creates one they may not
-see is told so, and where that is given.
+see is told so, and where that is given. **An empty list is not a company without clients:** the same person, on any later visit,
+reads how many there are and the way to «Permisos», in Clientes and in Inicio. «Todavía no hay clientes» is only for a registry
+without an active one, and when it cannot be read the list is not said to be empty: it could not be loaded, with «Reintentar».
 
 ## How it is checked
 
@@ -248,3 +252,5 @@ see is told so, and where that is given.
 - The page of one person never has the name, the menu or a row of another, also on going back (`tests/work-frame.test.mjs`).
 - What each source answers, turned into rows (`tests/home-model.test.mjs`), and each way of failing (`tests/home-state.test.mjs`).
 - In the workshop, no answer and no page has the word Plane (`tests/work-home.test.mjs`).
+- In a company that has just been installed, with the roles of the installer, whoever adds the first client reads why they do not
+  see it, gives the permission where they are told and sees it (`tests/just-installed.test.mjs`, and the rehearsal of an installation).

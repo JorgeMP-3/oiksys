@@ -2,7 +2,7 @@
 // went wrong. No DOM and no React: whoever draws it subscribes (tests/clients-state.test.mjs). The open client, the
 // filter and the period live in the address, so Back, a refresh and a copied link lead to the same place.
 import { blockFailure, chosenOf, clientOf, clientPeriodOf, clientsAddress, listFailure, listFilterOf, matching } from "./clients-model.js";
-import { about, byClient, isAbsent, listsOf } from "./home-model.js";
+import { about, activeIn, byClient, isAbsent, listsOf } from "./home-model.js";
 import { onTheWay, problemOf, TOGETHER } from "./work-actions.js";
 
 const REGISTRY = "/api/admin/client-registry";
@@ -13,9 +13,10 @@ const REGISTRY = "/api/admin/client-registry";
  * @param {{ id: string }[]} o.blocks  what the server says this person has in a client's page, in order
  * @param {(url: string, body: object, method?: string) => Promise<{ status: number, body: any }>} o.send
  * @param {{ search: () => string, push: (query: string) => void, replace: (query: string) => void }} o.address
+ * @param {boolean} [o.manages]  whether this person registers the clients
  * @param {boolean} [o.figures]  whether the list has the figures of Anuncios. What waits for this person is in `reads.work`
  */
-export function createClients({ reads, blocks, send, address, figures = false }) {
+export function createClients({ reads, blocks, send, address, manages = false, figures = false }) {
   const { last, track, ended } = onTheWay();
   const listeners = new Set(), answers = new Map(), runs = new Map();
   const place = () => { const search = address.search(); return { chosen: chosenOf(search), period: clientPeriodOf(search) }; };
@@ -33,11 +34,15 @@ export function createClients({ reads, blocks, send, address, figures = false })
   const keyOf = (one, id) => `${one.id} ${id} ${reads.block(id)?.periodic ? state.period.key : ""}`;
 
   // ── The list ──
+  /** How many the company has. Unread, the list is not either: what fails here says nothing of who may see the page. */
+  const registered = () => reads.registry().then(activeIn, () => { throw new Error("The registry could not be read"); });
   /** With `sure`, what cannot be read again is not left on screen either: somebody has just been told no. */
   async function readList(sure = false) {
     const still = last("list");
     try {
       const found = await reads.clients();
+      // Whoever registers the clients may see none of them: then only the registry knows whether there is any.
+      if (manages && !found.clients.length) found.registered = await registered();
       if (still()) set({ list: { kind: "ready", ...found } });
       return true;
     } catch (error) {

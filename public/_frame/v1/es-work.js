@@ -62,6 +62,7 @@ export default {
     otherGroups: (names, n) => `${n > 3 ? `${n} clientes` : names} ${n > 1 ? "tienen" : "tiene"} también cifras en otra moneda, o contadas de otra forma, que no salen junto a su nombre. Están en ${n > 1 ? "sus fichas" : "su ficha"}.`,
     totalApart: "No hay un total: las cifras no se cuentan igual en todos los clientes.", units: { leads: "leads", cpl: "por lead" }, noFigures: "Sin anuncios", figuresFailed: "Anuncios no responde", missing: { link: "Sin tu cuenta de Plane puede faltar algún cliente.", down: "Plane no responde: puede faltar algún cliente." },
     empty: ["Todavía no ves ningún cliente", "Aparecen aquí cuando alguien te da acceso. Si falta alguno, pídeselo a {who}."], emptyNew: ["Todavía no hay clientes", "Para empezar, pulsa «Nuevo cliente»."],
+    unseen: (n) => [n === 1 ? "Hay un cliente y no lo ves" : `Hay ${n} clientes y no ves ninguno`, `Tu puesto no tiene permiso para ${n === 1 ? "verlo" : "verlos"}. Dáselo en Administración, en «Permisos».`], toPermissions: "Abrir Permisos",
     denied: ["Esta página es del equipo", "Tu cuenta no tiene acceso a los clientes. Si lo necesitas, pídeselo a {who}."], adsDenied: "No tienes acceso a Anuncios, así que la lista va sin sus cifras. Si lo necesitas, pídeselo a {who}.", down: ["No se han podido cargar los clientes", "Suele volver en unos minutos."],
     // {who}: the names of who administers, joined with `admins`, or `anyone` while they are not known.
     anyone: "quien administra", admins: { and: ", ", or: " o ", orBeforeO: " u ", more: " u otra persona que administra" },

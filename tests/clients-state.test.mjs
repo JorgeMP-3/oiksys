@@ -4,12 +4,12 @@ import { test } from "node:test";
 import { createClients } from "../public/_frame/v1/clients-state.js";
 
 const ID = (n) => "cl_" + String(n).padStart(26, "0"), tick = () => new Promise((done) => setTimeout(done));
-function setup({ search = "", blocks = ["ads", "studio"], block = {}, registry = [{ id: ID(1), name: "Uno", state: "active", version: 3 }], answers = [], send, work = {}, figures } = {}) {
+function setup({ search = "", blocks = ["ads", "studio"], block = {}, registry = [{ id: ID(1), name: "Uno", state: "active", version: 3 }], answers = [], send, work = {}, figures, manages } = {}) {
   let query = search, list = [{ id: ID(1), name: "Uno", plane: "p1" }, { id: ID(2), name: "Dos", plane: null }];
   const asked = [], sent = [], history = [];
   const BLOCKS = { ads: { periodic: true, read: async (one, period) => { asked.push(["ads", one.id, period.key]); return block.ads ? block.ads(one, period) : { kind: "ready" }; } }, studio: { plane: true, bff: true, read: async (one) => { asked.push(["studio", one.id]); return { kind: "empty" }; } } };
-  const clients = createClients({ blocks: blocks.map((id) => ({ id })), figures: Boolean(figures),
-    reads: { clients: async () => { if (!Array.isArray(list)) throw list; return { clients: list, missing: null }; }, figures: figures ?? (async () => ({ of: new Map(), totals: null })), work, registry: async () => registry, block: (id) => BLOCKS[id] ?? null },
+  const clients = createClients({ blocks: blocks.map((id) => ({ id })), figures: Boolean(figures), manages,
+    reads: { clients: async () => { if (!Array.isArray(list)) throw list; return { clients: list, missing: null }; }, figures: figures ?? (async () => ({ of: new Map(), totals: null })), work, registry: async () => { if (registry instanceof Error) throw registry; return registry; }, block: (id) => BLOCKS[id] ?? null },
     send: send ?? (async (url, body, method = "POST") => { sent.push([method, url, body]); const answer = answers.shift(); if (!answer) throw new Error("lost"); return answer; }),
     address: { search: () => query, push: (next) => { query = next === "?" ? "" : next; history.push(query); }, replace: (next) => { query = next; } } });
   return { clients, asked, sent, history, query: () => query, list: (next) => { list = next; } };
@@ -177,6 +177,18 @@ test("whoever registers a client that nobody lets them see is told so, and the c
   clients.type("Nueve");
   await clients.save();
   assert.deepEqual([clients.state().done.title, clients.state().done.problem, clients.state().form, query()], ["Nueve", { kind: "unseen" }, null, ""]);
+});
+
+test("whoever registers clients and sees none is told how many there are, and what could not be read is not said to be none", async () => {
+  const state = async (manages, registry, seen = []) => { const { clients, list } = setup({ manages, registry }); list(seen); await clients.start(); return clients.state().list; };
+  const rows = [1, 2, 3].map((n) => ({ id: ID(n), name: "Uno", state: n === 3 ? "archived" : "active", version: 1 }));
+  assert.equal((await state(true, rows)).registered, 2, "what was archived does not count");
+  assert.equal((await state(true, rows.slice(2))).registered, 0);
+  assert.deepEqual(await state(true, new Error("down")), { kind: "down", clients: [] });
+  // A no of the registry is not a no of the page.
+  assert.equal((await state(true, Object.assign(new Error("no"), { status: 403 }))).kind, "down");
+  // Nobody else asks the registry, and with a client in sight there is nothing to ask.
+  for (const [manages, seen] of [[false, []], [true, [{ id: ID(1), name: "Uno", plane: null }]]]) assert.deepEqual(await state(manages, new Error("asked"), seen), { kind: "ready", clients: seen, missing: null });
 });
 
 test("a client taken from somebody who does nothing leaves when they come back to the tab", async () => {
