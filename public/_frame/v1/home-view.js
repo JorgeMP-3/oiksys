@@ -31,7 +31,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
   const missingName = id => t.missingNames[id === "signals" ? "ads" : id] ?? appOf(id)?.label;
   const named = (ids) => new Intl.ListFormat("es").format([...new Set(ids.map(missingName))]);
   // What is only of this screen: who there is to assign to, and what is half chosen in the open item.
-  const ui = { people: null, clients: null, tried: false, older: false, writing: false, client: "", saving: false, problem: "" }, seen = { open: null, focus: null, front: null, together: false, rows: 0 };
+  const ui = { people: null, clients: null, tried: false, older: false, writing: false, client: "", saving: false, problem: "", closed: new Set() }, seen = { open: null, focus: null, front: null, together: false, rows: 0 };
   const set = (change) => { Object.assign(ui, change); draw(); };
 
   // Who there is to assign to, and which clients. Each one that has not been read, null, is asked for again; with
@@ -104,7 +104,12 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
     const group = (id, name, count, content, late = false) => html`<section aria-labelledby="ok-g-${id}"><h2 class="ok-group" id="ok-g-${id}" ?data-late=${late}>${name} <span>${count}</span></h2>${content}</section>`;
     // What this person can put right about their own account: one line above the list, with where it is done.
     const gone = state.gone ? html`<p class="ok-own-note" role="status"><span>${state.gone.unsure ? t.unsure : state.gone.badly ? t.badly : state.gone.doubt ? t.doubt : state.gone.outcome ? t.resolved(state.gone.outcome, longMoment(state.gone.outcome.at)) : t.gone(state.gone.who)}${kept(state.gone.text)}</span><button type="button" class="ok-note-close" aria-label=${T.close} @click=${home.dismiss}>${icon("close")}</button></p>` : nothing;
-    const own = mine ? notes.map(({ id, href, what }) => { const [said, way] = what ? t.notes[id](what) : t.notes[id]; return html`<p class="ok-own-note"><span>${said}</span>${href ? html`<a href=${href}>${way}</a>` : nothing}</p>`; }) : nothing;
+    const own = mine ? notes.filter(({ id }) => !ui.closed.has(id)).map(({ id, href, what, close }) => {
+      const [said, way, shut] = what ? t.notes[id](what) : t.notes[id];
+      // The button that had the focus goes with its line: the title of the page takes it.
+      if (close) return html`<p class="ok-own-note"><span>${said} <a href=${href}>${way}</a></span><button type="button" class="ok-note-close" aria-label=${shut} @click=${() => { close(); ui.closed.add(id); draw(); focusRow(null); }}>${icon("close")}</button></p>`;
+      return html`<p class="ok-own-note"><span>${said}</span>${href ? html`<a href=${href}>${way}</a>` : nothing}</p>`;
+    }) : nothing;
     if (!state.together) return html`<section class="ok-list-area" aria-label=${t.views[view]} aria-busy="true">${gone}${own}${loading()}</section>`;
     return html`<section class="ok-list-area" aria-label=${t.views[view]} aria-busy=${String(waiting)} @keydown=${walk}>
       ${late ? html`<p class="ok-own-note is-late" role="status"><span>${t.held[view](late)}</span><button type="button" @click=${home.show}>${a.see}</button></p>` : nothing}

@@ -5,6 +5,7 @@
 import T from "../public/_frame/v1/es-work.js";
 import F from "../public/_frame/v1/es.js";
 import PAGES from "../public/_frame/v1/pages.js";
+import { INTERFACE_GUIDE } from "./frame-entry.mjs";
 import { glyph } from "./frame-person.mjs";
 import { installation } from "./render-frame.mjs";
 
@@ -114,9 +115,13 @@ ${bar}
 }
 
 const VIEWS = [["mine", "?"], ["arrived", "?ver=llegado"], ["later", "?ver=tarde"]];
-/** Inicio: what waits for the person. The list and the open item are drawn by home-view.js in its place. */
-export const homePage = (o) => workDocument({ ...o, current: "home", title: T.titles.home, script: "/_frame/v1/home.js",
-  views: VIEWS.map(([id, href]) => ({ id, label: T.home.views[id], href })), action: { id: "new-todo", label: T.todo.new }, main: `<div class="ok-app-root" data-ok-home></div>` });
+/**
+ * Inicio: what waits for the person. The list and the open item are drawn by home-view.js in its place, and above them, until
+ * the day the installation says, the line of the first days (new-interface.js). `guide`: where the change is explained.
+ * Without that page there is nowhere to send anybody, and there is no line.
+ */
+export const homePage = ({ guide = INTERFACE_GUIDE, ...o }) => workDocument({ ...o, current: "home", title: T.titles.home, script: "/_frame/v1/home.js",
+  views: VIEWS.map(([id, href]) => ({ id, label: T.home.views[id], href })), action: { id: "new-todo", label: T.todo.new }, main: `<div class="ok-app-root" data-ok-home${guide && installation(o.site).newInterfaceUntil ? ` data-ok-new-interface="${installation(o.site).newInterfaceUntil}" data-ok-new-guide="${esc(guide)}"` : ""}></div>` });
 /** Clientes: the list, and beside it the open one (clients-view.js). */
 export const clientsPage = (o) => workDocument({ ...o, current: "clients", title: T.titles.clients, script: "/_frame/v1/clients.js",
   action: { id: "new-client", label: T.clients.new }, main: `<div class="ok-app-root" data-ok-clients></div>` });

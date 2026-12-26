@@ -316,6 +316,8 @@ export function createHome({ sources, later, finished, outcome, send, address, m
     /** How many rows of this view came late and wait to be seen, and showing them, with the focus in the first one. */
     late: () => (held().length ? flat(withHeld(), state.view).length - flat(lists, state.view).length : 0),
     show: () => { const seen = new Set(flat(lists, state.view).map((row) => row.key)), first = flat(withHeld(), state.view).find((row) => !seen.has(row.key)); set({ ...letIn(), ...(first ? { focus: { key: first.key, at: Date.now() } } : {}) }); },
+    /** Puts the focus on the first row of «Te toca» that is one of these, also when it is one that came late. */
+    point: (is) => { const first = state.view === "mine" && !state.open && !state.form && flat(withHeld(), "mine").find(is); if (first) set({ ...letIn(), focus: { key: first.key, at: Date.now() } }); },
     /** The network is back: what could not be read is asked for again. */
     back: track(() => Promise.all(Object.keys(state.sources).filter((id) => state.sources[id].kind === "down").map((id) => load(id)))),
     /** Everything in the lists, for the search box: also what is not drawn. The address, only of what is found: there may be thousands. */

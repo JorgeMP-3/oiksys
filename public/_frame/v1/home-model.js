@@ -378,6 +378,8 @@ export function byClient(lists, clients) {
   return out;
 }
 
+/** A conversation that somebody has to say whose it is: where the old address `/next/#por-clasificar` leads. */
+export const toClassify = (row) => row.kind === "decision" && (row.source === "reception" || row.from === "reception");
 /** How many things wait for this person. */
 export const countOf = (lists) => lists.mine.reduce((sum, group) => sum + (group.id === "others" ? 0 : group.rows.length), 0);
 /** The rows of a view one after the other, as the arrows walk them. */

@@ -61,7 +61,7 @@ export default catalogue({
     when: { tomorrow: "Mañana", monday: "El lunes", week: "En una semana", other: "Elegir día" }, otherDay: "¿Hasta qué día?",
     notMine: { author: "La has hecho tú: la aprueba otra persona.", annotations: "Tiene anotaciones sin resolver. Ábrela en Plane." },
     classify: "¿De qué cliente es?", pickClient: "Elige de qué cliente es.", noClients: "No se han podido leer tus clientes.", pickUnknown: "Si no lo sabes, pulsa «Más tarde»: les sigue saliendo a los demás.",
-    notes: { connect_plane: ["Tu cuenta no está conectada con Plane: faltan tus tareas y tus avisos.", "Conectar"], connect_ask: ["Tu cuenta no está conectada con Plane. Pídeselo a quien administra."], choose_role: ["Aún no tienes un puesto asignado.", "Decir cuál es"], role_said: (role) => [`Has dicho que tu puesto es ${role}. Lo confirma quien administra.`] },
+    notes: { new_interface: ["{marca} estrena interfaz.", "Mira qué cambia y dónde está ahora cada cosa", "Entendido"], connect_plane: ["Tu cuenta no está conectada con Plane: faltan tus tareas y tus avisos.", "Conectar"], connect_ask: ["Tu cuenta no está conectada con Plane. Pídeselo a quien administra."], choose_role: ["Aún no tienes un puesto asignado.", "Decir cuál es"], role_said: (role) => [`Has dicho que tu puesto es ${role}. Lo confirma quien administra.`] },
     clients: "Tus clientes",
   },
   all: { filter: "Filtrar", none: "Nada con ese nombre", groups: { pages: "OikSys", applications: "Aplicaciones", tools: "Herramientas del equipo" }, tool: "Crear una herramienta" },

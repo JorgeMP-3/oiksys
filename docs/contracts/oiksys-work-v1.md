@@ -88,6 +88,10 @@ and `data.partial` names what is missing. A page with something missing is not a
 
 The id is `ok-data` and the type, `application/json`: the browser never runs it.
 
+**The first days.** With `installation.newInterfaceUntil` (`YYYY-MM-DD`), and where the guide of the interface exists, the build
+leaves that day and the address of the guide in `[data-ok-home]`. Until then Inicio has one line above the list, with the way to the
+guide, and it does not come back in that browser for whoever has closed it.
+
 ### Installed applications
 
 A [manifest](oiksys-modulo-v1.md#installation-applications) with a page can contribute two optional reads for whoever has

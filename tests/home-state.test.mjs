@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { test } from "node:test";
 import { createHome } from "../public/_frame/v1/home-state.js";
-import { applicationRows, flat, todoRows } from "../public/_frame/v1/home-model.js";
+import { applicationRows, flat, toClassify, todoRows } from "../public/_frame/v1/home-model.js";
+import { INBOX_ANCHOR } from "../public/_frame/v1/notices-model.js";
 import { homeReads } from "../public/_frame/v1/home-reads.js";
 import { perform, TOGETHER } from "../public/_frame/v1/work-actions.js";
 
@@ -574,6 +575,15 @@ test("a piece that is of whoever wanted to approve it is not offered again, what
   await home.fresh();
   await home.load("pieces");
   assert.deepEqual([said(), sent.length], [theirs, 1]);
+});
+
+test("the old address of the conversations without a client leads to the first one", async () => {
+  const { home } = await setup({ sources: { reception: async () => talks(["r1", "r2"]) } }), { home: none } = await setup();
+  home.point(toClassify);
+  none.point(toClassify);
+  assert.deepEqual([home.state().focus?.key, home.state().open, none.state().focus], ["reception:r1", null, null]);
+  assert.deepEqual([toClassify({ kind: "notice", source: "reception" }), toClassify({ kind: "decision", source: "tasks", from: "reception" })], [false, true]);
+  assert.ok((await readFile(new URL("../public/_frame/v1/home.js", import.meta.url), "utf8")).includes(`"#${INBOX_ANCHOR}"`), "it is the one the links have");
 });
 
 test("Inicio reads the first page of the pieces, and says that there are more", async () => {
