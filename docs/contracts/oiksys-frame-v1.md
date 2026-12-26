@@ -18,7 +18,7 @@ This is for a page that the proxy serves directly: a module. **A [tool](oiksys-c
 | `/_frame/v1/tokens.css` | The values of the look, `--ok-*`, for every theme and mode, and the fonts |
 | `/_frame/v1/frame.css` | The base and the components |
 | `/_frame/v1/mount.js` | A module script that puts the menu around the content of the page: at the side with a bar on top or, on a phone, a bar on top and another below |
-| `/_frame/v1/frame.json` | What `mount.js` reads, written for the person of the session and never cached: `version` (1), `theme`, `issues`, `rail`, `top`, `bar`, `current`, `search`, `guides` (only where there are any, as in `oiksys-work-v1.md`) and `catalogue`. `?current=<entry>` or `?path=<path>` says which entry is open. Without a session it answers 401, and 403 to a guest |
+| `/_frame/v1/frame.json` | What `mount.js` reads, written for the person of the session and never cached: `version` (1), `theme`, `issues`, `rail`, `top`, `bar`, `current`, `search`, `guides` (only where there are any, as in `oiksys-work-v1.md`), `can` (what this person may do in the portal, as in `oiksys-work-v1.md`: the search box offers only that) and `catalogue`. `?current=<entry>` or `?path=<path>` says which entry is open. Without a session it answers 401, and 403 to a guest |
 | `/_frame/v1/fonts/` | Archivo and JetBrains Mono (SIL OFL), with their version in the file name |
 | `/_frame/v1/session.js` | A module, only if the page makes requests with the session of the person: [`ask`](#the-end-of-the-session) |
 

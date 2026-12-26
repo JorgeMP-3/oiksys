@@ -87,7 +87,7 @@ export async function bridge(host, failed) {
         // Another menu does not need another page: the frame is put again, and what is written in the application stays.
         // Without this application in the menu, or for somebody else, the server decides again what is seen here.
         else {
-          const stays = ofSame(latest, frame) && (await import("./work-frame.js")).keeps();
+          const stays = ofSame(latest, frame) && (await import("./work-frame.js")).keeps(latest, frame);
           if (mine !== turn || signal.aborted) return;
           if (!stays) { location.reload(); return; }
           frame = latest;

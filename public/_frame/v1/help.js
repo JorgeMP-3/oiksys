@@ -1,6 +1,6 @@
 // OikSys frame v1 · Ayuda (/next/guias/): the answers, the problems of the person and the news. What it remembers is in
 // help-state.js, what each thing means in help-model.js, and help-view.js draws it.
-import { band, data, drafts, read, send, startFrame, PAGES, T as W } from "./work-frame.js";
+import { band, data, drafts, half, read, send, startFrame, PAGES, T as W } from "./work-frame.js";
 import { namedSentence, readAdministrators } from "./admins-model.js";
 import { createHelp } from "./help-state.js";
 import { addressOf, guidesFor, hasOf, MAP, meantBy, VIEWS } from "./help-model.js";
@@ -45,6 +45,8 @@ toAdmin(meant);
 // A link to one place of the map, which was not there yet when the browser looked for it.
 if (help.state().open === MAP && location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
 if (meant?.form && help.state().me?.createRepos.length) tell("", meant.kind);
+// Its draft is already kept (help-state.js): what is missing is that it is open.
+half("problem", () => { const { form } = help.state(); return form && (form.title.trim() || form.body.trim()) && { kind: form.kind ?? null }; }, ({ kind }) => help.tell({ title: "", kind: kind ?? undefined, page: from }));
 // Who else administers, by name: until it is known, the sentence without names.
 readAdministrators().then((names) => { const said = namedSentence("{who}", names.filter((name) => name !== data.person?.name), WORDS); if (said) { who = said; guides = named(who); view.draw(); } });
 // A problem somebody has just shared, or solved, shows without loading the page.

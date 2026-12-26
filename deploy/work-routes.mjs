@@ -73,7 +73,7 @@ export function together(read) {
 }
 
 /** Return true when this request was answered here. Everything else goes through the normal demo transport. */
-export function workRoutes({ company, server, base, transport, clients, ids, owner, fixtures, extra, projects, configure = page => page, mode = () => null }) {
+export function workRoutes({ company, server, base, transport, clients, ids, owner, fixtures, extra, projects, configure = page => page, roleLabel, mode = () => null }) {
   const demo = workDemo({ company, clients, ids, fixtures });
   const people = Object.values(ids);
   // Both the picker and a later write use the same directory as the recipient's own page.
@@ -141,6 +141,8 @@ export function workRoutes({ company, server, base, transport, clients, ids, own
       conflict: simulate && failure === "409" };
     if (path === "/api/work/v1/people" && !write) {
       context.team = new Map(await Promise.all(people.map(async id => [id, await recipientScope(id)])));
+      // The role each one has now: Administración may have just given it.
+      if (roleLabel) context.roles = new Map(await Promise.all(people.map(async id => [id, roleLabel((await server.roleStore.effective({ id, is_guest: false })).role)])));
     }
     // Never move a task to someone who would have no way to see it, including after a grant was withdrawn.
     const recipient = path.endsWith("/assign") ? body?.person_id : path === "/api/work/v1/todos" || path.endsWith("/edit") ? body?.assignee_id : null;

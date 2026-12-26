@@ -32,6 +32,8 @@ function changeOf(comparison, sentiment, sure = true) {
   const { text, tone } = metricDelta(comparison, sentiment), good = !sure || tone === "neutral" ? null : tone === "good";
   // With nothing before there is no percentage, and that is not the same as not knowing what there was.
   if (tone === "missing") return !hasReading(comparison?.current) || (comparison.previous === 0 && comparison.current === 0) ? nothing : html`<span class="ok-rs-was">${comparison.previous === 0 ? R.fromZero : R.noBefore}</span>`;
+  // With days missing, a percentage in grey is still read as a fall.
+  if (each && !sure) return html`<span class="ok-rs-was">${F.unsure}</span>`;
   return html`<span class="ok-change" data-good=${good ?? nothing}>${minus(text)}${good === null ? nothing : html`<span class="ok-sr"> ${good ? R.better : R.worse}</span>`}</span>`;
 }
 /** Figures that stand alone: what it is, how much, how much it has changed and how much it was. */
@@ -166,9 +168,9 @@ export function mountResults(place, { results, spot, ads: application }) {
 
   // ── The report ────────────────────────────────────────────────────────────
   function causeBlock(segment, by, copy) {
-    const all = causesOf(segment, by, R.rows), shown = ui.all ? all : all.slice(0, FEW), most = Math.max(1, ...all.map((row) => Math.abs(row.diff ?? 0))), sure = !doubtful(segment);
-    return block("cause", R.cause.name, html`${all.length ? html`<ul class="ok-rs-causes">${shown.map(({ label, comparison, diff }) => html`<li><b>${label}</b><small>${hasReading(comparison.current) ? R.cause.from(reading(comparison.current), hasReading(comparison.previous) ? reading(comparison.previous) : R.unknown.toLowerCase()) : R.unknown}</small>${bar(diff, most, sure ? diff > 0 : null)}
-        <span class="ok-change" data-good=${diff && sure ? diff > 0 : nothing}>${diff === null ? "—" : signed(diff)}</span></li>`)}</ul>` : quiet(R.cause.none)}
+    const all = causesOf(segment, by, R.rows), shown = ui.all ? all : all.slice(0, FEW), most = Math.max(1, ...all.map((row) => Math.abs(row.diff ?? 0))), sure = !doubtful(segment), unsaid = each && !sure;
+    return block("cause", R.cause.name, html`${unsaid && all.length ? quiet(F.causes) : nothing}${all.length ? html`<ul class="ok-rs-causes">${shown.map(({ label, comparison, diff }) => html`<li><b>${label}</b><small>${hasReading(comparison.current) ? R.cause.from(reading(comparison.current), hasReading(comparison.previous) ? reading(comparison.previous) : R.unknown.toLowerCase()) : R.unknown}</small>${bar(unsaid ? null : diff, most, sure ? diff > 0 : null)}
+        <span class="ok-change" data-good=${diff && sure ? diff > 0 : nothing}>${unsaid ? nothing : diff === null ? "—" : signed(diff)}</span></li>`)}</ul>` : quiet(R.cause.none)}
       ${all.length > shown.length ? html`<button class="ok-older" type="button" @click=${() => { ui.all = true; draw(); }}>${R.cause.rest(all.length - shown.length)}</button>` : nothing}`,
       choices({ name: R.cause.name, list: Object.entries(R.cause.by), chosen: by, choose: (id) => { ui.all = false; results.go({ by: id }, { quiet: true }); } }), copy);
   }

@@ -353,7 +353,7 @@ test("the BFF: sign-in with no session, frame with a session, and nothing else u
   // for a session: without it there is no frame to mount.
   assert.notEqual((await f.request("/_frame/v1/frame.json")).status, 200);
   const manifest = await (await f.request("/_frame/v1/frame.json", await f.signIn(ANA))).json();
-  assert.deepEqual(Object.keys(manifest).sort(), ["bar", "catalogue", "current", "guides", "issues", "rail", "search", "theme", "top", "version"]);
+  assert.deepEqual(Object.keys(manifest).sort(), ["bar", "can", "catalogue", "current", "guides", "issues", "rail", "search", "theme", "top", "version"]);
   assert.deepEqual([manifest.version, manifest.theme], [1, "oiksys"]);
   assert.match(manifest.top, /class="ok-band"/);
   assert.match(manifest.bar, /class="ok-bar"/);

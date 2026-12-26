@@ -225,8 +225,27 @@ export function tell(text, root = document.body) {
   root.append(note);
   setTimeout(() => note.remove(), 8_000);
 }
+// What a page has on screen was written by the server for what this person could open then. It only stays when all of that
+// is still theirs, with the same role: with anything less, the server writes it again, and what was half written comes back.
+const idsOf = ({ catalogue = [], sources = [], can = [], blocks = [] }) => [...catalogue.flatMap((group) => group.items.map((item) => "opens " + item.id)), ...sources.map((id) => "reads " + id), ...can.map((id) => "can " + id), ...blocks.map(({ id }) => "sees " + id)];
+const stillAll = (now, before) => { const has = new Set(idsOf(now)); return idsOf(before).every((id) => has.has(id)); };
+/** The name and the role of who is in, as the menu says them. */
+const whoSays = (root) => $(".ok-who-name", root)?.textContent;
 /** For the frame around an application (bridge.js): whether it is put again in its place, and what is said then. */
-export const keeps = () => better("kept") && ((shell) => tell(B.kept.stays, shell));
+export const keeps = (now, before) => better("kept") && stillAll(now, before) && ((shell) => tell(B.kept.stays, shell));
+const halves = [], HALF = "half:";
+/**
+ * A form that only opens when it is asked for, half written when the page has to be loaded again: it opens as it was.
+ * @param {string} name  @param {() => object | null | false} give  what it holds now  @param {(kept: object) => void} take
+ */
+export function half(name, give, take) {
+  halves.push(() => { const value = give(); if (value) drafts.set(HALF + name, JSON.stringify(value)); });
+  const kept = drafts.get(HALF + name);
+  if (!kept) return;
+  drafts.set(HALF + name, null);
+  take(JSON.parse(kept));
+  tell(B.kept.wait);
+}
 const whoIn = (data) => JSON.parse(data).person?.id;
 let offered = "";
 /** The menu this person has now, in its place, with the page as it was: only what the server has written for them. */
@@ -245,7 +264,10 @@ async function renew() {
   // It does not end: nothing is to be seen again before it is loaded.
   if (next && next !== written(document) && without(next) === without(written(document))) {
     // Only for the same person: with anybody else here, nothing of what was on screen stays.
-    if (better("kept") && writing() && whoIn(next) && whoIn(next) === whoIn(written(document))) return swap(page, next);
+    if (better("kept") && writing() && whoIn(next) && whoIn(next) === whoIn(written(document))) {
+      if (whoSays(page) === whoSays(document) && stillAll(JSON.parse(next), JSON.parse(written(document)))) return swap(page, next);
+      for (const put of halves) put();
+    }
     location.reload();
     return closed;
   }

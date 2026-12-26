@@ -107,7 +107,7 @@ export async function startWorkshop({ port = 4394, host = "127.0.0.1", dist: bui
   const lists = cutLists();
   t.after(() => lists.restart());
   const company = companyDemo({ kind: "workshop", site: SITE, matrix: MATRIX, server, base, transport, accounts: roles, session, configure: menus.configure });
-  const work = workRoutes({ company: "workshop", server, base, transport, clients, extra: lists, configure: company.configure, owner: OWNER, ids: { lucia: OWNER, mateo: ANA } });
+  const work = workRoutes({ company: "workshop", server, base, transport, clients, extra: lists, configure: company.configure, roleLabel: company.roleLabel, owner: OWNER, ids: { lucia: OWNER, mateo: ANA } });
   return listenDemo(company.around(async (req, res) => {
     const url = new URL(req.url, "http://localhost");
     if (await transport.enter(req, res, url, { roles, signIn: true, plane: false, person: people.dueno }, people)) return;

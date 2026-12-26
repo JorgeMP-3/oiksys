@@ -267,7 +267,9 @@ export function companyDemo({ kind, site, matrix, server, base, transport, accou
       return answer(req, res);
     });
   };
-  return { around, present, configure: (page) => dressPage(configure(page)) };
+  /** What the company calls a role: null for whoever has none yet. */
+  const roleLabel = (id) => now().roles[id]?.label ?? matrix.roles.find((role) => role.id === id)?.label ?? null;
+  return { around, present, roleLabel, configure: (page) => dressPage(configure(page)) };
 }
 /** What the server that writes the pages leaves here for later: the document and what this person may open. */
 export const laterPage = (html, page) => html + MARK + JSON.stringify(page);

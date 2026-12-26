@@ -29,7 +29,8 @@
 [data-ok-better~="rows"] .is-glance > .ok-problem { grid-column: 2 / -1; }
 @media (max-width: 59.99rem) {
   [data-ok-better~="rows"] .is-glance .ok-row-main b { font-size: 0.9375rem; line-height: 1.25; }
-  [data-ok-better~="rows"] .ok-group:has(+ .ok-rows > .is-glance) { padding-top: 1rem; padding-bottom: 0.375rem; }
+  [data-ok-better~="rows"] .ok-row.is-glance { min-height: 3.125rem; padding-block: 0.3125rem; }
+  [data-ok-better~="rows"] .ok-group:has(+ .ok-rows > .is-glance) { padding-top: 0.75rem; padding-bottom: 0.3125rem; }
 }
 @media (min-width: 60rem) {
   [data-ok-better~="rows"] .ok-row.is-glance { grid-template-columns: 1.75rem minmax(0, 1fr) auto; min-height: 3rem; }
@@ -92,7 +93,8 @@
 @media (hover: hover) { .ok-jump a:hover { border-color: var(--ok-line-strong); } }
 @media (max-width: 44.99rem) {
   .ok-jump { position: sticky; z-index: 5; top: calc(var(--ok-head) + 2.75rem); border-bottom: 1px solid var(--ok-hair); }
-  [data-ok-better~="client"] .ok-block-of { scroll-margin-top: calc(var(--ok-head) + 5.75rem); }
+  /* What the page keeps free over what is brought into sight (work.css): the band, the name of the client and these parts. */
+  [data-ok-better~="client"]:has(.ok-jump) { scroll-padding-top: calc(max(0px, 3.5rem + min(0px, (100vw - 20rem) * 100)) + 5.625rem + env(safe-area-inset-top)); }
 }
 @media (min-width: 45rem) { .ok-panel.is-client > .ok-jump { margin-inline: 0; padding-inline: 0; } }
 
@@ -130,7 +132,10 @@
 [data-ok-better~="plan"] .ok-plan-step > .ok-plan-mark { flex: none; width: 1rem; height: 1rem; }
 [data-ok-better~="plan"] .ok-plan-step .ok-plan-mark .ok-ic { width: 0.9375rem; height: 0.9375rem; stroke-width: 2.2; }
 [data-ok-better~="plan"] .ok-plan-step[data-mark=""] .ok-plan-mark { opacity: 0.55; }
+/* Without columns, their names are said once, over the list. */
+.ok-work .ok-plan-key { margin: 0; padding: 0.625rem var(--ok-gutter) 0; color: var(--ok-fg-3); font-size: var(--ok-t-small); text-align: right; }
 @container ok-list (min-width: 60rem) {
+  .ok-work .ok-plan-key { display: none; }
   [data-ok-better~="plan"] .ok-plan-step { display: flex; align-items: center; gap: 0.4375rem; }
   [data-ok-better~="plan"] .ok-plan-said { min-width: 0; }
 }
@@ -143,12 +148,12 @@
   [data-ok-better~="plan"] .ok-plan-step .ok-plan-said { display: none; }
 }
 
-/* ── menu · everything one may open, in one screen of a phone ─────────────────── */
+/* ── menu · the pages and the applications, in one screen of a phone ─────────────────── */
 @media (max-width: 44.99rem) {
-  [data-ok-better~="menu"] .ok-all .ok-group { margin: 0; padding: 0.75rem 0 0; border: 0; }
-  [data-ok-better~="menu"] .ok-all ul { grid-template-columns: repeat(auto-fill, minmax(4.75rem, 1fr)); gap: 0.25rem; }
+  [data-ok-better~="menu"] .ok-all .ok-group { margin: 0; padding: 0.5rem 0 0; border: 0; }
+  [data-ok-better~="menu"] .ok-all ul { grid-template-columns: repeat(auto-fill, minmax(4.75rem, 1fr)); gap: 0.125rem 0.25rem; }
   [data-ok-better~="menu"] .ok-all li { margin: 0; padding: 0; border: 0; }
-  [data-ok-better~="menu"] .ok-all li > a { flex-direction: column; align-items: center; justify-content: flex-start; gap: 0.3125rem; min-height: 4.25rem; padding: 0.5rem 0.0625rem 0.25rem; text-align: center; }
+  [data-ok-better~="menu"] .ok-all li > a { flex-direction: column; align-items: center; justify-content: flex-start; gap: 0.1875rem; min-height: 3.5rem; padding: 0.375rem 0.0625rem 0.25rem; text-align: center; }
   [data-ok-better~="menu"] .ok-all li > a > .ok-ic:first-child { width: 1.5rem; height: 1.5rem; color: var(--ok-accent); }
   [data-ok-better~="menu"] .ok-all li > a > span { width: 100%; margin: 0; }
   [data-ok-better~="menu"] .ok-all li b { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 0.75rem; line-height: 1.25; letter-spacing: -0.01em; overflow-wrap: break-word; hyphens: auto; }

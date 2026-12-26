@@ -33,7 +33,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [], seen: ol
   const missingName = id => t.missingNames[id === "signals" ? "ads" : id] ?? appOf(id)?.label;
   const named = (ids) => new Intl.ListFormat("es").format([...new Set(ids.map(missingName))]);
   // What is only of this screen: who there is to assign to, and what is half chosen in the open item.
-  const ui = { people: null, clients: null, tried: false, older, writing: false, client: "", saving: false, problem: "", closed: new Set() }, seen = { open: null, focus: null, front: null, together: false, rows: 0 };
+  const ui = { people: null, clients: null, tried: false, older, writing: false, aside: new Set(), client: "", saving: false, problem: "", closed: new Set() }, seen = { open: null, focus: null, front: null, together: false, rows: 0 };
   const set = (change) => { Object.assign(ui, change); draw(); };
   // With room for both, there is always one open beside the list: the first one, and after an action the next.
   const wide = matchMedia("(min-width: 75rem)"), beside = () => better("beside") && wide.matches && !ui.shut;
@@ -43,6 +43,17 @@ export function mountHome(place, { home, data, read, sheet, notes = [], seen: ol
     walk(event);
     const key = event.defaultPrevented && beside() && document.activeElement?.closest("[data-key]")?.dataset.key;
     if (key && key !== home.state().open) openBeside(key);
+  }
+
+  /** Before anything has the focus, the first arrow goes on from the one that is open beside the list. */
+  function first(event) {
+    const free = document.activeElement === document.body || document.activeElement?.matches(".ok-band-title");
+    if (!beside() || !free || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || !["ArrowDown", "ArrowUp", "j", "k"].includes(event.key) || document.querySelector("dialog[open]")) return;
+    const own = place.querySelector(".ok-list-area [data-key][data-open] .ok-row-main");
+    if (!own) return;
+    event.preventDefault();
+    own.focus();
+    own.dispatchEvent(new KeyboardEvent("keydown", { key: event.key, bubbles: true, cancelable: true }));
   }
 
   // Who there is to assign to, and which clients. Each one that has not been read, null, is asked for again; with
@@ -179,7 +190,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [], seen: ol
     return html`<form class="ok-fill ok-writes-in" @submit=${submit}>
       <label><span>${t.draft}</span><textarea rows="4" maxlength="2000" ?readonly=${!may || home.state().busy.has(row.key)} .value=${text} @input=${(event) => home.draft(row.key, event.target.value)}></textarea></label>
       <p class="ok-fill-note">${may ? t.draftHint : t.draftKept}</p>
-      <div class="ok-fill-end">${button({ label: may ? T.cancel : t.discard, click: () => { home.draft(row.key, ""); set({ writing: false }); } })}${may ? button({ label: a.changes, type: "submit", variant: "primary", needs: needsOf("changes", row) }) : nothing}</div>
+      <div class="ok-fill-end">${button({ label: may ? T.cancel : t.discard, click: () => { if (may && better("write")) ui.aside.add(row.key); else home.draft(row.key, ""); set({ writing: false }); } })}${may ? button({ label: a.changes, type: "submit", variant: "primary", needs: needsOf("changes", row) }) : nothing}</div>
     </form>`;
   }
   // Who may be given something of this client: whoever sees it. The server says it person by person, and checks it again.
@@ -195,7 +206,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [], seen: ol
     const state = home.state(), busy = state.busy.has(row.key) || Boolean(newer), problem = state.problems.get(row.key), has = (id) => row.actions.includes(id), later = view === "later";
     const main = later ? "back" : ["done", "approve", "classify", "seen"].find(has), page = clientPageOf(row.client?.id, PAGES.clients), owner = row.client && { ...row.client, name: row.client.name || ui.clients?.find((one) => one.id === row.client.id)?.name }, clientOf = (one) => { const href = clientPageOf(one?.id, PAGES.clients); return href ? html`<a href=${href}>${one.name}</a>` : one?.name; }, close = () => { ui.shut = true; home.go({ view, open: null }); }, piece = row.source === "pieces", said = row.source === "reception" || row.kind === "notice";
     const approve = () => sheet().askApprove(row, () => home.act("approve", row.key, { approval: row.approval }));
-    const write = () => { set({ writing: true }); reach(place.querySelector(".ok-fill textarea")); };
+    const write = () => { ui.aside.delete(row.key); set({ writing: true }); reach(place.querySelector(".ok-fill textarea")); };
     const rest = [
       ...(!later && has("openPlane") && row.href ? [{ id: "plane", label: a.openPlane, icon: "out", href: row.href, out: true }] : []),
       ...(has("assign") ? able(row.client?.id).filter((person) => !row.people.some((one) => one.id === person.id)).map((person) => ({ id: "to-" + person.id, label: better("who") && person.role ? `${a.assign} a ${person.name} · ${person.role}` : `${a.assign} a ${person.name}`, icon: "profile", needs: needsOf("assign", row), run: () => home.act("assign", row.key, { person: person.id, people: [person], name: person.name }) })) : []),
@@ -304,7 +315,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [], seen: ol
     }
     // The piece as the person has it in front: a version that arrives meanwhile is offered, and does not take its place.
     const newer = !opened && row?.version?.n > seen.front?.version?.n ? row.version.n : null, front = newer ? seen.front : row;
-    if (opened) Object.assign(ui, { writing: Boolean(row && home.draftOf(row.key)), client: "", saving: false, problem: "" });
+    if (opened) Object.assign(ui, { writing: Boolean(row && home.draftOf(row.key)) && !ui.aside.has(row.key), client: "", saving: false, problem: "" });
     render(html`<div class="ok-split" ?data-side=${Boolean(open)}>
       ${list(view, state.open)}
       ${keyed(open, form ? newTodo() : row ? panel(front, view, newer) : nothing)}
@@ -325,6 +336,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [], seen: ol
     readLists();
   }
   home.subscribe(draw);
+  if (better("beside")) document.addEventListener("keydown", first);
   enter(place);
   for (const change of ["online", "offline"]) addEventListener(change, draw);
   if (better("beside")) wide.addEventListener("change", draw);

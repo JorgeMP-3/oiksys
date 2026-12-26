@@ -1,6 +1,6 @@
 // OikSys frame v1 · Administración (/equipo/): who comes in, with which role, and what each one can see and why. What it
 // remembers is in admin-state.js, what it can change in admin-actions.js, and admin-view.js draws it.
-import { data, drafts, read, send, session, band, startFrame, T } from "./work-frame.js";
+import { data, drafts, read, send, session, band, half, startFrame, T } from "./work-frame.js";
 import A from "./es-admin.js";
 import { createAdmin } from "./admin-state.js";
 import { mountAdmin } from "./admin-view.js";
@@ -32,4 +32,6 @@ if (asksNew) address.replace("?");
 const started = admin.start();
 mountAdmin(place, { admin, data });
 // From the search box. Without the service that sends invitations there is nothing to open.
-if (asksNew) Promise.resolve(started).then(() => { if (["ready", "secondFactor"].includes(admin.state().has.invites)) admin.ask("invite", { name: "", email: "", role: "" }); });
+const invites = () => ["ready", "secondFactor"].includes(admin.state().has.invites);
+Promise.resolve(started).then(() => half("invite", () => { const { form } = admin.state(); return form?.action === "invite" && [form.name, form.email].some((text) => text?.trim()) && { name: form.name, email: form.email, role: form.role }; }, (kept) => { if (invites()) admin.ask("invite", kept); }));
+if (asksNew) Promise.resolve(started).then(() => { if (invites()) admin.ask("invite", { name: "", email: "", role: "" }); });

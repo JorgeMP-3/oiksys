@@ -138,7 +138,7 @@ export function mountPlan(place, { plan, plane, piecesHref }) {
     const rows = (items, grouped, prev = false) => html`<ul class="ok-rows">${items.map((row) => campaign(state, row, grouped, prev))}</ul>`;
     const title = (name, n, late = false, sum = nothing) => html`<h2 class="ok-group" ?data-late=${late}>${name}${n ? html`<span>${numbered(n, partial)}</span>` : nothing}${sum}</h2>`;
     const sumOf = (rows) => { const sum = figuresOf(state, rows); return sum?.spend == null ? nothing : html`<small class="ok-plan-sum">${t.sum(formatMoney(sum.spend), sum.leads, sum.cpl == null ? null : formatMoney(sum.cpl))}</small>`; };
-    const head = html`<div class="ok-plan-columns">${[t.cols.campaign, ...STEPS.map((id) => t.short[id]), value.current.some((row) => "due_date" in row) ? html`<button type="button" class="ok-plan-explain" @click=${explain}>${label(true, t.cols.out)}</button>` : t.narrow.show, t.cols.before(previous)].map((name) => html`<span>${name}</span>`)}</div>`;
+    const head = html`<div class="ok-plan-columns">${[t.cols.campaign, ...STEPS.map((id) => t.short[id]), value.current.some((row) => "due_date" in row) ? html`<button type="button" class="ok-plan-explain" @click=${explain}>${label(true, t.cols.out)}</button>` : t.narrow.show, t.cols.before(previous)].map((name) => html`<span>${name}</span>`)}</div>${better("plan") ? html`<p class="ok-plan-key">${B.plan.marks}: ${STEPS.map((id) => t.short[id]).join(" · ")}</p>` : nothing}`;
     const no = () => empty(partial ? t.incomplete : narrowed(state) ? t.noMatch : view === "month" ? t.empty(monthName(month)) : t.emptyArea(t.views[view]));
     if (view !== "month" || phone.matches) {
       const area = view !== "month", groups = area ? byTask(state, view) : byStanding(state);

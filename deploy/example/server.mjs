@@ -427,7 +427,7 @@ export async function startExample({ port = 4393, host = "127.0.0.1", dist = nul
     session: person => f.signIn(person, { ttl: DEMO_SESSION_MS }), configure,
     links: (text, origin) => withOwnAddresses(webs.page(text, origin), origin) });
   work = workRoutes({ company: "agency", server: f.server, base: f.base, transport, clients, ids, owner: OWNER,
-    configure: company.configure, mode: sourceMode, extra: clientBlocks(clients), projects: personProjects });
+    configure: company.configure, roleLabel: company.roleLabel, mode: sourceMode, extra: clientBlocks(clients), projects: personProjects });
   return listenDemo(company.around(answer), port, host, closers);
 }
 

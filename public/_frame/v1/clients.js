@@ -1,6 +1,6 @@
 // OikSys frame v1 · Clientes: the list of the person's clients and, with ?cliente=<cl_…>, one of them beside it. What it
 // reads is in clients-reads.js, what it remembers in clients-state.js, and clients-view.js draws it.
-import { data, session, read, send, drafts, band, returned, startFrame, PAGES, T } from "./work-frame.js";
+import { data, session, read, send, drafts, band, returned, half, startFrame, PAGES, T } from "./work-frame.js";
 import { createClients } from "./clients-state.js";
 import { clientReads } from "./clients-reads.js";
 import { homeReads } from "./home-reads.js";
@@ -42,3 +42,4 @@ mountClients(document.querySelector("[data-ok-clients]"), { clients, data, block
   connect: async () => ((await session()).plane_connectable === true ? connectHref("/auth/plane/connect") : null) });
 // From the search box: the form is there at once, as when its button is pressed.
 if (asksNew) clients.ask("create");
+if (may("clients")) half("client", () => { const { form } = clients.state(); return form?.kind === "create" && form.name.trim() && { name: form.name }; }, ({ name }) => { clients.ask("create"); clients.type(name); });

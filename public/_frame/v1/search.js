@@ -8,7 +8,7 @@ import { el, read } from "./dom.js";
 import { ask } from "./session.js";
 import PAGES from "./pages.js";
 import { better } from "./better.js";
-import { recents } from "./recent.js";
+import { anyRecent, recents } from "./recent.js";
 import B from "./es-better.js";
 import W from "./es-work.js";
 import { PAGES_GROUP, PAGES_MAX, TIMEOUT, WAIT, noteOf, pagesFor, pagesOf, queryOf, resultsOf, retryDelay, searchUrl, step, withMore, withoutPages, SOURCES } from "./search-model.js";
@@ -100,7 +100,20 @@ export function startSearch(box, { from = null, menu = null, groups = {}, sheets
     const items = catalogue.flatMap((group) => group.items), of = (id) => items.find((item) => item.id === id);
     const make = [can.includes("todos") && { title: B.find.todo, url: `${PAGES.home}?nuevo=1` }, can.includes("clients") && { title: W.clients.new, url: `${PAGES.clients}?nuevo=1` },
       of("administration") && { title: B.find.person, url: `${of("administration").href}?invitar=1` }, of("incidencias") && { title: B.find.problem, url: of("incidencias").href }].filter(Boolean);
-    return [{ id: "recent", items: recents(who).slice(0, 4) }, { id: "make", items: make }].filter((group) => group.items.length);
+    return (recent) => [{ id: "recent", items: recent.slice(0, 4) }, { id: "make", items: make }].filter((group) => group.items.length);
+  }
+  // Both come out together, so that nothing moves under a finger: what was opened is not said until it is known that it may
+  // still be seen, and without an answer in a moment, only the rest.
+  let offered = 0;
+  async function offer() {
+    const mine = ++offered, make = offers(), here = anyRecent(who);
+    paint([]);
+    if (here) say(t.searching, true);
+    const recent = here ? await Promise.race([recents(who, catalogue).catch(() => []), new Promise((late) => setTimeout(late, 1_500, []))]) : [];
+    if (mine !== offered || panel.hidden || queryOf(input.value)) return;
+    const before = make(recent);
+    paint(before);
+    say(t.short, before.length > 0);
   }
   // The groups of results, each under its title: the pages first, then what the BFF answered. With none, only
   // the line that says why.
@@ -203,7 +216,7 @@ export function startSearch(box, { from = null, menu = null, groups = {}, sheets
     const query = queryOf(input.value);
     here = find(query);
     eager = false;
-    if (!query) { shown = ""; answered = null; const before = better("find") ? offers() : []; paint(before); return say(t.short, before.length > 0); }
+    if (!query) { shown = ""; answered = null; if (better("find")) return offer(); paint([]); return say(t.short); }
     // The pages found are shown at once, above what the BFF had answered, which stays while the new answer
     // comes. None is in hand.
     paint(there);

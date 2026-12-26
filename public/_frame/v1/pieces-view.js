@@ -30,7 +30,7 @@ const known = (value) => (value == null ? html`<span aria-hidden="true">—</spa
 /** @param {{ pieces: object, sees: { studio: boolean, paid: boolean }, projects: () => object[] | null, alone: () => boolean, connect: (asked?: string | null) => string | null, who: () => string, link: Function }} o  `alone`: the account is in no project of Plane; `connect`: where to link it, with the address the server gave; `who`: who administers */
 export function mountPieces(place, { pieces, sees, projects, alone, connect, who: administers, link }) {
   // What is only of this screen: which steps are unfolded, and what is being written or chosen.
-  const ui = { whole: new Set(), writing: false, dates: null, wrong: false, lost: new Set() }, seen = { open: null, focus: null, sheet: false, scroll: 0 };
+  const ui = { whole: new Set(), writing: false, aside: new Set(), dates: null, wrong: false, lost: new Set() }, seen = { open: null, focus: null, sheet: false, scroll: 0 };
   let others = null;
   const set = (change) => { Object.assign(ui, change); draw(); };
   const open = (key, more = {}) => (event) => { if (plain(event)) { event.preventDefault(); pieces.go({ open: key, ...more }); } };
@@ -237,14 +237,14 @@ export function mountPieces(place, { pieces, sees, projects, alone, connect, who
     return html`<form class="ok-fill ok-writes-in" @submit=${send}>
       <label><span>${t.draft}</span><textarea rows="4" maxlength="2000" .value=${text} @input=${(event) => pieces.draft(row.key, event.target.value)}></textarea></label>
       <p class="ok-fill-note">${t.draftHint}</p>
-      <div class="ok-fill-end">${button({ label: T.cancel, click: () => { pieces.draft(row.key, ""); set({ writing: false }); } })}${button({ label: a.changes, type: "submit", variant: "primary", needs: needsOf("changes", row), disabled: pieces.state().busy.has(row.key) || pieces.state().problems.get(row.key)?.kind === "unknown" })}</div>
+      <div class="ok-fill-end">${button({ label: T.cancel, click: () => { if (better("write")) ui.aside.add(row.key); else pieces.draft(row.key, ""); set({ writing: false }); } })}${button({ label: a.changes, type: "submit", variant: "primary", needs: needsOf("changes", row), disabled: pieces.state().busy.has(row.key) || pieces.state().problems.get(row.key)?.kind === "unknown" })}</div>
     </form>`;
   }
   function panel(row, newer) {
     const state = pieces.state(), busy = state.busy.has(row.key), problem = state.problems.get(row.key), has = (id) => row.actions.includes(id), close = () => pieces.go({ open: null }), refused = Boolean(newer) || ["denied", "author", "unknown"].includes(problem?.kind);
     const all = row.step === "review" ? pieces.waiting() : [], at = all.findIndex((one) => one.key === row.key), beside = (step) => all[at + step] && (() => pieces.go({ open: all[at + step].key }, { replace: true }));
     const approve = () => askApprove(row, () => pieces.act("approve", row.key));
-    const write = () => { set({ writing: true }); reach(place.querySelector(".ok-fill textarea")); };
+    const write = () => { ui.aside.delete(row.key); set({ writing: true }); reach(place.querySelector(".ok-fill textarea")); };
     const plane = has("openPlane") && row.href, alone = !has("approve");
     return html`<article class="ok-panel" aria-labelledby="ok-panel-title" @keydown=${(event) => { if (event.key === "Escape" && !event.defaultPrevented) close(); }}>
       <header class="ok-panel-top"><p class="ok-panel-kind">${icon("piece")}${kindOf(row)}</p>
@@ -277,7 +277,8 @@ export function mountPieces(place, { pieces, sees, projects, alone, connect, who
   function draw() {
     const state = pieces.state(), { view, focus, done } = state, { row, newer } = view === "flow" ? pieces.shown() : { row: null }, sheet_ = state.sheet && state.flow.kind === "ready";
     const key = row?.key ?? null, opened = key !== seen.open, turned = sheet_ !== seen.sheet;
-    if (opened) ui.writing = Boolean(row && pieces.draftOf(row.key));
+    // What was put aside with «Cancelar» stays written, and its form stays closed until it is asked for.
+    if (opened) ui.writing = Boolean(row && pieces.draftOf(row.key)) && !ui.aside.has(row.key);
     const asked = done && done.many;
     if (tabs) render(view !== "team" && !state.sheet && (view === "performance" ? !["denied", "link"].includes(state.performance.kind) : state.flow.kind === "ready" || (state.flow.kind === "down" && state.flow.chosen))
       ? button({ label: P.filter(active(view === "flow" ? state : { ...state, step: "" })), popup: "dialog", click: () => moreFilters(true) }) : nothing, trigger);

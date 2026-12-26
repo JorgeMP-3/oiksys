@@ -221,6 +221,8 @@ test("the first document uses this session and the current panel, even with a ch
   assert.match(module.rail, /Ana &lt;\/script&gt;/);
   assert.ok(module.rail.indexOf("/m/propia/") < module.rail.indexOf("/anuncios/"));
   assert.equal(module.search, true);
+  // What the search box of an application offers to make is what this person may do in the portal, and nothing else.
+  assert.deepEqual(module.can, data(await open(ana)).can);
   assert.ok(module.catalogue.some(group => group.items.some(item => item.id === "tool:propia")));
   await write(admin, "/api/admin/access", "PUT", { version: 0, changes: [{ role: "paid", section: "studio", level: "none" }] });
   const publication = data(await open(ana));

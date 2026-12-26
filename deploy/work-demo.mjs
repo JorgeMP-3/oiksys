@@ -155,7 +155,7 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
         const recipients = [];
         for (const [id, name] of people) {
           const scope = context.team ? context.team.get(id) : directory;
-          if (scope) recipients.push({ id, name, role: roles.get(id), client_ids: [...directory.keys()].filter(client => scope.has(client)) });
+          if (scope) recipients.push({ id, name, role: (context.roles ?? roles).get(id) ?? null, client_ids: [...directory.keys()].filter(client => scope.has(client)) });
         }
         return [200, work({ people: recipients })];
       }
