@@ -145,6 +145,19 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.deepEqual([await line.count(), await page.locator(".ok-row", { hasText: "Pregunta uno" }).count()], [0, 1]);
     });
 
+    // Only with tasks: the mark does not come with the pieces.
+    open("what cannot wait says it over its client, and not in what is already late", "agency", "/next/", async ({ page }) => {
+      const on = (days) => new Date(Date.now() + days * 864e5).toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" }), client = { id: "cl_00000000000000000000000001", name: "Hotel Cala Surna" };
+      await nothingBut(page, { plan: () => ({ day: on(0), timezone: "Europe/Madrid", items: [["a", "Tarde", -2], ["b", "Hoy mismo", 0], ["c", "Tranquila", 0]].map(([id, title, days]) => ({ id, title, date: on(days), client, href: "/demo/browse/" + id, urgent: id !== "c", source: { section: "hoy" } })) }) });
+      await page.reload();
+      await page.waitForSelector(row("tasks:c"));
+      const said = (id) => page.locator(`${row("tasks:" + id)} .ok-row-context`).evaluate((one) => [...one.children].filter((part) => !part.matches(".ok-row-when-in")).map((part) => part.textContent));
+      assert.deepEqual([await said("a"), await said("b"), await said("c")], [["Hotel Cala Surna"], ["Urgente", "Hotel Cala Surna"], ["Hotel Cala Surna"]]);
+      const [mark, whose] = await page.locator(`${row("tasks:b")} .ok-row-context`).evaluate((one) => [...one.children].map((part) => ({ top: part.getBoundingClientRect().top, color: getComputedStyle(part).color })));
+      assert.notEqual(mark.color, whose.color);
+      assert.equal(mark.top < whose.top, !wide, "on a phone it has its own line");
+    }, { data: { sources: ["tasks"] } });
+
     open("the line of what comes late moves nothing and covers no notice", "agency", "/next/", async ({ page }) => {
       await page.removeLocatorHandler(page.locator(".is-late button")); // Here nobody asks to see them.
       let arrive; const slow = new Promise((done) => { arrive = done; });

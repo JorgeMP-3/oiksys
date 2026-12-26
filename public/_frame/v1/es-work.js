@@ -19,7 +19,7 @@ export default catalogue({
     groups: { late: "Con retraso", today: "Hoy", week: "Esta semana", later: "Más adelante", undated: "Sin fecha", others: "Espera a otra persona" }, byYou: "Hecha por ti", askedBack: "Cambios pedidos",
     sources: { tasks: "Tarea", todos: "Pendiente", pieces: "Pieza", reception: "Recepción", ads: "Anuncios", offers: "Ofertas", notifications: "Plane", agents: "Agente", clients: "Cliente", ready: "Piezas" },
     facts: { client: "Cliente", due: "Para", who: "Lleva", from: "Escribe", channel: "Canal", format: "Formato", author: "Autoría", since: "Espera desde", from_: "Desde", received: "Llegó", spent: "Gastado", ads: "Anuncios" },
-    nobody: "Nadie", late: (day) => `${day}, con retraso`, noClient: "Sin cliente", you: "Tú",
+    nobody: "Nadie", urgent: "Urgente", late: (day) => `${day}, con retraso`, noClient: "Sin cliente", you: "Tú",
     review: (name) => `${name} espera tu revisión`, untitled: "Revisa en Plane",
     expired: (name) => `${name} ha caducado y sus anuncios siguen`, undatedOffer: (name) => `${name} tiene anuncios y no tiene fecha de fin`,
     // With `more`, the list has another page and nobody has counted it.

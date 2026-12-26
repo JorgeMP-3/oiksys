@@ -218,6 +218,8 @@ Common optional fields: `client` (`{ id, name }`, the one of the registry, or `n
 - **Every item of the plan is a row.** Those of `hoy` are tasks. Those of `paid` and `recepcion` say «Ofertas» and «Recepción»: they
   open in Plane, and with an `id` they can wait. One that `signals` or `reception` also has, with the same link, is said once,
   there. Of two with the same `id` only the first one has buttons, and one without a title says «Revisa en Plane».
+- **What cannot wait says so.** With `urgent: true`, «Urgente» over the client, but not in «Con retraso», which already says why. It
+  goes with its row also when `signals` or `reception` says that row.
 - **A date may have its hour.** `date` is a day or an instant. The instant is read in `timezone`, and what is late is counted
   from `day`: the zone and the day of the plan, not of the browser. In `recepcion` it is when it arrived, and nothing is late.
 - **A list comes alone or as `{ items }`,** in `signals` and in `pieces`. One with `state: "unavailable"`, or that is not there,
