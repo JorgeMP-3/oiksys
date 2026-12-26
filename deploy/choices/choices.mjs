@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 import t from "./texts.mjs";
 
 const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const pair = ([name, about]) => `<b>${esc(name)}</b> ${esc(about)}`;
+const pair = ([name, about]) => `<b>${esc(name)}</b>${esc(about)}`;
 const options = (list) => Object.entries(list).map(([value, name]) => `<option value="${esc(value)}">${esc(name)}</option>`).join("");
 const choice = ([name, [label, values]]) => `<fieldset data-choice="${name}"><legend>${esc(label)}</legend>${Object.entries(values).map(([value, text]) => `<button type="button" value="${esc(value)}">${esc(text)}</button>`).join("")}</fieldset>`;
 

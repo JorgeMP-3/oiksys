@@ -1,6 +1,6 @@
 // The Spanish text of the strip of the proposal (choices.mjs).
 export default {
-  about: "Propuesta con datos inventados.", legend: ["Lo subrayado con puntos", "aún no existe: al pulsarlo dice qué necesita."], short: ["Con puntos", "aún no existe"], try: "Probar", region: "Opciones de la propuesta",
+  about: "Propuesta con datos inventados.", legend: ["Lo subrayado con puntos", " aún no existe: al pulsarlo dice qué necesita."], short: ["Con puntos", ": pruébalo, aún no existe"], try: "Probar", region: "Opciones de la propuesta",
   choices: {
     letra: ["Letra", { sobria: "Sobria", web: "La de la web" }],
     boton: ["Botón principal en el móvil", { arriba: "Arriba", abajo: "Abajo" }],
