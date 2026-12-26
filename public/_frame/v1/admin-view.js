@@ -25,7 +25,7 @@ export function mountAdmin(place, { admin, data }) {
   const state = () => admin.state(), roleName = (id) => state().roles.find((role) => role.id === id)?.label ?? (id ? id : A.noRole), name = (one) => one.name || A.unnamed;
   const clientName = (id) => { const [kind, text] = clientNamed(state(), id); return p.named[kind](text); }, names = (ids) => ids.map(clientName);
   const verb = (thing, action) => { const own = thing.names[action] ?? p.actions[action] ?? action; return own; };
-  const scope = (thing, value) => (!value.length ? p.nothing : !thing.byClient ? "" : value === "*" ? p.all : p.some(names(value)));
+  const scope = (thing, value) => (!value.length ? p.nothing : !thing.byClient ? "" : value === "*" ? p.all : state().has.clients === "ready" || value.some((id) => clientNamed(state(), id)[0] !== "unread") ? p.some(names(value)) : p.count(value.length));
   const says = (thing, actions, value) => { const what = A.list(actions.map((action, i) => (i ? verb(thing, action).toLowerCase() : verb(thing, action)))), which = scope(thing, value); return which ? `${what}, ${which}` : what; };
   const status = (one) => A.status[one.unsure ? "unknown" : one.status];
   const more = moreOf({ admin, data, name, roleName, scope, verb });
