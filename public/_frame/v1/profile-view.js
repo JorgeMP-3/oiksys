@@ -93,7 +93,7 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
     const own = state.menu, needs = about.local ? "ownMenu" : null;
     if (own.kind === "loading") return panel({ sign: "all", title: m.title }, waits);
     if (own.kind !== "ready") return panel({ sign: "all", title: m.title }, own.kind === "off" ? quiet(m.off) : html`<p class="ok-problem" role="alert"><span>${m.down.join(". ")}</span>${retry(profile.readMenu)}</p>`);
-    const { on, off, changed } = orderOf(own.entries, own.order, own.saved), busy = Boolean(state.busy), from = m.sources[own.source]?.(own.view.name);
+    const { on, off, changed } = orderOf(own.entries, own.order, own.saved), busy = Boolean(state.busy), from = m.sources[own.source === "builtin" && user()?.role ? "role" : own.source]?.(own.view.name);
     const step = (id, by, event) => { const { key } = event.currentTarget.dataset; profile.step(id, by); const next = place.querySelector(`[data-menu="${CSS.escape(id)}"] [data-key="${key}"]`); (next?.disabled ? next.parentElement.querySelector("button:not(:disabled)") : next)?.focus(); };
     const does = html`${button({ label: m.save, variant: "primary", needs, disabled: !changed || busy, click: () => profile.saveMenu(needs) })}${own.source === "chosen" ? button({ label: m.reset, disabled: busy, click: () => profile.useMenu(null, "") }) : nothing}`;
     return panel({ sign: "all", title: m.title, does }, html`

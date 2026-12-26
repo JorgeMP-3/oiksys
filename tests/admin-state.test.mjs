@@ -131,6 +131,7 @@ test("the invitations that only a second factor shows are not silently missing",
   const { admin } = page({ more: { "/api/admin/invitations": refused } });
   await admin.start();
   assert.deepEqual(admin.lacks(), { down: [], factor: true });
+  assert.deepEqual([admin.state().people.find((one) => one.id === ANA).unsure, admin.state().people.find((one) => one.id === ME).unsure], [true, false]);
   admin.go({ view: "settings", open: null });
   assert.equal(admin.lacks().factor, false);
 });

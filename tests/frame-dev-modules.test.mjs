@@ -33,7 +33,7 @@ test("the preview answers the reads of /equipo/ with the shape of its API, and s
   const people = planePeople.plane.people;
   for (const user of ours) assert.ok(people.some((person) => person.id === user.id), "every person of OikSys is in Plane");
   assert.equal(people.filter((person) => !person.active).length, 1, "one, deactivated in Plane");
-  assert.equal(people.filter((person) => !ours.some((user) => user.id === person.id)).length, 2, "two, only in Plane");
+  assert.equal(people.filter((person) => !ours.some((user) => user.id === person.id)).length, 3, "two, only in Plane, and one whose account is joined and who has not come in");
   for (const person of people) assert.deepEqual(Object.keys(person).sort(), ["active", "display_name", "first_name", "id", "last_name", "role"]);
   assert.deepEqual(await get("/api/equipo/v1/bajas"), [200, { schema_version: "oiksys-team.bajas.v1", bajas: [] }]);
   assert.deepEqual((await get("/api/equipo/v1/personas?equipo=vacio"))[1].plane.people, []);

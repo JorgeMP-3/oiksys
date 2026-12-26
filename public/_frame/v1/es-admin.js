@@ -24,7 +24,7 @@ export default catalogue({
   you: "Tú",
   facts: { role: "Puesto", status: "Acceso", mail: "Correo", factor: "Segundo factor", plane: "Plane", whatsapp: "WhatsApp", people: "Personas", admins: "Administra" },
   statusAbout: {
-    in: "Entra con su cuenta de OikSys", waiting: "Tiene su cuenta de OikSys, pero no ha entrado nunca con ella", plane: "Entra con su cuenta de Plane", none: "No tiene cuenta para entrar", out: "Se le quitó: no puede entrar", unknown: "No se sabe: el servicio de cuentas no responde",
+    in: "Entra con su cuenta de OikSys", waiting: "Tiene su cuenta de OikSys, pero no ha entrado nunca con ella", plane: "Entra con su cuenta de Plane", none: "No tiene cuenta para entrar", out: "Se le quitó: no puede entrar", unknown: "No se sabe: el servicio de cuentas no responde", unsure: "No se sabe si ha entrado: faltan las invitaciones",
     sent: (day, until) => `Invitación enviada ${day}${until ? `. Caduca ${until}` : ""}`, pending: "La invitación está saliendo", resend_pending: "Se está reenviando la invitación", cancel_pending: "Se está anulando la invitación",
     failed: "La invitación no ha salido: el servicio de cuentas no respondió", rejected: "El servicio de cuentas no ha aceptado ese correo",
   },

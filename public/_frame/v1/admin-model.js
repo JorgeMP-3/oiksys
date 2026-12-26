@@ -110,14 +110,15 @@ const BLOCKS = new Set(["preparada", "enviando", "desconocida", "no_aplicada", "
 const WAITING = new Set(["pending", "sent", "resend_pending", "cancel_pending"]);
 export const accountOf = (rows, id) => {
   const own = list(rows).filter((row) => row?.id === id && ["active", "disabled"].includes(row.status));
-  return own.length ? { status: own[0].status, links: own.filter((row) => typeof row.issuer === "string" && typeof row.subject === "string").map(({ issuer, subject, generation }) => ({ issuer, subject, generation: isUuid(generation) ? generation : null })) } : null;
+  return own.length ? { status: own[0].status, seen: own.some((row) => row.last_seen), links: own.filter((row) => typeof row.issuer === "string" && typeof row.subject === "string").map(({ issuer, subject, generation }) => ({ issuer, subject, generation: isUuid(generation) ? generation : null })) } : null;
 };
 /**
  * One row for each person, from everything that knows something of them. `answers`: the body of each source, or null
  * when it is not in this company or did not answer: what is not known is said, never supposed. `accounts: false`: the
- * company has no accounts of its own, so everybody comes in with Plane.
+ * company has no accounts of its own, so everybody comes in with Plane. `unread`: the company sends invitations and they
+ * could not be read, so somebody who has not been seen to come in may be one of the invited (`unsure`).
  */
-export function peopleOf(answers, { me, issuer = null, local = false, accounts: own = true } = {}) {
+export function peopleOf(answers, { me, issuer = null, local = false, accounts: own = true, unread = false } = {}) {
   const users = list(answers.roles?.users).filter((user) => isUuid(user?.id) && typeof user.is_owner === "boolean" && typeof user.is_guest === "boolean" && !user.is_guest);
   const invites = new Map(), types = new Map(list(answers.membership?.people).map((row) => [row.user_id, row])), rows = new Map();
   for (const invite of list(answers.invites?.invitations)) if (!invites.has(invite.user_id)) invites.set(invite.user_id, invite);
@@ -129,7 +130,8 @@ export function peopleOf(answers, { me, issuer = null, local = false, accounts: 
     const status = invite?.state === "rejected" ? "failed" : WAITING.has(invite?.state) ? "invited" : account === undefined ? "unknown" : account?.status === "disabled" ? "out" : adopted || more.waiting ? "waiting" : account?.links.length ? "in" : local ? "none" : "plane";
     const link = account?.links?.find((one) => one.issuer === issuer) ?? null, mine = id === me?.id;
     const whatsapp = list(answers.whatsapp?.people).find((one) => one.person_id === id) ?? null;
-    rows.set(id, { kind: "person", id, name: nameOf(name), role: null, owner: false, guest: false, proposed: null, mine, status, invite, link, departures, blocked: departures.some((row) => BLOCKS.has(row.estado)),
+    const unsure = unread && !mine && !account?.seen && (["in", "none"].includes(status) || (status === "plane" && !plane?.get(id)?.active));
+    rows.set(id, { kind: "person", id, name: nameOf(name), role: null, owner: false, guest: false, proposed: null, mine, status, unsure, invite, link, departures, blocked: departures.some((row) => BLOCKS.has(row.estado)),
       required: list(answers.factor?.required_people).includes(id), type: types.get(id)?.member_type ?? null, plane: plane ? plane.get(id) ?? null : undefined,
       whatsapp: whatsapp?.state ? whatsapp : null, adopted, waiting: false, ...more });
   };

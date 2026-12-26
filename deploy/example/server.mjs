@@ -99,7 +99,7 @@ async function teamResponse(path, cookie) {
   const ours = teamMode === "vacio" ? [] : (await known.json()).users ?? [];
   const people = ours.map((user, i) => ({ id: user.id, display_name: user.display_name, first_name: "", last_name: "", role: i === 0 ? "admin" : "member", active: i !== 1 }));
   if (ours.length) people.push({ id: JOINED, display_name: "Olga Prado", first_name: "", last_name: "", role: "member", active: true }, { id: "00000000-0000-4000-8000-0000000000aa", display_name: "", first_name: "Solo", last_name: "en Plane", role: "member", active: true },
-    { id: "00000000-0000-4000-8000-0000000000ab", display_name: "Cliente invitado", first_name: "", last_name: "", role: "guest", active: true });
+    { id: "00000000-0000-4000-8000-0000000000ab", display_name: "Invitada de Plane", first_name: "", last_name: "", role: "guest", active: true });
   return [200, { schema_version: "oiksys-team.personas.v1", include_clients: false, plane: { people } }];
 }
 let batchMode = "si";

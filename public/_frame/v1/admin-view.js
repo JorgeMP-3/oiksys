@@ -27,7 +27,7 @@ export function mountAdmin(place, { admin, data }) {
   const verb = (thing, action) => { const own = thing.names[action] ?? p.actions[action] ?? action; return own; };
   const scope = (thing, value) => (!value.length ? p.nothing : !thing.byClient ? "" : value === "*" ? p.all : p.some(names(value)));
   const says = (thing, actions, value) => { const what = A.list(actions.map((action, i) => (i ? verb(thing, action).toLowerCase() : verb(thing, action)))), which = scope(thing, value); return which ? `${what}, ${which}` : what; };
-  const status = (one) => A.status[one.status];
+  const status = (one) => A.status[one.unsure ? "unknown" : one.status];
   const more = moreOf({ admin, data, name, roleName, scope, verb });
 
   // ── The list ──────────────────────────────────────────────────────────────
@@ -36,7 +36,7 @@ export function mountAdmin(place, { admin, data }) {
   /** What the list says somebody sees: their applications or, with none, the pages that come with their role. */
   const seesOf = (why, role) => { const sees = seen(why); return sees.length ? sees : pagesWith(role); };
   /** What Plane says that is not as it should be. While it has not answered there is nothing to say. */
-  const planeApart = (one) => (one.kind !== "person" || one.plane === undefined || one.guest || one.waiting || one.unknown || ["invited", "failed", "out"].includes(one.status) || state().has.plane !== "ready" ? "" : one.plane === null ? A.planeApart.none : one.plane.active ? "" : A.planeApart.off);
+  const planeApart = (one) => (one.kind !== "person" || one.plane === undefined || one.guest || one.waiting || one.unknown || one.unsure || ["invited", "failed", "out"].includes(one.status) || state().has.plane !== "ready" ? "" : one.plane === null ? A.planeApart.none : one.plane.active ? "" : A.planeApart.off);
   function personRow(one) {
     const why = reasons(state().permits, one), wants = one.kind === "person" ? admin.asks(one) : null, agent = one.kind === "agent", sees = seesOf(why, one.role);
     const given = [...new Set(why.given.map((line) => line.thing.label))], taken = [...new Set(why.taken.map((line) => line.thing.label))], apart = agent ? [] : [given.length ? (given.length === sees.length ? p.given(why.given.length) : A.apart.more(A.first(given, 2))) : "", taken.length ? A.apart.less(A.first(taken, 2)) : ""].filter(Boolean), plane = planeApart(one);
@@ -44,7 +44,7 @@ export function mountAdmin(place, { admin, data }) {
       <span class="adm-role">${agent ? (one.paused ? A.kinds.paused : A.kinds.agent) : one.guest ? A.kinds.guest : one.unknown ? A.kinds.unknown : one.waiting ? "" : roleName(one.role)}</span>
       <span class="adm-sees">${sees.length ? A.sees(sees) : A.nothing}</span>
       ${wants ? html`<span class="adm-apart is-ask" ?data-late=${wants === "invalid"}>${A.asks[wants]}</span>` : apart.length ? html`<span class="adm-apart">${apart.join("; ")}</span>` : nothing}
-      ${agent ? nothing : html`<span class="adm-status" data-status=${plane ? "plane-apart" : one.status} ?data-late=${["out", "failed"].includes(one.status)}>${plane || status(one)}</span>`}`);
+      ${agent ? nothing : html`<span class="adm-status" data-status=${plane ? "plane-apart" : one.unsure ? "unknown" : one.status} ?data-late=${["out", "failed"].includes(one.status)}>${plane || status(one)}</span>`}`);
   }
   const head = (cols) => html`<div class="ok-client-head adm-row" aria-hidden="true">${cols.map((text) => html`<span>${text}</span>`)}</div>`;
   /** What did not answer, with the way to ask again. What is not seen for coming in without a second factor, too. */
@@ -139,15 +139,16 @@ export function mountAdmin(place, { admin, data }) {
     const { invite } = one, s = A.statusAbout;
     if (one.status === "failed") return invite.reason === "rejected" ? s.rejected : s.failed;
     if (one.status === "invited") return invite.state === "sent" ? s.sent(day(invite.sent_at ?? invite.updated), day(invite.expires_at)) : s[invite.state];
-    return s[one.status];
+    return one.unsure ? s.unsure : s[one.status];
   }
   function person(one) {
     const may = admin.may(one), wants = admin.asks(one), role = () => admin.ask("role", { person: one, role: one.proposed ?? one.role ?? "" }), go = (action, more = {}) => () => admin.ask(action, { person: one, ...more }), item = (id, action, more) => ({ id, label: A.menu[id], run: go(action ?? id, more) });
     const items = [may.role && wants !== "role" && { id: "role", label: A.menu.role, run: role }, may.resend && wants !== null && item("resend"), may.factor && item(one.required ? "factorOff" : "factorOn", "factor", { required: !one.required }), may.type && !one.unknown && item("type", "type", { type: one.type }), may.link && item("link", "link", { subject: "" }),
-      may.whatsapp && !one.whatsapp && item("whatsapp", "whatsapp", { number: "" }), one.whatsapp?.state === "unverified" && item("whatsappOk"), may.adopted && item("adopted"), may.off && { ...item("until"), needs: "until" }, one.whatsapp && item("whatsappOff"), may.unlink && item("unlink"), may.cancel && item("cancelInvite"), may.off && item("off")].filter(Boolean).map((entry) => (["unlink", "cancelInvite", "off", "whatsappOff"].includes(entry.id) ? { ...entry, label: html`<span class="adm-grave">${entry.label}</span>` } : entry));
+      may.whatsapp && !one.whatsapp && item("whatsapp", "whatsapp", { number: "" }), one.whatsapp?.state === "unverified" && item("whatsappOk"), may.adopted && !one.waiting && item("adopted"), may.off && { ...item("until"), needs: "until" }, one.whatsapp && item("whatsappOff"), may.unlink && item("unlink"), may.cancel && item("cancelInvite"), may.off && item("off")].filter(Boolean).map((entry) => (["unlink", "cancelInvite", "off", "whatsappOff"].includes(entry.id) ? { ...entry, label: html`<span class="adm-grave">${entry.label}</span>` } : entry));
     const give = (variant) => (may.permit ? button({ label: p.give, variant, click: () => admin.pick(null, { target: one, give: true }) }) : nothing);
     // The main button is what this person lacks; when nothing is missing, it is giving a permission.
     const [firstAction, second] = wants === "role" && may.role ? [button({ label: A.asks.role, variant: "primary", click: role }), give()] : wants === "unknown" ? [button({ label: A.menu.type2, variant: "primary", click: go("type", { type: null }) }), nothing] : one.status === "failed" ? [may.retry ? button({ label: A.menu.retry, variant: "primary", click: go("retry") }) : nothing, give()]
+      : one.waiting ? [may.adopted ? button({ label: A.menu.adopted, variant: "primary", click: go("adopted") }) : nothing, nothing]
       : one.status === "out" ? [may.on ? button({ label: A.menu.on, variant: "primary", click: go("on") }) : nothing, nothing] : [give("primary"), may.role ? button({ label: A.menu.role, click: role }) : nothing];
     const rest = items.filter((entry) => !(entry.id === "role" && second !== nothing && wants !== "role" && one.status !== "failed")), buttons = html`${firstAction}${second}${rest.length ? menu({ title: T.more, items: rest, trigger: { label: T.more, icon: "dots", only: true } }) : nothing}`;
     const factor = one.required ? A.factor.on : admins().includes(one.role) || state().config?.settings?.find((setting) => setting.key === "mfa.roles")?.value.includes(one.role) || one.owner ? A.factor.role : A.factor.off;

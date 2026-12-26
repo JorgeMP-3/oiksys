@@ -62,6 +62,17 @@ test("what did not answer is «not known», never «without an account»", () =>
   assert.equal(one.plane, undefined);
 });
 
+test("without the invitations, whoever was never seen to come in is «not known», and nothing is taken from what can be done", () => {
+  const user = (one, name) => ({ id: one, display_name: name, role: "studio", is_owner: false, is_guest: false }), account = (one, last_seen) => ({ id: one, status: "active", issuer: "https://login.example/", subject: name(one), generation: id(9), last_seen }), name = (one) => "s" + one[0];
+  const answers = { roles: { users: [user(ME, "Olga"), user(ANA, "Ana"), user(NEW, "Nora"), user(id(4), "Hugo"), user(id(5), "Eva")] },
+    accounts: { identities: [account(ME, null), account(ANA, 7), account(NEW, null)] }, plane: { plane: { people: [{ id: id(5), active: true }] } } };
+  const of = (unread) => peopleOf(answers, { me: { id: ME }, issuer: "https://login.example/", unread });
+  assert.deepEqual(of(true).filter((one) => one.unsure).map((one) => one.name), ["Hugo", "Nora"]);
+  assert.deepEqual(of(false).filter((one) => one.unsure), []);
+  const guessed = of(true).find((one) => one.name === "Nora");
+  assert.equal(mayDo(guessed, { id: ME, owner: true, role: "admin" }, { accounts: true, departures: true, local: false }).off, true);
+});
+
 test("nobody changes their own permissions unless they own the portal", () => {
   const target = { kind: "person", id: ME };
   assert.equal(locked({ id: ME, owner: false, role: "management" }, target), true);

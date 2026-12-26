@@ -138,7 +138,7 @@ test("one folder adds and removes a real menu entry, scoped grants, health and a
   const write = async changes => f.request("/api/admin/permisos", owner, { method: "PUT", headers: {
     origin: PUBLIC_ORIGIN, "x-csrf-token": csrf, "content-type": "application/json",
   }, body: JSON.stringify({ version: (await panel()).version, changes }) });
-  assert.deepEqual(parsePermisos(await panel()).apps.find(a => a.id === "cita").actions, ["leer", "confirmar"]);
+  assert.deepEqual(parsePermissions(await panel()).apps.find(a => a.id === "cita").actions, ["leer", "confirmar"]);
   // Whoever administers is told which roles it admits, and only of an application of the installation.
   assert.deepEqual((await panel()).apps.filter(a => a.roles).map(a => [a.id, a.roles]), [["cita", policy.roles]]);
   const agent = "ag_aaaaaaaaaaaaaaaaaaaa";

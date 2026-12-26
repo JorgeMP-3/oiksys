@@ -41,7 +41,11 @@ const role = (db, days, target, before, after) => db.run("INSERT INTO role_audit
 export async function agencyAdmin(server, ids) {
   const { db } = server, map = (days) => new IdentityMap({ db, now: daysAgo(days) });
   // Everybody has their account but Eva, who still comes in with that of Plane.
-  for (const [key, id] of Object.entries(ids)) if (key !== "eva") await map(40).linkPlaneUser(issuer, randomUUID(), id, OWNER);
+  for (const [key, id] of Object.entries(ids)) if (key !== "eva") {
+    const subject = randomUUID();
+    await map(40).linkPlaneUser(issuer, subject, id, OWNER);
+    await map(1).resolve(issuer, subject);
+  }
   // Somebody who left.
   const gone = "00000000-0000-4000-8000-000000000190";
   await server.roleStore.seen({ id: gone, display_name: "Iván Soto", is_guest: false });
