@@ -7,6 +7,7 @@ import { actedDesk } from "../deploy/example/requests/acted.mjs";
 import { startRequests } from "../deploy/example/requests/start.mjs";
 import { browsers, keyboard, openOn } from "../test-support/work-browser.mjs";
 
+const { change, order } = JSON.parse(await readFile(new URL("../deploy/example/requests/agency.json", import.meta.url)));
 const PAGE = { width: 402, height: 718 }, SEEN = 419, ADDRESS = 42;
 let demo;
 before(async () => { demo = await startRequests({ port: 0, desk: (o) => actedDesk({ ...o, pace: 20 }) }); });
@@ -81,11 +82,38 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     const own = page.locator(".rq-write");
     await near(own.locator("textarea"), { send: own.getByRole("button", { name: "Enviar" }) });
   });
+
+  open("what the agent says is in front when it ends, and what it says later too", "/requests/?rol=video&ver=agente", ".rq-write", async ({ page, api }) => {
+    const root = "/api/requests/v1/", foot = async () => (await page.locator(".ok-bar, [data-ok-menu-bar]").first().boundingBox().catch(() => null))?.y ?? PAGE.height - 64;
+    const first = async (what) => { const box = await page.locator(".rq-turns > li:first-child .rq-answer").first().boundingBox(), end = await foot(); assert.ok(box.y > 0 && box.y + 120 < end, `${what} begins well inside: ${JSON.stringify(box)} of ${end}`); };
+    await page.locator(".rq-write textarea").fill("Esta tarde mando a imprenta los carteles de la escapada Salina, con 239 € en grande. ¿Los dejo así o hay que cambiar algo antes?");
+    await page.locator(".rq-write").getByRole("button", { name: "Enviar" }).click();
+    await page.locator(".rq-answer").waitFor();
+    assert.equal(await page.locator(".rq-write").count(), 0, "the form leaves its place");
+    await first("what it says");
+    const { items } = (await api(root + "board")).body, { id } = items.find((one) => !one.sample && one.previous_id === change.id);
+    await page.goto(demo.address + "/requests/?rol=paid");
+    await page.waitForFunction(async (to) => (await (await fetch(to)).json()).item.state === "waiting", root + "threads/" + id);
+    const { item } = (await api(root + "threads/" + id)).body;
+    assert.equal((await api(root + "person", "POST", { action: "approve", id, draft_id: item.draft.id, replaces: change.id })).status, 200);
+    await page.goto(demo.address + "/requests/?rol=video&ver=agente");
+    await page.locator(".rq-turns > li:first-child .rq-answer", { hasText: "249" }).first().waitFor();
+    await first("what has just arrived");
+    assert.match(await page.locator(".rq-turns > li:first-child .rq-answer").first().innerText(), /249/);
+    // Writing again is one press away, and so is leaving it.
+    const again = page.locator(".rq-agent-top").getByRole("button", { name: "Escribirle" });
+    await again.click();
+    await near(page.locator(".rq-write textarea"), { send: page.locator(".rq-write").getByRole("button", { name: "Enviar" }) });
+    await page.locator(".rq-agent-top").getByRole("button", { name: "Cancelar" }).click();
+    await again.waitFor();
+    // The guide opens it to write.
+    await page.goto(demo.address + "/requests/step/write");
+    await page.locator(".rq-write textarea").waitFor();
+  });
 });
 
 // As long as the ones that a real agent has written about this case.
 const LONG = "No. Según la versión 2 de la ficha, en el apartado de precio, hoy la escapada Salina cuesta 249 € para dos personas, con dos noches y desayuno. Antes de publicar el carrusel, sustituid los 239 € por 249 €.";
-const { change, order } = JSON.parse(await readFile(new URL("../deploy/example/requests/agency.json", import.meta.url)));
 for (const { name, wide, launch, context } of browsers(["phone", "computer"])) describe(`who approves, ${name}`, { skip: launch ? false : "the engine is not installed" }, () => {
   let browser;
   before(async () => { browser = await launch(); });
@@ -109,11 +137,34 @@ for (const { name, wide, launch, context } of browsers(["phone", "computer"])) d
       const card = page.locator("[data-proposal]"), approve = page.locator(".ok-panel-do").getByRole("button", { name: label, exact: true });
       await card.waitFor();
       const from = await page.evaluate(() => document.querySelector(".rq-strip").getBoundingClientRect().bottom), button = await approve.boundingBox(), to = wide ? size.height : button.y;
-      const parts = { "what is approved": card.getByText(text, { exact: true }), ...(what === "price" && { "what it takes the place of": card.getByText(change.previous, { exact: true }), "saying that it still holds": card.getByRole("button", { name: "Esto sigue valiendo" }) }) };
+      const parts = { "what is approved": card.getByText(text, { exact: true }), ...(what === "price" && { "what it takes the place of": card.getByText(change.previous, { exact: true }), "saying that it still holds": card.getByRole("button", { name: "Esto sigue valiendo" }), "saying that it is another thing": card.getByRole("button", { name: "Aprobar sin sustituirla" }) }) };
       for (const [part, one] of Object.entries(parts)) { const box = await one.boundingBox(); assert.ok(box && box.y >= from && box.y + box.height <= to, `${what}: ${part} is seen without moving the page: ${JSON.stringify(box)} between ${from} and ${to}`); }
       assert.ok(button.y >= from && button.y + button.height <= size.height, `${what}: the button is seen`);
       assert.equal(await page.getByText(text, { exact: true }).count(), 1, "it is not read twice");
+      assert.equal(await card.getByRole("button", { name: "Aprobar sin sustituirla" }).count(), what === "price" ? 1 : 0, "nobody is asked what an order does to the price");
     }
+    // Corrected and approved as another thing: both stay, and nobody is told that the price has changed.
+    const { item } = asked.price[0];
+    await page.goto(demo.address + "/requests/?item=" + item.id);
+    await page.locator(".ok-panel-do").getByRole("button", { name: "Corregir" }).click();
+    await page.locator("[data-rq-form=reply] textarea").fill("Eso es otra cosa.");
+    await page.locator("[data-proposal]").getByRole("button", { name: "Aprobar sin sustituirla" }).click();
+    await page.locator(".ok-done", { hasText: "Se quedan las dos" }).waitFor();
+    await page.locator(".rq-card", { hasText: "Eso es otra cosa." }).waitFor();
+    const { items } = (await api(root + "board")).body, holds = (id) => { const { answer } = items.find((one) => one.id === id); return [answer.text, answer.holds_today]; };
+    assert.deepEqual([holds(change.id), holds(item.id)], [[change.previous, null], ["Eso es otra cosa.", true]]);
+    // Answered by hand, the same can be said.
+    await post("demo", { restart: true });
+    await post("demo", { area: "paid", mode: "off" });
+    await page.goto(demo.address + "/requests/?rol=video");
+    const { item: other } = await post("person", { ...ask, kind: "question", subject: "¿Quedan habitaciones?", text: "¿Cuántas?", previous_id: change.id });
+    await page.goto(demo.address + "/requests/?rol=paid");
+    await page.goto(demo.address + "/requests/?item=" + other.id);
+    await page.locator(".ok-panel-do").getByRole("button", { name: "Contestar" }).click();
+    await page.locator("[data-rq-form=reply] textarea").fill("Cuatro.");
+    await page.locator("[data-rq-form=reply] input[name=source]").fill("Reservas");
+    await page.getByRole("button", { name: "Contestar sin sustituirla" }).click();
+    await page.locator(".ok-done", { hasText: "Se quedan las dos" }).waitFor();
     await post("demo", { restart: true });
   }));
 });

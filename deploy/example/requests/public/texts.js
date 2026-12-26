@@ -69,7 +69,7 @@ export default {
     back: "la devuelve: falta algo", closed: "cierra la petición", source: "De dónde sale", sheet: "Ver lo que dice", latest: "Ver la respuesta de ahora",
     acted: "Este agente está simulado: da los mismos pasos que uno de verdad, con los mismos permisos, pero no hay un modelo detrás.",
   },
-  decide: { saved: "Lo que hay guardado", instead: "Sustituye a lo guardado", alike: "Se parece a lo guardado", still: "Esto sigue valiendo", approve: "Aprobar", approveReply: "Aprobar la respuesta", correct: "Corregir", answer: "Contestar",
+  decide: { saved: "Lo que hay guardado", instead: "Sustituye a lo guardado", alike: "Se parece a lo guardado", still: "Esto sigue valiendo", apart: "Aprobar sin sustituirla", answerApart: "Contestar sin sustituirla", approve: "Aprobar", approveReply: "Aprobar la respuesta", correct: "Corregir", answer: "Contestar",
     swapTitle: "¿Sustituye a esta?", swapNote: "Ya hay una respuesta guardada que habla de algo parecido. Si la sustituye, quien la recibió tendrá un aviso.", swapYes: "Sí, la sustituye", swapNo: "No, son dos cosas" },
   answer: { text: "Respuesta", source: "De dónde sale", sourceHint: "Una ficha, un correo, una llamada…", have: "Tu área tiene esto escrito", use: "Usar", send: "Contestar", correct: "Aprobar con los cambios", missingText: "Escribe la respuesta.", missingSource: "Di de dónde sale. Quien la lea tiene que poder comprobarlo." },
   close: { yes: "Me sirve, cerrar", more: "Falta algo", moreTitle: "¿Qué falta?", moreSend: "Devolverla" },
@@ -81,11 +81,11 @@ export default {
     human: "Esta petición ya ha vuelto dos veces. La sigue una persona.",
   },
   done: { asked: "Petición enviada", approved: "Respuesta aprobada", corrected: "Respuesta corregida y aprobada", answered: "Respuesta enviada", confirmed: "Confirmado que sigue valiendo", returned: "Devuelta", closed: "Petición cerrada", seen: "Cambio visto",
-    kept: "Queda guardada para todos" },
+    kept: "Queda guardada para todos", both: "Se quedan las dos" },
 
   // ── Tu agente ──
   agent: {
-    write: "Escríbele a tu agente", send: "Enviar",
+    write: "Escríbele a tu agente", open: "Escribirle", cancel: "Cancelar", send: "Enviar",
     real: "Lo lee un modelo de verdad. Aquí todo es inventado: no escribas nada real.",
     acted: "Tu agente está simulado: compara palabras y da los mismos pasos que uno de verdad. No hay un modelo detrás, y lo que escribas no sale de aquí.",
     actedShort: "Está simulado. Lo que escribas no sale de aquí.",
@@ -95,7 +95,7 @@ export default {
     accountAbout: (back) => `La cuenta con la que trabaja ha llegado a su límite de uso. ${back} Puedes escribirle: si todavía no puede, no te gasta un encargo.`,
     stateAbout: { off: "Tu agente está apagado. Lo que escribas se queda aquí hasta que vuelva.", spent: "Ha llegado a su tope de hoy. Mañana sigue. Mientras tanto, puedes preguntar tú con «Nueva petición».", busy: "Está con otro encargo tuyo. De uno en uno." },
     quota: (left, limit) => `Le quedan ${left} de ${limit} encargos hoy`, quotaUnknown: "No se sabe cuánto le queda hoy",
-    you: "Tú", waiting: "Va a empezar", working: "Trabajando", later: "Más tarde, cuando ha llegado la respuesta", alone: "Ha llegado una petición para tu área", alsoAnswered: "Ha llegado una respuesta",
+    you: "Tú", waiting: "Va a empezar", working: "Trabajando", later: "Ha llegado la respuesta", before: "Antes de que llegara", alone: "Ha llegado una petición para tu área", alsoAnswered: "Ha llegado una respuesta",
     steps: {
       search: (n) => (n == null ? "Ha buscado en las respuestas guardadas" : n === 0 ? "Ha buscado en las respuestas guardadas: nada" : `Ha buscado en las respuestas guardadas: ${n}`),
       ask: "Ha preguntado a otra área", pending: (n) => (n == null ? "Ha mirado lo pendiente" : `Ha mirado lo pendiente: ${n}`), answer: "Ha preparado una respuesta para que la apruebes", returned: "Ha devuelto la respuesta: faltaba algo", close: "Ha cerrado la petición", failed: "No ha podido", other: "Ha hecho algo que esta página no conoce",
@@ -116,7 +116,7 @@ export default {
   },
 
   // ── The rows of Inicio and the block of a client ──
-  home: { answer: (subject) => `Contestar: ${subject}`, approve: (subject) => `Aprobar la respuesta: ${subject}`, close: (subject) => `Ya tienes respuesta: ${subject}`, changed: (subject) => `Ha cambiado una respuesta: ${subject}`, wasNow: (before, now) => `Antes: ${before} Ahora: ${now}`, of: (name, area) => `${name}, de ${area}` },
+  home: { answer: (subject) => `Contestar: ${subject}`, approve: (subject) => `Aprobar la respuesta: ${subject}`, close: (subject) => `Ya tienes respuesta: ${subject}`, changed: (subject) => `Ha cambiado una respuesta: ${subject}`, wasNow: (before, now) => `Antes: ${before}\nAhora: ${now}`, of: (name, area) => `${name}, de ${area}` },
   client: { open: (n) => `${n} en curso`, holds: { true: "confirmada hoy", null: "sin confirmar hoy" } },
 
   // ── The guide of the demonstration ──

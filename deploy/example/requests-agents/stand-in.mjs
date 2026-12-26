@@ -33,8 +33,9 @@ export async function startStandIn({ now = Date.now, writes = 20, waiting = fals
   const words = (value, max) => { if (typeof value !== "string" || !value.trim() || value.length > max) throw new Refused(400, "invalid_request"); return value.trim(); };
   const needsHuman = one => one.rounds.length >= 2 && one.state !== "closed";
   const waits = (one, area) => !needsHuman(one) && (one.state === "open" ? one.to === area : one.state === "answered" && one.requester.area === area);
-  /** The answer in force about what a request asks: its own, or the one it asks about and whatever replaced it. */
-  function current(one) { let last = one.answer && !one.confirms ? one : rows.get(one.confirms ?? one.previous_id); while (last?.replaced_by) last = rows.get(last.replaced_by); return last; }
+  const latest = one => { let last = one; while (last?.replaced_by) last = rows.get(last.replaced_by); return last; };
+  /** The answer in force about what a request asks: its own, or the one it asks about and whatever replaced it. Only a question is about the answer it cites. */
+  const current = one => latest(one.answer && !one.confirms ? one : rows.get(one.confirms ?? (one.kind === "question" ? one.previous_id : null)));
   const mine = area => one => areas[area].includes(one.client_id);
   const own = area => clients.filter(client => areas[area].includes(client.id));
   function visible(area, id) { const one = rows.get(id); if (!one || !mine(area)(one)) throw new Refused(404, "not_found"); return one; }
@@ -50,7 +51,7 @@ export async function startStandIn({ now = Date.now, writes = 20, waiting = fals
       return { ...decision, revision, holds_today: decision !== last?.answer.decision ? false : on(last_confirmed_at) === on(now()) || null };
     };
     const summary = other => other && { id: other.id, subject: other.subject, answer: validity(other.answer) };
-    return { ...one, answer: validity(one.answer), draft: draft(one), draft_by: one.draft?.author ?? null, replaces: summary(one.replaces), reference: last && last !== one ? summary(last) : null, needs_human: needsHuman(one),
+    return { ...one, answer: validity(one.answer), draft: draft(one), draft_by: one.draft?.author ?? null, replaces: summary(one.replaces), reference: last && last !== one ? summary(last) : null, cites: one.kind === "question" ? null : summary(latest(rows.get(one.previous_id))) ?? null, needs_human: needsHuman(one),
       rounds: one.rounds.map(round => ({ ...round, answer: validity(round.answer), draft: draft(round), draft_by: round.draft?.author ?? null })) };
   };
 

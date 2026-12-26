@@ -31,10 +31,10 @@ export function search(board, q) {
 }
 /** Answers of the same client, and of the same area when there is one, that speak about the same thing. */
 export const matching = (board, text, { client_id, to }) => related(text, answers(board).filter((row) => row.client_id === client_id && (!to || row.to === to)), said).slice(0, 2);
-/** The saved answer that a new one may take the place of, when the request points to none. The answer to an order is not news of any other. */
+/** The saved answer that a new one may take the place of, when the request points to none. Only the answer to a question can. */
 export function alike(board, one) {
   const text = one.subject + " " + one.text;
-  return one.reference || one.kind === "assignment" ? null : matching(board, text, one).find((other) => other.id !== one.id && same(text, other.subject)) ?? null;
+  return one.reference || one.cites || one.kind !== "question" ? null : matching(board, text, one).find((other) => other.id !== one.id && same(text, other.subject)) ?? null;
 }
 /** Whether somebody is already asking if this answer still holds. */
 export const asking = (board, id) => board.items.find((row) => GOING.includes(row.state) && row.reference?.id === id) ?? null;

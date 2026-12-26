@@ -17,7 +17,7 @@ function boardActors(now) {
     const actor = { id: agent ? "agent-" + person_id : person_id, person_id, area, agent };
     return command => run({ actor, grants }, validate(command, agent));
   }
-  return { lucia: as("lucia", "video"), video: as("lucia", "video", true), other: as("ines", "video", true),
+  return { ines: as("ines", "video"), lucia: as("lucia", "video"), video: as("lucia", "video", true), other: as("ines", "video", true),
     marta: as("marta", "paid"), paid: as("marta", "paid", true) };
 }
 
@@ -64,6 +64,75 @@ test("reaffirmed answers track Madrid midnight and corrections within the origin
     }
     time += 86400000;
   }
+});
+
+// Somebody asks and it is answered: a saved answer that everybody of the client can find. Inés has received it.
+function savedPrice() {
+  const all = boardActors(() => Date.parse("2026-12-26T09:00:00Z")), { lucia, marta, ines } = all;
+  const { id } = lucia({ ...question, subject: "Precio de la escapada" }).item;
+  marta({ action: "answer", id, text: "249 € para dos.", source: "Ficha, versión 2" });
+  lucia({ action: "close", id });
+  assert.deepEqual(ines({ action: "search" }).items.map(row => row.id), [id]);
+  const found = () => ines({ action: "search" }).items.map(row => [row.subject, row.answer.text, row.answer.holds_today]);
+  const drafted = more => { const { item } = all.video({ ...question, previous_id: id, ...more }); return all.paid({ action: "answer", id: item.id, text: "No consta que se haya autorizado.", source: "Ficha, versión 2" }).item; };
+  return { ...all, id, found, drafted, PRICE: ["Precio de la escapada", "249 € para dos.", true] };
+}
+
+for (const kind of ["assignment", "problem"]) test(`the reply to ${kind === "problem" ? "a problem" : "an order"} that cites a saved answer leaves it as it was`, () => {
+  const { lucia, marta, ines, id, found, drafted, PRICE } = savedPrice();
+  const subject = "Publica ya el carrusel de la escapada", item = drafted({ kind, subject });
+  // It is seen next to what it cites, and nothing is asked about it.
+  const shown = marta({ action: "search", id: item.id }).item;
+  assert.deepEqual([shown.reference, shown.current, shown.cites.id, shown.cites.answer.text], [null, null, id, PRICE[1]]);
+  const approve = { action: "approve", id: item.id, draft_id: item.draft.id };
+  for (const choice of ["replaces", "confirms", "separate"]) assert.throws(() => marta({ ...approve, [choice]: id }), { status: 400 }, choice);
+  assert.equal(marta({ action: "search", id: item.id }).item.state, "waiting");
+  const { item: done } = marta(approve);
+  assert.deepEqual([done.state, done.answer.holds_today, done.answer.revision, done.replaces, done.confirms, done.reference, done.cites.id], ["answered", true, 1, undefined, undefined, null, id]);
+  // The price is found as before, nobody is told that it has changed, and it can still be asked about.
+  assert.deepEqual(found().toSorted(), [PRICE, [subject, "No consta que se haya autorizado.", true]].toSorted());
+  for (const who of [ines, lucia]) assert.deepEqual(who({ action: "pending" }).changes, []);
+  const saved = ines({ action: "search", id }).item;
+  assert.deepEqual([saved.replaced_by, saved.current, saved.answer.confirmed_by], [undefined, null, undefined]);
+  // Given back and answered again, it goes on by itself.
+  lucia({ action: "answer", id: item.id, feedback: "¿Quién lo autoriza?" });
+  assert.equal(marta({ action: "answer", id: item.id, text: "Yo.", source: "Marta" }).item.answer.revision, 2);
+  assert.deepEqual(found().find(([name]) => name === PRICE[0]), PRICE);
+  assert.equal(lucia({ ...question, previous_id: id }).item.reference.id, id);
+});
+
+test("a question that cites a saved answer can turn out to be another thing, and both stay", () => {
+  const { lucia, marta, paid, ines, id, found, drafted, PRICE } = savedPrice();
+  const subject = "¿Quedan habitaciones para la escapada?", item = drafted({ subject }), approve = { action: "approve", id: item.id, draft_id: item.draft.id };
+  assert.equal(marta({ action: "search", id: item.id }).item.reference.id, id);
+  // Something has to be said about it, only one thing, only by a person and only about what is in front.
+  assert.throws(() => marta(approve), { status: 409 });
+  assert.throws(() => marta({ ...approve, separate: item.id }), { status: 409 });
+  assert.throws(() => marta({ ...approve, separate: id, replaces: id }), { status: 400 });
+  assert.throws(() => marta({ ...approve, separate: id, confirms: id }), { status: 400 });
+  assert.throws(() => paid({ action: "answer", id: item.id, text: "No.", source: "Ficha", separate: id }), { status: 403 });
+  const { item: done } = marta({ ...approve, text: "Quedan cuatro.", source: "Reservas", separate: id });
+  assert.deepEqual([done.answer.text, done.answer.holds_today, done.replaces, done.reference, done.cites.id], ["Quedan cuatro.", true, undefined, null, id]);
+  assert.deepEqual(found().toSorted(), [PRICE, [subject, "Quedan cuatro.", true]].toSorted());
+  assert.deepEqual(ines({ action: "pending" }).changes, []);
+  // From here each one has its own story: the price changes, and this one does not notice.
+  const next = lucia({ ...question, previous_id: id }).item;
+  marta({ action: "answer", id: next.id, text: "259 € para dos.", source: "Ficha, versión 3", replaces: id });
+  const now = marta({ action: "search", id: item.id }).item;
+  assert.deepEqual([now.answer.holds_today, now.cites.id, now.cites.answer.text], [true, next.id, "259 € para dos."]);
+  assert.deepEqual(ines({ action: "pending" }).changes.map(row => row.id), [next.id]);
+  // Without an answer in front there is nothing to keep apart.
+  const loose = lucia({ ...question, subject: "Otra cosa" }).item;
+  assert.throws(() => marta({ action: "answer", id: loose.id, text: "Sí.", source: "Marta", separate: id }), { status: 409 });
+});
+
+test("what was confirmed in an earlier round still says whether it holds, once the question goes its own way", () => {
+  const { lucia, marta, id } = savedPrice();
+  const { item } = lucia({ ...question, previous_id: id });
+  marta({ action: "answer", id: item.id, confirms: id });
+  lucia({ action: "answer", id: item.id, feedback: "¿Y quedan habitaciones?" });
+  const { item: done } = marta({ action: "answer", id: item.id, text: "Quedan cuatro.", source: "Reservas", separate: id });
+  assert.deepEqual([done.confirms, done.answer.text, done.answer.holds_today, done.rounds[0].answer.text, done.rounds[0].answer.holds_today], [undefined, "Quedan cuatro.", true, "249 € para dos.", true]);
 });
 
 test("a human handoff only pauses the opening agent for that client and destination", () => {

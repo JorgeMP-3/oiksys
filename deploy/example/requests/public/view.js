@@ -2,7 +2,7 @@
 import { ask, askEnd, because, button, clientPageOf, detailPanel, detailRow, doneLine, empty, enter, facts, focusRow, heights, html, icon, keyed, loading, longDay, longMoment, nothing, onNarrow, PAGES, problemLine, reach, render, repeat, shortDay, shortMoment, walk } from "./frame.js";
 import { again, act, current, draw, go, hrefOf, readGuides, state } from "./store.js";
 import { alike, answers, areaOf, asking, ballWords, before, clientName, doing, events, first, groups, rowWords, search } from "./model.js";
-import { draftOf, forget, newRequest, replyForm } from "./forms.js";
+import { draftOf, forget, newRequest, replyForm, sendApart } from "./forms.js";
 import { agentView } from "./my-agent.js";
 import T from "./texts.js";
 
@@ -62,11 +62,12 @@ function proposalCard(one, { correcting }) {
   const t = T.decide, like = alike(state.board, one), old = one.reference?.answer ?? one.rounds.at(-1)?.answer ?? like?.answer;
   return html`<section class="rq-card rq-proposal" data-proposal><h3>${ballWords(one, state.board, state.mine)}</h3>
     ${correcting ? replyForm(one, { correcting: true }) : html`${quote(one.draft.text)}${sourceOf(one.draft)}`}
-    ${old ? html`<div class="rq-instead"><p class="rq-by">${old === like?.answer ? t.alike : t.instead} · ${T.said(first(old.author.name), day(old.created_at))}</p>${quote(old.text)}${one.reference ? stillHolds(one, one.reference) : nothing}</div>` : nothing}</section>`;
+    ${old ? html`<div class="rq-instead"><p class="rq-by">${old === like?.answer ? t.alike : t.instead} · ${T.said(first(old.author.name), day(old.created_at))}</p>${quote(old.text)}
+      ${one.reference ? html`<div class="rq-card-do">${still(one, one.reference)}${button({ label: t.apart, disabled: state.busy, click: correcting ? sendApart : () => decide(one, approval(one), { done: "approved" }, { apart: true }) })}</div>` : nothing}</div>` : nothing}</section>`;
 }
 
 function threadOf(one) {
-  const t = T.thread, { board } = state, cited = one.previous_id ? (["answered", "closed"].includes(one.state) ? one.replaces ?? one.reference : one.reference) : null;
+  const t = T.thread, { board } = state, cited = one.previous_id ? (["answered", "closed"].includes(one.state) ? one.replaces ?? one.reference : one.reference) ?? one.cites : null;
   const list = events(one), decided = list.findLast((event) => ["approved", "corrected", "answered"].includes(event.what));
   const line = { asked: () => t.asks[one.kind], prepared: (event) => (event.hidden ? t.preparedHidden : t.prepared), approved: () => t.approved, corrected: () => t.corrected, answered: () => t.answered, confirms: () => t.confirms, back: () => t.back, closed: () => t.closed };
   return html`<section class="rq-thread" aria-label=${t.name}><ol>${list.map((event, index) => {
@@ -85,18 +86,19 @@ function threadOf(one) {
 function citedCard(one, cited) {
   const can = one.next_action === "answer" && one.reference?.id === cited.id;
   return answerCard(cited.answer, { title: can ? T.decide.saved : T.thread.cites, old: cited.answer.holds_today === false,
-    more: can ? stillHolds(one, cited) : nothing });
+    more: can ? html`<div class="rq-card-do">${still(one, cited)}</div>` : nothing });
 }
-const confirmSaved = (one, cited) => act({ action: one.next_action, id: one.id, ...(one.next_action === "approve" ? { draft_id: one.draft.id } : {}), confirms: cited.id }, { done: "confirmed" });
-const stillHolds = (one, cited) => html`<div class="rq-card-do">${button({ label: T.decide.still, disabled: state.busy, click: () => confirmSaved(one, cited) })}</div>`;
+const approval = (one) => ({ action: "approve", id: one.id, draft_id: one.draft.id });
+const still = (one, cited) => button({ label: T.decide.still, disabled: state.busy, click: () => act({ ...(one.next_action === "approve" ? approval(one) : { action: "answer", id: one.id }), confirms: cited.id }, { done: "confirmed" }) });
 
 /**
- * What a decision does to the answer there was. When the request points to it, it takes its place. When only the words
- * match, the person says which of the two it is: nobody loses an answer because two texts look alike.
+ * What a decision does to the answer there was. When a question points to it, it takes its place, unless the person says
+ * that it is another thing (`apart`). When only the words match, they say which of the two it is: nobody loses an answer
+ * because two texts look alike.
  */
-export function decide(one, command, how) {
-  const found = alike(state.board, one);
-  const run = (replaces) => act({ ...command, ...(replaces ? { replaces } : {}) }, how).then((value) => { if (value) { draftOf("answer:" + one.id).clear(); fromTheTop(); } return value; });
+export function decide(one, command, how, { apart = false } = {}) {
+  const found = alike(state.board, one), choice = apart ? "separate" : "replaces";
+  const run = (id) => act({ ...command, ...(id ? { [choice]: id } : {}) }, apart ? { ...how, more: T.done.both } : how).then((value) => { if (value) { draftOf("answer:" + one.id).clear(); fromTheTop(); } return value; });
   if (!found) return run(one.reference?.id);
   const sent = (shut, id) => async () => { shut(); await run(id); };
   ask({ title: T.decide.swapTitle, text: T.decide.swapNote, body: (shut) => html`${answerCard(found.answer, { title: found.subject })}
@@ -131,7 +133,7 @@ function actionsOf(one, { changed, saved, forms }) {
   const { busy } = state, t = T.decide;
   // What is being written has its own buttons beside it.
   if (forms.more || forms.reply) return nothing;
-  if (one.next_action === "approve") return html`${button({ label: one.kind === "assignment" ? t.approveReply : t.approve, variant: "primary", disabled: busy, click: () => decide(one, { action: "approve", id: one.id, draft_id: one.draft.id }, { done: "approved" }) })}${button({ label: t.correct, disabled: busy, click: () => put(one, "reply") })}`;
+  if (one.next_action === "approve") return html`${button({ label: one.kind === "assignment" ? t.approveReply : t.approve, variant: "primary", disabled: busy, click: () => decide(one, approval(one), { done: "approved" }) })}${button({ label: t.correct, disabled: busy, click: () => put(one, "reply") })}`;
   if (one.next_action === "answer") return button({ label: t.answer, variant: "primary", disabled: busy, click: () => put(one, "reply") });
   if (one.next_action === "close") return html`${button({ label: T.close.yes, variant: "primary", disabled: busy, click: () => finish(one, changed) })}${button({ label: T.close.more, disabled: busy, click: () => put(one, "more") })}`;
   if (changed) return button({ label: T.changed.seen, variant: "primary", disabled: busy, click: () => seen(one) });

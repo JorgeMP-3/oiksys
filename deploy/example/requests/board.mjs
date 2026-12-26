@@ -16,6 +16,7 @@ function string(value, limit) {
   return value.trim();
 }
 
+const CHOICES = ["replaces", "confirms", "separate"];
 export function validate(data, agent) {
   if (!data || typeof data !== "object" || Array.isArray(data)) invalid();
   const only = (...keys) => {
@@ -23,14 +24,13 @@ export function validate(data, agent) {
   };
   const id = () => string(data.id, 80);
   const reply = () => ({ text: string(data.text, 4000), source: string(data.source, 300) });
+  // What happens to the saved answer that the question cites: one of the three, and only a person says it.
   const replacement = () => {
-    if (data.replaces === undefined && data.confirms === undefined) return {};
+    const [choice, second] = CHOICES.filter(key => data[key] !== undefined);
+    if (!choice) return {};
     if (agent) deny();
-    if (data.confirms !== undefined) {
-      if (data.replaces !== undefined || data.text !== undefined || data.source !== undefined) invalid();
-      return { confirms: string(data.confirms, 80) };
-    }
-    return { replaces: string(data.replaces, 80) };
+    if (second || choice === "confirms" && (data.text !== undefined || data.source !== undefined)) invalid();
+    return { [choice]: string(data[choice], 80) };
   };
   const { action, to, kind, due } = data;
   switch (action) {
@@ -55,7 +55,7 @@ export function validate(data, agent) {
         only("id", "feedback");
         return { action, id: id(), feedback: string(data.feedback, 4000) };
       }
-      only("id", "text", "source", "replaces", "confirms");
+      only("id", "text", "source", ...CHOICES);
       return { action, id: id(), ...replacement(), ...(data.confirms === undefined ? reply() : {}) };
     case "acknowledge":
       if (agent) deny();
@@ -68,7 +68,7 @@ export function validate(data, agent) {
       return { action, id: id() };
     case "approve":
       if (agent) deny();
-      only("id", "draft_id", "text", "source", "replaces", "confirms");
+      only("id", "draft_id", "text", "source", ...CHOICES);
       return { action, id: id(), draft_id: string(data.draft_id, 80), ...replacement(), ...(data.text === undefined && data.source === undefined ? {} : reply()) };
     default: invalid();
   }
@@ -148,18 +148,22 @@ export function createBoard({ rows: initial, guides, leads = {} }, areas, now = 
   const rows = new Map(initial.map(row => [row.id, initialThread(row)])), notices = receipts();
   // A decision has a single current answer, independent of how many
   // requesters are still waiting for a reply or have closed their threads.
+  // Only questions about it are in its lineage: an order or a problem cites
+  // an answer and is another matter, and so is a question once a person says so.
   const lineage = new Map(), currentIds = new Map();
   for (const row of rows.values()) if (row.answer) {
     lineage.set(row.id, row.id);
     currentIds.set(row.id, row.id);
   }
   const currentOf = row => rows.get(currentIds.get(lineage.get(row.id)));
+  // A reaffirmed answer can be read in a thread that is no longer of its lineage.
+  const inForce = decision => [...currentIds.values()].some(id => rows.get(id).answer?.decision === decision);
   const usage = new Map();
   const directory = Object.entries(areas).map(([id, area]) => ({ id, name: area.name }));
 
   // Whoever tells the story of the example follows its threads without being anybody. Never for an answer about a person.
   run.follow = (id, also = () => false) => [...rows.values()].filter(row => !row.sample
-    && (lineage.has(id) && lineage.get(row.id) === lineage.get(id) || also(row))).at(-1) ?? null;
+    && (lineage.has(id) && lineage.get(row.id) === lineage.get(id) || !row.answer && also(row))).at(-1) ?? null;
   run.notified = (id, person) => notices.pending(id, person);
   return run;
 
@@ -192,16 +196,18 @@ export function createBoard({ rows: initial, guides, leads = {} }, areas, now = 
       function validity(answer) {
         if (!answer) return null;
         const { decision, revision } = answer;
-        const currentVersion = decision === current?.answer.decision;
         const confirmedToday = day.format(new Date(decision.last_confirmed_at)) === today;
-        const holds_today = currentVersion ? confirmedToday || null : false;
+        const holds_today = inForce(decision) ? confirmedToday || null : false;
         return { ...decision, revision, holds_today };
       }
-      if (current) notices.delivered(current, actor.person_id);
-      const reference = current && current.id !== row.id ? { ...summary(current), answer: validity(current.answer) } : null;
+      // What it cites without being about it, as it is now.
+      const old = rows.get(row.previous_id), cited = old && lineage.get(old.id) !== lineage.get(row.id) ? currentOf(old) : null;
+      for (const read of [current, cited]) if (read) notices.delivered(read, actor.person_id);
+      const about = other => other ? { ...summary(other), answer: validity(other.answer) } : null;
+      const reference = about(current?.id === row.id ? null : current);
       return { ...row, answer: validity(row.answer), draft_by: row.draft?.author ?? null, draft: review ? row.draft : null,
         ...(row.replaces && { replaces: { ...row.replaces, answer: validity(row.replaces.answer) } }),
-        reference, current: reference,
+        reference, current: reference, cites: about(cited),
         needs_human: needsHuman(row), next_action: actionable(row) ? next(row) : null,
         rounds: row.rounds.map(round => ({ ...round, answer: validity(round.answer), draft_by: round.draft?.author ?? null,
           draft: review || round.draft?.author.id === actor.id ? round.draft : null })) };
@@ -214,14 +220,17 @@ export function createBoard({ rows: initial, guides, leads = {} }, areas, now = 
     }
 
     function decide(row, command) {
-      const current = currentOf(row);
-      const target = command.confirms ?? command.replaces;
+      const current = currentOf(row), { separate } = command;
+      const target = command.confirms ?? command.replaces ?? separate;
+      // Only the answer to a question can take the place of a saved one.
+      if (target && row.kind !== "question") invalid();
       // Concurrent questions keep their own draft. Only the person can
       // resolve it against the decision now in force, after seeing its ID.
       if (current && current.id !== row.id && target !== current.id) conflict();
       const old = target ? previous(target, row.client_id, row.to) : current;
       if (current && old.id !== current.id) conflict();
-      const group = old ? lineage.get(old.id) : row.id;
+      if (separate && (!current || current.id === row.id)) conflict();
+      const group = old && !separate ? lineage.get(old.id) : row.id;
       const result = { ...row, state: "answered" };
       if (command.confirms) {
         if (old.id === row.id) conflict();
@@ -236,12 +245,13 @@ export function createBoard({ rows: initial, guides, leads = {} }, areas, now = 
         result.answer = confirmed(compose(row, command), row.rounds.length + 1);
         delete result.confirms;
         delete result.replaced_by;
-        if (old && old.id !== row.id) {
+        if (separate) delete result.replaces;
+        else if (old && old.id !== row.id) {
           const historical = { ...old, replaced_by: row.id };
           result.replaces = summary(historical);
           rows.set(old.id, historical);
         }
-        if (old) notices.replace(old, result);
+        if (old && !separate) notices.replace(old, result);
         currentIds.set(group, row.id);
       }
       lineage.set(row.id, group);
@@ -318,7 +328,7 @@ export function createBoard({ rows: initial, guides, leads = {} }, areas, now = 
       quota.remaining--;
       usage.set(actor.area, quota);
     }
-    if (action === "ask" && command.previous_id) lineage.set(updated.id, lineage.get(command.previous_id));
+    if (action === "ask" && command.previous_id && command.kind === "question") lineage.set(updated.id, lineage.get(command.previous_id));
     updated.updated_at = at;
     rows.set(updated.id, updated);
     return { ...result, item: view(updated) };

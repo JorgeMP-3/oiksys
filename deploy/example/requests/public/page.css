@@ -107,6 +107,7 @@
 .rq-offer button { min-height: 2.75rem; padding: 0.625rem 0.875rem; border: 1px solid var(--ok-line); background: none; color: var(--ok-link); font: 500 var(--ok-t-body) / 1.4 var(--ok-font); text-align: left; cursor: pointer; }
 .rq-turns { display: grid; margin: 0; padding: 0; list-style: none; }
 .rq-turns > li { display: grid; gap: 0.625rem; padding: 1.25rem 0; border-top: 1px solid var(--ok-line); }
+.rq-turns > li:focus { outline: none; }
 .rq-when { color: var(--ok-fg-3); font-size: var(--ok-t-small); }
 .rq-asked .rq-text { font-weight: 500; }
 .rq-steps { display: grid; gap: 0.25rem; color: var(--ok-fg-2); font-size: var(--ok-t-small); }

@@ -82,7 +82,8 @@ test("only the answer in force is found, with the words of whoever searches or w
   // What a new answer may take the place of: with two words in common it is not the same thing yet, and an order is another thing.
   const asks = (subject, more = {}) => alike(all, row("new", { subject, text: "", ...more }))?.id ?? null;
   assert.equal(asks("Precio de la escapada"), "now");
-  assert.equal(asks("Precio de la escapada", { kind: "assignment" }), null);
+  for (const kind of ["assignment", "problem"]) assert.equal(asks("Precio de la escapada", { kind }), null);
+  assert.equal(asks("Precio de la escapada", { cites: { id: "now", answer: saved.answer } }), null);
   assert.equal(asks("Precio de la escapada", { reference: { id: "now", answer: saved.answer } }), null);
   const long = board([row("page", { subject: "El anuncio de la terraza abría la página de verano", state: "closed", answer: reply("Corregido.") })]);
   assert.equal(alike(long, row("new", { subject: "Texto del botón en el anuncio de la terraza", text: "" })), null);

@@ -59,7 +59,7 @@ export function actedDesk({ config, team, perform, pace = 2600 }) {
   function prepare(item, guides, answers, area) {
     if (item.kind === "assignment") return item.text === order?.text ? { text: order.reply, source: order.source }
       : { text: t.notMine(team.lead(area).name), source: t.notMineSource };
-    const cited = item.reference, about = [item.subject, item.text, cited?.answer.source].join(" ");
+    const cited = item.reference ?? item.cites, about = [item.subject, item.text, cited?.answer.source].join(" ");
     const [sheet] = related(about, guides, guide => [guide.source, guide.text]);
     if (sheet) return { text: sheet.text, source: sheet.source };
     const [old] = related(about, answers.filter(row => ![item.id, cited?.id].includes(row.id)), saved);

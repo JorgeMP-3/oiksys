@@ -65,7 +65,7 @@ test("the screen of Peticiones", { timeout: 120_000 }, async t => {
     assert.equal((await home(lucia)).find(row => row.id === id).title, `Ya tienes respuesta: ${change.subject}`);
     const [notice] = (await home(ines)).filter(row => row.id === id);
     assert.deepEqual([notice.kind, notice.completion.label], ["notice", "Visto"]);
-    assert.match(notice.text, /239 €.*249 €/);
+    assert.match(notice.text, /^Antes: .*239 €.*\nAhora: .*249 €/, "one line for each");
     const seen = (done, status) => api(ines, "home", { id, revision: notice.revision, done }, status);
     assert.deepEqual(await seen(true), { revision: notice.revision, done: true });
     assert.ok(!(await home(ines)).some(row => row.id === id));
@@ -156,11 +156,32 @@ test("the screen of Peticiones", { timeout: 120_000 }, async t => {
     assert.ok(draft.text.includes(areas.paid.lead === "paid" ? "Marta" : ""));
   });
 
+  await t.test("an order that cites the price does not touch it nor the story, and a question about something else can stay apart", async () => {
+    await api(lucia, "demo", { restart: true });
+    await api(lucia, "demo", { area: "paid", mode: "off" });
+    const cites = more => lucia.simulate({ ...ask, previous_id: change.id, ...more });
+    const now = async () => (await ines.board()).items.filter(one => one.answer?.holds_today !== false && one.answer?.text === change.previous).map(one => one.id);
+    const told = async () => (await home(ines)).filter(row => row.kind === "notice" && /escapada/i.test(row.title)).length, before = await told();
+    // A real agent sends the order with the saved price beside it.
+    const { item: sent } = await cites({ kind: "assignment", subject: order.subject, text: order.text });
+    assert.deepEqual(await story(), [[], "ask"], "an order is not the story of the guide");
+    const { item: ready } = await marta.simulate({ action: "answer", id: sent.id, text: order.reply, source: order.source });
+    assert.deepEqual([ready.reference, ready.cites.answer.text], [null, change.previous]);
+    await marta.call({ action: "approve", id: sent.id, draft_id: ready.draft.id });
+    assert.deepEqual([await now(), await told(), await story()], [[change.id], before, [[], "ask"]]);
+    const { item: rooms } = await cites({ subject: "¿Quedan habitaciones para la escapada Salina?", text: "¿Cuántas?" });
+    assert.deepEqual(await story(), [["ask"], "decide"], "a question is, until somebody says that it is about something else");
+    await marta.call({ action: "answer", id: rooms.id, text: "Cuatro.", source: "Reservas", separate: change.id });
+    assert.deepEqual([await now(), await told(), await story()], [[change.id], before, [[], "ask"]]);
+    await api(lucia, "demo", { restart: true });
+  });
+
   await t.test("the guide takes each person to where their step is, without saying an identifier before", async () => {
     const step = async name => { const answer = await fetch(demo.address + "/requests/step/" + name, { redirect: "manual" }); return answer.headers.get("location"); };
     await api(lucia, "demo", { restart: true });
     assert.equal(await step("ask"), "/requests/?rol=video&item=escapada-salina&ver=respondidas");
     assert.equal(await step("decide"), "/requests/?rol=paid");
+    assert.equal(await step("write"), "/requests/?rol=video&ver=agente&escribir=1");
     const { item } = await lucia.call({ ...ask, text: T.still.text });
     assert.equal(await step("decide"), "/requests/?rol=paid&item=" + item.id);
     const { draft } = await until(async () => { const { item: one } = await marta.get(item.id); return one.state === "waiting" && one; }, "it is prepared with the words of the page");

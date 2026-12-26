@@ -57,7 +57,7 @@ export function storyGuide({ config: { areas, people, change, guide, order }, te
         case "close": return at(who.close, row ? { item: row.id } : {});
         case "told": return "/next/?" + new URLSearchParams({ rol: who.told, ver: "llegado" });
         case "apart": return at(who.apart, { ver: "respondidas" });
-        case "write": return at(who.ask, { ver: "agente" });
+        case "write": return at(who.ask, { ver: "agente", escribir: "1" });
         case "order": return at(who.ask, { nueva: "orden" });
         default: return null;
       }

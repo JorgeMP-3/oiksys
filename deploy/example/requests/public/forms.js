@@ -24,6 +24,13 @@ function lacking(target, faults) {
 }
 
 /** An answer by hand, or the one of the agent with changes. It always says where it comes from. */
+let apart = false;
+/** What is written, as an answer that takes the place of none. The button is beside the saved one, and not in the form. */
+export function sendApart() {
+  apart = true;
+  document.querySelector('[data-rq-form="reply"]')?.requestSubmit();
+  apart = false;
+}
 export function replyForm(one, { correcting }) {
   const draft = draftOf("answer:" + one.id), t = T.answer, kept = draft.get();
   const text = kept.text ?? (correcting ? one.draft.text : ""), source = kept.source ?? (correcting ? one.draft.source : "");
@@ -33,14 +40,14 @@ export function replyForm(one, { correcting }) {
     const [words, from] = [event.target.elements.text.value.trim(), event.target.elements.source.value.trim()];
     if (lacking(event.target, { ...(words ? {} : { text: t.missingText }), ...(from ? {} : { source: t.missingSource }) })) return;
     const command = { action: one.next_action, id: one.id, text: words, source: from, ...(correcting ? { draft_id: one.draft.id } : {}) };
-    decide(one, command, { done: correcting ? "corrected" : "answered" });
+    decide(one, command, { done: correcting ? "corrected" : "answered" }, { apart });
   };
   return html`${sheets.length && !correcting ? html`<section class="rq-have"><h3>${t.have}</h3><ul>${sheets.map((sheet) => html`<li><div><b>${sheet.source}</b>${quote(sheet.text)}</div>${button({ label: t.use, about: sheet.source, click: () => { draft.put({ text: sheet.text, source: sheet.source }); missing = {}; draw(); } })}</li>`)}</ul></section>` : nothing}
   <form class="ok-fill ok-writes-in rq-form" data-rq-form="reply" novalidate @submit=${save}>
     <label><span>${t.text}</span><textarea name="text" rows="5" maxlength="4000" aria-invalid=${bad("text")} aria-describedby=${why("text")} .value=${text} @input=${(event) => draft.put({ text: event.target.value })}></textarea>${fault("text")}</label>
     <label><span>${t.source}</span><input name="source" maxlength="300" autocomplete="off" placeholder=${t.sourceHint} aria-invalid=${bad("source")} aria-describedby=${why("source")} .value=${source} @input=${(event) => draft.put({ source: event.target.value })}>${fault("source")}</label>
     ${formEnd(one, correcting ? t.correct : t.send)}
-  </form>`;
+  </form>${one.reference && !correcting ? html`<div class="rq-instead"><p class="rq-by">${T.decide.instead}</p><div class="rq-card-do">${button({ label: T.decide.answerApart, disabled: state.busy, click: sendApart })}</div></div>` : nothing}`;
 }
 
 const KEY = "new";

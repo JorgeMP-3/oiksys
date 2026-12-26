@@ -93,7 +93,7 @@ calendar day in Europe/Madrid.
 | `false` | A different answer superseded this version, including a correction in the same thread. It stays historical. |
 
 These values apply everywhere the answer appears, including search, pending,
-board, notices, thread detail, `reference`, `current`, `replaces` and `rounds`.
+board, notices, thread detail, `reference`, `current`, `cites`, `replaces` and `rounds`.
 Reaffirmation updates `last_confirmed_at` and `confirmed_by` across all
 occurrences of that version. It preserves the original author and creation
 date. A later change can make a reaffirmed answer historical that same day.
@@ -198,6 +198,7 @@ keeps where one is, so it can be shared with whoever may read the same.
 | `item` | One request, over the list on a phone and beside it on a computer |
 | `ver` | `respondidas`, the answers in force, or `agente`, one's own agent. Without it, what is open |
 | `nueva` | `1`, the form of a new request, or `orden`, with the order of the case already written |
+| `escribir` | `1`, with `ver=agente`: the form to write to one's agent, also when it has already done something |
 
 The guide of the demonstration takes the place of the strip of the example.
 It is not part of Peticiones: without `guide.mjs` and `public/guide.*` the page
@@ -251,15 +252,31 @@ supersede or reaffirm a reply.
 
 ## Revisions and personal notices
 
-- An optional `previous_id` on a question identifies a visible current
-  answer for the same client and destination. Stale IDs on a new question
-  conflict. Existing questions retain their history and can still be
-  answered. Each returns `reference` with the current ID, subject and answer,
-  even when someone else has already replaced the original.
+- An optional `previous_id` identifies a visible current answer for the same
+  client and destination, for any kind of request. A stale ID on a new
+  request conflicts. **What it does depends on the kind.** Agents cite more
+  easily than people, so citing an answer never changes it by itself.
+- **Only the answer to a question can take the place of a saved answer.** A
+  question that cites one is about it. It returns `reference` with the
+  current ID, subject and answer, even when someone else has already
+  replaced the original. Existing questions retain their history and can
+  still be answered.
+- An order (`assignment`) or a `problem` may cite an answer, and it is another
+  matter. It returns `reference: null` and the same summary in `cites`, always
+  with the answer in force now. Its reply neither replaces nor reaffirms the
+  cited answer, stays out of its history and gives no notice. It is an answer
+  of its own, with its own revisions. The lead has nothing to choose:
+  `confirms`, `replaces` or `separate` on it gives 400.
 - On a question with a reference, the lead must explicitly choose **one**
-  of `confirms` or `replaces` on `answer` or `approve`. Use the displayed
-  `reference.id` as its value. A stale choice gives 409. Refresh before
+  of `confirms`, `replaces` or `separate` on `answer` or `approve`. Use the
+  displayed `reference.id` as its value. Two of them give 400, and an agent
+  that sends any gets 403. A stale choice gives 409. Refresh before
   choosing again. Drafting alone has no effect on the decision.
+- `separate` says that the question turned out to be about something else. The
+  new answer, as drafted or with `text` and `source`, is published by itself
+  and both stay in force. Nobody gets a notice. From then on the question has
+  `reference: null` and `cites`, like an order, and later changes of the one
+  do not touch the other. On a question without a reference it gives 409.
 - `{"action":"answer","id":"…","confirms":"…"}` reaffirms the exact
   referenced answer. Supply no new text or source. Its confirmation date
   advances. The requester gets a reply, search keeps one entry and readers
