@@ -9,20 +9,22 @@ tag=${MCP_TEST_IMAGE:-oiksys-mcp:test}
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 [ -n "${MCP_TEST_IMAGE:-}" ] || "$root/mcp/build.sh" "$tag" > /dev/null
+mkdir "$out/compose"
+"$root/mcp/deploy/render.sh" "$out/compose"
 
-# Check the bundles actually in the image. With the portal's Playwright, also open the widgets in a browser.
+# Check the bundles actually in the image. With the portal's Playwright, also open the consent page and the widgets.
 built=$(docker create "$tag")
 trap 'docker rm -v "$built" > /dev/null; rm -rf "$out"' EXIT   # -v: the image declares a volume
 docker cp -q "$built:/service/plane_mcp/widgets" "$out/widgets"
 docker cp -q "$built:/service/plane_mcp/connect_web" "$out/connect_web"
 if [ -n "${PROFILE_BROWSER_MODULE:-}" ]; then
   WIDGET_HTML="$out/widgets/piezas.html" CONNECT_WEB="$out/connect_web" \
-    node --test "$root/mcp/web/widget-test.mjs" "$root/mcp/web/previous-look-test.mjs" > "$out/web" 2>&1 &
+    node --test "$root/mcp/web/widget-test.mjs" "$root/mcp/web/browser-test.mjs" "$root/mcp/web/previous-look-test.mjs" > "$out/web" 2>&1 &
 else
   docker run --rm --network none -v "$root:/src:ro" -v "$out:/built:ro" -w /src/mcp/web --entrypoint node \
     -e WIDGET_HTML=/built/widgets/piezas.html -e CONNECT_WEB=/built/connect_web \
     "$(sed -n 's/^FROM \(node@[^ ]*\) AS web$/\1/p' "$root/mcp/Dockerfile")" \
-    --test widget-test.mjs previous-look-test.mjs > "$out/web" 2>&1 &
+    --test widget-test.mjs browser-test.mjs previous-look-test.mjs > "$out/web" 2>&1 &
 fi
 web=$!
 
@@ -33,7 +35,7 @@ pids=
 for list in "$out"/part*; do
   # shellcheck disable=SC2046
   docker run --rm --network none --tmpfs /tmp:mode=1777 -v "$root:/src:ro" -w /src/mcp -e PYTHONPATH=/src/mcp \
-    --entrypoint python "$tag" \
+    -v "$out/compose:/compose:ro" -e MCP_COMPOSE_RENDERED=/compose --entrypoint python "$tag" \
     -m pytest $(cat "$list") -q -rfEs -p no:cacheprovider > "$list.log" 2>&1 &
   pids="$pids $!"
 done

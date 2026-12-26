@@ -186,14 +186,14 @@ function drawMenu(menu) {
   foot.replaceChildren(list(menu.foot));
   for (const [name, value] of [["role", "navigation"], ["aria-label", t.navFoot]]) menu.foot.length ? foot.setAttribute(name, value) : foot.removeAttribute(name);
 }
-// After Mi perfil → Mi vista changed which view applies: the menu follows it without a reload.
+// Refresh the menu when the user changes the active view from their profile.
 export async function applyView(active) {
   viewRead = Promise.resolve({ on: true, active });
   if (ownMenu && !previewed) drawMenu(await withView(ownMenu, active));
 }
 
 /**
- * Draws the menu of another role («Ver como» in Mi perfil), or the person's own again with an empty `role`. It changes
+ * Draws the menu of another role («Ver como» in My profile), or the person's own again with an empty `role`. It changes
  * what this page shows and nothing else: the person, their session and their permissions stay the same.
  * @returns {Promise<object | null>} the menu now on screen, or null while the person's own is not known
  */
@@ -252,7 +252,7 @@ export async function startFrame({ session: known, signal } = {}) {
   try { sessionStorage.removeItem("ok:place"); } catch { /* private mode */ }
   // A guest has a page of their own (guest.js), with none of this: the mark of the team is never left in their browser.
   if (user.is_guest) { location.replace("/"); return null; }
-  // What a page says only where something is on for this session (the written guide: the search box, Mi vista).
+  // What a page says only where something is on for this session (the written guide: the search box, My view).
   for (const [name, on] of [["search", session.search === true], ["views", session.views === true]]) if (on) for (const node of document.querySelectorAll(`[data-ok-if="${name}"]`)) node.hidden = false;
   // Search is on only when the session says so (oiksys-busqueda.v1 is behind a flag of the BFF).
   if (session.search === true) showSearch(session);
@@ -264,7 +264,7 @@ export async function startFrame({ session: known, signal } = {}) {
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0].toUpperCase()).join("");
   for (const node of [$("[data-ok-initials]"), $("[data-ok-top-initials]")]) if (node) node.textContent = initials;
   if (current === "perfil") for (const node of [$("[data-ok-me]"), $("[data-ok-top-me]")]) node?.setAttribute("aria-current", "page");
-  // Signing out lives in Mi perfil: a page without that button has nothing to wire.
+  // Only the profile page has a sign-out button.
   const logout = $("[data-ok-logout]");
   logout?.addEventListener("click", async () => {
     const response = await fetch("/auth/logout", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", "x-csrf-token": session.csrf_token } }).catch(() => null);

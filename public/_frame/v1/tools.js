@@ -1,4 +1,4 @@
-// OikSys frame v1 · Herramientas, the gallery (#1240): the team tools this person may use, and how to make one.
+// OikSys frame v1 · Tools, the gallery: the team tools this person may use, and how to make one.
 // One read, the menu's own (GET /api/herramientas/v1); it fails alone, with a retry. Read only. Rules in tools-model.js.
 import { session } from "./page.js";
 import T from "./es.js";

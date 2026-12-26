@@ -83,13 +83,12 @@ From the folder of the tool:
 | [`simulator/`](simulator/README.md) | The simulated OikSys, its people and its data |
 | [`check/`](check/README.md) | What `comprobar` looks at |
 | [`ui/`](ui/README.md) | `@oiksys/ui`, the components and tokens the portal and the tools share |
-| `client/`, `server/`, `base/` | What `preparar` copies into a tool: its client (`@oiksys/cliente`), the library of a full module's server, and the configuration of Vite and the tests |
+| `client/`, `server/`, `base/` | What `preparar` copies into a tool: its client (`@oiksys/client`), the library of a full module's server, and the configuration of Vite and the tests |
 | `bin/` | The commands, and their texts in `es.mjs` and `no-node.es.txt` |
-| `simulador/`, `publicar.md` | Old addresses that tools made before 2026-12-25 still use |
 
 ## For whoever maintains the kit
 
-- **Language.** Code, comments, tests and documents are in English. What a person reads on a screen is in Spanish, in files with `es` in their name (`es.mjs`, `es.ts`). The commands, the fields of `oiksys-modulo.json` and what `@oiksys/cliente` and `oiksys/servidor` export have Spanish names that tools depend on: they are contracts ([`oiksys-modulo.v1`](../docs/contracts/oiksys-modulo-v1.md)).
+- **Language.** Code, comments, tests and documents are in English. What a person reads on a screen is in Spanish, in files with `es` in their name (`es.mjs`, `es.ts`). What `@oiksys/client` and `oiksys/server` export has English names too. Three things keep Spanish names: the commands, which a person types; the fields of `oiksys-modulo.json` ([`oiksys-modulo.v1`](../docs/contracts/oiksys-modulo-v1.md)); and the messages between the tool and the portal ([`oiksys-caja.v1`](../docs/contracts/oiksys-caja-v1.md)).
 - **Which OikSys it works for** is in `installation.json`: its address and the repository that receives the proposals. With `null`, `proponer` only prints the text to send. The one here belongs to an invented company; `OIKSYS_KIT_INSTALLATION` points at another file.
 - **The roles a tool can be for** come from the company's `roles.json`, beside that file or in the folder `OIKSYS_INSTALLATION_DIR` names. Without it, the kit uses the ones of the invented company, `default-roles.json`: `node scripts/roles.mjs` renews that copy.
 - **The colours** of the simulator are a copy of the portal's: `node scripts/tokens.mjs` renews it.
@@ -98,7 +97,7 @@ From the folder of the tool:
 
 ### Capabilities that are only in the simulator
 
-The simulator already answers some reads that are not in the team's catalogue yet. To try them, run `./devkit preparar <folder> --no-publicadas` and then `pnpm dev`. The generated client marks each one with `publicada: false`, and the tool gets a file, `.oiksys-dev-unpublished`, that Git ignores. In this mode `pnpm build` fails and `comprobar` refuses the tool. `./devkit preparar <folder>` leaves it.
+The simulator already answers some reads that are not in the team's catalogue yet. To try them, run `./devkit preparar <folder> --no-publicadas` and then `pnpm dev`. The generated client marks each one with `published: false`, and the tool gets a file, `.oiksys-dev-unpublished`, that Git ignores. In this mode `pnpm build` fails and `comprobar` refuses the tool. `./devkit preparar <folder>` leaves it.
 
 ## Licence
 

@@ -66,10 +66,10 @@ test("the data is synthetic", async () => {
   assert.equal(totals.groups[0].data_origin, "synthetic");
 });
 
-test("the types of @oiksys/cliente come from the catalogue", () => {
+test("the types of @oiksys/client come from the catalogue", () => {
   const ts = generateCapabilities(catalogue);
   for (const c of catalogue.capabilities) assert.ok(ts.includes(JSON.stringify(c.id)), c.id);
-  assert.match(ts, /export interface Respuestas/);
+  assert.match(ts, /export interface CapabilityAnswers/);
   assert.doesNotMatch(ts, /export type Error =/, "the global Error is not overwritten");
 });
 

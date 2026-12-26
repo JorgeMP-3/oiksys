@@ -10,11 +10,16 @@ import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 from sqlmodel import Session
 
-from plane_mcp import plane
+from functools import partial
+
+from plane_mcp import oiksys_listings, plane
+from plane_mcp.action_scope import clickup_filter
 from plane_mcp.config import encrypt, get_settings
 from plane_mcp.db import _engine
 from plane_mcp.identity import AgentCall
+from plane_mcp.mcp_server import PlaneMCP
 from plane_mcp.models import User, AgentConnection, AgentPolicy
+from plane_mcp.oiksys_permissions import PermissionSnapshot, RegistrySnapshot
 from plane_mcp.tools import clickup, clickup_read
 from plane_mcp.clickup_core.source import ClickUp
 from plane_mcp.clickup_core.transport import CachedSourceHTTP, FreshSourceHTTP, ImportFailure
@@ -23,6 +28,11 @@ from test_m2_tools import fake, invoke
 
 P = '11111111-1111-4111-8111-111111111111'
 Q = '22222222-2222-4222-8222-222222222222'
+NORTE, PRIVADO = 'cl_00000000000000000000000001', 'cl_00000000000000000000000002'
+# The portal lets both people read every client: here Plane is the one that tells them apart.
+PHOTO = PermissionSnapshot('"synthetic"', {'plane': {'leer': '*'}})
+REGISTRY = RegistrySnapshot(1, frozenset({NORTE, PRIVADO}), {P: NORTE, Q: PRIVADO}, frozenset(),
+                            {NORTE: P, PRIVADO: Q}, {NORTE: 'Norte', PRIVADO: 'Privado'})
 PII = 'josé.prueba@example.test +34 612 345 678 12345678Z X1234567L B12345678 ES91 2100 0418 4502 0005 1332'
 SECRET = 'synthetic-clickup-credential-not-a-real-token'
 
@@ -140,7 +150,20 @@ def archive(fake, monkeypatch, native_transport):
 
     monkeypatch.setattr(plane, 'transport', httpx.MockTransport(respond))
     clickup_read.register(fake.registry, fake.bridge)
-    return source, control
+    guard = PlaneMCP.authorize_listing
+
+    async def listing(self, call, name):
+        person, photo, scope = await guard(self, call, name)
+        return person, photo and PHOTO, scope
+
+    async def registry(self):
+        return REGISTRY
+    monkeypatch.setattr(PlaneMCP, 'authorize_listing', listing)
+    monkeypatch.setattr(PlaneMCP, 'registry_for_listing', registry)
+    # What the guard leaves for the tools that these tests call directly.
+    scoped = clickup_filter.set(partial(oiksys_listings.clickup_projects, PHOTO, REGISTRY, set()))
+    yield source, control
+    clickup_filter.reset(scoped)
 
 
 def read(fake, name='list_clickup_tasks', **kwargs):
@@ -150,7 +173,7 @@ def read(fake, name='list_clickup_tasks', **kwargs):
     return invoke(fake, name, **args, **kwargs)
 
 
-def test_two_people_see_only_current_readable_client_projects_and_admin_unmapped(fake, archive):
+def test_two_people_see_only_current_readable_client_projects(fake, archive):
     source, control = archive
     first = read(fake)
     assert {t['id'] for t in first['results']} == {'public', 'video'}
@@ -164,9 +187,15 @@ def test_two_people_see_only_current_readable_client_projects_and_admin_unmapped
     assert {t['id'] for t in second['results']} == {'private', 'videoPrivate'}
     fake.call = AgentCall('person-a', 0, 'connection', 'client')
     control['admin'] = True
-    assert {t['id'] for t in read(fake)['results']} == set(source.http.tasks)
-    fake.monkeypatch.setattr(get_settings(), 'clickup_allow_unmapped_admin', False)
-    assert 'unmapped' not in {t['id'] for t in read(fake)['results']}
+    assert {t['id'] for t in read(fake)['results']} == set(source.http.tasks) - {'unmapped'}
+
+
+def test_without_the_guard_nothing_is_read(fake, archive):
+    source, _ = archive
+    clickup_filter.set(None)
+    with pytest.raises(ToolError, match='clickup_access_denied'):
+        read(fake)
+    assert not source.http.requests
 
 
 def test_hierarchy_pagination_has_parent_ids_and_hides_other_client_folders(fake, archive):

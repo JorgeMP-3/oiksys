@@ -1,33 +1,33 @@
-// @oiksys/cliente · a React hook to read a capability. Written by the kit: do not edit by hand.
+// @oiksys/client · a React hook to read a capability. Written by the kit: do not edit by hand.
 import { useEffect, useState } from "react";
-import type { IdCapacidad, Parametros, Respuestas } from "./capabilities";
-import { ErrorOikSys, leer } from "./read";
+import type { CapabilityId, CapabilityParams, CapabilityAnswers } from "./capabilities";
+import { OikSysError, readCapability } from "./read";
 
-export type Estado<T> =
-  | { estado: "inactivo" }
-  | { estado: "cargando" }
-  | { estado: "listo"; datos: T }
-  | { estado: "error"; error: ErrorOikSys };
+export type ReadState<T> =
+  | { status: "idle" }
+  | { status: "loading" }
+  | { status: "ready"; data: T }
+  | { status: "error"; error: OikSysError };
 
 /**
- * Read a capability, and again when its parameters change. With `params` at `null` it does not read (`inactivo`):
+ * Read a capability, and again when its parameters change. With `params` at `null` it does not read (`idle`):
  * useful to wait until the person chooses a client.
  */
-export function useCapacidad<I extends IdCapacidad>(id: I, params: Parametros[I] | null): Estado<Respuestas[I]> {
+export function useCapability<I extends CapabilityId>(id: I, params: CapabilityParams[I] | null): ReadState<CapabilityAnswers[I]> {
   const key = params === null ? null : JSON.stringify(params);
-  const [state, setState] = useState<Estado<Respuestas[I]>>(params === null ? { estado: "inactivo" } : { estado: "cargando" });
+  const [state, setState] = useState<ReadState<CapabilityAnswers[I]>>(params === null ? { status: "idle" } : { status: "loading" });
   useEffect(() => {
     if (key === null) {
-      setState({ estado: "inactivo" });
+      setState({ status: "idle" });
       return;
     }
     const controller = new AbortController();
-    setState({ estado: "cargando" });
-    leer(id, JSON.parse(key) as Parametros[I], { signal: controller.signal })
-      .then((datos) => setState({ estado: "listo", datos }))
+    setState({ status: "loading" });
+    readCapability(id, JSON.parse(key) as CapabilityParams[I], { signal: controller.signal })
+      .then((data) => setState({ status: "ready", data }))
       .catch((e: unknown) => {
         if ((e as Error).name === "AbortError") return;
-        setState({ estado: "error", error: e instanceof ErrorOikSys ? e : new ErrorOikSys(0, "network", id) });
+        setState({ status: "error", error: e instanceof OikSysError ? e : new OikSysError(0, "network", id) });
       });
     return () => controller.abort();
   }, [id, key]);

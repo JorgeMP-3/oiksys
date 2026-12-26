@@ -321,7 +321,7 @@ The classic limits are [0.1, 1 and 10 seconds](https://www.nngroup.com/articles/
 
 - **Nothing visible before one second**, except in the button that was pressed, which stops answering at once. Then grey lines with the shape of the content.
 - **One component of state for the whole product**, with these kinds: nothing yet, all done, filter without results, could not be read, without permission, not installed. The last two do not say «try again».
-- **The CRM page promises «Suele volver en unos minutos» (*it usually comes back in a few minutes*) when it was never installed.** It is the exact case of a text that claims more than it knows. It is already in [Next steps](next-steps.md#1-bugs-to-correct-first).
+- **The CRM page promises «Suele volver en unos minutos» (*it usually comes back in a few minutes*) when it was never installed.** It is the exact case of a text that claims more than it knows. See the [plan for service availability messages](plan.md#compare-the-screens).
 - «An unknown figure is `null`, never zero», the rule of this repository, is what Primer asks with its counts. The screen has to respect it too: a dash, or nothing.
 - **Undo, in a line at the bottom that does not leave by itself in a few seconds.** Successes that can already be seen need no message.
 

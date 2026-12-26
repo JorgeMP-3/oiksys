@@ -3,7 +3,7 @@
 
 // The project of a repository as the team names it; an unknown one is the repository's own name.
 export const project = (repo, names = {}) => (Object.hasOwn(names, repo) ? names[repo] : String(repo ?? "").split("/")[1] ?? "");
-// How an incidence is referred to: «Plane #10».
+// Identify an issue by its project name and issue number.
 export const ref = (item, names) => `${project(item.repo, names)} #${item.number}`;
 
 /**

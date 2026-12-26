@@ -32,7 +32,7 @@ const ROUTER_LINES = {
     "const requestedTool = path.match(/^\\/api\\/herramientas\\/v1\\/([^/]+)$/)?.[1];": "Guard of the relay by tool and session: extracted by bffRoutes.",
     "const section = path.match(/^\\/api\\/sections\\/(results|studio|paid|today|inbox|notifications|notices|plan|planner)$/)?.[1];": "Shell with a session and access by role; pending OpenAPI representation.",
     "if (clean.startsWith(\"/internal/\")) return res.writeHead(404).end(\"No encontrado\");": "Perimeter guard; it declares no capability.",
-    "if (!res.headersSent && req.url.startsWith(\"/api/webs\")) json(res,status,{error:{code:error instanceof OAuthError ? error.code : \"webs_unavailable\"}});": "Webs uses a session or its own credential; pending OpenAPI representation.",
+    "if (!res.headersSent && req.url.startsWith(\"/api/webs\")) json(res,status,{error:websError(error instanceof OAuthError ? error.code : \"webs_unavailable\")});": "Webs uses a session or its own credential; pending OpenAPI representation.",
     "if (path === \"/api/capacidades/v1\" && !config.capabilities) return json(res, 404, { error: { code: \"not_found\" } });": "Discovery for the shell with a session and permissions: extracted by bffRoutes.",
     "if (path === \"/api/capacidades/v1\") {": "Discovery for the shell with a session and permissions: extracted by bffRoutes.",
     "const match = path.match(/^\\/internal\\/capacidades\\/v1\\/personas\\/([0-9A-Fa-f-]{36})$/);": "Discovery for a service: extracted by bffRoutes."
@@ -201,9 +201,9 @@ function bffRoutes(routers) {
   return found;
 }
 const readRouters = async () => Object.fromEntries(await Promise.all([
-  ['server', 'src/server.mjs'], ['profile', 'src/profile.mjs'], ['permisos', 'src/permisos.mjs'], ['directorio', 'src/directory.mjs'],
+  ['server', 'src/server.mjs'], ['profile', 'src/profile.mjs'], ['permisos', 'src/permissions.mjs'], ['directorio', 'src/directory.mjs'],
   ['identity', 'src/identity/resolve-plane.mjs'], ['jev', 'src/jev.mjs'],
-  ['identityRoutes', 'src/identity/routes.mjs'], ['eventos', 'src/events.mjs'], ['eventsOutbox', 'src/eventos-salida.mjs'], ['webs', 'src/webs.mjs'],
+  ['identityRoutes', 'src/identity/routes.mjs'], ['eventos', 'src/events.mjs'], ['eventsOutbox', 'src/events-outbox.mjs'], ['webs', 'src/webs.mjs'],
   ['work', 'src/work.mjs'],
 ].map(async ([name, file]) => [name, await read(file)])));
 
@@ -278,7 +278,7 @@ test('every operation keeps its identity and declares a real authorization', asy
   const frame = await Promise.all(['clients', 'profile', 'shell'].map(name => read(`public/_frame/v1/${name}.js`)));
   const shellRoutes = Object.entries(spec.paths).filter(([, item]) => Object.values(item)
     .some(op => op['x-oiksys-capacidad']?.consumidores.includes('shell'))).map(([path]) => path);
-  assert.deepEqual(shellRoutes.sort(), ['/api/bff/v1/clientes', '/api/bff/v1/my-clients', '/api/bff/v1/my-permissions', '/api/bff/v1/my-tools']);
+  assert.deepEqual(shellRoutes.sort(), ['/api/bff/v1/my-clients', '/api/bff/v1/my-permissions', '/api/bff/v1/my-tools']);
   for (const path of shellRoutes) assert.ok(calledIn(frame, path), `the frame does not read ${path}`);
   // Negative case: a comment alone is not a consumer.
   const clients = frame[0].replace('read("/api/bff/v1/my-clients")', 'read("/api/bff/v1/no-such-route")');
@@ -359,7 +359,7 @@ test('every operation of the catalogue has exactly one row that says which check
 });
 
 test('OpenAPI shows the example catalogue without restricting installations to it', async () => {
-  const { APPS } = await import('../src/permisos.mjs');
+  const { APPS } = await import('../src/permissions.mjs');
   const spec = JSON.parse(await read('openapi/bff.v1.json'));
   const ids = APPS.filter(app => app.id !== 'agente').map(app => app.id), perClient = APPS.filter(app => app.por_cliente).map(app => app.id);
   const param = (path, name) => spec.paths[path].get.parameters.find(p => p.name === name).schema.examples;
@@ -369,7 +369,7 @@ test('OpenAPI shows the example catalogue without restricting installations to i
   assert.deepEqual(appSchema(JSON.parse(await read('devkit/catalogue/capabilities.openapi.json'))), appSchema(spec));
   assert.deepEqual(appSchema(JSON.parse(await read('deploy/example/capabilities.json')).catalogo), appSchema(spec));
   assert.deepEqual(param('/internal/permisos/v1/comprobar', 'app'), APPS.map(a => a.id));
-  // «clientes» only answers for per-client apps (src/permisos.mjs).
+  // «clientes» only answers for per-client apps (src/permissions.mjs).
   assert.deepEqual(param('/internal/permisos/v1/clientes', 'app'), perClient);
 });
 

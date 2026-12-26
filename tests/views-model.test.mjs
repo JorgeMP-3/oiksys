@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { menuFor } from "../public/_frame/v1/menu-model.js";
-import { BLOCKS, arranged, bodyOf, draftOf, editorRows, inicioRows, menuWithView, move, toggle, toolPathsOf, toolsNeeded, writeOutcome } from "../public/_frame/v1/views-model.js";
+import { BLOCKS, arranged, bodyOf, draftOf, editorRows, homeRows, menuWithView, move, toggle, toolPathsOf, toolsNeeded, writeOutcome } from "../public/_frame/v1/views-model.js";
 import T from "../public/_frame/v1/es.js";
 import PAGES from "../public/_frame/v1/pages.js";
 
@@ -82,9 +82,9 @@ test("the tools are named by their stable ID: only then is the catalogue asked f
 });
 
 test("Inicio: the blocks of the view in its order, wide and narrow together, what is unknown out", () => {
-  const rows = (blocks, source) => inicioRows(active(["home"], blocks, source));
+  const rows = (blocks, source) => homeRows(active(["home"], blocks, source));
   assert.equal(rows(["work.today"], "builtin"), null, "the built-in view is today's panel, untouched");
-  assert.equal(inicioRows(null), null);
+  assert.equal(homeRows(null), null);
   const table = [
     [["work.notices", "work.today", "plane.notifications", "org.work", "ads.clients", "reception.inbox"], [["work.notices"], ["work.today", "plane.notifications"], ["org.work"], ["ads.clients", "reception.inbox"]]],
     [["work.today", "org.work", "plane.notifications"], [["work.today"], ["org.work"], ["plane.notifications"]]],

@@ -13,7 +13,7 @@ const dates = { from: "2026-10-01", to: "2026-10-31" };
 const totals = { groups: [{ currency: "EUR", definition_id: "lead", data_origin: "real", period: dates, current: { spend: "1200", leads: 30 }, previous: null }] };
 const adverts = { ...JSON.parse(await readFile(new URL("../test-support/fixtures/oiksys-ads-movil.json", import.meta.url), "utf8")).ads, periods: [dates] };
 const crm = { schema: "oiksys-ads.crm.v1", status: "ok", ...dates, spend: { amount: "1200", currency: "EUR", reason: null }, sources: [
-  { provider: "walcu", complete: true, counts: { leads_total: 30, appointments_total: 10, sales_total: 2 }, cost: { lead: { value: "40", reason: null }, appointment: { value: "120", reason: null }, sale: { value: "600", reason: null } } }] };
+  { provider: "crm-north", complete: true, counts: { leads_total: 30, appointments_total: 10, sales_total: 2 }, cost: { lead: { value: "40", reason: null }, appointment: { value: "120", reason: null }, sale: { value: "600", reason: null } } }] };
 
 test("client page in both themes and modes at 360 px: shared period, real costs, Webs and printable dates", { skip: !browserModule && "needs the pinned browser", timeout: 120_000 }, async t => {
   const { chromium } = await import(browserModule);
@@ -52,7 +52,7 @@ test("client page in both themes and modes at 360 px: shared period, real costs,
     assert.ok((await page.locator('[data-ok-client-block="crm"]').textContent()).includes("600,00"));
     // What asks for a look: the two adverts of the answer, each whole on the screen.
     const looked = page.locator('[data-ok-client-block="attention"] li');
-    assert.deepEqual(await looked.locator(".ok-badge").allTextContents(), ["Cara", "Vigilar · Jev duda"]);
+    assert.deepEqual(await looked.locator(".ok-badge").allTextContents(), ["Cara", "Vigilar · Con dudas"]);
     assert.ok(await looked.evaluateAll((rows) => rows.every((row) => [...row.querySelectorAll("*")].every((part) => part.getBoundingClientRect().right <= row.closest(".ok-card").getBoundingClientRect().right))), `${theme}/${mode}: an advert past its card`);
     assert.equal(await page.locator('a[href="/next/webs/?web=sur"]').textContent(), "Web Sur");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${theme}/${mode}: page overflow`);

@@ -65,12 +65,12 @@ test("pnpm start: the owner's home page and the example tool with its clients", 
   await t.test("the first visit is the home page of Olga Ejemplo, the owner", async () => {
     const { page, complaints, close } = await open("/", { width: 1280, height: 850 });
     await page.getByText("Olga Ejemplo").first().waitFor();
-    await page.getByRole("heading", { name: "Avisos" }).waitFor();
+    // Both lists of notices: what waits for the person, and what their agents say.
+    for (const name of [/^Avisos (?!de tus agentes)/, "Avisos de tus agentes"]) await page.getByRole("heading", { name }).waitFor();
     assert.equal(new URL(page.url()).pathname, "/next/");
     const session = await page.evaluate(async () => (await fetch("/auth/session")).json());
     assert.deepEqual([session.authenticated, session.user.is_owner], [true, true]);
-    // Two services that are not in this repository answer 404, and the page goes on without them.
-    assert.deepEqual(complaints.filter((text) => !/ 404 .*\/api\/(agentes\/v2\/notices|reception\/v1\/summary)/.test(text)), []);
+    assert.deepEqual(complaints, []);
     await close();
   });
 

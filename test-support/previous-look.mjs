@@ -26,8 +26,8 @@ const reviewed = new Map([
   // coordinates integration: only the blue design.
   ["0f0932d225ee4174137b423f32983fe58cc5c960c7d522fbd07489b7e4ece785", "install/owner.png"],
   ["52044ee3a9045f45ceed0082dd39a3c295ca82b942f0f99bad74fcdc0f5af788", "install/employee.png"],
-  ["bf2468d93a5dd2eb0560d0583832ac5ecb7302961a7664398951c6f1334a438f", "install/guest.png (also failed-update.png, rolled-back.png)"],
-  ["9ddc6de53149ed4620ab59d87f15c6f5f49ba25f21797ba63b1d131b72f12d1c", "install/login.png (also signed-out.png)"],
+  ["bf2468d93a5dd2eb0560d0583832ac5ecb7302961a7664398951c6f1334a438f", "install/guest.png"],
+  ["9ddc6de53149ed4620ab59d87f15c6f5f49ba25f21797ba63b1d131b72f12d1c", "install/login.png"],
   ["f0edb3659347c0d4cbe0bdb5332c6b532ab063cded22708c38b71e3d479ff7a5", "install/removed.png"],
   ["5340f1343efe0ffa8049f795030ea8a22520bd6fc8106d7d2bd5b0bf08951bc2", "install/restarted.png"],
   ["2bb608fc8b33fcb414c7f7bf9c53fde7551af22f4c9228ca552bb3fd6e5b5967", "install/source.png"],
@@ -62,6 +62,9 @@ const reviewed = new Map([
   ["96f10c01bc2bec467c3631f2f9906aacfffa657c014df6167ac4c832dc4a736b", "Synthetic guide recording"],
   ["e3a28eade21a900c7155a247757f4b2834c07bb7ef07ad7efa55cebaac1e8f5e", "Archivo"],
   ["18be452724bfdc236c074ca94a249a7f41a86752c7d04ab258ce9ed5651f6a7e", "JetBrains Mono"],
+  // The connector's consent page, its four cases in both modes. Looked at one by one on 2026-12-25: only the blue design.
+  ["aaa88830eff062ad039ad9fa3e7a4c1dcdac151dbac35c2bb43bdf89e8ee1ee0", "consent-page-computer.png"],
+  ["278697a2d743c97f1374dc81352161e21d0f0b35d49b8e517974be85cb72fdb0", "consent-page-phone.png"],
 ]);
 
 // The full-size symbol has a different coordinate system from the two horizontal lockups.

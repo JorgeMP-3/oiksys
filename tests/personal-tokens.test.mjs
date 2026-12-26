@@ -8,7 +8,7 @@ import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { once } from 'node:events';
 import { tempDir } from '../test-support/tmp.mjs';
-import { ClientRegistry } from '../src/clientes.mjs';
+import { ClientRegistry } from '../src/clients.mjs';
 
 test('personal token storage never stores the secret and enforces ownership, expiry and the active limit', async t => {
   const db = await testDb(t);
@@ -69,14 +69,15 @@ test('token-only kit reads bind assertions to the token, enforce versions and st
   } } });
   const signer = createIdentitySigner({ privateKey: generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey, kid: 'test' });
   const matrix = JSON.parse(await readFile(new URL('../content/roles.json', import.meta.url), 'utf8'));
-  let assertion, target, redirect = false;
+  let assertion, target, capabilities, redirect = false;
   const server = createBffServer({ key: randomBytes(32), secret: 's'.repeat(40), ownerIds: [person], matrix, workspace: 'demo', dist: await tempDir(t, 'token-'), personalTokens: true, membershipMode: '1', clientsPanel: '1',
     identity: { signer, isInternalRequest: async () => true } }, { db, now: () => now, catalogue, fetchImpl: async (url, options) => {
     target = String(url); assertion = options.headers['x-oiksys-identity'];
     assert.equal(options.redirect, 'manual');
     if (redirect) return new Response(null, { status: 302, headers: { location: 'http://elsewhere.invalid/' } });
     const read = await fetch(base + '/internal/identity/v1/me', { headers: { 'x-oiksys-identity': assertion } });
-    return Response.json({ identity: signer.verify(assertion, now).sub, clients: (await read.json()).clientes });
+    const me = await read.json(); capabilities = me.capabilities;
+    return Response.json({ identity: signer.verify(assertion, now).sub, clients: me.clientes });
   } });
   server.listen(0, '127.0.0.1'); await once(server, 'listening');
   t.after(() => { server.closeAllConnections(); return new Promise(resolve => server.close(resolve)); });
@@ -91,6 +92,7 @@ test('token-only kit reads bind assertions to the token, enforce versions and st
   assert.deepEqual(await firstRead.json(), { identity: person, clients: [{ id: clientA.id, nivel: 'read' }] });
   assert.equal(target, 'http://proxy:8081/api/anuncios/v1/test');
   assert.equal(signer.verify(assertion, now).canal, 'token_personal');
+  assert.deepEqual(capabilities, { manage_people: false, see_clients: false }, 'the owner administers, and their token does not say so');
   const me = () => fetch(base + '/internal/identity/v1/me', { headers: { 'x-oiksys-identity': assertion } });
   assert.equal((await me()).status, 200);
   await db.run("UPDATE local_membership_mode SET mode='0' WHERE id=1");
@@ -160,9 +162,16 @@ test('management requires a team session and recent explicit reauthentication', 
   const { server, base } = await start(true);
   async function session(id, recent) { return server.sessionStore.create({ provider: 'oidc', issuer: 'https://id.test/', subject: id, user: { id }, name: 'Synthetic', mfa: true, ...(recent ? { reauthenticatedAt: now } : {}) }); }
   async function create(s) { return fetch(base + '/api/bff/v1/personal-tokens', { method: 'POST', headers: { cookie: `__Host-nexo=${s.cookie}`, origin: 'https://oiksys.example', 'x-csrf-token': s.csrf, 'content-type': 'application/json' }, body: '{}' }); }
-  assert.equal((await create(await session(team, false))).status, 403);
-  assert.equal((await create(await session(guest, true))).status, 403);
+  // The reason goes with the refusal when the person can do something about it: sign in again, or revoke one.
+  const refused = async response => [response.status, (await response.json()).error];
+  assert.deepEqual(await refused(await create(await session(team, false))), [403, { code: 'reauthentication_required' }]);
+  assert.deepEqual(await refused(await create(await session(guest, true))), [403, 'forbidden']);
   const ownerSession = await session(team, true);
+  // The page asks for the tokens only where the session says they are on, and only for the team.
+  const signal = async (at, s) => (await (await fetch(at + '/auth/session', { headers: { cookie: `__Host-nexo=${s.cookie}` } })).json()).capabilities.personal_tokens;
+  assert.equal(await signal(base, ownerSession), true);
+  assert.equal(await signal(base, await session(guest, true)), undefined);
+  assert.equal(await signal(off.base, ownerSession), undefined);
   const ok = await create(ownerSession);
   assert.equal(ok.status, 201);
   const issued = await ok.json(); assert.match(issued.token, /^oks_pat_/);
@@ -170,6 +179,9 @@ test('management requires a team session and recent explicit reauthentication', 
   const listing = await fetch(base + '/api/admin/personal-tokens', { headers });
   assert.equal(listing.status, 200);
   assert.ok((await listing.json()).tokens.some(token => token.id === issued.id));
+  // Three at once: the fourth says it is the limit. This person already had the one of `legacyToken`.
+  assert.equal((await create(ownerSession)).status, 201);
+  assert.deepEqual(await refused(await create(ownerSession)), [409, { code: 'token_limit' }]);
   assert.equal((await fetch(base + '/api/admin/personal-tokens?part=audit&limit=201', { headers })).status, 400);
   assert.equal((await fetch(base + '/api/admin/personal-tokens?part=audit&cursor=invalid', { headers })).status, 400);
   assert.equal((await fetch(base + '/api/admin/personal-tokens?part=tokens&part=audit', { headers })).status, 400);

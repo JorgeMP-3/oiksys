@@ -1,16 +1,16 @@
-// OikSys frame v1 · the pages of the shell that already live in the new frame: menu entry → address (also the links of Help).
-// An entry that is not here opens today's page. Porting a page adds one line; at the switch, `home` becomes "/".
+// OikSys frame v1 · Built page addresses by menu entry. The canonical addresses and redirects live in
+// src/frame-pages.mjs and src/frame-entry.mjs.
 export const TRAY_ALL_QUERY = "?ver=todo";
 
 export default { home: "/next/", plan: "/next/planificador/", results: "/next/resultados/", studio: "/next/estudio/", paid: "/next/paid-media/", webs: "/next/webs/", noticias: "/next/noticias/", guias: "/next/guias/", aplicaciones: "/next/aplicaciones/", perfil: "/next/perfil/",
   conexiones: "/next/conexiones/", conectar: "/next/conectar/", "conectar-plane": "/next/conectar/plane/", "conectar-correo": "/next/conectar/correo/", "conectar-clickup": "/next/conectar/clickup/",
-  // A page of the frame since #1039 (src/render-frame-issues.mjs, /_frame/v1/issues.js), built only where the installation has Incidencias.
+  // Build the issues page only for installations that enable it (src/render-frame-issues.mjs).
   incidencias: "/next/incidencias/",
-  // The frame's own: no address in today's shell (src/frame-pages.mjs, FRAME_OWN). The list, and with ?cliente= one client.
+  // Client list or individual client page with ?cliente=<id>.
   clients: "/next/clientes/",
-  // Bandeja (#1237): what is waiting for the person, from the sources Inicio reads. With ?ver=todo, by section.
+  // The inbox uses the same sources as the home page. The ?ver=todo view groups items by section.
   tray: "/next/bandeja/",
-  // The gallery of the team tools the person may use, and how to make one (#1240). The frame's own, like Clientes.
+  // The viewer's available tools and instructions for making a tool.
   tools: "/next/herramientas/",
   // The sheet of each application and the two written guides (src/render-frame-sheets.mjs).
   "app-plane": "/next/apps/plane/", "app-anuncios": "/next/apps/anuncios/", "app-crm": "/next/apps/crm/", "app-tableros": "/next/apps/tableros/", "app-administracion": "/next/apps/administracion/",

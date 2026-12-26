@@ -11,7 +11,7 @@ const { createBffServer } = await import("../src/server.mjs");
 const { INSTALLATION } = await import("../src/installation.mjs");
 const { MATRIX } = await import("../src/installation-roles.mjs");
 const { IdentityMap } = await import("../src/auth-oidc/identity-map.mjs");
-const { ClientRegistry } = await import("../src/clientes.mjs");
+const { ClientRegistry } = await import("../src/clients.mjs");
 
 const issuer = INSTALLATION.loginIssuer, origin = INSTALLATION.origin;
 const owner = randomUUID(), employee = randomUUID(), other = randomUUID(), guest = randomUUID(), unknown = randomUUID();
@@ -42,7 +42,7 @@ async function setup(t) {
   }
   await scope(other, [b]);
   const config = { key: randomBytes(32), dist: await tempDir(t, "work-"), matrix: MATRIX, ownerIds: [owner],
-    membershipMode: "1", oidc: { client: { issuer }, entrada: true } };
+    membershipMode: "1", oidc: { client: { issuer }, signIn: true } };
   const servers = [];
   for (let i = 0; i < 2; i++) {
     const server = createBffServer(config, { db, now, fetchImpl: () => assert.fail("unexpected network call") });

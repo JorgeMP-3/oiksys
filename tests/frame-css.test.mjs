@@ -79,7 +79,7 @@ test("the contract names each class and each token that is published", async () 
 });
 
 test("the drawer closes on passing to the desktop width, at the same point as the CSS", async () => {
-  const sample = await readFile(join(root, "test-support/frame-muestra/muestra.js"), "utf8");
+  const sample = await readFile(join(root, "test-support/frame-sample/sample.js"), "utf8");
   const [, query] = sample.match(/matchMedia\("(\(min-width: [0-9.]+rem\))"\)\.addEventListener\("change"/) ?? [];
   assert.ok(query, "the sample does not listen for the change of width");
   assert.ok(css.includes(`@media ${query}`), `frame.css has no @media ${query}`);

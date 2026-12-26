@@ -50,7 +50,7 @@ if (host) {
   const say = (message, bad = false) => (editor.open ? editorSaid : detail.open ? detailSaid : pageSaid)
     .replaceChildren(el("p", { class: `ok-alert ${bad ? "is-bad" : "is-good"}`, role: bad ? "alert" : "status", text: message }));
 
-  // Mis incidencias: what was shared with the person, and the form to send one.
+  // My issues: what was shared with the person, and the form to send one.
   const tabs = seg(t.sections, t.tabs, "work"), tabBar = el("div", { class: "ok-filters is-bar", hidden: true }, tabs.group);
   const count = el("span", { class: "ok-meta" }), filters = seg(t.filter, t.filters, "open"), filterBar = el("div", { class: "ok-filters", hidden: true }, filters.group);
   const list = el("ul", { class: "ok-list" }), listNote = el("div"), pager = el("div", { class: "ok-filters" });
@@ -68,7 +68,7 @@ if (host) {
   const dActions = el("div", { class: "ok-dialog-f", hidden: true }), dClose = btn(t.detail.close, " is-quiet");
   const detail = el("dialog", { class: "ok-dialog", "aria-labelledby": "ok-ix-detail-title" }, el("div", { class: "ok-dialog-h" }, text([dRef, dTitle]), dClose), el("div", { class: "ok-dialog-b" }, dMeta, dBody, detailSaid), dActions);
 
-  // Administrar: what waits to be shared, the people and what each may do, and the activity.
+  // Administration: what waits to be shared, the people and what each may do, and the activity.
   const inboxCount = el("span", { class: "ok-meta" }), inboxList = el("ul", { class: "ok-list is-plain" }), inboxNone = el("p", { class: "ok-meta", text: a.inboxNone });
   const search = el("input", { class: "ok-input", id: "ok-ix-search", type: "search", autocomplete: "off", placeholder: a.searchPlaceholder }), people = el("ul", { class: "ok-list" });
   const person = el("select", { id: "ok-ix-person", name: "person", required: true }), add = el("button", { class: "ok-btn", type: "submit", text: a.addButton });
@@ -146,7 +146,7 @@ if (host) {
     control.disabled = false;
   }
 
-  // ── Mis incidencias ────────────────────────────────────────────────────────────────────────────────────────
+  // ── My issues ────────────────────────────────────────────────────────────────────────────────────────
   function options(select, repos, labels = {}) {
     const previous = select.value;
     select.replaceChildren(...repos.map((value) => el("option", { value, text: labels[value] ?? name(value) })));
@@ -246,7 +246,7 @@ if (host) {
   });
   for (const [id, button] of Object.entries(filters.buttons)) button.addEventListener("click", () => { filter = id; press(filters.buttons, id); listOrNotice().catch(fail); });
 
-  // ── Administrar ────────────────────────────────────────────────────────────────────────────────────────────
+  // ── Administration ────────────────────────────────────────────────────────────────────────────────────────────
   const access = (user, past = false) => (accessOf(user) === "create" ? a.access[past ? "created" : "create"](user.createRepos.map(name).join(", ")) : a.access[accessOf(user)]);
   function shareButton(item, id) {
     const button = btn(a.share(who(id)));

@@ -1,4 +1,4 @@
-import { APPS, ACTIONS } from './permisos.mjs';
+import { APPS, ACTIONS } from './permissions.mjs';
 import { INSTALLED } from './modules.mjs';
 
 export const MY_PERMISSIONS_SCHEMA = 'oiksys.bff-my-permissions.v1';
@@ -9,7 +9,7 @@ export const MY_PERMISSIONS_SCHEMA = 'oiksys.bff-my-permissions.v1';
 // role, nor where each grant comes from: only what a tool needs to show or hide things.
 export async function myPermissions(permissions, userId) {
   return permissions.snapshot(async tx => {
-    const person = await permissions.comprobarCatalogo(userId, tx);
+    const person = await permissions.checkCatalogue(userId, tx);
     const apps = [];
     for (const app of APPS.filter(app => app.id !== 'agente')) {
       const installed = INSTALLED.get(app.id);

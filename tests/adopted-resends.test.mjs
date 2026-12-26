@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { testDb } from '../test-support/pg.mjs';
 import { IdentityMap } from '../src/auth-oidc/identity-map.mjs';
 import { AdoptedResends } from '../src/adopted-resends.mjs';
-import { PuertaError } from '../src/auth-oidc/puerta-altas.mjs';
+import { GatewayError } from '../src/auth-oidc/accounts-gateway.mjs';
 import { auditLog } from '../src/audit-log.mjs';
 
 const issuer = 'https://id.oiksys.test/application/o/oiksys-app/';
@@ -14,8 +14,8 @@ async function fixture(t, handler) {
   const db = await testDb(t), person = randomUUID(), subject = randomUUID();
   const map = new IdentityMap({ db });
   await map.adopt(issuer, subject, person, 'run-915', actor.id);
-  const calls = [], door = { async orden(order, payload) { calls.push({ order, payload }); return handler?.(order, payload) ?? { ok: true }; } };
-  return { db, person, subject, calls, store: new AdoptedResends({ db, puerta: door, issuer }) };
+  const calls = [], door = { async send(order, payload) { calls.push({ order, payload }); return handler?.(order, payload) ?? { ok: true }; } };
+  return { db, person, subject, calls, store: new AdoptedResends({ db, gateway: door, issuer }) };
 }
 
 test('an adopted account is resent once for the same durable request UUID', async t => {
@@ -54,7 +54,7 @@ test('an answer that also says when the link expires is a sent mail, and one wit
 test('ambiguous failure is retried with the same UUID and a later explicit resend gets a new one', async t => {
   let failed = false;
   const { person, subject, calls, store } = await fixture(t, () => {
-    if (!failed) { failed = true; throw new PuertaError(503, 'iam_unavailable'); }
+    if (!failed) { failed = true; throw new GatewayError(503, 'iam_unavailable'); }
     return { ok: true };
   });
   let clock = 1000; store.now = () => clock;
@@ -89,7 +89,7 @@ test('only authorized actors and unchanged unentered adoptions can be requested'
 });
 
 test('a queued request is rejected if the adopted identity changes before its retry', async t => {
-  const { db, person, calls, store } = await fixture(t, () => { throw new PuertaError(503, 'iam_unavailable'); });
+  const { db, person, calls, store } = await fixture(t, () => { throw new GatewayError(503, 'iam_unavailable'); });
   let clock = 1000; store.now = () => clock;
   const request = randomUUID();
   await store.resend(actor, person, request, async () => true);
@@ -134,7 +134,7 @@ test('a worker that loses its lease mid-call does not record a second result', a
   const stale = store.process(request, { due: true });
   while (!release) await new Promise(resolve => setImmediate(resolve));
   // Another worker (a restarted BFF) takes the expired lease and finishes first.
-  const other = new AdoptedResends({ db, puerta: store.puerta, issuer, now: () => clock });
+  const other = new AdoptedResends({ db, gateway: store.gateway, issuer, now: () => clock });
   clock += 60000; await other.drain();
   assert.equal((await store.list())[0].state, 'sent');
   release({ ok: true }); await stale;

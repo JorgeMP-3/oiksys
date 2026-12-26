@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Rehearse file generation and the standalone build without a Docker daemon or an SMTP relay."""
-from contextlib import redirect_stderr
-from io import StringIO
+from contextlib import redirect_stderr, redirect_stdout
+from io import BytesIO, StringIO
+import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import runpy
 import secrets
 import subprocess
@@ -12,7 +14,7 @@ import tarfile
 import tempfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import mock_open, patch
 
 
 SERVER = Path(__file__).resolve().parents[1]
@@ -29,9 +31,138 @@ class Installation(unittest.TestCase):
         self.setup = self.ops["setup"]
         self.setup.__globals__.update(STATE=self.state, SITE=self.site, SETTINGS=self.state / "settings.json",
                                       RELEASE=self.state / "release")
-        self.args = SimpleNamespace(lab=True, name="Taller Azul", owner="owner@workshop.test",
+        self.args = SimpleNamespace(lab=True, name="Taller Azul", owner="owner@workshop.test", owner_name="Olmo Ejemplo",
                                     portal="portal.workshop.test", login="id.workshop.test",
                                     logo=SERVER / "test/workshop.svg", time_zone="Atlantic/Canary")
+        confirmation = patch("builtins.input", return_value=self.args.owner)
+        self.confirm = confirmation.start()
+        self.addCleanup(confirmation.stop)
+
+    def test_confirm_owner_before_creating_state_or_asking_for_an_smtp_password(self):
+        self.args.lab = False
+        for wrong in ("", "other@workshop.test"):
+            self.confirm.return_value = wrong
+            with self.assertRaisesRegex(SystemExit, "no coinciden"):
+                self.setup(self.args)
+            self.assertFalse(self.state.exists())
+        self.assertEqual(self.confirm.call_count, 2)
+
+    @patch("os.chown")
+    def test_first_start_retries_staging_and_keeps_initialized_data(self, _chown):
+        self.setup(self.args, "original")
+        marker = self.state / "installing"
+        owners = (self.state / "secrets/owners").read_bytes()
+        calls = []
+
+        def stage(path, revision):
+            path.mkdir()
+            calls.append(revision)
+            if len(calls) == 1:
+                (path / "source.tar.gz").write_bytes(b"partial")
+                raise InterruptedError()
+            (path / "revision").write_text(revision)
+
+        def compose(*args, initializing):
+            self.assertTrue(initializing)
+            if args[0] == "up":
+                self.assertEqual(args[-1], "login")
+                database = self.state / ".postgres"
+                self.assertFalse((database / "PG_VERSION").exists())
+                (database / "PG_VERSION").write_text("18")
+                if len(calls) == 2:
+                    calls.append("database")
+                    raise InterruptedError()
+
+        self.setup.__globals__.update(stage=stage, compose=compose)
+        for _ in range(2):
+            with self.assertRaises(InterruptedError):
+                self.ops["first_start"](marker)
+        self.ops["first_start"](marker)
+        record = self.state / "postgres/record"
+        record.write_text("kept")
+        self.ops["first_start"](marker)
+        self.assertEqual(record.read_text(), "kept")
+        self.assertEqual((self.state / "secrets/owners").read_bytes(), owners)
+        self.assertEqual(calls, ["original", "original", "database"])
+        self.assertEqual(self.ops["revision"](), "original")
+
+    @patch("os.chown")
+    def test_interrupted_authentik_migration_is_only_restarted_before_the_first_invitation(self, _chown):
+        self.setup(self.args, "original")
+        marker = self.state / "installing"
+        (self.state / "release").mkdir()
+        scratch, live = self.state / ".postgres", self.state / "postgres"
+        attempts = []
+
+        def compose(*args, initializing):
+            self.assertTrue(initializing)
+            if args[0] == "up":
+                self.assertEqual(args[-1], "login")
+                self.assertFalse((scratch / "django_migrations").exists())
+                self.assertFalse(live.exists())
+                (scratch / "django_migrations").touch()
+                attempts.append("first migrations")
+                if len(attempts) == 1:
+                    raise InterruptedError()
+            else:
+                self.assertEqual(args, ("down",))
+
+        self.setup.__globals__.update(compose=compose)
+        with self.assertRaises(InterruptedError):
+            self.ops["first_start"](marker)
+        self.assertFalse(live.exists())
+        self.ops["first_start"](marker)
+        (live / "invited").touch()
+        self.ops["first_start"](marker)
+        self.assertTrue((live / "invited").exists())
+        self.assertEqual(len(attempts), 2)
+
+    @patch("os.getuid", return_value=0)
+    @patch("fcntl.flock")
+    @patch("os.chown")
+    def test_install_command_and_advice_before_first_boot(self, *_):
+        self.addCleanup(os.umask, os.umask(0o077))
+        calls = []
+        self.setup.__globals__.update(open=mock_open(), head=lambda: "original", preflight=lambda: None,
+                                      detach=lambda: None, start=lambda: calls.append("started"))
+        args = ["oiksys", "install", self.args.portal, self.args.login, self.args.name,
+                self.args.owner, str(self.args.logo), "--lab"]
+        with patch("sys.argv", args):
+            self.ops["main"]()
+        self.assertEqual(calls, ["started"])
+        with patch("sys.argv", ["oiksys", "resend"]), self.assertRaisesRegex(SystemExit, "oiksys start"):
+            self.ops["main"]()
+        output = StringIO()
+        with patch("sys.argv", ["oiksys", "status"]), redirect_stdout(output):
+            self.ops["main"]()
+        self.assertIn("oiksys start", output.getvalue())
+        self.assertNotIn("recover", output.getvalue())
+
+    def test_repeating_install_resumes_saved_settings_and_refuses_a_different_owner(self):
+        calls = []
+        self.setup.__globals__.update(head=lambda: "original", detach=lambda: None,
+                                      start=lambda: calls.append((self.state / "secrets/owners").read_bytes()))
+        with patch("os.chown"):
+            self.ops["install"](self.args)
+        self.ops["install"](self.args)
+        self.assertEqual(len(calls), 2)
+        self.assertTrue(calls[0] == calls[1])
+        self.assertEqual(self.confirm.call_count, 1)
+        self.args.owner = "other@workshop.test"
+        with self.assertRaisesRegex(SystemExit, "oiksys start"):
+            self.ops["install"](self.args)
+
+    def test_rehearsal_links_each_capture_under_one_name(self):
+        guide = REPO / "docs/installation-rehearsal.md"
+        captures = set(re.findall(r"\((images/install/[^)]+\.png)\)", guide.read_text()))
+        self.assertIn("images/install/login.png", captures)
+        hashes = {hashlib.sha256((guide.parent / file).read_bytes()).digest() for file in captures}
+        self.assertEqual(len(captures), len(hashes))
+
+    def test_publish_only_ipv4_to_preserve_client_addresses_for_sign_in(self):
+        manifest = (SERVER / "compose.yaml").read_text()
+        ports = re.findall(r"^    ports: (.+)$", manifest, re.M)
+        self.assertEqual([json.loads(line) for line in ports], [["0.0.0.0:80:80", "0.0.0.0:443:443"]])
 
     def test_bad_addresses_leave_no_partial_installation(self):
         for portal in [self.args.login, "portal.workshop.example", "portal.workshop.test/foo", "https://test"]:
@@ -58,7 +189,7 @@ class Installation(unittest.TestCase):
 
     @patch("socket.create_connection", side_effect=ConnectionRefusedError)
     def test_missing_public_certificate_fails_setup(self, _connect):
-        with self.assertRaisesRegex(self.ops["OperatorError"], "HTTPS unavailable.*oiksys-proxy-1"):
+        with self.assertRaisesRegex(self.ops["OperatorError"], "HTTPS.*oiksys-proxy-1.*oiksys stop.*oiksys start"):
             self.ops["check_https"]({"LAB": "0", "PORTAL": self.args.portal, "LOGIN": self.args.login}, timeout=0)
 
     def test_start_recovers_even_between_release_renames(self):
@@ -100,12 +231,139 @@ class Installation(unittest.TestCase):
         self.assertEqual(calls, [("rm", "-sf", "invitations"), ("start",)])
         self.assertEqual((self.state / "settings.json").read_bytes(), settings)
 
+    @patch("os.chown")
+    @patch("sys.stdin.isatty", return_value=True)
+    @patch("getpass.getpass")
+    def test_relay_interruption_before_or_after_pointer_switch_keeps_a_pair(self, prompt, _tty, _chown):
+        self.args.lab = False
+        self.args.smtp_host, self.args.smtp_port = "first.workshop.test", 587
+        self.args.smtp_user = self.args.sender = "sender@workshop.test"
+        first, second = secrets.token_urlsafe(), secrets.token_urlsafe()
+        prompt.return_value = first
+        self.setup(self.args)
+        original = self.ops["point"]
+        self.args.smtp_host, prompt.return_value = "next.workshop.test", second
+        self.setup.__globals__.update(compose=lambda *args: None)
+
+        for commit in (False, True):
+            def interrupt(path, target):
+                if target != ".mail-b" or commit:
+                    original(path, target)
+                if target == ".mail-b":
+                    raise InterruptedError()
+            self.setup.__globals__["point"] = interrupt
+            with self.assertRaises(InterruptedError):
+                self.ops["change_relay"](self.args)
+            self.ops["clean_relay"]()
+            config = json.loads((self.state / "settings.json").read_text())
+            self.assertEqual(config["SMTP_HOST"], self.args.smtp_host if commit else "first.workshop.test")
+            self.assertTrue((self.state / "secrets/smtp").read_text() == (second if commit else first))
+            self.assertEqual(len(list(self.state.glob(".mail-*"))), 1)
+
+    def installation(self):
+        with patch("os.chown"):
+            self.setup(self.args)
+        self.setup.__globals__.update(compose=lambda *args: None, start=lambda: None)
+        release = self.state / "release"
+        server = release / "deploy/server"
+        server.mkdir(parents=True)
+        for name in ("compose.yaml", "Caddyfile", "init.sql", "Dockerfile", "bootstrap.mjs", "iam/configure.py",
+                     "iam/invitations.py", "iam/theme.css", "iam/es.json", "test/lab.yaml"):
+            (server / name).parent.mkdir(exist_ok=True)
+            (server / name).write_bytes((SERVER / name).read_bytes())
+        (release / "revision").write_text("a" * 40)
+        with tarfile.open(release / "source.tar.gz", "w:gz", pax_headers={"comment": "a" * 40}) as archive:
+            archive.add(server, arcname="deploy/server")
+        cluster = self.state / self.ops["cold"].CLUSTER
+        for name in ("global/pg_control", "global/pg_filenode.map", "postgresql.conf", "pg_hba.conf",
+                     "pg_wal/" + "0" * 24, "PG_VERSION", *(f"base/{n}/{file}" for n in range(5)
+                                                       for file in ("PG_VERSION", "pg_filenode.map"))):
+            (cluster / name).parent.mkdir(parents=True, exist_ok=True)
+            (cluster / name).write_text("18")
+        caddy = self.state / "caddy/caddy"
+        for prefix in ("pki/authorities/local/root", *(f"certificates/local/{name}/{name}"
+                                                      for name in (self.args.login, self.args.portal))):
+            for suffix in (".key", ".crt"):
+                file = caddy / (prefix + suffix)
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_bytes(secrets.token_bytes(32))
+        return self.state.parent / "copy.tgz"
+
+    def test_backup_rejects_missing_state_before_publication(self):
+        target = self.installation()
+        for name in ("release/deploy/server/compose.yaml", "secrets/key", "site/public/brand/logo.svg",
+                     "postgres/18/docker/global/pg_control", "postgres/18/docker/base/4/PG_VERSION"):
+            with self.subTest(name=name):
+                path = self.state / name
+                original = path.read_bytes()
+                path.unlink()
+                with self.assertRaises(self.ops["OperatorError"]):
+                    self.ops["backup"](target)
+                self.assertFalse(target.exists())
+                self.assertFalse((self.state / "maintenance").exists())
+                path.write_bytes(original)
+
+    def test_an_interrupted_archive_has_no_name_even_while_writing(self):
+        target = self.installation()
+        def interrupted(root, output):
+            output.write(b"partial")
+            self.assertEqual(list(root.parent.iterdir()), [root])
+            raise InterruptedError()
+        with patch.object(self.ops["cold"], "pack", side_effect=interrupted), self.assertRaises(self.ops["OperatorError"]):
+            self.ops["backup"](target)
+        self.assertEqual(list(self.state.parent.iterdir()), [self.state])
+
+    def test_inventory_and_failed_start_leave_restore_repeatable(self):
+        target = self.installation()
+        with redirect_stdout(StringIO()):
+            self.ops["backup"](target)
+        self.assertEqual(target.stat().st_mode & 0o777, 0o600)
+        self.state.rename(self.state.parent / "original")
+        for damage in ("missing", "changed", "truncated"):
+            copy = target.with_name(damage)
+            if damage == "truncated":
+                copy.write_bytes(target.read_bytes()[:-6])
+            else:
+                with tarfile.open(target) as source, tarfile.open(copy, "w:gz") as archive:
+                    for member in source:
+                        stream = source.extractfile(member) if member.isfile() else None
+                        if member.name.endswith("site/news.json"):
+                            if damage == "missing":
+                                continue
+                            stream = BytesIO(b"x" * member.size)
+                        archive.addfile(member, stream)
+            copy.chmod(0o600)
+            with self.assertRaises(self.ops["OperatorError"]):
+                self.ops["restore"](copy)
+            self.assertFalse(self.state.exists())
+        def fail():
+            raise InterruptedError()
+        self.setup.__globals__["start"] = fail
+        with self.assertRaises(InterruptedError):
+            self.ops["restore"](target)
+        self.assertFalse(self.state.exists())
+        self.setup.__globals__["start"] = lambda: None
+        self.ops["restore"](target)
+        self.assertTrue((self.state / "release/deploy/server/compose.yaml").is_file())
+        self.assertFalse((self.state / self.ops["cold"].INVENTORY).exists())
+
+    @patch("os.getuid", return_value=0)
+    @patch("fcntl.flock")
+    def test_restore_detaches_before_creating_a_private_candidate(self, *_):
+        self.addCleanup(os.umask, os.umask(0o077))
+        calls = []
+        self.setup.__globals__.update(open=mock_open(), detach=lambda: calls.append("detach"),
+                                      restore=lambda archive: calls.append(archive))
+        with patch("sys.argv", ["oiksys", "restore", "copy.tar.gz"]):
+            self.ops["main"]()
+        self.assertEqual(calls, ["detach", Path("copy.tar.gz")])
+
     def test_incomplete_restore_does_not_claim_the_server(self):
         source = self.state.parent / "empty.tgz"
         with tarfile.open(source, "w:gz"):
             pass
         source.chmod(0o600)
-        with self.assertRaisesRegex(SystemExit, "Incomplete archive"):
+        with self.assertRaisesRegex(self.ops["OperatorError"], "incompleta"):
             self.ops["restore"](source)
         self.assertFalse(self.state.exists())
 
@@ -150,7 +408,8 @@ class Installation(unittest.TestCase):
         self.assertEqual(len(values), len(set(values)))
         self.assertTrue(all(len(value) >= 32 for value in values))
         site = json.loads((self.site / "site.json").read_text())
-        self.assertEqual(set(site["installation"]), {"origin", "login", "name", "logo", "theme", "timeZone"})
+        self.assertEqual(set(site["installation"]), {"origin", "login", "name", "logo", "theme", "secondFactor", "timeZone"})
+        self.assertIs(site["installation"]["secondFactor"], False)
         self.assertEqual(site["installation"]["timeZone"], "Atlantic/Canary")
         self.assertFalse({"mcpUrl", "correoUrl", "vaultUrl", "workspaceSlug"}.intersection(site))
         revision = "a" * 40

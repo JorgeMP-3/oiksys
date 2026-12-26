@@ -16,7 +16,7 @@ if (plane) plane.href = "/auth/login?" + new URLSearchParams({ next: back });
 const notice = query.get("aviso");
 if (["sin-vinculo", "segundo-factor", "cuenta-lista"].includes(notice)) say(notice);
 
-// The emergency link of an administrator (src/auth-oidc/emergencia.mjs) carries a code of one use in the fragment. It
+// The emergency link of an administrator (src/auth-oidc/emergency.mjs) carries a code of one use in the fragment. It
 // leaves the address and the history before anything else, and goes only in the body of this request.
 const [, emergency] = /^#emergencia=([A-Za-z0-9_-]{43})$/.exec(location.hash) ?? [];
 if (emergency) {

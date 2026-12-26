@@ -16,5 +16,5 @@ def register(server, bridge):
         due_before: str | None = None,
         limit: Annotated[int, Field(ge=1, le=25)] = 10,
     ) -> dict[str, Any]:
-        """Pregunta por un proyecto o tema concreto. Read matching approved status records; due dates use YYYY-MM-DD and bounds are inclusive."""
+        """Ask about one project or topic. Read matching approved status records; due dates use YYYY-MM-DD and bounds are inclusive."""
         return project_status.read_snapshot(query, project, app, topic, due_after, due_before, limit)

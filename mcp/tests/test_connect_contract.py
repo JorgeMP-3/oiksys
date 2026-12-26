@@ -19,8 +19,8 @@ def test_times_key_id_and_type(client, connect_fixture):
     request, sign = connect_fixture
     client.cookies.set('__Host-mcp-connect', request, path='/')
     now = int(time.time())
-    assert post(client, sign(iat=now-120, nbf=now-120, exp=now-60)) == 400        # caducada
-    assert post(client, sign(iat=now+30, nbf=now+30, exp=now+60)) == 400          # futura
+    assert post(client, sign(iat=now-120, nbf=now-120, exp=now-60)) == 400        # expired
+    assert post(client, sign(iat=now+30, nbf=now+30, exp=now+60)) == 400          # in the future
     assert post(client, sign(iat=now, nbf=now+1)) == 400                           # nbf != iat
     assert post(client, sign(extra='x')) == 400                                    # an extra claim
     assert post(client, sign(sub='no-uuid')) == 400

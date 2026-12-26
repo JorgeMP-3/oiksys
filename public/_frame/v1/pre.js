@@ -18,7 +18,7 @@
     const fallback = THEMES.includes(root.dataset.okThemeDefault) ? root.dataset.okThemeDefault : THEMES[0];
     root.dataset.okTheme = theme ?? fallback;
     root.dataset.okMode = mode ?? (system.matches ? "dark" : "light");
-    // Whoever shows the choice (the switches of Mi perfil) re-marks on this, however the change came.
+    // Update the profile switches after both user and system theme changes.
     if (typeof document.dispatchEvent === "function") document.dispatchEvent(new Event("oiksys:theme"));
   }
   apply();

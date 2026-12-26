@@ -3758,7 +3758,7 @@
   },
   {
     "name": "list_clickup_hierarchy",
-    "description": "List ClickUp spaces, folders and lists mapped to permitted Plane projects. Follow next_cursor. Uses work:read; unmapped clients are excluded.",
+    "description": "List ClickUp spaces, folders and lists of the clients this person can read. Follow next_cursor. Uses work:read; places of no known client are excluded.",
     "inputSchema": {
       "properties": {
         "workspace_slug": {
@@ -3829,7 +3829,7 @@
   },
   {
     "name": "list_clickup_tasks",
-    "description": "List ClickUp tasks in permitted mapped projects. Use filters and follow next_cursor with the same arguments. Requires work:read and current native access.",
+    "description": "List ClickUp tasks of the clients this person can read. Use filters and follow next_cursor with the same arguments. Requires work:read and current native access.",
     "inputSchema": {
       "properties": {
         "workspace_slug": {
@@ -4094,7 +4094,7 @@
   },
   {
     "name": "get_clickup_task",
-    "description": "Read a ClickUp task mapped to a permitted Plane project and its permitted subtasks. Follow next_cursor with the same arguments. Requires work:read and current native access.",
+    "description": "Read a ClickUp task of a client this person can read and its permitted subtasks. Follow next_cursor with the same arguments. Requires work:read and current native access.",
     "inputSchema": {
       "properties": {
         "workspace_slug": {
@@ -4430,12 +4430,12 @@
       "required": [
         "workspace_slug"
       ],
-      "title": "mi_diaArguments",
+      "title": "my_dayArguments",
       "type": "object"
     },
     "outputSchema": {
       "additionalProperties": true,
-      "title": "mi_diaDictOutput",
+      "title": "my_dayDictOutput",
       "type": "object"
     },
     "annotations": {

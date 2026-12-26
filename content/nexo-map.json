@@ -40,7 +40,7 @@
       "connections": [
         "API"
       ],
-      "connection_text": "CRM reúne los contactos y resultados de los concesionarios. El módulo está en pruebas antes de abrirse al equipo."
+      "connection_text": "CRM reúne los contactos y resultados de los clientes. El módulo está en pruebas antes de abrirse al equipo."
     },
     {
       "id": "anuncios",
@@ -246,12 +246,12 @@
       "what": "El gateway es dueño de la credencial de Meta y conecta con Anuncios."
     },
     {
-      "id": "walcu",
+      "id": "client-crm",
       "layer": "fuera",
-      "name": "CRM Walcu",
+      "name": "CRM del cliente",
       "sub": "Vía lector CRM",
       "row": 4.8,
-      "what": "El navegador del CRM recoge los datos permitidos de los concesionarios."
+      "what": "El navegador del CRM recoge los datos permitidos de los clientes."
     },
     {
       "id": "github",
@@ -281,7 +281,7 @@
       "id": "crm",
       "layer": "entradas",
       "name": "CRM",
-      "sub": "Contactos y resultados de concesionarios",
+      "sub": "Contactos y resultados de los clientes",
       "row": 11.2,
       "app": "crm"
     },
@@ -382,7 +382,7 @@
       "label": "Trae los anuncios y sus métricas"
     },
     {
-      "from": "walcu",
+      "from": "client-crm",
       "to": "crm",
       "type": "sync",
       "label": "Origen previsto de datos"
