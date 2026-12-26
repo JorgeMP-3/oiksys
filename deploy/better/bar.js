@@ -11,7 +11,8 @@ const here = data.proposals.filter(({ where }) => !where || where.some((one) => 
 const rest = data.proposals.filter((one) => !here.includes(one));
 
 const sides = make("div", { className: "bt-sides", role: "group", ariaLabel: t.sides });
-for (const id of ["before", "after"]) sides.append(make("button", { type: "button", ariaPressed: String(side === id), textContent: t[id], onclick: () => { if (side !== id) { keep("better-side", id); again(); } } }));
+for (const id of ["before", "after"]) sides.append(make("button", { type: "button", ariaPressed: String(side === id), textContent: t[id], // By the door, that lets in the same person on the other side and comes back to this screen.
+  onclick: () => { if (side !== id) location.replace(`/better/go?lado=${id === "before" ? "antes" : "despues"}&a=${encodeURIComponent(location.pathname + location.search + location.hash)}`); } }));
 
 const sheet = make("dialog", { className: "bt-sheet", ariaLabel: t.title });
 const line = ({ id, n, name, short, works }) => {

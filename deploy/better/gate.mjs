@@ -62,6 +62,11 @@ const ODD = "better-odd";
 /** What is changed in an answer of the server, on both sides: the figures that mislead, only for whoever asks for them, and the menu. */
 const changeOf = (req) => (COMPANY === "example" && cookie(req, ODD) && /^\/api\/sections\/paid\?/.test(req.url) ? platforms : cookie(req, TURN) && /^\/_frame\/v1\/frame\.json/.test(req.url) ? (frame) => ({ ...frame, rail: turned(frame.rail) }) : null);
 
+/** Whom the sample is being seen as in this company: each server has its own sessions, and changing side keeps the person. */
+const ROLE = "better-role-" + COMPANY, TRIED = "better-tried", roleOf = (req) => (/^[a-z_-]{1,40}$/.test(cookie(req, ROLE)) ? cookie(req, ROLE) : "admin");
+/** The cookies one side gives to that person when they enter. */
+const enter = (side, role) => new Promise((done) => request({ hostname: SIDES[side].hostname, port: SIDES[side].port, path: "/next/?rol=" + encodeURIComponent(role), headers: { accept: "text/html" } }, (from) => { from.resume(); done(from.headers["set-cookie"] ?? []); }).on("error", () => done([])).end());
+
 function pass(req, res) {
   const target = SIDES[sideOf(req)], headers = { ...req.headers };
   // What comes back is read and written again here, so it has to come as it is.
@@ -73,6 +78,13 @@ function pass(req, res) {
     // Both sides answer at the same address: what has no version in its name is always asked for again.
     if (/^\/_frame\//.test(req.url) && !/[?&]v=/.test(req.url)) own["cache-control"] = "no-cache";
     const change = from.statusCode === 200 && req.method === "GET" && changeOf(req);
+    const as = /^\/next\/\?(?:.*&)?rol=([a-z_-]{1,40})(?:&|$)/.exec(req.url)?.[1];
+    if (as) own["set-cookie"] = [own["set-cookie"] ?? [], keep(ROLE, as)].flat();
+    // Without a session on this side, or with one of before it was started again, the same person enters once more.
+    if (from.statusCode === 401 && req.headers["sec-fetch-dest"] === "document" && !cookie(req, TRIED)) {
+      from.resume();
+      return res.writeHead(302, { "set-cookie": `${TRIED}=1; Path=/; Max-Age=5`, "cache-control": "no-store", location: `/better/go?lado=${sideOf(req) === "before" ? "antes" : "despues"}&a=${encodeURIComponent(req.url)}` }).end();
+    }
     if (!html && !change) { res.writeHead(from.statusCode, own); return from.pipe(res); }
     const parts = [];
     from.on("data", (part) => parts.push(part)).on("end", () => {
@@ -90,8 +102,8 @@ createServer(async (req, res) => {
   if (Object.hasOwn(FILES, path)) return res.writeHead(200, { "content-type": FILES[path][1] + "; charset=utf-8", "cache-control": "no-cache", "x-content-type-options": "nosniff" }).end(await readFile(new URL(FILES[path][0], import.meta.url)));
   // From the guide to a screen, on the side that was asked for: /better/go?lado=antes&a=/next/&solo=id
   if (path === "/better/go") {
-    const to = query.get("a") ?? "/next/", only = query.get("solo"), cookies = [keep(SIDE, query.get("lado") === "antes" ? "before" : "after")];
-    cookies.push(only === "figures" ? keep(ODD, "1") : `${ODD}=; Path=/; Max-Age=0`);
+    const to = query.get("a") ?? "/next/", only = query.get("solo"), side = query.get("lado") === "antes" ? "before" : "after", role = only === null ? roleOf(req) : "admin", cookies = [keep(SIDE, side), keep(ROLE, role), ...await enter(side, role)];
+    if (only !== null) cookies.push(only === "figures" ? keep(ODD, "1") : `${ODD}=; Path=/; Max-Age=0`);
     if (only !== null) cookies.push(keep(OFF, only && IDS.includes(only) ? IDS.filter((id) => id !== only).join(".") : ""));
     return res.writeHead(302, { "set-cookie": cookies, "cache-control": "no-store", location: /^\/(?!\/)[^\\]*$/.test(to) ? to : "/next/" }).end();
   }
