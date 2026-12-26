@@ -1,4 +1,4 @@
-// A tool's `oiksys/` folder: what the kit writes and nobody edits (ui, cliente, vite and tests).
+// A tool's `oiksys/` folder: what the kit writes and nobody edits (ui, client, server, vite and tests).
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync, existsSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,11 +29,11 @@ export function oiksysFiles(catalogue = loadCatalogue(), options = {}) {
     if (!previous || cap.version === wanted || (previous.version !== wanted && Number(cap.version) > Number(previous.version))) selected.set(cap.id, cap);
   }
   catalogue = { ...catalogue, capabilities: [...selected.values()] };
-  for (const n of ["README.md", "LICENSE", "vite.mjs", "pruebas.mjs", "es.mjs"]) f[n] = readFileSync(path.join(DEVKIT, "base", n));
+  for (const n of ["README.md", "LICENSE", "vite.mjs", "testing.mjs", "es.mjs"]) f[n] = readFileSync(path.join(DEVKIT, "base", n));
   const ui = path.join(DEVKIT, "ui");
   for (const rel of listFiles(ui)) if (!NOT_COPIED.has(rel)) f[path.join("ui", rel)] = readFileSync(path.join(ui, rel));
-  for (const [n, c] of Object.entries(clientFiles(catalogue, options))) f[path.join("cliente", n)] = Buffer.from(c);
-  for (const rel of listFiles(path.join(DEVKIT, "server"))) f[path.join("servidor", rel)] = readFileSync(path.join(DEVKIT, "server", rel));
+  for (const [n, c] of Object.entries(clientFiles(catalogue, options))) f[path.join("client", n)] = Buffer.from(c);
+  for (const rel of listFiles(path.join(DEVKIT, "server"))) f[path.join("server", rel)] = readFileSync(path.join(DEVKIT, "server", rel));
   return f;
 }
 

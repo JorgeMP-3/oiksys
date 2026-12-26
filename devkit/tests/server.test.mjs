@@ -29,12 +29,12 @@ test('scope keys prevent access to clients outside the snapshot', () => {
 
 test('router exposes only health without an identity', async () => {
   const signer = createSigner();
-  const server = createRouter({ name: 'notas', identity: { jwk: signer.jwks.keys[0], issuer: ISS, toolId }, handle: async () => ({ body: { ok: true } }) });
+  const server = createRouter({ name: 'notes', identity: { jwk: signer.jwks.keys[0], issuer: ISS, toolId }, handle: async () => ({ body: { ok: true } }) });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   try {
     const base = `http://127.0.0.1:${server.address().port}`;
-    assert.equal((await fetch(`${base}/api/m/notas/salud`)).status, 200);
-    assert.equal((await fetch(`${base}/api/m/notas/notas`)).status, 401);
+    assert.equal((await fetch(`${base}/api/m/notes/salud`)).status, 200);
+    assert.equal((await fetch(`${base}/api/m/notes/notes`)).status, 401);
     assert.equal((await fetch(`${base}/api/m/otro/salud`)).status, 404);
   } finally { await new Promise((resolve) => server.close(resolve)); }
 });

@@ -16,7 +16,7 @@ _budget = ContextVar('plane_request_budget', default=None)
 
 
 def debit(session, user_id, count):
-    now, limit = int(time.time()), get_settings().limite_plane_min
+    now, limit = int(time.time()), get_settings().limit_plane_min
     if not 1 <= count <= limit:
         raise ToolError(f'This workflow needs {count} requests; reduce options to fit the {limit} requests/minute limit')
     # One bucket per person, shared by all of their connections.

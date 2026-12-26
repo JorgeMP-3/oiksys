@@ -398,7 +398,7 @@ async def execute_verified_channel(*, enabled, authenticated_service, assertion,
                 raise PermissionError('Delegated read unavailable')
             reason = 'rate_limit'
             permitted_rate = take_limit(session, 'whatsapp-delegated-minute', 'bridge',
-                                        get_settings().limite_plane_min, 60)
+                                        get_settings().limit_plane_min, 60)
             session.commit()
             if not permitted_rate:
                 raise PermissionError('Delegated read unavailable')

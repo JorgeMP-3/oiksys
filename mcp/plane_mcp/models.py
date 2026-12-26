@@ -121,7 +121,7 @@ class ToolAudit(SQLModel, table=True):
     permission_etag: str | None = None
     registry_revision: int | None = None
     registry_denied: str | None = None
-    confirmation_mode: str | None = None  # elicitation, parametro, rechazado
+    confirmation_mode: str | None = None  # `elicitation`, `parametro` or `rechazado`
     result: str = 'pending'
     created_at: datetime = Field(default_factory=_now, index=True)
 

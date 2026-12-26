@@ -316,7 +316,7 @@ def test_final_section_contracts_pass_through_without_wrapping_or_recalculation(
 
 @pytest.mark.parametrize('query', [{'mine': '1'}, {'assignee_ids': PERSON}, {'from': '2026-10-01', 'to': '2026-10-02'},
     {'kind': 'all'}, {'cursor_pending': 'x'}, {'user_id': PERSON}])
-def test_recepcion_accepts_only_projects_and_its_cursor(client, nexo_enabled, monkeypatch, query):
+def test_reception_accepts_only_projects_and_its_cursor(client, nexo_enabled, monkeypatch, query):
     pair = exchange(client).json()
     monkeypatch.setattr(plane, 'transport', httpx.MockTransport(lambda request: pytest.fail('forwarded')))
     response = client.get(INTERNAL + '/nexo/recepcion', params={'workspace': 'demo', **query},
@@ -324,7 +324,7 @@ def test_recepcion_accepts_only_projects_and_its_cursor(client, nexo_enabled, mo
     assert response.status_code == 400 and response.json() == {'error': {'code': 'invalid_request'}}
 
 
-def test_recepcion_from_another_workspace_is_not_relayed(client, nexo_enabled, monkeypatch):
+def test_reception_from_another_workspace_is_not_relayed(client, nexo_enabled, monkeypatch):
     pair = exchange(client).json()
     original = plane.transport
     def respond(request):
@@ -429,7 +429,7 @@ def test_offer_alert_cursor_cannot_be_repeated(client, nexo_enabled, monkeypatch
 
 
 @pytest.mark.parametrize('query', [{'mine': '1'}, {'cursor_items': 'x'}, {'project_ids': PERSON}, {'user_id': PERSON}])
-def test_hoy_jev_accepts_only_single_project(client, nexo_enabled, monkeypatch, query):
+def test_today_jev_accepts_only_single_project(client, nexo_enabled, monkeypatch, query):
     pair = exchange(client).json()
     monkeypatch.setattr(plane, 'transport', httpx.MockTransport(lambda request: pytest.fail('forwarded')))
     response = client.get(INTERNAL + '/nexo/hoy-jev', params={'workspace': 'demo', **query},

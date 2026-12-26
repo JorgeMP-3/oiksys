@@ -4430,12 +4430,12 @@
       "required": [
         "workspace_slug"
       ],
-      "title": "mi_diaArguments",
+      "title": "my_dayArguments",
       "type": "object"
     },
     "outputSchema": {
       "additionalProperties": true,
-      "title": "mi_diaDictOutput",
+      "title": "my_dayDictOutput",
       "type": "object"
     },
     "annotations": {

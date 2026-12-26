@@ -23,11 +23,12 @@ Replace the invented names, addresses and logo path below. The company name take
 ```sh
 sudo deploy/server/oiksys install portal.workshop.example id.workshop.example \
   "Blue Workshop" owner@workshop.example /root/logo.svg \
+  --owner-name "Olga Ejemplo" \
   --smtp-host smtp.workshop.example --smtp-user invitations@workshop.example \
   --sender invitations@workshop.example
 ```
 
-Port 587 is the default. Use `--smtp-port` to change it. Caddy obtains and renews public certificates automatically. The portal and accounts each own a separate database on the private PostgreSQL server. The first start applies hundreds of Authentik migrations. The installer checks both HTTPS names against the local proxy before reporting success. Open each address from outside the server too.
+`--owner-name` is how the lists of people name the owner. Without it they say **Propietario**. Port 587 is the default. Use `--smtp-port` to change it. Caddy obtains and renews public certificates automatically. The portal and accounts each own a separate database on the private PostgreSQL server. The first start applies hundreds of Authentik migrations. The installer checks both HTTPS names against the local proxy before reporting success. Open each address from outside the server too.
 
 All persistent state lives under `/var/lib/oiksys`, accessible only to root. Keep it on a protected disk. The installation has its own network, accounts and data. The `site` subdirectory holds the branding, public addresses and `roles.json` with three initial roles, **Administrador**, **Equipo** and **Invitado**. Leave Plane, the connector, the password manager and personal mail disconnected. Adding an integration later requires its own setup and credentials.
 

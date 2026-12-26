@@ -44,7 +44,7 @@ def access_context(value):
                 or access.resource != issues_profile.resource_url() or access.scope != issues_profile.SCOPE):
             return None
         connection = session.get(AgentConnection, access.connection_id)
-        allowed = take_limit(session, 'issues-identity-minute', connection.user_id, get_settings().limite_issues_min, 60)
+        allowed = take_limit(session, 'issues-identity-minute', connection.user_id, get_settings().limit_issues_min, 60)
         session.commit()
         if not allowed:
             return 'rate_limited'

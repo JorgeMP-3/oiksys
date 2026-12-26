@@ -8,22 +8,22 @@ it("shows its title while it loads", () => {
 });
 
 it("calls its own API with the person's identity and says when it is down", async () => {
-  const { configurarTransporte, llamar } = await import("@oiksys/cliente");
-  const { conSimulador } = await import("../oiksys/pruebas.mjs");
+  const { configureTransport, callOwnApi } = await import("@oiksys/client");
+  const { startSimulator } = await import("../oiksys/testing.mjs");
   const { default: manifest } = await import("../oiksys-modulo.json");
-  const sim = await conSimulador();
+  const sim = await startSimulator();
   (globalThis as { OIKSYS_TOOL_NAME?: string }).OIKSYS_TOOL_NAME = manifest.nombre;
-  const consulta = manifest.datos_propios.alcance === "cliente" ? { cliente: `cl_${"0".repeat(24)}01` } : {};
+  const query = manifest.datos_propios.alcance === "cliente" ? { cliente: `cl_${"0".repeat(24)}01` } : {};
   try {
-    configurarTransporte(sim.como("ana"));
-    await llamar("/notas", { metodo: "POST", consulta, cuerpo: { texto: "Synthetic note" } });
-    expect((await llamar<{ notas: unknown[] }>("/notas", { consulta })).notas).toHaveLength(1);
-    configurarTransporte(sim.como("invitado"));
-    await expect(llamar("/notas", { consulta })).rejects.toMatchObject({ status: 403 });
-    configurarTransporte(sim.como("ana", { fallo: "servidor" }));
-    await expect(llamar("/notas", { consulta })).rejects.toMatchObject({ noDisponible: true });
+    configureTransport(sim.as("ana"));
+    await callOwnApi("/notes", { method: "POST", query, body: { text: "Synthetic note" } });
+    expect((await callOwnApi<{ notes: unknown[] }>("/notes", { query })).notes).toHaveLength(1);
+    configureTransport(sim.as("invitado"));
+    await expect(callOwnApi("/notes", { query })).rejects.toMatchObject({ status: 403 });
+    configureTransport(sim.as("ana", { fault: "servidor" }));
+    await expect(callOwnApi("/notes", { query })).rejects.toMatchObject({ unavailable: true });
   } finally {
     delete (globalThis as { OIKSYS_TOOL_NAME?: string }).OIKSYS_TOOL_NAME;
-    await sim.cerrar();
+    await sim.close();
   }
 }, 30000);

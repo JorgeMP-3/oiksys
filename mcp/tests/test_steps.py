@@ -1,4 +1,4 @@
-"""Pasos are lightweight checklist rows across every public MCP workflow."""
+"""Steps are lightweight checklist rows across every public MCP workflow."""
 import json
 from uuid import uuid4
 

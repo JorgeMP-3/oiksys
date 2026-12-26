@@ -15,7 +15,7 @@ export const unfilteredReads = (scope) => test(`isolation finds reads without th
   dummyServerTests(tool);
   const green = await check(tool);
   assert.equal(green.ok, true, JSON.stringify(green.results.filter((r) => r.errors.length)));
-  const server = path.join(tool, 'servidor/index.ts');
+  const server = path.join(tool, 'server/index.ts');
   const original = readFileSync(server, 'utf8');
   const broken = original.replace("SELECT id, text FROM notes WHERE owner = $1 ORDER BY created_at, id', [owner]", "SELECT id, text FROM notes ORDER BY created_at, id', []");
   assert.notEqual(broken, original);

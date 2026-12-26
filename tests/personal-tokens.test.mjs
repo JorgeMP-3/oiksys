@@ -162,9 +162,16 @@ test('management requires a team session and recent explicit reauthentication', 
   const { server, base } = await start(true);
   async function session(id, recent) { return server.sessionStore.create({ provider: 'oidc', issuer: 'https://id.test/', subject: id, user: { id }, name: 'Synthetic', mfa: true, ...(recent ? { reauthenticatedAt: now } : {}) }); }
   async function create(s) { return fetch(base + '/api/bff/v1/personal-tokens', { method: 'POST', headers: { cookie: `__Host-nexo=${s.cookie}`, origin: 'https://oiksys.example', 'x-csrf-token': s.csrf, 'content-type': 'application/json' }, body: '{}' }); }
-  assert.equal((await create(await session(team, false))).status, 403);
-  assert.equal((await create(await session(guest, true))).status, 403);
+  // The reason goes with the refusal when the person can do something about it: sign in again, or revoke one.
+  const refused = async response => [response.status, (await response.json()).error];
+  assert.deepEqual(await refused(await create(await session(team, false))), [403, { code: 'reauthentication_required' }]);
+  assert.deepEqual(await refused(await create(await session(guest, true))), [403, 'forbidden']);
   const ownerSession = await session(team, true);
+  // The page asks for the tokens only where the session says they are on, and only for the team.
+  const signal = async (at, s) => (await (await fetch(at + '/auth/session', { headers: { cookie: `__Host-nexo=${s.cookie}` } })).json()).capabilities.personal_tokens;
+  assert.equal(await signal(base, ownerSession), true);
+  assert.equal(await signal(base, await session(guest, true)), undefined);
+  assert.equal(await signal(off.base, ownerSession), undefined);
   const ok = await create(ownerSession);
   assert.equal(ok.status, 201);
   const issued = await ok.json(); assert.match(issued.token, /^oks_pat_/);
@@ -172,6 +179,9 @@ test('management requires a team session and recent explicit reauthentication', 
   const listing = await fetch(base + '/api/admin/personal-tokens', { headers });
   assert.equal(listing.status, 200);
   assert.ok((await listing.json()).tokens.some(token => token.id === issued.id));
+  // Three at once: the fourth says it is the limit. This person already had the one of `legacyToken`.
+  assert.equal((await create(ownerSession)).status, 201);
+  assert.deepEqual(await refused(await create(ownerSession)), [409, { code: 'token_limit' }]);
   assert.equal((await fetch(base + '/api/admin/personal-tokens?part=audit&limit=201', { headers })).status, 400);
   assert.equal((await fetch(base + '/api/admin/personal-tokens?part=audit&cursor=invalid', { headers })).status, 400);
   assert.equal((await fetch(base + '/api/admin/personal-tokens?part=tokens&part=audit', { headers })).status, 400);

@@ -90,14 +90,14 @@ test("legacy linking refuses a reviewed bundle unless it is the active publicati
   const { join } = await import("node:path");
   const { writeFile } = await import("node:fs/promises");
   const { tempDir } = await import("../test-support/tmp.mjs");
-  const { manifiesto, publicar, activarVersion } = await import("../test-support/herramientas.mjs");
+  const { toolManifest, publishTool, activateVersion } = await import("../test-support/tools.mjs");
   const { bundleDigest } = await import("../src/tool-registry.mjs");
   const db = await testDb(t), root = await tempDir(t, "tool-legacy-active-"), passwordFile = join(root, "password");
   const pg = new URL(process.env.OIKSYS_TEST_PG_URL), [{ name }] = await db.query("SELECT current_database() AS name");
   await writeFile(passwordFile, decodeURIComponent(pg.password), { mode: 0o600 });
-  const first = manifiesto("example-tool", { version: "1.0.0" }), second = manifiesto("example-tool", { version: "2.0.0" });
-  const path = await publicar(root, first);
-  await publicar(root, second);
+  const first = toolManifest("example-tool", { version: "1.0.0" }), second = toolManifest("example-tool", { version: "2.0.0" });
+  const path = await publishTool(root, first);
+  await publishTool(root, second);
   const registry = new ToolRegistry(db), id = await registry.register({ name: first.nombre, title: first.titulo, version: first.version, digest: await bundleDigest(path) });
   await db.run("INSERT INTO legacy_tool_role_grants VALUES ('paid',$1,true,'admin',0)", [first.nombre]);
   const env = { ...process.env, OIKSYS_BFF_HERRAMIENTAS_DIR: root, OIKSYS_PG_HOST: pg.hostname, OIKSYS_PG_PORT: pg.port,
@@ -105,7 +105,7 @@ test("legacy linking refuses a reviewed bundle unless it is the active publicati
   const run = () => spawnSync(process.execPath, ["src/tool-registry-cli.mjs", "link-legacy", first.nombre, first.version, id], { env, encoding: "utf8" });
   assert.notEqual(run().status, 0);
   assert.equal((await db.query("SELECT count(*)::int AS n FROM permisos_herramientas_rol"))[0].n, 0);
-  await activarVersion(root, first.nombre, first.version);
+  await activateVersion(root, first.nombre, first.version);
   const result = run(); assert.equal(result.status, 0, result.stderr);
   assert.equal((await db.query("SELECT count(*)::int AS n FROM permisos_herramientas_rol"))[0].n, 1);
 });

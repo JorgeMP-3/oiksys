@@ -72,7 +72,7 @@ def test_with_only_the_addresses_it_starts_with_every_optional_part_off(monkeypa
     monkeypatch.setenv('PLANE_MCP_SERVICE_SECRET', 's' * 32)
     settings = Settings()
     assert not (settings.clickup_audiovisual_mapping_file or settings.anuncios_tools or settings.oiksys_crm_token_file
-                or settings.crm_providers or settings.eventos_enabled or settings.agents_v2_enabled or settings.capacidades != '0')
+                or settings.crm_providers or settings.events_enabled or settings.agents_v2_enabled or settings.capability_tools != '0')
 
 
 def test_the_secrets_are_files_of_a_read_only_directory_and_never_values():

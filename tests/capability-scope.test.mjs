@@ -27,7 +27,7 @@ import { ClientRegistry, parseRegistryServices } from '../src/clientes.mjs';
 import { parseServices, tokenHash } from '../src/permisos.mjs';
 import { OidcClient } from '../src/auth-oidc/client.mjs';
 import { IdentityMap } from '../src/auth-oidc/identity-map.mjs';
-import { attachToolFixtures, manifiesto, publicar } from '../test-support/herramientas.mjs';
+import { attachToolFixtures, toolManifest, publishTool } from '../test-support/tools.mjs';
 import { testDb } from '../test-support/pg.mjs';
 import { tempDir } from '../test-support/tmp.mjs';
 
@@ -129,7 +129,7 @@ before(async () => {
   // A row the panel would never write: a "*" exception on a guest. It must grant nothing.
   await db.run("INSERT INTO permisos_persona VALUES ($1,'anuncios','leer',$2,$3,$4)", [GUEST, JSON.stringify('*'), OWNER, NOW]);
   // One published tool, usable by Ana only.
-  await publicar(tools, manifiesto('summary'));
+  await publishTool(tools, toolManifest('summary'));
   const [tool] = await db.query("SELECT id FROM tool_registry WHERE name='summary'");
   await db.run('INSERT INTO permisos_herramientas_persona VALUES ($1,$2,true,$3,$4)', [ANA, tool.id, OWNER, NOW]);
   // A person of the own login linked to a Plane user, for the identity bridge door.

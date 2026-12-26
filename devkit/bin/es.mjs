@@ -6,7 +6,7 @@ export default {
   entorno                               Comprueba lo necesario para empezar
   crear <nombre> [--titulo "Título"] [--completo [--alcance persona|herramienta|cliente]]
                                         Saca una herramienta nueva de la plantilla, en herramientas/<nombre>/
-  preparar <carpeta> [--no-publicadas]  (Re)escribe su carpeta oiksys/: ui, cliente y tipos del catálogo
+  preparar <carpeta> [--no-publicadas]  (Re)escribe su carpeta oiksys/: ui, client y tipos del catálogo
   simular [carpeta …] [--puerto 4810]   Sirve el simulador y el build de cada carpeta; para probar lecturas, pnpm dev
   comprobar <carpeta> [--rapido] [--renombrar]
                                         Lo que se mira antes de proponerla (--rapido: sin instalar ni pruebas)
@@ -18,7 +18,7 @@ Más en README.md y AGENTS.md.`,
   usagePropose: "Uso: ./devkit proponer <carpeta> [--seco]",
   usagePrepare: "Uso: ./devkit preparar <carpeta> [--no-publicadas]",
   usageCheck: "Uso: ./devkit comprobar <carpeta> [--rapido] [--renombrar]",
-  // crear
+  // `crear`
   nameRules: "El nombre va en minúsculas, con guiones, de 3 a 32 caracteres, y no puede ser uno reservado (anuncios, crm…).",
   exists: (folder) => `Ya existe ${folder}.`,
   created: (name) => `Hecha: herramientas/${name}/
@@ -38,13 +38,13 @@ Rellena oiksys-modulo.json (descripción y dueño) antes de proponerla.`,
   noManifest: (folder) => `${folder}: no tiene oiksys-modulo.json`,
   noBuildYet: (folder) => `${folder}: sin build todavía (pnpm build); la sirvo cuando lo tenga.`,
   simulatorAt: (url) => `Simulador de OikSys en ${url}/_sim/ · datos sintéticos · Ctrl+C para parar`,
-  // preparar, and what comprobar says of the oiksys/ folder
+  // `preparar`, and what `comprobar` says of the oiksys/ folder
   prepared: (folder) => `${folder}/oiksys/ al día con este devkit.`,
   folderMissing: "falta la carpeta oiksys/",
   fileMissing: (file) => `falta oiksys/${file}`,
   fileChanged: (file) => `oiksys/${file} no coincide`,
   fileExtra: (file) => `oiksys/${file} sobra`,
-  // entorno
+  // `entorno`
   notFound: "no encontrado",
   notAvailable: "no disponible",
   node: (ok, found) => `${ok} Node: ${found} (necesitas 24 o posterior).`,
@@ -57,7 +57,7 @@ Rellena oiksys-modulo.json (descripción y dueño) antes de proponerla.`,
   installed: "instalado",
   ghSession: "  Para comprobar si tienes sesión, ejecuta gh auth status (requiere conexión).",
   installGh: "  Si quieres usarlo: instala GitHub CLI desde https://cli.github.com/ y ejecuta gh auth login.",
-  // proponer
+  // `proponer`
   fillIn: "Completa la descripción y el dueño en oiksys-modulo.json; sustituye los textos de ejemplo.",
   personalOnly: "Una herramienta personal es solo para uso local. Para proponerla, elige grupo con roles o general.",
   alreadyRepository: "Esta herramienta ya tiene repositorio. Sube version en el manifiesto, prueba y abre una PR; si actualizaste el kit, ejecuta devkit preparar y vuelve a comprobar. Consulta publishing.md, «After the first version».",

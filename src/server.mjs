@@ -101,6 +101,8 @@ export function nativeIdentity(value, workspace) {
 }
 // Reads of Inicio: whoever sees Inicio sees them. The notices of a department, only if the role sees it.
 const HOME = ["today", "inbox", "notifications", "notices", "plan"];
+// The refusals a person can solve by themselves keep their reason on the way out. Any other stays generic.
+const NAMED_REASONS = Object.freeze({ mfa_required: 403, reauthentication_required: 403, token_limit: 409 });
 const PLAN_SOURCE_AREA = {hoy:"hoy", "hoy-jev":"jev", paid:"ofertas", recepcion:"recepcion"};
 // Jev is not asked for: Plane switched its source off in r1063 (ANALYSIS_NEXO_HOY_JEV_ENABLED=0), so asking only
 // brought back «Jev no responde ahora». Jev's alerts reach Inicio from Anuncios.
@@ -757,9 +759,10 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   // /m/<name>/: the page of the shell with the box (session and permission of whoever is looking);
   // /m/<name>/<file>.html: the document of the tool (the same); the rest of its files, public like the code of the
   // shell. Everything of the tool goes with its isolated CSP (sandbox, no network). What is not published, or they may
-  // not see, gives 404.
+  // not see, gives the same 404: with the page of the portal for whoever opens the address of the tool.
   async function serveTool(req, res, url, name, rest) {
-    const notFound = () => res.writeHead(404, { "content-type": "text/plain; charset=utf-8" }).end("No encontrado");
+    const notFound = () => !rest || rest === "/" ? errorPage(req, res, 404)
+      : res.writeHead(404, { "content-type": "text/plain; charset=utf-8" }).end("No encontrado");
     if (!publishedTools || !name) return notFound();
     const active = await publishedTools.active(name);
     if (!active) return notFound();
@@ -1182,7 +1185,9 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           login_propio: session.tokens.provider === OIDC || Boolean(session.tokens.oidc),
           capabilities: { ...(!SERVICES.plane ? { invitations: Boolean(invitations) } : {}), format_approvals: Boolean(config.formatApprovalsEnabled && session.tokens.scope === APPROVAL_SCOPE && see("studio")),
             eventos_avisos: Boolean(config.events && see("home") && !identity.is_guest),
-            herramientas: Boolean(publishedTools && !identity.is_guest) } });
+            herramientas: Boolean(publishedTools && !identity.is_guest),
+            // Present only while they are on: the page asks for the person's tokens on this signal.
+            ...(config.personalTokens && !identity.is_guest ? { personal_tokens: true } : {}) } });
         if (path === "/api/bff/v1/clientes") {
           if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
           if (url.search) throw new OAuthError(400, "invalid_request");
@@ -1803,6 +1808,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       const status = error instanceof OAuthError && [400, 401, 403, 404, 405, 409, 413, 415, 429, 503].includes(error.status) ? error.status : 503;
       // Never log the URL/query, cookies, Basic, bearer, bodies or messages of the issuer.
       if (!res.headersSent && req.url.startsWith("/api/webs")) json(res,status,{error:websError(error instanceof OAuthError ? error.code : "webs_unavailable")});
+      else if (!res.headersSent && error instanceof OAuthError && NAMED_REASONS[error.code] === status) json(res, status, { error: { code: error.code } });
       else if (!res.headersSent && status === 409) json(res, status, { error: { code: error.code === "read_limit" ? "read_limit" : "read_conflict" } });
       else if (!res.headersSent) json(res, status, { error: status === 401 ? "authentication_required" : status === 403 ? "forbidden" : "request_failed" });
       else res.end();
