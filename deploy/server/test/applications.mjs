@@ -53,13 +53,30 @@ export async function applications({ admin, employee, guest, origin, newPage, cl
   // Keep the real browser sessions, but leave the live pages before stopping the proxy.
   // Background requests can otherwise replace the document while the operator holds the terminal.
   const people = [admin, employee, guest];
-  const park = () => Promise.all(people.map(page => page.goto(origin + "/auth/metodos")));
+  async function reconnect(page) {
+    // Docker replaces the network during restore and release changes. Chromium may
+    // abort the first navigation even after the host has verified the new listener.
+    // Retry only this public GET. Never retry a grant, write or access assertion.
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const response = await page.goto(origin + "/auth/metodos");
+        assert.equal(response.status(), 200);
+        return;
+      } catch (error) {
+        const failure = error.message.match(/net::ERR_[A-Z_]+/)?.[0];
+        if (!failure || attempt >= 5) throw error;
+        console.log("Reconnecting to the public listener after", failure);
+        await wait(1000);
+      }
+    }
+  }
+  const park = () => Promise.all(people.map(reconnect));
   await park();
   cli("add-app", packagePath, "--roles", "admin", "member");
   isolation();
   step("check anonymous application routes");
   const anonymous = await newPage();
-  await anonymous.goto(origin + "/auth/metodos");
+  await reconnect(anonymous);
   assert.equal((await request(anonymous, list)).status, 401);
   assert.equal((await request(anonymous, health)).status, 200);
   assert.equal((await request(anonymous, health + "?status=1")).status, 401);
@@ -69,7 +86,7 @@ export async function applications({ admin, employee, guest, origin, newPage, cl
   await anonymous.goto(origin + "/cortes/");
   assert.equal((await redirect).status(), 302);
   assert.equal(new URL((await redirect).headers().location, origin).searchParams.get("next"), "/cortes/");
-  await anonymous.goto(origin + "/auth/metodos");
+  await reconnect(anonymous);
   await park();
   for (const [index, person] of people.entries()) {
     step("check access before grants for browser " + index);
@@ -135,7 +152,7 @@ export async function applications({ admin, employee, guest, origin, newPage, cl
   step("retire cuts");
   cli("remove-app", "cuts", "--keep-data");
   await park();
-  await anonymous.goto(origin + "/auth/metodos");
+  await reconnect(anonymous);
   for (const path of [list, health, "/cortes/"]) for (const page of [admin, guest, anonymous])
     assert.equal((await request(page, path)).status, 404);
   assert.equal((await session(guest)).status, 200);
