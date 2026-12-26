@@ -1,6 +1,7 @@
 // The rows of Inicio, from what each source answers: which button each one may have, and in which list it is.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { placeOf as piecesPlace } from "../public/_frame/v1/pieces-model.js";
 import { addressOf, agentRows, applicationRows, byClient, inboxRows, incomingReader, fitting, flat, laterDays, laterOf, countOf, listsOf, MOST, nextTo, notificationRows, outcomeOf, ownPieceRows, pieceRows, placeOf, receptionRows, signalRows, taskRows, todoRows } from "../public/_frame/v1/home-model.js";
 import { workDemo } from "../deploy/work-demo.mjs";
 
@@ -203,6 +204,8 @@ test("what is wrong with the adverts of a client opens that client in Resultados
   assert.deepEqual(at({ offer_alerts: [{ ...offer, project: { id: project, name: "Uno" } }, { ...offer, client: { id: "cl_b", name: "Dos" } }, offer] }), ["/r?cliente=" + project, "/r?cliente=cl_b", "/r?cliente=todos"]);
   assert.deepEqual([[ad("a", "cl_a"), ad("b", "cl_a")], [ad("a", "cl_a"), ad("b", "cl_b")], [ad("a")], [ad("a", "x&y")]].flatMap((alerts) => at({ alerts })), ["/r?cliente=cl_a", "/r?cliente=todos", "/r?cliente=todos", "/r?cliente=todos"]);
   assert.deepEqual(paid({ offer_alerts: [offer], next_cursor: { offer_alerts: "c" } }).more, [{ id: "offers", href: "/r?cliente=todos" }]);
+  const [ready] = at({ ready_to_publish: [{ work_item: { name: "Cartel" } }] });
+  assert.deepEqual([ready, piecesPlace(ready.slice(2)).step], ["/p?paso=publicar", "approved"], "and the pieces that can be published, the step they are in");
 });
 
 test("a date with its hour is read in the zone of the plan, against its own day", () => {
