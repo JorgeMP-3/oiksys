@@ -2517,7 +2517,13 @@ test("live company pages use a complete saved version across assets, preview and
   assert.ok(order.indexOf("results") < order.indexOf("clients"));
   assert.match(frame.rail, /Example &amp; Co/);
   assert.match(frame.rail, /Example role/);
-  assert.match(await (await get("/next/perfil/")).text(), /Example role/);
+  const profile = await (await get("/next/perfil/")).text();
+  assert.match(profile, /Example role/);
+  const directory = await (await get("/roles.json")).json();
+  assert.equal(directory.roles.find(r => r.id === "admin").label, "Example role");
+  const choices = profile.match(/href="(\/profile-model\.js\?v=\w+&c=\w+)"/)[1];
+  assert.match(await (await get(choices)).text(), /"admin":"Example role"/);
+  assert.doesNotMatch(await (await f.request(choices)).text(), /Example role/);
   assert.match(await (await get("/brand/company/colours.css?c=124357")).text(), /--ok-accent: #124357/);
   const main = home.match(/src="([^"]*home\.js\?v=\w+&c=\w+)"/)[1];
   assert.ok(!before.includes(main));

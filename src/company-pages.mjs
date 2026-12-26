@@ -6,12 +6,13 @@ import { hashOfBytes } from "./asset-hash.mjs";
 import { clientText, originalCopy } from "../public/_frame/v1/client-words.js";
 import { coloursOf } from "../public/_frame/v1/company-model.js";
 import PAGES from "../public/_frame/v1/pages.js";
+import { PROFILE_OPTIONS } from "./installation-roles.mjs";
 import { rolesOf } from "./render-profile.mjs";
 import { writeFrame } from "./frame-person.mjs";
 import T from "./es.mjs";
 
 const escape = text => text.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const key = company => hashOfBytes(JSON.stringify([company.name, company.noun, company.colour]));
+const key = company => hashOfBytes(JSON.stringify([company.name, company.noun, company.colour, company.roles]));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const colourPath = "/brand/company/colours.css";
 
@@ -23,7 +24,7 @@ export function companyCss(colour) {
 
 function version(text, id) {
   // Include modulepreload, every transitive import and dynamic import.
-  return text.replace(/((?:\/_frame\/v1\/|\.\.?\/)[\w./-]+\.(?:js|css)\?v=[a-f0-9]+)(?=["'`])/g, "$1&c=" + id);
+  return text.replace(/((?:(?:\/_frame\/v1\/|\.\.?\/)[\w./-]+|\/profile-model)\.(?:js|css)\?v=[a-f0-9]+)(?=["'`])/g, "$1&c=" + id);
 }
 
 function copy(text, word) {
@@ -48,13 +49,18 @@ export function companyPages({ store, dist, matrix }) {
       text = text.replace(/const CLIENT_NOUN = [^;]*;/, () => `const CLIENT_NOUN = ${JSON.stringify(company.noun)};`);
     if (path === "/_frame/v1/es.js")
       text = text.replace(/^const INSTALLATION_NAME = .*;$/m, () => `const INSTALLATION_NAME = ${JSON.stringify(company.name)};`);
+    if (path === "/profile-model.js") {
+      const roles = Object.fromEntries(Object.entries(company.roles).map(([id, role]) => [id, role.label]));
+      const options = { ...PROFILE_OPTIONS, roles };
+      text = text.replace(/^const PROFILE_OPTIONS = .*;$/m, () => `const PROFILE_OPTIONS = ${JSON.stringify(options)};`);
+    }
     return version(text, key(company));
   }
 
   async function asset(path, bytes, id) {
-    if (!/^[a-f0-9]{16}$/.test(id) || !path.startsWith("/_frame/v1/") || !path.endsWith(".js")) return null;
+    if (!/^[a-f0-9]{16}$/.test(id) || !(path === "/profile-model.js" || path.startsWith("/_frame/v1/") && path.endsWith(".js"))) return null;
     // A save between the document and its imports cannot mix two vocabularies.
-    const snapshot = snapshots.get(id) ?? (await store.history(store.db)).find(row => key(row.company) === id)?.company;
+    const snapshot = snapshots.get(id) ?? (await store.history(store.db)).map(row => store.project(row.company)).find(company => key(company) === id);
     return snapshot ? Buffer.from(script(bytes.toString(), path, snapshot)) : null;
   }
 
@@ -135,8 +141,7 @@ export function companyPages({ store, dist, matrix }) {
   async function current() {
     const company = await store.current();
     if (company) {
-      const { name, noun, colour } = company;
-      snapshots.set(key(company), { name, noun, colour });
+      snapshots.set(key(company), company);
       if (snapshots.size > 20) snapshots.delete(snapshots.keys().next().value);
     }
     return presentation(company);

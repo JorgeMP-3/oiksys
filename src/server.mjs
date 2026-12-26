@@ -785,17 +785,23 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       const builtPath = "/" + posix.relative(root, file);
       const id = new URL(req.url, PUBLIC_ORIGIN).searchParams.get("c");
       if (id && builtPath.endsWith(".js")) {
+        // The build's public defaults stay available at sign-in. Only team
+        // sessions receive the live role names for profile suggestions.
+        if (builtPath === "/profile-model.js" && session?.user?.is_guest !== false)
+          return staticResponse(req, res, data, MIME[".js"]);
         const revised = await branding.asset(builtPath, data, id);
         if (revised) return staticResponse(req, res, revised, MIME[".js"]);
-        if (id.length === 16 && builtPath.startsWith("/_frame/v1/")) return res.writeHead(404).end();
+        if (id.length === 16 && (builtPath === "/profile-model.js" || builtPath.startsWith("/_frame/v1/"))) return res.writeHead(404).end();
       }
       const show = (builtPath.endsWith(".html") || builtPath === "/roles.json" || builtPath === "/manifest.webmanifest")
         && await branding.current();
       if (show) {
         if (session && branding.hidden(show.company, path))
           return res.writeHead(302, { location: "/next/todo/", "cache-control": "no-store" }).end();
-        if (builtPath === "/roles.json") data = Buffer.from(publicRoles(show.matrix));
-        else if (builtPath === "/manifest.webmanifest") data = Buffer.from(show.manifest(data.toString()));
+        if (builtPath === "/roles.json") {
+          const viewer = await authenticated(req, res);
+          if (viewer.user.is_guest === false) data = Buffer.from(publicRoles(show.matrix));
+        } else if (builtPath === "/manifest.webmanifest") data = Buffer.from(show.manifest(data.toString()));
         else data = Buffer.from(show.template(data.toString(), builtPath));
       }
       if (session && extname(file) === ".html" && data.includes("<!--ok:menu-->")) {
@@ -1947,6 +1953,8 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         if (session.user.is_guest) return await staticFile(req, res, Object.hasOwn(IDENTITY_MODULES, deniedModule ?? "") ? `/next/invitado/sin-acceso/${deniedModule}/` : "/next/invitado/");
         return await staticFile(req, res, clean, TEAM_DATA.test(clean), session);
       }
+      if (clean === "/profile-model.js" && url.searchParams.has("c"))
+        return await staticFile(req, res, clean, true, await pageSession(req, res));
       return await staticFile(req, res, clean, TEAM_DATA.test(clean));
     } catch (error) {
       const status = error instanceof OAuthError && [400, 401, 403, 404, 405, 409, 413, 415, 429, 503].includes(error.status) ? error.status : 503;

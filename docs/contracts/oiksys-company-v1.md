@@ -98,7 +98,10 @@ the original site name. Only these positions are substituted in the template. Th
 inserts the person's data afterwards. Each changed document carries a presentation digest
 in its page data. Script and stylesheet URLs include the build version plus a company key
 (`&c=`) that is propagated through module imports and preload links. A concurrent save does
-not change which vocabulary an already requested module graph receives.
+not change which vocabulary an already requested module graph receives. The same key covers
+role names in profile choices. Updated labels in the profile model and role directory
+require a team session. Admin settings, access and permissions keep the same identifiers
+and grants when their labels change.
 
 Hidden applications are filtered from each person's authorized catalogue, menu, client
 blocks and home sources. A navigation to their portal page redirects to the full menu.
