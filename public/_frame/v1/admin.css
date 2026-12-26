@@ -34,6 +34,7 @@
 .adm-why h4 { padding-bottom: 0.375rem; border-bottom: 1px solid var(--ok-line); }
 .adm-why + .adm-why { margin-top: 0.75rem; }
 .ok-panel.is-admin .ok-todos li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.ok-panel.is-admin .ok-todos .ok-btn:not(.is-icon) { min-width: 4.75rem; }
 .ok-panel.is-admin .ok-todos small { flex-wrap: wrap; line-height: 1.35; }
 .adm-do { display: flex; gap: 0.25rem; }
 .adm-note { display: grid; gap: 0.5rem; }
