@@ -120,8 +120,8 @@ A document of the build has marks (`<!--ok:menu-->`, `foot`, `tabs`, `name`, `ro
   When the server would write the document otherwise now, the page is loaded again: at once, unless **something is being written
   in a question**. Then the question stays, with what is written and the keyboard where they were, and everything else gives way to
   the document of now with nothing read in it: no row, name or result of the search is left of what they may no longer see. The
-  page is loaded when the question closes, with the client it has just created open and what it was saying of it. A page that is
-  no longer for them does not wait.
+  page is loaded when the question closes, and says what it was saying of what was done. The client it has just created is open
+  if the list with it comes within five seconds; if not, the page opens in the list. A page that is no longer for them does not wait.
 - **An entry whose module does not answer** has `data-ok-health` with its address, and gets «No disponible» beside its name.
 - **«Ver como» and Mi vista** change the written menu in its place: the entries of the role, or the page asked again to the
   server. The person, the session and the permissions stay the same.
@@ -245,7 +245,7 @@ enters the CRM. Each currency has its own total and two are never added; when on
 total and the page says so.
 
 **Nothing moves under a finger.** A row grows when what waits for its client arrives. What arrives while something is pressed is drawn
-once it is released, or after a second: a press that begins on a client opens that client.
+once it is released, or a second after the last press began: a press that begins on a client opens that client.
 
 **Still to be built:** one read of the server, «what waits for this person, by client», in place of one for each source. It
 gives for each client the first thing, its place and how many more, with the permissions and the order of Inicio.
@@ -276,7 +276,14 @@ reads the names of who can.
 **A list that cannot be read:** an empty one is no longer said to be empty. One with clients stays. If this person has changed
 something since it was read, it says, with «Reintentar», that it is the one of before, whichever read fails; on a phone, where an
 open client covers the list, the page of the client says it. That page has the name the registry has just answered. «Cliente creado»
-and what is being written stay, and «Reintentar» only reads.
+stays, and «Reintentar» only reads.
+
+**What somebody is writing is theirs, and what the page has read is not.** No read that fails takes away what is written in
+«Nuevo cliente» or in «Cambiar nombre»: it goes when they close it, leave the page or sign out, or when the page is no longer for
+them. «Cambiar nombre» closes too, with what was written, when a list that has answered no longer has that client: its form is
+about it. With nothing written in it, a form of a client goes with the list. What was read goes when they may no longer see it,
+also inside the form. Coming back asks the registry again. If it says no, the name in a notice («Ya hay uno que se llama…») gives
+way to «Ya no tienes permiso para esto»; if it does not answer, that name goes after more than a minute out of sight.
 
 ## How it is checked
 

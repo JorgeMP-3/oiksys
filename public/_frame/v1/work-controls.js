@@ -58,7 +58,7 @@ const PRESS = 1_000, CLICK = 350;
  * could move away, and the browser gives a press that ends on something else to neither of them: nothing would open.
  * @param {Element} place
  * @param {() => void} draw
- * @returns {() => void}  the same `draw`, which waits for the press, never longer than `PRESS`
+ * @returns {() => void}  the same `draw`, which waits for the press, never longer than `PRESS` since the last one began
  */
 export function unmoved(place, draw) {
   let pressed = false, owed = false, timer;
