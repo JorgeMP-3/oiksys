@@ -203,13 +203,13 @@ test("pnpm start:workshop serves the portal and enforces the workshop directory"
         assert.equal(clients.length, owner ? 3 : 1);
         assert.equal(clients.some(c => c.name === other), owner);
         const client = clients.find(c => c.name === first);
-        // Inicio has their clients, because nothing sends rows in this company, and Clientes too: each one once.
-        for (const path of ["/next/", "/next/clientes/"]) {
-          if (path !== "/next/") await open(path);
-          await page.locator(".ok-client").first().waitFor();
-          assert.equal(await page.getByText(first, { exact: true }).count(), 1);
-          assert.equal(await page.getByText(other, { exact: true }).count(), Number(owner));
-        }
+        // Inicio names the client of each to-do, and Clientes each client once.
+        await page.locator(".ok-row").first().waitFor();
+        if (!owner) assert.equal(await page.getByText(other).count(), 0);
+        await open("/next/clientes/");
+        await page.locator(".ok-client").first().waitFor();
+        assert.equal(await page.getByText(first, { exact: true }).count(), 1);
+        assert.equal(await page.getByText(other, { exact: true }).count(), Number(owner));
         await open("/next/clientes/?cliente=" + client.id);
         // Who has no application of the client can still take its reference.
         await page.getByRole("button", { name: "Más acciones", exact: true }).click();
