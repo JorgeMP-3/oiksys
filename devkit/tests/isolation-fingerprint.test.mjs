@@ -7,7 +7,7 @@ import { clientFixture, dummyServerTests } from "./full-module.mjs";
 
 test('the fingerprint finds files that change during the isolation test', async (t) => {
   const tool = clientFixture(t);
-  const server = path.join(tool, 'servidor/index.ts');
+  const server = path.join(tool, 'server/index.ts');
   writeFileSync(server, "import { appendFileSync } from 'node:fs';\nappendFileSync(new URL(import.meta.url), '\\n// changed during validation\\n');\n" + readFileSync(server, 'utf8'));
   dummyServerTests(tool);
   const result = await check(tool);

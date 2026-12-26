@@ -77,9 +77,14 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.deepEqual(writes, ["/api/sections/studio/format-approvals"]);
       assert.match(await page.locator(".ok-done").innerText(), /Aprobada/);
       assert.equal(await focused(), "pieces:00000000-0000-4000-8000-000000000002");
+      // It is approved: what does not exist is taking it back, and it says so once it is done and only when it is asked.
+      assert.doesNotMatch(await page.locator(".ok-done").innerText(), /Necesita|Aún no existe/);
       await page.locator(".ok-done").getByRole("button", { name: "Deshacer" }).click();
       await page.waitForSelector(row(PIECE));
+      assert.match(await page.locator(".ok-done").innerText(), /^De vuelta en revisión/);
       assert.equal(await focused(), PIECE);
+      await page.locator(".ok-done").getByRole("button", { name: "qué necesita" }).click();
+      assert.match(await page.locator(".ok-done").innerText(), /Necesita que el servidor deje retirar una aprobación/);
     });
 
     open("what nobody has answered is above the buttons, also when it came before the version, and a newer version is offered", "agency", "/next/", async ({ page }) => {
@@ -113,7 +118,12 @@ for (const { name, wide, launch, context } of browsers()) {
       answer();
       await page.waitForSelector(row("tasks:t1"), { state: "detached" });
       assert.equal(await focused(), "tasks:t2");
-      assert.match(await page.locator(".ok-done").innerText(), /Necesita que OikSys pueda escribir en Plane/);
+      const said = page.locator(".ok-done"), why = said.getByRole("button", { name: "Hecho: qué necesita" });
+      assert.doesNotMatch(await said.innerText(), /Necesita/);
+      await why.click();
+      assert.match(await said.innerText(), /Necesita que OikSys pueda escribir en Plane/);
+      await why.click();
+      assert.doesNotMatch(await said.innerText(), /Necesita/);
       await page.getByRole("button", { name: "Deshacer" }).click();
       await page.waitForSelector(row("tasks:t1"));
       assert.equal(await focused(), "tasks:t1");

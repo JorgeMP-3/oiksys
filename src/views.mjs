@@ -5,7 +5,7 @@
 import T from "./es.mjs";
 import { randomUUID } from "node:crypto";
 import { UUID } from "./roles.mjs";
-import F from "../public/_frame/v1/es.js";
+import FRAME from "../public/_frame/v1/es.js";
 import { sectionName, TOP, menuAreas } from "../public/_frame/v1/menu-model.js";
 
 export const VIEWS_SCHEMA = "oiksys-views.v1";
@@ -85,7 +85,7 @@ export class ViewsStore {
     const ordered = [...order.map(id => visible.find(s => s.id === id)).filter(Boolean),
       ...visible.filter(s => !order.includes(s.id))];
     const entries = ordered.map(s => ({ id: s.id, title: sectionName(this.matrix, s), kind: s.status === "module" ? "module" : "section" }));
-    entries.push({ id: "clients", title: F.frame.entries.clients, kind: "section" });
+    entries.push({ id: "clients", title: FRAME.frame.entries.clients, kind: "section" });
     for (const tool of tools) entries.push({ id: `tool:${tool.id}`, title: tool.title, kind: "tool", path: tool.path });
     const seen = new Set(entries.map(e => e.id));
     const blocks = BLOCKS.filter(b => seen.has(b.section)).filter(b => person.role ? ["full", "partial"].includes(levels?.[b.section]) : ["home", "results", "studio", "paid"].includes(b.section)).map(({ id, title, route }) => (route ? { id, title, route } : { id, title }));

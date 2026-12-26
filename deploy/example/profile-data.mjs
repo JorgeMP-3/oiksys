@@ -11,7 +11,7 @@ const allowed = (req, session) => ["GET", "HEAD"].includes(req.method) || (sessi
  * The keys people make, in the portal's own store (src/personal-tokens.mjs), where Administración reads them. What changes is
  * that the example does not ask to sign in again to make one, fifteen minutes after signing in.
  * @param {() => ReturnType<typeof import("../../src/personal-tokens.mjs").createPersonalTokens>} store
- * `mode`: «caducada» asks to sign in again; a number, that failure.
+ * `mode`: «caducada» asks to sign in again and «factor» for a second factor; a number, that failure.
  */
 export function keyDesk(store) {
   return async (req, res, url, session, mode = "ok") => {
@@ -25,7 +25,7 @@ export function keyDesk(store) {
         const [tokens, audit] = await Promise.all([keys.list(me), keys.audit(me)]);
         return answer(res, 200, { tokens: tokens.items, tokens_next: tokens.next, audit: audit.items, audit_next: audit.next });
       }
-      if (req.method === "POST") return mode === "caducada" ? refuse(res, 403, "reauthentication_required") : answer(res, 201, await keys.create(me));
+      if (req.method === "POST") return mode === "caducada" ? refuse(res, 403, "reauthentication_required") : mode === "factor" ? refuse(res, 403, "mfa_required") : answer(res, 201, await keys.create(me));
       if (req.method === "DELETE" && await keys.revoke(url.pathname.slice(KEYS.length + 1), me, me)) return answer(res, 200, { revoked: true });
     } catch (error) { if (!error.status) throw error; return refuse(res, error.status, error.code); }
     return refuse(res, 404, "not_found");

@@ -14,7 +14,7 @@ import { PARTS, meantBy, openOf } from "../public/_frame/v1/profile-rows.js";
 import { placeOf as resultsPlace, queryOf } from "../public/_frame/v1/results-facts.js";
 import { placeOf as websPlace } from "../public/_frame/v1/webs-model.js";
 import { SECTIONS, trayView } from "../public/_frame/v1/tray-model.js";
-import { FILTER_MAX, ADS_SHOWN, CLIENT_PERIODS, attentionOf, commonPeriodOf, coverageOf, clientPeriodOf, clientsAddress, listFilterOf, adsDatesOf, crmCostsOf, clientWebsOf, publishedWebOf, planClientPageOf, figureColumns, periodOf, adsBlockOf, adsOf, blockFailure, chosenOf, clientOf, clientPageOf, crmBlockOf, everyDenied, listFailure, listFigures, matching, membershipNotice, myClientsOf, planBlockOf, studioBlockOf } from "../public/_frame/v1/clients-model.js";
+import { aloneOf, FILTER_MAX, ADS_SHOWN, CLIENT_PERIODS, attentionOf, commonPeriodOf, coverageOf, clientPeriodOf, clientsAddress, listFilterOf, adsDatesOf, crmCostsOf, clientWebsOf, publishedWebOf, planClientPageOf, figureColumns, periodOf, adsBlockOf, adsOf, blockFailure, chosenOf, clientOf, clientPageOf, crmBlockOf, everyDenied, listFailure, listFigures, matching, membershipNotice, myClientsOf, planBlockOf, studioBlockOf } from "../public/_frame/v1/clients-model.js";
 import { frameRoute } from "../src/frame-entry.mjs";
 import { clientsPage } from "../src/render-frame.mjs";
 
@@ -142,8 +142,8 @@ test("each block: what a failure of its owner does, and what it shows for each a
   for (const status of ["unlinked", "no_window", "not_in_crm"]) assert.deepEqual(crmBlockOf({ schema: "oiksys-ads.crm.v1", status, sources: [] }), { kind: "why", status });
   assert.deepEqual(crmBlockOf({ schema: "oiksys-ads.crm.v1", status: "ok", sources: [] }), { kind: "empty" });
   for (const body of [null, { schema: "x", status: "ok", sources: [] }, { schema: "oiksys-ads.crm.v1", status: "raro", sources: [] }, { schema: "oiksys-ads.crm.v1", status: "ok" }]) assert.deepEqual(crmBlockOf(body), { kind: "down" });
-  assert.deepEqual(crmBlockOf({ schema: "oiksys-ads.crm.v1", status: "ok", sources: [{ provider: "walcu", counts: { leads_total: 12, appointments_total: 0, sales_total: null } }, { source_name: "Web", complete: false, counts: { leads_total: -1 } }] }).sources,
-    [{ name: "walcu", leads: 12, appointments: 0, sales: null, complete: true }, { name: "Web", leads: null, appointments: null, sales: null, complete: false }]);
+  assert.deepEqual(crmBlockOf({ schema: "oiksys-ads.crm.v1", status: "ok", sources: [{ provider: "crm-north", counts: { leads_total: 12, appointments_total: 0, sales_total: null } }, { source_name: "Web", complete: false, counts: { leads_total: -1 } }] }).sources,
+    [{ name: "crm-north", leads: 12, appointments: 0, sales: null, complete: true }, { name: "Web", leads: null, appointments: null, sales: null, complete: false }]);
   // Plan del mes: the month's pieces, how many are published, how many carry an alert (active ads on an expired offer).
   const row = (group, extra = {}) => ({ work_item: { id: group }, state: { group }, ...extra });
   assert.deepEqual(planBlockOf({ schema_version: "nexo-planificador.v1", month: "2026-11", current: [row("completed"), row("started", { ads: { active: 2 }, offer: { state: "available", expired: true } }), row("backlog")] }),
@@ -217,7 +217,7 @@ test("client periods use only supported owner filters and handle closed months a
 
 const windowTotals = () => { const value = totals(1200, 40); value.groups[0].period = { from: "2026-10-01", to: "2026-10-31" }; return value; };
 const costCRM = () => ({ schema: "oiksys-ads.crm.v1", status: "ok", from: "2026-10-01", to: "2026-10-31", spend: { amount: "1200", currency: "EUR", reason: null }, sources: [
-  { provider: "walcu", complete: true, counts: { leads_total: 30, appointments_total: 10, sales_total: 2 }, cost: { lead: { value: "40.00", reason: null }, appointment: { value: "120.00", reason: null }, sale: { value: "600.00", reason: null } } }] });
+  { provider: "crm-north", complete: true, counts: { leads_total: 30, appointments_total: 10, sales_total: 2 }, cost: { lead: { value: "40.00", reason: null }, appointment: { value: "120.00", reason: null }, sale: { value: "600.00", reason: null } } }] });
 
 test("CRM costs require the displayed spend, currency and dates and preserve every owner restriction", () => {
   assert.deepEqual(crmCostsOf(costCRM(), windowTotals()), { currency: "EUR", rows: [[40, 120, 600]] });
@@ -263,4 +263,13 @@ test("the address of Clientes: the period of a client and the filter of the list
   assert.equal(clientsAddress("?buscar=x", { otro: "1" }), "?buscar=x");
   // One value, short; a repeated one is none.
   assert.deepEqual([listFilterOf(""), listFilterOf("?buscar=a&buscar=b"), listFilterOf("?buscar=" + "a".repeat(200)).length], ["", "", 80]);
+});
+
+test("two short blocks share a row, and the ones without a pair take it whole", () => {
+  const alone = (...ids) => [...aloneOf(ids)];
+  assert.deepEqual(alone("ads", "attention", "crm", "studio", "plan", "todos"), []);
+  assert.deepEqual(alone("ads", "studio", "plan", "webs", "todos", "reception", "tool:cortes"), ["webs", "reception"]);
+  assert.deepEqual(alone("studio", "plan", "webs", "reception"), []);
+  assert.deepEqual(alone("app:citas", "todos", "reception"), ["reception"], "what is long is never on this list");
+  assert.deepEqual(alone(), []);
 });

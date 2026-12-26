@@ -28,6 +28,40 @@ COMPANY = json.loads(Path("/site.json").read_text())["installation"]["name"]
 PORTAL = "https://" + os.environ["PORTAL"]
 CLIENT = "oiksys-app"
 SCOPES = ["goauthentik.io/providers/oauth2/scope-" + s for s in ("openid", "email", "profile")]
+# Reserve the empty identifier (never a login name) for a per-source counter.
+# Authentik's ordinary reputation combines successes and failures, caps scores
+# per user and does not refresh expired rows on conflict. Count each password
+# submission once, before authentication, including retries in an open plan.
+ATTEMPTS = 10
+WINDOW = 60
+LIMIT_EVENT = "company_login_limit"
+ALLOW_LOGIN = f"""
+from datetime import timedelta
+from django.db import transaction
+from django.utils.timezone import now
+from authentik.events.models import Event
+from authentik.policies.reputation.models import Reputation
+if request.http_request.method != "POST":
+    return True
+with transaction.atomic():
+    counters = Reputation.objects.including_expired().select_for_update()
+    counter, created = counters.get_or_create(ip=str(ak_client_ip), identifier="")
+    instant = now()
+    if created or counter.expires <= instant:
+        counter.score = 0
+        counter.expires = instant + timedelta(seconds={WINDOW})
+    counter.score += 1
+    counter.save(update_fields=["score", "expires", "updated"])
+    if counter.score == {ATTEMPTS} + 1:
+        Event.new("{LIMIT_EVENT}", app="oiksys").save()
+    return counter.score <= {ATTEMPTS}
+"""
+# A failed stage policy skips that stage. Only a password authenticated by the
+# configured backend may therefore advance to the factor and session stages.
+DENY_UNVERIFIED = """
+user = request.context.get("pending_user")
+return getattr(user, "backend", None) != "authentik.core.auth.InbuiltBackend"
+"""
 # A consumed link can still have an open browser plan. Recheck it on every stage and submission.
 VALID = """
 from django.utils.timezone import now
@@ -53,18 +87,26 @@ def flow(name, title, kind, stages, guard=None):
     obj, _ = Flow.objects.update_or_create(slug=slug, defaults=dict(
         name=slug, title=title, designation=kind, background="",
         authentication="require_authenticated" if kind == "authorization" else "none"))
-    FlowStageBinding.objects.filter(target=obj).delete()
-    for order, item in enumerate(stages, 1):
-        if not guard:
+    bindings = FlowStageBinding.objects.filter(target=obj)
+    if not guard:
+        bindings.delete()
+        for order, item in enumerate(stages, 1):
             FlowStageBinding.objects.create(target=obj, stage=item, order=order * 10)
-            continue
-        deny = stage(DenyStage, "expired", deny_message=TEXT["expired"])
+        return obj
+    # The activation plan stored with a mailed link references these bindings
+    # by ID. A restart during first installation must keep those references.
+    keep = []
+    deny = stage(DenyStage, "expired", deny_message=TEXT["expired"])
+    for order, item in enumerate(stages, 1):
         for step, negate in [(deny, True), (item, False)]:
-            binding = FlowStageBinding.objects.create(
+            binding, _ = FlowStageBinding.objects.update_or_create(
                 target=obj, stage=step, order=order * 10 - int(negate),
-                evaluate_on_plan=False, re_evaluate_policies=True, policy_engine_mode="all")
-            PolicyBinding.objects.create(target=binding, policy=guard, order=0, negate=negate,
-                                         failure_result=False)
+                defaults=dict(evaluate_on_plan=False, re_evaluate_policies=True, policy_engine_mode="all"))
+            policy, _ = PolicyBinding.objects.update_or_create(target=binding, policy=guard, order=0,
+                                                               defaults=dict(negate=negate, failure_result=False))
+            PolicyBinding.objects.filter(target=binding).exclude(pk=policy.pk).delete()
+            keep.append(binding.pk)
+    bindings.exclude(pk__in=keep).delete()
     return obj
 
 
@@ -73,13 +115,23 @@ def apply():
     # A company owner is never an Authentik administrator.
     User.objects.filter(username="akadmin").update(is_active=False)
     password = stage(PasswordStage, "password", backends=["authentik.core.auth.InbuiltBackend"])
+    # With a combined form, hiding the match would pre-fill pending_user_identifier
+    # only for an unknown address, making two otherwise identical errors differ.
     identify = stage(IdentificationStage, "identify", user_fields=["email"], password_stage=password,
-                     case_insensitive_matching=True, pretend_user_exists=True, show_matched_user=False,
+                     case_insensitive_matching=True, pretend_user_exists=True, show_matched_user=True,
                      enrollment_flow=None, recovery_flow=None, passwordless_flow=None)
     verify = stage(AuthenticatorValidateStage, "verify", device_classes=["totp"],
                    not_configured_action="deny", last_auth_threshold="seconds=0")
     session = stage(UserLoginStage, "session", remember_device="seconds=0", session_duration="hours=8")
-    login = flow("login", TEXT["signIn"].format(company=COMPANY), "authentication", [identify, verify, session])
+    pause = stage(DenyStage, "pause", deny_message=TEXT["pause"])
+    login = flow("login", TEXT["signIn"].format(company=COMPANY), "authentication", [identify, pause, verify, session])
+    for step, expression, failure in [(identify, ALLOW_LOGIN, False), (pause, DENY_UNVERIFIED, True)]:
+        rule, _ = ExpressionPolicy.objects.update_or_create(name=step.name, defaults=dict(expression=expression))
+        binding = FlowStageBinding.objects.get(target=login, stage=step)
+        binding.evaluate_on_plan = False
+        binding.re_evaluate_policies = True
+        binding.save()
+        PolicyBinding.objects.create(target=binding, policy=rule, order=0, failure_result=failure)
     title = TEXT["activate"].format(company=COMPANY)
     # A mail preview should not consume the one-time token.
     start = stage(PromptStage, "start")

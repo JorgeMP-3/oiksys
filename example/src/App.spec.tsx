@@ -1,17 +1,17 @@
-import { configurarTransporte, type ErrorOikSys } from "@oiksys/cliente";
+import { configureTransport, type OikSysError } from "@oiksys/client";
 import { renderToString } from "react-dom/server";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { conSimulador } from "../oiksys/pruebas.mjs";
+import { startSimulator } from "../oiksys/testing.mjs";
 import { View } from "./App";
 import { loadClients } from "./data";
 import es from "./es";
 
-let sim: Awaited<ReturnType<typeof conSimulador>>;
-beforeAll(async () => { sim = await conSimulador(); });
-afterAll(() => sim.cerrar());
+let sim: Awaited<ReturnType<typeof startSimulator>>;
+beforeAll(async () => { sim = await startSimulator(); });
+afterAll(() => sim.close());
 
 it("shows the clients Ana can see", async () => {
-  configurarTransporte(sim.como("ana"));
+  configureTransport(sim.as("ana"));
   const clients = await loadClients();
   expect(clients).toHaveLength(4);
   expect(clients.map((c) => c.name)).toContain("Hotel Cala Surna (sintético)");
@@ -21,29 +21,29 @@ it("shows the clients Ana can see", async () => {
 });
 
 it("Bruno only sees one client", async () => {
-  configurarTransporte(sim.como("bruno"));
+  configureTransport(sim.as("bruno"));
   expect(await loadClients()).toHaveLength(1);
 });
 
 it("shows nothing without permission", async () => {
-  configurarTransporte(sim.como("carla"));
+  configureTransport(sim.as("carla"));
   const clients = await loadClients();
   expect(clients).toEqual([]);
   expect(renderToString(<View state={{ status: "ready", clients }} />)).toContain(es.none.title);
 });
 
 it("says when OikSys does not answer and lets the person try again", async () => {
-  configurarTransporte(sim.como("ana", { fallo: "identidad" }));
-  const error = await loadClients().catch((e) => e) as ErrorOikSys;
-  expect(error.noDisponible).toBe(true);
+  configureTransport(sim.as("ana", { fault: "identidad" }));
+  const error = await loadClients().catch((e) => e) as OikSysError;
+  expect(error.unavailable).toBe(true);
   const html = renderToString(<View state={{ status: "error", error }} />);
   expect(html).toContain(es.down.title);
   expect(html).toContain(es.tryAgain);
 });
 
 it("a guest has no access", async () => {
-  configurarTransporte(sim.como("invitado"));
-  const error = await loadClients().catch((e) => e) as ErrorOikSys;
+  configureTransport(sim.as("invitado"));
+  const error = await loadClients().catch((e) => e) as OikSysError;
   expect(error.status).toBe(403);
   expect(renderToString(<View state={{ status: "error", error }} />)).toContain(es.noAccess.title);
 });

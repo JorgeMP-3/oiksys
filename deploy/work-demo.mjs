@@ -86,8 +86,10 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
   function restart() {
     world = (fixtures?.start ?? START[company])(i => clients[i]?.id ?? null);
     personal = new Map();
-    for (const kind of Object.values(world)) for (const item of kind ?? []) {
+    for (const [name, kind] of Object.entries(world)) for (const item of kind ?? []) {
       item.revision = 1;
+      // A to-do that does not say who wrote it is of whoever has it.
+      if (name === "todos") item.creator ??= item.who;
       for (const key of ["who", "author", "creator"]) if (item[key]) item[key] = ids[item[key]] ?? item[key];
       if (item.changes) item.changes = { ...item.changes, by: ids[item.changes.by] ?? item.changes.by };
     }
@@ -132,10 +134,11 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
     const rows = source => (lists[source] ?? []).filter(one => mine(source, one));
     const find = (source, id) => source === "ads" ? { id } : rows(source).find(one => (source === "pieces" ? uuid(one.n) : one.id) === id);
     // Whoever wrote it, has it or gave it last may correct it; and anybody who sees it, while it is nobody's.
+    // Only whoever wrote it deletes it.
     const manages = one => !one.who || [one.who, one.creator, one.changedBy].includes(me);
     // Only whoever wrote it deletes it, or decides whether it is of a client or private (oiksys-work.v1, what the portal keeps).
     const wrote = one => [undefined, me].includes(one.creator ?? one.who);
-    const shown = one => ({ id: one.id, title: one.title, note: one.text ?? "", due: due(one.due), client: client(one.client),
+    const taskOf = one => ({ id: one.id, title: one.title, note: one.text ?? "", due: due(one.due), client: client(one.client),
       assignee: one.who ? { id: one.who, name: people.get(one.who) } : null, done: Boolean(one.done), revision: one.revision, can: ["done", "assign", ...(manages(one) ? ["edit"] : []), ...(wrote(one) ? ["delete"] : [])] });
     const approval = one => ({ project_id: projectOf(one.client) ?? uuid(1), work_item_id: uuid(100 + one.n),
       execution_id: uuid(one.n), expected_review_version: one.revision - 1, expected_issue_revision: "2026-12-01T00:00:00Z", artifact_sha256: "a".repeat(64) });
@@ -180,9 +183,9 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
       if (route === "todos") {
         const id = query.get("client");
         if (id !== null && !directory.has(id)) return missing();
-        if (query.get("sent") === "1") return [200, work({ items: rows("todos").filter(one => one.who && one.who !== me && one.giver === me).map(shown) })];
+        if (query.get("sent") === "1") return [200, work({ items: rows("todos").filter(one => one.who && one.who !== me && one.giver === me).map(taskOf) })];
         return [200, work({ items: rows("todos").filter(one => id !== null ? one.client === id :
-          !one.done && (one.who === me || (!one.who && one.creator === me))).map(shown) })];
+          !one.done && (one.who === me || (!one.who && one.creator === me))).map(taskOf) })];
       }
       if (route === "tasks") return [200, { schema_version: "nexo-plan.v1", timezone: ZONE, day: today(), state: "available", more: false,
         sources: { hoy: { state: "available" } }, items: rows("tasks").filter(one => !one.done).map(one => ({
@@ -253,7 +256,7 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
     if (route === "todos") {
       // The same send again, after an answer that was lost: what it had created, and not another one.
       const again = typeof body?.request_id === "string" && world.todos.find(one => one.request === body.request_id && one.creator === me);
-      if (again) return [200, work({ item: shown(again) })];
+      if (again) return [200, work({ item: taskOf(again) })];
       const title = typeof body?.title === "string" && body.title.trim();
       if (!title || title.length > 200 || (body.due != null && !validDay(body.due))
         || (body.note != null && (typeof body.note !== "string" || body.note.length > 2000))
@@ -264,7 +267,7 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
         due: body.due ?? null, who: body.assignee_id ?? null, giver: me, revision: 1, request: body.request_id ?? null };
       if (context.conflict) return conflict(one);
       world.todos.push(one);
-      return [201, work({ item: shown(one) })];
+      return [201, work({ item: taskOf(one) })];
     }
     const agent = /^\/api\/agentes\/v2\/notices\/([\w-]+)\/read$/.exec(path);
     const match = /^\/api\/work\/v1\/(\w+)\/([\w-]+)\/(done|seen|assign|edit|delete|classify|changes|undo|later)$/.exec(path);

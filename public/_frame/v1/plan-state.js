@@ -34,7 +34,10 @@ export function createPlan({ read, address }) {
       if (id === run) set({ kind: failure(error), connect: planeLinkNeeded(error)?.connect });
       return;
     }
-    set({ kind: "ready", value: merge(pages), partial: Object.values(cursors).some(Boolean), at: Date.now() });
+    const value = merge(pages), { project } = state.filters;
+    // A client who is not in the list (an address shared by somebody who sees more) is «Todos», here and in the address.
+    if (project !== "all" && !value.projects.some((one) => one.project.id === project)) go({ filters: { project: "all" } }, { replace: true });
+    set({ kind: "ready", value, partial: Object.values(cursors).some(Boolean), at: Date.now() });
   }
   /** What the person chooses is a step of the history; what the page settles by itself replaces the one it is on. */
   function go(change, { replace = false } = {}) {

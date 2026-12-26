@@ -9,7 +9,7 @@ export function createConfirmer(page, frame, toolTitle) {
     const dialog = page.createElement('dialog'); dialog.className = 'ok-ask';
     const title = page.createElement('h2'); title.id = 'caja-accion-titulo'; title.className = 'ok-ask-title'; title.textContent = `${toolTitle}: ${preview.titulo}`;
     dialog.setAttribute('aria-labelledby', title.id);
-    const summary = page.createElement('p'); summary.className = 'ok-ask-text'; summary.textContent = preview.resumen;
+    const summary = page.createElement('p'); summary.textContent = preview.resumen;
     const details = page.createElement('dl');
     for (const pair of preview.detalles) {
       if (typeof pair?.etiqueta !== 'string' || typeof pair?.valor !== 'string') continue;
@@ -18,7 +18,8 @@ export function createConfirmer(page, frame, toolTitle) {
     }
     const accept = page.createElement('button'), cancel = page.createElement('button');
     accept.textContent = 'Confirmar'; cancel.textContent = 'Cancelar';
-    accept.className = 'ok-btn is-primary'; cancel.className = 'ok-btn'; accept.disabled = true;
+    accept.disabled = true;
+    accept.className = 'ok-btn is-primary'; cancel.className = 'ok-btn'; summary.className = 'ok-ask-text';
     const end = page.createElement('div'); end.className = 'ok-ask-end'; end.append(cancel, accept);
     dialog.append(title, summary, details, end); page.body.append(dialog);
     frame.inert = true;

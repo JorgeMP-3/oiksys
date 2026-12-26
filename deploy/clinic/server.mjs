@@ -11,7 +11,7 @@ import { localDesks } from "../example/local-desks.mjs";
 import { menuDesk } from "../example/profile-data.mjs";
 import { build } from "../../src/build.mjs";
 import { createBffServer } from "../../src/server.mjs";
-import { ClientRegistry } from "../../src/clientes.mjs";
+import { ClientRegistry } from "../../src/clients.mjs";
 import { IdentityMap } from "../../src/auth-oidc/identity-map.mjs";
 import { INSTALLATION, SERVICES, SITE } from "../../src/installation.mjs";
 import { MATRIX } from "../../src/installation-roles.mjs";
@@ -78,7 +78,7 @@ export async function startClinic({ port = 4395, host = "127.0.0.1" } = {}) {
   const configure = page => menus.configure(clinicSources(page));
   const server = createBffServer({
     key: randomBytes(32), dist, ownerIds: [owner], matrix: MATRIX, membershipMode: "1", clientsPanel: "1",
-    puertaAltas: { orden: async order => order === "invitar" ? { subject: randomUUID() } : { ok: true } },
+    accountsGateway: { send: async order => order === "invitar" ? { subject: randomUUID() } : { ok: true } },
     search: true, company: true, oidc: { signIn: true, client: { issuer } },
   }, { db, renderFrame: companyFrame("clinic", page => company.configure(page)), fetchImpl: async () => { throw new Error("Unexpected external request"); } });
   if (!await server.membershipReady) throw new Error("Could not start the membership directory");

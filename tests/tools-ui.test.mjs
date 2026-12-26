@@ -9,7 +9,7 @@ import { request as httpRequest } from "node:http";
 import { join } from "node:path";
 import { handleProfile } from "../src/profile.mjs";
 import { PUBLIC_ORIGIN } from "../src/oauth-client.mjs";
-import { ANA, BEA, SOMBRAS, manifiesto, publicar, bff } from "../test-support/herramientas.mjs";
+import { ANA, BEA, SHADOW_ROOTS, toolManifest, publishTool, bff } from "../test-support/tools.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 
 const browserModule = process.env.PROFILE_BROWSER_MODULE;
@@ -103,8 +103,8 @@ document.body.dataset.end = "1";
 `;
 
 async function open(t, allowed, full = null) {
-  const env = await bff(t, { construir: true, permiso: async (id, name) => allowed.has(`${id}:${name}`) });
-  await publicar(env.raiz, manifiesto("prueba", { titulo: "Herramienta de prueba" }),
+  const env = await bff(t, { buildPages: true, permission: async (id, name) => allowed.has(`${id}:${name}`) });
+  await publishTool(env.toolsRoot, toolManifest("prueba", { titulo: "Herramienta de prueba" }),
     { "index.html": INDEX, "assets/app-AbCd1234.js": TOOL, "assets/app-AbCd1234.css": "main{color:#123}",
       "assets/hijo.js": 'parent.postMessage({ hijo: typeof RTCPeerConnection }, "*");',
       // Opened loose: an SVG that tries to run a script and take the tab outside.
@@ -113,9 +113,9 @@ async function open(t, allowed, full = null) {
       "fuga.html": '<!doctype html><meta http-equiv="refresh" content="0;url=https://fuera.invalid/meta"><script src="/m/prueba/assets/fuga.js"></script>',
       "assets/fuga.js": 'top.location.href = "https://fuera.invalid/script";' });
   // Proof of concept from the review: the srcdoc iframe goes in a declarative shadow root of the static HTML.
-  await publicar(env.raiz, manifiesto("sombra", { titulo: "Sombra" }),
-    { "index.html": `<!doctype html><body>${SOMBRAS[0].replace("/m/x/", "/m/sombra/")}`, "assets/hijo.js": 'parent.postMessage({ hijo: typeof RTCPeerConnection }, "*");' });
-  await publicar(env.raiz, manifiesto("nombres", { titulo: "Nombres" }), { "index.html": INDEX.replaceAll("/m/prueba/", "/m/nombres/"), "assets/app-AbCd1234.js": NAMES, "assets/app-AbCd1234.css": "main{color:#123}",
+  await publishTool(env.toolsRoot, toolManifest("sombra", { titulo: "Sombra" }),
+    { "index.html": `<!doctype html><body>${SHADOW_ROOTS[0].replace("/m/x/", "/m/sombra/")}`, "assets/hijo.js": 'parent.postMessage({ hijo: typeof RTCPeerConnection }, "*");' });
+  await publishTool(env.toolsRoot, toolManifest("nombres", { titulo: "Nombres" }), { "index.html": INDEX.replaceAll("/m/prueba/", "/m/nombres/"), "assets/app-AbCd1234.js": NAMES, "assets/app-AbCd1234.css": "main{color:#123}",
     "assets/hijo.js": 'const p = new RTCPeerConnection({ iceServers: [{ urls: "stun:x-rtc.fuera.invalid:3478" }] }); p.createDataChannel("x"); p.setLocalDescription();' });
   for (const id of [ANA, BEA]) await handleProfile({ method: "PUT", userId: id, db: env.server.db, body: { status: "skipped" } });
   const { chromium } = await import(browserModule), 
@@ -125,7 +125,7 @@ async function open(t, allowed, full = null) {
   t.after(() => browser.close());
   const port = env.server.address().port;
   async function as(id) {
-    const cookie = await env.sesion(id);
+    const cookie = await env.signIn(id);
     const context = full ? browser : await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "es-ES", serviceWorkers: "block" });
     await context.addCookies([{ name: "__Host-nexo", value: cookie, url: PUBLIC_ORIGIN, secure: true, httpOnly: true, sameSite: "Lax" }]);
     const seen = { externas: [], anuncios: [], herramienta: [], rutas: [] };
@@ -322,7 +322,7 @@ test("box: a click on its way when the dialog opens does not confirm; one made o
   assert.equal(await answer(), null, "a press that began before and ends after");
   await page.mouse.click(...at);
   await page.waitForFunction(() => window.answer === true);
-  // With the keyboard: «Confirmar» comes after «Cancelar», which has the focus.
+  // With the keyboard: it opens in «Cancelar», and «Confirmar» is the next one.
   await page.evaluate(() => window.ask());
   await yes.and(page.locator(":enabled")).waitFor();
   await page.keyboard.press("Tab"); await page.keyboard.press("Enter");

@@ -22,13 +22,17 @@
 .pr-panel fieldset button + button { border-left: 0; }
 .pr-panel [aria-pressed="true"] { background: #fff; color: #0b0b0f; }
 .pr-panel label { display: grid; gap: 0.375rem; }
-.pr-panel select { width: 100%; color-scheme: dark; }
+/* Its own arrow, square like the rest of the panel: the one of the browser comes with its shape and its grey. */
+.pr-panel select { width: 100%; padding-right: 2.25rem; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") right 0.75rem center / 1rem no-repeat transparent; color-scheme: dark; appearance: none; }
 .pr-panel option { background: #0b0b0f; color: #fff; }
 .pr-panel p { display: flex; align-items: center; gap: 0.75rem; color: rgb(255 255 255 / 0.76); }
-@media (max-width: 59.99rem) { .ok-work { --ok-strip: min(2.75rem, 48px); } .pr-strip { font-size: min(var(--ok-t-small), 16px); } .pr-strip { padding-left: 1rem; } }
+@media (max-width: 59.99rem) { .ok-work { --ok-strip: min(2.75rem, 48px); } .pr-strip { padding: 0 0 0 1rem; font-size: min(var(--ok-t-small), 16px); } .pr-panel { padding-inline: 1rem; } }
 @media (max-width: 44.99rem) {
   .pr-long { display: none; }
-  .pr-short { display: block; }
+  /* With large type it takes two lines, and the button gives it room. */
+  .pr-strip { gap: min(1rem, 16px); padding-left: min(1rem, 16px); }
+  .pr-strip summary { padding-inline: min(1rem, 16px); }
+  .pr-strip > .pr-short { display: block; white-space: normal; }
   .ok-work[data-ok-open] { --ok-strip: 0px; }
   .ok-work[data-ok-open] .pr-strip { display: none; }
   .pr-panel { width: 100%; }

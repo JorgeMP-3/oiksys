@@ -7,8 +7,8 @@ import { availableCapabilities, readCatalogue, packagedCatalogue } from '../src/
 import { readBoxCatalogue, boxConfig } from '../src/tools.mjs';
 import { readRequest } from '../public/herramientas/rele.js';
 import { createBffServer } from '../src/server.mjs';
-import { ClientRegistry } from '../src/clientes.mjs';
-import { tokenHash } from '../src/permisos.mjs';
+import { ClientRegistry } from '../src/clients.mjs';
+import { tokenHash } from '../src/permissions.mjs';
 import { testDb } from '../test-support/pg.mjs';
 import { tempDir } from '../test-support/tmp.mjs';
 
@@ -68,7 +68,7 @@ test('team actions are validated but excluded from the read catalogue', () => {
 test('filters by the intersection of permissions in a single snapshot and fails closed', async () => {
   const A='cl_00000000000000000000000001', B='cl_00000000000000000000000002', tx={};
   const scopes = { anuncios:{todos:false,clientes:[A,B]}, plane:{todos:false,clientes:[B]} };
-  const store={ snapshot: async fn => fn(tx), comprobarCatalogo: async (_id, received) => assert.equal(received, tx), clients: async (_id, app, _action, received) => {
+  const store={ snapshot: async fn => fn(tx), checkCatalogue: async (_id, received) => assert.equal(received, tx), clients: async (_id, app, _action, received) => {
     assert.equal(received, tx); return scopes[app];
   }};
   const output=await availableCapabilities(snapshot(),store,USER);
@@ -202,7 +202,7 @@ test('the snapshot includes the work requests of Plane (plane.encargos) and the 
   assert.equal(snapshot.oiksys_sha, SAMPLE_SHA);
   const box = readBoxCatalogue(snapshot), ids = ['plane.encargos', 'plane.encargo'];
   const scope = { anuncios: {todos:true,clientes:[]}, plane: {todos:false,clientes:[]} };
-  const store = { snapshot: fn => fn({}), comprobarCatalogo: async () => {}, clients: async (_id, app) => scope[app] };
+  const store = { snapshot: fn => fn({}), checkCatalogue: async () => {}, clients: async (_id, app) => scope[app] };
   assert.ok(!(await availableCapabilities(snapshot, store, USER)).capacidades.some(cap => ids.includes(cap.id)));
   scope.plane = {todos:true,clientes:[]};
   assert.deepEqual((await availableCapabilities(snapshot, store, USER)).capacidades.filter(cap => ids.includes(cap.id)).map(cap => cap.id), ids);
@@ -222,7 +222,7 @@ test('the snapshot offers the Ads team reads only with anuncios:leer, and the bo
   const snapshot = await packagedCatalogue();
   const ids = ['anuncios.totales', 'crm.resultados'];
   const scope = { anuncios: {todos:false,clientes:[]}, plane: {todos:true,clientes:[]} };
-  const store = { snapshot: fn => fn({}), comprobarCatalogo: async () => {}, clients: async (_id, app) => scope[app] };
+  const store = { snapshot: fn => fn({}), checkCatalogue: async () => {}, clients: async (_id, app) => scope[app] };
   assert.ok(!(await availableCapabilities(snapshot, store, USER)).capacidades.some(cap => ids.includes(cap.id)));
   scope.anuncios = {todos:false,clientes:['cl_00000000000000000000000001']};
   assert.deepEqual((await availableCapabilities(snapshot, store, USER)).capacidades.filter(cap => ids.includes(cap.id)).map(cap => cap.id).sort(), ids);
@@ -278,11 +278,11 @@ test('the self-reads are team reads in the catalogue and the box builds their re
   const doc = snapshot(); doc.catalogo.paths = Object.fromEntries(Object.values(own).map(path => [path, spec.paths[path]]));
   assert.deepEqual(readCatalogue(doc).capacidades.map(c => [c.id, c.permisos, c.por_cliente]), Object.keys(own).map(id => [id, [], false]));
   // Listed for any team person, with no permission at all, and with no client scope to intersect.
-  const store = { snapshot: fn => fn({}), comprobarCatalogo: async () => {}, clients: async () => assert.fail('no permission to check'),
+  const store = { snapshot: fn => fn({}), checkCatalogue: async () => {}, clients: async () => assert.fail('no permission to check'),
     check: async () => assert.fail('no permission to check') };
   const listed = (await availableCapabilities(doc, store, USER)).capacidades;
   assert.deepEqual(listed.map(c => [c.id, c.alcance]), Object.keys(own).map(id => [id, { todos: true, clientes: [] }]));
-  store.comprobarCatalogo = async () => { throw new Error('no permissions'); };
+  store.checkCatalogue = async () => { throw new Error('no permissions'); };
   await assert.rejects(availableCapabilities(doc, store, USER));
   const config = boxConfig({ nombre: 'ejemplo', version: '1', capacidades: Object.keys(own).map(id => ({ id, version: '1' })) }, readBoxCatalogue(doc));
   for (const [id, path] of Object.entries(own))
@@ -306,7 +306,7 @@ test('the snapshot offers the self-reads to any team person with no permission, 
     assert.deepEqual([cap.id, cap.acceso, cap.permisos, cap.por_cliente, cap.visibilidad, cap.datos_personales], [id, 'propio', [], false, 'equipo', false]);
   }
   // No grant at all: the self-reads are still listed, the permission reads are not.
-  const store = { snapshot: fn => fn({}), comprobarCatalogo: async () => {},
+  const store = { snapshot: fn => fn({}), checkCatalogue: async () => {},
     clients: async () => ({ todos: false, clientes: [] }), check: async () => ({ permitido: false }) };
   const listed = (await availableCapabilities(snapshot, store, USER)).capacidades;
   assert.deepEqual(listed.map(c => c.id).sort(), Object.keys(own).sort());

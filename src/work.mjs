@@ -1,9 +1,9 @@
 // The portal owns the personal marks. Only installations without Plane own the underlying to-dos.
 import { createHash, randomUUID } from "node:crypto";
-import { allowedClients, CLIENT_ID } from "./clientes.mjs";
+import { allowedClients, CLIENT_ID } from "./clients.mjs";
 import { SERVICES, TIME_ZONE } from "./installation.mjs";
 import { byClientName, LOCAL_CLIENT_READS } from "./my-clients.mjs";
-import { REGISTRY } from "./permisos.mjs";
+import { REGISTRY } from "./permissions.mjs";
 import { UUID } from "./roles.mjs";
 
 const day = new Intl.DateTimeFormat("sv-SE", {
@@ -295,6 +295,7 @@ async function change(tx, team, me, { action, id }, body, now) {
   } else if (action === "assign") {
     const to = body.person_id;
     if (to && !eligible(team.get(to), row.client_id)) return unavailable();
+    if (to === row.assignee_id) return result({ id, revision: row.revision });
     await tx.run(`UPDATE work_todos SET assignee_id=$1, assigned_by=$2, changed_by=$3,
       revision=revision+1 WHERE id=$4`, [to, to ? me.id : null, me.id, id]);
     await notify(tx, now, me.id, id, "assigned", row.done ? null : to);
@@ -360,7 +361,7 @@ async function workRequest(context, route, body) {
       const today = workDay(now());
       let team, me;
       if (!SERVICES.plane && (action !== "defer" || source === "todos")) {
-        await permissions.comprobarCatalogo(identity.id, tx);
+        await permissions.checkCatalogue(identity.id, tx);
         team = await directory(tx, context, levels);
         me = team.get(identity.id);
         if (!me) return forbidden();

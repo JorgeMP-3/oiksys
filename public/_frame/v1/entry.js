@@ -18,7 +18,7 @@ if (["sin-vinculo", "segundo-factor", "cuenta-lista"].includes(notice)) say(noti
 // The page this person was in found out that their session had ended (work-frame.js). It is said once.
 else try { if (sessionStorage.getItem("ok:ended")) { sessionStorage.removeItem("ok:ended"); say("sesion-terminada"); } } catch { /* private mode */ }
 
-// The emergency link of an administrator (src/auth-oidc/emergencia.mjs) carries a code of one use in the fragment. It
+// The emergency link of an administrator (src/auth-oidc/emergency.mjs) carries a code of one use in the fragment. It
 // leaves the address and the history before anything else, and goes only in the body of this request.
 const [, emergency] = /^#emergencia=([A-Za-z0-9_-]{43})$/.exec(location.hash) ?? [];
 if (emergency) {

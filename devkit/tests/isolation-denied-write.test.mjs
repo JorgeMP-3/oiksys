@@ -7,7 +7,7 @@ import { clientFixture, dummyServerTests } from "./full-module.mjs";
 
 test('isolation finds a denied write that was stored before the 404', async (t) => {
   const tool = clientFixture(t);
-  const server = path.join(tool, 'servidor/index.ts');
+  const server = path.join(tool, 'server/index.ts');
   const original = readFileSync(server, 'utf8');
   const broken = original.replace("    const clientOwner = scope === 'cliente'", "    if (req.method === 'POST' && clientId?.endsWith('02')) await db.query(\"INSERT INTO notes (id, owner, text) VALUES ('denied', 'other', 'leaked')\");\n    const clientOwner = scope === 'cliente'");
   assert.notEqual(broken, original);

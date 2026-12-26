@@ -31,10 +31,10 @@ export function readRequest(config, message, origin) {
   }
   if (keys === "borrador,id,v") {
     if (!config.propia) return { answer: failure(id, 403, "caja_fuera_del_manifiesto") };
-    const { borrador } = message;
-    if (borrador !== null && (typeof borrador !== "string" || new TextEncoder().encode(borrador).length > 16384))
+    const { borrador: draft } = message;
+    if (draft !== null && (typeof draft !== "string" || new TextEncoder().encode(draft).length > 16384))
       return { answer: failure(id, 400, "caja_mensaje_invalido") };
-    return { id, borrador };
+    return { id, draft };
   }
   if (keys === "id,propia,v") {
     if (!config.propia) return { answer: failure(id, 403, "caja_fuera_del_manifiesto") };
@@ -107,11 +107,10 @@ export function createRelay(config, { origin, fetchImpl = fetch, maxInFlight = 8
   const revoke = (id, status, code) => { if (!revoked) { revoked = { status, code }; queueMicrotask(onRevoke); } return failure(id, status, code); };
   // A full module may leave one unfinished edit with its own tab. The box owns the
   // key. A local write sends nothing over the network and returns no saved data.
-  function local({ id, borrador }) {
+  function local({ id, draft: value }) {
     try {
       if (!draft) return failure(id, 403, "caja_fuera_del_manifiesto");
-      const saved = draft.save(borrador);
-      return { v: VERSION, id, ok: true, status: 200, datos: saved };
+      return { v: VERSION, id, ok: true, status: 200, datos: draft.save(value) };
     } catch { return failure(id, 0, "borrador_no_disponible"); }
   }
   async function attend(message) {
@@ -121,7 +120,7 @@ export function createRelay(config, { origin, fetchImpl = fetch, maxInFlight = 8
     if (revoked) return failure(p.id, revoked.status, revoked.code);
     if (inFlight.has(p.id)) return failure(p.id, 400, "caja_mensaje_invalido");
     if (inFlight.size >= maxInFlight) return failure(p.id, 429, "caja_demasiadas");
-    if (typeof p.borrador === "string") return local(p);
+    if (typeof p.draft === "string") return local(p);
     const cut = new AbortController();
     inFlight.set(p.id, cut);
     try {
@@ -137,7 +136,7 @@ export function createRelay(config, { origin, fetchImpl = fetch, maxInFlight = 8
           const response = await fetchImpl(new URL('/auth/session', origin).href, { ...GET, signal: cut.signal });
           return response.ok ? response.json() : null;
         };
-        if (p.borrador === null) {
+        if (p.draft === null) {
           if (!draft?.person) return failure(p.id, 403, "caja_fuera_del_manifiesto");
           const session = await getSession();
           if (revoked || cut.signal.aborted || session?.user?.id !== draft.person) return revoke(p.id, 403, "caja_revocada");

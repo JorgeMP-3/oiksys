@@ -99,4 +99,4 @@ def test_an_uncertain_write_stays_pending(client, token, writes, cause):
     else:
         writes["writes"][("POST", f"{PREFIX}/{PROJECT}/comments")] = (503, {"error": {"code": "unavailable"}})
     assert "may" in call_error(client, token, "create_analysis_comment", {**BASE, "body": "Hola"})
-    assert actions_of("create_analysis_comment") == [("pending", None)]  # ni aplicada ni descartada
+    assert actions_of("create_analysis_comment") == [("pending", None)]  # neither applied nor discarded

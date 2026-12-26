@@ -155,7 +155,8 @@ export function mayDo(person, me, { invites, accounts, factor, membership, whats
     off: other && accounts && person.status === "in" && (local || departures) && !person.blocked, on: Boolean(me) && accounts && person.status === "out" && Boolean(person.link || local) && (local || departures),
     resend: Boolean(me) && invites && person.invite?.state === "sent" && person.status === "invited", retry: Boolean(me) && invites && person.invite?.retryable === true, cancel: Boolean(me) && invites && waits,
     factor: Boolean(me) && factor && team && (linked || waits) && person.status !== "out", type: Boolean(me) && membership && !person.owner,
-    link: Boolean(me) && accounts && !local && team && person.status === "plane", unlink: other && accounts && !local && Boolean(person.link?.generation) && person.status === "in" && !waits,
+    // Only an owner links the account of an owner: anybody else is refused.
+    link: Boolean(me) && accounts && !local && team && person.status === "plane" && (!person.owner || me.owner), unlink: other && accounts && !local && Boolean(person.link?.generation) && person.status === "in" && !waits,
     whatsapp: Boolean(me) && whatsapp && !local && team && !waits && person.status !== "out", adopted: Boolean(me) && adopted && Boolean(person.adopted) && person.adopted?.state !== "pending" };
 }
 export const found = (people, text) => { const plain = (value) => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase(), wanted = plain(text.trim()); return wanted ? people.filter((one) => plain(one.name).includes(wanted)) : people; };

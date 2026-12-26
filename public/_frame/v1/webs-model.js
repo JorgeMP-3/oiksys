@@ -80,7 +80,7 @@ export function uploadQuery({ label, source, ref, note }) {
 export function problemOf(status, code) {
   const known = { slug_exists: "slug_exists", version_exists: "exists", ingest_busy: "busy", invalid_archive: "invalid_archive", state_conflict: "changed", settings_conflict: "changed" }[code];
   if (known) return { kind: known };
-  return { kind: { 400: "invalid", 401: "session", 403: "denied", 404: "gone", 409: "changed", 413: "big", 415: "invalid_archive" }[status] ?? "down" };
+  return { kind: { 400: "invalid", 403: "denied", 404: "gone", 409: "changed", 413: "big", 415: "invalid_archive" }[status] ?? "down" };
 }
 
 /** What changed between two settings, as a list of { who, what, on } and the two warnings. */

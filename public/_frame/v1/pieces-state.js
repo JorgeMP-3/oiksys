@@ -163,7 +163,7 @@ export function createPieces({ reads, sees, send, group, address, drafts = { get
     set({ busy: new Set([...state.busy, ...ids]) });
     const problems = await Promise.all(ids.map((id) => perform(send, "unapprove", { source: "pieces", id }).then(({ problem }) => problem ?? null)));
     const left = ids.filter((_, i) => problems[i] && problems[i].kind !== "taken"), problem = problems.find(Boolean) ?? null;
-    set({ busy: new Set([...state.busy].filter((id) => !ids.includes(id))), done: { action: problems.some((one) => !one) ? "undo" : "approve", title, problem, undo: left } });
+    set({ busy: new Set([...state.busy].filter((id) => !ids.includes(id))), done: { action: problems.some((one) => !one) ? "undo" : "approve", title, problem, undo: left, needs: "undo" } });
     if (state.open) go({ open: null }, { replace: true });
     set({ focus: { key: ids[0], at: Date.now() } });
     readFlow({ quiet: true });
@@ -179,7 +179,7 @@ export function createPieces({ reads, sees, send, group, address, drafts = { get
     state: () => state, groups: () => groups, draftOf: (key) => state.drafts[key] ?? drafts.get(key) ?? "",
     /** The period: a known one is applied at once; the person's own days, when the read takes them. */
     period: () => (state.custom ? "own" : periodOf(state.filters, today())),
-    choosePeriod(id) { set({ custom: id === "own" }); filter(datesOf(id, today())); },
+    choosePeriod(id) { set({ custom: id === "own" }); filter(datesOf(id, today(), state.filters)); },
     chooseDates(dates) { const next = { from: state.filters.from, to: state.filters.to, ...dates }; if (!validDates(next)) return false; set({ custom: true }); filter(next); return true; },
     /** After an answer that never came: reads again, never sends twice, and says what it has found. */
     async check(key) {

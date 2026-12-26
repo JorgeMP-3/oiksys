@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MARCA } from "../modulos/equipo/web/marca.js";
-import { cellChoice, choiceValue, cellKey, effectiveScope, parsePermisos, parseRegistryClients, permisosChanges, permisosLocked, permisosOutcome, scopeKind, scopeLabel, setScope } from "../modulos/equipo/web/admin-model.js";
-import { bajaMessage, parseBajas, LOGIN_ISSUER, linkBody, loginConfirmText, loginOutcome, parseSubject, shortSub, unlinkBody } from "../modulos/equipo/web/admin-model.js";
+import { BRAND } from "../modulos/equipo/web/marca.js";
+import { cellChoice, choiceValue, cellKey, effectiveScope, parsePermissions, parseRegistryClients, permissionChanges, permissionsLocked, permissionsOutcome, scopeKind, scopeLabel, setScope } from "../modulos/equipo/web/admin-model.js";
+import { deactivationMessage, parseDeactivations, LOGIN_ISSUER, linkBody, loginConfirmText, loginOutcome, parseSubject, shortSub, unlinkBody } from "../modulos/equipo/web/admin-model.js";
 import { ISSUER } from "../src/auth-oidc/client.mjs";
 import { CUT_NOW, accessChanges, accessOutcome, ownRowLocked, parseAccess, describe, parseAudit, PENDING, TABS, accountMessage, actor, configOutcome, parseClients, accountRows, confirmText, orderBody, orderOutcome, parseIdentities, parseMatrix, parseMe, parseRoles, pickTab, roleBody,
   roleMessage, roleOutcome }
@@ -134,24 +134,24 @@ test("deactivations: only shows open intentions and tells apart closing and an u
   const body = { schema_version: "oiksys-team.bajas.v1", bajas: [
     { id: C, persona: B, actor: A, estado: "desconocida" }, { id: D, persona: A, actor: A, estado: "hecha" },
   ] };
-  const open = parseBajas(body);
+  const open = parseDeactivations(body);
   assert.equal(open.size, 1); assert.equal(open.get(B)[0].estado, "desconocida");
-  assert.match(bajaMessage(open.get(B)[0]), /sin confirmar/);
-  assert.match(bajaMessage({ estado: "hecha", resultado: "sin_vinculo" }), /no hay vínculo/);
+  assert.match(deactivationMessage(open.get(B)[0]), /sin confirmar/);
+  assert.match(deactivationMessage({ estado: "hecha", resultado: "sin_vinculo" }), /no hay vínculo/);
   for (const state of ["verificar_bff", "reactivada"]) {
-    const pending = parseBajas({ schema_version: "oiksys-team.bajas.v1", bajas: [{ id: C, persona: B, actor: A, estado: state }] });
+    const pending = parseDeactivations({ schema_version: "oiksys-team.bajas.v1", bajas: [{ id: C, persona: B, actor: A, estado: state }] });
     assert.equal(pending.get(B)[0].estado, state);
-    assert.match(bajaMessage(pending.get(B)[0]), state === "reactivada" ? /recupera su membresía en Plane/ : /falta comprobar/);
+    assert.match(deactivationMessage(pending.get(B)[0]), state === "reactivada" ? /recupera su membresía en Plane/ : /falta comprobar/);
   }
-  assert.match(bajaMessage({ estado: "resuelta", resultado: "plane_reactivado" }), /Recuperación de Plane comprobada/);
-  assert.match(bajaMessage({ estado: "reactivada", resultado: "vinculo_cambiado" }), /El vínculo cambió/);
-  assert.throws(() => parseBajas({ ...body, bajas: [...body.bajas, { id: G, persona: B, actor: A, estado: "preparada" }] }));
-  const concurrent = parseBajas({ schema_version: "oiksys-team.bajas.v1", bajas: [
+  assert.match(deactivationMessage({ estado: "resuelta", resultado: "plane_reactivado" }), /Recuperación de Plane comprobada/);
+  assert.match(deactivationMessage({ estado: "reactivada", resultado: "vinculo_cambiado" }), /El vínculo cambió/);
+  assert.throws(() => parseDeactivations({ ...body, bajas: [...body.bajas, { id: G, persona: B, actor: A, estado: "preparada" }] }));
+  const concurrent = parseDeactivations({ schema_version: "oiksys-team.bajas.v1", bajas: [
     { id: C, persona: B, actor: A, estado: "reactivada" }, { id: D, persona: B, actor: A, estado: "verificar_bff" },
     { id: G, persona: B, actor: A, estado: "preparada" },
   ] });
   assert.deepEqual(concurrent.get(B).map(row => row.estado), ["reactivada", "verificar_bff", "preparada"]);
-  assert.match(bajaMessage({ estado: "resuelta", resultado: "plane_ausente" }), /no existe/);
+  assert.match(deactivationMessage({ estado: "resuelta", resultado: "plane_ausente" }), /no existe/);
 });
 
 test("clients (oiksys.clients.v1): apart, with no addresses and by name; their settings, only in their tab", async () => {
@@ -175,7 +175,7 @@ test("clients: saving the door only states something with a 200 and its version;
     const outcome = configOutcome(status, body);
     assert.equal(outcome.settled, false, `${status}`); assert.match(outcome.message, /No sé si se ha hecho/);
   }
-  assert.match(confirmText({ name: "Bea" }, "activar"), new RegExp(MARCA.replace(/[{}]/g, "\\$&")));
+  assert.match(confirmText({ name: "Bea" }, "activar"), new RegExp(BRAND.replace(/[{}]/g, "\\$&")));
   assert.match(CUT_NOW, /«Dar de baja»/, "beside the setting: closing the door already deactivates them");
   assert.match(CUT_NOW, /Plane no responde/);
   assert.match(CUT_NOW, /para quien se ofrezca/, "deactivating is not presented as cutting every access");
@@ -198,11 +198,29 @@ test("audit (oiksys.audit.v1): what is malformed does not show, with no addresse
   const labels = { roles: new Map([["admin", "Administrador"], ["paid", "Paid"]]), settings: new Map([["administran.roles", "Quién administra"]]) };
   assert.equal(describe(entries[0], labels), "Ana cambió el rol de Sin nombre: sin rol → Administrador", "a name with @ does not show");
   assert.equal(describe(entries[1], labels), "Ana cambió «Quién administra»: Administrador → Administrador, Paid");
-  assert.equal(describe(entries[2]), "Alguien dio de baja a Bea");
-  assert.equal(describe({ kind: "identidad", action: "emergency_issued", target: { name: "Bea" } }), "Desde el host se emitió una entrada de emergencia para Bea");
-  assert.equal(describe({ kind: "identidad", action: "emergency_login", target: { name: "Bea" } }), "Desde el host se usó una entrada de emergencia para Bea");
-  assert.equal(describe({ kind: "identidad", action: "nueva_cosa", actor: null, target: null }), "Alguien: nueva_cosa (Alguien)");
+  assert.equal(describe(entries[2]), "Quien administra el servidor dio de baja a Bea");
+  assert.equal(describe({ kind: "identidad", action: "emergency_issued", target: { name: "Bea" } }), "Desde el servidor se emitió una entrada de emergencia para Bea");
+  assert.equal(describe({ kind: "identidad", action: "emergency_login", target: { name: "Bea" } }), "Desde el servidor se usó una entrada de emergencia para Bea");
+  assert.equal(describe({ kind: "identidad", action: "nueva_cosa", actor: null, target: null }), "Quien administra el servidor: nueva_cosa (Alguien)");
+  // Every action the portal writes in the record of identities and invitations has its words: none shows its code.
+  for (const [kind, action] of [["identidad", "recovery_requested"], ["identidad", "recovery_sent"], ["identidad", "email_set"], ["identidad", "email_cleared_unverified"],
+    ["identidad", "probe_created"], ["identidad", "probe_expired"], ["identidad", "probe_revoked"], ["invitacion", "enrollment_factor_optional_by_role"]])
+    assert.doesNotMatch(describe({ kind, action, actor: null, target: { name: "Bea" } }), /_/, action);
+  assert.equal(describe({ kind: "identidad", action: "recovery_sent", actor: null, target: { name: "Bea" } }), "Quien administra el servidor envió un enlace de recuperación a Bea");
   assert.equal(parseAudit({ schema_version: "oiksys.audit.v1", entries: [], next: "" }).next, null);
+});
+
+test("the changes made to clients appear in the log, with the name of the client", () => {
+  const actor = { id: A, display_name: "Ana" }, client = { id: "cl_1", name: "Café Uno" };
+  const { entries } = parseAudit({ schema_version: "oiksys.audit.v1", entries: [
+    { at: 6, action: "client_created", before: null, after: "Café" }, { at: 5, action: "client_renamed", before: "Café", after: "Café Uno" },
+    { at: 4, action: "client_archived", before: "active", after: "archived" }, { at: 3, action: "client_restored", before: "archived", after: "active" },
+    { at: 2, action: "plane_linked", before: null, after: B }, { at: 1, action: "plane_unlinked", before: B, after: null },
+  ].map(entry => ({ kind: "cliente", target: null, actor, client, ...entry })) });
+  assert.deepEqual(entries.map(entry => describe(entry)), ["Ana añadió el cliente «Café Uno»", "Ana cambió el nombre de un cliente: «Café» → «Café Uno»",
+    "Ana archivó el cliente «Café Uno»", "Ana recuperó el cliente «Café Uno»", "Ana enlazó con Plane el cliente «Café Uno»", "Ana quitó el enlace con Plane del cliente «Café Uno»"]);
+  // The first load of the registry is run on the server, under a name that is no person's.
+  assert.equal(describe({ ...entries[0], actor: { id: "sembrar-clientes", name: "" } }), "Quien administra el servidor añadió el cliente «Café Uno»");
 });
 
 test('membership changes appear in the administration audit', () => {
@@ -248,11 +266,11 @@ const permissionsBody = () => ({ schema_version: "oiksys.permisos.v1", version: 
   invalid: [{ user_id: B, app: "anuncios", action: "borrar" }, { user_id: "x" }] });
 
 test("permissions: what does not fit does not show, and the template and the exceptions are read as they are", () => {
-  assert.throws(() => parsePermisos({ ...permissionsBody(), schema_version: "oiksys.access.v1" }));
-  const read = parsePermisos(permissionsBody());
+  assert.throws(() => parsePermissions({ ...permissionsBody(), schema_version: "oiksys.access.v1" }));
+  const read = parsePermissions(permissionsBody());
   const mixed = permissionsBody();
   mixed.templates.paid.anuncios.editar = [P1, "cl_00000000000000000000000001"];
-  assert.deepEqual(parsePermisos(mixed).templates.paid.anuncios.editar, [P1, "cl_00000000000000000000000001"]);
+  assert.deepEqual(parsePermissions(mixed).templates.paid.anuncios.editar, [P1, "cl_00000000000000000000000001"]);
   assert.deepEqual(read.apps.map(a => a.id), ["anuncios", "mcp"]);
   assert.deepEqual(read.actions, ["leer", "editar", "borrar"]);
   assert.deepEqual(read.roles.map(r => r.id), ["paid", "agile"], "the client role is not edited");
@@ -262,7 +280,7 @@ test("permissions: what does not fit does not show, and the template and the exc
 });
 
 test("permissions: the resolution of the panel is that of the BFF (person > role > nothing) and says where it comes from", () => {
-  const read = parsePermisos(permissionsBody()), draft = structuredClone(read);
+  const read = parsePermissions(permissionsBody()), draft = structuredClone(read);
   assert.deepEqual(effectiveScope(draft, "paid", B, "anuncios", "editar"), { value: [P1, P2], source: "persona" });
   assert.deepEqual(effectiveScope(draft, "paid", B, "anuncios", "leer"), { value: [], source: "persona" }, "removing is an exception too");
   assert.deepEqual(effectiveScope(draft, "paid", B, "mcp", "leer"), { value: "*", source: "rol" });
@@ -274,12 +292,12 @@ test("permissions: the resolution of the panel is that of the BFF (person > role
 });
 
 test("permissions: the changes come out in the format of the PUT, null removes, and an unreadable exception that is touched is repaired", () => {
-  const read = parsePermisos(permissionsBody()), draft = structuredClone(read);
-  assert.deepEqual(permisosChanges(read, draft), []);
+  const read = parsePermissions(permissionsBody()), draft = structuredClone(read);
+  assert.deepEqual(permissionChanges(read, draft), []);
   setScope(draft, "rol", "agile", "anuncios", "leer", [P2, P1, P1]);
   setScope(draft, "rol", "paid", "anuncios", "editar", null);
   setScope(draft, "persona", B, "anuncios", "editar", null);
-  assert.deepEqual(permisosChanges(read, draft), [
+  assert.deepEqual(permissionChanges(read, draft), [
     { kind: "rol", role: "agile", app: "anuncios", action: "leer", clients: [P1, P2] },
     { kind: "rol", role: "paid", app: "anuncios", action: "editar", clients: null },
     { kind: "persona", user_id: B, app: "anuncios", action: "editar", clients: null },
@@ -288,21 +306,21 @@ test("permissions: the changes come out in the format of the PUT, null removes, 
   // same.
   const repair = structuredClone(read);
   setScope(repair, "persona", B, "anuncios", "borrar", []);
-  assert.deepEqual(permisosChanges(read, repair), [{ kind: "persona", user_id: B, app: "anuncios", action: "borrar", clients: [] }]);
+  assert.deepEqual(permissionChanges(read, repair), [{ kind: "persona", user_id: B, app: "anuncios", action: "borrar", clients: [] }]);
 });
 
 test("permissions: the own guard is that of the BFF, and the texts say what happened", () => {
   const me = { id: B, owner: false, role: "paid", csrf: "x" };
-  assert.equal(permisosLocked(null, "rol", "agile"), true);
-  assert.equal(permisosLocked(me, "persona", B), true, "their own exceptions");
-  assert.equal(permisosLocked(me, "rol", "paid"), true, "the template of their role");
-  assert.equal(permisosLocked(me, "rol", "agile"), false);
-  assert.equal(permisosLocked({ ...me, role: "admin" }, "rol", "admin"), false, "an admin does touch theirs");
-  assert.equal(permisosLocked({ ...me, owner: true }, "persona", B), false, "an owner, everything");
-  assert.match(permisosOutcome(403, { error: "own_permissions" }).message, /propietario/);
-  assert.match(permisosOutcome(409, {}).message, /vuelto a cargar/);
-  assert.deepEqual(permisosOutcome(200, { version: 5 }).settled, true);
-  assert.equal(permisosOutcome(502, null).settled, false, "without knowing whether it was saved: read-only until it is checked");
+  assert.equal(permissionsLocked(null, "rol", "agile"), true);
+  assert.equal(permissionsLocked(me, "persona", B), true, "their own exceptions");
+  assert.equal(permissionsLocked(me, "rol", "paid"), true, "the template of their role");
+  assert.equal(permissionsLocked(me, "rol", "agile"), false);
+  assert.equal(permissionsLocked({ ...me, role: "admin" }, "rol", "admin"), false, "an admin does touch theirs");
+  assert.equal(permissionsLocked({ ...me, owner: true }, "persona", B), false, "an owner, everything");
+  assert.match(permissionsOutcome(403, { error: "own_permissions" }).message, /propietario/);
+  assert.match(permissionsOutcome(409, {}).message, /vuelto a cargar/);
+  assert.deepEqual(permissionsOutcome(200, { version: 5 }).settled, true);
+  assert.equal(permissionsOutcome(502, null).settled, false, "without knowing whether it was saved: read-only until it is checked");
   const registry = { schema_version: "oiksys.client-registry.v1", clients: [
     { id: "cl_00000000000000000000000002", name: "Sur", state: "active" },
     { id: "cl_00000000000000000000000001", name: "Norte", state: "active" },
@@ -323,10 +341,13 @@ test("audit: the changes of permissions are told in plain words", () => {
   const labels = { roles: new Map([["paid", "Paid"]]), apps: new Map([["anuncios", "Anuncios"], ["mcp", "Agentes (MCP)"]]) };
   assert.equal(describe(entries[0], labels), "Ana cambió la plantilla del rol Paid en Anuncios · Leer: nada → todos los clientes");
   assert.equal(describe(entries[1], labels), "Ana cambió la excepción de Bea en Agentes (MCP) · Editar: todos los clientes → como su rol");
+  // A client is named, as in the rest of the page; one that is no longer in the registry keeps the start of its id.
+  const some = { at: 1, kind: "permiso", action: "permission_changed", actor: { id: A, display_name: "Ana" }, target: null, scope: "rol", role: "paid", app: "clientes", operation: "leer", before: ["cl_one"], after: ["cl_one", "cl_two"] };
+  assert.match(describe(some, { clients: new Map([["cl_one", "Café de la Plazuela"]]) }), /1 cliente: Café de la Plazuela → 2 clientes: Café de la Plazuela, cliente cl_two$/);
 });
 
 test("permissions: «Algunos clientes» stays chosen with no client ticked and lets the first be ticked, from nothing, inherited or all", () => {
-  const read = parsePermisos(permissionsBody());
+  const read = parsePermissions(permissionsBody());
   for (const [kind, key, app, action, start] of [["rol", "agile", "anuncios", "leer", "none"], ["persona", B, "anuncios", "borrar", "inherit"], ["rol", "paid", "anuncios", "leer", "all"]]) {
     const draft = structuredClone(read), tree = kind === "rol" ? draft.templates : draft.exceptions;
     assert.equal(cellChoice(kind, tree[key]?.[app]?.[action], false), start);
@@ -337,7 +358,7 @@ test("permissions: «Algunos clientes» stays chosen with no client ticked and l
     // Tick the first one.
     setScope(draft, kind, key, app, action, [P1]);
     assert.equal(cellChoice(kind, tree[key][app][action], true), "some");
-    assert.deepEqual(permisosChanges(read, draft).find(c => c.app === app && c.action === action).clients, [P1]);
+    assert.deepEqual(permissionChanges(read, draft).find(c => c.app === app && c.action === action).clients, [P1]);
   }
   assert.equal(choiceValue("rol", "none"), null);
   assert.deepEqual(choiceValue("persona", "none"), [], "«No» for a person is [] (removed), also in the MCP");
@@ -391,14 +412,14 @@ test("link a login: the body of the orders and the confirmation", () => {
   for (const order of ["enlazar", "retirar"]) {
     const text = loginConfirmText(bea, order, SUB);
     assert.match(text, /Bea/); assert.match(text, /4b1c2d3e…/); assert.ok(!text.includes(SUB), "the sub, shortened");
-    assert.ok(text.includes(MARCA)); assert.ok(!/OikSys|Nexo/.test(text.replaceAll(MARCA, "")), "the visible name comes from the template");
+    assert.ok(text.includes(BRAND)); assert.ok(!/OikSys|Nexo/.test(text.replaceAll(BRAND, "")), "the visible name comes from the template");
   }
 });
 
 test("link a login: a sentence for each answer, and only a 200 with its body states anything", () => {
   const bea = { id: B, name: "Bea" }, ok = (order, result) => [200, { orden: order, resultado: result }];
   const say = (status, body, order = "enlazar") => loginOutcome(status, body, order, bea);
-  assert.deepEqual(say(...ok("enlazar", { id: B, created: true })), { message: `Login enlazado y registrado: Bea ya tiene login de ${MARCA}.`, settled: true });
+  assert.deepEqual(say(...ok("enlazar", { id: B, created: true })), { message: `Login enlazado y registrado: Bea ya tiene login de ${BRAND}.`, settled: true });
   assert.match(say(...ok("enlazar", { id: B, created: false })).message, /ya estaba enlazada con esta persona/);
   assert.deepEqual(say(...ok("retirar", true), "retirar"), { message: "Login retirado y registrado.", settled: true });
   assert.match(say(...ok("retirar", false), "retirar").message, /No se ha retirado nada: ese login ya no estaba enlazado con Bea como se veía/);
@@ -419,25 +440,22 @@ test('permissions: tools in the current screen, role and exception independent',
   const toolId = '11111111-1111-4111-8111-111111111111';
   const body = { ...permissionsBody(), herramientas: [{ id: toolId, nombre: 'resumen-clientes', titulo: 'Resumen', state: 'published' }],
     herramientas_roles: { paid: { [toolId]: true } }, herramientas_personas: { [B]: { [toolId]: false } } };
-  const read = parsePermisos(body), draft = structuredClone(read);
+  const read = parsePermissions(body), draft = structuredClone(read);
   assert.equal(read.herramientas_roles.paid[toolId], true);
   assert.equal(read.herramientas_personas[B][toolId], false);
-  assert.deepEqual(permisosChanges(read, draft), []);
+  assert.deepEqual(permissionChanges(read, draft), []);
   draft.herramientas_roles.paid[toolId] = false;
   delete draft.herramientas_personas[B][toolId];
-  assert.deepEqual(permisosChanges(read, draft), [
+  assert.deepEqual(permissionChanges(read, draft), [
     { kind:'rol', role:'paid', herramienta:toolId, action:'usar', permitido:false },
     { kind:'persona', user_id:B, herramienta:toolId, action:'usar', permitido:null },
   ]);
-  assert.throws(() => parsePermisos({ ...body, herramientas: [{ nombre:'../malo', titulo:'Malo' }] }));
+  assert.throws(() => parsePermissions({ ...body, herramientas: [{ nombre:'../malo', titulo:'Malo' }] }));
   const audit = describe({ kind:'permiso', action:'permission_changed', scope:'persona', app:'herramientas:resumen-clientes', operation:'usar', before:false, after:true, actor:null, target:null });
   assert.match(audit, /Usar: no → sí/);
 });
 
-// Equipo's pages take the login and Plane from web/installation.js, which Equipo serves from its
-// own settings. Its copy holds the same installation as the shell's deploy/example/site.json, and no other script of
-// the
-// module names a company address.
+// Only web/installation.js names the example company's addresses. They must match deploy/example/site.json.
 test("Equipo's installation copy is the shell's, and no other script names an address", async () => {
   const { readFile, readdir } = await import("node:fs/promises");
   const { INSTALLATION } = await import("../src/installation.mjs");
@@ -452,7 +470,7 @@ test("Equipo's installation copy is the shell's, and no other script names an ad
 
 test('agent permissions use app-specific actions and separate subjects', () => {
   const agent = 'ag_aaaaaaaaaaaaaaaaaaaa';
-  const read = parsePermisos({ schema_version:'oiksys.permisos.v1', version:1,
+  const read = parsePermissions({ schema_version:'oiksys.permisos.v1', version:1,
     apps:[{id:'plane',label:'Plane',por_cliente:true},{id:'agente',label:'Agentes',por_cliente:false}],
     actions:['leer','editar','borrar'], app_actions:{agente:['usar','contexto','crear','administrar']},
     roles:[{id:'paid',label:'Paid'}], agents:[{agent_id:agent,name:'Synthetic',state:'active'}],
@@ -462,7 +480,7 @@ test('agent permissions use app-specific actions and separate subjects', () => {
   const draft = structuredClone({templates:read.templates,exceptions:read.exceptions,agent_grants:read.agent_grants});
   setScope(draft, 'agente', agent, 'plane', 'leer', null);
   setScope(draft, 'rol', 'paid', 'agente', 'crear', '*');
-  assert.deepEqual(permisosChanges(read,draft), [
+  assert.deepEqual(permissionChanges(read,draft), [
     {kind:'rol',role:'paid',app:'agente',action:'crear',clients:'*'},
     {kind:'agente',agent_id:agent,app:'plane',action:'leer',clients:null},
   ]);

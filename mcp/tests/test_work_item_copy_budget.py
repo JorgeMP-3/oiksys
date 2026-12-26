@@ -13,10 +13,10 @@ from test_m2_tools import fake, invoke, action_rows, P, I, E, ROOT, ITEM
 
 
 @pytest.fixture(autouse=True)
-def _limite_de_60(monkeypatch):
+def _limit_of_60(monkeypatch):
     # These tests measure the quota of each workflow with the earlier limit; the default is now 6000.
     from plane_mcp.config import get_settings
-    monkeypatch.setattr(get_settings(), 'limite_plane_min', 60)   # get_settings() is cached: the environment is not enough
+    monkeypatch.setattr(get_settings(), 'limit_plane_min', 60)   # get_settings() is cached: the environment is not enough
 
 
 def test_template_rejects_insufficient_budget_before_creating_any_work_item(fake, monkeypatch):

@@ -213,7 +213,11 @@ and no address of the portal accepts. Only from inside the container of the port
 | `OIKSYS_IDENTITY_PEERS` | From where each one calls: `{"proxy": ["proxy"], "anuncios": ["anuncios-a", "anuncios-b"]}`. Exact IPs or names of containers. `proxy` and every module that is on have to be there; an application of the installation is by default the name of its ID |
 | `OIKSYS_IDENTITY_B2_PEERS` | The same for full modules, by the UUID of each. Only with `OIKSYS_BFF_HERRAMIENTAS_B2=1`. One that is missing gets no pass |
 
-- With no module on, none of these addresses exists and no key is read. With wrong data the portal does not start.
+- Removing the last module closes the module pass, probe and lookup routes. It leaves the trusted proxy and
+  independent services in place. Keep the key, key ID and proxy peer for service credentials, incoming or outgoing
+  events, WhatsApp binding and MCP connect. MCP connect can still sign its own assertion with no module audience.
+  Configured full tools keep only their own UUID audiences. If no module or service needs identity, the portal
+  ignores leftover key and peer settings. Invalid settings for an enabled service stop startup.
 - One IP or name serves for one thing only. The portal looks at who opened the connection, and believes `X-Oiksys-Peer`
   only from the proxy. If a name cannot be resolved and nothing else matches, 503.
 - What names an application that is no longer installed is ignored, with a line in the server's output.

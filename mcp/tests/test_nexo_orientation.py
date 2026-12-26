@@ -13,9 +13,9 @@ def test_orientation_passes_exact_metrics_and_filters_without_recalculation(clie
     pair = exchange(client).json()
     payload = dict(schema_version='nexo-estudio-orientacion.v1', workspace_slug='demo',
         generated_at='2026-09-02T12:00:00Z', filters=dict(kind='video'), next_cursor={},
-        orientacion_creativa=dict(schema_version='synthetic.orientation-metrics.v1',
-            revision=dict(state='sin_datos', reason='insufficient_sample', unit='review_cycle',
-                primera_aprobacion=dict(state='sin_datos', reason='insufficient_sample', unit='ratio', value=None))))
+        **{'orientacion_creativa': {'schema_version': 'synthetic.orientation-metrics.v1',
+            'revision': {'state': 'sin_datos', 'reason': 'insufficient_sample', 'unit': 'review_cycle',
+                'primera_aprobacion': {'state': 'sin_datos', 'reason': 'insufficient_sample', 'unit': 'ratio', 'value': None}}}})
     sent = []
     def respond(request):
         sent.append(json.loads(request.content))

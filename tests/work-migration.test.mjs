@@ -8,7 +8,7 @@ test("migration 39 keeps the to-dos, notices and marks written before it, and in
   const db = await testDb(t, { empty: true });
   await db.query("CREATE TABLE schema_migrations (version integer PRIMARY KEY, name text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())");
   for (const { version, name } of (await available()).filter(one => one.version <= 38)) {
-    for (const sql of splitStatements(await readFile(new URL(`../src/migraciones/${name}`, import.meta.url), "utf8"))) await db.query(sql);
+    for (const sql of splitStatements(await readFile(new URL(`../src/migrations/${name}`, import.meta.url), "utf8"))) await db.query(sql);
     await db.run("INSERT INTO schema_migrations (version, name) VALUES ($1, $2)", [version, name]);
   }
   const [owner, employee, client] = ["11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222", "cl_00000000000000000000000000"];

@@ -32,7 +32,8 @@ test('a click that was already on its way does not confirm, and one made on purp
   const document = { body: new Element('body'), createElement: tag => new Element(tag) };
   const confirm = createConfirmer(document, { inert: false }, 'Herramienta');
   const open = () => { const answer = confirm({ titulo: 'A', resumen: 'B', detalles: [] }, new AbortController().signal), dialog = document.body.children.at(-1);
-    return { answer, dialog, no: dialog.children[3].children[0], yes: dialog.children[3].children[1] }; };
+    const [no, yes] = dialog.children[3].children;
+    return { answer, dialog, yes, no }; };
   const click = { isTrusted: true }, first = open();
   assert.equal(first.yes.disabled, true); assert.ok(first.no.focused, 'the focus is on «Cancelar»');
   first.yes.emit('click', click); assert.equal(first.dialog.removed, undefined, 'the click that was coming');

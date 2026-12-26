@@ -35,7 +35,7 @@ test("translated files match, but changed SQL blocks pending migrations and leav
   const db = await testDb(t);
   const original = await history(db);
   const directory = pathToFileURL(await tempDir(t, "translated-") + "/");
-  await cp(new URL("../src/migraciones/", import.meta.url), directory, { recursive: true });
+  await cp(new URL("../src/migrations/", import.meta.url), directory, { recursive: true });
   const translated = new URL("1_translated.sql", directory);
   await rename(new URL(original[0].name, directory), translated);
   await appendFile(translated, "\n-- Translated comment\n");

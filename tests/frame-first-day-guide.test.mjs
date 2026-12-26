@@ -6,7 +6,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import test from "node:test";
-import { bff, ANA } from "../test-support/herramientas.mjs";
+import { bff, ANA } from "../test-support/tools.mjs";
 import { build } from "../test-support/build.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 import { copyScripts, fakePage, settled } from "../test-support/frame-page.mjs";
@@ -30,11 +30,11 @@ test("the guide needs a session, and Ayuda answers it by itself instead of leadi
   assert.ok(!Object.values(PAGES).includes(FIRST_DAY_GUIDE), "it is not an entry of the menu nor in the table of the change");
   assert.deepEqual(frameRoute("/next/guias/primer-dia", { live: true }), { location: FIRST_DAY_GUIDE });
   assert.deepEqual(frameRoute(FIRST_DAY_GUIDE, { live: true }), { file: FIRST_DAY_GUIDE + "index.html", session: true });
-  const on = await bff(t, { construir: true });
-  const cookie = await on.sesion(ANA);
-  const noSession = await on.pedir(FIRST_DAY_GUIDE, undefined, { redirect: "manual" });
+  const on = await bff(t, { buildPages: true });
+  const cookie = await on.signIn(ANA);
+  const noSession = await on.request(FIRST_DAY_GUIDE, undefined, { redirect: "manual" });
   assert.deepEqual([noSession.status, noSession.headers.get("location")], [302, "/next/?next=%2Fnext%2Fguias%2Fprimer-dia%2F"]);
-  const served = await on.pedir(FIRST_DAY_GUIDE, cookie), html = await served.text();
+  const served = await on.request(FIRST_DAY_GUIDE, cookie), html = await served.text();
   assert.equal(served.status, 200);
   assert.match(html, /<body class="ok ok-work" data-ok-issues="[01]" data-ok-current="guias">\n<div class="ok-frame">/);
   assert.match(html, /<title>Tu primer día · OikSys<\/title>/);
@@ -43,7 +43,7 @@ test("the guide needs a session, and Ayuda answers it by itself instead of leadi
   // The only mark left is {who}, inside the attribute page.js fills; {marca} is already the visible name.
   assert.deepEqual([...html.matchAll(/\{[a-zA-Z]+\}/g)].map((m) => m[0]), ["{who}"]);
 
-  const guides = await (await on.pedir("/next/guias/", cookie)).text();
+  const guides = await (await on.request("/next/guias/", cookie)).text();
   const { guides: written } = JSON.parse(/data-ok-help="([^"]*)"/.exec(guides)[1].replaceAll("&quot;", '"').replaceAll("&amp;", "&"));
   // Its page teaches the menu of before (public/_frame/v1/es-help.js answers with the one of today).
   assert.ok(!written.some((one) => one.href === FIRST_DAY_GUIDE));

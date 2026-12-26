@@ -1,4 +1,4 @@
-// OikSys frame v1 · Herramientas, the gallery (#1240): what the page says from GET /api/herramientas/v1
+// OikSys frame v1 · Tools, the gallery: what the page says from GET /api/herramientas/v1
 // (oiksys-herramientas.menu.v1), the same read as the menu. It lists the published team tools this person may use;
 // the BFF decides which, and each tool still reads with the viewer's permissions. No DOM here.
 import { TOOL_ROUTE } from "./menu-model.js";

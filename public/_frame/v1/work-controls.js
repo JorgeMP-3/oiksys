@@ -2,6 +2,7 @@
 // a menu that is a sheet on the phone, an empty list and what has just been done. Nothing here knows what a row or a
 // client is. The menu of the computer is Basecoat's: this file only gives it its markup and its place.
 import { html, nothing, render } from "./lib/lit-html.js";
+import { keyed } from "./lib/directives/keyed.js";
 import { unsafeSVG } from "./lib/directives/unsafe-svg.js";
 import "./lib/basecoat.js";
 import "./lib/dropdown-menu.js";
@@ -63,6 +64,9 @@ export function focusRow(key, still = false) {
 const inSight = (row) => { const { top, bottom } = row.getBoundingClientRect(); return top >= 0 && bottom <= innerHeight; };
 
 let asked = 0;
+/** What gets the focus after a finger or the mouse needs no ring (work.css); the first key brings it back. */
+const touched = (event) => document.documentElement.toggleAttribute("data-ok-touched", event.type === "pointerdown");
+for (const type of ["pointerdown", "keydown"]) addEventListener(type, touched, true);
 // What opens the keyboard of a phone: a day or a choice do not.
 const TYPED = ':is(textarea, input:is(:not([type]), [type="text"], [type="search"], [type="email"], [type="tel"], [type="url"], [type="number"], [type="password"])):not([readonly])';
 /**
@@ -207,10 +211,18 @@ export const loading = () => html`<div class="ok-wait" aria-hidden="true">${[0, 
 export const empty = ([title, text], more = nothing) => html`<div class="ok-none"><b>${title}</b>${text ? html`<p>${text}</p>` : nothing}${more}</div>`;
 export const problemLine = (text, way = nothing, id = nothing) => html`<p class="ok-problem" role="alert" id=${id}><span>${text}</span>${way}</p>`;
 
-/** What has just been done, with the way back. It stays until the person closes it or does something else. */
-export const doneLine = ({ done, name, undo, dismiss, left = "" }) => html`<div role="status" class="ok-done-place">${done ? html`<div class="ok-done">
-  <p><b>${name}</b>${done.title && done.free == null ? html`<span>${done.title}</span>` : nothing}</p>
+/**
+ * What has just been done, with the way back. It stays until the person closes it or does something else. It is one line:
+ * the word that needs something that does not exist yet has the dots, and says what when it is pressed. Of an approval,
+ * what is missing is taking it back: the dots are under «Deshacer», and what it says comes once it is done.
+ */
+export const doneLine = ({ done, name, undo, dismiss, left = "" }) => {
+  const back = simulated(done?.needs) && done.needs === "undo" && done.action === "approve", why = simulated(done?.needs) && !back;
+  const tell = ({ currentTarget: word }) => word.setAttribute("aria-expanded", String(word.getAttribute("aria-expanded") !== "true"));
+  return html`<div role="status" class="ok-done-place">${done ? keyed(`${done.key ?? ""} ${done.action ?? ""} ${done.title ?? ""}`, html`<div class="ok-done">
+  <p>${why ? html`<button type="button" class="ok-done-why" aria-expanded="false" aria-label=${T.needs.ask(name)} @click=${tell}><b>${label(done.needs, name)}</b></button>` : html`<b>${name}</b>`}${done.title && done.free == null ? html`<span>${done.title}</span>` : nothing}</p>
   ${done.problem ? html`<p class="ok-done-problem">${problemText(done.problem)}</p>` : nothing}
-  <div>${undo ? html`<button type="button" @click=${undo}>${T.undo}</button>` : nothing}<button type="button" class="ok-done-close" aria-label=${T.close} @click=${dismiss}>${icon("close")}</button></div>
-  ${simulated(done.needs) ? html`<p class="ok-done-needs"><b>${T.needs.title}.</b> ${T.needs[done.needs]}</p>` : nothing}
-  ${left ? html`<span class="ok-sr">${left}</span>` : nothing}</div>` : nothing}</div>`;
+  <div>${undo ? html`<button type="button" @click=${undo}>${label(back ? "undo" : null, T.undo)}</button>` : nothing}<button type="button" class="ok-done-close" aria-label=${T.close} @click=${dismiss}>${icon("close")}</button></div>
+  ${why ? html`<p class="ok-done-needs">${T.needs[done.needs]}</p>` : nothing}
+  ${left ? html`<span class="ok-sr">${left}</span>` : nothing}</div>`) : nothing}</div>`;
+};

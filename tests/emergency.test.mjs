@@ -5,7 +5,7 @@ import { once } from "node:events";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createBffServer } from "../src/server.mjs";
-import { close, emit, operate, pending, redeem, revoke, status } from "../src/auth-oidc/emergencia.mjs";
+import { close, emit, operate, pending, redeem, revoke, status } from "../src/auth-oidc/emergency.mjs";
 import { SessionStore, tokenHash } from "../src/session-store.mjs";
 import { OidcClient } from "../src/auth-oidc/client.mjs";
 import { IDENTITY_MODULES, createIdentitySigner } from "../src/identity/jwt.mjs";
@@ -319,7 +319,7 @@ test("status, close and revoke only read the configuration of the database and d
   // No session key and no database password file: a branch that loaded the whole configuration would fail on the key.
   const env = { PATH: process.env.PATH, OIKSYS_PG_PASSWORD_FILE: join(dir, "missing-password") };
   for (const action of ["status", "close", "revoke"]) {
-    const run = spawnSync(process.execPath, ["src/auth-oidc/emergencia.mjs", action, "emg_0123456789abcdef"], { env, encoding: "utf8" });
+    const run = spawnSync(process.execPath, ["src/auth-oidc/emergency.mjs", action, "emg_0123456789abcdef"], { env, encoding: "utf8" });
     assert.equal(run.status, 1, action);
     assert.equal(run.stdout, "", action);
     assert.equal(run.stderr, "database configuration not available\n", action);
@@ -329,12 +329,12 @@ test("status, close and revoke only read the configuration of the database and d
   const closed = createServer(); closed.listen(0, "127.0.0.1"); await once(closed, "listening");
   const port = closed.address().port; await new Promise(resolve => closed.close(resolve));
   const password = join(dir, "password"); await writeFile(password, "synthetic-password\n", { mode: 0o600 });
-  const reached = spawnSync(process.execPath, ["src/auth-oidc/emergencia.mjs", "status", "emg_0123456789abcdef"], { encoding: "utf8",
+  const reached = spawnSync(process.execPath, ["src/auth-oidc/emergency.mjs", "status", "emg_0123456789abcdef"], { encoding: "utf8",
     env: { PATH: process.env.PATH, OIKSYS_PG_HOST: "127.0.0.1", OIKSYS_PG_PORT: String(port), OIKSYS_PG_PASSWORD_FILE: password } });
   assert.equal(reached.status, 1);
   assert.equal(reached.stdout, "");
   assert.equal(reached.stderr, "database not available or internal error\n", "past the configuration: no key file was needed");
   assert.ok(!reached.stderr.includes("synthetic-password"));
-  const usage = spawnSync(process.execPath, ["src/auth-oidc/emergencia.mjs", "close", "emg_x"], { env, encoding: "utf8" });
+  const usage = spawnSync(process.execPath, ["src/auth-oidc/emergency.mjs", "close", "emg_x"], { env, encoding: "utf8" });
   assert.equal(usage.status, 2);
 });

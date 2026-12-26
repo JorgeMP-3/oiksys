@@ -2,7 +2,7 @@
 // and the leads of a group are sums of what each piece brings in the same currency, and what is missing is said, it is
 // never zero. No DOM, to test it with node --test.
 import T from "./es.js";
-import { dinero } from "./dinero.js";
+import { formatMoney } from "./dinero.js";
 const MONTHS = T.planner.months;
 export const NO_BRAND = T.planner.noOffer, NO_MODEL = T.planner.noModel;
 
@@ -19,7 +19,7 @@ export const currentMonth = (now = new Date()) => {
 
 const integer = new Intl.NumberFormat("es-ES");
 // Money, with the shell's single formatter: the «Planificador» only adds up euros.
-export const money = (value) => dinero(value, "EUR");
+export const money = (value) => formatMoney(value, "EUR");
 export const count = (value) => Number.isFinite(value) ? integer.format(value) : "—";
 export const shortDate = (iso) => iso ? new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(iso + "T12:00:00Z")) : "";
 

@@ -1,4 +1,4 @@
-// OikSys frame v1 · Mi perfil → Mi vista (oiksys-views.v1, oiksys → contratos/oiksys-views-v1.md; D2 of #946):
+// OikSys frame v1 · My profile → My view (oiksys-views.v1, docs/contracts/oiksys-views-v1.md):
 // which view applies and why, the person's views and the shared ones, and an editor to create and change them.
 // Every write sends the CSRF token, and a change the revision it read; one write at a time. After a write the list
 // and the menu (shell.js) show the result without a reload. Names and descriptions are typed by people: text only.

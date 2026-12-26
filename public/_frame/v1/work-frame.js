@@ -240,17 +240,55 @@ export function band({ onAction, onView, onBack } = {}) {
 // The keyboard of a phone covers the page and does not make it shorter, so what is at the bottom stays under it, and what
 // is at the top can be dragged out of sight. While it is open the document says which part is seen, for work.css.
 const KEYBOARD = 120;
+// On its side it leaves less than two buttons: from 72 to 76 px in Safari on an iPhone 17, which says 62, or 34 when it has
+// just been turned, and 126 in the installed application.
+const LOW = 160;
 function keyboard(signal) {
   const seen = globalThis.visualViewport, root = document.documentElement;
   if (!seen) return;
+  let height = 0, side = false, late;
+  const FIELDS = "input, select, textarea", isSide = () => root.dataset.okKeyboard === "low";
+  /** While the keyboard comes up, Safari moves the form by itself or forgets where it was put, and says nothing: it is put
+      there again once, unless a finger has moved it meanwhile. */
+  const twice = (field, form, put) => {
+    const on = isSide();
+    clearTimeout(late);
+    put();
+    late = setTimeout(() => { if (document.activeElement === field && isSide() === on) put(); }, 500);
+    form.addEventListener("touchmove", () => clearTimeout(late), { once: true, passive: true, signal });
+  };
+  /** On its side: a field, in the first line of its form. work.css has it there, unless it is inside a group. It is measured
+      against the form, because Safari moves what is seen and says so later. A field of the page is left to Safari. */
+  const bring = (field) => {
+    const form = field.matches(FIELDS) && field.closest(".ok-writes, .ok-writes-in");
+    if (form) twice(field, form, () => { form.scrollTop += field.getBoundingClientRect().top - form.getBoundingClientRect().top - (parseFloat(getComputedStyle(form).scrollPaddingTop) || 0); });
+  };
+  /** Upright: the form from its beginning, or as little further as shows the field. */
+  const settle = (field, form) => twice(field, form, () => { form.scrollTop = 0; field.scrollIntoView({ block: "nearest" }); });
   const tell = () => {
     // Brought closer with two fingers, less is seen as well: there the browser moves the page by itself.
-    const open = seen.scale < 1.05 && root.clientHeight - seen.height > KEYBOARD, opens = open && !root.hasAttribute("data-ok-keyboard");
-    root.toggleAttribute("data-ok-keyboard", open);
+    const open = seen.scale < 1.05 && root.clientHeight - seen.height > KEYBOARD, field = document.activeElement === document.body ? null : document.activeElement;
+    // What is searched for has its own place, with the results under it.
+    const low = open && seen.height < LOW && !field?.closest(".ok-search-box");
+    open ? root.setAttribute("data-ok-keyboard", low ? "low" : "") : root.removeAttribute("data-ok-keyboard");
     for (const [name, value] of [["--ok-seen", seen.height], ["--ok-seen-top", Math.max(0, seen.offsetTop)]]) open ? root.style.setProperty(name, `${value}px`) : root.style.removeProperty(name);
-    if (opens && document.activeElement?.closest(".ok-writes")) document.activeElement.scrollIntoView({ block: "nearest" });
+    const changes = open && seen.height !== height, opens = open && (!height || side), was = side;
+    height = open ? seen.height : 0;
+    side = low;
+    // It opens, or the phone is turned with it open. After that, the finger decides what is seen.
+    if (changes) clearTimeout(late);
+    if (changes && low && field) bring(field);
+    else if (changes && field?.closest(".ok-writes")) opens ? settle(field, field.closest(".ok-writes")) : field.scrollIntoView({ block: "nearest" });
+    // Back in its place in the page, which has not moved with it.
+    if (was && !low) document.querySelector(".ok-writes-in")?.scrollIntoView({ block: "center" });
   };
   for (const change of ["resize", "scroll"]) seen.addEventListener(change, tell, { signal });
+  addEventListener("focusin", ({ target }) => { if (!root.hasAttribute("data-ok-keyboard")) return; tell(); if (isSide()) bring(target); }, { signal });
+  // A button that is pressed takes the focus from the field before it is told so: the keyboard closes, on its side the
+  // whole form moves, and the press falls outside the button. So the field keeps the focus until the press has arrived.
+  const pressed = ({ target }) => isSide() && target.closest?.(":is(.ok-writes, .ok-writes-in) button");
+  addEventListener("mousedown", (event) => { if (pressed(event)) event.preventDefault(); }, { signal });
+  addEventListener("click", (event) => { if (pressed(event)) document.activeElement?.blur(); }, { signal, capture: true });
   // The filter of a list has already filtered: there its key only puts the keyboard away.
   addEventListener("keydown", (event) => {
     if (event.key === "Enter" && !event.isComposing && !event.defaultPrevented && root.hasAttribute("data-ok-keyboard") && event.target.matches?.('input[type="search"]')) { event.preventDefault(); event.target.blur(); }

@@ -11,6 +11,7 @@ import { guideMenu } from "./render-frame-menu.mjs";
 import { menuAreas, planeArea, sectionName, FOOT, HELP, TOP } from "../public/_frame/v1/menu-model.js";
 import { ALIASES } from "./frame-pages.mjs";
 import { WRITTEN_GUIDES } from "./guides.mjs";
+import { INSTALLATION } from "./installation.mjs";
 import { frameDocument, installation } from "./render-frame.mjs";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -96,7 +97,7 @@ ${items(t.changes.filter(([, text]) => text !== "{applications}" || names.applic
 </section>
 <section class="ok-section" aria-labelledby="ok-s-profile">
 <h2 class="ok-h2" id="ok-s-profile">${say(t.profileTitle)}</h2>
-${items(t.profile)}
+${items(t.profile.filter(([title]) => title !== "{secondFactor}" || INSTALLATION.secondFactor))}
 </section>
 <section class="ok-section" aria-labelledby="ok-s-where">
 <h2 class="ok-h2" id="ok-s-where">${esc(t.whereTitle)}</h2>

@@ -41,7 +41,7 @@ test("Tus clientes in a page: one read with the batch; 404 and 405, client by cl
     const copy = await tempDir(t, "frame-inicio-");
     await copyScripts(dist, copy);
     const page = fakePage();
-    const { mountInicio } = await import(pathToFileURL(join(copy, "_frame/v1/inicio.js")).href);
+    const { mountHome } = await import(pathToFileURL(join(copy, "_frame/v1/inicio.js")).href);
     page.host = document.createElement("div");
     page.lede = document.createElement("p");
     page.fresh = Object.assign(document.createElement("p"), { lastElementChild: document.createElement("span") });
@@ -50,7 +50,7 @@ test("Tus clientes in a page: one read with the batch; 404 and 405, client by cl
     // The time of the reading is the only thing that differs between two pages.
     page.seen = () => [page.lede.textContent, page.host.textContent, page.fresh.hidden, page.fresh.classList.contains("is-stale"), page.host.getAttribute("aria-busy")];
     page.retry = () => all(page.host, (node) => node.tagName === "BUTTON")[0];
-    page.load = async () => { mountInicio(page).load(); await settled(); page.pending(`${API}/clients`).answer(200, { clients: CLIENTS }); await settled(); };
+    page.load = async () => { mountHome(page).load(); await settled(); page.pending(`${API}/clients`).answer(200, { clients: CLIENTS }); await settled(); };
     // One read per client, each answered with [status, body].
     page.loose = async (answers) => { for (const [id, [status, body]] of Object.entries(answers)) page.pending(`${API}/clients/${id}/totals?period=last_30_days`).answer(status, body); await settled(); };
     await page.load();

@@ -5,7 +5,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer, request as httpRequest } from "node:http";
 import { once } from "node:events";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import { gzipSync } from "node:zlib";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createHash, generateKeyPairSync, randomBytes, sign } from "node:crypto";
@@ -16,7 +17,9 @@ import { PlaneLinkError } from "../src/plane-oidc-link.mjs";
 import { testDb } from "../test-support/pg.mjs";
 import { IDENTITY_MODULES, createIdentitySigner } from "../src/identity/jwt.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
-import { PermissionsStore, parseServices, tokenHash } from "../src/permisos.mjs";
+import { tar } from "../test-support/tar.mjs";
+import { available, migrate } from "../src/db.mjs";
+import { PermissionsStore, parseServices, tokenHash } from "../src/permissions.mjs";
 import { RoleStore } from "../src/roles.mjs";
 import { SettingsStore } from "../src/admin-settings.mjs";
 import { SessionStore } from "../src/session-store.mjs";
@@ -32,7 +35,7 @@ const matrix = JSON.parse(await readFile(new URL("../content/roles.json", import
 const enc = value => Buffer.from(JSON.stringify(value)).toString("base64url");
 const close = server => new Promise(resolve => { server.close(resolve); server.closeAllConnections(); });
 
-async function fixture(t, { oidc = true, entrada = true, identity = false, planeAutolink = false, configExtra = {} } = {}) {
+async function fixture(t, { oidc = true, entrada = true, identity = false, planeAutolink = false, configExtra = {}, database = testDb } = {}) {
   // To reproduce races: while `hold.gate` exists, cancelFlow (logout) waits before writing. With `hold.failSave`,
   // saving the refreshed tokens always fails (the authorization server has already rotated). `hold.stall(text)`, if it
   // returns a promise, stops that read until it is fulfilled; `hold.txStall()`, the same with the next transaction, and
@@ -63,7 +66,7 @@ async function fixture(t, { oidc = true, entrada = true, identity = false, plane
   await writeFile(join(dist, "next/invitado/index.html"), "guest page template");
   await mkdir(join(dist, "guias"));
   await writeFile(join(dist, "guias/index.json"), '{"guia":"privado"}'); await writeFile(join(dist, "guias/demo.mp4"), "privado-video");
-  const db = await testDb(t), plane = [];
+  const db = await database(t), plane = [];
   // Synthetic authorization server of Plane, off except in the tests of «conectar Plane». expires_in of 1 s: each
   // request refreshes. `down`: "network" (no connection with plane-mcp) or "nexo" (plane-mcp alive and Plane down:
   // /nexo/*
@@ -689,10 +692,64 @@ test("links through /api/admin/identities: only admin, the actor is the session 
   assert.equal((await (await instance({ oidc: null }))("/api/admin/identities", { headers: { cookie: admin.cookie } })).status, 401);
 });
 
+test("a key of Webs from before the update waits for whoever made it to connect Plane, and says so", async t => {
+  const PROJECT = "00000000-0000-4000-8000-0000000000aa", keys = Object.fromEntries(["workspace", "project", "owner"].map(slug => [slug, randomBytes(32).toString("base64url")]));
+  // The database of the previous version, with three keys: of whoever administers in Plane, of the same person for a web
+  // of a project that somebody else created, and of an owner. Then the update.
+  const f = await fixture(t, { database: async t => {
+    const db = await testDb(t, { empty: true }), dir = pathToFileURL(await tempDir(t, "previous-") + "/"), at = new Date().toISOString();
+    for (const { name } of (await available()).filter(m => m.version < 36)) await copyFile(new URL("../src/migrations/" + name, import.meta.url), new URL(name, dir));
+    await migrate(db, dir);
+    await db.run("INSERT INTO identities VALUES ($1,'Publica',false), ($2,'Propietaria',false)", [PLANE, OWNER]);
+    for (const [slug, project, author] of [["workspace", null, PLANE], ["project", PROJECT, OWNER], ["owner", null, OWNER]])
+      await db.run("INSERT INTO webs VALUES ($1,$1,'Web',$2,'{\"type\":\"upload\"}',$3,$4,$4,$5)", [slug, project, author, at, tokenHash(keys[slug])]);
+    await db.run("INSERT INTO webs_admin_audit(actor_id,created_at,action,web_id,comment) VALUES ($1,$2,'publish_token_rotated','project','')", [PLANE, at]);
+    // What docs/install.md gives to whoever updates, to know whom to tell.
+    const [, query] = /```sql\n([\s\S]*?)```/.exec(await readFile(new URL("../docs/install.md", import.meta.url), "utf8"));
+    assert.deepEqual(await db.query(query), [{ web: "owner", made_by: "Propietaria", in_a_project: false },
+      { web: "project", made_by: "Publica", in_a_project: true }, { web: "workspace", made_by: "Publica", in_a_project: false }]);
+    assert.deepEqual(await migrate(db), [36, 37, 38]);
+    return db;
+  } });
+  let n = 0;
+  const upload = async (slug, key = keys[slug]) => {
+    const response = await f.request(`/api/webs/${slug}/ingest?label=v${++n}&source_type=upload`, { method: "POST", body: gzipSync(tar([{ name: "index.html", data: "<h1>Web</h1>" }])),
+      headers: { authorization: "Bearer " + key, "content-type": "application/gzip" } }), { error } = await response.json();
+    return error ? [response.status, error.code, /Conectar con Plane|generar otra/.exec(error.message)?.[0]] : response.status;
+  };
+  const visit = async cookie => (await (await f.request("/auth/session", { headers: { cookie } })).json());
+  const waits = [401, "token_waits_for_plane", "Conectar con Plane"];
+  assert.deepEqual([await upload("workspace"), await upload("project"), await upload("owner")], [waits, waits, 201]);
+  assert.deepEqual(await upload("workspace", keys.project), [401, "authentication_required", undefined], "whoever does not have the key learns nothing");
+
+  // They sign in to OikSys, without Plane, and again: nobody has asked Plane yet.
+  await f.map.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
+  for (let i = 0; i < 2; i++) {
+    const { user, plane_connected } = await visit(f.sessionCookie(await (await f.login()).callback()));
+    assert.deepEqual([user.id, plane_connected], [PLANE, false]);
+  }
+  assert.deepEqual([await upload("workspace"), await upload("project")], [waits, waits]);
+
+  // Now they connect it, and the same keys publish again. If one day Plane says no, it is no, and connecting is not what is missing.
+  const cookie = f.sessionCookie(await (await f.login()).callback());
+  Object.assign(f.planeAs, { role: 20, projects: [{ id: PROJECT }] });
+  assert.equal((await f.connect(cookie)).status, 303);
+  assert.deepEqual([await upload("workspace"), await upload("project")], [201, 201]);
+  Object.assign(f.planeAs, { role: 15, projects: [] });
+  assert.equal((await visit(cookie)).plane_connected, true);
+  assert.deepEqual(await upload("workspace"), [401, "token_without_permission", "generar otra"]);
+
+  // If that person cannot, an owner makes another key without connecting anything.
+  await f.map.linkPlaneUser(ISSUER, "propietaria", OWNER, ADMIN); f.claims.sub = "propietaria";
+  const owner = f.sessionCookie(await (await f.login()).callback()), { csrf_token } = await visit(owner);
+  const made = await f.request("/api/webs/project/publish-token", { method: "POST", headers: { cookie: owner, origin: "https://oiksys.example", "x-csrf-token": csrf_token, "content-type": "application/json" }, body: "{}" });
+  assert.equal(await upload("project", (await made.json()).publish_token), 201);
+});
+
 test("with Plane, only an owner decides which account is an owner's", async t => {
   const SECOND = "00000000-0000-4000-8000-000000000003", OTHER = "00000000-0000-4000-8000-000000000004", FREE = "00000000-0000-4000-8000-000000000005";
   const { request, login, map, sessionCookie, db, claims, count } = await fixture(t, { configExtra: { ownerIds: [OWNER, SECOND],
-    puertaAltas: { async orden() { return { ok: true }; } } } });
+    accountsGateway: { async send() { return { ok: true }; } } } });
   const enter = async sub => { claims.sub = sub; const cookie = sessionCookie(await (await login()).callback());
     const { csrf_token, user } = await (await request("/auth/session", { headers: { cookie } })).json();
     return { user, post: body => request("/api/admin/identities", { method: "POST", headers: { cookie, origin: "https://oiksys.example",
@@ -794,7 +851,7 @@ test('linking with a role coordinates MFA, audited role and Plane link', async t
   const csrf = (await (await first('/auth/session', { headers: { cookie } })).json()).csrf_token;
   const calls = [];
   const request = await instance({
-    puertaAltas: { async orden(order, body) { calls.push([order, body]); return { ok: true }; } },
+    accountsGateway: { async send(order, body) { calls.push([order, body]); return { ok: true }; } },
     planeLink: { appIssuer: ISSUER, client: { async create(link) {
       assert.equal((await db.query('SELECT role FROM role_assignments WHERE user_id=$1', [target]))[0].role, 'admin');
       assert.equal((await db.query('SELECT count(*)::int AS n FROM role_audit WHERE target_id=$1', [target]))[0].n, 1);
@@ -1341,7 +1398,7 @@ test("invitations through the BFF: role and link for MCP before answering, with 
   const cookie = sessionCookie(await (await login()).callback());
   const { csrf_token } = await (await request('/auth/session', { headers: { cookie } })).json();
   const subject = '00000000-0000-4000-8000-000000000009', calls = [];
-  const second = await instance({ puertaAltas: { async orden(order, body) { calls.push({ order, body }); return { subject }; } } });
+  const second = await instance({ accountsGateway: { async send(order, body) { calls.push({ order, body }); return { subject }; } } });
   const headers = { cookie, origin: 'https://oiksys.example', 'x-csrf-token': csrf_token, 'content-type': 'application/json' };
   assert.equal((await second('/api/admin/invitations')).status, 401);
   assert.equal((await second('/api/admin/invitations', { method: 'POST', headers: { ...headers, 'x-csrf-token': 'incorrecto' },
@@ -1388,8 +1445,8 @@ test("invitations through the BFF: role and link for MCP before answering, with 
 test('previous BFF suspends invitation writes and delivery retries while preserving IAM login and roles', {
   skip: !process.env.OIKSYS_PREVIOUS_INVITATION_BFF && 'previous BFF source fixture required'
 }, async t => {
-  const { Invitations } = await import('../src/invitaciones.mjs');
-  const { PuertaError } = await import('../src/auth-oidc/puerta-altas.mjs');
+  const { Invitations } = await import('../src/invitations.mjs');
+  const { GatewayError } = await import('../src/auth-oidc/accounts-gateway.mjs');
   const previous = file => import(pathToFileURL(join(process.env.OIKSYS_PREVIOUS_INVITATION_BFF, 'src', file)));
   const { createBffServer: previousServer } = await previous('server.mjs');
   const { loadConfig: previousConfig } = await previous('config.mjs');
@@ -1407,14 +1464,14 @@ test('previous BFF suspends invitation writes and delivery retries while preserv
   const uncertain = { nombre: 'Uncertain', correo: 'uncertain@example.test', role: 'studio' };
   const queue = { nombre: 'Still queued', correo: 'queued@example.test', role: 'accounts' };
   const delivered = new Set(), attempts = [];
-  const door = { async orden(order, data) {
+  const door = { async send(order, data) {
     assert.equal(order, 'invitar');
     attempts.push(data.solicitud);
     delivered.add(data.solicitud);
     if (data.correo === confirmed.correo) return { subject };
-    throw new PuertaError(503, 'iam_unavailable');
+    throw new GatewayError(503, 'iam_unavailable');
   } };
-  const service = new Invitations({ db: f.db, puerta: door, roles: new RoleStore(f.db, matrix, [OWNER]),
+  const service = new Invitations({ db: f.db, gateway: door, roles: new RoleStore(f.db, matrix, [OWNER]),
     issuer: ISSUER, now: () => clock });
   const actor = { id: OWNER }, authorized = async () => true;
   const admitted = await service.create(actor, confirmed, authorized);
@@ -1428,7 +1485,7 @@ test('previous BFF suspends invitation writes and delivery retries while preserv
   const before = await snapshot(), audit = await f.count('invitation_audit'), people = await f.count('oiksys_users');
   assert.equal(before.find(row => row.id === ambiguous.id).state, 'rejected');
   assert.equal(before.find(row => row.id === queued.id).state, 'pending');
-  const current = await f.instance({ puertaAltas: door });
+  const current = await f.instance({ accountsGateway: door });
   const duplicate = { method: 'POST', headers, body: JSON.stringify(uncertain) };
   assert.equal((await current(invitations, duplicate)).status, 409);
   f.claims.sub = subject;
@@ -1447,7 +1504,8 @@ test('previous BFF suspends invitation writes and delivery retries while preserv
     await writeFile(env[name], value, { mode: 0o600 });
   }
   const config = await previousConfig(env);
-  assert.equal(config.puertaAltas, null);
+  // This configuration belongs to the older server supplied by the fixture.
+  assert.equal(config.accountsGateway, null);
   assert.equal(await previousReady(f.db), true);
   let worker;
   const old = previousServer(config, { db: f.db, fetchImpl: () => assert.fail('unexpected upstream'),
@@ -1479,7 +1537,7 @@ test('linking a login creates identity and role before coming in; Plane corrects
   const { request, login, map, sessionCookie, db, claims, connect, planeAs } = await fixture(t);
   const { RoleStore } = await import('../src/roles.mjs');
   const { SettingsStore } = await import('../src/admin-settings.mjs');
-  const { PermissionsStore } = await import('../src/permisos.mjs');
+  const { PermissionsStore } = await import('../src/permissions.mjs');
   const subject = '00000000-0000-4000-8000-000000000009';
   await map.linkPlaneUser(ISSUER, SUB, OWNER, ADMIN);
   await db.run("INSERT INTO identities VALUES ($1,'Administradora',false)", [OWNER]);
@@ -1521,7 +1579,7 @@ test('linking with an administrator role fails closed if the identity service do
   const cookie = sessionCookie(await (await login()).callback());
   const { csrf_token } = await (await request('/auth/session', { headers: { cookie } })).json();
   const calls = [];
-  const second = await instance({ puertaAltas: { async orden(order, body) { calls.push({ order, body }); throw new Error('no IAM'); } } });
+  const second = await instance({ accountsGateway: { async send(order, body) { calls.push({ order, body }); throw new Error('no IAM'); } } });
   const response = await second('/api/admin/identities', { method: 'POST', headers: { cookie, origin: 'https://oiksys.example',
     'x-csrf-token': csrf_token, 'content-type': 'application/json' }, body: JSON.stringify({ orden: 'enlazar', issuer: ISSUER,
       subject, plane_user_id: PLANE, nombre: 'Ana', role: 'admin' }) });
@@ -1903,7 +1961,7 @@ test('adopted enrolment resend uses the invitations guard, durable UUID and acto
   await map.adopt(ISSUER, subject, person, 'synthetic-915', OWNER);
   const cookie = sessionCookie(await (await login()).callback());
   const { csrf_token } = await (await request('/auth/session', { headers: { cookie } })).json();
-  const calls = [], second = await instance({ adoptedResend: true, puertaAltas: { async orden(order, body) { calls.push({ order, body }); return { ok: true }; } } });
+  const calls = [], second = await instance({ adoptedResend: true, accountsGateway: { async send(order, body) { calls.push({ order, body }); return { ok: true }; } } });
   const headers = { cookie, origin: 'https://oiksys.example', 'x-csrf-token': csrf_token, 'content-type': 'application/json' };
   const path = `/api/admin/adopted-enrollments/${person}/resend`, requestId = '00000000-0000-4000-8000-0000000000b3';
   const post = h => second(path, { method: 'POST', headers: h, body: JSON.stringify({ request_id: requestId }) });
@@ -1930,7 +1988,7 @@ test('invitations and adopted resends refuse an administrator whose session prov
   Object.assign(planeAs, { on: true, meUser: OWNER, role: 20 }); planeAs.access.add('plane-only');
   const session = await new SessionStore({ db, key: config.key }).create({ access_token: 'plane-only', refresh_token: 'r',
     expires_at: Date.now() + 3600000, scope: 'nexo', user: { id: OWNER } });
-  const send = await instance({ adoptedResend: true, puertaAltas: { async orden() { throw new Error('must not be asked'); } } });
+  const send = await instance({ adoptedResend: true, accountsGateway: { async send() { throw new Error('must not be asked'); } } });
   const cookie = '__Host-nexo=' + session.cookie, me = await (await send('/auth/session', { headers: { cookie } })).json();
   assert.equal(me.user.can_manage_roles, true);
   const headers = { cookie, origin: 'https://oiksys.example', 'x-csrf-token': me.csrf_token, 'content-type': 'application/json' };
@@ -1958,12 +2016,12 @@ test('adopted resend answers 202 before IAM answers, does not block during a sen
   // A held IAM stub: each call waits until the test releases it.
   const calls = [];
   let entered, release;
-  const door = { orden(order, body) {
+  const door = { send(order, body) {
     calls.push({ order, body }); entered?.();
     return new Promise(resolve => { release = () => resolve({ ok: true }); });
   } };
   let tick;
-  const server = await instance({ adoptedResend: true, puertaAltas: door },
+  const server = await instance({ adoptedResend: true, accountsGateway: door },
     { setTimer(fn) { tick = fn; return { unref() { return this; } }; }, clearTimer() {} });
   const headers = { cookie, origin: 'https://oiksys.example', 'x-csrf-token': csrf_token, 'content-type': 'application/json' };
   const requestId = '00000000-0000-4000-8000-0000000000c3', otherRequest = '00000000-0000-4000-8000-0000000000c6';
@@ -2019,18 +2077,18 @@ test('adopted resend flag defaults off: routes return 404 and the worker is not 
   const cookie = sessionCookie(await (await login()).callback());
   const { csrf_token } = await (await request('/auth/session', { headers: { cookie } })).json();
   const headers = { cookie, origin: 'https://oiksys.example', 'x-csrf-token': csrf_token, 'content-type': 'application/json' };
-  const door = { async orden() { return { ok: true }; } };
+  const door = { async send() { return { ok: true }; } };
   let tick, calls = 0;
   const prior = AdoptedResends.prototype.drain;
   AdoptedResends.prototype.drain = async function() { calls++; };
   t.after(() => { AdoptedResends.prototype.drain = prior; });
   const timerOptions = { setTimer(fn) { tick=fn; return { unref() { return this; } }; }, clearTimer() {} };
-  const disabled = await instance({ puertaAltas: door }, timerOptions);
+  const disabled = await instance({ accountsGateway: door }, timerOptions);
   assert.equal((await disabled('/api/admin/adopted-enrollments', { headers })).status, 404);
   assert.equal((await disabled('/api/admin/adopted-enrollments/00000000-0000-4000-8000-000000000002/resend',
     { method:'POST', headers, body:JSON.stringify({request_id:'00000000-0000-4000-8000-000000000003'}) })).status, 404);
   tick(); assert.equal(calls, 0, 'the disabled worker is never called');
-  const enabled = await instance({ puertaAltas: door, adoptedResend: true }, timerOptions);
+  const enabled = await instance({ accountsGateway: door, adoptedResend: true }, timerOptions);
   assert.equal((await enabled('/api/admin/adopted-enrollments', { headers })).status, 200);
   tick(); assert.equal(calls, 1, 'the enabled worker runs');
 });

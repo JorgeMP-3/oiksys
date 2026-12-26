@@ -44,6 +44,27 @@ const messages = {
     auditSubject: name => `los permisos del agente ${name}`,
   },
   invitationCompleted: "Alta completada",
+  invitationsNeedFactor: "Para ver las invitaciones o invitar hay que entrar con el segundo factor. Sal y vuelve a entrar con él.",
+  // The log. An order run on the server names nobody: the person who runs it is not in the directory.
+  audit: {
+    host: "Quien administra el servidor",
+    identity: {
+      recovery_requested: "pidió recuperar la cuenta de", recovery_sent: "envió un enlace de recuperación a",
+      enrollment_factor_optional_by_role: "invitó sin exigir segundo factor, por su rol, a",
+    },
+    emailSet: name => `Se actualizó el correo de ${name} al entrar`,
+    emailCleared: name => `Se quitó el correo de ${name} al entrar`,
+    probe: { probe_created: "Se abrió una sesión de prueba de un módulo", probe_expired: "Caducó una sesión de prueba de un módulo",
+      probe_revoked: "Se cerró una sesión de prueba de un módulo" },
+    client: {
+      client_created: "añadió el cliente",
+      client_renamed: "cambió el nombre de un cliente",
+      client_archived: "archivó el cliente",
+      client_restored: "recuperó el cliente",
+      plane_linked: "enlazó con Plane el cliente",
+      plane_unlinked: "quitó el enlace con Plane del cliente",
+    },
+  },
 };
 // In a standalone installation the portal also supplies its vocabulary to this panel.
 export default installation.catalogue?.(messages) ?? messages;

@@ -104,10 +104,21 @@ inside the application. No HTML or arbitrary link is accepted from a row.
   `{schema_version: "oiksys-work.v1", items: [{id, title, due, context, text, client}]}`.
   Each item needs a distinct non-empty string ID and a title. The rest are optional. The day is
   `YYYY-MM-DD` or `null`. The item opens at the application's `ruta` with `?item=<id>`.
-  **Inicio takes at most 200 items of one application.** Of a longer answer it keeps those for the soonest day, then the
-  ones without a day in the order they came, and adds one row, «Hay 40 más en Citas», that opens the application. An item
-  without its ID or its title is not drawn, and is counted in that row: nothing sent is left out without saying so. What is
-  longer than this is cut with «…»: 200 characters for `title`, for the name of the client and for `past`, 120 for
+  **Every item is read and counted, however many there are.** The number beside «Te toca» and the one of each group count them
+  all, Clientes says of each client all of its own, and the search box finds them. What has a limit is what is drawn: Inicio
+  draws at most 100 rows of applications, those of all of them together. What is for today has its place before what is late,
+  then each group in its order, and what one application does not need is for the others. What does not fit is said above the
+  list, «En Citas hay 40 más que no caben aquí», and at the end of its group, with a link that opens the application. A row that
+  is open is always there.
+  The 100 was chosen, and does not come out of a measure: it is more than anybody reads at once. The measure of 2026-12-26, with 5,000 rows
+  sent, a processor slowed down four times and a busy machine, was not clear. From pressing a row to seeing it open,
+  100 rows drawn took 94 ms in the quickest quarter of the tries and 257 in the middle one; 50, 76 and 188; 300, 164 and 719.
+  **An item that cannot be a row is said too:** one without a string `id` or a title, or with the `id` of another one before it, because
+  a button could not tell them apart. Above the list, «2 cosas de Citas han llegado mal y no salen aquí», with the link;
+  Clientes says that something may be missing. For whoever programs it, the console of the browser says which items and why, and
+  nothing of what they say: `items[3].id is number`, `items[7].id is repeated`. While an application sends something so, Inicio
+  does not say of a row of it that is no longer there that it was solved: it may be that one.
+  What is longer than this is cut with «…»: 200 characters for `title`, for the name of the client and for `past`, 120 for
   `context`, 60 for `label` and 2,000 for `text`.
   An item can also supply `completion: {label, past}` and a non-negative integer `revision`.
   This offers a reversible action in the list and the detail. `label` names the button and `past`
@@ -131,7 +142,11 @@ inside the application. No HTML or arbitrary link is accepted from a row.
   offers neither «Visto» nor «Más tarde» of its own.
 - **The name of a client is written by the application,** in `client: {id, name}`: the `cl_…` and the current name of
   [the registry](oiksys-client-registry-v1.md#reading-for-services-modules-and-mcp), which its server reads with its own
-  credential and `client_registry: "read"`. Reading a name is not a permission to show it.
+  credential and `client_registry: "read"`. Reading a name is not a permission to show it. The `id` is what puts the row beside its
+  client: without the name, because the registry did not answer for instance, it is there all the same. A `client` that is not
+  `null` and has no `id` in text leaves the row in Inicio, and it is said in Clientes and in the console, `items[3].client.id is undefined`.
+- **A row of a client who is not in the list of that person stays in Inicio,** with the name that the application gives, and
+  Clientes says nothing of it. Who may see it is for the application, which already asks for the permissions.
 - **Whoever opens its page without permission gets a page.** The menu has the application for anybody with one of its
   permissions, also without `leer`. An application that does not let them read sends whoever is opening its page to
   [«Sin acceso»](oiksys-shell-v1.md#sin-acceso), `/_shell/sin-acceso/<nombre>/`, with a 302. Any other request gets the 403 in JSON.
@@ -292,7 +307,7 @@ If no answer comes, it says that it does not know whether it was saved, and offe
 | «Visto», of the news of a to-do | `/api/work/v1/todo-notices/<id>/seen` | `{ seen }`. `seen: false` takes it back | Without Plane |
 | «Visto», of an agent | `/api/agentes/v2/notices/<id>/read` | `{}` | With its application |
 | «Editar», only a to-do whose `can` has `edit` | `/api/work/v1/todos/<id>/edit` | `{ revision }` and **only what this person has changed** of `title`, `due`, `client_id` and `assignee_id`. The last three may be `null`, and what is not sent stays: sending them all would take the to-do from somebody who has lost access for a while. Whoever wrote it, has it or gave it last may do it. Only whoever wrote it gives a private one a client, or takes the client away: 403 for the others, and the page does not offer it | New |
-| «Borrar», with `delete` in `can`: only whoever wrote it | `/api/work/v1/todos/<id>/delete` | `{ revision }`. Nothing of it is kept: «Deshacer» creates another one like it, with its own `request_id` | New |
+| «Borrar», with `delete` in `can` | `/api/work/v1/todos/<id>/delete` | `{ revision }`. Nothing of it is kept: «Deshacer» creates another one like it, with its own `request_id`. Only whoever wrote it has it, or whoever sent it once the account of the first is closed | New |
 | «Más tarde», «Traer ahora» | `/api/work/v1/<source>/<id>/later` | `{ until }`, a day after today, or `null` | New |
 | «Clasificar» | `/api/work/v1/reception/<id>/classify` | `{ client_id }`. `null` takes it back, for whoever has just classified it | New |
 | «Pedir cambios» | `/api/work/v1/pieces/<id>/changes` | `{ text, approval }`, `text` up to 2,000 characters | New |
@@ -311,7 +326,7 @@ It did not. The permission is checked **again** on each request, whatever `can` 
 
 | Status | Body | What the page says |
 |---|---|---|
-| `401` | | The session has ended |
+| `401` | | The page asks `/auth/session` first. If the session has ended, the sign-in takes its place. If it is still open, the 401 is of that application alone: «No se ha guardado», and never that the session has ended |
 | `403` | `{ "error": { "code": "forbidden" } }` | «Ya no tienes permiso para esto». What was written stays, to be copied |
 | `403` | `{ "error": { "code": "recipient_unavailable" } }` | «Esa persona no puede recibir tareas de este cliente. Elige a otra.» |
 | `404` | `not_found` | It is read again. If it is no longer in the list, «Esto ya no está pendiente». Also what the person may not know that exists |
@@ -333,7 +348,8 @@ It did not. The permission is checked **again** on each request, whatever `can` 
 
 **The list says what Inicio says.** Each client carries the first thing Inicio has for this person about it, of any source, in
 the order of Inicio, and how many more there are: what is theirs to do, what waits for another person, what has arrived and,
-last, what they put off. A client with nothing says nothing. A source that fails is said once above the list, with «Reintentar».
+last, what they put off. A client with nothing says nothing. A source that fails is said once above the list, with «Reintentar», and so is one that sent
+something that [cannot be a row](#installed-applications), or that does not say of which client it is: it may be of any of them.
 Both pages read through `home-reads.js`, so a new source is in the two. Clientes asks for it two sources at a time, so that the
 next page does not wait for them, and not while a client is open: then the list has only the names. What it said is still
 there when the client is closed, while it is read again. After more than a minute away it is not: it starts empty.

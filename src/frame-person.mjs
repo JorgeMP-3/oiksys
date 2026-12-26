@@ -17,8 +17,10 @@ const entries = (items, current) => (items.length ? `<ul>${items.map(entry(curre
 export const initialsOf = (name) => String(name).split(/\s+/).filter(Boolean).slice(0, 2).map((part) => [...part][0].toUpperCase()).join("");
 
 // Todo: each group of what this person may open, with one line about each.
+// One sentence goes without its full stop, as the second line of every other list.
+const line = (about) => (/^[^.]*\.$/.test(about) ? about.slice(0, -1) : about);
 const groupOf = (make) => ({ id, items }) => `<section class="ok-all-group" aria-labelledby="ok-all-${esc(id)}" data-ok-all-group><h2 class="ok-group" id="ok-all-${esc(id)}">${esc(T.all.groups[id] ?? id)}</h2>
-<ul>${items.map(({ label, href, icon, about = "", out = false }) => `<li><a href="${esc(href)}"${out ? ' target="_blank" rel="noopener"' : ""}>${glyph(icon)}<span><b>${esc(label)}</b>${about ? `<small>${esc(about)}</small>` : ""}</span>${out ? glyph("out") : ""}</a></li>`).join("")}${id === "tools" && make ? `<li><a href="${esc(make)}">${glyph("plus")}<span><b>${esc(T.all.tool)}</b></span></a></li>` : ""}</ul></section>`;
+<ul>${items.map(({ label, href, icon, about = "", out = false }) => `<li><a href="${esc(href)}"${out ? ' target="_blank" rel="noopener"' : ""}>${glyph(icon)}<span><b>${esc(label)}</b>${about ? `<small>${esc(line(about))}</small>` : ""}</span>${out ? glyph("out") : ""}</a></li>`).join("")}${id === "tools" && make ? `<li><a href="${esc(make)}">${glyph("plus")}<span><b>${esc(T.all.tool)}</b></span></a></li>` : ""}</ul></section>`;
 
 /**
  * @typedef {{ id: string, label: string, href: string, icon: string, out?: boolean, health?: string }} Entry

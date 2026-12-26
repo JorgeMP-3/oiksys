@@ -83,10 +83,10 @@ test("Architecture by layers: the ends exist, each app has a node and Plane cont
   for(const edit of [d=>d.edges[0].to="absent",d=>d.edges[0].from="absent",d=>d.edges.push(d.edges[0]),d=>d.nodes.push(d.nodes[0]),d=>d.nodes.find(n=>n.id==="piezas").app="plane",d=>d.nodes.find(n=>n.id==="piezas").parent="absent",d=>d.edges[0].label="Bearer example",d=>d.edges[0].type="direct-db",d=>d.nodes[0].row=NaN]) {
     const data=structuredClone(map);edit(data);assert.throws(()=>architectureModel(data,catalog,site));
   }
-  assert.deepEqual(model.nodes.filter(n=>n.layer==="fuera").map(n=>n.id).sort(),["archivo-clickup","buzon","gateway","github","meta","walcu"]);
+  assert.deepEqual(model.nodes.filter(n=>n.layer==="fuera").map(n=>n.id).sort(),["archivo-clickup","buzon","client-crm","gateway","github","meta"]);
   for(const id of ["correo","vault","anuncios","crm","tableros","administracion"]) assert.equal(model.nodes.find(n=>n.id===id).layer,"entradas");
   assert.ok(!model.edges.some(e=>e.from==="vault"));
   const pairs=model.edges.map(e=>`${e.from}:${e.to}`);
-  for(const pair of ["nexo:mcp","mcp:plane","meta:gateway","gateway:anuncios","walcu:crm","buzon:recepcion","claude:correo","correo:buzon","archivo-clickup:tableros","personas:vault","issues:github"]) assert.ok(pairs.includes(pair),pair);
-  assert.ok(!pairs.includes("nexo:meta")&&!pairs.includes("nexo:walcu")&&!pairs.includes("issues:plane"));
+  for(const pair of ["nexo:mcp","mcp:plane","meta:gateway","gateway:anuncios","client-crm:crm","buzon:recepcion","claude:correo","correo:buzon","archivo-clickup:tableros","personas:vault","issues:github"]) assert.ok(pairs.includes(pair),pair);
+  assert.ok(!pairs.includes("nexo:meta")&&!pairs.includes("nexo:client-crm")&&!pairs.includes("issues:plane"));
 });

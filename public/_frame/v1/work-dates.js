@@ -1,8 +1,11 @@
 // Dates as a person says them: today, tomorrow, a day of this week, or a date. No screen here.
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const local = (date) => new Intl.DateTimeFormat("sv-SE", { year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
+const two = (n) => String(n).padStart(2, "0");
+const local = (date) => `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
 const distance = (day, now) => Math.round((Date.parse(day + "T12:00:00Z") - Date.parse(local(now) + "T12:00:00Z")) / 86400_000);
-const format = (day, options) => new Intl.DateTimeFormat("es-ES", { timeZone: "UTC", ...options }).format(new Date(day + "T12:00:00Z")).replace(/[.,]/g, "");
+// A formatter takes long to make and little to use, and every row of a list writes its day.
+const made = new Map(), formatter = (options) => { const key = JSON.stringify(options); return made.get(key) ?? made.set(key, new Intl.DateTimeFormat("es-ES", { timeZone: "UTC", ...options })).get(key); };
+const format = (day, options) => formatter(options).format(new Date(day + "T12:00:00Z")).replace(/[.,]/g, "");
 
 /** «hoy», «mañana», «ayer», «dom», «12 nov», and with the year when it is another one. */
 export function shortDay(day, now = new Date()) {

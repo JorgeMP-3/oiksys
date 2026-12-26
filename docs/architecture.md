@@ -1,6 +1,6 @@
 # How OikSys is built
 
-OikSys is not one program but several that talk to each other. This page says what each one does, what happens when someone asks for something, and what the names in the code mean. What is described as «not here» is listed in [what is not here](not-included.md).
+OikSys is not one program but several that talk to each other. This page says what each one does, what happens when someone asks for something, and what the names in the code mean. See [what the examples simulate](not-included.md) and [the integration plan](plan.md#applications-and-integrations).
 
 ## The pieces
 
@@ -8,22 +8,22 @@ OikSys is not one program but several that talk to each other. This page says wh
 flowchart LR
   person([Person]) --> proxy
   agent([AI agent]) --> connector
-  proxy[Proxy<br><i>not here</i>] -- pages and data --> bff[Portal<br>src/]
+  proxy[Proxy] -- pages and data --> bff[Portal<br>src/]
   proxy -- who is it --> bff
-  proxy --> modules[Modules<br><i>not here</i>]
+  proxy --> modules[Optional modules]
   modules -- what may they do --> bff
   connector[Connector<br>mcp/] -- what may they do --> bff
   connector -.-> plane[Plane<br><i>optional</i>]
   connector --> modules
   bff --> pg[(PostgreSQL)]
   bff --> connector
-  bff -- sign-in --> login[Accounts<br><i>not here</i>]
+  bff -- sign-in --> login[Accounts<br>Authentik]
 ```
 
 - **Portal** (`src/`, `public/`, `content/`). `pnpm build` writes the pages in `dist/`; `src/server.mjs` serves them and answers their requests. In the code, this server is the **BFF** (*backend for frontend*: the server that exists to serve one interface). It owns the sessions, the people and their roles, the permissions, the registry of clients and the pages under preparation (Webs).
 - **Connector** (`mcp/`). A separate service in Python. An agent works in OikSys through it, as the person who connected it. It keeps its state in one SQLite file, so only one copy can run at a time.
-- **Kit** (`devkit/`). It creates, tries and checks **tools**: pages that read data with the permissions of whoever opens them. The portal also ships `devkit/modules/` and `devkit/LICENSE`. Only the shared catalogue runs in an installation. The rest of the kit is for development.
-- **Modules.** Whole applications, each with its own server and database, such as Anuncios (advertising) or CRM. None is here yet, except the page of one (`modulos/equipo/`, Administración) and what the portal needs of another (`modulos/eventos/`).
+- **Kit** (`devkit/`). It creates, tries and checks **tools**: pages that read data with the permissions of whoever opens them. The portal also ships `devkit/modules/` and `devkit/LICENSE`. Only what is in `devkit/modules/`, which the portal and the kit share, runs in an installation. The rest of the kit is for development.
+- **Modules.** Whole applications, each with its own server and database, such as Anuncios (advertising) or CRM. The repository includes the Administración page and the portal side of Eventos. An installation supplies any separate module services.
 - **From outside.** Accounts (Authentik, which handles sign-in) and PostgreSQL. Plane is an optional task manager. The connector’s Plane operations and the project screens need extra Plane routes outside this repository.
 
 In the example company, [`deploy/example/server.mjs`](../deploy/example/server.mjs) runs the real portal with a PostgreSQL that lives in memory (PGlite), signs you in by itself and answers for everything that is missing, with invented data.
@@ -43,11 +43,11 @@ The contracts of these steps are [identity](contracts/oiksys-identity-v1.md), [p
 
 A permission joins an **application**, an **action** (`leer`, read; `editar`, edit; `borrar`, delete; the module of agents has others of its own) and the **clients** it reaches. The role gives a template and each person can have exceptions. Nothing is granted until someone writes it, and no action implies another: being able to edit does not mean being able to delete.
 
-Administering is apart: it lets a person change the permissions of others, not see the data of an application.
+Administration grants no direct application access. The `admin` role can, however, edit its own permission template and give itself access to every client. See the [owner decision](plan.md#access-decisions).
 
 ## Data
 
-- **The portal** has its own PostgreSQL. Its changes are the numbered files in `src/migraciones/`, applied in order with `pnpm migrate`. The server does not start serving with a database older than it needs.
+- **The portal** has its own PostgreSQL. Its changes are the numbered files in `src/migrations/`, applied in order with `pnpm migrate`. The server does not start serving with a database older than it needs.
 - **Each module** has its own database. No piece reads the database of another: it asks for the data, or receives an **event** (a signed notice that something changed).
 - **A company** has its own copy of everything. No table separates companies, so two of them cannot share a database.
 - **An unknown figure is `null`**, never zero, from the database to the screen.
@@ -55,6 +55,8 @@ Administering is apart: it lets a person change the permissions of others, not s
 ## The product and the installation
 
 What makes a copy belong to a company lives in one folder: name, logo, colours, addresses and news. `OIKSYS_INSTALLATION_DIR` points at it, and without it the invented company of [`deploy/example`](../deploy/example/README.md) is used. The server's settings arrive as environment variables, and passwords and keys as private files that never enter a repository. `src/config.mjs` reads and checks them all, and refuses to start if one is wrong. The settings whose name began with `NEXO_` begin now with `OIKSYS_`: this version is the last one that reads the old names, and the log says which ones it found (`src/settings.mjs`).
+
+The portal reads the company name from `installation.name` in `site.json`. Nothing in `src/` reads the top-level `title` field. Changing it has no effect on page titles.
 
 The installation’s `roles.json` defines roles, the sections of the menu and default section access. Older installations without it keep the [example matrix](../deploy/example/roles.json). [Installations without Plane](without-plane.md) use the portal’s own account links, the local team directory and the permissions of each person on each client. The portal serves Administración itself. Omitting the mail or password manager address also removes the corresponding links. An outage never changes which services are installed.
 
@@ -64,7 +66,7 @@ The interface is **the frame** (`public/_frame/v1`), at the addresses under `/ne
 
 **The shell** (`public/_shell/v1`) is what tools and modules load while they run: it gives their pages the look of OikSys and asks the frame for the menu. Its [contract](contracts/oiksys-shell-v1.md) says what they can rely on.
 
-The build writes the portal in `dist/oiksys`, with one name, OikSys, which is in `src/product-name.mjs`. The company's name, logo, theme and content come from its installation.
+The build writes the portal to `dist/oiksys`. The visible product name comes from `PRODUCT_NAME` in [the name renderer](../src/product-name.mjs). It replaces `{marca}` with OikSys and `{MARCA}` with OIKSYS. The [installation](../src/installation.mjs) supplies `{company}`, the logo, theme and content.
 
 ## Names you will meet
 

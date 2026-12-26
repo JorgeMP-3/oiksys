@@ -52,7 +52,7 @@ installation. Without Plane it also names `todos` in `sources`, `can` and the cl
 | `GET /api/work/v1/done` | | 200 with `items`: what this person finished in the last 14 days and may still see, the latest first, up to 200 |
 | `GET /api/work/v1/outcome?source=todos&id={id}` | | 200 with `outcome`: who finished it and when. 404 while it waits, and for what this person may not see |
 | `POST /api/work/v1/todos` | `{request_id, title, note, due, client_id, assignee_id}` | 201 with `item`, or 200 if that `request_id` was already saved |
-| `POST /api/work/v1/todos/{id}/assign` | `{revision, person_id}` | 200 with `id` and the new `revision`. Use `null` to remove the assignee |
+| `POST /api/work/v1/todos/{id}/assign` | `{revision, person_id}` | 200 with `id` and the resulting `revision`. Use `null` to remove the assignee |
 | `POST /api/work/v1/todos/{id}/done` | `{revision, done}` | 200 with `id` and the new `revision`. Send `false` to undo |
 | `POST /api/work/v1/todos/{id}/edit` | `revision` and at least one of `title`, `note`, `due`, `client_id`, `assignee_id` | 200 with `id`, the new `revision` and the current `item` while the caller can see it |
 | `POST /api/work/v1/todos/{id}/delete` | `{revision}` | 200 with `id` and final `revision`. Removes the row, deferrals and notices |
@@ -103,6 +103,8 @@ assignee defaults to `null`. The due date is a day, including a past day. A row 
   A client change tells the recipient again.
 - Omitted fields keep their values. An assignee who has lost access is not in the row, so an edit that sends
   `assignee_id: null` as it came, with the same client, keeps the assignment. `assign` with `null` removes it.
+- After checking access, revision and recipient eligibility, `assign` to the stored assignee (including
+  `null` when already unassigned) returns 200 without changing the revision, sender or notices.
 
 ### A lost response
 

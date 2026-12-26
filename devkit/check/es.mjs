@@ -74,13 +74,13 @@ export default {
   notByHand: "no se edita a mano; si ha cambiado el kit, renuévala con ./devkit preparar <carpeta>",
 
   // What it reads
-  network: (file, line, what) => `${file}:${line} usa ${what}: lee de OikSys con leer("<id>") o useCapacidad("<id>")`,
+  network: (file, line, what) => `${file}:${line} usa ${what}: lee de OikSys con readCapability("<id>") o useCapability("<id>")`,
   handWrittenPath: (file, line) => `${file}:${line} escribe una ruta de OikSys a mano: usa el id de la capacidad`,
   idNotLiteral: (file, line, call) => `${file}:${line} ${call}() con un id que no es literal: escribe el id de la capacidad tal cual`,
   undeclared: (file, line, id) => `${file}:${line} lee «${id}», que no está en las capacidades del manifiesto`,
   testCancelled: "las pruebas de acciones deben comprobar cancelada_por_persona",
   testStale: "las pruebas de acciones deben comprobar vista_previa_desactualizada",
-  ownApiOnlyFull: (file) => `src/${file}: llamar y usePropia solo están disponibles en un módulo completo`,
+  ownApiOnlyFull: (file) => `src/${file}: callOwnApi y useOwnApi solo están disponibles en un módulo completo`,
   unusedCapability: (id) => `el manifiesto pide ${id} y el código no lo lee: quítalo si no hace falta`,
 
   // The server of a full module
@@ -90,16 +90,20 @@ export default {
   noServerCode: "falta código del servidor",
   noServerTests: "faltan pruebas de aislamiento y retención del servidor: una con «isolation» en su nombre y otra con «retention», con algo dentro",
   skippedServerTests: "servidor: no se permiten pruebas omitidas",
-  serverForbiddenCall: (file) => `servidor/${file}: no se permiten fetch, require ni import dinámico`,
-  serverForbiddenImport: (file, name) => `servidor/${file}: importación no permitida ${name}`,
-  partialIsolation: "cobertura parcial: el aislamiento solo prueba GET y POST /notas con el cuerpo de la plantilla; revisa y prueba las demás rutas y cuerpos que usan clientes",
+  serverForbiddenCall: (file) => `server/${file}: no se permiten fetch, require ni import dinámico`,
+  serverForbiddenImport: (file, name) => `server/${file}: importación no permitida ${name}`,
+  partialIsolation: "cobertura parcial: el aislamiento solo prueba GET y POST /notes con el cuerpo de la plantilla; revisa y prueba las demás rutas y cuerpos que usan clientes",
 
   // Nothing from another server
   otherServer: (file, line, what) => `${file}:${line} apunta a otro servidor (${what}): todo sale del build`,
   inlineScript: (file, line) => `${file}:${line} <script> en línea: la CSP no lo deja`,
   scriptOtherServer: (file, line, src) => `${file}:${line} script de otro servidor: ${src}`,
   linkOtherServer: (file, line, href) => `${file}:${line} <link> a otro servidor: ${href}`,
-  nameLookup: (file, line, what) => `${file}:${line} ${what}: pregunta a otro servidor por adelantado, y la caja no lo deja`,
+  page: {
+    encoding: (file) => `${file}: no es UTF-8 limpio, y el portal no lo sirve`,
+    shadowroot: (file, line) => `${file}:${line} dice «shadowroot», y el portal no sirve una página que lo diga`,
+    lookup: (file, line, what) => `${file}:${line} ${what}: el navegador pregunta a otro servidor por adelantado, y el portal no sirve la página`,
+  },
   inlineStyle: (file, line) => `${file}:${line} <style> en línea: la CSP no lo deja`,
   styleAttribute: (file, line) => `${file}:${line} style="" en línea: la CSP no lo deja`,
   onAttributes: (file) => `${file}: atributos on…= en línea: la CSP no los deja`,
@@ -152,10 +156,10 @@ export default {
   stateLate: "estado del simulador agotó el plazo",
   stateMissing: "falta el estado del módulo",
   stateUnreadable: "no se pudo leer el estado",
-  cannotVerifyGet: (status) => `no se pudo verificar GET /notas con una persona autorizada (${status})`,
-  cannotVerifyPost: (status) => `no se pudo verificar POST /notas con una persona autorizada (${status})`,
-  wrongNotes: "GET /notas no devuelve exactamente las notas del cliente o persona autorizada",
-  deniedWrote: "POST /notas denegado modificó el estado almacenado",
-  otherClientVisible: (method, status) => `una persona puede leer o escribir datos de un cliente que no ve (${method} /notas: ${status} o respuesta con datos)`,
+  cannotVerifyGet: (status) => `no se pudo verificar GET /notes con una persona autorizada (${status})`,
+  cannotVerifyPost: (status) => `no se pudo verificar POST /notes con una persona autorizada (${status})`,
+  wrongNotes: "GET /notes no devuelve exactamente las notas del cliente o persona autorizada",
+  deniedWrote: "POST /notes denegado modificó el estado almacenado",
+  otherClientVisible: (method, status) => `una persona puede leer o escribir datos de un cliente que no ve (${method} /notes: ${status} o respuesta con datos)`,
   isolationFailed: (message) => `no se pudo comprobar el aislamiento de clientes: ${message}`,
 };

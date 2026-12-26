@@ -7,11 +7,12 @@
 // The reads do not go through here: the shell's browser makes them with the session of whoever is looking
 // (public/herramientas/rele.js), and the owning module checks the permission again.
 import { RESERVED_NAMES, CLIENT_MODULES, ACTION_OWNERS } from "./modules.mjs";
+import { readDocument } from "../devkit/modules/document.mjs";
 import { lstat, readdir, readFile, readlink, realpath } from "node:fs/promises";
 import { extname, join, sep } from "node:path";
 import { bundleDigest, ToolRegistry } from "./tool-registry.mjs";
 import { UUID as UUID_PATTERN } from "./roles.mjs";
-import { APPS, ACTIONS, APP_ACTIONS } from "./permisos.mjs";
+import { APPS, ACTIONS, APP_ACTIONS } from "./permissions.mjs";
 
 export const TOOL_NAME = /^[a-z][a-z0-9-]{1,30}[a-z0-9]$/;
 export { RESERVED_NAMES };
@@ -284,17 +285,9 @@ export const FILE_CSP = "default-src 'none'; sandbox; report-uri /api/bff/v1/csp
 // (capitals, «/» or spaces between attributes make no difference: the word cannot be split). And only clean UTF-8, with
 // no NUL: another encoding (a UTF-16 BOM wins over the header) would hide it. Returns the text or null.
 //
-// Nor one that says dns-prefetch, preconnect or prerender, also written with character references: the browser
-// follows it while it reads the document, before the guard can remove it.
-export function admissibleDocument(bytes) {
-  let text;
-  try { text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes); } catch { return null; }
-  return text.includes("\0") || /shadowroot/i.test(text) || namesLookup(text) ? null : text;
-}
-const namesLookup = html => /dns-prefetch|preconnect|prerender/i.test(html.replace(/&#(?:x([0-9a-f]+)|([0-9]+));?/gi, (all, hex, decimal) => {
-  const code = hex ? parseInt(hex, 16) : parseInt(decimal, 10);
-  return code < 128 ? String.fromCharCode(code) : all;
-}));
+// Nor one with a link that asks for a name in advance: the browser follows it while it reads the document, before the
+// guard can remove it. What counts is in the kit, which has to say the same on the computer of whoever makes the tool.
+export const admissibleDocument = bytes => readDocument(bytes).text ?? null;
 // What the policy above does not reach: name lookups and connections opened in advance. With Connection-Allowlist the
 // browser refuses every one that is not to this house, whatever asks for it: measured in Chrome 158, while Chromium 151
 // ignores it. `X-DNS-Prefetch-Control` stops those a browser makes by itself for the links of a page. Where the first is

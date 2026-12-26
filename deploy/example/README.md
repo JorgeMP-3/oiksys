@@ -28,6 +28,7 @@ An **installation** is one folder like this one.
 |---|---|---|
 | `installation.name` | The name of the company: letters, numbers, spaces, `.`, `·` and `-`, 60 at most | It does not start |
 | `installation.origin`, `installation.login` | The address of the portal, and that of the accounts service | It does not start |
+| `installation.secondFactor` | `false` if the accounts service has no page where people add or remove their own second factor | «Mi perfil» links to that page |
 | `installation.plane`, with `workspaceSlug` and `planeUrl` | The address of Plane, its workspace, and the same address for the links | [An installation without Plane](../../docs/without-plane.md) |
 | `installation.vista` | The address that shows the previews of Webs. Required with Plane | There is no Webs |
 | `installation.theme` | What everybody meets first: `oiksys` or `company`, the one of `theme.css`. With `company` and a logo, the icons of the tab are the company's: `favicon.svg`, `favicon-32.png` and `apple-touch-icon.png` in `public/brand/` | `oiksys` |

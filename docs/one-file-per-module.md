@@ -52,11 +52,15 @@ their clients, their permissions and, if they administer, everything in Administ
 4. In Administración, grant actions to a role or person. A menu entry only announces the application.
    The portal checks role eligibility and a live grant before delivering an identity. Each API must also
    check the particular action and client through [permissions](contracts/oiksys-permisos-v1.md).
-5. Remove the folder and restart. Missing or invalid files produce a diagnostic with the path and field.
+5. To retire an application, revoke its grants and **delete its service credential first**. Remove the folder
+   and restart. Missing or invalid files produce a diagnostic with the path and field.
    No menu, signing or effective grant survives for that application. The database retains its rows for
-   reinstatement. Keep an ID permanently associated with the same application. Revoke its grants before
-   retirement. Removing its key from `roles.json` disables the application too. The portal reports stale
-   signing, peer and permission references. Delete these references when retiring an application.
+   reinstatement. Keep an ID permanently associated with the same application. Removing its key from
+   `roles.json` disables it too. Remove stale signing, peer and permission references. Check the startup
+   list of service credentials without an installed application. After the last reference is removed,
+   an old wildcard credential looks like an independent service. Keep the proxy peer, key and key ID
+   as long as other [services](contracts/oiksys-identity-v1.md#settings)
+   use them, even after the last application is gone.
    If two entries use the same path or ID, the first valid entry in `roles.json` keeps it.
 
 Run `node --test --test-global-setup=test-support/tmp.mjs tests/installed-application.test.mjs` to try
@@ -64,12 +68,14 @@ the portal in Chromium with three users, two clients, a signed assertion and an 
 
 ## What the installer reads
 
+Read `ROUTES` from [the module catalogue](../src/modules.mjs) with the installation directory set. This command prints the routes for the proxy. The operator configures the upstream addresses.
+
 ```sh
 node --input-type=module -e 'import { ROUTES } from "./src/modules.mjs"; console.log(JSON.stringify(ROUTES))'
 ```
 
 Each entry has `id` (identity audience), `path` (one segment), `page`, `health`, `protected` and `timeout`
-(seconds). The operator supplies upstream addresses, service credentials and the proxy peer. The identity
+(seconds). The operator also supplies service credentials and the proxy peer. The identity
 service uses the application ID as its default DNS peer. The installer can override it with an explicit
 `OIKSYS_IDENTITY_PEERS` entry. Forward `/api/<path>/` and, for a page, `/<path>/`. The proxy strips identity
 headers, lets only the exact health GET through unauthenticated, and asks the portal's
@@ -100,7 +106,14 @@ Built-in names are reserved for the corresponding product components. Newly inst
 [application variant](contracts/oiksys-modulo-v1.md#installation-applications) of the kit manifest.
 The installation controls activation, roles and agent eligibility. Publication requests cannot grant access.
 
-Existing tool bundles and manifests remain valid. When developing a tool with a newer kit, run
+Existing tool bundles and manifests remain valid, except these. The line in the server's output names each application that is
+left out and what its manifest needs.
+
+| Since | A manifest that was valid and is not | What to do |
+|---|---|---|
+| 2026-12-25 | One of an application with `interfaz.inicio` or `interfaz.cliente` and without `"menu": true` or an action called `leer`. The portal never asked for those rows, and nothing said so | Give it a page and that action, or take the field out |
+
+When developing a tool with a newer kit, run
 `./devkit/devkit preparar <tool-directory>` from the repository root before checking it. This refreshes
 the generated `oiksys/` directory, including the client types for application-defined actions.
 It leaves the tool's manifest and source files unchanged.

@@ -13,7 +13,7 @@ import { localDesks } from "../example/local-desks.mjs";
 import { menuDesk } from "../example/profile-data.mjs";
 import { build } from "../../src/build.mjs";
 import { createBffServer } from "../../src/server.mjs";
-import { ClientRegistry } from "../../src/clientes.mjs";
+import { ClientRegistry } from "../../src/clients.mjs";
 import { IdentityMap } from "../../src/auth-oidc/identity-map.mjs";
 import { INSTALLATION, SERVICES, SITE } from "../../src/installation.mjs";
 import { MATRIX } from "../../src/installation-roles.mjs";
@@ -22,7 +22,7 @@ import { testDb } from "../../test-support/pg.mjs";
 import { workshopAdmin } from "../example/admin-data.mjs";
 import { bundleDigest, ToolRegistry } from "../../src/tool-registry.mjs";
 import { cutLists } from "./cut-lists.mjs";
-import { manifiesto, publicar, OWNER, ANA, BEA, GUEST } from "../../test-support/herramientas.mjs";
+import { toolManifest, publishTool, OWNER, ANA, BEA, GUEST } from "../../test-support/tools.mjs";
 
 const issuer = INSTALLATION.loginIssuer;
 const people = {
@@ -55,9 +55,9 @@ async function directory(db) {
   return [first, second, third];
 }
 
-async function publishTool(root, db) {
+async function publishCuts(root, db) {
   const file = name => readFile(new URL("./cut/" + name, import.meta.url), "utf8");
-  const tool = manifiesto("cortes", {
+  const tool = toolManifest("cortes", {
     titulo: "Lista de cortes", descripcion: "Calcula los metros de listón que necesitas.",
     dueno: { nombre: people.dueno.name, correo: "taller@veta.example" }, capacidades: [], permisos: [],
     tipo: "modulo-completo", servidor: { memoria_mb: 64 },
@@ -70,7 +70,7 @@ async function publishTool(root, db) {
     files[path] = source;
     files["index.html"] = files["index.html"].replace("assets/" + name, path);
   }
-  const dir = await publicar(root, tool, files);
+  const dir = await publishTool(root, tool, files);
   await new ToolRegistry(db).register({ id: null, name: tool.nombre, title: tool.titulo, version: tool.version, digest: await bundleDigest(dir) });
 }
 
@@ -80,13 +80,13 @@ export async function startWorkshop({ port = 4394, host = "127.0.0.1", dist: bui
   const root = await tempDir(t, "workshop-"), dist = built ?? join(root, "portal"), dir = join(root, "tools");
   if (!built) await build(dist);
   const db = await testDb(t);
-  await publishTool(dir, db);
+  await publishCuts(dir, db);
   const clients = await directory(db);
   const menus = menuDesk((session) => server.pageFor(session));
   const server = createBffServer({
     key: randomBytes(32), dist, ownerIds: [OWNER], matrix: MATRIX, membershipMode: "1", clientsPanel: "1",
     // The local directory accepts an invitation, without delivering mail to the example address.
-    puertaAltas: { orden: async order => order === "invitar" ? { subject: randomUUID() } : { ok: true } },
+    accountsGateway: { send: async order => order === "invitar" ? { subject: randomUUID() } : { ok: true } },
     search: true, company: true, tools: { dir, b2: true }, oidc: { signIn: true, client: { issuer } },
   }, { db, renderFrame: companyFrame("workshop", page => company.configure(page)), fetchImpl: async () => { throw new Error("Unexpected external request"); } });
   if (!await server.membershipReady) throw new Error("Could not start the membership directory");

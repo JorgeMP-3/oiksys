@@ -9,10 +9,10 @@ import { SessionStore } from '../src/session-store.mjs';
 import { createIdentitySigner } from '../src/identity/jwt.mjs';
 import { createIdentityHandler } from '../src/identity/routes.mjs';
 import { startProbe, endProbe, probePerson, removeAllProbes, filteredCorrectly } from '../src/identity/probe.mjs';
-import { PermissionsStore, createPermissionsService, parseServices, tokenHash } from '../src/permisos.mjs';
+import { PermissionsStore, createPermissionsService, parseServices, tokenHash } from '../src/permissions.mjs';
 import { RoleStore } from '../src/roles.mjs';
 import { PublishedTools } from '../src/tools.mjs';
-import { bff, publicar, manifiesto } from '../test-support/herramientas.mjs';
+import { bff, publishTool, toolManifest } from '../test-support/tools.mjs';
 
 const X = 'cl_00000000000000000000000001', Y = 'cl_00000000000000000000000002';
 const owner = '00000000-0000-4000-8000-000000000001';
@@ -113,11 +113,11 @@ test('the filter requires a client and accepts neither shadow results nor extra 
 
 
 test('tool probe grants only the verified tool, isolates sessions and removes abandoned grants', async t => {
-  const key = randomBytes(32), { server, raiz, pedir } = await bff(t, { key });
-  const db = server.db, registry = new PublishedTools({ dir: raiz, db });
+  const key = randomBytes(32), { server, toolsRoot, request } = await bff(t, { key });
+  const db = server.db, registry = new PublishedTools({ dir: toolsRoot, db });
   await db.run("INSERT INTO oiksys_clients VALUES ($1,'Synthetic','active',1,0,0)", [X]);
-  await publicar(raiz, manifiesto('probe-tool'));
-  await publicar(raiz, manifiesto('other-tool'));
+  await publishTool(toolsRoot, toolManifest('probe-tool'));
+  await publishTool(toolsRoot, toolManifest('other-tool'));
   const active = await registry.active('probe-tool');
   const probe = await startProbe({ db, key, module: 'herramienta', client: X, file: 'probe-tool', registry });
   const [a, b] = probe.ids, [sa, sb] = probe.sessions;
@@ -126,17 +126,17 @@ test('tool probe grants only the verified tool, isolates sessions and removes ab
   assert.equal(await permissions.mayUseTool(b, active.manifest.id), false);
   assert.equal((await db.query('SELECT count(*)::int n FROM permisos_persona WHERE user_id=ANY($1)', [[a,b]]))[0].n, 0);
   assert.equal((await permissions.read({ can_manage_roles: true }, registry)).body.herramientas_personas[a], undefined);
-  assert.equal((await pedir('/m/probe-tool/')).status, 302);
-  assert.equal((await pedir('/api/herramientas/v1')).status, 401);
-  assert.equal((await pedir('/m/probe-tool/', sa.cookie)).status, 200);
-  assert.equal((await pedir('/m/probe-tool/', sb.cookie)).status, 404);
-  assert.equal((await pedir('/m/probe-tool/assets/app-AbCd1234.js')).status, 200);
-  const menuA = await (await pedir('/api/herramientas/v1', sa.cookie)).json();
-  const menuB = await (await pedir('/api/herramientas/v1', sb.cookie)).json();
+  assert.equal((await request('/m/probe-tool/')).status, 302);
+  assert.equal((await request('/api/herramientas/v1')).status, 401);
+  assert.equal((await request('/m/probe-tool/', sa.cookie)).status, 200);
+  assert.equal((await request('/m/probe-tool/', sb.cookie)).status, 404);
+  assert.equal((await request('/m/probe-tool/assets/app-AbCd1234.js')).status, 200);
+  const menuA = await (await request('/api/herramientas/v1', sa.cookie)).json();
+  const menuB = await (await request('/api/herramientas/v1', sb.cookie)).json();
   assert.equal(filteredCorrectly('herramienta', 'probe-tool', menuA, menuB), true);
   for (const path of ['/auth/session', '/api/admin/permisos', '/m/other-tool/', '/m/probe-tool/index.html', '/api/herramientas/v1?x=1'])
-    assert.equal((await pedir(path, sa.cookie)).status, 401, path);
-  assert.equal((await pedir('/m/probe-tool/', sa.cookie, { method: 'POST' })).status, 401);
+    assert.equal((await request(path, sa.cookie)).status, 401, path);
+  assert.equal((await request('/m/probe-tool/', sa.cookie, { method: 'POST' })).status, 401);
   await db.run("INSERT INTO legacy_tool_person_grants VALUES ($1,'probe-tool',true,'test',0)", [b]);
   assert.equal(await permissions.mayUseTool(b, active.manifest.id), false);
   await db.run("DELETE FROM legacy_tool_person_grants WHERE user_id=$1", [b]);
@@ -152,14 +152,14 @@ test('tool probe grants only the verified tool, isolates sessions and removes ab
 
 
 test('invalidated tool probes never revoke OAuth tokens and retirar cleans old synthetic queue entries', async t => {
-  const key = randomBytes(32), { server, raiz, pedir } = await bff(t, { key });
-  const db = server.db, registry = new PublishedTools({ dir: raiz, db });
+  const key = randomBytes(32), { server, toolsRoot, request } = await bff(t, { key });
+  const db = server.db, registry = new PublishedTools({ dir: toolsRoot, db });
   await db.run("INSERT INTO oiksys_clients VALUES ($1,'Synthetic','active',1,0,0)", [X]);
-  await publicar(raiz, manifiesto('probe-tool'));
+  await publishTool(toolsRoot, toolManifest('probe-tool'));
   const tool = await registry.active('probe-tool');
   const probe = await startProbe({ db, key, module: 'herramienta', client: X, file: 'probe-tool', registry });
   await registry.registry.retire(tool.manifest.id);
-  assert.equal((await pedir('/api/herramientas/v1', probe.sessions[0].cookie)).status, 401);
+  assert.equal((await request('/api/herramientas/v1', probe.sessions[0].cookie)).status, 401);
   assert.equal((await db.query('SELECT count(*)::int n FROM revocations'))[0].n, 0);
   const syntheticId = 'revoke:old-synthetic', realId = 'revoke:real';
   const store = server.sessionStore;

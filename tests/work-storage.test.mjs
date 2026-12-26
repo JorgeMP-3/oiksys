@@ -11,7 +11,7 @@ const { createBffServer } = await import("../src/server.mjs");
 const { INSTALLATION } = await import("../src/installation.mjs");
 const { MATRIX } = await import("../src/installation-roles.mjs");
 const { IdentityMap } = await import("../src/auth-oidc/identity-map.mjs");
-const { ClientRegistry } = await import("../src/clientes.mjs");
+const { ClientRegistry } = await import("../src/clients.mjs");
 
 const issuer = INSTALLATION.loginIssuer, origin = INSTALLATION.origin;
 const owner = randomUUID(), employee = randomUUID(), other = randomUUID(), guest = randomUUID(), unknown = randomUUID();
@@ -450,6 +450,30 @@ test("private work handed on twice stays in sight of whoever created it, also on
   for (const person of [owner, employee]) assert.deepEqual(await notices(person), []);
 });
 
+test("repeating the current assignment keeps the revision, sender and notices", async t => {
+  const { as, create } = await setup(t);
+  const { id } = await create(owner, { assignee_id: employee });
+  const assign = prefix(id) + "/assign";
+  await as(employee, assign, { revision: 1, person_id: other });
+  const [notice] = (await as(other, LIST)).notices;
+  await as(other, "/api/work/v1/todo-notices/" + notice.id + "/seen", { seen: true });
+  const inbox = await as(other, LIST), outbox = await as(employee, sent);
+  await as(other, assign, { revision: 1, person_id: other }, 409);
+  for (const actor of [other, owner, employee]) {
+    const reply = await as(actor, assign, { revision: 2, person_id: other });
+    assert.deepEqual([reply.id, reply.revision], [id, 2]);
+    assert.deepEqual(await as(other, LIST), inbox);
+    assert.deepEqual(await as(employee, sent), outbox);
+  }
+  await as(other, prefix(id) + "/done", { revision: 2, done: true });
+  const completed = await as(employee, LIST);
+  assert.equal(completed.notices[0].kind, "completed");
+  assert.equal((await as(other, assign, { revision: 3, person_id: other })).revision, 3);
+  assert.deepEqual(await as(employee, LIST), completed);
+  const unassigned = await create(owner);
+  assert.equal((await as(owner, prefix(unassigned.id) + "/assign", { revision: 1, person_id: null })).revision, 1);
+});
+
 test("the creator is told when a colleague takes and finishes shared work", async t => {
   const { as, create, a } = await setup(t);
   const { id } = await create(owner, { client_id: a });
@@ -521,9 +545,9 @@ test("only the creator can delete client work", async t => {
   await as(employee, prefix(id) + "/assign", { revision: 1, person_id: other });
   await remove(employee, 2, 403);
   await as(other, prefix(id) + "/assign", { revision: 2, person_id: other });
-  await remove(other, 3, 403);
-  assert.deepEqual([await can(other), await can(owner, a), await can(employee, a)], [kept, all, ["done", "assign"]]);
-  await remove(owner, 3);
+  await remove(other, 2, 403);
+  assert.deepEqual([await can(other), await can(owner, a), await can(employee, a)], [kept, all, kept]);
+  await remove(owner, 2);
 });
 
 test("taking or passing on work never grants deletion after the creator leaves", async t => {
@@ -534,13 +558,13 @@ test("taking or passing on work never grants deletion after the creator leaves",
   for (const { id } of work) {
     const assign = prefix(id) + "/assign", remove = prefix(id) + "/delete";
     await as(other, assign, { revision: 1, person_id: other });
+    await as(other, remove, { revision: 1 }, 403);
+    await as(other, assign, { revision: 1, person_id: owner });
     await as(other, remove, { revision: 2 }, 403);
-    await as(other, assign, { revision: 2, person_id: owner });
-    await as(other, remove, { revision: 3 }, 403);
-    await as(owner, remove, { revision: 3 }, 403);
+    await as(owner, remove, { revision: 2 }, 403);
     assert.equal((await items(owner))[0].can.includes("delete"), false);
-    await as(owner, prefix(id) + "/done", { revision: 3, done: true });
-    await as(other, remove, { revision: 4 }, 403);
+    await as(owner, prefix(id) + "/done", { revision: 2, done: true });
+    await as(other, remove, { revision: 3 }, 403);
   }
   const { notices } = await as(other, LIST);
   assert.deepEqual(notices.map(n => n.item.id).sort(), work.map(row => row.id).sort());

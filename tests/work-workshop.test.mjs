@@ -83,6 +83,8 @@ test("workshop home, client scope, concurrent changes and a guest with no menu",
   await manager.json(`${tasks}/${made.id}/edit`, { revision: 1, title: "Hacer 3 patas" }, 409);
   const given = (await worker.json(tasks)).items.find(one => one.id === made.id);
   assert.deepEqual([given.title, given.client.id, given.revision], ["Hacer 4 patas", shared.id, 2]);
+  assert.deepEqual(given.can, ["done", "assign", "edit"], "whoever receives it may not delete it");
+  await worker.json(`${tasks}/${made.id}/delete`, { revision: 2 }, 403);
   await manager.json(`${tasks}/${made.id}/delete`, { revision: 1 }, 409);
   await manager.json(`${tasks}/${made.id}/delete`, { revision: 2 });
   assert.equal((await worker.json(tasks)).items.some(one => one.id === made.id), false);

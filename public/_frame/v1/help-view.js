@@ -138,7 +138,7 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
       <section class="ok-block-of"><header><h3>${a.readsTitle}</h3></header>
         ${user.grants.length ? html`<ul class="ok-todos">${user.grants.map((item) => html`<li><span><b>${ref(item)}</b></span><button class="ok-btn" type="button" aria-label=${a.revokeOne(ref(item))} ?disabled=${busy === "revoke"} @click=${() => help.grant(id, item, false)}>${a.revoke}</button></li>`)}</ul>` : quiet(a.noReads)}
         <form class="ok-fill" @submit=${grant}><div class="ok-fill-pair">
-          <label><span>${a.grantProject}</span><select @change=${(event) => { give.repo = event.target.value; give.said = ""; draw(); }}>${admin.repositories.map((repo) => html`<option value=${repo} .selected=${repo === give.repo}>${help.nameOf(repo)}</option>`)}</select></label>
+          <label><span>${a.grantProject}</span><span class="ok-select"><select @change=${(event) => { give.repo = event.target.value; give.said = ""; draw(); }}>${admin.repositories.map((repo) => html`<option value=${repo} .selected=${repo === give.repo}>${help.nameOf(repo)}</option>`)}</select></span></label>
           <label><span>${a.grantNumber}</span><input type="number" min="1" step="1" inputmode="numeric" .value=${give.number} @input=${(event) => { give.number = event.target.value; give.said = ""; draw(); }}></label></div>
           ${give.said ? html`<p class="ok-quiet" role="status">${give.said}</p>` : nothing}
           <div class="ok-help-pair">${button({ label: a.grantSave, type: "submit", disabled: busy === "grant" })}${button({ label: a.grantCheck, variant: "quiet", click: check })}</div></form>
@@ -161,7 +161,7 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
     return html`<form class="ok-fill" data-ok-kept novalidate @submit=${(event) => { event.preventDefault(); help.submit(own.page ? f.pageLine(own.page) : "", f.said); }}>
       <label><span>${f.title}</span><input type="text" maxlength="200" autocomplete="off" enterkeyhint="next" placeholder=${f.titleHint} .value=${own.title} @input=${(event) => help.write({ title: event.target.value })} aria-invalid=${own.problem === "missing" ? "true" : nothing} aria-describedby=${own.problem ? "ok-tell-problem" : nothing}></label>
       <label><span>${f.body}</span><textarea rows="4" maxlength="19000" placeholder=${f.bodyHint} .value=${own.body} @input=${(event) => help.write({ body: event.target.value })}></textarea></label>
-      ${repos.length > 1 ? html`<label><span>${f.where}</span><select @change=${(event) => help.write({ repo: event.target.value })}>${repos.map((repo) => html`<option value=${repo} .selected=${repo === own.repo}>${help.nameOf(repo)}</option>`)}</select></label>` : nothing}
+      ${repos.length > 1 ? html`<label><span>${f.where}</span><span class="ok-select"><select @change=${(event) => help.write({ repo: event.target.value })}>${repos.map((repo) => html`<option value=${repo} .selected=${repo === own.repo}>${help.nameOf(repo)}</option>`)}</select></span></label>` : nothing}
       ${own.page ? html`<label class="ok-pick"><input type="checkbox" .checked=${own.withPage} @change=${(event) => help.write({ withPage: event.target.checked })}><span>${f.page(own.page)}</span></label>` : nothing}
       ${own.problem ? problemLine(f[own.problem], nothing, "ok-tell-problem") : nothing}
       ${askEnd(close, button({ label: f.send, type: "submit", variant: "primary", needs: about.issues ? null : "problems", disabled: own.sending }))}

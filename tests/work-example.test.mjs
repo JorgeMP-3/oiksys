@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { startExample } from "../deploy/example/server.mjs";
-import { CLIENT_ID } from "../src/clientes.mjs";
+import { CLIENT_ID } from "../src/clients.mjs";
 import { workDemo } from "../deploy/work-demo.mjs";
 
 const registry = "/api/admin/client-registry", list = "/api/bff/v1/my-clients", work = "/api/work/v1";

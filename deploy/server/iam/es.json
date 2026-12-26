@@ -1,5 +1,5 @@
 {
-  "owner": "Administración",
+  "owner": "Propietario",
   "ownerUnavailable": "La cuenta del propietario está de baja o sin vincular. Ejecuta oiksys recover con el correo original.",
   "pendingRecovery": "Recuperación pendiente para la persona {id}. Repite oiksys recover con el mismo correo.",
   "recoverySent": "Hemos cerrado las sesiones anteriores y enviado el enlace al correo registrado.",
@@ -12,5 +12,16 @@
   "password": "Contraseña nueva (12 caracteres como mínimo)",
   "tooShort": "La contraseña debe tener al menos 12 caracteres.",
   "repeat": "Repite la contraseña",
-  "expired": "Este enlace ya no sirve. Pide otra invitación."
+  "expired": "Este enlace ya no sirve. Pide otra invitación.",
+  "confirmOwner": "Vuelve a escribir el correo del propietario: ",
+  "wrongOwner": "Los correos no coinciden. Comprueba la dirección y repite la instalación.",
+  "continueInstall": "La instalación está a medias. Ejecuta oiksys start para terminarla.",
+  "backupFailed": "No se ha podido comprobar o guardar la copia. Revisa la instalación, el espacio y el disco de destino.",
+  "backupReady": "Copia privada comprobada y guardada en",
+  "incomplete": "La copia está incompleta o no se ha podido comprobar. Usa una copia completa con inventario.",
+  "pause": "Demasiados intentos desde esta red. Espera un minuto y vuelve a entrar.",
+  "loginStatus": "Intentos de contraseña en los intervalos activos de {seconds} s: {attempts}. Direcciones que han superado el límite: {blocked}. Accesos fallidos registrados en 24 h: {failed}. Veces que se ha superado el límite en 24 h: {incidents}.",
+  "noInstall": "No hay ninguna instalación guardada. Repite la orden de instalación o restaura una copia.",
+  "detached": "La operación continúa aunque cierres la terminal. Consulta el resultado con oiksys status.",
+  "httpsUnavailable": "No hay conexión HTTPS con {name}. Revisa el DNS, los puertos 80 y 443 y docker logs oiksys-proxy-1. Ejecuta oiksys stop y después oiksys start."
 }

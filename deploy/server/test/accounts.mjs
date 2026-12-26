@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
+import { isDeepStrictEqual } from "node:util";
 import { setTimeout as wait } from "node:timers/promises";
 import { chromium } from "playwright-core";
 import { rehearse } from "./recovery.mjs";
@@ -18,7 +19,10 @@ async function invitation(email) {
   // A restore or release switch recreates the private network.
   const mailbox = execFileSync("docker", ["inspect", "-f", "{{range.NetworkSettings.Networks}}{{.IPAddress}}{{end}}",
     "oiksys-mailbox-1"], { encoding: "utf8" }).trim();
-  const api = async path => (await fetch("http://" + mailbox + ":8025/api/v1/" + path)).json();
+  // Synchronous operator commands can stop and restart Mailpit at the same
+  // address before Node has processed the close of a pooled connection.
+  const api = async path => (await fetch("http://" + mailbox + ":8025/api/v1/" + path,
+    { headers: { connection: "close" } })).json();
   for (let attempt = 0; attempt < 20; attempt++) {
     const { messages } = await api("messages");
     const latest = messages.find(message => message.To.some(person => person.Address === email));
@@ -128,11 +132,16 @@ async function enroll(email) {
   }
   await username.fill(email);
   await passwords.first().fill(password);
+  // The identification page already contains an offscreen input named "code"
+  // for password managers. Playwright considers it visible while the password
+  // request is pending. Wait for the actual verification form.
+  const verification = page.locator("#validation-code-input");
+  assert.equal(await verification.count(), 0);
   await submit(page);
   step = "verify factor";
-  await otp.first().waitFor();
+  await verification.waitFor();
   await wait(31000 - Date.now() % 30000);
-  await otp.first().fill(code(seed));
+  await verification.fill(code(seed));
   await submit(page);
   step = "return to portal";
   await page.waitForURL(url => url.origin === origin && !url.pathname.startsWith("/auth/"));
@@ -159,6 +168,41 @@ const order = (page, body) => page.evaluate(async body => {
     headers: { "content-type": "application/json", "x-csrf-token": csrf_token } })).status;
 }, body);
 
+async function checkPasswordPolicy() {
+  step = "check identical password errors and per-source limit";
+  const counters = sql => execFileSync("docker", ["exec", "oiksys-postgres-1", "psql", "-U", "postgres",
+    "-d", "authentik", "-v", "ON_ERROR_STOP=1", "-qtAc", sql], { stdio: "pipe", encoding: "utf8" }).trim();
+  const table = "authentik_policies_reputation_reputation";
+  const page = await newPage();
+  const mistake = randomBytes(24).toString("base64url");
+  async function submitForm(address) {
+    await loginField(page).fill(address);
+    await page.locator('input[type="password"]:visible').first().fill(mistake);
+    const response = page.waitForResponse(r => r.request().method() === "POST"
+      && new URL(r.url()).pathname === "/api/v3/flows/executor/company-login/");
+    await submit(page);
+    return (await response).json();
+  }
+  await page.goto(origin + "/auth/oidc/login");
+  const known = await submitForm(settings.FIRST_ADMIN);
+  const unknown = await submitForm("unused@workshop.test");
+  assert.ok(known.response_errors && isDeepStrictEqual(known, unknown));
+  assert.equal(counters(`SELECT score FROM ${table} WHERE identifier=''`), "2");
+  // Put the lab's own counter at the limit. No repeated password guessing.
+  counters(`UPDATE ${table} SET score=10, expires=now()+interval '60 seconds' WHERE identifier=''`);
+  const denied = await submitForm(settings.FIRST_ADMIN);
+  assert.ok(JSON.stringify(denied).includes(copy.pause));
+  const status = cli("status");
+  assert.ok(status.includes("Direcciones que han superado el límite: 1"));
+  assert.match(status, /Accesos fallidos registrados en 24 h: [1-9]/);
+  assert.ok(status.includes("Veces que se ha superado el límite en 24 h: 1"));
+  assert.ok(!status.includes(settings.FIRST_ADMIN));
+  // Keep the high count on another network. The owner can still sign in from here.
+  counters(`UPDATE ${table} SET ip='192.0.2.1' WHERE identifier=''`);
+  await page.context().close();
+  console.log("The password errors matched, the open form was limited and status reported the attempts");
+}
+
 async function protectOwner(owner, admin) {
   step = "check owner protection from another administrator";
   assert.deepEqual(await session(admin), { status: 200, owner: false, role: "admin", guest: false });
@@ -174,7 +218,7 @@ async function protectOwner(owner, admin) {
   console.log("Both owner changes were refused and the owner signed in again");
 
   step = "open a single-use emergency link through the HTTPS proxy";
-  const link = execFileSync("docker", ["exec", "oiksys-portal-1", "node", "src/auth-oidc/emergencia.mjs", id],
+  const link = execFileSync("docker", ["exec", "oiksys-portal-1", "node", "src/auth-oidc/emergency.mjs", id],
     { stdio: "pipe", encoding: "utf8" }).trim();
   const emergency = await newPage();
   const exchange = emergency.waitForResponse(r => r.url() === origin + "/auth/callback" && r.request().method() === "POST");
@@ -243,6 +287,15 @@ async function signOut(admin) {
   console.log("Sign-in required credentials again in the same browser");
 }
 
+async function restartDelivery(...addresses) {
+  step = "check unopened links after restarting delivery";
+  const links = await Promise.all(addresses.map(invitation));
+  execFileSync("docker", ["restart", "oiksys-invitations-1"], { stdio: "pipe" });
+  cli("start");
+  for (const [index, address] of addresses.entries())
+    assert.ok(links[index] === await invitation(address), "A restart sent a replacement invitation");
+}
+
 async function recover(admin, guest, id) {
   step = "operator recovery";
   const reset = email => cli("recover", email);
@@ -262,13 +315,16 @@ async function recover(admin, guest, id) {
     };
     assert.ok(status());
     const sent = await invitation(settings.FIRST_ADMIN);
+    step = "restart during pending recovery";
     cli("stop");
     cli("start");
     assert.ok(status());
     reset(settings.FIRST_ADMIN);
     assert.ok(!status());
+    step = "read the replacement invitation after restart";
     assert.ok(sent !== await invitation(settings.FIRST_ADMIN));
   } else reset(settings.FIRST_ADMIN);
+  step = "check sessions after operator recovery";
   assert.equal((await session(admin)).status, 401);
   assert.equal((await session(guest)).status, 200);
   await admin.goto(origin + "/auth/oidc/login");
@@ -288,6 +344,7 @@ async function recover(admin, guest, id) {
     console.log("The disabled owner returned after restart");
   }
   reset("luz@workshop.test");
+  await restartDelivery("luz@workshop.test");
   assert.equal((await session(guest)).status, 401);
   const returning = await enroll("luz@workshop.test");
   assert.deepEqual(await session(returning), { status: 200, owner: false, role: "client", guest: true });
@@ -301,6 +358,8 @@ async function recover(admin, guest, id) {
 }
 
 async function check() {
+  await checkPasswordPolicy();
+  await restartDelivery(settings.FIRST_ADMIN);
   const admin = await enroll(settings.FIRST_ADMIN);
   assert.deepEqual(await session(admin), { status: 200, owner: true, role: "admin", guest: false });
   step = "load accounts";
@@ -332,6 +391,7 @@ async function check() {
   await admin.evaluate(() => document.fonts.ready);
   await admin.screenshot({ path: pictures + "/owner.png" });
   console.log("Owner invited a team member and a guest directly");
+  await restartDelivery("sol@workshop.test", "luz@workshop.test");
   const employee = await enroll("sol@workshop.test");
   assert.deepEqual(await session(employee), { status: 200, owner: false, role: "member", guest: false });
   await employee.screenshot({ path: pictures + "/employee.png" });
@@ -401,7 +461,7 @@ try {
   await check();
   assert.equal(external.size, 0, "A page requested an external resource");
 } catch (error) {
-  console.error("Failed at", step, error.name, error.stack?.match(/accounts.mjs:\d+/g)?.join(", "));
+  console.error("Failed at", step, error.name, error.cause?.code ?? "", error.stack?.match(/accounts.mjs:\d+/g)?.join(", "));
   for (const page of pages) {
     console.error(new URL(page.url()).pathname, await page.title());
     if (new URL(page.url()).pathname === "/equipo/")

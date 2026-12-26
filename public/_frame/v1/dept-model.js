@@ -1,11 +1,9 @@
-// OikSys frame v1 · the pages of a department (Paid Media, and the lists of Estudio): what each list of GET /api/sections/<section>
-// says, decided without DOM. Same fields and the same rules as today's page (block() in /shell.js): a list that
-// did not arrive is «not available», never empty, and a figure without a reading is said, never zero.
+// OikSys frame v1 · Paid Media and Studio lists from GET /api/sections/<section>.
+// A missing list is unavailable. A missing figure stays unknown.
 import { displayDate } from "../../display-dates.js";
 import { metricValue } from "../../display-numbers.js";
 
-// The lists of each page: the name of its block → the field of the answer that carries it. Estudio › Piezas is the
-// flow of a piece and has its own model (pieces-model.js); it keeps this file's rules for a list and a row.
+// Map each block to its response field. The Studio board (pieces-model.js) uses the same list and row rules.
 export const BLOCKS = {
   paid: { ready: "ready_to_publish", stats: "stats", alerts: "alerts", offer_alerts: "offer_alerts" },
 };

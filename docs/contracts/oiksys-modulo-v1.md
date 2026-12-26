@@ -107,14 +107,14 @@ review checks it.
 - The proxy has to add `nosniff` and `Content-Security-Policy: sandbox; default-src 'none'` to every answer.
 - No bodies, identities or rows in the logs.
 
-The page calls it with `llamar(ruta, {metodo, consulta, cuerpo})`, through the portal, without redirects. Writing
+The page calls it with `callOwnApi(path, {method, query, body})`, through the portal, without redirects. Writing
 anywhere else in OikSys is an action of the catalogue, with its preview and its confirmation.
 
 ### Server and data
 
-- Node 24, TypeScript and pnpm. The kit brings a fixed `oiksys/servidor` that nobody edits.
+- Node 24, TypeScript and pnpm. The kit brings a fixed `oiksys/server` that nobody edits.
 - One database and one role for each tool, tied to its UUID and not to its name.
-- Numbered SQL migrations, `migraciones/NNNN_<what>.sql`, that only add.
+- Numbered SQL migrations, `migrations/NNNN_<what>.sql`, that only add.
 - The server deletes what is older than `retencion_dias` once a day, and a test proves it.
 - One container for each version, read-only, without root, and with no way out except its database and `/me`. The new
   one starts beside the old one and gets the traffic when its health check passes.
@@ -128,7 +128,13 @@ new UUID, without permissions or data. If the build, the register and the active
 served.
 
 The command publishes a build only with the `digest` that its reviewer recorded: the SHA-256 of its files, this one
-included. It never gives access, and does not take a `personal` tool.
+included. It never gives access, and does not take a `personal` tool. Both review and publication check HTML assets
+and JavaScript imports and re-exports with literal paths in the build. They never execute its scripts.
+
+Withdrawal closes the UUID in the registry before archiving the folder. Repeat `withdraw` with that UUID after
+an interruption. It finishes the archive or confirms the retirement with `retired` if the archive already
+exists. If another active UUID has the name and the archive is missing, the command returns
+`tool_identity_mismatch`. In either case it leaves the new publication alone.
 
 ## Installation applications
 
@@ -157,11 +163,13 @@ and `dueno` as above, and:
 - `interfaz` also takes `inicio` and `cliente`, two such addresses, and `busqueda`, a list of its actions without repeats.
   [Work rows and blocks](oiksys-work-v1.md#installed-applications) says what each one answers. Both need `"menu": true`,
   because a row opens the page, and an action called `leer`, because the portal asks only for whoever has it. `cliente` also
-  needs `por_cliente`; `inicio` does not. A manifest without what it needs is not valid, and the line in the output says what
-  is missing.
+  needs `por_cliente`; `inicio` does not. A manifest without what it needs is not valid, also one that
+  [was valid before](../one-file-per-module.md#compatibility), and the line in the output says what is missing.
   `busqueda` remains reserved.
 - Neither the name nor the path can be one of the portal's. The title cannot be that of a built-in application or of a
   section of the menu.
 - If two applications want the same name or path, the first valid one of `roles.json` keeps it.
 - The file is a regular one, in UTF-8, of 64 KiB at most. The portal reads it when it starts. One that is not valid leaves
-  only that application out, with a line in the server's output that says which file and field.
+  only that application out, whole: its page, its permissions and its rows. A line in the server's output names it, with the
+  file, the field and what is missing: `The application "citas" is left out. Invalid …/oiksys-modulo.json field
+  interfaz.inicio (it needs "menu": true)`.

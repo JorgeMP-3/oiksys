@@ -58,9 +58,12 @@ test("only the installation admits applications, with isolated diagnostics for b
     ["cliente", /"menu": true/, { interfaz: { menu: false, cliente } }], ["cliente", /"leer"/, { acceso: unread, interfaz: { menu: true, cliente } }], ["cliente", /"por_cliente": true/, { acceso: plain, interfaz: { menu: true, cliente } }]]) {
     assert.throws(() => application({ ...manifest, ...bad }), error => error.message.startsWith("interfaz." + field) && missing.test(error.message));
   }
-  await put(dir, "cita", { ...manifest, interfaz: { menu: false, inicio } });
-  assert.deepEqual(discover(dir, matrix, m => messages.push(m)), []);
-  assert.match(messages.at(-1), /oiksys-modulo\.json field interfaz\.inicio \(it needs "menu": true/);
+  // It leaves the whole application out, so the line names it and says only what is missing.
+  for (const [bad, missing] of [[{ interfaz: { menu: false, inicio } }, '"menu": true'], [{ acceso: unread, interfaz: { menu: false, inicio } }, '"menu": true and an action called "leer"'], [{ acceso: plain, interfaz: { menu: true, inicio, cliente } }, '"por_cliente": true']]) {
+    await put(dir, "cita", { ...manifest, ...bad });
+    assert.deepEqual(discover(dir, matrix, m => messages.push(m)), []);
+    assert.equal(messages.at(-1), `The application "cita" is left out. Invalid ${join(dir, "modules/cita/oiksys-modulo.json")} field interfaz.${bad.interfaz.cliente ? "cliente" : "inicio"} (it needs ${missing})`);
+  }
   for (const roles of [["client"], ["unknown"], ["admin", "admin"], true])
     assert.deepEqual(discover(dir, { ...matrix, applications: { cita: { roles } } }, m => messages.push(m)), []);
 });
@@ -96,14 +99,14 @@ test("one folder adds and removes a real menu entry, scoped grants, health and a
   await put(dir, "cita", manifest);
   process.env.OIKSYS_INSTALLATION_DIR = dir;
   t.after(() => { delete process.env.OIKSYS_INSTALLATION_DIR; });
-  const { bff, OWNER, ANA, BEA } = await import("../test-support/herramientas.mjs");
+  const { bff, OWNER, ANA, BEA } = await import("../test-support/tools.mjs");
   const { createIdentitySigner } = await import("../src/identity/jwt.mjs");
   const { ROUTES, RESERVED_NAMES } = await import("../src/modules.mjs");
   const { installedModules } = await import("../devkit/installation.mjs");
   const { PUBLIC_ORIGIN } = await import("../src/oauth-client.mjs");
   const { loadInstallation } = await import("../src/installation-roles.mjs");
   const { reportPage } = await import("../src/csp-reports.mjs");
-  const { parsePermisos } = await import("../modulos/equipo/web/admin-model.js");
+  const { parsePermissions } = await import("../modulos/equipo/web/admin-model.js");
   const { permissionRows } = await import("../public/_frame/v1/profile-model.js");
   assert.equal(reportPage("/citas/una-persona"), "/citas/");
   assert.deepEqual(ROUTES, [{ id: "cita", page: true, path: "citas", health: "/api/citas/salud", protected: "/api/citas/v1/lista", timeout: 5 }]);
@@ -112,7 +115,7 @@ test("one folder adds and removes a real menu entry, scoped grants, health and a
     assert.ok(installedModules().reserved.has(name));
   }
   const signer = createIdentitySigner({ privateKey: generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey, kid: "example" });
-  const f = await bff(t, { construir: true, views: true, signer });
+  const f = await bff(t, { buildPages: true, views: true, signer });
   const { db, permisosStore: store } = f.server;
   const { APP_OF } = await import("../public/_frame/v1/menu-model.js");
   for (const name of Object.keys(APP_OF)) assert.equal(availableName(name), false, "Menu alias " + name);
@@ -124,18 +127,18 @@ test("one folder adds and removes a real menu entry, scoped grants, health and a
   const clients = ["cl_00000000000000000000000000", "cl_00000000000000000000000001"];
   for (const id of clients) await db.run("INSERT INTO oiksys_clients VALUES ($1,'Cliente','active',1,1,1)", [id]);
   await db.run("UPDATE role_assignments SET role='studio' WHERE user_id=$1", [BEA]);
-  const owner = await f.sesion(OWNER), ana = await f.sesion(ANA), bea = await f.sesion(BEA);
-  const verify = (cookie, path = manifest.servidor.protegida) => f.pedir("/internal/auth/v1/verify", cookie, {
+  const owner = await f.signIn(OWNER), ana = await f.signIn(ANA), bea = await f.signIn(BEA);
+  const verify = (cookie, path = manifest.servidor.protegida) => f.request("/internal/auth/v1/verify", cookie, {
     headers: { "x-oiksys-module": "cita", "x-forwarded-uri": path, "x-forwarded-method": "GET" },
   });
   assert.equal((await verify()).status, 401);
   assert.equal((await verify(ana)).status, 403);
-  const csrf = (await (await f.pedir("/auth/session", owner)).json()).csrf_token;
-  const panel = async () => (await f.pedir("/api/admin/permisos", owner)).json();
-  const write = async changes => f.pedir("/api/admin/permisos", owner, { method: "PUT", headers: {
+  const csrf = (await (await f.request("/auth/session", owner)).json()).csrf_token;
+  const panel = async () => (await f.request("/api/admin/permisos", owner)).json();
+  const write = async changes => f.request("/api/admin/permisos", owner, { method: "PUT", headers: {
     origin: PUBLIC_ORIGIN, "x-csrf-token": csrf, "content-type": "application/json",
   }, body: JSON.stringify({ version: (await panel()).version, changes }) });
-  assert.deepEqual(parsePermisos(await panel()).apps.find(a => a.id === "cita").actions, ["leer", "confirmar"]);
+  assert.deepEqual(parsePermissions(await panel()).apps.find(a => a.id === "cita").actions, ["leer", "confirmar"]);
   // Whoever administers is told which roles it admits, and only of an application of the installation.
   assert.deepEqual((await panel()).apps.filter(a => a.roles).map(a => [a.id, a.roles]), [["cita", policy.roles]]);
   const agent = "ag_aaaaaaaaaaaaaaaaaaaa";
@@ -143,7 +146,7 @@ test("one folder adds and removes a real menu entry, scoped grants, health and a
   const grant = { kind: "persona", user_id: ANA, app: "cita", action: "leer", clients: [clients[0]] };
   // Both clients come solely from directory grants. Neither belongs to the application yet.
   assert.equal((await write([{ ...grant, app: "clientes", clients }])).status, 200);
-  const directory = async () => (await (await f.pedir("/api/bff/v1/my-clients", ana)).json()).clients;
+  const directory = async () => (await (await f.request("/api/bff/v1/my-clients", ana)).json()).clients;
   const listed = clients.map(id => ({ id, name: "Cliente", plane_project_id: null, directory_only: true }));
   assert.deepEqual(await directory(), listed);
   assert.equal((await verify(ana)).status, 403);
@@ -154,8 +157,8 @@ test("one folder adds and removes a real menu entry, scoped grants, health and a
   assert.equal((await store.check(ANA, "cita", "leer", clients[1])).permitido, false);
   assert.equal((await store.check(ANA, "cita", "confirmar", clients[0])).permitido, false);
   assert.equal((await store.check(BEA, "cita", "leer", clients[0])).permitido, false);
-  const own = await (await f.pedir("/api/bff/v1/my-permissions", ana)).json();
-  const excluded = await (await f.pedir("/api/bff/v1/my-permissions", bea)).json();
+  const own = await (await f.request("/api/bff/v1/my-permissions", ana)).json();
+  const excluded = await (await f.request("/api/bff/v1/my-permissions", bea)).json();
   assert.equal(excluded.apps.some(app => app.id === "cita"), false);
   assert.deepEqual(own.apps.find(app => app.id === "cita"), { id: "cita", per_client: true,
     label: manifest.titulo, action_labels: manifest.acceso.acciones,
@@ -169,7 +172,7 @@ test("one folder adds and removes a real menu entry, scoped grants, health and a
   assert.equal(allowed.status, 204);
   const token = allowed.headers.get("x-oiksys-identity");
   assert.equal(signer.verify(token).aud, "cita");
-  const me = () => f.pedir("/internal/identity/v1/me", null, { headers: { "x-oiksys-identity": token } });
+  const me = () => f.request("/internal/identity/v1/me", null, { headers: { "x-oiksys-identity": token } });
   assert.deepEqual((await (await me()).json()).clientes, [{ id: clients[0], nivel: "read" }]);
   const browser = await chromium.launch();
   t.after(() => browser.close());
@@ -191,7 +194,7 @@ test("one folder adds and removes a real menu entry, scoped grants, health and a
     import assert from "node:assert/strict";
     import { APPS, RESERVED_NAMES, ROUTES, IDENTITY_MODULES } from "./src/modules.mjs";
     import { loadIdentityConfig } from "./src/identity/config.mjs";
-    import { parseServices } from "./src/permisos.mjs";
+    import { parseServices } from "./src/permissions.mjs";
     assert.equal(APPS.some(m => m.id === "cita"), false);
     assert.equal(RESERVED_NAMES.has("citas"), false);
     assert.equal(Object.hasOwn(IDENTITY_MODULES, "cita"), false);

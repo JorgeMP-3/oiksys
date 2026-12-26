@@ -1,4 +1,4 @@
-// OikSys frame v1 · «Tus aplicaciones» in Inicio (#1441): the applications a person signs in to with their OikSys
+// OikSys frame v1 · «Tus aplicaciones» in Inicio: the applications a person signs in to with their OikSys
 // account, in this order. Plane is the first. Adding one is a row here plus, in the BFF, the session fields that say
 // its state and the route that starts its connection.
 

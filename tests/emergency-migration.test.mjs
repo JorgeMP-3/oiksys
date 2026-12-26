@@ -10,7 +10,7 @@ test('migration 10 is applied over existing access, permissions and register wit
   assert.deepEqual(migrations.map(m => m.version), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39]);
   await db.query('CREATE TABLE schema_migrations (version integer PRIMARY KEY, name text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())');
   for (const { version, name } of migrations.filter(m => m.version <= 9)) {
-    for (const sql of splitStatements(await readFile(new URL(`../src/migraciones/${name}`, import.meta.url), 'utf8'))) await db.query(sql);
+    for (const sql of splitStatements(await readFile(new URL(`../src/migrations/${name}`, import.meta.url), 'utf8'))) await db.query(sql);
     await db.run('INSERT INTO schema_migrations (version, name) VALUES ($1, $2)', [version, name]);
   }
   await db.run("INSERT INTO role_access VALUES ('paid','results','none','admin',123)");

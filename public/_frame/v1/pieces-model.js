@@ -1,6 +1,5 @@
-// OikSys frame v1 · Estudio › Piezas as the flow of a piece (#1236): which column a piece is in, what its card says
-// and how true each count is, decided without DOM. It reads what GET /api/sections/studio (`pending`, `to_review`)
-// and GET /api/sections/paid (`ready_to_publish`) already give; it asks for nothing new and writes nothing.
+// OikSys frame v1 · Group Studio cards by stage and determine which counts are complete.
+// Read pending and to_review from GET /api/sections/studio and ready_to_publish from GET /api/sections/paid.
 import { displayDate } from "../../display-dates.js";
 import { blockOf } from "./dept-model.js";
 import { pieceKeyOf, versionOf } from "./home-model.js";
@@ -226,7 +225,8 @@ export function peopleIn(lists, known = new Map()) {
 const DAYS = (day, n) => new Date(Date.parse(day + "T12:00:00Z") + n * 86400_000).toISOString().slice(0, 10);
 /** The period of the filters: the name of a known one, or «own». The read takes both days or none, and 180 at most. */
 export const periodOf = ({ from, to }, today) => (!from && !to ? "30" : ["90", "180"].find((days) => to === today && from === DAYS(today, 1 - Number(days))) ?? "own");
-export const datesOf = (period, today) => (period === "30" ? { from: "", to: "" } : { from: DAYS(today, 1 - Number(period === "own" ? 60 : period)), to: today });
+/** The days of a period. The person's own begin as the ones that were set, `now`, and are changed from there. */
+export const datesOf = (period, today, now = {}) => (period === "30" ? { from: "", to: "" } : period !== "own" ? { from: DAYS(today, 1 - Number(period)), to: today } : now.from && now.to ? { from: now.from, to: now.to } : { from: DAYS(today, -29), to: today });
 export const validDates = ({ from, to }) => (!from && !to) || Boolean(from && to && from <= to && DAYS(from, 179) >= to);
 
 /** One row of «Rendimiento creativo», as figures: a figure without a reading is null, never zero. */

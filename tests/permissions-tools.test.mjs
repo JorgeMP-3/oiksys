@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, rm } from 'node:fs/promises';
-import { bff, publicar, manifiesto } from '../test-support/herramientas.mjs';
+import { bff, publishTool, toolManifest } from '../test-support/tools.mjs';
 import { PUBLIC_ORIGIN } from '../src/oauth-client.mjs';
-import { PermissionsStore } from '../src/permisos.mjs';
+import { PermissionsStore } from '../src/permissions.mjs';
 import { RoleStore } from '../src/roles.mjs';
 import { testDb } from '../test-support/pg.mjs';
 
@@ -111,59 +111,59 @@ test('an unreadable decision passes the error on instead of denying it in silenc
 
 test('HTTP: the panel assigns to a person, and the menu and the door respect the permission', async t => {
   const f = await bff(t);
-  await publicar(f.raiz, manifiesto(TOOL_NAME));
-  const owner = await f.sesion(OWNER), ana = await f.sesion(ANA), bea = await f.sesion(BEA);
-  const csrf = (await (await f.pedir('/auth/session', owner)).json()).csrf_token;
-  const read = async () => { const r = await f.pedir('/api/admin/permisos', owner); assert.equal(r.status, 200); return r.json(); };
-  const write = async (version, changes) => f.pedir('/api/admin/permisos', owner, { method:'PUT', headers: {
+  await publishTool(f.toolsRoot, toolManifest(TOOL_NAME));
+  const owner = await f.signIn(OWNER), ana = await f.signIn(ANA), bea = await f.signIn(BEA);
+  const csrf = (await (await f.request('/auth/session', owner)).json()).csrf_token;
+  const read = async () => { const r = await f.request('/api/admin/permisos', owner); assert.equal(r.status, 200); return r.json(); };
+  const write = async (version, changes) => f.request('/api/admin/permisos', owner, { method:'PUT', headers: {
     origin:PUBLIC_ORIGIN, 'x-csrf-token':csrf, 'content-type':'application/json' }, body:JSON.stringify({version,changes}) });
-  const menu = async cookie => (await (await f.pedir('/api/herramientas/v1', cookie)).json()).herramientas.map(x=>x.nombre);
+  const menu = async cookie => (await (await f.request('/api/herramientas/v1', cookie)).json()).herramientas.map(x=>x.nombre);
   let state = await read();
   assert.equal(state.herramientas[0].nombre, TOOL_NAME);
   const httpTool = state.herramientas[0].id;
   assert.deepEqual(state.herramientas_personas, {});
-  assert.equal((await f.pedir(`/m/${TOOL_NAME}/`, ana)).status, 404);
+  assert.equal((await f.request(`/m/${TOOL_NAME}/`, ana)).status, 404);
   assert.deepEqual(await menu(ana), []);
   assert.equal((await write(state.version, [person(ANA,true,httpTool)])).status, 200);
   state = await read();
   assert.equal(state.herramientas_personas[ANA][httpTool], true);
   assert.deepEqual(await menu(ana), [TOOL_NAME]);
-  assert.equal((await f.pedir(`/m/${TOOL_NAME}/`, ana)).status, 200);
-  assert.equal((await f.pedir(`/m/${TOOL_NAME}/`, bea)).status, 404);
+  assert.equal((await f.request(`/m/${TOOL_NAME}/`, ana)).status, 200);
+  assert.equal((await f.request(`/m/${TOOL_NAME}/`, bea)).status, 404);
   assert.equal((await write(state.version, [person(ANA,false,httpTool)])).status, 200);
-  assert.equal((await f.pedir(`/m/${TOOL_NAME}/`, ana)).status, 404);
+  assert.equal((await f.request(`/m/${TOOL_NAME}/`, ana)).status, 404);
   assert.deepEqual(await menu(ana), []);
   assert.equal((await write(state.version, [person(ANA,true,httpTool)])).status, 409);
 });
 
 test('HTTP: with the flag off or the registry out of reach, no change is allowed', async t => {
-  const off = await bff(t, { herramientas:false });
-  const owner = await off.sesion(OWNER);
-  const state = await (await off.pedir('/api/admin/permisos', owner)).json();
+  const off = await bff(t, { tools:false });
+  const owner = await off.signIn(OWNER);
+  const state = await (await off.request('/api/admin/permisos', owner)).json();
   assert.equal(Object.hasOwn(state, 'herramientas'), false);
-  const csrf = (await (await off.pedir('/auth/session', owner)).json()).csrf_token;
-  const put = await off.pedir('/api/admin/permisos', owner, { method:'PUT', headers: {
+  const csrf = (await (await off.request('/auth/session', owner)).json()).csrf_token;
+  const put = await off.request('/api/admin/permisos', owner, { method:'PUT', headers: {
     origin:PUBLIC_ORIGIN, 'x-csrf-token':csrf, 'content-type':'application/json' }, body:JSON.stringify({version:state.version,changes:[person(ANA,true)]}) });
   assert.equal(put.status,503);
   const broken = await bff(t);
-  const admin = await broken.sesion(OWNER);
-  await rm(broken.raiz, {recursive:true});
-  assert.equal((await broken.pedir('/api/admin/permisos', admin)).status,503);
-  assert.equal((await broken.pedir('/m/resumen-clientes/', admin)).status,503);
-  assert.equal((await broken.pedir('/api/herramientas/v1/resumen-clientes', admin)).status,503);
+  const admin = await broken.signIn(OWNER);
+  await rm(broken.toolsRoot, {recursive:true});
+  assert.equal((await broken.request('/api/admin/permisos', admin)).status,503);
+  assert.equal((await broken.request('/m/resumen-clientes/', admin)).status,503);
+  assert.equal((await broken.request('/api/herramientas/v1/resumen-clientes', admin)).status,503);
 });
 
 test('HTTP: an unreadable table of permissions answers 503 in every door', async t => {
   const f = await bff(t);
-  await publicar(f.raiz, manifiesto(TOOL_NAME));
-  const ana = await f.sesion(ANA);
+  await publishTool(f.toolsRoot, toolManifest(TOOL_NAME));
+  const ana = await f.signIn(ANA);
   await f.server.db.run('DROP TABLE permisos_herramientas_persona');
   for (const [path, options] of [
     [`/m/${TOOL_NAME}/`, {}],
     [`/m/${TOOL_NAME}/index.html`, { headers: { 'sec-fetch-dest':'iframe', 'sec-fetch-site':'same-origin' } }],
     [`/api/herramientas/v1/${TOOL_NAME}`, {}],
     ['/api/herramientas/v1', {}],
-  ]) assert.equal((await f.pedir(path, ana, options)).status, 503, path);
+  ]) assert.equal((await f.request(path, ana, options)).status, 503, path);
 });
 
 test('unmatched legacy grants remain visible, grant nothing and can be removed', async t => {

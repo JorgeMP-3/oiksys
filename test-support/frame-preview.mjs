@@ -11,7 +11,7 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=
 export const CSP = "default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'";
 
 export async function page() {
-  const [html, mark, wordmark] = await Promise.all(["test-support/frame-muestra/index.html", "public/_frame/v1/brand/oiksys-mark-small.svg", "public/_frame/v1/brand/oiksys-wordmark.svg"].map((file) => readFile(join(root, file), "utf8")));
+  const [html, mark, wordmark] = await Promise.all(["test-support/frame-sample/index.html", "public/_frame/v1/brand/oiksys-mark-small.svg", "public/_frame/v1/brand/oiksys-wordmark.svg"].map((file) => readFile(join(root, file), "utf8")));
   return html.replaceAll("<!--brand-->", brandLockup({ site: { installation: { name: "Empresa Ejemplo" } }, mark: mark.trim(), wordmark: wordmark.trim() }));
 }
 
@@ -19,7 +19,7 @@ export function server() {
   return createServer(async (req, res) => {
     const path = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname));
     try {
-      const body = path === "/" ? await page() : await readFile(join(root, path === "/muestra.js" ? "test-support/frame-muestra" : "public", path));
+      const body = path === "/" ? await page() : await readFile(join(root, path === "/sample.js" ? "test-support/frame-sample" : "public", path));
       res.writeHead(200, { "Content-Type": TYPES[extname(path)] ?? TYPES[".html"], "Content-Security-Policy": CSP, "Cache-Control": "no-store" });
       res.end(body);
     } catch {

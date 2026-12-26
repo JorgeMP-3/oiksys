@@ -35,9 +35,9 @@ repository read-only and no network. `MCP_TEST_PARTS` sets how many (6; each nee
 total. Integration tests need a real Plane, its source code or MinIO. Three widget tests need Node alongside Python.
 The image keeps them separate, so the widget suite exercises the same projections in Node.
 
-`pnpm test connector`, from the root of the repository, runs the same script and also opens the widgets in a real
-browser. To do it without pnpm, `PROFILE_BROWSER_MODULE` is the `file://` address of an installed Playwright; the
-widgets need then Node on the machine. Without it, only the data of the widgets is tested.
+`pnpm test connector`, from the root of the repository, runs the same script and also opens the consent page and the
+widgets in a real browser. To do it without pnpm, `PROFILE_BROWSER_MODULE` is the `file://` address of an installed
+Playwright; it needs then Node on the machine. Without it, only the data of the widgets is tested.
 
 ## Installation
 
@@ -56,15 +56,29 @@ with an invalid one. The required ones:
 | `PLANE_MCP_OIKSYS_BFF_URL`, `PLANE_MCP_OIKSYS_BFF_TOKEN_FILE` | The portal's internal address and the credential to ask it for permissions. Without them every tool is denied |
 | `FORWARDED_ALLOW_IPS` | The reverse proxy, the only one whose client address is believed |
 
-Optional parts stay closed until they are configured: the portal's own sign-in (`PLANE_MCP_NEXO_CLIENT_SECRET_FILE`,
-`PLANE_MCP_ISSUES_CLIENT_SECRET_FILE`), the ClickUp archive (`PLANE_MCP_CLICKUP_TOKEN_FILE`), ad tools served by
-Anuncios (`ANUNCIOS_*`), CRM operations (`PLANE_MCP_OIKSYS_CRM_TOKEN_FILE`), events (`PLANE_MCP_EVENTOS_*`),
-capabilities (`OIKSYS_MCP_CAPACIDADES`) and agents with their own identity (`PLANE_MCP_AGENTS_V2_ENABLED`,
-`PLANE_MCP_AGENT_*`).
+Optional parts stay closed until they are configured:
 
-[`deploy/compose.yaml`](deploy/compose.yaml) runs it next to Plane. Its addresses go in a `.env` beside it, and the
-secrets are files in `/etc/oiksys/plane-mcp`, mode 0400 and owned by user 10001. Start it with
-`sh deploy/up.sh sha256:<image id>`: it only accepts the exact ID of a loaded image and checks what ends up running.
+| Part | Settings | Files with a fixed name |
+|---|---|---|
+| The portal's own sign-in, and the one of Issues | `PLANE_MCP_NEXO_CLIENT_SECRET_FILE`, `PLANE_MCP_ISSUES_CLIENT_SECRET_FILE` | |
+| The ClickUp archive. [Before turning it on](docs/tools.md#before-turning-the-clickup-archive-on) | `PLANE_MCP_CLICKUP_AUDIOVISUAL_MAPPING_FILE` | `clickup-token` |
+| [Ad tools](#anuncios) served by Anuncios | `ANUNCIOS_TOOLS`, `ANUNCIOS_SERVICE_URL`, `ANUNCIOS_SERVICE_TOKEN_FILE` | |
+| [CRM operations](#crm-providers) | `PLANE_MCP_OIKSYS_CRM_TOKEN_FILE`, `PLANE_MCP_OIKSYS_CRM_PROVIDERS` | |
+| Events | `PLANE_MCP_EVENTOS_ENABLED`, `PLANE_MCP_EVENTOS_SECRETOS_FILE`, `PLANE_MCP_EVENTOS_ORIGENES` | |
+| Capabilities | `OIKSYS_MCP_CAPACIDADES` | |
+| Agents with their own identity | `PLANE_MCP_AGENTS_V2_ENABLED`, `PLANE_MCP_AGENT_PLANE_USER_ID` | `agent-bridge-token`, `agent-bridge-keys.json`, `agentes-service-token`, `agent-plane-bot-token` |
+
+[`deploy/compose.yaml`](deploy/compose.yaml) runs it next to Plane:
+
+- **Settings** go in a `.env` beside it. The optional ones and the two of the portal have the names above. The
+  addresses are `MCP_PUBLIC_URL`, `PLANE_PUBLIC_URL` and `OIKSYS_INSTALLATION_DIR`, and `MCP_PROXY_IPS` for the reverse
+  proxy. Compose sets the other required ones by itself. A setting that `compose.yaml` does not name stays in `.env`
+  and never reaches the connector.
+- **Secrets** are files in `/etc/oiksys/plane-mcp`, mode 0400 and owned by user 10001, who also has to be able to enter
+  the directory. The container sees it as `/run/secrets/plane-mcp`, and that is the path to write in a setting that ends
+  in `_FILE`.
+- **Start it** with `sh deploy/up.sh sha256:<image id>`: it only accepts the exact ID of a loaded image and checks what
+  ends up running. Repeat it after changing `.env`.
 
 State is one SQLite file in the `/state` volume: connections, encrypted credentials and the record of changes. Copy
 it with the service stopped, `-wal` and `-shm` included. Columns are added at start and an older image can still read
@@ -108,6 +122,50 @@ def register(server, bridge):
 Set `ANUNCIOS_SERVICE_URL` and `ANUNCIOS_SERVICE_TOKEN_FILE` before enabling any. The names containing `analysis` and the
 `analysis` consent area are part of the existing client contract. [The tool list](docs/tools.md#ads-and-results)
 describes the available operations.
+
+## CRM providers
+
+Each installation names the CRM providers it uses. The five CRM tools offer exactly those, and without any they are not
+in the list and a direct call is denied. Four settings go together:
+
+| Variable | What it is |
+|---|---|
+| `PLANE_MCP_OIKSYS_BFF_URL`, `PLANE_MCP_OIKSYS_BFF_TOKEN_FILE` | The portal's internal address, which also leads to the CRM service, and the credential to ask for permissions |
+| `PLANE_MCP_OIKSYS_CRM_TOKEN_FILE` | File with the credential of the CRM service |
+| `PLANE_MCP_OIKSYS_CRM_PROVIDERS` | JSON object with one entry for each provider and one rule in each entry |
+
+In the `.env` beside `deploy/compose.yaml`, inside single quotes so that Compose leaves it as it is:
+
+```sh
+PLANE_MCP_OIKSYS_CRM_TOKEN_FILE=/run/secrets/plane-mcp/crm-token
+PLANE_MCP_OIKSYS_CRM_PROVIDERS='{"crm-north": {"lead_id": {"characters": "digits", "length": 8}}, "crm-south": {"manual_only": true}}'
+```
+
+The key is the identifier the CRM service knows the provider by, and it is sent as written. It starts with a
+lowercase letter or a digit, and goes on with those, `-` and `_`, 64 characters at most. The rule says when `apply_crm_capture` may store the lead identifiers of its sources:
+
+| Rule | A manual capture | Any other capture, or an unknown one |
+|---|---|---|
+| `"manual_only": true` | Accepted | Refused |
+| `"lead_id": {"characters": "…", "length": …}` | Accepted | Accepted if each lead identifier has exactly that length and only those characters. A row without one (`null`) is accepted |
+
+`length` is a whole number from 1 to 256, and `characters` one of these:
+
+| `characters` | What it allows |
+|---|---|
+| `digits` | `0` to `9` |
+| `hex` | Digits and the letters `a` to `f`, lowercase or uppercase |
+| `letters_and_digits` | Digits and the letters `a` to `z`, lowercase or uppercase, without accents |
+
+Choose the narrowest one that fits. If the identifiers of a provider vary in length or have other characters, use
+`manual_only`.
+
+- List every provider the CRM service has sources of. If a client has a source of one that is not listed, reading that
+  client's sources fails, and so does applying a capture.
+- The connector does not start with an invalid list, a provider without exactly one rule, or providers without the
+  address and the credential of the CRM service. With the credential and no providers it starts, and the log says that
+  the CRM tools are off.
+- The list is read at start. Agents see a change when they ask for the tools again.
 
 ## Tools for maintenance
 

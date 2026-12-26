@@ -45,7 +45,7 @@ test('B2 manifest fields and B1 rejection', (t) => {
 });
 test('the server needs a real test of isolation and one of retention', (t) => {
   const dir = fixture(t);
-  const file = path.join(dir, 'servidor/index.test.mjs');
+  const file = path.join(dir, 'server/index.test.mjs');
   const original = readFileSync(file, 'utf8');
   const errors = (source) => { writeFileSync(file, source); return checkServer(dir).errors.join(' '); };
   assert.equal(errors(original), '');
@@ -60,15 +60,15 @@ test('the server needs a real test of isolation and one of retention', (t) => {
 test('migrations and forbidden network imports fail', (t) => {
   const dir = fixture(t);
   assert.deepEqual(checkServer(dir).errors, []);
-  const file = path.join(dir, 'migraciones/0001_initial.sql');
+  const file = path.join(dir, 'migrations/0001_initial.sql');
   const original = readFileSync(file, 'utf8');
   for (const sql of ['DROP TABLE notes', 'ALTER TABLE notes RENAME TO x', 'ALTER TABLE notes ALTER COLUMN text TYPE int', 'TRUNCATE notes', "COMMENT ON TABLE notes IS '--'; DROP TABLE notes;"]) {
     writeFileSync(file, original + '\n' + sql); assert.match(checkServer(dir).errors.join(' '), /aditivos/);
   }
   writeFileSync(file, original);
-  writeFileSync(path.join(dir, 'migraciones/0003_missing.sql'), 'CREATE TABLE x (id int);');
+  writeFileSync(path.join(dir, 'migrations/0003_missing.sql'), 'CREATE TABLE x (id int);');
   assert.match(checkServer(dir).errors.join(' '), /numeración/);
-  const server = path.join(dir, 'servidor/index.ts');
+  const server = path.join(dir, 'server/index.ts');
   for (const bad of ["import x from 'node:net';", "import x from 'node:http';", "import x from 'node:https';", "import x from 'node:tls';", "import x from 'node:dgram';", "import x from 'node:child_process';", "import x from 'node:worker_threads';", "import x from 'undici';", "import x from './../../outside.mjs';", "import x from 'node:process';", 'fetch("https://example.invalid");', 'import("https://example.invalid/x");']) {
     const originalSource = readFileSync(server, 'utf8'); appendFileSync(server, '\n' + bad);
     assert.match(checkServer(dir).errors.join(' '), /permitid|dinámico/); writeFileSync(server, originalSource);
@@ -88,9 +88,9 @@ test('crear --completo sets scope and rejects invalid scope', (t) => {
 test('a lightweight tool cannot call its own API and skipped server tests fail', (t) => {
   const dir = fixture(t);
   const manifest = { tipo: 'herramienta-ligera', capacidades: [] };
-  writeFileSync(path.join(dir, 'src', 'bad.ts'), 'import { llamar } from "@oiksys/cliente"; llamar("/notas");');
+  writeFileSync(path.join(dir, 'src', 'bad.ts'), 'import { callOwnApi } from "@oiksys/client"; callOwnApi("/notes");');
   assert.match(checkReads(dir, manifest).errors.join(' '), /módulo completo/);
-  appendFileSync(path.join(dir, 'servidor', 'index.test.mjs'), '\ntest.skip("isolation", () => {});');
+  appendFileSync(path.join(dir, 'server', 'index.test.mjs'), '\ntest.skip("isolation", () => {});');
   assert.match(checkServer(dir).errors.join(' '), /omitidas/);
 });
 
@@ -101,7 +101,7 @@ test('a B2 fails clearly when an existing simulator occupies its port', async (t
   const previous = process.env.OIKSYS_DEVKIT;
   process.env.OIKSYS_DEVKIT = kit;
   t.after(() => { if (previous === undefined) delete process.env.OIKSYS_DEVKIT; else process.env.OIKSYS_DEVKIT = previous; });
-  const { herramienta } = await import(pathToFileURL(path.join(dir, 'oiksys/vite.mjs')).href);
-  const plugin = herramienta({ puertoSimulador: Number(new URL(existing.url).port) }).find((p) => p.name === 'oiksys-herramienta');
+  const { tool } = await import(pathToFileURL(path.join(dir, 'oiksys/vite.mjs')).href);
+  const plugin = tool({ simulatorPort: Number(new URL(existing.url).port) }).find((p) => p.name === 'oiksys-tool');
   await assert.rejects(plugin.configureServer({ httpServer: null }), /puerto.*ocupado/i);
 });

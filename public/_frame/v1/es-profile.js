@@ -30,7 +30,7 @@ export default {
     title: "Claves de acceso", none: "Ninguna activa", active: (n) => many(n, "activa", "activas"), about: "Para probar una herramienta tuya con tus datos. Dura 8 horas.", create: "Crear clave", fresh: "Tu clave nueva", copy: "Copiar", copied: "Copiada", once: "Cópiala ahora: no se vuelve a enseñar. No se la des a nadie.",
     list: "Activas", until: (when) => `Caduca ${when}`, old: "Anteriores", expired: "Caducada", withdrawn: "Retirada", withdraw: "Retirar", withdrawOne: (name) => `Retirar ${name}`, more: "Ver más",
     log: "Qué se ha hecho con ellas", logNone: "Nada todavía.", actions: { create: "Creada", revoke: "Retirada", use: "Lectura" }, refused: "rechazada", did: { create: "Clave creada", withdraw: "Clave retirada" },
-    again: "Por seguridad, vuelve a entrar y créala después.", enter: "Volver a entrar", limit: "Ya tienes tres activas. Retira una.", failed: "No se ha creado.", notWithdrawn: "No se ha retirado.", denied: "Tu cuenta no puede crear claves.",
+    again: "Por seguridad, vuelve a entrar y créala después.", enter: "Volver a entrar", factor: "Antes, añade un segundo factor a tu cuenta y vuelve a entrar.", addFactor: "Añadirlo", limit: "Ya tienes tres activas. Retira una.", failed: "No se ha creado.", notWithdrawn: "No se ha retirado.", denied: "Tu cuenta no puede crear claves.",
   },
   agent: {
     title: "Tu asistente", about: "Claude o ChatGPT, con tu cuenta", asks: "WhatsApp espera tu permiso", text: "Ve y hace lo mismo que tú, nada más.", connect: "Conectarlo",

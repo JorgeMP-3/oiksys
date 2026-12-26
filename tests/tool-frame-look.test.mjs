@@ -62,9 +62,9 @@ const TRAVERSALS = ["/_frame/v1/fonts/..%2Fpre.js", "/_frame/v1/fonts/..%2Fframe
 // The served v1 pre.js in a document: `storage` is "open" or "closed" (an opaque origin: reading localStorage
 // throws), `framed` whether it has a parent, `name` the name of its window, `stored` what the storage holds.
 async function served(t) {
-  const { bff } = await import("../test-support/herramientas.mjs");
-  const f = await bff(t, { construir: true });
-  return { f, pre: await (await f.pedir("/_shell/v1/pre.js")).text(), framePre: await (await f.pedir("/_frame/v1/pre.js")).text() };
+  const { bff } = await import("../test-support/tools.mjs");
+  const f = await bff(t, { buildPages: true });
+  return { f, pre: await (await f.request("/_shell/v1/pre.js")).text(), framePre: await (await f.request("/_frame/v1/pre.js")).text() };
 }
 function documentWith(pre, { storage = "closed", framed = true, name = "", stored = {} } = {}) {
   const listeners = new Map(), observers = [], dataset = {};
@@ -119,7 +119,7 @@ test("inside the box, the pre.js that is served takes the look from the name of 
 test("the first-paint block matches with the look and not with the mark: the gap of the rail still belongs to the mark", async (t) => {
   const { f } = await served(t);
   const { START, selectors } = await import("../src/frame-first-paint.mjs");
-  const css = await (await f.pedir("/_shell/v1/shell.css")).text(), source = css.slice(0, css.indexOf(START)), block = css.slice(css.indexOf(START));
+  const css = await (await f.request("/_shell/v1/shell.css")).text(), source = css.slice(0, css.indexOf(START)), block = css.slice(css.indexOf(START));
   // The palette needs the look. Only the separate layout of a module page needs the frame mark.
   const all = selectors(block);
   for (const selector of all) assert.match(selector, /^(:root)+\[data-ok-look="next"\]/, selector);
@@ -129,7 +129,7 @@ test("the first-paint block matches with the look and not with the mark: the gap
   // The fonts the built block names are served to another origin, as a tool's frame needs.
   const fonts = [...new Set([...block.matchAll(/url\("\.\.\/\.\.\/(_frame\/v1\/fonts\/[a-z0-9.-]+\.woff2(?:\?v=[0-9a-f]+)?)"\)/g)].map((m) => "/" + m[1]))];
   assert.ok(fonts.length >= 2);
-  for (const font of fonts) { const answer = await f.pedir(font); assert.deepEqual([answer.status, answer.headers.get("access-control-allow-origin")], [200, "*"], font); }
+  for (const font of fonts) { const answer = await f.request(font); assert.deepEqual([answer.status, answer.headers.get("access-control-allow-origin")], [200, "*"], font); }
 });
 
 test("the tool's policy admits the fonts of the frame and nothing else of /_frame/; the rule only opens to another origin the .woff2 of its two folders", async (t) => {

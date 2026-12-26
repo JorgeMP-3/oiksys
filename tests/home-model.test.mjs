@@ -1,7 +1,7 @@
 // The rows of Inicio, from what each source answers: which button each one may have, and in which list it is.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addressOf, agentRows, applicationRows, byClient, incomingReader, flat, laterDays, laterOf, countOf, listsOf, MOST, nextTo, notificationRows, outcomeOf, ownPieceRows, pieceRows, placed, placeOf, receptionRows, sentRows, signalRows, taskRows, todoNoticeRows, todoRows } from "../public/_frame/v1/home-model.js";
+import { addressOf, agentRows, applicationRows, byClient, incomingReader, fitting, flat, laterDays, laterOf, countOf, listsOf, MOST, nextTo, notificationRows, outcomeOf, ownPieceRows, pieceRows, placed, placeOf, receptionRows, sentRows, signalRows, taskRows, todoNoticeRows, todoRows } from "../public/_frame/v1/home-model.js";
 import { workDemo } from "../deploy/work-demo.mjs";
 
 const link = (href) => (typeof href === "string" ? "https://plane.example" + href : null), now = new Date("2026-12-25T11:00:00Z");
@@ -114,6 +114,16 @@ test("what somebody decided is said only when it is known whole, and without a n
   assert.deepEqual([say({ action: "exploded", title: "Cartel" }), say({ action: "done" }), outcomeOf(null)], [null, null, null]);
 });
 
+const VISITS = { id: "visits", label: "Citas", href: "/visits/", home: "/api/visits/v1/home" }, sentBy = (app, items) => applicationRows({ schema_version: "oiksys-work.v1", items }, app);
+const many = (n, due, more = {}) => Array.from({ length: n }, (_, i) => ({ id: `${due}-${more.client?.id ?? ""}-${i}`, title: "Visita " + i, due, ...more }));
+test("however many rows an application sends, each client has its own and all of them are counted", () => {
+  const clients = Array.from({ length: 21 }, (_, i) => ({ id: "cl_" + i, name: "Cliente " + i }));
+  const late = Array.from({ length: 5000 }, (_, i) => ({ id: "v" + i, title: "Visita " + i, due: "2026-12-20", client: clients[i % 20] })), cloud = many(5, "2026-12-25", { client: clients[20] });
+  const from = performance.now(), lists = listsOf(sentBy(VISITS, [...late, ...cloud]), new Map(), { now }), said = byClient(lists, clients), took = performance.now() - from;
+  assert.deepEqual([said.get("cl_20").length, said.get("cl_20")[0].title, said.get("cl_0").length, countOf(lists)], [5, "Visita 0", 250, 5005]);
+  assert.ok(took < 1000, `${Math.round(took)} ms: a formatter for each row takes several seconds`);
+});
+
 test("what this person gave to others comes last, says who has it, is not counted and cannot be put off", () => {
   const who = { id: "other", name: "Mateo" }, item = (id, own) => ({ id, title: id, due: "2026-12-20", client: { id: "c1", name: "Uno" }, assignee: who, revision: 1, can: ["done", "assign", "edit"], ...own });
   const rows = sentRows({ schema_version: "oiksys-work.v1", items: [item("a"), item("b", { done: true }), item("c", { assignee: null })] }, "me");
@@ -124,18 +134,43 @@ test("what this person gave to others comes last, says who has it, is not counte
   assert.deepEqual([back.sent, back.context, back.actions.includes("later")], [false, "Uno", true]);
 });
 
-test("an application that sends too much leaves the soonest rows, says how many more there are, and fills no screen", () => {
-  const app = { id: "visits", label: "Citas", href: "/visits/", home: "/api/visits/v1/home" }, schema_version = "oiksys-work.v1";
-  const sent = Array.from({ length: MOST + 40 }, (_, i) => ({ id: "v" + i, title: "Visita " + i, due: i < MOST ? null : "2026-12-25" }));
-  const rows = applicationRows({ schema_version, items: sent }, app), last = rows.at(-1);
-  assert.equal(rows.length, MOST + 1);
-  assert.deepEqual([rows[0].id, rows[39].id, rows[40].id], ["v" + MOST, "v" + (MOST + 39), "v0"], "first the ones with a day, then as they came");
-  assert.deepEqual([last.title, last.href, last.actions, last.due], ["Hay 40 más en Citas", "/visits/", ["open"], null]);
-  assert.equal(new Set(rows.map((one) => one.key)).size, rows.length);
-  assert.deepEqual(applicationRows({ schema_version, items: sent.slice(0, MOST) }, app).map((one) => one.id), sent.slice(0, MOST).map((one) => one.id), "with no more than that, nothing is added nor moved");
-  const some = applicationRows({ schema_version, items: [sent[0], { id: "v1" }, { title: "Visita" }, null] }, app);
-  assert.deepEqual(some.map((one) => one.title), ["Visita 0", "Hay 3 más en Citas"], "what cannot be drawn is not left out in silence");
+test("what does not fit in Inicio is what can wait: today is drawn before what is late, and each application has its room", () => {
+  const drawn = (rows, o) => { const { groups, more } = fitting(listsOf(rows, new Map(), { now }).mine, { most: 30, ...o }); return [groups.map((one) => [one.id, one.rows.length, one.all, one.more.map(({ n }) => n)]), more.map(({ source, n }) => [source, n])]; };
+  const late = many(200, "2026-12-20"), today = many(5, "2026-12-25"), other = { ...VISITS, id: "stock", label: "Almacén" };
+  assert.deepEqual(drawn(sentBy(VISITS, [...late, ...today])), [[["late", 25, 200, [175]], ["today", 5, 5, []]], [["app:visits", 175]]]);
+  assert.deepEqual(drawn(sentBy(VISITS, many(30, "2026-12-20"))), [[["late", 30, 30, []]], []], "with no more than fits, nothing is said");
+  assert.deepEqual(drawn(sentBy(VISITS, [...many(40, "2026-12-25"), ...late])), [[["late", 0, 200, [200]], ["today", 30, 40, [10]]], [["app:visits", 210]]], "a group with nothing drawn still says how many it has");
+  assert.deepEqual(drawn([...sentBy(VISITS, late), ...sentBy(other, today)]), [[["late", 25, 200, [175]], ["today", 5, 5, []]], [["app:visits", 175]]], "what one does not need is for the other");
+  assert.deepEqual(drawn([...sentBy(VISITS, late), ...sentBy(other, late)])[1], [["app:visits", 185], ["app:stock", 185]]);
+  const written = todoRows({ schema_version: "oiksys-work.v1", items: many(50, "2026-12-20") });
+  assert.deepEqual(drawn([...written, ...sentBy(VISITS, late)])[0], [["late", 80, 250, [170]]], "the rest of the sources are always whole");
+  const kept = fitting(listsOf(sentBy(VISITS, late), new Map(), { now }).mine, { most: 30, keep: ["app:visits:2026-12-20--199", null] });
+  assert.deepEqual([kept.groups[0].rows.at(-1).id, kept.more[0].n], ["2026-12-20--199", 169], "the open row is there, wherever it comes");
+  assert.ok(Number.isInteger(MOST) && MOST > 0);
+});
 
+test("an item that cannot be a row says which one it is and why, without what it says, and the rest are there", () => {
+  const good = { id: "ok", title: "Bien" }, rows = sentBy(VISITS, [good, null, { id: 7, title: "Luna" }, { id: "a", title: " " }, { id: "ok", title: "Tobi" }, { id: "\ud800", title: "Kira" }, { title: "Nube" }, { id: "b", title: { es: "Sol" } }, { id: "c", title: "Ada", due: "2026-02-30" }]);
+  assert.deepEqual(rows.map((one) => [one.id, one.title, one.due]), [["ok", "Bien", null], ["c", "Ada", null]]);
+  assert.deepEqual(rows.wrong, ["items[1] is null", "items[2].id is number", "items[3].title is blank", "items[4].id is repeated", "items[5].id is not well-formed text", "items[6].id is undefined", "items[7].title is object"]);
+  assert.doesNotMatch(rows.wrong.join(), /Luna|Tobi|Kira|Nube|Sol/);
+  assert.deepEqual(sentBy(VISITS, [good]).wrong, []);
+  const some = sentBy(VISITS, [good, { id: "v1" }, { title: "Visita" }, null]);
+  assert.deepEqual([some.map((one) => one.title), some.wrong.length], [["Bien"], 3], "what cannot be drawn is counted, whatever it lacks");
+});
+
+test("a row is beside its client with the `id` alone, and one that does not say well whose it is stays and is told", () => {
+  const cloud = { id: "cl_1", name: "Nube" }, sent = [cloud, { id: "cl_1" }, { id: "cl_1", name: null }, "cl_1", ["cl_1"], { nombre: "Nube" }, { id: 7, name: "Nube" }, { id: "cl_9", name: "Sol" }, null, undefined];
+  const rows = sentBy(VISITS, sent.map((client, i) => ({ id: "v" + i, title: "Visita " + i, client }))), said = byClient(listsOf(rows, new Map(), { now }), [cloud]);
+  assert.deepEqual([rows.length, rows.wrong], [sent.length, []], "every one is in Inicio");
+  assert.deepEqual(said.get("cl_1").map((one) => one.title), ["Visita 0", "Visita 1", "Visita 2", "Visita 6"]);
+  assert.deepEqual([[...said.keys()], rows[7].client], [["cl_1"], { id: "cl_9", name: "Sol" }], "of a client this person does not have, only Inicio says it");
+  assert.deepEqual(rows.stray, ["items[3].client is string", "items[4].client is array", "items[5].client.id is undefined", "items[6].client.id is number"]);
+  assert.deepEqual(sentBy(VISITS, [{ id: "a", client: "cl_1" }]).stray, [], "what is not a row is told once");
+});
+
+test("a text of an application that is too long is cut, and fills no screen", () => {
+  const app = VISITS, schema_version = "oiksys-work.v1";
   const long = "🐕".repeat(3000), [one] = applicationRows({ schema_version, items: [{ id: "a", title: long, context: long, text: long, client: { id: "cl_a", name: long }, completion: { label: long, past: long }, revision: 0 }] }, app);
   assert.deepEqual([one.title, one.context, one.body, one.client.name, one.completion.label, one.completion.past].map((text) => Array.from(text).length), [200, 120, 2000, 200, 60, 200]);
   assert.ok(one.title.endsWith("🐕…") && one.client.id === "cl_a");

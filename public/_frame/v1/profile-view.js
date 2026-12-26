@@ -38,7 +38,7 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
     const state = roleState(session.user, own.value);
     return state.pending ? r.waiting(labelOf(ROLE_OPTIONS, state.role)) : state.confirmed ? roleName(state.confirmed) : r.none;
   }
-  // Each company calls them its own way (clientes, pacientes, socios): the word is the one of its menu.
+  // Each company calls them its own way («clientes», «pacientes», «socios»): the word is the one of its menu.
   const clientsName = data.catalogue?.flatMap((own) => own.items).find((item) => item.id === "clients")?.label ?? "";
   // Who administers does not ask for it: they are told where it is changed.
   const desk = data.catalogue?.flatMap((own) => own.items).find((item) => item.id === "administration") ?? null;
@@ -127,7 +127,7 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
     const now = roleState(user(), state.profile.value);
     ui.post ??= { role: now.role ?? now.confirmed ?? "", department: now.department ?? "" };
     const mine = ui.post, same = mine.role === (now.role ?? now.confirmed ?? "") && mine.department === (now.department ?? "");
-    const select = (name, options, key) => html`<label><span>${name}</span><select @change=${(event) => { mine[key] = event.target.value; draw(); }}><option value="" .selected=${!mine[key]}>${r.empty}</option>${options.map(([id, text]) => html`<option value=${id} .selected=${id === mine[key]}>${text}</option>`)}</select></label>`;
+    const select = (name, options, key) => html`<label><span>${name}</span><span class="ok-select"><select @change=${(event) => { mine[key] = event.target.value; draw(); }}><option value="" .selected=${!mine[key]}>${r.empty}</option>${options.map(([id, text]) => html`<option value=${id} .selected=${id === mine[key]}>${text}</option>`)}</select></span></label>`;
     const form = html`<form class="ok-fill" @submit=${async (event) => { event.preventDefault(); if (await profile.askPost(mine, labelOf(ROLE_OPTIONS, mine.role) || r.none)) { ui.post = null; draw(); } }}>
         ${select(r.role, ROLE_OPTIONS, "role")}${select(r.department, DEPARTMENT_OPTIONS, "department")}
         <div>${button({ label: now.confirmed ? r.save : r.saveFirst, type: "submit", variant: "primary", disabled: same || state.busy === "post" })}</div>
@@ -139,7 +139,7 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
       ${quiet(r.note)}`);
   }
 
-  // Qué puedes ver: whom to ask, first; then the clients, and each place with what may be done in it.
+  // «Qué puedes ver»: whom to ask, first; then the clients, and each place with what may be done in it.
   const names = (all, unnamed = 0) => { const said = [...all, ...(unnamed ? [c.unnamed(unnamed)] : [])]; return said.length <= 8 ? html`<p>${T.list(said)}.</p>` : html`<p>${said.slice(0, 6).join(", ")}…</p><details class="ok-more-of"><summary>${c.moreClients(said.length)}</summary><p>${T.list(said)}.</p></details>`; };
   function canPart(state) {
     const { can, clients } = state, { open, tools, missing } = places(state);
@@ -160,13 +160,14 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
     return panel({ sign: "plane", title: on ? p.on(null) : p.off, does }, html`<p class="ok-panel-text">${on ? (n === null ? p.unknown : n ? p.ready(n) : asked(p.none)) : p.why}</p>${!on && !session.plane_connectable ? html`<p class="ok-panel-text">${asked(p.ask)}</p>` : nothing}`);
   }
 
-  // Claves de acceso: one press makes one, and it is shown once.
+  // «Claves de acceso»: one press makes one, and it is shown once.
   function keysPart(state) {
     const { keys, secret, busy, problem } = state, sign = "vault";
     if (keys.kind === "loading") return panel({ sign, title: k.title }, waits);
     if (keys.kind !== "ready") return panel({ sign, title: k.title }, keys.kind === "down" ? problemLine(T.unreadLong, retry(profile.readKeys)) : quiet(k.denied));
     const { active, old } = keysOf(keys.items), copy = async () => { ui.copied = await navigator.clipboard.writeText(secret).then(() => true, () => false); if (!ui.copied) getSelection().selectAllChildren(place.querySelector(".ok-secret code")); draw(); };
-    const enter = problem?.kind === "again" ? html`<a class="ok-btn" href="/auth/oidc/login?reauth=1&next=${encodeURIComponent(location.pathname)}">${k.enter}</a>` : nothing;
+    const enter = problem?.kind === "again" ? html`<a class="ok-btn" href="/auth/oidc/login?reauth=1&next=${encodeURIComponent(location.pathname)}">${k.enter}</a>`
+      : problem?.kind === "factor" && about.second ? html`<a class="ok-btn" href=${about.second}>${k.addFactor}</a>` : nothing;
     return panel({ sign, title: k.title, does: button({ label: k.create, variant: secret ? undefined : "primary", disabled: busy === "create", click: () => { ui.copied = false; profile.createKey(); } }) }, html`
       ${secret ? html`<section class="ok-secret" aria-label=${k.fresh}><b>${k.fresh}</b><code tabindex="0">${secret}</code><p>${k.once}</p>${button({ label: ui.copied ? k.copied : k.copy, variant: "primary", click: copy })}</section>` : html`<p class="ok-panel-text">${k.about}</p>`}
       ${wrong(state, ["create", "withdraw"], k, enter)}
@@ -189,7 +190,7 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
     const p = T.posts, id = ui.role ?? user()?.role ?? about.roles[0].id, one = about.roles.find((role) => role.id === id) ?? about.roles[0];
     const menuOf = roleMenu(one.menu, data.catalogue, W.titles.clients);
     return panel({ sign: "team", title: p.title }, html`
-      <div class="ok-fill"><label><span>${p.pick}</span><select @change=${(event) => { ui.role = event.target.value; draw(); }}>${about.roles.map((role) => html`<option value=${role.id} .selected=${role.id === one.id}>${role.label}</option>`)}</select></label></div>
+      <div class="ok-fill"><label><span>${p.pick}</span><span class="ok-select"><select @change=${(event) => { ui.role = event.target.value; draw(); }}>${about.roles.map((role) => html`<option value=${role.id} .selected=${role.id === one.id}>${role.label}</option>`)}</select></span></label></div>
       <dl class="ok-about">
         ${menuOf.length ? html`<div><dt>${p.menu}</dt><dd>${T.list(menuOf)}</dd></div>` : nothing}
         ${one.full.length ? html`<div><dt>${p.opens}</dt><dd>${T.list(one.full)}</dd></div>` : nothing}

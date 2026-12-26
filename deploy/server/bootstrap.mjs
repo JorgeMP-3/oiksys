@@ -5,7 +5,7 @@ import { loadConfig } from './src/config.mjs';
 import { connect, migrate, MigrationHistoryError } from './src/db.mjs';
 import { IdentityMap } from './src/auth-oidc/identity-map.mjs';
 import { MATRIX } from './src/installation-roles.mjs';
-import { firstPermissions } from './src/permisos.mjs';
+import { firstPermissions } from './src/permissions.mjs';
 import { recover } from './src/auth-oidc/recovery.mjs';
 
 let db;
@@ -18,19 +18,23 @@ try {
   const issuer = config.oidc.client.issuer;
   const [owner] = await db.query(`SELECT u.status, i.subject FROM oiksys_users u
     LEFT JOIN oiksys_identities i ON i.user_id=u.id AND i.issuer=$2 WHERE u.id=$1`, [id, issuer]);
-  if (action === 'recover') {
+  if (!owner && (action === 'resend' || action === 'status') &&
+      !(await db.query('SELECT 1 FROM oiksys_users LIMIT 1')).length) {
+    console.warn(text.continueInstall);
+    if (action === 'resend') process.exitCode = 1;
+  } else if (action === 'recover') {
     await recover(db, config, process.env.FIRST_ADMIN, process.env.RECOVERY_ACCOUNT);
     console.log(text.recoverySent);
   } else if (action === 'resend') {
     if (!owner?.subject || owner.status !== 'active') {
       console.error(text.ownerUnavailable);
       process.exitCode = 1;
-    } else await config.puertaAltas.orden('reenviar', { subject: owner.subject, solicitud: randomUUID() });
+    } else await config.accountsGateway.send('reenviar', { subject: owner.subject, solicitud: randomUUID() });
   } else if (!owner && !action) {
     if (!process.env.FIRST_ADMIN || (await db.query('SELECT 1 FROM oiksys_users LIMIT 1')).length)
       throw new Error('Expected the original owner');
     await firstPermissions(db, MATRIX);
-    const { subject } = await config.puertaAltas.orden('invitar', {
+    const { subject } = await config.accountsGateway.send('invitar', {
       solicitud: id, correo: process.env.FIRST_ADMIN, nombre: process.env.OWNER_NAME || text.owner, admin: true,
     });
     await new IdentityMap({ db }).firstOwner(issuer, subject, id);
