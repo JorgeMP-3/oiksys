@@ -390,6 +390,13 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.equal(await page.locator(row("offers:o1")).count(), 0);
       await page.goto(new URL("/next/?ver=tarde", page.url()).href);
       await page.waitForSelector(row("offers:o1"));
+      // An address kept from before opens it in «Te toca»: it says that it waits, and does not offer to put it off again.
+      await page.goto(new URL("/next/?abre=offers:o1", page.url()).href);
+      const back = page.locator(".ok-panel-do").getByRole("button", { name: "Traer ahora" });
+      await back.waitFor();
+      assert.equal(await page.locator(".ok-panel-do").getByRole("button", { name: "Más tarde" }).count(), 0);
+      await back.press("Enter");
+      await page.waitForFunction(() => document.activeElement?.closest("[data-key='offers:o1']"));
     });
 
     if (wide) open("on a computer the row itself offers «Más tarde» when the pointer is over it, and its list does not cover its own button", "agency", "/next/", async ({ page }) => {

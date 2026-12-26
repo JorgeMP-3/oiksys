@@ -251,8 +251,11 @@ test("what is of the whole team says so, also when another source says that row"
 
 test("what the plan brings from the offers and from the conversations is a row too, once", () => {
   const rows = taskRows(plan([from("hoy", { id: "a" }), from("paid", { id: "b", date: "2026-12-20" }), from("recepcion", { date: "2026-12-20T10:00:00Z" }), from("hoy", { id: "a", title: "Repetida" })]), { link });
-  assert.deepEqual(rows.map((one) => [one.title, one.label ?? "Tarea", one.due, one.actions]), [["Cosa hoy", "Tarea", null, ["later", "openPlane"]], ["Cosa paid", "Ofertas", "2026-12-20", ["later", "openPlane"]], ["Cosa recepcion", "Recepción", null, ["openPlane"]], ["Repetida", "Tarea", null, ["openPlane"]]]);
+  assert.deepEqual(rows.map((one) => [one.title, one.label ?? "Tarea", one.due, one.actions]), [["Cosa hoy", "Tarea", null, ["openPlane"]], ["Cosa paid", "Ofertas", "2026-12-20", ["later", "openPlane"]], ["Cosa recepcion", "Recepción", null, ["openPlane"]], ["Repetida", "Tarea", null, ["openPlane"]]]);
   assert.equal(new Set(rows.map((one) => one.key)).size, 4, "each one has its own address");
+  const twice = [from("hoy", { id: "a" }), from("hoy", { id: "a", title: "Repetida" })], keys = (...items) => taskRows(plan(items), { link }).map((one) => one.key).sort();
+  assert.deepEqual(keys(...twice), keys(...twice.toReversed()), "neither has the identifier of the two, whatever their order");
+  assert.ok(!keys(...twice).includes("tasks:a"));
   const mine = (all) => listsOf(all, undefined, { now }).mine.map((group) => [group.id, group.rows.map((one) => one.title)]);
   assert.deepEqual(mine(rows), [["late", ["Cosa paid"]], ["today", ["Cosa recepcion"]], ["undated", ["Cosa hoy", "Repetida"]]], "the day a message arrived is not a deadline");
   const inbox = inboxRows({ schema_version: "nexo-recepcion.v1", items: [{ id: "m1", title: "Mensaje", href: "/demo/recepcion" }] }, { link });

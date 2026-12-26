@@ -110,6 +110,77 @@ test("a day that nobody knows whether it was saved is looked at, and tried again
   assert.deepEqual([sent.length, home.state().problems.size, home.state().done.action, home.lists().later.length], [2, 0, "checked", 1]);
 });
 
+test("what was put off a moment ago is not lost to a read that was asked for before", async (t) => {
+  const held = () => { const waits = []; return { waits, later: () => new Promise((done, fail) => { waits.push({ done, fail }); }) }; };
+  const days = (home) => home.lists().later.map((row) => [row.id, row.until]);
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  // The first read of the page is slow, and the rows are there after two seconds.
+  const slow = held();
+  let home, starting;
+  const send = async () => ok, address = { search: () => "", push() {}, replace() {} }, now = () => new Date("2026-12-25T11:00:00Z"), sources = { pieces: async () => pieces("e1", "e2") };
+  home = createHome({ sources, later: slow.later, send, address, now });
+  starting = home.start();
+  await new Promise(setImmediate);
+  t.mock.timers.tick(TOGETHER);
+  await home.act("later", "pieces:e1", { until: MONDAY });
+  assert.equal(home.state().done.undo, null, "nobody knows yet whether it had a day already: there is nothing sure to go back to");
+  slow.waits[0].done(new Map([["pieces:e2", "2026-12-30"]]));
+  await starting;
+  assert.deepEqual(days(home), [["e1", MONDAY], ["e2", "2026-12-30"]], "both the one that came and the one of now");
+  // Coming back to the tab: what was put off has its answer, and a source is still on its way.
+  let answer;
+  sources.pieces = () => new Promise((done) => { answer = done; });
+  const looking = home.fresh();
+  slow.waits[1].done(new Map([["pieces:e1", MONDAY], ["pieces:e2", "2026-12-30"]]));
+  await new Promise(setImmediate);
+  await home.act("back", "pieces:e2");
+  answer(pieces("e1", "e2"));
+  await looking;
+  assert.deepEqual([days(home), flat(home.lists(), "mine").map((row) => row.id)], [[["e1", MONDAY]], ["e2"]]);
+  // Two reads cross: the one asked for first is not the one that counts, whether it comes with something or fails.
+  for (const end of ["done", "fail"]) {
+    const from = slow.waits.length, first = home.load("later"), second = home.load("later");
+    slow.waits[from + 1].done(new Map([["pieces:e2", MONDAY]]));
+    await second;
+    slow.waits[from][end](new Map());
+    await first;
+    assert.deepEqual([days(home), home.lacks().missing], [[["e2", MONDAY]], []], end);
+  }
+});
+
+test("taking back another day gives back the day it had", async () => {
+  // An address kept from before opens in «Te toca» what already waits in «Más tarde».
+  const { home, sent } = await setup({ later: async () => new Map([["pieces:e1", MONDAY], ["pieces:e2", "2026-12-25"]]), answers: [ok, ok, ok, ok, ok], search: "?abre=pieces:e1" });
+  await home.act("later", "pieces:e1", { until: "2026-12-26" });
+  await home.undo();
+  assert.deepEqual([sent.map(([, body]) => body), home.lists().later.map((row) => [row.id, row.until])], [[{ until: "2026-12-26" }, { until: MONDAY }], [["e1", MONDAY]]]);
+  await home.act("later", "pieces:e2", { until: "2026-12-26" });
+  await home.undo();
+  assert.deepEqual(sent.at(-1)[1], { until: null }, "a day that has come is not another day");
+  home.go({ open: "pieces:e1" });
+  await home.act("back", "pieces:e1");
+  assert.equal(home.state().focus.key, "pieces:e1", "it is in this list again: the focus goes to it");
+});
+
+test("what was seen meanwhile is not undone by a list that was asked for before, and of two that cross the last one counts", async () => {
+  const waits = [], sources = { agents: async () => notices("Uno", "Dos") }, { home, arrived } = await setup({ own: {}, sources: { agents: () => sources.agents() }, answers: [{ status: 200, body: {} }] });
+  sources.agents = () => new Promise((done) => { waits.push(done); });
+  const reading = home.load("agents");
+  await home.act("seen", "agents:n1");
+  waits[0](notices("Uno", "Dos"));
+  await turn();
+  assert.deepEqual([arrived(), waits.length], [["n2"], 2], "that answer is of before it was seen: it is asked for again");
+  waits[1](notices("Uno", "Dos").slice(1));
+  await reading;
+  assert.deepEqual(arrived(), ["n2"]);
+  const first = home.load("agents"), second = home.load("agents");
+  waits[3](notices("Uno"));
+  await second;
+  waits[2](notices("Uno", "Dos"));
+  await first;
+  assert.deepEqual(arrived(), ["n1"]);
+});
+
 test("when what was put off cannot be read, the page says so and does not say that there is nothing", async () => {
   let down = true;
   const { home, rows } = await setup({ later: async () => { if (down) throw Object.assign(new Error(), { status: 503 }); return new Map([["pieces:e1", MONDAY]]); } });

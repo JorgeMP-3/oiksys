@@ -46,9 +46,9 @@ const REQUESTS = {
 
 /** Which ones take the row off the list it is in: what has been seen goes with the ones already read, and what is put off to its own. */
 export const LEAVES = new Set(["done", "seen", "later", "back", "approve", "delete"]);
-/** The action that takes back another one, as [action, input], or null when it cannot be taken back. `input`: what that one was done with. */
-export function undoOf(action, row, input = {}) {
-  if (action === "later") return ["back", {}];
+/** The action that takes back another one, as [action, input], or null when it cannot be taken back. `input`: what that one was done with. `until`: the day it already had. */
+export function undoOf(action, row, input = {}, until = null) {
+  if (action === "later") return until ? ["later", { until }] : ["back", {}];
   if (action === "assign") return ["assign", { person: row.people[0]?.id ?? null }];
   if (action === "edit") return ["edit", { ...fieldsOf(row), was: input }];
   return ["done", "delete"].includes(action) || (action === "seen" && row.source !== "agents") ? [action, { undo: true }] : null;

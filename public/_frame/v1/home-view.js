@@ -139,7 +139,7 @@ export function mountHome(place, { home, data, read, notes = [], seen: older = f
   // Who may be given something of this client: whoever sees it. The server says it person by person, and checks it again.
   const able = (client) => (ui.people ?? []).filter((person) => !client || person.client_ids.includes(client));
   function panel(row, view) {
-    const state = home.state(), busy = state.busy.has(row.key), problem = state.problems.get(row.key), has = (id) => row.actions.includes(id), later = view === "later";
+    const state = home.state(), busy = state.busy.has(row.key), problem = state.problems.get(row.key), has = (id) => row.actions.includes(id), later = Boolean(row.until);
     const main = later ? "back" : ["done", "approve", "seen"].find(has), page = clientPageOf(row.client?.id, PAGES.clients), clientOf = (one) => { const href = clientPageOf(one?.id, PAGES.clients); return href ? html`<a href=${href}>${one.name}</a>` : one?.name; }, close = () => home.go({ view, open: null }), said = row.source === "reception" || row.kind === "notice";
     const rest = [
       ...(!later && has("openPlane") && row.href ? [{ id: "plane", label: a.openPlane, icon: "out", href: row.href, out: true }] : []),
