@@ -132,11 +132,16 @@ async function enroll(email) {
   }
   await username.fill(email);
   await passwords.first().fill(password);
+  // The identification page already contains an offscreen input named "code"
+  // for password managers. Playwright considers it visible while the password
+  // request is pending. Wait for the actual verification form.
+  const verification = page.locator("#validation-code-input");
+  assert.equal(await verification.count(), 0);
   await submit(page);
   step = "verify factor";
-  await otp.first().waitFor();
+  await verification.waitFor();
   await wait(31000 - Date.now() % 30000);
-  await otp.first().fill(code(seed));
+  await verification.fill(code(seed));
   await submit(page);
   step = "return to portal";
   await page.waitForURL(url => url.origin === origin && !url.pathname.startsWith("/auth/"));
