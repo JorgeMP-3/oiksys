@@ -295,12 +295,13 @@ export default catalogue({
       "app-mcp": "MCP de {marca}", "app-correo": "Correo para agentes", "app-vault": "Vaultwarden", "app-webs": "Webs",
       "guia-webs": "Administrar Webs", "guia-movil": "{marca} en el móvil",
       "conectar-plane": "Conectar el MCP de {marca}", "conectar-correo": "Conectar Correo para agentes", "conectar-clickup": "Consultar datos de ClickUp" },
-    // What a page was called before and the entry of the menu it is in now: [its name, that entry, what follows its address, and
-    // the page of pages.js without which it was not there].
-    before: [["Bandeja", "home", "", "tray"], ["Estudio", "studio"], ["Planificador", "plan"], ["Resumen de Paid Media", "results"], ["Guías", "guias"], ["Noticias", "guias", "?ver=novedades"], ["Incidencias", "guias", "?ver=problemas"],
-      ["Aplicaciones", "guias", "?tipo=aplicaciones", "aplicaciones"], ["Galería de herramientas", "all"], ["Cómo se conecta", "guias", "?abrir=conexiones", "conexiones"]],
-    now: (name) => `Ahora en ${name}`, all: "Menú completo",
     profile: "Mi perfil",
+    all: "Menú completo",
+    // What a page is also found by: the names it had before (by the id of its entry in the menu).
+    also: { home: "Bandeja", plan: "Planificador", studio: "Estudio", results: "Paid Media", guias: "Guías", all: "Aplicaciones Herramientas Galería" },
+    // The views of Ayuda: [the entry that whoever has it needs, name, its `ver`, the name it had before].
+    views: [["guias", "Novedades", "novedades", "Noticias"], ["incidencias", "Problemas", "problemas", "Incidencias"]],
+    map: "Cómo se conecta cada aplicación",
     sheet: "Ficha de la aplicación",
     guide: "Guía",
     video: "Vídeo",

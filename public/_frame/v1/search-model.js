@@ -72,7 +72,7 @@ const wordsOf = (text) => fold(text).split(/[^a-z0-9]+/).filter(Boolean);
 
 /**
  * Every page the box can lead to: the entries of this person's menu (so only what they may see), then the
- * person's own page (My profile), the application sheets and written guides of pages.js that have a name in
+ * views of Ayuda, the list of everything, the person's own page (My profile), the application sheets and written guides of pages.js that have a name in
  * es.js (`search.pages`), and the guides of Guías, recorded or not.
  * @param {object | null} menu  the whole list the server wrote for this person (`catalogue`), what menuFor returned, or
  *   null while it is not known
@@ -83,19 +83,18 @@ const wordsOf = (text) => fold(text).split(/[^a-z0-9]+/).filter(Boolean);
  */
 export function pagesOf(menu, pages, t, groups = {}, guides = null) {
   const all = [], seen = new Set();
-  const add = (title, url, context = "") => {
+  const add = (title, url, context = "", also = "") => {
     if (typeof title !== "string" || !title.trim() || !inside(url) || seen.has(url)) return;
     seen.add(url);
-    all.push({ title: title.trim(), url, context });
+    all.push({ title: title.trim(), url, context, ...(also ? { also } : {}) });
   };
-  for (const group of menu?.catalogue ?? []) for (const item of group.items) add(item.label, item.href, group.id === "pages" ? "" : groups[group.id] ?? "");
-  // What each page was called before, if this person has the one it is in now. It is said even though that one is above, by its name.
-  const own = new Map((menu?.catalogue ?? []).flatMap((group) => group.items).map((item) => [item.id, item]));
-  if (own.size && pages?.all) own.set("all", { label: t.all, href: pages.all });
-  for (const [title, id, query = "", needs] of t.before ?? []) {
-    const now = own.get(id);
-    if (now && (!needs || pages?.[needs]) && fold(now.label) !== fold(title)) all.push({ title, url: now.href + query, context: t.now(now.label) });
-  }
+  for (const group of menu?.catalogue ?? []) for (const item of group.items) add(item.label, item.href, group.id === "pages" ? "" : groups[group.id] ?? "", t.also?.[item.id]);
+  // The views of Ayuda with an address of their own, for who has them, and the list of everything they may open.
+  const listed = new Map((menu?.catalogue ?? []).flatMap((group) => group.items.map((item) => [item.id, item.label])));
+  for (const [id, title, view, also] of t.views ?? []) if (listed.has(id)) add(title, `${pages?.guias}?ver=${view}`, listed.get("guias"), also);
+  // The map is only where there are sheets of the applications.
+  if (listed.has("guias") && pages?.conexiones) add(t.map, `${pages.guias}?abrir=conexiones`, listed.get("guias"));
+  if (listed.size) add(t.all, pages?.all, "", t.also?.all);
   for (const item of menu?.top ?? []) add(item.label, item.href);
   for (const area of menu?.areas ?? []) for (const item of area.items) add(item.label, item.href, groups[area.id] ?? "");
   for (const item of menu?.tools ?? []) add(item.label, item.href, groups.tools ?? "");
@@ -113,14 +112,14 @@ export function pagesOf(menu, pages, t, groups = {}, guides = null) {
 }
 
 /**
- * The pages a query finds: every word of the query starts a word of the title, whatever the accents and the
- * case. Nothing under MIN letters; at most `most`, in the order of `all`.
+ * The pages a query finds: every word of the query starts a word of the title, or of what else that page is
+ * called (`also`), whatever the accents and the case. Nothing under MIN letters; at most `most`, in the order of `all`.
  */
 export const pagesFor = (all, text, most = PAGES_MAX) => matching(all, text).slice(0, most);
 function matching(all, text) {
   const asked = wordsOf(queryOf(text));
   if (!asked.length) return [];
-  return all.filter((page) => { const words = wordsOf(page.title); return asked.every((word) => words.some((own) => own.startsWith(word))); });
+  return all.filter((page) => { const words = wordsOf(`${page.title} ${page.also ?? ""}`); return asked.every((word) => words.some((own) => own.startsWith(word))); });
 }
 
 /**

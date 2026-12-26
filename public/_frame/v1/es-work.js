@@ -6,7 +6,7 @@ import { catalogue, agree, phrase } from "./client-words.js";
 
 export default catalogue({
   frame: {
-    nav: "Principal", more: "Más", tabs: "Secciones", crown: "OikSys y tu cuenta", skip: "Saltar al contenido", home: (company) => (company ? `OikSys, ${company}. Ir a Inicio` : "OikSys. Ir a Inicio"),
+    nav: "Principal", more: "Más", tabs: "Secciones", crown: "OikSys y tu cuenta", skip: "Saltar al contenido", home: (name) => (name ? `OikSys, ${name}. Ir a Inicio` : "OikSys. Ir a Inicio"),
     all: "Menú completo", allShort: "Menú", search: "Buscar", help: "Ayuda", profile: "Mi perfil", logout: "Salir", logoutFailed: "No se pudo salir. Reintenta", light: "Claro", dark: "Oscuro", mode: "Aspecto", person: "Tu cuenta",
     offline: "Necesitas conexión para abrir esta página.",
     sessionEnded: "Tu sesión ha terminado.", menuDown: "El menú no ha cargado.",

@@ -12,6 +12,9 @@ import { tempDir } from "../test-support/tmp.mjs";
 import { fakePage, settled, signIn } from "../test-support/frame-page.mjs";
 import ES from "../public/_frame/v1/es.js";
 import WORK from "../public/_frame/v1/es-work.js";
+import HELP from "../public/_frame/v1/es-help.js";
+import { VIEWS } from "../public/_frame/v1/help-model.js";
+import { personMenu } from "../src/person-menu.mjs";
 import { MIN, PAGES_GROUP, PAGES_MAX, RATE_PER_SECOND, RETRY_DEFAULT, RETRY_MAX, WAIT, fold, noteOf, pagesFor, pagesOf, queryOf, resultsOf, retryDelay, searchUrl, step, withMore, withoutPages } from "../public/_frame/v1/search-model.js";
 import { menuFor } from "../public/_frame/v1/menu-model.js";
 import PAGES from "../public/_frame/v1/pages.js";
@@ -84,19 +87,22 @@ test("pages: the menu of the person and the sheets and guides with a name, by th
   assert.deepEqual(noteOf(withoutPages(resultsOf(answer([], [])), [{ title: "Visita 1", url: "/" }], true), T), { text: `${T.one}. ${T.more} «${T.groups.pages}».`, quiet: false });
 });
 
-test("whoever looks for a page by its name of before finds where it is now, only if they have that place", () => {
-  const item = (id, label, href) => ({ id, label, href }), menu = (...items) => ({ catalogue: [{ id: "pages", items }] });
-  const home = item("home", "Inicio", PAGES.home), studio = item("studio", "Piezas", PAGES.studio), help = item("guias", "Ayuda", PAGES.guias);
-  const first = (own, text, pages = PAGES) => pagesFor(pagesOf(own, pages, T), text)[0];
-  assert.deepEqual(first(menu(home, help), "bandeja"), { title: "Bandeja", url: PAGES.home, context: "Ahora en Inicio" });
-  assert.deepEqual(first(menu(home, studio, help), "estudio"), { title: "Estudio", url: PAGES.studio, context: "Ahora en Piezas" });
-  assert.equal(first(menu(home, help), "estudio"), undefined);
-  assert.deepEqual([first(menu(help), "aplicaciones"), first(menu(help), "cómo se conecta"), first(menu(help), "galería")].map((page) => page.url),
-    [PAGES.guias + "?tipo=aplicaciones", PAGES.guias + "?abrir=conexiones", PAGES.all]);
-  // A workshop without Plane never had the pages of the applications and of the map.
-  assert.equal(first(menu(home, help), "cómo se conecta", { perfil: PAGES.perfil, all: PAGES.all }), undefined);
-  // The page with the same name is not said twice.
-  assert.equal(pagesFor(pagesOf(menu(item("plan", "Planificador", PAGES.plan)), PAGES, T), "planificador").length, 1);
+test("a page is found by the name it had before, and each view of Ayuda by its own, only for who has them", async () => {
+  const matrix = JSON.parse(await readFile(new URL("../content/roles.json", import.meta.url), "utf8")), user = { id: "1", is_guest: false, role: "admin" };
+  const of = (sees) => pagesOf({ catalogue: personMenu({ matrix, user, see: (id) => sees.includes(id), readable: new Set(), connected: true, workspace: "demo", tools: [] }).data.catalogue }, PAGES, T, WORK.all.groups);
+  const all = of(["home", "plan", "studio", "paid", "webs"]), leads = (text) => pagesFor(all, text).map((page) => [page.title, page.url, page.context]);
+  for (const [before, ...found] of [["Bandeja", "Inicio", PAGES.home, ""], ["planificador", "Plan", PAGES.plan, ""], ["estudio", "Piezas", PAGES.studio, ""], ["paid media", "Resultados", PAGES.results, ""],
+    ["guías", HELP.title, PAGES.guias, ""], ["noticias", HELP.views.news, `${PAGES.guias}?ver=${VIEWS.news}`, HELP.title], ["incidencias", HELP.views.problems, `${PAGES.guias}?ver=${VIEWS.problems}`, HELP.title],
+    ["aplicaciones", WORK.frame.all, PAGES.all, ""], ["galería", WORK.frame.all, PAGES.all, ""], ["cómo se conecta", HELP.connections[0], `${PAGES.guias}?abrir=conexiones`, HELP.title]]) assert.deepEqual(leads(before)[0], found, before);
+  // By the name they have now as well, and the page keeps its own: the one of before is never what is read.
+  assert.deepEqual([leads("novedades")[0]?.[0], leads("problemas")[0]?.[0], leads("menú")[0]?.[0]], [HELP.views.news, HELP.views.problems, WORK.frame.all]);
+  assert.ok(!all.some((page) => /bandeja|estudio|planificador|noticias|incidencias/i.test(page.title)));
+  // The former name of a page this person does not have finds nothing.
+  const few = of(["home"]);
+  assert.deepEqual(["estudio", "planificador", "paid media"].map((text) => pagesFor(few, text)), [[], [], []]);
+  // A workshop without sheets nor written guides: the pages it has are found all the same, and the map is not one of them.
+  const workshop = pagesOf({ catalogue: [{ id: "pages", items: [{ id: "guias", label: HELP.title, href: PAGES.guias }, { id: "incidencias", label: "Contar un problema", href: `${PAGES.guias}?ver=problemas#crear` }] }] }, { perfil: PAGES.perfil, all: PAGES.all, guias: PAGES.guias }, T);
+  assert.deepEqual(["noticias", "incidencias", "galería", "cómo se conecta"].map((text) => pagesFor(workshop, text)[0]?.url), [`${PAGES.guias}?ver=${VIEWS.news}`, `${PAGES.guias}?ver=${VIEWS.problems}`, PAGES.all, undefined]);
 });
 
 test("what is asked: never with fewer than two letters, trimmed, and to the two sources of the contract", () => {

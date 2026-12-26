@@ -37,7 +37,7 @@ export function startSearch(box, { from = null, menu = null, groups = {}, sheets
   const find = (query) => { const found = pagesFor([...own(), ...pages], query, PAGES_MAX + 1); over = found.length > PAGES_MAX; return found.slice(0, PAGES_MAX); };
   const waiting = () => Boolean(timer || flight);
   // Until the menu is known the box finds the sheets and the guides; with it, also what this person's menu has.
-  const addresses = sheets ? PAGES : { perfil: PAGES.perfil, all: PAGES.all };
+  const addresses = sheets ? PAGES : { perfil: PAGES.perfil, all: PAGES.all, guias: PAGES.guias };
   let known = null, guides = null, pages = pagesOf(null, addresses, t, groups);
   // The person may have typed before the menu or the titles arrived: what the box holds is looked up again with them.
   // The result in hand stays in hand, and the line only counts again when it was counting this same text.
