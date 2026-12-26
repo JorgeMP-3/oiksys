@@ -115,10 +115,10 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     for (const top of [0, 63, 150]) {
       await keyboard(page, SEEN, top);
       const { bare, strip, band, who, colours } = await page.evaluate((top) => {
-        const box = (one) => document.querySelector(one).getBoundingClientRect(), at = (x, y) => document.elementFromPoint(x, y), bare = [], band = box(".ok-band"), who = box(".rq-strip > p b");
+        const box = (one) => document.querySelector(one).getBoundingClientRect(), at = (x, y) => document.elementFromPoint(x, y), bare = [], band = box(".ok-band"), who = box(".rq-strip > p b"), over = Math.max(box(".rq-strip").bottom, box(".ok-crown").bottom);
         // From the top of the page, because under the clock Safari shows what is over the part that is seen.
-        for (let high = 1; high < band.bottom; high += 3) for (const x of [6, 130, 200, 396]) if (!at(x, high)?.closest(".rq-strip, .ok-band")) bare.push([x, high]);
-        return { bare, strip: box(".rq-strip").top, band: band.top - box(".rq-strip").bottom, who: Boolean(at((who.left + who.right) / 2, (who.top + who.bottom) / 2)?.closest(".rq-strip")) && who.top >= top, colours: [".rq-strip", null].map((pseudo) => getComputedStyle(document.querySelector(".rq-strip"), pseudo ? null : "::before").backgroundColor) };
+        for (let high = 1; high < band.bottom; high += 3) for (const x of [6, 130, 200, 396]) if (!at(x, high)?.closest(".rq-strip, .ok-crown, .ok-band")) bare.push([x, high]);
+        return { bare, strip: box(".rq-strip").top, band: band.top - over, who: Boolean(at((who.left + who.right) / 2, (who.top + who.bottom) / 2)?.closest(".rq-strip")) && who.top >= top, colours: [".rq-strip", null].map((pseudo) => getComputedStyle(document.querySelector(".rq-strip"), pseudo ? null : "::before").backgroundColor) };
       }, top);
       assert.deepEqual({ bare, strip, band, who }, { bare: [], strip: top, band: 0, who: true }, `with ${top} px over what is seen`);
       assert.equal(colours[1], colours[0], "what is over it is of its colour");
@@ -254,10 +254,12 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     });
     const isPage = { open: true, over: false, place: "static", others: 0, colours: 1, whole: true, wide: 0 };
     const focused = () => page.evaluate(() => document.activeElement?.matches("[data-rq-open]"));
+    // As a finger does it. The click of the engine moves the page first, because what is at the top is under its scroll-padding.
+    const press = () => page.locator(".rq-strip [data-rq-open]").evaluate((node) => node.click());
     await page.evaluate(() => { document.querySelector(".ok-stage").style.minHeight = "2000px"; scrollTo(0, 260); });
     for (const [mode, how] of [["light", "Cerrar"], ["dark", "Escape"]]) {
       await page.evaluate((mode) => { document.documentElement.dataset.okMode = mode; }, mode);
-      await page.locator(".rq-strip [data-rq-open]").click();
+      await press();
       assert.deepEqual(await look(), isPage, mode);
       assert.equal(await page.evaluate(() => scrollY), 0, "it is read from its beginning");
       assert.equal(await page.evaluate(() => document.activeElement?.id), "rq-guide-title");
@@ -273,7 +275,7 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     // Over a form that takes the whole screen it moves as well, and turning the phone does not close it.
     await page.goto(demo.address + "/requests/?nueva=1");
     await page.locator("[data-rq-form=new] [name=subject]").fill("Medio escrito");
-    await page.locator(".rq-strip [data-rq-open]").click();
+    await press();
     assert.deepEqual(await look(), isPage, "over a form");
     await page.evaluate(() => scrollTo(0, 200));
     assert.equal(await page.evaluate(() => scrollY), 200);
@@ -284,7 +286,7 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     assert.equal(await page.locator("[data-rq-form=new] [name=subject]").inputValue(), "Medio escrito", "Escape closes the guide, and only it");
     // On a wide screen it is a window over the page.
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.locator(".rq-strip [data-rq-open]").click();
+    await press();
     const { over, place, others } = await look();
     assert.deepEqual([over, place, others > 0], [true, "fixed", true]);
     // If the screen changes with it open, it goes on open as it has to be there.
@@ -318,6 +320,7 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
         await page.locator(open ?? ".ok-row").first().waitFor();
         if (open) { await page.locator(open).first().click(); await page.locator(".ok-panel-title").first().waitFor(); }
         await page.locator(".rq-next").waitFor();
+        await page.evaluate(() => scrollTo(0, 0));
         assert.deepEqual(await look(), { hidden: [], bar: width < 720 ? bar : 5, buttons: ["Ahora, Lucía", "Guía"], line: true, wide: 0 }, `${what}, ${width} x ${height}`);
       }
     }
