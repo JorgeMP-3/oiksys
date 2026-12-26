@@ -6,6 +6,7 @@ import { mkdir, readFile } from "node:fs/promises";
 import { isDeepStrictEqual } from "node:util";
 import { setTimeout as wait } from "node:timers/promises";
 import { chromium } from "playwright-core";
+import { firstClient } from "../../../test-support/first-client.mjs";
 import { rehearse } from "./recovery.mjs";
 import copy from "../iam/es.json" with { type: "json" };
 
@@ -361,6 +362,8 @@ async function check() {
   await restartDelivery(settings.FIRST_ADMIN);
   const admin = await enroll(settings.FIRST_ADMIN);
   assert.deepEqual(await session(admin), { status: 200, owner: true, role: "admin", guest: false });
+  await firstClient(admin, { origin, name: "Nogal", step: label => { step = label; } });
+  console.log("The owner added the first client, read why it was not in sight, gave the permission and saw it");
   step = "load accounts";
   await admin.locator('a[href="/equipo/"]:visible').first().click();
   await admin.goto(origin + "/equipo/#altas");

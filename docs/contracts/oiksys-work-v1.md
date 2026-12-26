@@ -80,7 +80,7 @@ and `data.partial` names what is missing. A page with something missing is not a
 |---|---|---|
 | `plane`, `workspace` | Where links to Plane may lead, or `null`. A link to anywhere else is not shown | All |
 | `sources` | Which reads of Inicio exist for this person. The page asks for no other | Inicio |
-| `can` | What this person may do that does not depend on a row: `approve` (the session's `format_approvals`), `clients` (the registry: create, rename, archive), `tools` (creating a tool) | All |
+| `can` | What this person may do that does not depend on a row: `approve` (the session's `format_approvals`), `clients` (the registry: create, rename, archive), `tools` (creating a tool), `own_permissions` (giving themselves a permission: only an owner, [`oiksys-permisos-v1`](oiksys-permisos-v1.md)) | All |
 | `blocks` | The blocks of a client's page, in order: `ads`, `crm`, `studio`, `plan`, `webs`. `href` is where it is opened whole | Clientes |
 | `notes` | Lines above the list of Inicio: `connect_plane` (the account has no link with Plane), `choose_role` (it can propose its role) | Inicio |
 | `partial` | Only when something of this page did not arrive in time: `tools`, `order`. Coming back to the tab does not compare it with a page that lacks something else. Menú completo says it of the tools, with «Reintentar» | All |
@@ -144,9 +144,12 @@ The older conversations are asked for with `cursor` (or `cursor_items` in the in
 These fields are used when they come, and nothing is said without them: `client` (`{ id, name }`, the one of the registry), `text`,
 `format`, `note`, `author`, `since`. A link that is not of the person's Plane, or of the application, is not shown.
 
-**Where nothing sends rows**, because the company has none of those applications, Inicio lists the clients of the person. To
-whoever may register clients and sees none, it offers to add the first one. While they could not be read it says so, with
-«Reintentar», and not that there is nothing.
+**Where nothing sends rows**, because the company has none of those applications, Inicio lists the clients of the person. While
+they could not be read it says so, with «Reintentar», and not that there is nothing. Whoever may register clients and sees none is
+offered to add the first one **only when the registry has no active client**. When it has some, Inicio says the same as Clientes
+([below](#4-clientes)): how many there are, that this person sees none, and who gives the permission and where. While the registry
+cannot be read, it says that their clients could not be read. Where something else sends rows, the list of Inicio comes first, and
+this is said only with nothing in it.
 
 ### The plan, and what is not whole
 
@@ -205,7 +208,7 @@ guardado» and offers to read again. It is never sent twice by itself.
 |---|---|
 | The list | `GET /api/bff/v1/my-clients` |
 | What waits for this person, beside each client | The same `sources` as Inicio |
-| The version of a client, only with `clients` in `can` | `GET /api/admin/client-registry` |
+| The version of a client, and how many there are when the list comes empty, only with `clients` in `can` | `GET /api/admin/client-registry` |
 | «Nuevo cliente», «Cambiar nombre», «Archivar» | `POST` and `PATCH` of `/api/admin/client-registry` |
 | The figures and each block | Anuncios, CRM, `/api/sections/studio`, `/api/sections/planner`, `/api/webs`. A client opened without the list also reads the `pieces` of Inicio: a piece opens there only when Inicio has it, and in Plane when it does not |
 
@@ -224,9 +227,9 @@ and which clients also have figures in another currency or counted in another wa
 with more than four clients, and with any number while the address has `buscar`. On the page of a client, a list of Piezas with
 another page ends in «Y más en Piezas», and one that could not be read says it in its place.
 
-**Without access it says whom to ask, by name:** when the list itself or Anuncios answers 403, and when there is no client yet.
+**Without access it says whom to ask, by name:** when the list itself or Anuncios answers 403, and when they see no client.
 The names are the ones of [`oiksys.bff-administrators.v1`](oiksys-bff-administrators-v1.md), without the person who is looking;
-until they come, and without them, «quien administra». A role without the block of Anuncios is told nothing.
+until they come, and without them, «quien administra», or «otra persona que administra» for whoever administers too. A role without the block of Anuncios is told nothing.
 
 **What the adverts add up to is the first row**, with more than one client and nothing filtered: spend, leads and cost per lead of the
 last 30 days, each with its change, and of how many clients, with how many did not answer. It is what the adverts count, and not what
@@ -240,7 +243,27 @@ gives for each client the first thing, its place and how many more, with the per
 It can be read and copied in «Más acciones», «Copiar referencia»: it tells two clients of the same name apart.
 After creating or renaming, the list gives the new name on its next read. The `409` of the registry gives the version and not who
 changed it, so the page says «Alguien». Registering a client gives nobody permission to see it: whoever creates one they may not
-see is told so, and where that is given.
+see is told so until a list has it.
+
+**An empty list is not a company without clients.** `my-clients` says which clients this person sees; whether there is any that they do
+not, only the registry, and only to whoever registers them. It is asked apart, and its answer, or its failure, changes nothing else:
+neither which names are on screen, nor what has just been done, nor what is being written.
+
+| The registry, with an empty list | What is said |
+|---|---|
+| No active client | «Todavía no hay clientes» |
+| Some | How many, that this person sees none, and who gives the permission, where |
+| It has not answered since the last change | It is loading: neither that there is none nor a zero |
+| Not read | The clients could not be loaded, with «Reintentar» |
+
+**The reason is never guessed.** A list can be empty because of the role, of an exception of the person, or because Plane has not
+said in which projects they are. So the page says that they have no permission, and not whose fault it is; with
+`plane_membership_known: false`, that without Plane they need one. An owner (`own_permissions`) is told to give it to themselves, by
+role or by person. Anybody else may be refused their own (`own_permissions` of [`oiksys-permisos-v1`](oiksys-permisos-v1.md)), and
+reads the names of who can.
+
+**A list that cannot be read:** an empty one is no longer said to be empty. One with clients stays, and right after a change of this
+person it says, with «Reintentar», that it is the one of before. «Cliente creado» and what is being written stay, and «Reintentar» only reads.
 
 ## How it is checked
 
@@ -248,3 +271,6 @@ see is told so, and where that is given.
 - The page of one person never has the name, the menu or a row of another, also on going back (`tests/work-frame.test.mjs`).
 - What each source answers, turned into rows (`tests/home-model.test.mjs`), and each way of failing (`tests/home-state.test.mjs`).
 - In the workshop, no answer and no page has the word Plane (`tests/work-home.test.mjs`).
+- In a company that has just been installed, with the roles of the installer, whoever adds the first client reads why they do not
+  see it, gives the permission where they are told and sees it (`tests/just-installed.test.mjs`, and the rehearsal of an
+  installation). So does whoever administers without being an owner, who is told whom to ask, and an owner with an exception of their own.

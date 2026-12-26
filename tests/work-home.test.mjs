@@ -351,6 +351,15 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.equal(await line.count(), 0);
     });
 
+    open("clients that are no longer theirs leave Inicio, also when nobody can say how many there are", "workshop", "/next/", async ({ page }) => {
+      await page.locator(".ok-client", { hasText: "Café de la Plazuela" }).waitFor();
+      await page.route("**/api/bff/v1/my-clients", (route) => route.fulfill({ json: { schema_version: "oiksys.bff-my-clients.v1", plane_membership_known: true, clients: [] } }));
+      await page.route("**/api/admin/client-registry", (route) => route.fulfill({ status: 503, json: {} }));
+      await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+      await page.getByText("No se han podido leer tus clientes.").waitFor();
+      assert.equal(await page.locator(".ok-client").count(), 0);
+    });
+
     open("a company with none of the applications sees its clients, and the word Plane nowhere", "workshop", "/next/", async ({ page }) => {
       const none = async () => assert.equal(await page.evaluate(() => /plane/i.test(document.title + document.body.innerText + [...document.querySelectorAll("a, [aria-label], [title]")].map((one) => [one.href, one.title, one.ariaLabel]).join())), false, "the word Plane");
       await page.getByRole("heading", { name: /^Tus clientes/ }).waitFor();
@@ -362,14 +371,36 @@ for (const { name, wide, launch, context } of browsers()) {
       await none();
     });
 
-    open("a company with nothing yet is offered its first client, and whoever may not create it is not", "workshop", "/next/", async ({ page }) => {
-      await page.route("**/api/bff/v1/my-clients", (route) => route.fulfill({ json: { schema_version: "oiksys.bff-my-clients.v1", plane_membership_known: true, clients: [] } }));
+    open("only a company without clients is offered its first one, and only to whoever may create it", "workshop", "/next/", async ({ page }) => {
+      let registry = { json: { clients: [{ id: "cl_1", name: "Uno", state: "archived", version: 2 }] } };
+      await page.route("**/api/admin/client-registry", (route) => route.fulfill(registry));
+      let known = true;
+      await page.route("**/api/bff/v1/my-clients", (route) => route.fulfill({ json: { schema_version: "oiksys.bff-my-clients.v1", plane_membership_known: known, clients: [] } }));
       await page.route((url) => url.pathname === "/next/", async (route) => {
-        const answer = await route.fetch(), item = { id: "clients", label: "Clientes", href: "/next/clientes/", icon: "clients" };
-        await route.fulfill({ response: answer, body: (await answer.text()).replace('"catalogue":[]', `"catalogue":[{"id":"pages","items":[${JSON.stringify(item)}]}]`) });
+        const answer = await route.fetch(), items = [{ id: "clients", label: "Clientes", href: "/next/clientes/", icon: "clients" }, { id: "administration", label: "Administración", href: "/equipo/", icon: "administration" }];
+        await route.fulfill({ response: answer, body: (await answer.text()).replace('"catalogue":[]', `"catalogue":[{"id":"pages","items":${JSON.stringify(items)}}]`).replace('"plane":null', known ? '"plane":null' : '"plane":"https://plane.example"') });
       });
+      const first = page.locator("#ok-g-start + ul a");
       await page.reload();
-      assert.equal(await page.locator("#ok-g-start + ul a").getAttribute("href"), "/next/clientes/");
+      assert.equal(await first.getAttribute("href"), "/next/clientes/", "what was archived is not a client they do not see");
+      // Seeing none is not that there is none.
+      registry = { json: { clients: Array.from({ length: 61 }, (_, n) => ({ id: "cl_" + n, name: "Cliente " + n, state: "active", version: 1 })) } };
+      await page.reload();
+      assert.match(await first.innerText(), /^Hay 61 clientes y no ves ninguno\s+No tienes permiso para verlos\. En Administración, en «Permisos», te lo puede dar otra persona que administra\.$/);
+      assert.equal(await first.getAttribute("href"), "/equipo/#permisos");
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+      // Without knowing of which ones they are in Plane, that they may not see them is not known.
+      known = false;
+      await page.reload();
+      await first.getByText("Sin Plane, hace falta permiso para verlos.").waitFor();
+      known = true;
+      registry = { status: 503, json: {} };
+      await page.reload();
+      await page.getByText("No se han podido leer tus clientes.").waitFor();
+      assert.equal(await first.count(), 0, "what is not known is not said to be none");
+      registry = { json: { clients: [] } };
+      await page.getByRole("button", { name: "Reintentar" }).click();
+      assert.equal(await first.getAttribute("href"), "/next/clientes/");
       await page.route((url) => url.pathname === "/next/", async (route) => { const answer = await route.fetch(); await route.fulfill({ response: answer, body: (await answer.text()).replace('"can":["clients","tools"]', '"can":[]') }); });
       await page.reload();
       await page.waitForSelector(".ok-none");

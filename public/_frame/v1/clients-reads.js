@@ -82,7 +82,8 @@ export function clientReads({ read, link, work = { sources: {} }, session = null
     figures,
     // What waits for this person, read as Inicio reads it (home-reads.js).
     work: waiting,
-    registry: async () => (await read("/api/admin/client-registry"))?.clients ?? [],
+    // Without its list it fails: that there is none has to be said by the registry.
+    registry: async () => [...(await read("/api/admin/client-registry")).clients],
     block: (name) => BLOCKS[name] ?? null,
     /** What each result of the CRM cost, only beside the same money and days that Anuncios shows. */
     costs: (crm, ads) => (crm?.body && ads?.totals ? crmCostsOf(crm.body, ads.totals) : null),
