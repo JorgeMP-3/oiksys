@@ -259,6 +259,7 @@
 .ok-own-note a, .ok-panel.is-client > .ok-quiet a { display: inline-flex; align-items: center; min-height: 2.75rem; margin-block: -0.75rem; color: var(--ok-link); font-weight: 500; }
 /* What came late: over the first name of the list, so that it moves nothing, and in sight wherever the list is. */
 .ok-own-note.is-late { position: sticky; z-index: 3; top: calc(var(--ok-head) + var(--ok-views-h)); flex-wrap: nowrap; align-items: center; justify-content: space-between; height: 2.75rem; margin-bottom: -2.75rem; padding-block: 0; background: var(--ok-surface); }
+.ok-own-note.is-late[data-foot] { top: auto; bottom: var(--ok-bar-h); margin-bottom: 0; border-top: 1px solid var(--ok-hair); border-bottom: 0; }
 .ok-own-note.is-late button { height: 2.75rem; margin-right: -0.75rem; padding: 0 0.75rem; border: 0; background: none; color: var(--ok-link); font: 500 var(--ok-t-small) / 1 var(--ok-font); cursor: pointer; }
 .ok-own-note:has(.ok-note-close) { flex-wrap: nowrap; align-items: center; justify-content: space-between; }
 .ok-work .ok-note-close { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; margin: -0.75rem -0.8125rem -0.75rem 0; padding: 0; border: 0; background: none; color: var(--ok-fg-3); cursor: pointer; }
@@ -363,12 +364,12 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 @media (max-width: 59.99rem) { .ok-split:has(.ok-done) > .ok-list-area { padding-bottom: 8.5rem; } }
 /* What has the focus is never under a bar that stays: whoever scrolls keeps room for its bars, above and below. */
 :root:has(> .ok-work) { scroll-padding-block: 6.75rem 1rem; }
-:root:has(.ok-own-note.is-late) { scroll-padding-top: 9.5rem; }
+:root:has(.ok-own-note.is-late:not([data-foot])) { scroll-padding-top: 9.5rem; }
 @media (max-width: 59.99rem) { :root:has(> .ok-work) { scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); } }
-:root:has(.ok-work :is(.ok-done, .ok-pending)) { scroll-padding-bottom: calc(8.5rem + env(safe-area-inset-bottom)); }
+:root:has(.ok-work :is(.ok-done, .ok-pending, .is-late[data-foot])) { scroll-padding-bottom: calc(8.5rem + env(safe-area-inset-bottom)); }
 :root:has(.ok-done-why[aria-expanded="true"]) { scroll-padding-bottom: calc(12rem + env(safe-area-inset-bottom)); }
 .ok-stage, .ok-split[data-side] > :is(.ok-list-area, .ok-panel) { scroll-padding-block: 0.5rem; }
-.ok-work :is(.ok-stage, .ok-list-area):has(.ok-own-note.is-late) { scroll-padding-top: 3.25rem; }
+.ok-work :is(.ok-stage, .ok-list-area):has(.ok-own-note.is-late) { scroll-padding-block: 3.25rem; }
 .ok-stage:has(.ok-done), .ok-split[data-side]:has(.ok-done) > :is(.ok-list-area, .ok-panel) { scroll-padding-bottom: 5rem; }
 /* With very large type there is no room beside the title: what to do goes under it. */
 @container ok-list (max-width: 17rem) {

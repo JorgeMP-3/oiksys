@@ -189,6 +189,24 @@ for (const { name, wide, launch, context } of browsers()) {
       [["No se ha podido leer Anu", true, true], ["Hay más tareas que no sa", true, true]]);
     });
 
+    open("where the rows have no groups, that line is at the foot, and the first row is seen and pressed", "agency", "/next/", async ({ page }) => {
+      await page.removeLocatorHandler(page.locator(".is-late button"));
+      let arrive; const slow = new Promise((done) => { arrive = done; });
+      await page.route("**/api/agentes/v2/notices*", async (route) => { await slow; await route.continue(); });
+      await page.goto(new URL("/next/?ver=llegado", page.url()).href);
+      await page.waitForSelector(".ok-row");
+      const places = () => page.locator(".ok-row").evaluateAll((all) => all.map((one) => one.getBoundingClientRect().top)), before = await places();
+      arrive();
+      const line = page.locator(".is-late");
+      await line.waitFor();
+      assert.deepEqual(await places(), before);
+      // The first row and the line, each in its title or its words and in its button: what is seen there is itself.
+      assert.deepEqual(await page.evaluate(() => [".ok-row b", ".ok-row button", ".is-late span", ".is-late button"].map((which) => { const part = document.querySelector(which), { left, top, height } = part.getBoundingClientRect(); return part.contains(document.elementFromPoint(left + 8, top + height / 2)); })), [true, true, true, true]);
+      await line.getByRole("button").click();
+      await line.waitFor({ state: "detached" });
+      assert.equal((await places()).length, before.length + 1);
+    });
+
     open("whoever made a piece is not offered to approve it again, once the server has said so", "agency", "/next/", async ({ page, writes }) => {
       await page.route("**/api/sections/studio/format-approvals", (route) => route.fulfill({ json: { schema_version: "nexo-format-approvals.v1", request_id: route.request().postDataJSON().request_id, results: [{ status: "error", error: { code: "author_cannot_approve" } }] } }));
       await page.locator(`${row(PIECE)} .ok-row-main`).click();

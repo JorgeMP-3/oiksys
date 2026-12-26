@@ -102,6 +102,9 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
     // What is for today goes after what is late: when that fills the screen, today would not be seen.
     const today = groups.find(({ id }) => id === "today"), before = groups.find(({ id }) => id === "late")?.rows.length ?? 0;
     const group = (id, name, count, content, late = false) => html`<section aria-labelledby="ok-g-${id}"><h2 class="ok-group" id="ok-g-${id}" ?data-late=${late}>${name} <span>${count}</span></h2>${content}</section>`;
+    // It moves no row. In «Te toca» it lies over the name of a group, so it goes after the notices; the other views have no
+    // groups, and there it would cover the first row: it is at the end, and stays in sight at the foot.
+    const held = late ? html`<p class="ok-own-note is-late" ?data-foot=${!mine} role="status"><span>${t.held[view](late)}</span><button type="button" @click=${home.show}>${a.see}</button></p>` : nothing;
     // What this person can put right about their own account: one line above the list, with where it is done.
     const gone = state.gone ? html`<p class="ok-own-note" role="status"><span>${state.gone.unsure ? t.unsure : state.gone.badly ? t.badly : state.gone.doubt ? t.doubt : state.gone.outcome ? t.resolved(state.gone.outcome, longMoment(state.gone.outcome.at)) : t.gone(state.gone.who)}${kept(state.gone.text)}</span><button type="button" class="ok-note-close" aria-label=${T.close} @click=${home.dismiss}>${icon("close")}</button></p>` : nothing;
     const own = mine ? notes.filter(({ id }) => !ui.closed.has(id)).map(({ id, href, what, close }) => {
@@ -116,7 +119,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
       ${!navigator.onLine && state.read ? html`<p class="ok-problem is-list" role="status"><span>${t.offline(shortMoment(state.read))}</span></p>` : again.length ? listProblem([missing.length && t.missing(named(missing)), partial.length && t.partial(named(partial))].filter(Boolean).join(" "), () => again.forEach((id) => home.load(id))) : nothing}
       ${wrong.map(([source, { wrong: n }]) => above(t.wrong)({ source, n }))}${more.map(above(t.over))}${mine ? further.map(({ id, href }) => html`<p class="ok-own-note" role="status"><span>${t.moreIn[id][0]}</span>${href ? html`<a href=${href} target=${/^https?:/.test(href) ? "_blank" : nothing} rel=${/^https?:/.test(href) ? "noopener" : nothing}>${t.moreIn[id][1]}</a>` : nothing}</p>`) : nothing}
       ${today?.rows.length && before * ROW > innerHeight ? html`<p class="ok-own-note"><span>${t.today(today.all)}</span><a href="#ok-g-today" @click=${(event) => { event.preventDefault(); focusRow(today.rows[0].key); }}>${t.seeToday}</a></p>` : nothing}
-      ${/* It lies over what comes next, which has to be the name of a group: before a notice, it would cover it. */ late ? html`<p class="ok-own-note is-late" role="status"><span>${t.held[view](late)}</span><button type="button" @click=${home.show}>${a.see}</button></p>` : nothing}
+      ${mine ? held : nothing}
       ${mine ? repeat(groups, ({ id }) => id, (one) => group(one.id, t.groups[one.id], one.all, drawn(one), one.id === "late")) : none ? nothing : drawn(groups[0])}
       ${!none ? nothing : waiting ? loading() : again.length || wrong.length || (mine && (further.length || sources.some(([, source]) => source.next))) ? nothing : unread ? listProblem(t.noClients, () => readLists()) : empty(t.empty[view])}
       ${instead && ui.clients?.length
@@ -125,6 +128,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
       ${mine ? sources.map(([id, source]) => (!source.next ? nothing : source.failed ? listProblem(t.olderDown, () => home.load(id, true)) : html`<button class="ok-older" type="button" @click=${() => home.load(id, true)}>${t.older}</button>`)) : nothing}
       ${mine && home.finished ? finished(state) : nothing}
       ${view === "arrived" ? sources.map(([, { all }]) => (all ? html`<a class="ok-older" href=${all} target="_blank" rel="noopener">${t.allInPlane}</a>` : nothing)) : nothing}
+      ${mine ? nothing : held}
     </section>`;
   }
 
