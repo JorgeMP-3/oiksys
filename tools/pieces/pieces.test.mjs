@@ -37,6 +37,7 @@ test("each file has one owner, or the list says who shares it", () => {
   const of = owners(MANIFEST);
   assert.deepEqual([of("a/deep/one.js"), of("b/two.js"), of("both.txt"), of("choices/x"), of("new.txt")], [["a"], ["b"], ["a", "b"], ["never"], null]);
   assert.throws(() => owners({ pieces: [{ id: "a", own: ["x/*"] }, { id: "b", own: ["x/y"] }] })("x/y"), Stop);
+  assert.throws(() => owners({ ...MANIFEST, shared: { "both.txt": "a z" } }), /gives both\.txt to z/);
 });
 
 test("each branch has its files and its part of the shared ones, on the piece before", (t) => {

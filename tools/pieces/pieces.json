@@ -191,6 +191,11 @@
         "deploy/example/company-data.mjs",
         "tests/{company-example,company-model,company-state}.test.mjs"
       ]
+    },
+    {
+      "id": "8", "branch": "JorgeMP-3/piece-8-cleaning",
+      "title": "Cleaning: the pages that end lead to the new ones",
+      "own": []
     }
   ],
   "never": [

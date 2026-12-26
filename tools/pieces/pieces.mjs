@@ -24,6 +24,7 @@ export function gitIn(cwd) {
 /** Whose each path is: the pieces that carry a part of it, in the order they are joined, "never", or null. */
 export function owners({ pieces, never = [], shared = {} }) {
   const order = pieces.map((piece) => piece.id);
+  for (const [path, ids] of Object.entries(shared)) for (const id of ids.split(" ")) if (!order.includes(id)) throw new Stop(`«shared» gives ${path} to ${id}, which is no piece.`);
   return (path) => {
     if (Object.hasOwn(shared, path)) return shared[path].split(" ").sort((a, b) => order.indexOf(a) - order.indexOf(b));
     const own = pieces.filter((piece) => piece.own.some((glob) => matchesGlob(path, glob))).map((piece) => piece.id);
