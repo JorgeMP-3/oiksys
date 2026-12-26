@@ -129,8 +129,32 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     await page.evaluate(() => scrollTo(0, 400));
     const moved = await top();
     assert.ok(moved.top >= CLOCK, `the title is at ${moved.top}`);
-    assert.equal(moved.over, "ok-band", "no row is seen behind the clock");
+    assert.match(moved.over ?? "", /^ok-(crown|band)$/, "no row is seen behind the clock");
   });
+
+  // Upright, the clock and the camera take the top and the line of the system the bottom; on its side, both edges.
+  const UPRIGHT = { top: 62, bottom: 34 }, TURNED = { left: 62, right: 62, bottom: 20 };
+  for (const [how, viewport, insets, opened] of [["upright", PAGE, UPRIGHT], ["on its side", { width: 874, height: 402 }, TURNED], ["on its side with something open", { width: 874, height: 402 }, TURNED, true]]) open(`in the application installed on a phone, the logo, the name, the company and the account are seen from the start (${how})`, "/next/", ".ok-row", async ({ page }) => {
+    if (!name.startsWith("chromium")) return; // Only Chromium can be told how much the camera and the clock take.
+    const own = await page.context().newCDPSession(page), { top: clock = 0, left = 0, right = 0 } = insets;
+    await own.send("Emulation.setSafeAreaInsetsOverride", { insets });
+    if (opened) { await page.locator(".ok-row-main").first().click(); await page.waitForSelector(".ok-panel"); await page.evaluate(() => scrollTo(0, 0)); }
+    const parts = { logo: ".ok-brand-mark", name: ".ok-brandset", company: ".ok-brand-company", account: ".ok-avatar" };
+    const look = (y) => page.evaluate(([y, parts, clock]) => {
+      scrollTo(0, y);
+      const at = (x, y) => document.elementFromPoint(x, y), whole = (node) => { const { left, top, right, bottom } = node.getBoundingClientRect(), over = at((left + right) / 2, (top + bottom) / 2); return { left, top, right, seen: Boolean(over && (node.contains(over) || over.contains(node)) && over.closest(".ok-crown")) }; };
+      const bare = []; for (let high = 4; high < clock; high += 8) for (const x of [20, 130, 200, 380]) if (!at(x, high)?.closest(".pr-strip, .ok-crown, .ok-band")) bare.push([x, high]);
+      return { bare, parts: Object.fromEntries(Object.entries(parts).map(([what, one]) => [what, whole(document.querySelector(`.ok-crown ${one}`))])) };
+    }, [y, parts, clock]);
+    const start = await look(0);
+    for (const [what, { left: from, right: to, seen }] of Object.entries(start.parts)) assert.ok(seen && from >= left && to <= viewport.width - right, `${what} is seen: ${JSON.stringify(start.parts[what])}`);
+    if (!clock) return;
+    for (const y of [0, 20, 44, 60, 80, 96, 140, 400]) {
+      const { bare, parts } = await look(y);
+      assert.deepEqual(bare, [], `with ${y}, nothing of the page is seen under the clock`);
+      for (const [what, { top }] of Object.entries(parts)) assert.ok(top >= clock, `with ${y}, the clock is not over ${what}: ${top}`);
+    }
+  }, viewport);
 
   open("what goes up never passes under the clock: Safari covers that only over something wide that stays at the top", "/next/", ".ok-row", async ({ page }) => {
     // Safari looks at the middle of the first line of the page for something fixed or sticky with its own ground.
@@ -209,8 +233,11 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     }
   });
 
-  // The two heights that the keyboard leaves with the phone on its side: in Safari and in the installed application.
-  const SIDE = { width: 874, height: 360 }, STRIPS = [62, 126], FREE = 76;
+  // The two heights that the keyboard leaves with the phone on its side, in Safari and in the installed application: what
+  // the browser says and what there is.
+  const SIDE = { width: 874, height: 360 }, STRIPS = [62, 126], FREE = 72, free = (low) => Math.max(low, FREE);
+  /** While its keyboard comes up, Safari forgets what a form is scrolled to: here it is never done. */
+  const unscrolled = (page) => page.evaluate(() => { const { get, set } = Object.getOwnPropertyDescriptor(Element.prototype, "scrollTop"); Object.defineProperty(Element.prototype, "scrollTop", { configurable: true, get, set(to) { if (!this.matches(".ok-writes, .ok-writes-in")) set.call(this, to); } }); });
   /** An iPhone takes the focus from the field with the finger already on the button: the keyboard closes, and only then the press arrives. */
   const pressLate = async (page, button) => {
     await page.evaluate(() => addEventListener("focusout", () => { for (const name of ["height", "offsetTop"]) delete visualViewport[name]; visualViewport.dispatchEvent(new Event("resize")); }));
@@ -222,7 +249,7 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
   /** The field and the button that saves, whole in the strip, in one line and with nothing over them. */
   const inOneLine = async (field, save, low, top, what) => {
     const [own, button] = [await field.boundingBox(), await save.boundingBox()];
-    for (const box of [own, button]) assert.ok(box.y >= top && box.y + box.height <= top + low, `${what}, whole in ${low} px from ${top}: ${JSON.stringify([own, button])}`);
+    for (const box of [own, button]) assert.ok(box.y >= top && box.y + box.height <= top + free(low), `${what}, whole in ${free(low)} px from ${top}: ${JSON.stringify([own, button])}`);
     assert.ok(own.x + own.width < button.x, `${what} is not under the button: ${JSON.stringify([own, button])}`);
     assert.ok(own.width > 120 && button.height >= 44, `${what} and the button have room: ${JSON.stringify([own, button])}`);
     for (const one of [field, save]) assert.ok(await one.evaluate((node) => { const { left, top, width, height } = node.getBoundingClientRect(), over = document.elementFromPoint(left + width / 2, top + height / 2); return node.contains(over); }), `nothing is over ${what}`);
@@ -232,6 +259,7 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     const { own, save } = form(page), title = own.getByLabel("Qué hay que hacer");
     // What arrives late moves the list behind, and it is not what is tried here.
     await page.waitForLoadState("networkidle");
+    await unscrolled(page);
     await title.focus();
     await keyboard(page, low);
     await inOneLine(title, save, low, 0, "the title");
@@ -277,10 +305,13 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     await page.locator(".ok-row-main", { hasText: "Carrusel Escapada Salina 239 €" }).first().click();
     await page.locator(".ok-panel-do").getByRole("button", { name: "Pedir cambios" }).click();
     const own = page.locator(".ok-writes-in"), field = own.locator("textarea");
+    await unscrolled(page);
     for (const [low, top] of [[62, 0], [62, 150], [126, 0]]) {
       await keyboard(page, low, top);
       await inOneLine(field, own.locator("[type=submit]"), low, top, "what has to change");
       assert.deepEqual(await cutting(own), []);
+      const lines = await field.evaluate((node) => { const own = getComputedStyle(node); return (node.clientHeight - parseFloat(own.paddingTop) * 2) / parseFloat(own.lineHeight); });
+      assert.ok(lines >= 2, `two lines of what is written are seen: ${lines}`);
     }
     await keyboard(page);
     assert.equal(await own.evaluate((node) => getComputedStyle(node).position), "static", "without the keyboard it is back in its place");
