@@ -18,7 +18,7 @@ export default catalogue({
   kinds: { team: "Del equipo", guest: "De fuera del equipo", unknown: "Sin clasificar", agent: "Agente", paused: "En pausa", role: "Puesto", owner: "Del equipo, titular del portal", setting: "Ajuste" },
   noRole: "Sin puesto", sees: (names) => first(names, 4), nothing: "Nada todavía", apart: { more: (names) => `además, ${names}`, less: (names) => `sin ${names}` },
   status: { in: "Entra", invited: "Invitación enviada", failed: "Invitación sin enviar", out: "Sin acceso", plane: "Entra con Plane", none: "Sin cuenta", unknown: "Sin dato" },
-  asks: { failed: "Su invitación no ha salido", unknown: "Di si es del equipo o de fuera", departure: "Falta cerrar su acceso en Plane", role: "Dale un puesto", invalid: "Tiene un permiso que no se entiende" },
+  asks: { failed: "Repite la invitación", unknown: "Di si es del equipo o de fuera", departure: "Falta cerrar su acceso en Plane", role: "Dale un puesto", invalid: "Tiene un permiso que no se entiende" },
   you: "Tú",
   facts: { role: "Puesto", status: "Acceso", mail: "Correo", factor: "Segundo factor", plane: "Plane", whatsapp: "WhatsApp", people: "Personas", admins: "Administra" },
   statusAbout: {
