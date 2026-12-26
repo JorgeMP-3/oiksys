@@ -227,9 +227,9 @@ and which clients also have figures in another currency or counted in another wa
 with more than four clients, and with any number while the address has `buscar`. On the page of a client, a list of Piezas with
 another page ends in «Y más en Piezas», and one that could not be read says it in its place.
 
-**Without access it says whom to ask, by name:** when the list itself or Anuncios answers 403, and when there is no client yet.
+**Without access it says whom to ask, by name:** when the list itself or Anuncios answers 403, and when they see no client.
 The names are the ones of [`oiksys.bff-administrators.v1`](oiksys-bff-administrators-v1.md), without the person who is looking;
-until they come, and without them, «quien administra». A role without the block of Anuncios is told nothing.
+until they come, and without them, «quien administra», or «otra persona que administra» for whoever administers too. A role without the block of Anuncios is told nothing.
 
 **What the adverts add up to is the first row**, with more than one client and nothing filtered: spend, leads and cost per lead of the
 last 30 days, each with its change, and of how many clients, with how many did not answer. It is what the adverts count, and not what
@@ -245,14 +245,15 @@ After creating or renaming, the list gives the new name on its next read. The `4
 changed it, so the page says «Alguien». Registering a client gives nobody permission to see it: whoever creates one they may not
 see is told so until a list has it.
 
-**An empty list is not a company without clients.** `my-clients` says which clients this person sees; why they see none, only the
-registry can tell, and only to whoever registers them. The registry is asked apart, and its answer, or its failure, changes nothing
-else: neither which names are on screen, nor what has just been done, nor what is being written.
+**An empty list is not a company without clients.** `my-clients` says which clients this person sees; whether there is any that they do
+not, only the registry, and only to whoever registers them. It is asked apart, and its answer, or its failure, changes nothing else:
+neither which names are on screen, nor what has just been done, nor what is being written.
 
 | The registry, with an empty list | What is said |
 |---|---|
 | No active client | «Todavía no hay clientes» |
 | Some | How many, that this person sees none, and who gives the permission, where |
+| It has not answered since the last change | It is loading: neither that there is none nor a zero |
 | Not read | The clients could not be loaded, with «Reintentar» |
 
 **The reason is never guessed.** A list can be empty because of the role, of an exception of the person, or because Plane has not
