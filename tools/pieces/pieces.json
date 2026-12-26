@@ -155,7 +155,7 @@
         "deploy/clinic/**",
         "deploy/workshop/cut/*",
         "deploy/workshop/cut-lists.mjs",
-        "deploy/example/{busy-day,local-desks}.mjs",
+        "deploy/example/busy-day.mjs",
         "deploy/example/site.json",
         "tests/{work-clinic,work-demo-data}.test.mjs"
       ]
@@ -230,6 +230,7 @@
   "never": [
     "deploy/choices/*",
     "deploy/example/help-data.mjs",
+    "deploy/example/local-desks.mjs",
     "docs/images/interface-proposal/*",
     "docs/interface-plan.md",
     "tests/work-example.test.mjs"
