@@ -1,0 +1,215 @@
+// One isolated --lab host. The owner, member and guest came through the normal invitation flow.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { existsSync, readdirSync, statSync } from "node:fs";
+import { createServer } from "node:http";
+import { once } from "node:events";
+import { setTimeout as wait } from "node:timers/promises";
+import { rehearse } from "./recovery.mjs";
+
+const docker = (...args) => execFileSync("docker", args, { encoding: "utf8" }).trim();
+const server = "oiksys-app-cuts-1";
+const health = "/api/cortes/salud", list = "/api/cortes/v1/lista";
+const packagePath = "deploy/server/test/cuts";
+const request = (page, path, options = {}) => page.evaluate(async ({ path, options }) => {
+  const headers = { "X-Oiksys-Identity": "untrusted", "X-Oiksys-Module": "unknown", "X-Oiksys-Peer": "unknown",
+    "X-Auth-User": "unknown", "X-Forwarded-Method": "GET", "X-User": "unknown", Authorization: "untrusted" };
+  if (options.write) {
+    headers["x-csrf-token"] = (await (await fetch("/auth/session")).json()).csrf_token;
+    headers["content-type"] = "application/json";
+  }
+  const response = await fetch(path, { headers, method: options.method, body: JSON.stringify(options.body) });
+  if (response.headers.has("x-oiksys-identity")) throw Error("Exposed identity");
+  return { status: response.status, data: response.ok ? await response.json().catch(() => null) : null };
+}, { path, options });
+
+// Docker can change the network after even a successful navigation. Allow
+// Chromium to reconnect for post-maintenance GETs that received no response.
+// Check the first HTTP response, including errors. Never retry a write or the
+// request immediately following a permissions change.
+async function afterMaintenance(read) {
+  for (let attempt = 0; ; attempt++) {
+    try { return await read(); }
+    catch (error) {
+      const failure = error.message.match(/net::ERR_[A-Z_]+|Failed to fetch/)?.[0];
+      if (!failure || attempt >= 5) throw error;
+      console.log("Reconnecting to the public listener after", failure);
+      await wait(1000);
+    }
+  }
+}
+const readAgain = (page, path) => afterMaintenance(() => request(page, path));
+
+async function isolation() {
+  const inspect = template => docker("inspect", "-f", template, server);
+  assert.equal(inspect("{{.Config.User}}"), "1000:1000");
+  assert.equal(inspect("{{.HostConfig.ReadonlyRootfs}}"), "true");
+  assert.equal(inspect("{{range $network, $_ := .NetworkSettings.Networks}}{{$network}}{{end}}"), "oiksys_app-cuts");
+  assert.equal(docker("network", "inspect", "-f", "{{.Internal}}", "oiksys_app-cuts"), "true");
+  const [subnet] = JSON.parse(docker("network", "inspect", "-f", "{{json .IPAM.Config}}", "oiksys_app-cuts"));
+  assert.ok(!subnet.Gateway);
+  assert.deepEqual(inspect("{{range .Mounts}}{{println .Destination}}{{end}}").split("\n").sort(),
+    ["/data", "/run/identity.jwk", "/run/secrets/service", "/server"]);
+  docker("exec", server, "node", "--input-type=module", "-e", `
+    import assert from "node:assert/strict";
+    import { lookup } from "node:dns/promises";
+    import { readdirSync } from "node:fs";
+    assert.deepEqual(readdirSync("/run/secrets"), ["service"]);
+    for (const host of ["postgres", "portal", "login", "invitations", "router"])
+      await assert.rejects(lookup(host));
+    for (const path of ["/application/o/token/", "/internal/auth/v1/verify", "/auth/session"])
+      assert.equal((await fetch("http://proxy:8081" + path)).status, 404);
+    assert.equal((await fetch("http://proxy:8081/internal/permisos/v1/clientes")).status, 401);
+  `);
+
+  // A normal internal bridge can still reach listeners on its host gateway.
+  const listener = createServer((_, res) => res.end("lab"));
+  listener.listen(0, "0.0.0.0");
+  await once(listener, "listening");
+  try {
+    const host = docker("network", "inspect", "-f", "{{(index .IPAM.Config 0).Gateway}}", "bridge");
+    const url = "http://" + host + ":" + listener.address().port;
+    assert.equal(await (await fetch(url)).text(), "lab");
+    docker("exec", server, "node", "--input-type=module", "-e", `
+      import assert from "node:assert/strict";
+      await assert.rejects(fetch(process.argv[1], { signal: AbortSignal.timeout(2000) }));
+    `, url);
+  } finally { listener.close(); }
+  // Bound the write. Never exhaust a lab host's real database filesystem.
+  const data = "/var/lib/oiksys/applications/cuts/data";
+  assert.equal(statSync(data).dev, statSync("/var/lib/oiksys/postgres").dev);
+  docker("exec", server, "node", "-e",
+    "require('node:fs').writeFileSync('/data/probe', require('node:crypto').randomBytes(4 * 1024 * 1024), { flag: 'wx', flush: true })");
+  assert.equal(statSync(data + "/probe").size, 4 * 1024 * 1024);
+  docker("exec", server, "node", "-e", "require('node:fs').unlinkSync('/data/probe')");
+  console.log("The host listener was unreachable. A bounded application write used the PostgreSQL filesystem");
+}
+
+export async function applications({ admin, employee, guest, origin, newPage, cli, database, session, step }) {
+  step("install cuts");
+  // Keep the real browser sessions, but leave the live pages before stopping the proxy.
+  // Background requests can otherwise replace the document while the operator holds the terminal.
+  const people = [admin, employee, guest];
+  const reconnect = page => afterMaintenance(async () => {
+    const response = await page.goto(origin + "/auth/metodos");
+    assert.equal(response.status(), 200);
+  });
+  const park = () => Promise.all(people.map(reconnect));
+  await park();
+  const digest = cli("review-app", packagePath).match(/^SHA-256 ([0-9a-f]{64})$/m)[1];
+  cli("add-app", packagePath, "--digest", digest, "--roles", "admin", "member");
+  await isolation();
+  step("check anonymous application routes");
+  const anonymous = await newPage();
+  await reconnect(anonymous);
+  assert.equal((await request(anonymous, list)).status, 401);
+  assert.equal((await request(anonymous, health)).status, 200);
+  assert.equal((await request(anonymous, health + "?status=1")).status, 401);
+  assert.equal((await request(anonymous, health, { method: "HEAD" })).status, 401);
+  assert.equal((await request(anonymous, "/internal/identity/v1/me")).status, 404);
+  const redirect = anonymous.waitForResponse(r => r.url() === origin + "/cortes/");
+  await anonymous.goto(origin + "/cortes/");
+  assert.equal((await redirect).status(), 302);
+  assert.equal(new URL((await redirect).headers().location, origin).searchParams.get("next"), "/cortes/");
+  await reconnect(anonymous);
+  await park();
+  for (const [index, person] of people.entries()) {
+    step("check access before grants for browser " + index);
+    assert.equal((await readAgain(person, list)).status, 403);
+  }
+  console.log("The application is isolated, only the health GET is public, and installation granted no access");
+
+  step("grant access to two clients");
+  async function client(name) {
+    const created = await request(admin, "/api/admin/client-registry", { method: "POST", write: true, body: { name } });
+    assert.equal(created.status, 201);
+    assert.ok(created.data.id);
+    return created.data.id;
+  }
+  const first = await client("Pino"), second = await client("Roble");
+  const user = await employee.evaluate(async () => (await (await fetch("/auth/session")).json()).user.id);
+  const panel = "/api/admin/permisos";
+  async function grant(...changes) {
+    const { version } = (await request(admin, panel)).data;
+    const saved = await request(admin, panel, { method: "PUT", write: true, body: { version, changes } });
+    assert.equal(saved.status, 200);
+  }
+  const role = { kind: "rol", role: "admin", app: "cuts", action: "leer", clients: [first] };
+  const person = { kind: "persona", user_id: user, app: "cuts", action: "leer", clients: [second] };
+  await grant(role, { ...role, action: "editar" }, person);
+  const write = { method: "POST", write: true, body: {} };
+  assert.equal((await request(admin, list, { method: "POST" })).status, 403);
+  assert.equal((await request(employee, list, write)).status, 403);
+  assert.deepEqual(await request(admin, list, write), { status: 200, data: [{ id: first, cuts: 1 }] });
+  async function verify(read = request) {
+    assert.deepEqual(await read(admin, list), { status: 200, data: [{ id: first, cuts: 1 }] });
+    assert.deepEqual(await read(employee, list), { status: 200, data: [{ id: second, cuts: 0 }] });
+    assert.equal((await read(guest, list)).status, 403);
+  }
+  await verify();
+  await grant({ ...person, clients: null });
+  assert.equal((await request(employee, list)).status, 403);
+  await grant(person);
+  await verify();
+  step("open the application from the menu");
+  await employee.goto(origin + "/next/");
+  await employee.locator('a[href="/cortes/"]:visible').first().click();
+  await employee.locator("h1").filter({ hasText: "Cortes" }).waitFor();
+  console.log("Two sessions saw different clients, and revocation applied to the very next request");
+
+  step("application failure");
+  assert.equal((await request(admin, "/api/cortes/broken")).status, 500);
+  const delayed = request(admin, "/api/cortes/slow");
+  assert.equal((await session(guest)).status, 200);
+  assert.ok([502, 504].includes((await delayed).status));
+  const unavailable = async () => {
+    const response = await afterMaintenance(() => employee.goto(origin + "/cortes/"));
+    assert.equal(response.status(), 200);
+    await employee.locator("h1").filter({ hasText: "Cortes" }).waitFor();
+    await employee.locator('a.ok-btn.is-primary[href="/cortes/"]').waitFor();
+    await employee.locator('a.ok-btn[href="/next/"]').waitFor();
+    assert.ok([502, 503, 504].includes((await readAgain(admin, list)).status));
+    assert.equal((await readAgain(guest, list)).status, 403);
+    assert.equal((await readAgain(anonymous, list)).status, 401);
+    assert.equal((await session(guest)).status, 200);
+  };
+  docker("stop", server);
+  await unavailable();
+  const status = cli("status");
+  assert.match(status, /Application cuts uses [1-9]\d* KiB.*\n  exited, exit/);
+  const gateway = "oiksys-gateway-cuts-1";
+  docker("stop", gateway);
+  await unavailable();
+  docker("start", gateway);
+  docker("start", server);
+  console.log("Stopped application and gateway showed the shell with retry and home. API errors stayed separate");
+  await park();
+  await rehearse(async label => {
+    step(label);
+    await park();
+    for (let retry = 0; retry < 20 && (await readAgain(admin, health)).status !== 200; retry++) await wait(250);
+    await verify(readAgain);
+  });
+
+  step("retire cuts");
+  cli("remove-app", "cuts", "--keep-data");
+  await park();
+  await reconnect(anonymous);
+  for (const path of [list, health, "/cortes/"]) for (const page of [admin, guest, anonymous])
+    assert.equal((await readAgain(page, path)).status, 404);
+  assert.equal((await session(guest)).status, 200);
+  for (const name of [server, "oiksys-gateway-cuts-1"]) assert.equal(docker("ps", "-aq", "--filter", "name=^/" + name + "$"), "");
+  assert.equal(docker("network", "ls", "-q", "--filter", "name=^oiksys_app-cuts$"), "");
+  for (const table of ["permisos_rol", "permisos_persona", "agent_grants"])
+    assert.equal(database("SELECT count(*) FROM " + table + " WHERE app='cuts'"), "0");
+  assert.equal(database("SELECT count(*) FROM permisos_audit WHERE app='cuts' AND actor_id='host'"), "3");
+  for (const path of ["identity", "site/modules/cuts", "applications/cuts", "applications.json", "routes"])
+    assert.ok(!existsSync("/var/lib/oiksys/" + path));
+  const retired = "/var/lib/oiksys/retired/";
+  assert.ok(readdirSync(retired).some(name => name.startsWith("cuts-") && existsSync(retired + name + "/cuts.db")));
+  await admin.goto(origin + "/next/");
+  await admin.locator('a[href="/equipo/"]:visible').first().waitFor();
+  assert.equal(await admin.locator('a[href="/cortes/"]').count(), 0);
+  assert.ok(!(await request(admin, panel)).data.apps.some(app => app.id === "cuts"));
+  console.log("Retired cuts, removed grants, services and credentials, retained only its private data and audit");
+}
