@@ -79,6 +79,10 @@ test("five people, four jobs, one directory and separate appointment and clinica
     assert.equal(data.can.includes("clients"), role === "admin");
     assert.deepEqual([data.sources.toSorted(), data.blocks.map(block => block.id), data.plane], [["app:appointments", "todos"], ["app:appointments", "todos"], null]);
     assert.equal((await person.json(registry)).clients.length, count);
+    // Three things to do each, of the patients they may see: one that is late, one for today and one for the next day of work.
+    const { items: waiting } = await person.json("/api/work/v1/todos"), day = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" });
+    assert.deepEqual(waiting.map(one => Math.sign(one.due.localeCompare(day))), [-1, 0, 1]);
+    assert.ok(waiting.every(one => one.assignee.id === person.session.user.id));
     await person.checkLinks(page);
     const { items } = await person.json(visits);
     assert.equal(items.some(item => "note" in item), ["admin", "vet"].includes(role));

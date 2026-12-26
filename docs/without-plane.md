@@ -47,7 +47,7 @@ Classify people as team or guest. A configured owner cannot be changed to a gues
 
 What there is to do is kept in the portal: Inicio and the page of each client have [to-dos](contracts/oiksys-work-storage-v1.md) that one person writes and another finishes. They need no setting. A company with Plane has its tasks there and does not have them.
 
-The tools gallery is available when `OIKSYS_BFF_HERRAMIENTAS=1` and `OIKSYS_BFF_HERRAMIENTAS_DIR` points at an absolute, read-only directory of [registered tools](contracts/oiksys-modulo-v1.md). Supply this company’s `roles.json` to the kit as well. The demo publishes its calculator in temporary storage and does not install it for a real company.
+The tools gallery is available when `OIKSYS_BFF_HERRAMIENTAS=1` and `OIKSYS_BFF_HERRAMIENTAS_DIR` points at an absolute, read-only directory of [registered tools](contracts/oiksys-modulo-v1.md). Supply this company’s `roles.json` to the kit as well. The demo publishes its tool for cut lists in temporary storage and does not install it for a real company.
 
 ## Emergency sign-in
 

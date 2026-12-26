@@ -1,6 +1,6 @@
 # Taller Veta
 
-A fictional carpentry workshop with a cutting calculator and its own client directory. Run `pnpm install --frozen-lockfile` once at the repository root, then `pnpm start:workshop`. Open <http://localhost:4394/>. This builds the workshop in a temporary directory, independent of the agency build. Set `PORT` to change the port. Stop with Ctrl+C to discard the database.
+A fictional carpentry workshop with its cut lists and its own client directory. Run `pnpm install --frozen-lockfile` once at the repository root, then `pnpm start:workshop`. Open <http://localhost:4394/>. This builds the workshop in a temporary directory, independent of the agency build. Set `PORT` to change the port. Stop with Ctrl+C to discard the database.
 
 The browser starts as the owner. Use these links to change accounts. The guest and the unclassified account cannot see the team menu, tools or clients.
 

@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { daysAgo } from "../calendar.mjs";
 import { DEMO_SESSION_MS, demoTransport, listenDemo, respond } from "../demo.mjs";
+import { firstWork } from "../first-work.mjs";
 import { workRoutes } from "../work-routes.mjs";
 import { build } from "../../src/build.mjs";
 import { createBffServer } from "../../src/server.mjs";
@@ -16,7 +17,7 @@ import { MATRIX } from "../../src/installation-roles.mjs";
 import { INSTALLED } from "../../src/modules.mjs";
 import { tempDir } from "../../test-support/tmp.mjs";
 import { testDb } from "../../test-support/pg.mjs";
-import { patients, staff } from "./day.mjs";
+import { chores, patients, staff } from "./day.mjs";
 import { appointments } from "./appointments.mjs";
 
 const issuer = INSTALLATION.loginIssuer;
@@ -54,6 +55,7 @@ async function directory(db) {
         [ids.hugo, module, action, JSON.stringify(scope(3, 4, 5, 6)), owner]);
     }
   }
+  await firstWork(db, chores.map(({ by, patient, ...chore }) => ({ ...chore, by: ids[by], client: clients[patient]?.id })), { saturdays: true });
   return clients;
 }
 

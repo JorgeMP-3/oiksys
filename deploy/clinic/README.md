@@ -17,6 +17,8 @@ goes when it stops. Keep it local: anybody who can reach it can become its owner
   ([the vocabulary](../../docs/contracts/installation-vocabulary.md)). The logo and the colours are in `public/brand/` and `theme.css`.
 - **Inicio has the visits of today**, the ones each person may see. «Ha llegado» takes one out of it for everybody. Only who
   recorded the arrival can undo it, and only while the clinic is open: nothing is kept when it stops.
+- **What each one has to do** is in Inicio too, and the portal keeps it. Write something with «Nuevo pendiente» and give it to
+  somebody else.
 - **The page of a patient** has the last visit and the next one. The schedule, at `/citas/`, has the day and the week.
 - **Each role has its own order**: Elia starts with Citas. `roles.json` says it, and who may have the application.
 

@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { daysAgo } from "../calendar.mjs";
 import { DEMO_SESSION_MS, demoTransport, listenDemo, respond } from "../demo.mjs";
+import { firstWork } from "../first-work.mjs";
 import { workRoutes } from "../work-routes.mjs";
 import { build } from "../../src/build.mjs";
 import { createBffServer } from "../../src/server.mjs";
@@ -13,7 +14,6 @@ import { ClientRegistry } from "../../src/clients.mjs";
 import { IdentityMap } from "../../src/auth-oidc/identity-map.mjs";
 import { INSTALLATION, SERVICES } from "../../src/installation.mjs";
 import { MATRIX } from "../../src/installation-roles.mjs";
-import { workDay } from "../../src/work.mjs";
 import { tempDir } from "../../test-support/tmp.mjs";
 import { testDb } from "../../test-support/pg.mjs";
 import { bundleDigest, ToolRegistry } from "../../src/tool-registry.mjs";
@@ -48,19 +48,12 @@ async function directory(db) {
     await db.run("INSERT INTO permisos_rol VALUES ($1,'clientes','leer',$2,$3,0)", [role, JSON.stringify(scope), OWNER]);
     await db.run("INSERT INTO permisos_herramientas_rol SELECT $1,id,true,$2,0 FROM tool_registry WHERE name='cortes'", [role, OWNER]);
   }
-  await firstWork(db, [first, second, third]);
-}
-
-/** What the workshop already had to do. From here on, the portal keeps it as in any installation. */
-async function firstWork(db, [bookshop, cafe, hostel]) {
-  const inDays = n => workDay(Date.now() + n * 86400_000);
-  for (const [title, note, client, due, who] of [
-    ["Llamar al proveedor de herrajes", "Faltan las bisagras de las puertas del aparador.", null, inDays(-1), OWNER],
-    ["Entregar la barra", "Llevar también los dos soportes y el aceite.", cafe, inDays(0), OWNER],
-    ["Pedir el listón de roble", "Doce metros, de 40 × 20.", bookshop, inDays(2), ANA],
-    ["Medir las balconeras", "Son seis. La última hace esquina.", hostel, null, OWNER],
-  ]) await db.run(`INSERT INTO work_todos (id,title,note,client_id,due,assignee_id,created_by,changed_by,assigned_by)
-    VALUES ($1,$2,$3,$4,$5,$6,$7,$7,$7)`, [randomUUID(), title, note, client?.id ?? null, due, who, OWNER]);
+  await firstWork(db, [
+    { by: OWNER, due: -1, title: "Llamar al proveedor de herrajes", note: "Faltan las bisagras de las puertas del aparador." },
+    { by: OWNER, client: second.id, due: 0, title: "Entregar la barra", note: "Llevar también los dos soportes y el aceite." },
+    { by: OWNER, to: ANA, client: first.id, due: 2, title: "Pedir el listón de roble", note: "Doce metros, de 40 × 20." },
+    { by: OWNER, client: third.id, title: "Medir las balconeras", note: "Son seis. La última hace esquina." },
+  ]);
 }
 
 async function publishCuts(root, db) {
