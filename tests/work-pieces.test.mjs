@@ -22,7 +22,8 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.equal((await tools.api("/demo/restart", "POST", {})).status, 200);
       await tools.page.reload();
       await tools.page.waitForSelector(".ok-row, .pz-person, .pz-card");
-      await use(tools);
+      // What a test changes in the example, which all of them share, does not reach the next one.
+      try { await use(tools); } finally { await fetch(demo.address + PAGE + "?vinculo=ok&proyectos=si"); }
     }));
 
     open("a piece is approved seeing its version and what nobody has answered, the next one opens, and it can be taken back", PAGE, async ({ page, writes }) => {
@@ -181,6 +182,43 @@ for (const { name, wide, launch, context } of browsers()) {
       if (!wide) await page.getByRole("button", { name: "Filtrar · 1" }).click();
       await page.getByRole("button", { name: "Quitar filtros" }).click();
       await page.waitForSelector(".ok-row", { state: "attached" });
+    });
+
+    open("without the account of Plane, or without a project there, it says what to do and who can do it", PAGE, async ({ page }) => {
+      const at = (query) => page.goto(demo.address + PAGE + query), connect = page.locator(".ok-none").getByRole("link", { name: "Conectar" });
+      // Whoever cannot link the account by themselves is told whom to ask, by name.
+      await page.route("**/api/bff/v1/administrators", (route) => route.fulfill({ json: { schema_version: "oiksys.bff-administrators.v1", administrators: [{ name: "Ana Ejemplo" }] } }));
+      await at("?vinculo=falta-admin");
+      await page.getByText("Pídeselo a Ana Ejemplo.").waitFor();
+      assert.equal(await connect.count(), 0);
+      await at("?vinculo=ok");
+      await page.waitForSelector(".ok-row", { state: "attached" });
+      // The link may be lost with the page open: the server says where to put it back, and only an address of this site is followed.
+      for (const [given, href] of [["/auth/plane/connect", /^\/auth\/plane\/connect/], ["https://other.example/connect", null]]) {
+        await page.route(/\/api\/sections\/studio(\?|$)/, (route) => route.fulfill({ status: 409, json: { error: { code: "plane_link_required", connect: given } } }));
+        await at("");
+        await page.getByText("Tu cuenta no está conectada con Plane").first().waitFor();
+        if (href) assert.match(await connect.getAttribute("href"), href); else assert.equal(await connect.count(), 0);
+      }
+      await page.unrouteAll();
+      await answered(page, (value) => ({ ...value, pending: [], to_review: [] }));
+      await page.route(/\/api\/sections\/paid(\?|$)/, async (route) => { const value = await (await route.fetch()).json(); return route.fulfill({ json: { ...value, ready_to_publish: { items: [] } } }); });
+      await at("?proyectos=ninguno");
+      await page.getByText("Aún no estás en ningún proyecto de Plane").waitFor();
+      await at("?proyectos=503");
+      await page.getByText("No hay piezas", { exact: true }).waitFor();
+      assert.equal(await page.getByText("Aún no estás en ningún proyecto de Plane").count(), 0, "Plane did not say so");
+    });
+
+    open("on paper all the pieces are there, and a list with more pages says what it has read", PAGE, async ({ page }) => {
+      await answered(page, (value) => ({ ...value, to_review: [], next_cursor: { to_review: "next" }, pending: Array.from({ length: 9 }, (_, i) => ({ ...value.pending[0], work_item: { ...value.pending[0].work_item, id: `many${i}`, name: `Pieza ${i}` }, phase: "briefing" })) }));
+      await page.reload();
+      const todo = page.locator("section[aria-labelledby='ok-g-todo'] .ok-row");
+      await todo.first().waitFor();
+      assert.equal(await todo.count(), 6);
+      assert.match(await page.locator("#ok-g-review").innerText(), /ninguna entre las leídas/);
+      await page.evaluate(() => dispatchEvent(new Event("beforeprint")));
+      assert.equal(await todo.count(), 9);
     });
 
     open("an approval that nobody answered may be saved: it says so, and it is read again without sending it twice", PAGE + "?aprobar=1", async ({ page, writes }) => {
