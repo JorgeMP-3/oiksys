@@ -14,16 +14,18 @@ export const problemText = (code) => W.problems[code] ?? W.upload.problems[code]
 const quote = (decision) => decision ? html`<p class="ok-said-text">${decision.comment}</p>` : nothing;
 
 export function forms(webs, data) {
-  let dialog;
+  let dialog, live;
   const close = () => { dialog?.close(); dialog = null; };
   addEventListener("pagehide", close);
+  // A form is drawn apart from the page: one that shows what the page is still reading is drawn again when that comes.
+  webs.subscribe(() => { if (live?.active()) live.redraw(); });
 
-  /** `box.way`: what else can be done about what went wrong, without closing. */
+  /** `box.way`: what else can be done about what went wrong, without closing. `box.waiting`: it cannot be sent until something is read. */
   function form({ title, content, save, confirm, busy = W.saving, needs, check = webs.start, closed }) {
     const box = { error: null, saving: false, redraw: () => question.draw(), close, active: () => dialog === question };
     const submit = async (event) => {
       event.preventDefault();
-      if (box.saving || box.blocked) return;
+      if (box.saving || box.blocked || box.waiting) return;
       box.saving = true;
       box.error = box.problem = box.way = null;
       const fields = new FormData(event.currentTarget);
@@ -42,9 +44,10 @@ export function forms(webs, data) {
         ${content(box)}
         ${needs ? note(html`<b>${T.needs.title}.</b> ${T.needs[needs]}`) : nothing}
         ${box.error ? problemLine(box.error, box.way ?? (box.problem === "unknown" ? button({ label: T.actions.check, click: () => { cancel(); check(); } }) : nothing)) : nothing}
-        ${askEnd(cancel, button({ label: box.saving ? busy : box.problem === "down" ? T.retry : typeof confirm === "function" ? confirm() : confirm, type: "submit", variant: "primary", needs, disabled: box.saving || box.blocked }))}
+        ${askEnd(cancel, button({ label: box.saving ? busy : box.problem === "down" ? T.retry : typeof confirm === "function" ? confirm() : confirm, type: "submit", variant: "primary", needs, disabled: box.saving || box.blocked || box.waiting }))}
       </form>` });
     dialog = question;
+    return box;
   }
 
   function decide(web, version, action) {
@@ -96,16 +99,17 @@ export function forms(webs, data) {
     if (!webs.state.caps.can_add) return;
     const t = W.create;
     let slug = "", manual = false, github = false;
-    form({ title: W.new, confirm: t.save, content: (box) => html`
+    // Until the clients come, «none» is not a choice.
+    live = form({ title: W.new, confirm: t.save, content: (box) => { const { projects } = webs.state; box.waiting = projects === undefined; return html`
       <label><span>${t.name}</span><input autofocus name="name" maxlength=${NAME_MAX} autocomplete="off" @input=${(e) => { if (!manual) { slug = slugOf(e.target.value); box.redraw(); } }}></label>
       <label><span>${t.slug}</span><input name="slug" maxlength="63" .value=${slug} spellcheck="false" autocapitalize="off" @input=${(e) => { manual = true; slug = e.target.value; }}></label>
       ${note(t.slugHint)}
-      <label><span>${t.project}</span><span class="ok-select"><select name="project">${option("", t.none)}${(webs.state.projects ?? []).map((p) => option(p.id, p.name ?? p.id))}</select></span></label>
-      ${webs.state.projects ? nothing : webs.state.projects === undefined ? note(T.loading) : problemLine(t.unreadClients, button({ label: T.retry, click: async () => { await webs.readProjects(); box.redraw(); } }))}
+      <label><span>${t.project}</span><span class="ok-select"><select name="project" ?disabled=${box.waiting}>${option("", t.none)}${(projects ?? []).map((p) => option(p.id, p.name ?? p.id))}</select></span></label>
+      ${projects ? nothing : box.waiting ? note(T.loading) : problemLine(t.unreadClients, button({ label: T.retry, click: async () => { await webs.readProjects(); box.redraw(); } }))}
       <details><summary>${W.upload.more}</summary>
         <label><span>${t.from}</span><span class="ok-select"><select name="source" @change=${(e) => { github = e.target.value === "github"; box.redraw(); }}>${option("upload", t.upload)}${option("github", t.github)}</select></span></label>
         ${github ? html`<label><span>${t.repository}</span><input type="url" name="repository" spellcheck="false"></label>${note(W.noSync)}` : nothing}
-      </details>${note(t.public)}`,
+      </details>${note(t.public)}`; },
       save: async (box, fields) => {
         const missing = newWebProblem(fields);
         if (missing) return t.missing[missing];
@@ -162,6 +166,8 @@ export function forms(webs, data) {
         close();
         web.versions.unshift(value.version);
         webs.open({ web: web.slug, version: value.version.label });
+        // The list says the space in use to whoever administers.
+        if (webs.state.caps.can_admin) webs.readAdmin();
         webs.done("upload", W.comparison(web.name, value.version.label));
       } });
   }

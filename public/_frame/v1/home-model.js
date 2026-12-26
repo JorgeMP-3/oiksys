@@ -98,13 +98,14 @@ const inZone = (timeZone, options) => { try { return new Intl.DateTimeFormat("sv
 export function taskRows(value, { link, plane = null }) {
   if (value?.schema_version !== "nexo-plan.v1" || !Array.isArray(value.items) || value.state === "unavailable") invalid("plan");
   const zone = text(value.timezone) || undefined, days = inZone(zone, { year: "numeric", month: "2-digit", day: "2-digit" }), hours = inZone(zone, { hour: "2-digit", minute: "2-digit" });
-  const today = day(value.day), seen = new Set(), keys = new Set();
-  const rows = value.items.filter((item) => item && typeof item === "object").map((item) => {
+  const today = day(value.day), keys = new Set(), items = value.items.filter((item) => item && typeof item === "object"), met = new Set(), twice = new Set();
+  for (const id of items.map((item) => text(item.id))) met.has(id) ? twice.add(id) : met.add(id);
+  const rows = items.map((item) => {
     // A button needs three things: whose row it is, which version was seen and that this person may. Without them it only opens.
-    // Of two with the same identifier only the first one has it: a button could not tell them apart.
-    const id = text(item.id), own = Boolean(id) && !seen.has(id), can = canOf(item), versioned = own && item.revision != null, client = clientOf(item.client), people = peopleOf(item.assignees);
+    // Of two with the same identifier neither has it: a button could not tell them apart, and in another order what was put
+    // off would be the other one.
+    const id = text(item.id), own = Boolean(id) && !twice.has(id), can = canOf(item), versioned = own && item.revision != null, client = clientOf(item.client), people = peopleOf(item.assignees);
     const { area = "tasks", icon, arrived = false } = SECTIONS[item.source?.section] ?? {}, at = instant(item.date), on = day(item.date) ?? (at && days.format(new Date(at))), title = text(item.title) || t.untitled;
-    if (own) seen.add(id);
     return row("tasks", own ? id : nameless(item.href, title), area === "tasks" ? "work" : "decision", { title, client, context: client?.name ?? "", body: readableReason(text(item.reason), { timeZone: zone }), people, revision: item.revision ?? null, today, urgent: item.urgent === true, shared: item.scope === "shared",
       ...(area === "tasks" ? {} : { from: area, label: t.sources[area], icon }), ...(arrived ? { waits: true, at, since: at ?? on } : { due: on, hour: at ? hours.format(new Date(at)) : "" }),
       href: link(item.href), out: true, actions: [...(versioned && can.has("done") ? ["done"] : []), ...(own ? ["later"] : []), ...(versioned && can.has("assign") ? ["assign"] : []), "openPlane"] });
@@ -147,14 +148,19 @@ export function ownPieceRows(value, { page, now = new Date() }) {
  */
 export function pieceRows(value, { link, approves = false }) {
   if (!["nexo-estudio.v1", "nexo-estudio.v2"].includes(value?.schema_version)) invalid("studio");
-  const items = Array.isArray(value.to_review) ? value.to_review : value.to_review?.items;
-  if (!Array.isArray(items)) invalid("studio");
+  const items = partOf(value.to_review);
+  if (!items) invalid("studio");
+  const decides = (item) => Boolean(text(item?.approval?.execution_id)) && !text(item.blocked) && canOf(item).has("approve");
+  // Its execution names a piece also when it cannot be decided here: the page of a client leads to it by that name. Of
+  // two with the same one, it is of the one that can be decided, or of the first.
+  const named = new Map();
+  for (const item of items) { const id = text(item?.approval?.execution_id); if (id && (!named.has(id) || (decides(item) && !decides(named.get(id))))) named.set(id, item); }
   return (approves ? items : []).filter((item) => text(item?.work_item?.name)).map((item) => {
-    const name = text(item.work_item.name), client = clientOf(item.client ?? item.project), can = canOf(item), blocked = text(item.blocked), decides = Boolean(item.approval?.execution_id) && !blocked && can.has("approve");
-    const id = text(item.approval?.execution_id) || nameless(item.work_item.href, name);
+    const name = text(item.work_item.name), client = clientOf(item.client ?? item.project), can = canOf(item), blocked = text(item.blocked), own = named.get(text(item.approval?.execution_id)) === item, decided = own && decides(item);
+    const id = own ? text(item.approval.execution_id) : nameless(item.work_item.href, name);
     return row("pieces", id, "decision", { title: name, client, context: [client?.name, blocked === "author" ? t.byYou : text(item.author?.display_name)].filter(Boolean).join(" · "), due: day(item.due_date), body: text(item.note), waits: true, name, format: text(item.format),
-      author: text(item.author?.display_name), since: item.since ?? null, ...versionOf(item), preview: item.preview ?? null, approval: item.approval ?? null, blocked: item.approval?.execution_id || blocked === "author" ? blocked || null : null, href: link(item.work_item.href), out: true,
-      actions: [...(decides ? ["review", "approve"] : []), ...(decides && can.has("changes") ? ["changes"] : []), ...(item.approval?.execution_id ? ["later"] : []), "openPlane"] });
+      author: text(item.author?.display_name), since: item.since ?? null, ...versionOf(item), preview: item.preview ?? null, approval: own ? item.approval : null, blocked: own || blocked === "author" ? blocked || null : null, href: link(item.work_item.href), out: true,
+      actions: [...(decided ? ["review", "approve"] : []), ...(decided && can.has("changes") ? ["changes"] : []), ...(own ? ["later"] : []), "openPlane"] });
   });
 }
 // Whoever may not approve a piece may not ask for changes either: it is one permission.
@@ -369,7 +375,7 @@ export function laterOf(value) {
   return new Map(value.items.filter((item) => text(item?.source) && text(item.id) && day(item.until)).map((item) => [`${item.source}:${item.id}`, item.until]));
 }
 
-const localDay = (now) => new Intl.DateTimeFormat("sv-SE", { year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+export const localDay = (now) => new Intl.DateTimeFormat("sv-SE", { year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 const newest = (rows) => rows.sort((a, b) => time(b.at) - time(a.at));
 const time = (value) => { const at = Date.parse(value ?? ""); return Number.isFinite(at) ? at : -Infinity; };
 

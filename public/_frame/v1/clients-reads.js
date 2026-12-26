@@ -15,9 +15,16 @@ const failed = (status, code) => Object.assign(new Error(code), { status, code }
  * @param {ReturnType<typeof import("./home-reads.js").homeReads>} [work]
  */
 export function clientReads({ read, link, blocks = [], work = { sources: {} }, session = null }) {
-  const id = (client) => encodeURIComponent(client.id);
+  const id = (client) => encodeURIComponent(client.id), waiting = { ...work.sources };
   // Who Anuncios has, once the list has asked for it. An open client asks only for what is its own, and not for this.
   let inAds = null;
+  // The pieces that Inicio has, by the name of their row: only those can be opened there. With the list read, it is known.
+  let inHome = null;
+  if (waiting.pieces) waiting.pieces = async () => { const rows = await work.sources.pieces(); inHome = new Set(rows.map((row) => row.key)); return rows; };
+  async function studio(client) {
+    const [value] = await Promise.all([read("/api/sections/studio?" + new URLSearchParams({ project_id: client.plane }), { timeout: SLOW }), inHome ?? waiting.pieces?.().catch(() => null)]);
+    return studioBlockOf(value, link, T.clients.untitled, inHome);
+  }
   /** Nothing is asked of Anuncios about a client that the list has said it does not have. */
   const known = (client) => { if (inAds && !inAds.some((one) => [one?.oiksys_id, one?.id].includes(client.id))) throw failed(404, "not_in_ads"); };
   // The figures of every client in one read, and what they add up to; an Anuncios without it (404 or 405) gets one read per client.
@@ -71,7 +78,7 @@ export function clientReads({ read, link, blocks = [], work = { sources: {} }, s
     crm: { periodic: true, read: async (client, period) => { const body = await read(`${ADS}/clients/${id(client)}/crm?${period.query}`); return { ...crmBlockOf(body), body, dates: periodOf(body?.from, body?.to) }; } },
     // What people outside the company have said about this client, also what has already been seen.
     reception: { read: async (client) => { const rows = receptionRows(await read(`/api/reception/v1/summary?client=${id(client)}`)); return { kind: rows.length || rows.next ? "ready" : "empty", rows, more: Boolean(rows.next) }; } },
-    studio: { plane: true, read: async (client) => studioBlockOf(await read("/api/sections/studio?" + new URLSearchParams({ project_id: client.plane }), { timeout: SLOW }), link, T.clients.untitled) },
+    studio: { plane: true, read: studio },
     plan: { plane: true, read: plan },
     webs: { plane: true, read: webs },
   };
@@ -86,11 +93,11 @@ export function clientReads({ read, link, blocks = [], work = { sources: {} }, s
     } };
   }
   return {
-    clients: async () => { inAds = null; const body = await read("/api/bff/v1/my-clients"); return { clients: myClientsOf(body), missing: membershipNotice(body, session) }; },
+    clients: async () => { inAds = inHome = null; const body = await read("/api/bff/v1/my-clients"); return { clients: myClientsOf(body), missing: membershipNotice(body, session) }; },
     figures,
     people: async () => ((await read("/api/work/v1/people")).people ?? []).map((one) => ({ ...one, client_ids: Array.isArray(one.client_ids) ? one.client_ids : [] })),
     // What waits for this person, read as Inicio reads it (home-reads.js).
-    work: work.sources, later: work.later,
+    work: waiting, later: work.later,
     registry: async () => (await read("/api/admin/client-registry"))?.clients ?? [],
     block: (name) => BLOCKS[name] ?? null,
     /** What each result of the CRM cost, only beside the same money and days that Anuncios shows. */

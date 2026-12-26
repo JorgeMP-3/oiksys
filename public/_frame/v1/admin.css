@@ -64,6 +64,7 @@
 }
 @media (max-width: 44.99rem) and (max-height: 30rem) and (orientation: landscape) {
   .ok-work[data-ok-open][data-ok-current="administration"]:not(:has(.ok-panel[data-do])) .ok-frame { padding-left: calc(5rem + 1px + env(safe-area-inset-left)); }
+  .ok-work[data-ok-open][data-ok-current="administration"]:not(:has(.ok-panel[data-do])) .ok-done-place { --ok-done-foot: env(safe-area-inset-bottom); bottom: 0; left: calc(5rem + 1px + env(safe-area-inset-left)); }
 }
 @media (min-width: 45rem) {
   .ok-split.is-admin[data-side] { grid-template-columns: minmax(15rem, 20rem) minmax(0, 1fr); }

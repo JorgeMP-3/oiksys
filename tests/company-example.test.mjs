@@ -62,6 +62,12 @@ test("what who administers saves changes for everybody, and goes back", { timeou
   assert.match(home, /<span class="ok-brand-company">Zafiro &amp; Hijos<\/span>/);
   assert.doesNotMatch(home, /tool:(?:muestra|ejemplo)/);
   assert.match(await page(admin, "/next/clientes/"), /<title>Obras · OikSys<\/title>/);
+  // The two scripts that say the name and the word are kept as the rest are, each at the address of its words.
+  for (const file of ["es.js", "client-words.js"]) {
+    const [was, is] = [seen.replaceAll(/&(?:amp;)?c=\w+/g, ""), home].map((html) => new RegExp(`/_frame/v1/${file}\\?v=[^"' ]+`).exec(html)[0].replace("&amp;", "&"));
+    const kept = await Promise.all([was, is, "/_frame/v1/" + file].map(async (address) => (await fetch(demo.address + address)).headers.get("cache-control")));
+    assert.deepEqual([is.startsWith(was + "&c="), ...kept], [true, "no-store", "public, max-age=31536000, immutable", "no-store"], file);
+  }
   assert.equal((await studio.json("/auth/session")).capabilities.format_approvals, studio.session.capabilities.format_approvals, "a name and a menu are not a permission");
   assert.equal((await studio.request("/crm/")).status, 302, "a disabled module stays closed");
   for (const app of ["/anuncios/", "/tableros/", "/demo/"]) {

@@ -289,7 +289,7 @@ test("pnpm start:workshop serves the portal and enforces the workshop directory"
         await invite("Sara Jara", "sara@veta.example", "carpentry");
         assert.match(await panel.innerText(), /^Del equipo[^]*Carpintería/);
         await invite("Inés Oliva", "ines@veta.example", "client");
-        assert.match(await panel.innerText(), /^De un cliente/);
+        assert.match(await panel.innerText(), /^De fuera del equipo/);
         await go("/equipo/");
         await admin.locator(".adm-row", { hasText: "Mateo Lino" }).getByRole("link").click();
         await panel.getByRole("button", { name: "Más" }).click();
@@ -317,7 +317,7 @@ test("pnpm start:workshop serves the portal and enforces the workshop directory"
         await admin.keyboard.press("Escape");
         await admin.locator(".adm-row", { hasText: "Bruno Olmo" }).getByRole("link").click();
         await panel.getByRole("button", { name: "Decir de dónde es" }).click();
-        await dialog.getByLabel("Del equipo").check();
+        await dialog.getByLabel("Del equipo", { exact: true }).check();
         await dialog.getByRole("button", { name: "Guardar" }).click();
         await panel.getByRole("button", { name: "Dale un puesto" }).waitFor();
       });

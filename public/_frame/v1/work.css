@@ -115,12 +115,12 @@
 .ok-modes button { display: flex; align-items: center; justify-content: center; gap: 0.375rem; min-height: var(--ok-h-sm); border: 0; border-radius: var(--ok-r-ctl); background: none; color: var(--ok-fg-2); font: 500 var(--ok-t-small) / 1 var(--ok-font); cursor: pointer; }
 .ok-modes button[aria-pressed="true"] { background: var(--ok-raised); color: var(--ok-fg); box-shadow: 0 0 0 1px var(--ok-line); }
 
-/* The bar of the phone. Its names grow with the letters as far as their column lets them, and take a second line before they are cut. */
+/* The bar of the phone. Its names grow with the letters as far as their column lets them, take a second line, and are cut only after it. */
 .ok-bar { position: fixed; z-index: 20; inset: auto 0 0; padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--ok-line); background: var(--ok-surface); }
 .ok-bar ul { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); height: var(--ok-bar-row); }
 .ok-bar a { position: relative; display: grid; align-content: center; justify-items: center; gap: 0.25rem; height: 100%; color: var(--ok-fg-3); font-size: min(var(--ok-t-caption), max(12px, 4.2vw)); font-weight: 500; line-height: 1.1; text-align: center; text-decoration: none; }
 .ok-bar ul:has(li:nth-child(5)) a { font-size: min(var(--ok-t-caption), max(12px, 3.6vw)); }
-.ok-bar a > span { max-width: 100%; overflow-wrap: anywhere; text-wrap: balance; }
+.ok-bar a > span { display: -webkit-box; max-width: 100%; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; text-overflow: ellipsis; text-wrap: balance; }
 .ok-bar .ok-ic { width: min(1.375rem, 28px); height: min(1.375rem, 28px); }
 .ok-bar a[aria-current] { color: var(--ok-accent); }
 .ok-bar a[aria-current]::before { content: ""; position: absolute; top: -1px; width: 2.25rem; height: 2px; background: var(--ok-accent); }
@@ -713,7 +713,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
   /* Written beside what it is about: its buttons go over the field, because Safari brings the field, and only it, over the keyboard. */
   .ok-writes-in > .ok-fill-end { order: -1; justify-content: space-between; }
   /* What says or saves something goes with the part that is seen, and the results of a search end over the keyboard. */
-  [data-ok-keyboard] .ok-work .ok-done-place { inset: calc(var(--ok-seen-top) + var(--ok-head)) 0 auto; }
+  [data-ok-keyboard] .ok-work .ok-done-place { --ok-done-foot: 0px; inset: calc(var(--ok-seen-top) + var(--ok-head)) 0 auto; }
   [data-ok-keyboard] .ok-work .ok-search-panel { --ok-under: 0px; padding-bottom: 3rem; }
   /* What is under the page being written is not to be reached either. */
   .ok-work:has(.ok-panel.ok-writes) :is(.ok-crown, .ok-band-back, .ok-band-end, .ok-views, .ok-bar, .ok-list-area) { visibility: hidden; }
@@ -744,7 +744,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 
 /* ── What has just been done ────────────────────────────────────────────── */
 .ok-done-place { position: fixed; z-index: 30; inset: auto 0 var(--ok-bar-h); }
-.ok-done { --ink: #0b0b0f; --paper: #ffffff; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.25rem 1rem; padding: 0.5rem 0.5rem 0.5rem 1rem; background: var(--ink); color: var(--paper); font-size: var(--ok-t-small); }
+.ok-done { --ink: #0b0b0f; --paper: #ffffff; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.25rem 1rem; padding: 0.5rem 0.5rem calc(0.5rem + var(--ok-done-foot, 0px)) 1rem; background: var(--ink); color: var(--paper); font-size: var(--ok-t-small); }
 [data-ok-mode="dark"] .ok-done { --ink: #262932; box-shadow: 0 -1px 0 var(--ok-line-strong); }
 .ok-done > p:first-child { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
 .ok-done > p:first-child > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: rgb(255 255 255 / 0.76); }
@@ -758,7 +758,13 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-done:not(:has(.ok-done-why[aria-expanded="true"])) > .ok-done-needs { display: none; }
 .ok-done .ok-done-why { flex: none; margin: -0.5rem -0.5rem -0.5rem -1rem; padding: 0 0.5rem 0 1rem; }
 .ok-done .ok-needs { --ok-pencil: #ff7ad1; }
-@media (max-width: 44.99rem) { .ok-work[data-ok-open]:not([data-ok-current="clients"]) .ok-done-place { bottom: calc(4rem + env(safe-area-inset-bottom)); } }
+@media (max-width: 44.99rem) { .ok-work[data-ok-open]:not([data-ok-current="clients"]) .ok-done-place { --ok-done-foot: 0px; bottom: calc(4rem + env(safe-area-inset-bottom)); } }
+/* With the phone lying down the bar is at the side: it goes beside it and down to the edge, where nothing is seen under it. */
+@media (max-width: 59.99rem) and (max-height: 30rem) and (orientation: landscape) {
+  .ok-done-place { --ok-done-foot: env(safe-area-inset-bottom); bottom: 0; left: calc(5rem + 1px + env(safe-area-inset-left)); }
+  .ok-done { padding-right: calc(0.5rem + env(safe-area-inset-right)); }
+}
+@media (max-width: 44.99rem) and (max-height: 30rem) and (orientation: landscape) { .ok-work[data-ok-open]:not([data-ok-current="clients"]) .ok-done-place { left: env(safe-area-inset-left); } }
 @media (min-width: 60rem) {
   .ok-done-place { left: 14rem; }
   .ok-done { padding-left: var(--ok-gutter); grid-template-columns: auto minmax(0, 1fr) auto; }

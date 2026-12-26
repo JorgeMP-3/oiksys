@@ -14,6 +14,9 @@ const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 export const storage = (s) => !s ? html`<p>${W.failedStorage}</p>` : html`<p class=${s.warning ? "ok-problem" : "ok-quiet"} role=${s.warning ? "alert" : nothing}>
   ${(s.warning ? t.over : t.used)(formatBytes(s.used_bytes), formatBytes(s.warning_bytes))}</p>`;
 
+/** The whole identifier of somebody whose name is not known, by hand: a hint of the pointer is not there on a phone. */
+export const identity = (id) => html`<details class="ok-web-id"><summary>${W.who.id}${icon("down")}</summary><code>${id}</code></details>`;
+
 export function administration(webs) {
   const { state, draw } = webs;
   let original, permissions, warning, people, roles, ids, problem, doubt, unnamed, comment, extra, saving, failed;
@@ -29,7 +32,7 @@ export function administration(webs) {
     roles = null;
     const [matrix, directory] = await Promise.all([read("/roles.json").catch(() => null), read("/api/admin/people").catch(() => null)]);
     roles = new Map([["*", t.everybody], ["workspace_admin", t.plane], ...(matrix?.roles ?? []).map((r) => [r.id, r.label])]);
-    people = new Map((directory?.users ?? []).filter((p) => !p.is_guest).map((p) => [p.id, p.display_name || t.person(p.id)]));
+    people = new Map((directory?.users ?? []).filter((p) => !p.is_guest).map((p) => [p.id, p.display_name]));
     failed = !matrix?.roles;
     unnamed = !directory;
     draw();
@@ -40,9 +43,9 @@ export function administration(webs) {
     else rule[type].push(id);
     draw();
   }
-  const who = (id) => roles.get(id) ?? people.get(id) ?? (uuid.test(id) ? t.person(id) : id);
+  const who = (id) => roles.get(id) ?? (people.get(id) || (uuid.test(id) ? t.person(id) : id));
   function row(id, type) {
-    return html`<tr><th scope="row" title=${type === "user_ids" ? id : nothing}>${who(id)}</th>
+    return html`<tr><th scope="row" title=${type === "user_ids" ? id : nothing}>${who(id)}${type === "user_ids" && !people.get(id) ? identity(id) : nothing}</th>
       ${actions.map((key) => {
         const rule = permissions[key], checked = id === "*" ? rule.all_internal : rule[type].includes(id);
         return html`<td><label><input type="checkbox" aria-label=${who(id) + " · " + t.acts[key]} .checked=${checked} ?disabled=${saving}
@@ -56,7 +59,7 @@ export function administration(webs) {
       ${event.comment ? html`<p>${event.comment}</p>` : nothing}
       ${changes.map(({ who: id, what, on }) => html`<p>${(on ? t.on : t.off)(who(id), t.long[what])}</p>`)}
       ${warning ? html`<p>${t.moved(formatBytes(warning.from), formatBytes(warning.to))}</p>` : nothing}
-      <div class="ok-web-when ok-quiet"><span>${longMoment(event.created_at)}</span>${event.before_value || event.after_value ? html`<details><summary>${W.details}${icon("down")}</summary><pre>${JSON.stringify({ [W.before]: event.before_value, [W.after]: event.after_value }, null, 2)}</pre></details>` : nothing}</div>
+      <div class="ok-web-when ok-quiet"><span>${longMoment(event.created_at)}</span>${people.get(event.actor_id) ? nothing : identity(event.actor_id)}${event.before_value || event.after_value ? html`<details><summary>${W.details}${icon("down")}</summary><pre>${JSON.stringify({ [W.before]: event.before_value, [W.after]: event.after_value }, null, 2)}</pre></details>` : nothing}</div>
     </li>`;
   }
   async function save(e) {
@@ -87,12 +90,16 @@ export function administration(webs) {
   }
 
   function page(close) {
-    if (state.admin === undefined) return html`<article class="ok-panel">${loading()}</article>`;
-    if (!state.admin) return html`<article class="ok-panel">${problemLine(W.failedStorage, button({ label: T.retry, click: webs.start }))}${button({ label: T.close, click: close })}</article>`;
-    if (original !== state.admin) { reset(state.admin); load(); }
-    return html`<article class="ok-panel ok-web-panel">
+    const waiting = state.admin === undefined || state.renewing;
+    if (!waiting && state.admin && original !== state.admin) { reset(state.admin); load(); }
+    // The title is the same while it is read and afterwards: the keyboard is already there.
+    return html`<article class="ok-panel ok-web-panel" aria-busy=${waiting ? "true" : nothing}>
       <header class="ok-client-top"><h2 class="ok-panel-title" tabindex="-1">${t.title}</h2>${closeButton(close)}</header>
-      <p>${t.about} <a href=${PAGES["guia-webs"]}>${W.guide}</a></p>
+      ${waiting ? loading() : !state.admin ? problemLine(W.failedStorage, button({ label: T.retry, click: webs.start })) : rules()}
+    </article>`;
+  }
+  function rules() {
+    return html`<p>${t.about} <a href=${PAGES["guia-webs"]}>${W.guide}</a></p>
       ${storage(state.admin.storage)}
       ${!roles ? T.loading : failed ? problemLine(W.noRoles, button({ label: T.retry, click: load })) : keyed(original.revision, html`
         ${unnamed ? problemLine(W.noPeople, button({ label: T.retry, click: load })) : nothing}
@@ -118,8 +125,7 @@ export function administration(webs) {
           ${problem ? problemLine(problem, doubt ? button({ label: T.actions.check, click: webs.start }) : nothing) : nothing}
           <div class="ok-fill-end">${button({ label: saving ? W.saving : t.save, type: "submit", variant: "primary", disabled: saving })}</div>
         </form>
-        <section class="ok-web-history"><h3>${t.history}</h3>${original.audit.length ? html`<ul>${original.audit.map(audit)}</ul>` : t.none}</section>`)}
-    </article>`;
+        <section class="ok-web-history"><h3>${t.history}</h3>${original.audit.length ? html`<ul>${original.audit.map(audit)}</ul>` : t.none}</section>`)}`;
   }
   return { page };
 }

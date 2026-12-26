@@ -82,10 +82,13 @@ if (host) {
       // Above the lists, not inside their grid.
       return host.before(el("div", { class: "ok-alert is-warn", role: "alert", "data-ok-dept-error": "" }, el("div", {}, el("b", { text: title }), el("div", { text })), retry));
     }
+    const first = !last.value;
     last = { query, value };
     holding.clear();
     for (const [key, field] of Object.entries(lists)) fill(key, value[field], mine, query);
     for (const button of nexts) { button.hidden = !value.next_cursor?.[lists[button.dataset.okNext]] || holding.has(button.dataset.okNext); button.disabled = false; }
+    // The lists before the one in the address have pushed it down: whoever came for it sees it.
+    if (first && location.hash.startsWith("#ok-b-")) document.getElementById(location.hash.slice(1))?.scrollIntoView();
   }
 
   for (const project of Array.isArray(session.user?.projects) ? session.user.projects : []) form.elements.project_id.append(el("option", { value: project.id, text: project.name || project.identifier }));

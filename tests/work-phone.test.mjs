@@ -157,6 +157,16 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     }
   }, viewport);
 
+  open("a long name in the bar stays inside it, no letter of it is left alone, and it is still said whole", "/next/", ".ok-row", async ({ page }) => {
+    const link = page.locator(".ok-bar a").nth(1), bar = await page.locator(".ok-bar").boundingBox(), high = () => link.locator("span").evaluate((node) => Math.round(node.getBoundingClientRect().height / parseFloat(getComputedStyle(node).lineHeight)));
+    for (const [name, lines] of [["Comercializadoras", 1], ["Comercializadoras de productos médicos", 2]]) {
+      await link.locator("span").evaluate((node, text) => { node.textContent = text; }, name);
+      assert.equal(await high(), lines, name);
+      for (const part of ["svg", "span"]) { const box = await link.locator(part).boundingBox(); assert.ok(box.y >= bar.y && box.y + box.height <= bar.y + bar.height, `${part} of «${name}» is in the bar`); }
+      assert.equal(await page.locator(".ok-bar").getByRole("link", { name, exact: true }).count(), 1);
+    }
+  });
+
   open("what goes up never passes under the clock: Safari covers that only over something wide that stays at the top", "/next/", ".ok-row", async ({ page }) => {
     // Safari looks at the middle of the first line of the page for something fixed or sticky with its own ground.
     const at = (y) => page.evaluate((y) => {
@@ -386,6 +396,25 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     for (const href of some) { await page.goto(new URL(href, `${origin}/equipo/`).href); stays.add(await look(href)); }
     assert.equal(stays.size, 2, "with something to press at the foot, and without it");
   }, NARROW);
+
+  // The notice of what has just been done reaches the edge: under it there is no piece of the list, and it is beside the bar.
+  for (const [what, viewport] of [["standing up", { width: 390, height: 844 }], ["on its side", { width: 844, height: 390 }], ["on its side, a small one", NARROW]])
+    open(`${what}, nothing is seen under what has just been done`, "/next/?nuevo=1", ".ok-new", async ({ page }) => {
+      const insets = viewport.width < viewport.height ? { bottom: 34 } : { left: 47, right: 47, bottom: 21 };
+      if (name.startsWith("chromium")) await (await page.context().newCDPSession(page)).send("Emulation.setSafeAreaInsetsOverride", { insets });
+      const { own, save } = form(page);
+      await own.getByLabel("Qué hay que hacer").fill("Llamar al rotulista");
+      await save.click();
+      await page.waitForSelector(".ok-done");
+      const { under, left, bar, words, camera } = await page.evaluate(() => {
+        const place = document.querySelector(".ok-done"), box = place.getBoundingClientRect(), side = document.querySelector(".ok-bar").getBoundingClientRect(), beside = side.height > side.width;
+        const at = document.elementFromPoint(innerWidth - 60, innerHeight - 2);
+        return { under: at?.closest(".ok-done, .ok-bar") ? "" : at?.className, left: box.left, bar: beside ? side.right : 0, words: place.querySelector("b").getBoundingClientRect().left, camera: innerWidth - place.querySelector("div:last-of-type").getBoundingClientRect().right };
+      });
+      assert.equal(under, "");
+      assert.ok(left >= bar, `it begins at ${left}, and the bar ends at ${bar}`);
+      assert.ok(words >= bar + 8 && (!name.startsWith("chromium") || camera >= (insets.right ?? 0)), JSON.stringify({ words, bar, camera }));
+    }, viewport);
 
   open("the sentence of the strip is read whole, also with letters twice as big", "/next/", ".ok-row", async ({ page }) => {
     for (const [width, letters] of [[320, "100%"], [390, "100%"], [390, "200%"], [320, "200%"]]) {

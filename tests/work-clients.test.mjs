@@ -278,6 +278,36 @@ for (const { name, wide, launch, context } of browsers()) {
       await block.getByText("Ninguna").waitFor();
     });
 
+    open("from a client to a piece that can only be read: it opens in Inicio, or in Plane when Inicio does not have it", "/next/clientes/", async ({ page }) => {
+      const EXECUTION = "00000000-0000-4000-8000-0000000000e1";
+      let further = false; // Whether it is in another page of what Inicio reads.
+      const proposal = { what: "proposal", work_item: { key: "SUR-50", name: "Propuesta de enero", href: "/demo/browse/SUR-50/" }, project: { name: "Hotel Cala Surna" }, approval: { execution_id: EXECUTION } };
+      await page.route("**/api/sections/studio*", (route) => { const project = route.request().url().includes("project_id="), here = project || !further; return route.fulfill({ json: { schema_version: "nexo-estudio.v1", pending: [], to_review: { items: here ? [proposal] : [] }, next_cursor: here ? {} : { to_review: "c" } } }); });
+      const list = page.url(), link = page.locator('[data-block="studio"]').getByRole("link", { name: "Propuesta de enero" }), show = async () => { await page.goto(list); await client(page, "Hotel Cala Surna").getByRole("link").click(); await link.waitFor(); };
+      await show();
+      await link.click();
+      await page.waitForURL(new RegExp(`/next/\\?abre=pieces%3A${EXECUTION}$`));
+      const panel = page.locator(".ok-panel");
+      await panel.getByText("Propuesta de enero").first().waitFor();
+      assert.deepEqual([await page.getByText("Esto ya no está pendiente").count(), await panel.getByRole("button", { name: "Aprobar" }).count()], [0, 0]);
+      assert.match(await panel.getByRole("link", { name: "Abrir en Plane" }).getAttribute("href"), /\/demo\/browse\/SUR-50\/$/);
+      further = true;
+      await show();
+      assert.match(await link.getAttribute("href"), /\/demo\/browse\/SUR-50\/$/);
+    });
+
+    open("a client says how many adverts go badly and how many are to be watched, also the ones it does not name", "/next/clientes/", async ({ page }) => {
+      await page.route("**/api/anuncios/v1/clients/*/ads?*", async (route) => {
+        const answer = await (await route.fetch()).json(), [first] = answer.results;
+        await route.fulfill({ json: { ...answer, kpis: { ...answer.kpis, by_verdict: { bad: 6, warn: 4, good: 2 } }, results: Array.from({ length: 5 }, () => ({ ...first, verdict: { ...first.verdict, class: "bad" } })) } });
+      });
+      await client(page, "Hotel Cala Surna").getByRole("link").click();
+      const block = page.locator('[data-block="attention"]');
+      await block.getByText("6 mal, 4 por vigilar", { exact: true }).waitFor();
+      assert.equal(await block.locator("li").count(), 5);
+      assert.match(await block.innerText(), /Y 5 más en Anuncios\.\s+Los demás anuncios: 2 van bien\./);
+    });
+
     open("whoever can connect their account with Plane does it from here, and comes back", "/next/clientes/", async ({ page }) => {
       const list = page.url().split("?")[0], link = page.getByRole("link", { name: "Conectar con Plane" }), to = "/auth/plane/connect?next=%2Fnext%2Fclientes%2F";
       try {

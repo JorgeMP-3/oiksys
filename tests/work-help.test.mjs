@@ -103,6 +103,12 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       assert.equal(await page.locator("[data-ok-action]").isVisible(), false, "and it has no button for it");
     });
 
+    open("the filter of the guides of before leads to the answer there is now", "studio", async ({ page, go }) => {
+      await go("/next/guias/?tipo=incidencias");
+      await panel(page).locator(".ok-panel-title", { hasText: "Contar un problema y seguirlo" }).waitFor();
+      assert.equal(new URL(page.url()).search, "?abrir=problema");
+    });
+
     open("telling one says which one it is, and a refusal says what the module says", "studio", async ({ page, go }) => {
       await only(page);
       await go("/next/guias/?ver=problemas");

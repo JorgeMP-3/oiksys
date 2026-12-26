@@ -89,7 +89,7 @@ export default catalogue({
     directoryOnly: "Tienes acceso a su ficha, pero no a sus datos en las aplicaciones.", link_: "Copiar enlace",
     open: (name) => `Abrir ${name}`, blockDown: (name) => `${name} no responde ahora.`, noDates: "Fechas sin confirmar", versus: "Los porcentajes, frente al periodo anterior.",
     ads: { spend: "Gasto", leads: "Leads", cpl: "Coste por lead", empty: "Sin gasto en este periodo.", group: (currency) => `Gasto en ${currency}`, coverage: (days, of) => `Cifras incompletas: con datos ${days} de ${of} días.` },
-    attention: { name: "Lo que pide una mirada", verdicts: { bad: "Mal", warn: "Vigilar" }, rest: (list) => `Los demás anuncios: ${list}.`,
+    attention: { name: "Lo que pide una mirada", verdicts: { bad: "Mal", warn: "Vigilar" }, asked: { bad: (n) => `${n} mal`, warn: (n) => `${n} por vigilar` }, rest: (list) => `Los demás anuncios: ${list}.`,
       others: { good: (n) => `${n} ${n === 1 ? "va" : "van"} bien`, insufficient: (n) => `${n} con pocos datos`, unknown: (n) => `${n} sin valorar` }, doubt: "Con dudas", unnamed: "Anuncio sin nombre",
       figures: (spend, cpl) => `${spend} de gasto, ${cpl} por lead`, none: "Ningún anuncio mal ni por vigilar.", empty: "Ningún anuncio en entrega en este periodo.", more: (n) => `Y ${n} más en Anuncios.` },
     crm: { name: "CRM", source: "Fuente", leads: "Leads", appointments: "Oportunidades", sales: "Ventas", cpl: "Coste por lead", cpa: "Coste por oportunidad", cps: "Coste por venta", unnamed: "Fuente sin nombre", incomplete: "faltan datos", unknown: "Sin dato",
@@ -107,6 +107,10 @@ export default catalogue({
   },
   todo: {
     new: "Nuevo pendiente", edit: "Editar pendiente", keep: "Guardar", title: "Qué hay que hacer", client: "Cliente", due: "Para cuándo", undated: "Sin fecha", who: "Quién lo hace", none: agree("Ninguno", "Ninguna"), save: "Guardar pendiente", stays: "Se guarda en OikSys, no en Plane.",
+    // Somebody has changed it while this question was open: what the two have changed is said as it is now.
+    changed: (who, now) => `${who || "Alguien"} lo ha cambiado antes${now.length ? `: ahora ${new Intl.ListFormat("es").format(now)}. Si guardas, queda lo que has puesto tú.` : ". Aquí ya está como ha quedado, con lo que has cambiado tú."}`,
+    changedUnread: (who) => `${who || "Alguien"} lo ha cambiado antes, y no se ha podido leer cómo está ahora.`,
+    now: { title: (title) => `pone «${title}»`, due: (day) => (day ? `es para ${day}` : "no tiene fecha"), client: (name) => (name ? `es de ${name}` : phrase`no es de ningún cliente`), person: (name) => (name ? `lo lleva ${name}` : "no lo lleva nadie") },
     missing: "Escribe qué hay que hacer.", unable: (name) => phrase`${name} no puede ver este cliente. Elige a otra persona o quita el cliente.`,
     chosen: { who: "Quien elegiste", client: "El cliente que elegiste" },
     unread: { who: "No se ha podido leer a quién se lo puedes dar. No se ha guardado: prueba otra vez.", client: "No se han podido leer tus clientes. No se ha guardado: prueba otra vez." },

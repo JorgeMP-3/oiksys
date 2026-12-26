@@ -19,7 +19,7 @@ export function addressOf(search, change) {
 const NOW = { nexo: "sitios", incidencias: "problema", interfaz: "sitios", "app-issues": "problema" };
 /** «Cómo se conecta», as an open item of Ayuda. */
 export const MAP = "conexiones";
-/** What a fragment of the earlier pages meant: a guide of the search box, an application, the map, one problem, the form, or who may tell them. */
+/** What a fragment, or a kind, of the earlier pages meant: a guide of the search box, an application, the map, one problem, the form, or who may tell them. */
 export function meantBy(hash, search = "") {
   // Inside the map a fragment is one of its places (`#app-crm`, `#que-vive-donde`).
   if (new URLSearchParams(search).get("abrir") === MAP) return null;
@@ -31,13 +31,16 @@ export function meantBy(hash, search = "") {
   if (text === "crear") return { ver: VIEWS.problems, abrir: null, form: true };
   if (text === "pedir") return { ver: VIEWS.guides, abrir: null, form: true, kind: "tool" };
   if (text === "admin") return { ver: VIEWS.problems, abrir: null, at: "admin" };
+  // The guides of Incidencias were a kind of their own, and are one answer now. In the news it is still an application.
+  const query = new URLSearchParams(search);
+  if (!text && query.get("tipo") === "incidencias" && !query.get("ver") && !query.get("abrir")) return { ver: null, abrir: NOW.incidencias, tipo: null };
   return null;
 }
 
-/** What this person has, from what the server wrote of them: an answer with `when` waits for it. */
+/** What this person has, from what the server wrote of them: an answer with `when` waits for it. What they may do has «can:» before: seeing the clients is not adding one. */
 export function hasOf(data, about) {
   const items = (data.catalogue ?? []).flatMap((group) => group.items), can = data.can ?? [];
-  return new Set([...can, ...(data.notes ?? []), ...items.map((item) => item.id), ...(items.some((item) => item.id.startsWith("tool:")) ? ["tool"] : []),
+  return new Set([...can, ...can.map((id) => "can:" + id), ...(data.notes ?? []), ...items.map((item) => item.id), ...(items.some((item) => item.id.startsWith("tool:")) ? ["tool"] : []),
     ...(data.search !== false ? ["search"] : []), ...(about.keys ? ["keys"] : []), ...(about.guides?.length ? ["guides"] : []), ...(about.issues ? ["problems"] : [])]);
 }
 /** The name of the page somebody was in, from its path: of an application, whatever was open in it. `null` if it is not in their menu. */
@@ -48,7 +51,7 @@ const openOf = (open, say, { kit }) => (open?.[1] === "kit" ? (kit ? [say(open[0
 export function guidesFor(about, has, names = {}) {
   const say = (text) => text.replace(/\{(who|clients|all|mine|arrived)\}/g, (mark, name) => names[name] ?? mark);
   const own = Object.entries(T.answers).filter(([, answer]) => !answer[4]?.when || has.has(answer[4].when))
-    .map(([id, [group, title, text, steps, more = {}]]) => ({ id, group, title: say(title), about: say(text), steps: steps.map(say), points: more.points === true, open: openOf(more.open, say, about), ...(["iphone", "android"].includes(id) && about.phone ? { href: about.phone } : {}) }));
+    .map(([id, [group, title, text, steps, more = {}]]) => ({ id, group, title: say(title), about: say(text), steps: steps.map(say), also: more.also ?? "", points: more.points === true, open: openOf(more.open, say, about), ...(["iphone", "android"].includes(id) && about.phone ? { href: about.phone } : {}) }));
   const groups = { ...T.groups, ...about.tools };
   return [...Object.keys(T.groups), ...Object.keys(about.tools).filter((id) => id !== "nexo" && id !== "incidencias")]
     .map((id) => ({ id, name: groups[id], items: [...own, ...about.guides].filter((guide) => guide.group === id) })).filter((group) => group.items.length);
@@ -62,7 +65,7 @@ export function having(items, text, said) {
 /** What is left with the words asked and the kind of the address. «nexo» was the kind of the guides of OikSys itself. */
 export function matching(groups, text, kind) {
   const kept = (id) => !kind || id === kind || (kind === "nexo" && OWN.includes(id));
-  return groups.filter((group) => kept(group.id)).map((group) => ({ ...group, items: having(group.items, text, (guide) => [group.name, guide.title, guide.about, ...guide.steps].join(" ")) })).filter((group) => group.items.length);
+  return groups.filter((group) => kept(group.id)).map((group) => ({ ...group, items: having(group.items, text, (guide) => [group.name, guide.title, guide.about, ...guide.steps, guide.also].join(" ")) })).filter((group) => group.items.length);
 }
 export const kindName = (kind, groups, news) => (kind === "nexo" && groups.length ? "OikSys" : groups.find((group) => group.id === kind)?.name ?? (kind === "house" && news.some((item) => !item.app) ? T.news.house : news.find((item) => item.app === kind)?.name) ?? null);
 

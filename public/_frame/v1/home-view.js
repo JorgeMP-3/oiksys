@@ -139,9 +139,12 @@ export function mountHome(place, { home, data, read, sheet, notes = [], seen: ol
   const lost = (key) => { if (ui.lost !== key) { set({ lost: key }); home.load("pieces"); } };
   const preview = ({ key, preview: image, name, format }) => (!image?.src ? nothing : ui.lost === key ? html`<p class="ok-note">${t.noPreview}</p>` : html`<figure class="ok-shot"><img .style=${image.width && image.height ? `--ok-w: ${image.width}px; --ok-ratio: ${image.width / image.height}` : ""} @error=${() => lost(key)} src=${image.src} width=${image.width ?? nothing} height=${image.height ?? nothing} alt=${name}><figcaption><span>${format}</span><details><summary>${label("preview", t.preview)}</summary><p>${T.needs.preview}</p></details></figcaption></figure>`);
 
+  // What the person has seen of a piece goes with what they decide. Without a number of its version nothing says on screen
+  // that there is a newer one: then it is the one that was there when they opened it (home-state.js → front).
+  const seenOf = (row) => (row.version?.n == null ? {} : { approval: row.approval });
   function changes(row) {
     // Whoever may not ask for changes any more can still copy what they had written.
-    const text = home.draftOf(row.key), may = row.actions.includes("changes"), submit = (event) => { event.preventDefault(); if (text.trim()) home.act("changes", row.key, { text: text.trim() }); else event.currentTarget.querySelector("textarea").focus(); };
+    const text = home.draftOf(row.key), may = row.actions.includes("changes"), submit = (event) => { event.preventDefault(); if (text.trim()) home.act("changes", row.key, { text: text.trim(), ...seenOf(row) }); else event.currentTarget.querySelector("textarea").focus(); };
     return html`<form class="ok-fill ok-writes-in" data-ok-kept @submit=${submit}>
       <label><span>${t.draft}</span><textarea rows="4" maxlength="2000" ?readonly=${!may || home.state().busy.has(row.key)} .value=${text} @input=${(event) => home.draft(row.key, event.target.value)}></textarea></label>
       <p class="ok-fill-note">${may ? t.draftHint : t.draftKept}</p>
@@ -158,14 +161,14 @@ export function mountHome(place, { home, data, read, sheet, notes = [], seen: ol
     </div>`;
 
   function panel(row, view, newer = null) {
-    const state = home.state(), busy = state.busy.has(row.key) || Boolean(newer), problem = state.problems.get(row.key), has = (id) => row.actions.includes(id), later = view === "later";
+    const state = home.state(), busy = state.busy.has(row.key) || Boolean(newer), problem = state.problems.get(row.key), has = (id) => row.actions.includes(id), later = Boolean(row.until);
     const main = later ? "back" : ["done", "approve", "classify", "seen"].find(has), page = clientPageOf(row.client?.id, PAGES.clients), owner = row.client && { ...row.client, name: row.client.name || ui.clients?.find((one) => one.id === row.client.id)?.name }, clientOf = (one) => { const href = clientPageOf(one?.id, PAGES.clients); return href ? html`<a href=${href}>${one.name}</a>` : one?.name; }, close = () => home.go({ view, open: null }), piece = row.source === "pieces", said = row.source === "reception" || row.kind === "notice";
-    const approve = () => sheet().askApprove(row, () => home.act("approve", row.key, { approval: row.approval }));
+    const approve = () => sheet().askApprove(row, () => home.act("approve", row.key, seenOf(row)));
     const write = () => { set({ writing: true }); reach(place.querySelector(".ok-fill textarea")); };
     const rest = [
       ...(!later && has("openPlane") && row.href ? [{ id: "plane", label: a.openPlane, icon: "out", href: row.href, out: true }] : []),
       ...(has("assign") ? able(row.client?.id).filter((person) => !row.people.some((one) => one.id === person.id)).map((person) => ({ id: "to-" + person.id, label: `${a.assign} a ${person.name}`, icon: "profile", needs: needsOf("assign", row), run: () => home.act("assign", row.key, { person: person.id, people: [person], name: person.name }) })) : []),
-      ...(has("edit") ? [{ id: "edit", label: a.edit, icon: "edit", needs: needsOf("edit", row), run: () => editTodo(row, { people: ui.people, clients: ui.clients, save: async (change) => (await home.act("edit", row.key, change) ? null : home.state().problems.get(row.key) ?? { kind: "gone" }) }) }] : []),
+      ...(has("edit") ? [{ id: "edit", label: a.edit, icon: "edit", needs: needsOf("edit", row), run: () => editTodo(row, { people: ui.people, clients: ui.clients, latest: () => home.find(row.key), save: async (change) => (await home.act("edit", row.key, change) ? null : home.state().problems.get(row.key) ?? { kind: "gone" }) }) }] : []),
       ...(has("delete") ? [{ id: "delete", label: a.delete, icon: "trash", needs: needsOf("delete", row), run: () => home.act("delete", row.key) }] : []),
     ];
     const own = [

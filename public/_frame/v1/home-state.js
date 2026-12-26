@@ -3,8 +3,8 @@
 // The view and the open row live in the address, so Back, a refresh and a copied link all lead to the same place; what
 // is half written lives in this browser until it is sent.
 import T from "./es-work.js";
-import { about, countOf, DECIDES, isAbsent, listsOf, flat, mineToo, nextTo, placeOf, addressOf, todoRows } from "./home-model.js";
-import { copyOf, lastAsked, perform, needsOf, todoMaker, undoable, undoOf, LEAVES, TOGETHER } from "./work-actions.js";
+import { about, countOf, DECIDES, isAbsent, listsOf, flat, mineToo, nextTo, placeOf, addressOf, localDay, todoRows } from "./home-model.js";
+import { copyOf, fieldsOf, lastAsked, needsOf, overNow, perform, todoMaker, undoable, undoOf, wayOut, LEAVES, TOGETHER } from "./work-actions.js";
 
 /**
  * @param {object} o
@@ -24,9 +24,14 @@ export function createHome({ sources, later, finished, outcome, send, address, m
   let state = { ...place(), sources: Object.fromEntries(Object.keys(sources).map((id) => [id, { kind: "loading", rows: [] }])), later: new Map(), together: false,
     busy: new Set(), problems: new Map(), finished: null, done: null, gone: null, focus: null, drafts: {}, read: null };
   let lists = listsOf([], state.later, { now: now() });
+  // The approval of the row that is open, as it was when they opened it. The lists are read again by themselves, and a
+  // piece that changes meanwhile is not approved unseen: the server compares it and says no.
+  let front = null;
+  const inFront = () => { if (front?.key !== state.open) front = null; const approval = !front && state.open && find(state.open)?.approval; if (approval) front = { key: state.open, approval }; };
   const set = (change) => {
     state = { ...state, ...change };
     if (change.sources || change.later) lists = listsOf(Object.values(state.sources).flatMap((source) => source.rows), state.later, { now: now() });
+    inFront();
     for (const tell of listeners) tell();
   };
   const with_ = (map, key, value) => { const copy = new Map(map); value == null ? copy.delete(key) : copy.set(key, value); return copy; };
@@ -78,9 +83,12 @@ export function createHome({ sources, later, finished, outcome, send, address, m
   const put = (key, change) => {
     const own = sourceOf(key);
     if (!own) return;
-    const before = state.sources[own];
-    set({ sources: { ...state.sources, [own]: { ...before, rows: change ? before.rows.map((row) => (row.key === key ? { ...row, ...change } : row)) : before.rows.filter((row) => row.key !== key) } } });
+    set({ sources: { ...state.sources, [own]: withRows(own, (rows) => (change ? rows.map((row) => (row.key === key ? { ...row, ...change } : row)) : rows.filter((row) => row.key !== key))) } });
   };
+  // What this person does with a row is also done in what is held.
+  const withRows = (id, of) => { const { held, ...source } = state.sources[id]; return { ...source, rows: of(source.rows), ...(held ? { held: { ...held, rows: of(held.rows) } } : {}) }; };
+  /** That source with this row, once: the one it had with its key goes. */
+  const withRow = (id, row) => ({ sources: { ...state.sources, [id]: withRows(id, (rows) => [...rows.filter((one) => one.key !== row.key), row]) } });
 
   // `isAbsent`: this person or this company does not have that source, and nothing is said about it. A 401 that
   // arrives here is of that module alone (`read` in work-frame.js has seen that the session is open): it is missing.
@@ -95,18 +103,44 @@ export function createHome({ sources, later, finished, outcome, send, address, m
     const { stray: _, wrong, total, ...rest } = about(found), rows = [...before, ...known(found.filter((row) => !before.some((one) => one.key === row.key)))];
     return { kind: "ready", rows, ...rest, wrong: wrong.length, beyond: total === null ? 0 : Math.max(0, total - rows.filter((row) => row.kind !== "notice" || row.unread).length) };
   };
+  // Two reads of what was put off may cross, and somebody may put something off meanwhile: an answer asked for before the one
+  // that is here does not count, and what this person has put off or brought back since it was asked for goes over it. It is
+  // looked at when it is shown, because the rest of what is read may take longer.
+  const days = [];
+  let asked = 0, shown = 0;
+  const putOff = (key, until) => { days.push([key, until]); return { later: with_(state.later, key, until) }; };
+  const askLater = () => {
+    const turn = ++asked, from = days.length;
+    return later().then((known) => () => {
+      if (turn < shown) return {};
+      shown = turn;
+      return { later: days.slice(from).reduce((all, [key, until]) => with_(all, key, until), known) };
+    });
+  };
+  const readLater = () => askLater().then((change) => { set(change()); return true; }, () => false);
+  const latest = new Map();
   /** Reads a source; with `more`, what comes after what is already here («Ver más antiguas»). When that fails, what was here stays and `failed` says it. */
-  async function load(id, more = false, first = false) {
-    const before = more ? state.sources[id].rows : [], from = more ? state.sources[id].next : null;
+  function load(id, more = false, first = false) {
+    const from = more ? state.sources[id].next : null;
     set({ sources: { ...state.sources, [id]: { ...state.sources[id], kind: state.sources[id].rows.length ? "ready" : "loading" } } });
-    const answer = await (more ? sources[id](from).then((found) => ({ ...answered(found, before), pages: (state.sources[id].pages ?? 1) + 1 })) : whole(id)).catch((error) => (more ? { ...state.sources[id], failed: true } : failed(error, state.sources[id].rows)));
-    set({ sources: { ...state.sources, [id]: first && pushes(answer) ? { kind: "held", rows: [], held: answer } : answer }, ...(answer.kind === "ready" ? { read: now() } : {}) });
-    stillThere();
+    const here = state.sources[id], show = (answer) => {
+      set({ sources: { ...state.sources, [id]: first && pushes(answer) ? { kind: "held", rows: state.sources[id].rows, held: answer } : answer }, ...(answer.kind === "ready" ? { read: now() } : {}) });
+      stillThere();
+    };
+    if (more) return sources[id](from).then((found) => ({ ...answered(found, state.sources[id].rows), pages: (state.sources[id].pages ?? 1) + 1 })).catch(() => ({ ...state.sources[id], failed: true })).then(show);
+    const reading = whole(id).catch((error) => failed(error, state.sources[id].rows)).then((answer) => {
+      // Of two that cross, the one asked for last counts. And what this person has done meanwhile, a to-do that they have just
+      // written, is newer than what was read: it is read again.
+      if (latest.get(id) !== reading) return latest.get(id);
+      return state.sources[id] === here ? show(answer) : load(id, false, first);
+    });
+    latest.set(id, reading);
+    return reading;
   }
   // What a slow source brings once the list is on screen does not push the rows that somebody is about to press: it is
   // held, and the page says how many there are until they ask to see them.
   const held = () => Object.values(state.sources).flatMap((source) => source.held?.rows ?? []);
-  const withHeld = (more = []) => listsOf([...rows(), ...held(), ...more], state.later, { now: now() });
+  const withHeld = (more = []) => listsOf([...new Map([...rows(), ...held(), ...more].map((row) => [row.key, row])).values()], state.later, { now: now() });
   const pushes = (answer) => state.together && flat(lists, state.view).length > 0 && !answer.rows.some((row) => row.key === state.open) && flat(withHeld(answer.rows), state.view).length > flat(lists, state.view).length;
   const letIn = () => (held().length ? { sources: Object.fromEntries(Object.entries(state.sources).map(([id, source]) => [id, source.held ?? source])) } : {});
   // Whether what a row comes from sent something badly: that row may be among it, still waiting. A slow source has it in what is held.
@@ -122,7 +156,7 @@ export function createHome({ sources, later, finished, outcome, send, address, m
   }
   async function start() {
     const show = () => state.together || set({ together: true }), limit = setTimeout(show, TOGETHER);
-    await Promise.all([...Object.keys(sources).map((id) => load(id, false, true)), later?.().then((known) => set({ later: known }), () => {})]);
+    await Promise.all([...Object.keys(sources).map((id) => load(id, false, true)), later && readLater()]);
     clearTimeout(limit);
     show();
   }
@@ -137,12 +171,12 @@ export function createHome({ sources, later, finished, outcome, send, address, m
   }
   async function look() {
     const before = state.sources, ids = Object.keys(sources).filter((id) => before[id].kind !== "loading");
-    const [known, , , ...found] = await Promise.all([later ? later().catch(() => null) : null, state.finished && readFinished(), leftAgain(), ...ids.map(async (id) => {
+    const [known, , , ...found] = await Promise.all([later ? askLater().catch(() => null) : null, state.finished && readFinished(), leftAgain(), ...ids.map(async (id) => {
       try { return await whole(id, before[id].pages); } catch (error) { return failed(error, before[id].rows); }
     })]);
     // What the person has done meanwhile in a source is newer than what was read of it.
     const kept = ids.map((id, i) => [id, found[i]]).filter(([id]) => state.sources[id] === before[id] && !before[id].rows.some((row) => state.busy.has(row.key)));
-    set({ sources: { ...state.sources, ...Object.fromEntries(kept) }, ...(known && !state.busy.size ? { later: known } : {}), ...(kept.some(([, answer]) => answer.kind === "ready") ? { read: now() } : {}) });
+    set({ sources: { ...state.sources, ...Object.fromEntries(kept) }, ...(known && !state.busy.size ? known() : {}), ...(kept.some(([, answer]) => answer.kind === "ready") ? { read: now() } : {}) });
     await doneAgain();
     stillThere();
   }
@@ -160,12 +194,24 @@ export function createHome({ sources, later, finished, outcome, send, address, m
 
   /** Does an action on a row. The row stays, waiting, until the server says yes; if it says no, it stays with the reason. */
   async function act(action, key, input = {}) {
+    if (!find(key) || state.busy.has(key)) return false;
+    // Nobody knows whether the last one was saved: it is looked at before anything else is sent. If it was, what has been
+    // written in a to-do since then goes on its way; there may be nothing left of it.
+    const before = state.problems.get(key), unsure = before?.kind === "unknown";
+    if (unsure) await check(key);
     const row = find(key);
-    if (!row || state.busy.has(key)) return false;
-    // Nobody knows whether the last one was saved: it is looked at before anything else is sent.
-    if (state.problems.get(key)?.kind === "unknown") { await check(key); return false; }
+    if (unsure && (action !== "edit" || !row || state.problems.has(key))) return false;
+    if (action === "edit") {
+      const { change, both, same } = overNow(row, input, before?.action === "edit" && ["unknown", "notSaved"].includes(before.kind) ? before.input : null);
+      if (both.length) set({ problems: with_(state.problems, key, { kind: "changed", who: "", action, input }) }); else if (same) set({ problems: with_(state.problems, key, null) });
+      if (both.length || same) return same;
+      input = change;
+    }
+    // The day it already had, to go back to it. Until it has been read what was put off, nobody knows whether it had one.
+    const until = state.later.get(key) ?? null, sure = action !== "later" || shown > 0;
     set({ busy: new Set([...state.busy, key]), problems: with_(state.problems, key, null), done: null, gone: null });
-    const result = await perform(send, action, row, input), busy = new Set(state.busy);
+    // What the page says that is in front goes first: a newer version that they have asked to see.
+    const result = await perform(send, action, front?.key === key ? { ...row, approval: front.approval } : row, input), busy = new Set(state.busy);
     busy.delete(key);
     if (!result.ok) {
       const { problem } = result;
@@ -174,6 +220,9 @@ export function createHome({ sources, later, finished, outcome, send, address, m
       if (problem.item) put(key, itemOf(problem.item));
       else if (["changed", "gone"].includes(problem.kind)) {
         await load(sourceOf(key));
+        // What is said beside it is that it has changed: from here on, what is in front is what there is now.
+        front = null;
+        inFront();
         // Of what comes badly only this is known: that it was not saved.
         if (!find(key)) cameBadly(key) ? set({ problems: with_(state.problems, key, null), gone: { ...goneWith(key), badly: true } }) : leave(key, { problems: with_(state.problems, key, null), gone: goneWith(key, problem.who) });
       }
@@ -197,13 +246,14 @@ export function createHome({ sources, later, finished, outcome, send, address, m
     }
     // What is given to another person is no longer in this list.
     const given = ["assign", "edit"].includes(action) && input.people?.length !== 0 && !input.people?.some((person) => person.id === me), leaves = LEAVES.has(action) || given;
-    const focus = leaves ? nextTo(flat(lists, state.view), key) : key, wasOpen = state.open === key, now_ = { ...row, revision: result.body?.revision ?? row.revision };
-    const back = undoable(action, row, result.body) ? { action, row: now_, until: state.later.get(key) ?? null } : null;
+    // Opened with an address of before, it may not be in this list, and bringing it back puts it here.
+    const focus = leaves && !(action === "back" && state.view !== "later") ? nextTo(flat(lists, state.view), key) : key, wasOpen = state.open === key, now_ = { ...row, revision: result.body?.revision ?? row.revision };
+    const back = sure && undoable(action, row, result.body) ? { action, row: now_, until, input } : null;
     if (action === "changes") draft(key, "");
     const message = row.completion ? { past: row.completion.past } : { title: input.title ?? row.title };
     set({ busy, focus: { key: focus, at: Date.now() }, done: { key, action: given ? "given" : action, ...message, to: input.name ?? input.until ?? "", free: action === "edit" && !input.people?.length ? input.at?.name ?? "" : null, needs: action === "approve" && back ? needsOf("unapprove", row) : needsOf(action, row), undo: back } });
-    if (action === "later") set({ later: with_(state.later, key, input.until) });
-    else if (action === "back") set({ later: with_(state.later, key, null) });
+    if (action === "later") set(putOff(key, input.until));
+    else if (action === "back") set(putOff(key, null));
     else if (action === "assign" && !given) put(key, { people: input.people ?? row.people, revision: result.body?.revision ?? row.revision });
     else if (action === "edit" && !given) put(key, { title: input.title, due: input.due, client: input.at ?? null, context: input.at?.name ?? "", people: input.people, revision: result.body?.revision ?? row.revision });
     // What has been seen stays, among the ones already read.
@@ -215,26 +265,28 @@ export function createHome({ sources, later, finished, outcome, send, address, m
   }
   /** Takes back the last thing done. The row returns when the server says so. */
   async function undo() {
-    const last = state.done?.undo;
+    const said = state.done, last = said?.undo;
     if (!last) return;
     // Taken: the second of two presses finds nothing to take back.
-    set({ done: { ...state.done, undo: null } });
+    set({ done: { ...said, undo: null } });
+    // It is offered again only if it can still go well. If somebody was first, what there is now is read. What is no longer
+    // on screen, because they came back meanwhile and it is not theirs, is not named again.
+    const not = (problem) => { const again = wayOut(problem), source = sourceOf(last.row.key), { done } = state; set({ done: { ...(done?.key === said.key ? done : { ...said, title: "", past: undefined, to: "" }), undo: again ? last : null, problem } }); return again || !source || last.action === "approve" ? undefined : load(source); };
+    const until = last.until > localDay(now()) ? last.until : null;
     if (last.action === "delete") {
       const made = await make(copyOf(last.row)), [row] = made?.ok ? todoRows({ schema_version: "oiksys-work.v1", items: [made.item] }) : [];
-      if (!row) return set({ done: { ...state.done, undo: last, problem: made?.problem ?? { kind: "busy" } } });
-      const { todos } = state.sources;
-      return set({ done: null, focus: { key: row.key, at: Date.now() }, sources: { ...state.sources, todos: { ...todos, rows: [...todos.rows.filter((one) => one.key !== row.key), row] } } });
+      if (!row) return not(made?.problem ?? { kind: "busy" });
+      // It is another one for the server, which has to be told again until when it waits.
+      const waits = until && (await perform(send, "later", row, { until })).ok;
+      return set({ done: until && !waits ? { key: row.key, action: "back", title: row.title, needs: null, undo: null } : null, focus: { key: row.key, at: Date.now() }, ...withRow("todos", row), ...(waits ? putOff(row.key, until) : {}) });
     }
-    const [action, input] = undoOf(last.action, last.row), result = await perform(send, action, last.row, input);
+    const [action, input] = undoOf(last.action, last.row, last.input, until), result = await perform(send, action, last.row, input);
     // A piece that waits again has another approval: it is read, and also when nobody knows whether it was taken back.
     if (last.action === "approve") await load(last.row.source);
-    if (!result.ok) return set({ done: { ...state.done, undo: result.problem.kind === "taken" ? null : last, problem: result.problem } });
+    if (!result.ok) return not(result.problem);
     if (last.row.completion) await load(last.row.source);
-    else if (last.action === "later") set({ later: with_(state.later, last.row.key, last.until) });
-    else if (last.action !== "approve") {
-      const { source, key } = last.row, back = { ...last.row, revision: result.body?.revision ?? last.row.revision };
-      set({ sources: { ...state.sources, [source]: { ...state.sources[source], rows: [...state.sources[source].rows.filter((row) => row.key !== key), back] } } });
-    }
+    else if (last.action === "later") set(putOff(last.row.key, until));
+    else if (last.action !== "approve") set(withRow(last.row.source, { ...last.row, revision: result.body?.revision ?? last.row.revision }));
     // Taking back an approval is what does not exist yet: it says so, as in Piezas.
     set({ done: last.action === "approve" ? { key: last.row.key, action: "unapprove", title: last.row.title, needs: needsOf("unapprove", last.row), undo: null } : null, focus: { key: last.row.key, at: Date.now() } });
     if (last.action === "done" && state.finished) readFinished();
@@ -245,12 +297,13 @@ export function createHome({ sources, later, finished, outcome, send, address, m
     if (!row || !problem || state.busy.has(key)) return;
     const { action, input } = problem, source = sourceOf(key), busy = new Set(state.busy).add(key);
     set({ busy });
-    const [read] = await Promise.all([later && ["later", "back"].includes(action) ? later().then((known) => (set({ later: known }), true), () => false) : true, load(source)]);
+    const [read] = await Promise.all([later && ["later", "back"].includes(action) ? readLater() : true, load(source)]);
     const left = new Set(state.busy), now_ = find(key);
     left.delete(key);
     set({ busy: left });
     if (!read || state.sources[source].kind !== "ready") return;
-    const saved = action === "later" ? state.later.get(key) === input.until : action === "back" ? !state.later.has(key) : Boolean(now_) && (action === "seen" ? !now_.unread : action === "edit" ? now_.title === input.title && now_.due === input.due && (now_.client?.id ?? null) === input.client && (now_.people[0]?.id ?? null) === input.person : action === "assign" && now_.people.some((person) => person.id === input.person));
+    // Somebody else may have changed the rest of a to-do since: only what this person has corrected is looked at.
+    const saved = action === "later" ? state.later.get(key) === input.until : action === "back" ? !state.later.has(key) : Boolean(now_) && (action === "seen" ? !now_.unread : action === "edit" ? Object.entries(fieldsOf(now_)).every(([field, value]) => value === input[field] || input.was?.[field] === input[field]) : action === "assign" && now_.people.some((person) => person.id === input.person));
     // It may be among what came badly: then nobody knows that it has gone, nor whether it was saved.
     if (!saved && !now_ && cameBadly(key)) {
       if (state.open === key) go({ open: null }, { replace: true });
@@ -277,7 +330,7 @@ export function createHome({ sources, later, finished, outcome, send, address, m
     if (key && !another) draft(key, "");
     const [row] = todoRows({ schema_version: "oiksys-work.v1", items: [made.item] }), to = item.assignee_id && item.assignee_id !== me ? made.item.assignee?.name : "";
     if (state.form && !another) go({ view: "mine" }, { replace: true });
-    set({ done: { key: `todos:${made.item.id}`, action: to ? "givenNew" : "saved", title: made.item.title, to, free: item.assignee_id ? null : made.item.client?.name ?? "", needs: "todos", undo: null }, ...(row && !to ? { focus: { key: row.key, at: Date.now() }, sources: { ...state.sources, todos: { ...state.sources.todos, rows: [...state.sources.todos.rows.filter((one) => one.key !== row.key), row] } } } : {}) });
+    set({ done: { key: `todos:${made.item.id}`, action: to ? "givenNew" : "saved", title: made.item.title, to, free: item.assignee_id ? null : made.item.client?.name ?? "", needs: "todos", undo: null }, ...(row && !to ? { focus: { key: row.key, at: Date.now() }, ...withRow("todos", row) } : {}) });
     return null;
   }
   /** «Ver lo hecho»: asked for when it is opened. */
