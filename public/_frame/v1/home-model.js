@@ -401,10 +401,10 @@ export function firstOf(groups) {
 
 /** Whose a row is, by name: a client, or those of the ads or the pieces it adds up. */
 const namesOf = (row) => [...new Set((row.client ? [row.client] : (row.ads ?? []).map((ad) => ad.client)).map((one) => one?.name).filter(Boolean))];
-/** The clients there is something of in these groups, by name, each with how many rows name it. */
+/** The clients there is something of in these groups, by name, each with how many rows name it, counted as countOf does. */
 export function clientsIn(groups) {
   const many = new Map();
-  for (const { rows } of groups) for (const row of rows) for (const name of namesOf(row)) many.set(name, (many.get(name) ?? 0) + 1);
+  for (const { id, rows } of groups) for (const row of rows) for (const name of namesOf(row)) many.set(name, (many.get(name) ?? 0) + (id === "others" ? 0 : 1));
   return [...many].map(([name, n]) => ({ name, n })).sort((a, b) => a.name.localeCompare(b.name, "es"));
 }
 /** The groups with only what is of one client. A row that adds up several is not theirs alone: it goes apart, at the end. */

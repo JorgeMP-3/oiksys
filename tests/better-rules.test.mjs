@@ -28,6 +28,7 @@ test("of one client: what is theirs in its group, and what adds up several apart
   assert.deepEqual(names(onlyOf(groups, "Hotel")), [["today", "b twice"], ["shared", "both"]]);
   assert.deepEqual(names(onlyOf(groups, "Óptica")), [["late", "a"], ["shared", "both"]]);
   assert.deepEqual(onlyOf(groups, "Otro"), []);
+  assert.deepEqual(clientsIn([{ id: "others", rows: [one("c", { client: hotel })] }]), [{ name: "Hotel", n: 0 }], "what waits for another person is not counted, as in the tab");
 });
 
 test("with days missing, more is at least that much, and fewer is not known", () => {

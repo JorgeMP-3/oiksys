@@ -32,9 +32,11 @@ const home = createHome({ sources, me: data.person?.id, writes: "todos" in sourc
   outcome: !may("outcome") ? undefined : (key) => { const at = key.indexOf(":"); return read(`/api/work/v1/outcome?${new URLSearchParams({ source: key.slice(0, at), id: key.slice(at + 1) })}`).then(outcomeOf); }, send, address, drafts });
 
 const top = band({ onView: (view) => home.go({ view }), onAction: () => home.go({ view: "mine", form: true }), onBack: () => home.go({ open: null }) });
+// How many there are of the one client that has been chosen, or null: the number of the tab is of what is in sight.
+let chosen = null;
 const show = () => {
   const { view, open, form, together } = home.state(), lists = home.lists(), beyond = home.beyond(), mine = countOf(lists);
-  top.view(view, together ? { mine: mine + beyond.mine, arrived: lists.arrived.length + beyond.arrived, later: lists.later.length } : {});
+  top.view(view, together ? { mine: chosen ?? mine + beyond.mine, arrived: lists.arrived.length + beyond.arrived, later: lists.later.length } : {});
   top.open(Boolean(open || form));
   // What is open is in the title, as in every page: the search offers it again (recent.js).
   if (better("find")) { const row = open && home.find(open); document.title = `${row ? `${row.title} · ` : ""}${T.titles.home} · OikSys`; }
@@ -57,7 +59,7 @@ const notes = await Promise.all((data.notes ?? []).filter((id) => Object.hasOwn(
 const place = document.querySelector("[data-ok-home]"), { okNewInterface: until, okNewGuide: guide } = place.dataset;
 // The first days of the new interface: one line with the way to the written guide, until the person closes it.
 if (until) await import("./new-interface.js").then(({ stillNew, closedBy, close }) => { const user = data.person; if (user?.id && stillNew(until) && !closedBy(user)) notes.unshift({ id: "new_interface", href: guide, close: () => close(user) }); }).catch(() => { /* Inicio works without it */ });
-const shown = mountHome(place, { home, data, read, sheet: () => sheet, notes: notes.filter(Boolean), seen: tray?.seen });
+const shown = mountHome(place, { home, data, read, sheet: () => sheet, notes: notes.filter(Boolean), seen: tray?.seen, counted: (n) => { if (n !== chosen) { chosen = n; show(); } } });
 // The conversations without a client had their own block in the previous home, and links that lead to it.
 const pointed = () => { if (location.hash === "#por-clasificar") started.then(() => home.point(toClassify)); };
 addEventListener("hashchange", pointed);

@@ -30,7 +30,7 @@ const names = (people) => people.map((person) => person.name).join(", ");
  * @param {Element} place
  * @param {{ home: object, data: object, read: (url: string) => Promise<any>, sheet: () => typeof import("./piece-sheet.js") | null, notes?: { id: string, href?: string }[], seen?: boolean }} o  seen: with what was already seen in sight; sheet: what is drawn of a piece before it is approved; it is there once there are pieces
  */
-export function mountHome(place, { home, data, read, sheet, notes = [], seen: older = false }) {
+export function mountHome(place, { home, data, read, sheet, notes = [], seen: older = false, counted }) {
   const left = settling(place), at = heights();
   const appOf = id => data.catalogue?.flatMap(group => group.items).find(item => "app:" + item.id === id);
   const missingName = id => t.missingNames[id === "signals" ? "ads" : id] ?? appOf(id)?.label;
@@ -127,6 +127,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [], seen: ol
     const rows = (items, group) => html`<ul class="ok-rows">${repeat(items, (row) => row.key, (row) => (glances() ? glance : rowOf)(row, view, row.key === open, group))}</ul>`;
     // Of one client alone, when somebody asks for it. The last thing of that client done, the list is whole again.
     const chosen = mine && ui.only && onlyOf(lists.mine, ui.only), only = chosen?.length ? ui.only : "", whose = mine && better("filter") ? clientsIn(lists.mine) : [];
+    counted?.(only ? countOf({ mine: chosen }) : null);
     // What applications send and does not fit is said above the list, where it is seen without going down, and where it is missing.
     const { groups, more } = fitting(only ? chosen : mine ? lists.mine : [{ id: view, rows: flat(lists, view) }], { keep: [open, state.focus?.key] }), wrong = sources.filter(([, source]) => source.wrong);
     const inApp = ({ source, n }, said) => { const app = appOf(source); return app ? said(n, app) : nothing; };
@@ -136,7 +137,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [], seen: ol
     const today = groups.find(({ id }) => id === "today"), before = groups.find(({ id }) => ["late", "first"].includes(id))?.rows.length ?? 0;
     const group = (id, name, count, content, late = false, beside = nothing) => html`<section aria-labelledby="ok-g-${id}"><h2 class="ok-group" id="ok-g-${id}" ?data-late=${late}>${name} <span>${count}</span></h2>${beside}${content}</section>`;
     // Whose, in the line of the first group: it takes no room of its own.
-    const choose = whose.length < 2 || (!only && countOf(lists) <= MANY) ? nothing : html`<label class="ok-whose" ?data-on=${Boolean(only)}><span aria-hidden="true">${only || B.filter.all}</span><select aria-label=${B.filter.label} @change=${(event) => set({ only: event.target.value })}><option value="" .selected=${!only}>${B.filter.all}</option>${whose.map(({ name, n }) => html`<option value=${name} .selected=${name === only}>${name} (${n})</option>`)}</select></label>`;
+    const choose = whose.length < 2 || (!only && countOf(lists) <= MANY) ? nothing : html`<label class="ok-whose" ?data-on=${Boolean(only)}><span aria-hidden="true">${only || B.filter.all}</span><select aria-label=${B.filter.label} @change=${(event) => set({ only: event.target.value })}><option value="" .selected=${!only}>${B.filter.all}</option>${whose.map(({ name, n }) => html`<option value=${name} .selected=${name === only}>${name}${n ? ` (${n})` : ""}</option>`)}</select></label>`;
     // It moves no row. In «Te toca» it lies over the name of a group, so it goes after the notices; the other views have no
     // groups, and there it would cover the first row: it is at the end, and stays in sight at the foot.
     const held = late ? html`<p class="ok-own-note is-late" ?data-foot=${!mine} role="status"><span>${t.held[view](late)}</span><button type="button" @click=${home.show}>${a.see}</button></p>` : nothing;
