@@ -43,6 +43,8 @@ import { wanted as wantedPlaneLinks, diff as diffPlaneLinks, apply as applyPlane
 import { auditLog, auditQuery } from "./audit-log.mjs";
 import { emergencyPerson, redeem } from "./auth-oidc/emergency.mjs";
 import { ClientRegistry, RegistryError, registryService } from "./clients.mjs";
+import { problemStore, problemError } from "./problems.mjs";
+import { API as PROBLEMS, LIMITS as PROBLEM_LIMITS } from "../public/_frame/v1/problems-model.js";
 import { AccessStore, currentActor, currentPerson } from "./access.mjs";
 import { ViewsStore, forgetPerson } from "./views.mjs";
 import { PermissionsStore, authenticatedService, createPermissionsService } from "./permissions.mjs";
@@ -176,6 +178,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   });
   const db = instrumentDb(injected ?? connect(config.database));
   const membership = new Membership(db, SERVICES.plane ? config.membershipMode ?? '0' : '1', undefined, config.ownerIds);
+  const problems = problemStore(db, now);
   const membershipReady = membership.prepare().then(() => true, () => false);
   const store = new SessionStore({ db, key: config.key, now });
   const personalTokens = createPersonalTokens(db, now);
@@ -750,7 +753,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       () => useViews && SERVICES.plane ? views.menuOrder(user) : undefined);
     return personMenu({ matrix: config.matrix, user, see: id => id === "webs" ? webAccess : roles.canSee(user, id, levels), readable, applications,
       connected: plane_connected, workspace: config.workspace, search, approve: capabilities.format_approvals,
-      events: config.events, gallery: Boolean(publishedTools), problems: config.problems === true, ...own });
+      events: config.events, gallery: Boolean(publishedTools), problems: true, ...own });
   }
   const pageOf = session => pageFor({ user: session.user, plane_connected: planeConnected(session),
     views: config.views, search: config.search,
@@ -904,6 +907,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     if (VISTA_HOST && host === VISTA_HOST) return webs.serve(req,res);
     if (!portalHost(host)) return res.writeHead(404).end();
     portalHeaders(res);
+    let problemRoute = false;
     try {
       if (!req.url.startsWith("/") || req.url.startsWith("//") || req.url.length > 8192) throw new OAuthError(400, "invalid_url");
       const url = new URL(req.url, PUBLIC_ORIGIN), path = decodeURIComponent(url.pathname);
@@ -1167,10 +1171,23 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       }
       if (/^\/api\/herramientas\/v1\/[^/]+\/acciones\//.test(path) && !actionsEnabled) return json(res, 404, { error: { code: 'not_found' } });
       if (path.startsWith("/api/") || path === "/auth/session" || path === "/auth/logout") {
+        problemRoute = path === PROBLEMS || path.startsWith(PROBLEMS + "/");
         const session = await authenticated(req, res);
         let identity = session.user;
         if (!["GET", "HEAD"].includes(req.method)) {
           if (req.headers.origin !== PUBLIC_ORIGIN || !equalSecret(req.headers["x-csrf-token"], session.csrf)) throw new OAuthError(403, "csrf_failed");
+        }
+        if (problemRoute) {
+          if (identity.is_guest !== false) throw new OAuthError(403, "forbidden");
+          const body = req.method === "POST" ? await requestBody(req, PROBLEM_LIMITS.body) : null;
+          const result = await problems.perform(req.method, path.slice(PROBLEMS.length), url.searchParams, body, identity,
+            tx => currentPerson(tx, roles, identity, session.id, now(), () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now }))));
+          if (result.image) {
+            res.writeHead(200, { "content-type": "image/png", "content-security-policy": "default-src 'none'; sandbox" });
+            return res.end(req.method === "HEAD" ? undefined : result.image);
+          }
+          if (result.retry) res.setHeader("Retry-After", String(result.retry));
+          return json(res, result.status, result.body);
         }
         // Clients switched off from the panel (clientes.pueden_entrar): the guest keeps their session to see the
         // notice and sign out, but /auth/session does not bring their projects and the rest of /api/ gives 403. Plane
@@ -1865,6 +1882,11 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       return await staticFile(req, res, clean, TEAM_DATA.test(clean));
     } catch (error) {
       const status = error instanceof OAuthError && [400, 401, 403, 404, 405, 409, 413, 415, 429, 503].includes(error.status) ? error.status : 503;
+      if (problemRoute && !res.headersSent) {
+        const [code, reason] = ({ 401: [401, "authentication_required"], 403: [403, "forbidden"],
+          400: [422, "invalid_request"], 415: [422, "invalid_request"], 413: [413, "too_large"] })[status] ?? [503, "unavailable"];
+        return json(res, code, problemError(code, reason).body);
+      }
       // Never log the URL/query, cookies, Basic, bearer, bodies or messages of the issuer.
       if (!res.headersSent && req.url.startsWith("/api/webs")) json(res,status,{error:websError(error instanceof OAuthError ? error.code : "webs_unavailable")});
       else if (!res.headersSent && error instanceof OAuthError && NAMED_REASONS[error.code] === status) json(res, status, { error: { code: error.code } });
@@ -1883,6 +1905,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   // earlier expires after 30 days too.
   const timer = setTimer(() => { flushRevocations().catch(() => {}); invitations?.drain().catch(() => {}); adoptedResends?.drain().catch(() => {}); if (mfa?.gateway) mfa.drain().catch(() => {});
     events.prune().catch(() => {}); teamActions?.recoverPending().catch(() => {}); homeTimes.tick(); if (consentStore) { consentStore.expireUnassigned().catch(() => {}); consentStore.scrubTerminals().catch(() => {}); } }, 30_000).unref();
+  server.once("listening", () => { problems.prune().catch(() => {}); });
   server.on("close", () => { clearTimer(timer); homeTimes.close(); if (!injected) db.close().catch(() => {}); });
   return Object.assign(server, { db, pageFor, membershipReady, sessionStore: store, roleStore: roles, websStore: webs.store, permisosStore: permissions, flushRevocations });
 }
