@@ -49,6 +49,22 @@ for (const { name, launch, context } of browsers().filter(({ name }) => ["chromi
       assert.deepEqual([await apart.getAttribute("href"), await apart.getAttribute("target")], [origin + "/__vista/citas/v1/", "_blank"]);
     });
 
+    open("the clients that come with the form of a new web already open enter in it, and until then it cannot be created without one", "admin", async ({ page, origin }) => {
+      const wait = Promise.withResolvers();
+      await page.route("**/auth/session", async (route) => { await wait.promise; return route.continue(); });
+      await page.goto(origin + "/next/webs/");
+      await page.locator("[data-key=escapada-salina]").waitFor();
+      await page.getByRole("button", { name: "Nueva web" }).click();
+      const form = page.locator("dialog[open]"), client = form.getByLabel("Cliente"), create = form.getByRole("button", { name: "Crear web" });
+      await form.getByLabel("Nombre de la web").fill("Página del hotel");
+      assert.deepEqual([await client.isDisabled(), await create.isDisabled()], [true, true]);
+      await form.getByText("Cargando…").waitFor();
+      wait.resolve();
+      await client.and(page.locator(":enabled")).waitFor();
+      assert.ok(await client.locator("option").count() > 1);
+      assert.deepEqual([await form.getByLabel("Nombre de la web").inputValue(), await create.isDisabled(), await form.getByText("Cargando…").count()], ["Página del hotel", false, 0]);
+    });
+
     open("in the permissions, what is missing does not offer to throw away what was marked", "admin", async ({ page, origin }) => {
       let down = true;
       await page.route("**/api/admin/people", (route) => (down ? route.fulfill({ status: 503, json: { error: { code: "unavailable" } } }) : route.continue()));
