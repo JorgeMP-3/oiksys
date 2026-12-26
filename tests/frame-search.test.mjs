@@ -79,6 +79,9 @@ test("pages: the menu of the person and the sheets and guides with a name, by th
   const only = withoutPages(resultsOf(answer([], [tool("cuotas", "Motor de cuotas")])), [{ title: "Motor de cuotas", url: "/m/cuotas/", context: "" }]);
   assert.deepEqual([only.groups, only.total, noteOf(only, T)], [[], 1, { text: T.one, quiet: true }]);
   assert.deepEqual(noteOf(withoutPages(resultsOf(answer([], [])), []), T), { text: T.empty, quiet: false });
+  // With more of them than the box shows, as when an application sends hundreds of rows, it says so.
+  assert.equal(pagesFor(Array.from({ length: 9 }, (_, i) => ({ title: "Visita " + i })), "visita", PAGES_MAX + 1).length, PAGES_MAX + 1);
+  assert.deepEqual(noteOf(withoutPages(resultsOf(answer([], [])), [{ title: "Visita 1", url: "/" }], true), T), { text: `${T.one}. ${T.more} «${T.groups.pages}».`, quiet: false });
 });
 
 test("what is asked: never with fewer than two letters, trimmed, and to the two sources of the contract", () => {
