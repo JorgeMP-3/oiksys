@@ -113,7 +113,11 @@ export default {
     askedFor: (text, area) => `Lo guardado dice: «${text}» Pero nadie ha confirmado que hoy siga valiendo. Se lo he preguntado a ${area}. Te aviso cuando contesten.`,
     alreadyAsked: (text, area) => `Lo guardado dice: «${text}» Ya se le ha preguntado a ${area} si hoy sigue valiendo, y todavía no han contestado.`,
     confirmed: (name, text) => `${name} lo ha confirmado hoy: «${text}»`, ours: (text) => `Lo respondió tu propia área: «${text}» Compruébalo con quien la lleva.`,
-    near: (rows, doubt) => `Lo más parecido que hay guardado:\n${rows.map(([subject, text]) => `· ${subject}: «${text}»`).join("\n")}\n\nNo le he preguntado a nadie: estoy simulado, comparo palabras y no sé si es lo que buscas. Ábrelo para ver de dónde sale${doubt ? " y preguntar si sigue valiendo" : ""}. Si no es, pregúntalo con «Nueva petición».`,
+    // On a phone only the beginning is seen: first that nobody has said today that it holds, and that nobody has been asked. When somebody has, each one says its own.
+    near: (rows, doubt) => {
+      const some = rows.some(([, , today]) => today), state = (today) => (some ? `, ${today ? "confirmado" : "sin confirmar"} hoy` : "");
+      return `${some ? "" : "Sin confirmar hoy. "}No he preguntado a nadie.\nLo más parecido que hay guardado:\n${rows.map(([subject, text, today]) => `· ${subject}${state(today)}: «${text}»`).join("\n")}${doubt ? "\nÁbrelo para preguntar si sigue valiendo." : ""}`;
+    },
     nothingFound: (subjects) => `No he encontrado nada guardado con esas palabras. Estoy simulado: comparo palabras y no entiendo la pregunta. Prueba con el asunto de algo guardado, como ${named(subjects, "o")}. Si no está, pregúntalo con «Nueva petición».`,
     nothingSaved: "Todavía no hay nada guardado. Pregúntalo con «Nueva petición»: así eliges tú a quién le llega.",
     stillHolds: (name, text) => `${name} confirma que sigue valiendo: «${text}»`,

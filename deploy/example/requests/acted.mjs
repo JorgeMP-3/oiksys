@@ -125,7 +125,7 @@ export function actedDesk({ config, team, perform, pace = 2600 }) {
         const some = seen.length ? seen : items.slice(0, 2);
         for (const row of some) record.clients.add(row.client_id);
         for (const { id } of seen) { await act({ action: "search", id }); step("search", { count: 1, request_id: id }); }
-        return seen.length ? t.near(seen.map(row => [row.subject, row.answer.text]), seen.some(row => row.to !== area && !row.answer.holds_today)) : some.length ? t.nothingFound(some.map(row => row.subject)) : t.nothingSaved;
+        return seen.length ? t.near(seen.map(row => [row.subject, row.answer.text, row.answer.holds_today]), seen.some(row => row.to !== area && !row.answer.holds_today)) : some.length ? t.nothingFound(some.map(row => row.subject)) : t.nothingSaved;
       }
       record.clients.add(old.client_id);
       const place = areas[old.to].name;

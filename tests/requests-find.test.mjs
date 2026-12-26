@@ -9,6 +9,7 @@ import { actedDesk } from "../deploy/example/requests/acted.mjs";
 import { createBoard, validate } from "../deploy/example/requests/board.mjs";
 import { roster, samples } from "../deploy/example/requests/fixtures.mjs";
 import { matching, search } from "../deploy/example/requests/public/model.js";
+import T from "../deploy/example/requests/public/texts.js";
 
 // `near`: what each phrase has to show, by the beginning of its subject. `apart`: what nobody has saved, though it shares a
 // word with something that is. `nothing`: what shares none. `asks`: the case itself, as anybody would type it.
@@ -73,7 +74,9 @@ for (const [file, { near, apart, nothing, asks }] of Object.entries(COMPANIES)) 
       assert.equal(asked, null, text);
       assert.ok(answer.includes(`${row.subject}: «${row.answer.text}»`) && opened.includes(row.id), `${text}: ${answer}`);
       assert.equal(count, opened.length, text);
-      assert.match(answer, /No le he preguntado a nadie: estoy simulado, comparo palabras/, text);
+      // Whoever reads it on a phone knows before the figure that nobody has confirmed it and that nobody has been asked.
+      assert.match(answer, /^Sin confirmar hoy\. No he preguntado a nadie\.\nLo más parecido que hay guardado:\n· /, text);
+      assert.match(answer, /\nÁbrelo para preguntar si sigue valiendo\.$/, text);
       assert.ok(found.includes(row.subject), `${text}, by hand: ${found}`);
     }
   });
@@ -90,7 +93,7 @@ for (const [file, { near, apart, nothing, asks }] of Object.entries(COMPANIES)) 
     for (const text of apart) {
       const { asked, answer, opened } = await errand(text);
       assert.deepEqual([asked, waiting().length], [null, 0], text);
-      assert.match(answer, /^Lo más parecido que hay guardado:/, text);
+      assert.match(answer, /^Sin confirmar hoy\. No he preguntado a nadie\.\nLo más parecido/, text);
       assert.ok(opened.length > 0 && search(board, text).length > 0, text);
     }
     for (const text of nothing) {
@@ -181,6 +184,18 @@ for (const [file, { near, apart, nothing, asks }] of Object.entries(COMPANIES)) 
     for (const who of [lead(), as(asker, false)]) desk.asked(who({ action: "search", id }).item);
     await wait(10);
     assert.equal(await turns(), 1);
+  });
+
+  await t.test("what a person has confirmed today is not said to be unconfirmed: each answer says its own", async () => {
+    const [text] = Object.values(near)[0], confirm = (id) => { const row = board.items.find((one) => one.id === id), { item } = as(asker, false)({ action: "ask", client_id: row.client_id, to: row.to, kind: "question", subject: row.subject, text: "¿Sigue valiendo?", previous_id: id }); lead()({ action: "answer", id: item.id, confirms: id }); };
+    await anew();
+    confirm(change.id);
+    const lines = (await ends(text)).answer.split("\n");
+    assert.deepEqual(lines.slice(0, 2), ["No he preguntado a nadie.", "Lo más parecido que hay guardado:"]);
+    assert.equal(lines[2], `· ${change.subject}, confirmado hoy: «${change.previous}»`);
+    // Beside it, one that nobody has confirmed says so, before what it says.
+    const two = T.acted.near([["Uno", "1", true], ["Otro", "2", null]], true);
+    assert.equal(two, "No he preguntado a nadie.\nLo más parecido que hay guardado:\n· Uno, confirmado hoy: «1»\n· Otro, sin confirmar hoy: «2»\nÁbrelo para preguntar si sigue valiendo.");
   });
 
   await t.test("the sheet goes on being the draft once it is what is saved, and not when a person has decided something else after it", async () => {
