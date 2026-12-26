@@ -1,6 +1,7 @@
 // Ayuda in a browser: what the pages of the guides, the news and the problems of before said and let do, in the one that
 // takes their place. What it decides without a screen is in tests/help-*.test.mjs. The module `issues` is not in this
 // repository: where the example does not give one of its answers, the test puts it (shapes, tests/frame-issues-page.test.mjs).
+// The problems that OikSys keeps itself are in tests/work-problems.test.mjs.
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { browsers, openOn } from "../test-support/work-browser.mjs";
@@ -28,12 +29,16 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
         // On a phone, what is open covers the list.
         go: async (path) => { await page.goto(demo.address + path); await page.waitForSelector(".ok-split.is-help .ok-list-area:not([aria-busy])", { state: "attached" }); } });
     }));
+    /** What the module has is one step inside. */
+    const MODULE = "/next/guias/?ver=problemas&tipo=incidencias";
+    /** A server that does not keep the problems yet: only the module does. */
+    const only = (page) => page.route("**/next/guias/?*", async (route) => { const own = await route.fetch(); return route.fulfill({ response: own, body: (await own.text()).replaceAll(',"problems"', "").replaceAll('"problems",', "") }); });
     const list = (page) => page.locator(".ok-list-area"), panel = (page) => page.locator(".ok-panel");
 
     open("one that moved or cannot be read is not solved, and neither the list nor its page says so", "admin", async ({ page, change, go }) => {
       change("/api/issues/issues", (body) => ({ ...body, items: body.items.map((item) => (item.number === 7 ? { ...item, state: "moved" } : item.number === 5 ? { ...item, state: "unavailable" } : item)) }));
       change("/api/issues/issue", (body) => ({ ...body, state: "moved" }));
-      await go("/next/incidencias/");
+      await go(MODULE);
       assert.match(await list(page).locator("#ok-g-other").innerText(), /^Otros\s+2$/);
       assert.equal(await list(page).getByText("Resueltos").count(), 0);
       await list(page).locator("[data-key='empresa-ejemplo/portal/7'] a").click();
@@ -42,14 +47,14 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
 
     open("what could not be read is said, each part by itself and with a way to try again", "admin", async ({ page, change, go }) => {
       change("/api/issues/admin", 503);
-      await go("/next/guias/?ver=problemas");
+      await go(MODULE);
       const wrong = list(page).getByText("No se ha podido leer quién puede contarlos y leerlos.");
       await wrong.waitFor();
       change("/api/issues/admin", null);
       await wrong.getByRole("button", { name: "Reintentar" }).click();
       await list(page).getByRole("heading", { name: "Quién puede contarlos y leerlos" }).waitFor();
       change("/api/issues/issues", 503);
-      await go("/next/guias/?ver=problemas");
+      await go(MODULE);
       await list(page).getByText("No se han podido cargar los problemas").waitFor();
       assert.equal(await list(page).getByText(/^(Nadie ha|No has) contado ningún problema$/).count(), 0, "it is not an empty list");
       assert.ok(await list(page).getByRole("heading", { name: "Quién puede contarlos y leerlos" }).isVisible());
@@ -78,12 +83,13 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       await go("/next/guias/?ver=problemas&abrir=persona-nadie");
       await panel(page).getByText("Esa persona ya no está aquí").waitFor();
       change("/api/admin/people", (body) => ({ ...body, users: [] }));
-      await go("/next/guias/?ver=problemas");
+      await go(MODULE);
       await list(page).getByRole("button", { name: "Añadir a alguien" }).click();
       await box.getByText("Ya están todas las personas del equipo.").waitFor();
     });
 
     open("who does not administer is told so, and whose list is empty is told what to expect", "studio", async ({ page, change, go }) => {
+      await only(page);
       await go("/next/guias/?ver=problemas&abrir=actividad");
       await panel(page).getByText("Esto lo abre quien administra los problemas").waitFor();
       change("/api/issues/me", (body) => ({ ...body, grants: [] }));
@@ -95,7 +101,8 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       assert.equal(await page.locator("[data-ok-action]").isVisible(), false, "and it has no button for it");
     });
 
-    open("telling one says which one it is, and a refusal says what the module says", "studio", async ({ page, change, go }) => {
+    open("telling one says which one it is, and a refusal says what the module says", "studio", async ({ page, go }) => {
+      await only(page);
       await go("/next/guias/?ver=problemas");
       await page.locator("[data-ok-action]").click();
       const box = page.locator("dialog[open]");
@@ -137,7 +144,7 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
 
     open("one person among many, and one of the news, are found by writing", "admin", async ({ page, change, go }) => {
       change("/api/issues/admin", (body) => ({ ...body, users: [...body.users, ...Array.from({ length: 9 }, (_, i) => ({ id: `x${i}`, label: `Persona ${i}`, active: true, createRepos: [], grants: [], revision: 1 }))] }));
-      await go("/next/guias/?ver=problemas");
+      await go(MODULE);
       const people = list(page).locator("section[aria-labelledby=ok-g-people]"), who = people.getByRole("searchbox", { name: "Buscar a una persona" });
       await who.fill("persona 7");
       assert.deepEqual(await people.locator(".ok-row[data-key] b").allTextContents(), ["Persona 7"]);
@@ -145,7 +152,7 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       await people.getByText("Nadie con ese nombre.").waitFor();
       change("/api/issues/admin", null);
       await who.fill("");
-      await go("/next/guias/?ver=problemas");
+      await go(MODULE);
       assert.equal(await who.count(), 0, "three people are found with the eyes");
       await go("/next/guias/?noticias=ok&ver=novedades");
       const news = list(page).getByRole("searchbox", { name: "Buscar en las novedades" }), all = await list(page).locator(".ok-row").count();
@@ -165,6 +172,7 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
     });
 
     if (!wide) open("the three views fit on a phone, also when there are more problems to read", "admin", async ({ page, change, go }) => {
+      await only(page);
       change("/api/issues/issues", (body) => ({ items: Array.from({ length: 20 }, (_, i) => ({ ...body.items[0], number: 100 + i, state: "open" })), nextOffset: 20 }));
       await go("/next/guias/?ver=problemas");
       assert.match(await page.locator("[data-ok-view=problems]").innerText(), /al menos 20/);

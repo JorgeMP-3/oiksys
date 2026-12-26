@@ -19,14 +19,16 @@ const offered = Object.keys(VIEWS).filter((id) => (id === "news" ? news.length :
 for (const view of document.querySelectorAll("[data-ok-view]")) if (!offered.includes(view.dataset.okView)) view.remove();
 const address = { search: () => location.search, push: (query) => history.pushState(null, "", location.pathname + query), replace: (query) => history.replaceState(null, "", location.pathname + query) };
 // What follows the «#» in the addresses of before (a guide, a problem, the form) becomes part of this address.
+// Who may tell and read them is of Incidencias, one step inside when OikSys keeps its own.
+const placed = ({ ver, abrir, at }) => ({ ver, abrir, ...(at === "admin" && keeps && about.issues ? { tipo: "incidencias" } : {}) });
 const meant = meantBy(location.hash);
-if (meant) address.replace(addressOf(location.search, { ver: meant.ver, abrir: meant.abrir }));
+if (meant) address.replace(addressOf(location.search, placed(meant)));
 
-const help = createHelp({ read, send, address, drafts, offered, projects: about.projects, installed: about.issues });
+const help = createHelp({ read, send, address, drafts, offered, projects: about.projects });
 const WORDS = { and: ", ", or: " o ", orBeforeO: " u ", more: " u otra persona que administra" };
 const clients = data.catalogue?.flatMap((group) => group.items).find((item) => item.id === "clients")?.label ?? "";
 const named = (who) => guidesFor(about, hasOf(data, about), { who, clients, all: W.frame.all, mine: W.home.views.mine, arrived: W.home.views.arrived });
-let who = T.problems.anyone, guides = named(who);
+let who = T.problems.anyone, guides = named(who), reach = null;
 
 // The last page this person was in before asking for help, to say it with the problem: its name, never what was open in it.
 const from = placeOfPage(drafts.get(LAST), (data.catalogue ?? []).flatMap((group) => group.items));
@@ -53,15 +55,21 @@ let opened = null;
 const follow = () => { const { view, open } = help.state(), id = view === "problems" && UUID.test(open ?? "") ? open : null; if (id !== opened) { opened = id; problems.open(id); } };
 if (problems) { help.subscribe(follow); follow(); }
 addEventListener("popstate", help.moved);
-addEventListener("hashchange", () => { const again = meantBy(location.hash); if (!again) return; help.go({ ver: again.ver, abrir: again.abrir }, { replace: true }); if (again.form) tell("", again.kind); toAdmin(again); });
-const view = mountHelp(place, { help, problems, about, news, data, guides: () => guides, who: () => who, tell, pages: PAGES });
+addEventListener("hashchange", () => { const again = meantBy(location.hash); if (!again) return; help.go(placed(again), { replace: true }); if (again.form) tell("", again.kind); toAdmin(again); });
+const view = mountHelp(place, { help, problems, about, news, data, guides: () => guides, who: () => who, reach: () => reach, tell, pages: PAGES });
 // With OikSys keeping them, the form does not wait for Incidencias.
 if (problems) { problems.load(); if (meant?.form) tell("", meant.kind); }
 if (about.issues) await help.load();
 toAdmin(meant);
 if (!problems && meant?.form && help.state().me?.createRepos.length) tell("", meant.kind);
 // Who else administers, by name: until it is known, the sentence without names.
-readAdministrators().then((names) => { const said = namedSentence("{who}", names.filter((name) => name !== data.person?.name), WORDS); if (said) { who = said; guides = named(who); view.draw(); } });
+readAdministrators().then((names) => {
+  const others = names.filter((name) => name !== data.person?.name), said = namedSentence("{who}", others, WORDS);
+  if (said) { who = said; guides = named(who); }
+  // A problem reaches all of them, and not one or another.
+  if (names.length) reach = others;
+  view.draw();
+});
 // What somebody has just told, answered or solved shows without loading the page.
 const again = () => {
   if (document.hidden) return;

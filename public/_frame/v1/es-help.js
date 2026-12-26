@@ -56,7 +56,7 @@ export default {
     gone: ["Este problema ya no está", "Puede que alguien lo haya borrado."], from: (what) => `Se envió desde ${what}`, left: (name) => `${name} ya no tiene cuenta: no verá lo que contestes.`,
     more: "Añadir algo", answerTo: (name) => `Contestar a ${name}`, again: "Si sigue pasando, di cuándo", reopenAsk: "Por qué se abre otra vez", solve: "Está resuelto", still: "Sigue pasando", reopen: "Volver a abrir",
     add: "Añadir una captura", drawing: "Preparando la captura…", takeOff: "Quitar", pictureAlt: "La captura que se enviará", pictureOf: (name) => `Captura de ${name}`, pictureGone: "La captura se borró a los 90 días de resolverse.",
-    also: "Enviar también dónde estabas y con qué", goes: (who) => `Le llega a ${who}. No sale de OikSys.`, goesHere: "Lo ve quien administra. No sale de OikSys.",
+    also: "Enviar también dónde estabas y con qué", goes: (who) => `Le llega a ${who}. No sale de OikSys.`, goesHere: "Lo ve quien administra. No sale de OikSys.", goesNowhere: "Nadie más administra: queda apuntado aquí y no sale de OikSys.", rest: "las demás personas que administran",
     did: { solved: (who) => (who === "Tú" ? "Lo diste por resuelto" : `${who} lo dio por resuelto`), open: (who) => (who === "Tú" ? "Lo abriste otra vez" : `${who} lo abrió otra vez`) },
     done: { tell: "Contado", reply: "Enviado", solve: "Resuelto", reopen: "Abierto otra vez", delete: "Borrado", pass: "Pasado a Incidencias" },
     delete: { title: "¿Borrar este problema?", own: "Se borra lo que has escrito y la captura. No se puede recuperar.", text: (name) => `Se borra todo, también las capturas, y ${name} dejará de verlo. No se puede recuperar.` },

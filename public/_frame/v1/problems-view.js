@@ -13,10 +13,10 @@ const t = T.told, f = T.form;
 /**
  * @param {object} o
  * @param {ReturnType<typeof import("./problems-state.js").createProblems>} o.problems  @param {string} o.me  @param {boolean} o.administers
- * @param {() => string} o.who  who administers, by name  @param {{ row: Function, group: Function, panel: Function, missing: Function }} o.ui  what Ayuda draws its lists with
+ * @param {() => string[] | null} o.reach  who else administers, by name; `null` until it is known  @param {{ row: Function, group: Function, panel: Function, missing: Function }} o.ui  what Ayuda draws its lists with
  * @param {{ repos: () => string[], nameOf: (repo: string) => string, pass: (one: { repo: string, title: string, body: string, requestId: string }) => Promise<{ ref: string } | { problem: string }>, older: () => boolean }} o.module  Incidencias, where it is installed
  */
-export function problemViews({ problems, me, administers, who, ui, module }) {
+export function problemViews({ problems, me, administers, reach, ui, module }) {
   const named = (person) => (person?.id === me ? t.you : person?.name || t.someone), needs = () => (problems.state().list.trial ? "problems" : null);
   const again = (click) => html`<button type="button" @click=${click}>${W.retry}</button>`;
   const why = (kind, by) => (kind === "changed" ? t.why.changed(by) : t.why[kind] ?? t.why.failed);
@@ -107,6 +107,12 @@ export function problemViews({ problems, me, administers, who, ui, module }) {
   }
 
   // ── Telling one ──
+  /** Whom it reaches: all who administer, and nobody when the only one is who tells it. */
+  function goes() {
+    const names = reach();
+    if (!names) return administers ? t.goesHere : t.goes(T.problems.anyone);
+    return names.length ? t.goes(new Intl.ListFormat("es").format(names.length > 3 ? [...names.slice(0, 3), t.rest] : names)) : t.goesNowhere;
+  }
   /** One line is enough. What is sent besides is read here as it will be sent, and one press takes it off. */
   function form(close) {
     const own = problems.state().form, { from } = problems;
@@ -118,7 +124,7 @@ export function problemViews({ problems, me, administers, who, ui, module }) {
       ${pictureField("form", own)}
       ${also ? html`<label class="ok-pick ok-also"><input type="checkbox" .checked=${own.about} ?disabled=${own.sending} @change=${(event) => problems.write({ about: event.target.checked })}><span>${t.also}<small>${also}</small></span></label>` : nothing}
       ${own.problem ? problemLine(missing ? say.missing : why(own.problem), nothing, "ok-tell-problem") : nothing}
-      <p class="ok-quiet">${administers ? t.goesHere : t.goes(who())}</p>
+      <p class="ok-quiet">${goes()}</p>
       ${askEnd(close, button({ label: f.send, type: "submit", variant: "primary", needs: needs(), disabled: own.sending || own.drawing }))}
     </form>`;
   }

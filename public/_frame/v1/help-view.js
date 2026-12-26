@@ -20,8 +20,8 @@ Object.assign(W.needs, T.needs);
 const quiet = (text) => html`<p class="ok-quiet">${text}</p>`;
 const text = (one) => (one.type === "code" ? html`<pre><code>${one.text}</code></pre>` : one.type === "ol" ? html`<ol>${one.items.map((item) => html`<li>${item}</li>`)}</ol>` : one.type === "ul" ? html`<ul>${one.items.map((item) => html`<li>${item}</li>`)}</ul>` : one.type === "h" ? html`<h4>${one.text}</h4>` : html`<p>${one.text}</p>`);
 
-/** @param {Element} place  @param {{ help: object, problems: object | null, about: object, news: object[], data: object, guides: () => object[], who: () => string, tell: (title?: string) => void, pages: object }} o */
-export function mountHelp(place, { help, problems, about, news, data, guides, who, tell, pages }) {
+/** @param {Element} place  @param {{ help: object, problems: object | null, about: object, news: object[], data: object, guides: () => object[], who: () => string, reach: () => string[] | null, tell: (title?: string) => void, pages: object }} o */
+export function mountHelp(place, { help, problems, about, news, data, guides, who, reach, tell, pages }) {
   const seen = { open: null, focus: null, problem: null }, ui = { person: null, grant: null, film: null, who: "" };
   let question = null;
   const go = (change, how) => help.go(change, how), nowhere = { abrir: null };
@@ -186,7 +186,7 @@ export function mountHelp(place, { help, problems, about, news, data, guides, wh
   // ── The problems that OikSys keeps ──
   // Incidencias, where it is installed: who may use it finds what was told there before, one step inside (`?tipo=`).
   const inModule = ({ kind, open }) => !problems || kind === "incidencias" || Boolean(open && !UUID.test(open));
-  const own = problems && problemViews({ problems, me: data.person?.id, administers, who, ui: { row, group, panel, missing }, module: { nameOf: help.nameOf, repos: () => (about.issues && administers ? help.state().me?.createRepos ?? [] : []), pass: help.pass } });
+  const own = problems && problemViews({ problems, me: data.person?.id, administers, reach, ui: { row, group, panel, missing }, module: { nameOf: help.nameOf, repos: () => (about.issues && administers ? help.state().me?.createRepos ?? [] : []), pass: help.pass } });
   const toModule = () => { const { me } = help.state(); return about.issues && (me?.admin || me?.grants.length) ? html`<div class="ok-help-end"><a href=${at({ tipo: "incidencias", abrir: null })} @click=${(event) => { if (!plain(event)) return; event.preventDefault(); go({ tipo: "incidencias", abrir: null }); }}>${icon("issues")}<span><b>${T.told.older[0]}</b><small>${T.told.older[1]}</small></span></a></div>` : nothing; };
   const opened = ({ view, open }) => (view === "guides" ? guidePage(open) : view === "news" ? newsPage(open) : open === "actividad" ? ofAdmin(activityPage) : open.startsWith("persona-") ? ofAdmin(() => personPage(open.slice(8))) : own && UUID.test(open) ? own.page(open) : problemPage(open));
 
