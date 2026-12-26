@@ -515,12 +515,14 @@ async function answer(req, res) {
   // This address, as the browser wrote it: the proxy in front, if there is one, says whether it came by https.
   const mine = text => withOwnAddresses(text, demoOrigin(req));
   if (url.pathname === "/next/noticias/" && upstream.status === 200) return res.writeHead(200, headers).end(mine(await withNews(await upstream.text(), newsMode)));
-  if (url.pathname === "/api/bff/v1/my-clients" && upstream.ok && ["uno", "vacio", "sin-plane"].includes(myClientsMode)) {
+  if (url.pathname === "/api/bff/v1/my-clients" && upstream.ok && (linkMode !== "ok" || ["uno", "vacio", "sin-plane"].includes(myClientsMode))) {
     const value = await upstream.json();
-    if (myClientsMode === "sin-plane") {
+    // As the portal does with an account that has no link (src/my-clients.mjs).
+    if (linkMode !== "ok" || myClientsMode === "sin-plane") {
       value.plane_membership_known = false;
       for (const client of value.clients) client.plane_project_id = null;
-    } else value.clients = value.clients.slice(0, myClientsMode === "uno" ? 1 : 0);
+    }
+    if (["uno", "vacio"].includes(myClientsMode)) value.clients = value.clients.slice(0, myClientsMode === "uno" ? 1 : 0);
     return res.writeHead(200, headers).end(JSON.stringify(value));
   }
   if (url.pathname === "/auth/session" && upstream.ok) {

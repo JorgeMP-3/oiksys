@@ -176,8 +176,8 @@ export const empty = ([title, text], more = nothing) => html`<div class="ok-none
 export const problemLine = (text, way = nothing, id = nothing) => html`<p class="ok-problem" role="alert" id=${id}><span>${text}</span>${way}</p>`;
 
 /** What has just been done, with the way back. It stays until the person closes it or does something else. */
-export const doneLine = ({ done, name, undo, dismiss, left = "" }) => html`<div role="status" class="ok-done-place">${done ? html`<div class="ok-done">
+export const doneLine = ({ done, name, problem, undo, dismiss, left = "" }) => html`<div role="status" class="ok-done-place">${done ? html`<div class="ok-done">
   <p><b>${name}</b>${done.title ? html`<span>${together(done.title)}</span>` : nothing}</p>
-  ${done.problem ? html`<p class="ok-done-problem">${problemText(done.problem)}</p>` : nothing}
+  ${done.problem ? html`<p class="ok-done-problem">${problem ?? problemText(done.problem)}</p>` : nothing}
   <div>${undo ? html`<button type="button" @click=${undo}>${T.undo}</button>` : nothing}<button type="button" class="ok-done-close" aria-label=${T.close} @click=${dismiss}>${icon("close")}</button></div>
   ${left ? html`<span class="ok-sr">${left}</span>` : nothing}</div>` : nothing}</div>`;

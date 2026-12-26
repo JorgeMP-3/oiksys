@@ -33,21 +33,21 @@ show();
 addEventListener("popstate", home.moved);
 addEventListener("online", home.back);
 const started = home.start();
-// Whom to ask, by their names; without them, the general words.
-const administrators = () => readAdministrators().then((names) => namedSentence("{who}", names.filter((name) => name !== data.person?.name), T.clients.admins), () => null).then((who) => who ?? T.clients.anyone);
+// Whom to ask, by their names, or null without them.
+const administrators = async () => namedSentence("{who}", (await readAdministrators()).filter((name) => name !== data.person?.name), T.clients.admins);
 // Whether they can connect their account by themselves, only the session knows.
 const NOTES = { choose_role: async () => {
   // Whoever has already said which one waits for it to be confirmed: they are not asked again.
   const { profile } = await read("/api/profile").catch(() => ({})), role = profile?.proposed_role && (await import("../../profile-model.js")).ROLES[profile.proposed_role];
   return role ? { id: "role_said", what: role } : { id: "choose_role", href: PAGES.perfil };
-}, connect_plane: async () => ((await session()).plane_connectable === true ? { id: "connect_plane", href: connectHref("/auth/plane/connect") } : { id: "connect_ask", what: await administrators() }) };
+}, connect_plane: async () => ((await session()).plane_connectable === true ? { id: "connect_plane", href: connectHref("/auth/plane/connect") } : { id: "connect_ask", what: await administrators() ?? T.clients.anyone }) };
 const notes = await Promise.all((data.notes ?? []).filter((id) => Object.hasOwn(NOTES, id)).map((id) => NOTES[id]().catch(() => null)));
 const place = document.querySelector("[data-ok-home]"), { okNewInterface: until, okNewGuide: guide } = place.dataset;
 // The first days of the new interface: one line with the way to the written guide, until the person closes it.
 if (until) await import("./new-interface.js").then(({ stillNew, closedBy, close }) => { const user = data.person; if (user?.id && stillNew(until) && !closedBy(user)) notes.unshift({ id: "new_interface", href: guide, close: () => close(user) }); }).catch(() => { /* Inicio works without it */ });
-const shown = mountHome(place, { home, data, read, notes: notes.filter(Boolean) });
+const shown = mountHome(place, { home, data, read, notes: notes.filter(Boolean), administrators });
 // The conversations without a client had their own block in the previous home, and links that lead to it.
 const pointed = () => { if (location.hash === "#por-clasificar") started.then(() => home.point(toClassify)); };
 addEventListener("hashchange", pointed);
 pointed();
-returned((sure) => Promise.all([home.fresh(sure), shown.again()]));
+returned((sure) => Promise.all([home.fresh(sure), shown.again(sure)]));

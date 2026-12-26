@@ -23,7 +23,8 @@ const people = {
   pendiente: { id: BEA, name: "Bruno Olmo" },
 };
 
-async function directory(db) {
+/** `justInstalled`: the same people the day the installer finishes, with its roles: no client, no permission and no tool yet. */
+async function directory(db, justInstalled) {
   const identities = new IdentityMap({ db });
   for (const [subject, { id, name, membership }] of Object.entries(people)) {
     if (id === OWNER) await identities.firstOwner(issuer, subject, OWNER);
@@ -34,7 +35,8 @@ async function directory(db) {
     await db.run("INSERT INTO identities VALUES ($1,$2,true)", [id, name]);
     if (membership && id !== OWNER) await db.run("INSERT INTO local_membership VALUES ($1,$2)", [id, membership]);
   }
-  await db.run("INSERT INTO role_assignments VALUES ($1, 'carpentry', $2, 0)", [ANA, OWNER]);
+  await db.run("INSERT INTO role_assignments VALUES ($1, $2, $3, 0)", [ANA, justInstalled ? "member" : "carpentry", OWNER]);
+  if (justInstalled) return;
   const clients = new ClientRegistry(db);
   const first = await clients.create(OWNER, { name: "Librería Papel de Río" }, async () => true);
   await clients.create(OWNER, { name: "Café de la Plazuela" }, async () => true);
@@ -54,20 +56,20 @@ async function publishCuts(root) {
     "assets/cuts-CmMe1234.css": await file("style.css") });
 }
 
-export async function startWorkshop({ port = 4394, host = "127.0.0.1", dist: built = null } = {}) {
+export async function startWorkshop({ port = 4394, host = "127.0.0.1", dist: built = null, justInstalled = false } = {}) {
   if (SERVICES.plane) throw new Error("Run pnpm start:workshop with the workshop installation");
   const closers = [], t = { after: fn => closers.push(fn) };
   const root = await tempDir(t, "workshop-"), dist = built ?? join(root, "portal"), dir = join(root, "tools");
   if (!built) await build(dist);
   const db = await testDb(t);
   attachToolFixtures(t, dir, db);
-  await publishCuts(dir);
-  await directory(db);
+  if (!justInstalled) await publishCuts(dir);
+  await directory(db, justInstalled);
   const server = createBffServer({
     key: randomBytes(32), dist, ownerIds: [OWNER], matrix: MATRIX, membershipMode: "1", clientsPanel: "1",
     // The local directory accepts an invitation, without delivering mail to the example address.
     accountsGateway: { send: async order => order === "invitar" ? { subject: randomUUID() } : { ok: true } },
-    search: true, tools: { dir }, oidc: { signIn: true, client: { issuer } },
+    search: true, ...(justInstalled ? {} : { tools: { dir } }), oidc: { signIn: true, client: { issuer } },
   }, { db, fetchImpl: async () => { throw new Error("Unexpected external request"); } });
   if (!await server.membershipReady) throw new Error("Could not start the membership directory");
   server.listen(0, "127.0.0.1");
@@ -79,7 +81,7 @@ export async function startWorkshop({ port = 4394, host = "127.0.0.1", dist: bui
     const subject = Object.keys(people).find(key => people[key] === person);
     return (await server.sessionStore.create({ provider: "oidc", issuer, subject, user: { id }, name, mfa: true }, DEMO_SESSION_MS)).cookie;
   });
-  const roles = { admin: people.dueno, carpentry: people.empleado, client: people.invitado, pendiente: people.pendiente };
+  const roles = { admin: people.dueno, [justInstalled ? "member" : "carpentry"]: people.empleado, client: people.invitado, pendiente: people.pendiente };
   return listenDemo(async (req, res) => {
     const url = new URL(req.url, "http://localhost");
     if (await enter(req, res, url, { roles, signIn: true, plane: false, person: people.dueno }, people)) return;

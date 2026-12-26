@@ -18,7 +18,7 @@ test("workshop home, client scope, the registry and a guest with no menu", { tim
     const { html, data } = await person.page();
     const nav = /<nav class="ok-menu"[^>]*>(.*?)<\/nav>/s.exec(html)[1];
     assert.deepEqual([...nav.matchAll(/<span>([^<]+)<\/span>/g)].map(m => m[1]), ["Inicio", "Clientes", "Lista de cortes"]);
-    assert.deepEqual(data.can, person === manager ? ["clients", "tools"] : ["tools"]);
+    assert.deepEqual(data.can, person === manager ? ["clients", "tools", "own_permissions"] : ["tools"]);
     assert.deepEqual([data.sources, data.blocks, data.notes, data.plane], [[], [], [], null], "nothing is asked for, nor said about it");
     assert.equal(data.person.id, person.session.user.id);
     assert.equal(person.session.views, undefined);
