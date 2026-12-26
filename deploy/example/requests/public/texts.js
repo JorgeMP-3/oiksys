@@ -133,7 +133,7 @@ export default {
     asked: "Como el agente no la prepara, la contesta a mano.", same: "No ha cambiado nada, así que nadie recibe un aviso.",
     be: (name) => `Ser ${name}`, done: "Hecho", all: "Has visto el recorrido entero.",
     people: "Ser otra persona", isYou: "Eres tú", openOther: "Abrir", more: "Prueba también",
-    write: ["Pedírselo a un agente", (name) => `${name} se lo escribe a su agente en vez de preguntar a mano.`, "Escribirle"], order: ["Mandarle una orden a un agente", "Que publique, borre o gaste. Se queda en una petición.", "Intentarlo"],
+    write: ["Escribir a un agente", (name) => `${name} le encarga al suyo lo que quieras, con tus palabras.`, "Escribirle"], order: ["Mandarle una orden a un agente", "Que publique, borre o gaste. Se queda en una petición.", "Intentarlo"],
     agents: (name) => `El ${low(name)}`, agentsAbout: "Apágalo o déjalo sin cupo, y pregunta.", modes: { on: "Encendido", off: "Apagado", spent: "Sin cupo" },
     other: "Lo mismo, en otra empresa", restart: "Volver a empezar", restartAbout: "Deja todo como el primer día.", restartQuota: "Lo que los agentes han gastado hoy no se recupera.", notConnected: "Ahora mismo no hay ningún programa conectado. Se puede seguir a mano.", failed: "No se ha podido. Prueba otra vez.",
     truth: "Qué es de verdad y qué no",
