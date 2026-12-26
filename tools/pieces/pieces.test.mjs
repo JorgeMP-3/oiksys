@@ -104,3 +104,21 @@ test("a piece that has been joined is left out, and the rest is made over the ne
   assert.equal(git("diff", "--name-only", "integration", "piece-b"), "b/two.js\nboth.txt");
   assert.equal(show("piece-b", "both.txt"), text({ two: "two of a", eight: "eight of b" }));
 });
+
+test("the names and the files the base calls in another way are called so in a piece cut before", (t) => {
+  const at = repository(t), { git, commit, show, cut } = at, uses = (name, file) => `import { ${name} } from "../lib/${file}.js";\nexport const one = ${name}(1);\n`;
+  const library = (name) => `export const ${name} = (n) => n + 1;\n` + LINES.map((line) => `export const ${line} = "${line}";\n`).join("");
+  const base = (message, files) => { git("checkout", "-q", "integration"); return commit(message, files); };
+  const joined = (files) => { git("checkout", "-q", "proposal"); git("merge", "-q", "--no-edit", "integration"); return commit("The proposal follows", files); };
+  base("A part of the base", { "lib/caja.js": library("leerCaja") });
+  cut(joined({ "a/one.js": uses("leerCaja", "caja") }));
+  // The review writes in the piece a line that the proposal does not have: no merge would find the old name in it.
+  git("checkout", "-q", "piece-a");
+  commit("What the review asked for", { "a/one.js": uses("leerCaja", "caja") + "export const again = leerCaja(2);\n" });
+  git("checkout", "-q", "integration");
+  git("mv", "lib/caja.js", "lib/box.js");
+  base("English names", { "lib/box.js": library("readBox") });
+  const { clashes, asks } = cut(joined({ "a/one.js": uses("readBox", "box") }));
+  assert.deepEqual([clashes, asks], [[], []]);
+  assert.equal(show("piece-a", "a/one.js"), uses("readBox", "box") + "export const again = readBox(2);\n");
+});

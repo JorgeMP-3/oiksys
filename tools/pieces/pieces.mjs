@@ -6,6 +6,7 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync, rmSync, mkdtempSync
 import { basename, dirname, join, matchesGlob } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
+import { renamed } from "./words.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 export class Stop extends Error {}
@@ -118,7 +119,7 @@ export function splitter(cwd, manifest) {
    */
   function carry({ piece, commit, last, old, now, before, resolved }) {
     const tree = files(commit), parent = files(`${commit}^`), out = new Map(), clashes = [], unowned = [];
-    const { proposal: p0, base: i0 } = old, { proposal: p1, base: i1, names } = now;
+    const { proposal: p0, base: i0 } = old, { proposal: p1, base: i1, names, say } = now;
     const paths = new Set([...i1.keys(), ...p1.keys(), ...before.keys(), ...[...tree.keys()].filter((path) => ![...names.values()].includes(path))]);
     const put = (path, entry) => { if (entry) out.set(path, entry); };
     const contentOf = (entry) => git(["cat-file", "blob", entry.split(" ")[1]], { raw: true }).stdout;
@@ -128,7 +129,8 @@ export function splitter(cwd, manifest) {
       return hand && existsSync(hand) && !/^(<{7}|>{7}|\|{7})/m.test(readFileSync(hand, "utf8")) ? `${entry.split(" ")[0]} ${text("hash-object", "-w", hand)}` : null;
     };
     for (const path of paths) {
-      const was = names.get(path) ?? path, mine = tree.get(was), above = parent.get(was), under = before.get(path), first = p0.get(was), next = p1.get(path);
+      const was = names.get(path) ?? path, under = before.get(path), next = p1.get(path);
+      let mine = tree.get(was), above = parent.get(was), first = p0.get(was);
       // The proposal starts to touch it now: only the list can say whose it is.
       if (last && first === i0.get(was) && mine === above && next !== i1.get(path) && next !== first) {
         const whose = ownerOf(path);
@@ -142,6 +144,8 @@ export function splitter(cwd, manifest) {
       }
       if (mine === above) { put(path, under); continue; }
       if (!mine) { if (under !== above || next !== first) clashes.push({ path, why: "this piece deletes it, and it has changed since" }); continue; }
+      // The names that the base has changed under the piece, changed in it too: what is left is what really differs.
+      if (mine !== next) [mine, above, first] = [mine, above, first].map((entry) => entry && say(path, entry));
       const below = under !== above && under !== mine, ahead = next !== first && next !== mine;
       const hand = below || ahead ? settled(path, mine) : null;
       if (hand) { put(path, hand); continue; }
@@ -179,11 +183,19 @@ export function splitter(cwd, manifest) {
     for (const step of chain) {
       const old = { proposal: files(step.from), base: files(step.under) }, names = renames(step.under, under);
       if (chain[0] === step) for (const [to, was] of names) if (files(step.start).has(to) && !files(step.start).has(was)) names.delete(to);
-      const on = tip;
+      const on = tip, words = renamed(git, step.under, under), said = new Map();
+      const say = (path, entry) => {
+        const key = `${path} ${entry}`;
+        if (!said.has(key)) {
+          const source = git(["cat-file", "blob", entry.split(" ")[1]], { raw: true }).stdout, text = source.includes(0) ? null : source.toString(), other = text && words(path, text);
+          said.set(key, other && other !== text ? `${entry.split(" ")[0]} ${git(["hash-object", "-w", "--stdin"], { input: other }).out.trim()}` : entry);
+        }
+        return said.get(key);
+      };
       step.commits.forEach((commit, i) => {
-        const last = i === step.commits.length - 1, { out, ...said } = carry({ piece: step.piece, commit, last, old, now: { ...now, names }, before, resolved });
-        for (const clash of said.clashes) clashes.push({ piece: step.piece.id, ...clash });
-        for (const path of said.unowned) unowned.add(path);
+        const last = i === step.commits.length - 1, { out, ...found } = carry({ piece: step.piece, commit, last, old, now: { ...now, names, say }, before, resolved });
+        for (const clash of found.clashes) clashes.push({ piece: step.piece.id, ...clash });
+        for (const path of found.unowned) unowned.add(path);
         const message = git(["log", "-1", "--format=%B", commit]).out.trim().replace(/^Cut-from: .*$/m, `Cut-from: ${from}`).replace(/^Cut-base: .*$/m, `Cut-base: ${under}`);
         const [name, email, date] = text("log", "-1", "--format=%an%n%ae%n%aI", commit).split("\n"), tree = write(out);
         // The same commit when nothing changes: cutting twice from one revision gives the same branch.
