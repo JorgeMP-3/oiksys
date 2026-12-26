@@ -434,8 +434,8 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 
 /* What the list adds up to, on a phone as high as a client: its name, the figures and under each one its change. */
 .ok-client-total { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; align-content: center; gap: 0.1875rem 1rem; min-height: 4.25rem; padding: 0.5rem var(--ok-gutter); border-bottom: 1px solid var(--ok-hair); background: var(--ok-surface-2); }
-/* Without the names of the columns between them, the total keeps off the box that filters. */
-:is(.ok-filter, .ok-problem.is-list) + .ok-client-total { margin-top: 0.5rem; }
+/* Where the names of the columns are not drawn, it keeps off the box that filters. */
+.ok-client-total { margin-top: 0.5rem; }
 .ok-client-total p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.5rem; grid-column: 1 / -1; }
 .ok-client-total p b { font-weight: 500; }
 .ok-client-total p small { color: var(--ok-fg-3); font-size: var(--ok-t-small); }
@@ -560,7 +560,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
   .ok-client-n.is-cpl { display: block; }
   .ok-client-n.is-change { grid-column: auto; }
   .ok-client em { display: none; }
-  .ok-client-total { justify-content: stretch; align-items: start; min-height: 3rem; }
+  .ok-client-total { justify-content: stretch; align-items: start; min-height: 3rem; margin-top: 0; }
   .ok-client-total p { display: block; grid-column: 1; }
   .ok-client-total p small { display: block; }
   .ok-client-total .ok-client-n { color: var(--ok-fg); font-size: var(--ok-t-body); }
