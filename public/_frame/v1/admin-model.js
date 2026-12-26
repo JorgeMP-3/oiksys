@@ -114,56 +114,80 @@ export const accountOf = (rows, id) => {
 };
 /**
  * One row for each person, from everything that knows something of them. `answers`: the body of each source, or null
- * when it is not in this company or did not answer: what is not known is said, never supposed.
+ * when it is not in this company or did not answer: what is not known is said, never supposed. `accounts: false`: the
+ * company has no accounts of its own, so everybody comes in with Plane.
  */
-export function peopleOf(answers, { me, issuer = null, local = false } = {}) {
+export function peopleOf(answers, { me, issuer = null, local = false, accounts: own = true } = {}) {
   const users = list(answers.roles?.users).filter((user) => isUuid(user?.id) && typeof user.is_owner === "boolean" && typeof user.is_guest === "boolean" && !user.is_guest);
   const invites = new Map(), types = new Map(list(answers.membership?.people).map((row) => [row.user_id, row])), rows = new Map();
   for (const invite of list(answers.invites?.invitations)) if (!invites.has(invite.user_id)) invites.set(invite.user_id, invite);
   const plane = answers.plane?.plane ? new Map(list(answers.plane.plane.people).map((one) => [one.id, one])) : null;
   const add = (id, name, more) => {
-    const invite = invites.get(id) ?? null, account = answers.accounts ? accountOf(answers.accounts.identities, id) : undefined, departures = list(answers.departures?.bajas).filter((row) => row?.persona === id && OPEN.has(row.estado));
+    const invite = invites.get(id) ?? null, account = answers.accounts ? accountOf(answers.accounts.identities, id) : own ? undefined : null, adopted = list(answers.adopted?.people).find((one) => one.user_id === id) ?? null, departures = list(answers.departures?.bajas).filter((row) => row?.persona === id && OPEN.has(row.estado));
     // An invitation that was cancelled before anybody came in is not a person: the record keeps it.
     if (invite?.state === "cancelled" && account?.status === "disabled") return;
-    const status = invite?.state === "rejected" ? "failed" : WAITING.has(invite?.state) ? "invited" : account === undefined ? "unknown" : account?.status === "disabled" ? "out" : account?.links.length ? "in" : local ? "none" : "plane";
+    const status = invite?.state === "rejected" ? "failed" : WAITING.has(invite?.state) ? "invited" : account === undefined ? "unknown" : account?.status === "disabled" ? "out" : adopted || more.waiting ? "waiting" : account?.links.length ? "in" : local ? "none" : "plane";
     const link = account?.links?.find((one) => one.issuer === issuer) ?? null, mine = id === me?.id;
     const whatsapp = list(answers.whatsapp?.people).find((one) => one.person_id === id) ?? null;
     rows.set(id, { kind: "person", id, name: nameOf(name), role: null, owner: false, guest: false, proposed: null, mine, status, invite, link, departures, blocked: departures.some((row) => BLOCKS.has(row.estado)),
       required: list(answers.factor?.required_people).includes(id), type: types.get(id)?.member_type ?? null, plane: plane ? plane.get(id) ?? null : undefined,
-      whatsapp: whatsapp?.state ? whatsapp : null, adopted: list(answers.adopted?.people).find((one) => one.user_id === id) ?? null, ...more });
+      whatsapp: whatsapp?.state ? whatsapp : null, adopted, waiting: false, ...more });
   };
   for (const user of users) add(user.id, user.display_name, { role: typeof user.role === "string" ? user.role : null, owner: user.is_owner, proposed: typeof user.proposal?.proposed_role === "string" ? user.proposal.proposed_role : null });
   for (const guest of list(answers.guests?.clients)) if (isUuid(guest?.id)) add(guest.id, guest.display_name, { guest: true });
-  // Who has signed in and nobody has said whether they are of the team: without Plane they see nothing until then.
-  if (local) for (const [id, row] of types) if (!rows.has(id) && row.member_type === null && isUuid(id)) add(id, row.name, { unknown: true });
+  // Whoever has an account and has never come in is in no list of people: the accounts and those of Plane know them.
+  const accounts = new Map(list(answers.accounts?.identities).map((row) => [row.id, row])), nameIn = (id) => nameOf(types.get(id)?.name) || planeName(plane?.get(id));
+  for (const { user_id: id } of list(answers.adopted?.people)) if (isUuid(id) && !rows.has(id)) add(id, nameIn(id), { waiting: true });
+  // Who has signed in and nobody has said whether they are of the team: they see nothing until then.
+  for (const [id, row] of types) if (isUuid(id) && !rows.has(id)) {
+    const account = accounts.get(id), unknown = row.member_type === null && (local || Boolean(account?.last_seen));
+    if (unknown) add(id, row.name, { unknown: true, owner: row.is_owner === true });
+    else if (!local && answers.guests && account?.status === "active") add(id, nameIn(id), { waiting: true, guest: row.member_type === "client" });
+  }
   return [...rows.values()].sort(byName);
+}
+const planeName = (one) => nameOf(one?.display_name) || nameOf([one?.first_name, one?.last_name].filter(Boolean).join(" "));
+/** Who is in Plane, working, and not here: nobody has let them in, or they have not come yet. */
+export function onlyInPlane(body, people) {
+  const known = new Set(people.map((one) => one.id));
+  return list(body?.plane?.people).filter((one) => isUuid(one?.id) && one.active === true && !known.has(one.id)).map((one) => ({ id: one.id, name: planeName(one) })).sort(byName);
 }
 /** What somebody has to do about this person, or null. */
 export function asks(person, permits) {
   if (person.status === "failed") return "failed";
   if (person.unknown) return "unknown";
   if (person.departures.length) return "departure";
+  if (person.waiting) return null;
   if (!person.guest && !person.role && person.status !== "out") return "role";
   return permits && [...permits.invalid].some((key) => key.startsWith(person.id + "|")) ? "invalid" : null;
 }
 export const GROUPS = ["asks", "team", "invited", "guests", "agents", "out"];
-export const groupOf = (one, permits) => (one.kind === "agent" ? "agents" : asks(one, permits) ? "asks" : one.status === "out" ? "out" : one.guest ? "guests" : one.status === "invited" ? "invited" : "team");
+export const groupOf = (one, permits) => (one.kind === "agent" ? "agents" : asks(one, permits) ? "asks" : one.status === "out" ? "out" : one.waiting || one.status === "invited" ? "invited" : one.guest ? "guests" : "team");
 /** What may be done with a person. The server checks everything again: this only decides what is offered. */
 export function mayDo(person, me, { invites, accounts, factor, membership, whatsapp, adopted, departures, local }) {
-  const other = Boolean(me) && !person.mine && !person.owner, team = !person.guest && !person.unknown, waits = ["invited", "failed"].includes(person.status), linked = person.status === "in" || person.status === "out";
-  return { role: Boolean(me) && team && person.status !== "out" && (!person.owner || me.owner), permit: team && person.status !== "out" && !locked(me, person),
-    off: other && accounts && person.status === "in" && (local || departures) && !person.blocked, on: Boolean(me) && accounts && person.status === "out" && Boolean(person.link || local) && (local || departures),
+  // Whoever has never come in is not in the server's list of people: there is no role nor permission to give them yet.
+  const other = Boolean(me) && !person.mine && !person.owner, team = !person.guest && !person.unknown && !person.waiting, waits = ["invited", "failed"].includes(person.status), comes = !person.waiting && ["in", "waiting"].includes(person.status), linked = comes || person.status === "out";
+  // The role and the permissions of somebody without access can be changed too: before letting them in again.
+  return { role: Boolean(me) && team && (!person.owner || me.owner), permit: team && !locked(me, person),
+    off: other && accounts && comes && (local || departures) && !person.blocked, on: Boolean(me) && accounts && person.status === "out" && Boolean(person.link || local) && (local || departures),
     resend: Boolean(me) && invites && person.invite?.state === "sent" && person.status === "invited", retry: Boolean(me) && invites && person.invite?.retryable === true, cancel: Boolean(me) && invites && waits,
-    factor: Boolean(me) && factor && team && (linked || waits) && person.status !== "out", type: Boolean(me) && membership && !person.owner,
+    factor: Boolean(me) && factor && team && (linked || waits) && person.status !== "out", type: Boolean(me) && membership && (!person.owner || person.type !== "team"),
     // Only an owner links the account of an owner: anybody else is refused.
-    link: Boolean(me) && accounts && !local && team && person.status === "plane" && (!person.owner || me.owner), unlink: other && accounts && !local && Boolean(person.link?.generation) && person.status === "in" && !waits,
+    link: Boolean(me) && accounts && !local && team && person.status === "plane" && (!person.owner || me.owner), unlink: other && accounts && !local && Boolean(person.link?.generation) && comes,
     whatsapp: Boolean(me) && whatsapp && !local && team && !waits && person.status !== "out", adopted: Boolean(me) && adopted && Boolean(person.adopted) && person.adopted?.state !== "pending" };
 }
 export const found = (people, text) => { const plain = (value) => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase(), wanted = plain(text.trim()); return wanted ? people.filter((one) => plain(one.name).includes(wanted)) : people; };
 
 // ── Roles, clients and settings ──
 export const rolesOf = (body) => list(body?.roles).filter((role) => typeof role?.id === "string" && typeof role.label === "string").map(({ id, label }) => ({ id, label }));
+/** The others the registry knows, by their identifier: a permission may still name them. */
+export const archivedOf = (body) => new Map(list(body?.clients).filter((one) => one?.state !== "active" && nameOf(one?.name)).map(({ id, name }) => [id, nameOf(name)]));
 export const clientsOf = (body) => list(body?.clients).filter((one) => CLIENT.test(one?.id ?? "") && one.state === "active" && nameOf(one.name)).map(({ id, name }) => ({ id, name })).sort(byName);
+/** How a client of a permission is called: by its name, as archived, or by its identifier. `unread`: the registry did not answer. */
+export function clientNamed({ clients, archived, has }, id) {
+  const own = clients.find((one) => one.id === id);
+  return own ? ["known", own.name] : archived.has(id) ? ["archived", archived.get(id)] : [has.clients === "ready" ? "other" : "unread", id.slice(0, 11)];
+}
 export const LEVELS = ["full", "partial", "none"];
 export const levelOf = (access, role, section) => { const level = access?.access?.[role]?.[section]; return LEVELS.includes(level) ? level : "none"; };
 export const settingOf = (config, key) => list(config?.settings).find((one) => one.key === key) ?? null;

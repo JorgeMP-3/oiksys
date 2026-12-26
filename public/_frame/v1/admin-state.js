@@ -1,11 +1,14 @@
 // OikSys frame v1 · what Administración remembers: what each source answered, what is open, the form being filled in and
 // what went wrong. No DOM: whoever draws it subscribes (tests/admin-state.test.mjs). What is open lives in the address,
 // so Back, a refresh and a copied link lead to the same place.
-import { addressOf, asks, clientsOf, found, groupOf, jevOf, locked, mayDo, peopleOf, permitsOf, placeOf, placeOfTab, rolesOf, thingOf, topicsOf, valueOf } from "./admin-model.js";
+import { addressOf, archivedOf, asks, clientsOf, found, groupOf, jevOf, locked, mayDo, onlyInPlane, peopleOf, permitsOf, placeOf, placeOfTab, rolesOf, thingOf, topicsOf, valueOf } from "./admin-model.js";
 import { ACTIONS, URLS, perform } from "./admin-actions.js";
 
 // Without these there is no list. The others fill it in, and when one does not answer the page says what is missing.
 const NEEDED = ["roles", "permits", "matrix"], REST = ["access", "config", "clients", "accounts", "factor", "invites", "membership", "guests"], WITH_PLANE = ["whatsapp", "adopted", "departures", "tokens"];
+
+/** What each view needs of what is read: only what it lacks is said there. */
+const SHOWS = { people: [...REST, ...WITH_PLANE], roles: ["access", "config"], settings: ["config", "guests"], record: ["access", "config", "clients"] };
 
 /**
  * @param {object} o
@@ -14,12 +17,13 @@ const NEEDED = ["roles", "permits", "matrix"], REST = ["access", "config", "clie
  * @param {{ search: () => string, hash: () => string, push: (query: string) => void, replace: (query: string) => void }} o.address
  * @param {{ id: string, owner: boolean, role: string | null }} o.me
  * @param {{ local: boolean, clientsTitle?: string, issuer: string, installed: string[], uuid?: () => string }} o.where  local: a company without Plane
+ * @param {{ get: (key: string) => string | null, set: (key: string, value: string | null) => void }} [o.kept]  survives a refresh
  */
-export function createAdmin({ read, send, address, me, where }) {
+export function createAdmin({ read, send, address, me, where, kept = { get: () => null, set() {} } }) {
   const listeners = new Set(), { local, uuid = () => crypto.randomUUID() } = where;
   const old = placeOfTab(address.hash());
   if (old) address.replace(addressOf(old));
-  let state = { ...placeOf(address.search()), kind: "loading", filter: "", people: [], roles: [], clients: [], permits: null, access: null, config: null, missing: [], has: {}, plane: undefined, form: null, done: null, focus: null,
+  let state = { ...placeOf(address.search()), kind: "loading", filter: "", people: [], inPlane: [], roles: [], clients: [], archived: new Map(), permits: null, access: null, config: null, missing: [], has: {}, plane: undefined, form: null, done: null, focus: null,
     record: { kind: "loading", rows: [], next: null }, topics: [], tokens: null, jev: null, agentsPage: false, adoption: null, adoptionBack: false };
   let round = 0, bodies = {};
   const set = (change) => { state = { ...state, ...change }; for (const tell of listeners) tell(); };
@@ -28,11 +32,11 @@ export function createAdmin({ read, send, address, me, where }) {
   /** From the answers to what is drawn. Plane answers last and only adds a word: nothing moves when it comes. */
   function derive(answers) {
     const permits = permitsOf(answers.permits, { local, installed: where.installed, clientsTitle: where.clientsTitle }), body = (id) => answers[id] ?? null;
-    const people = peopleOf({ ...answers, plane: state.plane }, { me, issuer: where.issuer, local }), config = body("config"), known = clientsOf(body("clients"));
+    const people = peopleOf({ ...answers, plane: state.plane }, { me, issuer: where.issuer, local, accounts: state.has.accounts !== "absent" }), config = body("config"), known = clientsOf(body("clients"));
     // The pages go with the name they have in the menu, whoever looks: the matrix keeps the ones they had before.
     const names = answers.matrix?.menuLabels ?? {}, named = (one) => ({ ...one, label: where.pages?.[one.id] ?? (Object.hasOwn(names, one.label) ? names[one.label] : one.label) });
     const access = body("access") && { ...body("access"), sections: (body("access").sections ?? []).map(named) };
-    return { kind: "ready", permits, people, roles: rolesOf(answers.matrix), clients: known, access, config, sections: answers.matrix?.sections ?? [], topics: topicsOf({ config, tokens: !local && state.has.tokens !== "absent", local, agents: state.agentsPage, company: where.company }) };
+    return { kind: "ready", permits, people, inPlane: onlyInPlane(state.plane, people), roles: rolesOf(answers.matrix), clients: known, archived: archivedOf(body("clients")), access, config, sections: answers.matrix?.sections ?? [], topics: topicsOf({ config, tokens: !local && state.has.tokens !== "absent", local, agents: state.agentsPage, company: where.company }) };
   }
   async function load() {
     const run = ++round, ids = [...NEEDED, ...REST, ...(local ? [] : WITH_PLANE)], answers = await Promise.all(ids.map(settled));
@@ -45,14 +49,20 @@ export function createAdmin({ read, send, address, me, where }) {
     return true;
   }
   const again = () => { if (state.kind === "ready") set(derive(bodies)); };
-  async function readPlane() { if (local) return; const answer = await settled("plane"); set({ plane: answer.body?.schema_version === "oiksys-team.personas.v1" ? answer.body : null }); again(); }
+  async function readPlane() {
+    if (local) return;
+    // A company can have no service that asks Plane: then there is nothing missing.
+    const { body, fail } = await settled("plane"), good = body?.schema_version === "oiksys-team.personas.v1";
+    set({ plane: good ? body : null, has: { ...state.has, plane: good ? "ready" : ["absent", "denied"].includes(fail) ? fail : "down" } });
+    again();
+  }
   async function readAgents() { if (local) return; const can = await read("/api/agentes/v2/catalogue").then((body) => ["crear", "contexto", "administrar"].some((action) => body?.actions?.[action] === true), () => false); if (can) { set({ agentsPage: true }); again(); } }
 
   async function readRecord({ more = false } = {}) {
     const { next, rows } = state.record;
     if (more && !next) return;
     set({ record: { ...state.record, kind: rows.length ? "more" : "loading" } });
-    try { const body = await read(URLS.record + (more ? "?before=" + encodeURIComponent(next) : "")); set({ record: { kind: "ready", rows: more ? [...rows, ...body.entries] : body.entries, next: body.next ?? null } }); }
+    try { const body = await read(URLS.record + (more ? "?before=" + encodeURIComponent(next) : "")), good = body.entries.filter((entry) => Number.isInteger(entry?.at)); set({ record: { kind: "ready", rows: more ? [...rows, ...good] : good, next: body.next ?? null } }); }
     catch { set({ record: { ...state.record, kind: "down" } }); }
   }
   /** One page more of the tokens, or of what was done with them. */
@@ -86,7 +96,15 @@ export function createAdmin({ read, send, address, me, where }) {
   const roles = () => state.roles.filter((role) => role.id !== "client").map((role) => ({ kind: "role", ...role, name: role.label, people: state.people.filter((person) => person.role === role.id && !["out", "failed"].includes(person.status)) }));
 
   // ── The form that is open, and doing what it says ──
-  function ask(action, input = {}) { set({ form: { action, ...input, problem: null, saving: false, request: uuid() }, done: null }); }
+  /** The mail to come in is sent once for each request: the same one goes again until the server says what it did with it. */
+  const KEPT = (person) => "adopted:" + person.id;
+  function requestOf(action, { person }) {
+    if (action !== "adopted") return uuid();
+    const own = kept.get(KEPT(person)) ?? uuid();
+    kept.set(KEPT(person), own);
+    return own;
+  }
+  function ask(action, input = {}) { set({ form: { action, ...input, problem: null, saving: false, request: requestOf(action, input) }, done: null }); }
   const change = (input) => set({ form: { ...state.form, ...input, problem: null } });
   /** Changing starts from what there is now. Giving starts from nothing: only what somebody ticks is given. */
   function pick(thing, { target = state.form.target, give = state.form?.give ?? false, actions: fixed } = {}) {
@@ -102,6 +120,7 @@ export function createAdmin({ read, send, address, me, where }) {
     if (field) return set({ form: { ...form, problem: { kind: "missing", field } } });
     set({ form: { ...form, saving: true, problem: null } });
     const undo = ACTIONS[form.action].undo?.(form, state), result = await perform(send, form.action, { ...form, me, local, issuer: where.issuer }, state);
+    if (form.action === "adopted" && !["unknown", "down", "login"].includes(result.problem?.kind)) kept.set(KEPT(form.person), null);
     if (!result.ok) {
       // Somebody was first: what there is now, with its version for the next try, and what was chosen stays.
       if (["changed", "already"].includes(result.problem.kind)) await load();
@@ -139,6 +158,8 @@ export function createAdmin({ read, send, address, me, where }) {
     state: () => state, filter: (filter) => set({ filter }), closeForm: () => set({ form: null }), dismiss: () => set({ done: null }), forget: () => set({ adoption: null }),
     /** The list of this view, by groups, with what was written in the filter. */
     groups() { const rows = found([...state.people, ...agents()], state.filter), of = new Map(); for (const row of rows) { const id = groupOf(row, state.permits); of.set(id, [...(of.get(id) ?? []), row]); } return of; },
+    /** What the open view lacks: `down`, what did not answer; `factor`, who comes in with it sees the invitations. */
+    lacks: () => ({ down: state.missing.filter((id) => SHOWS[state.view].includes(id)), factor: state.view === "people" && [state.has.invites, state.has.adopted].includes("secondFactor") }),
     asks: (person) => asks(person, state.permits), locked: (target) => locked(me, target),
     may: (person) => mayDo(person, me, { ...Object.fromEntries(Object.entries(state.has).map(([id, kind]) => [id, kind === "ready"])), local }),
     href: (open, view = state.view) => addressOf({ view, open }),

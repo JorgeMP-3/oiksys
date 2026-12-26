@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { sentenceOf } from "../public/_frame/v1/admin-record.js";
+import A from "../public/_frame/v1/es-admin.js";
 
 const tell = (entry) => sentenceOf(entry, { config: null, access: null, permits: { apps: [], tools: [], agentList: [] }, who: (one, nobody = "Alguien") => one?.name ?? nobody,
   roleName: (id) => ({ studio: "Estudio" })[id] ?? "sin puesto", scope: () => "", verb: (_, action) => action });
@@ -23,4 +24,19 @@ test("what happens by itself when somebody comes in is not the act of anybody", 
 test("a role says what it was, and an act nobody has named keeps its own name", () => {
   assert.equal(tell({ kind: "rol", actor: ana, target: bea, before: null, after: "studio" }), "Ana dio a Bea el puesto Estudio");
   assert.equal(tell({ kind: "mfa", action: "something_new", actor: ana, target: bea }), "Ana: something_new (Bea)");
+});
+
+test("a change says what it was before and what it is now", () => {
+  assert.equal(tell({ kind: "ajuste", key: "administran.roles", actor: ana, before: [], after: ["studio"] }), "Ana cambió «Quién administra»: antes, ningún puesto; ahora, Estudio");
+  assert.equal(tell({ kind: "ajuste", key: "clientes.pueden_entrar", actor: ana, before: true, after: false }), "Ana cambió «Pueden entrar»: antes, sí; ahora, no");
+  assert.equal(tell({ kind: "acceso", role: "studio", section: "plan", actor: ana, before: "full", after: "none" }), "Ana cambió la página plan para Estudio: antes, todo; ahora, nada");
+  assert.equal(tell({ kind: "membresia", actor: ana, target: bea, before: "client", after: "team" }), "Ana dijo que Bea es del equipo; antes, de fuera del equipo");
+  assert.equal(tell({ kind: "membresia", actor: ana, target: bea, before: null, after: "team" }), "Ana dijo que Bea es del equipo");
+  assert.equal(tell({ kind: "cliente", action: "client_renamed", actor: ana, client: { name: "Tercero" }, before: "Primero", after: "Segundo" }), "Ana cambió el nombre del cliente Primero: ahora es Segundo");
+});
+
+test("nothing of the record is left out: neither how an invitation ended nor that it asked for no second factor", () => {
+  assert.equal(tell({ kind: "invitacion", action: "enrollment_factor_optional_by_role", actor: ana, target: bea }), "Ana no exigió segundo factor al invitar, por su puesto, a Bea");
+  assert.equal(tell({ kind: "invitacion", action: "cancelled", target: bea }), "El servidor anuló la invitación de Bea");
+  assert.equal(A.record.quiet, undefined);
 });

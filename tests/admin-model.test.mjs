@@ -1,8 +1,8 @@
 // Administración: who somebody is, what they can see and why, and what a change sends. Rules only, without a page.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addressOf, admits, adoptionOf, asks, groupOf, locked, mayDo, peopleOf, permitBack, permitChange, permitsOf, placeOf, placeOfTab, reasons, roleScopes, seen, settingChanges, thingOf, topicsOf } from "../public/_frame/v1/admin-model.js";
-import { ACTIONS, permitValues, whyNot } from "../public/_frame/v1/admin-actions.js";
+import { addressOf, admits, adoptionOf, archivedOf, asks, clientNamed, clientsOf, groupOf, locked, mayDo, onlyInPlane, peopleOf, permitBack, permitChange, permitsOf, placeOf, placeOfTab, reasons, roleScopes, seen, settingChanges, thingOf, topicsOf } from "../public/_frame/v1/admin-model.js";
+import { ACTIONS, departureOf, perform, permitValues, whyNot } from "../public/_frame/v1/admin-actions.js";
 
 const id = (n) => `${String(n).repeat(8)}-1111-4111-8111-111111111111`, client = (letter) => "cl_" + letter.repeat(26), ME = id(1), ANA = id(2), NEW = id(3);
 const NORTH = client("a"), SOUTH = client("b");
@@ -138,4 +138,68 @@ test("a permission of an application that does not admit the role gives nothing,
   assert.deepEqual([works.role, works.given, works.idle].map((lines) => lines.map((line) => line.action)), [["leer"], ["done"], []]);
   // An agent has no role, and an application of the product admits them all.
   assert.deepEqual([admits(deadlines, { kind: "agent", id: "ag" }), admits(crm, person(null)), admits(deadlines, person(null))], [true, true, false]);
+});
+
+const ISSUER = "https://login.example/", known = (...rest) => ({ users: [{ id: ME, display_name: "Olga", role: "admin", is_owner: true, is_guest: false }, ...rest] });
+const agency = { me: { id: ME }, issuer: ISSUER, local: false }, all = { invites: true, accounts: true, factor: true, membership: true, whatsapp: true, adopted: true, departures: true, local: false }, boss = { id: ME, owner: true, role: "admin" };
+test("whoever has an account and has never come in is in the list, with the mail to come in ready to be sent again", () => {
+  const people = peopleOf({ roles: known(), guests: { clients: [] }, accounts: { identities: [{ id: ANA, status: "active", issuer: ISSUER, subject: "2", last_seen: null }] },
+    adopted: { people: [{ user_id: ANA, state: "ready", request_id: null }] }, plane: { plane: { people: [{ id: ANA, display_name: null, first_name: "Ana", last_name: "Ruiz", role: "member", active: true }] } } }, agency);
+  const one = people.find((person) => person.id === ANA), may = mayDo(one, boss, all);
+  assert.deepEqual([one.name, one.status, asks(one, null), groupOf(one, null)], ["Ana Ruiz", "waiting", null, "invited"]);
+  // The server has nobody with this name to give a role or a permission to.
+  assert.deepEqual([may.adopted, may.role, may.permit, may.off, may.factor], [true, false, false, false, false]);
+  // Somebody who came in with Plane and has not used the new account yet is of the team, with everything that can be done.
+  const [bea] = peopleOf({ roles: { users: [{ id: ANA, display_name: "Bea", role: "studio", is_owner: false, is_guest: false }] }, accounts: { identities: [{ id: ANA, status: "active", issuer: ISSUER, subject: "2" }] }, adopted: { people: [{ user_id: ANA, state: "sent" }] } }, agency), does = mayDo(bea, boss, all);
+  assert.deepEqual([bea.status, groupOf(bea, null), does.adopted, does.role, does.off], ["waiting", "team", true, true, true]);
+});
+
+test("who has come in and nobody has said where they are from waits for somebody to say it, with Plane too", () => {
+  const read = { roles: known(), guests: { clients: [] }, accounts: { identities: [{ id: ANA, status: "active", issuer: ISSUER, subject: "2", last_seen: 5 }, { id: NEW, status: "disabled" }] }, membership: { people: [{ user_id: ANA, name: "Ana", is_owner: false, member_type: null }, { user_id: NEW, name: "", member_type: null }] } };
+  assert.deepEqual(peopleOf(read, agency).map((one) => [one.name, asks(one, null)]), [["Ana", "unknown"], ["Olga", null]]);
+  // An owner who is not classified can only be of the team, and somebody has to be able to say it.
+  const owner = { ...peopleOf(read, agency)[0], owner: true, type: null };
+  assert.deepEqual([mayDo(owner, boss, all).type, mayDo({ ...owner, type: "team" }, boss, all).type], [true, false]);
+});
+
+test("who works in Plane and is not here is said by name, and who left Plane is not", () => {
+  const plane = { plane: { people: [{ id: ME, display_name: "Olga", active: true }, { id: ANA, display_name: "Ana", active: true }, { id: NEW, display_name: "Nora", active: false }] } };
+  assert.deepEqual(onlyInPlane(plane, peopleOf({ roles: known() }, agency)).map((one) => one.name), ["Ana"]);
+  assert.deepEqual(onlyInPlane(null, []), []);
+});
+
+test("without accounts of its own everybody comes in with Plane: that is known, not a service that does not answer", () => {
+  assert.equal(peopleOf({ roles: known(), accounts: null }, { ...agency, accounts: false })[0].status, "plane");
+});
+
+test("what somebody without access will have is changed before they come back", () => {
+  const may = mayDo({ ...ana, status: "out", link: { issuer: ISSUER } }, boss, all);
+  assert.deepEqual([may.role, may.permit, may.on, may.off], [true, true, true, false]);
+});
+
+test("a client of a permission has its name, says it is archived, and is never invented", () => {
+  const body = { clients: [{ id: NORTH, name: "Norte", state: "active" }, { id: SOUTH, name: "Sur", state: "archived" }] }, other = client("c");
+  const read = { clients: clientsOf(body), archived: archivedOf(body), has: { clients: "ready" } };
+  assert.deepEqual([NORTH, SOUTH, other].map((id) => clientNamed(read, id)), [["known", "Norte"], ["archived", "Sur"], ["other", other.slice(0, 11)]]);
+  assert.equal(clientNamed({ clients: [], archived: archivedOf(null), has: { clients: "down" } }, NORTH)[0], "unread");
+});
+
+test("without the list of clients a permission by client is not given, and one that is there can be taken away", () => {
+  const form = { target: ana, thing: "tableros", actions: ["editar"], scope: "all", clients: [], give: true };
+  assert.equal(ACTIONS.permit.missing(form, { permits, has: { clients: "down" } }), "registry");
+  assert.equal(ACTIONS.permit.missing(form, { permits, has: { clients: "ready" } }), null);
+  assert.equal(ACTIONS.permit.missing({ target: ana, changes: [{}] }, { permits, has: { clients: "down" } }), null);
+});
+
+test("every setting of the server has its place in Ajustes", async () => {
+  const { descriptor } = await import("../src/admin-settings.mjs"), { MATRIX } = await import("../src/installation-roles.mjs"), settings = descriptor(MATRIX);
+  assert.deepEqual(topicsOf({ config: { settings }, tokens: true, local: false, agents: true }).flatMap((topic) => topic.settings.map((one) => one.key)).sort(), settings.map((one) => one.key).sort());
+});
+
+test("how the leaving of somebody has ended is said, and that an account was already theirs", async () => {
+  assert.deepEqual([{ estado: "hecha", resultado: "aplicada" }, { estado: "reactivada", resultado: "vinculo_cambiado" }, { estado: "rechazada", resultado: "conflicto_clave" }, { estado: "reactivada" }].map(departureOf), ["hecha", "moved", "clash", "reactivada"]);
+  const answer = (body) => async () => ({ status: 200, body });
+  assert.equal((await perform(answer({ baja: { estado: "cancelada" } }), "departure", { row: { id: "x", estado: "rechazada" }, me: boss }, {})).note, "cancelada");
+  const link = { person: ana, subject: ANA, issuer: ISSUER };
+  assert.deepEqual([(await perform(answer({ resultado: { id: ANA, created: false } }), "link", link, {})).note, (await perform(answer({ resultado: { id: ANA, created: true } }), "link", link, {})).note], ["already", null]);
 });
