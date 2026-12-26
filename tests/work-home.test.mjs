@@ -608,9 +608,12 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.equal(await page.locator(".ok-panel").count(), 0);
       // They are away, and meanwhile they may not see it any more: neither its title nor who decided it comes back.
       await page.route("**/api/work/v1/outcome?*", (route) => route.fulfill({ status: 404, json: { error: { code: "not_found" } } }));
+      const asked = page.waitForResponse("**/api/work/v1/outcome?*");
       await Promise.all([page.waitForEvent("load"), away(page, 65_000)]);
-      await page.getByText("Esto ya no está pendiente. Puede que alguien lo haya resuelto.").waitFor();
-      assert.equal(await page.getByText("Carrusel Escapada Salina 239 €").count(), 0);
+      await asked;
+      await page.locator(".ok-row").first().waitFor();
+      await page.waitForTimeout(300);
+      assert.deepEqual([await page.getByText("Carrusel Escapada Salina 239 €").count(), await page.getByText("Aprobaste").count()], [0, 0]);
     });
 
     open("where the only thing to do was behind «…», it is the button", "agency", "/next/", async ({ page }) => {

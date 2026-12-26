@@ -77,6 +77,8 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       await box.locator(".ok-choices-list button").first().waitFor();
       await box.getByRole("button", { name: "Cerrar" }).click();
       await go("/next/guias/?ver=problemas&abrir=actividad");
+      // What only who administers may see is read after the list.
+      await panel(page).getByText(/está enviando un problema/).waitFor();
       const activity = await panel(page).innerText();
       assert.match(activity, /está enviando un problema de OikSys\. Si tarda, búscalo en GitHub antes de repetirlo\. 5 ene/);
       assert.match(activity, /No se sabe si llegó el problema de OikSys que envió .+\. Búscalo en GitHub antes de repetirlo\. 4 ene/);

@@ -17,7 +17,8 @@ export const browsers = (sizes = Object.keys(SIZES)) => [chromium, webkit].flatM
  */
 export async function openOn(t, { browser, context, origin, path, ready }, use) {
   const own = await browser.newContext(context), page = await own.newPage(), said = [], writes = [];
-  t.after(() => own.close());
+  // An answer that a test changes may still be on its way when it ends: left alone, it brings down the whole file.
+  t.after(async () => { await page.unrouteAll({ behavior: "ignoreErrors" }).catch(() => {}); await own.close(); });
   page.setDefaultTimeout(8000);
   // WebKit calls an error to a read that was cut because the page was left.
   page.on("pageerror", (error) => / due to access control checks\.$/.test(error.message) || said.push(error.message));

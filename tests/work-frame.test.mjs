@@ -212,7 +212,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
       await item.waitFor();
       assert.equal(await page.getByText("Una frase a medias").count(), 0);
       await write("Una frase entera");
-      await Promise.all([page.waitForEvent("load"), box.getByRole("button", { name: "Guardar" }).click()]);
+      await Promise.all([page.waitForEvent("load"), box.getByRole("button", { name: "Guardar", exact: true }).click()]);
       await page.getByText("Una frase entera").first().waitFor();
     });
 
