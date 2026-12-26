@@ -40,8 +40,15 @@
 
 {$PORTAL} {
 	import public
-	@private path /internal /internal/* /healthz* /__* /auth/login /auth/callback
+	@private path /internal /internal/* /healthz* /__* /auth/login
 	handle @private {
+		respond 404
+	}
+	@planeCallback {
+		path /auth/callback
+		not method POST
+	}
+	handle @planeCallback {
 		respond 404
 	}
 	handle /source/oiksys-{$REVISION}.tar.gz {

@@ -40,7 +40,8 @@ If you later connect agents, check which consent page people will see. The [conn
 - Invitations expire in 24 hours. **Continuar** consumes the link. If you close the window before finishing, request a replacement. Before the owner's first sign-in, `sudo deploy/server/oiksys resend` sends a new link and invalidates the old one.
 - Open **Administración → Altas y bajas** at `/equipo/#altas`. Enter a name, address and the least privileged role needed. Press **Invitar**. The person receives their own single-use invitation. The same second factor is required for every role. Confirm delivery in the invitation list. You can resend or cancel an unfinished invitation.
 - Choose **Invitado** directly for a guest. **Clasificación de personas** changes an existing account between **Equipo** and **Invitada** on its next request.
-- Use **Dar de baja** and confirm. The next request from an open portal session is refused. Re-entry stays blocked until a deliberate reactivation. The Authentik account and the portal's audit history remain.
+- Use **Dar de baja** and confirm. The portal closes the person's sessions and asks Authentik to sign them out and invalidate any unfinished enrolment. If Authentik is unavailable, the portal keeps the person disabled and retries. Reactivation waits for confirmation. It requires a fresh sign-in or, for an unfinished enrolment, a new invitation link. The account and audit history remain.
+- Nobody can disable or unlink the owner or their own account through administration. The server checks this on every order.
 - In **Mi perfil**, **Código fuente de esta versión** downloads the committed source. Guests have the same link on their page. The archive excludes the installation directory and Git history.
 - Use **Salir** on shared computers. A successful sign-out ends both the portal and Authentik sessions in that browser. If the portal reports a failure, retry before leaving.
 
@@ -52,7 +53,21 @@ The server operator verifies the person's identity and access to their registere
 sudo deploy/server/oiksys recover owner@workshop.example
 ```
 
-This closes the person's sessions, invalidates the old password, phone and activation links, and sends a fresh 24-hour invitation to the stored address. Complete both steps again. The identity audit records `recovery_requested` and `recovery_sent` with actor `host`. A disabled account cannot recover access this way. Keep a second administrator available. There is no public recovery or self-registration.
+The portal closes previous sessions before requesting delivery. Authentik signs the person out, invalidates the old password, phone and activation links, and sends a fresh 24-hour invitation to the stored address. Complete both steps again. The identity audit records `recovery_requested` and `recovery_sent` with actor `host`.
+
+If interrupted, run `sudo deploy/server/oiksys status` with the services running. It lists pending recoveries by person ID. Correct any delivery problem and **repeat the same command with the same address**. Each retry sends a fresh link for that pending recovery, even after a restart. **Use only the newest email.** Previous links and unfinished enrolments stop working. Disabling an employee cancels their pending recovery.
+
+The original owner can recover even when disabled or unlinked. Start, restore and release changes still work and report the damaged account. Use the original installation address. The command checks the original identity record and restores the same account only after Authentik confirms it. It refuses missing or conflicting records. Other people must still be active and linked. Keep a second administrator available. There is no public recovery or self-registration.
+
+### Emergency access without mail or Authentik
+
+With the portal and database running, use the [emergency link](without-plane.md#emergency-sign-in) in a private browser window. An active team administrator who has already signed in can use it even while the sign-in service is down. On this server run the command in the portal container from a private terminal.
+
+```sh
+sudo docker exec oiksys-portal-1 node src/auth-oidc/emergencia.mjs <administrator-uuid>
+```
+
+Replace the placeholder with the administrator's ID. Keep the link private. The reference lets the operator revoke the link or close its session. The proxy accepts the emergency exchange at `POST /auth/callback` and keeps Plane login and its browser callback closed.
 
 ## Stop, start and check
 
@@ -142,6 +157,6 @@ sudo node deploy/server/test/accounts.mjs --recovery
 
 The last command needs the repository's test dependencies and Chromium installed for the test user, as in the [README](../README.md#test-it). Use a fresh lab once per run. It consumes the invitations, sets randomly generated passwords in memory and writes screenshots under `test-results/install/`. It never displays the credentials. The separate boundary check verifies certificates with Caddy's local CA and checks public routes and published ports.
 
-**Use `--recovery` only on a disposable lab host.** It stops the services, backs up, moves the original installation aside, restores into the empty directory, upgrades, rolls back and tries a broken release. It checks the three open browser sessions at each step. A test process enables outgoing events for two writes and checks the first event after restore with the cursor from before the backup. The original data and private archive stay under `/var/lib/oiksys-test-*` until you dispose of that host. Omit the flag for the account checks alone.
+**Use `--recovery` only on a disposable lab host.** It removes the owner link in the test database, stops the services, backs up, restores into an empty directory, upgrades, rolls back and tries a broken release. At each step it checks another administrator, a guest and a disabled employee. It interrupts recovery after delivery, stops and starts the server, checks the pending request and signs in with a replacement link. It then disables the owner in the database and recovers again after restart. A test process checks the first outgoing event after restore with the cursor from before the backup. The original data and private archive stay under `/var/lib/oiksys-test-*` until you dispose of that host. Omit the flag for the account checks alone.
 
 For a quick check without starting services, run `python3 deploy/server/test/site.py` after installing the repository's Node.js dependencies. It generates an isolated installation, checks file permissions and builds the standalone pages.

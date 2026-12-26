@@ -1,7 +1,7 @@
 import asyncio,json,sys,sqlite3
 import pytest
 from sqlmodel import Session
-from test_i631_review_regressions import setup_undo,ACTION
+from test_consent_review_regressions import setup_undo,ACTION
 from plane_mcp.db import _engine
 from plane_mcp.models import AgentAction
 from plane_mcp import consent_v2_backfill as migration

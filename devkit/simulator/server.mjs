@@ -442,7 +442,7 @@ export async function start({ port = 4810, host = "127.0.0.1", tools = [], defau
       const pg = new PGlite();
       const adapt = (client) => ({ query: async (sql, params = []) => client.query(sql, params) });
       const db = { ...adapt(pg), transaction: (fn) => pg.transaction((tx) => fn(adapt(tx))), close: () => pg.close() };
-      const { start } = await import(pathToFileURL(path.join(tool.dir, "servidor", "index.ts")).href);
+      const { start } = await import(pathToFileURL(path.join(tool.dir, "server", "index.ts")).href);
       const local = await start({ db, manifest: tool.manifest, identity: { jwk: signer.jwks.keys[0], issuer: ISS, toolId: TOOL_ID }, meUrl: `${url}/internal/identity/v1/me` });
       tool.local = { ...local, db };
     }

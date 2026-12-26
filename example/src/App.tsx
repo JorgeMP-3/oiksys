@@ -2,12 +2,12 @@
 // has no permission does not hide the others.
 import { Button, EmptyState, Skeleton } from "@oiksys/ui";
 import { useEffect, useState } from "react";
-import { ErrorOikSys } from "@oiksys/cliente";
+import { OikSysError } from "@oiksys/client";
 import { Clients, type VisibleClient } from "./Clients";
 import { loadClients } from "./data";
 import es from "./es";
 
-type State = { status: "loading" } | { status: "ready"; clients: VisibleClient[] } | { status: "error"; error: ErrorOikSys };
+type State = { status: "loading" } | { status: "ready"; clients: VisibleClient[] } | { status: "error"; error: OikSysError };
 
 export function App() {
   const [attempt, setAttempt] = useState(0);
@@ -18,7 +18,7 @@ export function App() {
     loadClients(controller.signal)
       .then((clients) => setState({ status: "ready", clients }))
       .catch((error: unknown) => {
-        if ((error as Error).name !== "AbortError") setState({ status: "error", error: error instanceof ErrorOikSys ? error : new ErrorOikSys(0, "no_disponible", "bff.clientes") });
+        if ((error as Error).name !== "AbortError") setState({ status: "error", error: error instanceof OikSysError ? error : new OikSysError(0, "no_disponible", "bff.clientes") });
       });
     return () => controller.abort();
   }, [attempt]);

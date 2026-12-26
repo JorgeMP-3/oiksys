@@ -58,7 +58,7 @@ const clientWire = (c) => ({
   accounts: [c.account],
 });
 
-// Capacidades ----------------------------------------------------------------------------------------------------
+// Capabilities ---------------------------------------------------------------------------------------------------
 
 function listClients({ person, search }) {
   parameters(search, []);
@@ -206,9 +206,9 @@ function planeWorkItems({ person, search, args }) {
   };
 }
 
-function planeWorkItem(contexto) {
-  const { args } = contexto;
-  const list = planeWorkItems(contexto);
+function planeWorkItem(context) {
+  const { args } = context;
+  const list = planeWorkItems(context);
   const workItem = list.results.find((item) => item.id === args[1]);
   if (!workItem) throw error(404, "not_found");
   return { schema_version: "oiksys-ads.encargo.v1", client_id: list.client_id,

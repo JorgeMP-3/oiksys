@@ -15,6 +15,7 @@ from plane_mcp.mcp_server import READ, SET
 from plane_mcp.clickup_core.destination import Plane
 from plane_mcp.clickup_core.importer import Checkpoint
 from plane_mcp.clickup_core.audiovisual import mapping_file, recording_map
+from plane_mcp.clickup_core.clients import client_links
 from plane_mcp.clickup_core.single import prepare, task_id
 from plane_mcp.clickup_core.source import ClickUp
 from plane_mcp.clickup_core.transport import Files, CachedSourceHTTP, FreshSourceHTTP, ImportFailure, token_file
@@ -76,9 +77,6 @@ async def run(bridge, workspace_slug, task, project_id, subtasks, confirm_token=
     http = OAuthHTTP(bridge, loop)
     settings = get_settings()
 
-    def authorize_source(names, projects):
-        asyncio.run_coroutine_threadsafe(bridge.authorize_clickup_source(names, projects), loop).result()
-
     def prepare_sync():
         import fcntl
         # Shared by connections to serialize imports of the same source/destination.
@@ -95,6 +93,10 @@ async def run(bridge, workspace_slug, task, project_id, subtasks, confirm_token=
         try:
             plane = Plane(http, workspace_slug)
             mapping = mapping_file(settings.clickup_audiovisual_mapping_file, private=True)
+            links = client_links(mapping)
+
+            def authorize_source(places):
+                asyncio.run_coroutine_threadsafe(bridge.authorize_clickup_source(places, links), loop).result()
             prepared = prepare(source(), plane, identity, project_id=target, subtasks=subtasks,
                 recording_members=recording_map(mapping), authorize_source=authorize_source)
             root_preview = prepared[3]

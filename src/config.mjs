@@ -1,5 +1,5 @@
 import { MATRIX } from "./installation-roles.mjs";
-import { open } from "node:fs/promises";
+import { lstat, open } from "node:fs/promises";
 import { constants, existsSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,7 +12,9 @@ import { parseSecrets } from "./events.mjs";
 import { OidcClient, ISSUER as OIDC_ISSUER, INTERNAL_ORIGIN as OIDC_INTERNAL_ORIGIN } from "./auth-oidc/client.mjs";
 import { PuertaAltas } from "./auth-oidc/puerta-altas.mjs";
 import { PlaneOidcLink, PLANE_ISSUER } from "./plane-oidc-link.mjs";
-import { INSTALLATION, SERVICES } from "./installation.mjs";
+import { INSTALLATION, SERVICES, installationFile } from "./installation.mjs";
+import { BUILT_IN_IDS, INSTALLED } from "./modules.mjs";
+import { availableName } from "../devkit/modules/application.mjs";
 import { currentSettings } from "./settings.mjs";
 
 // The built portal. A setting that names the folder above it, as when there was one output for each name, still works.
@@ -28,6 +30,14 @@ export async function privateFile(path) {
     return { data: await file.readFile(), identity: `${info.dev}:${info.ino}` };
   } finally { await file.close(); }
 }
+// A remaining directory is enough to identify a disabled application. Never
+// open an unlisted manifest or interpret an unreadable entry as absent.
+async function hasModuleEntry(name) {
+  if (!availableName(name)) return false;
+  try { await lstat(installationFile(join("modules", name))); return true; }
+  catch (error) { return error.code !== "ENOENT"; }
+}
+
 // Service credentials to read the registry of clients (oiksys.client-registry.v1): the same file as
 // oiksys.permisos.v1. With no file, the reading for services does not exist; it needs the peer «proxy» of the
 // identity.
@@ -38,13 +48,17 @@ async function serviceConfig(env, identity, others) {
   if (others.includes(file.identity)) throw new Error("Each private file must be a different file");
   const source = file.data.toString("utf8");
   const services = parseServices(source);
-  if (!services.size) return off;
-  if (!identity) {
-    // Removing the last native audience also removes the authenticated proxy peer.
-    if (!env.OIKSYS_IDENTITY_KEY_FILE) throw new Error("OIKSYS_PERMISOS_SERVICES_FILE needs the identity of the modules");
-    console.error("Ignoring OIKSYS_PERMISOS_SERVICES_FILE because no identity audience is active");
-    return off;
+  const independent = [];
+  for (const name of services.keys()) {
+    const installed = BUILT_IN_IDS.has(name) || INSTALLED.has(name);
+    if (identity?.inactiveApplications?.has(name) || (!installed && await hasModuleEntry(name))) {
+      console.error("Dropping service credential " + name + " because its application is disabled");
+      services.delete(name);
+    } else if (!installed) independent.push(name);
   }
+  if (independent.length) console.error("Service credentials without an installed application: " + independent.join(", "));
+  if (!services.size) return off;
+  if (!identity) throw new Error("OIKSYS_PERMISOS_SERVICES_FILE needs the identity of the modules");
   const registry = parseRegistryServices(source);
   for (const name of registry.keys()) if (!services.has(name)) registry.delete(name);
   return { permissions: { services }, clientRegistry: { services: registry } };

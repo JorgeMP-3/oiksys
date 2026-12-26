@@ -107,14 +107,14 @@ review checks it.
 - The proxy has to add `nosniff` and `Content-Security-Policy: sandbox; default-src 'none'` to every answer.
 - No bodies, identities or rows in the logs.
 
-The page calls it with `llamar(ruta, {metodo, consulta, cuerpo})`, through the portal, without redirects. Writing
+The page calls it with `callOwnApi(path, {method, query, body})`, through the portal, without redirects. Writing
 anywhere else in OikSys is an action of the catalogue, with its preview and its confirmation.
 
 ### Server and data
 
-- Node 24, TypeScript and pnpm. The kit brings a fixed `oiksys/servidor` that nobody edits.
+- Node 24, TypeScript and pnpm. The kit brings a fixed `oiksys/server` that nobody edits.
 - One database and one role for each tool, tied to its UUID and not to its name.
-- Numbered SQL migrations, `migraciones/NNNN_<what>.sql`, that only add.
+- Numbered SQL migrations, `migrations/NNNN_<what>.sql`, that only add.
 - The server deletes what is older than `retencion_dias` once a day, and a test proves it.
 - One container for each version, read-only, without root, and with no way out except its database and `/me`. The new
   one starts beside the old one and gets the traffic when its health check passes.
@@ -128,7 +128,13 @@ new UUID, without permissions or data. If the build, the register and the active
 served.
 
 The command publishes a build only with the `digest` that its reviewer recorded: the SHA-256 of its files, this one
-included. It never gives access, and does not take a `personal` tool.
+included. It never gives access, and does not take a `personal` tool. Both review and publication check HTML assets
+and JavaScript imports and re-exports with literal paths in the build. They never execute its scripts.
+
+Withdrawal closes the UUID in the registry before archiving the folder. Repeat `withdraw` with that UUID after
+an interruption. It finishes the archive or confirms the retirement with `retired` if the archive already
+exists. If another active UUID has the name and the archive is missing, the command returns
+`tool_identity_mismatch`. In either case it leaves the new publication alone.
 
 ## Installation applications
 

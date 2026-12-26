@@ -16,10 +16,10 @@
     "paths": {
       "@oiksys/ui": ["./oiksys/ui/src/index.ts"],
       "@oiksys/ui/*": ["./oiksys/ui/src/*"],
-      "@oiksys/cliente": ["./oiksys/cliente/index.ts"],
+      "@oiksys/client": ["./oiksys/client/index.ts"],
       "*": ["./node_modules/@types/*", "./node_modules/*"]
     }
   },
-  "include": ["src", "oiksys/ui/src", "oiksys/cliente"],
+  "include": ["src", "oiksys/ui/src", "oiksys/client"],
   "exclude": ["src/**/*.spec.ts", "src/**/*.spec.tsx"]
 }

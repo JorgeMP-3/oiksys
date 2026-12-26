@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import test from "node:test";
-import { bff, ANA } from "../test-support/herramientas.mjs";
+import { bff, ANA } from "../test-support/tools.mjs";
 import { INSTALLATION, installationText } from "../src/installation.mjs";
 import { withNames } from "../src/product-name.mjs";
 import { esc } from "../src/render.mjs";
@@ -17,19 +17,19 @@ const read = async (file) => JSON.parse(await readFile(new URL(`../content/${fil
 const catalogue = [...await read("apps.json"), await read("webs.json")];
 
 test("every application of the catalogue and every written guide has its page, with all that the catalogue says", async (t) => {
-  const f = await bff(t, { construir: true });
-  const cookie = await f.sesion(ANA);
+  const f = await bff(t, { buildPages: true });
+  const cookie = await f.signIn(ANA);
   assert.deepEqual(SHEETS.map(([key]) => key).sort(), [...catalogue.map((app) => `app-${app.id}`), "guia-webs", "guia-movil"].sort());
   assert.deepEqual((await readdir(join(f.dist, "next/apps"))).sort(), catalogue.map((app) => app.id).sort());
-  const map = await (await f.pedir(PAGES.conexiones, cookie)).text();
+  const map = await (await f.request(PAGES.conexiones, cookie)).text();
 
   for (const [key, address] of SHEETS) {
-    const noSession = await f.pedir(address, undefined, { redirect: "manual" });
+    const noSession = await f.request(address, undefined, { redirect: "manual" });
     assert.deepEqual([noSession.status, noSession.headers.get("location")], [302, "/next/?" + new URLSearchParams({ next: address })]);
-    const served = await f.pedir(address, cookie), html = await served.text(), main = mainOf(html);
+    const served = await f.request(address, cookie), html = await served.text(), main = mainOf(html);
     assert.equal(served.status, 200, address);
     // The usual address (/apps/<id>/, /guias/<id>/) leads here.
-    const usual = await f.pedir(address.slice("/next".length), cookie, { redirect: "manual" });
+    const usual = await f.request(address.slice("/next".length), cookie, { redirect: "manual" });
     assert.deepEqual([usual.status, usual.headers.get("location")], [302, address]);
 
     // A document of the frame: its rail and top bar, its menu entry, its <main>; nothing of a module's page.
@@ -60,14 +60,14 @@ test("every application of the catalogue and every written guide has its page, w
 });
 
 test("the guide of the phone says what the installed application is and how it is installed on each phone", async (t) => {
-  const f = await bff(t, { construir: true }), main = mainOf(await (await f.pedir(PAGES["guia-movil"], await f.sesion(ANA))).text());
+  const f = await bff(t, { buildPages: true }), main = mainOf(await (await f.request(PAGES["guia-movil"], await f.signIn(ANA))).text());
   assert.match(main, /Al abrirla tienes OikSys entero, con el mismo menú y el mismo Inicio que en el ordenador\./);
   for (const browser of ["Safari", "Chrome"]) assert.ok(main.includes(`Abre <b>${browser}</b> y entra en <b>${INSTALLATION.host}</b> con tu cuenta.`), browser);
 });
 
 test("the buttons of a sheet and of a guide lead to the pages of the frame", async (t) => {
-  const f = await bff(t, { construir: true }), cookie = await f.sesion(ANA);
-  const main = async (address) => mainOf(await (await f.pedir(address, cookie)).text());
+  const f = await bff(t, { buildPages: true }), cookie = await f.signIn(ANA);
+  const main = async (address) => mainOf(await (await f.request(address, cookie)).text());
   const buttons = (html) => [...html.matchAll(/<a class="ok-btn[^"]*" href="([^"]+)">([^<]+)<\/a>/g)].map((m) => [m[1], m[2]]);
   // CRM opens only its sheet: no button at all. The MCP's is its guide in the frame; Correo's adds the AI guide.
   assert.deepEqual(buttons(await main(PAGES["app-crm"])), []);
@@ -83,12 +83,12 @@ test("the buttons of a sheet and of a guide lead to the pages of the frame", asy
 });
 
 test("Aplicaciones and Guías link the sheets and the written guides, Webs and Incidencias", async (t) => {
-  const f = await bff(t, { construir: true }), cookie = await f.sesion(ANA);
-  const apps = hrefs(mainOf(await (await f.pedir(PAGES.aplicaciones, cookie)).text()));
+  const f = await bff(t, { buildPages: true }), cookie = await f.signIn(ANA);
+  const apps = hrefs(mainOf(await (await f.request(PAGES.aplicaciones, cookie)).text()));
   for (const [key, address] of SHEETS.filter(([key]) => key.startsWith("app-"))) assert.ok(apps.includes(address), key);
   assert.ok(apps.includes(PAGES.webs) && apps.includes(PAGES.incidencias));
   assert.deepEqual(apps.filter((href) => /^\/(?:apps|shell|incidencias|guias|aplicaciones)\//.test(href)), [], "no link to a usual address");
-  const guides = hrefs(mainOf(await (await f.pedir(PAGES.guias, cookie)).text()));
+  const guides = hrefs(mainOf(await (await f.request(PAGES.guias, cookie)).text()));
   assert.ok(guides.includes(PAGES["guia-webs"]) && guides.includes(PAGES["guia-movil"]));
   assert.deepEqual(guides.filter((href) => /^\/guias\/(?!video|videos\.json)/.test(href)), []);
 });

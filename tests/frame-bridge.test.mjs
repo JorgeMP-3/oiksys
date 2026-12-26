@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import vm from "node:vm";
-import { bff, ANA } from "../test-support/herramientas.mjs";
+import { bff, ANA } from "../test-support/tools.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -106,8 +106,8 @@ test("the content of the module paints with the tokens of the frame: each proper
 // What the build serves as shell.css and pre.js: the source of each, byte for byte, and after it what makes the first
 // paint. `stored` is this browser's storage; the page is a page of a module before anything is painted.
 async function served(t) {
-  const f = await bff(t, { construir: true });
-  const get = async (path) => (await f.pedir(path)).text();
+  const f = await bff(t, { buildPages: true });
+  const get = async (path) => (await f.request(path)).text();
   return { f, get, css: await get("/_shell/v1/shell.css"), pre: await get("/_shell/v1/pre.js") };
 }
 function firstPaint(pre, stored, { dark = false, framed = false } = {}) {
@@ -258,7 +258,7 @@ function assertPutBack(page, why) {
 }
 
 test("the BFF serves the bridge with one stylesheet, and the shell of the modules imports nothing until it is needed", async (t) => {
-  const f = await bff(t, { construir: true }), cookie = await f.sesion(ANA), get = async (path) => (await f.pedir(path, cookie)).text();
+  const f = await bff(t, { buildPages: true }), cookie = await f.signIn(ANA), get = async (path) => (await f.request(path, cookie)).text();
   const script = await get("/_frame/v1/bridge.js");
   assert.match(script, /^import \{ startFrame \} from "\.\/shell\.js\?v=[0-9a-f]+";$/m);
   assert.equal(script.match(/^import /gm).length, 1);
@@ -269,12 +269,12 @@ test("the BFF serves the bridge with one stylesheet, and the shell of the module
   assert.doesNotMatch(entry, /^\s*(?:import|export)\b(?!\()/m);
   assert.deepEqual([...entry.matchAll(/\bimport\(new URL\("([^"?]+)/g)].map((m) => m[1]), ["../../_frame/v1/bridge.js"]);
   // Its markup needs the person's session.
-  assert.equal((await f.pedir("/_frame/v1/frame.json", cookie)).status, 200);
-  assert.notEqual((await f.pedir("/_frame/v1/frame.json")).status, 200);
+  assert.equal((await f.request("/_frame/v1/frame.json", cookie)).status, 200);
+  assert.notEqual((await f.request("/_frame/v1/frame.json")).status, 200);
 });
 
 test("the bridge puts the rail whole, or takes everything back and the module keeps a way to Inicio", async (t) => {
-  const f = await bff(t, { construir: true }), realFetch = globalThis.fetch;
+  const f = await bff(t, { buildPages: true }), realFetch = globalThis.fetch;
   t.after(() => { globalThis.fetch = realFetch; for (const name of ["document", "localStorage", "matchMedia", "addEventListener"]) delete globalThis[name]; });
   const ok = await modulePage(t, f.dist);
   assert.ok(ok.host.attrs.has("data-ok-bridge") && ok.host.classes.has("ok-main") && !ok.host.attrs.has("data-shell-error"));
@@ -298,7 +298,7 @@ test("the bridge puts the rail whole, or takes everything back and the module ke
 });
 
 test("the bridge remembers whether search is on, and gives the place back when it is not", async (t) => {
-  const f = await bff(t, { construir: true }), realFetch = globalThis.fetch;
+  const f = await bff(t, { buildPages: true }), realFetch = globalThis.fetch;
   t.after(() => { globalThis.fetch = realFetch; for (const name of ["document", "localStorage", "matchMedia", "addEventListener"]) delete globalThis[name]; });
   // With search on, this page of a test cannot start the search box, so the bridge takes the rail back: the key is
   // written before the page is touched, which is what is checked here.

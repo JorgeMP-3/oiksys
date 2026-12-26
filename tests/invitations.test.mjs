@@ -11,6 +11,52 @@ const issuer = "https://id.oiksys.test/application/o/oiksys-app/";
 const subject = "00000000-0000-4000-8000-000000000002";
 const matrix = JSON.parse(await readFile(new URL("../content/roles.json", import.meta.url)));
 
+test("disabling while delivery is uncertain cancels by the original invitation and never retries delivery", async t => {
+  const db = await testDb(t), roles = new RoleStore(db, matrix, [owner.id]);
+  const calls = [];
+  const store = new Invitations({ db, roles, issuer, puerta: { async orden(order, data) {
+    calls.push([order, data.solicitud]);
+    if (order === "invitar") throw new PuertaError(503, "iam_unavailable");
+    return { ok: true };
+  } } });
+  const { id, user_id } = await store.create(owner, { nombre: "Nube", correo: "cloud@example.test", role: "paid" }, async () => true);
+  await db.tx(async tx => {
+    await tx.run("UPDATE oiksys_users SET status='disabled' WHERE id=$1", [user_id]);
+    await store.suspend(tx, user_id, owner.id);
+  });
+  await store.drain();
+  assert.deepEqual(calls, [["invitar", id], ["anular", id]]);
+  assert.equal((await store.list())[0].state, "cancelled");
+  await assert.rejects(db.tx(tx => store.beforeActivation(tx, user_id)), { code: "invalid_state" });
+});
+
+test("a failed suspension replaces a queued resend and survives a restart", async t => {
+  const db = await testDb(t), roles = new RoleStore(db, matrix, [owner.id]);
+  let clock = 0, available = false;
+  const calls = [];
+  const store = () => new Invitations({ db, roles, issuer, now: () => clock, puerta: { async orden(order, data) {
+    calls.push([order, data.solicitud]);
+    if (order === "invitar") return { subject };
+    if (!available) throw new PuertaError(503, "iam_unavailable");
+    return { ok: true };
+  } } });
+  const { id, user_id } = await store().create(owner, { nombre: "Nube", correo: "cloud@example.test", role: "paid" }, async () => true);
+  await store().resend(owner, id, async () => true);
+  assert.equal((await store().list())[0].state, "resend_pending");
+  await db.tx(async tx => {
+    await tx.run("UPDATE oiksys_users SET status='disabled' WHERE id=$1", [user_id]);
+    await store().suspend(tx, user_id, owner.id);
+  });
+  await store().drain();
+  available = true;
+  clock += 30000;
+  await store().drain();
+  clock += 30000;
+  await store().drain();
+  assert.deepEqual(calls.slice(2), [["suspend", id], ["suspend", id]]);
+  assert.deepEqual(await db.query("SELECT suspension_pending FROM invitations"), [{ suspension_pending: false }]);
+});
+
 test('a failure that lasts stops being retried and asks for attention', async t => {
   const db = await testDb(t), roles = new RoleStore(db, matrix, [owner.id]);
   let clock = 1000, calls = 0;

@@ -92,7 +92,7 @@ The [examples](not-included.md) simulate services. For scale, the archive held 1
 | CRM or another sales service | Compare the frame's simulated CRM responses with each provider's live API and test the external application's access checks |
 | Other services | Personal mail, WhatsApp, a gateway, full tool backends and independent agent identities each need a separate decision and tests |
 
-Integrate Events before applications that depend on it. Give each selected application its own change and tests. The [manifest recipe](one-file-per-module.md) covers new names. The [validator](../devkit/modules/application.mjs) reserves built-ins including `crm`, `anuncios`, `issues`, `reception`, `agente` and `agentes`. Keep the existing entry or migrate the catalogue entry, routes and grants together. Preserve permission keys and identity audiences. Test that another module cannot claim them and that the link back to Inicio works if the shared bar fails.
+Integrate Events before applications that depend on it. Give each selected application its own change and tests. The [manifest recipe](one-file-per-module.md) covers new names. The [validator](../devkit/modules/application.mjs) reserves built-ins including `crm`, `anuncios`, `issues`, `reception`, `agente` and `agentes`. Keep the existing entry or migrate the catalogue entry, routes and grants together. Preserve permission keys and identity audiences. Test that another module cannot claim them and that the link back to Inicio works if the shared bar fails. Before anybody turns on [the service that copies ClickUp into Plane](../mcp/plane_mcp/clickup_core/sync.py), review it: it chooses the destination by the name of the project, which whoever manages the project can change.
 
 ## Upkeep
 

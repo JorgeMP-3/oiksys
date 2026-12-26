@@ -184,7 +184,8 @@ and the ID of the tool. The owner checks the permission by itself before a previ
 A tool may declare blocks for Inicio or for the page of a client (`bloques` of its manifest). **The portal does not show
 them yet;** the simulator of the kit does. After the port, and each time something changes, it sends
 `{tipo: "contexto", bloque: {id, lugar, alto}, cliente: "cl_…" | null}`; in the page of the tool both are `null`. The kit
-gives it as `contexto()` and `alCambiarContexto(cb)`. A block adapts to any `alto` it receives, which may not be that of
+gives it as `toolContext()` and `onContextChange(cb)`, with the names `place` (`page`, `home` or `client`), `size` and
+`client`. A block adapts to any `alto` it receives, which may not be that of
 the manifest. In the block of a client, a read of another client is `403 cliente_no_permitido`.
 
 ## Versions

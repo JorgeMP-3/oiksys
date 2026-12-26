@@ -52,5 +52,7 @@ The tools gallery is available when `OIKSYS_BFF_HERRAMIENTAS=1` and `OIKSYS_BFF_
 If the identity provider is down, use the portal server's normal installation and database configuration.
 Run `node src/auth-oidc/emergencia.mjs <administrator-uuid>` in a private terminal. Only an active administrator
 classified as team, whose first sign-in is done, can receive a link. The command prints a private single-use link valid for ten minutes and a
-separate reference. Open the link in the administrator's browser. Keep the link out of logs, tickets and screenshots.
+separate reference. Open the link in a private browser window. The proxy must forward `POST /auth/callback`
+to the portal. The [standalone server](install.md#emergency-access-without-mail-or-authentik) does this
+while blocking Plane's `GET` callback. Keep the link out of logs, tickets and screenshots.
 Use `node src/auth-oidc/emergencia.mjs revoke <reference>` for an unused link or `close <reference>` for its session.

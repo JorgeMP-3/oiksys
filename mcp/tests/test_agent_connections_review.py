@@ -17,7 +17,7 @@ pytestmark=pytest.mark.oiksys_guard
 PERSON='22222222-2222-4222-8222-222222222222';PLANE='11111111-1111-4111-8111-111111111111';GEN='33333333-3333-4333-8333-333333333333'
 
 def bridge_fixture(monkeypatch,levels,events=False):
-    settings=get_settings();monkeypatch.setattr(settings,'principal_mode','person');monkeypatch.setattr(settings,'eventos_enabled',events)
+    settings=get_settings();monkeypatch.setattr(settings,'principal_mode','person');monkeypatch.setattr(settings,'events_enabled',events)
     call=AgentCall('person:'+PERSON,0,'synthetic-person','agent',person_id=PERSON)
     with Session(_engine) as db:
         db.add(AgentConnection(id=call.connection_id,user_id=call.user_id,person_id=PERSON,client_id='agent',client_name='Synthetic',levels=json.dumps(levels)))

@@ -294,7 +294,7 @@ async def receive(request: Request):
     # The IP only tells Eventos's machine from the rest (the public proxy arrives with another one and gets a 404). It
     # is not authentication: everything that leaves that machine carries the same IP. What proves it is Eventos is the
     # signature, below.
-    if not settings.eventos_enabled or not request.client or request.client.host not in settings.eventos_origen_set:
+    if not settings.events_enabled or not request.client or request.client.host not in settings.events_origin_set:
         return _response(404, 'not_found')
     length = request.headers.get('content-length')
     if length is not None and (not length.isdigit() or int(length) > MAX_ENVELOPE):
@@ -305,7 +305,7 @@ async def receive(request: Request):
         if len(body) > MAX_ENVELOPE:
             return _response(413, 'demasiado_grande')
     try:
-        keys = read_secrets(settings.eventos_secretos_file)
+        keys = read_secrets(settings.events_secrets_file)
     except (OSError, ValueError):
         return _response(503, 'no_disponible')  # Eventos retries; it is never accepted without verifying
     try:

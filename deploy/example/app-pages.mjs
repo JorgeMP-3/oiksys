@@ -30,7 +30,7 @@ const OUTSIDE = [[INSTALLATION.correo, "correo"], [INSTALLATION.vault, "vault"],
 // The ones with a sheet in Aplicaciones, which says what they do.
 const SHEETS = ["anuncios", "crm", "tableros", "plane", "correo", "vault"];
 
-// The workspace of the session the example signs in with (test-support/herramientas.mjs), and that of the installation.
+// The workspace of the session the example signs in with (test-support/tools.mjs), and that of the installation.
 const WORKSPACES = ["demo", INSTALLATION.workspace];
 
 /** The application an address belongs to, or null: a module's own address, a workspace of Plane or one of OUTSIDE. */
