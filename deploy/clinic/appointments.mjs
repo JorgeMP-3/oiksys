@@ -45,7 +45,7 @@ function visit(item, selected) {
   return `<li class="visit"${selected === id ? ' aria-current="true"' : ""}>
     <time datetime="${date}T${time}">${time}</time>
     <a class="visit-name" href="/next/clientes/?cliente=${encodeURIComponent(client.id)}">${esc(client.name)}</a>
-    <span class="visit-why">${esc(reason)}${preparation ? ` <span class="ok-badge is-accent">${esc(preparation)}</span>` : ""}</span>
+    <span class="visit-why"><span>${esc(reason)}</span>${preparation ? ` <span class="ok-badge is-accent">${esc(preparation)}</span>` : ""}</span>
     <small>${esc(species)}, ${esc(age)} · ${esc(vet)}</small>
     ${note ? `<p><span>${t.note}</span> ${esc(note)}</p>` : ""}
     ${visitActions(item)}
