@@ -89,6 +89,9 @@
 .ok-rs-units { padding-top: 1rem; border-top: 1px solid var(--ok-line); }
 .ok-work .ok-rs-units + .ok-block-of { border-top: 0; }
 
+.ok-work .is-results .ok-rs-lacks { grid-column: 1 / -1; }
+.ok-rs-rest .ok-change { white-space: nowrap; }
+
 /* Where the change comes from. */
 .ok-rs-causes li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(5rem, 38%) 3rem; align-items: center; gap: 0 0.75rem; min-height: 3rem; padding: 0.375rem 0; border-top: 1px solid var(--ok-line); }
 .ok-rs-causes b { font-weight: 500; line-height: 1.3; }
@@ -165,7 +168,9 @@
   .ok-work .ok-client-top .ok-rs-switch .ok-ic { display: none; }
   .ok-work :is(.ok-side, .ok-band, .ok-views, .ok-bar, .ok-crown, .ok-done-place), .is-results > .ok-list-area, .is-results .ok-client-top .ok-btn, .ok-rs-seg { display: none; }
   .ok-work :is(.ok-frame, .ok-page, .ok-stage, .ok-split, .ok-panel) { display: block; height: auto; min-height: 0; overflow: visible; box-shadow: none; background: none; padding: 0; }
-  .ok-split.is-results[data-side] > .ok-panel { background: none; box-shadow: none; }
+  /* A sheet is as wide as a tablet, where the panel has the height of the screen and its own scroll: one page would come out. */
+  .ok-split.is-results[data-side] > .ok-panel { position: static; height: auto; overflow: visible; background: none; box-shadow: none; }
+  .is-results .ok-block-of > header > a { display: none; }
   .ok-work .ok-panel > * + * { margin-top: 0.75rem; }
   .is-results .ok-block-of { break-inside: avoid; }
   .is-results .ok-rs-rest { break-inside: auto; }

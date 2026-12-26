@@ -92,6 +92,7 @@
 }
 @media print {
   .ok-plan-tools .ok-btn, .ok-plan-risks, .is-plan .ok-list-foot .ok-btn { display: none; }
+  .ok-split.is-plan[data-side] > .ok-panel { position: static; height: auto; overflow: visible; }
   .ok-work .is-plan, .ok-work .is-plan > .ok-list-area { display: block; height: auto; overflow: visible; }
   .ok-plan-row { break-inside: avoid; }
 }

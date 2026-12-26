@@ -82,7 +82,7 @@ export function mountPlan(place, { plan, plane, piecesHref }) {
       ${field("project", t.narrow.client, [["all", t.narrow.clients], ...value.projects.map(({ project }) => [project.id, nameOf(project)])])}
       ${types.length || filters.type !== "all" ? field("type", t.narrow.type, [["all", t.narrow.types], ...types.map((id) => [id, id.toUpperCase()])]) : nothing}
       ${products.length || filters.brand !== "all" || filters.model !== "all" ? field("product", t.narrow.product, all, chosen) : nothing}
-      ${field("show", t.narrow.show, SHOWS.map((id) => [id, `${t.shows[id]} (${numbered(many[id], state.partial)})`]))}
+      ${field("show", t.narrow.show, SHOWS.map((id) => [id, id === "all" ? t.shows.all : `${t.shows[id]} (${numbered(many[id], state.partial)})`]))}
       ${askEnd(dismiss, button({ label: t.narrow.apply, variant: "primary", type: "submit" }))}
     </form>` });
   }

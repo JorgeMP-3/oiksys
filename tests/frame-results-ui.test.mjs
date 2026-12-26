@@ -90,6 +90,7 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     });
     await answer(page, "/api/sections/results", async (_, own) => { const value = await own(); for (const segment of value.report?.totals ?? []) if (segment.unit === "opportunity") { delete segment.table; segment.status = "unavailable"; } return value; });
     await page.goto(origin + RESULTS + "?cliente=todos");
+    await page.locator(".ok-rs-wrong > li").first().waitFor();
     assert.equal(await page.locator(".ok-rs-wrong > li:visible").count(), 6);
     await page.getByRole("button", { name: /Ver \d+ más/ }).click();
     assert.ok(await page.locator(".ok-rs-wrong > li:visible").count() >= 12);
@@ -113,6 +114,21 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     assert.equal((await seen("[data-block=crm] dt")).length, 2);
     assert.match(await text(page, "#ok-client-title"), new RegExp(client));
     assert.deepEqual([(await seen(".ok-rs-seg")).length, (await seen(".ok-rs-daily")).length], [0, 0]);
+    // A sheet is as wide as a tablet, and lying down as a small computer: nothing keeps a scroll of its own, or only one page comes out.
+    const cut = () => page.evaluate(() => [...document.querySelectorAll(".ok-frame, .ok-page, .ok-stage, .ok-split, .ok-panel")].filter((one) => one.scrollHeight > one.clientHeight + 1 && getComputedStyle(one).overflowY !== "visible").map((one) => one.className));
+    if (wide) {
+      for (const [width, height] of [[794, 1123], [1123, 794]]) { await page.setViewportSize({ width, height }); assert.deepEqual(await cut(), [], `${width}`); }
+      if (name.startsWith("chromium")) assert.ok((await page.pdf({ format: "A4" })).toString("latin1").match(/\/Type\s*\/Page\b/g).length > 1, "more than one page");
+      await page.goto(origin + PLAN);
+      await page.setViewportSize({ width: 794, height: 1123 });
+      await page.emulateMedia({ media: "screen" });
+      await page.locator(".ok-row-main").first().click();
+      await page.locator(".ok-panel").waitFor();
+      await page.emulateMedia({ media: "print" });
+      assert.deepEqual(await cut(), [], "Plan");
+      await page.goto(origin + RESULTS);
+      await page.locator("[data-block=when] svg").first().waitFor();
+    }
     const ids = await page.evaluate(() => [...document.querySelectorAll("[id]")].map((one) => one.id));
     assert.equal(new Set(ids).size, ids.length, "no name is twice in the page");
   });
