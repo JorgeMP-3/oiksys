@@ -59,6 +59,10 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
       await own.getByRole("button", { name: "Enviar" }).click();
       await page.locator(".rq-answer").waitFor();
       await page.locator(".rq-strip a.rq-next", { hasText: "Marta" }).waitFor();
+      // Opened again, the guide says from the first instant what is so now, and not what it said when it was closed.
+      const opened = await page.evaluate(() => { document.querySelector("[data-rq-open]").click(); const now = document.querySelector(".rq-guide[open] [data-now]"); return [now.querySelector("b").textContent, now.querySelector("a").textContent, document.querySelectorAll(".rq-guide .rq-both").length, document.querySelectorAll(".rq-guide [data-done]").length]; });
+      assert.deepEqual(opened, ["Marta decide", "Ser Marta", 0, 2]);
+      await page.locator(".rq-guide").getByRole("button", { name: "Cerrar" }).click();
       // Coming back to the page does not offer to send it again.
       await page.reload();
       await page.locator(".rq-answer").waitFor();

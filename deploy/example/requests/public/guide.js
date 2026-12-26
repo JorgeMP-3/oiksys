@@ -18,7 +18,7 @@ box.addEventListener("close", () => opener.setAttribute("aria-expanded", "false"
 box.addEventListener("click", (event) => event.target === box && box.close());
 // It opens by itself once: whoever goes on from here to a step finds the step, not this again.
 function open() { drafts.set(SEEN, "1"); draw(); box.showModal(); opener.setAttribute("aria-expanded", "true"); box.scrollTop = 0; box.querySelector("h2").focus({ preventScroll: true }); }
-opener.addEventListener("click", () => (box.open ? box.close() : open()));
+opener.addEventListener("click", () => { if (box.open) return box.close(); open(); again(); });
 
 const later = async (work) => { if (busy) return; busy = true; failed = false; draw(); try { await work(); } catch { failed = true; } busy = false; await again(); draw(); };
 const control = async (body) => { const answer = await send(API + "demo", body); if (answer.status !== 200) throw new Error(String(answer.status)); dispatchEvent(new Event("focus")); };
@@ -63,7 +63,8 @@ function guide() {
     <h3>${t.people}</h3><ul class="rq-people">${people.map((one) => html`<li><a href=${home + "?rol=" + one.key} aria-current=${one.key === me ? "true" : nothing}><span>${one.name}</span><small>${one.key === me ? t.isYou : one.area}</small></a></li>`)}</ul>
     <h3>${t.truth}</h3><dl class="rq-truth">${truth(t.real)}${acted == null ? nothing : truth(acted ? t.acted : t.actedNot)}${truth([t.made[0], t.made[1] + (acted == null ? "" : acted ? t.stays : t.leaves)])}${truth(t.dots, true)}</dl>`;
 }
-function draw() { render(next(), place); if (box.open || !box.firstChild) render(guide(), box); }
+// The guide is drawn also while it is closed: whoever opens it sees at once the same as in the strip.
+function draw() { render(next(), place); render(guide(), box); }
 
 let last = 0;
 /** What is open below: the story goes on when what somebody is told has been in front of them. */
