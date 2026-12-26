@@ -111,16 +111,17 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
 
   open("with the keyboard open, the strip goes with what is seen and nothing of the page shows over the band", "/requests/?rol=video&ver=agente", ".rq-write", async ({ page }) => {
     await page.locator(".rq-write textarea").focus();
-    // Safari shows a lower part of the page, and does not scroll it: 63 px is what it was in the simulator (q7.png).
+    // Safari shows a lower part of the page, and does not scroll it: 63 px is what it was in the simulator (q7.png). Then the
+    // band goes up to the strip, over the line of the company, which is between the two when nothing is over what is seen.
     for (const top of [0, 63, 150]) {
       await keyboard(page, SEEN, top);
-      const { bare, strip, band, who, colours } = await page.evaluate((top) => {
-        const box = (one) => document.querySelector(one).getBoundingClientRect(), at = (x, y) => document.elementFromPoint(x, y), bare = [], band = box(".ok-band"), who = box(".rq-strip > p b"), over = Math.max(box(".rq-strip").bottom, box(".ok-crown").bottom);
+      const { bare, strip, band, company, who, colours } = await page.evaluate((top) => {
+        const box = (one) => document.querySelector(one).getBoundingClientRect(), at = (x, y) => document.elementFromPoint(x, y), bare = [], band = box(".ok-band"), who = box(".rq-strip > p b");
         // From the top of the page, because under the clock Safari shows what is over the part that is seen.
         for (let high = 1; high < band.bottom; high += 3) for (const x of [6, 130, 200, 396]) if (!at(x, high)?.closest(".rq-strip, .ok-crown, .ok-band")) bare.push([x, high]);
-        return { bare, strip: box(".rq-strip").top, band: band.top - over, who: Boolean(at((who.left + who.right) / 2, (who.top + who.bottom) / 2)?.closest(".rq-strip")) && who.top >= top, colours: [".rq-strip", null].map((pseudo) => getComputedStyle(document.querySelector(".rq-strip"), pseudo ? null : "::before").backgroundColor) };
+        return { bare, strip: box(".rq-strip").top, band: band.top - box(".rq-strip").bottom, company: box(".ok-crown").height, who: Boolean(at((who.left + who.right) / 2, (who.top + who.bottom) / 2)?.closest(".rq-strip")) && who.top >= top, colours: [".rq-strip", null].map((pseudo) => getComputedStyle(document.querySelector(".rq-strip"), pseudo ? null : "::before").backgroundColor) };
       }, top);
-      assert.deepEqual({ bare, strip, band, who }, { bare: [], strip: top, band: 0, who: true }, `with ${top} px over what is seen`);
+      assert.deepEqual({ bare, strip, band, who }, { bare: [], strip: top, band: top ? 0 : company, who: true }, `with ${top} px over what is seen`);
       assert.equal(colours[1], colours[0], "what is over it is of its colour");
     }
     await keyboard(page);
