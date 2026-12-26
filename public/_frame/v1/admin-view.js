@@ -211,7 +211,7 @@ export function mountAdmin(place, { admin, data }) {
   // ── The page ──────────────────────────────────────────────────────────────
   function draw() {
     const { kind, view, open, focus, done } = state(), one = kind === "ready" && open ? admin.one() : null, side = Boolean(open) && kind !== "loading" && view !== "record", now = side ? `${view} ${open}` : null, opened = now !== seenBefore.open;
-    const words = done && doneWords(done), content = () => (!one ? (kind === "ready" ? html`<article class="ok-panel">${empty([A.choose, A.chooseAbout], button({ label: T.close, click: close }))}</article>` : nothing) : view === "settings" ? more.topic(one, { panel, about }) : view === "roles" ? role(one) : one.kind === "agent" ? agent(one) : person(one));
+    const words = done && doneWords(done), content = () => (!one ? (kind === "ready" ? html`<article class="ok-panel">${empty([A.choose, A.chooseAbout], button({ label: T.close, click: close }))}</article>` : nothing) : view === "settings" ? more.topic(one, { panel }) : view === "roles" ? role(one) : one.kind === "agent" ? agent(one) : person(one));
     render(html`<div class="ok-split is-admin" data-view=${view} ?data-side=${side}>${list()}${keyed(now, side ? content() : nothing)}
       ${doneLine({ done: done && { ...done, title: words.title }, name: words?.name, undo: done?.undo && admin.undo, dismiss: admin.dismiss })}</div>`, place);
     if (opened && now && one) place.querySelector("#ok-admin-title")?.focus({ preventScroll: true });
