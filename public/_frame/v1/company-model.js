@@ -102,7 +102,7 @@ export function changedParts(a, b) {
  * What this person changed, from `base` to `draft`, put over what the company is `now`. A role that came or went in between
  * is as it is now. `both`: what the two changed, each to something else, as { part, role?, field? }.
  */
-export function rebase(base, draft, now) {
+export function carryOver(base, draft, now) {
   const both = [], id = (logo) => logo?.id ?? null, value = (one, part) => JSON.stringify(part === "logo" ? id(one) : one);
   const merged = (part, a, mine, theirs, where = {}) => {
     if (value(mine, part) === value(a, part)) return theirs;

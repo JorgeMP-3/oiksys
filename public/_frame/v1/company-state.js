@@ -1,7 +1,7 @@
 // OikSys frame v1 · what «Tu empresa» remembers: the company as it is saved, the one being tried, and what went wrong. No DOM
 // here: whoever draws it subscribes (tests/company-state.test.mjs). The part that is open lives in the address, and what is
 // not saved yet, in this tab, so going to another page and coming back loses nothing.
-import { changedParts, problemOf, rebase } from "./company-model.js";
+import { changedParts, problemOf, carryOver } from "./company-model.js";
 import { problemOf as failureOf } from "./work-actions.js";
 
 const API = "/api/company/v1", VIEWS = ["brand", "words", "roles", "applications"], DRAFT = "company";
@@ -36,7 +36,7 @@ export function createCompany({ read, send, address, drafts, saved = () => {}, w
    * is kept with who did it, for this person to read before saving. What an earlier one left to read, too.
    */
   function over(body, base, draft, who = body.last?.by ?? "") {
-    const { company, both } = rebase(base, draft, body.company), same = (a, b) => a.part === b.part && a.role === b.role && a.field === b.field;
+    const { company, both } = carryOver(base, draft, body.company), same = (a, b) => a.part === b.part && a.role === b.role && a.field === b.field;
     set({ kind: "ready", server: body, draft: company, both: [...state.both.filter((one) => (one.role === undefined || body.company.roles[one.role]) && !both.some((other) => same(one, other))), ...both.map((one) => ({ ...one, who }))] });
     remember();
     look();
@@ -124,7 +124,7 @@ export function createCompany({ read, send, address, drafts, saved = () => {}, w
       const { action, version } = state.problem;
       if (body.revision === state.server.revision) return set({ problem: { kind: "lost" } });
       // The company has changed: by this change, or by somebody else's while the answer was on its way.
-      const { company } = rebase(state.server.company, state.draft, body.company), alike = (a, b) => a && b && a.width === b.width && a.height === b.height && a.on === b.on;
+      const { company } = carryOver(state.server.company, state.draft, body.company), alike = (a, b) => a && b && a.width === b.width && a.height === b.height && a.on === b.on;
       const mine = action === "back" ? body.versions.some(({ id, parts: rest }) => id === version && !rest.length) : changedParts(body.company, alike(company.logo, body.company.logo) ? { ...company, logo: body.company.logo } : company).length === 0;
       return mine ? finish(body, action) : first({ kind: "changed", who: body.last?.by ?? "" }, body);
     },

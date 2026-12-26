@@ -11,6 +11,9 @@ and the applications in use. Two rules hold everywhere:
   goes on being decided where it was, on each request.
 - **Everything is saved together,** as one version. Going back is saving the content of an earlier version as a new one.
 
+Only the examples answer `trial: true`: there a role has an invented person, whose name the page shows, and what is
+saved lasts as long as the example. An installation does not send it.
+
 ## Who
 
 Only a session with `can_manage_roles` that is not a guest: 401 without a session, 403 to anybody else, also to read. A
@@ -32,9 +35,6 @@ write carries `X-CSRF-Token` and, when the browser sends it, the `Origin` of the
 
 `request_id` is of one press of the button. A browser may send again on its own what got no answer: the same one is
 answered with what was saved, not with a conflict.
-
-Only the examples answer `trial: true`: there a role has an invented person, whose name the page shows, and what is
-saved lasts as long as the example. An installation does not send it.
 
 `versions` are what it can go back to, the newest first: `{ id, name, parts, changed, until }`. `parts` is what would
 change on going back to it now, `changed`, what was changed after it, at `until`, and `name`, the name of the company then.

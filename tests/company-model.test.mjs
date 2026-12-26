@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { changedParts, colourOf, coloursOf, contrast, isLong, nameProblem, nounOf, nounProblem, problemOf, rebase } from "../public/_frame/v1/company-model.js";
+import { changedParts, colourOf, coloursOf, contrast, isLong, nameProblem, nounOf, nounProblem, problemOf, carryOver } from "../public/_frame/v1/company-model.js";
 
 const company = (over = {}) => ({ name: "Empresa Ejemplo", logo: null, colour: null, noun: null, roles: { admin: { label: "Administrador", menu: ["home"] }, studio: { label: "Estudio", menu: ["home", "clients"] } }, off: [], ...over });
 
@@ -72,12 +72,12 @@ test("what has changed is said by its parts, and the first thing that is wrong w
 test("over what somebody else saved goes only what this person changed, and what both changed is said", () => {
   const base = company(), roles = (admin, studio) => ({ admin: { ...base.roles.admin, ...admin }, studio: { ...base.roles.studio, ...studio } });
   const mine = company({ name: "Sol", off: ["crm"], roles: roles({}, { label: "Taller" }) }), theirs = company({ colour: "#14532d", off: ["plan"], roles: roles({ menu: ["home"] }, { menu: ["home", "plan"] }) });
-  assert.deepEqual(rebase(base, mine, theirs), { both: [], company: company({ name: "Sol", colour: "#14532d", off: ["plan", "crm"], roles: roles({ menu: ["home"] }, { label: "Taller", menu: ["home", "plan"] }) }) });
-  const other = rebase(base, mine, company({ name: "Luna", roles: roles({}, { label: "Mesa" }) }));
+  assert.deepEqual(carryOver(base, mine, theirs), { both: [], company: company({ name: "Sol", colour: "#14532d", off: ["plan", "crm"], roles: roles({ menu: ["home"] }, { label: "Taller", menu: ["home", "plan"] }) }) });
+  const other = carryOver(base, mine, company({ name: "Luna", roles: roles({}, { label: "Mesa" }) }));
   assert.deepEqual([other.company.name, other.company.roles.studio.label, other.both], ["Sol", "Taller", [{ part: "name" }, { part: "roles", role: "studio", field: "label" }]]);
-  assert.deepEqual(rebase(base, mine, mine).both, [], "the same twice is not two things");
-  assert.deepEqual(rebase(company({ off: ["crm"] }), company(), company({ off: ["crm", "plan"] })).company.off, ["plan"], "one turned on again stays on");
+  assert.deepEqual(carryOver(base, mine, mine).both, [], "the same twice is not two things");
+  assert.deepEqual(carryOver(company({ off: ["crm"] }), company(), company({ off: ["crm", "plan"] })).company.off, ["plan"], "one turned on again stays on");
   // An upgrade: a role that came, and one that went.
   const { admin } = base.roles, night = { label: "Noche", menu: null };
-  assert.deepEqual(rebase(base, mine, company({ roles: { admin, night } })).company.roles, { admin, night });
+  assert.deepEqual(carryOver(base, mine, company({ roles: { admin, night } })).company.roles, { admin, night });
 });
