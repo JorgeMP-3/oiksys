@@ -10,7 +10,7 @@ function setup({ search = "", blocks = ["ads", "studio"], block = {}, registry =
   const BLOCKS = { ads: { periodic: true, read: async (one, period) => { asked.push(["ads", one.id, period.key]); return block.ads ? block.ads(one, period) : { kind: "ready" }; } }, studio: { plane: true, bff: true, read: async (one) => { asked.push(["studio", one.id]); return { kind: "empty" }; } }, todos: { read: async () => block.todos() } };
   const clients = createClients({ blocks: blocks.map((id) => ({ id })),
     drafts: { get: (key) => kept.get(key) ?? null, set: (key, value) => (value ? kept.set(key, value) : kept.delete(key)) },
-    reads: { clients: read ?? (async () => { if (!Array.isArray(list)) throw list; return { clients: list, missing: null }; }), figures: async () => new Map(), work, later, registry: async () => (typeof registry === "function" ? registry() : registry), block: (id) => BLOCKS[id] ?? null },
+    reads: { clients: read ?? (async () => { if (!Array.isArray(list)) throw list; return { clients: list, missing: null }; }), figures: async () => ({ of: new Map(), totals: null }), work, later, registry: async () => (typeof registry === "function" ? registry() : registry), block: (id) => BLOCKS[id] ?? null },
     send: send ?? (async (url, body, method = "POST") => { sent.push([method, url, body]); const answer = answers.shift(); if (!answer) throw new Error("lost"); return answer; }),
     address: { search: () => query, push: (next) => { query = next === "?" ? "" : next; history.push(query); }, replace: (next) => { query = next; } } });
   return { clients, asked, sent, history, query: () => query, list: (next) => { list = next; } };
@@ -440,4 +440,15 @@ test("with a client open nothing is asked for what goes beside the names, and th
   clients.open(null);
   await tick();
   assert.deepEqual(asked, ["later", "tasks", "pieces", "todos"]);
+});
+
+test("a part that is missing, or more than what is here, is said beside the names too", async () => {
+  let more = { missing: ["offers"] };
+  const { clients } = setup({ blocks: [], work: { tasks: async () => Object.assign([], more), todos: async () => [] } }), said = () => [clients.workDown(), clients.workMore()];
+  await clients.start();
+  assert.deepEqual(said(), [true, false]);
+  more = { partial: ["tasks"] };
+  await clients.readWork();
+  assert.deepEqual(said(), [true, false]);
+  for (const [next, now] of [[{ more: [{ id: "tasks", href: null }] }, [false, true]], [{ next: "c" }, [false, true]], [{}, [false, false]]]) { more = next; await clients.fresh(); assert.deepEqual(said(), now); }
 });

@@ -243,7 +243,7 @@
 .ok-row > .ok-problem { position: relative; z-index: 1; grid-column: 2 / -1; margin-top: 0.5rem; }
 .ok-own-note { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; padding: 0.75rem var(--ok-gutter); border-bottom: 1px solid var(--ok-hair); color: var(--ok-fg-2); font-size: var(--ok-t-small); }
 /* The room of a finger goes over the padding of the line, which does not grow. */
-.ok-own-note a { display: inline-flex; align-items: center; min-height: 2.75rem; margin-block: -0.75rem; color: var(--ok-link); font-weight: 500; }
+.ok-own-note a, .ok-panel.is-client > .ok-quiet a { display: inline-flex; align-items: center; min-height: 2.75rem; margin-block: -0.75rem; color: var(--ok-link); font-weight: 500; }
 /* What came late: over the first name of the list, so that it moves nothing, and in sight wherever the list is. */
 .ok-own-note.is-late { position: sticky; z-index: 3; top: calc(var(--ok-head) + var(--ok-views-h)); flex-wrap: nowrap; align-items: center; justify-content: space-between; height: 2.75rem; margin-bottom: -2.75rem; padding-block: 0; background: var(--ok-surface); }
 .ok-own-note.is-late button { height: 2.75rem; margin-right: -0.75rem; padding: 0 0.75rem; border: 0; background: none; color: var(--ok-link); font: 500 var(--ok-t-small) / 1 var(--ok-font); cursor: pointer; }
@@ -412,6 +412,18 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-change[data-good="true"] { color: var(--ok-good); }
 .ok-change[data-good="false"] { color: var(--ok-bad); }
 
+/* What the list adds up to, on a phone as high as a client: its name, the figures and under each one its change. */
+.ok-client-total { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; align-content: center; gap: 0.1875rem 1rem; min-height: 4.25rem; padding: 0.5rem var(--ok-gutter); border-bottom: 1px solid var(--ok-hair); background: var(--ok-surface-2); }
+.ok-client-total p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.5rem; grid-column: 1 / -1; }
+.ok-client-total p b { font-weight: 500; }
+.ok-client-total p small { color: var(--ok-fg-3); font-size: var(--ok-t-small); }
+.ok-client-total i { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.ok-client-total em { font-style: normal; }
+.ok-client-total .ok-client-n { display: block; color: var(--ok-fg-2); }
+.ok-client-total .ok-client-n b { color: var(--ok-fg); font-weight: var(--ok-strong); }
+.ok-client-total .ok-client-n small { display: block; font-size: inherit; }
+.ok-client-total .is-change { display: none; }
+
 .ok-client-top { display: flex; align-items: center; gap: 0.25rem; min-height: 2.75rem; }
 .ok-client-top .ok-panel-title { margin-right: auto; }
 .ok-client-top > :last-child:not(.ok-panel-close), .ok-client-top > :nth-last-child(2):not(h2) { margin-right: -0.75rem; }
@@ -491,7 +503,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 }
 @media (min-width: 45rem) {
   .ok-split:is(.is-clients, .is-results)[data-side] { grid-template-columns: minmax(13rem, 17rem) minmax(0, 1fr); }
-  .ok-split.is-clients[data-side] :is(.ok-client-n, .ok-client-next, .ok-client-head, .ok-list-foot) { display: none; }
+  .ok-split.is-clients[data-side] :is(.ok-client-n, .ok-client-next, .ok-client-head, .ok-client-total, .ok-list-foot) { display: none; }
   .ok-split.is-clients[data-side] .ok-client { min-height: 2.75rem; }
   /* As in the menu: what is chosen is the same white sheet as what it opens, on the ground of the list. */
   .ok-split:is(.is-clients, .is-results)[data-side] > .ok-list-area { background: var(--ok-list-ground); }
@@ -511,7 +523,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
   .ok-block-of h3 { font-size: var(--ok-t-body); }
 }
 @container ok-list (min-width: 46rem) {
-  .ok-client-head, .ok-client .ok-row-main { display: grid; grid-template-columns: minmax(0, 1fr) 7rem 5rem 8rem 9.5rem; gap: 0 1rem; align-items: baseline; }
+  .ok-client-head, .ok-client-total, .ok-client .ok-row-main { display: grid; grid-template-columns: minmax(0, 1fr) 7rem 5rem 8rem 9.5rem; gap: 0 1rem; align-items: baseline; }
   .ok-client-head { padding: 0.875rem var(--ok-gutter) 0.5rem; border-bottom: 1px solid var(--ok-line); color: var(--ok-fg-3); font-size: var(--ok-t-small); }
   .ok-client-head > span + span, .ok-client-n { text-align: right; }
   .ok-client .ok-row-main b { grid-column: 1; }
@@ -523,6 +535,13 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
   .ok-client-n.is-cpl { display: block; }
   .ok-client-n.is-change { grid-column: auto; }
   .ok-client em { display: none; }
+  .ok-client-total { justify-content: stretch; align-items: start; min-height: 3rem; }
+  .ok-client-total p { display: block; grid-column: 1; }
+  .ok-client-total p small { display: block; }
+  .ok-client-total .ok-client-n { color: var(--ok-fg); font-size: var(--ok-t-body); }
+  .ok-client-total .ok-client-n small { font-size: var(--ok-t-small); }
+  .ok-client-total .is-change { display: block; }
+  .ok-client-total :is(em, .is-leads small) { display: none; }
   .ok-filter { max-width: 22rem; padding-top: 1rem; }
 }
 

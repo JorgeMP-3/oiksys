@@ -35,9 +35,10 @@ export const COMPANIES = {
   },
 };
 
-export async function workServer(name) {
+/** `more`: what this one has different from its company, in `installation` and in `data`. */
+export async function workServer(name, more = {}) {
   const libraries = new Map(await frameLibraries());
-  const company = COMPANIES[name], demo = workDemo({ company: name, clients: company.clients });
+  const own = COMPANIES[name], company = { ...own, site: { installation: { ...own.site.installation, ...more.installation } }, data: { ...own.data, ...more.data } }, demo = workDemo({ company: name, clients: company.clients });
   // Everybody sees every client but the last person, who does not see the first one.
   const all = company.clients.map((one) => one.id), team = new Map(PEOPLE[name].map(([key], i, { length }) => [key, new Set(i === length - 1 ? all.slice(1) : all)]));
   const brand = async (file) => (await readFile(at(`public/_frame/v1/brand/${file}`), "utf8")).trim();

@@ -9,14 +9,16 @@ const day = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(d
 /** Whether `until` (YYYY-MM-DD, the last day it shows) has not passed; anything else is no day at all. */
 export const stillNew = (until, now = new Date()) => /^\d{4}-\d{2}-\d{2}$/.test(until ?? "") && day(now) <= until;
 
+/** Whether this person has closed it in this browser. Where it keeps nothing, private mode, closing lasts the visit. */
+export const closedBy = (user, store = globalThis.localStorage) => { try { return store.getItem(KEY(user.id)) === "1"; } catch { return false; } };
+export const close = (user, store = globalThis.localStorage) => { try { store.setItem(KEY(user.id), "1"); } catch { /* private mode */ } };
+
 export function mountNewInterface({ line, user, now = new Date(), store = globalThis.localStorage, focus }) {
   if (!line || !user?.id || !stillNew(line.getAttribute("data-ok-until"), now)) return false;
-  let closed = false;
-  try { closed = store.getItem(KEY(user.id)) === "1"; } catch { /* private mode: it shows, and closing lasts the visit */ }
-  if (closed) return false;
+  if (closedBy(user, store)) return false;
   line.hidden = false;
   line.querySelector("[data-ok-new-interface-close]").addEventListener("click", () => {
-    try { store.setItem(KEY(user.id), "1"); } catch { /* private mode */ }
+    close(user, store);
     line.hidden = true;
     // The button that had the focus is gone: the page takes it, so the keyboard goes on from the top of Inicio.
     focus?.focus();

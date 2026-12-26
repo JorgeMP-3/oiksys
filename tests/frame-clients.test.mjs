@@ -14,7 +14,7 @@ import { PARTS, meantBy, openOf } from "../public/_frame/v1/profile-rows.js";
 import { placeOf as resultsPlace, queryOf } from "../public/_frame/v1/results-facts.js";
 import { placeOf as websPlace } from "../public/_frame/v1/webs-model.js";
 import { SECTIONS, trayView } from "../public/_frame/v1/tray-model.js";
-import { aloneOf, FILTER_MAX, ADS_SHOWN, CLIENT_PERIODS, attentionOf, commonPeriodOf, coverageOf, clientPeriodOf, clientsAddress, listFilterOf, adsDatesOf, crmCostsOf, clientWebsOf, publishedWebOf, planClientPageOf, figureColumns, periodOf, adsBlockOf, adsOf, blockFailure, chosenOf, clientOf, clientPageOf, crmBlockOf, everyDenied, listFailure, listFigures, matching, membershipNotice, myClientsOf, planBlockOf, studioBlockOf } from "../public/_frame/v1/clients-model.js";
+import { aloneOf, totalsOf, FILTER_MAX, ADS_SHOWN, CLIENT_PERIODS, attentionOf, commonPeriodOf, coverageOf, clientPeriodOf, clientsAddress, listFilterOf, adsDatesOf, crmCostsOf, clientWebsOf, publishedWebOf, planClientPageOf, figureColumns, periodOf, adsBlockOf, adsOf, blockFailure, chosenOf, clientOf, clientPageOf, crmBlockOf, everyDenied, listFailure, listFigures, matching, membershipNotice, myClientsOf, planBlockOf, studioBlockOf } from "../public/_frame/v1/clients-model.js";
 import { frameRoute } from "../src/frame-entry.mjs";
 import { clientsPage } from "../src/render-frame.mjs";
 
@@ -71,6 +71,24 @@ test("Anuncios and the list: matched by oiksys_id, or by id when that is an OikS
   // Every client read one by one denied: no access to Anuncios, not «no ads». One 404, one answer or nothing read is not that.
   const no = (status) => ({ status: "rejected", reason: { status } }), yes = { status: "fulfilled", value: totals(1, 1) };
   assert.deepEqual([[no(403)], [no(403), no(403)], [no(403), no(404)], [no(403), yes], [no(503)], []].map(everyDenied), [true, true, false, false, false, false]);
+});
+
+test("the list adds up its adverts one currency at a time, and says how many clients are in each total", () => {
+  const matched = ["a", "b", "c", "d"].map((id) => ({ key: "cl_" + id, client: { id } })), yes = (...groups) => ({ status: "fulfilled", value: { groups } }), no = (status) => ({ status: "rejected", reason: { status } });
+  const own = (spend, leads, more) => ({ ...totals(spend, leads).groups[0], ...more }), dollars = { currency: "USD" };
+  const said = (...settled) => { const all = totalsOf(matched.slice(0, settled.length), settled); return all && [all.rows.map((row) => [row.currency, row.spend, row.leads, row.cpl, row.clients]), all.failed, all.apart]; };
+  assert.deepEqual(said(yes(own(300, 10)), yes(own(100, 10))), [[["EUR", 400, 20, 20, 2]], 0, false]);
+  assert.deepEqual(totalsOf(matched.slice(0, 2), [yes(own(300, 10)), yes(own(100, 10))]).rows[0].change, { spend: 100, leads: 100, cpl: 0 });
+  // A client who does not answer is counted apart; one that Anuncios does not have, or without adverts in these days, is not.
+  assert.deepEqual(said(yes(own(300, 10)), yes(own(100, 10)), no(503), no(404)), [[["EUR", 400, 20, 20, 2]], 1, false]);
+  assert.deepEqual(said(yes(own(300, 10)), yes(own(100, 10)), yes()), [[["EUR", 400, 20, 20, 2]], 0, false]);
+  // Two currencies are two totals, also when one client has both, and what costs more does not go before what more clients have.
+  assert.deepEqual(said(yes(own(300, 10), own(9000, 3, dollars)), yes(own(100, 10)), yes(own(1000, 1, dollars)), yes(own(100, 0))), [[["EUR", 500, 20, 25, 3], ["USD", 10000, 4, 2500, 2]], 0, false]);
+  // The same currency counted in two ways cannot be added up, and one client alone is already in its row.
+  assert.deepEqual(said(yes(own(300, 10)), yes(own(100, 10, { definition_id: "d2" }))), [[], 0, true]);
+  for (const alone of [[], [yes(own(300, 10))], [yes(own(300, 10)), yes()], [yes(own(300, 10)), no(503)]]) assert.equal(said(...alone), null);
+  // Without the period before in one of them there is no change to say.
+  assert.deepEqual(totalsOf(matched.slice(0, 2), [yes(own(300, 10)), yes(own(100, 10, { previous: null }))]).rows[0].change, { spend: null, leads: null, cpl: null });
 });
 
 test("the addresses the contract lets a module link are pages of the portal, and what follows them is read by those pages", async () => {
@@ -159,6 +177,9 @@ test("each block: what a failure of its owner does, and what it shows for each a
   assert.equal(studioBlockOf({ schema_version: "nexo-estudio.v1", pending: [], to_review: [] }, link, "x").kind, "empty");
   assert.equal(studioBlockOf({ schema_version: "nexo-estudio.v1", pending: { state: "unavailable" }, to_review: { state: "unavailable" } }, link, "x").kind, "down");
   assert.equal(studioBlockOf({ schema_version: "nexo-paid.v1" }, link, "x").kind, "down");
+  // One list that did not come, or that has another page, is not «nothing pending».
+  const half = studioBlockOf({ schema_version: "nexo-estudio.v1", pending: [], to_review: { state: "unavailable" } }, link, "x"), later = studioBlockOf({ schema_version: "nexo-estudio.v1", pending: [], to_review: [], next_cursor: { pending: "c" } }, link, "x");
+  assert.deepEqual([half.kind, half.review, half.pending.items, later.kind], ["ready", null, [], "ready"]);
   assert.equal(studioBlockOf({ schema_version: "nexo-estudio.v1", pending: [{ work_item: {} }], to_review: [] }, link, "Sin nombre").pending.items[0].name, "Sin nombre");
 });
 
