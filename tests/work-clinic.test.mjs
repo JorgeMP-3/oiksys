@@ -269,7 +269,10 @@ test("the installed company draft keeps the clinic theme and translates the cata
   const session = { id: "owner", user: { is_guest: false, can_manage_roles: true } };
   const { company, entries } = await service.answer("get", null, session, () => true);
   assert.equal(company.noun.singular, "paciente");
-  assert.equal(entries.find(item => item.id === "clients").label, "Clientes");
+  const clients = entries.find(item => item.id === "clients");
+  assert.equal(clients.label, "Clientes");
+  assert.equal(clients.icon, "paw");
+  const { glyph } = await import("../src/frame-person.mjs");
   const pages = companyPages({ store: service.store, dist, matrix });
   const html = await readFile(join(dist, "next/index.html"), "utf8");
   for (const [noun, expected] of [[company.noun, "Pacientes"], [null, "Clientes"],
@@ -277,6 +280,6 @@ test("the installed company draft keeps the clinic theme and translates the cata
     const { id } = await service.answer("preview", { company: { ...company, name: "Example North", noun } }, session, () => true);
     const sample = pages.preview(html, service.preview(id, session), "admin", "dark");
     assert.match(sample, /data-ok-theme="company" data-ok-mode="dark"/);
-    assert.ok(sample.includes("<span>" + expected + "</span>"));
+    assert.ok(sample.includes(glyph("paw") + "<span>" + expected + "</span>"));
   }
 });

@@ -8,7 +8,8 @@ import { coloursOf } from "../public/_frame/v1/company-model.js";
 import PAGES from "../public/_frame/v1/pages.js";
 import { PROFILE_OPTIONS } from "./installation-roles.mjs";
 import { rolesOf } from "./render-profile.mjs";
-import { writeFrame } from "./frame-person.mjs";
+import { menuFoot } from "./person-menu.mjs";
+import { glyph, writeFrame } from "./frame-person.mjs";
 import T from "./es.mjs";
 
 const escape = text => text.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -156,18 +157,20 @@ export function companyPages({ store, dist, matrix }) {
     const items = entries.filter(entry => model.may.includes(entry.id)).map(entry => ({ ...entry, href: "#" }));
     const menu = (company.roles[role].menu ?? model.may).map(id => items.find(entry => entry.id === id)).filter(Boolean);
     const show = presentation(company);
-    const sample = show.page({ person: { roleId: role, name: T.companySample.person }, menu, foot: [],
+    const sample = show.page({ person: { roleId: role, name: T.companySample.person }, menu, foot: menuFoot(),
       data: { catalogue: [{ id: "pages", items }], blocks: [], sources: [], can: [] } }, text => clientText(text, company.noun));
     const src = bytes ? "data:image/png;base64," + bytes.toString("base64") : company.logo?.src;
-    const logo = src ? `<img class="ok-company-logo" src="${escape(src)}" alt="" data-on="${company.logo.on}">` : "";
-    const rows = T.companySample.rows.map(row => `<li class="ok-item">${escape(clientText(row, company.noun))}</li>`).join("");
+    const logo = src ? `<div class="ok-list-note"><img class="ok-company-logo" src="${escape(src)}" alt="" data-on="${company.logo.on}"></div>` : "";
+    const rows = T.companySample.rows.map(row => `<li class="ok-row">
+      <span class="ok-row-source">${glyph("task")}</span>
+      <span class="ok-row-main"><b>${escape(clientText(row, company.noun))}</b></span></li>`).join("");
     const themed = show.template(html, "/next/index.html");
     const theme = themed.includes('data-ok-theme-default="company"') ? "company" : "oiksys";
     const template = themed.replace(/<script\b[^>]*>[\s\S]*?<\/script>|<link rel="modulepreload"[^>]*>|<!--ok:data-->/g, "")
       .replace("<html ", `<html data-ok-theme="${theme}" data-ok-mode="${mode === "dark" ? "dark" : "light"}" `)
-      .replace('<div class="ok-app-root" data-ok-home></div>', () => `${logo}<ul class="ok-list">${rows}</ul>`);
-    // Replace sample contents after the build's name offsets have been used.
-    return writeFrame(template, sample).replace(/<a\b[^>]*>/g, "<a>");
+      .replace('<div class="ok-app-root" data-ok-home></div>', () => `<div class="ok-list-area">${logo}<ul class="ok-rows">${rows}</ul></div>`);
+    // Keep the frame's classes, hidden controls and current-page indicators.
+    return writeFrame(template, sample).replace(/<a\b[^>]*>/g, tag => tag.replace(/\s+href="[^"]*"/g, ""));
   }
 
   return { current, asset, preview,

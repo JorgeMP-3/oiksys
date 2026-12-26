@@ -2394,7 +2394,7 @@ test("without agente · administrar, the session and the connection with Plane g
 });
 
 test("company changes require an administrator session, origin and CSRF, and survive another server", async t => {
-  const f = await fixture(t);
+  const f = await fixture(t, { configExtra: { matrix: { ...matrix, clientIcon: "paw" } } });
   const api = "/api/company/v1";
   assert.equal((await f.request(api)).status, 401);
   await f.map.linkPlaneUser(ISSUER, SUB, OWNER, ADMIN);
@@ -2405,7 +2405,8 @@ test("company changes require an administrator session, origin and CSRF, and sur
   const initial = await f.request(api, { headers });
   assert.equal(initial.status, 200);
   assert.match(initial.headers.get("cache-control"), /no-store/);
-  const { company, revision, people } = await initial.json();
+  const { company, revision, people, entries } = await initial.json();
+  assert.equal(entries.find(entry => entry.id === "clients").icon, "paw");
   assert.equal(people.some(p => p.role === "client"), false);
   const body = JSON.stringify({ company: { ...company, name: "Example Studio" }, revision, request_id: "save" });
   const put = extra => f.request(api, { headers: { ...headers, ...extra }, method: "PUT", body });
@@ -2472,6 +2473,14 @@ test("live company pages use a complete saved version across assets, preview and
   const sample = await preview.text();
   assert.match(sample, /Example &amp; Co/);
   assert.match(sample, /Example role/);
+  assert.match(sample, /href="\/brand\/company\/colours.css\?c=124357"/);
+  assert.doesNotMatch(sample, /<a\b[^>]*\shref=/);
+  assert.equal(sample.match(/<a\b[^>]* aria-current=/g).length, 3);
+  assert.match(sample, /<a class="ok-skip ok-btn[^"]*"/);
+  assert.match(sample, /<a class="ok-band-back"[^>]* hidden>/);
+  assert.match(sample, /<nav class="ok-menu is-foot"[^>]*>.*Menú completo.*Ayuda/);
+  assert.match(sample, /<nav class="ok-bar"[^>]*>.*<span>Menú<\/span>/);
+  assert.match(sample, /<ul class="ok-rows"><li class="ok-row">/);
   assert.match(sample, /Obras/);
   assert.match(sample, /data-ok-theme="oiksys" data-ok-mode="light"/);
   assert.match(await (await get(path + "&modo=dark")).text(), /data-ok-mode="dark"/);
