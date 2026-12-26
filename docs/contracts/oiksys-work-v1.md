@@ -133,9 +133,9 @@ about it. Any other failure is named above the list.
 | Source | Read | Who has it | What a row can do |
 |---|---|---|---|
 | `tasks` | `GET /api/sections/plan` (`nexo-plan.v1`): [every item](#the-plan-and-what-is-not-whole), under the name of its section | Who has Inicio and a link with Plane | Open in Plane |
-| `pieces` | `GET /api/sections/studio` (`nexo-estudio.v1`), `to_review` | Who sees Estudio and may approve | «Aprobar», with the rule of Piezas (`format-candidates.js`): only a `format` whose `approval` is whole, and once per `execution_id`; and open in Plane |
+| `pieces` | `GET /api/sections/studio` (`nexo-estudio.v1`): with `?mine=1`, [the pieces of this person that cannot wait](#the-pieces-of-this-person); and, with `approve` in `can`, `to_review` of everybody | Who sees Estudio | One of theirs, open in Piezas. One to review, «Aprobar», with the rule of Piezas (`format-candidates.js`): only a `format` whose `approval` is whole, and once per `execution_id`; and open in Plane |
 | `reception` | `GET /api/reception/v1/summary`, with an optional `client` (`{ id, name }`): without it, `client_name` is a proposal, the row says «Propuesta» and somebody still has to say yes in Recepción; the name counts only when one client alone is called so. `forwarded`: who sent it on. `pending_total`: how many wait, with those that did not come. When its first page answers 403 or 404, `GET /api/sections/inbox` (`nexo-recepcion.v1`), which Plane authorizes | Who has Inicio, in a company with Plane, also without the link | Open where it is: in Recepción, only at `/reception/#<rcp_…>` |
-| `signals` | `GET /api/sections/paid` (`nexo-paid.v1`): offers that ended with adverts running, adverts that go badly, and pieces ready to publish, each with an optional `client` | Who has Paid | Open its client, and its own list in Resumen (`/next/paid-media/`), which opens with that same permission |
+| `signals` | `GET /api/sections/paid` (`nexo-paid.v1`): offers that ended with adverts running, adverts that go badly, and pieces ready to publish, each with an optional `client` | Who has Paid | Open its client, and its own list, which opens with that same permission: what is ready to publish in Piezas (`/next/estudio/?paso=publicar`), and the rest in Resumen (`/next/paid-media/`) |
 | `notifications` | `GET /api/sections/notifications` (`nexo-notificaciones.v1`). `unread`, `{ total, mentions }`, apart from each other: how many wait besides those that came. One of a kind the page does not know says that there is a change | Who has Inicio and a link with Plane | Open in Plane |
 | `agents` | `GET /api/agentes/v2/notices` | Who has Inicio, in a company with Plane, also without the link | «Visto», and open |
 | `clients` | `GET /api/inicio/avisos` | Who has Inicio, with the events of the applications on | Open |
@@ -174,7 +174,7 @@ While they could not be read it says so, with «Reintentar», and not that there
   is in its list as if nothing were put off.
 - **Only a row that can be recognised another day may be put off:** one with the identifier its source gives it. That leaves out what
   the plan brings without an `id`, or twice; the offers without theirs; the intake of Plane; the pieces ready to publish, which are one row
-  that only counts; the notices of the clients; a piece to review without its `approval`; and any notice already read. The adverts that go badly are
+  that only counts; the notices of the clients; a piece to review without its `approval`, and one that this person is making; and any notice already read. The adverts that go badly are
   one row, whose identifier is made of their names: with one more it is another row, and it is there today.
 - **While something is missing nothing is said to be finished:** neither «No tienes nada pendiente» nor «No queda nada», and a
   link to a row that is not here does not say that it was solved.
@@ -182,6 +182,14 @@ While they could not be read it says so, with «Reintentar», and not that there
 - `/next/#por-clasificar`, an address of the previous home, puts the focus on the first conversation without a client.
 - **The addresses of Bandeja work in Inicio:** `/next/?ver=todo` and its `#en-mis-piezas` and `#avisos` open «Avisos» with what was
   already seen, and `#ha-entrado`, the first conversation without a client. Bandeja is in no written menu; its own page is still at its address.
+
+### The pieces of this person
+
+- **Only what cannot wait:** those of `pending` in `?mine=1` with a `due_date` of today or before. The rest is in Piezas, and with
+  another page of either list Inicio says that there are more. One that is also in `to_review` waits for somebody else.
+- **Each one opens in Piezas,** at `/next/estudio/?abre=<key>`. The key is the `execution_id` of its `approval` or, without it,
+  `work_item.id` and `what`. It is finished in Plane and its day is changed there, so here it only opens.
+- **Once.** One that is also in `tasks`, with the same link of Plane, is said there, with what a task can do.
 
 ### The to-dos of OikSys
 

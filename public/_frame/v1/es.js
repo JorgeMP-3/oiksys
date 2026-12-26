@@ -76,7 +76,7 @@ export default catalogue({
     // Such a row comes hidden and shell.js shows it (data-ok-if).
     changes: [
       ["Un menú corto, el de tu trabajo", "Tu menú tiene las páginas que más usa tu rol: seis en el ordenador y cuatro en la barra del móvil. Lo demás que puedes abrir está en «{all}», por grupos y con un filtro: páginas, aplicaciones y herramientas del equipo."],
-      ["{home} es una lista", "En «{mine}», lo que espera por ti, lo más urgente primero: tus tareas, las piezas por aprobar, las conversaciones sin cliente y lo que hay que mirar en los anuncios. En «{arrived}», lo que te dicen otras personas y tus agentes. Cada fila se abre al lado, sin salir de la lista."],
+      ["{home} es una lista", "En «{mine}», lo que espera por ti, lo más urgente primero: tus tareas, tus piezas con retraso o para hoy, las que tienes que aprobar, las conversaciones sin cliente y lo que hay que mirar en los anuncios. En «{arrived}», lo que te dicen otras personas y tus agentes. Cada fila se abre al lado, sin salir de la lista."],
       ["«{later}»", "Quita algo de tu lista hasta el día que elijas: mañana, el lunes o cualquier otro. Solo lo dejas de ver tú, y vuelve solo. Lo que has aplazado está en su propia pestaña, y con «{back}» lo recuperas antes."],
       ["{tray} está en {home}", "Lo que ha entrado está en «{mine}», y los cambios en tus tareas y los avisos, en «{arrived}», con los que ya has visto al final."],
       ["{clients}, con lo que te toca", agree("La lista dice las cifras de cada cliente y lo primero que te toca de él. Abre uno y verás al lado lo que sabe de él cada aplicación.", "La lista dice las cifras de cada cliente y lo primero que te toca de ella. Abre una y verás al lado lo que sabe de ella cada aplicación.")],

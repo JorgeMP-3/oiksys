@@ -169,6 +169,15 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.equal(await page.getByText("Aún no estás en ningún proyecto de Plane").count(), 0, "Plane did not say so");
     });
 
+    open("what this person is making and cannot wait is in Inicio, and opens in Piezas", "/next/?rol=studio", async ({ page }) => {
+      const own = row(page, "Vídeo de la terraza al amanecer");
+      await own.waitFor();
+      assert.equal(await row(page, "Vídeo de presentación de la suite Mirador").count(), 0, "it has six days left");
+      await own.getByRole("link", { name: "Abrir", exact: true }).click();
+      await page.waitForURL(/\/next\/estudio\/\?abre=p5/);
+      await page.locator(".ok-panel-title", { hasText: "Vídeo de la terraza al amanecer" }).waitFor();
+    });
+
     open("on paper all the pieces are there, and a list with more pages says what it has read", PAGE, async ({ page }) => {
       await answered(page, (value) => ({ ...value, to_review: [], next_cursor: { to_review: "next" }, pending: Array.from({ length: 9 }, (_, i) => ({ ...value.pending[0], work_item: { ...value.pending[0].work_item, id: `many${i}`, name: `Pieza ${i}` }, phase: "briefing" })) }));
       await page.reload();

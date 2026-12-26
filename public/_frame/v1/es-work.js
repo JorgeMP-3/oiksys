@@ -42,7 +42,7 @@ export default catalogue({
     moreIn: { tasks: ["Hay más tareas que no salen aquí.", "Abrir Plane"], offers: ["Hay más ofertas que no salen aquí.", "Abrir Resumen"], pieces: ["Hay más piezas que no salen aquí.", "Abrir Piezas"] },
     moreOfAll: (names) => `Hay más ${names} que no salen aquí.`, moreNames: { tasks: "tareas", offers: "ofertas", pieces: "piezas" },
     offline: (hour) => `Sin conexión. Lista de las ${hour}.`,
-    missingNames: { tasks: "tus tareas", todos: "los pendientes", pieces: "las piezas por revisar", reception: "Recepción", ads: "Anuncios", offers: "las ofertas", ready: "las piezas listas para publicar", notifications: "los avisos de Plane", agents: "los avisos de tus agentes", clients: "los avisos de tus clientes", later: "lo que has aplazado" },
+    missingNames: { tasks: "tus tareas", todos: "los pendientes", pieces: "las piezas", reception: "Recepción", ads: "Anuncios", offers: "las ofertas", ready: "las piezas listas para publicar", notifications: "los avisos de Plane", agents: "los avisos de tus agentes", clients: "los avisos de tus clientes", later: "lo que has aplazado" },
     left: (n) => (n === null ? "" : n === 0 ? "No queda nada." : n === 1 ? "Queda una." : `Quedan ${n}.`),
     older: (n) => (n ? `Ver ${plural(n, "conversación más antigua", "conversaciones más antiguas")}` : "Ver conversaciones más antiguas"), olderDown: "No se han podido traer las más antiguas.", allInPlane: (n) => (n ? `Ver todos en Plane: hay ${n} más sin leer` : "Ver todos en Plane"), seen: "Vistos",
     finished: { show: "Ver lo hecho", name: "Hecho", none: "Nada en las dos últimas semanas.", down: "No se ha podido leer lo que has hecho.", back: "Reabrir" },

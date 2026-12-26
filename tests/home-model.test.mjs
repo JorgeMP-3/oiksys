@@ -1,9 +1,10 @@
 // The rows of Inicio, from what each source answers: which button each one may have, and in which list it is.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addressOf, agentRows, byClient, countOf, flat, fromTray, inboxRows, incomingReader, laterDays, laterOf, listsOf, nextTo, notificationRows, outcomeOf, pieceRows, placed, placeOf, receptionRows, sentRows, signalRows, taskRows, todoNoticeRows, todoRows } from "../public/_frame/v1/home-model.js";
+import { addressOf, agentRows, byClient, countOf, flat, fromTray, inboxRows, incomingReader, laterDays, laterOf, listsOf, nextTo, notificationRows, outcomeOf, ownPieceRows, pieceRows, placed, placeOf, receptionRows, sentRows, signalRows, taskRows, todoNoticeRows, todoRows } from "../public/_frame/v1/home-model.js";
 import { homeReads } from "../public/_frame/v1/home-reads.js";
 import PAGES from "../public/_frame/v1/pages.js";
+import { placeOf as piecesPlace } from "../public/_frame/v1/pieces-model.js";
 import { approvalsOf } from "../public/format-candidates.js";
 import { departmentPage } from "../src/render-frame.mjs";
 import { workDemo } from "../deploy/work-demo.mjs";
@@ -143,12 +144,28 @@ test("a piece is approved from Inicio with the same rule as from Piezas: a forma
   assert.deepEqual(pieceRows({ schema_version: "nexo-estudio.v1", to_review: items }, { link }), []);
 });
 
-test("a signal leads to its own list in Resumen, which opens with the permission of the signal", async () => {
+test("my pieces that cannot wait are in Inicio, late or for today, and once when they are also a task", () => {
+  const piece = (id, due_date, more) => ({ work_item: { id, name: id, href: "/" + id }, due_date, assignees: [{ id: "me", display_name: "Marta" }], ...more });
+  const pending = [piece("late", "2026-12-22"), piece("today", "2026-12-25"), piece("tomorrow", "2026-12-26"), piece("sent", "2026-12-20"), piece("undated", null), piece("wrong", "2026-02-31"), piece("", "2026-12-20"), piece("late", "2026-12-23")];
+  const value = { schema_version: "nexo-estudio.v1", to_review: [{ work_item: { id: "sent" } }], pending }, read = (one) => ownPieceRows(one, { page: "/p/", link, now }), rows = read(value);
+  assert.deepEqual(rows.map((one) => [one.id, one.kind, one.href, one.out, one.actions, one.people[0].name]), ["late", "today"].map((id) => [id, "work", "/p/?abre=" + id, false, ["open"], "Marta"]));
+  assert.ok(rows.every((one) => piecesPlace(one.href.slice(3)).open === one.id), "the address is the one Piezas reads");
+  assert.deepEqual(read({ ...value, schema_version: "nexo-estudio.v2", pending: { items: pending }, to_review: { state: "unavailable" } }).map((one) => one.id), ["late", "today", "sent"], "without the reviews nobody knows that it is there");
+  const groups = (all) => listsOf(all, new Map(), { now }).mine.map((group) => [group.id, group.rows.map((one) => one.key)]);
+  assert.deepEqual(groups(rows), [["late", ["pieces:late"]], ["today", ["pieces:today"]]]);
+  const task = taskRows({ schema_version: "nexo-plan.v1", day: "2026-12-25", sources: { hoy: { state: "available" } }, items: [{ id: "t1", title: "late", date: "2026-12-22", href: "/late", source: { section: "hoy" } }] }, { link });
+  assert.deepEqual(groups([...rows, ...task]), [["late", ["tasks:t1"]], ["today", ["pieces:today"]]]);
+  assert.deepEqual(groups([...ownPieceRows(value, { page: "/p/", link: () => null, now }), ...task]).flatMap(([, keys]) => keys).sort(), ["pieces:late", "pieces:today", "tasks:t1"], "without a link nobody knows that they are the same");
+  for (const wrong of [{}, { schema_version: "nexo-estudio.v1", to_review: [] }]) assert.throws(() => read(wrong), { status: 502 });
+});
+
+test("a signal leads to its own list, which opens with the permission of the signal", async () => {
   const answer = { schema_version: "nexo-paid.v1", offer_alerts: { items: [{ work_item: { id: "o1", name: "Oferta" }, state: "vencida", active_ads: 1 }] }, alerts: { items: [{ ad: { name: "Anuncio" } }] }, ready_to_publish: { items: [{ work_item: { name: "Pieza" } }] } };
   const { sources } = homeReads({ data: { sources: ["signals"] }, read: async () => answer, pages: PAGES });
-  assert.deepEqual((await sources.signals()).map((row) => [row.source, row.href]), [["offers", "/next/paid-media/#ok-b-offer_alerts"], ["ads", "/next/paid-media/#ok-b-alerts"], ["ready", "/next/paid-media/#ok-b-ready"]]);
+  assert.deepEqual((await sources.signals()).map((row) => [row.source, row.href]), [["offers", "/next/paid-media/#ok-b-offer_alerts"], ["ads", "/next/paid-media/#ok-b-alerts"], ["ready", "/next/estudio/?paso=publicar"]]);
+  assert.equal(piecesPlace("?paso=publicar").step, "approved");
   const summary = departmentPage({ site: { installation: {} }, lockup: "", section: "paid" });
-  for (const id of ["ready", "alerts", "offer_alerts"]) assert.ok(summary.includes(`id="ok-b-${id}"`), id);
+  for (const id of ["alerts", "offer_alerts"]) assert.ok(summary.includes(`id="ok-b-${id}"`), id);
 });
 
 test("a to-do has only the buttons the server gives", () => {
@@ -295,7 +312,13 @@ test("a list comes alone or as items, and with another page its count is «at le
   assert.equal(byClient(listsOf(several, undefined, { now }), [{ id: "cl_1", name: "Uno" }]).get("cl_1")[0].title, "Al menos un anuncio necesita que lo mires");
 });
 
-test("Inicio reads the first page of the pieces, and says that there are more to whoever approves them", async () => {
-  const read = async (can, more) => (await homeReads({ data: { can, sources: ["pieces"] }, pages: { studio: "/p/" }, read: async () => ({ ...studio(), ...more }) }).sources.pieces()).more, next = { next_cursor: { to_review: "c" } };
-  assert.deepEqual([await read(["approve"]), await read(["approve"], next), await read([], next)], [[], [{ id: "pieces", href: "/p/" }], []]);
+test("Inicio reads the pieces of this person and, for whoever approves, the ones in review; and says that there are more", async () => {
+  const read = async (can, next = {}) => {
+    const asked = [], { more } = await homeReads({ data: { can, sources: ["pieces"] }, pages: { studio: "/p/" }, read: async (url) => { asked.push(url.replace("/api/sections/studio", "")); return { ...studio(), pending: [], next_cursor: url.endsWith("?mine=1") ? next.mine : next.all }; } }).sources.pieces();
+    return [asked, more];
+  };
+  const more = [{ id: "pieces", href: "/p/" }], both = ["?mine=1", ""];
+  assert.deepEqual([await read(["approve"]), await read([])], [[both, []], [["?mine=1"], []]]);
+  assert.deepEqual([await read(["approve"], { all: { to_review: "c" } }), await read(["approve"], { mine: { pending: "c" } }), await read([], { mine: { pending: "c" } })], [[both, more], [both, more], [["?mine=1"], more]]);
+  assert.deepEqual([await read(["approve"], { mine: { to_review: "c" }, all: { pending: "c" } }), await read([], { all: { to_review: "c" } })], [[both, []], [["?mine=1"], []]], "only of what is in Inicio");
 });

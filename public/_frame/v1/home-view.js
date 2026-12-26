@@ -150,7 +150,7 @@ export function mountHome(place, { home, data, read, notes = [], seen: older = f
     const own = [
       main ? button({ label: a[main], variant: row.sent ? undefined : "primary", disabled: busy, click: main === "approve" ? () => askApprove(row) : () => home.act(main, row.key) }) : nothing,
       has("see") && page ? linkButton({ label: a.openClient, href: page, variant: "primary" }) : nothing,
-      has("see") ? linkButton({ label: a.openSummary, href: row.href, variant: page ? undefined : "primary" }) : nothing,
+      has("see") ? linkButton({ label: row.source === "ready" ? a.open : a.openSummary, href: row.href, variant: page ? undefined : "primary" }) : nothing,
       has("open") && row.href ? linkButton({ label: a.open, href: row.href }) : nothing,
       // What a notice of a to-do is about: the to-do itself, while it waits; when it is finished, the way to reopen it.
       row.about?.done && row.about.actions.includes("done") ? button({ label: t.finished.back, disabled: busy, click: () => { close(); home.reopen(row.about); } })
