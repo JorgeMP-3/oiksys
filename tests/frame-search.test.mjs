@@ -280,6 +280,15 @@ test("the search box in a page: hidden without the signal, nothing asked until i
     assert.deepEqual([page.options().length, page.note.textContent, page.note.classList.contains("ok-sr"), page.asked.length], [0, T.short, false, 4]);
   });
 
+  await t.test("the same results again are the same links: a finger that was already on one of them opens it", async () => {
+    const page = await started({ search: true }, { use: true });
+    const ask = async (text, clients) => { page.type(text); t.mock.timers.tick(200); page.asked.at(-1).answer(200, answer(clients, [])); await settled(); return page.options(); };
+    const [first] = await ask("su", [client("a", "Sur")]);
+    assert.equal((await ask("sur", [client("a", "Sur")]))[0], first);
+    const [changed] = await ask("sur", [client("a", "Sur nuevo")]);
+    assert.ok(changed !== first && changed.textContent === "Sur nuevo");
+  });
+
   await t.test("no results, the search could not be made and the ended session are different states; the list is never empty with no reason", async () => {
     const page = await started({ search: true }, { use: true });
     const ask = async (text, respond) => { page.type(text); t.mock.timers.tick(200); respond(page.asked.at(-1)); await settled(); return [page.options().length, page.note.textContent, page.note.classList.contains("ok-sr"), page.panel.hidden]; };
