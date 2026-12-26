@@ -58,6 +58,18 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.locator(".ok-row", { hasText: who }).first().waitFor();
     });
 
+    open("what the search finds opens what it says: a piece, and the pieces of a person", "/next/clientes/?rol=admin", ".ok-client", async ({ page, origin }) => {
+      const { work_item: piece, assignees: [person] } = await page.evaluate(() => fetch("/api/sections/studio").then((answer) => answer.json()).then(({ pending }) => (pending.items ?? pending).find((one) => one.assignees?.length)));
+      for (const [group, name, address] of [["Piezas", piece.name, /\/next\/estudio\/\?abre=/], ["Personas", person.display_name, /\/next\/estudio\/\?persona=/]]) {
+        await page.goto(origin + "/next/clientes/");
+        if (await page.locator("[data-ok-search-open]").isVisible()) await page.locator("[data-ok-search-open]").click();
+        await page.locator("[data-ok-search-input]").fill(name);
+        await page.getByRole("group", { name: group }).getByRole("option", { name }).first().click();
+        await page.waitForURL(address);
+        await page.locator(group === "Piezas" ? ".ok-panel" : ".ok-row", { hasText: name }).first().waitFor();
+      }
+    });
+
     open("a client says which figures are invented, and leads to its own plan", "/next/clientes/?rol=admin", ".ok-client", async ({ page }) => {
       await page.locator(".ok-client", { hasText: "Hotel Cala Surna" }).getByRole("link").click();
       for (const block of ["ads", "crm"]) {

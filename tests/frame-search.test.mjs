@@ -15,7 +15,7 @@ import WORK from "../public/_frame/v1/es-work.js";
 import HELP from "../public/_frame/v1/es-help.js";
 import { VIEWS } from "../public/_frame/v1/help-model.js";
 import { personMenu } from "../src/person-menu.mjs";
-import { MIN, PAGES_GROUP, PAGES_MAX, RATE_PER_SECOND, RETRY_DEFAULT, RETRY_MAX, WAIT, fold, noteOf, pagesFor, pagesOf, queryOf, resultsOf, retryDelay, searchUrl, step, withoutPages } from "../public/_frame/v1/search-model.js";
+import { MIN, PAGES_GROUP, PAGES_MAX, RATE_PER_SECOND, RETRY_DEFAULT, RETRY_MAX, WAIT, fold, noteOf, pagesFor, pagesOf, queryOf, resultsOf, retryDelay, searchUrl, step, withMore, withoutPages } from "../public/_frame/v1/search-model.js";
 import { menuFor } from "../public/_frame/v1/menu-model.js";
 import PAGES from "../public/_frame/v1/pages.js";
 
@@ -82,20 +82,28 @@ test("pages: the menu of the person and the sheets and guides with a name, by th
   const only = withoutPages(resultsOf(answer([], [tool("cuotas", "Motor de cuotas")])), [{ title: "Motor de cuotas", url: "/m/cuotas/", context: "" }]);
   assert.deepEqual([only.groups, only.total, noteOf(only, T)], [[], 1, { text: T.one, quiet: true }]);
   assert.deepEqual(noteOf(withoutPages(resultsOf(answer([], [])), []), T), { text: T.empty, quiet: false });
+  // With more of them than the box shows, as when an application sends hundreds of rows, it says so.
+  assert.equal(pagesFor(Array.from({ length: 9 }, (_, i) => ({ title: "Visita " + i })), "visita", PAGES_MAX + 1).length, PAGES_MAX + 1);
+  assert.deepEqual(noteOf(withoutPages(resultsOf(answer([], [])), [{ title: "Visita 1", url: "/" }], true), T), { text: `${T.one}. ${T.more} «${T.groups.pages}».`, quiet: false });
 });
 
-test("a page that is now in Ayuda or in Menú completo is found by the name it had, only for who has it", async () => {
+test("a page is found by the name it had before, and each view of Ayuda by its own, only for who has them", async () => {
   const matrix = JSON.parse(await readFile(new URL("../content/roles.json", import.meta.url), "utf8")), user = { id: "1", is_guest: false, role: "admin" };
-  const { catalogue } = personMenu({ matrix, user, see: () => true, readable: new Set(), connected: true, workspace: "demo", tools: [] }).data;
-  const all = pagesOf({ catalogue }, PAGES, T, WORK.all.groups), leads = (text) => pagesFor(all, text).map((page) => [page.title, page.url, page.context]);
-  for (const [before, ...found] of [["bandeja", "Inicio", PAGES.home, ""], ["guías", HELP.title, PAGES.guias, ""], ["noticias", HELP.views.news, `${PAGES.guias}?ver=${VIEWS.news}`, HELP.title], ["incidencias", HELP.views.problems, `${PAGES.guias}?ver=${VIEWS.problems}`, HELP.title],
+  const of = (sees) => pagesOf({ catalogue: personMenu({ matrix, user, see: (id) => sees.includes(id), readable: new Set(), connected: true, workspace: "demo", tools: [] }).data.catalogue }, PAGES, T, WORK.all.groups);
+  const all = of(["home", "plan", "studio", "paid", "webs"]), leads = (text) => pagesFor(all, text).map((page) => [page.title, page.url, page.context]);
+  for (const [before, ...found] of [["Bandeja", "Inicio", PAGES.home, ""], ["planificador", "Plan", PAGES.plan, ""], ["estudio", "Piezas", PAGES.studio, ""], ["paid media", "Resumen", PAGES.paid, ""],
+    ["guías", HELP.title, PAGES.guias, ""], ["noticias", HELP.views.news, `${PAGES.guias}?ver=${VIEWS.news}`, HELP.title], ["incidencias", HELP.views.problems, `${PAGES.guias}?ver=${VIEWS.problems}`, HELP.title],
     ["aplicaciones", WORK.frame.all, PAGES.all, ""], ["galería", WORK.frame.all, PAGES.all, ""], ["cómo se conecta", T.connections, `${PAGES.guias}?abrir=conexiones`, HELP.title]]) assert.deepEqual(leads(before)[0], found, before);
   // By the name they have now as well, and the page keeps its own: the one of before is never what is read.
   assert.deepEqual([leads("novedades")[0]?.[0], leads("problemas")[0]?.[0], leads("menú")[0]?.[0]], [HELP.views.news, HELP.views.problems, WORK.frame.all]);
-  assert.ok(!all.some((page) => /bandeja|noticias|incidencias|galería/i.test(page.title)));
-  // A company without Plane nor Incidencias (search.js gives it no more addresses) has Ayuda, and none of the sheets.
-  const without = pagesOf({ catalogue: catalogue.map((group) => ({ ...group, items: group.items.filter(({ id }) => ["guias", "perfil"].includes(id)) })) }, { perfil: PAGES.perfil, all: PAGES.all }, T, WORK.all.groups);
-  assert.deepEqual(without.map((page) => page.url), [PAGES.guias, PAGES.perfil, `${PAGES.guias}?ver=${VIEWS.news}`, PAGES.all]);
+  assert.ok(!all.some((page) => /bandeja|estudio|planificador|noticias|incidencias|galería/i.test(page.title)));
+  // In a company without guides the box knows two addresses by itself: the views of Ayuda and the whole menu are still found, and no sheet nor guide.
+  const { data } = personMenu({ matrix, user, see: () => true, readable: new Set(), connected: false, workspace: null, tools: [] });
+  const without = pagesOf({ catalogue: data.catalogue }, { perfil: PAGES.perfil, all: PAGES.all }, T, WORK.all.groups), first = (text) => pagesFor(without, text)[0]?.url;
+  assert.deepEqual([first("noticias"), first("aplicaciones"), first("cómo se conecta"), first("plane")], [`${PAGES.guias}?ver=${VIEWS.news}`, PAGES.all, undefined, undefined]);
+  // The former name of a page this person does not have finds nothing.
+  const few = of(["home"]);
+  assert.deepEqual(["estudio", "planificador", "paid media"].map((text) => pagesFor(few, text)), [[], [], []]);
 });
 
 test("what is asked: never with fewer than two letters, trimmed, and to the two sources of the contract", () => {
@@ -644,4 +652,28 @@ test("the search box in a page: hidden without the signal, nothing asked until i
     admin.type("adm");
     assert.deepEqual(admin.list.children.map((group) => group.children.slice(1).map((option) => option.getAttribute("href"))), [["/equipo/", "/next/apps/administracion/", "/next/guias/webs/"]]);
   });
+});
+
+test("the pieces and the people of this person join the answer, and what could not be read is said after them", async () => {
+  const { moreOf, piecesOf } = await import("../public/_frame/v1/search-more.js"), ID = "00000000-0000-4000-8000-000000000001", catalogue = (...ids) => [{ id: "pages", items: ids.map((id) => ({ id })) }];
+  const studio = { schema_version: "nexo-estudio.v1", to_review: [{ work_item: { id: "p1", name: "Vídeo de la terraza" }, approval: { execution_id: ID }, client: { name: "Hotel" } }], pending: { items: [{ work_item: { id: "p1", name: "Vídeo de la terraza" } }, { work_item: { id: "p2", name: "Cartel" } }] } };
+  assert.deepEqual(piecesOf(studio, "/p/"), [{ title: "Vídeo de la terraza", url: `/p/?abre=${ID}`, context: "Hotel" }, { title: "Cartel", url: "/p/?abre=p2", context: "" }]);
+  // In a company with Piezas one read says both, and who has a piece leads to theirs. Whoever only reviews has none.
+  const asked = [], get = (answer) => async (url) => { asked.push(url); if (!answer) throw Object.assign(new Error(), { status: 503 }); return answer; }, rowsOf = (all) => Promise.all(all.map((one) => one.rows()));
+  const named = { ...studio, pending: { items: [{ work_item: { id: "p2", name: "Cartel" }, assignees: [{ id: ID, display_name: "Álvaro Gil" }], reviewers: [{ id: ID.replace("1", "2"), display_name: "Olga" }] }, { work_item: { id: "p3", name: "Banner" }, assignees: [{ id: ID, display_name: "Álvaro Gil" }, { id: "x", display_name: "Nadie" }] }] }, next_cursor: { pending: "más", to_review: null } };
+  const [pieces, { rows, cut }] = await rowsOf(moreOf(catalogue("studio", "administration"), ES.search, { get: get(named) }));
+  assert.deepEqual([asked, pieces.rows.length, cut], [["/api/sections/studio"], 3, true]);
+  assert.deepEqual(rows, [{ title: "Álvaro Gil", url: `${PAGES.studio}?persona=${ID}`, context: ES.search.theirs }]);
+  for (const one of moreOf(catalogue("studio"), ES.search, { get: get(null) })) await assert.rejects(one.rows());
+  // In one without them, the people of its own team, who have a record.
+  const own = moreOf(catalogue("administration"), ES.search, { get: get({ people: [{ id: ID, name: "Álvaro Gil" }, { id: "x", name: "Nadie" }] }) });
+  assert.deepEqual([own.map(({ id }) => id), await own[0].rows(), asked.at(-1)], [["personas"], { rows: [{ title: "Álvaro Gil", url: `/equipo/?abre=${ID}`, context: ES.search.record }] }, "/api/work/v1/people"]);
+  const absent = moreOf(catalogue("studio"), ES.search, { get: async () => { throw Object.assign(new Error(), { status: 404 }); } });
+  assert.deepEqual([moreOf(catalogue("home"), ES.search), await rowsOf(absent)], [[], [null, null]], "whoever has no such list is not told about it");
+  const none = { groups: [], failed: [], more: [], total: 0, down: false }, found = withMore(none, [{ id: "piezas", failed: true }, { id: "personas", rows }], "alvaro");
+  assert.deepEqual([found.groups.map((group) => group.id), noteOf(found, ES.search).text], [["personas"], `${ES.search.one}. ${ES.search.failedIn} ${ES.search.groups.piezas}.`]);
+  assert.equal(withMore(none, [{ id: "personas", rows }], "alvaro", [{ title: "Álvaro Gil" }]).total, 0, "what the page already says is not said twice");
+  // A list longer than what was read says so when there are pieces, or nothing: not under the clients of somebody.
+  const said = (text, base = none) => noteOf(withMore(base, [{ id: "piezas", rows: [{ title: "Cartel", url: "/" }], cut: true }], text), ES.search).text;
+  assert.deepEqual([said("cartel"), said("zzz"), said("cala", { ...none, groups: [{ id: "clientes", items: [{}] }] })], [`${ES.search.one}. ${ES.search.cut}.`, `${ES.search.empty}. ${ES.search.cut}.`, ES.search.one]);
 });

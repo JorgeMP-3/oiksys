@@ -133,3 +133,8 @@ test('the session says whether search is on: true for the team while the flag is
   const {search, ...rest} = await session(on, ANA), plain = await session(off, ANA);
   assert.deepEqual(Object.keys(rest).sort(), Object.keys(plain).sort());
 });
+
+test("the search ignores accents, and what is named without them is found", async () => {
+  const { fold } = await import("../src/search.mjs");
+  assert.deepEqual([fold("Óptica Ñandú"), fold(null)], ["optica nandu", ""]);
+});

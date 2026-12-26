@@ -7,7 +7,7 @@ import T from "./es.js";
 import { el, read } from "./dom.js";
 import { ask } from "./session.js";
 import PAGES from "./pages.js";
-import { PAGES_GROUP, TIMEOUT, WAIT, noteOf, pagesFor, pagesOf, queryOf, resultsOf, retryDelay, searchUrl, step, withoutPages } from "./search-model.js";
+import { PAGES_GROUP, PAGES_MAX, TIMEOUT, WAIT, noteOf, pagesFor, pagesOf, queryOf, resultsOf, retryDelay, searchUrl, step, withMore, withoutPages, SOURCES } from "./search-model.js";
 
 const t = T.search;
 
@@ -17,9 +17,10 @@ const t = T.search;
  * @param {{ from?: Element | null, menu?: Promise<object>, groups?: object, sheets?: boolean, own?: () => object[] }} [o]  from: where the focus was before it came to the box, to give it back on
  *   Escape; menu: this person's menu, once known (menuReady of shell.js); groups: the titles of the menu's groups;
  *   own: what the page itself has on screen, found before anything else;
+ *   catalogue: what this person may open, that says whether there are pieces and people to find;
  *   sheets: false where the installation has no sheets nor guides, so none of them is found.
  */
-export function startSearch(box, { from = null, menu = null, groups = {}, sheets = true, own = () => [] } = {}) {
+export function startSearch(box, { from = null, menu = null, groups = {}, sheets = true, own = () => [], catalogue = [] } = {}) {
   const part = (name) => box.querySelector(`[data-ok-search-${name}]`);
   const input = part("input"), panel = part("panel"), note = part("note"), list = part("list"), opener = part("open");
   // timer: the wait after the last key, or before the one retry of a 429 (never both: there is one timer);
@@ -31,7 +32,9 @@ export function startSearch(box, { from = null, menu = null, groups = {}, sheets
   let timer = 0, flight = null, options = [], active = -1, shown = null, here = [], there = [], answered = null, eager = false;
   // drawn: the groups the list has now, as text.
   let drawn = "[]";
-  const find = (query) => pagesFor([...own(), ...pages], query);
+  // over: whether there were more than the ones shown, as with the many rows of an application: then the line says it.
+  let over = false;
+  const find = (query) => { const found = pagesFor([...own(), ...pages], query, PAGES_MAX + 1); over = found.length > PAGES_MAX; return found.slice(0, PAGES_MAX); };
   const waiting = () => Boolean(timer || flight);
   // Until the menu is known the box finds the sheets and the guides; with it, also what this person's menu has.
   const addresses = sheets ? PAGES : { perfil: PAGES.perfil, all: PAGES.all };
@@ -51,6 +54,27 @@ export function startSearch(box, { from = null, menu = null, groups = {}, sheets
   menu?.then((mine) => { known = mine; refresh(); }, () => {});
   // The titles of Guías, once per page and only when the person comes to the box; without them, the rest.
   if (sheets) read("/guias/titles.json").then((list) => { guides = list; refresh(); }, () => {});
+
+  // The pieces and the people: asked for once, with the first search. What comes later joins what is on screen.
+  let extra = null;
+  function askMore() {
+    if (extra || !catalogue.length) return;
+    const joined = () => {
+      if (panel.hidden || !answered || waiting()) return;
+      const inHand = options[active]?.getAttribute("href");
+      showAnswer();
+      if (inHand) mark(options.findIndex((option) => option.getAttribute("href") === inHand));
+    };
+    // Until it is known what else there is, something is on its way.
+    extra = [{ id: "" }];
+    import("./search-more.js").then(({ moreOf }) => {
+      extra = moreOf(catalogue, t).map((one) => {
+        const kept = { id: one.id };
+        one.rows().then((found) => { Object.assign(kept, found ?? { rows: [] }); }, () => { kept.failed = true; }).then(joined);
+        return kept;
+      });
+    }).catch(() => { extra = []; }).then(joined);
+  }
 
   function mark(index) {
     options[active]?.setAttribute("aria-selected", "false");
@@ -87,9 +111,10 @@ export function startSearch(box, { from = null, menu = null, groups = {}, sheets
   }
   // What the BFF answered, under the pages and without repeating them, and the line that counts it all.
   function showAnswer() {
-    const found = withoutPages(answered, here), line = noteOf(found, t);
+    const found = withoutPages(withMore(answered, extra ?? [], queryOf(input.value), here), here, over), line = noteOf(found, t), coming = extra?.some((one) => !one.rows && !one.failed);
     paint(found.groups);
-    say(line.text, line.quiet);
+    // Nothing yet, with a list on its way, is not «nothing exists».
+    if (coming && !found.total) say(t.searching); else say(line.text, line.quiet);
     if (eager && options[0]) location.assign(options[0].getAttribute("href"));
   }
   function settle() {
@@ -147,9 +172,11 @@ export function startSearch(box, { from = null, menu = null, groups = {}, sheets
       showAnswer();
     } catch {
       if (flight !== mine) return;
-      shown = answered = null;
-      paint();
-      say(t.failed);
+      // The server does not answer: what the lists of this person find is still shown, and the line says what is missing.
+      shown = null;
+      eager = false;
+      answered = { groups: [], failed: SOURCES, more: [], total: 0, down: true };
+      showAnswer();
     } finally {
       clearTimeout(late);
       // While the retry of a 429 waits, the list is still on its way.
@@ -168,6 +195,7 @@ export function startSearch(box, { from = null, menu = null, groups = {}, sheets
     // comes. None is in hand.
     paint(there);
     list.setAttribute("aria-busy", "true");
+    askMore();
     // With pages found, the line of the last answer no longer counts what is on screen: it gives way, for who
     // cannot see the list. With nothing on screen it says the search is on its way.
     if (here.length) say(t.searching, true);

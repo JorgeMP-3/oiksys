@@ -294,7 +294,8 @@ export default catalogue({
     open: "Buscar",
     close: "Cerrar la búsqueda",
     results: "Resultados de la búsqueda",
-    groups: { pages: "Ir a", clientes: "Clientes", herramientas: "Herramientas" },
+    groups: { pages: "Ir a", clientes: "Clientes", herramientas: "Herramientas", piezas: "Piezas", personas: "Personas" },
+    theirs: "Sus piezas", record: "Su ficha en Administración",
     // The sheets and written guides the box finds by name (the keys of pages.js); one without a name is not found.
     pages: { "app-plane": "Plane", "app-anuncios": "Anuncios", "app-crm": "CRM", "app-tableros": "Tableros", "app-administracion": "Administración",
       "app-mcp": "MCP de {marca}", "app-correo": "Correo para agentes", "app-vault": "Vaultwarden", "app-webs": "Webs",
@@ -304,7 +305,7 @@ export default catalogue({
     all: "Menú completo",
     connections: "Cómo se conecta",
     // What a page is also found by: the names it had before (by the id of its entry in the menu).
-    also: { home: "Bandeja", guias: "Guías", all: "Aplicaciones Herramientas Galería" },
+    also: { home: "Bandeja", plan: "Planificador", studio: "Estudio", paid: "Paid Media", guias: "Guías", all: "Aplicaciones Herramientas Galería" },
     // The views of Ayuda: [the entry that whoever has it needs, name, its `ver`, the name it had before].
     views: [["guias", "Novedades", "novedades", "Noticias"], ["incidencias", "Problemas", "problemas", "Incidencias"]],
     sheet: "Ficha de la aplicación",
@@ -317,6 +318,7 @@ export default catalogue({
     busy: "Demasiadas búsquedas seguidas. Espera un momento y sigue escribiendo.",
     failedIn: "No se pudo buscar en",
     more: "Afina la búsqueda: hay más en",
+    cut: "Hay más piezas de las que mira esta búsqueda: están todas en Piezas",
     one: "1 resultado",
     many: "resultados",
   },

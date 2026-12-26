@@ -40,6 +40,15 @@ There is no index: each search looks at the permissions of the moment, and the p
 The answer is private and is not stored. `GET /auth/session` carries `search: true` when the search is on and the person
 is of the team, and nothing otherwise. A page shows its box only then.
 
+## What the box adds by itself
+
 The pages of this person are found in the browser, by the start of a word of their name (`search-model.js`). A page is also
-found by the name it had before («Guías» for Ayuda, «Bandeja» for Inicio), and the views of Ayuda by theirs. The result always shows the name of
-today, and a page that the person does not have is not found by any name.
+found by the name it had before («Estudio» for Piezas, «Bandeja» for Inicio), and the views of Ayuda by theirs. The result
+always shows the name of today, and a page that the person does not have is not found by any name.
+
+Pieces and people are not sources of this read. The box takes them from what the person already reads, once, with the
+first search (`search-more.js`). When the menu has Piezas, from `GET /api/sections/studio`: the pieces, and the people who
+have one, who lead to their pieces. In a company without Piezas, for whoever has Administración, the people of
+`GET /api/work/v1/people`, who lead to their record there. Whoever has neither finds no people. A 403, a 404 or a 409 says
+nothing; any other failure is named, like that of a source, in the line under the results. When Piezas has more than its
+first answer (`next_cursor`), that line says so. Accents and capitals do not count, here or in the sources of the server.

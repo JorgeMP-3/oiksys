@@ -57,10 +57,11 @@ export function resultsOf(body, { clients } = {}) {
  */
 export function noteOf(found, t) {
   if (found.down) return { text: t.failed, quiet: false };
-  const names = (ids) => ids.map((id) => t.groups[id]).join(", ");
+  const names = (ids) => ids.map((id) => (id === PAGES_GROUP ? `«${t.groups[id]}»` : t.groups[id])).join(", ");
   const parts = [found.total === 0 ? t.empty : found.total === 1 ? t.one : `${found.total} ${t.many}`];
   if (found.failed.length) parts.push(`${t.failedIn} ${names(found.failed)}`);
   if (found.more.length) parts.push(`${t.more} ${names(found.more)}`);
+  if (found.cut) parts.push(t.cut);
   return { text: parts.join(". ") + (parts.length > 1 ? "." : ""), quiet: found.total > 0 && parts.length === 1 };
 }
 
@@ -111,19 +112,33 @@ export function pagesOf(menu, pages, t, groups = {}, guides = null) {
 
 /**
  * The pages a query finds: every word of the query starts a word of the title, or of what else that page is
- * called (`also`), whatever the accents and the case. Nothing under MIN letters; at most PAGES_MAX, in the order of `all`.
+ * called (`also`), whatever the accents and the case. Nothing under MIN letters; at most `most`, in the order of `all`.
  */
-export function pagesFor(all, text) {
+export const pagesFor = (all, text, most = PAGES_MAX) => matching(all, text).slice(0, most);
+function matching(all, text) {
   const asked = wordsOf(queryOf(text));
   if (!asked.length) return [];
-  return all.filter((page) => { const words = wordsOf(`${page.title} ${page.also ?? ""}`); return asked.every((word) => words.some((own) => own.startsWith(word))); }).slice(0, PAGES_MAX);
+  return all.filter((page) => { const words = wordsOf(`${page.title} ${page.also ?? ""}`); return asked.every((word) => words.some((own) => own.startsWith(word))); });
 }
 
-/** The BFF's answer without what the pages source already shows (a tool of the menu is one result, not two). */
-export function withoutPages(found, shown) {
+/**
+ * The answer of the server with what the lists of this person add to it (search-more.js): pieces and people.
+ * @param {{ id: string, rows?: object[], failed?: boolean, cut?: boolean }[]} extra  without `rows` nor `failed`, it is still on its way; `cut`, its list is longer than what was read
+ * @param {object[]} here  what is already said above: a piece of the page itself is not said twice
+ */
+export function withMore(found, extra, text, here = []) {
+  const said = new Set(here.map((one) => one.title)), all = extra.map(({ id, rows = [] }) => ({ id, items: matching(rows, text).filter((one) => !said.has(one.title)) })).filter((group) => group.items.length);
+  const groups = [...found.groups, ...all.map(({ id, items }) => ({ id, items: items.slice(0, PAGES_MAX) }))], failed = [...found.failed, ...extra.filter((one) => one.failed).map(({ id }) => id)];
+  return { groups, failed, more: [...found.more, ...all.filter(({ items }) => items.length > PAGES_MAX).map(({ id }) => id)], total: groups.reduce((sum, group) => sum + group.items.length, 0), down: found.down && extra.every((one) => one.failed), 
+    // It is said where it matters: when pieces were found, or nothing was.
+    cut: extra.some((one) => one.cut) && (!groups.length || all.length > 0) };
+}
+
+/** The BFF's answer without what the pages source already shows (a tool of the menu is one result, not two). `more`: whether that source found others that are not shown. */
+export function withoutPages(found, shown, more = false) {
   const urls = new Set(shown.map((page) => page.url));
   const groups = found.groups.map((group) => ({ ...group, items: group.items.filter((item) => !urls.has(item.url)) })).filter((group) => group.items.length);
-  return { ...found, groups, total: groups.reduce((sum, group) => sum + group.items.length, 0) + shown.length };
+  return { ...found, groups, more: more ? [PAGES_GROUP, ...found.more] : found.more, total: groups.reduce((sum, group) => sum + group.items.length, 0) + shown.length };
 }
 
 // ↓ and ↑ over `count` results, going round; -1 is «none».

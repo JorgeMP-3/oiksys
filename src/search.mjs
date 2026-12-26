@@ -5,6 +5,8 @@ import { myClients } from './my-clients.mjs';
 
 export const SEARCH_LIMIT = 10;
 export const SEARCH_TIMEOUT_MS = 1000;
+// Without capitals nor accents, as the pages are found in the browser: «optica» finds «Óptica».
+export const fold = text => String(text ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 export const SEARCH_SOURCES = ['clientes', 'herramientas'];
 
 // The older bff.clientes capability is specific to Ads. Search can also open a directory entry on its own.
@@ -32,14 +34,14 @@ export function searchAdapters({permissions, tools, toolPermission: toolPermissi
     : myClients(permissions, identity, false).then(result => result.clients);
   return [
     { fuente: 'clientes', capability: SERVICES.plane ? 'bff.clientes@1' : 'bff.my-clients@1', search: async ({identity, query}) =>
-      (await directory(identity)).filter(c => c.name.toLocaleLowerCase().includes(query)).map(c =>
+      (await directory(identity)).filter(c => fold(c.name).includes(fold(query))).map(c =>
         ({tipo:'cliente', id:c.id, titulo:c.name, url:`${c.ads ? '/anuncios/' : '/next/clientes/'}?cliente=${encodeURIComponent(c.id)}`})) },
     { fuente: 'herramientas', capability: null, search: async ({identity, session, query}) => {
       if (!tools) return [];
       const results = [];
       for (const tool of await tools.published()) {
         if (session.tokens.provider === 'sonda' && tool.id !== session.tokens.toolId) continue;
-        if (await mayUse(identity, tool, toolPermissionOverride) && tool.titulo.toLocaleLowerCase().includes(query))
+        if (await mayUse(identity, tool, toolPermissionOverride) && fold(tool.titulo).includes(fold(query)))
           results.push({tipo:'herramienta', id:tool.id, titulo:tool.titulo, url:tool.ruta});
       }
       return results;
