@@ -54,11 +54,11 @@ async function publishCuts(root) {
     "assets/cuts-CmMe1234.css": await file("style.css") });
 }
 
-export async function startWorkshop({ port = 4394, host = "127.0.0.1" } = {}) {
+export async function startWorkshop({ port = 4394, host = "127.0.0.1", dist: built = null } = {}) {
   if (SERVICES.plane) throw new Error("Run pnpm start:workshop with the workshop installation");
   const closers = [], t = { after: fn => closers.push(fn) };
-  const root = await tempDir(t, "workshop-"), dist = join(root, "portal"), dir = join(root, "tools");
-  await build(dist);
+  const root = await tempDir(t, "workshop-"), dist = built ?? join(root, "portal"), dir = join(root, "tools");
+  if (!built) await build(dist);
   const db = await testDb(t);
   attachToolFixtures(t, dir, db);
   await publishCuts(dir);
@@ -67,7 +67,7 @@ export async function startWorkshop({ port = 4394, host = "127.0.0.1" } = {}) {
     key: randomBytes(32), dist, ownerIds: [OWNER], matrix: MATRIX, membershipMode: "1", clientsPanel: "1",
     // The local directory accepts an invitation, without delivering mail to the example address.
     accountsGateway: { send: async order => order === "invitar" ? { subject: randomUUID() } : { ok: true } },
-    tools: { dir }, oidc: { signIn: true, client: { issuer } },
+    search: true, tools: { dir }, oidc: { signIn: true, client: { issuer } },
   }, { db, fetchImpl: async () => { throw new Error("Unexpected external request"); } });
   if (!await server.membershipReady) throw new Error("Could not start the membership directory");
   server.listen(0, "127.0.0.1");
@@ -79,9 +79,10 @@ export async function startWorkshop({ port = 4394, host = "127.0.0.1" } = {}) {
     const subject = Object.keys(people).find(key => people[key] === person);
     return (await server.sessionStore.create({ provider: "oidc", issuer, subject, user: { id }, name, mfa: true }, DEMO_SESSION_MS)).cookie;
   });
+  const roles = { admin: people.dueno, carpentry: people.empleado, client: people.invitado, pendiente: people.pendiente };
   return listenDemo(async (req, res) => {
     const url = new URL(req.url, "http://localhost");
-    if (await enter(req, res, url, { signIn: true, plane: false, person: people.dueno }, people)) return;
+    if (await enter(req, res, url, { roles, signIn: true, plane: false, person: people.dueno }, people)) return;
     const { upstream, headers } = await forward(req, base);
     return respond(req, res, url, upstream, headers);
   }, port, host, closers);

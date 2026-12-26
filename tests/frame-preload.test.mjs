@@ -16,7 +16,8 @@ const ENTRY = /<script type="module" src="(\/_frame\/v1\/[^"]+)"><\/script>/g;
 // has no `from` and does not start a line with `import "`.
 function declared(source) {
   const found = [];
-  for (const statement of source.split(/;\s*\n|\n(?=import\b|export\b)/)) {
+  // A minified library has its imports one after another in the same line.
+  for (const statement of source.split(/;\s*\n|;(?=import\b)|\n(?=import\b|export\b)/)) {
     const from = /^\s*(?:import|export)\b[^"']*\bfrom\s*(['"])([^'"\n]+)\1/.exec(statement) ?? /^\s*import\s*(['"])([^'"\n]+)\1/.exec(statement);
     if (from) found.push(from[2]);
   }
@@ -70,13 +71,13 @@ test("every frame document preloads exactly the static graph of its entry script
   // Inicio by name: what the chain is today, and what is left for when it is used.
   const home = [...(await readFile(join(dist, "next/index.html"), "utf8")).matchAll(LINK)].map(([, href]) => href);
   const named = (name) => home.filter((href) => href.split("?")[0] === name);
-  for (const name of ["/_frame/v1/shell.js", "/_frame/v1/es.js", "/_frame/v1/icons.js", "/_frame/v1/pages.js", "/_frame/v1/menu-model.js", "/_frame/v1/dom.js", "/_frame/v1/session-model.js", "/_frame/v1/inicio.js", "/display-dates.js", "/dinero.js"]) {
+  for (const name of ["/_frame/v1/work-frame.js", "/_frame/v1/es-work.js", "/_frame/v1/pages.js", "/_frame/v1/dom.js", "/_frame/v1/home-model.js", "/_frame/v1/home-state.js", "/_frame/v1/home-view.js", "/_frame/v1/lib/lit-html.js"]) {
     assert.equal(named(name).length, 1, `«Inicio» preloads ${name}`);
     assert.match(named(name)[0], /\?v=[0-9a-f]{16}$/, `${name} carries its hash`);
   }
-  for (const name of ["/_frame/v1/search.js", "/_frame/v1/search-model.js", "/_frame/v1/role-notice.js", "/_frame/v1/profile-model.js"])
+  for (const name of ["/_frame/v1/search.js", "/_frame/v1/search-model.js", "/_frame/v1/shell.js"])
     assert.deepEqual(named(name), [], `${name} is asked when it is used, not preloaded`);
   // The address is the import's own, character by character.
-  const shell = await readFile(join(dist, "_frame/v1/shell.js"), "utf8");
-  assert.ok(shell.includes(`from "./${named("/_frame/v1/es.js")[0].slice("/_frame/v1/".length)}"`), "the link of es.js is the address shell.js imports");
+  const frame = await readFile(join(dist, "_frame/v1/work-frame.js"), "utf8");
+  assert.ok(frame.includes(`from "./${named("/_frame/v1/es-work.js")[0].slice("/_frame/v1/".length)}"`), "the link of es-work.js is the address work-frame.js imports");
 });

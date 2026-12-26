@@ -6,9 +6,9 @@
 // which stay until they are changed; each one also accepts what the code beside it says:
 //   ?datos=ok|vacio|muchos            every source at once: normal, nothing, or a lot
 //   ?lento=si|<ms>|no                 every read of /api/sections/ waits (4 s with «si»), to see the grey rows of a list that loads
-//   ?rol=<id>|sin|si                  the role of the session (content/roles.json), or none confirmed
+//   ?rol=<id>|sin|si                  the sign in as that role, an unassigned member, or the default person
 //   ?vinculo=ok|falta|falta-admin     whether the person's account is linked to Plane
-//   `?proyectos= ?perfil= ?permisos= ?mias= ?administradores= ?clientes= ?crm-cliente= ?vistas= ?buscador=`
+//   `?proyectos= ?perfil= ?administradores= ?clientes= ?crm-cliente= ?vistas= ?buscador=`
 //   `?anuncios= ?lote= ?equipo= ?incidencias= ?herramientas= ?noticias= ?plan= ?avisos= ?notificaciones=`
 //   `?recepcion= ?planificador= ?departamento= ?aprobar= ?resultados= ?whatsapp= ?entrada=`
 //                                     one source: ok, vacio, muchos, or a failure (401, 403, 503…)
@@ -20,13 +20,17 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { existsSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { monthName, shiftMonth } from "../../public/planner-model.js";
+import { currentMonth, monthName, shiftMonth } from "../../public/planner-model.js";
 import { PUBLIC_ORIGIN } from "../../src/oauth-client.mjs";
 import { packagedCatalogue } from "../../src/capabilities.mjs";
 import { INSTALLATION } from "../../src/installation.mjs";
-import { MATRIX } from "../../src/installation-roles.mjs";
 import { CSP } from "../../src/serve.mjs";
 import { bff, toolManifest, publishTool, ANA, BEA, OWNER, GUEST } from "../../test-support/tools.mjs";
+import { accounts, directory, ids, members, names as directoryNames, projects, PROJECTS } from "./directory.mjs";
+import { writeFrame } from "../../src/frame-person.mjs";
+import { workRoutes } from "../work-routes.mjs";
+import { ADVERTS, FIGURES } from "../work-demo.mjs";
+import { MATRIX } from "../../src/installation-roles.mjs";
 import { PREVIEWS, appOf, appPage, guestPlanePage, withOwnAddresses, withOwnPreviews } from "./app-pages.mjs";
 import { exampleAdmin } from "./tool-admin.mjs";
 import { withNews } from "./news-preview.mjs";
@@ -39,7 +43,6 @@ import { withNews } from "./news-preview.mjs";
 // it the first time); without that build it is the stand-in. /m/muestra/ is
 // always the stand-in (test-support/frame-tool/): buttons, filters, a form, a table and the empty and failing states.
 // It is a sample for the tests: `pnpm start` leaves it out, because in the gallery it would pass for a tool of the team.
-let publishedMode = "ok";
 let f;   // the real BFF of this process (startExample)
 async function bundle(folder, at = "") {
   const files = {};
@@ -74,85 +77,23 @@ async function publishExamples(samples) {
   await publishTool(f.toolsRoot, example ? JSON.parse(await readFile(new URL("../../example/oiksys-modulo.json", import.meta.url), "utf8")) : toolManifest("ejemplo", { titulo: "Ejemplo", capacidades: [], permisos: [] }), example ?? standIn);
   const mine = { cookie: `__Host-nexo=${await f.signIn(OWNER)}` }, { csrf_token: csrf } = await (await fetch(f.base + "/auth/session", { headers: mine })).json();
   const created = await (await fetch(f.base + "/api/webs", { method: "POST", headers: { ...mine, origin: PUBLIC_ORIGIN, "x-csrf-token": csrf, "content-type": "application/json" },
-    body: JSON.stringify({ slug: "ejemplo-marco", name: "Web de ejemplo", project_id: null, source: { type: "upload" } }) })).json();
+    body: JSON.stringify({ slug: "ejemplo-marco", name: "Web de ejemplo", project_id: PROJECTS[0].id, source: { type: "upload" } }) })).json();
   for (const [label, files] of Object.entries(PROPOSALS)) await fetch(`${f.base}/api/webs/ejemplo-marco/ingest?label=${label}&source_type=upload`, { method: "POST",
     headers: { authorization: "Bearer " + created.publish_token, "content-type": "application/gzip" }, body: gzipSync(tar([["./", "", "5"], ...files])) });
 }
 let mode = "ok", planMode = "ok", noticesMode = "ok", feedMode = "ok", inboxMode = "ok", resultsMode = "ok", plannerMode = "ok", deptMode = "ok", whatsappMode = "verified", entryMode = "propio";
-// The lists of a department (GET /api/sections/paid and /studio). ?departamento=ok|vacio|parcial|403|503;
-// ?aprobar=ok|503|401|sin changes what approving formats answers (sin: the person cannot approve).
-// Rows repeated up to `n`, each with its own id and name (one of them long), for ?…=muchos.
-const LONG = "Hoteles y Apartamentos con Encanto del Mediterráneo Oriental";
-function swell(rows, n) {
-  if (!Array.isArray(rows) || !rows.length) return rows;
-  return Array.from({ length: n }, (_, i) => {
-    const row = structuredClone(rows[i % rows.length]);
-    if (i >= rows.length && row.work_item) { row.work_item.id = `${row.work_item.id}-${i}`; row.work_item.name = `${row.work_item.name} · ${i + 1}`; delete row.approval; }
-    if (i === 3 && row.work_item) row.work_item.name = `Carrusel de la campaña de invierno con las cuatro ofertas de escapadas, desayunos y salida tardía de ${LONG}`;
-    if (i === 3 && row.ad) row.ad.name = `Salida tardía · carrusel de las cuatro ofertas de ${LONG}`;
-    if (i === 5 && row.project) row.project.name = LONG;
-    if (i === 5 && row.client) row.client.name = LONG;
-    return row;
-  });
-}
-function department(section, query) {
-  const [status, body] = departmentOnce(section, query);
-  if (deptMode !== "muchos" || status !== 200) return [status, body];
-  for (const key of ["ready_to_publish", "stats", "alerts", "offer_alerts"]) if (body[key]?.items) body[key].items = swell(body[key].items, key === "stats" ? 16 : 24);
-  for (const key of ["pending", "to_review", "performance"]) if (Array.isArray(body[key])) body[key] = swell(body[key], 24);
-  return [status, body];
-}
-function departmentOnce(section, query) {
-  if (deptMode === "403") return [403, { error: { code: "forbidden" } }];
-  if (deptMode === "503") return [503, { error: { code: "request_failed" } }];
-  const empty = deptMode === "vacio" || projectsMode === "ninguno", person = (display_name) => ({ id: `00000000-0000-4000-8000-${String([...display_name].reduce((sum, c) => sum + c.charCodeAt(0), 0)).padStart(12, "0")}`, display_name });
-  const piece = (n, name, extra = {}) => ({ work_item: { id: String(n), name, href: `/demo/browse/SUR-${n}/` }, project: { identifier: "SUR", name: "Hotel Cala Surna" }, ...extra });
-  const page2 = query.has("cursor_ready_to_publish");
-  if (section === "paid") return [200, { schema_version: "nexo-paid.v1",
-    ready_to_publish: { items: empty ? [] : page2 ? [piece(31, "Estancia familiar 329 € noviembre", { due_date: "2026-11-20", kind: "design", approved_at: "2026-11-15T16:20:00+00:00", formats: ["1080x1080"], linked_ads: 0 })]
-      : [piece(12, "Escapada Salina 239 € noviembre", { due_date: "2026-11-14", kind: "design", assignees: [person("Marta Gil")], delivery: { href: "/demo/browse/SUR-12/" }, approved_at: "2026-11-12T10:05:00+00:00", formats: ["1080x1080", "1080x1920"], linked_ads: 0 }),
-        piece(15, "Vídeo Salina con salida tardía", { due_date: "2026-11-16", kind: "video", assignees: [person("Luis Pardo"), person("Marta Gil")], approved_at: "2026-11-14T09:30:00+00:00", formats: ["1080x1920"], linked_ads: 0 })] },
-    stats: deptMode === "parcial" ? { state: "unavailable" } : { items: empty ? [] : [{ project: { identifier: "SUR", name: "Hotel Cala Surna" }, period: { from: "2026-10-12", to: "2026-11-10" }, currency: "EUR", spend: "4212.40", impressions: 318402, ctr: "2.11", leads: 318, cpl: "13.25" },
-      { project: { identifier: "NOR", name: "Óptica Nortelia" }, period: { from: "2026-10-12", to: "2026-11-10" }, currency: "EUR", spend: "3640.00", impressions: 251007, ctr: null, leads: 241, cpl: "15.10" }] },
-    alerts: { items: empty ? [] : [{ ad: { name: "Salida tardía · carrusel" }, client: { name: "Hotel Cala Surna" }, verdict: { state: "mal" }, value: "Fatiga: frecuencia 4,2", href: "/demo/browse/SUR-9/" }, { ad: { name: "Segunda montura gratis" }, client: { name: "Óptica Nortelia" }, verdict: "vigilar", value: null }] },
-    offer_alerts: { items: empty ? [] : [piece(7, "Oferta de la habitación Albor octubre", { state: "vencida", valid_until: "2026-10-27", active_ads: 3, ads: [{ name: "Albor · imagen 1", href: "/demo/browse/SUR-7/" }, { name: "Albor · vídeo" }] }), piece(8, "Oferta Salina sin fecha", { state: "sin_fecha", active_ads: 1 })] },
-    next_cursor: empty || page2 ? {} : { ready_to_publish: "c2" } }];
-  // Estudio: three formats that can be approved (the second fails in Plane), a proposal and a format without approval data.
-  const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-  const approval = (n) => ({ project_id: uuid(1), work_item_id: uuid(n + 100), execution_id: uuid(n), expected_review_version: 0, expected_issue_revision: "2026-11-10T00:00:00Z", artifact_sha256: "a".repeat(64) });
-  // Limited to one project (the page of a client): the second synthetic project has nothing open.
-  if (query.get("project_id") === "22222222-2222-4222-8222-222222222222") return [200, { schema_version: "nexo-estudio.v1", pending: [], to_review: [], performance: [], next_cursor: {} }];
-  return [200, { schema_version: "nexo-estudio.v1",
-    pending: empty ? [] : [piece(21, "Carrusel Albor noviembre", { due_date: "2026-11-13", phase: "producing", kind: "design", assignees: [person("Marta Gil")] }), piece(22, "Vídeo salida tardía", { due_date: "2026-11-18", phase: "needs_information", kind: "video", assignees: [] }),
-      // The flow of a piece: every phase `pending` gives, a late piece, one with no date and nobody, and the
-      // piece of the proposal in review (50), which Plane also gives here as «producing».
-      ...(query.has("project_id") ? [] : [piece(23, "Story Black Friday escapadas", { due_date: null, phase: "briefing", kind: "design", assignees: [] }), piece(24, "Carrusel Dunas diciembre", { due_date: "2099-12-04", phase: "ready_for_design", kind: "design", assignees: [person("Luis Pardo")] }),
-        piece(25, "Vídeo testimonio de una huésped", { due_date: "2026-11-09", phase: "needs_attention", kind: "video", assignees: [person("Marta Gil"), person("Luis Pardo")] }), piece(50, "Propuesta campaña diciembre", { due_date: "2099-12-01", phase: "producing", kind: "design", assignees: [person("Marta Gil")] })]),
-      ...(query.has("project_id") ? ["Banner terraza invierno", "Story suite Mirador", "Carrusel Dunas invierno", "Post desayuno 4x3", "Vídeo corto del spa"].map((name, i) => piece(60 + i, name, { kind: "design" })) : [])],
-    to_review: empty ? [] : [...[1, 2, 3].map((n) => piece(40 + n, `Formato ${n} · 1080×1350`, { what: "format", approval: approval(n), reviewers: [person("Luis Pardo")] })),
-      piece(50, "Propuesta campaña diciembre", { what: "proposal", approval: approval(50), since: "2026-11-11T08:00:00+00:00", reviewers: [person("Luis Pardo")] }), piece(51, "Formato sin datos de aprobación", { what: "format" })],
-    performance: deptMode === "parcial" ? { state: "unavailable" } : empty ? [] : [{ creative: { name: "Carrusel Escapada Salina" }, client: { name: "Hotel Cala Surna" }, verdict: "bien", metrics: { spend: "812.30", leads: 41, cpl: "19.81" }, currency: "EUR", period: { from: "2026-10-01", to: "2026-10-31" } }],
-    next_cursor: {} }];
-}
-// What Plane answers to an approval: the first format is approved, the rest fail. ?aprobar=ok|503|401.
 let approveMode = "ok";
-function approve(body) {
-  if (approveMode === "401") return [401, { error: { code: "invalid_token" } }];
-  if (approveMode === "503") return [503, { error: { code: "approval_unavailable" } }];
-  return [200, { schema_version: "nexo-format-approvals.v1", request_id: body.request_id, results: body.items.map((item, i) => (i ? { execution_id: item.execution_id, status: "failed", error: { code: "author_cannot_approve", status: 403 } } : { execution_id: item.execution_id, status: "approved", review_version: 1 })) }];
-}
-// The projects of the synthetic person: those of their clients, in Plan and in Resultados.
-const PROJECTS = [{ id: "11111111-1111-4111-8111-111111111111", name: "Hotel Cala Surna", identifier: "SUR" }, { id: "22222222-2222-4222-8222-222222222222", name: "Óptica Nortelia", identifier: "NOR" }];
 // The board of the Planificador (GET /api/sections/planner): the fixture of its tests, in the workspace of the
 // synthetic person and with their projects. ?planificador=ok|vacio|403|404|grande|503.
 // The fixture is one day of November 2026. Here its two lists are always the month in course and the one before
 // (plannerMonth), and any address of a month is answered from those two, so that every view tells the same story.
-const PLANNER = JSON.parse([["/ejemplo/", "/demo/"], ["00000000-0000-4000-8000-0000000000a1", PROJECTS[0].id], ["PRUEBAH", PROJECTS[0].identifier],
-  ["00000000-0000-4000-8000-0000000000a2", PROJECTS[1].id], ["CARH", PROJECTS[1].identifier]]
+const PLANNER = JSON.parse([["/ejemplo/", "/demo/"], ...PROJECTS.flatMap(({ id, identifier }, i) => [["00000000-0000-4000-8000-0000000000a" + (i + 1), id], [["PRUEBAH", "CARH", "BRISA"][i], identifier]])]
   .reduce((text, [from, to]) => text.replaceAll(from, to), await readFile(new URL("../../tests/fixtures/planificador/noviembre.json", import.meta.url), "utf8")));
 const monthsBetween = (from, to) => (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7));
 const lastDay = (month) => new Date(Date.parse(shiftMonth(month, 1) + "-01T00:00:00Z") - 86400_000).toISOString().slice(0, 10);
 const campaignMonth = (month) => `${monthName(month)} ${month.slice(2, 4)}`;   // as the names of the pieces say it: «noviembre 26»
+// The day it is where the plan is: toISOString() is UTC, and between 00:00 and 02:00 in Madrid it is still yesterday there.
+const planDay = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 // What the example company has in a month: its pieces, the cycle of each project and the days with results.
 function plannerMonth(month, today) {
   const list = { 0: "current", 1: "previous" }[monthsBetween(month, today)], written = list === "previous" ? PLANNER.previous_month : PLANNER.month;
@@ -196,41 +137,12 @@ function results(query) {
   const tables = [segment("lead", 1), segment("opportunity", 0.25)];
   return [200, { report: { project_name: PROJECTS.find((project) => project.id === query.get("project_id"))?.name ?? "Proyecto", totals: tables, sources: [{ name: "CRM del cliente", provider: "Sintético", tables: [segment("lead", 0.5)] }] }, unavailable: [{ dimension: "comercial" }] }];
 }
-// A day as the plan's zone sees it, `offset` days from today: the plan declares Europe/Madrid, so «today» must not
-// come from toISOString(), which is UTC (between 00:00 and 02:00 in Madrid it would still be yesterday).
-const PLAN_ZONE = "Europe/Madrid";
-function planDay(offset = 0) {
-  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: PLAN_ZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-  return new Date(Date.parse(today + "T12:00:00Z") + offset * 86400_000).toISOString().slice(0, 10);
+function advertsOf(id, index, query) {
+  const none = mode === "vacio" || !FIGURES[index] || index === 3, rows = none ? [] : ADVERTS[index] ?? [], many = (verdict) => rows.filter((row) => row[1] === verdict).length, { from, to } = windowOf(query);
+  const by_verdict = { good: none ? 0 : 6, warn: many("warn"), bad: many("bad"), insufficient: none ? 0 : 2, unknown: none ? 0 : 1 }, count = Object.values(by_verdict).reduce((sum, n) => sum + n, 0);
+  return { schema: "oiksys-ads.ads.v1", client_id: id, periods: [{ from, to }], count, next_cursor: null, kpis: { ads: count, by_verdict },
+    results: rows.map(([name, verdict, spend, cpl, uncertain], i) => ({ id: `ad-${i + 1}`, name, verdict: { class: verdict, source: "jev", uncertain }, metrics: [{ currency: "EUR", definition_id: "leads", data_origin: "synthetic", current: { spend, cpl } }] })) };
 }
-// The daily plan of the person (nexo-plan.v1), as /api/sections/plan answers it. ?plan=ok|vacio|parcial|503.
-function plan() {
-  if (planMode === "503") return [503, { error: "request_failed" }];
-  let number = 0;
-  const item = (section, title, reason, extra = {}) => ({ title, reason, href: `/demo/projects/pln/issues/${++number}`, urgent: false, scope: "own", date: planDay(), source: { section }, ...extra });
-  const items = planMode === "vacio" ? [] : [
-    item("hoy", "Subir a Meta las piezas aprobadas de Hotel Cala Surna", "Estudio las aprobó ayer; la campaña empieza el lunes.", { urgent: true }),
-    item("paid", "Cambiar la oferta de octubre de la habitación Albor", "Venció el 27-10 y 3 anuncios activos la siguen enseñando.", { urgent: true, scope: "shared" }),
-    // Late and urgent: «Con retraso» already says it, so no «Urgente» badge there; the first two, due today, keep it.
-    item("paid", "Renovar la oferta de la escapada Salina", "El cliente la pidió para el puente y no está publicada.", { urgent: true, date: planDay(-5) }),
-    // The sources write dates inside the reason as instants (the plan's zone is Europe/Madrid).
-    item("recepcion", "Clasificar la consulta de Academia Trazal", "Pendiente desde 2026-11-09T10:15:32.873607+00:00. Ha alcanzado 24 horas.", { urgent: true }),
-    item("paid", "Cerrar la oferta de Panadería Calamiga", "La pieza asignada a ti vence el 2026-12-30.", { date: "2026-12-30" }),
-    item("hoy-jev", "Revisar el anuncio «Salida tardía»", "Anuncios lo marca como fatigado desde hace 4 días."),
-    item("hoy", "Revisar el presupuesto de diciembre con Cuentas", "Óptica Nortelia lleva el 65 % de noviembre en 11 días.", { date: "2026-11-12" }),
-    // One for each group of «Te toca hoy»: this week and later.
-    item("hoy", "Entregar el carrusel de Dunas", "Vence esta semana.", { date: planDay(2) }),
-    item("hoy", "Empezar el vídeo de la salida tardía", "Vence dentro de un mes.", { date: planDay(30) }),
-  ];
-  if (planMode === "muchos") for (let i = 0; i < 20; i++) items.push(item(["hoy", "paid", "hoy-jev"][i % 3],
-    i === 2 ? `Preparar el informe mensual de resultados, con el detalle por marca, producto y canal, para la reunión con ${LONG}` : `Revisar la pieza ${i + 1} de la campaña de noviembre`,
-    i === 4 ? "Lleva nueve días sin cambios, el cliente ha escrito dos veces por WhatsApp y la oferta que anuncia vence este viernes; hay que decidir hoy si se cambia o se pausa." : "Espera tu visto bueno.",
-    { urgent: i % 7 === 0, ...(i % 5 === 0 ? { scope: "shared" } : {}) }));
-  const sources = { hoy: { state: "available" }, jev: { state: planMode === "parcial" ? "unavailable" : "available" }, ofertas: { state: "available" }, recepcion: { state: "available" } };
-  return [200, { schema_version: "nexo-plan.v1", timezone: PLAN_ZONE, state: planMode === "parcial" ? "partial" : "available", more: planMode === "ok", sources, items }];
-}
-
-const CLIENTS = [["cl_sur", "Hotel Cala Surna", 4212.4, 318, 3890, 287], ["cl_norte", "Óptica Nortelia", 3640, 241, 3410, 252], ["cl_levante", "Panadería Calamiga", 2318.5, 187, 2400, 179], ["cl_centro", "Academia Trazal", 1402.2, 76, 1310, 93]];
 // The module reads of Administración (/equipo/), shaped as its API answers them. The rest of
 // what /equipo/ reads (/api/admin/*: roles, permissions, settings, access, audit) is the real BFF of this process.
 // ?equipo=ok|vacio|plane|503: Plane's side of Personas (oiksys-team.personas.v1) crossed with the people of the BFF:
@@ -252,80 +164,91 @@ let batchMode = "si";
 // The CRM results of a client as Anuncios reads them (GET /clients/<id>/crm, oiksys-ads.crm.v1). ?crm-cliente=ok|unlinked|no_window|not_in_crm|404|503:
 // ok has two sources, one without sales yet; «Academia Trazal» is never in the CRM.
 let crmClientMode = "ok";
-function crmOfClient(id) {
-  if (!adsClients().some(([own]) => own === id)) return [404, { error: "not_found" }];
+// The days a read asks for, as Anuncios takes them (period=last_30_days|month, or custom with from and to), and how
+// much of thirty days they are: the invented figures grow with them, so that changing the period changes something.
+function windowOf(query) {
+  const iso = date => date.toISOString().slice(0, 10), DAY = 86400_000, now = new Date();
+  const today = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())), yesterday = new Date(today - DAY);
+  const custom = query?.get("period") === "custom", month = query?.get("period") === "month";
+  const from = custom ? query.get("from") : iso(month ? new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1)) : new Date(today - 30 * DAY)), to = custom ? query.get("to") : iso(month ? today : yesterday);
+  return { from, to, share: ((Date.parse(to) - Date.parse(from)) / DAY + 1) / 30 };
+}
+function crmOfClient(id, index, query) {
   if (crmClientMode === "404" || crmClientMode === "503") return [Number(crmClientMode), { error: crmClientMode === "404" ? "not_found" : "unavailable" }];
-  const status = id === "cl_centro" ? "not_in_crm" : crmClientMode;
+  const status = (index < 0 || index >= 3) ? "not_in_crm" : crmClientMode;
+  const { from, to, share } = windowOf(query), part = n => n == null ? null : Math.round(n * share);
   const source = (provider, source_name, leads, appointments, sales, complete = true) => ({ source_id: `src-${provider}`, provider, source_name, timezone_name: "Europe/Madrid", complete,
-    counts: { leads_total: leads, appointments_total: appointments, sales_total: sales }, null_reasons: sales == null ? { sales_total: ["provisional"] } : {} });
-  return [200, { schema: "oiksys-ads.crm.v1", client_id: id, status, from: "2026-10-13", to: "2026-11-11", spend: { currency: "EUR", amount: "1200.00", reason: null },
+    counts: { leads_total: part(leads), appointments_total: part(appointments), sales_total: part(sales) }, null_reasons: sales == null ? { sales_total: ["provisional"] } : {} });
+  return [200, { schema: "oiksys-ads.crm.v1", client_id: id, status, data_origin: "synthetic", from, to, spend: { currency: "EUR", amount: "1200.00", reason: null },
     sources: status === "ok" ? [source("CRM Ejemplo", null, 214, 61, 9), source("CRM Web", "Formulario web", 88, 20, null, false)] : [] }];
 }
-const MANY = ["Alba", "Brisa", "Cierzo", "Duero", "Ebro", "Faro", "Gredos", "Hispalis", "Ibérica", "Júcar", "Lumbre", "Miño"]
-  .map((name, i) => [`cl_extra${i + 1}`, i === 2 ? LONG : `Comercio ${name}`, 900 + 317.35 * i, 40 + 23 * i, 1000 + 290 * i, 38 + 25 * i]);
-const adsClients = () => (mode === "muchos" ? [...CLIENTS, ...MANY] : CLIENTS);
-// The adverts of a client as Anuncios gives them by attention (oiksys-ads.ads.v1), with what Jev says of each.
-// «Panadería Calamiga» has no adverts needing attention. «Academia Trazal» has none on display.
-const ADVERTS = { cl_sur: [["Albor · Dos noches con desayuno", "bad", "210.00", "70.00", false], ["Escapada de invierno · Desayuno en la terraza frente al mar", "warn", "96.50", "48.25", true], ["Dunas · Salida tardía el domingo", "warn", "154.20", "38.55", false]],
-  cl_norte: [["Cendal · Gafas de sol graduadas", "warn", "318.00", "35.33", false]] };
-function advertsOf(id) {
-  const rows = ADVERTS[id] ?? [], many = (verdict) => rows.filter((row) => row[1] === verdict).length, none = id === "cl_centro";
-  const by_verdict = { good: none ? 0 : 6, warn: many("warn"), bad: many("bad"), insufficient: none ? 0 : 2, unknown: none ? 0 : 1 }, count = Object.values(by_verdict).reduce((sum, n) => sum + n, 0);
-  return { schema: "oiksys-ads.ads.v1", client_id: id, periods: [], count, next_cursor: null, kpis: { ads: count, by_verdict },
-    results: rows.map(([name, verdict, spend, cpl, uncertain], i) => ({ id: `ad-${i + 1}`, name, verdict: { class: verdict, source: "jev", uncertain }, metrics: [{ currency: "EUR", definition_id: "leads", data_origin: "synthetic", current: { spend, cpl } }] })) };
-}
-// How many days a read of Anuncios asks for: `from` and `to`, the days of this month so far, or the 30 of the default.
-const daysAsked = (query) => (query.get("from") && query.get("to") ? (Date.parse(query.get("to")) - Date.parse(query.get("from"))) / 864e5 + 1 : query.get("period") === "month" ? new Date().getDate() : 30);
-function anuncios(path, query) {
-  if (mode === "403") return [403, { error: "forbidden" }];
-  if (mode === "503") return [503, { error: "unavailable" }];
-  if (path === "/clients") return [200, { clients: mode === "vacio" ? [] : adsClients().map(([id, name]) => ({ id, name, wall_enabled: true })) }];
-  // The batch read (oiksys-ads.clients-totals.v1): each client's own answer, or its error. ?lote=no: an image without it.
-  if (path === "/clients/totals") {
-    if (batchMode === "no") return [405, { error: "method_not_allowed" }];
-    return [200, { schema: "oiksys-ads.clients-totals.v1", clients: adsClients().map(([client_id]) => {
-      const [status, totals] = anuncios(`/clients/${client_id}/totals`, query);
-      return status === 200 ? { client_id, totals } : { client_id, error: { code: "unavailable" } };
-    }) }];
+// All names and IDs come from my-clients. The invented amounts refer only to the initial records.
+function clientBlocks(clients) {
+  async function ads({ path, url, json, error, visible, entries, user }) {
+    const route = path.slice("/api/anuncios/v1".length);
+    const crm = route.endsWith("/crm");
+    if (!entries.has(crm ? "crm" : "ads")) return error(403, "forbidden");
+    const grant = await f.server.permisosStore.clients(user.id, crm ? "crm" : "anuncios", "leer");
+    const own = visible.filter(client => grant.clientes.includes(client.id));
+    if (mode === "403" || mode === "503") return error(Number(mode), mode === "403" ? "forbidden" : "unavailable");
+    const indexOf = id => clients.findIndex(client => client.id === id);
+    const totals = i => {
+      if (mode === "vacio" || !FIGURES[i]) return { groups: [] };
+      const { from, to, share } = windowOf(url.searchParams), [spend, leads, prevSpend, prevLeads] = FIGURES[i].map((n, at) => at % 2 ? Math.round(n * share) : Math.round(n * share * 100) / 100);
+      const of = Math.round(share * 30), short = (missing) => ({ coverage: { requested_days: of, days_with_rows: Math.max(0, of - missing), failed_days: 0 } });
+      const group = { currency: mode === "moneda" && i === 2 ? "USD" : "EUR", definition_id: "leads",
+        data_origin: "synthetic", period: { from, to }, current: { spend, leads }, previous: { spend: prevSpend, leads: prevLeads },
+        change: { leads_percent: (leads - prevLeads) / prevLeads * 100 } };
+      if (i !== 0 || mode !== "moneda") return { groups: [group] };
+      // With ?anuncios=moneda the first client lacks a day, and has an account in dollars that lacks five. Without it, no page doubts a figure that the others give for good.
+      return { groups: [{ ...group, ...short(1) }, { ...group, currency: "USD", current: { spend: "120.00", leads: 4 }, previous: { spend: "96.00", leads: 3 }, change: { leads_percent: 100 / 3 }, ...short(5) }] };
+    };
+    if (route === "/clients") return json(200, { clients: mode === "vacio" ? [] : own.map(({ id, name }) => ({ id, name, wall_enabled: true })) });
+    if (route === "/clients/totals") {
+      if (batchMode === "no") return error(405, "method_not_allowed");
+      return json(200, { schema: "oiksys-ads.clients-totals.v1", clients: own.map(({ id }) => ({
+        client_id: id, ...(mode === "parcial" && indexOf(id) === 1 ? { error: { code: "unavailable" } } : { totals: totals(indexOf(id)) }) })) });
+    }
+    const id = /^\/clients\/([^/]+)\/(?:totals|crm|ads)$/.exec(route)?.[1];
+    if (!own.some(client => client.id === id)) return error(404, "not_found");
+    const index = indexOf(id);
+    if (crm) return json(...crmOfClient(id, index, url.searchParams));
+    if (mode === "parcial" && index === 1) return error(503, "unavailable");
+    if (route.endsWith("/ads")) return json(200, advertsOf(id, index, url.searchParams));
+    return json(200, totals(index));
   }
-  const crm = path.match(/^\/clients\/([^/]+)\/crm$/);
-  if (crm) return crmOfClient(crm[1]);
-  const adverts = path.match(/^\/clients\/([^/]+)\/ads$/);
-  if (adverts) return adsClients().some(([id]) => id === adverts[1]) ? [200, advertsOf(adverts[1])] : [404, { error: "not_found" }];
-  const row = adsClients().find(([id]) => path === `/clients/${id}/totals`);
-  if (!row) return [404, { error: "not_found" }];
-  if (mode === "parcial" && row[0] === "cl_norte") return [503, { error: "unavailable" }];
-  const [, , spend, leads, prevSpend, prevLeads] = row, of = daysAsked(query), short = (missing) => ({ coverage: { requested_days: of, days_with_rows: Math.max(0, of - missing), failed_days: 0 } });
-  const group = { currency: mode === "moneda" && row[0] === "cl_centro" ? "USD" : "EUR", definition_id: "leads", data_origin: "synthetic", current: { spend, leads }, previous: { spend: prevSpend, leads: prevLeads }, change: { leads_percent: (leads - prevLeads) / prevLeads * 100 } };
-  if (row[0] !== "cl_sur") return [200, { groups: [group] }];
-  // One client's figures lack a day, and its page says so. With ?anuncios=moneda it also has an account in dollars that lacks five.
-  return [200, { groups: [{ ...group, ...short(1) }, ...(mode === "moneda" ? [{ ...group, currency: "USD", current: { spend: "120.00", leads: 4 }, previous: { spend: "96.00", leads: 3 }, change: { leads_percent: 100 / 3 }, ...short(5) }] : [])] }];
+  return {
+    handles: path => path.startsWith("/api/anuncios/v1/") || ["/api/sections/planner", "/api/sections/results"].includes(path),
+    answer(context) {
+      const { path, url, json, error, visible, entries, req } = context;
+      if (req.method !== "GET") return error(405, "method_not_allowed");
+      if (path.startsWith("/api/anuncios/")) return ads(context);
+      const plan = path.endsWith("planner");
+      if (!entries.has(plan ? "plan" : "results")) return error(403, "forbidden");
+      const project = url.searchParams.get("project_id");
+      if (project && !visible.some(client => client.plane_project_id === project)) return error(404, "not_found");
+      if (!plan) return json(...results(url.searchParams));
+      const [status, value] = planner(url.searchParams);
+      if (status !== 200) return json(status, value);
+      return json(200, projectPlan(value, visible));
+    },
+  };
 }
 
-// The search of the top bar (oiksys-busqueda.v1), over the synthetic clients and two tools.
-// ?buscador=ok|no|vacio|parcial|503|401|429|429-una|lento|bff: `parcial` has more clients than fit and tools that fail;
-// `429` is the request limit on every search (Retry-After: 1) and `429-una`, on every other one, so the retry answers.
-let myClientsMode = "ok";
-let limited = false, linkMode = "ok", searchMode = "ok", roleMode = "si", profileMode = "ok", adminsMode = "bff";
-let projectsMode = "si", slowMs = 0;
-// What Plane shares with the person now: the session and the page of a project say the same.
-const sharedProjects = () => linkMode === "ok" && !["503", "ninguno"].includes(projectsMode) ? PROJECTS : [];
-let permissionsMode = "ok", toolsMode = "ok";
-const ADMINS = { ok: ["Ana Ruiz", "Luis Pardo"], uno: ["Ana Ruiz"], muchos: ["Ana Ruiz", "Luis Pardo", "Marta Gil", "Olga Sanz", "Pablo Vera"], vacio: [] };
-// The tools are those the real server finds for the person: only what they can open.
-async function searchAnswer(query, cookie) {
-  if (searchMode === "no") return [404, { error: { code: "not_found" } }];
-  if (searchMode === "401") return [401, { error: { code: "invalid_token" } }];
-  if (searchMode === "503") return [503, { error: { code: "request_failed" } }];
-  if (searchMode === "lento") await new Promise((resolve) => setTimeout(resolve, 3000));
-  const q = query.trim().toLocaleLowerCase(), has = ([, name]) => searchMode !== "vacio" && name.toLocaleLowerCase().includes(q);
-  const real = await fetch(f.base + "/api/bff/v1/buscar?" + new URLSearchParams({ q: query }), { headers: { cookie } });
-  const tools = real.ok ? (await real.json()).fuentes.find(({ fuente }) => fuente === "herramientas")?.resultados ?? [] : [];
-  return [200, { schema_version: "oiksys-busqueda.v1", fuentes: [
-    { fuente: "clientes", estado: searchMode === "parcial" ? "parcial" : "ok", resultados: CLIENTS.filter(has).map(([id, title]) => ({ tipo: "cliente", id, titulo: title, url: `/anuncios/?cliente=${id}` })) },
-    searchMode === "parcial" ? { fuente: "herramientas", estado: "error", resultados: [] }
-      : { fuente: "herramientas", estado: "ok", resultados: searchMode === "vacio" ? [] : tools.map((tool) => ({ ...tool, contexto: "Herramienta del equipo" })) }] }];
+// Only the projects of the clients this person has, with the client and the name the directory gives them.
+function projectPlan(value, visible) {
+  const clientOf = id => visible.find(client => client.plane_project_id === id);
+  const rows = list => list.filter(row => clientOf(row.project_id)).map(row => {
+    const { id, name } = clientOf(row.project_id);
+    return { ...row, client: { id, name } };
+  });
+  return { ...value, current: rows(value.current), previous: rows(value.previous),
+    projects: value.projects.filter(({ project }) => clientOf(project.id)).map(item => ({ ...item, project: { ...item.project, name: clientOf(item.project.id).name } })) };
 }
+
+let myClientsMode = "ok", linkMode = "ok", searchMode = "ok", profileMode = "ok", adminsMode = "bff";
+let projectsMode = "si", slowMs = 0;
+const ADMINS = { ok: ["Olga Ejemplo", "Luis Pardo", "León Gil"], uno: ["Olga Ejemplo"], muchos: ["Ana Ruiz", "Luis Pardo", "Marta Gil", "Olga Sanz", "Pablo Vera"], vacio: [] };
 
 // Incidencias (/api/issues/*, the module `issues`, which is not here): the person signed in, with two incidences
 // shared, or who administers, as the module answers. ?incidencias=ok|vacio|admin|403|503|401|falla.
@@ -354,52 +277,35 @@ function issues(path, query, data, person) {
   return [404, { error: "No existe." }];
 }
 
-// What the module Recepción holds (oiksys.reception.summary.v1): two on the first page and one on the second. Its page
-// here lists the three, each at the fragment its link has.
-const RECEPTION = [
-  { id: "rcp_00000000000000000000000001", channel: "whatsapp", title: "Conversación de WhatsApp", from: "Perfil · •••123", forwarded: true, hours: 2, client_name: null },
-  { id: "rcp_00000000000000000000000002", channel: "email", title: "Cambio en el vídeo de la matrícula", from: "cliente@ejemplo.invalid", hours: 30, client_name: "Academia Trazal" },
-  { id: "rcp_00000000000000000000000003", channel: "email", title: "Presupuesto de diciembre", from: "compras@ejemplo.invalid", hours: 80, client_name: "Panadería Calamiga" }];
-function reception(query) {
-  const failed = Number(inboxMode) || 0;
-  if (failed) return [failed, { error: { code: failed === 403 ? "forbidden" : "unavailable" } }];
-  const second = query.has("cursor"), rows = inboxMode === "vacio" ? [] : inboxMode === "muchos" ? Array.from({ length: 50 }, (_, i) => RECEPTION[i % 3]) : second ? RECEPTION.slice(2) : RECEPTION.slice(0, 2);
-  return [200, { schema_version: "oiksys.reception.summary.v1", pending_total: inboxMode === "muchos" ? 58 : inboxMode === "vacio" ? 0 : 3, next_cursor: second || !rows.length || inboxMode === "muchos" ? null : "c2",
-    items: rows.map(({ id, channel, title, from, forwarded = false, hours, client_name }) => ({ channel, title, sender_display: from, forwarded, last_message_at: new Date(Date.now() - hours * 3600_000).toISOString(),
-      unassigned: !client_name, client_name, href: "/reception/#" + id })) }];
-}
-// The notices of the person's agents (oiksys.agents.v2); the ones each person marks as read stay so
-// until the server stops.
-const AGENT_NOTICES = [
-  { id: "00000000-0000-4000-8000-0000000000e1", title: "El informe de Hotel Cala Surna está listo", body: "He comparado noviembre con octubre.", link: "/next/resultados/", hours: 3 },
-  { id: "00000000-0000-4000-8000-0000000000e2", title: "Hay tres formatos por aprobar", body: "Son de la campaña de noviembre.", link: "/next/estudio/", hours: 20 }];
-const noticesRead = new Set();
-function agentNotices(req, path, user) {
-  const read = /^\/notices\/([0-9a-f-]+)\/read$/.exec(path)?.[1];
-  if (read && req.method === "POST" && AGENT_NOTICES.some(({ id }) => id === read)) { noticesRead.add(user.id + read); return [200, { id: read, read: true }]; }
-  if (path !== "/notices" || req.method !== "GET") return [404, { error: { code: "not_found" } }];
-  const notices = noticesMode === "vacio" ? [] : AGENT_NOTICES.map(({ hours, ...notice }) => ({ ...notice, agent_id: "ag_" + "a".repeat(20), agent_name: "Agente de informes", read: noticesRead.has(user.id + notice.id), created_at: new Date(Date.now() - hours * 3600_000).toISOString() }));
-  return noticesMode === "503" ? [503, { error: { code: "unavailable" } }] : [200, { schema_version: "oiksys.agents.v2", unread: notices.filter(({ read }) => !read).length, notices }];
-}
-
-let newsMode = "vacio", viewsMode = "no";
+let newsMode = "vacio", viewsMode = "no", publishedMode = "ok";
 // What the server was started with (startExample).
-const options = { signIn: false, person: ANA };
+const options = { signIn: false, person: ANA, roles: accounts };
 const PEOPLE = { ana: ANA, dueno: OWNER, invitado: GUEST };
 
-let transport;
-// What each link to an application opens, by person and address: the page that stands for the application says it, and
-// only to whoever was given that link.
-const linked = new Map();
-function remember(user, value) {
-  if (!value || typeof value !== "object") return;
-  const name = value.name ?? value.title ?? value.ad?.name ?? value.key;
-  if (typeof value.href === "string" && typeof name === "string" && name && !linked.has(user.id + value.href)) linked.set(user.id + value.href, name);
-  for (const inner of Object.values(value)) remember(user, inner);
+let transport, work;
+function configure(page) {
+  if (searchMode === "no") page.search = false;
+  const { data } = page;
+  if (linkMode !== "ok") {
+    data.notes.push("connect_plane");
+    data.sources = data.sources.filter(source => !["tasks", "pieces", "signals", "notifications"].includes(source));
+    data.blocks = data.blocks.filter(block => !["studio", "plan"].includes(block.id));
+  }
+  if (linkMode !== "ok" || approveMode === "sin" || projectsMode === "503") {
+    data.can = data.can.filter(action => action !== "approve");
+    data.sources = data.sources.filter(source => source !== "pieces");
+  }
+  return page;
 }
+
+const writePage = (html, page) => writeFrame(html, configure(page));
+const sourceMode = path => ({
+  "/api/sections/plan": planMode, "/api/sections/studio": deptMode, "/api/sections/paid": deptMode,
+  "/api/sections/notifications": feedMode, "/api/sections/notices": noticesMode, "/api/reception/v1/summary": inboxMode, "/api/sections/studio/format-approvals": approveMode,
+})[path];
 // What this file answers by itself is refused as the real one refuses it: without a session, to a guest, and the
-// module Equipo to whoever does not administer.
-const OWN = ["/api/sections/", "/api/bff/v1/", "/api/anuncios/v1/", "/api/equipo/v1/", "/api/issues/", "/api/agentes/v2/", "/api/reception/v1/", "/api/whatsapp-binding"];
+// module Equipo to whoever does not administer. The rest is refused by the portal and by work-routes.mjs.
+const OWN = ["/api/equipo/v1/", "/api/issues/", "/api/whatsapp-binding"];
 async function viewer(req) {
   const answer = await fetch(f.base + "/auth/session", { headers: { cookie: transport.upstreamCookie(req.headers.cookie) } });
   return answer.ok ? (await answer.json()).user : null;
@@ -414,6 +320,20 @@ const previewOf = (path) => new Promise((resolve, reject) => {
     resolve({ status: answer.statusCode, headers: answer.headers, body: Buffer.concat(chunks) });
   }).on("error", reject);
 });
+const self = (req, path) => fetch(`http://127.0.0.1:${req.socket.localPort}${path}`, { headers: { cookie: req.headers.cookie ?? "", accept: "application/json" } });
+/** What a link to an application opens, as the lists of this person name it now: nobody else is told. */
+async function nameOf(req, address) {
+  const find = (value) => {
+    if (!value || typeof value !== "object") return "";
+    if (value.href === address) { const name = value.name ?? value.title; if (typeof name === "string") return name; }
+    for (const inner of Object.values(value)) { const name = find(inner); if (name) return name; }
+    return "";
+  };
+  if (!/\/(?:issues|browse)\/./.test(address)) return "";
+  const month = currentMonth(), lists = ["plan", "studio", "paid", "notifications", ...[-1, 1].map((by) => "planner?month=" + shiftMonth(month, by))].map((id) => self(req, "/api/sections/" + id).then((answer) => (answer.ok ? answer.json() : null), () => null));
+  for (const list of lists) { const name = find(await list); if (name) return name; }
+  return "";
+}
 
 async function answer(req, res) {
   const url = new URL(req.url, "http://localhost");
@@ -422,21 +342,19 @@ async function answer(req, res) {
     user = await viewer(req);
     const refused = refusal(user, url.pathname);
     if (refused) return res.writeHead(refused, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify({ error: refused === 401 ? "authentication_required" : "forbidden" }));
-    const end = res.end;
-    res.end = function (body, ...rest) { try { if (typeof body === "string") remember(user, JSON.parse(body)); } catch { /* not JSON: no links */ } return end.call(this, body, ...rest); };
   }
   if (url.searchParams.has("datos")) {
     const all = { vacio: "vacio", muchos: "muchos" }[url.searchParams.get("datos")] ?? "ok";
     mode = planMode = noticesMode = feedMode = inboxMode = plannerMode = deptMode = myClientsMode = adminsMode = teamMode = all;
     if (all === "ok") adminsMode = "bff";   // who administers is known here
     newsMode = all === "muchos" ? "muchas" : all;
-    resultsMode = toolsMode = issuesMode = all === "vacio" ? "vacio" : "ok";
+    resultsMode = issuesMode = all === "vacio" ? "vacio" : "ok";
   }
   if (url.searchParams.has("buscador")) searchMode = url.searchParams.get("buscador");
   if (url.searchParams.has("vistas")) viewsMode = url.searchParams.get("vistas");
   if (viewsMode !== "si" && /^\/api\/views\/v1(\/|$)/.test(url.pathname)) return res.writeHead(404, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify({ error: { code: "not_found" } }));
   if (url.searchParams.has("noticias")) newsMode = url.searchParams.get("noticias");
-  if (url.searchParams.has("rol")) roleMode = url.searchParams.get("rol");
+
   if (url.searchParams.has("lento")) { const wait = url.searchParams.get("lento"); slowMs = wait === "si" ? 4000 : Math.min(Number(wait) || 0, 30_000); }
   if (slowMs && req.method === "GET" && url.pathname.startsWith("/api/sections/")) await new Promise((done) => setTimeout(done, slowMs));
   if (url.searchParams.has("vinculo")) linkMode = url.searchParams.get("vinculo");
@@ -453,55 +371,12 @@ async function answer(req, res) {
   }
   if (url.pathname === "/api/profile" && (["503", "401"].includes(profileMode) || (profileMode === "falla" && req.method !== "GET")))
     return res.writeHead(profileMode === "401" ? 401 : 503, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify({ error: "request_failed" }));
-  if (url.pathname === "/api/bff/v1/buscar" && searchMode !== "bff") {
-    if (searchMode === "429" || (searchMode === "429-una" && (limited = !limited)))
-      return res.writeHead(429, { "content-type": "application/json", "cache-control": "no-store", "retry-after": "1" }).end(JSON.stringify({ error: { code: "rate_limited" } }));
-    const [status, body] = await searchAnswer(url.searchParams.get("q") ?? "", transport.upstreamCookie(req.headers.cookie));
-    return res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body));
-  }
-  // «Clientes»: the person's clients (oiksys.bff-my-clients.v1), synthetic. The IDs are those of Anuncios here.
+  if (url.pathname === "/api/bff/v1/buscar" && ["401", "503", "429"].includes(searchMode))
+    return res.writeHead(Number(searchMode), { "content-type": "application/json", "cache-control": "private, no-store" }).end(JSON.stringify({ error: { code: "unavailable" } }));
   if (url.searchParams.has("clientes")) myClientsMode = url.searchParams.get("clientes");
-  if (url.pathname === "/api/bff/v1/my-clients") {
-    const send = (status, body) => res.writeHead(status, { "content-type": "application/json", "cache-control": "private, no-store" }).end(JSON.stringify(body));
-    if (permissionsMode === "sin-nombres") return send(503, { error: { code: "unavailable" } });
-    if (["503", "404", "403"].includes(myClientsMode)) return send(Number(myClientsMode), { error: { code: { 503: "unavailable", 404: "not_found", 403: "forbidden" }[myClientsMode] } });
-    const project = { cl_sur: PROJECTS[0].id, cl_norte: PROJECTS[1].id };
-    const ads = CLIENTS.map(([id, name]) => ({ id, name, plane_project_id: project[id] ?? null }));
-    const extra = [{ id: "cl_prueba", name: "Gimnasio Ritmara", plane_project_id: null }];
-    const many = MANY.map(([id, name]) => ({ id, name, plane_project_id: null }));
-    const clients = { vacio: [], uno: ads.slice(0, 1), muchos: [...ads, ...extra, ...many], "sin-plane": ads.map((client) => ({ ...client, plane_project_id: null })) }[myClientsMode] ?? [...ads, ...extra];
-    return send(200, { schema_version: "oiksys.bff-my-clients.v1", plane_membership_known: myClientsMode !== "sin-plane", clients: clients.sort((a, b) => a.name.localeCompare(b.name, "es")) });
-  }
   if (url.searchParams.has("crm-cliente")) crmClientMode = url.searchParams.get("crm-cliente");
-  // «Lo que puedes ver y hacer» of Mi perfil: the three self-reads of the BFF, synthetic.
-  if (url.searchParams.has("permisos")) permissionsMode = url.searchParams.get("permisos");
-  if (url.searchParams.has("mias")) toolsMode = url.searchParams.get("mias");
-  if (["/api/bff/v1/my-permissions", "/api/bff/v1/my-tools", "/api/bff/v1/clientes"].includes(url.pathname) && permissionsMode !== "bff"
-    && !(url.pathname.endsWith("/my-tools") && toolsMode === "ok" && !["401", "403"].includes(permissionsMode))) {
-    const send = (status, body) => res.writeHead(status, { "content-type": "application/json", "cache-control": "private, no-store" }).end(JSON.stringify(body));
-    const what = url.pathname.split("/").pop(), grant = (all, clients = []) => ({ all, clients }), none = grant(false);
-    if (["401", "403"].includes(permissionsMode)) return send(Number(permissionsMode), { error: { code: permissionsMode === "401" ? "invalid_token" : "forbidden" } });
-    if (what === "clientes") return send(200, { schema_version: "oiksys.bff-clientes.v1", clients: CLIENTS.slice(0, 3).map(([id, name]) => ({ id, name })) });
-    if (what === "my-tools") return toolsMode === "no" ? send(404, { error: { code: "not_found" } }) : toolsMode === "503" ? send(503, { error: { code: "unavailable" } })
-      : send(200, { schema_version: "oiksys.bff-my-tools.v1", tools: [] });
-    if (permissionsMode === "503") return send(503, { error: { code: "unavailable" } });
-    const ids = CLIENTS.map(([id]) => id), empty = permissionsMode === "ninguno";
-    // lectura: only reading, in Anuncios (three clients), CRM (all) and Tableros: a person without a role then sees
-    // those three in the menu; nothing in Plane or the MCP.
-    if (permissionsMode === "lectura") return send(200, { schema_version: "oiksys.bff-my-permissions.v1", apps: [
-      { id: "plane", per_client: true, actions: { leer: none, editar: none, borrar: none } },
-      { id: "anuncios", per_client: true, actions: { leer: grant(false, ids.slice(0, 3)), editar: none, borrar: none } },
-      { id: "crm", per_client: true, actions: { leer: grant(true), editar: none, borrar: none } },
-      { id: "tableros", per_client: false, actions: { leer: grant(true), editar: none, borrar: none } },
-      { id: "mcp", per_client: false, actions: { leer: none, editar: none, borrar: none } }] });
-    return send(200, { schema_version: "oiksys.bff-my-permissions.v1", apps: [
-      { id: "clientes", per_client: true, actions: { leer: grant(!empty), editar: none, borrar: none } },
-      { id: "plane", per_client: true, actions: { leer: grant(!empty), editar: empty ? none : grant(false, ids.slice(0, 2)), borrar: none } },
-      { id: "anuncios", per_client: true, actions: { leer: empty ? none : grant(false, ids.slice(0, 3)), editar: empty ? none : grant(false, ids.slice(0, 1)), borrar: none } },
-      { id: "crm", per_client: true, actions: { leer: empty ? none : grant(false, ids), editar: none, borrar: none } },
-      { id: "tableros", per_client: false, actions: { leer: grant(!empty), editar: grant(!empty), borrar: none } },
-      { id: "mcp", per_client: false, actions: { leer: grant(!empty), editar: none, borrar: none } }] });
-  }
+  if (url.pathname === "/api/bff/v1/my-clients" && ["503", "404", "403"].includes(myClientsMode))
+    return res.writeHead(Number(myClientsMode), { "content-type": "application/json", "cache-control": "private, no-store" }).end(JSON.stringify({ error: { code: "unavailable" } }));
   if (url.searchParams.has("anuncios")) mode = url.searchParams.get("anuncios");
   if (url.searchParams.has("lote")) batchMode = url.searchParams.get("lote");
   if (url.searchParams.has("herramientas")) publishedMode = url.searchParams.get("herramientas");
@@ -513,7 +388,8 @@ async function answer(req, res) {
   if (linkMode !== "ok" && req.method === "GET" && url.pathname.startsWith("/api/sections/"))
     return res.writeHead(409, { "content-type": "application/json", "cache-control": "private, no-store" })
       .end(JSON.stringify({ error: { code: "plane_link_required", ...(linkMode === "falta" ? { connect: "/auth/plane/connect" } : {}) } }));
-  if (url.pathname === "/api/sections/notices") {
+  // Without a mode, the counts are those of the work of the example (../work-demo.mjs).
+  if (url.pathname === "/api/sections/notices" && noticesMode !== "ok") {
     const body = noticesMode === "503" ? { error: "request_failed" } : { schema_version: "nexo-avisos.v1", workspace_slug: "demo",
       ...(noticesMode === "vacio" ? {} : noticesMode === "muchos" ? { inbox: { count: 58, more: true }, to_review: { count: 124, more: true }, alerts: { count: 99, more: true }, offer_alerts: { count: 37, more: true }, ready_to_publish: { count: 215, more: true } } : { inbox: { count: 2, more: false }, to_review: { count: 4, more: false }, alerts: { count: 3, more: true }, offer_alerts: { count: 1, more: false }, ready_to_publish: { count: 5, more: false } }) };
     return res.writeHead(noticesMode === "503" ? 503 : 200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body));
@@ -521,27 +397,17 @@ async function answer(req, res) {
   // The two feeds of Inicio. ?notificaciones=ok|vacio|403|503 and ?recepcion=ok|vacio|403|503.
   if (url.searchParams.has("notificaciones")) feedMode = url.searchParams.get("notificaciones");
   if (url.searchParams.has("recepcion")) inboxMode = url.searchParams.get("recepcion");
-  if (url.pathname === "/api/reception/v1/summary" || url.pathname.startsWith("/api/agentes/v2/notices")) {
-    const [status, body] = url.pathname.startsWith("/api/reception/") ? reception(url.searchParams) : agentNotices(req, url.pathname.slice("/api/agentes/v2".length), user);
-    return res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body));
-  }
-  if (url.pathname === "/api/sections/notifications" || url.pathname === "/api/sections/inbox") {
-    const feed = url.pathname.endsWith("notifications"), failed = Number(feed ? feedMode : inboxMode) || 0, empty = (feed ? feedMode : inboxMode) === "vacio";
-    const ago = (hours) => new Date(Date.now() - hours * 3600_000).toISOString(), second = url.searchParams.has("cursor_items");
-    const body = failed ? { error: "request_failed" } : feed
-      ? { schema_version: "nexo-notificaciones.v1", workspace_slug: "demo", href: "/demo/notifications/", unread: { total: empty ? 0 : 2, mentions: empty ? 0 : 1 }, items: empty ? [] : [
-        { created_at: ago(1), read: false, kind: "mention", actor: { display_name: "Ana" }, work_item: { key: "DEMO-12", name: "Carrusel de invierno", href: "/demo/projects/p/issues/12/" }, project: { name: "Óptica Nortelia" } },
-        { created_at: ago(3), read: false, kind: "state", value: "En revisión", actor: { display_name: "Luis" }, work_item: { key: "DEMO-9", name: "Vídeo de Elena", href: "/demo/projects/p/issues/9/" }, project: { name: "Óptica Nortelia" } },
-        { created_at: ago(26), read: true, kind: "comment", actor: { display_name: "Marta" }, work_item: { key: "CLI-3", name: "Banner de la clínica" }, project: { name: "Clínica de Prueba" } },
-        { created_at: ago(27), read: true, kind: "priority", value: "urgent", actor: {}, work_item: { key: "CLI-4", name: "Oferta de revisión", href: "/otro/projects/p/issues/4/" }, project: { identifier: "CLI" } }] }
-      : { schema_version: "nexo-recepcion.v1", workspace_slug: "demo", total: empty ? 0 : 3, next_cursor: { items: empty || second ? null : "c2" }, items: empty ? [] : second
+  if (url.pathname === "/api/sections/inbox") {
+    const failed = Number(inboxMode) || 0, empty = inboxMode === "vacio";
+    const ago = hours => new Date(Date.now() - hours * 3600_000).toISOString(), second = url.searchParams.has("cursor_items");
+    const body = failed ? { error: "request_failed" } : { schema_version: "nexo-recepcion.v1", workspace_slug: "demo", total: empty ? 0 : 3, next_cursor: { items: empty || second ? null : "c2" }, items: empty ? [] : second
         ? [{ id: "i3", channel: "email", received_at: ago(80), title: "", sender: "compras@ejemplo.invalid", project: { identifier: "CLI" }, unassigned: false, href: "/demo/projects/p/intake/?inboxIssueId=i3" }]
         : [{ id: "i1", channel: "whatsapp", received_at: ago(5), last_message_at: ago(2), title: "Conversación de WhatsApp", summary: "¿Quedan plazas para la escapada Salina? [TELÉFONO]", sender: "Perfil · •••123", forwarded: true, project: { name: "Recepción" }, unassigned: true, href: "/demo/projects/p/intake/?inboxIssueId=i1" },
           { id: "i2", channel: "email", received_at: ago(30), title: "Cambio en el vídeo de Elena", summary: "Nos gustaría cambiar la música del cierre.", sender: "cliente@ejemplo.invalid", project: { name: "Óptica Nortelia" }, unassigned: false, href: "/demo/projects/p/intake/?inboxIssueId=i2" }] };
-    if ((feed ? feedMode : inboxMode) === "muchos" && body.items?.length) {
-      body.items = Array.from({ length: feed ? 10 : 50 }, (_, i) =>   // what Plane returns at most: ten notifications, fifty conversations a page
-        ({ ...body.items[i % body.items.length], ...(feed ? {} : { id: `m${i}` }) }));
-      Object.assign(body, feed ? { unread: { total: 37, mentions: 12 } } : { total: 58 });
+    if (inboxMode === "muchos" && body.items?.length) {
+      body.items = Array.from({ length: 50 }, (_, i) =>   // what Plane returns at most: ten notifications, fifty conversations a page
+        ({ ...body.items[i % body.items.length], id: `m${i}` }));
+      body.total = 58;
     }
     return res.writeHead(failed || 200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body));
   }
@@ -563,31 +429,15 @@ async function answer(req, res) {
   }
   if (url.searchParams.has("departamento")) deptMode = url.searchParams.get("departamento");
   if (url.searchParams.has("aprobar")) approveMode = url.searchParams.get("aprobar");
-  if (url.pathname === "/api/sections/studio/format-approvals" && req.method === "POST") {
-    let raw = ""; for await (const chunk of req) raw += chunk;
-    const [status, body] = approve(JSON.parse(raw));
-    console.log("approval", req.headers["x-csrf-token"] ? "csrf" : "NO-CSRF", raw.slice(0, 200));
-    return res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body));
-  }
-  if (url.pathname === "/api/sections/studio") { const [status, body] = department("studio", url.searchParams); return res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body)); }
-  if (url.pathname === "/api/sections/paid") { const [status, body] = department("paid", url.searchParams); return res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body)); }
   if (url.searchParams.has("planificador")) plannerMode = url.searchParams.get("planificador");
-  if (url.pathname === "/api/sections/planner") {
-    const [status, body] = planner(url.searchParams);
-    // A campaign changes its name with the month and keeps its address: its page says what Plan says now, not what it
-    // said first (remember). In reverse, because the copies of ?datos=muchos share the address of the first.
-    for (const { work_item } of [...body.current ?? [], ...body.previous ?? []].reverse()) linked.set(user.id + work_item.href, work_item.name);
-    return res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body));
-  }
   if (url.searchParams.has("resultados")) resultsMode = url.searchParams.get("resultados");
-  if (url.pathname === "/api/sections/results") { const [status, body] = results(url.searchParams); return res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body)); }
-  if (url.pathname === "/api/sections/plan") { const [status, body] = plan(); return res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body)); }
   // The entry offers what production offers today (GET /auth/metodos there: own login open, Plane's still shown);
   // ?entrada=plane is an installation without own login and ?entrada=unico one with the single button.
   // Both logins end in the synthetic session: there is no identity provider here.
   if (url.searchParams.has("entrada")) entryMode = url.searchParams.get("entrada");
   if (url.pathname === "/auth/metodos") return res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify({ plane: true, propio: entryMode !== "plane", unico: entryMode === "unico" }));
   if (await transport.enter(req, res, url, options, PEOPLE)) return;
+  if (await work(req, res, url)) return;
   // A page as a module would serve it: its own content, and the frame put around it by mount.js.
   if (url.pathname === "/__modulo/") return res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-security-policy": "default-src 'self'; style-src 'self'; script-src 'self'" }).end(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Módulo de ejemplo</title>
@@ -623,16 +473,17 @@ async function answer(req, res) {
   // Plane and the modules that are not in this repository: a page of the frame that says so (app-pages.mjs).
   const app = appOf(url.pathname);
   if (app) {
-    user = await viewer(req);
-    if (!user) return res.writeHead(302, { location: "/?" + new URLSearchParams({ next: url.pathname }), "cache-control": "no-store" }).end();
-    // A guest does open Plane, where their project is: here, the name of the project while it is shared.
-    if (user.is_guest && app === "plane") {
-      const project = sharedProjects().find(({ id }) => url.pathname.split("/")[3] === id);
-      return res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": CSP }).end(await guestPlanePage(project?.name));
+    const said = await self(req, "/auth/session"), session = said.ok ? await said.json() : null, page = session && await f.server.pageFor(session);
+    const send = html => res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store", "content-security-policy": CSP }).end(html);
+    if (!session) return res.writeHead(302, { location: "/?" + new URLSearchParams({ next: url.pathname }), "cache-control": "no-store" }).end();
+    if (page) {
+      const summary = app === "reception" ? await self(req, "/api/reception/v1/summary") : null, waiting = summary?.ok ? (await summary.json()).items : [];
+      return send(withOwnAddresses(writePage(appPage(app, await nameOf(req, url.pathname + url.search), waiting), page), demoOrigin(req)));
     }
-    if (user.is_guest) return res.writeHead(302, { location: `/_shell/sin-acceso/${app}/`, "cache-control": "no-store" }).end();
+    // Whoever is not of the team has no menu to write: their project in Plane while it is shared, or their own page.
+    if (app === "plane") return send(guestPlanePage(session.user.projects?.find(({ id }) => url.pathname.split("/")[3] === id)?.name));
+    return res.writeHead(302, { location: "/next/", "cache-control": "no-store" }).end();
   }
-  if (app) return res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": CSP }).end(appPage(app, linked.get(user.id + url.pathname + url.search), app === "reception" ? RECEPTION : []));
   // The menu asks each module whether it is up. The modules are pretended here, so they all are.
   if (MATRIX.sections.some(section => section.health === url.pathname)) return res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end('{"ok":true}');
   if (url.pathname.startsWith("/api/equipo/v1/")) {
@@ -644,10 +495,6 @@ async function answer(req, res) {
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
     const [status, body] = issues(url.pathname.slice("/api/issues/".length), url.searchParams, chunks.length ? JSON.parse(Buffer.concat(chunks)) : null, user);
-    return res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body));
-  }
-  if (url.pathname.startsWith("/api/anuncios/v1/")) {
-    const [status, body] = anuncios(url.pathname.slice("/api/anuncios/v1".length), url.searchParams);
     return res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body));
   }
   // A preview of Webs: the portal serves it by the name of its own host. Here it shares the address of the portal, so it
@@ -668,14 +515,21 @@ async function answer(req, res) {
   // This address, as the browser wrote it: the proxy in front, if there is one, says whether it came by https.
   const mine = text => withOwnAddresses(text, demoOrigin(req));
   if (url.pathname === "/next/noticias/" && upstream.status === 200) return res.writeHead(200, headers).end(mine(await withNews(await upstream.text(), newsMode)));
-  // The synthetic person has no Plane behind: their projects are put into the session the page reads.
+  if (url.pathname === "/api/bff/v1/my-clients" && upstream.ok && ["uno", "vacio", "sin-plane"].includes(myClientsMode)) {
+    const value = await upstream.json();
+    if (myClientsMode === "sin-plane") {
+      value.plane_membership_known = false;
+      for (const client of value.clients) client.plane_project_id = null;
+    } else value.clients = value.clients.slice(0, myClientsMode === "uno" ? 1 : 0);
+    return res.writeHead(200, headers).end(JSON.stringify(value));
+  }
   if (url.pathname === "/auth/session" && upstream.ok) {
     const session = await upstream.json();
     const projectsKnown = linkMode === "ok" && projectsMode !== "503";
-    const user = { ...session.user, ...(roleMode === "sin" ? { role: null } : roleMode === "si" ? {} : { role: roleMode }),
+    const user = { ...session.user,
       plane_role: projectsKnown ? session.user.plane_role : null,
-      projects: sharedProjects() };
-    return res.writeHead(200, headers).end(JSON.stringify({ ...session, search: searchMode !== "no", views: viewsMode === "si" || undefined, ...(linkMode === "ok" ? {} : { plane_connected: false, plane_connectable: linkMode === "falta" }), capabilities: { ...session.capabilities, format_approvals: approveMode !== "sin" }, user }));
+      projects: projectsKnown && projectsMode !== "ninguno" ? session.user.projects : [] };
+    return res.writeHead(200, headers).end(JSON.stringify({ ...session, search: searchMode !== "no", views: viewsMode === "si" || undefined, ...(linkMode === "ok" ? {} : { plane_connected: false, plane_connectable: linkMode === "falta" }), capabilities: { ...session.capabilities, format_approvals: session.capabilities.format_approvals && approveMode !== "sin" && projectsKnown }, user }));
   }
   return respond(req, res, url, upstream, headers, mine);
 }
@@ -685,18 +539,26 @@ async function answer(req, res) {
  * @param {{ port?: number, host?: string, dist?: string, signIn?: boolean, person?: string, news?: string, views?: string, key?: Buffer, samples?: boolean }} [o]
  *   dist: a portal already built; without it, one is built with a synthetic recording for every guide video.
  */
-export async function startExample({ port = 4393, host = "127.0.0.1", dist = null, signIn = false, person = ANA, news = "vacio", views = "no", names, adminDir, samples = true } = {}) {
+export async function startExample({ port = 4393, host = "127.0.0.1", dist = null, signIn = false, person = ANA, news = "vacio", views = "si", names, adminDir, samples = true } = {}) {
   const examples = new Set();
   const closers = [], t = { after: (fn) => closers.push(fn) };
-  f = await bff(t, { buildPages: !dist, dist, search: true, views: true, names,
+  const personProjects = id => projectsMode !== "ninguno" && linkMode === "ok" ? projects(id) : [];
+  f = await bff(t, { buildPages: !dist, dist, search: true, views: () => viewsMode === "si",
+    members, names: { ...directoryNames, [GUEST]: "Cliente invitado", ...names }, approvals: true, clientsPanel: "1",
     permission: (person, _name, id, tx) => publishedMode === "ok" && (examples.has(id)
-      || f.server.permisosStore.mayUseTool(person, id, tx)), catalogue: packagedCatalogue });
+      || f.server.permisosStore.mayUseTool(person, id, tx)),
+    projects: personProjects,
+    renderFrame: writePage,
+    catalogue: packagedCatalogue });
   Object.assign(options, { signIn, person });
-  [newsMode, viewsMode] = [news, views];
+  [newsMode, viewsMode, publishedMode] = [news, views, "ok"];
   await publishExamples(samples);
   for (const { id } of await f.server.db.query("SELECT id FROM tool_registry WHERE state='active'")) examples.add(id);
   if (adminDir) closers.unshift(await exampleAdmin(adminDir, f));
   transport = demoTransport("oiksys-example", person => f.signIn(person, { ttl: DEMO_SESSION_MS }));
+  const clients = await directory(f.server);
+  work = workRoutes({ company: "agency", server: f.server, base: f.base, transport, clients, ids,
+    configure, mode: sourceMode, extra: clientBlocks(clients) });
   return listenDemo(answer, port, host, closers);
 }
 

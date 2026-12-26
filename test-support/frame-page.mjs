@@ -108,7 +108,8 @@ export function fakePage({ rolesDown = false, session = null, matrix = null, vie
     request.answered = new Promise((resolve, reject) => {
       // `held`: the body of the answer is still coming when the test lets it go.
       // `headers`: the response headers a script may read, by name in lower case.
-      request.answer = (status, json, headers = {}) => resolve({ ok: status >= 200 && status < 300, status, headers: { get: (name) => headers[name.toLowerCase()] ?? null }, json: async () => { await request.held; return json; } });
+      // The 401 of the portal is a session that has ended, and it says so when asked; a module's (issues) is its own.
+      request.answer = (status, json, headers = {}) => { page.signedOut ||= status === 401 && !path.startsWith("/api/issues/"); resolve({ ok: status >= 200 && status < 300, status, headers: { get: (name) => headers[name.toLowerCase()] ?? null }, json: async () => { await request.held; return json; } }); };
       request.fail = () => reject(new TypeError("network"));
       // `deaf` requests answer even after they were taken back, as a response already on its way would.
       // A page another one has replaced, or that the test has removed, is a closed tab: its reads never end. Without

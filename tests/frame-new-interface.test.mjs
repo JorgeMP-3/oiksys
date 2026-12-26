@@ -5,7 +5,9 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { INTERFACE_GUIDE } from "../src/frame-entry.mjs";
 import { framePage, installation } from "../src/render-frame.mjs";
-import { mountNewInterface, stillNew } from "../public/_frame/v1/new-interface.js";
+import { homePage } from "../src/render-layout.mjs";
+import { close, closedBy, mountNewInterface, stillNew } from "../public/_frame/v1/new-interface.js";
+import W from "../public/_frame/v1/es-work.js";
 import T from "../public/_frame/v1/es.js";
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
@@ -58,17 +60,18 @@ test("the line is shown until its day, and to whoever closes it it does not come
 
 test("Inicio carries the line only where the installation says until which day, hidden and before the notice of the role", async () => {
   const example = JSON.parse(await read("deploy/example/site.json"));
-  // The example installation has always had this interface: no day, so no line.
-  assert.equal(installation(example).newInterfaceUntil, "");
-  assert.ok(!framePage({ site: example, lockup: "" }).includes("data-ok-new-interface"));
+  // The example says it, so that whoever tries this interface is told what the one before had: with a day, never for good.
+  assert.match(installation(example).newInterfaceUntil, /^20\d\d-\d\d-\d\d$/);
+  // An installation that names no day has no line.
+  assert.ok(!framePage({ site: { ...example, installation: { ...example.installation, newInterfaceUntil: "" } }, lockup: "" }).includes("data-ok-new-interface"));
   // One that changes to it says until which day.
   const site = { ...example, installation: { ...example.installation, newInterfaceUntil: "2026-11-21" } };
   assert.equal(installation(site).newInterfaceUntil, "2026-11-21");
   const html = framePage({ site, lockup: "" });
-  const line = `<p class="ok-alert ok-new" data-ok-new-interface data-ok-until="2026-11-21" hidden><span>{marca} estrena interfaz. <a class="ok-link" href="${INTERFACE_GUIDE}">Mira qué cambia y dónde está ahora cada cosa</a>.</span><button class="ok-btn is-sm" type="button" data-ok-new-interface-close>Entendido</button></p>`;
+  const line = `<p class="ok-alert ok-new" data-ok-new-interface data-ok-until="2026-11-21" hidden><span>{marca} estrena interfaz. El menú ya no se agrupa por áreas y en Inicio ya no se eligen los bloques. Lo elegido se guarda, pero no se ve. <a class="ok-link" href="${INTERFACE_GUIDE}">Mira qué cambia y dónde está ahora cada cosa</a>.</span><button class="ok-btn is-sm" type="button" data-ok-new-interface-close>Entendido</button></p>`;
   assert.ok(html.includes(`</header>\n${line}\n<div data-ok-role-notice hidden></div>`));
   assert.equal(html.split("data-ok-new-interface ").length, 2);
-  assert.deepEqual(Object.values(T.inicio.newInterface), ["{marca} estrena interfaz.", "Mira qué cambia y dónde está ahora cada cosa", "Entendido"]);
+  assert.deepEqual(Object.values(T.inicio.newInterface), ["{marca} estrena interfaz. El menú ya no se agrupa por áreas y en Inicio ya no se eligen los bloques. Lo elegido se guarda, pero no se ve.", "Mira qué cambia y dónde está ahora cada cosa", "Entendido"]);
   // No day, or something that is no day: no line at all, and the rest of the page is the same.
   for (const until of [undefined, "", "2026-02-30", "2026-13-01", "mañana", 20261123]) {
     const given = { ...site, installation: { ...site.installation, newInterfaceUntil: until } };
@@ -83,4 +86,17 @@ test("Inicio carries the line only where the installation says until which day, 
   const print = css.slice(css.indexOf("@media print {"));
   assert.match(print.slice(0, print.indexOf("{ display: none; }")), /, \.ok \.ok-new $/);
   assert.match(css, /^\.ok \.ok-new \{ align-items: center; margin: 0 0 var\(--ok-sp-5\); \}$/m);
+});
+
+test("the Inicio that is built has the line, with its day and its guide, and only where there is one", async () => {
+  const example = JSON.parse(await read("deploy/example/site.json")), site = (newInterfaceUntil) => ({ ...example, installation: { ...example.installation, newInterfaceUntil } }), page = (until, more) => homePage({ site: site(until), lockup: "", ...more });
+  assert.ok(page("2026-11-21").includes(`<div class="ok-app-root" data-ok-home data-ok-new-interface="2026-11-21" data-ok-new-guide="${INTERFACE_GUIDE}"></div>`));
+  for (const html of [page(""), page("2026-02-30"), page("2026-11-21", { guide: null })]) assert.ok(html.includes('<div class="ok-app-root" data-ok-home></div>'));
+  assert.match(await read("src/build.mjs"), /"next\/index\.html": homePage\(\{ \.\.\.common, \.\.\.\(complete \? \{\} : \{ guide: null \}\) \}\)/);
+  assert.deepEqual(W.home.notes.new_interface, Object.values(T.inicio.newInterface), "the same words");
+  const store = { data: {}, getItem(key) { return this.data[key] ?? null; }, setItem(key, value) { this.data[key] = value; } }, none = { getItem() { throw new Error("denied"); }, setItem() { throw new Error("denied"); } };
+  assert.equal(closedBy(ANA, store), false);
+  close(ANA, store);
+  close(ANA, none);
+  assert.deepEqual([closedBy(ANA, store), closedBy(LUIS, store), closedBy(ANA, none)], [true, false, false]);
 });

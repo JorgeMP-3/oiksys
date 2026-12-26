@@ -13,7 +13,7 @@
     "login": "https://id.oiksys.example",
     "plane": "https://plane.oiksys.example",
     "vista": "https://vista.oiksys.example",
-    "newInterfaceUntil": ""
+    "newInterfaceUntil": "2027-01-31"
   },
   "planeUrl": "https://plane.oiksys.example",
   "workspaceSlug": "ejemplo",

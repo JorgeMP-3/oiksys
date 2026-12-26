@@ -943,6 +943,37 @@ for (const [name, cut] of Object.entries(ACTOR_CUTS)) test(`halfway through a PO
     "only the audit of the cut itself");
 });
 
+for (const down of ["network", "nexo"]) test("the first document keeps the connected sources during an outage: " + down, async t => {
+  const f = await fixture(t, { identity: true, configExtra: { clientsPanel: "1" } });
+  await writeFile(join(f.config.dist, "next/index.html"), "<!--ok:menu--><!--ok:data-->");
+  await f.map.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
+  await f.db.run("INSERT INTO identities VALUES ($1, 'Persona', false)", [PLANE]);
+  await f.db.run("INSERT INTO role_assignments VALUES ($1, 'paid', $2, 0)", [PLANE, OWNER]);
+  if (down === "nexo") f.planeAs.expiresIn = 3600;
+  const cookie = f.sessionCookie(await (await f.login()).callback());
+  const get = path => f.request(path, { headers: { cookie } });
+  async function page() {
+    const response = await get("/next/");
+    assert.equal(response.status, 200);
+    return JSON.parse(/id="ok-data">([^<]+)</.exec(await response.text())[1]);
+  }
+  assert.ok((await page()).notes.includes("connect_plane"));
+  assert.equal((await f.connect(cookie)).status, 303);
+  const up = await page();
+  assert.deepEqual(up.sources, ["tasks", "reception", "signals", "notifications", "agents"]);
+  f.planeAs.down = down;
+  const unavailable = await page();
+  assert.equal((await (await get("/auth/session")).json()).plane_connected, true);
+  assert.equal(unavailable.person.id, PLANE);
+  assert.ok(!unavailable.notes.includes("connect_plane"));
+  assert.deepEqual(unavailable.sources, up.sources);
+  assert.equal((await get("/api/sections/plan")).status, 503);
+  assert.equal((await (await get("/api/bff/v1/my-clients")).json()).plane_membership_known, false);
+  f.planeAs.down = null;
+  assert.equal((await get("/api/sections/plan")).status, 200);
+  assert.deepEqual((await page()).sources, up.sources);
+});
+
 // With Plane completely down, OikSys goes on with its own identity.
 for (const [down, label] of [["network", "no network to plane-mcp (the refresh does not go out)"], ["nexo", "plane-mcp alive and /nexo/* 503 with the token in force"]])
   test(`Plane down, ${label}: the connected session goes on with its OikSys person and only what belongs to Plane fails`, async t => {
@@ -1500,7 +1531,7 @@ test('previous BFF suspends invitation writes and delivery retries while preserv
   }
   const config = await previousConfig(env);
   // This configuration belongs to the older server supplied by the fixture.
-  assert.equal(config.puertaAltas, null);
+  assert.equal(config.accountsGateway, null);
   assert.equal(await previousReady(f.db), true);
   let worker;
   const old = previousServer(config, { db: f.db, fetchImpl: () => assert.fail('unexpected upstream'),

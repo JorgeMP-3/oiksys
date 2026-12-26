@@ -276,6 +276,15 @@ test("the search box in a page: hidden without the signal, nothing asked until i
     assert.deepEqual([page.options().length, page.note.textContent, page.note.classList.contains("ok-sr"), page.asked.length], [0, T.short, false, 4]);
   });
 
+  await t.test("the same results again are the same links: a finger that was already on one of them opens it", async () => {
+    const page = await started({ search: true }, { use: true });
+    const ask = async (text, clients) => { page.type(text); t.mock.timers.tick(200); page.asked.at(-1).answer(200, answer(clients, [])); await settled(); return page.options(); };
+    const [first] = await ask("su", [client("a", "Sur")]);
+    assert.equal((await ask("sur", [client("a", "Sur")]))[0], first);
+    const [changed] = await ask("sur", [client("a", "Sur nuevo")]);
+    assert.ok(changed !== first && changed.textContent === "Sur nuevo");
+  });
+
   await t.test("no results, the search could not be made and the ended session are different states; the list is never empty with no reason", async () => {
     const page = await started({ search: true }, { use: true });
     const ask = async (text, respond) => { page.type(text); t.mock.timers.tick(200); respond(page.asked.at(-1)); await settled(); return [page.options().length, page.note.textContent, page.note.classList.contains("ok-sr"), page.panel.hidden]; };
@@ -311,13 +320,14 @@ test("the search box in a page: hidden without the signal, nothing asked until i
     const hand = () => [page.input.getAttribute("aria-activedescendant"), page.options().map((option) => option.getAttribute("aria-selected")).join()];
     // A text that finds no page: this test is about the BFF's results («mo» would find the guide of the mobile).
     page.type("mt");
-    // Enter while the list is still being asked goes nowhere.
+    // Enter while the list is still being asked waits for it, and opens its first result when it comes.
     press("Enter");
     t.mock.timers.tick(200);
     press("Enter");
     assert.deepEqual(page.went, []);
     page.asked[0].answer(200, answer([client("cl_sur", "Hotel Cala Surna"), client("cl_levante", "Panadería Calamiga")], [tool("motor", "Motor de cuotas")]));
     await settled();
+    assert.deepEqual(page.went.splice(0), ["/next/clientes/?cliente=cl_sur"]);
     assert.deepEqual(hand(), [null, "false,false,false"]);
     assert.deepEqual([press("ArrowDown").prevented, hand()], [true, ["ok-search-o-0", "true,false,false"]]);
     press("ArrowDown");
@@ -332,14 +342,13 @@ test("the search box in a page: hidden without the signal, nothing asked until i
     // A new text leaves no result in hand; with none in hand, Enter goes to the first one.
     page.type("mot");
     assert.deepEqual(hand(), [null, "false,false,false"]);
-    // The old list is still on screen while the new one comes: Enter does not go to it, waiting or in the air.
+    // The old list is still on screen while the new one comes: Enter does not go to it, but to the first of the new one.
     press("Enter");
     t.mock.timers.tick(200);
     press("Enter");
     assert.deepEqual(page.went, ["/m/motor/"]);
     page.asked[1].answer(200, answer([client("cl_levante", "Panadería Calamiga")], []));
     await settled();
-    press("Enter");
     assert.deepEqual(page.went, ["/m/motor/", "/next/clientes/?cliente=cl_levante"]);
     press("Enter", { isComposing: true });
     assert.equal(page.went.length, 2);
@@ -436,7 +445,7 @@ test("the search box in a page: hidden without the signal, nothing asked until i
     limited(page.asked[1], "2");
     await settled();
     assert.deepEqual(seen(), [["Sur"], T.one, "true", 2]);
-    // Enter does not go to a list that is being replaced.
+    // Enter does not go to a list that is being replaced, but to the first of the new one when it comes.
     page.input.fire("keydown", { key: "Enter" });
     assert.deepEqual(page.went, []);
     // The retry comes after what Retry-After says, not before, and once.
@@ -446,6 +455,7 @@ test("the search box in a page: hidden without the signal, nothing asked until i
     assert.deepEqual([page.asked.length, page.asked[2].url, page.asked[2].options.credentials], [3, URL("sur"), "same-origin"]);
     page.asked[2].answer(200, answer([client("a", "Sur"), client("b", "Surtidor")], []));
     await settled();
+    assert.deepEqual(page.went.splice(0), ["/anuncios/?cliente=a"]);
     assert.deepEqual(seen(), [["Sur", "Surtidor"], "2 resultados", null, 3]);
     t.mock.timers.tick(10_000);
     assert.equal(page.asked.length, 3, "a retry that answers leaves no other in the queue");

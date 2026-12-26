@@ -11,6 +11,7 @@ import { appIcon } from "./icons.mjs";
 import { GROUPS, hostOf, renderMarkdown, resolveUrl, sortNews } from "./render.mjs";
 import { WRITTEN_GUIDES, clock } from "./guides.mjs";
 import { FIRST_DAY_GUIDE, INTERFACE_GUIDE } from "./frame-entry.mjs";
+import { workDocument } from "./render-layout.mjs";
 import { COMPANY_THEME, INSTALLATION } from "./installation.mjs";
 import { installationUrl } from "./plugins-manifest.mjs";
 
@@ -204,25 +205,12 @@ export const notFoundPage = ({ site, lockup }) => outsidePage({ site, lockup, ..
 export const accessDeniedPage = ({ site, lockup }) => outsidePage({ site, lockup, ...T.noAccess });
 
 /**
- * A whole page of the shell inside the frame. `current` is the menu entry it belongs to; `main` is its content,
+ * A whole page of the shell inside the frame the server writes for each person (render-layout.mjs), with its content as
+ * it was. `current` is the menu entry it belongs to; `main` is its content,
  * already escaped; `script` is its module script, which starts the frame (shell.js) and then its own content.
  */
 export function frameDocument({ site, lockup, title, current, main, script, styles = [], panel = false }) {
-  const { theme, logo } = installation(site), { rail, top } = frameChrome({ site, lockup });
-  return `${head({ title, theme, logo, styles, script })}
-<body class="ok" data-ok-issues="${site?.issuesEnabled ? "1" : "0"}" data-ok-current="${esc(current)}">
-<div class="ok-app">
-${rail}
-<div class="ok-main">
-${top}
-<main class="ok-sheet${panel ? " is-bare" : ""}" id="ok-main" tabindex="-1">
-${main}
-</main>
-</div>
-</div>
-</body>
-</html>
-`;
+  return workDocument({ site, lockup, current, title: title.split(" · ")[0], script, styles, fresh: false, main: `<main class="ok-sheet${panel ? " is-bare" : ""}" id="ok-main" tabindex="-1">\n${main}\n</main>` });
 }
 
 // Inicio is the panel: one strip
@@ -714,7 +702,7 @@ ${studio ? track(key) : ""}<h2 class="ok-h2" id="ok-b-${key}">${count ? `<span>$
     : blocks.map((key) => block(key, own.blocks[key]));
   return frameDocument({ site, lockup, title: own.pageTitle, current: section, script: studio ? "/_frame/v1/pieces.js" : "/_frame/v1/dept.js", panel: true, main: `<header class="ok-ph">
 <div class="ok-ph-main"><p class="ok-label">${esc(own.area)}</p><h1 class="ok-h1">${esc(own.title)}</h1><p class="ok-lede">${esc(own.lede)}</p></div>${studio ? `
-<nav class="ok-app-actions" data-ok-pieces-views aria-label="${esc(own.views)}"><a class="ok-btn is-sm" href="?vista=rendimiento" data-ok-view="performance">${esc(own.performanceLink)}</a><a class="ok-btn is-sm" href="./" data-ok-view="flow" hidden>${esc(own.flowLink)}</a></nav>` : ""}
+<nav class="ok-app-actions" data-ok-pieces-views aria-label="${esc(own.views)}"><a class="ok-btn is-sm" href="?vista=rendimiento" data-ok-view="performance">${esc(own.performanceLink)}</a><a class="ok-btn is-sm" href="?vista=equipo" data-ok-view="team">${esc(T.inicio.org.title)}</a><a class="ok-btn is-sm" href="./" data-ok-view="flow" hidden>${esc(own.flowLink)}</a></nav>` : ""}
 </header>
 <form class="ok-filters is-bar" data-ok-dept-filters aria-label="${esc(t.filters)}">
 ${select("project_id", t.project, [["", t.allProjects]])}
@@ -726,5 +714,9 @@ ${studio ? select("kind", t.kind, Object.entries(t.kinds)) : ""}
 <p class="ok-hint" data-ok-dept-scope>${esc(studio ? own.scope : t.scope)}</p>
 <div class="ok-grid${studio || blocks.length % 2 ? "" : " is-pairs"}" data-ok-dept="${section}" data-ok-plane="${esc(plane)}">
 ${cards.join("\n")}
-</div>` });
+</div>${studio ? `
+<section class="ok-section" aria-labelledby="ok-s-org" data-ok-org-section hidden>
+<h2 class="ok-h2" id="ok-s-org">${esc(T.inicio.org.title)} <span class="ok-meta">${esc(T.inicio.org.text)}</span></h2>
+<div class="ok-card ok-org" data-ok-org aria-busy="true"></div>
+</section>` : ""}` });
 }

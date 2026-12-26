@@ -159,10 +159,10 @@ test("Webs, the real one: owner's permissions, notice that can be set, tokens an
   if(process.env.WEBS_SCREENSHOTS)await page.screenshot({path:join(process.env.WEBS_SCREENSHOTS,"webs-admin-1440-light.png"),fullPage:true});
   await ui.getByRole("button",{name:"← Volver",exact:true}).click();await ui.getByRole("button",{name:"Ver versiones",exact:true}).click();
   await ui.getByRole("button",{name:"Gestionar clave de publicación",exact:true}).click();await ui.getByRole("button",{name:"Generar clave e invalidar la anterior",exact:true}).click();
-  const secret=ui.locator("[data-webs-secret]");await secret.waitFor();const handle=await secret.elementHandle();
+  await ui.locator("[data-webs-secret]").waitFor();
   f.identities.delete(access_token);await ui.getByRole("button",{name:"Ya la he guardado",exact:true}).click();
-  // The session that ended: the page says it, with the way back in, and no key stays behind.
-  await page.locator("#ok-main").getByRole("alert").filter({hasText:"Tu sesión"}).waitFor();assert.equal(await handle.evaluate(input=>input.value),"");assert.equal(await page.locator("#ok-main").locator("iframe, input, textarea").count(),0);
+  // The session that ended: the whole page leaves its place to the sign-in, and no key stays behind.
+  await page.locator("[data-ok-webs]").waitFor({state:"detached"});assert.equal(await page.locator("[data-webs-secret]").count(),0);
   assert.deepEqual(errors,[]);
   const member=await f.pageFor(MEMBER,15);const read=member.page.locator("[data-ok-webs]");
   await read.getByRole("button",{name:"Ver versiones",exact:true}).waitFor();

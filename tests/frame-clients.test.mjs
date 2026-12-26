@@ -1,22 +1,16 @@
 // Clientes in the new frame (/next/clientes/): the list of the person's clients (GET /api/bff/v1/my-clients,
 // oiksys.bff-my-clients.v1) and, with ?cliente=<cl_…>, the page of one, composed in the browser block by block. The
-// rules are checked on clients-model.js in tables; the built clients.js runs against a fake page for the requests it
-// makes and what each block shows for each answer.
+// rules, checked on clients-model.js in tables. What the page asks and shows: clients-state.test.mjs and, in a browser,
+// work-clients.test.mjs.
 import assert from "node:assert/strict";
-import { pathToFileURL } from "node:url";
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import test from "node:test";
-import { build } from "../test-support/build.mjs";
-import { tempDir } from "../test-support/tmp.mjs";
-import { all, copyScripts, fakePage, settled, signIn } from "../test-support/frame-page.mjs";
 import ES from "../public/_frame/v1/es.js";
 import PAGES, { TRAY_ALL_QUERY } from "../public/_frame/v1/pages.js";
 import { filtersOf, opening } from "../public/_frame/v1/pieces-model.js";
 import { planAddress, planState } from "../public/_frame/v1/plan-model.js";
 import { SECTIONS, trayView } from "../public/_frame/v1/tray-model.js";
-import { FILTER_MAX, ADS_SHOWN, CLIENT_PERIODS, attentionOf, commonPeriodOf, coverageOf, clientPeriodOf, clientsAddress, listFilterOf, adsDatesOf, crmCostsOf, clientWebsOf, publishedWebOf, planClientPageOf, figureColumns, periodOf, adsBlockOf, adsOf, blockFailure, chosenOf, clientOf, clientPageOf, crmBlockOf, everyDenied, listFailure, listFigures, matching, membershipNotice, myClientsOf, planBlockOf, studioBlockOf } from "../public/_frame/v1/clients-model.js";
-import { currentMonth, monthName } from "../public/planner-model.js";
+import { aloneOf, totalsOf, FILTER_MAX, ADS_SHOWN, CLIENT_PERIODS, attentionOf, commonPeriodOf, coverageOf, clientPeriodOf, clientsAddress, listFilterOf, adsDatesOf, crmCostsOf, clientWebsOf, publishedWebOf, planClientPageOf, figureColumns, periodOf, adsBlockOf, adsOf, blockFailure, chosenOf, clientOf, clientPageOf, crmBlockOf, everyDenied, listFailure, listFigures, matching, membershipNotice, myClientsOf, planBlockOf, studioBlockOf } from "../public/_frame/v1/clients-model.js";
 import { clientsPage } from "../src/render-frame.mjs";
 
 const T = ES.clients, API = "/api/anuncios/v1", MINE = "/api/bff/v1/my-clients", BATCH = `${API}/clients/totals?period=last_30_days`;
@@ -74,6 +68,24 @@ test("Anuncios and the list: matched by oiksys_id, or by id when that is an OikS
   assert.deepEqual([[no(403)], [no(403), no(403)], [no(403), no(404)], [no(403), yes], [no(503)], []].map(everyDenied), [true, true, false, false, false, false]);
 });
 
+test("the list adds up its adverts one currency at a time, and says how many clients are in each total", () => {
+  const matched = ["a", "b", "c", "d"].map((id) => ({ key: "cl_" + id, client: { id } })), yes = (...groups) => ({ status: "fulfilled", value: { groups } }), no = (status) => ({ status: "rejected", reason: { status } });
+  const own = (spend, leads, more) => ({ ...totals(spend, leads).groups[0], ...more }), dollars = { currency: "USD" };
+  const said = (...settled) => { const all = totalsOf(matched.slice(0, settled.length), settled); return all && [all.rows.map((row) => [row.currency, row.spend, row.leads, row.cpl, row.clients]), all.failed, all.apart]; };
+  assert.deepEqual(said(yes(own(300, 10)), yes(own(100, 10))), [[["EUR", 400, 20, 20, 2]], 0, false]);
+  assert.deepEqual(totalsOf(matched.slice(0, 2), [yes(own(300, 10)), yes(own(100, 10))]).rows[0].change, { spend: 100, leads: 100, cpl: 0 });
+  // A client who does not answer is counted apart; one that Anuncios does not have, or without adverts in these days, is not.
+  assert.deepEqual(said(yes(own(300, 10)), yes(own(100, 10)), no(503), no(404)), [[["EUR", 400, 20, 20, 2]], 1, false]);
+  assert.deepEqual(said(yes(own(300, 10)), yes(own(100, 10)), yes()), [[["EUR", 400, 20, 20, 2]], 0, false]);
+  // Two currencies are two totals, also when one client has both, and what costs more does not go before what more clients have.
+  assert.deepEqual(said(yes(own(300, 10), own(9000, 3, dollars)), yes(own(100, 10)), yes(own(1000, 1, dollars)), yes(own(100, 0))), [[["EUR", 500, 20, 25, 3], ["USD", 10000, 4, 2500, 2]], 0, false]);
+  // The same currency counted in two ways cannot be added up, and one client alone is already in its row.
+  assert.deepEqual(said(yes(own(300, 10)), yes(own(100, 10, { definition_id: "d2" }))), [[], 0, true]);
+  for (const alone of [[], [yes(own(300, 10))], [yes(own(300, 10)), yes()], [yes(own(300, 10)), no(503)]]) assert.equal(said(...alone), null);
+  // Without the period before in one of them there is no change to say.
+  assert.deepEqual(totalsOf(matched.slice(0, 2), [yes(own(300, 10)), yes(own(100, 10, { previous: null }))]).rows[0].change, { spend: null, leads: null, cpl: null });
+});
+
 test("the addresses the contract lets a module link are pages of the portal, and what follows them is read by those pages", async () => {
   const contract = await readFile(new URL("../docs/contracts/oiksys-frame-v1.md", import.meta.url), "utf8");
   const linked = [...contract.matchAll(/^\| `(\/next\/[^?#`]+)([?#][^`]+)` \|/gm)].map(([, page, rest]) => [page, rest]);
@@ -127,11 +139,16 @@ test("the filter: every word starts a word of the name, without accents or case"
 test("each block: what a failure of its owner does, and what it shows for each answer", () => {
   assert.deepEqual([[{ status: 403 }], [{ status: 404 }], [{ status: 409, code: "plane_link_required" }], [{ status: 401 }], [{ status: 409, code: "read_limit" }], [{ status: 503 }], [new TypeError("network")]]
     .map(([error]) => blockFailure(error)), ["omit", "omit", "link", "down", "big", "down", "down"]);
-  // «Anuncios»
+  // The figures of Anuncios.
   assert.deepEqual(adsBlockOf({ groups: [] }), { kind: "empty" });
   assert.deepEqual(adsBlockOf(null), { kind: "down" });
   for (const metric of ["spend", "leads"]) { const unread = totals(100, 10); unread.groups[0].current[metric] = null; assert.deepEqual(adsBlockOf(unread), { kind: "down" }); }
   assert.deepEqual(adsBlockOf(totals(300, 0)).groups[0].figures.cpl, null);
+  // What Anuncios or the CRM say that is invented, and only then: with a real figure among them, nothing is said.
+  const origin = (...origins) => ({ groups: origins.map((data_origin) => ({ ...totals(300, 3).groups[0], data_origin })) });
+  assert.deepEqual([["synthetic"], ["synthetic", "synthetic"], ["synthetic", "real"], ["real"], [undefined]].map((origins) => adsBlockOf(origin(...origins)).synthetic), [true, true, false, false, false]);
+  const crmSays = (own) => crmBlockOf({ schema: "oiksys-ads.crm.v1", status: "ok", sources: [{ provider: "x" }], ...own }).synthetic;
+  assert.deepEqual([crmSays({ data_origin: "synthetic" }), crmSays({})], [true, false]);
   // CRM: each status says why; a total the CRM did not give is null, never zero; sources apart.
   for (const status of ["unlinked", "no_window", "not_in_crm"]) assert.deepEqual(crmBlockOf({ schema: "oiksys-ads.crm.v1", status, sources: [] }), { kind: "why", status });
   assert.deepEqual(crmBlockOf({ schema: "oiksys-ads.crm.v1", status: "ok", sources: [] }), { kind: "empty" });
@@ -149,10 +166,13 @@ test("each block: what a failure of its owner does, and what it shows for each a
   const link = (href) => (href === "/demo/1/" ? "https://plane.example/demo/1/" : null);
   const studio = studioBlockOf({ schema_version: "nexo-estudio.v2", pending: [1, 2, 3, 4, 5, 6, 7].map(piece), to_review: [piece(8)], next_cursor: { to_review: "c" } }, link, "Sin nombre");
   assert.deepEqual([studio.kind, studio.pending.items.length, studio.pending.extra, studio.pending.more, studio.review.extra, studio.review.more], ["ready", 5, 2, false, 0, true]);
-  assert.deepEqual(studio.pending.items.slice(0, 2), [{ name: "P1", href: "https://plane.example/demo/1/" }, { name: "P2", href: null }]);
+  assert.deepEqual(studio.pending.items.slice(0, 2), [{ name: "P1", href: "https://plane.example/demo/1/", key: null, due: null, who: "" }, { name: "P2", href: null, key: null, due: null, who: "" }]);
   assert.equal(studioBlockOf({ schema_version: "nexo-estudio.v1", pending: [], to_review: [] }, link, "x").kind, "empty");
   assert.equal(studioBlockOf({ schema_version: "nexo-estudio.v1", pending: { state: "unavailable" }, to_review: { state: "unavailable" } }, link, "x").kind, "down");
   assert.equal(studioBlockOf({ schema_version: "nexo-paid.v1" }, link, "x").kind, "down");
+  // One list that did not come, or that has another page, is not «nothing pending».
+  const half = studioBlockOf({ schema_version: "nexo-estudio.v1", pending: [], to_review: { state: "unavailable" } }, link, "x"), later = studioBlockOf({ schema_version: "nexo-estudio.v1", pending: [], to_review: [], next_cursor: { pending: "c" } }, link, "x");
+  assert.deepEqual([half.kind, half.review, half.pending.items, later.kind], ["ready", null, [], "ready"]);
   assert.equal(studioBlockOf({ schema_version: "nexo-estudio.v1", pending: [{ work_item: {} }], to_review: [] }, link, "Sin nombre").pending.items[0].name, "Sin nombre");
 });
 
@@ -259,540 +279,11 @@ test("the address of Clientes: the period of a client and the filter of the list
   assert.deepEqual([listFilterOf(""), listFilterOf("?buscar=a&buscar=b"), listFilterOf("?buscar=" + "a".repeat(200)).length], ["", "", 80]);
 });
 
-// ── The built script on a fake page ─────────────────────────────────────────────────────────────────────────────
-test("Clientes on a page: the requests it makes and what each block shows", async (t) => {
-  const dist = await tempDir(t, "frame-clients-dist-");
-  await build(dist);
-  t.after(() => { for (const name of ["document", "matchMedia", "addEventListener", "localStorage", "location", "fetch", "history"]) delete globalThis[name]; });
-  // The history of the page: an address pushed or replaced becomes the page's, as in a browser.
-  const written = [];
-  const record = (how) => (state, title, url) => { written.push([how, url]); location.search = url.includes("?") ? url.slice(url.indexOf("?")) : ""; };
-  const SESSION = { user: { role: "paid", projects: [] }, workspace: { slug: "demo" } };
-  const month = currentMonth();
-  const PLAN = `/api/sections/planner?month=${month}&project_id=${P1}`, STUDIO = `/api/sections/studio?project_id=${P1}`;
-  const TOTALS = `${API}/clients/cl_sur/totals?period=last_30_days`, CRM = `${API}/clients/cl_sur/crm?period=last_30_days`;
-  const looks = (client, query) => `${API}/clients/${client}/ads?${query}&order=attention&limit=5`, LOOK = looks("cl_sur", "period=last_30_days");
-  const NO_ADS = { schema: "oiksys-ads.ads.v1", periods: [], kpis: { by_verdict: {} }, results: [] };
-  // Each page with its own copy of the scripts, as each page load has.
-  async function opened(search = "", session = SESSION, webs = false) {
-    const copy = await tempDir(t, "frame-clients-");
-    await copyScripts(dist, copy);
-    const page = fakePage({ session });
-    location.pathname = "/next/clientes/";
-    location.search = search;
-    location.reload = () => page.went.push("reload");
-    written.length = 0;
-    globalThis.history = { pushState: record("push"), replaceState: record("replace") };
-    document.querySelector("[data-ok-clients]").dataset.okPlane = "https://plane.example";
-    await import(pathToFileURL(join(copy, "_frame/v1/clients.js")).href);
-    await settled();
-    page.body = document.querySelector("[data-ok-clients-body]");
-    page.say = () => document.querySelector("[data-ok-clients-status]").textContent;
-    page.h1 = () => document.querySelector("[data-ok-clients-title]").textContent;
-    page.lede = () => document.querySelector("[data-ok-clients-lede]").textContent;
-    // What the script asked, past the frame's own reads.
-    page.urls = () => page.asked.map((request) => request.url).filter((url) => url !== "/api/herramientas/v1");
-    page.answer = async (url, status, body) => { const request = page.asked.findLast((one) => one.url === url); assert.ok(request, `not asked: ${url}`); request.answer(status, body); await settled();
-      if (url === MINE && !webs) { page.asked.find((one) => one.url === "/api/webs")?.answer(403, {}); await settled(); }
-    };
-    page.block = (key) => all(page.body, (node) => node.dataset?.okClientBlock === key)[0];
-    page.find = (is, root = page.body) => all(root, is);
-    page.links = (root = page.body) => page.find((node) => node.tagName === "A", root).map((a) => [a.getAttribute("href"), a.textContent]);
-    page.buttons = (root = page.body) => page.find((node) => node.tagName === "BUTTON", root);
-    return page;
-  }
-
-  await t.test("the list: my-clients, then the clients of Anuncios and their totals in one read; never Plane", async () => {
-    const page = await opened();
-    assert.deepEqual(page.urls(), [MINE]);
-    await page.answer(MINE, 200, MY);
-    assert.deepEqual(page.urls(), [MINE, `${API}/clients`]);
-    await page.answer(`${API}/clients`, 200, ADS);
-    assert.deepEqual(page.urls(), [MINE, `${API}/clients`, BATCH]);
-    await page.answer(BATCH, 200, { schema: "oiksys-ads.clients-totals.v1", clients: [{ client_id: P1, totals: totals(1000, 50) }, { client_id: "cl_norte", totals: totals(400, 8) }, { client_id: OTHER, totals: totals(9, 9) }] });
-    assert.equal(page.urls().length, 3);
-    assert.equal(page.h1(), "Clientes");
-    assert.equal(page.lede(), T.lede, "with figures, the lede keeps its promise of ads");
-    assert.equal(page.say(), T.count(3));
-    // Sorted by name, each name a link to its page; the figures of who Anuncios reads, the empty cell for the rest.
-    // The last column: the same short heading as in Inicio, heard whole and once.
-    const change = page.find((node) => node.tagName === "TH" && node.getAttribute("scope") === "col").at(-1);
-    assert.deepEqual(change.children.map((span) => [span.textContent, span.getAttribute("aria-hidden"), span.getAttribute("class")]), [[T.cols.changeShort, "true", null], [T.cols.change, null, "ok-sr"]]);
-    assert.equal(T.cols.changeShort, ES.inicio.cols.changeShort);
-    const rows = page.find((node) => node.tagName === "TR").slice(1);
-    assert.deepEqual(rows.map((row) => page.links(row)), [[["/next/clientes/?cliente=cl_sur", "Grupo Sur"]], [["/next/clientes/?cliente=cl_norte", "Norte"]], [["/next/clientes/?cliente=cl_zeta", "Zeta"]]]);
-    assert.match(rows[0].textContent, /^Grupo Sur1\.000\s€5020,00\s€\+100 % mejor$/);
-    assert.match(rows[1].textContent, /^Norte400,00\s€850,00\s€\+100 % mejor$/);
-    assert.equal(rows[2].textContent, "Zeta" + T.noAds);
-    // The words are visible, not only for screen readers.
-    assert.deepEqual(page.find((node) => node.textContent === T.noAds && node.tagName === "SPAN", rows[2]).map((span) => span.getAttribute("class")), ["ok-meta"]);
-    assert.equal(page.find((node) => node.attrs.get("colspan") === "4", rows[2]).length, 1);
-    assert.ok(!page.body.textContent.includes("Ajeno"));
-    assert.equal(page.find((node) => node.tagName === "INPUT").length, 0, "no filter with 12 clients or fewer");
-  });
-
-  await t.test("the list: an Anuncios without the batch read is read client by client, only for the clients on the list", async () => {
-    const page = await opened();
-    await page.answer(MINE, 200, MY);
-    await page.answer(`${API}/clients`, 200, ADS);
-    await page.answer(BATCH, 405, {});
-    assert.deepEqual(page.urls().slice(3), [`${API}/clients/${P1}/totals?period=last_30_days`, `${API}/clients/cl_norte/totals?period=last_30_days`]);
-    await page.answer(`${API}/clients/${P1}/totals?period=last_30_days`, 200, totals(10, 1));
-    await page.answer(`${API}/clients/cl_norte/totals?period=last_30_days`, 503, {});
-    // A client without an answer is named, and its row says so; nothing shows as zero.
-    assert.ok(page.body.textContent.includes(T.failed(["Norte"])));
-    assert.equal(page.find((node) => node.tagName === "TR")[2].textContent, "Norte" + T.noAnswer);
-    assert.equal(page.find((node) => node.textContent === T.noAnswer && node.tagName === "SPAN")[0].getAttribute("class"), "ok-meta");
-  });
-
-  await t.test("a directory-only client opens its reference without asking any application", async () => {
-    const direct = mine({ id: "cl_norte", name: "Norte", plane_project_id: null, directory_only: true });
-    const list = await opened();
-    await list.answer(MINE, 200, direct);
-    assert.deepEqual(list.urls(), [MINE]);
-    assert.deepEqual(list.links(), [["/next/clientes/?cliente=cl_norte", "Norte"]]);
-    const client = await opened("?cliente=cl_norte");
-    await client.answer(MINE, 200, direct);
-    assert.deepEqual(client.urls(), [MINE]);
-    assert.equal(client.h1(), "Norte");
-    assert.equal(client.body.textContent, ES.local.reference + "cl_norte");
-  });
-
-  await t.test("the list: Anuncios denies, or does not answer", async () => {
-    const denied = await opened();
-    await denied.answer(MINE, 200, MY);
-    await denied.answer(`${API}/clients`, 403, {});
-    assert.deepEqual(denied.find((node) => node.tagName === "TH").map((th) => th.textContent), [T.cols.client], "no figure columns at all");
-    assert.deepEqual(denied.find((node) => node.tagName === "TD").map((td) => td.textContent), ["Grupo Sur", "Norte", "Zeta"], "a name with no figures is a cell, not a row header");
-    assert.equal(denied.buttons().length, 0);
-    // Why there are no figures, and whom to ask: today's sentence, then the names. No count of what is not seen.
-    assert.ok(denied.body.textContent.includes(fill(T.adsDenied)) && !denied.body.textContent.includes(T.noneWithAds));
-    await denied.answer("/api/bff/v1/administrators", 200, { schema_version: "oiksys.bff-administrators.v1", administrators: [{ name: "Ana Ruiz" }] });
-    assert.ok(denied.body.textContent.includes(T.adsDeniedNamed.replace("{who}", "Ana Ruiz")));
-    // No figures, no period: the line about the 30 days goes with them.
-    const period = (page) => page.find((node) => node.textContent === T.period)[0];
-    assert.equal(period(denied).hidden, true);
-    const down = await opened();
-    await down.answer(MINE, 200, MY);
-    await down.answer(`${API}/clients`, 503, {});
-    assert.ok(down.body.textContent.includes(T.adsDown));
-    assert.equal(period(down).hidden, false, "Anuncios down: «Reintentar» brings the figures of that period");
-    // Anuncios down as a whole: said once, in the alert; the rows say nothing more.
-    assert.deepEqual(down.find((node) => node.tagName === "TR").slice(1).map((row) => row.textContent), ["Grupo Sur", "Norte", "Zeta"]);
-    assert.equal(down.body.textContent.split(T.noAnswer).length, 1);
-    // «Reintentar» asks Anuncios again, never the list.
-    down.buttons()[0].fire("click");
-    await settled();
-    assert.deepEqual(down.urls(), [MINE, `${API}/clients`, `${API}/clients`]);
-  });
-
-  await t.test("the list: when Anuncios answers and no client has figures, no figure columns and one line says why", async () => {
-    const page = await opened();
-    await page.answer(MINE, 200, MY);
-    await page.answer(`${API}/clients`, 200, ADS);
-    await page.answer(BATCH, 200, { schema: "oiksys-ads.clients-totals.v1", clients: [{ client_id: P1, totals: { groups: [] } }, { client_id: "cl_norte", totals: { groups: [] } }] });
-    assert.deepEqual(page.find((node) => node.tagName === "TH").map((th) => th.textContent), [T.cols.client]);
-    assert.ok(page.body.textContent.includes(T.noneWithAds) && !page.body.textContent.includes(T.noAds) && !page.body.textContent.includes(fill(T.adsDenied)));
-    assert.equal(page.find((node) => node.textContent === T.period)[0].hidden, true);
-  });
-
-  await t.test("the list: its own failures and the empty list", async () => {
-    for (const [status, body, text] of [[404, {}, T.states.down[0]], [503, {}, T.states.down[0]], [200, { clients: [] }, T.states.down[0]]]) {
-      const page = await opened();
-      await page.answer(MINE, status, body);
-      assert.ok(fill(page.body.textContent).startsWith(text), `${status}: ${page.body.textContent}`);
-      assert.deepEqual(page.urls(), [MINE], String(status));
-      assert.equal(page.buttons().length, 1, String(status));
-      page.buttons()[0].fire("click");
-      await settled();
-      assert.deepEqual(page.urls(), [MINE, MINE]);
-    }
-    // 403: the page is the team's, and it says who to ask, as every other denial: today's sentence, then the names.
-    const denied = await opened();
-    await denied.answer(MINE, 403, {});
-    assert.equal(fill(denied.body.textContent), fill(T.states.denied.join("")));
-    assert.deepEqual([denied.urls(), denied.buttons().length], [[MINE, "/api/bff/v1/administrators"], 0]);
-    await denied.answer("/api/bff/v1/administrators", 200, { schema_version: "oiksys.bff-administrators.v1", administrators: [{ name: "Ana Ruiz" }, { name: "Luis Pardo" }] });
-    assert.equal(fill(denied.body.textContent), fill(T.states.denied[0] + T.states.deniedNamed.replace("{who}", "Ana Ruiz o Luis Pardo")));
-    const empty = await opened();
-    await empty.answer(MINE, 200, mine());
-    assert.equal(empty.body.textContent, fill(T.states.empty.join("")));
-    assert.equal(empty.lede(), T.ledeNoAds, "no client, no figures: the lede does not promise ads");
-    assert.deepEqual(empty.urls(), [MINE, "/api/bff/v1/administrators"], "no Anuncios read for nobody; who administers, to ask");
-    await empty.answer("/api/bff/v1/administrators", 200, { schema_version: "oiksys.bff-administrators.v1", administrators: [{ name: "Ana Ruiz" }, { name: "Luis Pardo" }] });
-    assert.equal(empty.body.textContent, T.states.empty[0] + T.states.emptyNamed.replace("{who}", "Ana Ruiz o Luis Pardo"));
-    // Without Plane there is no Anuncios, CRM or Plane to speak of: a client appears when somebody gives access to it.
-    const alone = await opened("", { ...SESSION, installed: { plane: false, correo: false, vault: false } });
-    await alone.answer(MINE, 200, mine([]));
-    assert.equal(alone.body.textContent, fill(T.states.empty[0] + ES.local.noClients));
-    await alone.answer("/api/bff/v1/administrators", 200, { schema_version: "oiksys.bff-administrators.v1", administrators: [{ name: "Ana Ruiz" }] });
-    assert.equal(alone.body.textContent, T.states.empty[0] + ES.local.noClientsNamed.replace("{who}", "Ana Ruiz"));
-    assert.doesNotMatch(alone.body.textContent, /Anuncios|CRM|Plane/);
-  });
-
-  await t.test("the list: with Plane membership unknown, one line says a client may be missing; the list stays", async () => {
-    const partial = { ...MY, plane_membership_known: false };
-    const down = await opened();
-    await down.answer(MINE, 200, partial);
-    assert.ok(down.body.textContent.startsWith(T.planeDown + T.tableName));
-    assert.deepEqual(down.urls(), [MINE, `${API}/clients`], "the list goes on as always");
-    const unlinked = await opened("", { ...SESSION, plane_connected: false, plane_connectable: true });
-    await unlinked.answer(MINE, 200, { ...partial, clients: [] });
-    // Without a Plane link: what may be missing, and the way to connect (this line is the only place that says it).
-    assert.equal(unlinked.body.textContent, T.planeMissing + " " + ES.planeLink.connect + fill(T.states.empty.join("")));
-    assert.deepEqual(unlinked.links(), [["/auth/plane/connect?next=%2Fnext%2Fclientes%2F", ES.planeLink.connect]]);
-    const askAdmin = await opened("", { ...SESSION, plane_connected: false, plane_connectable: false });
-    await askAdmin.answer(MINE, 200, { ...partial, clients: [] });
-    assert.deepEqual([askAdmin.body.textContent, askAdmin.links()], [T.planeMissing + fill(T.states.empty.join("")), []]);
-    // The page's status line is the only one that announces.
-    assert.equal(unlinked.find((node) => node.getAttribute("role") === "status").length, 0);
-    for (const known of [true, undefined]) {
-      const quiet = await opened();
-      await quiet.answer(MINE, 200, { ...MY, ...(known === undefined ? {} : { plane_membership_known: known }) });
-      assert.ok(!quiet.body.textContent.includes(T.planeDown) && !quiet.body.textContent.includes(T.planeMissing), String(known));
-    }
-  });
-
-  await t.test("the list: a filter box only past twelve clients, saying how many are shown", async () => {
-    const many = mine(...Array.from({ length: 13 }, (_, i) => ({ id: `cl_c${i}`, name: `Cliente ${String.fromCharCode(65 + i)}`, plane_project_id: null })));
-    const page = await opened();
-    await page.answer(MINE, 200, many);
-    const [field] = page.find((node) => node.tagName === "INPUT");
-    assert.ok(field);
-    field.value = "cliente b";
-    field.fire("input");
-    assert.equal(page.find((node) => node.tagName === "TR").length, 2);
-    assert.equal(page.say(), T.shown(1, 13));
-    // The filter is in the address, replacing the entry (not one per letter); emptied, it leaves the address.
-    assert.deepEqual(written, [["replace", "/next/clientes/?buscar=cliente+b"]]);
-    field.value = ""; field.fire("input");
-    assert.deepEqual([written.at(-1), page.find((node) => node.tagName === "TR").length], [["replace", "/next/clientes/"], 14]);
-    // A shared link opens the list already filtered, and says how many it shows.
-    const shared = await opened("?buscar=cliente%20d");
-    await shared.answer(MINE, 200, many);
-    assert.equal(shared.find((node) => node.tagName === "INPUT")[0].value, "cliente d");
-    assert.deepEqual([shared.find((node) => node.tagName === "TR").length, shared.say(), written], [2, T.shown(1, 13), []]);
-  });
-
-  // If the list were filtered by the whole text while the address kept eighty characters, the shared address would show
-  // other clients than the page it was copied from.
-  await t.test("the list: a text past the limit filters by what the address carries, and the shared address shows the same", async () => {
-    const many = mine(...Array.from({ length: 13 }, (_, i) => ({ id: `cl_c${i}`, name: `Cliente ${String.fromCharCode(65 + i)}`, plane_project_id: null })));
-    const page = await opened();
-    await page.answer(MINE, 200, many);
-    const [field] = page.find((node) => node.tagName === "INPUT");
-    assert.equal(field.getAttribute("maxlength"), "80");
-    // 82 characters (pasted by a script: the field itself takes no more than 80): the first 80 match one client, the whole text none.
-    field.value = "cliente b" + " ".repeat(71) + "zz";
-    field.fire("input");
-    const here = [page.find((node) => node.tagName === "TR").length, page.say()], [, address] = written.at(-1);
-    assert.deepEqual([here, address], [[2, T.shown(1, 13)], "/next/clientes/?buscar=cliente+b"]);
-    const shared = await opened(address.slice(address.indexOf("?")));
-    await shared.answer(MINE, 200, many);
-    assert.deepEqual([shared.find((node) => node.tagName === "TR").length, shared.say()], here);
-  });
-
-  // If the answer of the period before arrived after the one of the period chosen and replaced it, the address and the
-  // selector would say «Este mes» over the figures and the dates of last month.
-  await t.test("a period chosen while another is being read: the late answer of the one before is dropped, in Anuncios and in the CRM", async () => {
-    const page = await opened("?cliente=cl_sur&periodo=last_month");
-    await page.answer(MINE, 200, MY);
-    const old = page.urls().filter((url) => url.includes("period=custom"));
-    assert.equal(old.length, 3);
-    const select = page.find((node) => node.tagName === "SELECT")[0];
-    select.value = "month"; select.fire("change");
-    await settled();
-    const dated = (value, from, to) => { value.groups[0].period = { from, to }; return value; };
-    const crm = (from, to, amount) => ({ ...costCRM(), from, to, spend: { amount, currency: "EUR", reason: null } });
-    // The period chosen answers first; then the one before, late.
-    await page.answer(`${API}/clients/cl_sur/totals?period=month`, 200, dated(totals(900, 30), "2026-11-01", "2026-11-17"));
-    await page.answer(`${API}/clients/cl_sur/crm?period=month`, 200, crm("2026-11-01", "2026-11-17", "900"));
-    const shown = () => [page.block("ads").textContent, page.block("crm").textContent, page.block("attention").textContent];
-    await page.answer(looks("cl_sur", "period=month"), 200, NO_ADS);
-    const current = shown();
-    assert.match(current[0], /Este mes · 1 nov/);
-    assert.match(current[0], /900,00\s€/);
-    // The blocks that do not follow the period answer too: from here only the reads of the period before are out.
-    await page.answer(PLAN, 200, { schema_version: "nexo-planificador.v1", month, current: [], previous: [], next_cursor: {} });
-    await page.answer(STUDIO, 200, { schema_version: "nexo-estudio.v1", pending: [], to_review: [], next_cursor: {} });
-    // The reads of the period before are still out: the page is not done yet.
-    const loading = page.say();
-    assert.equal(loading, T.loading);
-    await page.answer(old[0], 200, dated(totals(200, 10), "2026-10-01", "2026-10-31"));
-    assert.equal(page.say(), loading, "one read is still out");
-    await page.answer(old[1], 200, PHONE.ads);
-    assert.equal(page.say(), loading, "one read is still out");
-    await page.answer(old[2], 200, crm("2026-10-01", "2026-10-31", "200"));
-    assert.deepEqual(shown(), current);
-    // The last read out was an overtaken one: the status is still decided, with the outcomes of the period chosen.
-    const done = page.say();
-    assert.equal(done, T.done("Grupo Sur"));
-    assert.ok(!page.block("ads").textContent.includes("200,00") && !page.block("ads").textContent.includes("oct"));
-    assert.ok(!page.block("crm").textContent.includes("oct"));
-    assert.equal(select.value, "month");
-    // The same with a failure that arrives late: it does not take the block down.
-    select.value = "last_90_days"; select.fire("change");
-    await settled();
-    const older = page.urls().filter((url) => url.includes("period=custom")).slice(-3);
-    location.search = "?cliente=cl_sur&periodo=month";
-    page.window.popstate({ type: "popstate" });
-    await settled();
-    await page.answer(`${API}/clients/cl_sur/totals?period=month`, 200, dated(totals(900, 30), "2026-11-01", "2026-11-17"));
-    await page.answer(`${API}/clients/cl_sur/crm?period=month`, 200, crm("2026-11-01", "2026-11-17", "900"));
-    await page.answer(looks("cl_sur", "period=month"), 200, NO_ADS);
-    assert.equal(page.say(), loading);
-    for (const url of older) await page.answer(url, 503, {});
-    assert.deepEqual(shown(), current);
-    assert.equal(page.say(), done, "a late failure of an overtaken read is not «partly»");
-    assert.equal(page.buttons(page.block("ads")).length, 0, "no «Reintentar» from the read that was overtaken");
-  });
-
-  await t.test("the tables take their phone form: each figure named after its column, in a box the frame's helper makes", async () => {
-    const page = await opened();
-    await page.answer(MINE, 200, MY);
-    await page.answer(`${API}/clients`, 200, ADS);
-    await page.answer(BATCH, 200, { schema: "oiksys-ads.clients-totals.v1", clients: [{ client_id: P1, totals: totals(1000, 50) }] });
-    const [table] = page.find((node) => node.tagName === "TABLE");
-    assert.deepEqual([table.getAttribute("class"), table.getAttribute("role"), table.parent.getAttribute("role"), table.parent.getAttribute("tabindex")], ["ok-table is-rows", "table", "group", "0"]);
-    const labels = page.find((node) => node.tagName === "TD" && node.hasAttribute("data-ok-label")).map((cell) => cell.getAttribute("data-ok-label"));
-    assert.deepEqual(labels.slice(0, 4), [T.cols.spend, T.cols.leads, T.cols.cpl, T.cols.changeShort]);
-    // A row with no figures is a sentence across the columns: it has no column name.
-    assert.ok(page.find((node) => node.tagName === "TD" && node.hasAttribute("colspan")).every((cell) => !cell.hasAttribute("data-ok-label")));
-  });
-
-  await t.test("a client: one read per block, each to its owner; the Plane blocks only with its project", async () => {
-    const page = await opened("?cliente=cl_sur");
-    assert.deepEqual(page.urls(), [MINE]);
-    await page.answer(MINE, 200, MY);
-    assert.deepEqual(page.urls(), [MINE, TOTALS, LOOK, CRM, "/api/webs", PLAN, STUDIO]);
-    assert.equal(page.h1(), "Grupo Sur");
-    assert.equal(fill(document.title), "Grupo Sur · Clientes · OikSys");
-    assert.equal(document.querySelector("[data-ok-clients-crumb]").hidden, false);
-    const north = await opened("?cliente=cl_norte");
-    await north.answer(MINE, 200, MY);
-    assert.deepEqual(north.urls(), [MINE, `${API}/clients/cl_norte/totals?period=last_30_days`, looks("cl_norte", "period=last_30_days"), `${API}/clients/cl_norte/crm?period=last_30_days`]);
-    assert.ok(north.body.textContent.includes(T.noPlane));
-  });
-
-  await t.test("the period is shared by the owner queries; changing it writes the address and reads only those three again; Back returns", async () => {
-    const page = await opened("?cliente=cl_sur&periodo=month");
-    await page.answer(MINE, 200, MY);
-    assert.ok(page.urls().includes(`${API}/clients/cl_sur/totals?period=month`));
-    assert.ok(page.urls().includes(`${API}/clients/cl_sur/crm?period=month`) && page.urls().includes(looks("cl_sur", "period=month")));
-    const select = page.find((node) => node.tagName === "SELECT")[0];
-    assert.equal(select.value, "month");
-    assert.equal(select.children.length, CLIENT_PERIODS.length);
-    const before = page.urls().length;
-    select.value = "last_month"; select.fire("change");
-    await settled();
-    // One more entry in the history, no navigation, and only what follows the period is asked again.
-    assert.deepEqual([written, page.went], [[["push", "/next/clientes/?cliente=cl_sur&periodo=last_month"]], []]);
-    const again = page.urls().slice(before);
-    assert.equal(again.length, 3);
-    for (const [i, read] of ["totals", "ads", "crm"].entries()) assert.ok(again[i].startsWith(`${API}/clients/cl_sur/${read}?period=custom&from=`), again.join(" "));
-    assert.equal(page.say(), T.loading);
-    // The same period again adds nothing.
-    select.fire("change");
-    assert.equal(written.length, 1);
-    // Back: the address of before, the selector as it was and the reads of that period.
-    location.search = "?cliente=cl_sur&periodo=month";
-    page.window.popstate({ type: "popstate" });
-    await settled();
-    assert.equal(select.value, "month");
-    assert.deepEqual(page.urls().slice(before + 3), [`${API}/clients/cl_sur/totals?period=month`, looks("cl_sur", "period=month"), `${API}/clients/cl_sur/crm?period=month`]);
-    // The default period leaves the address; Back to the list or to another client reads the page whole.
-    select.value = "last_30_days"; select.fire("change");
-    assert.deepEqual(written.at(-1), ["push", "/next/clientes/?cliente=cl_sur"]);
-    location.search = "";
-    page.window.popstate({ type: "popstate" });
-    assert.deepEqual(page.went, ["reload"]);
-  });
-
-  await t.test("CRM renders without Ads, then adds certified costs when matching Ads arrives", async () => {
-    const page = await opened("?cliente=cl_sur"); await page.answer(MINE, 200, MY);
-    await page.answer(CRM, 200, costCRM());
-    const headings = () => page.find(n => n.tagName === "TH" && n.attrs.get("scope") === "col", page.block("crm")).map(n => n.textContent);
-    assert.equal(headings().length, 4);
-    await page.answer(TOTALS, 200, windowTotals());
-    assert.deepEqual(headings().slice(4), [T.crm.cols.cpl, T.crm.cols.cpa, T.crm.cols.cps]);
-    assert.match(page.block("crm").textContent, /600,00\s€/);
-    assert.ok(page.block("ads").textContent.includes("1 oct – 31 oct 2026"));
-    for (const key of ["ads", "crm"]) {
-      const block = page.block(key), text = T.readPeriod(T.periods.last_30_days, "1 oct – 31 oct 2026", T[key].source);
-      assert.equal(block.textContent.split(T.periods.last_30_days).length - 1, 1);
-      assert.equal(page.find(n => n.tagName === "P" && n.textContent === text, block).length, 1);
-    }
-  });
-
-  await t.test("Webs: only linked published webs, each opening its own Webs screen; denial, empty and 404 omit", async () => {
-    const page = await opened("?cliente=cl_sur", SESSION, true); await page.answer(MINE, 200, MY);
-    await page.answer("/api/webs", 200, { webs: [{ slug: "live", name: "Live", project_id: P1 }, { slug: "draft", name: "Draft", project_id: P1 }, { slug: "other", name: "Other", project_id: OTHER }] });
-    assert.ok(!page.urls().some(url => url.includes("/other/")));
-    await page.answer("/api/webs/live/versions", 200, { versions: [{ label: "v1" }] });
-    await page.answer("/api/webs/draft/versions", 200, { versions: [] });
-    assert.deepEqual(page.links(page.block("webs")), [[`${PAGES.webs}?web=live`, "Live"], [PAGES.webs, T.webs.open]]);
-    for (const [status, body] of [[403, {}], [404, {}], [200, { webs: [] }]]) {
-      const empty = await opened("?cliente=cl_sur", SESSION, true); await empty.answer(MINE, 200, MY); await empty.answer("/api/webs", status, body);
-      assert.equal(empty.block("webs").hidden, true);
-    }
-    const down = await opened("?cliente=cl_sur", SESSION, true); await down.answer(MINE, 200, MY); await down.answer("/api/webs", 503, {});
-    assert.ok(down.block("webs").textContent.includes(T.webs.down));
-    down.buttons(down.block("webs"))[0].fire("click"); await settled(); assert.equal(down.urls().at(-1), "/api/webs");
-    assert.ok(!down.urls().some(url => url.includes("reception")));
-  });
-
-  await t.test("Plan renders client links only after its independent registry read, with no UUID in the link", async () => {
-    const copy = await tempDir(t, "frame-client-plan-"); await copyScripts(dist, copy);
-    const page = fakePage({ session: SESSION }), host = document.querySelector("[data-ok-plan]");
-    host.dataset.okPlane = "https://plane.example";
-    await import(pathToFileURL(join(copy, "_frame/v1/plan.js")).href); await settled();
-    const read = (prefix) => page.asked.find(r => r.url.startsWith(prefix));
-    const row = (project_id) => ({ project_id, vehicle: { brand: "Brand", model: "Model" }, work_item: { id: project_id, name: "Piece" }, state: { group: "started" } });
-    read("/api/sections/planner").answer(200, { schema_version: "nexo-planificador.v1", month, previous_month: "2026-10", projects: [{ project: { id: P1, name: "Grupo Sur" } }, { project: { id: OTHER, name: "Other" } }], current: [row(P1), row(OTHER)], previous: [], next_cursor: {} }); await settled();
-    const board = host.querySelector("[data-ok-plan-board]");
-    assert.equal(all(board, n => n.tagName === "A").length, 0);
-    read(MINE).answer(200, MY); await settled();
-    assert.deepEqual(all(board, n => n.tagName === "A").map(n => [n.getAttribute("href"), n.textContent]), [["/next/clientes/?cliente=cl_sur", "Grupo Sur"]]);
-  });
-
-  await t.test("a client that is not on the list, malformed or repeated: one state, no read, nothing of the address", async () => {
-    for (const search of ["?cliente=cl_ajeno", "?cliente=cl_%3Cb%3Ehola", "?cliente=cl_sur&cliente=cl_sur", "?cliente=" + P1]) {
-      const page = await opened(search);
-      await page.answer(MINE, 200, MY);
-      assert.deepEqual(page.urls(), [MINE], search);
-      assert.equal(page.body.textContent, T.states.unknown.join("") + T.list, search);
-      assert.deepEqual(page.links(), [[PAGES.clients, T.list]]);
-      assert.equal(page.h1(), "Clientes");
-    }
-  });
-
-  await t.test("each block: ready, empty, omitted and failed, alone", async () => {
-    const page = await opened("?cliente=cl_sur");
-    await page.answer(MINE, 200, MY);
-    await page.answer(TOTALS, 200, totals(1200, 40));
-    await page.answer(LOOK, 200, NO_ADS);
-    await page.answer(CRM, 200, { schema: "oiksys-ads.crm.v1", status: "ok", from: "2026-10-13", to: "2026-11-11", sources: [{ provider: "crm-north", counts: { leads_total: 30, appointments_total: 9, sales_total: null } }, { provider: "crm-south", source_name: "Web", complete: false, counts: { leads_total: 4, appointments_total: 1, sales_total: 0 } }] });
-    await page.answer(PLAN, 200, { schema_version: "nexo-planificador.v1", month, current: [{ work_item: { id: "1" }, state: { group: "completed" } }, { work_item: { id: "2" }, state: { group: "started" }, ads: { active: 1 }, offer: { state: "available", expired: true } }], previous: [], next_cursor: {} });
-    // The status line says «loading» until every block has answered, then whether something did not.
-    assert.equal(page.say(), T.loaded("Grupo Sur"));
-    await page.answer(STUDIO, 503, {});
-    assert.equal(page.say(), T.partly("Grupo Sur"));
-    const ads = page.block("ads"), crm = page.block("crm"), plan = page.block("plan"), studio = page.block("studio");
-    assert.match(ads.textContent, /Leads40\+100 % mejorGasto1\.200\s€\+100 %Coste por lead30,00\s€±0 %Abrir en Anuncios$/);
-    assert.deepEqual(page.links(ads), [["/anuncios/?cliente=cl_sur", T.ads.open]]);
-    assert.ok(crm.textContent.includes("crm-north309—" + T.crm.noValue) && crm.textContent.includes("crm-south · Web · " + T.crm.incomplete + "410") && crm.textContent.includes(T.crm.apart));
-    assert.match(plan.textContent, new RegExp(`${T.plan.pieces}2${T.plan.published}1${T.plan.alerts}1`));
-    // The CRM answer brings its dates: they are on the page (and on paper). Anuncios' totals bring none to show.
-    assert.ok(crm.textContent.includes(T.readPeriod(T.periods.last_30_days, "13 oct – 11 nov 2026", T.crm.source)));
-    // On paper the «Abrir …» line of each block goes (frame.css, print): each is marked for it.
-    for (const block of [ads, crm, plan, studio]) assert.equal(page.find((node) => node.attrs?.has("data-ok-client-open"), block).map((node) => node.textContent).length, 1);
-    assert.deepEqual(page.links(plan), [[PAGES.plan, T.plan.open]]);
-    // Plane did not answer: the block says so, with «Reintentar», and only that block asks again.
-    assert.ok(studio.textContent.includes(T.studio.down));
-    assert.equal(page.buttons().length, 1);
-    page.buttons()[0].fire("click");
-    await settled();
-    assert.deepEqual(page.urls().slice(7), [STUDIO]);
-    await page.answer(STUDIO, 200, { schema_version: "nexo-estudio.v1", pending: [1, 2, 3, 4, 5, 6].map((n) => ({ work_item: { name: `P${n}`, href: `/demo/browse/${n}/` } })), to_review: [], next_cursor: {} });
-    assert.equal(page.links(studio).length, 6, "five pieces and the way to Piezas");
-    assert.deepEqual(page.links(studio)[0], ["https://plane.example/demo/browse/1/", "P1 " + T.studio.newTab]);
-    assert.ok(studio.textContent.includes(T.studio.more(1)) && studio.textContent.includes(T.studio.review + T.studio.none));
-    // Empty is not a failure; what was not read is never zero.
-    const quiet = await opened("?cliente=cl_sur");
-    await quiet.answer(MINE, 200, MY);
-    await quiet.answer(TOTALS, 200, { groups: [] });
-    await quiet.answer(LOOK, 200, NO_ADS);
-    assert.ok(quiet.block("attention").textContent.includes(T.attention.empty));
-    await quiet.answer(CRM, 200, { schema: "oiksys-ads.crm.v1", status: "no_window", sources: [] });
-    await quiet.answer(PLAN, 200, { schema_version: "nexo-planificador.v1", month, current: [], previous: [], next_cursor: {} });
-    await quiet.answer(STUDIO, 200, { schema_version: "nexo-estudio.v1", pending: [], to_review: [], next_cursor: {} });
-    assert.ok(quiet.block("ads").textContent.includes(T.ads.empty) && quiet.block("crm").textContent.includes(T.crm.why.no_window));
-    assert.ok(quiet.block("studio").textContent.includes(T.studio.empty) && quiet.block("plan").textContent.includes(T.plan.empty(monthName(month))));
-    assert.ok(!/(^|[^0-9,.])0([^0-9,]|$)/.test(quiet.body.textContent), "no zero anywhere");
-    assert.equal(quiet.say(), T.done("Grupo Sur"));
-    assert.equal(quiet.buttons().length, 0);
-    // Denied by its owner: the block is not there; the others stay.
-    const some = await opened("?cliente=cl_sur");
-    await some.answer(MINE, 200, MY);
-    await some.answer(TOTALS, 403, {});
-    await some.answer(LOOK, 403, {});
-    await some.answer(CRM, 404, {});
-    assert.deepEqual([some.block("ads").hidden, some.block("attention").hidden, some.block("crm").hidden, some.block("plan").hidden], [true, true, true, false]);
-  });
-
-  await t.test("what /movil/#cliente said of a client: the days without data, the verdicts and the adverts that ask for a look", async () => {
-    const WEEK = clientPeriodOf("?periodo=last_7_days").query, page = await opened("?cliente=cl_sur&periodo=last_7_days");
-    await page.answer(MINE, 200, MY);
-    await page.answer(`${API}/clients/cl_sur/totals?${WEEK}`, 200, PHONE.totals);
-    await page.answer(looks("cl_sur", WEEK), 200, PHONE.ads);
-    const ads = page.block("ads"), look = page.block("attention");
-    assert.match(ads.textContent, /Leads37.*Gasto812,40\s€.*Coste por lead21,96\s€/);
-    assert.equal(page.find((node) => node.attrs?.has("data-ok-coverage"), ads)[0].textContent, "Cifras incompletas: con datos 6 de 7 días.");
-    assert.ok(look.textContent.includes("Cara1Vigilar2Pocos datos2En rumbo6Sin analizar1"));
-    const rows = page.find((node) => node.tagName === "LI", look).map((row) => row.textContent.replaceAll("\u00a0", " "));
-    assert.deepEqual(rows, ["Albor · Dos noches con desayunoCara 210,00 € de gasto · 70,00 € por lead",
-      "Escapada de invierno · Desayuno en la terraza frente al marVigilar · Con dudas 96,50 € de gasto · 48,25 € por lead"]);
-    assert.ok(look.textContent.includes("Y 1 más en Anuncios."));
-    assert.deepEqual(page.links(look), [["/anuncios/?cliente=cl_sur", T.attention.open]]);
-    // It fails alone, with its own «Reintentar»; no advert to look at is said, not left empty.
-    page.find((node) => node.tagName === "SELECT")[0].value = "month"; page.find((node) => node.tagName === "SELECT")[0].fire("change");
-    await settled();
-    await page.answer(looks("cl_sur", "period=month"), 503, {});
-    assert.deepEqual([look.textContent.includes(T.ads.down), page.buttons(look).length, page.buttons(ads).length], [true, 1, 0]);
-    page.buttons(look)[0].fire("click");
-    await settled();
-    await page.answer(looks("cl_sur", "period=month"), 200, { ...NO_ADS, kpis: { by_verdict: { good: 4 } } });
-    assert.ok(look.textContent.includes("En rumbo4" + T.attention.none));
-  });
-
-  await t.test("a client with two currencies: each with its figures and its own days without data, and none under the other's", async () => {
-    const WEEK = clientPeriodOf("?periodo=last_7_days").query;
-    const lines = async (euros) => {
-      const page = await opened("?cliente=cl_sur&periodo=last_7_days");
-      await page.answer(MINE, 200, MY);
-      await page.answer(`${API}/clients/cl_sur/totals?${WEEK}`, 200, twoCurrencies(euros));
-      return page.find((node) => ["H3", "DL"].includes(node.tagName) || node.attrs?.has("data-ok-coverage"), page.block("ads"))
-        .map((node) => node.textContent.replaceAll("\u00a0", " "));
-    };
-    const [euroTitle, euroFigures, euroDays, dollarTitle, dollarFigures, dollarDays, ...rest] = await lines(6);
-    assert.deepEqual([euroTitle, euroDays, dollarTitle, dollarDays, rest], ["Gasto en EUR", "Cifras incompletas: con datos 6 de 7 días.", "Gasto en USD", "Cifras incompletas: con datos 2 de 7 días.", []]);
-    assert.match(euroFigures, /Leads37.*Gasto812,40 €.*Coste por lead21,96 €/);
-    assert.match(dollarFigures, /Leads4.*Gasto120,00 US\$.*Coste por lead30,00 US\$/);
-    // The larger one is complete: nothing is said of its days.
-    const whole = await lines(7);
-    assert.deepEqual([whole.length, whole[0], whole[2], whole[4]], [5, "Gasto en EUR", "Gasto en USD", "Cifras incompletas: con datos 2 de 7 días."]);
-  });
-
-  await t.test("a page whose blocks are all denied says so; a 401 of the BFF ends the session", async () => {
-    const page = await opened("?cliente=cl_norte");
-    await page.answer(MINE, 200, MY);
-    await page.answer(`${API}/clients/cl_norte/totals?period=last_30_days`, 403, {});
-    await page.answer(looks("cl_norte", "period=last_30_days"), 403, {});
-    await page.answer(`${API}/clients/cl_norte/crm?period=last_30_days`, 403, {});
-    assert.equal(page.body.textContent, T.states.nothing.join("") + T.list);
-    assert.equal(page.say(), T.states.nothing[0]);
-    const ended = await opened("?cliente=cl_sur");
-    await ended.answer(MINE, 200, MY);
-    await ended.answer(PLAN, 401, {});
-    assert.deepEqual(ended.ended(), signIn("/next/clientes/?cliente=cl_sur"));
-    // A 401 of Anuncios is the module's answer, not the end of the portal's session.
-    const module = await opened("?cliente=cl_sur");
-    await module.answer(MINE, 200, MY);
-    await module.answer(TOTALS, 401, {});
-    assert.ok(module.block("ads").textContent.includes(T.ads.down));
-    assert.equal(module.ended(), null);
-  });
-
-  await t.test("409 plane_link_required: one whole state on the page, the Plane blocks out, nothing to retry", async () => {
-    const page = await opened("?cliente=cl_sur");
-    await page.answer(MINE, 200, MY);
-    const need = { error: { code: "plane_link_required", connect: "/auth/plane/connect" } };
-    await page.answer(PLAN, 409, need);
-    await page.answer(STUDIO, 409, need);
-    assert.deepEqual([page.block("plan").hidden, page.block("studio").hidden], [true, true]);
-    const states = page.find((node) => node.classes.has("ok-state"));
-    assert.equal(states.length, 1);
-    assert.equal(states[0].textContent, ES.planeLink.title + ES.planeLink.self + ES.planeLink.connect);
-    assert.equal(page.buttons().length, 0);
-  });
+test("two short blocks share a row, and the ones without a pair take it whole", () => {
+  const alone = (...ids) => [...aloneOf(ids)];
+  assert.deepEqual(alone("ads", "attention", "crm", "studio", "plan", "todos"), []);
+  assert.deepEqual(alone("ads", "studio", "plan", "webs", "todos", "reception", "tool:cortes"), ["webs", "reception"]);
+  assert.deepEqual(alone("studio", "plan", "webs", "reception"), []);
+  assert.deepEqual(alone("app:citas", "todos", "reception"), ["reception"], "what is long is never on this list");
+  assert.deepEqual(alone(), []);
 });

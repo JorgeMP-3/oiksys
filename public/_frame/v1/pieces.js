@@ -1,7 +1,8 @@
 // OikSys frame v1 · Studio board, from pending work to approval. Apply the viewer's filters to the Studio
 // response and, when allowed, the Paid Media response. Links can preselect ?mias=1 or ?persona=<id>.
-// The performance view (?vista=rendimiento) reuses the same data. Every piece opens in Plane.
-// The only write here approves formats under review (/format-approvals.js).
+// The performance view (?vista=rendimiento) reuses the same data. The team view (?vista=equipo), «Mi organización», is
+// the open pieces of each person, whatever the filters say: it was a block of the Inicio of before.
+// Every piece opens in Plane. The only write here approves formats under review (/format-approvals.js).
 import { session } from "./page.js";
 import { ask } from "./session.js";
 import { roles } from "./shell.js";
@@ -12,6 +13,7 @@ import { planeLink } from "./work-model.js";
 import { sectionVisible } from "./menu-model.js";
 import { blockOf, rowOf, sectionFailure } from "./dept-model.js";
 import { COLUMNS, SECTION, SOURCE, addPage, emptyList, filtersOf, flowOf, opening, pieceAddress, queries } from "./pieces-model.js";
+import { mountOrg } from "./org.js";
 import { mountFormatApprovals } from "../../format-approvals.js";
 
 // A column shows this many cards and keeps the rest of what it has behind «Ver N más»; «Ver más» then asks Plane
@@ -22,10 +24,10 @@ const t = T.dept, own = t.studio, host = session && document.querySelector('[dat
 if (host) {
   const form = document.querySelector("[data-ok-dept-filters]"), scope = document.querySelector("[data-ok-dept-scope]");
   const { view } = opening(location.search);
-  const flow = view === "flow";
+  const flow = view === "flow", team = view === "team", org = document.querySelector("[data-ok-org-section]");
   // The columns of this view. What is not for it, or not for this person, leaves the document: paper prints every
   // card of the page, hidden or not.
-  let shown = flow ? [...COLUMNS] : ["performance"];
+  let shown = flow ? [...COLUMNS] : team ? [] : ["performance"];
   const drop = (key) => { host.querySelector(`[data-ok-block="${key}"]`)?.remove(); shown = shown.filter((one) => one !== key); };
   const where = { plane: host.dataset.okPlane, workspace: session.workspace?.slug };
   const link = (href) => planeLink(href, where);
@@ -48,7 +50,8 @@ if (host) {
   const viewLinks = [...document.querySelectorAll("[data-ok-view]")];
   for (const a of viewLinks) a.hidden = a.dataset.okView === view;
   for (const key of [...COLUMNS, "performance"]) if (!shown.includes(key)) drop(key);
-  if (!flow) section("performance").hidden = false;
+  if (team) { org.hidden = false; form.hidden = scope.hidden = true; } else org.remove();
+  if (!flow && !team) section("performance").hidden = false;
   const filterScope = flow ? own.scope : t.scope;
   const noProjects = planeProjectCount(session) === 0;
   const showScope = (empty = false) => {
@@ -248,7 +251,8 @@ if (host) {
   // or a step Back meanwhile sets the address and what will be asked, and the first read, below, asks for it. Left
   // for later, the form would be sent by the browser, with names the address does not read.
   let ready = false;
-  const load = () => { if (ready) return flow ? loadFlow() : loadPerformance(query.studio); };
+  const people = team && mountOrg({ host: org.querySelector("[data-ok-org]"), section: org, refused: () => { org.hidden = true; failed({ status: 403 }); } });
+  const load = () => { if (ready) return flow ? loadFlow() : team ? people.load() : loadPerformance(query.studio); };
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     const chosen = (name) => control(name)?.value ?? "";
@@ -269,7 +273,7 @@ if (host) {
     load();
   });
   for (const key of flow ? shown : []) nextOf(key).addEventListener("click", () => more(key));
-  if (!flow) nextOf("performance").addEventListener("click", () => {
+  if (shown.includes("performance")) nextOf("performance").addEventListener("click", () => {
     const cursor = performance.value?.next_cursor?.performance;
     if (!cursor) return;
     const params = new URLSearchParams(performance.query);

@@ -6,8 +6,8 @@ export function createConfirmer(page, frame, toolTitle) {
   return (preview, signal) => new Promise(resolve => {
     if (open || signal.aborted) return resolve(false);
     open = true;
-    const dialog = page.createElement('dialog');
-    const title = page.createElement('h2'); title.id = 'caja-accion-titulo'; title.textContent = `${toolTitle}: ${preview.titulo}`;
+    const dialog = page.createElement('dialog'); dialog.className = 'ok-ask';
+    const title = page.createElement('h2'); title.id = 'caja-accion-titulo'; title.className = 'ok-ask-title'; title.textContent = `${toolTitle}: ${preview.titulo}`;
     dialog.setAttribute('aria-labelledby', title.id);
     const summary = page.createElement('p'); summary.textContent = preview.resumen;
     const details = page.createElement('dl');
@@ -19,7 +19,9 @@ export function createConfirmer(page, frame, toolTitle) {
     const accept = page.createElement('button'), cancel = page.createElement('button');
     accept.textContent = 'Confirmar'; cancel.textContent = 'Cancelar';
     accept.disabled = true;
-    dialog.append(title, summary, details, accept, cancel); page.body.append(dialog);
+    accept.className = 'ok-btn is-primary'; cancel.className = 'ok-btn'; summary.className = 'ok-ask-text';
+    const end = page.createElement('div'); end.className = 'ok-ask-end'; end.append(cancel, accept);
+    dialog.append(title, summary, details, end); page.body.append(dialog);
     frame.inert = true;
     let early = false, timer;
     for (const press of ['pointerdown', 'keydown']) dialog.addEventListener(press, () => { early = accept.disabled; }, true);

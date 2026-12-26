@@ -129,6 +129,7 @@ test("a link opens the page already filtered: ?mias=1, ?persona=<id> and the sec
   assert.deepEqual(opening("?mias=1"), { view: "flow", who: "1" });
   assert.deepEqual(opening(`?persona=${uuid(50).toUpperCase()}`), { view: "flow", who: uuid(50) });
   assert.deepEqual(opening("?vista=rendimiento&mias=1"), { view: "performance", who: "1" });
+  assert.deepEqual(opening("?vista=equipo"), { view: "team", who: "0" });
   // What is not an identifier does not reach the read; with both, mine win.
   for (const search of ["?persona=x", "?persona=", "?mias=si", "?persona=" + uuid(50) + ",", "?vista=otra"]) assert.deepEqual(opening(search), { view: "flow", who: "0" }, search);
   assert.equal(opening(`?mias=1&persona=${uuid(50)}`).who, "1");
@@ -141,6 +142,7 @@ test("the filters live in the address: they are read, they are written in one or
   assert.equal(pieceAddress("flow"), "");
   const all = { who: uuid(50), project_id: uuid(900), kind: "video", from: "2026-10-01", to: "2026-10-31" };
   const address = pieceAddress("performance", all);
+  assert.equal(pieceAddress("team"), "?vista=equipo");
   assert.equal(address, `?vista=rendimiento&persona=${uuid(50)}&proyecto=${uuid(900)}&tipo=video&desde=2026-10-01&hasta=2026-10-31`);
   // What is written is what is read back, in either view.
   assert.deepEqual([filtersOf(address), opening(address).view], [all, "performance"]);

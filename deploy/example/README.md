@@ -4,7 +4,7 @@ Everything here is invented. `pnpm start` runs [`server.mjs`](server.mjs): the r
 
 It opens with the look of OikSys. That of the company is in Mi perfil → Aspecto, and `theme` in `site.json` chooses the one everybody meets first. In the corner of the menu, and in the bar of a phone, the company is written under OikSys by its `name`.
 
-Anuncios, CRM, Tableros and Plane are applications of their own and are not here: their entries of the menu open [a page that says so](app-pages.mjs).
+Anuncios, CRM, Tableros, Recepción and Plane are applications of their own and are not here: their entries of the menu, and the conversations of Inicio, open [a page that says so](app-pages.mjs).
 
 For a company without Plane, use the [workshop example](../workshop/README.md) or follow the [installation guide](../../docs/without-plane.md).
 
@@ -33,7 +33,7 @@ An **installation** is one folder like this one.
 | `installation.vista` | The address that shows the previews of Webs. Required with Plane | There is no Webs |
 | `installation.theme` | What everybody meets first: `oiksys` or `company`, the one of `theme.css`. With `company` and a logo, the icons of the tab are the company's: `favicon.svg`, `favicon-32.png` and `apple-touch-icon.png` in `public/brand/` | `oiksys` |
 | `installation.logo` | The logo of the company in the entry page: an SVG under `/brand/`, which is the folder `public/brand/`. The file starts with `<svg`, without an XML declaration, or it is not shown. Its dark shapes use `currentColor`, to be seen in the dark too | None |
-| `installation.newInterfaceUntil` | Until which day Inicio says that the interface is new, `YYYY-MM-DD` | It does not say it |
+| `installation.newInterfaceUntil` | Until which day Inicio says that the interface is new and what the one before had, `YYYY-MM-DD`. A company that never had the previous one leaves it empty: the example has a day in it | It does not say it |
 | `mcpUrl` | The address of the connector, with its path. Required with Plane | No connector |
 | `correoUrl`, `vaultUrl` | The address where each person prepares their mail for agents, and that of the password manager | Not installed |
 | `devkitUrl` | Where the kit to make tools is. The gallery of tools links to it | No link |
@@ -66,8 +66,11 @@ Add these to any address while it runs; they stay until you change them:
 |---|---|
 | `/__entrar?quien=ana` | The portal as Ana, who works in Paid Media (`dueno`: the owner; `invitado`: a client) |
 | `/__salir` | The sign-in page |
+| `/next/?rol=admin` | A new session for that role. Also `management`, `studio`, `paid`, `accounts`, `agile`, `administration`, `sin` (one client grant, no role) and `client` (guest) |
 | `/next/?datos=vacio` | Nothing to do (`muchos`: a lot; `ok`: back to normal) |
 | `/next/noticias/?noticias=ok` | Invented news of several kinds instead of those of `news.json` (`muchas`: forty) |
 | `/next/?plan=503` | One source that does not answer |
 
-The full list is at the top of [`server.mjs`](server.mjs).
+The role applies to this browser. The work and the registry are shared across browsers.
+The [example accounts](directory.mjs) use the portal's actual directory and permissions. What Plane, Recepción and the agents would
+answer is invented in [`work-demo.mjs`](../work-demo.mjs). The full list of switches is at the top of [`server.mjs`](server.mjs).

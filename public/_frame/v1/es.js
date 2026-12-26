@@ -38,7 +38,8 @@ export default {
     closed: { title: "Acceso no activo",
       text: "Tu acceso a {marca} no está activo ahora. Si lo necesitas, pídeselo a tu contacto en {company}. Tu cuenta de Plane sigue igual." },
     // In a company without Plane there are no projects to show: the account, and whom to ask.
-    alone: { title: "Acceso de invitado", text: "Has entrado con tu cuenta de invitado. Si necesitas acceso al equipo, pide a quien administra que revise tu cuenta." },
+    alone: { title: "Acceso de invitado", text: "Has entrado con tu cuenta de cliente. Aquí todavía no hay nada tuyo que abrir: para lo que necesites, escribe a tu contacto en {company}." },
+    pending: { title: "Tu alta está pendiente", text: "Tu cuenta funciona, y falta que alguien de {company} confirme que eres del equipo. Cuando lo haga, entra otra vez con la misma cuenta: no tienes que pedirla de nuevo." },
     aloneClosed: { title: "Tu acceso no está activo", text: "Pide a quien administra que revise tu acceso." },
   },
   agentNotices: {
@@ -58,30 +59,29 @@ export default {
     text: ["Los permisos los da quien administra {marca}. Pídeselo y vuelve a entrar desde el menú."],
     home: "Volver a Inicio",
   },
-  menuGuide: (groups, count, modules, size, admin) => ({
-    grouping: count ? groups + (count === 1 ? " agrupa sus aplicaciones. " : " agrupan sus aplicaciones. ") : "",
-    areas: count ? groups + (count === 1 ? ", con sus aplicaciones. " : ", cada una con sus aplicaciones. ") : "",
-    footer: admin ? "; al pie, " + admin + ", si administras" : "",
-    foot: admin ? admin + ", si administras, y tu nombre, que abre " : "Tu nombre abre ",
-    applications: size ? modules + (size === 1 ? " lleva" : " llevan") + " ahora el mismo menú que el resto de {marca}." : "",
+  menuGuide: (modules, size, admin) => ({
+    foot: admin ? admin + ", si administras, y tu nombre: " : "Tu nombre: ",
+    applications: size ? modules + (size === 1 ? " conserva" : " conservan") + " por ahora su menú de antes." : "",
   }),
   // The written guide and the first-day guide share the installed names.
   interfaceGuide: {
     pageTitle: "La interfaz nueva · {marca}",
     title: "La interfaz nueva",
-    lede: "{marca} estrena menú y un {home} nuevo. Todo lo que usabas sigue ahí: aquí tienes qué cambia y dónde está ahora cada cosa.",
+    lede: "{marca} estrena menú y un {home} nuevo. Aquí tienes qué cambia, qué ya no se elige y dónde está ahora cada cosa.",
     card: "Qué cambia y dónde está ahora cada cosa.",
     changesTitle: "Qué cambia",
     // A third element says when the row is true: "search" (the session has the search box) or "views" (Views are on).
     // Such a row comes hidden and shell.js shows it (data-ok-if).
     changes: [
-      ["El menú va por áreas de trabajo", "{grouping}Arriba quedan {top}{footer}. Si tienes herramientas del equipo, salen en «{tools}». En {help} tienes las fichas de cada aplicación, las guías y las noticias."],
-      ["{home} es tu panel", "De arriba abajo: los avisos de lo que espera, accesos rápidos a lo primero de tu menú, lo que te toca hoy, tus notificaciones, el trabajo abierto de tu organización, cómo van tus clientes en los últimos 30 días y lo que ha entrado por correo y WhatsApp y está por clasificar."],
-      ["{tray}, nueva", "Lo que te espera, en un solo sitio: lo que ha entrado de los clientes por correo y WhatsApp, los cambios en tus tareas y los avisos. «Para mí» lo junta en una lista, lo más reciente primero; «Todo» lo separa por apartados. Desde {home}, «Ver todo en Bandeja» te lleva a cada uno."],
-      ["{clients}, nuevo", "Aquí verás la lista de clientes a la que tienes acceso. Abre una ficha para ver el trabajo pendiente y los datos de sus aplicaciones. Desde {home}, el nombre de un cliente te lleva a su página."],
+      ["Un menú corto, el de tu trabajo", "Tu menú tiene las páginas que más usa tu rol: seis en el ordenador y cuatro en la barra del móvil. Lo demás que puedes abrir está en «{all}», por grupos y con un filtro: páginas, aplicaciones y herramientas del equipo."],
+      ["El menú ya no se agrupa por áreas", "Las áreas que tenía el menú se guardan, pero no se ven. Tu menú va en el orden de tu rol, o en el tuyo si lo has cambiado."],
+      ["{home} es una lista", "En «{mine}», lo que espera por ti, lo más urgente primero: tus tareas, las piezas por aprobar, las conversaciones sin cliente y lo que hay que mirar en los anuncios. En «{arrived}», lo que te dicen otras personas y tus agentes. Cada fila se abre al lado, sin salir de la lista."],
+      ["En {home} ya no se eligen los bloques", "{home} es la misma lista para todo el equipo, y cada persona ve en ella lo suyo. Los bloques que había elegido cada una se guardan, pero no se ven."],
+      ["{tray}, en «{all}»", "Lo que ha entrado, los cambios en tus tareas y los avisos salen ya en {home}. {tray} sigue ahí, con todo separado por apartados."],
+      ["{clients}, con lo que te toca", "La lista dice las cifras de cada cliente y lo primero que te toca de él. Abre uno y verás al lado lo que sabe de él cada aplicación."],
       ["Hay un buscador arriba", "Encuentra {found}. Escribe al menos dos letras, muévete con las flechas y pulsa Intro para abrir. En el móvil se abre con la lupa.", "search"],
-      ["Lo tuyo está en {profile}", "Es tu nombre, al pie del menú. Ahí están tu rol, tus permisos, el aspecto, tu agente y la salida."],
-      ["El mismo menú en todas partes", "{applications}"],
+      ["Lo tuyo está en tu nombre", "Púlsalo, al pie del menú o arriba en el móvil: ahí están el modo claro u oscuro, {profile} y «{logout}». En {profile} tienes tu rol, tus permisos y tu agente."],
+      ["Las aplicaciones, como estaban", "{applications}"],
     ],
     // Profile sections in display order, each with a name and a description.
     profileTitle: "Qué hay en {profile}",
@@ -91,7 +91,7 @@ export default {
       ["{whoSees}", "Las secciones que tiene cada rol en el reparto de {marca}, para consultarlo."],
       ["{look}", "El tema y el modo claro u oscuro. Se guarda en este navegador."],
       ["{apps}", "Las preferencias de cada aplicación."],
-      ["{views}", "Ordenas tu menú y eliges qué ves en {home}. No da ni quita acceso: lo que puedes ver sigue en su área.", "views"],
+      ["{views}", "Ordenas tu menú. No da ni quita acceso: lo que no pongas en él sigue en «{all}».", "views"],
       ["{agent}", "Las guías para conectar tu Claude o tu ChatGPT con tu cuenta, los plugins de tu rol y, si lo tienes disponible, el acceso al agente de WhatsApp."],
       ["{viewAs}", "Si administras, el menú que tiene cada rol."],
       ["{secondFactor}", "Si entras con tu cuenta de {marca}, el enlace para añadir o quitar tu app de códigos o tu llave de acceso."],
@@ -99,20 +99,30 @@ export default {
       ["{session}", "El botón «{logout}»."],
     ],
     whereTitle: "Dónde está cada cosa",
-    whereLede: "A la izquierda, dónde estaba antes; a la derecha, dónde está ahora. Cada nombre abre su página. En tu menú solo sale lo que tu rol incluye.",
+    whereLede: "A la izquierda, dónde estaba antes; a la derecha, dónde está ahora. Cada nombre abre su página. En «{all}» solo sale lo que tú puedes abrir.",
     // After the name of a row that opens outside {marca} (Plane), as the menu opens it.
     outside: " (se abre en otra pestaña)",
     columns: ["Antes", "Ahora"],
-    top: "Arriba del menú",
     // Pages unique to this frame have no earlier address.
     fresh: "No existía",
+    own: "Tu menú",
     foot: "Al pie del menú",
     portal: "Portal",
     plane: "Desde Aplicaciones",
+    // What the Inicio of before had, block by block: [its name, the page that has it now (pages.js), the part of it].
+    blocks: [
+      ["{notices}", "home", " › «{mine}»"],
+      ["{quick}", "all", ": lo primero, en tu menú"],
+      ["{work}", "home", " › «{mine}»"],
+      ["{notifications}", "home", " › «{arrived}»"],
+      ["{org}", "studio", " › «{org}»"],
+      ["{ownClients}", "clients", ""],
+      ["{inbox}", "home", " › «{mine}»"],
+    ],
     extra: [
-      ["{profile}, al pie de la barra", ": tu nombre, al pie del menú"],
-      ["El botón de claro y oscuro, al pie de la barra", " › «{look}»"],
-      ["«{logout}», al pie de la barra", " › «{session}»"],
+      ["{profile}, al pie de la barra", ": en tu nombre"],
+      ["El botón de claro y oscuro, al pie de la barra", " › «{look}», y en tu nombre"],
+      ["«{logout}», al pie de la barra", " › «{session}», y en tu nombre"],
     ],
     // The addresses of before that are no page of the menu (src/frame-pages.mjs: ALIASES): what each was, in words.
     aliases: { "/shell/": "El Inicio de antes, con tu sesión abierta", "/bienvenida/": "La página de bienvenida, con sus vídeos", "/movil/": "La app instalada en el móvil", "/tu-proyecto/": "La página de un cliente invitado, abierta con una cuenta del equipo" },
@@ -120,12 +130,13 @@ export default {
     denied: "Verás una página que te dice a quién pedírselo: los permisos los da quien administra {marca}. Lo que ya puedes ver y hacer está en {profile}, en «{permissions}».",
     mobileTitle: "En el móvil",
     // [before the link, the link (the written guide of Guías), after it]
-    mobile: ["En una pantalla estrecha el menú se abre con el botón de arriba a la izquierda. {marca} también se instala como una app, con su icono: los pasos están en la guía ", "Instala {marca} en tu móvil", "."],
+    mobile: ["Tu menú está abajo, y «{allShort}» abre todo lo demás. {marca} también se instala como una app, con su icono: los pasos están en la guía ", "Instala {marca} en tu móvil", "."],
     keysTitle: "Con el teclado",
     keys: [
       ["Tab", "Lo primero que encuentras es «{skip}», que te lleva a la página sin pasar por el menú."],
       ["/", "Va al buscador. También Ctrl+K, o ⌘+K en un Mac. Esc lo cierra.", "search"],
-      ["Esc", "En el móvil, cierra el menú."],
+      ["Flechas", "En una lista, pasan de una fila a otra. Intro abre la que tengas marcada."],
+      ["Esc", "Cierra lo que tengas abierto al lado de la lista."],
     ],
     missingTitle: "Si algo no está donde esperas",
     missing: ["Dínoslo en ", "{issues}", ": cuéntanos qué buscabas y dónde lo encontrabas antes, y lo revisamos. Ahí también ves las incidencias que te han compartido."],
@@ -143,28 +154,28 @@ export default {
     enter: [
       ["Una sola cuenta", "Tu cuenta de {marca} sirve para todo {marca}: no hay una contraseña distinta para cada aplicación. Abre {marca}, pulsa «{login}» y entra con tu correo de trabajo y tu contraseña."],
       ["La primera vez", "Te llega un correo de alta para crear tu contraseña. Si te pide un segundo factor, es una app de códigos en el móvil o una llave de acceso. Si no te ha llegado el correo, pide tu alta a quien administra {marca}."],
-      ["En el móvil", "Es la misma dirección. El menú se abre con el botón «{menu}», arriba a la izquierda."],
+      ["En el móvil", "Es la misma dirección. El menú está abajo, y «{allShort}» abre todo lo demás."],
     ],
     menuTitle: "El menú",
     menu: [
-      ["Arriba", "{top}."],
-      ["Las áreas", "{areas}Si tienes herramientas del equipo, salen en «{tools}»."],
-      ["{help}", "Se despliega con {helpList}."],
-      ["Al pie", "{foot}{profile}."],
+      ["Lo de cada día", "Las páginas que más usa tu rol, con {home} la primera."],
+      ["{all}", "Todo lo que puedes abrir, por grupos y con un filtro: páginas, aplicaciones y herramientas del equipo."],
+      ["{help}", "Abre las guías. En «{all}» tienes también {helpList}."],
+      ["Al pie", "{foot}el modo claro u oscuro, {profile} y «{logout}»."],
     ],
     menuNote: "En tu menú solo sale lo que tu rol incluye: no es raro que otra persona vea alguna entrada más o menos que tú.",
     homeTitle: "{home} y {views}",
     home: [
-      ["{home} es tu panel", "Los avisos de lo que espera y accesos rápidos a tus aplicaciones, lo que te toca hoy, tus notificaciones, el trabajo abierto de tu organización y cómo van tus clientes en los últimos 30 días."],
-      ["{views}", "En {profile} › {views} ordenas tu menú y eliges qué ves en {home}. No da ni quita acceso: solo cambia el orden y lo que tienes a mano.", "views"],
-      ["{clients}", "Aquí verás la lista de clientes a la que tienes acceso. Abre una ficha para ver el trabajo pendiente y los datos de sus aplicaciones."],
+      ["{home} es una lista", "En «{mine}», lo que espera por ti, lo más urgente primero. En «{arrived}», lo que te dicen otras personas y tus agentes. Cada fila se abre al lado."],
+      ["{views}", "En {profile} › {views} ordenas tu menú. No da ni quita acceso: lo que no pongas en él sigue en «{all}».", "views"],
+      ["{clients}", "La lista de clientes a la que tienes acceso. Abre uno y verás al lado el trabajo pendiente y los datos de sus aplicaciones."],
     ],
     appsTitle: "Para qué sirve cada aplicación",
     appsLede: "Cada nombre la abre. Si al entrar ves «Sin acceso», abajo te decimos qué hacer.",
     // Plane is no section of the role matrix: its words are here. The modules' are the matrix's own.
     plane: "Organiza los proyectos, las tareas del equipo y las aprobaciones. Sustituye a ClickUp.",
-    // After the place of a row that opens outside {marca} (Plane), as the menu opens it.
-    outside: " · se abre en otra pestaña",
+    // Under the name of an application that opens outside {marca} (Plane), as the menu opens it.
+    outside: "Se abre en otra pestaña",
     planeLink: "Si una página te dice «{planeTitle}», pulsa «{planeConnect}» una vez y listo. Si no te sale ese botón, pide a quien administra {marca} que vincule tu cuenta de Plane.",
     deniedTitle: "Si ves «Sin acceso»",
     denied: "Tu rol ordena tu menú; lo que puedes ver y hacer dentro de cada aplicación lo dan tus permisos, que son aparte. Por eso una aplicación de tu menú puede decirte «Sin acceso», y puedes tener permiso en una que tu menú no muestra: esa se abre desde su nombre, aquí arriba. Si una página te dice que no tienes permiso, pide el rol o el permiso a quien administra {marca} y vuelve a abrirla.",
@@ -222,6 +233,7 @@ export default {
     notices: {
       "sin-vinculo": "Esta cuenta no tiene acceso a {marca}. Si crees que debería tenerlo, habla con quien administra.",
       "segundo-factor": "Para administrar, vuelve a entrar y confirma tu segundo factor.",
+      "sesion-terminada": "Tu sesión ha terminado. Al entrar vuelves a esta página.",
       "cuenta-lista": "Tu cuenta de {marca} ya está lista: entra con tu correo y tu contraseña. Si no llegaste a ponerla, pide un enlace nuevo a quien te dio de alta.",
       // The emergency link of an administrator (/#emergencia=…), exchanged by entry.js.
       "emergencia-no-valida": "El enlace de emergencia no es válido o ha caducado.",
@@ -662,7 +674,7 @@ export default {
   // Names and descriptions of views are typed by people and go in as text.
   views: {
     title: "Mi vista",
-    lede: "Ordena tu menú y elige qué ves en Inicio. Una vista no da ni quita acceso: lo que puedes ver sigue en su área.",
+    lede: "Ordena tu menú. Una vista no da ni quita acceso: lo que no pongas en ella sigue en «Menú completo».",
     applies: "Se aplica",
     builtinName: "Vista por defecto",
     sources: { chosen: "La has elegido tú.", role: "Es la vista de tu rol.", installation: "Es la vista de {marca} para todo el equipo.", builtin: "Es la vista de siempre de {marca}." },
@@ -709,7 +721,7 @@ export default {
       description: "Descripción (opcional)",
       shared: "Compartirla con el equipo: otras personas podrán usarla o copiarla",
       menu: "Arriba en el menú",
-      menuHint: "Lo que marques va arriba, en este orden. Lo demás sigue en su área. Las seis primeras después de Inicio son tus «Accesos rápidos» de Inicio.",
+      menuHint: "Lo que marques es tu menú, en este orden. Se ven las seis primeras, y las cuatro primeras en la barra del teléfono. Lo demás sigue en «Menú completo».",
       quick: "Acceso rápido",
       inicio: "Bloques de Inicio",
       inicioHint: "Inicio mostrará solo los que marques, en este orden.",
@@ -1076,7 +1088,7 @@ export default {
   inicio: {
     // The line of the first days of the interface: [the sentence] [the link to the written guide] [the button
     // that closes it for good].
-    newInterface: { text: "{marca} estrena interfaz.", link: "Mira qué cambia y dónde está ahora cada cosa", close: "Entendido" },
+    newInterface: { text: "{marca} estrena interfaz. El menú ya no se agrupa por áreas y en Inicio ya no se eligen los bloques. Lo elegido se guarda, pero no se ve.", link: "Mira qué cambia y dónde está ahora cada cosa", close: "Entendido" },
     // «Tus aplicaciones»: each application the person signs in to with their {marca} account.
     apps: { title: "Tus aplicaciones", text: "Entras con tu cuenta de {marca}, sin otra contraseña",
       connected: "Conectada", pending: "Sin conectar", connect: "Conectar", connectNamed: (name) => `Conectar ${name}`,

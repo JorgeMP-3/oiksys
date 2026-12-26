@@ -31,7 +31,14 @@ export function validateMatrix(matrix) {
         || areas.some(area => area.entries.some(id => !sections.includes(id) || ["home", "plan", "administration"].includes(id))))
       fail("menu areas");
   }
+  const destinations = new Set(["clients", ...matrix.sections.filter(s => s.status !== "soon" && s.id !== "administration").map(s => s.id)]);
+  // Published tools change without a rebuild. Validate their names here and resolve them against the live registry.
+  const destination = id => typeof id === "string" && (destinations.has(id)
+    || (/^tool:[a-z][a-z0-9-]{1,30}[a-z0-9]$/.test(id) && availableName(id.slice(5))));
   for (const role of matrix.roles) {
+    if (role.menu !== undefined && (!Array.isArray(role.menu) || !role.menu.every(destination)
+        || new Set(role.menu).size !== role.menu.length || !role.menu.includes("home") || role.id === "client"))
+      fail("menu for " + role.id);
     if (!label(role.label) || !role.access || typeof role.access !== "object" || Array.isArray(role.access)
         || Object.entries(role.access).some(([id, level]) => !sections.includes(id) || !["full", "partial", "none"].includes(level)))
       fail("access for " + role.id);
@@ -66,7 +73,9 @@ export function loadInstallation(file = installationFile("roles.json"), report) 
 }
 
 export const loadMatrix = file => loadInstallation(file).matrix;
-export const publicRoles = matrix => JSON.stringify({ ...matrix, sections: matrix.sections.map(({ preferences, ...section }) => section) });
+// Whoever has signed in reads it, a guest too. A tool is told only to who may open it, so the menu of a role goes without them.
+export const publicRoles = matrix => JSON.stringify({ ...matrix, sections: matrix.sections.map(({ preferences, ...section }) => section),
+  roles: matrix.roles.map(role => ({ ...role, ...(role.menu && { menu: role.menu.filter(id => !id.startsWith("tool:")) }) })) });
 
 // Plane-backed sections cannot be re-enabled by a stale assignment or a saved override.
 export function installedMatrix(matrix, services) {
@@ -75,7 +84,8 @@ export function installedMatrix(matrix, services) {
   if (!INSTALLATION.vista) absent.add("webs");
   const sections = matrix.sections.filter(s => !absent.has(s.id)).map(({ preferences, ...s }) =>
     preferences && services.correo ? { ...s, preferences } : s);
-  const roles = matrix.roles.map(role => ({ ...role, access: Object.fromEntries(Object.entries(role.access).filter(([id]) => !absent.has(id))) }));
+  const roles = matrix.roles.map(role => ({ ...role, access: Object.fromEntries(Object.entries(role.access).filter(([id]) => !absent.has(id))),
+    ...(role.menu && { menu: role.menu.filter(id => !absent.has(id)) }) }));
   const areas = matrix.areas?.map(area => ({ ...area, entries: area.entries.filter(id => !absent.has(id)) }));
   return { ...matrix, sections, roles, areas, ...(!services.plane ? { note: "" } : {}) };
 }

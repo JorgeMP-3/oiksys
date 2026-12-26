@@ -12,6 +12,8 @@ import { bodyOf, draftOf, editorRows, move, toggle, writeOutcome } from "./views
 const API = "/api/views/v1", v = T.views, e = v.editor, i = T.inicio;
 // The frame's names of entries and blocks, where they differ from the catalogue's.
 const BLOCK_TITLES = { "work.today": i.work.title, "plane.notifications": i.notifications.title, "work.notices": i.notices.title, "quick.access": i.quick.title, "org.work": i.org.title, "ads.clients": i.clients, "reception.inbox": i.inbox.title };
+// The Inicio of a written page is one list, without blocks nor shortcuts: those of a view are kept as they are, unsaid.
+const written = document.body?.classList?.contains?.("ok-work") === true;
 const titled = (items, names) => (items ?? []).map((item) => ({ id: item.id, title: names[item.id] ?? item.title ?? item.id }));
 const sr = (text) => el("span", { class: "ok-sr", text });
 
@@ -139,7 +141,7 @@ export function mountViews({ section, session, active }) {
       };
       return el("li", { class: "ok-form-row" }, // The first entries of the menu are the shortcuts of Inicio, while the view shows that block: said under the
         // name, inside its label, so the row keeps its width on a phone.
-        el("label", { class: "ok-check", for: box.id }, box, el("span", {}, row.title, key === "menu" && row.quick && d.inicio.includes("quick.access") && el("span", { class: "ok-hint", text: e.quick }))),
+        el("label", { class: "ok-check", for: box.id }, box, el("span", {}, row.title, !written && key === "menu" && row.quick && d.inicio.includes("quick.access") && el("span", { class: "ok-hint", text: e.quick }))),
         row.fixed && el("span", { class: "ok-hint", text: e.fixed }),
         row.on && !row.fixed && step(e.up, "up", row.up), row.on && !row.fixed && step(e.down, "down", row.down));
     });
@@ -160,7 +162,7 @@ export function mountViews({ section, session, active }) {
     const conflict = current && el("div", { class: "ok-alert is-warn", role: "alert", tabindex: "-1" }, el("div", {}, el("b", { text: v.conflict.title }), el("p", { text: v.conflict.text }),
       el("p", {}, el("b", { text: current.name }), current.description ? ` · ${current.description}` : ""),
       el("p", { class: "ok-meta", text: v.conflict.menu(current.menu.map((id) => state.entries.find((entry) => entry.id === id)?.title ?? id)) }),
-      el("p", { class: "ok-meta", text: v.conflict.inicio(current.inicio.map((id) => state.blocks.find((block) => block.id === id)?.title ?? id)) }),
+      written ? null : el("p", { class: "ok-meta", text: v.conflict.inicio(current.inicio.map((id) => state.blocks.find((block) => block.id === id)?.title ?? id)) }),
       el("p", {}, button(v.conflict.reapply, null, () => { d.revision = current.revision; editor.conflict = null; save(); }, { primary: true }))));
     const cancel = button(e.cancel, null, () => {
       if (busy) return;
@@ -174,7 +176,8 @@ export function mountViews({ section, session, active }) {
       el("div", { class: "ok-field" }, el("label", { for: name.id, text: e.name }), name),
       el("div", { class: "ok-field" }, el("label", { for: description.id, text: e.description }), description),
       el("label", { class: "ok-check", for: shared.id }, shared, el("span", { text: e.shared })),
-      choices("menu", state.entries, e.menu, e.menuHint), choices("inicio", state.blocks, e.inicio, e.inicioHint),
+      choices("menu", state.entries, e.menu, e.menuHint),
+      written ? null : choices("inicio", state.blocks, e.inicio, e.inicioHint),
       editor.problem && el("p", { class: "ok-alert is-bad", role: "alert", tabindex: "-1", "data-ok-view-problem": "", text: editor.problem }), conflict,
       el("div", { class: "ok-app-actions" }, el("button", { class: "ok-btn is-primary", type: "submit", text: e.save }), cancel));
     node.addEventListener("submit", (event) => { event.preventDefault(); save(); });

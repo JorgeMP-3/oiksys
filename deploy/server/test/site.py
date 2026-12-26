@@ -734,10 +734,26 @@ class Installation(unittest.TestCase):
         self.assertFalse({"mcpUrl", "correoUrl", "vaultUrl", "workspaceSlug"}.intersection(site))
         revision = "a" * 40
         out = self.state / "dist"
-        subprocess.run(["node", str(SERVER / "build-site.mjs"), str(out)],
-                       check=True, cwd=REPO, env={**os.environ, "OIKSYS_INSTALLATION_DIR": str(self.site),
-                                                "OIKSYS_SOURCE_REVISION": revision})
+        # The installer builds the pages inside its production image. Copy the build
+        # inputs outside the checkout so Node cannot borrow its development packages.
+        app = self.state / "app"
+        app.mkdir()
+        for manifest in ("package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"):
+            shutil.copyfile(REPO / manifest, app / manifest)
+        # A temporary filesystem can have a different default store than the checkout.
+        store = Path(subprocess.check_output(["pnpm", "store", "path"], cwd=REPO, text=True).strip())
+        subprocess.run(["pnpm", "install", "--offline", "--store-dir", str(store.parent),
+                        "--frozen-lockfile", "--prod", "--ignore-scripts"], check=True, cwd=app)
+        self.assertFalse((app / "node_modules/playwright-core").exists())
+        for folder in ("src", "public", "content", "modulos/equipo/web", "devkit/modules"):
+            shutil.copytree(REPO / folder, app / folder)
+        (app / "deploy/server").mkdir(parents=True)
+        shutil.copyfile(SERVER / "build-site.mjs", app / "deploy/server/build-site.mjs")
+        subprocess.run(["node", "deploy/server/build-site.mjs", str(out)], check=True, cwd=app,
+                       env={**os.environ, "OIKSYS_INSTALLATION_DIR": str(self.site), "OIKSYS_SOURCE_REVISION": revision})
         portal = out
+        for library in ("lit-html.js", "basecoat.js", "dropdown-menu.js"):
+            self.assertGreater((portal / "_frame/v1/lib" / library).stat().st_size, 0)
         self.assertFalse((portal / "nexo").exists())
         self.assertFalse((portal / "_shell/v1/nav.json").exists())
         self.assertFalse((portal / "brand/oiksys/logo-oiksys-horizontal.svg").exists())

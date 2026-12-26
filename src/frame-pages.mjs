@@ -13,8 +13,8 @@ export const CANONICAL = {
 };
 
 // Pages with no other address than their own: Clientes (the list and the page of one), Herramientas (the gallery of the
-// team tools) and Bandeja (what is waiting for the person).
-export const FRAME_OWN = Object.freeze(["clients", "tools", "tray"]);
+// team tools), Bandeja (what is waiting for the person) and Todo (the list of everything they may open).
+export const FRAME_OWN = Object.freeze(["clients", "tools", "tray", "all"]);
 
 // Addresses that no page has any more and people still keep: path → the page of pages.js they lead to.
 //   /shell/        Inicio with a session; its fragments go on from there like those of «/».

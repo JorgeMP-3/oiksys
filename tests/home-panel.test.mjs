@@ -205,23 +205,23 @@ test("Accesos rápidos: the first entries of the menu of the view, without Inici
 
 test("Inicio: the texts are only in es.js and the mounts use the models", async () => {
   const read = (path) => readFile(new URL("../" + path, import.meta.url), "utf8");
-  const [home, frame] = await Promise.all(["public/_frame/v1/inicio.js", "public/_frame/v1/frame.js"].map(read));
-  for (const text of [ES.inicio.org.title, ES.inicio.quick.title, ES.inicio.notices.title, ES.inicio.work.groups.late]) for (const source of [home, frame]) assert.ok(!source.includes(`"${text}"`), text);
+  const [home, frame, org, pieces] = await Promise.all(["public/_frame/v1/inicio.js", "public/_frame/v1/frame.js", "public/_frame/v1/org.js", "public/_frame/v1/pieces.js"].map(read));
+  for (const text of [ES.inicio.org.title, ES.inicio.quick.title, ES.inicio.notices.title, ES.inicio.work.groups.late]) for (const source of [home, frame, org, pieces]) assert.ok(!source.includes(`"${text}"`), text);
   // No more reads than the limit, and whoever receives 403 stays without the block.
-  assert.match(home, /timeout = orgNext\(reads, performance\.now\(\) - started\);\n        if \(\(state && !query\) \|\| timeout == null\) break;/);
+  assert.match(org, /timeout = orgNext\(reads, Math\.round\(performance\.now\(\) - started\)\);\n        if \(\(state && !query\) \|\| timeout == null\) break;/);
   // With no shortcuts, the whole block stays hidden; each shortcut carries its icon and its name.
   assert.match(home, /section\.hidden = !list\.length;/);
   assert.match(home, /icon\(ICONS\[item\.icon\]\), el\("span", \{ text: item\.label \}\)/);
   assert.match(frame, /if \(shows\("quick\.access"\)\) mountQuick\(/);
   assert.match(frame, /return quickAccess\(menu, active, await toolPathsFor\(active\)\);/);
-  assert.doesNotMatch(home.slice(home.indexOf("export function mountOrg")), /el\("br"\)/);
-  assert.match(home, /if \(error\.status === 403\) \{ section\.hidden = true; return; \}\n      need = planeLinkNeeded\(error\);\n    \}\n    if \(mine !== run\) return;\n    host\.setAttribute\("aria-busy", "false"\);\n    if \(need\) return host\.replaceChildren\(planeLinkLine\(need\)\);\n    const block = orgBlock/);
+  assert.doesNotMatch(org.slice(org.indexOf("export function mountOrg")), /el\("br"\)/);
+  assert.match(org, /if \(error\.status === 403\) return refused\(\);\n      need = planeLinkNeeded\(error\);\n    \}\n    if \(mine !== run\) return;\n    host\.setAttribute\("aria-busy", "false"\);\n    if \(need\) return host\.replaceChildren\(planeLinkLine\(need\)\);\n    const block = orgBlock/);
   // A figure that is a minimum says so: «+» in view and «o más» for the screen reader.
-  assert.match(home, /value != null && more && el\("span", \{ class: "ok-sr", text: " " \+ o\.orMore \}\)/);
-  assert.match(frame, /if \(shows\("org\.work"\)\) mountOrg\(/);
+  assert.match(org, /value != null && more && el\("span", \{ class: "ok-sr", text: " " \+ o\.orMore \}\)/);
+  assert.match(pieces, /team && mountOrg\(/, "Piezas has it since Inicio is one list");
   // The editor of «Mi vista» ticks the shortcuts in the list of the menu, and only if the view shows that block.
   const views = await read("public/_frame/v1/views.js");
-  assert.match(views, /row\.title, key === "menu" && row\.quick && d\.inicio\.includes\("quick\.access"\) && el\("span", \{ class: "ok-hint", text: e\.quick \}\)/);
-  assert.match(ES.views.editor.menuHint, /seis primeras después de Inicio son tus «Accesos rápidos»/);
+  assert.match(views, /row\.title, !written && key === "menu" && row\.quick && d\.inicio\.includes\("quick\.access"\) && el\("span", \{ class: "ok-hint", text: e\.quick \}\)/);
+  assert.match(ES.views.editor.menuHint, /Se ven las seis primeras, y las cuatro primeras en la barra del teléfono/);
   assert.ok(!views.includes(`"${ES.views.editor.quick}"`));
 });
