@@ -135,18 +135,16 @@ for (const { name, wide, launch, context } of browsers()) {
     });
 
     open("coming back to the tab while the list is read after a change does not lose that it is the one of before", "/next/clientes/", async ({ page }) => {
-      const problem = page.getByRole("alert").filter({ hasText: "No se ha podido volver a cargar la lista." }), LIST = "**/api/bff/v1/my-clients", asked = [];
+      const problem = page.getByRole("alert").filter({ hasText: "No se ha podido volver a cargar la lista." }), LIST = "**/api/bff/v1/my-clients", asked = [], came = async (n) => { while (asked.length < n) await page.waitForTimeout(20); };
       await client(page, "Gimnasio Ritmara").getByRole("link").click();
       await page.route(LIST, (route) => { asked.push(route); });
       await page.getByRole("button", { name: "Más acciones" }).click();
       await page.getByRole(wide ? "menuitem" : "button", { name: "Cambiar nombre" }).click();
       await page.getByLabel("Nombre del cliente").fill("Ritmara Sur");
-      const first = page.waitForRequest(LIST);
       await page.getByRole("button", { name: "Guardar nombre" }).click();
-      await first;
-      const second = page.waitForRequest(LIST);
+      await came(1);
       await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-      await second;
+      await came(2);
       await asked[1].fulfill({ status: 503, json: {} });
       await problem.waitFor();
       await asked[0].continue();
@@ -154,6 +152,27 @@ for (const { name, wide, launch, context } of browsers()) {
       await problem.getByRole("button", { name: "Reintentar" }).click();
       await problem.waitFor({ state: "detached" });
       assert.equal(await page.locator("#ok-client-title").textContent(), "Ritmara Sur");
+    });
+
+    open("a press that begins on a client opens it, whatever arrives before the finger is up", "/next/clientes/", async ({ page }) => {
+      // What waits for each client makes the rows above it taller: the last one moves down.
+      let arrive;
+      const slow = new Promise((done) => { arrive = done; }), row = client(page, "Panadería Calamiga").getByRole("link"), top = async () => (await row.boundingBox()).y;
+      await page.route("**/api/**", async (route) => { if (!/my-clients|client-registry/.test(route.request().url())) await slow; await route.continue(); });
+      await page.reload();
+      await row.waitFor();
+      const { x, y, width } = await row.boundingBox();
+      await page.mouse.move(x + width / 3, y + 8);
+      await page.mouse.down();
+      const read = page.waitForResponse((answer) => /sections\/plan/.test(answer.url()));
+      arrive();
+      await read;
+      await page.waitForTimeout(400);
+      assert.equal(await top(), y, "nothing moves under a finger");
+      await page.mouse.up();
+      await page.locator("#ok-client-title").getByText("Panadería Calamiga").waitFor();
+      await back(page, wide);
+      assert.ok(await top() > y, "what arrived meanwhile is there afterwards");
     });
 
     open("a new name survives loading the page again, and can be taken back", "/next/clientes/", async ({ page }) => {

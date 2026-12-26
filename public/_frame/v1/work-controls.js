@@ -52,6 +52,25 @@ export function settling(place) {
   }, { capture: true });
   return (on = true) => { moved = on ? performance.now() : -Infinity; };
 }
+const PRESS = 1_000, CLICK = 350;
+/**
+ * What arrives while something is pressed is drawn once it is released. If it came in at once, what is under the finger
+ * could move away, and the browser gives a press that ends on something else to neither of them: nothing would open.
+ * @param {Element} place
+ * @param {() => void} draw
+ * @returns {() => void}  the same `draw`, which waits for the press, never longer than `PRESS`
+ */
+export function unmoved(place, draw) {
+  let pressed = false, owed = false, timer;
+  const free = () => { pressed = false; if (owed) { owed = false; draw(); } }, within = (ms) => { clearTimeout(timer); timer = setTimeout(free, ms); };
+  place.addEventListener("pointerdown", () => { pressed = true; within(PRESS); });
+  // The click comes after the finger is up, on a phone a little later. A press that becomes a scroll has none.
+  addEventListener("pointerup", () => pressed && within(CLICK));
+  addEventListener("pointercancel", () => pressed && within(0));
+  // What the click itself does is drawn at once.
+  addEventListener("click", () => { if (pressed) { pressed = false; within(0); } }, { capture: true });
+  return () => { if (pressed) owed = true; else { owed = false; draw(); } };
+}
 /** To a row by its key, or to the title of the page when it is no longer there. `still`: a row in sight stays where it is. */
 export function focusRow(key, still = false) {
   const row = key && document.querySelector(`[data-key="${CSS.escape(key)}"] .ok-row-main`);

@@ -12,7 +12,7 @@ import { addressOf, pageOf } from "./home-model.js";
 import PAGES from "./pages.js";
 import { problemText, TOGETHER } from "./work-actions.js";
 import { shortDay } from "./work-dates.js";
-import { ask, askEnd, button, closeButton, doneLine, empty, enter, focusRow, icon, linkButton, loading, menu, onNarrow, plain, problemLine, heights, walk } from "./work-controls.js";
+import { ask, askEnd, button, closeButton, doneLine, empty, enter, focusRow, icon, linkButton, loading, menu, onNarrow, plain, problemLine, heights, unmoved, walk } from "./work-controls.js";
 import { together } from "./together.js";
 
 const t = T.clients, a = T.actions;
@@ -219,7 +219,8 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
   }
 
   // ── The page ──────────────────────────────────────────────────────────────
-  function draw() {
+  // The rows grow when what waits for each client arrives: not under a finger.
+  const draw = unmoved(place, () => {
     const state = clients.state(), { list: all, chosen, done, focus } = state, one = clients.client(), side = chosen.kind !== "list" && all.kind === "ready", open = one && side ? one.id : null, opened = open !== seen.open;
     if (opened) {
       ui.whole = false;
@@ -238,7 +239,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
     if (focus !== seen.focus && focus && !chosen.id) focusRow(focus.key, opened);
     Object.assign(seen, { open, focus });
     askWhatIsAsked(one);
-  }
+  });
   clients.subscribe(draw);
   if (data.notes?.includes("connect_plane")) connect().then((href) => { ui.connect = href; draw(); }, () => {});
   enter(place);

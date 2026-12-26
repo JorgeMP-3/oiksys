@@ -243,6 +243,9 @@ last 30 days, each with its change, and of how many clients, with how many did n
 enters the CRM. Each currency has its own total and two are never added; when one currency is counted in different ways there is no
 total and the page says so.
 
+**Nothing moves under a finger.** A row grows when what waits for its client arrives. What arrives while something is pressed is drawn
+once it is released, or after a second: a press that begins on a client opens that client.
+
 **Still to be built:** one read of the server, «what waits for this person, by client», in place of one for each source. It
 gives for each client the first thing, its place and how many more, with the permissions and the order of Inicio.
 
