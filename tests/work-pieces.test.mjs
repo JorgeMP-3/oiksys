@@ -54,6 +54,13 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.doesNotMatch(page.url(), /aprobar/);
     });
 
+    open("approving several is offered where the ones in review are seen, and not beside another step", PAGE + "?paso=publicar", async ({ page }) => {
+      await page.locator(".ok-row-main").first().waitFor();
+      assert.equal(await page.getByRole("button", { name: "Aprobar varias" }).count(), 0);
+      await page.goto(new URL(PAGE + "?paso=revision", page.url()).href);
+      await page.getByRole("button", { name: "Aprobar varias" }).waitFor();
+    });
+
     open("changes are asked for saying what fails, and what is written survives a refresh", PAGE, async ({ page }) => {
       await row(page, "Vídeo de gafas de sol Cendal").locator("a").first().click();
       await page.locator(".ok-panel").getByRole("button", { name: "Pedir cambios" }).click();
