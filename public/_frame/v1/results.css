@@ -22,6 +22,7 @@
 .ok-client-n.ok-rs-look { color: var(--ok-fg); }
 .ok-client-n + .ok-rs-look::before { content: "·"; margin: 0 var(--ok-dot) 0 calc(var(--ok-dot) - 0.5rem); color: var(--ok-fg-3); }
 .ok-rs-pick { margin-inline: calc(-1 * var(--ok-gutter)); }
+.ok-rs-pick > .ok-list-note:first-child { padding-top: 0; }
 .ok-rs-pick .ok-rows { border-top: 1px solid var(--ok-line); }
 .ok-rs-pick .ok-client[data-open] { background: var(--ok-surface-2); }
 

@@ -68,10 +68,11 @@ export function mountResults(place, { results, spot, ads: application }) {
     return html`<li class="ok-client" data-key=${id} ?data-open=${current}><a class="ok-row-main" href=${results.href({ client: id, source: null })} aria-current=${current ? "true" : nothing} @click=${(event) => { if (plain(event)) { event.preventDefault(); choose(id); } }}><b>${client?.name ?? R.all}</b>${said(client)}</a></li>`;
   })}</ul>${matching(results.state().clients, ui.filter).length ? nothing : html`<p class="ok-list-note" role="status">${R.noMatch}</p>`}`;
   const list = () => html`<section class="ok-list-area" aria-label=${R.client} @keydown=${walk}>${filter(draw)}${rows(open)}${results.may.ads ? html`<p class="ok-list-foot">${R.foot}</p>` : nothing}</section>`;
-  // On the phone the same rows come from below, when the name is pressed.
+  // On the phone the same rows come from below, when the name is pressed. Which leads they are is said before the first
+  // figure: the ones of the client that opens are those of the CRM.
   function change() {
     ui.filter = "";
-    sheet = ask({ title: R.change, body: (close) => html`<div class="ok-rs-pick">${filter(() => sheet.draw())}${rows((id) => { close(); open(id); })}</div>`, closed: () => { sheet = null; ui.filter = ""; } });
+    sheet = ask({ title: R.change, body: (close) => html`<div class="ok-rs-pick">${results.may.ads ? html`<p class="ok-list-note">${R.foot}</p>` : nothing}${filter(() => sheet.draw())}${rows((id) => { close(); open(id); })}</div>`, closed: () => { sheet = null; ui.filter = ""; } });
     document.querySelector(".ok-rs-pick .ok-client[data-open] a")?.focus();
   }
 
