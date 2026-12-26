@@ -14,7 +14,7 @@ test("holidays that belong to no client reach Inicio with their own grant, and l
   await writeFile(join(dir, "roles.json"), JSON.stringify(roles));
   await put(dir, "cita", manifest);
   await put(dir, "vacaciones", { ...manifest, nombre: "vacaciones", titulo: "Vacaciones", ruta: "/vacaciones/", servidor: { salud: "/api/vacaciones/salud", protegida: "/api/vacaciones/v1/lista", timeout_s: 5 },
-    acceso: { por_cliente: false, actions: { leer: "Ver vacaciones", aprobar: "Aprobar vacaciones" } }, interfaz: { menu: true, inicio: "/api/vacaciones/v1/inicio" } });
+    acceso: { por_cliente: false, acciones: { leer: "Ver vacaciones", aprobar: "Aprobar vacaciones" } }, interfaz: { menu: true, inicio: "/api/vacaciones/v1/inicio" } });
   process.env.OIKSYS_INSTALLATION_DIR = dir;
   t.after(() => { delete process.env.OIKSYS_INSTALLATION_DIR; });
   const { bff, OWNER, ANA, BEA } = await import("../test-support/tools.mjs"), { PUBLIC_ORIGIN } = await import("../src/oauth-client.mjs");
