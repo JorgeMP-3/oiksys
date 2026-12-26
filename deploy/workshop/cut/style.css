@@ -10,7 +10,8 @@ legend { position: absolute; clip-path: inset(50%); }
 input { width: 100%; min-width: 0; min-height: 44px; box-sizing: border-box; padding: 0 var(--ox-sp-3); border: 1px solid var(--ox-line-strong); border-radius: var(--ox-r-s); background: var(--ox-surface); color: var(--ox-fg); font: 1rem var(--ox-font); }
 input:focus-visible, button:focus-visible { outline: 2px solid var(--ox-focus); outline-offset: 1px; }
 input[aria-invalid="true"] { border-color: var(--ox-bad); }
-.remove { display: grid; place-items: center; height: 44px; border: 0; border-radius: var(--ox-r-s); color: var(--ox-fg-2); background: transparent; cursor: pointer; }
+/* A finger has its 44 px, and the sign ends where the page does. */
+.remove { display: grid; place-items: center; justify-self: end; width: 44px; height: 44px; margin-right: -12px; border: 0; border-radius: var(--ox-r-s); color: var(--ox-fg-2); background: transparent; cursor: pointer; }
 .remove:hover { background: var(--ox-bad-soft); color: var(--ox-bad); }
 #add, #retry, #choice button { min-height: 44px; }
 #add { margin-top: var(--ox-sp-2); border-color: var(--ox-line); word-spacing: .08em; }
