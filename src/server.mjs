@@ -9,7 +9,7 @@ import { searchRateLimit } from "./search-rate-limit.mjs";
 import { createSalidaService } from "./eventos-salida.mjs";
 import { probePerson } from './identity/probe.mjs';
 import { cspCollector } from "./csp-reports.mjs";
-import { Webs, requestHost, VISTA_HOST } from "./webs.mjs";
+import { Webs, requestHost, websError, VISTA_HOST } from "./webs.mjs";
 import { createServer } from "node:http";
 import { createHash } from "node:crypto";
 import { readFile, realpath, stat } from "node:fs/promises";
@@ -222,7 +222,9 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   const webs = new Webs(db, config.websDir ?? "/srv/nexo/webs", now, async (id, q) => {
     if ((await permissions.person(id, q))?.member_type !== "team") return null;
     const [seen] = await q.query("SELECT plane_role, plane_projects FROM identities WHERE user_id=$1", [id]);
+    // Nothing in plane_projects: they have not connected Plane since the portal keeps its answer (migration 36).
     const person = { id, is_guest: false, plane_role: seen?.plane_role ?? null, projects: JSON.parse(seen?.plane_projects ?? "[]").map(project => ({ id: project })),
+      plane_unknown: SERVICES.plane && (seen?.plane_projects ?? null) === null,
       ...await roles.effective({ id, is_guest: false }, q) };
     return roles.canSee(person, "webs") ? person : null;
   });
@@ -1805,7 +1807,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     } catch (error) {
       const status = error instanceof OAuthError && [400, 401, 403, 404, 405, 409, 413, 415, 429, 503].includes(error.status) ? error.status : 503;
       // Never log the URL/query, cookies, Basic, bearer, bodies or messages of the issuer.
-      if (!res.headersSent && req.url.startsWith("/api/webs")) json(res,status,{error:{code:error instanceof OAuthError ? error.code : "webs_unavailable"}});
+      if (!res.headersSent && req.url.startsWith("/api/webs")) json(res,status,{error:websError(error instanceof OAuthError ? error.code : "webs_unavailable")});
       else if (!res.headersSent && error instanceof OAuthError && NAMED_REASONS[error.code] === status) json(res, status, { error: { code: error.code } });
       else if (!res.headersSent && status === 409) json(res, status, { error: { code: error.code === "read_limit" ? "read_limit" : "read_conflict" } });
       else if (!res.headersSent) json(res, status, { error: status === 401 ? "authentication_required" : status === 403 ? "forbidden" : "request_failed" });

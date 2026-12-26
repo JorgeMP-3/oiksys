@@ -133,14 +133,15 @@ test("nothing from a CDN and nothing inline", async () => {
 });
 
 test("nor a name looked up in advance, which would take out what it says", async () => {
-  for (const [file, text, what] of [["src/data.ts", `\nexport const ask = (l: HTMLLinkElement) => { l.rel = "dns-prefetch"; };\n`, "dns-prefetch"],
-    ["src/data.ts", `\nimport { prefetchDNS } from "react-dom";\n`, "prefetchDNS"], ["index.html", `\n<link rel="preconnect" href="/">\n`, "preconnect"], ["index.html", `\n<link rel=prerender href="/">\n`, "prerender"]]) {
+  for (const [text, what] of [[`\n<link rel="preconnect" href="/">\n`, "preconnect"], [`\n<link rel=prerender href="/">\n`, "prerender"], [`\n<link rel="dns&#45;prefetch" href="/">\n`, "dns-prefetch"]]) {
     copyExample();
-    appendFileSync(path.join(dir, file), text);
-    assert.match((await errorsOf(dir))["no-cdn"], new RegExp(`${file}:\\d+ ${what}: pregunta a otro servidor`), text);
+    appendFileSync(path.join(dir, "index.html"), text);
+    assert.match((await errorsOf(dir))["no-cdn"], new RegExp(`index\\.html:\\d+ ${what}: el navegador pregunta a otro servidor`), text);
   }
+  // The words are not the request: what the tool says, and its code, which runs after the guard of the box.
   copyExample();
-  appendFileSync(path.join(dir, "src", "data.ts"), `\n// No preconnect here.\n`);
+  appendFileSync(path.join(dir, "index.html"), `\n<p id="prerendered">Contenido prerenderizado, sin preconnect.</p>\n`);
+  appendFileSync(path.join(dir, "src", "data.ts"), `\nexport const prerender = "dns-prefetch";\n`);
   assert.deepEqual(await errorsOf(dir), {});
 });
 

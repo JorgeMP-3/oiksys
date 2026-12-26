@@ -163,6 +163,12 @@ test("«Lo que puedes ver y hacer» in a page: the table, the names on demand, t
     assert.ok(down.host.textContent.endsWith(P.tools.title + P.tools.down + " " + F.retry), down.host.textContent);
   });
 
+  await t.test("nobody reads that they have no permission above a tool they can open", async () => {
+    const permissions = [200, { ...PERMISSIONS, apps: [app("clientes", true)] }];
+    for (const [tools, said] of [[TOOLS, false], [{ ...TOOLS, tools: [] }, true]])
+      assert.equal((await opened({ ...whole, permissions, tools: [200, tools] })).host.textContent.includes(P.none), said);
+  });
+
   await t.test("without the names of the clients: the figures stay, and it is said that the names have not been read", async () => {
     const page = await opened({ ...whole, clients: [503, { error: { code: "unavailable" } }] });
     assert.deepEqual(page.rows()[2], ["Anuncios", "3 clientes", "1 cliente", "No"]);

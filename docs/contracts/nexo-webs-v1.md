@@ -47,7 +47,11 @@ private and are not stored. Lists go from the newest to the oldest.
   use: that they are active and of the team, that their role still sees the section, that they may still publish and that
   they may read that web. Otherwise it is 401. If they may again, the token works again; to end it, revoke it.
 - A program has no session of Plane to ask with. What depends on Plane, who administers its workspace and who is in a
-  project, is what Plane said on that person's last visit to the portal. If it has never said it, the answer is no.
+  project, is what Plane said the last time that person used the portal **with Plane connected**. If it has never said
+  it, the answer is no. A visit without connecting it changes nothing, however many there are.
+- **A token made before this was kept waits in the same way** (migration 36), until whoever made it connects Plane. Then
+  the same token publishes again. If they cannot, somebody who may publish makes another. It touches the tokens of who
+  publishes because they administer the workspace in Plane, and those of a web with `project_id`; never those of an owner.
 - `storage_warning_bytes` only warns, with `storage: {used_bytes, warning_bytes, warning, retention: "keep_all"}`.
 
 ```text
@@ -67,7 +71,7 @@ changed or deleted, and neither shows a token.
 `Content-Type: application/gzip` and a tar.gz: `tar --format=ustar -czf … -C dist .`
 
 - From a program, with `Authorization: Bearer <the token of this web>` and without cookies or `Origin`; 401 if the token
-  is not the one in use, or if whoever made it may no longer publish. From the page, with the session of somebody who may
+  is not the one in use, or if whoever made it may not publish (below, which of them). From the page, with the session of somebody who may
   publish, `Origin` and the CSRF token.
 - `label`, `[a-z0-9][a-z0-9-]{0,79}`. `source_ref`, up to 200 characters: with `commit`, the whole hash of 40 or 64;
   with `upload`, optional.
@@ -84,12 +88,13 @@ them in a frame.
 
 ## Errors
 
-`{"error": {"code": "…"}}`:
+`{"error": {"code": "…", "message"?}}`. `message` says in Spanish what to do, for whoever reads why a publication failed:
 
 | Answer | `code` |
 |---|---|
 | 400 | `invalid_request`, `invalid_json`, `invalid_archive` |
 | 401, 403, 404, 405 | `authentication_required`, `forbidden` or `csrf_failed`, `not_found`, `method_not_allowed` |
+| 401, uploading with the token in use, with `message` | `token_waits_for_plane`: whoever made it has to connect Plane, and the same token works. `token_without_permission`: they may not publish, and another person has to make one |
 | 409 | `slug_exists`, `version_exists`, `state_conflict` (its state changed, or is already that one), `settings_conflict` |
 | 413, 415 | `body_too_large`; `json_required`, `gzip_required` |
 | 429 | `ingest_busy`: another upload is being opened. Try again |

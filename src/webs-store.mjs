@@ -124,8 +124,11 @@ export class WebsStore {
       AND a.action='publish_token_rotated' ORDER BY a.id DESC LIMIT 1),w.created_by) AS token_by FROM webs w WHERE w.slug=$1`,[slug]);
     if (typeof token !== "string" || !equalSecret(row?.publish_token_hash ?? "0".repeat(64),tokenHash(token))) fail(401,"authentication_required");
     const user = await this.person(row.token_by,q), settings = await this.settings(q);
-    if (!user || !this.allowedBy(settings,"publish",user) || !this.visibleBy(settings,row,user)) fail(401,"authentication_required");
-    return webValue(row);
+    const may = person => this.allowedBy(settings,"publish",person) && this.visibleBy(settings,row,person);
+    if (user && may(user)) return webValue(row);
+    // No is the answer until Plane speaks, but whoever has the right token can be told what is missing. Nobody else gets here.
+    const waits = user?.plane_unknown === true && may({...user,plane_role:20,projects:[{id:row.project_id}]});
+    fail(401,waits ? "token_waits_for_plane" : "token_without_permission");
   }
   async versions(web) { return (await this.db.query("SELECT v.*,w.slug FROM webs_versions v JOIN webs w ON w.id=v.web_id WHERE web_id=$1 ORDER BY v.created_at DESC,v.seq DESC",[web.id])).map(versionValue); }
   async version(web, label, q = this.db) {

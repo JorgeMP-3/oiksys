@@ -99,7 +99,11 @@ export default {
   inlineScript: (file, line) => `${file}:${line} <script> en línea: la CSP no lo deja`,
   scriptOtherServer: (file, line, src) => `${file}:${line} script de otro servidor: ${src}`,
   linkOtherServer: (file, line, href) => `${file}:${line} <link> a otro servidor: ${href}`,
-  nameLookup: (file, line, what) => `${file}:${line} ${what}: pregunta a otro servidor por adelantado, y la caja no lo deja`,
+  page: {
+    encoding: (file) => `${file}: no es UTF-8 limpio, y el portal no lo sirve`,
+    shadowroot: (file, line) => `${file}:${line} dice «shadowroot», y el portal no sirve una página que lo diga`,
+    lookup: (file, line, what) => `${file}:${line} ${what}: el navegador pregunta a otro servidor por adelantado, y el portal no sirve la página`,
+  },
   inlineStyle: (file, line) => `${file}:${line} <style> en línea: la CSP no lo deja`,
   styleAttribute: (file, line) => `${file}:${line} style="" en línea: la CSP no lo deja`,
   onAttributes: (file) => `${file}: atributos on…= en línea: la CSP no los deja`,

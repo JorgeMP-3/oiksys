@@ -73,7 +73,7 @@ export async function guestPlanePage(project) {
 }
 
 // The previews of Webs live in an address of their own, which here belongs to nobody: they open under this path, and
-// what the portal says of that address (its script, its answers and its policy) says this one.
+// what the portal says of that address in its script and its answers says this one.
 export const PREVIEWS = "/demo-app/vista";
 export const withOwnPreviews = (text, origin) => (INSTALLATION.vista ? text.replaceAll(INSTALLATION.vista, origin + PREVIEWS) : text);
 
