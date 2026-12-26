@@ -84,6 +84,8 @@
 .rq-found li > p:first-child { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; }
 .is-new .ok-btn, .is-request .ok-btn { max-width: 100%; }
 .ok-work .rq-card-do .ok-btn { height: auto; min-height: var(--ok-h); white-space: normal; }
+/* In very big letters the two buttons at the foot of a phone share the line, and none goes out of it. */
+@media (max-width: 44.99rem) { .ok-work .is-request .ok-panel-do > .ok-btn { min-width: min-content; height: auto; padding-block: 0.25rem; line-height: 1.15; white-space: normal; } }
 
 /* ── Tu agente ── */
 .rq-agent { display: grid; gap: 1.25rem; max-width: 44rem; padding: 1.25rem var(--ok-gutter) 2rem; }
