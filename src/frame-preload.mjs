@@ -1,6 +1,6 @@
 // A frame page asks its entry script, which imports others, which import others: on a first visit every level
 // of that chain is one more round trip before the menu is painted. The build names the whole chain in the
-// document, so the browser asks for every module at once (#946).
+// document, so the browser asks for every module at once.
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 

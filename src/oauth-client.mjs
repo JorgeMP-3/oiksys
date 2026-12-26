@@ -16,7 +16,7 @@ export class OAuthError extends Error {
 
 export class OAuthClient {
   constructor({ secret, fetchImpl = fetch, now = Date.now, formatApprovalsEnabled = false }) {
-    if (typeof secret !== "string" || secret.length < 32 || /[\r\n]/.test(secret)) throw new Error("Secreto OAuth inválido");
+    if (typeof secret !== "string" || secret.length < 32 || /[\r\n]/.test(secret)) throw new Error("Invalid OAuth secret");
     this.scope = formatApprovalsEnabled ? APPROVAL_SCOPE : "nexo";
     this.resource = RESOURCE;
     this.callback = CALLBACK;

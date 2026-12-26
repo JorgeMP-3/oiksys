@@ -88,6 +88,18 @@ test("the filters live in the address, the last read wins, and Back asks again f
   assert.equal(pieces.chooseDates({ from: "2020-01-01", to: "2026-01-01" }), false, "more than 180 days is not asked");
 });
 
+test("the own days begin as the period that was set", async () => {
+  const { pieces } = await setup(), dates = () => { const { from, to } = pieces.state().filters; return [pieces.period(), from, to]; };
+  pieces.choosePeriod("own");
+  assert.deepEqual(dates(), ["own", "2026-11-26", TODAY]);
+  pieces.choosePeriod("90");
+  const [, ...three] = dates();
+  pieces.choosePeriod("own");
+  assert.deepEqual(dates(), ["own", ...three]);
+  pieces.choosePeriod("30");
+  assert.deepEqual(dates(), ["30", "", ""], "the 30 days are the ones of the server");
+});
+
 test("a count is a minimum while its list has more pages, and the next one is added", async () => {
   const { pieces, asked, titles } = await setup({ studios: [studio({ next_cursor: { to_review: "c2" } }), studio(), studio({ to_review: [format(6)] })] });
   assert.deepEqual(pieces.groups()[0].count, { bound: "atLeast", n: 5 });

@@ -1,5 +1,5 @@
 """CRM service tools; the CRM owns preview tokens, idempotency and writes."""
-from plane_mcp import permissions
+from plane_mcp import crm_providers, permissions
 import json
 import re
 from time import monotonic
@@ -11,8 +11,9 @@ from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field, ValidationError
 from mcp_types import ToolAnnotations
 
+from plane_mcp.config import get_settings
 from plane_mcp.mcp_server import READ, WRITE, crm_person
-from plane_mcp.tools._crm_service_schema import Closed, Revision, Client, CanonicalUUID, Source, Coverage, Row, Flag
+from plane_mcp.tools._crm_service_schema import Closed, Revision, Client, CanonicalUUID, source_model, Coverage, Row, Flag
 
 Confirmation = Annotated[str, Field(strict=True, min_length=16, max_length=4096, pattern=r'^[A-Za-z0-9_-]+$')]
 ObservedAt = Annotated[str, Field(strict=True, pattern=r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+-]\d{2}:\d{2})$')]
@@ -32,6 +33,10 @@ ERRORS = {'invalid_request', 'invalid_service', 'forbidden', 'not_found', 'clien
     'mapping_changed', 'preview_expired', 'preview_changed', 'idempotency_conflict',
     'duplicate_lead_identity', 'ambiguous_rows', 'observation_conflict', 'observation_in_future',
     'identity_not_robust', 'source_is_manual', 'worker_warning_not_acknowledged', 'unavailable'}
+
+
+def configured_source():
+    return source_model(tuple(get_settings().crm_providers))
 
 
 def source_value(source):
@@ -99,6 +104,7 @@ def safe_response(value, operation, client_id, source, key=None):
         if operation == 'sources':
             if value.get('schema') != 'oiksys-crm.fuentes-escritura.v1' or not isinstance(value.get('sources'), list) or len(value['sources']) > 10000:
                 raise ValueError()
+            Source = configured_source()
             sources, invalid_sources = [], []
             for row in value['sources']:
                 source_id = row['source_id']
@@ -195,6 +201,10 @@ async def request(bridge, path, client_id, *, body=None, key=None, operation, so
 
 
 def register(server, bridge):
+    if not get_settings().crm_providers:
+        return  # Without providers no source can be named, listed or trusted.
+    Source = configured_source()
+
     @server.tool(structured_output=True, annotations=READ)
     async def list_crm_service_sources(client_id: Client) -> dict[str, Any]:
         """List sources and their revisions for one authorized CRM client. Invalid source names or timezones are omitted and listed by source_id in invalid_sources; complete=false means the list is incomplete. Requires analysis write consent and CRM edit permission. This tool does not use client CRM credentials."""
@@ -230,10 +240,8 @@ def register(server, bridge):
         source = next((item for item in listing['sources'] if item['source_id'] == source_id), None)
         if not source:
             raise ToolError('CRM: source_unavailable. No se puede verificar la fuente; no se envió la carga.')
-        if source['provider'] in ('fidelity', 'motorflash') and source.get('capture') != 'manual':
-            raise ToolError('CRM: identity_not_robust. La identidad de esta fuente no es suficientemente fiable; no se puede aplicar la captura.')
-        if source['provider'] == 'walcu' and source.get('capture') != 'manual' and any(
-                row.crm_lead_id is not None and not re.fullmatch(r'[0-9a-fA-F]{24}', row.crm_lead_id) for row in rows):
+        rule = get_settings().crm_providers[source['provider']]
+        if not crm_providers.trusted(rule, source.get('capture'), [row.crm_lead_id for row in rows]):
             raise ToolError('CRM: identity_not_robust. La identidad de esta fuente no es suficientemente fiable; no se puede aplicar la captura.')
         body = {**capture_body(client_id, source_id, observed_at, coverage, rows), 'confirm_token': confirm_token}
         return await request(bridge, 'imports/apply', client_id, body=body, key=idempotency_key, operation='import', source=source_id)

@@ -145,6 +145,8 @@ test("an item that cannot be a row says which one it is and why, without what it
   assert.deepEqual(rows.wrong, ["items[1] is null", "items[2].id is number", "items[3].title is blank", "items[4].id is repeated", "items[5].id is not well-formed text", "items[6].id is undefined", "items[7].title is object"]);
   assert.doesNotMatch(rows.wrong.join(), /Luna|Tobi|Kira|Nube|Sol/);
   assert.deepEqual(sentBy(VISITS, [good]).wrong, []);
+  const some = sentBy(VISITS, [good, { id: "v1" }, { title: "Visita" }, null]);
+  assert.deepEqual([some.map((one) => one.title), some.wrong.length], [["Bien"], 3], "what cannot be drawn is counted, whatever it lacks");
 });
 
 test("a text of an application that is too long is cut, and fills no screen", () => {

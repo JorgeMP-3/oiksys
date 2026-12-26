@@ -9,6 +9,7 @@ import asyncio
 import ipaddress
 import json
 import logging
+import re
 import socket
 import threading
 import time
@@ -45,6 +46,12 @@ class ClientBusy(ClientError):
     """Downloads or DNS at the limit: an immediate refusal that is not remembered as a failure."""
 
 
+def plain_host(host: str | None) -> bool:
+    """A host written as browsers look it up. They end it at a backslash, decode ``%2e`` and turn other alphabets into
+    ``xn--…``, so with any of those the consent page would show one host and the person would go to another."""
+    return bool(host) and re.fullmatch(r"[A-Za-z0-9._-]+|[0-9A-Fa-f:.]+", host) is not None
+
+
 def is_loopback_uri(uri: str) -> bool:
     parts = urlsplit(uri)
     return parts.scheme == "http" and (parts.hostname or "") in LOOPBACK_HOSTS
@@ -58,7 +65,7 @@ def valid_redirect_uri(uri: str) -> bool:
         parts.port  # noqa: B018 — validates the port; raises ValueError if it is not a number
     except ValueError:
         return False
-    if '#' in uri or parts.username is not None or parts.password is not None or not parts.hostname:
+    if '#' in uri or parts.username is not None or parts.password is not None or not plain_host(parts.hostname):
         return False
     return parts.scheme == "https" or is_loopback_uri(uri)
 
@@ -172,7 +179,7 @@ def _valid_cimd_url(url: str) -> bool:
         parts.port
     except ValueError:
         return False
-    return (parts.scheme == "https" and bool(parts.hostname) and parts.path not in ("", "/")
+    return (parts.scheme == "https" and plain_host(parts.hostname) and parts.path not in ("", "/")
             and not parts.fragment and not parts.username and not parts.password)
 
 

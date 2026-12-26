@@ -103,7 +103,7 @@ inside the application. No HTML or arbitrary link is accepted from a row.
   `YYYY-MM-DD` or `null`. The item opens at the application's `ruta` with `?item=<id>`.
   **Every item is read and counted, however many there are.** The number beside «Te toca» and the one of each group count them
   all, Clientes says of each client all of its own, and the search box finds them. What has a limit is what is drawn: Inicio
-  draws at most 200 rows of applications, those of all of them together. What is for today has its place before what is late,
+  draws at most 100 rows of applications, those of all of them together. What is for today has its place before what is late,
   then each group in its order, and what one application does not need is for the others. What does not fit is said above the
   list, «En Citas hay 40 más que no caben aquí», and at the end of its group, with a link that opens the application. A row that
   is open is always there.
@@ -282,7 +282,7 @@ If no answer comes, it says that it does not know whether it was saved, and offe
 | «Visto» | `/api/work/v1/<notifications or reception>/<id>/seen` | `{ seen }`. `seen: false` takes it back | New |
 | «Visto», of an agent | `/api/agentes/v2/notices/<id>/read` | `{}` | With its application |
 | «Editar», only a to-do whose `can` has `edit` | `/api/work/v1/todos/<id>/edit` | `{ revision, title, due, client_id, assignee_id }`. The last three may be `null`, and what is not sent stays. Whoever wrote it, has it or gave it last may do it | New |
-| «Borrar», with `delete` in `can` | `/api/work/v1/todos/<id>/delete` | `{ revision }`. Nothing of it is kept: «Deshacer» creates another one like it, with its own `request_id` | New |
+| «Borrar», with `delete` in `can` | `/api/work/v1/todos/<id>/delete` | `{ revision }`. Nothing of it is kept: «Deshacer» creates another one like it, with its own `request_id`. Only whoever wrote it has it, or whoever sent it once the account of the first is closed | New |
 | «Más tarde», «Traer ahora» | `/api/work/v1/<source>/<id>/later` | `{ until }`, a day after today, or `null` | New |
 | «Clasificar» | `/api/work/v1/reception/<id>/classify` | `{ client_id }`. `null` takes it back, for whoever has just classified it | New |
 | «Pedir cambios» | `/api/work/v1/pieces/<id>/changes` | `{ text, approval }`, `text` up to 2,000 characters | New |

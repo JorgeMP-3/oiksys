@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { myClients } from "../src/my-clients.mjs";
 import { ClientRegistry } from "../src/clientes.mjs";
 import { writeFrame } from "../src/frame-person.mjs";
-import { todoBlock } from "../src/person-menu.es.mjs";
+import { tasksBlock } from "../src/person-menu.es.mjs";
 import W from "../public/_frame/v1/es-work.js";
 import { workDemo } from "./work-demo.mjs";
 import { demoOrigin } from "./demo.mjs";
@@ -21,11 +21,11 @@ export function workPage(company, page) {
       data.sources.sort((a, b) => order.indexOf(a) - order.indexOf(b));
     }
     for (const block of data.blocks) block.simulated = ["ads", "crm"].includes(block.id);
-    if (home) data.blocks.push({ id: "todos", label: todoBlock, href: null, simulated: false }, { id: "reception", label: W.home.sources.reception, href: null, simulated: false });
+    if (home) data.blocks.push({ id: "todos", label: tasksBlock, href: null, simulated: false }, { id: "reception", label: W.home.sources.reception, href: null, simulated: false });
   } else {
     if (home) { data.sources.push("todos"); data.can.push("todos"); }
     const tool = items.find(item => item.id === "tool:cortes");
-    if (home) data.blocks.push({ id: "todos", label: todoBlock, href: null, simulated: false });
+    if (home) data.blocks.push({ id: "todos", label: tasksBlock, href: null, simulated: false });
     if (tool) data.blocks.push({ id: tool.id, label: tool.label, href: tool.href, simulated: false });
   }
   return page;

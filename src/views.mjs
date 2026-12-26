@@ -2,9 +2,10 @@
 // A view is a named arrangement: which menu entries a person sees first and which blocks make up their Inicio.
 // It holds catalogue IDs and nothing else. **A view never grants access**: every answer is filtered for whoever
 // reads it, every write is checked against the writer's own catalogue, and no API reads a view to decide access.
+import T from "./es.mjs";
 import { randomUUID } from "node:crypto";
 import { UUID } from "./roles.mjs";
-import T from "../public/_frame/v1/es.js";
+import FRAME from "../public/_frame/v1/es.js";
 import { sectionName, TOP, menuAreas } from "../public/_frame/v1/menu-model.js";
 
 export const VIEWS_SCHEMA = "oiksys-views.v1";
@@ -15,14 +16,14 @@ const FRAME_ONLY = new Set(["administration"]);
 // The blocks of Inicio, in the order of the built panel. `section`: the block only makes sense for who sees that
 // entry. It is a display hint: each block asks its owner's API with the person's session, and that API decides.
 const BLOCKS = [
-  { id: "work.notices", title: "Avisos", route: "/api/sections/notices", section: "home" },
+  { id: "work.notices", title: T.viewBlocks.notices, route: "/api/sections/notices", section: "home" },
   // No route: it reads nothing of its own, it draws the first entries of the view's own menu (oiksys-views.v1, «A view»).
-  { id: "quick.access", title: "Accesos rápidos", section: "home" },
-  { id: "work.today", title: "Te toca hoy", route: "/api/sections/plan", section: "home" },
-  { id: "plane.notifications", title: "Notificaciones", route: "/api/sections/notifications", section: "home" },
-  { id: "org.work", title: "Mi organización", route: "/api/sections/studio", section: "studio" },
-  { id: "ads.clients", title: "Tus clientes", route: "/api/anuncios/v1", section: "ads" },
-  { id: "reception.inbox", title: "Por clasificar", route: "/api/sections/inbox", section: "home" },
+  { id: "quick.access", title: T.viewBlocks.quick, section: "home" },
+  { id: "work.today", title: T.viewBlocks.today, route: "/api/sections/plan", section: "home" },
+  { id: "plane.notifications", title: T.viewBlocks.notifications, route: "/api/sections/notifications", section: "home" },
+  { id: "org.work", title: T.viewBlocks.organisation, route: "/api/sections/studio", section: "studio" },
+  { id: "ads.clients", title: T.viewBlocks.clients, route: "/api/anuncios/v1", section: "ads" },
+  { id: "reception.inbox", title: T.viewBlocks.unsorted, route: "/api/sections/inbox", section: "home" },
 ];
 
 export async function forgetPerson(tx, ids) {
@@ -84,7 +85,7 @@ export class ViewsStore {
     const ordered = [...order.map(id => visible.find(s => s.id === id)).filter(Boolean),
       ...visible.filter(s => !order.includes(s.id))];
     const entries = ordered.map(s => ({ id: s.id, title: sectionName(this.matrix, s), kind: s.status === "module" ? "module" : "section" }));
-    entries.push({ id: "clients", title: T.frame.entries.clients, kind: "section" });
+    entries.push({ id: "clients", title: FRAME.frame.entries.clients, kind: "section" });
     for (const tool of tools) entries.push({ id: `tool:${tool.id}`, title: tool.title, kind: "tool", path: tool.path });
     const seen = new Set(entries.map(e => e.id));
     const blocks = BLOCKS.filter(b => seen.has(b.section)).filter(b => person.role ? ["full", "partial"].includes(levels?.[b.section]) : ["home", "results", "studio", "paid"].includes(b.section)).map(({ id, title, route }) => (route ? { id, title, route } : { id, title }));
@@ -178,10 +179,10 @@ export class ViewsStore {
   // answer as an ID that does not exist.
   #fields(body, catalogue, fallback = {}) {
     const name = text(body?.name, LIMITS.name, true), description = text(body?.description ?? "", LIMITS.description, false);
-    const menu = ids(body?.menu, LIMITS.menu, catalogue.entryIds), inicio = ids(body?.inicio ?? [], LIMITS.inicio, catalogue.blockIds);
+    const menu = ids(body?.menu, LIMITS.menu, catalogue.entryIds), home = ids(body?.inicio ?? [], LIMITS.inicio, catalogue.blockIds);
     const shared = body?.shared ?? fallback.shared ?? false;
-    if (name === null || description === null || !menu || !inicio || !menu.includes("home") || typeof shared !== "boolean") return null;
-    return { name, description, menu, inicio, shared };
+    if (name === null || description === null || !menu || !home || !menu.includes("home") || typeof shared !== "boolean") return null;
+    return { name, description, menu, inicio: home, shared };
   }
   async #nameTaken(tx, authorId, name, except = null) {
     return (await tx.query("SELECT 1 FROM views WHERE author_id=$1 AND name=$2 AND id IS DISTINCT FROM $3", [authorId, name, except])).length > 0;

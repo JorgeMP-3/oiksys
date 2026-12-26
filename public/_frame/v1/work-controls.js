@@ -69,22 +69,39 @@ const TYPED = ':is(textarea, input:is(:not([type]), [type="text"], [type="search
  * A question or a short form: in the middle of a wide screen, and on a phone from below, or on the whole of it when there
  * is something to type (work.css, «Writing on a phone»). The browser gives the focus back to what had it; when that is
  * gone, it goes to the title. `body` is drawn again with `draw()` of what this returns.
+ *
+ * Only a touch that starts and ends on the dark ground closes it: neither its own empty space nor a selection that is let
+ * go outside. With something written, the cross, Escape and the ground ask before losing it; «Cancelar» does not. A form
+ * that keeps what is written in it says so with [data-ok-kept], and what is shown only once with [data-ok-once].
  * @param {{ title: string, text?: string, body: (close: () => void) => unknown, giveBack?: () => boolean, closed?: () => void }} o
  */
 export function ask({ title, text = "", body, giveBack = () => true, closed }) {
   const box = document.createElement("dialog"), id = `ok-ask-${++asked}`, close = () => box.close();
+  const typed = new Map(), written = () => [...typed].some(([field, before]) => field.isConnected && field.value !== before && !field.closest("[data-ok-kept]"));
+  const outside = ({ target, clientX: x, clientY: y }) => { const { left, right, top, bottom } = box.getBoundingClientRect(); return target === box && (x < left || x > right || y < top || y > bottom); };
+  // On a phone, what is written in takes the whole screen (work.css gives it its own ground): around it nothing dark is seen.
+  const whole = () => box.classList.contains("ok-writes") && getComputedStyle(box).getPropertyValue("--ok-paper") !== "";
+  let started = false, leaving = false;
+  const leave = () => { if (!written()) return close(); leaving = true; draw(); box.scrollTo(0, 0); };
   box.className = "ok-ask";
   box.setAttribute("aria-labelledby", id);
   if (text) box.setAttribute("aria-describedby", `${id}-text`);
-  box.addEventListener("click", (event) => event.target === box && close());
+  box.addEventListener("pointerdown", (event) => { started = outside(event); });
+  box.addEventListener("click", (event) => { if (started && outside(event) && !whole() && !box.querySelector("[data-ok-once]")) leave(); });
+  box.addEventListener("focusin", ({ target }) => { if (target.matches(TYPED) && target.type !== "search" && !typed.has(target)) typed.set(target, target.value); });
+  box.addEventListener("input", () => { if (leaving) { leaving = false; draw(); } });
+  // A second Escape closes a dialog whatever is said to `cancel`: the key is stopped before.
+  const stay = (event) => { if (!event.defaultPrevented && !event.isComposing && written()) { event.preventDefault(); leave(); } };
+  box.addEventListener("keydown", (event) => event.key === "Escape" && stay(event));
+  box.addEventListener("cancel", (event) => event.target === box && stay(event));
   box.addEventListener("close", () => {
     box.remove();
     closed?.();
     if (giveBack() && document.activeElement === document.body) (document.querySelector(".ok-panel-title") ?? document.querySelector(".ok-band-title"))?.focus({ preventScroll: true });
   });
   const draw = () => {
-    render(html`<h2 class="ok-ask-title" id=${id}>${title}</h2>${text ? html`<p class="ok-ask-text" id="${id}-text">${text}</p>` : nothing}${body(close)}
-      <span class="ok-ask-close">${button({ label: T.close, icon: "close", only: true, variant: "quiet", click: close })}</span>`, box);
+    render(html`<h2 class="ok-ask-title" id=${id}>${title}</h2>${text ? html`<p class="ok-ask-text" id="${id}-text">${text}</p>` : nothing}${leaving ? problemLine(T.leave.lost, html`<button type="button" @click=${close}>${T.leave.yes}</button>`) : nothing}${body(close)}
+      <span class="ok-ask-close">${button({ label: T.close, icon: "close", only: true, variant: "quiet", click: leave })}</span>`, box);
     // It stays so: while it is being saved, its fields are only to be read.
     if (box.querySelector(TYPED)) box.classList.add("ok-writes");
   };
@@ -94,7 +111,7 @@ export function ask({ title, text = "", body, giveBack = () => true, closed }) {
   return { draw, close };
 }
 /** A line opening a detail panel. A real destination keeps the browser's link behavior. */
-export function detailRow({ key, sign, title, href, open, toggle, context, when, does = nothing, busy = false, late = false }) {
+export function detailRow({ key, sign, title, href, open, toggle, context, when, does = nothing, problem = nothing, busy = false, late = false }) {
   const follow = (event) => { if (toggle && plain(event)) { event.preventDefault(); toggle(); } };
   return html`<li class="ok-row" data-key=${key} ?data-open=${open} ?data-busy=${busy}>
     <span class="ok-row-source">${icon(sign)}</span>
@@ -102,7 +119,7 @@ export function detailRow({ key, sign, title, href, open, toggle, context, when,
       <b>${title}</b>${context || when ? html`<span class="ok-row-context">${context ? html`<span ?data-late=${late}>${context}</span>` : nothing}${when ? html`<span class="ok-row-when-in">${when}</span>` : nothing}</span>` : nothing}
     </a>
     ${when ? html`<span class="ok-row-when" aria-hidden="true">${when}</span>` : nothing}
-    <span class="ok-row-do">${does}</span>
+    <span class="ok-row-do">${does}</span>${problem}
   </li>`;
 }
 
