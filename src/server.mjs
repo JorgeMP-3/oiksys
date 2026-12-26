@@ -20,6 +20,8 @@ import { writeFrame } from "./frame-person.mjs";
 import { personMenu, preferences } from "./person-menu.mjs";
 import { FRAME_ROOT, frameRoute, usualLocation } from "./frame-entry.mjs";
 import { RoleStore, UUID } from "./roles.mjs";
+import { companyService } from "./company.mjs";
+import { CompanyError } from "./company-store.mjs";
 import { SettingsStore } from "./admin-settings.mjs";
 import { Invitations, InvitationError } from "./invitations.mjs";
 import { AdoptedResends, AdoptedResendError } from "./adopted-resends.mjs";
@@ -234,6 +236,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   // directory mounted read-only; publishing or going back does not deploy it again. The permission for each tool is
   // PermissionsStore.mayUseTool(personId, toolId).
   const publishedTools = config.tools ? new PublishedTools({ dir: config.tools.dir, b2: config.tools.b2, db, now }) : null;
+  const company = companyService({ db, matrix: config.matrix, access: sectionAccess, published: publishedTools, now });
   const toolPermission = toolPermissionOverride ?? (typeof permissions.mayUseTool === "function"
     ? (id, name) => permissions.mayUseTool(id, name) : async () => false);
   // The published tools this person can use now (level and panel permission); a tool probe session sees only its tool.
@@ -912,6 +915,14 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         return json(res, 404, { error: { code: 'not_found' } });
       if (path.startsWith('/api/kit/v1/')) return await kitRead(req, res, url);
       if ((path === "/api/views/v1" || path.startsWith("/api/views/v1/")) && !config.views) throw new OAuthError(404, "not_found");
+      const png = /^\/brand\/company\/([0-9a-f]{64})\.png$/.exec(path);
+      if (png && ["GET", "HEAD"].includes(req.method)) {
+        const image = await company.store.image(png[1]);
+        if (!image) return res.writeHead(404).end();
+        res.writeHead(200, { "content-type": "image/png", "x-content-type-options": "nosniff",
+          "content-security-policy": "default-src 'none'; sandbox", "cache-control": "private, max-age=86400, immutable" });
+        return res.end(req.method === "HEAD" ? undefined : image);
+      }
       const probeCookie = cookies(req).get(COOKIE);
       if (probeCookie) {
         const probeSession = await store.get(probeCookie);
@@ -1183,6 +1194,22 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         // Access by section of the role (oiksys.access.v1): that of the database; without it, the seed of
         // the installation matrix.
         const levels = await sectionAccess.forRole(identity.role), see = section => roles.canSee(identity, section, levels);
+        if (path === "/api/company/v1" || path === "/api/company/v1/back" || path === "/api/company/v1/preview") {
+          if (identity.is_guest !== false || identity.can_manage_roles !== true) throw new OAuthError(403, "forbidden");
+          const action = path.endsWith("/back") ? "back" : path.endsWith("/preview") ? "preview" : req.method.toLowerCase();
+          if (req.method !== ({ get: "GET", put: "PUT", preview: "POST", back: "POST" })[action])
+            throw new OAuthError(405, "method_not_allowed");
+          const authorized = tx => currentActor(tx, roles, identity, session.id, now(),
+            () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now })));
+          try {
+            const body = action === "get" ? null : await requestBody(req, 600_000);
+            return json(res, 200, await company.answer(action, body, session, authorized));
+          } catch (error) {
+            if (error instanceof CompanyError) return json(res, error.status, { error: error.error });
+            if (error instanceof OAuthError && error.status === 413) return json(res, 413, { error: { code: "too_large" } });
+            throw error;
+          }
+        }
         const personalRoute = path === '/api/bff/v1/personal-tokens' || path.startsWith('/api/bff/v1/personal-tokens/');
         const adminTokens = path === '/api/admin/personal-tokens' || path.startsWith('/api/admin/personal-tokens/');
         if (personalRoute || adminTokens) {

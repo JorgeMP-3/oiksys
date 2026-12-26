@@ -2392,3 +2392,46 @@ test("without agente · administrar, the session and the connection with Plane g
     assert.deepEqual(await link(), linked, label + ": the Plane link is untouched");
   }
 });
+
+test("company changes require an administrator session, origin and CSRF, and survive another server", async t => {
+  const f = await fixture(t);
+  const api = "/api/company/v1";
+  assert.equal((await f.request(api)).status, 401);
+  await f.map.linkPlaneUser(ISSUER, SUB, OWNER, ADMIN);
+  await f.db.run("INSERT INTO identities VALUES ($1,'Example',false)", [OWNER]);
+  const cookie = f.sessionCookie(await (await f.login()).callback());
+  const session = await (await f.request("/auth/session", { headers: { cookie } })).json();
+  const headers = { cookie, "content-type": "application/json", origin: "https://oiksys.example", "x-csrf-token": session.csrf_token };
+  const initial = await f.request(api, { headers });
+  assert.equal(initial.status, 200);
+  assert.match(initial.headers.get("cache-control"), /no-store/);
+  const { company, revision, people } = await initial.json();
+  assert.equal(people.some(p => p.role === "client"), false);
+  const body = JSON.stringify({ company: { ...company, name: "Example Studio" }, revision, request_id: "save" });
+  const put = extra => f.request(api, { headers: { ...headers, ...extra }, method: "PUT", body });
+  assert.equal((await put({ origin: "https://other.example" })).status, 403);
+  assert.equal((await put({ "x-csrf-token": "" })).status, 403);
+  const preview = await f.request(api + "/preview", { method: "POST", headers, body });
+  assert.equal(preview.status, 200);
+  assert.ok((await preview.json()).id);
+  assert.equal((await put()).status, 200);
+  const second = await f.instance();
+  const saved = await (await second(api, { headers })).json();
+  assert.equal(saved.company.name, "Example Studio");
+  assert.equal(saved.revision, 2);
+  assert.equal((await put()).status, 200);
+  assert.equal((await second(api + "/back", { method: "POST", headers,
+    body: JSON.stringify({ revision: 2, request_id: "restore", version: 1 }) })).status, 200);
+  assert.deepEqual((await (await f.request(api, { headers })).json()).company, company);
+});
+
+for (const guest of [true, false]) test(`company settings are private from a ${guest ? "guest" : "team member"}`, async t => {
+  const f = await fixture(t);
+  await f.map.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
+  await f.db.run("INSERT INTO identities VALUES ($1,'Example',$2)", [PLANE, guest]);
+  const cookie = f.sessionCookie(await (await f.login()).callback());
+  const session = await (await f.request("/auth/session", { headers: { cookie } })).json();
+  const headers = { cookie, "content-type": "application/json", origin: "https://oiksys.example", "x-csrf-token": session.csrf_token };
+  for (const [method, suffix] of [["GET", ""], ["PUT", ""], ["POST", "/preview"], ["POST", "/back"]])
+    assert.equal((await f.request("/api/company/v1" + suffix, { method, headers })).status, 403);
+});
