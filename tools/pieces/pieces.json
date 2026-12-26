@@ -64,8 +64,7 @@
         "public/_frame/v1/help.css",
         "src/{render-help,render-architecture,render-frame-sheets,frame-entry}.mjs",
         "deploy/example/news-preview.mjs",
-        "tests/{architecture,bff-oauth,frame-dev-news,frame-first-day,help-news,help-problems,help-state}.test.mjs",
-        "tests/work-help.test.mjs"
+        "tests/{architecture,bff-oauth,frame-dev-news,frame-first-day,help-news,help-problems,help-state}.test.mjs"
       ]
     },
     {
@@ -274,6 +273,7 @@
     "tests/frame-pages.test.mjs": "0 1 13",
     "tests/frame-pieces-model.test.mjs": "names 0 5",
     "tests/work-frame.test.mjs": "0 1",
+    "tests/work-help.test.mjs": "1 8",
     "tests/work-rows.test.mjs": "1 7",
     "tests/work-silences.test.mjs": "0 3 4 6",
     "tests/frame-role.test.mjs": "0 3",
