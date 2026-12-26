@@ -136,8 +136,16 @@ test("Webs in the real frame: create, upload, compare, handle a conflict, audit 
   const draft = "Comentario UI <script>throw 1</script>";
   await form.locator("textarea").fill(draft);
   await f.server.websStore.decide(site, "v1", { state: "aprobada", expected_state: "propuesta", comment: "Otra revisión sintética" }, owner);
+  // While what they decided cannot be read, it is not said how it is now, and it can be looked at again from there.
+  const api = "**/api/webs/demo/versions/v1", down = (route) => route.fulfill({ status: 503, json: { error: { code: "unavailable" } } });
+  await page.route(api, down);
   await button(form, "Descartar").click();
-  await form.getByText("Alguien ha decidido antes", { exact: false }).waitFor();
+  await form.getByText("Alguien ha decidido antes y no se ha podido leer qué.", { exact: false }).waitFor();
+  assert.doesNotMatch(await form.innerText(), /ahora está/);
+  assert.equal(await button(form, "Descartar").isDisabled(), true);
+  await page.unroute(api, down);
+  await button(form, "Comprobar").click();
+  await form.getByText("ahora está «Aprobada»", { exact: false }).waitFor();
   assert.equal(await form.locator("textarea").inputValue(), draft);
   await button(form, "Descartar").click();
   await ui.locator(".ok-said-text").filter({ hasText: draft }).waitFor();
