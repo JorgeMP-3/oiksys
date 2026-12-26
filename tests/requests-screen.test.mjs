@@ -9,7 +9,7 @@ import T from "../deploy/example/requests/public/texts.js";
 import { startRequests } from "../deploy/example/requests/start.mjs";
 import { connect } from "../test-support/requests-change.mjs";
 
-const { areas, change, order } = JSON.parse(await readFile(new URL("../deploy/example/requests/agency.json", import.meta.url)));
+const { areas, change, guide, order } = JSON.parse(await readFile(new URL("../deploy/example/requests/agency.json", import.meta.url)));
 const root = "/api/requests/v1/", HOTEL = /Cala Surna|[Ss]alina|Mirador|terraza/;
 
 test("the screen of Peticiones", { timeout: 120_000 }, async t => {
@@ -149,6 +149,30 @@ test("the screen of Peticiones", { timeout: 120_000 }, async t => {
     for (const body of [{ area: "paid", mode: "delete" }, { area: "nobody", mode: "on" }, { restart: false }, { area: "paid", mode: "on", more: 1 }]) await api(lucia, "demo", body, 400);
   });
 
+  await t.test("the first step is for the agent of whoever asks, and by hand when it cannot work", async () => {
+    await api(lucia, "demo", { restart: true });
+    const first = async () => { const { agent, text, now, working } = (await api(lucia, "guide")).steps[0]; return { agent, text, now, working }; };
+    const led = { agent: areas.video.agent, text: guide.steps.write, now: true, working: false };
+    assert.deepEqual(await first(), led);
+    for (const mode of ["off", "spent"]) {
+      await api(lucia, "demo", { area: "video", mode });
+      assert.deepEqual(await first(), { agent: null, text: `${T.guide.cannot[mode]} ${guide.steps.ask}`, now: true, working: false }, mode);
+    }
+    // That the other agent cannot is another matter: hers asks all the same.
+    await api(lucia, "demo", { area: "video", mode: "on" });
+    await api(lucia, "demo", { area: "paid", mode: "off" });
+    assert.deepEqual(await first(), led);
+    await api(lucia, "my-agent", { text: (await api(lucia, "my-agent")).example });
+    assert.deepEqual(await first(), { ...led, working: true }, "while it works there is nothing to press");
+    await until(async () => (await story())[1] === "decide", "it has asked, and Marta answers by hand");
+    assert.deepEqual(await first(), { ...led, now: false });
+    // Asked by hand, the step says so, whatever the agent can do.
+    await api(lucia, "demo", { restart: true });
+    await lucia.call(ask);
+    assert.deepEqual(await first(), { agent: null, text: guide.steps.ask, now: false, working: false });
+    await api(lucia, "demo", { restart: true });
+  });
+
   await t.test("an order stays as information, and the agent says what it cannot do", async () => {
     const { item } = await lucia.call({ action: "ask", client_id: sur, to: "paid", kind: "assignment", subject: order.subject, text: order.text });
     const { draft } = await until(async () => { const { item: one } = await marta.get(item.id); return one.state === "waiting" && one; }, "it is prepared");
@@ -181,8 +205,10 @@ test("the screen of Peticiones", { timeout: 120_000 }, async t => {
     await api(lucia, "demo", { restart: true });
     assert.equal(await step("ask"), "/requests/?rol=video&item=escapada-salina&ver=respondidas");
     assert.equal(await step("decide"), "/requests/?rol=paid");
-    assert.equal(await step("write"), "/requests/?rol=video&ver=agente&escribir=1");
+    assert.equal(await step("write"), "/requests/?rol=video&ver=agente&escribir=ejemplo", "the errand of the case comes written");
     const { item } = await lucia.call({ ...ask, text: T.still.text });
+    assert.equal(await step("write"), "/requests/?rol=video&ver=agente&escribir=1", "only to begin");
+    assert.equal(await step("close"), "/requests/?rol=video&item=" + item.id);
     assert.equal(await step("decide"), "/requests/?rol=paid&item=" + item.id);
     const { draft } = await until(async () => { const { item: one } = await marta.get(item.id); return one.state === "waiting" && one; }, "it is prepared with the words of the page");
     assert.equal(draft.text, change.current);

@@ -171,7 +171,11 @@ export function createExtension(config, { desk: plugged = null, other = null } =
     }
 
     /** What the agents are doing, for the guide: it says nothing of any request. */
-    const standing = async () => (desk ? { acted: desk.acted === true, set: Boolean(desk.set), agents: (await desk.page({ area: null, clients: [] })).agents } : null);
+    const standing = async () => {
+      if (!desk) return null;
+      const { agent, code, agents: all } = await desk.page({ area: Object.hasOwn(agents, config.change.from) ? config.change.from : null, clients: [] });
+      return { acted: desk.acted === true, set: Boolean(desk.set), agents: all, asker: { state: agent?.state ?? null, code } };
+    };
 
     /** What only a demonstration has: an agent that is off or has nothing left for today, and starting again. */
     async function control(input) {
@@ -199,7 +203,7 @@ export function createExtension(config, { desk: plugged = null, other = null } =
       const own = await session.json(), written = await server.pageFor(own);
       if (!written || !written.data.catalogue.some(group => group.items.some(item => item.id === "requests"))) return away("/next/");
       const key = Object.keys(people).find(k => people[k] === own.user.id);
-      if (key) guide.visit(key);
+      if (key) guide.visit(key, run);
       const html = files.document({ agent: Boolean(desk && key && areas[actor(key).area].lead === key && Object.hasOwn(agents, actor(key).area)) });
       res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store", "content-security-policy": CSP }).end(laterPage(html, written));
       return true;
@@ -214,7 +218,7 @@ export function createExtension(config, { desk: plugged = null, other = null } =
       }
       if (plain && path === page) return show(req, res, url);
       if (plain && path.startsWith(page)) {
-        const file = files.file(path), step = /^\/requests\/step\/([a-z]{2,12})$/.exec(path), to = step && guide.step(step[1], run);
+        const file = files.file(path), step = /^\/requests\/step\/([a-z]{2,12})$/.exec(path), to = step && guide.step(step[1], run, await standing());
         if (file) res.writeHead(200, { "content-type": file.type, "cache-control": "no-cache", "x-content-type-options": "nosniff" }).end(file.body);
         else if (to) res.writeHead(302, { location: to, "cache-control": "no-store" }).end();
         else res.writeHead(404, { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" }).end("");

@@ -34,6 +34,36 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     for (const [what, one] of Object.entries({ field, ...others })) { const box = await one.boundingBox(); assert.ok(box.y > middle - half && box.y + box.height < middle + half - ADDRESS, `${what} is seen with the field: ${JSON.stringify(box)}`); }
   };
 
+  test("the first button is for her agent, with the errand written, and by hand beside it until it cannot", (t) => openOn(t, { browser, context: { ...context, viewport: PAGE }, origin: demo.address, path: "/requests/?rol=video", ready: ".rq-guide[open] .rq-both" }, async ({ page, api }) => {
+    const demoIs = (body) => api("/api/requests/v1/demo", "POST", body), first = page.locator(".rq-story > li").first(), hrefs = (from) => from.evaluateAll((all) => all.map((one) => one.getAttribute("href")));
+    try {
+      const pair = first.locator("a"), [write, ask] = [await pair.nth(0).boundingBox(), await pair.nth(1).boundingBox()];
+      assert.deepEqual(await hrefs(pair), ["/requests/step/write", "/requests/step/ask"]);
+      assert.ok(write.y === ask.y && ask.x > write.x && write.y + write.height < PAGE.height, `both in one line, without moving the page: ${JSON.stringify([write, ask])}`);
+      // Without her agent, by hand is the only way and the guide says why. The page finds out by itself.
+      await demoIs({ area: "video", mode: "off" });
+      await first.getByText("Su agente está apagado").waitFor();
+      assert.deepEqual(await hrefs(first.locator("a")), ["/requests/step/ask"]);
+      await demoIs({ area: "video", mode: "on" });
+      await first.locator(".rq-both").waitFor();
+      await page.locator(".rq-guide").getByRole("button", { name: "Cerrar" }).click();
+      assert.deepEqual(await hrefs(page.locator(".rq-strip a.rq-next")), ["/requests/step/write"]);
+      // One press takes to what is going to be sent, and another one sends it.
+      await page.locator(".rq-strip a.rq-next").click();
+      const own = page.locator(".rq-write"), { example } = (await api("/api/requests/v1/my-agent")).body;
+      await own.waitFor();
+      assert.equal(await own.locator("textarea").inputValue(), example);
+      await near(own.locator("textarea"), { send: own.getByRole("button", { name: "Enviar" }) });
+      await own.getByRole("button", { name: "Enviar" }).click();
+      await page.locator(".rq-answer").waitFor();
+      await page.locator(".rq-strip a.rq-next", { hasText: "Marta" }).waitFor();
+      // Coming back to the page does not offer to send it again.
+      await page.reload();
+      await page.locator(".rq-answer").waitFor();
+      assert.equal(await own.count(), 0);
+    } finally { await demoIs({ restart: true }); }
+  }));
+
   open("a new request is written and sent with the keyboard open, and until then who one is stays in sight", "/requests/?rol=video&nueva=1", "[data-rq-form=new]", async ({ page }) => {
     const own = page.locator(".ok-writes"), out = own.getByRole("button", { name: "Peticiones" }), send = own.getByRole("button", { name: "Enviar" }), subject = own.getByLabel("Asunto"), who = page.locator(".rq-strip > p");
     await whole(page, "who one is", who, 0, 60);
@@ -106,9 +136,10 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     await near(page.locator(".rq-write textarea"), { send: page.locator(".rq-write").getByRole("button", { name: "Enviar" }) });
     await page.locator(".rq-agent-top").getByRole("button", { name: "Cancelar" }).click();
     await again.waitFor();
-    // The guide opens it to write.
+    // The guide opens it to write, and empty: the errand of the case has already been given.
     await page.goto(demo.address + "/requests/step/write");
     await page.locator(".rq-write textarea").waitFor();
+    assert.equal(await page.locator(".rq-write textarea").inputValue(), "");
   });
 });
 

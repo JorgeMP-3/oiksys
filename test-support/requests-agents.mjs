@@ -6,6 +6,7 @@ import { once } from "node:events";
 import { mkdir, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { CHANGE } from "../deploy/example/requests-agents/texts.mjs";
 import { tempDir } from "./tmp.mjs";
 
 const folder = new URL("../deploy/example/requests-agents/", import.meta.url), sleep = ms => new Promise(done => setTimeout(done, ms));
@@ -39,7 +40,7 @@ const { readFileSync } = require("node:fs");
   }
   let text;
   if (prompt.includes("te encarga:")) {
-    const { items, clients } = await use("search"), saved = items.find(item => item.answer.holds_today === null) ?? items[0];
+    const { items, clients } = await use("search"), saved = items.find(item => item.id === ${JSON.stringify(CHANGE.id)}) ?? items.find(item => item.answer.holds_today === null) ?? items[0];
     await use("ask", { to: saved.to, client_id: saved.client_id, kind: "question", subject: "¿Sigue valiendo?", text: "Antes de seguir.", previous_id: saved.id });
     text = "Lo he preguntado.";
   } else if (prompt.includes("espera la respuesta")) {

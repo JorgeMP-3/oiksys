@@ -18,13 +18,15 @@ function page(base) {
     const login = await fetch(`${base}/__entrar?quien=${who}`, { redirect: "manual" }), cookie = login.headers.getSetCookie()[0].split(";")[0];
     return { cookie, origin: base, "x-csrf-token": (await (await fetch(`${base}/auth/session`, { headers: { cookie } })).json()).csrf_token };
   }
-  return async function call(who, path = "my-agent", body, change = {}) {
+  async function call(who, path = "my-agent", body, change = {}) {
     const headers = { ...await (sessions[who] ??= enter(who)), ...(body !== undefined && { "content-type": "application/json" }), ...change };
     const answer = await fetch(`${base}/api/requests/v1/${path}`, { headers, ...(body !== undefined && { method: "POST", body: JSON.stringify(body) }) });
     // A server that has been started again does not know the session of before: that person comes in again.
     if (answer.status === 401 && sessions[who]) { delete sessions[who]; return call(who, path, body, change); }
     return { status: answer.status, ...await answer.json() };
-  };
+  }
+  call.cookie = async who => (await (sessions[who] ??= enter(who))).cookie;
+  return call;
 }
 
 suite("a person and their own agent", { skip }, () => {
@@ -75,11 +77,21 @@ suite("a person and their own agent", { skip }, () => {
     assert.deepEqual([now.turns[0].kind, now.turns[0].request_id, now.turns[0].errand_id, now.turns[0].answer], ["open", request, null, "Hay un borrador."]);
     assert.equal((await seen(boss, "person", { action: "approve", id: request, draft_id: draft.draft.id, replaces: draft.reference.id })).status, 200);
 
+    // The guide sends its person to read it from their agent, which also closes what it asked.
+    const step = async id => (await seen(boss, "guide")).steps.find(one => one.id === id), told = await step("close");
+    assert.deepEqual([told.agent, told.now, told.working], [AREAS[ASKS].agent, true, false]);
+
     // By itself, a second turn brings the figure, next to the errand it comes from.
     now = await until(async () => { const one = await mine(); return one.turns.length === 2 && one.turns[0].state === "done" && one; });
     assert.deepEqual([now.turns[0].kind, now.turns[0].errand_id, now.turns[0].answer, now.turns[0].usage.read], ["answered", sent.turn.id, `Dice: ${CURRENT}`, 3]);
     assert.deepEqual([now.quota.starts.remaining, now.quota.writes.remaining, now.quota.errands.remaining, now.agent.model], [18, 18, 2, "stub-1"]);
     assert.equal((await seen(who, `threads/${request}`)).item.state, "closed");
+    // Closed is not yet read: the step ends when its person has been there.
+    assert.deepEqual([(await step("close")).agent, (await step("close")).done, (await step("close")).now], [AREAS[ASKS].agent, false, true]);
+    const place = (await fetch(`http://127.0.0.1:${port}/requests/step/close`, { redirect: "manual" })).headers.get("location");
+    assert.equal(place, `/requests/?rol=${who}&ver=agente`);
+    assert.equal((await fetch(`http://127.0.0.1:${port}/requests/`, { headers: { accept: "text/html", cookie: await seen.cookie(who) } })).status, 200);
+    assert.deepEqual([(await step("close")).done, (await step("told")).now], [true, true]);
     assert.ok(!JSON.stringify(now).includes(CLIENT), "what is only for the server does not go out");
 
     // The server is killed halfway through another errand. The agents come back by themselves, and the day goes on.

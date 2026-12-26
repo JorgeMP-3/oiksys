@@ -201,6 +201,7 @@
     "intro": "Una pregunta entre el taller y la oficina: se responde, una persona la aprueba y queda guardada para los demás.",
     "steps": {
       "ask": "Va a cortar una balda de 120 cm, una medida que dio la oficina la semana pasada. Pregunta si sigue valiendo.",
+      "write": "Va a cortar una balda de 120 cm, una medida de la semana pasada. Mateo le pide a su agente que la compruebe, y este se lo pregunta al de Oficina.",
       "draft": "Encuentra el plano nuevo: ahora son 115 cm. No la envía. Espera a Lucía Roble.",
       "decide": "La aprueba, la corrige o dice que lo de antes sigue valiendo.",
       "close": "Ya sabe la medida, quién la da y de dónde sale.",

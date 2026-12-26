@@ -10,7 +10,8 @@ const t = T.agent;
 let problem = null;
 // Once something has been asked, what the agent says is what one waits for: it takes the place of the form, which opens
 // again when it is asked for, here or in the guide.
-let writing = new URLSearchParams(location.search).has("escribir");
+const asked = new URLSearchParams(location.search).get("escribir");
+let writing = asked !== null, offered = asked === "ejemplo";
 const field = () => document.querySelector(".rq-write textarea");
 async function submit(event) {
   event.preventDefault();
@@ -45,6 +46,8 @@ export function agentView() {
   if (!mine) return loading();
   const { agent, acted, quota, turns, accepts, code } = mine;
   if (!agent) return empty(t.none);
+  // The guide brings the errand of the case already written, once. It is sent, or changed, by whoever reads it.
+  if (offered && mine.example) { offered = false; if (!drafts.get("agent")) drafts.set("agent", mine.example); }
   const text = drafts.get("agent") ?? "", errands = turns.filter((turn) => turn.kind === "errand"), known = new Set(errands.map(({ id }) => id));
   // An errand brings its second part with it, the last one first. What arrived for the area by itself goes apart.
   const alone = turns.filter((turn) => turn.kind !== "errand" && !known.has(turn.errand_id)), cards = [...errands, ...alone].sort((a, b) => b.created_at.localeCompare(a.created_at));

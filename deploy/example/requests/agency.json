@@ -36,6 +36,7 @@
     "intro": "Una pregunta entre dos áreas: se responde, una persona la aprueba y queda guardada para los demás.",
     "steps": {
       "ask": "Hoy publica un carrusel con 239 €, un precio que dio Paid media la semana pasada. Pregunta si sigue valiendo.",
+      "write": "Hoy publica un carrusel con 239 €, un precio de la semana pasada. Lucía le pide a su agente que lo compruebe, y este se lo pregunta al de Paid media.",
       "draft": "Encuentra la ficha nueva: ahora son 249 €. No la envía. Espera a Marta.",
       "decide": "La aprueba, la corrige o dice que lo de antes sigue valiendo.",
       "close": "Ya sabe el precio, quién lo dice y de dónde sale.",
