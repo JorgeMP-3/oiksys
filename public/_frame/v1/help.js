@@ -3,16 +3,16 @@
 import { band, data, drafts, read, send, startFrame, PAGES, T as W } from "./work-frame.js";
 import { namedSentence, readAdministrators } from "./admins-model.js";
 import { createHelp } from "./help-state.js";
-import { addressOf, guidesFor, hasOf, meantBy, VIEWS } from "./help-model.js";
+import { addressOf, guidesFor, hasOf, MAP, meantBy, VIEWS } from "./help-model.js";
 import { mountHelp } from "./help-view.js";
 import T from "./es-help.js";
 
 startFrame();
-const place = document.querySelector("[data-ok-help]"), about = JSON.parse(place.dataset.okHelp), news = JSON.parse(place.dataset.okNewsList);
+const place = document.querySelector("[data-ok-help]"), about = { ...JSON.parse(place.dataset.okHelp), kit: place.dataset.okKit ?? null }, news = JSON.parse(place.dataset.okNewsList);
 const offered = Object.keys(VIEWS).filter((id) => id !== "news" || news.length);
 const address = { search: () => location.search, push: (query) => history.pushState(null, "", location.pathname + query), replace: (query) => history.replaceState(null, "", location.pathname + query) };
 // What follows the «#» in the addresses of before (a guide, a problem, the form) becomes part of this address.
-const meant = meantBy(location.hash);
+const meant = meantBy(location.hash, location.search);
 if (meant) address.replace(addressOf(location.search, { ver: meant.ver, abrir: meant.abrir }));
 
 const help = createHelp({ read, send, address, drafts, offered, projects: about.projects, installed: about.issues });
@@ -38,10 +38,12 @@ if (!about.issues) document.querySelector("[data-ok-action] > span").classList.a
 help.subscribe(show);
 show();
 addEventListener("popstate", help.moved);
-addEventListener("hashchange", () => { const again = meantBy(location.hash); if (!again) return; help.go({ ver: again.ver, abrir: again.abrir }, { replace: true }); if (again.form) tell("", again.kind); toAdmin(again); });
+addEventListener("hashchange", () => { const again = meantBy(location.hash, location.search); if (!again) return; help.go({ ver: again.ver, abrir: again.abrir }, { replace: true }); if (again.form) tell("", again.kind); toAdmin(again); });
 const view = mountHelp(place, { help, about, news, data, guides: () => guides, who: () => who, tell, pages: PAGES });
 await help.load();
 toAdmin(meant);
+// A link to one place of the map, which was not there yet when the browser looked for it.
+if (help.state().open === MAP && location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
 if (meant?.form && help.state().me?.createRepos.length) tell("", meant.kind);
 // Who else administers, by name: until it is known, the sentence without names.
 readAdministrators().then((names) => { const said = namedSentence("{who}", names.filter((name) => name !== data.person?.name), WORDS); if (said) { who = said; guides = named(who); view.draw(); } });

@@ -140,9 +140,9 @@ export function mountWebs(host, webs, data) {
     return html`<section class="ok-web-history"><h3>${W.versions}</h3>
       <ul>${web.versions.map((v) => html`<li>
         <div class="ok-web-caption"><b>${v.label}</b>${stateName(v)}<span class="ok-quiet">${moment(v.created_at)} · ${formatBytes(v.size_bytes)}</span>
-          ${v === version ? html`<span class="ok-quiet">${W.current}</span>` : html`
+          ${v === version ? html`<span class="ok-quiet">${W.current}</span>` : html`<span class="ok-pair">
             ${v !== compare ? button({ label: t.compareShort, click: () => open(href(web, version, v)) }) : nothing}
-            ${button({ label: W.open, click: () => open(href(web, v)) })}`}
+            ${button({ label: W.open, click: () => open(href(web, v)) })}</span>`}
         </div>
         ${v !== version && versionNote(v) ? html`<p class="ok-quiet">${versionNote(v)}</p>` : nothing}
         ${v === version ? v.decisions?.slice(0, -1).reverse().map((d) => said(d)) : nothing}

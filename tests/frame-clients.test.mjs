@@ -15,7 +15,9 @@ import { placeOf as resultsPlace, queryOf } from "../public/_frame/v1/results-fa
 import { placeOf as websPlace } from "../public/_frame/v1/webs-model.js";
 import { SECTIONS, trayView } from "../public/_frame/v1/tray-model.js";
 import { aloneOf, totalsOf, FILTER_MAX, ADS_SHOWN, CLIENT_PERIODS, attentionOf, commonPeriodOf, coverageOf, clientPeriodOf, clientsAddress, listFilterOf, adsDatesOf, crmCostsOf, clientWebsOf, publishedWebOf, planClientPageOf, figureColumns, periodOf, adsBlockOf, adsOf, blockFailure, chosenOf, clientOf, clientPageOf, crmBlockOf, everyDenied, listFailure, listFigures, matching, membershipNotice, myClientsOf, planBlockOf, studioBlockOf } from "../public/_frame/v1/clients-model.js";
+import { fromTray } from "../public/_frame/v1/home-model.js";
 import { frameRoute } from "../src/frame-entry.mjs";
+import { RETIRED } from "../src/frame-pages.mjs";
 import { clientsPage } from "../src/render-frame.mjs";
 
 const T = ES.clients, API = "/api/anuncios/v1", MINE = "/api/bff/v1/my-clients", BATCH = `${API}/clients/totals?period=last_30_days`;
@@ -97,7 +99,7 @@ test("the addresses the contract lets a module link are pages of the portal, and
   assert.deepEqual(linked, [
     [PAGES.clients, "?cliente=<cl_…>"], [PAGES.clients, "?buscar=<text>"], [PAGES.studio, "?persona=<uuid>"], [PAGES.plan, "?vista=accounts"], [PAGES.results, "?cliente=<cl_…>"],
     [PAGES.tray, TRAY_ALL_QUERY], [PAGES.webs, "?web=<slug>"], [PAGES.incidencias, "#ver=<owner>/<repository>/<number>"],
-    [PAGES.noticias, "?tipo=<application>"], [PAGES.guias, "?tipo=<application>"], [PAGES.conexiones, "#app-<application>"], [PAGES.perfil, "?ver=<part>"],
+    [PAGES.noticias, "?tipo=<application>"], [PAGES.guias, "?tipo=<application>"], [PAGES.guias, "?abrir=conexiones#app-<application>"], [PAGES.perfil, "?ver=<part>"],
   ]);
   // What each row says after its address, as the page reads it.
   const row = (page, rest) => contract.split("\n").find((line) => line.startsWith(`| \`${page}${rest}`));
@@ -131,7 +133,11 @@ test("the addresses the contract lets a module link are pages of the portal, and
   for (const part of ["#admin", "#crear"]) { says(row(PAGES.incidencias, "#ver"), [part]); assert.equal(helpOf(part).ver, "problemas"); }
   says(row(PAGES.perfil, "?ver"), [...PARTS, "#mi-vista"]);
   assert.deepEqual([openOf("?ver=claves"), meantBy("#mi-vista")], ["claves", "menu"]);
-  assert.ok((await readFile(new URL("../src/render-frame-connect.mjs", import.meta.url), "utf8")).includes('id="app-${esc(app.id)}"'));
+  says(row(PAGES.guias, "?abrir"), ["#que-vive-donde", "#component-"]);
+  // The four pages that end: each says where it leads, and it is where the table of the code sends it.
+  const place = { home: "Inicio", guias: "Ayuda", all: "«Menú completo»" };
+  for (const [page, [to]] of Object.entries(RETIRED)) assert.ok(contract.split("\n").some((line) => line.startsWith(`| \`${PAGES[page]}\` |`) && line.includes(place[to])), page);
+  assert.deepEqual(["#ha-entrado", "#en-mis-piezas", "#avisos"].map((part) => fromTray("", part)?.view), ["mine", "arrived", "arrived"]);
 });
 
 test("the figure columns and the dates of a period: only from what the answers bring", () => {

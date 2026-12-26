@@ -46,9 +46,9 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.goBack();
       await page.waitForSelector(".ok-panel", { state: "detached" });
       await page.goForward();
-      assert.equal(await page.locator("#ok-panel-title").textContent(), "Carrusel Escapada Salina 239 €");
+      assert.equal(await page.locator("#ok-panel-title").textContent(), "Carrusel Escapada Salina 239\u00a0€");
       await page.reload();
-      assert.equal(await page.locator("#ok-panel-title").textContent(), "Carrusel Escapada Salina 239 €");
+      assert.equal(await page.locator("#ok-panel-title").textContent(), "Carrusel Escapada Salina 239\u00a0€");
     });
 
     open("on a phone, what opens starts at its beginning, and the list comes back where it was", "agency", "/next/", async ({ page }) => {
@@ -231,6 +231,36 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.equal(await page.locator(".ok-panel").count(), 0);
     });
 
+    open("the addresses of Bandeja open here what they opened there, with what was already seen", "agency", "/next/?ver=todo#avisos", async ({ page }) => {
+      await page.waitForSelector(row("notifications:n3"));
+      assert.deepEqual([new URL(page.url()).search, new URL(page.url()).hash], ["?ver=llegado", ""]);
+      await page.goto(new URL("/next/?ver=todo#ha-entrado", page.url()).href);
+      await page.waitForFunction(() => document.activeElement?.closest("[data-key^='reception:']"));
+    });
+
+    open("a conversation opens where it is, says who sent it on, and the button of the older ones says how many wait", "agency", "/next/", async ({ page }) => {
+      const id = "rcp_0123456789abcdefghjkmnpqrs", talk = { id, title: "Pregunta de la web", channel: "mail", unassigned: true, can: ["classify"], href: "/reception/#" + id, forwarded: true, last_message_at: new Date().toISOString() };
+      await nothingBut(page, { summary: () => ({ items: [talk], next_cursor: "c", pending_total: 13 }) });
+      await page.reload();
+      await page.getByRole("button", { name: "Ver 12 conversaciones más antiguas" }).waitFor();
+      assert.match(await page.locator("[data-ok-view=mine]").innerText(), /13/);
+      await page.locator(`${row("reception:" + id)} .ok-row-main`).click();
+      const panel = page.locator(".ok-panel");
+      assert.match(await panel.innerText(), /Correo[\s\S]*Reenviado por el equipo|Reenviado por el equipo[\s\S]*Correo/);
+      assert.equal(await panel.getByRole("link", { name: "Abrir" }).getAttribute("href"), "/reception/#" + id);
+      Object.assign(talk, { unassigned: false, can: undefined, client_name: "Hotel Cala Surna" });
+      await page.reload();
+      await panel.getByText("Propuesta: Hotel Cala Surna").waitFor();
+    });
+
+    open("without the account of Plane, Recepción is there all the same, and whom to ask is said by name", "agency", "/next/", async ({ page }) => {
+      await page.route("**/auth/session", async (route) => { const own = await route.fetch(); return route.fulfill({ response: own, json: { ...await own.json(), plane_connected: false, plane_connectable: false } }); });
+      await page.route("**/api/bff/v1/administrators", (route) => route.fulfill({ json: { schema_version: "oiksys.bff-administrators.v1", administrators: [{ name: "Irene Ejemplo" }] } }));
+      await page.reload();
+      await page.waitForSelector(row("reception:rcp_1"));
+      await page.getByText("faltan tus tareas y tus avisos. Pídeselo a Irene Ejemplo.").waitFor();
+    }, { data: { sources: ["reception", "agents"], notes: ["connect_plane"] } });
+
     open("the first days say what has changed, until somebody closes it", "agency", "/next/", async ({ page }) => {
       const line = page.locator(".ok-own-note", { hasText: "estrena interfaz" });
       await line.waitFor();
@@ -315,6 +345,15 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.deepEqual(writes, ["/api/work/v1/tasks/t1/done"]);
       await page.locator(row("tasks:t2")).getByRole("button", { name: "Hecho" }).click();
       await page.waitForSelector(row("tasks:t2"), { state: "detached" });
+    });
+
+    open("once it can be seen that a row has left, a press on another one opens it, also when the server was slow", "agency", "/next/", async ({ page }) => {
+      await page.route("**/tasks/t1/done", async (route) => { await new Promise((done) => setTimeout(done, 700)); await route.continue(); });
+      await page.locator(row("tasks:t1")).getByRole("button", { name: "Hecho" }).click();
+      await page.waitForSelector(row("tasks:t1"), { state: "detached" });
+      await page.waitForTimeout(280);
+      await page.locator(`${row("tasks:t2")} .ok-row-main`).click();
+      await page.locator(".ok-panel").waitFor();
     });
 
     open("a link to something already resolved opens the list as always, with one line that says it", "agency", "/next/?abre=tasks:t99", async ({ page }) => {

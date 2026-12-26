@@ -14,7 +14,7 @@ export function parseAgentNotices(value) {
 }
 // One read of the person's notices, for Inicio and Bandeja. A failure carries its HTTP status when there is one.
 export async function readAgentNotices() {
-  const response = await ask('/api/agentes/v2/notices?limit=20', { signal: AbortSignal.timeout(3000) });
+  const response = await ask('/api/agentes/v2/notices?limit=20', { signal: AbortSignal.timeout(10_000) });
   if (!response.ok) throw Object.assign(new Error('unavailable'), { status: response.status });
   return parseAgentNotices(await response.json());
 }

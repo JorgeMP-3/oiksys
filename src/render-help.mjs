@@ -6,7 +6,8 @@ import F from "../public/_frame/v1/es.js";
 import PAGES from "../public/_frame/v1/pages.js";
 import { workDocument } from "./render-layout.mjs";
 import { framed } from "./render-frame.mjs";
-import { renderMarkdown, sortNews } from "./render.mjs";
+import { hostOf, renderMarkdown, sortNews } from "./render.mjs";
+import { architectureText } from "./render-architecture.mjs";
 import { INSTALLATION, SERVICES } from "./installation.mjs";
 
 const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -33,19 +34,48 @@ export const newsBodies = (items) => named(items).map(([id, item]) => (item.body
 export const newsAttribute = (items, apps) => `data-ok-news-list="${esc(JSON.stringify(newsOf(items, apps)))}"`;
 
 /**
- * @param {{ site: object, lockup: string, guides?: object, news?: { items: object[], example?: boolean }, apps?: object[] }} o
+ * «Cómo se conecta», inside Ayuda: each part of the map with what it is, what it connects with and, for an application,
+ * its address, its data and its sheet; and then what lives where. The ids are the ones its previous page had.
+ * @param {{ model: object, text: string }} o  model: src/architecture.mjs; text: content/what-lives-where.md
+ */
+export function connectionsText({ model, text }) {
+  const t = F.connections, nodes = new Map(model.nodes.map((node) => [node.id, node])), kind = (type) => t.kinds[type] ?? type;
+  const block = (id, name, body) => `<section class="ok-block-of" id="${id}" aria-labelledby="${id}-t"><header><h3 id="${id}-t">${name}</h3></header>\n${body}</section>`;
+  const links = (node) => model.edges.filter((edge) => [edge.from, edge.to].includes(node.id)).map((edge) => {
+    const out = edge.from === node.id, other = nodes.get(out ? edge.to : edge.from);
+    return `<li><i>${out ? "→" : "←"}</i><span><a href="#${esc(other.target)}">${esc(other.name)}</a> <small>${esc(`${edge.label} · ${kind(edge.type)}`)}</small></span></li>`;
+  });
+  const facts = (app) => [[t.address, `<a href="${esc(app.public_url)}">${esc(hostOf(app.public_url) || app.public_url)}</a>`], [t.data, esc(app.data_sources.join(" · "))], [t.how, esc(app.connections.map(kind).join(" · "))]];
+  const part = (node) => {
+    const app = model.apps.find((one) => one.id === node.app), sheet = app && PAGES["app-" + app.id], own = links(node);
+    return `<li id="${esc(node.target)}"><div class="ok-net-name"><b>${esc(node.name)}</b>${sheet ? `<a class="ok-net-sheet" href="${sheet}">${esc(F.apps.sheet)}</a>` : ""}</div><small>${esc(node.sub)}</small><p>${esc(node.what)}</p>${own.length ? `<ul>${own.join("")}</ul>` : ""}${app ? `<dl class="ok-about">${facts(app).map(([name, value]) => `<div><dt>${esc(name)}</dt><dd>${value}</dd></div>`).join("")}</dl>` : ""}</li>`;
+  };
+  // Each owner is a part of a list, that is read in a narrow column as well as in a wide one.
+  const owners = (columns, rows) => `<ul class="ok-net">${rows.map(([name, ...said]) => `<li><b>${esc(name)}</b>${said.map((one, i) => `<small>${esc(columns[i + 1])}</small><p>${esc(one)}</p>`).join("")}</li>`).join("")}</ul>`;
+  const [, where, rest] = /^<h2>([\s\S]*?)<\/h2>([\s\S]*)$/.exec(architectureText(text, { table: owners }));
+  return [`<p class="ok-panel-text">${esc(model.intro)}</p>`,
+    ...model.layers.map((layer) => block(`ok-net-${esc(layer.id)}`, esc(layer.name), `<ul class="ok-net">${model.nodes.filter((node) => node.layer === layer.id).map(part).join("\n")}</ul>`)),
+    block("que-vive-donde", where, `<div class="ok-prose ok-help-text">${rest.replaceAll("h2>", "h4>")}</div>`)].join("\n");
+}
+
+/** Where the kit to make tools is (site.devkitUrl), when the installation says it. */
+const kitOf = (site) => (/^https:\/\/[^\s"'<>]+$/.test(site?.devkitUrl ?? "") ? site.devkitUrl : null);
+
+/**
+ * @param {{ site: object, lockup: string, guides?: object, news?: { items: object[], example?: boolean }, apps?: object[], connections?: string }} o
+ *   connections: connectionsText, where there is a map.
  *   guides: none in an installation without Plane, mail and passwords, whose guides those are.
  */
-export function helpPage({ site, lockup, guides = null, news = { items: [] }, apps = [] }) {
+export function helpPage({ site, lockup, guides = null, news = { items: [] }, apps = [], connections = "" }) {
   const items = news.example ? [] : news.items;
   // Without Incidencias, telling a problem is something OikSys does not do yet: the proposal shows it, and says so.
   const sheets = apps.filter(app => PAGES["app-" + app.id]).map(app => ({
     id: "app-" + app.id, group: "aplicaciones", title: app.name, about: app.tagline.replace(/\.$/, ""), steps: app.steps, href: PAGES["app-" + app.id],
   }));
   const about = { guides: guides ? [...guidesOf(guides), ...written(), ...sheets] : [], tools: guides ? { ...guides.tools, aplicaciones: F.apps.title } : {}, projects: site.issueProjects ?? {}, issues: site.issuesEnabled === true,
-    keys: SERVICES.plane, connections: Boolean(guides), phone: guides ? PAGES["guia-movil"] : null, team: INSTALLATION.name };
-  const views = [["guides", "?"], ["problems", "?ver=problemas"], ...(items.length ? [["news", "?ver=novedades"]] : [])];
+    keys: SERVICES.plane, connections: Boolean(connections), phone: guides ? PAGES["guia-movil"] : null, team: INSTALLATION.name };
+  const kit = kitOf(site), views = [["guides", "?"], ["problems", "?ver=problemas"], ...(items.length ? [["news", "?ver=novedades"]] : [])];
   return workDocument({ site, lockup, current: "help", title: H.title, script: "/_frame/v1/help.js", styles: ["/_frame/v1/help.css"],
     views: views.map(([id, href]) => ({ id, label: H.views[id], href })), action: { id: "tell", label: H.tell },
-    main: `<div class="ok-app-root" data-ok-help="${esc(JSON.stringify(about))}" ${newsAttribute(items, apps)}></div>\n${newsBodies(items)}` });
+    main: `<div class="ok-app-root" data-ok-help="${esc(JSON.stringify(about))}"${kit ? ` data-ok-kit="${esc(kit)}"` : ""} ${newsAttribute(items, apps)}></div>\n${connections ? `<template data-ok-connections>${connections}</template>\n` : ""}${newsBodies(items)}` });
 }

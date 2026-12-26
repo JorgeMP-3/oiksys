@@ -83,7 +83,8 @@ and `data.partial` names what is missing. A page with something missing is not a
 | `can` | What this person may do that does not depend on a row: `approve` (the session's `format_approvals`), `later` (without it no row offers «Más tarde»), `done` (reading what they have finished), `todos` (creating a to-do), `clients` (the registry: create, rename, archive), `tools` (creating a tool) | All |
 | `blocks` | The blocks of a client's page, in order: `todos`, `ads`, `crm`, `studio`, `plan`, `webs` or `tool:<name>`. `href` is `null` if there is nowhere to open it. `simulated`: its figures are invented and the page says so | Clientes |
 | `notes` | Lines above the list of Inicio: `connect_plane` (the account has no link with Plane), `choose_role` (it can propose its role) | Inicio |
-| `partial` | Only when something of this page did not arrive in time: `tools`, `order`. Coming back to the tab does not compare it with a page that lacks something else | All |
+| `guides` | `true` where the build wrote the sheets of the applications and the guides: with Plane, the mail and the passwords. Ayuda is in every company, and does not say it. Without it the search box offers none of them | All |
+| `partial` | Only when something of this page did not arrive in time: `tools`, `order`. Coming back to the tab does not compare it with a page that lacks something else. Todo says it of the tools, with «Reintentar» | All |
 | `catalogue` | **The whole list, not the six of the menu**, in three groups: `pages`, `applications` and `tools`. Todo and the search box use it | All |
 
 The id is `ok-data` and the type, `application/json`: the browser never runs it.
@@ -211,9 +212,9 @@ Common optional fields: `client` (`{ id, name }`, the one of the registry, or `n
 | `tasks` | `GET /api/sections/plan` (`nexo-plan.v1`): [every item](#the-plan-and-what-is-not-whole), under the name of its section | Yes | `id`, `revision`, `can` (`done`, `assign`), `client`, `assignees: [{ id, display_name }]` |
 | `pieces` | `GET /api/sections/studio` (`nexo-estudio.v1`), `to_review` | Yes | `can` (`approve`, `changes`), `blocked` (`author` or `annotations`, why it cannot be approved), `client`, `format`, `note`, `author`, `since`, `preview: { src, width, height }` |
 | `signals` | `GET /api/sections/paid` (`nexo-paid.v1`) | Yes | Optional `client` in each piece ready to publish. Optional `since` in an offer or an advert and `assignees` in an offer: since when, and who takes care of it. A row of offers is `offers:<id>`; the adverts that go badly are one row, `ads:<sign>`, made by the page from their names: with one more it is another row. Each one opens Resultados on its client, and on all of them when it is of several; the pieces that can be published open Piezas on that step |
-| `notifications` | `GET /api/sections/notifications` (`nexo-notificaciones.v1`) | Yes | `id`, `can` (`seen`), `client`, `text` |
-| `reception` | `GET /api/reception/v1/summary`; when its first page answers 403 or 404, `GET /api/sections/inbox` (`nexo-recepcion.v1`), which Plane authorizes. Its rows only open in Plane | With its application; the intake, yes | `text`, and `client` (`{ id, name }`): without it, the name of `client_name` counts only when one client alone is called so. The older ones are asked for with `?cursor=` and its `next_cursor`. With `?client=<id>`, every conversation of that client, also the ones already seen |
-| `agents` | `GET /api/agentes/v2/notices` | With its application | Nothing |
+| `notifications` | `GET /api/sections/notifications` (`nexo-notificaciones.v1`) | Yes | `id`, `can` (`seen`), `client`, `text`. `unread`, `{ total, mentions }`, apart from each other: how many wait besides those that came. One of a kind the page does not know says that there is a change |
+| `reception` | `GET /api/reception/v1/summary`; when its first page answers 403 or 404, `GET /api/sections/inbox` (`nexo-recepcion.v1`), which Plane authorizes. Its rows only open in Plane | With its application; the intake, yes. Both, also without the link with Plane | `href`, only `/reception/#<rcp_…>`: «Abrir» goes to the conversation. `forwarded`: who sent it on. `pending_total`: how many wait, with those that did not come. `text`, and `client` (`{ id, name }`): without it, the name of `client_name` counts only when one client alone is called so, and without `seen` in `can` it is a proposal: the row says «Propuesta» and asks to classify it. The older ones are asked for with `?cursor=` and its `next_cursor`. With `?client=<id>`, every conversation of that client, also the ones already seen |
+| `agents` | `GET /api/agentes/v2/notices` | With its application, also without the link with Plane | Nothing |
 | `clients` | `GET /api/inicio/avisos` | With its application | Nothing |
 | `todos` | `GET /api/work/v1/todos` | **New** | Below |
 
@@ -347,6 +348,10 @@ It did not. The permission is checked **again** on each request, whatever `can` 
 | `409` | `{ "error": { "code": "changed", "by": "Luis Pardo" }, "item": { "title", "due", "revision", "people" } }` | «Luis Pardo lo ha cambiado antes», and the row as it is now. Without `by`, «Alguien» |
 | `422` | `invalid_request` | It was not saved |
 | `502`, `503` | `result_unknown` if it may have been saved; any other code if it was not | «No se sabe si se ha guardado», or «No se ha guardado» |
+
+An approval is the exception, because its route is the one of today: `approval_unavailable` is also what the portal answers when
+Plane has approved and its answer was lost. With it, or with a `5xx` without a code, the page says «No se sabe si se ha
+guardado» and offers to read again. It is never sent twice by itself.
 
 ## 4. Clientes
 

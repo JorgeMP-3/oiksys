@@ -67,6 +67,11 @@ export function problemOf(status, body) {
   if (code === "result_unknown") return { kind: "unknown" };
   return { kind: "down" };
 }
+/**
+ * An approval goes to Plane by way of the portal, and `approval_unavailable` is what the portal says when Plane did not
+ * answer it, also after it was approved. The same with an answer that nobody signed, the one of a proxy. It may be saved.
+ */
+const unsure = (action, { status, body }) => action === "approve" && status >= 500 && [undefined, "approval_unavailable"].includes(body?.error?.code);
 const APPROVAL = { author_cannot_approve: "author", unresolved_annotations: "annotations", not_found: "gone", insufficient_scope: "denied", approval_unavailable: "down", source_unavailable: "down" };
 /** The answer of an approval says it piece by piece: a 200 can still be a no. Any other code: the piece has changed. */
 function approvalProblem(body, request) {
@@ -89,7 +94,7 @@ export async function perform(send, action, row, input = {}, { uuid = () => cryp
   const request = action === "approve" ? uuid() : undefined, [url, body] = REQUESTS[action](row, { ...input, request });
   let answer;
   try { answer = await send(url, body); } catch { return { ok: false, problem: { kind: "unknown" } }; }
-  const problem = answer.status >= 200 && answer.status < 300 ? (action === "approve" ? approvalProblem(answer.body, request) : row.completion ? completionProblem(answer.body, body.done) : null) : action === "unapprove" && answer.status === 409 ? { kind: "taken" } : problemOf(answer.status, answer.body);
+  const problem = answer.status >= 200 && answer.status < 300 ? (action === "approve" ? approvalProblem(answer.body, request) : row.completion ? completionProblem(answer.body, body.done) : null) : unsure(action, answer) ? { kind: "unknown" } : action === "unapprove" && answer.status === 409 ? { kind: "taken" } : problemOf(answer.status, answer.body);
   return problem ? { ok: false, problem } : { ok: true, body: answer.body };
 }
 

@@ -25,5 +25,6 @@ const show = () => {
 admin.subscribe(show);
 show();
 addEventListener("popstate", admin.moved);
+addEventListener("hashchange", admin.turned);
 admin.start();
 mountAdmin(place, { admin, data });

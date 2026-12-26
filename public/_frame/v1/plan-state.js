@@ -12,13 +12,13 @@ const failure = ({ status, code } = {}) => (status === 409 ? { plane_link_requir
  */
 export function createPlan({ read, address }) {
   const listeners = new Set();
-  let state = { ...planState(address.href()), kind: "loading", value: null, partial: false, at: null }, run = 0;
+  let state = { ...planState(address.href()), kind: "loading", value: null, partial: false, at: null, asked: false }, run = 0;
   const set = (change) => { state = { ...state, ...change }; for (const tell of listeners) tell(); };
 
-  /** Reads the month, page by page. Nothing of the one before stays on screen: if this fails, nothing looks current. */
+  /** Reads the month, page by page; asked: the person has asked for it again. Nothing of the one before stays on screen: if this fails, nothing looks current. */
   async function load(change = {}) {
     const id = ++run, pages = [];
-    set({ ...change, kind: "loading", value: null, partial: false });
+    set({ asked: false, ...change, kind: "loading", value: null, partial: false });
     const { month } = state;
     let cursors = null;
     try {
@@ -48,7 +48,7 @@ export function createPlan({ read, address }) {
     if (other) load(update); else set(update);
   }
   return {
-    load: () => load(), go, state: () => state,
+    load: () => load(), refresh: () => load({ asked: true }), go, state: () => state,
     clear: () => go({ open: null, filters: { ...EVERY } }),
     href: (change) => planAddress(address.href(), { ...state, ...change }),
     subscribe(tell) { listeners.add(tell); return () => listeners.delete(tell); },

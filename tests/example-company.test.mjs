@@ -57,7 +57,7 @@ test("the example company", async t => {
   await t.test("no page links an address of the invented company: each opens here", async () => {
     const hosts = [INSTALLATION.origin, INSTALLATION.plane, INSTALLATION.login, INSTALLATION.correo, INSTALLATION.vault, INSTALLATION.mcp, "https://github.com/empresa-ejemplo"];
     const opened = new Set();
-    for (const path of ["/next/", "/next/guias/", "/next/conexiones/", "/next/perfil/", "/next/clientes/", "/next/apps/correo/", "/next/apps/vault/"]) {
+    for (const path of ["/next/", "/next/guias/", "/next/perfil/", "/next/clientes/", "/next/apps/correo/", "/next/apps/vault/"]) {
       const page = await read(demo, path, ana), html = await page.text();
       assert.equal(page.status, 200, path);
       for (const [, href] of html.matchAll(/<a\b[^>]*\shref="([^"]+)"/g)) {
