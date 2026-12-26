@@ -184,6 +184,8 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     await page.emulateMedia({ media: "print" });
     assert.deepEqual([(await seen(".ok-rs-chart")).length, await seen(".ok-rs-unit")], [2, ["Leads", "Oportunidades"]]);
     assert.equal((await seen("[data-block=crm] dt")).length, 2);
+    // Folded on screen, and open on paper in every engine.
+    await page.waitForFunction(() => [...document.querySelectorAll(".ok-rs-rest table")].filter((one) => one.checkVisibility()).length > 3);
     assert.match(await text(page, "#ok-client-title"), new RegExp(client));
     assert.deepEqual([(await seen(".ok-rs-seg")).length, (await seen(".ok-rs-daily")).length], [0, 0]);
     // A sheet is as wide as a tablet, and lying down as a small computer: nothing keeps a scroll of its own, or only one page comes out.
