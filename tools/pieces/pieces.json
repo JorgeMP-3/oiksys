@@ -46,7 +46,7 @@
         "docs/contracts/README.md",
         "deploy/server/test/site.py",
         "deploy/workshop/roles.json",
-        "public/_frame/v1/{all,clients-model,entry,new-interface,org,pre,session,shell,together,tool,views,work-dates}.js",
+        "public/_frame/v1/{all,clients-model,entry,frame,new-interface,org,pre,session,shell,together,tool,views,work-dates}.js",
         "public/{agent-notices,format-approvals,format-candidates}.js",
         "public/_frame/v1/{entry,frame}.css",
         "public/herramientas/dialogo.js",
@@ -62,7 +62,7 @@
       "own": [
         "public/_frame/v1/{es-help,help,help-model,help-state,help-view}.js",
         "public/_frame/v1/help.css",
-        "src/{render-help,render-architecture,render-frame-sheets,frame-entry}.mjs",
+        "src/{render-help,render-architecture,render-frame-sheets,render-frame-first-day,frame-entry}.mjs",
         "deploy/example/news-preview.mjs",
         "tests/{architecture,bff-oauth,frame-dev-news,frame-first-day,help-news,help-problems,help-state}.test.mjs"
       ]

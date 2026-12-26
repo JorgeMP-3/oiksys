@@ -271,7 +271,8 @@ export function splitter(cwd, manifest) {
     const from = sha(rev), under = base(from, manifest.base), at = manifest.pieces.findIndex((piece) => piece.id === id), piece = manifest.pieces[at];
     if (!piece) throw new Stop(`There is no piece ${id}.`);
     if (maybe(`refs/heads/${piece.branch}`) ?? maybe(`refs/remotes/origin/${piece.branch}`)) throw new Stop(`${piece.branch} is there already.`);
-    const all = started(), chain = over === null ? all : all.slice(0, all.findIndex((one) => one.piece.id === over) + 1), before = chain.at(-1);
+    // Another one may be half done, without its last lines yet: that is not of this one.
+    const all = started({ unmarked: over !== null }), chain = over === null ? all : all.slice(0, all.findIndex((one) => one.piece.id === over) + 1), before = chain.at(-1);
     if (over !== null && !before) throw new Stop(`Piece ${over} has no branch to go on.`);
     if (before && before.from !== from) throw new Stop(`${before.piece.branch} was cut from another revision: «cut» first.`);
     const proposal = files(from), own = files(under), out = files(before?.tip ?? under), byHand = [], has = new Set([...chain.map((one) => one.piece.id), id]);
