@@ -625,13 +625,14 @@ def main():
         elif args.action not in ("install", "start", "smtp", "stop") or (
                 not RELEASE.exists() and args.action not in ("install", "start")):
             sys.exit(TEXT["continueInstall"])
-    if args.action in ("backup", "update", "rollback", "add-app", "remove-app"):
+    if args.action in ("backup", "update", "rollback"):
         detach()
     if args.action == "install":
         install(args)
     elif args.action == "smtp":
         change_relay(args)
     elif args.action in ("add-app", "remove-app"):
+        detach()
         change_application(args)
     elif args.action == "backup":
         backup(args.archive)
