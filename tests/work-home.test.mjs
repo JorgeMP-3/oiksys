@@ -158,6 +158,18 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.equal(mark.top < whose.top, !wide, "on a phone it has its own line");
     }, { data: { sources: ["tasks"] } });
 
+    open("a task that is not only of this person says whose it is behind its client, whole", "agency", "/next/", async ({ page }) => {
+      const client = { id: "cl_00000000000000000000000001", name: "Escuela de danza contemporánea Salto de Hilo y de la Rueda" }, people = [{ id: "u2", display_name: "Marta Gil" }];
+      await nothingBut(page, { plan: () => ({ items: [["a", "shared", client], ["b", "personal", client, people], ["c", "shared", null], ["d", "shared", client, people]].map(([id, scope, of, assignees]) => ({ id, title: "Tarea " + id, scope, client: of, assignees, href: "/demo/browse/" + id, source: { section: "hoy" } })) }) });
+      await page.reload();
+      await page.waitForSelector(row("tasks:d"));
+      const said = (id) => page.locator(`${row("tasks:" + id)} .ok-row-context`).evaluate((one) => [...one.children].map((part) => part.textContent));
+      assert.deepEqual([await said("a"), await said("b"), await said("c"), await said("d")], [[client.name, "Del equipo"], [client.name], ["Del equipo"], [client.name, "Del equipo"]]);
+      assert.ok(await page.locator(`${row("tasks:a")} .ok-row-context`).evaluate((one) => { const [, whose] = one.children, { right } = whose.getBoundingClientRect(); return whose.scrollWidth <= whose.clientWidth && right <= one.closest(".ok-row-main").getBoundingClientRect().right + 1; }), "a long client leaves it its room");
+      const who = async (id) => { await page.locator(`${row("tasks:" + id)} .ok-row-main`).click(); const fact = page.locator(".ok-panel .ok-about > div", { hasText: "Lleva" }); await page.waitForFunction((title) => document.querySelector("#ok-panel-title")?.textContent === title, "Tarea " + id); const said = await fact.locator("dd").textContent(); if (!wide) { await page.goBack(); await page.waitForSelector(".ok-panel", { state: "detached" }); } return said; };
+      assert.deepEqual([await who("a"), await who("d")], ["El equipo", "Marta Gil"]);
+    });
+
     open("the line of what comes late moves nothing and covers no notice", "agency", "/next/", async ({ page }) => {
       await page.removeLocatorHandler(page.locator(".is-late button")); // Here nobody asks to see them.
       let arrive; const slow = new Promise((done) => { arrive = done; });

@@ -72,7 +72,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
       <span class="ok-row-source" title=${row.label ?? t.sources[row.source]}>${icon(row.icon ?? SOURCE_ICON[row.source] ?? "apps")}</span>
       <a class="ok-row-main" href=${addressOf(location.search, { view, open: row.key }) || location.pathname} aria-current=${open ? "true" : nothing} @click=${(event) => { if (plain(event)) { event.preventDefault(); home.go({ view, open: open ? null : row.key }); } }}>
         <b>${row.title}</b>
-        <span class="ok-row-context">${/* «Con retraso» already says why. */ row.urgent && !late ? html`<span data-warn>${t.urgent}</span>` : nothing}${row.source === "pieces" ? sheet().markOf(row) : nothing}${row.context ? html`<span>${row.context}</span>` : nothing}${when ? html`<span class="ok-row-when-in" ?data-late=${late}>${when}</span>` : nothing}</span>
+        <span class="ok-row-context">${/* «Con retraso» already says why. */ row.urgent && !late ? html`<span data-warn>${t.urgent}</span>` : nothing}${row.source === "pieces" ? sheet().markOf(row) : nothing}${row.context ? html`<span>${row.context}</span>` : nothing}${row.shared ? html`<span class="ok-row-whose">${t.team}</span>` : nothing}${when ? html`<span class="ok-row-when-in" ?data-late=${late}>${when}</span>` : nothing}</span>
       </a>
       ${when ? html`<span class="ok-row-when" ?data-late=${late} aria-hidden="true">${when}</span>` : nothing}
       <span class="ok-row-do">${view !== "later" && row.actions.includes("later") ? html`<span class="ok-row-wait">${menu({ title: a.later, items: laterItems(row), trigger: { label: a.later, about: row.title, icon: "later", only: true, variant: "quiet", disabled: busy } })}</span>` : nothing}${rowButton(row, view, busy)}</span>
@@ -188,7 +188,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
       ${piece && row.kind !== "work" && row.body ? html`<p class="ok-panel-text">${row.body}</p>` : nothing}
       ${facts([
         [t.facts.client, owner?.name && clientOf(owner)], [t.facts.due, row.due && (row.urgency === "late" ? t.late(dueAt(row)) : dueAt(row)), row.urgency === "late"],
-        [t.facts.who, row.kind === "work" ? names(row.people) || t.nobody : names(row.people)], [t.facts.author, row.author], [row.kind === "signal" ? t.facts.from_ : t.facts.since, row.since && (longDay(row.since) || longMoment(row.since))],
+        [t.facts.who, names(row.people) || (row.shared ? t.theTeam : row.kind === "work" ? t.nobody : "")], [t.facts.author, row.author], [row.kind === "signal" ? t.facts.from_ : t.facts.since, row.since && (longDay(row.since) || longMoment(row.since))],
         [t.facts.from, row.sender], [t.facts.channel, row.source === "reception" && row.channel], [t.facts.received, said ? longMoment(row.at) : ""],
       ])}
       ${!row.body || piece ? nothing : said ? html`<blockquote class="ok-said-text">${row.body}</blockquote>` : html`<p class="ok-panel-text">${row.body}</p>`}

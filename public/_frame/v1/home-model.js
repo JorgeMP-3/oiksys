@@ -61,7 +61,7 @@ export function addressOf(search, { view, open = null, form = false }) {
   return query ? "?" + query : "";
 }
 
-const base = { client: null, context: "", due: null, at: null, href: null, out: false, body: "", facts: [], people: [], revision: null, actions: [], unread: false, urgent: false };
+const base = { client: null, context: "", due: null, at: null, href: null, out: false, body: "", facts: [], people: [], revision: null, actions: [], unread: false, urgent: false, shared: false };
 const row = (source, id, kind, own) => ({ ...base, key: `${source}:${id}`, source, id, kind, ...own });
 // What a source sends without an identifier can only be opened. Its key is made of what does not change between two reads.
 const nameless = (...parts) => "?" + parts.filter(Boolean).join("|");
@@ -89,7 +89,7 @@ export function taskRows(value, { link, plane = null }) {
     const id = text(item.id), own = Boolean(id) && !seen.has(id), can = canOf(item), versioned = own && item.revision != null, client = clientOf(item.client), people = peopleOf(item.assignees);
     const { area = "tasks", icon, arrived = false } = SECTIONS[item.source?.section] ?? {}, at = instant(item.date), on = day(item.date) ?? (at && days.format(new Date(at))), title = text(item.title) || t.untitled;
     if (own) seen.add(id);
-    return row("tasks", own ? id : nameless(item.href, title), area === "tasks" ? "work" : "decision", { title, client, context: client?.name ?? "", body: readableReason(text(item.reason), { timeZone: zone }), people, revision: item.revision ?? null, today, urgent: item.urgent === true,
+    return row("tasks", own ? id : nameless(item.href, title), area === "tasks" ? "work" : "decision", { title, client, context: client?.name ?? "", body: readableReason(text(item.reason), { timeZone: zone }), people, revision: item.revision ?? null, today, urgent: item.urgent === true, shared: item.scope === "shared",
       ...(area === "tasks" ? {} : { from: area, label: t.sources[area], icon }), ...(arrived ? { waits: true, at, since: at ?? on } : { due: on, hour: at ? hours.format(new Date(at)) : "" }),
       href: link(item.href), out: true, actions: [...(versioned && can.has("done") ? ["done"] : []), ...(own ? ["later"] : []), ...(versioned && can.has("assign") ? ["assign"] : []), "openPlane"] });
   }).filter(({ key }) => !keys.has(key) && keys.add(key));
@@ -341,10 +341,10 @@ const time = (value) => { const at = Date.parse(value ?? ""); return Number.isFi
  */
 export function listsOf(all, later = new Map(), { now = new Date() } = {}) {
   // A piece that is also one of the tasks of Plane is said once, as the task. What the plan brings from the offers or from
-  // the conversations is said by their own source when it has it too, which knows more of it: only the plan knows that it is urgent.
+  // the conversations is said by their own source when it has it too, which knows more of it: only the plan knows that it is urgent or of the whole team.
   const tasks = new Set(all.filter((one) => one.source === "tasks" && !one.from && one.href).map((one) => one.href)), told = new Set(all.filter((one) => one.source !== "tasks").map((one) => `${one.source} ${one.plane ?? one.href}`));
   const plan = new Map(all.filter((one) => one.from && one.href).map((one) => [`${one.from} ${one.href}`, one])), inPlan = (one) => (one.source === "tasks" ? null : plan.get(`${one.source} ${one.plane ?? one.href}`));
-  const rows = all.filter((one) => (one.source === "pieces" ? !(one.plane && tasks.has(one.plane)) : !(one.from && one.href && told.has(`${one.from} ${one.href}`)))).map((one) => (inPlan(one) ? { ...one, urgent: inPlan(one).urgent } : one));
+  const rows = all.filter((one) => (one.source === "pieces" ? !(one.plane && tasks.has(one.plane)) : !(one.from && one.href && told.has(`${one.from} ${one.href}`)))).map((one) => (inPlan(one) ? { ...one, urgent: inPlan(one).urgent, shared: inPlan(one).shared } : one));
   const today = localDay(now), waiting = rows.filter((one) => later.get(one.key) > today).map((one) => ({ ...one, until: later.get(one.key) }));
   const held = new Set(waiting.map((one) => one.key)), rest = rows.filter((one) => !held.has(one.key));
   // Many rows and few different days: each day is looked at once.

@@ -192,6 +192,12 @@ test("what the plan says is urgent is so in its row, also when another source sa
   assert.deepEqual(urgent([from("paid", {})], paid({ offer_alerts: [offer] })), [["Oferta ha caducado y sus anuncios siguen", false]]);
 });
 
+test("what is of the whole team says so, also when another source says that row", () => {
+  const shared = (items, more = []) => listsOf([...taskRows(plan(items), { link }), ...more], new Map(), { now }).mine.flatMap((group) => group.rows).map((one) => one.shared);
+  assert.deepEqual(shared(["shared", "personal", "own", undefined, true].map((scope, n) => from("hoy", { id: "s" + n, title: "Cosa " + n, scope }))), [true, false, false, false, false]);
+  assert.deepEqual([shared([from("paid", { scope: "shared" })], paid({ offer_alerts: [offer] })), shared([from("paid", { scope: "personal" })], paid({ offer_alerts: [offer] }))], [[true], [false]]);
+});
+
 test("what the plan brings from the offers and from the conversations is a row too, once", () => {
   const rows = taskRows(plan([from("hoy", { id: "a" }), from("paid", { id: "b", date: "2026-12-20" }), from("recepcion", { date: "2026-12-20T10:00:00Z" }), from("hoy", { id: "a", title: "Repetida" })]), { link });
   assert.deepEqual(rows.map((one) => [one.title, one.label ?? "Tarea", one.due, one.actions]), [["Cosa hoy", "Tarea", null, ["later", "openPlane"]], ["Cosa paid", "Ofertas", "2026-12-20", ["later", "openPlane"]], ["Cosa recepcion", "Recepción", null, ["openPlane"]], ["Repetida", "Tarea", null, ["openPlane"]]]);

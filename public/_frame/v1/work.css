@@ -217,8 +217,8 @@
 .ok-row[data-new] .ok-row-main b { font-weight: var(--ok-strong); }
 .ok-row-context { display: flex; gap: var(--ok-dot); min-width: 0; color: var(--ok-fg-3); font-size: var(--ok-t-small); line-height: 1.35; }
 .ok-row-context > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ok-row-when-in { flex: none; }
-.ok-row-context > span:not([data-warn]) + .ok-row-when-in::before { content: "·"; margin-right: var(--ok-dot); color: var(--ok-fg-3); }
+.ok-row-when-in, .ok-row-whose { flex: none; }
+.ok-row-context > span:not([data-warn]) + :is(.ok-row-when-in, .ok-row-whose)::before { content: "·"; margin-right: var(--ok-dot); color: var(--ok-fg-3); }
 /* Why a row cannot wait, before whose it is. It is said whole: when both do not fit in the line, whose it is goes to the next one. */
 .ok-work [data-warn] { color: var(--ok-warn); font-weight: 500; }
 .ok-row-context:has(> [data-warn]) { flex-wrap: wrap; gap: 0 0.625rem; }
