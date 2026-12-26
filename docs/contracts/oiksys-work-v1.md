@@ -83,7 +83,8 @@ and `data.partial` names what is missing. A page with something missing is not a
 | `can` | What this person may do that does not depend on a row: `approve` (the session's `format_approvals`), `later` (without it no row offers «Más tarde»), `done` (reading what they have finished), `todos` (creating a to-do), `clients` (the registry: create, rename, archive), `tools` (creating a tool) | All |
 | `blocks` | The blocks of a client's page, in order: `todos`, `ads`, `crm`, `studio`, `plan`, `webs` or `tool:<name>`. `href` is `null` if there is nowhere to open it. `simulated`: its figures are invented and the page says so | Clientes |
 | `notes` | Lines above the list of Inicio: `connect_plane` (the account has no link with Plane), `choose_role` (it can propose its role) | Inicio |
-| `partial` | Only when something of this page did not arrive in time: `tools`, `order`. Coming back to the tab does not compare it with a page that lacks something else | All |
+| `partial` | Only when something of this page did not arrive in time: `tools`, `order`. Coming back to the tab does not compare it with a page that lacks something else. Todo says it of the tools, with «Reintentar» | All |
+| `guides` | Whether the installation has the sheets of its applications and the written guides. The search box offers them only then | All |
 | `catalogue` | **The whole list, not the six of the menu**, in three groups: `pages`, `applications` and `tools`. Todo and the search box use it | All |
 
 The id is `ok-data` and the type, `application/json`: the browser never runs it.
