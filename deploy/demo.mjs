@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { PUBLIC_ORIGIN } from "../src/oauth-client.mjs";
+import { safeNext } from "../src/session-store.mjs";
 
 // Local examples only. A tab left open overnight is still usable the following day.
 export const DEMO_SESSION_MS = 48 * 3600_000;
@@ -35,9 +36,11 @@ export function demoTransport(prefix, session) {
       if (cookies.length) return res.writeHead(302, { "set-cookie": cookies, "cache-control": "private, no-store",
         location: "/" + url.pathname.replace(/^\/+/, "") + url.search }).end();
     }
-    if (url.pathname === "/auth/oidc/login" || (options.plane !== false && url.pathname === "/auth/login")) return res.writeHead(302, { location: "/__entrar" }).end();
+    // Whoever signs in goes back to the page that asked for it, by the rule of the portal.
+    const next = safeNext(url.searchParams.get("next"));
+    if (url.pathname === "/auth/oidc/login" || (options.plane !== false && url.pathname === "/auth/login")) return res.writeHead(302, { location: "/__entrar" + (next ? "?" + new URLSearchParams({ next }) : "") }).end();
     // A new session each time: «Salir» in the page ends the session for real, and the next visit must still get in.
-    if (url.pathname === "/__entrar") return res.writeHead(302, { "set-cookie": await signedIn(Object.hasOwn(people, url.searchParams.get("quien")) ? people[url.searchParams.get("quien")] : options.person), location: "/next/" }).end();
+    if (url.pathname === "/__entrar") return res.writeHead(302, { "set-cookie": await signedIn(Object.hasOwn(people, url.searchParams.get("quien")) ? people[url.searchParams.get("quien")] : options.person), location: next ?? "/next/" }).end();
     if (url.pathname === "/__salir") return res.writeHead(302, { "set-cookie": SIGNED_OUT, location: "/next/" }).end();
     // The first visit is already signed in; after «Salir» it is not, until the person enters again.
     if (options.signIn && req.method === "GET" && !cookieOf(req.headers.cookie) && (req.headers.accept ?? "").includes("text/html"))

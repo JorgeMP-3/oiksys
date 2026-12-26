@@ -33,6 +33,15 @@ test("the example company", async t => {
     for (const path of ["/api/equipo/v1/personas", "/equipo/"]) assert.deepEqual([(await read(demo, path, ana)).status, (await read(demo, path, guest)).status, (await read(demo, path, owner)).status], [403, 403, 200], path);
   });
 
+  await t.test("signing in goes back to the page that asked for it, and to Inicio when it is no page of the portal", async () => {
+    const goes = async (path, cookie = nobody) => (await read(demo, path, cookie)).headers.get("location"), asked = "?" + new URLSearchParams({ next: "/next/clientes/" });
+    assert.equal(await goes("/next/clientes/?buscar=sur"), "/next/" + asked, "what follows the path is kept by the page itself (session.js)");
+    for (const login of ["/auth/oidc/login", "/auth/login"]) {
+      assert.equal(await goes(await goes(login + asked)), "/next/clientes/", login);
+      for (const next of ["", "?next=//example.test/", "?next=https://example.test/", "?next=/next/%0d%0ax"]) assert.equal(await goes(await goes(login + next)), "/next/", login + next);
+    }
+  });
+
   await t.test("each campaign opens its own page, which names it only to who has it in their lists", async () => {
     const campaigns = async who => (await (await read(demo, "/api/sections/planner?month=" + shiftMonth(currentMonth(), 1), who)).json()).current.map(row => row.work_item);
     const all = await campaigns(owner), hers = new Set((await campaigns(ana)).map(({ href }) => href)), foreign = all.find(({ href }) => !hers.has(href));

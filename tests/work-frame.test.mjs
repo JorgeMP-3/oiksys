@@ -253,6 +253,17 @@ for (const { name, launch, context } of browsers(["computer"])) {
       assert.equal(await other.evaluate(() => document.body.hidden), false);
     });
 
+    open("whoever signs in again is back where they were, with their filter", "/next/clientes/?buscar=cala", async ({ page }) => {
+      const address = page.url(), rows = page.locator(".ok-client");
+      await rows.first().waitFor();
+      await page.context().request.get(new URL("/__salir", address).href);
+      await page.evaluate(() => dispatchEvent(new Event("focus")));
+      await page.getByText("Tu sesión ha terminado. Al entrar vuelves a esta página").waitFor();
+      await page.locator("[data-ok-login]").click();
+      await page.waitForURL(address);
+      await rows.first().waitFor();
+    });
+
     open("a page that was taken from somebody leaves their menu when they come back to the tab", "/next/", async ({ page }) => {
       const loads = []; page.on("load", () => loads.push(page.url()));
       const back = () => page.evaluate(() => dispatchEvent(new Event("focus")));
