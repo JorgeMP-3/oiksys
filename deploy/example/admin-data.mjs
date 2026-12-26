@@ -19,6 +19,9 @@ const whatsapp = { key: randomBytes(32) };
 /** The services of the portal that Administración uses, on in the example of the agency. */
 export const adminServices = { oidc: { signIn: false, client: { issuer } }, accountsGateway: door, whatsappBinding: whatsapp, personalTokens: true, adoptedResend: true };
 
+/** Their name is in what Plane answers (server.mjs). */
+export const JOINED = "00000000-0000-4000-8000-000000000191";
+
 /** The sign-in of somebody with an account of OikSys, already with a second factor. Without one, only that of Plane. */
 export async function anchorOf(db, id) {
   const [link] = await db.query("SELECT i.subject FROM oiksys_identities i JOIN oiksys_users u ON u.id=i.user_id WHERE i.issuer=$1 AND i.user_id=$2 AND u.status='active'", [issuer, id]);
@@ -45,6 +48,8 @@ export async function agencyAdmin(server, ids) {
   await db.run("INSERT INTO role_assignments VALUES ($1,'paid',$2,0)", [gone, OWNER]);
   await map(40).linkPlaneUser(issuer, randomUUID(), gone, OWNER);
   await map(6).setStatus(gone, "disabled", OWNER);
+  // Somebody whose account of Plane was joined and who has not come in yet: only Plane knows their name.
+  await map(9).adopt(issuer, randomUUID(), JOINED, "ejemplo-1", OWNER);
   await invited(server, { nombre: "Nora Vega", correo: "nora.vega@ejemplo.example", role: "studio" }, { nombre: "Hugo Marín", correo: "hugo.marin@ejemplo.example", role: "accounts" });
   await db.run("INSERT INTO profiles VALUES ($1,$2,$3) ON CONFLICT DO NOTHING", [ids.paz, JSON.stringify({ proposed_role: "accounts", proposed_department: "accounts" }), Date.now() - DAY]);
   const agents = [["ag_" + "a".repeat(20), "Informe semanal", "active"], ["ag_" + "b".repeat(20), "Avisos de gasto", "paused"]];

@@ -31,8 +31,8 @@ The directory of Plane, only for whoever has `manage_people`, without parameters
   into «the module is down», and then nothing would be seen. It answers within 5 seconds.
 
 The page joins it with `GET /api/admin/people` (section 3) by the ID of the person, and says who is only in Plane, only
-in OikSys or deactivated in Plane. With the 424 it shows the people of OikSys and says that Plane is not available. With
-any other error it shows nobody.
+in OikSys or deactivated in Plane. With the 424, or any other failure, it shows the people of OikSys and says that Plane
+does not answer. With a 404 the installation has no such service, and nothing is said of it.
 
 ## 2. Removing somebody from OikSys and from Plane
 

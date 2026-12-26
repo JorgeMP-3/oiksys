@@ -29,7 +29,7 @@ export default catalogue({
     failed: "La invitación no ha salido: el servicio de cuentas no respondió", rejected: "El servicio de cuentas no ha aceptado ese correo",
   },
   proposed: (role) => `Dice que es ${role}`, factor: { on: "Obligatorio para esta persona", role: "Obligatorio por su puesto", off: "Opcional" },
-  planeRole: { admin: "Administra el espacio", member: "Miembro", guest: "Cuenta de invitado", unknown: "Sin dato" }, planeOff: "Cuenta desactivada", planeNone: "No está en Plane", planeDown: "Plane no responde", planeApart: { none: "no está en Plane", off: "desactivada en Plane" },
+  planeRole: { admin: "Administra el espacio", member: "Miembro", guest: "Cuenta de invitado", unknown: "Sin dato" }, planeOff: "Cuenta desactivada", planeNone: "No está en Plane", planeDown: "Plane no responde", planeApart: { none: "No está en Plane", off: "Desactivada en Plane" },
   whatsapp: { unverified: (n) => `Termina en ${n}. Falta confirmarlo`, verified: (n) => `Termina en ${n}. Falta que lo acepte desde su perfil`, opted_in: (n) => `Termina en ${n}` },
   adopted: { ready: "Su cuenta de Plane ya está unida", pending: "Se está reenviando su correo de entrada", sent: "Correo de entrada reenviado", rejected: "No se ha podido reenviar su correo de entrada" },
   departures: {
