@@ -4,7 +4,7 @@ services:
     restart: unless-stopped
     image: oiksys-local:${REVISION}
     pull_policy: never
-    command: [node, /server/index.mjs]
+    command: [sh, -c, "exec node --import /app/deploy/server/diagnose.mjs /server/index.mjs 3>&2 >/dev/null 2>&1"]
     working_dir: /server
     user: "1000:1000"
     read_only: true
@@ -14,7 +14,7 @@ services:
     mem_limit: 256m
     cpus: 0.5
     pids_limit: 64
-    logging: {driver: none}
+    logging: {driver: local, options: {max-size: "32k", max-file: "1"}}
 
   gateway:
     restart: unless-stopped

@@ -175,12 +175,18 @@ The [installer](../install.md#install-a-reviewed-application) takes a directory 
 `server/index.mjs`. No new fields are required by the manifest. Other installations may supply a different runtime.
 The standalone server reserves the page path `/source/` for the release archive.
 
+- `review-app` fingerprints exactly the files installed. `add-app` requires the reviewer's `--digest` and checks
+  the staged copy before publication. As in the kit's [bundleDigest](../../src/tool-registry.mjs), hash the
+  manifest then the files under `server/` in depth-first order, sorting names by UTF-16 code unit. For each file
+  feed SHA-256 the UTF-8 bytes of `JSON.stringify([relativePath, byteLength])`, a newline and the raw bytes.
+  Paths use `/` relative to the package root. Other top-level entries and empty directories are not installed.
 - The installer runs `node /server/index.mjs` with Node 24 from the installed release. The working directory is
   `/server`, user and group 1000. Listen on port 8080 on all IPv4 interfaces. Serve the original public paths.
   Bundle dependencies and assets locally. There are no install scripts, external downloads or outgoing Internet access.
 - The filesystem is read-only except for temporary space and, when `datos_propios` is set, a private, persistent
   `/data` directory. Put the application's own database there. Each application implements its declared retention.
-  The container has 256 MiB of memory, half a CPU and at most 64 processes or threads.
+  The container has 256 MiB of memory, half a CPU and at most 64 processes or threads. The default installation
+  shares disk space with PostgreSQL without a per-application quota.
 - `OIKSYS_APPLICATION` is the audience and `OIKSYS_ORIGIN` the issuer. Verify the
   [signed pass](oiksys-identity-v1.md#the-pass) with the public JWK in `/run/identity.jwk`.
   The proxy forwards the pass, method, URI, body, content type and Accept. It drops browser credentials and

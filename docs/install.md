@@ -76,31 +76,49 @@ portal. **Its page runs on the portal's origin and can act with the visitor's se
 including its browser code, dependencies, licence and data retention. Provide its corresponding source to users as
 required by its licence. The portal source download covers the release, not packages added later.
 
-Take a [backup](#back-up-and-restore) and schedule a short interruption to the portal. Use the installer matching the
-running release. Give the directory and the team roles eligible to open the application. For example, with a reviewed
-package whose manifest says `"nombre": "cuts"`, `"ruta": "/cortes/"` and `"menu": true` in `interfaz`, run
+During review, record the name, version, owner and SHA-256 printed by this command. It needs neither root nor
+Docker and does not execute the package. Keep the approved digest separately from the package.
 
 ```sh
-sudo deploy/server/oiksys add-app /root/cuts --roles admin member
+deploy/server/oiksys review-app ./cuts
+```
+
+Take a [backup](#back-up-and-restore) and schedule a short interruption to the portal. Use the installer matching the
+running release. Docker must support isolated internal bridges (`gateway_mode_ipv4=isolated`, tested on Engine 29).
+Set `REVIEWED_SHA256` to the 64 characters from the **reviewer's record**. Computing a fresh digest on delivery
+would approve any changes made since review. With a reviewed package whose manifest says `"nombre": "cuts"`,
+`"ruta": "/cortes/"` and `"menu": true` in `interfaz`, run
+
+```sh
+sudo deploy/server/oiksys add-app /root/cuts --digest "$REVIEWED_SHA256" --roles admin member
 sudo deploy/server/oiksys status
 ```
 
-The installer checks the manifest and roles before stopping the portal, copies the package, assigns a private network
+The installer checks the copied files against the digest, validates the manifest and eligible team roles before
+stopping the portal, assigns a private network
 and service credential, rebuilds the menu and checks the public health and protected addresses. A duplicate name or
 route fails before publication. **Installation grants no access.** In **Administración → Permisos**, grant the required
 actions to roles or people and select their clients. Reload the menu, open **Cortes** as a member and check another
 person's access too. Guests cannot enter. An API-only application has no menu entry.
 
-If a probe fails after publication, the application stays installed. Inspect `status`, check the package's startup,
-paths and timeout, and retry `start` or retire the application. A stopped or failing application does not prevent
-the portal from starting. Application and gateway logs are disabled to keep credentials and client data private.
-If maintenance is interrupted, `start` finishes the pending change.
+If a probe fails after publication, the application stays installed. Run `status` to see stopped containers,
+exit codes, memory failures and the last recognized error, such as a missing import. Check bundled dependencies,
+port 8080, the health path and timeout. Retry `start` or retire the application. The runtime keeps only fixed
+diagnostic messages in a bounded log. It discards standard output, standard error and gateway logs. Reproduce
+unrecognized errors offline with test data. While the application or its gateway is down, authorized visitors see
+the portal's retry page and API calls still return errors. After an interrupted application change, `start` finishes it.
 
 The private installation stores each package and, when declared, its database under
 `/var/lib/oiksys/applications/<id>/`. Stop, start, backup, restore, update and rollback include installed
-applications. Updates and rollbacks change the portal release and Node runtime, retaining application code and data.
-The installer refuses a switch to a release without application support while any remain. Check compatibility and
+applications. **There is no in-place application upgrade yet.** Updates and rollbacks change the portal release
+and Node runtime, retaining application code and data. A switch to a release without application support requires
+retiring all applications first. Check compatibility and
 the application's own records after recovery. Keep backups private, including those from before a removal.
+
+**Disk space is shared with PostgreSQL.** There is no automatic quota on `/data`. An application can fill the
+filesystem and interrupt the whole installation. Monitor free space and retention before enabling writes.
+`status` reports each installed package's disk use including data and the free space on the installation
+filesystem. Account for backups and retired data separately. Use filesystem quotas where available.
 
 ### Remove an application
 

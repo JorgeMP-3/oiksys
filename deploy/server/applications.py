@@ -38,9 +38,34 @@ def installed(state):
     return [p.name for p in (state / "applications").glob("*")]
 
 
+def status(state):
+    names = sorted(installed(state))
+    for name in names:
+        package = state / "applications" / name
+        used = subprocess.check_output(["du", "-sk", package], text=True).split()[0]
+        print(f"Application {name} uses {used} KiB including private data.")
+        container = "oiksys-app-" + name + "-1"
+        result = subprocess.run(["docker", "inspect", "-f",
+                                 "{{.State.Status}} {{.State.ExitCode}} {{.State.OOMKilled}}", container],
+                                capture_output=True, text=True)
+        if result.returncode:
+            print("  No container found. Run oiksys start.")
+            continue
+        phase, code, oom = result.stdout.split()
+        if phase != "running":
+            print(f"  {phase}, exit {code}." + (" Memory limit exceeded." if oom == "true" else ""))
+            diagnostic = subprocess.run(["docker", "logs", "--tail", "1", container],
+                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            if not diagnostic.returncode and diagnostic.stdout.strip():
+                print("  Last error:", diagnostic.stdout.strip())
+    if names:
+        print(f"Free on the installation filesystem: {shutil.disk_usage(state).free // 1024} KiB.")
+
+
 def require_support(release):
     if not (release / OPERATOR).is_file():
-        raise ValueError("This release cannot host applications. Use a compatible release.")
+        raise ValueError("This release cannot host applications. Use a compatible release or retire "
+                         "the installed applications first with remove-app --keep-data.")
 
 
 def catalogue(site, revision, names):
@@ -58,20 +83,65 @@ def catalogue(site, revision, names):
     return routes
 
 
-def copy_server(source, target):
+def server_files(source):
     if source.is_symlink() or not source.is_dir():
-        raise ValueError("Expected a regular server directory.")
-    target.mkdir(mode=0o755)
-    target.chmod(0o755)
-    for file in source.iterdir():
+        raise ValueError(f"Expected a regular server directory at {str(source)!r}.")
+    # Match the kit's bundleDigest order (JavaScript sorts UTF-16 code units).
+    for file in sorted(source.iterdir(), key=lambda p: p.name.encode("utf-16-be")):
         mode = file.lstat().st_mode
         if stat.S_ISDIR(mode):
-            copy_server(file, target / file.name)
+            yield from server_files(file)
         elif stat.S_ISREG(mode):
-            shutil.copyfile(file, target / file.name)
-            (target / file.name).chmod(0o644)
+            yield file
         else:
-            raise ValueError("The server must contain only directories and regular files.")
+            raise ValueError(f"Expected a regular file or directory at {str(file)!r}.")
+
+
+def manifest_bytes(directory):
+    source = directory / MANIFEST
+    if not stat.S_ISREG(source.lstat().st_mode) or source.stat().st_size > 65536:
+        raise ValueError(f"Expected a regular manifest up to 64 KiB at {str(source)!r}.")
+    return source.read_bytes()
+
+
+def digest(content, server):
+    """Same framing as src/tool-registry.mjs, for exactly the files we install."""
+    result = hashlib.sha256()
+
+    def header(name, size):
+        frame = json.dumps([name, size], ensure_ascii=False, separators=(",", ":"))
+        result.update((frame + "\n").encode())
+
+    header(MANIFEST, len(content))
+    result.update(content)
+    for file in server_files(server):
+        header("server/" + file.relative_to(server).as_posix(), file.stat().st_size)
+        with file.open("rb") as stream:
+            while block := stream.read(1024 * 1024):
+                result.update(block)
+    if not (server / "index.mjs").is_file():
+        raise ValueError("Expected server/index.mjs.")
+    return result.hexdigest()
+
+
+def review(directory):
+    content = manifest_bytes(directory)
+    manifest = json.loads(content.decode("utf8"))
+    if not isinstance(manifest, dict):
+        raise ValueError("Expected an application manifest.")
+    print("Application pages share the portal origin and can act with the visitor's session.")
+    print(json.dumps({key: manifest.get(key) for key in ("nombre", "titulo", "version", "dueno")}))
+    print("SHA-256", digest(content, directory / "server"))
+
+
+def copy_server(source, target):
+    for file in server_files(source):
+        destination = target / file.relative_to(source)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(file, destination)
+        destination.chmod(0o644)
+    for directory, _, _ in os.walk(target):
+        os.chmod(directory, 0o755)
 
 
 def prepare(state, revision, args):
@@ -90,10 +160,15 @@ def prepare(state, revision, args):
         raise ValueError("Check the installed applications against roles.json.")
     adding = args.action == "add-app"
     if adding:
-        source = args.directory / MANIFEST
-        if not stat.S_ISREG(source.lstat().st_mode) or source.stat().st_size > 65536:
-            raise ValueError("Expected a regular manifest up to 64 KiB.")
-        content = source.read_bytes()
+        eligible = [role["id"] for role in roles["roles"] if role["id"] != "client"]
+        if len(set(args.roles)) != len(args.roles) or not set(args.roles) <= set(eligible):
+            raise ValueError("Choose each role once from " + ", ".join(eligible) + ".")
+        content = manifest_bytes(args.directory)
+        package = pending / "package"
+        package.mkdir()
+        copy_server(args.directory / "server", package / "server")
+        if digest(content, package / "server") != args.digest:
+            raise ValueError("Package differs from the reviewed SHA-256 digest. Check with the reviewer.")
         manifest = json.loads(content.decode("utf8"))
         name = manifest.get("nombre") if isinstance(manifest, dict) else None
         if not isinstance(name, str) or not re.fullmatch("[a-z][a-z0-9-]{1,30}[a-z0-9]", name):
@@ -119,18 +194,13 @@ def prepare(state, revision, args):
     routes = catalogue(site, revision, names)
     if adding:
         route = next(row for row in routes if row["id"] == name)
-        package = pending / "package"
-        package.mkdir()
-        copy_server(args.directory / "server", package / "server")
-        if not (package / "server/index.mjs").is_file():
-            raise ValueError("Expected server/index.mjs.")
         if manifest["datos_propios"] is not None:
             data = package / "data"
             data.mkdir()
             os.chown(data, 1000, 1000)
         store(package / "credential", secrets.token_hex(40).encode(), private=True)
     store(pending / "plan", json.dumps({"id": name, "add": adding, "path": route["path"],
-                                        "page": route["page"]}).encode())
+                                        "page": route["page"], "digest": args.digest if adding else None}).encode())
 
 
 def apply(state, compose):
@@ -142,6 +212,11 @@ def apply(state, compose):
     root.mkdir(exist_ok=True)
     package = root / name
     module = state / "site/modules" / name
+    if plan["add"]:
+        content = manifest_bytes(module if module.exists() else pending / "site/modules" / name)
+        server = (package if package.exists() else pending / "package") / "server"
+        if digest(content, server) != plan["digest"]:
+            raise ValueError("Pending application differs from the reviewed SHA-256 digest.")
     if not (pending / "stopped").exists():
         targets = [] if plan["add"] else ["gateway-" + name, "app-" + name]
         compose("rm", "-sf", "proxy", "portal", *targets)
@@ -226,7 +301,8 @@ def configure(state, revision):
         credentials[name] = {"token_sha256": hashlib.sha256(token).hexdigest(), "apps": [name]}
         app, gateway = "app-" + name, "gateway-" + name
         peers[name] = [gateway]
-        networks[app] = {"internal": True}
+        networks[app] = {"internal": True, "driver_opts": {
+            "com.docker.network.bridge.gateway_mode_ipv4": "isolated"}}
         services[gateway] = {
             "extends": {"file": "application.yaml", "service": "gateway"},
             "environment": {"APP": app, "TIMEOUT": str(timeout) + "s", "HEALTH": route["health"]},

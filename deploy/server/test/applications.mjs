@@ -1,7 +1,9 @@
 // One isolated --lab host. The owner, member and guest came through the normal invitation flow.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
+import { createServer } from "node:http";
+import { once } from "node:events";
 import { setTimeout as wait } from "node:timers/promises";
 import { rehearse } from "./recovery.mjs";
 
@@ -38,12 +40,14 @@ async function afterMaintenance(read) {
 }
 const readAgain = (page, path) => afterMaintenance(() => request(page, path));
 
-function isolation() {
+async function isolation() {
   const inspect = template => docker("inspect", "-f", template, server);
   assert.equal(inspect("{{.Config.User}}"), "1000:1000");
   assert.equal(inspect("{{.HostConfig.ReadonlyRootfs}}"), "true");
   assert.equal(inspect("{{range $network, $_ := .NetworkSettings.Networks}}{{$network}}{{end}}"), "oiksys_app-cuts");
   assert.equal(docker("network", "inspect", "-f", "{{.Internal}}", "oiksys_app-cuts"), "true");
+  const [subnet] = JSON.parse(docker("network", "inspect", "-f", "{{json .IPAM.Config}}", "oiksys_app-cuts"));
+  assert.ok(!subnet.Gateway);
   assert.deepEqual(inspect("{{range .Mounts}}{{println .Destination}}{{end}}").split("\n").sort(),
     ["/data", "/run/identity.jwk", "/run/secrets/service", "/server"]);
   docker("exec", server, "node", "--input-type=module", "-e", `
@@ -57,6 +61,28 @@ function isolation() {
       assert.equal((await fetch("http://proxy:8081" + path)).status, 404);
     assert.equal((await fetch("http://proxy:8081/internal/permisos/v1/clientes")).status, 401);
   `);
+
+  // A normal internal bridge can still reach listeners on its host gateway.
+  const listener = createServer((_, res) => res.end("lab"));
+  listener.listen(0, "0.0.0.0");
+  await once(listener, "listening");
+  try {
+    const host = docker("network", "inspect", "-f", "{{(index .IPAM.Config 0).Gateway}}", "bridge");
+    const url = "http://" + host + ":" + listener.address().port;
+    assert.equal(await (await fetch(url)).text(), "lab");
+    docker("exec", server, "node", "--input-type=module", "-e", `
+      import assert from "node:assert/strict";
+      await assert.rejects(fetch(process.argv[1], { signal: AbortSignal.timeout(2000) }));
+    `, url);
+  } finally { listener.close(); }
+  // Bound the write. Never exhaust a lab host's real database filesystem.
+  const data = "/var/lib/oiksys/applications/cuts/data";
+  assert.equal(statSync(data).dev, statSync("/var/lib/oiksys/postgres").dev);
+  docker("exec", server, "node", "-e",
+    "require('node:fs').writeFileSync('/data/probe', require('node:crypto').randomBytes(4 * 1024 * 1024), { flag: 'wx', flush: true })");
+  assert.equal(statSync(data + "/probe").size, 4 * 1024 * 1024);
+  docker("exec", server, "node", "-e", "require('node:fs').unlinkSync('/data/probe')");
+  console.log("The host listener was unreachable. A bounded application write used the PostgreSQL filesystem");
 }
 
 export async function applications({ admin, employee, guest, origin, newPage, cli, database, session, step }) {
@@ -70,8 +96,9 @@ export async function applications({ admin, employee, guest, origin, newPage, cl
   });
   const park = () => Promise.all(people.map(reconnect));
   await park();
-  cli("add-app", packagePath, "--roles", "admin", "member");
-  isolation();
+  const digest = cli("review-app", packagePath).match(/^SHA-256 ([0-9a-f]{64})$/m)[1];
+  cli("add-app", packagePath, "--digest", digest, "--roles", "admin", "member");
+  await isolation();
   step("check anonymous application routes");
   const anonymous = await newPage();
   await reconnect(anonymous);
@@ -135,10 +162,27 @@ export async function applications({ admin, employee, guest, origin, newPage, cl
   const delayed = request(admin, "/api/cortes/slow");
   assert.equal((await session(guest)).status, 200);
   assert.ok([502, 504].includes((await delayed).status));
+  const unavailable = async () => {
+    const response = await afterMaintenance(() => employee.goto(origin + "/cortes/"));
+    assert.equal(response.status(), 200);
+    await employee.locator("h1").filter({ hasText: "Cortes" }).waitFor();
+    await employee.locator('a.ok-btn.is-primary[href="/cortes/"]').waitFor();
+    await employee.locator('a.ok-btn[href="/next/"]').waitFor();
+    assert.ok([502, 503, 504].includes((await readAgain(admin, list)).status));
+    assert.equal((await readAgain(guest, list)).status, 403);
+    assert.equal((await readAgain(anonymous, list)).status, 401);
+    assert.equal((await session(guest)).status, 200);
+  };
   docker("stop", server);
-  assert.ok([502, 503, 504].includes((await request(admin, list)).status));
-  assert.equal((await session(guest)).status, 200);
+  await unavailable();
+  const status = cli("status");
+  assert.match(status, /Application cuts uses [1-9]\d* KiB.*\n  exited, exit/);
+  const gateway = "oiksys-gateway-cuts-1";
+  docker("stop", gateway);
+  await unavailable();
+  docker("start", gateway);
   docker("start", server);
+  console.log("Stopped application and gateway showed the shell with retry and home. API errors stayed separate");
   await park();
   await rehearse(async label => {
     step(label);

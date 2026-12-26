@@ -408,18 +408,60 @@ class Installation(unittest.TestCase):
         self.addCleanup(docker.stop)
         args = SimpleNamespace(action="add-app", directory=self.state.parent / "cuts", roles=["admin", "member"])
         shutil.copytree(SERVER / "test/cuts", args.directory)
+        args.digest = module.digest(module.manifest_bytes(args.directory), args.directory / "server")
         return module, args
+
+    def test_application_digest_matches_the_kit_and_checks_the_staged_copy(self):
+        module, args = self.application_host()
+        reviewed = subprocess.run(["node", "--input-type=module", "-e",
+                                   "import { bundleDigest } from './src/tool-registry.mjs';"
+                                   "console.log(await bundleDigest(process.argv[1]))", args.directory],
+                                  cwd=REPO, check=True, text=True, capture_output=True)
+        self.assertEqual(args.digest, reviewed.stdout.strip())
+        with patch("os.getuid", return_value=1000), patch("sys.argv", ["oiksys", "review-app", str(args.directory)]), \
+                redirect_stdout(StringIO()) as output:
+            self.ops["main"]()
+        self.assertIn(args.digest, output.getvalue())
+        with patch("sys.argv", ["oiksys", "add-app", str(args.directory), "--roles", "admin"]), \
+                redirect_stderr(StringIO()) as errors, self.assertRaises(SystemExit):
+            self.ops["main"]()
+        self.assertIn("--digest", errors.getvalue())
+        copy = module.copy_server
+
+        def changed(source, target):
+            copy(source, target)
+            (target / "index.mjs").write_text("changed")
+
+        with patch.object(module, "copy_server", changed), self.assertRaisesRegex(ValueError, "SHA-256"):
+            module.prepare(self.state, "test", args)
+        for file in (args.directory / module.MANIFEST, args.directory / "server/index.html"):
+            before = file.read_bytes()
+            file.write_bytes(before + b" ")
+            with self.assertRaisesRegex(ValueError, "SHA-256"):
+                module.prepare(self.state, "test", args)
+            file.write_bytes(before)
+        self.assertEqual(module.installed(self.state), [])
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_application_restart_checks_the_pending_package(self, *_):
+        module, args = self.application_host()
+        module.prepare(self.state, "test", args)
+        (self.state / ".application-change/package/server/index.mjs").write_text("changed")
+        with self.assertRaisesRegex(ValueError, "SHA-256"):
+            module.apply(self.state, self.fail)
+        self.assertEqual(module.installed(self.state), [])
 
     def test_application_checks_before_touching_the_portal(self):
         module, args = self.application_host()
         roles = (self.site / "roles.json").read_bytes()
         for invalid in (["client"], ["absent"], ["member", "member"]):
             args.roles = invalid
-            with self.assertRaises(ValueError):
+            with self.assertRaisesRegex(ValueError, "admin, member"):
                 module.prepare(self.state, "test", args)
         args.roles = ["member"]
         (args.directory / "server/link").symlink_to(self.site)
-        with self.assertRaises(ValueError):
+        with self.assertRaisesRegex(ValueError, "server/link"):
             module.prepare(self.state, "test", args)
         self.assertEqual((self.site / "roles.json").read_bytes(), roles)
         self.assertFalse((self.site / "modules").exists())
@@ -447,9 +489,11 @@ class Installation(unittest.TestCase):
         value = module.read(manifest)
         value.update(nombre="reserve", titulo="Reservas", interfaz={"menu": False}, datos_propios=None)
         manifest.write_text(json.dumps(value))
+        args.digest = module.digest(manifest.read_bytes(), args.directory / "server")
         with self.assertRaises(ValueError):
             module.prepare(state, "test", args)
         manifest.write_text(json.dumps(value).replace("/cortes/", "/reservas/"))
+        args.digest = module.digest(manifest.read_bytes(), args.directory / "server")
         module.prepare(state, "test", args)
         module.apply(state, record)
         module.configure(state, "test")

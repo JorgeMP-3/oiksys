@@ -331,7 +331,7 @@ def check_https(config, timeout=90, route=None):
             if time.monotonic() >= deadline:
                 if route:
                     raise OperatorError(f"Installed {route['id']}, but {path} did not return {status}. "
-                                        "Check the application or run remove-app with --keep-data.")
+                                        "Check oiksys status or run remove-app with --keep-data.")
                 raise OperatorError(TEXT["httpsUnavailable"].format(name=name))
             time.sleep(2)
 
@@ -590,8 +590,11 @@ def main():
     for action in ("backup", "restore"):
         commands.add_parser(action).add_argument("archive", type=Path)
     commands.add_parser("recover").add_argument("email")
+    review = commands.add_parser("review-app", help="record a package digest during review, without running it")
+    review.add_argument("directory", type=Path)
     add = commands.add_parser("add-app", help="install a reviewed application")
     add.add_argument("directory", type=Path)
+    add.add_argument("--digest", required=True, help="SHA-256 recorded by the reviewer")
     add.add_argument("--roles", required=True, nargs="+", help="eligible team roles, no grants")
     remove = commands.add_parser("remove-app", help="retire an application and revoke its grants")
     remove.add_argument("id")
@@ -600,6 +603,9 @@ def main():
     for action in ("start", "stop", "status", "resend", "update", "rollback"):
         commands.add_parser(action)
     args = parser.parse_args()
+    if args.action == "review-app":
+        applications.review(args.directory)
+        return
     if os.getuid() != 0:
         sys.exit("Run as root.")
     os.umask(0o077)
@@ -614,6 +620,9 @@ def main():
         sys.exit(TEXT["noInstall"])
     if (STATE / "maintenance").exists() or (STATE / "recovery").exists():
         if args.action != "start":
+            marker = STATE / "maintenance"
+            if marker.exists() and marker.read_text() == "application":
+                sys.exit("Application change interrupted. Run oiksys start to finish the pending change.")
             sys.exit("Maintenance was interrupted. Run oiksys start to recover the last confirmed release.")
         detach()
         repair()
@@ -633,6 +642,8 @@ def main():
     elif args.action == "smtp":
         change_relay(args)
     elif args.action in ("add-app", "remove-app"):
+        if args.action == "add-app":
+            print("Application pages share the portal origin and can act with the visitor's session.")
         detach()
         change_application(args)
     elif args.action == "backup":
@@ -654,7 +665,11 @@ def main():
         compose("run", "--rm", "--no-deps", "-T", "-e", "FIRST_ADMIN", "-e", "RECOVERY_ACCOUNT",
                 "portal", "node", "bootstrap.mjs", "recover")
     else:
-        compose("stop" if args.action == "stop" else "ps")
+        if args.action == "stop":
+            compose("stop")
+            return
+        compose("ps", "--all")
+        applications.status(STATE)
         if args.action == "status" and subprocess.check_output(
                 ["docker", "ps", "-q", "--filter", "name=^/oiksys-portal-1$"]).strip():
             compose("exec", "-T", "portal", "node", "bootstrap.mjs", "status")
