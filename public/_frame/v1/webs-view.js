@@ -9,7 +9,7 @@ import { longMoment, shortMoment } from "./work-dates.js";
 import { simulated } from "./work-actions.js";
 import { DECISIONS, formatBytes, grouped, matching, previewUrl, stateOf } from "./webs-model.js";
 import { forms } from "./webs-forms.js";
-import { administration, storage } from "./webs-admin.js";
+import { administration, identity, storage } from "./webs-admin.js";
 import W from "./es-webs.js";
 
 const t = W.view, guide = PAGES["guia-webs"];
@@ -72,8 +72,8 @@ export function mountWebs(host, webs, data) {
   }
 
   function said(item, label) {
-    const who = item.actor_id === data.person?.id ? W.saidYou[item.to_state] : W.said[item.to_state]?.(item.actor_name || W.who.someone(item.actor_id));
-    return html`<blockquote class="ok-said-text"><p class="ok-quiet">${who} ${label ? W.saidOf(label) : ""} · ${moment(item.created_at)}</p><p>${item.comment}</p></blockquote>`;
+    const mine = item.actor_id === data.person?.id, who = mine ? W.saidYou[item.to_state] : W.said[item.to_state]?.(item.actor_name || W.who.someone(item.actor_id));
+    return html`<blockquote class="ok-said-text"><p class="ok-quiet">${who} ${label ? W.saidOf(label) : ""} · ${moment(item.created_at)}</p><p>${item.comment}</p>${mine || item.actor_name || !item.actor_id ? nothing : identity(item.actor_id)}</blockquote>`;
   }
 
   function actions(web, version) {

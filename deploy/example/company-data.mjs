@@ -260,7 +260,8 @@ export function companyDemo({ kind, site, matrix, server, base, transport, accou
         if (!kept) return end(bytes);
         const { status, headers } = kept, html = /^text\/html/.test(headers["content-type"] ?? ""), policy = headers["content-security-policy"];
         const own = status === 200 && Object.hasOwn(FILES, path);
-        if (own) { bytes = FILES[path](String(bytes)); headers["cache-control"] = "no-store"; delete headers.etag; }
+        // The address of a script says which words it was written with, and then it is kept as the rest are.
+        if (own) { bytes = FILES[path](String(bytes)); delete headers.etag; if (!path.endsWith(".js") || url.search !== `?v=${url.searchParams.get("v")}${spoken()}`) headers["cache-control"] = "no-store"; }
         if (status === 200 && /^\/_frame\/v1\/.*\.js$/.test(path)) { bytes = keyed(String(bytes)); if (spoken()) delete headers.etag; }
         else if (html && bytes) {
           const [text, page] = String(bytes).split(MARK);

@@ -139,7 +139,7 @@ export async function websDemo({ server, base, transport, ids, names, projects, 
     /** What the real server answered, with what it lacks; and the page, which may frame the previews of this address. */
     async after(req, res, url, upstream, headers) {
       const origin = demoOrigin(req);
-      if (url.pathname === "/next/webs/" && upstream.status === 200) {
+      if (/^\/next\/webs\/(?:index\.html)?$/.test(url.pathname) && upstream.status === 200) {
         headers["content-security-policy"] = headers["content-security-policy"].replace("frame-src " + INSTALLATION.vista, `frame-src ${origin}${VISTA}`);
         return false;
       }

@@ -11,12 +11,12 @@ const versionOf = (v) => LABEL.test(v?.label ?? "") && STATES.includes(v.state);
 /** `together`: how long the list waits for all of its webs before it is shown. */
 export function createWebs({ read, send, session, ingest, address, together = TOGETHER }) {
   // Of the space and of the clients of the person: `undefined` until they come, and `null` if they could not be read.
-  const state = { kind: "loading", place: placeOf(address.search()), webs: [], caps: {}, filter: "", done: null, projects: undefined, admin: undefined };
+  const state = { kind: "loading", place: placeOf(address.search()), webs: [], caps: {}, filter: "", done: null, projects: undefined, admin: undefined, renewing: false };
   const listeners = new Set(), draw = () => listeners.forEach((f) => f());
   const current = () => state.webs.find((w) => w.slug === state.place.web);
   const chosen = (web = current()) => web?.versions?.find((v) => v.label === state.place.version) ?? web?.versions?.[0];
   const href = (where) => addressOf(address.search(), where);
-  let generation = 0, page = 0;
+  let generation = 0, page = 0, asked = 0;
 
   async function versions(web) {
     try {
@@ -30,7 +30,7 @@ export function createWebs({ read, send, session, ingest, address, together = TO
   async function start() {
     const ticket = ++generation;
     const now = () => ticket === generation;
-    Object.assign(state, { kind: "loading", caps: {}, webs: [], admin: undefined, done: null });
+    Object.assign(state, { kind: "loading", caps: {}, webs: [], admin: undefined, renewing: false, done: null });
     draw();
     try {
       const mine = readProjects(now), list = await read(api());
@@ -53,7 +53,7 @@ export function createWebs({ read, send, session, ingest, address, together = TO
           open ? moved(true) : draw();
         }
       };
-      const admin = !caps.can_admin ? null : read(api() + "/admin").catch(() => null).then((value) => { if (now()) { state.admin = value; if (state.kind === "ready") draw(); } });
+      const admin = caps.can_admin ? readAdmin(now) : null;
       await atMost(together, Promise.all([mine, admin, ...Array.from({ length: 4 }, worker)]));
       if (!now()) return;
       for (const web of rows) web.late = web.reading;
@@ -67,6 +67,13 @@ export function createWebs({ read, send, session, ingest, address, together = TO
     const projects = await session().then((mine) => mine.user.projects ?? []).catch(() => null);
     if (!now()) return;
     state.projects = projects;
+    if (state.kind === "ready") draw();
+  }
+  /** The space in use and the permissions. Each upload takes room, and somebody else may have changed who may do what. */
+  async function readAdmin(now = () => true) {
+    const mine = ++asked, value = await read(api() + "/admin").catch(() => null);
+    if (mine !== asked || !now()) return;
+    Object.assign(state, { admin: value, renewing: false });
     if (state.kind === "ready") draw();
   }
   const atMost = (ms, work) => { let timer; return Promise.race([work, new Promise((done) => { timer = setTimeout(done, ms); })]).finally(() => clearTimeout(timer)); };
@@ -112,13 +119,15 @@ export function createWebs({ read, send, session, ingest, address, together = TO
 
   /** `fresh`: the versions of the open web have just been read. */
   function moved(fresh = false) {
-    const before = state.place.web;
+    const before = state.place;
     ++page;
     state.place = placeOf(address.search());
     state.done = null;
     const web = current();
     // Who comes into a web, or asks for its last version, reads its versions again.
-    if (web && !fresh && !web.reading && (web.slug !== before || !state.place.version || web.checking)) again(web);
+    if (web && !fresh && !web.reading && (web.slug !== before.web || !state.place.version || web.checking)) again(web);
+    // And who comes into the permissions, the permissions and the space.
+    if (state.place.kind === "admin" && before.kind !== "admin" && !fresh && state.caps.can_admin) { state.renewing = true; readAdmin(); }
     draw();
     if (web) details(web);
   }
@@ -166,6 +175,6 @@ export function createWebs({ read, send, session, ingest, address, together = TO
     if (web === current() && chosen() === version) done(action, web.name + " · " + version.label);
     else draw();
   }
-  return { state, start, readProjects, current, chosen, detail, open, moved, href, draw, done, write, decide,
+  return { state, start, readProjects, readAdmin, current, chosen, detail, open, moved, href, draw, done, write, decide,
     dismiss() { state.done = null; draw(); }, subscribe(fn) { listeners.add(fn); } };
 }
