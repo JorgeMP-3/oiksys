@@ -46,7 +46,7 @@ export function createHome({ sources, later, finished, outcome, send, address, m
   // Who decided it and its title are of whoever may still see it. Without a yes, only that it is gone is said.
   async function leftAgain() {
     const { gone } = state;
-    if (!gone || gone.unsure || gone.badly) return;
+    if (!gone || gone.unsure || gone.badly || gone.doubt) return;
     const { outcome: _, ...rest } = gone, unnamed = { ...rest, who: "" }, still = last("outcome");
     const said = !outcome ? gone : await decided(left).then((known) => (known ? { ...rest, outcome: known } : unnamed), (error) => ([403, 404].includes(error?.status) ? unnamed : gone));
     if (still() && state.gone === gone && said !== gone) set({ gone: said });
@@ -231,6 +231,11 @@ export function createHome({ sources, later, finished, outcome, send, address, m
     set({ busy: left });
     if (!read || state.sources[source].kind !== "ready") return;
     const saved = action === "later" ? state.later.get(key) === input.until : action === "back" ? !state.later.has(key) : Boolean(now_) && (action === "seen" ? !now_.unread : action === "edit" ? now_.title === input.title && now_.due === input.due && (now_.client?.id ?? null) === input.client && (now_.people[0]?.id ?? null) === input.person : action === "assign" && now_.people.some((person) => person.id === input.person));
+    // It may be among what came badly: then nobody knows that it has gone, nor whether it was saved.
+    if (!saved && !now_ && cameBadly(key)) {
+      if (state.open === key) go({ open: null }, { replace: true });
+      return set({ problems: with_(state.problems, key, null), gone: { ...goneWith(key), doubt: true } });
+    }
     // A row that is no longer here may have gone for another reason: only that is known, and only that is said.
     const said = saved ? "checked" : now_ ? null : "left";
     set({ problems: with_(state.problems, key, said ? null : { kind: "notSaved", action, input }), ...(said ? { gone: null, done: { key, action: said, title: row.title, needs: null, undo: null } } : {}) });
