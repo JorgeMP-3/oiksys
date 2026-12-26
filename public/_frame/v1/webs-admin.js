@@ -2,7 +2,7 @@
 // changing the publication rule, including reordering it, invalidates the automation keys.
 import { html, nothing } from "./lib/lit-html.js";
 import { keyed } from "./lib/directives/keyed.js";
-import { button, closeButton, loading, problemLine } from "./work-controls.js";
+import { button, closeButton, icon, loading, problemLine } from "./work-controls.js";
 import { read, T, PAGES } from "./work-frame.js";
 import { formatBytes, rulesChanged, COMMENT_MAX } from "./webs-model.js";
 import { problemText } from "./webs-forms.js";
@@ -53,10 +53,10 @@ export function administration(webs) {
     const { changes, warning } = rulesChanged(event.before_value, event.after_value);
     const web = state.webs.find((one) => one.id === event.web_id);
     return html`<li><p><b>${who(event.actor_id)}</b> ${t.events[event.action] ?? t.other} ${web?.name ?? event.after_value?.slug}</p>
-      <p class="ok-quiet">${longMoment(event.created_at)}</p><p>${event.comment}</p>
+      ${event.comment ? html`<p>${event.comment}</p>` : nothing}
       ${changes.map(({ who: id, what, on }) => html`<p>${(on ? t.on : t.off)(who(id), t.long[what])}</p>`)}
       ${warning ? html`<p>${t.moved(formatBytes(warning.from), formatBytes(warning.to))}</p>` : nothing}
-      ${event.before_value || event.after_value ? html`<details><summary>${W.details}</summary><pre>${JSON.stringify({ [W.before]: event.before_value, [W.after]: event.after_value }, null, 2)}</pre></details>` : nothing}
+      <div class="ok-web-when ok-quiet"><span>${longMoment(event.created_at)}</span>${event.before_value || event.after_value ? html`<details><summary>${W.details}${icon("down")}</summary><pre>${JSON.stringify({ [W.before]: event.before_value, [W.after]: event.after_value }, null, 2)}</pre></details>` : nothing}</div>
     </li>`;
   }
   async function save(e) {

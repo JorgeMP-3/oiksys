@@ -382,6 +382,7 @@ export default catalogue({
     pageTitle: "Cómo se conecta todo · {marca}",
     title: "Cómo se conecta todo",
     where: "Qué vive dónde",
+    kinds: { sync: "sincronización" },
     map: "Mapa de {marca}",
     caption: "En escritorio, las flechas numeradas se explican en la leyenda; las líneas discontinuas son accesos web. En móvil, las conexiones aparecen bajo cada caja, como enlaces de texto. Pulsa una caja para ver su ficha. Plane organiza los proyectos del equipo; los módulos conservan sus propios datos y despliegue.",
     tools: "Las herramientas y sus conexiones",

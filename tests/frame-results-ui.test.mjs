@@ -143,6 +143,8 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     });
     await page.goto(origin + RESULTS + `?cliente=todos`);
     await page.getByText("Faltan cifras").waitFor();
+    assert.equal(await page.locator("[data-block=ads] .ok-problem").count(), 1, "once for the whole table");
+    assert.equal(await page.getByText("Ahora no responden").count(), 0, "a part that lacks is not a read that did not come");
     await page.goto(origin + RESULTS + `?cliente=${project}`);
     await page.getByText("Las cifras de los anuncios no responden ahora").waitFor();
     down = false;

@@ -25,9 +25,9 @@
 .ok-order li > span { display: flex; }
 .ok-order .is-up .ok-ic { transform: rotate(180deg); }
 .ok-order .ok-order-line { min-height: 2rem; color: var(--ok-fg-3); font-size: var(--ok-t-small); }
+.ok-order > li:last-child { border-bottom: 0; }
 .ok-block-of > .ok-order { border-top: 0; margin-top: -0.5rem; }
 
-.ok-pair { display: flex; align-items: center; gap: 0.25rem; }
 .ok-more-of > summary { width: max-content; min-height: 2.75rem; display: flex; align-items: center; gap: 0.375rem; color: var(--ok-link); font-size: var(--ok-t-small); font-weight: 500; list-style: none; cursor: pointer; }
 .ok-more-of > summary::-webkit-details-marker { display: none; }
 .ok-more-of > summary span { color: var(--ok-fg-3); font-weight: 400; }
@@ -38,7 +38,7 @@
 .is-profile .ok-todos li { position: relative; }
 .is-profile .ok-todos li a::after { content: ""; position: absolute; inset: 0; }
 .is-profile .ok-todos li :is(details, button) { position: relative; z-index: 1; }
-.is-places small { display: block; overflow: hidden; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+.is-places small { display: -webkit-box; overflow: hidden; line-height: 1.35; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .is-profile .ok-about small { display: block; color: var(--ok-fg-3); font-size: var(--ok-t-small); }
 .is-profile .ok-panel-text a { color: var(--ok-link); }
 .is-profile .ok-fill { max-width: 26rem; }

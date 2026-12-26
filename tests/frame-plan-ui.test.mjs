@@ -105,6 +105,15 @@ for (const { name, launch, context, wide } of browsers()) {
       assert.equal(new URL(page.url()).searchParams.has("month"), false);
     });
 
+    open("«Actualizar» says that it has read again, where it was pressed", async ({ page }) => {
+      await page.locator(".ok-plan-row, .ok-row").first().waitFor();
+      const foot = page.locator(".ok-list-foot");
+      assert.match(await foot.innerText(), /Leído de Plane a las \d\d?:\d\d\./);
+      await foot.getByRole("button", { name: "Actualizar" }).click();
+      await foot.getByText(/Actualizado a las \d\d?:\d\d\./).waitFor();
+      await page.waitForFunction(() => { const own = document.activeElement, { top, bottom } = own.getBoundingClientRect(); return own.textContent.trim() === "Actualizar" && top > 0 && bottom < innerHeight; });
+    });
+
     open("the two reviews are told apart without opening Plane, and a state with a name is not «Sin estado»", async ({ page, origin }) => {
       await page.route("**/api/sections/planner?*", async (route) => {
         const value = await (await route.fetch()).json(), one = (name) => value.current.find((row) => row.work_item.name === name);
