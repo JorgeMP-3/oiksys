@@ -3,7 +3,7 @@ import pytest
 from sqlmodel import Session
 from plane_mcp.db import _engine
 from plane_mcp.models import AgentAction,AgentConnection
-from test_pr82_review import bridge_fixture,PLANE
+from test_agent_connections_review import bridge_fixture,PLANE
 pytestmark=pytest.mark.oiksys_guard
 @pytest.mark.parametrize('checkbox',[True,False])
 def test_owned_ads_creation_undo_keeps_write_consent_with_panel_delete(monkeypatch,checkbox):

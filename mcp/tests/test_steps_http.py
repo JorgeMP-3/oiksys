@@ -1,4 +1,4 @@
-"""Actual MCP tools/call → HTTP → native Django/Postgres Pasos."""
+"""Actual MCP tools/call → HTTP → native Django/Postgres steps."""
 import json
 import os
 from pathlib import Path

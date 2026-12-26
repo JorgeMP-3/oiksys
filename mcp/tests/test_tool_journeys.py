@@ -1,4 +1,4 @@
-"""I8 follows tool handoffs with synthetic identity, HTTP, consent and durable undo."""
+"""Follows tool handoffs with synthetic identity, HTTP, consent and durable undo."""
 import asyncio
 import copy
 import json
