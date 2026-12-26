@@ -144,14 +144,14 @@ export function mountAdmin(place, { admin, data }) {
   }
   function person(one) {
     const may = admin.may(one), wants = admin.asks(one), role = () => admin.ask("role", { person: one, role: one.proposed ?? one.role ?? "" }), go = (action, more = {}) => () => admin.ask(action, { person: one, ...more }), item = (id, action, more) => ({ id, label: A.menu[id], run: go(action ?? id, more) });
-    const items = [may.role && wants !== "role" && { id: "role", label: A.menu.role, run: role }, may.resend && wants !== null && item("resend"), may.factor && item(one.required ? "factorOff" : "factorOn", "factor", { required: !one.required }), may.type && !one.unknown && item("type", "type", { type: one.type }), may.link && item("link", "link", { subject: "" }),
+    const items = [may.role && wants !== "role" && { id: "role", label: A.menu.role, run: role }, may.resend && item("resend"), may.factor && item(one.required ? "factorOff" : "factorOn", "factor", { required: !one.required }), may.type && !one.unknown && item("type", "type", { type: one.type }), may.link && item("link", "link", { subject: "" }),
       may.whatsapp && !one.whatsapp && item("whatsapp", "whatsapp", { number: "" }), one.whatsapp?.state === "unverified" && item("whatsappOk"), may.adopted && !one.waiting && item("adopted"), one.whatsapp && item("whatsappOff"), may.unlink && item("unlink"), may.cancel && item("cancelInvite"), may.off && item("off")].filter(Boolean).map((entry) => (["unlink", "cancelInvite", "off", "whatsappOff"].includes(entry.id) ? { ...entry, label: html`<span class="adm-grave">${entry.label}</span>` } : entry));
     const give = (variant) => (may.permit ? button({ label: p.give, variant, click: () => admin.pick(null, { target: one, give: true }) }) : nothing);
     // The main button is what this person lacks; when nothing is missing, it is giving a permission.
     const [firstAction, second] = wants === "role" && may.role ? [button({ label: A.asks.role, variant: "primary", click: role }), give()] : wants === "unknown" ? [button({ label: A.menu.type2, variant: "primary", click: go("type", { type: null }) }), nothing] : one.status === "failed" ? [may.retry ? button({ label: A.menu.retry, variant: "primary", click: go("retry") }) : nothing, give()]
       : one.waiting ? [may.adopted ? button({ label: A.menu.adopted, variant: "primary", click: go("adopted") }) : nothing, nothing]
-      : one.status === "out" ? [may.on ? button({ label: A.menu.on, variant: "primary", click: go("on") }) : nothing, nothing] : [give("primary"), may.role ? button({ label: A.menu.role, click: role }) : nothing];
-    const rest = items.filter((entry) => !(entry.id === "role" && second !== nothing && wants !== "role" && one.status !== "failed")), buttons = html`${firstAction}${second}${rest.length ? menu({ title: T.more, items: rest, trigger: { label: T.more, icon: "dots", only: true } }) : nothing}`;
+      : one.status === "out" ? [may.on ? button({ label: A.menu.on, variant: "primary", click: go("on") }) : nothing, give()] : [give("primary"), may.role ? button({ label: A.menu.role, click: role }) : nothing];
+    const rest = items.filter((entry) => !(entry.id === "role" && second !== nothing && wants !== "role" && !["failed", "out"].includes(one.status))), buttons = html`${firstAction}${second}${rest.length ? menu({ title: T.more, items: rest, trigger: { label: T.more, icon: "dots", only: true } }) : nothing}`;
     const factor = one.required ? A.factor.on : admins().includes(one.role) || state().config?.settings?.find((setting) => setting.key === "mfa.roles")?.value.includes(one.role) || one.owner ? A.factor.role : A.factor.off;
     const apart = one.guest || one.unknown || one.waiting, plane = state().has.plane === "down" ? A.planeDown : one.plane === undefined || state().has.plane !== "ready" ? null : one.plane === null ? A.planeNone : one.plane.active ? A.planeRole[one.plane.role] ?? A.planeRole.unknown : A.planeOff;
     return panel({ kind: one.owner && !one.unknown ? A.kinds.owner : one.guest ? A.kinds.guest : one.unknown ? A.kinds.unknown : A.kinds.team, sign: "profile", title: name(one), actions: [firstAction, second].some((item) => item !== nothing) || rest.length ? buttons : nothing, body: html`
@@ -230,6 +230,8 @@ export function mountAdmin(place, { admin, data }) {
     seenBefore.problem = own.problem;
   }
   function doneWords(done) {
+    // What was not done, or nobody knows, goes with what was asked: «Acceso quitado» would not be true.
+    if (done.failed) return { name: wordsOf(done.form).title, title: "" };
     const thing = done.action === "permit" ? thingOf(state().permits, done.form.thing)?.label : "", [title, what] = A.did[done.action](done.form, roleName, thing);
     return { name: title, title: done.note ? A.didNote[done.note] ?? A.departures[done.note] ?? what : what };
   }
@@ -239,7 +241,7 @@ export function mountAdmin(place, { admin, data }) {
     const { kind, view, open, focus, done } = state(), one = kind === "ready" && open ? admin.one() : null, side = Boolean(open) && kind !== "loading" && view !== "record", now = side ? `${view} ${open}` : null, opened = now !== seenBefore.open;
     const words = done && doneWords(done), content = () => (!one ? (kind === "ready" ? html`<article class="ok-panel">${empty(A.choose[view], button({ label: T.close, click: close }))}</article>` : nothing) : view === "settings" ? more.topic(one, { panel }) : view === "roles" ? role(one) : one.kind === "agent" ? agent(one) : person(one));
     render(html`<div class="ok-split is-admin" data-view=${view} ?data-side=${side}>${list()}${keyed(now, side ? content() : nothing)}
-      ${doneLine({ done: done && { ...done, title: words.title }, name: words?.name, undo: done?.undo && admin.undo, dismiss: admin.dismiss })}</div>`, place);
+      ${doneLine({ done: done && { ...done, title: words.title, problem: done.problem && { ...done.problem, text: A.problems[done.problem.kind] } }, name: words?.name, undo: done?.undo && admin.undo, dismiss: admin.dismiss })}</div>`, place);
     if (opened && now && one) place.querySelector("#ok-admin-title")?.focus({ preventScroll: true });
     if (opened && now) scrollTo(0, 0);
     if (focus !== seenBefore.focus && focus && !open) focusRow(focus.key);

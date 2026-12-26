@@ -1,7 +1,7 @@
 // OikSys frame v1 · everything Administración can change: where each thing is asked for, what is sent, how it is taken
 // back and why it was not done. One list for the panel, the menus and the questions. No DOM and no text
 // (tests/admin-state.test.mjs). A request is sent once: when nobody knows whether it was saved, the person checks.
-import { changed, isUuid, permitBack, permitChange, settingChanges, thingOf, union, valueOf } from "./admin-model.js";
+import { changed, isUuid, levelOf, permitBack, permitChange, same, settingOf, thingOf, union, valueOf } from "./admin-model.js";
 import { problemOf } from "./work-actions.js";
 
 export const URLS = { roles: "/api/admin/roles", permits: "/api/admin/permisos", access: "/api/admin/access", config: "/api/admin/config", clients: "/api/admin/client-registry", matrix: "/roles.json", accounts: "/api/admin/identities",
@@ -48,23 +48,34 @@ async function adopt(send, { links, back }) {
   return { status: 200, body: {}, results };
 }
 
+/** What is sent of a permission: only what is different. */
+const changesOf = (permits, form) => form.changes ?? permitValues(permits, form).filter(({ thing, action, value }) => changed(permits, form.target, thing, action, value)).map(({ thing, action, value }) => permitChange(permits, form.target, thing, action, value));
+const sameChange = (a, b) => same(a.clients, b.clients) && same(a.permitido, b.permitido);
+
 /**
  * Each action. `ask`: [url, body, method], or `run` when it takes more than one request. `missing`: the field that is
- * not filled in. `undo`: the action that takes it back, read before it is done, as [id, input].
+ * not filled in. `undo`: the action that takes it back, read before it is done, as [id, input]. `left`: read before it is
+ * done too, says of what there is later whether it is still what this one left. `needs`: the source that says it, when it
+ * is not one of those without which there is no list.
  */
 export const ACTIONS = {
   invite: { ask: ({ name, email, role }) => [URLS.invites, { nombre: name.trim(), correo: email.trim().toLowerCase(), role }],
     missing: ({ name, email, role }) => (!name?.trim() ? "name" : !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email?.trim() ?? "") ? "email" : !role ? "role" : null) },
   resend: { ask: invite("resend") }, retry: { ask: invite("retry") }, cancelInvite: { ask: invite("cancel") },
-  role: { ask: ({ person, role }) => [URLS.roles, { user_id: person.id, role }, "PUT"], missing: ({ person, role }) => (!role ? "role" : role === person.role ? "same" : null), undo: ({ person }) => (person.role ? ["role", { person: { ...person, role: null }, role: person.role }] : null) },
+  role: { ask: ({ person, role }) => [URLS.roles, { user_id: person.id, role }, "PUT"], missing: ({ person, role }) => (!role ? "role" : role === person.role ? "same" : null), undo: ({ person }) => (person.role ? ["role", { person: { ...person, role: null }, role: person.role }] : null),
+    left: ({ person, role }) => ({ people }) => people.find((one) => one.id === person.id)?.role === role },
   permit: {
-    ask: (form, { permits }) => [URLS.permits, { version: permits.version, changes: form.changes ?? permitValues(permits, form).filter(({ thing, action, value }) => changed(permits, form.target, thing, action, value)).map(({ thing, action, value }) => permitChange(permits, form.target, thing, action, value)) }, "PUT"],
+    ask: (form, { permits }) => [URLS.permits, { version: permits.version, changes: changesOf(permits, form) }, "PUT"],
     // Without the list of clients nobody knows whose data they are giving: what is taken away needs no list.
     missing: (form, { permits, has }) => (form.changes ? null : !thingOf(permits, form.thing) ? "thing" : thingOf(permits, form.thing).byClient && has.clients !== "ready" ? "registry" : !form.actions.length ? "action" : form.scope === "some" && !form.clients.length ? "clients" : !permitValues(permits, form).some(({ thing, action, value }) => changed(permits, form.target, thing, action, value)) ? "same" : null),
-    undo: (form, { permits }) => { const own = thingOf(permits, form.thing), actions = form.changes ? form.actions : permitValues(permits, form).filter(({ thing, action, value }) => changed(permits, form.target, thing, action, value)).map(({ action }) => action); return ["permit", { target: form.target, changes: actions.map((action) => permitBack(permits, form.target, own, action)) }]; } },
-  level: { ask: ({ role, section, level }, { access }) => [URLS.access, { version: access.version, changes: [{ role, section, level }] }, "PUT"], missing: ({ level, before }) => (level === before ? "same" : null), undo: ({ role, section, before }) => ["level", { role, section, level: before, before: null }] },
-  config: { ask: ({ values }, { config }) => [URLS.config, { version: config.version, values }, "PUT"], undo: ({ values }, { config }) => ["config", { values: Object.fromEntries(Object.keys(values).map((key) => [key, config.settings.find((one) => one.key === key).value])) }] },
-  factor: { ask: ({ person, required }) => [URLS.factor, { user_id: person.id, required }, "PUT"], undo: ({ person, required }) => ["factor", { person, required: !required }] },
+    undo: (form, { permits }) => { const own = thingOf(permits, form.thing), actions = form.changes ? form.actions : permitValues(permits, form).filter(({ thing, action, value }) => changed(permits, form.target, thing, action, value)).map(({ action }) => action); return ["permit", { target: form.target, changes: actions.map((action) => permitBack(permits, form.target, own, action)) }]; },
+    left: (form, { permits }) => { const sent = changesOf(permits, form); return ({ permits: now }) => { const own = thingOf(now, form.thing); return Boolean(own) && sent.every((change) => sameChange(permitBack(now, form.target, own, change.action), change)); }; } },
+  level: { ask: ({ role, section, level }, { access }) => [URLS.access, { version: access.version, changes: [{ role, section, level }] }, "PUT"], missing: ({ level, before }) => (level === before ? "same" : null), undo: ({ role, section, before }) => ["level", { role, section, level: before, before: null }],
+    needs: "access", left: ({ role, section, level }) => ({ access }) => levelOf(access, role, section) === level },
+  config: { ask: ({ values }, { config }) => [URLS.config, { version: config.version, values }, "PUT"], undo: ({ values }, { config }) => ["config", { values: Object.fromEntries(Object.keys(values).map((key) => [key, config.settings.find((one) => one.key === key).value])) }],
+    needs: "config", left: ({ values }) => ({ config }) => Object.entries(values).every(([key, value]) => same(settingOf(config, key)?.value, value)) },
+  factor: { ask: ({ person, required }) => [URLS.factor, { user_id: person.id, required }, "PUT"], undo: ({ person, required }) => ["factor", { person, required: !required }],
+    needs: "factor", left: ({ person, required }) => ({ people }) => people.find((one) => one.id === person.id)?.required === required },
   type: { ask: ({ person, type }) => [URLS.membership, { user_id: person.id, member_type: type }, "PUT"], missing: ({ person, type }) => (!type ? "type" : type === person.type ? "same" : null) },
   off: { run: leave }, on: { run: comeBack },
   departure: { ask: ({ row, me }) => [`${URLS.departures}/${row.id}/${{ reactivada: "recuperada", verificar_bff: "comprobar" }[row.estado] ?? (row.estado === "preparada" && row.actor === me.id ? "confirmar" : "reintentar")}`, {}] },
