@@ -455,7 +455,7 @@ Each option that is not chosen is deleted, with the bar.
 
 If the owner says yes. Rewritten on 2026-12-26 against the code of the proposal (`915e016`) over `integration` (`8e4be7b`). The first version of this section was written before the screens. The proposal changes 364 files (+22,022 −5,583): too much to review at once. Here it is cut into 13 pieces that are joined one by one, after a change of names. Each one can be used the day it is joined, and leaves the rest as it was.
 
-**Three branches are cut and on GitHub**, one on another over `integration`: `JorgeMP-3/piece-names-of-the-example`, `JorgeMP-3/piece-0-frame-inicio-clientes` and `JorgeMP-3/piece-1-ayuda`. Each one works without the next, and joins today's `integration` (`0d6dbf9`) without conflicts. The others come from the same command when their turn comes ([how](#how-the-branches-are-made)).
+**Three branches are cut and on GitHub**, one on another over `integration`: `JorgeMP-3/piece-names-of-the-example`, `JorgeMP-3/piece-0-frame-inicio-clientes` and `JorgeMP-3/piece-1-ayuda`. Each one works without the next, and joins `integration` at `0d6dbf9` without conflicts: there, 0 and 1 pass their tests in the two browsers. `integration` has since taken [#68](https://github.com/JorgeMP-3/oiksys/pull/68), which changes names in 454 files. The three are cut again when the proposal has it settled, and their tests run again. The others come from the same command when their turn comes ([how](#how-the-branches-are-made)).
 
 ### The pieces, in the order they are joined
 
