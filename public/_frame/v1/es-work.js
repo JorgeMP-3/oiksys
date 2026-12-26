@@ -46,7 +46,7 @@ export default {
     unsure: "Ya no tienes permiso para eso, y no se ha podido comprobar si aún puedes verlo.",
     sinceDay: (day) => `desde ${day}`,
     confirm: { title: (name) => `¿Aprobar ${name}?`, text: "Quien prepara los anuncios la verá como lista para publicar. Se guarda tu nombre.", action: "Aprobar" },
-    notes: { new_interface: ["{marca} estrena interfaz.", "Mira qué cambia y dónde está ahora cada cosa", "Entendido"], connect_plane: ["Tu cuenta no está conectada con Plane: faltan tus tareas y tus avisos.", "Conectar"], connect_ask: (who) => [`Tu cuenta no está conectada con Plane: faltan tus tareas y tus avisos. Pídeselo a ${who}.`], choose_role: ["Aún no tienes un puesto asignado.", "Decir cuál es"], role_said: (role) => [`Has dicho que tu puesto es ${role}. Lo confirma quien administra.`] },
+    notes: { new_interface: ["{marca} estrena interfaz. El menú ya no se agrupa por áreas y en Inicio ya no se eligen los bloques. Lo elegido se guarda, pero no se ve.", "Mira qué cambia y dónde está ahora cada cosa", "Entendido"], connect_plane: ["Tu cuenta no está conectada con Plane: faltan tus tareas y tus avisos.", "Conectar"], connect_ask: (who) => [`Tu cuenta no está conectada con Plane: faltan tus tareas y tus avisos. Pídeselo a ${who}.`], choose_role: ["Aún no tienes un puesto asignado.", "Decir cuál es"], role_said: (role) => [`Has dicho que tu puesto es ${role}. Lo confirma quien administra.`] },
     clients: "Tus clientes", noClients: "No se han podido leer tus clientes.",
   },
   all: { filter: "Filtrar", none: "Nada con ese nombre", groups: { pages: "OikSys", applications: "Aplicaciones", tools: "Herramientas del equipo" }, tool: "Crear una herramienta",

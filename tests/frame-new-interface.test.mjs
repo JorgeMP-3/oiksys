@@ -60,17 +60,18 @@ test("the line is shown until its day, and to whoever closes it it does not come
 
 test("Inicio carries the line only where the installation says until which day, hidden and before the notice of the role", async () => {
   const example = JSON.parse(await read("deploy/example/site.json"));
-  // The example installation has always had this interface: no day, so no line.
-  assert.equal(installation(example).newInterfaceUntil, "");
-  assert.ok(!framePage({ site: example, lockup: "" }).includes("data-ok-new-interface"));
+  // The example says it, so that whoever tries this interface is told what the one before had: with a day, never for good.
+  assert.match(installation(example).newInterfaceUntil, /^20\d\d-\d\d-\d\d$/);
+  // An installation that names no day has no line.
+  assert.ok(!framePage({ site: { ...example, installation: { ...example.installation, newInterfaceUntil: "" } }, lockup: "" }).includes("data-ok-new-interface"));
   // One that changes to it says until which day.
   const site = { ...example, installation: { ...example.installation, newInterfaceUntil: "2026-11-21" } };
   assert.equal(installation(site).newInterfaceUntil, "2026-11-21");
   const html = framePage({ site, lockup: "" });
-  const line = `<p class="ok-alert ok-new" data-ok-new-interface data-ok-until="2026-11-21" hidden><span>{marca} estrena interfaz. <a class="ok-link" href="${INTERFACE_GUIDE}">Mira qué cambia y dónde está ahora cada cosa</a>.</span><button class="ok-btn is-sm" type="button" data-ok-new-interface-close>Entendido</button></p>`;
+  const line = `<p class="ok-alert ok-new" data-ok-new-interface data-ok-until="2026-11-21" hidden><span>{marca} estrena interfaz. El menú ya no se agrupa por áreas y en Inicio ya no se eligen los bloques. Lo elegido se guarda, pero no se ve. <a class="ok-link" href="${INTERFACE_GUIDE}">Mira qué cambia y dónde está ahora cada cosa</a>.</span><button class="ok-btn is-sm" type="button" data-ok-new-interface-close>Entendido</button></p>`;
   assert.ok(html.includes(`</header>\n${line}\n<div data-ok-role-notice hidden></div>`));
   assert.equal(html.split("data-ok-new-interface ").length, 2);
-  assert.deepEqual(Object.values(T.inicio.newInterface), ["{marca} estrena interfaz.", "Mira qué cambia y dónde está ahora cada cosa", "Entendido"]);
+  assert.deepEqual(Object.values(T.inicio.newInterface), ["{marca} estrena interfaz. El menú ya no se agrupa por áreas y en Inicio ya no se eligen los bloques. Lo elegido se guarda, pero no se ve.", "Mira qué cambia y dónde está ahora cada cosa", "Entendido"]);
   // No day, or something that is no day: no line at all, and the rest of the page is the same.
   for (const until of [undefined, "", "2026-02-30", "2026-13-01", "mañana", 20261123]) {
     const given = { ...site, installation: { ...site.installation, newInterfaceUntil: until } };

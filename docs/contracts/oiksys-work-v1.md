@@ -121,8 +121,9 @@ A document of the build has marks (`<!--ok:menu-->`, `foot`, `tabs`, `name`, `ro
   server. The person, the session and the permissions stay the same.
 
 **The first days.** With `installation.newInterfaceUntil` (`YYYY-MM-DD`), and where the guide of the interface exists, the build
-leaves that day and the address of the guide in `[data-ok-home]`. Until then Inicio has one line above the list, with the way to the
-guide, and it does not come back in that browser for whoever has closed it.
+leaves that day and the address of the guide in `[data-ok-home]`. Until then Inicio has one line above the list. It says the two
+things people chose before that are kept and no longer drawn, the areas of the menu and the blocks of Inicio, and has the way to the
+guide. It does not come back in that browser for whoever has closed it.
 
 ## 2. The rows of Inicio
 

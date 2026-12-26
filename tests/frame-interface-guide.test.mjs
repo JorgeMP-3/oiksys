@@ -118,6 +118,8 @@ test("the guide says what there is: sections, names of the menu and of Mi perfil
   // The menu, by the names the frame itself shows, and how many entries it shows of it (src/frame-person.mjs).
   assert.ok(text.includes(`está en «${W.frame.all}», por grupos y con un filtro`) && text.includes("seis en el ordenador y cuatro en la barra del móvil"));
   assert.match(await readFile(join(root, "src/frame-person.mjs"), "utf8"), /IN_MENU = 6, IN_TABS = 4/);
+  // What people chose before and is kept without being drawn is said by name: the areas of the menu and the blocks of Inicio.
+  assert.ok(text.includes("El menú ya no se agrupa por áreas") && text.includes("En Inicio ya no se eligen los bloques"));
   assert.ok(text.includes("En «Menú completo» solo sale lo que tú puedes abrir."));
   assert.ok(html.includes("Anuncios, CRM, Tableros y Administración conservan por ahora su menú de antes."));
   assert.doesNotMatch(html, /\{(?!marca\})[a-z]+\}/, "no name left without a value ({marca} is put by the build)");
@@ -148,9 +150,9 @@ test("the guide says what there is: sections, names of the menu and of Mi perfil
   for (const action of ["ver", "editar", "borrar"]) assert.ok(Object.values(T.permissions.actions).map((name) => name.toLowerCase()).includes(action) && section.includes(action), action);
   assert.ok(section.includes("tus herramientas") && T.permissions.tools.title === "Tus herramientas");
 
-  // Inicio: its two views by the names the page gives them, and nothing of the blocks it had.
+  // Inicio: its two views by the names the page gives them, and nothing of what the interface of before had but to say it is gone.
   assert.ok(text.includes(`En «${W.home.views.mine}», lo que espera por ti`) && text.includes(`En «${W.home.views.arrived}», lo que te dicen`));
-  assert.doesNotMatch(text, /tu panel|por áreas|agrupan sus aplicaciones/, "what the interface of before had");
+  assert.doesNotMatch(text.replace("El menú ya no se agrupa por áreas", ""), /tu panel|por áreas|agrupan sus aplicaciones/, "what the interface of before had");
 
   // The search: what it finds, how many letters and its keys are the ones of the script and of its texts.
   const shell = await readFile(join(root, "public/_frame/v1/shell.js"), "utf8"), search = await readFile(join(root, "public/_frame/v1/search.js"), "utf8");
