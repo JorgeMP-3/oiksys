@@ -150,7 +150,7 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       if (wide) {
         const box = (selector) => list(page).locator(".ok-row", { hasText: "La interfaz nueva llega a todo el equipo" }).locator(selector).evaluate((own) => { const { top, bottom, height } = own.getBoundingClientRect(); return { top, bottom, height, middle: (top + bottom) / 2 }; });
         const row = await box("xpath=."), title = await box("b"), whose = await box(".ok-row-context"), when = await box(".ok-row-when");
-        assert.ok(title.height > 30 && title.top - row.top >= 4 && row.bottom - title.bottom >= 4, "a title of two lines does not touch the lines around it");
+        assert.ok(title.height > 30 && title.top - row.top >= 9 && row.bottom - title.bottom >= 9, "a title of two lines does not touch the lines around it");
         assert.ok(Math.abs(whose.middle - when.middle) <= 1 && Math.abs(title.middle - when.middle) <= 1, "and whose it is goes at the height of its day");
         assert.equal((await list(page).locator(".ok-row", { hasText: "Plane r1060" }).boundingBox()).height, 40, "the others are as high as they were");
       }
