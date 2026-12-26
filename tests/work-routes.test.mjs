@@ -1,7 +1,7 @@
 // What the example spends to answer: a page asks for many things at once, and one process answers them all.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { advertsOf } from "../deploy/example/results-data.mjs";
+import { advertsOf, windowOf } from "../deploy/example/results-data.mjs";
 import { together } from "../deploy/work-routes.mjs";
 
 const tick = () => new Promise((done) => setTimeout(done));
@@ -34,4 +34,12 @@ test("the figures of the adverts make no calendar of their own", (t) => {
   const made = t.mock.method(Intl, "DateTimeFormat");
   for (const client of [0, 1, 2]) assert.ok(advertsOf(client, "2026-11-01", "2026-11-30").length);
   assert.equal(made.mock.callCount(), 0);
+});
+
+test("the last thirty days are those of Madrid, also in its first hours of a day", () => {
+  // Half past midnight there is still the day before for a machine that keeps universal time.
+  const now = new Date("2026-12-25T23:30:00Z"), of = (query) => { const { from, to } = windowOf(new URLSearchParams(query), now); return [from, to]; };
+  assert.deepEqual(of("period=last_30_days"), ["2026-11-26", "2026-12-25"]);
+  assert.deepEqual(of("period=month"), ["2026-12-01", "2026-12-26"]);
+  assert.deepEqual(of("period=custom&from=2026-01-02&to=2026-01-05"), ["2026-01-02", "2026-01-05"]);
 });

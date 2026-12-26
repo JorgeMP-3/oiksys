@@ -12,8 +12,8 @@
     "colleague": { "id": "00000000-0000-4000-8000-000000000007", "name": "Inés Río", "area": "video", "clients": ["sur"] }
   },
   "clients": {
-    "sur": { "name": "Grupo Ejemplo Sur" },
-    "north": { "name": "Concesionario Norte" }
+    "sur": { "name": "Hotel Cala Surna" },
+    "north": { "name": "Óptica Nortelia" }
   },
   "change": {
     "id": "escapada-salina", "client": "sur", "from": "video", "to": "paid", "previousRequester": "colleague",

@@ -31,7 +31,7 @@ import { SITE } from "../../src/installation.mjs";
 import { withNews } from "./news-preview.mjs";
 import { adminRoutes, adminServices, agencyAdmin, anchorOf } from "./admin-data.mjs";
 import { answerHelp, helpDesk } from "./help-data.mjs";
-import { adsOf, advertsOf, crmOf, FIGURES, paidOf, reportOf } from "./results-data.mjs";
+import { adsOf, advertsOf, crmOf, FIGURES, paidOf, reportOf, windowOf } from "./results-data.mjs";
 import { previousPeriod } from "../../public/results-model.js";
 import { planAnswer } from "./plan-data.mjs";
 import { websDemo } from "./webs-data.mjs";
@@ -100,17 +100,8 @@ async function equipo(path, cookie) {
 }
 let batchMode = "si";
 // The CRM results of a client as Anuncios reads them (GET /clients/<id>/crm, oiksys-ads.crm.v1). ?crm-cliente=ok|unlinked|no_window|not_in_crm|404|503:
-// ok has two sources, one without sales yet, with the same leads as Resultados; Talleres de Prueba is never in the CRM.
+// ok has two sources, one without sales yet, with the same leads as Resultados; Academia Trazal is never in the CRM.
 let crmClientMode = "ok";
-// The days a read asks for, as Anuncios takes them (period=last_30_days|month, or custom with from and to), and how
-// much of thirty days they are: the invented figures grow with them, so that changing the period changes something.
-function windowOf(query) {
-  const iso = date => date.toISOString().slice(0, 10), DAY = 86400_000, now = new Date();
-  const today = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())), yesterday = new Date(today - DAY);
-  const custom = query?.get("period") === "custom", month = query?.get("period") === "month";
-  const from = custom ? query.get("from") : iso(month ? new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1)) : new Date(today - 30 * DAY)), to = custom ? query.get("to") : iso(month ? today : yesterday);
-  return { from, to, share: ((Date.parse(to) - Date.parse(from)) / DAY + 1) / 30 };
-}
 function crmOfClient(id, index, query) {
   if (crmClientMode === "404" || crmClientMode === "503") return [Number(crmClientMode), { error: crmClientMode === "404" ? "not_found" : "unavailable" }];
   const status = (index < 0 || index >= 3) ? "not_in_crm" : crmClientMode;
@@ -287,8 +278,8 @@ async function answer(req, res, people) {
     const ago = hours => new Date(started - hours * 3600_000).toISOString(), second = url.searchParams.has("cursor_items");
     const body = failed ? { error: "request_failed" } : { schema_version: "nexo-recepcion.v1", workspace_slug: "demo", total: empty ? 0 : 3, next_cursor: { items: empty || second ? null : "c2" }, items: empty ? [] : second
         ? [{ id: "i3", channel: "email", received_at: ago(80), title: "", sender: "compras@ejemplo.invalid", project: { identifier: "CLI" }, unassigned: false, href: "/demo/projects/p/intake/?inboxIssueId=i3" }]
-        : [{ id: "i1", channel: "whatsapp", received_at: ago(5), last_message_at: ago(2), title: "Conversación de WhatsApp", summary: "Quiero la oferta del mes [TELÉFONO]", sender: "Perfil · •••123", forwarded: true, project: { name: "Recepción" }, unassigned: true, href: "/demo/projects/p/intake/?inboxIssueId=i1" },
-          { id: "i2", channel: "email", received_at: ago(26), title: "Cambio en el vídeo de taller", summary: "Nos gustaría cambiar la música del cierre.", sender: "cliente@ejemplo.invalid", project: { name: PROJECTS[1].name }, unassigned: false, href: "/demo/projects/p/intake/?inboxIssueId=i2" }] };
+        : [{ id: "i1", channel: "whatsapp", received_at: ago(5), last_message_at: ago(2), title: "Conversación de WhatsApp", summary: "¿Quedan plazas para la escapada Salina? [TELÉFONO]", sender: "Perfil · •••123", forwarded: true, project: { name: "Recepción" }, unassigned: true, href: "/demo/projects/p/intake/?inboxIssueId=i1" },
+          { id: "i2", channel: "email", received_at: ago(26), title: "Cambio en el vídeo de Elena", summary: "Nos gustaría cambiar la música del cierre.", sender: "cliente@ejemplo.invalid", project: { name: PROJECTS[1].name }, unassigned: false, href: "/demo/projects/p/intake/?inboxIssueId=i2" }] };
     if (inboxMode === "muchos" && body.items?.length) {
       body.items = Array.from({ length: 50 }, (_, i) =>   // what Plane returns at most: ten notifications, fifty conversations a page
         ({ ...body.items[i % body.items.length], id: `m${i}` }));

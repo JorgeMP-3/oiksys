@@ -141,10 +141,10 @@ test("Peticiones through the example portal", { timeout: 120000 }, async t => {
     for (const path of ["/auth/session", "/api/bff/v1/my-clients", "/api/bff/v1/clientes",
         "/api/bff/v1/my-permissions", "/api/bff/v1/buscar?q=sur"]) {
       const result = await send(path, hugo.headers);
-      assert.doesNotMatch(JSON.stringify(result), new RegExp("Grupo Ejemplo Sur|" + sur, "i"));
+      assert.doesNotMatch(JSON.stringify(result), new RegExp("Hotel Cala Surna|" + sur, "i"));
     }
     assert.deepEqual((await send("/api/bff/v1/my-clients", hugo.headers)).clients.map(c => c.id), [north]);
-    assert.match(JSON.stringify(await send("/api/bff/v1/buscar?q=sur", lucia.headers)), /Grupo Ejemplo Sur/);
+    assert.match(JSON.stringify(await send("/api/bff/v1/buscar?q=sur", lucia.headers)), /Hotel Cala Surna/);
   });
 
   await t.test("Video asks, Paid drafts with a source, Marta corrects, Lucía closes, Inés reuses", async () => {

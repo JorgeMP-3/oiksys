@@ -31,7 +31,7 @@ const API = {
   "/api/admin/mfa": { required_people: [] },
   "/api/admin/identities": { identities: oiksys.map(u => ({ id: u.id, status: "active", issuer: "https://login.oiksys.test/o/oiksys/", subject: u.id })) },
   "/api/admin/client-registry": { schema_version: "oiksys.client-registry.v1", clients: [] },
-  "/api/admin/clients": { schema_version: "oiksys.clients.v1", clients: [{ id: id(0xa1), display_name: "Concesionario Norte" }] },
+  "/api/admin/clients": { schema_version: "oiksys.clients.v1", clients: [{ id: id(0xa1), display_name: "Óptica Nortelia" }] },
   "/api/admin/access": { schema_version: "oiksys.access.v1", version: 7, sections: [{ id: "home", label: "Inicio", editable: true }, { id: "administration", label: "Administración", editable: false }],
     roles: [{ id: "admin", label: "Administrador" }, { id: "paid", label: "Paid Media" }], access: { admin: { home: "full", administration: "full" }, paid: { home: "full", administration: "none" } } },
   "/api/admin/permisos": { schema_version: "oiksys.permisos.v1", version: 4,

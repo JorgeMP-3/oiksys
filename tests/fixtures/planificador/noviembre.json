@@ -19,7 +19,7 @@
    "project": {
     "id": "00000000-0000-4000-8000-0000000000a3",
     "identifier": "BRISA",
-    "name": "Brisa Motor"
+    "name": "Panadería Calamiga"
    },
    "cycles": {
     "current": {
@@ -38,7 +38,7 @@
    "project": {
     "id": "00000000-0000-4000-8000-0000000000a2",
     "identifier": "CARH",
-    "name": "Motordemo"
+    "name": "Óptica Nortelia"
    },
    "cycles": {
     "current": {
@@ -60,7 +60,7 @@
    "project": {
     "id": "00000000-0000-4000-8000-0000000000a1",
     "identifier": "PRUEBAH",
-    "name": "Prueba Hermanos"
+    "name": "Hotel Cala Surna"
    },
    "cycles": {
     "current": {
@@ -84,7 +84,7 @@
    "work_item": {
     "id": "00000000-0000-4000-8000-000000000007",
     "key": "PRUEBAH-412",
-    "name": "VN Lumen Sport 239 € noviembre 26",
+    "name": "Escapada Salina 239 € noviembre 26",
     "href": "/ejemplo/browse/PRUEBAH-412/"
    },
    "project_id": "00000000-0000-4000-8000-0000000000a1",
@@ -97,15 +97,15 @@
    "order_type": "clone",
    "vn_vo": "vn",
    "vehicle": {
-    "brand": "Aldora",
-    "model": "Lumen",
-    "trim": "Sport"
+    "brand": "Surna",
+    "model": "Salina",
+    "trim": "Dos noches"
    },
    "offer": {
     "state": "available",
     "offer_type": "vn",
     "revision": 2,
-    "monthly_payment": "239.00",
+    "monthly_payment": null,
     "down_payment": "0.00",
     "doubt_fields": 2,
     "valid_until": "2026-11-30",
@@ -145,7 +145,7 @@
    "work_item": {
     "id": "00000000-0000-4000-8000-000000000008",
     "key": "PRUEBAH-415",
-    "name": "VN Risco Style 289 € noviembre 26",
+    "name": "Suite Mirador 289 € noviembre 26",
     "href": "/ejemplo/browse/PRUEBAH-415/"
    },
    "project_id": "00000000-0000-4000-8000-0000000000a1",
@@ -158,15 +158,15 @@
    "order_type": "new_campaign",
    "vn_vo": "vn",
    "vehicle": {
-    "brand": "Aldora",
-    "model": "Risco",
-    "trim": "Style"
+    "brand": "Surna",
+    "model": "Mirador",
+    "trim": "Especial"
    },
    "offer": {
     "state": "available",
     "offer_type": "vn",
     "revision": 2,
-    "monthly_payment": "289.00",
+    "monthly_payment": null,
     "down_payment": null,
     "doubt_fields": 0,
     "valid_until": "2026-11-30",
@@ -185,7 +185,7 @@
    "work_item": {
     "id": "00000000-0000-4000-8000-000000000009",
     "key": "PRUEBAH-418",
-    "name": "VO Faro seminuevos noviembre 26",
+    "name": "Habitación Dunas con desayuno noviembre 26",
     "href": "/ejemplo/browse/PRUEBAH-418/"
    },
    "project_id": "00000000-0000-4000-8000-0000000000a1",
@@ -198,15 +198,15 @@
    "order_type": "modify_price",
    "vn_vo": "vo",
    "vehicle": {
-    "brand": "Aldora",
-    "model": "Faro",
+    "brand": "Surna",
+    "model": "Dunas",
     "trim": null
    },
    "offer": {
     "state": "available",
     "offer_type": "vo",
     "revision": 2,
-    "monthly_payment": "199.00",
+    "monthly_payment": null,
     "down_payment": null,
     "doubt_fields": 0,
     "valid_until": "2026-10-31",
@@ -242,7 +242,7 @@
    "work_item": {
     "id": "00000000-0000-4000-8000-000000000011",
     "key": "CARH-210",
-    "name": "VN Lumen Life noviembre 26",
+    "name": "Gafas Salina con cristales de sol noviembre 26",
     "href": "/ejemplo/browse/CARH-210/"
    },
    "project_id": "00000000-0000-4000-8000-0000000000a2",
@@ -255,15 +255,15 @@
    "order_type": "clone",
    "vn_vo": "vn",
    "vehicle": {
-    "brand": "Aldora",
-    "model": "Lumen",
-    "trim": "Life"
+    "brand": "Surna",
+    "model": "Salina",
+    "trim": "Sol"
    },
    "offer": {
     "state": "available",
     "offer_type": "vn",
     "revision": 2,
-    "monthly_payment": "219.00",
+    "monthly_payment": null,
     "down_payment": null,
     "doubt_fields": 0,
     "valid_until": null,
@@ -283,7 +283,7 @@
    "work_item": {
     "id": "00000000-0000-4000-8000-000000000012",
     "key": "CARH-214",
-    "name": "Vídeo Arce Plus noviembre 26",
+    "name": "Vídeo de gafas de cerca noviembre 26",
     "href": "/ejemplo/browse/CARH-214/"
    },
    "project_id": "00000000-0000-4000-8000-0000000000a2",
@@ -296,15 +296,15 @@
    "order_type": null,
    "vn_vo": "vn",
    "vehicle": {
-    "brand": "Brumela",
-    "model": "Arce",
-    "trim": "FR"
+    "brand": "Marea",
+    "model": "Mañanas",
+    "trim": "Cerca"
    },
    "offer": {
     "state": "available",
     "offer_type": "vn",
     "revision": 2,
-    "monthly_payment": "179.00",
+    "monthly_payment": null,
     "down_payment": null,
     "doubt_fields": 0,
     "valid_until": "2026-11-30",
@@ -320,7 +320,7 @@
    "work_item": {
     "id": "00000000-0000-4000-8000-000000000013",
     "key": "PRUEBAH-420",
-    "name": "Revisión de invierno",
+    "name": "Visita a la terraza de invierno",
     "href": "/ejemplo/browse/PRUEBAH-420/"
    },
    "project_id": "00000000-0000-4000-8000-0000000000a1",
@@ -350,7 +350,7 @@
    "work_item": {
     "id": "00000000-0000-4000-8000-000000000015",
     "key": "PRUEBAH-377",
-    "name": "VN Lumen Sport 239 € octubre 26",
+    "name": "Escapada Salina 239 € octubre 26",
     "href": "/ejemplo/browse/PRUEBAH-377/"
    },
    "project_id": "00000000-0000-4000-8000-0000000000a1",
@@ -363,15 +363,15 @@
    "order_type": null,
    "vn_vo": "vn",
    "vehicle": {
-    "brand": "Aldora",
-    "model": "Lumen",
-    "trim": "Sport"
+    "brand": "Surna",
+    "model": "Salina",
+    "trim": "Dos noches"
    },
    "offer": {
     "state": "available",
     "offer_type": "vn",
     "revision": 2,
-    "monthly_payment": "239.00",
+    "monthly_payment": null,
     "down_payment": "0.00",
     "doubt_fields": 0,
     "valid_until": "2026-10-31",
@@ -411,7 +411,7 @@
    "work_item": {
     "id": "00000000-0000-4000-8000-000000000016",
     "key": "PRUEBAH-380",
-    "name": "VN Lumen Match 229 € octubre 26",
+    "name": "Escapada Salina 229 € octubre 26",
     "href": "/ejemplo/browse/PRUEBAH-380/"
    },
    "project_id": "00000000-0000-4000-8000-0000000000a1",
@@ -424,15 +424,15 @@
    "order_type": null,
    "vn_vo": "vn",
    "vehicle": {
-    "brand": "Aldora",
-    "model": "Lumen",
-    "trim": "Match"
+    "brand": "Surna",
+    "model": "Salina",
+    "trim": "Entre semana"
    },
    "offer": {
     "state": "available",
     "offer_type": "vn",
     "revision": 2,
-    "monthly_payment": "229.00",
+    "monthly_payment": null,
     "down_payment": null,
     "doubt_fields": 0,
     "valid_until": "2026-10-31",
@@ -468,7 +468,7 @@
    "work_item": {
     "id": "00000000-0000-4000-8000-000000000017",
     "key": "PRUEBAH-383",
-    "name": "VN Cumbre Híbrido octubre 26",
+    "name": "Estancia familiar octubre 26",
     "href": "/ejemplo/browse/PRUEBAH-383/"
    },
    "project_id": "00000000-0000-4000-8000-0000000000a1",
@@ -481,15 +481,15 @@
    "order_type": null,
    "vn_vo": "vn",
    "vehicle": {
-    "brand": "Aldora",
-    "model": "Cumbre",
-    "trim": "Híbrido"
+    "brand": "Surna",
+    "model": "Familias",
+    "trim": "Con desayuno"
    },
    "offer": {
     "state": "available",
     "offer_type": "vn",
     "revision": 2,
-    "monthly_payment": "399.00",
+    "monthly_payment": null,
     "down_payment": null,
     "doubt_fields": 0,
     "valid_until": "2026-12-31",
@@ -525,7 +525,7 @@
    "work_item": {
     "id": "00000000-0000-4000-8000-000000000018",
     "key": "BRISA-90",
-    "name": "VN Arce Style octubre 26",
+    "name": "Desayunos de equipo octubre 26",
     "href": "/ejemplo/browse/BRISA-90/"
    },
    "project_id": "00000000-0000-4000-8000-0000000000a3",
@@ -538,9 +538,9 @@
    "order_type": null,
    "vn_vo": "vn",
    "vehicle": {
-    "brand": "Brumela",
-    "model": "Arce",
-    "trim": "Style"
+    "brand": "Marea",
+    "model": "Mañanas",
+    "trim": "Especial"
    },
    "offer": {
     "state": "available",
@@ -582,7 +582,7 @@
    "work_item": {
     "id": "00000000-0000-4000-8000-000000000020",
     "key": "CARH-188",
-    "name": "VN Lumen Life octubre 26",
+    "name": "Gafas Salina con cristales de sol octubre 26",
     "href": "/ejemplo/browse/CARH-188/"
    },
    "project_id": "00000000-0000-4000-8000-0000000000a2",
@@ -595,15 +595,15 @@
    "order_type": null,
    "vn_vo": "vn",
    "vehicle": {
-    "brand": "Aldora",
-    "model": "Lumen",
-    "trim": "Life"
+    "brand": "Surna",
+    "model": "Salina",
+    "trim": "Sol"
    },
    "offer": {
     "state": "available",
     "offer_type": "vn",
     "revision": 2,
-    "monthly_payment": "219.00",
+    "monthly_payment": null,
     "down_payment": null,
     "doubt_fields": 0,
     "valid_until": "2026-10-31",

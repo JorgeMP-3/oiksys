@@ -8,7 +8,7 @@ const group = (currency, definition, spend, leads, previous = { spend: spend / 2
   current: { spend: spend.toFixed(2), leads }, previous: previous && { spend: previous.spend.toFixed(2), leads: previous.leads },
   change: { leads_percent: previous?.leads ? ((leads - previous.leads) / previous.leads * 100).toFixed(2) : null },
 });
-const clients = [{ id: "a", name: "Grupo Ejemplo" }, { id: "b", name: "Autodemo" }, { id: "c", name: "Coches Demo" }];
+const clients = [{ id: "a", name: "Grupo Ejemplo" }, { id: "b", name: "Hostal Demo" }, { id: "c", name: "Flores Demo" }];
 
 test("it adds only the groups of the same currency, way of counting and origin; the one with most spending leads", () => {
   const totals = new Map([
@@ -24,7 +24,7 @@ test("it adds only the groups of the same currency, way of counting and origin; 
   assert.equal(eur.leads, 300);
   assert.equal(eur.cpl, 1600 / 300);
   assert.equal(eur.otherGroups, 0);
-  assert.deepEqual(eur.top.map((row) => row.name), ["Grupo Ejemplo", "Autodemo"]);
+  assert.deepEqual(eur.top.map((row) => row.name), ["Grupo Ejemplo", "Hostal Demo"]);
   assert.equal(Math.round(eur.change.leads), 100);
   assert.equal(Math.round(eur.change.cpl), 0, "the CPL does not change if spending and leads double");
 });

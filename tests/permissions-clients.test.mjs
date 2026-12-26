@@ -34,9 +34,9 @@ async function setup(t, { proxy = true } = {}) {
     assert.equal((await store.update(owner, { version, changes }, as)).status, 200);
   };
   const registry = new ClientRegistry(db, () => 1), yes = async () => true;
-  const A = await registry.create(OWNER, { name: "Concesionario Norte", plane_project_id: P1 }, yes);
+  const A = await registry.create(OWNER, { name: "Óptica Nortelia", plane_project_id: P1 }, yes);
   await registry.update(OWNER, A.id, { version: A.version, plane_project_id: P2 }, yes);
-  const B = await registry.create(OWNER, { name: "Talleres del Sur", plane_project_id: P3 }, yes);
+  const B = await registry.create(OWNER, { name: "Hotel del Sur", plane_project_id: P3 }, yes);
   const UNLINKED = await registry.create(OWNER, { name: "Solo CRM" }, yes);
   const ARCH = await registry.create(OWNER, { name: "Ya no", plane_project_id: P5 }, yes);
   await registry.update(OWNER, ARCH.id, { version: ARCH.version, state: "archived" }, yes);

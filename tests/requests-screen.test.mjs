@@ -10,7 +10,7 @@ import { startRequests } from "../deploy/example/requests/start.mjs";
 import { connect } from "../test-support/requests-change.mjs";
 
 const { areas, change, order } = JSON.parse(await readFile(new URL("../deploy/example/requests/agency.json", import.meta.url)));
-const root = "/api/requests/v1/", HOTEL = /Grupo Ejemplo Sur|Cala Surna|[Ss]alina|Mirador|terraza/;
+const root = "/api/requests/v1/", HOTEL = /Cala Surna|[Ss]alina|Mirador|terraza/;
 
 test("the screen of Peticiones", { timeout: 120_000 }, async t => {
   const demo = await startRequests({ port: 0, desk: o => actedDesk({ ...o, pace: 15 }) });

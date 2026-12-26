@@ -157,8 +157,8 @@ test("deactivations: only shows open intentions and tells apart closing and an u
 test("clients (oiksys.clients.v1): apart, with no addresses and by name; their settings, only in their tab", async () => {
   const { parseConfig } = await import("../modulos/equipo/web/panel-model.js");
   assert.deepEqual(parseClients({ schema_version: "oiksys.clients.v1", clients: [
-    { id: C, display_name: "Zeta Motor" }, { id: A, display_name: "ana@cliente.test" }, { id: ["x"], display_name: "X" }] }),
-  [{ id: A, name: "Sin nombre" }, { id: C, name: "Zeta Motor" }]);
+    { id: C, display_name: "Zeta Flores" }, { id: A, display_name: "ana@cliente.test" }, { id: ["x"], display_name: "X" }] }),
+  [{ id: A, name: "Sin nombre" }, { id: C, name: "Zeta Flores" }]);
   assert.throws(() => parseClients({ schema_version: "oiksys.people.v1", clients: [] }));
   const config = { schema_version: "oiksys.config.v1", version: 2, can_edit: true, settings: [
     { key: "administran.roles", type: "roles", value: [] },
@@ -268,9 +268,9 @@ test("permissions: the resolution of the panel is that of the BFF (person > role
   assert.deepEqual(effectiveScope(draft, "paid", B, "mcp", "leer"), { value: "*", source: "rol" });
   assert.deepEqual(effectiveScope(draft, null, B, "mcp", "leer"), { value: [], source: "ninguna" }, "without a role, no template");
   assert.equal(scopeKind("*"), "all"); assert.equal(scopeKind([P1]), "some"); assert.equal(scopeKind([]), "none"); assert.equal(scopeKind(undefined), "none");
-  const names = new Map([[P1, "Concesionario Norte"]]);
+  const names = new Map([[P1, "Óptica Nortelia"]]);
   assert.equal(scopeLabel("*"), "todos los clientes"); assert.equal(scopeLabel([]), "nada");
-  assert.equal(scopeLabel([P1, P2], names), "2 clientes: Concesionario Norte, cliente 77777777");
+  assert.equal(scopeLabel([P1, P2], names), "2 clientes: Óptica Nortelia, cliente 77777777");
 });
 
 test("permissions: the changes come out in the format of the PUT, null removes, and an unreadable exception that is touched is repaired", () => {

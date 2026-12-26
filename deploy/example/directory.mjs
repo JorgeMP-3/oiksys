@@ -14,9 +14,9 @@ export const accounts = { admin: OWNER, management: ids.luis, paid: ANA, account
 export const members = Object.fromEntries(Object.values(ids).filter(id => id !== OWNER).map(id => [id, 15]));
 export const names = Object.fromEntries(PEOPLE.agency.map(([key, name]) => [ids[key], name]));
 export const PROJECTS = [
-  { id: "11111111-1111-4111-8111-111111111111", name: "Grupo Ejemplo Sur", identifier: "SUR" },
-  { id: "22222222-2222-4222-8222-222222222222", name: "Concesionario Norte", identifier: "NOR" },
-  { id: "33333333-3333-4333-8333-333333333333", name: "Motor Ejemplo", identifier: "MOT" },
+  { id: "11111111-1111-4111-8111-111111111111", name: "Hotel Cala Surna", identifier: "SUR" },
+  { id: "22222222-2222-4222-8222-222222222222", name: "Óptica Nortelia", identifier: "NOR" },
+  { id: "33333333-3333-4333-8333-333333333333", name: "Panadería Calamiga", identifier: "MOT" },
 ];
 // A single client through the panel for the person with no confirmed role. Other accounts also have native projects.
 export const projects = id => [OWNER, ids.luis, BEA, ids.marta].includes(id) ? PROJECTS : id === ANA ? PROJECTS.slice(0, 2) : id === ids.eva ? PROJECTS.slice(0, 1) : [];
@@ -33,7 +33,7 @@ export async function directory(server) {
   }
   await db.run("UPDATE role_assignments SET role='accounts' WHERE user_id=$1", [BEA]);
   const registry = new ClientRegistry(db), clients = [], days = [39, 39, 38, 26, 11];
-  for (const [i, name] of [...PROJECTS.map(project => project.name), "Talleres de Prueba", "Prueba Hermanos"].entries()) {
+  for (const [i, name] of [...PROJECTS.map(project => project.name), "Academia Trazal", "Gimnasio Ritmara"].entries()) {
     registry.now = daysAgo(days[i]);
     // The sample tool shows its clients in registry order.
     clients.push(await registry.create(OWNER, { name, plane_project_id: PROJECTS[i]?.id ?? null }, async () => true,

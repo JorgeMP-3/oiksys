@@ -39,7 +39,7 @@ for (const { name, launch, context, wide } of browsers()) {
 
     open("the delayed campaign opens from the keyboard, has four steps and gives focus back", async ({ page, focused, writes }) => {
       const first = page.locator(".ok-row-main").first();
-      assert.match(await first.innerText(), /Vídeo de la nueva carta/);
+      assert.match(await first.innerText(), /Vídeo de la terraza al amanecer/);
       assert.equal(await page.locator(".ok-plan-columns").isVisible(), wide);
       assert.match(await page.locator(".ok-list-area").innerText(), /[Ss]in ciclo|no tiene ciclo/);
       await first.focus();
@@ -94,7 +94,7 @@ for (const { name, launch, context, wide } of browsers()) {
       await page.locator("[data-ok-view=paid]").click();
       assert.match(await page.locator(".ok-list-area").innerText(), /Parar los anuncios/);
       await page.locator("[data-ok-view=month]").click();
-      await page.locator(".ok-row-main").filter({ hasText: "Reservas de grupo" }).first().click();
+      await page.locator(".ok-row-main").filter({ hasText: "Suite Mirador" }).first().click();
       assert.equal(await page.locator(".ok-sources tbody tr").count(), 2);
       if (wide) await page.keyboard.press("Escape"); else await page.locator("[data-ok-back]").click();
       await page.locator(".ok-plan-month button").first().click();
@@ -115,7 +115,7 @@ for (const { name, launch, context, wide } of browsers()) {
       await page.goto(origin + path + "?vista=areas");
       await page.locator("[data-ok-view=accounts][aria-current]").waitFor();
       await page.locator("[data-ok-view=month]").click();
-      await page.locator(".ok-row-main").filter({ hasText: "Vídeo de la nueva carta" }).click();
+      await page.locator(".ok-row-main").filter({ hasText: "Vídeo de la terraza al amanecer" }).click();
       assert.equal(await page.locator("[data-ok-plan] .ok-needs").count(), 0);
       assert.match(await page.locator(".ok-sources").innerText(), /USD · grupo 2/);
       assert.doesNotMatch(await page.locator(".ok-panel").innerText(), /Sin fecha|Lleva la pieza/);

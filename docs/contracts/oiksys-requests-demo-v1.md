@@ -34,7 +34,7 @@ area assignments. The default example is the agency.
 The trusted runner owns the server and binds **one** account per adapter.
 `demo.agents.video` and `demo.agents.paid` are separate opaque credentials,
 generated at startup, valid only in that instance. `accounts` is a negative
-control with only Concesionario Norte. Video and Paid share Grupo Ejemplo Sur,
+control with only Óptica Nortelia. Video and Paid share Hotel Cala Surna,
 and Paid also has Norte. The clients are the ones the portal already has, so
 their IDs come from its registry: take them from `clients` or from a thread,
 never from a file. Never print, store, send to a model or put a
