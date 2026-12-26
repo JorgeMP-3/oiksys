@@ -200,9 +200,17 @@ For a quick check without starting services, run `python3 deploy/server/test/sit
 The installer seeds the name, logo, theme, vocabulary and roles from the site folder.
 The [company API](contracts/oiksys-company-v1.md) lets a signed-in team administrator
 save a complete presentation and go back to any of the previous 19 versions.
-The proposed interface reads this on each new page. Older interfaces still use their build.
+Open **Tu empresa** from **Administración → Ajustes**. Save the changes and
+open the next page as a team member to check the menu, name and vocabulary.
+The company page can restore a version as a new save. The portal reads the result on each new page. Older interfaces still use their build.
 The choice of visible applications is independent of installing their services and granting access.
 
 Keep the site folder and PostgreSQL together in the normal backup. After a restore, check
 `GET /api/company/v1` as an administrator and open the returned logo URL. A release rollback
 preserves the history. Do not copy uploaded images into a release directory.
+
+
+On a fresh, isolated lab with the first invitation unused, run
+`sudo node deploy/server/test/accounts.mjs --company --recovery`. This is a separate
+rehearsal. It edits the name, logo, accent and vocabulary in Chromium, then checks the
+saved version and image after a restart, physical restore, update, rollback and rejected update.

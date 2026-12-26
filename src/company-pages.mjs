@@ -35,8 +35,11 @@ function copy(text, word) {
 
 export function companyPages({ store, dist, matrix }) {
   const first = store.first, original = originalCopy(first.noun);
-  let slots;
-  try { slots = JSON.parse(readFileSync(join(dist, "_frame/v1/company-slots.json"), "utf8")); }
+  let slots, brandVersion;
+  try {
+    slots = JSON.parse(readFileSync(join(dist, "_frame/v1/company-slots.json"), "utf8"));
+    brandVersion = hashOfBytes(readFileSync(join(dist, "_frame/v1/company-brand.css")));
+  }
   catch (error) { if (error.code !== "ENOENT") throw error; slots = {}; }
   const snapshots = new Map();
 
@@ -86,7 +89,7 @@ export function companyPages({ store, dist, matrix }) {
         });
       }
       return version(text, id).replace("</head>", () =>
-        `<link rel="stylesheet" href="/_frame/v1/company-brand.css?c=${id}">${link}</head>`);
+        `<link rel="stylesheet" href="/_frame/v1/company-brand.css?v=${brandVersion}&c=${id}">${link}</head>`);
     }
 
     function page(page) {
@@ -97,10 +100,12 @@ export function companyPages({ store, dist, matrix }) {
       data.catalogue = data.catalogue.map(group => ({ ...group, items: visible(group.items) }));
       const available = new Map(data.catalogue.flatMap(group => group.items.map(item => [item.id, item])));
       if (role) person.role = role.label;
-      if (role && !same(role.menu, first.roles[person.roleId]?.menu))
-        page.menu = (role.menu ?? [...available.keys()].filter(k => ["home", "clients"].includes(k)
-          || matrix.sections.some(s => s.id === k && k !== "administration") || k.startsWith("tool:"))).map(k => available.get(k)).filter(Boolean);
-      else page.menu = visible(page.menu);
+      if (role && !same(role.menu, first.roles[person.roleId]?.menu)) {
+        const daily = id => ["home", "clients"].includes(id) || id.startsWith("tool:")
+          || matrix.sections.some(s => s.id === id && id !== "administration");
+        const order = role.menu ?? [...available.keys()].filter(daily);
+        page.menu = order.map(id => available.get(id)).filter(Boolean);
+      } else page.menu = visible(page.menu);
       const stays = id => !off.has(id.replace(/^app:/, ""));
       data.blocks = data.blocks.filter(block => stays(block.id)).map(label);
       data.sources = data.sources.filter(source => stays(source) && !(source === "pieces" && off.has("studio"))
@@ -126,7 +131,8 @@ export function companyPages({ store, dist, matrix }) {
   async function current() {
     const company = await store.current();
     if (company) {
-      snapshots.set(key(company), company);
+      const { name, noun, colour } = company;
+      snapshots.set(key(company), { name, noun, colour });
       if (snapshots.size > 20) snapshots.delete(snapshots.keys().next().value);
     }
     return presentation(company);
@@ -145,7 +151,7 @@ export function companyPages({ store, dist, matrix }) {
       data: { catalogue: [{ id: "pages", items }], blocks: [], sources: [], can: [] } });
     const src = bytes ? "data:image/png;base64," + bytes.toString("base64") : company.logo?.src;
     const logo = src ? `<img class="ok-company-logo" src="${escape(src)}" alt="" data-on="${company.logo.on}">` : "";
-    const rows = T.companySample.rows.map(row => `<li class="ok-item">${escape(row)}</li>`).join("");
+    const rows = T.companySample.rows.map(row => `<li class="ok-item">${escape(clientText(row, company.noun))}</li>`).join("");
     const template = show.template(html, "/next/index.html").replace(/<script\b[^>]*>[\s\S]*?<\/script>|<link rel="modulepreload"[^>]*>|<!--ok:data-->/g, "")
       .replace("<html ", '<html data-ok-theme="oiksys" data-ok-mode="light" ')
       .replace('<div class="ok-app-root" data-ok-home></div>', () => `${logo}<ul class="ok-list">${rows}</ul>`);

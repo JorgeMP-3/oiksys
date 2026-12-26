@@ -1,7 +1,7 @@
 # What a company makes its own: `oiksys-company.v1`
 
-> The installed portal provides this API. The proposed «Tu empresa» page and live rendering
-> ship separately. The examples on the proposal branch use their own in-memory adapter.
+> The installed portal provides this API and reads it on each new page. The examples
+> use their own in-memory adapter.
 
 Whoever administers changes the name, the logo, the colour, the word for its clients, the name and the menu of each role
 and the applications in use. Two rules hold everywhere:
@@ -80,10 +80,24 @@ One person sends it and everybody loads it, so it is never served as it came:
 
 ## Preview and pages
 
-The proposal embeds `/next/?vista=<draft>.<role>` in the company page. Drafts are held only in
+The company editor embeds `/next/?vista=<draft>.<role>` in the company page. Drafts are held only in
 the serving process, for the creating administrator session, for five minutes from the last use or until displaced
-by 32 newer drafts. The page adapter must use inert sample data and never open somebody else's
-session. A restart discards drafts. A preview is never a version.
+by 32 newer drafts. The frame shows Home with sample rows, the chosen role menu and draft branding.
+It has no scripts, live links or forms, uses only the editor's session, and sends no cookie.
+Draft uploads appear as sanitized image data inside this private response. A restart discards drafts. A preview is never a version.
+
+## Live rendering
+
+The build records company-name offsets in `_frame/v1/company-slots.json` before writing
+the original site name. Only these positions are substituted in the template. The server
+inserts the person's data afterwards. Each changed document carries a presentation digest
+in its page data. Script and stylesheet URLs include the build version plus a company key
+(`&c=`) that is propagated through module imports and preload links. A concurrent save does
+not change which vocabulary an already requested module graph receives.
+
+Hidden applications are filtered from each person's authorized catalogue, menu, client
+blocks and home sources. A navigation to their portal page redirects to the full menu.
+Service credentials, direct data permissions and existing records are unaffected.
 
 ## Storage and recovery
 

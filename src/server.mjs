@@ -783,10 +783,13 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       if (id && builtPath.endsWith(".js")) {
         const revised = await branding.asset(builtPath, data, id);
         if (revised) return staticResponse(req, res, revised, MIME[".js"]);
+        if (id.length === 16 && builtPath.startsWith("/_frame/v1/")) return res.writeHead(404).end();
       }
       const show = (builtPath.endsWith(".html") || builtPath === "/roles.json" || builtPath === "/manifest.webmanifest")
         && await branding.current();
       if (show) {
+        if (session && branding.hidden(show.company, path))
+          return res.writeHead(302, { location: "/next/todo/", "cache-control": "no-store" }).end();
         if (builtPath === "/roles.json") data = Buffer.from(publicRoles(show.matrix));
         else if (builtPath === "/manifest.webmanifest") data = Buffer.from(show.manifest(data.toString()));
         else data = Buffer.from(show.template(data.toString(), builtPath));
@@ -940,10 +943,12 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         res.writeHead(200, { "content-type": MIME[".css"], "cache-control": "private, no-store" });
         return res.end(req.method === "HEAD" ? undefined : companyCss("#" + hex));
       }
-      let fromDraft = false;
-      try { fromDraft = new URL(req.headers.referer).searchParams.has("vista"); } catch { /* No referring page. */ }
-      if ((url.searchParams.has("vista") || fromDraft) && !["GET", "HEAD"].includes(req.method))
-        return json(res, 503, { error: { code: "preview" } });
+      if (!["GET", "HEAD"].includes(req.method)) {
+        let referring;
+        try { if (req.headers.referer) referring = new URL(req.headers.referer); } catch { /* No referring page. */ }
+        if (url.searchParams.has("vista") || (referring?.pathname === "/next/" && referring.searchParams.has("vista")))
+          return json(res, 503, { error: { code: "preview" } });
+      }
       if (path === "/next/" && url.searchParams.has("vista")) {
         const [id, role] = url.searchParams.get("vista").split(".");
         const session = await pageSession(req, res);
@@ -1922,8 +1927,6 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           if (session.user.is_guest !== false || session.user.can_manage_roles !== true) return await errorPage(req, res, 403);
           res.setHeader("Content-Security-Policy", CSP.replace(/frame-src [^;]+/, "frame-src 'self'"));
         }
-        if (clean.startsWith("/next/") && branding.hidden(await company.store.current(), clean))
-          return res.writeHead(302, { location: "/next/todo/", "cache-control": "no-store" }).end();
         if ((clean === "/equipo" || clean.startsWith("/equipo/")) && !session.user.can_manage_roles)
           return await errorPage(req, res, 403);
         if (/^\/(?:next\/)?webs(?:\/index\.html|\/)?$/.test(clean)) {
