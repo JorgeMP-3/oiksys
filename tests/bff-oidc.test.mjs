@@ -52,7 +52,7 @@ async function fixture(t, { oidc = true, entrada = true, identity = false, plane
     const record = codes.get(form.get("code")); codes.delete(form.get("code"));
     if (!record || challenge(form.get("code_verifier")) !== record.challenge) return res.writeHead(400).end('{"error":"invalid_grant"}');
     const now = Math.floor(Date.now() / 1000), input = enc({ alg: "RS256", kid: "k1" }) + "."
-      + enc({ iss: ISSUER, aud: "oiksys-app", sub: SUB, iat: now, exp: now + 300, nonce: record.nonce, name: "Persona Sintética", ...claims });
+      + enc({ iss: ISSUER, aud: "oiksys-app", sub: SUB, iat: now, exp: now + 300, nonce: record.nonce, name: "Persona Sintética", auth_time: record.auth_time, ...claims });
     res.end(JSON.stringify({ token_type: "Bearer", id_token: input + "." + sign("RSA-SHA256", Buffer.from(input), keys.privateKey).toString("base64url") }));
   });
   idp.listen(0, "127.0.0.1"); await once(idp, "listening"); t.after(() => close(idp));
@@ -114,12 +114,15 @@ async function fixture(t, { oidc = true, entrada = true, identity = false, plane
   const request = await instance();
   const map = new IdentityMap({ db });
   // What the identity provider would do after signing in: a code bound to the challenge and the nonce of the request.
-  async function login(query = "", { authorize = true } = {}) {
+  // Its own session has been open for an hour, so it only asks for the password if the address says so. `edited`:
+  // whoever is in front of the browser takes that out of the address.
+  async function login(query = "", { authorize = true, edited = false } = {}) {
     const start = await request("/auth/oidc/login" + query);
     assert.equal(start.status, 302);
     const location = new URL(start.headers.get("location")), flow = start.headers.get("set-cookie").split(";")[0];
-    const code = "code-" + randomBytes(8).toString("hex");
-    codes.set(code, { challenge: location.searchParams.get("code_challenge"), nonce: location.searchParams.get("nonce") });
+    const code = "code-" + randomBytes(8).toString("hex"), asked = location.searchParams.get("prompt") === "login" && !edited;
+    codes.set(code, { challenge: location.searchParams.get("code_challenge"), nonce: location.searchParams.get("nonce"),
+      auth_time: Math.floor(Date.now() / 1000) - (asked ? 0 : 3600) });
     const params = authorize ? new URLSearchParams({ code, state: location.searchParams.get("state"), iss: ISSUER })
       : new URLSearchParams({ error: "access_denied", state: location.searchParams.get("state") });
     return { location, flow, params, callback: (cookie = flow) => request("/auth/oidc/callback?" + params, { headers: { cookie } }) };
@@ -158,6 +161,13 @@ test('personal token creation accepts only a fresh explicit OIDC login', async t
   assert.equal((await create(fresh)).status, 201);
   f.hold.offset += 900001;
   assert.equal((await create(fresh)).status, 403);
+  f.hold.offset = 0;
+  // Without the password, the person comes in as always and gets no token.
+  const edited = f.sessionCookie(await (await f.login('?reauth=1', { edited: true })).callback());
+  assert.equal((await f.request('/auth/session', { headers: { cookie: edited } })).status, 200);
+  assert.equal((await create(edited)).status, 403);
+  f.claims.auth_time = undefined;
+  assert.equal((await create(f.sessionCookie(await (await f.login('?reauth=1')).callback()))).status, 403, 'an identity provider that does not say when');
 });
 
 test("Plane sections require a link after authentication and permission checks", async t => {
@@ -677,6 +687,46 @@ test("links through /api/admin/identities: only admin, the actor is the session 
   assert.ok(list.identities.some(row => row.subject === OTHER_SUB && row.id === TARGET));
   // Without the installation's own login configured, the admin's OIDC session is no longer valid.
   assert.equal((await (await instance({ oidc: null }))("/api/admin/identities", { headers: { cookie: admin.cookie } })).status, 401);
+});
+
+test("with Plane, only an owner decides which account is an owner's", async t => {
+  const SECOND = "00000000-0000-4000-8000-000000000003", OTHER = "00000000-0000-4000-8000-000000000004", FREE = "00000000-0000-4000-8000-000000000005";
+  const { request, login, map, sessionCookie, db, claims, count } = await fixture(t, { configExtra: { ownerIds: [OWNER, SECOND],
+    puertaAltas: { async orden() { return { ok: true }; } } } });
+  const enter = async sub => { claims.sub = sub; const cookie = sessionCookie(await (await login()).callback());
+    const { csrf_token, user } = await (await request("/auth/session", { headers: { cookie } })).json();
+    return { user, post: body => request("/api/admin/identities", { method: "POST", headers: { cookie, origin: "https://oiksys.example",
+      "x-csrf-token": csrf_token, "content-type": "application/json" }, body: JSON.stringify(body) }) }; };
+  // Two owners, one of them with no sign-in yet, and an administrator who is not an owner.
+  await map.linkPlaneUser(ISSUER, "propietaria", OWNER, ADMIN);
+  await map.linkPlaneUser(ISSUER, "administradora", PLANE, ADMIN);
+  await db.run("INSERT INTO identities VALUES ($1,'Propietaria',false), ($2,'Segunda propietaria',false), ($3,'Administradora',false)", [OWNER, SECOND, PLANE]);
+  await db.run("INSERT INTO role_assignments VALUES ($1,'admin',$2,$3)", [PLANE, OWNER, Date.now()]);
+  const admin = await enter("administradora");
+  assert.deepEqual([admin.user.can_manage_roles, admin.user.is_owner], [true, false]);
+
+  const mine = { issuer: ISSUER, subject: "segunda-cuenta" }, tables = ["oiksys_users", "oiksys_identities", "oiksys_identity_audit", "oiksys_adoptions"];
+  const written = () => Promise.all(tables.map(count)), before = await written();
+  for (const body of [{ orden: "enlazar", ...mine, plane_user_id: SECOND }, { orden: "enlazar", ...mine, plane_user_id: SECOND, role: "admin" },
+    { orden: "adoptar", ...mine, plane_user_id: SECOND, ejecucion: "prueba" }, { orden: "enlazar-plane", user_id: PLANE, plane_user_id: SECOND }]) {
+    const response = await admin.post(body);
+    assert.deepEqual([response.status, await response.json()], [403, { error: { code: "forbidden" } }], JSON.stringify(body));
+  }
+  assert.deepEqual(await written(), before);
+  claims.sub = mine.subject;
+  assert.equal(sessionCookie(await (await login()).callback()), undefined, "that account signs in as nobody");
+
+  // An owner whose account does not say which user of Plane they are: another administrator does not say it either.
+  await db.run("INSERT INTO oiksys_users VALUES ($1,NULL,'active',$2)", [SECOND, Date.now()]);
+  assert.equal((await admin.post({ orden: "enlazar-plane", user_id: SECOND, plane_user_id: FREE })).status, 403);
+  assert.equal((await db.query("SELECT plane_user_id FROM oiksys_users WHERE id=$1", [SECOND]))[0].plane_user_id, null);
+  await db.run("DELETE FROM oiksys_users WHERE id=$1", [SECOND]);
+
+  // Everybody else, as before; and an owner decides about an owner.
+  assert.equal((await admin.post({ orden: "enlazar", issuer: ISSUER, subject: "otra-persona", plane_user_id: OTHER })).status, 200);
+  const owner = await enter("propietaria");
+  assert.equal((await owner.post({ orden: "enlazar", issuer: ISSUER, subject: "segunda-propietaria", plane_user_id: SECOND })).status, 200);
+  assert.equal((await enter("segunda-propietaria")).user.is_owner, true);
 });
 
 test("link with Plane: linking and reactivating create it, deactivating and withdrawing remove it; if Plane fails, the order goes on", async t => {

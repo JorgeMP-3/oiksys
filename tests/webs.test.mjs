@@ -59,7 +59,12 @@ async function fixture(t) {
   }
   const create=async(session,slug="demo",extra={})=>request("/api/webs",{session,method:"POST",body:{slug,name:"Demo",source:{type:"upload"},...extra}});
   const ingest=async(token,label="v1",extra={})=>request(`/api/webs/demo/ingest?label=${label}&source_type=upload`,{method:"POST",raw:artifact(),headers:{authorization:"Bearer "+token,"content-type":"application/gzip"},...extra});
-  return {instance,db:options.db,get server(){return server;},get calls(){return calls;},dir,config,login,request,create,ingest,restart:async()=>{await stop();await start();}};
+  const allow=async(session,action,rule)=>{
+    const {revision,permissions,storage_warning_bytes}=(await request("/api/webs/admin",{session})).body;
+    permissions[action]={all_internal:false,roles:[],user_ids:[],...rule};
+    assert.equal((await request("/api/webs/admin",{session,method:"PUT",body:{expected_revision:revision,permissions,storage_warning_bytes,comment:"Regla"}})).status,200);
+  };
+  return {allow,instance,db:options.db,get server(){return server;},get calls(){return calls;},dir,config,login,request,create,ingest,restart:async()=>{await stop();await start();}};
 }
 
 test("Frame Webs read timings", async t => {
@@ -310,6 +315,47 @@ test("revoking a token during an upload cancels materialization; simultaneous in
   finish();assert.equal(await completed,401);
   assert.equal((await f.server.websStore.versions(await f.server.websStore.get("demo"))).length,0);
   assert.deepEqual(await readdir(join(f.dir,"webs/demo")),[],"no version and no staging");
+});
+
+test("a publish token stops when the person who made it is switched off",async t=>{
+  const f=await fixture(t),owner=await f.login(),member=await f.login(MEMBER);await f.create(owner);
+  await f.allow(owner,"publish",{user_ids:[MEMBER]});
+  const {body:{publish_token:token}}=await f.request("/api/webs/demo/publish-token",{session:member,method:"POST",body:{}});
+  assert.equal((await f.ingest(token,"while-here")).status,201);
+  await f.db.run("INSERT INTO oiksys_users (id,status,created) VALUES ($1,'disabled',0) ON CONFLICT (id) DO UPDATE SET status='disabled'",[MEMBER]);
+  assert.equal((await f.ingest(token,"after-leaving")).status,401);
+  // It is of whoever made the last one, not of whoever created the web.
+  const {body:{publish_token:another}}=await f.request("/api/webs/demo/publish-token",{session:owner,method:"POST",body:{}});
+  assert.equal((await f.ingest(another,"another-person")).status,201);
+  assert.deepEqual(await readdir(join(f.dir,"webs/demo")),["another-person","while-here"]);
+});
+
+test("a publish token follows what the person who made it may do: role, team or guest, reading and section",async t=>{
+  const f=await fixture(t),owner=await f.login(),member=await f.login(MEMBER);await f.create(owner);
+  const role=async name=>f.db.run("INSERT INTO role_assignments VALUES ($1,$2,$3,0) ON CONFLICT (user_id) DO UPDATE SET role=excluded.role",[MEMBER,name,OWNER]);
+  await role("studio");await f.allow(owner,"publish",{roles:["studio"]});
+  const {body:{publish_token:token}}=await f.request("/api/webs/demo/publish-token",{session:member,method:"POST",body:{}});
+  let n=0;const upload=async()=>(await f.ingest(token,`v${++n}`)).status;
+  assert.equal(await upload(),201);
+  await role("paid");assert.equal(await upload(),401,"the role that publishes is no longer theirs");
+  await role("studio");assert.equal(await upload(),201,"what they may do again, the token does again");
+  await f.db.run("UPDATE identities SET is_guest=true WHERE user_id=$1",[MEMBER]);assert.equal(await upload(),401,"a guest");
+  await f.db.run("UPDATE identities SET is_guest=false WHERE user_id=$1",[MEMBER]);assert.equal(await upload(),201);
+  await f.allow(owner,"read",{user_ids:[ADMIN]});assert.equal(await upload(),401,"they may not see the web");
+  await f.allow(owner,"read",{all_internal:true});assert.equal(await upload(),201);
+  const access=matrix.roles.find(entry=>entry.id==="studio").access,level=access.webs;
+  t.after(()=>{access.webs=level;});
+  access.webs="none";assert.equal(await upload(),401,"the section is closed to their role");
+});
+
+test("a publish token made by a Plane administrator or for a Plane project lasts while Plane says so",async t=>{
+  const f=await fixture(t),admin=await f.login(ADMIN,20,[PROJECT]),created=await f.create(admin,"demo",{project_id:PROJECT}),token=created.body.publish_token;
+  assert.equal(created.status,201);assert.equal((await f.ingest(token,"v1")).status,201);
+  // Each visit to the portal brings what Plane says of them now.
+  const visit=async(plane_role,projects)=>assert.equal((await f.request("/auth/session",{session:await f.login(ADMIN,plane_role,projects)})).status,200);
+  await visit(20,[]);assert.equal((await f.ingest(token,"v2")).status,401,"out of the project of this web");
+  await visit(20,[PROJECT]);assert.equal((await f.ingest(token,"v3")).status,201);
+  await visit(15,[PROJECT]);assert.equal((await f.ingest(token,"v4")).status,401,"no longer an administrator in Plane");
 });
 
 test("deployment healthcheck bypasses Host routing only for exact GET /healthz",async t=>{

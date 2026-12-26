@@ -156,6 +156,8 @@ and `dueno` as above, and:
 | `interfaz` | yes | `{"menu"}`: whether it has a page. With `false` it is only an API |
 
 - `capacidades`, `permisos` and `publicacion` only inform: they register nothing and give nothing.
+- `acceso` limits what the server of the application answers. It does not limit its page, which runs under the portal's
+  own address and [can do what the person who opens it can](../one-file-per-module.md#what-you-are-trusting).
 - An address of the application is `/api/<path>/` and one or more segments of
   `a-z`, `0-9`, `_` and `-`, without a final `/`, 200 characters at most.
 - `interfaz` also takes `inicio` and `cliente`, two such addresses, and `busqueda`, a list of its actions without repeats.

@@ -99,6 +99,7 @@ export default {
   inlineScript: (file, line) => `${file}:${line} <script> en línea: la CSP no lo deja`,
   scriptOtherServer: (file, line, src) => `${file}:${line} script de otro servidor: ${src}`,
   linkOtherServer: (file, line, href) => `${file}:${line} <link> a otro servidor: ${href}`,
+  nameLookup: (file, line, what) => `${file}:${line} ${what}: pregunta a otro servidor por adelantado, y la caja no lo deja`,
   inlineStyle: (file, line) => `${file}:${line} <style> en línea: la CSP no lo deja`,
   styleAttribute: (file, line) => `${file}:${line} style="" en línea: la CSP no lo deja`,
   onAttributes: (file) => `${file}: atributos on…= en línea: la CSP no los deja`,

@@ -132,6 +132,18 @@ test("nothing from a CDN and nothing inline", async () => {
   assert.match((await errorsOf(dir))["no-cdn"], /src\/index\.css:1 apunta a otro servidor/);
 });
 
+test("nor a name looked up in advance, which would take out what it says", async () => {
+  for (const [file, text, what] of [["src/data.ts", `\nexport const ask = (l: HTMLLinkElement) => { l.rel = "dns-prefetch"; };\n`, "dns-prefetch"],
+    ["src/data.ts", `\nimport { prefetchDNS } from "react-dom";\n`, "prefetchDNS"], ["index.html", `\n<link rel="preconnect" href="/">\n`, "preconnect"], ["index.html", `\n<link rel=prerender href="/">\n`, "prerender"]]) {
+    copyExample();
+    appendFileSync(path.join(dir, file), text);
+    assert.match((await errorsOf(dir))["no-cdn"], new RegExp(`${file}:\\d+ ${what}: pregunta a otro servidor`), text);
+  }
+  copyExample();
+  appendFileSync(path.join(dir, "src", "data.ts"), `\n// No preconnect here.\n`);
+  assert.deepEqual(await errorsOf(dir), {});
+});
+
 test("dependencies without an exact version, without a lockfile or with install scripts", async () => {
   copyExample();
   edit("package.json", (t) => t.replace('"react": "19.3.1"', '"react": "^19.3.1"').replace('"dev": "vite"', '"dev": "vite", "postinstall": "node x.js"'));
