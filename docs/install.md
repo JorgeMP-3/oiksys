@@ -367,7 +367,7 @@ A new installation makes another authority. Take the old one away and repeat thi
 
 ### 4. Mail
 
-Every message of the lab stays in Mailpit, a private inbox on the server with no published port. Its container empties it when it is replaced or restarted. On the server, read the last message for an address:
+Every message of the lab stays in Mailpit, a private inbox on the server with no published port. Stopping the installation or making a backup empties it, so open the links before, or send them again. On the server, read the last message for an address:
 
 ```sh
 INBOX=$(sudo docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' oiksys-mailbox-1)
