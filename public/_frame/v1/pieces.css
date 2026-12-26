@@ -149,11 +149,11 @@
 @container ok-list (min-width: 70rem) {
   .is-pieces .ok-row, .is-pieces .ok-row:has(.ok-row-do:empty) { grid-template-columns: 2rem minmax(0, 1fr) 6rem; min-height: 2.75rem; padding-block: 0.25rem; }
   .pz-thumb { width: 2rem; height: 2rem; }
-  .is-pieces .ok-row .ok-row-main { grid-template-columns: minmax(0, 35rem) minmax(0, 11rem) minmax(0, 8rem) minmax(17rem, 1fr); align-items: baseline; gap: 1.25rem; }
+  .is-pieces .ok-row .ok-row-main { grid-template-columns: minmax(0, 35rem) minmax(0, 11rem) minmax(0, 8rem) minmax(19.5rem, 1fr); align-items: baseline; gap: 1.25rem; }
   .is-pieces .ok-row .ok-row-context { display: contents; }
   .is-pieces .ok-row .ok-row-context > span { color: var(--ok-fg-3); font-size: var(--ok-t-small); }
   .is-pieces .ok-row .ok-row-context > span + span::before { content: none; }
-  .pz-when { justify-content: flex-end; }
+  .pz-when { grid-column: 4; justify-content: flex-end; }
   .is-pieces .ok-row-do { grid-column: 3; }
   .is-pieces .ok-row-main b { -webkit-line-clamp: 1; }
 }
