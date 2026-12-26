@@ -50,6 +50,7 @@ export default catalogue({
       return `${mine ? you : `${by || "Alguien"} ${they}`} «${title}»${when ? `, ${when}` : ""}.`;
     },
     badly: "No se ha guardado, y al leerlo otra vez puede haber llegado mal. Míralo en su aplicación.",
+    doubt: "No se sabe si se ha guardado, y al leerlo otra vez puede haber llegado mal. Míralo en su aplicación.",
     unsure: "Ya no tienes permiso para eso, y no se ha podido comprobar si aún puedes verlo.",
     draft: "Qué hay que cambiar", draftHint: "Lo que escribas se guarda en esta pestaña mientras no lo envíes.", draftKept: "Ya no puedes pedir cambios en esta pieza. Copia lo que has escrito antes de borrarlo.", discard: "Borrar", sinceDay: (day) => `desde ${day}`,
     confirm: { title: (name) => `¿Aprobar ${name}?`, text: "Quien prepara los anuncios la verá como lista para publicar. Se guarda tu nombre.", action: "Aprobar" },
@@ -85,7 +86,7 @@ export default catalogue({
       why: { unlinked: "El CRM aún no tiene un enlace con este cliente.", no_window: "Sin anuncios en este periodo con los que comparar.", not_in_crm: "Este cliente no está en el CRM." } },
     plan: { name: (month) => `Plan de ${month}`, pieces: "Campañas", published: "Publicadas", alerts: "Con alertas", empty: "Sin campañas este mes.", big: "Este mes tiene demasiadas campañas para contarlas aquí." },
     studio: { pending: "Pendientes", review: "En revisión", none: "Ninguna", empty: "Nada pendiente ni en revisión.", undated: "sin fecha", more: (n) => `y ${n} más` },
-    webs: { empty: "Sin webs publicadas." }, reception: { empty: "Ninguna conversación.", answered: "Contestado", open: "Sin contestar" }, todos: { empty: "Nada pendiente.", add: "Añadir un pendiente", save: "Añadir", mine: "Tú", nobody: "Sin asignar" },
+    webs: { empty: "Sin webs publicadas." }, tool: "Se abre igual desde cualquier cliente.", reception: { empty: "Ninguna conversación.", answered: "Contestado", open: "Sin contestar" }, todos: { empty: "Nada pendiente.", add: "Añadir un pendiente", save: "Añadir", mine: "Tú", nobody: "Sin asignar" },
     form: { name: "Nombre del cliente", create: "Crear cliente", save: "Guardar nombre", missing: "Escribe el nombre.", invalid: "Ese nombre no vale: sin «@» y con un máximo de 200 letras.", same: "Es el nombre que ya tiene.",
       changed: (name) => `Alguien ha cambiado el nombre antes: ahora se llama «${name}». Lo que has escrito sigue aquí.`, archived: agree("Alguien lo ha archivado antes.", "Alguien la ha archivado antes."),
       renamed: (name) => `Alguien le ha cambiado el nombre: ahora se llama «${name}».`, unread: "No se ha podido leer cómo está ahora.",
@@ -103,7 +104,7 @@ export default catalogue({
   actions: {
     done: "Hecho", later: "Más tarde", seen: "Visto", approve: "Aprobar", review: "Revisar", changes: "Pedir cambios", classify: "Clasificar", assign: "Asignar", edit: "Editar", delete: "Borrar", see: "Ver", open: "Abrir", openClient: "Abrir el cliente",
     back: "Traer ahora", openPlane: "Abrir en Plane", check: "Comprobar",
-    did: { done: "Hecho", later: "Aplazado", seen: "Visto", approve: "Aprobada", changes: "Cambios pedidos", classify: "Clasificada", assign: "Ahora es tuya", edit: "Cambiado", delete: "Borrado", back: "De vuelta en tu lista", reopened: "Reabierto", notReopened: "Sin reabrir", saved: "Guardado", unsaved: "Pendiente sin guardar", checked: "Sí se guardó", left: "Ya no está en tu lista",
+    did: { done: "Hecho", later: "Aplazado", seen: "Visto", approve: "Aprobada", changes: "Cambios pedidos", classify: "Clasificada", assign: "Ahora es tuya", edit: "Cambiado", delete: "Borrado", back: "De vuelta en tu lista", reopened: "Reabierto", notReopened: "Sin reabrir", saved: "Guardado", unsaved: "Pendiente sin guardar", unapprove: "De vuelta en revisión", checked: "Sí se guardó", left: "Ya no está en tu lista",
       given: (name) => `Se lo has pasado a ${name}`, classifiedIn: (name) => `Clasificada en ${name}`, free: (client) => (client ? `Sin nadie: se ve en ${client}` : "Sin nadie: solo lo ves tú"), until: (day) => `Aplazado hasta ${day}` },
   },
   problems: {
@@ -114,7 +115,7 @@ export default catalogue({
   },
   // What a button needs that does not exist yet. The proposal says it when the button is pressed.
   needs: {
-    title: "Aún no existe",
+    title: "Aún no existe", ask: (name) => `${name}: qué necesita`,
     websChanges: "Webs aún no guarda las peticiones de cambios. Solo las aprobaciones y los descartes.",
     version: "Necesita que el servidor guarde qué versión es y junte con cada pieza lo que llega después. Hoy solo conoce la última.",
     undo: "Necesita que el servidor deje retirar una aprobación mientras nadie haya recogido la pieza. Hoy no se puede.",
@@ -125,6 +126,5 @@ export default catalogue({
     agents: "Funciona cuando la empresa tiene instalados los agentes.",
     company: "Necesita que el servidor de OikSys guarde los datos de la empresa. Hoy están en archivos de quien lo instala.",
     reception: "Funciona cuando la empresa tiene instalada Recepción.",
-    toolAlone: "No es solo de este cliente", toolClient: (name) => phrase`${name} aún no sabe de qué cliente se abre: verás lo de siempre.`,
   },
 });

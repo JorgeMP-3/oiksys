@@ -6,7 +6,7 @@ import { repeat } from "./lib/directives/repeat.js";
 import { keyed } from "./lib/directives/keyed.js";
 import T from "./es-work.js";
 import { count, delta, money } from "../../inicio-anuncios.js";
-import { CLIENT_PERIODS, FILTER_MAX } from "./clients-model.js";
+import { aloneOf, CLIENT_PERIODS, FILTER_MAX } from "./clients-model.js";
 import { addressOf } from "./home-model.js";
 import PAGES from "./pages.js";
 import { needsOf, problemText, TOGETHER } from "./work-actions.js";
@@ -149,7 +149,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
       const why = state.problems.get(row.key) ?? (ui.why?.key === row.key ? ui.why : null), items = more(row), busy = state.busy.has(row.key), who = row.people[0];
       return html`<li data-key=${row.key} ?data-busy=${busy}>
         <span><b>${row.title}</b><small><span>${!who ? t.todos.nobody : who.id === me ? t.todos.mine : who.name}</span>${row.until ? html`<span>${t.backOn(namedDay(row.until))}</span>` : row.due ? html`<span ?data-late=${row.due < today()}>${shortDay(row.due)}</span>` : nothing}</small></span>
-        <span class="ok-todo-do">${row.actions.includes("done") ? button({ label: a.done, about: row.title, needs: needsOf("done", row), disabled: busy, click: () => clients.finish(row) }) : nothing}${items.length ? menu({ title: row.title, items, trigger: { label: T.more, about: row.title, icon: "dots", only: true, variant: "quiet", disabled: busy } }) : nothing}</span>
+        <span class="ok-todo-do">${items.length ? menu({ title: row.title, items, trigger: { label: T.more, about: row.title, icon: "dots", only: true, variant: "quiet", disabled: busy } }) : nothing}${row.actions.includes("done") ? button({ label: a.done, about: row.title, needs: needsOf("done", row), disabled: busy, click: () => clients.finish(row) }) : nothing}</span>
         ${why ? problemLine(problemText(why), why.kind === "unknown" ? html`<button type="button" @click=${() => clients.finish(row)}>${a.check}</button>` : nothing) : nothing}
       </li>`;
     })}</ul>`}
@@ -162,27 +162,30 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
   }
   /** Whether a block can say anything of this client: some need it to be in Plane. */
   const fits = ({ id }, one) => (!one.directoryOnly || id === "todos" || id === "reception" || id.startsWith("app:") || id.startsWith("tool:")) && (one.plane || !["studio", "plan", "webs"].includes(id));
-  /** The blocks come out together, so that none pushes another: the ones that take longer than `TOGETHER` hold their place. */
+  /**
+   * The blocks come out together, so that none pushes another: the ones that take longer than `TOGETHER` hold their place.
+   * One that has nothing of this person's, or that needs a client in Plane that is not there, is not shown.
+   */
   function together(one) {
     ui.whole ||= !blocks.some((block) => !block.id.startsWith("tool:") && fits(block, one) && (clients.answer(block.id)?.kind ?? "loading") === "loading");
-    return ui.whole ? html`<div class="ok-blocks">${repeat(blocks, (block) => block.id, (block) => blockOf(block, one))}</div>` : loading();
+    if (!ui.whole) return loading();
+    const shown = blocks.filter((block) => fits(block, one) && !["omit", "link"].includes(clients.answer(block.id)?.kind)), alone = aloneOf(shown.map(({ id }) => id));
+    return html`<div class="ok-blocks">${repeat(shown, (block) => block.id, (block) => blockOf(block, one, alone.has(block.id)))}</div>`;
   }
   /** A block of the client: which application it comes from, what it says, and the way in. It loads alone and fails alone. */
-  function blockOf(block, one) {
+  function blockOf(block, one, alone) {
     const answer = clients.answer(block.id), { id } = block, tool = id.startsWith("tool:"), app = id.startsWith("app:");
     const kind = answer?.kind ?? "loading";
-    // Nothing of it is this person's, or the client is not in Plane: the block is not there.
-    if (["omit", "link"].includes(kind) || !fits(block, one)) return nothing;
     const about = tool && data.catalogue?.flatMap((group) => group.items).find((item) => item.id === id)?.about, ready = !["loading", "down", "big"].includes(kind);
     const href = block.href && (app ? `${block.href}?client=${encodeURIComponent(one.id)}` : ["ads", "crm"].includes(id) ? `${block.href}?cliente=${encodeURIComponent(one.id)}` : ["plan", "studio"].includes(id) && one.plane ? `${block.href}?proyecto=${encodeURIComponent(one.plane)}` : block.href), part = id === "attention", name = part ? t.attention.name : id === "plan" && answer?.month ? t.plan.name(answer.month) : block.label;
-    const said = () => tool ? html`${about ? html`<p>${about}</p>` : nothing}${because("toolClient", T.needs.toolAlone, T.needs.toolClient(block.label))}`
+    const said = () => tool ? html`<p>${about ? `${about.replace(/[^.!?…]$/, "$&.")} ` : ""}${t.tool}</p>`
       : kind === "loading" ? html`<div class="ok-block-wait" aria-hidden="true"><i></i><i></i></div>`
       : kind === "big" ? quiet(t.plan.big)
       : kind === "down" ? problemLine(t.blockDown(block.label), html`<button type="button" @click=${() => clients.retry(id)}>${T.retry}</button>`)
       : app ? html`<dl class="ok-about">${answer.items.map(item => html`<div><dt>${item.label}</dt><dd>${item.text}</dd></div>`)}</dl>`
       : id === "todos" ? todoList(answer) : kind === "why" ? quiet(t.crm.why[answer.status]) : kind === "empty" ? quiet(t[id].empty)
       : BLOCKS[id](answer, { href: block.href, opens: data.sources?.includes("pieces"), costs: (own) => costs(own, clients.answer("ads")) });
-    return html`<section class="ok-block-of" data-block=${id} aria-labelledby="ok-b-${id}" aria-busy=${kind === "loading" && !tool ? "true" : nothing}>
+    return html`<section class="ok-block-of" data-block=${id} ?data-alone=${alone} aria-labelledby="ok-b-${id}" aria-busy=${kind === "loading" && !tool ? "true" : nothing}>
       <header><h3 id="ok-b-${id}">${name}</h3>${ready && answer && "dates" in answer && !(part && answer.dates === clients.answer("ads")?.dates) ? html`<span>${answer.dates ?? t.noDates}</span>` : nothing}${block.simulated && ready ? simulated(block.label) : nothing}${href && !part ? html`<a href=${href} aria-label=${t.open(block.label)}>${a.open}</a>` : nothing}</header>
       ${said()}
     </section>`;

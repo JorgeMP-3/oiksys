@@ -103,6 +103,13 @@ test("nobody is told that something was solved when it may only have come badly"
   await pressed.home.act("done", key);
   assert.deepEqual([pressed.home.state().gone, pressed.home.state().problems.size], [{ who: "", badly: true }, 0], "what was pressed was not saved, and that is said");
 
+  const doubt = await start([luna, tobi], { search, answers: [{ status: 200, body: { done: true } }, { status: 200, body: { done: true } }] });
+  await doubt.home.act("done", key);
+  assert.equal(doubt.home.state().problems.get(key).kind, "unknown", "an answer that does not say its revision");
+  doubt.now([luna, bad]);
+  await doubt.home.check(key);
+  assert.deepEqual([doubt.home.state().gone, doubt.home.state().done, doubt.home.state().problems.size, doubt.home.state().open], [{ who: "", doubt: true }, null, 0, null], "nobody knows whether it was saved, nor that it has gone");
+
   const last = await start([luna, bad], { answers: [{ status: 200, body: { revision: 1, done: true } }] });
   last.now([bad]);
   await last.home.act("done", "app:visits:v1");
@@ -159,7 +166,7 @@ test("an approval is taken back only when the server says until when, and the pi
   await home.act("approve", "pieces:e1", { approval: seen });
   assert.deepEqual([sent[0][1].items, home.find("pieces:e1"), home.state().done.needs], [[seen], null, "undo"], "what is approved is what was in front");
   await home.undo();
-  assert.deepEqual([sent[1], home.find("pieces:e1").approval.expected_review_version, home.state().done], [["/api/work/v1/pieces/e1/undo", {}], 2, null]);
+  assert.deepEqual([sent[1], home.find("pieces:e1").approval.expected_review_version, home.state().done], [["/api/work/v1/pieces/e1/undo", {}], 2, { key: "pieces:e1", action: "unapprove", title: "Pieza 1", needs: "undo", undo: null }], "and it is said, as in Piezas");
   const never = await setup({ sources, send: approval({}) });
   await never.home.act("approve", "pieces:e1");
   assert.deepEqual([never.home.state().done.undo, never.home.state().done.needs], [null, null], "it is not promised");

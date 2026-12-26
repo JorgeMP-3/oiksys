@@ -5,7 +5,7 @@
 body.ok:not([hidden]):has(> [data-ok-frame]) { display: flow-root; }
 .ok.ok-bridge .ok-side { position: fixed; inset: var(--ok-strip, 0px) auto 0 0; width: 14rem; background: var(--ok-bg); }
 .ok.ok-bridge .ok-band { box-shadow: -1px 0 0 var(--ok-line); }
-.ok [data-ok-frame] { container: ok-sheet / inline-size; min-width: 0; padding: 1rem 1rem 4rem; border: 0; background: var(--ok-surface); box-shadow: none; }
+.ok [data-ok-frame] { container: ok-sheet / inline-size; min-width: 0; padding: 1rem 1rem 4rem; border: 0; border-radius: 0; background: var(--ok-surface); box-shadow: none; }
 :root[data-ok-frame="next"] .ox-app[data-oiksys-shell] { display: flow-root; min-height: 0; }
 :root[data-ok-frame="next"] .ox-app[data-oiksys-shell] > .ox-main { min-height: 0; }
 :root[data-ok-frame="next"] .ox-app[data-oiksys-shell]::before { display: none; }
