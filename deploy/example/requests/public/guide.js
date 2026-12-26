@@ -30,7 +30,7 @@ const restart = () => later(async () => {
   await new Promise(() => {});
 });
 
-const name = (one) => (one.agent ? t.byAgent[one.id](one.agent, one.name) : t.steps[one.id](one.name));
+const name = (one) => (one.skipped ? { draft: t.notDrafted, told: t.notTold }[one.id](one.name) : one.agent ? t.byAgent[one.id](one.agent, one.name) : t.steps[one.id](one.name));
 /** The first step is for the agent of whoever asks, while it can work. */
 const placeOf = (one) => step(one.id === "ask" && one.agent ? "write" : one.id);
 function next() {
@@ -53,9 +53,9 @@ function guide() {
   return html`<header><h2 id="rq-guide-title" tabindex="-1">${t.title}</h2><button type="button" class="rq-shut" @click=${() => box.close()}>${t.close}</button></header>
     <div class="rq-intro"><p>${story.intro}</p><p>${t.invented(story.name)}</p></div>
     ${failed ? html`<p class="rq-failed" role="alert">${t.failed}</p>` : nothing}
-    <ol class="rq-story">${steps.map(stepLine)}</ol>${steps.every((one) => one.done) ? html`<p role="status">${t.all}</p>` : nothing}
+    <ol class="rq-story">${steps.map(stepLine)}</ol>${steps.every((one) => one.done || one.skipped) ? html`<p role="status">${t.all}</p>` : nothing}
     <h3>${t.more}</h3><ul class="rq-options">
-      ${acted == null || steps[0].now ? nothing : option([t.write[0], t.write[1](writer), t.write[2]], link("write"))}
+      ${!writer || steps[0].now ? nothing : option([t.write[0], t.write[1](writer), t.write[2]], link("write"))}
       ${option(t.order, link("order"))}
       ${agent ? html`<li><div><b>${t.agents(agent.name)}</b><p>${t.agentsAbout}</p></div><div class="rq-modes" role="group" aria-label=${agent.name}>${Object.entries(t.modes).map(([mode, label]) => html`<button type="button" aria-pressed=${String(agent.mode === mode)} ?disabled=${busy} @click=${() => { asked = mode; later(() => control({ area: agent.area, mode })); }}>${label}</button>`)}</div>${asked === "on" && agent.mode === "off" && !busy ? html`<p role="status">${t.notConnected}</p>` : nothing}</li>` : nothing}
       ${other ? html`<li><div><b>${t.other}</b></div><a class="rq-do" href=${other}>${t.openOther}</a></li>` : nothing}
@@ -66,19 +66,26 @@ function guide() {
 function draw() { render(next(), place); if (box.open || !box.firstChild) render(guide(), box); }
 
 let last = 0;
+/** What is open below: the story goes on when what somebody is told has been in front of them. */
+function here() {
+  const all = new URLSearchParams(location.pathname === home ? location.search : "");
+  const open = new URLSearchParams(["ver", "item"].filter((key) => all.has(key)).map((key) => [key, all.get(key)]));
+  return open.size ? "?" + open : "";
+}
 const reached = () => story?.steps.map((one) => one.done).join();
 async function again() {
   last = Date.now();
   const before = reached();
-  try { story = await read(API + "guide"); failed = false; } catch { if (!story) failed = true; }
+  try { story = await read(API + "guide" + here()); failed = false; } catch { if (!story) failed = true; }
   draw();
   // The page below reads again then too, so that both say the same.
   if (before !== undefined && before !== reached()) dispatchEvent(new Event("requests:moved"));
 }
 returned(again);
 addEventListener("requests:changed", again);
-// While an agent is working the next step comes by itself.
-setInterval(() => { if (!document.hidden && Date.now() - last >= (story?.steps.some((one) => one.working) ? 1500 : 5000)) again(); }, 500);
+// While an agent is working, or has just said it, the next step comes by itself.
+const soon = () => story?.steps.some((one) => one.working || (one.now && one.id === "close" && one.agent && here().includes("ver=")));
+setInterval(() => { if (!document.hidden && Date.now() - last >= (soon() ? 1500 : 5000)) again(); }, 500);
 await again();
 // The first time, whoever opens the link sees what this is before anything else.
 if (!drafts.get(SEEN) && story && !story.steps.some((one) => one.done)) open();

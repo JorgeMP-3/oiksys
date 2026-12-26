@@ -130,7 +130,7 @@ export function createExtension(config, { desk: plugged = null, other = null } =
       if (user.is_guest !== false) deny();
       const key = Object.keys(people).find(k => people[k] === user.id);
       // The guide is over the page of anybody who tries the example, also of somebody who has nothing to do with Peticiones.
-      if (name === "guide") return guide.read(run, await standing(), key ?? null);
+      if (name === "guide") return guide.read(run, await standing(), key ?? null, { ver: url.searchParams.get("ver"), item: url.searchParams.get("item") });
       if (name === "demo") return control(input);
       if (!key) deny();
       const { area } = actor(key), simulate = name === "simulate";
@@ -166,15 +166,18 @@ export function createExtension(config, { desk: plugged = null, other = null } =
       const { grants } = await scoped(who, { action: "board" }), own = areas[who.area].lead === key && Object.hasOwn(agents, who.area) ? who.area : null;
       const answer = await desk.page({ area: own, clients: grants.leer, command: input });
       if (input !== undefined) return answer;
-      // The errand to offer starts the case and names its client: only for whoever starts it, while they may ask about that client.
-      return own === config.change.from && grants.ask.includes(run.client) ? answer : { ...answer, example: null };
+      guide.give(key, answer.turns);
+      // The errand to offer starts the case and names its client: only for whoever starts it, until it has begun and while they may ask about that client.
+      return own === config.change.from && grants.ask.includes(run.client) && !guide.begun(run) ? answer : { ...answer, example: null };
     }
 
     /** What the agents are doing, for the guide: it says nothing of any request. */
     const standing = async () => {
       if (!desk) return null;
-      const { agent, code, agents: all } = await desk.page({ area: Object.hasOwn(agents, config.change.from) ? config.change.from : null, clients: [run.client] });
-      return { acted: desk.acted === true, set: Boolean(desk.set), agents: all, asker: { state: agent?.state ?? null, code, request_id: agent?.request_id ?? null } };
+      // Of the agent of whoever asks, what its person can read of it: that is what their page draws.
+      const area = Object.hasOwn(agents, config.change.from) ? config.change.from : null, own = area && await scoped(lead(area), { action: "board" }).catch(() => null);
+      const { agent, code, turns, agents: all } = await desk.page({ area, clients: own?.grants.leer ?? [] });
+      return { acted: desk.acted === true, set: Boolean(desk.set), agents: all, asker: { state: agent?.state ?? null, code, turns } };
     };
 
     /** What only a demonstration has: an agent that is off or has nothing left for today, and starting again. */
@@ -203,7 +206,7 @@ export function createExtension(config, { desk: plugged = null, other = null } =
       const own = await session.json(), written = await server.pageFor(own);
       if (!written || !written.data.catalogue.some(group => group.items.some(item => item.id === "requests"))) return away("/next/");
       const key = Object.keys(people).find(k => people[k] === own.user.id);
-      if (key) guide.visit(key, run);
+      if (key) guide.visit(key);
       const html = files.document({ agent: Boolean(desk && key && areas[actor(key).area].lead === key && Object.hasOwn(agents, actor(key).area)) });
       res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store", "content-security-policy": CSP }).end(laterPage(html, written));
       return true;
@@ -226,7 +229,8 @@ export function createExtension(config, { desk: plugged = null, other = null } =
       }
       if (!path.startsWith("/api/requests/") && req.headers.authorization === undefined) return false;
       try {
-        if (path !== req.url && !(req.method === "GET" && path === root + "client" && [...url.searchParams.keys()].join() === "client")) invalid();
+        const asks = [...url.searchParams.keys()].join();
+        if (path !== req.url && !(req.method === "GET" && ((path === root + "client" && asks === "client") || (path === root + "guide" && ["ver", "item", "ver,item"].includes(asks))))) invalid();
         send(res, 200, await route(req, url));
       } catch (error) {
         if (error instanceof Rejection) send(res, error.status, error.body);

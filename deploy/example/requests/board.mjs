@@ -161,9 +161,8 @@ export function createBoard({ rows: initial, guides, leads = {} }, areas, now = 
   const usage = new Map();
   const directory = Object.entries(areas).map(([id, area]) => ({ id, name: area.name }));
 
-  // Whoever tells the story of the example follows its threads without being anybody. Never for an answer about a person.
-  run.follow = (id, also = () => false) => [...rows.values()].filter(row => !row.sample
-    && (lineage.has(id) && lineage.get(row.id) === lineage.get(id) || !row.answer && also(row))).at(-1) ?? null;
+  // Whoever tells the story of the example follows its threads without being anybody. The first one since the first day.
+  run.first = match => [...rows.values()].find(row => !row.sample && match(row)) ?? null;
   run.notified = (id, person) => notices.pending(id, person);
   return run;
 

@@ -201,7 +201,7 @@ keeps where one is, so it can be shared with whoever may read the same.
 | `item` | One request, over the list on a phone and beside it on a computer |
 | `ver` | `respondidas`, the answers in force, or `agente`, one's own agent. Without it, what is open |
 | `nueva` | `1`, the form of a new request, or `orden`, with the order of the case already written |
-| `escribir` | With `ver=agente`. `1`: the form to write to one's agent, also when it has already done something. `ejemplo`: the same, with the errand of the case already written for whoever starts it, unless there is something half written |
+| `escribir` | `1`, with `ver=agente`: the form to write to one's agent, also when it has already done something. Until the case begins, whoever starts it finds its errand already written there, unless they have something half written |
 
 The guide of the demonstration takes the place of the strip of the example.
 It is not part of Peticiones: without `guide.mjs` and `public/guide.*` the page
@@ -209,18 +209,32 @@ is the same. It has two routes and a redirection, for anybody signed in.
 
 | Route | Result |
 |---|---|
-| GET /api/requests/v1/guide | Who one is, the people, and the steps of the story with the one that comes next. It names no client, request or identifier |
+| GET /api/requests/v1/guide | Who one is, the people, and the steps of the story with the one that comes next. It names no client, request or identifier. `ver` and `item`, as in the address of the page, say what is open |
 | POST /api/requests/v1/demo | `{"restart":true}` leaves everybody as on the first day, grants of the case included. `{"area","mode"}`, with `on`, `off` or `spent`, only where the agents allow it (`set`) |
 | GET /requests/step/{name} | To where a step is done, as the person who does it. The identifier is looked up when it is asked for |
+
+The story is one request: the first question of whoever asks to whoever decides about
+the client of the case, with the saved answer cited or made by their agent. The
+guide follows that one to its end, whatever is decided about it, and does not offer
+to begin again until everything starts again. A step is `done` when it has happened.
+One that will not happen is `skipped`, and its text says what happened instead.
 
 The first step belongs to the agent of whoever asks: its `agent` is the name of
 that agent and it is done in `step/write`. Asking by hand, `step/ask`, is beside
 it. When that agent is off, has nothing left for the day or its account is at its
 limit, `agent` is `null`, the text says why and by hand is the only way. A step
-with `working` has an agent on it, so there is nothing to press. When a real agent
-tells its person the answer and closes the request, `close` carries its `agent`
-too, and it is done once that agent has finished and its person has opened
-Peticiones after the decision.
+with `working` has an agent on it, so there is nothing to press. `writer` is the
+name of whoever may write to their agent now, or `null`.
+
+`draft` is done only with a draft of the agent, and skipped when whoever is
+responsible writes the answer. `told` is skipped when the answer takes the place of
+none, because then nobody is told.
+
+A real agent closes the request and then tells its person the answer. `close`
+carries its `agent` then, and it is done once what the agent says has been given to
+the page of that person with «Tu agente» open. If the agent ends without saying it,
+the text says that too, the step leads to the request, and it is done once that
+person has it open.
 
 `acted` says who answers for the agents: `true`, the stand-ins of
 [`acted.mjs`](../../deploy/example/requests/acted.mjs), which compare words and

@@ -194,9 +194,11 @@ test("the screen of Peticiones", { timeout: 120_000 }, async t => {
     await marta.call({ action: "approve", id: sent.id, draft_id: ready.draft.id });
     assert.deepEqual([await now(), await told(), await story()], [[change.id], before, [[], "ask"]]);
     const { item: rooms } = await cites({ subject: "¿Quedan habitaciones para la escapada Salina?", text: "¿Cuántas?" });
-    assert.deepEqual(await story(), [["ask"], "decide"], "a question is, until somebody says that it is about something else");
+    assert.deepEqual(await story(), [["ask"], "decide"], "a question is");
     await marta.call({ action: "answer", id: rooms.id, text: "Cuatro.", source: "Reservas", separate: change.id });
-    assert.deepEqual([await now(), await told(), await story()], [[change.id], before, [[], "ask"]]);
+    assert.deepEqual([await now(), await told(), await story()], [[change.id], before, [["ask", "decide"], "close"]], "the story goes on with the same request");
+    await lucia.call({ action: "close", id: rooms.id });
+    assert.deepEqual(await story(), [["ask", "decide", "close"], "apart"], "nobody is told, because nothing has been replaced");
     await api(lucia, "demo", { restart: true });
   });
 
@@ -205,9 +207,13 @@ test("the screen of Peticiones", { timeout: 120_000 }, async t => {
     await api(lucia, "demo", { restart: true });
     assert.equal(await step("ask"), "/requests/?rol=video&item=escapada-salina&ver=respondidas");
     assert.equal(await step("decide"), "/requests/?rol=paid");
-    assert.equal(await step("write"), "/requests/?rol=video&ver=agente&escribir=ejemplo", "the errand of the case comes written");
+    assert.equal(await step("write"), "/requests/?rol=video&ver=agente&escribir=1");
+    const example = async () => (await api(lucia, "my-agent")).example;
+    assert.ok(await example());
     const { item } = await lucia.call({ ...ask, text: T.still.text });
-    assert.equal(await step("write"), "/requests/?rol=video&ver=agente&escribir=1", "only to begin");
+    assert.equal(await example(), null, "the errand of the case is only to begin it");
+    // What is open is said to the guide, and nothing else is.
+    for (const [query, status] of [["?ver=agente", 200], ["?item=" + item.id, 200], ["?ver=agente&item=x", 200], ["?q=x", 400], ["?ver=a&ver=b", 400]]) await api(lucia, "guide" + query, undefined, status);
     assert.equal(await step("close"), "/requests/?rol=video&item=" + item.id);
     assert.equal(await step("decide"), "/requests/?rol=paid&item=" + item.id);
     const { draft } = await until(async () => { const { item: one } = await marta.get(item.id); return one.state === "waiting" && one; }, "it is prepared with the words of the page");

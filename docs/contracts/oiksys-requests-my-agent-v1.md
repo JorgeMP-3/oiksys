@@ -27,7 +27,7 @@ Reading spends nothing. Ask every 2 seconds while a turn is `waiting` or `workin
 | `agent` | The agent of whoever is signed in. `null` for a person without one: only the person responsible for an area has it |
 | `accepts`, `code` | Whether something can be written now and, if not, the code the `POST` would answer |
 | `quota` | What is left today in Madrid. `null` while the agent is off: nobody knows it then, and unknown is not zero |
-| `example` | An errand that starts the case of this company, from its file. To offer, not to send alone. `null` for whoever does not start the case, or may not ask about its client now |
+| `example` | An errand that starts the case of this company, from its file. To offer, not to send alone. `null` for whoever does not start the case, or may not ask about its client now, and for everybody once the case has begun |
 | `turns` | What this person's agent has done, newest first, 20 at most |
 | `agents` | One for each area, with the same fields as `agent`, for the page of a request: what the agent that has been asked is doing |
 

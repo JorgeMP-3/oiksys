@@ -150,8 +150,8 @@ export function actedDesk({ config, team, perform, pace = 2600 }) {
       }
       if (own) own.writes = await perform(keyOf(area), { action: "search" }).then(({ quota: { limit, remaining } }) => ({ limit, remaining }), () => null);
       const mine = own ? own.turns.filter(turn => [...turn.clients].every(id => clients.includes(id))) : [];
-      const code = !own ? "forbidden" : own.mode === "off" ? "agent_off" : own.mode === "spent" || own.errands >= LIMIT.errands || own.starts >= LIMIT.starts ? "daily_limit"
-        : own.turns.some(turn => turn.kind === "errand" && live(turn)) ? "busy" : null;
+      const code = !own ? "forbidden" : own.mode === "off" ? "agent_off" : own.turns.some(turn => turn.kind === "errand" && live(turn)) ? "busy"
+        : own.mode === "spent" || own.errands >= LIMIT.errands || own.starts >= LIMIT.starts ? "daily_limit" : null;
       return { acted: true, agent: own ? shown(area, clients) : null, accepts: !code, code, quota: own ? quotaOf(area) : null, example: config.agents.errands.change,
         turns: mine.map(({ clients: _, ...turn }) => turn), agents: withAgent.map(id => shown(id, clients)) };
     },

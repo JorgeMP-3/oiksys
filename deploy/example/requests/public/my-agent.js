@@ -10,12 +10,15 @@ const t = T.agent;
 let problem = null;
 // Once something has been asked, what the agent says is what one waits for: it takes the place of the form, which opens
 // again when it is asked for, here or in the guide.
-const asked = new URLSearchParams(location.search).get("escribir");
-let writing = asked !== null, offered = asked === "ejemplo";
+let writing = new URLSearchParams(location.search).has("escribir");
+// The errand that begins the case comes already written. It is not kept as something half written until it is changed, and
+// once the case has begun there is none.
+let offered = writing;
+const written = () => drafts.get("agent") || (offered && state.mine?.example) || "";
 const field = () => document.querySelector(".rq-write textarea");
 async function submit(event) {
   event.preventDefault();
-  const text = (drafts.get("agent") ?? "").trim();
+  const text = written().trim();
   problem = text ? await writeToAgent(text) : "empty";
   if (!problem) write(false);
   draw();
@@ -24,6 +27,7 @@ async function submit(event) {
 function write(open) {
   writing = open;
   problem = null;
+  offered = false;
   if (!open) { drafts.set("agent", ""); history.replaceState(null, "", hrefOf(state.place)); }
   draw();
   if (open) reach(field());
@@ -46,9 +50,7 @@ export function agentView() {
   if (!mine) return loading();
   const { agent, acted, quota, turns, accepts, code } = mine;
   if (!agent) return empty(t.none);
-  // The guide brings the errand of the case already written, once. It is sent, or changed, by whoever reads it.
-  if (offered && mine.example) { offered = false; if (!drafts.get("agent")) drafts.set("agent", mine.example); }
-  const text = drafts.get("agent") ?? "", errands = turns.filter((turn) => turn.kind === "errand"), known = new Set(errands.map(({ id }) => id));
+  const text = written(), errands = turns.filter((turn) => turn.kind === "errand"), known = new Set(errands.map(({ id }) => id));
   // An errand brings its second part with it, the last one first. What arrived for the area by itself goes apart.
   const alone = turns.filter((turn) => turn.kind !== "errand" && !known.has(turn.errand_id)), cards = [...errands, ...alone].sort((a, b) => b.created_at.localeCompare(a.created_at));
   const shown = writing || !turns.length || Boolean(text || problem);
@@ -59,12 +61,12 @@ export function agentView() {
       ${turns.length ? button({ label: shown ? t.cancel : t.open, disabled: !shown && !accepts && code === "busy", click: () => write(!shown) }) : nothing}${acted ? because(null, T.simulated, t.acted) : nothing}</header>
     ${lost ? html`<p class="ok-note" role="status">${t.lost}</p>` : nothing}
     ${!shown ? nothing : html`<form class="ok-fill rq-write" novalidate @submit=${submit}>
-      <label><span>${t.write}</span><textarea rows="3" maxlength="2000" .value=${text} aria-describedby="rq-write-note" @input=${(event) => { drafts.set("agent", event.target.value); if (problem) { problem = null; draw(); } }}></textarea></label>
+      <label><span>${t.write}</span><textarea rows="3" maxlength="2000" .value=${text} aria-describedby="rq-write-note" @input=${(event) => { offered = false; drafts.set("agent", event.target.value); if (problem) { problem = null; draw(); } }}></textarea></label>
       ${problem ? problemLine(t.problems[problem]) : nothing}
       ${about ? html`<p class="ok-note" role="status">${about}</p>` : nothing}
       <div class="rq-write-end"><p class="ok-fill-note" id="rq-write-note">${acted ? t.actedShort : t.real}</p>${button({ label: t.send, variant: "primary", type: "submit", disabled: busy || !accepts })}</div>
     </form>`}
-    ${!turns.length && mine.example && !text ? html`<div class="rq-offer"><p>${t.offer}</p><button type="button" @click=${() => { drafts.set("agent", mine.example); draw(); document.querySelector(".rq-write textarea")?.focus(); }}>${mine.example}</button></div>` : nothing}
+    ${!turns.length && mine.example && !text ? html`<div class="rq-offer"><p>${t.offer}</p><button type="button" @click=${() => { offered = true; draw(); document.querySelector(".rq-write textarea")?.focus(); }}>${mine.example}</button></div>` : nothing}
     ${cards.length ? html`<ol class="rq-turns">${repeat(cards, (turn) => turn.id, (turn) => {
       const next = turns.filter((other) => other.kind !== "errand" && other.errand_id === turn.id);
       return html`<li tabindex="-1"><p class="rq-when">${turn.kind === "errand" ? T.you : turn.kind === "open" ? t.alone : t.alsoAnswered} · <time datetime=${turn.created_at}>${longMoment(turn.created_at)}</time></p>

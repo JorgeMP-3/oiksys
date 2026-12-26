@@ -54,6 +54,8 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
       await own.waitFor();
       assert.equal(await own.locator("textarea").inputValue(), example);
       await near(own.locator("textarea"), { send: own.getByRole("button", { name: "Enviar" }) });
+      // It is an offer, and nothing of it is kept as if somebody had written it.
+      assert.equal(await page.evaluate(() => Object.entries(sessionStorage).filter(([key, value]) => key.startsWith("ok:draft:") && value.includes("carrusel")).length), 0);
       await own.getByRole("button", { name: "Enviar" }).click();
       await page.locator(".rq-answer").waitFor();
       await page.locator(".rq-strip a.rq-next", { hasText: "Marta" }).waitFor();
@@ -136,7 +138,7 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     await near(page.locator(".rq-write textarea"), { send: page.locator(".rq-write").getByRole("button", { name: "Enviar" }) });
     await page.locator(".rq-agent-top").getByRole("button", { name: "Cancelar" }).click();
     await again.waitFor();
-    // The guide opens it to write, and empty: the errand of the case has already been given.
+    // The guide opens it to write, and empty: the case has already begun.
     await page.goto(demo.address + "/requests/step/write");
     await page.locator(".rq-write textarea").waitFor();
     assert.equal(await page.locator(".rq-write textarea").inputValue(), "");

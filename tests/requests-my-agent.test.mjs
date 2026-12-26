@@ -78,22 +78,22 @@ suite("a person and their own agent", { skip }, () => {
     await program.behave({ after: 4_000 });
     assert.equal((await seen(boss, "person", { action: "approve", id: request, draft_id: draft.draft.id, replaces: draft.reference.id })).status, 200);
 
-    // The guide sends its person to read it from their agent, which also closes what it asked.
-    const step = async id => (await seen(boss, "guide")).steps.find(one => one.id === id), told = await step("close");
-    assert.deepEqual([told.agent, told.now, told.working], [AREAS[ASKS].agent, true, false]);
+    // The guide sends its person to read it from their agent, which closes what it asked and then says it. Whoever is
+    // there waits for the words, and nobody is sent on before they have been given to the page.
+    const step = async (id, person = boss, at = "") => (await seen(person, "guide" + at)).steps.find(one => one.id === id), close = async (...at) => { const { agent, done, now, working } = await step("close", ...at); return [agent, done, now, working]; };
+    assert.deepEqual(await close(), [AREAS[ASKS].agent, false, true, false]);
     assert.equal((await fetch(`http://127.0.0.1:${port}/requests/step/close`, { redirect: "manual" })).headers.get("location"), `/requests/?rol=${who}&ver=agente`);
-    // It closes the request and then says it. Closed is not yet read, and whoever is there waits for the words.
     await until(async () => (await seen(who, `threads/${request}`)).item.state === "closed");
-    const closed = async () => { const { agent, done, now, working } = await step("close"); return [agent, done, now, working]; };
-    assert.deepEqual(await closed(), [AREAS[ASKS].agent, false, true, false]);
-    assert.equal((await fetch(`http://127.0.0.1:${port}/requests/`, { headers: { accept: "text/html", cookie: await seen.cookie(who) } })).status, 200);
-    assert.deepEqual(await closed(), [AREAS[ASKS].agent, false, true, true]);
+    assert.deepEqual(await close(who, "?ver=agente"), [AREAS[ASKS].agent, false, true, true]);
+    assert.deepEqual(await close(who), [AREAS[ASKS].agent, false, true, false]);
 
     // By itself, a second turn brings the figure, next to the errand it comes from.
     now = await until(async () => { const one = await mine(); return one.turns.length === 2 && one.turns[0].state === "done" && one; });
     assert.deepEqual([now.turns[0].kind, now.turns[0].errand_id, now.turns[0].answer, now.turns[0].usage.read], ["answered", sent.turn.id, `Dice: ${CURRENT}`, 3]);
     assert.deepEqual([now.quota.starts.remaining, now.quota.writes.remaining, now.quota.errands.remaining, now.agent.model], [18, 18, 2, "stub-1"]);
-    assert.deepEqual([(await step("close")).done, (await step("told")).now], [true, true]);
+    assert.deepEqual(await close(who), [AREAS[ASKS].agent, false, true, false], "it is not what is open");
+    assert.equal((await close(who, "?ver=agente"))[1], true);
+    assert.equal((await step("told")).now, true);
     assert.ok(!JSON.stringify(now).includes(CLIENT), "what is only for the server does not go out");
 
     // The server is killed halfway through another errand. The agents come back by themselves, and the day goes on.
