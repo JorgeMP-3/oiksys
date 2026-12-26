@@ -71,6 +71,13 @@ test("only whoever registers clients reads how it is done, and only a company wi
   assert.deepEqual([ids([], false).includes("problema"), ids([], true).includes("problema")], [false, true]);
 });
 
+test("the first day and where each thing is now are told with the menu of today, where there was one before", () => {
+  const names = { who: "Ana", clients: "Clientes", all: "Menú completo", mine: "Te toca", arrived: "Avisos" };
+  const ids = (guides) => guidesFor({ guides, tools: {} }, hasOf({}, { guides }), names).flatMap((group) => group.items.map((one) => one.id));
+  assert.ok(["primer-dia", "interfaz"].every((id) => ids([{ id: "x", group: "first", title: "", about: "", steps: [] }]).includes(id) && !ids([]).includes(id)));
+  assert.doesNotMatch(T.answers["primer-dia"].flat(2).join(" "), /Bandeja|Estudio|Paid Media|Incidencias|\brol\b/);
+});
+
 test("the addresses of before open what they opened, and #pedir asks for a tool", () => {
   assert.deepEqual([meantBy("#crear").form, meantBy("#pedir").kind, meantBy("#v-nexo")?.ver ?? null], [true, "tool", null]);
 });

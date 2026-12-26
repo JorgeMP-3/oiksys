@@ -4,7 +4,6 @@
 import H from "../public/_frame/v1/es-help.js";
 import F from "../public/_frame/v1/es.js";
 import PAGES from "../public/_frame/v1/pages.js";
-import { FIRST_DAY_GUIDE, INTERFACE_GUIDE } from "./frame-entry.mjs";
 import { workDocument } from "./render-layout.mjs";
 import { framed } from "./render-frame.mjs";
 import { renderMarkdown, sortNews } from "./render.mjs";
@@ -19,8 +18,8 @@ export const guidesOf = ({ guides = [] } = {}) => guides.filter((g) => g.video |
   ...(g.video ? { video: { src: `/guias/video/${g.video}`, seconds: Math.round(g.duration), chapters: g.chapters ?? [], burned: g.captions_burned === true } } : {}),
 }));
 // The long guides that have a page of their own (content of src/render-frame-connect.mjs and src/render-frame-sheets.mjs).
-const written = () => [["first", "primer-dia", F.firstDay.title, "Entrar, moverse y a quién pedir ayuda", FIRST_DAY_GUIDE], ["first", "interfaz", F.interfaceGuide.title, "Dónde está ahora cada cosa", INTERFACE_GUIDE],
-  ["webs", "guia-webs", "Administrar Webs", "Permisos, decisiones, claves y versiones"], ["conectores", "conectar", "Conectar Claude o ChatGPT", "Con Plane, con tu correo y con ClickUp"]]
+// Those of the first day and of the interface are not here: their pages teach the menu of before, and es-help.js answers both.
+const written = () => [["webs", "guia-webs", "Administrar Webs", "Permisos, decisiones, claves y versiones"], ["conectores", "conectar", "Conectar Claude o ChatGPT", "Con Plane, con tu correo y con ClickUp"]]
   .map(([group, page, title, about, href = PAGES[page]]) => ({ id: page, group, title, about, steps: [], href }));
 
 /** The news as the page needs them: the text goes apart, already written as HTML by the build (newsBodies). */

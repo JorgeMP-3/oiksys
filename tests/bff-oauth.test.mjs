@@ -1257,7 +1257,7 @@ test("register of clients (oiksys.client-registry.v1): the panel edits it and a 
   assert.equal((await f.authenticated(owner.cookie,"/api/admin/client-registry?x=1")).status,400);
   assert.equal((await f.authenticated(owner.cookie,"/api/admin/client-registry",{method:"DELETE",headers:{origin:PUBLIC_ORIGIN,"x-csrf-token":csrf}})).status,405);
   assert.equal((await f.authenticated(owner.cookie,"/api/admin/client-registry",{method:"POST",headers:{origin:PUBLIC_ORIGIN},body:"{}"})).status,403,"without CSRF");
-  const created=await write(owner.cookie,"POST","/api/admin/client-registry",{name:"Concesionario A",plane_project_id:P});
+  const created=await write(owner.cookie,"POST","/api/admin/client-registry",{name:"Óptica A",plane_project_id:P});
   assert.equal(created.status,201);
   const client=await created.json();
   assert.equal(client.schema_version,"oiksys.client-registry.cliente.v1");

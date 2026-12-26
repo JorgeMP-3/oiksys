@@ -126,8 +126,8 @@ test("the figure columns and the dates of a period: only from what the answers b
 });
 
 test("the filter: every word starts a word of the name, without accents or case", () => {
-  const clients = [{ name: "Concesionario Ébano" }, { name: "Motor Ejemplo" }, { name: "Talleres de Prueba" }];
-  assert.deepEqual([["eba"], ["mot eje"], ["PRUEBA"], ["tro"], [""]].map(([text]) => matching(clients, text).length), [1, 1, 1, 0, 3]);
+  const clients = [{ name: "Óptica Ébano" }, { name: "Panadería Calamiga" }, { name: "Academia Trazal" }];
+  assert.deepEqual([["eba"], ["pan cal"], ["TRAZAL"], ["tro"], [""]].map(([text]) => matching(clients, text).length), [1, 1, 1, 0, 3]);
 });
 
 test("each block: what a failure of its owner does, and what it shows for each answer", () => {
@@ -178,8 +178,8 @@ test("the days without data are said, and what asks for a look: the verdicts of 
 
   const shown = attentionOf(PHONE.ads);
   assert.deepEqual(shown.verdicts, [{ id: "bad", count: 1 }, { id: "warn", count: 2 }, { id: "insufficient", count: 2 }, { id: "good", count: 6 }, { id: "unknown", count: 1 }]);
-  assert.deepEqual(shown.ads, [{ name: "VN · Modelo compacto · Oferta octubre", verdict: "bad", doubt: false, figures: [{ currency: "EUR", spend: 210, cpl: 70 }] },
-    { name: "Taller · Revisión de invierno con un nombre bastante largo", verdict: "warn", doubt: true, figures: [{ currency: "EUR", spend: 96.5, cpl: 48.25 }] }], "only the expensive ones and the ones to watch");
+  assert.deepEqual(shown.ads, [{ name: "Albor · Dos noches con desayuno", verdict: "bad", doubt: false, figures: [{ currency: "EUR", spend: 210, cpl: 70 }] },
+    { name: "Escapada de invierno · Desayuno en la terraza frente al mar", verdict: "warn", doubt: true, figures: [{ currency: "EUR", spend: 96.5, cpl: 48.25 }] }], "only the expensive ones and the ones to watch");
   assert.deepEqual([shown.kind, shown.extra], ["ready", 1], "three ask for a look and two are named");
   const advert = (verdict, extra = {}) => ({ name: "A", verdict: { class: verdict }, metrics: [], ...extra }), answer = (by_verdict, results) => attentionOf({ schema: "oiksys-ads.ads.v1", kpis: { by_verdict }, results });
   assert.deepEqual(answer({ good: 3, bad: 0 }, [advert("good")]), { kind: "ready", verdicts: [{ id: "good", count: 3 }], ads: [], extra: 0 });

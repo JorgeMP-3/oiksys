@@ -12,7 +12,7 @@ import { gzipSync } from "node:zlib";
 import { INSTALLATION } from "../../src/installation.mjs";
 import { OAuthError } from "../../src/oauth-client.mjs";
 import { VISTA_HOST } from "../../src/webs.mjs";
-import { atWork } from "../calendar.mjs";
+import { onWorkday } from "../calendar.mjs";
 import { demoOrigin } from "../demo.mjs";
 import { site } from "./webs-sites.mjs";
 
@@ -51,7 +51,7 @@ export function pack(files) {
 export async function websDemo({ server, base, transport, ids, names, projects, owner }) {
   const { db, websStore: store } = server, boss = { id: owner, is_owner: true, is_guest: false }, clock = store.now;
   // What happened days ago is written with its date: the real store asks its clock.
-  const at = async (hours, write) => { store.now = () => new Date(atWork(Date.now() - hours * HOUR)).toISOString(); try { return await write(); } finally { store.now = clock; } };
+  const at = async (hours, write) => { store.now = () => new Date(onWorkday(Date.now() - hours * HOUR)).toISOString(); try { return await write(); } finally { store.now = clock; } };
   const askChanges = (version, who, comment, q = db) => q.run("INSERT INTO webs_decisions(actor_id,created_at,version_id,from_state,to_state,comment) VALUES($1,$2,$3,$4,$5,$6)", [who, store.now(), version.id, version.state, CHANGES, comment]);
 
   // A key of publication does what whoever made it may do now, and the server knows their projects from their last visit.

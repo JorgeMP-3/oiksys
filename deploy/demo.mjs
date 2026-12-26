@@ -48,8 +48,10 @@ export function demoTransport(prefix, session) {
     // A write reaches the BFF as the browser would send it in production: with its body and the portal's origin.
     const writes = !["GET", "HEAD"].includes(req.method), chunks = [];
     if (writes) for await (const chunk of req) chunks.push(chunk);
-    const upstream = await fetch(base + req.url, { method: req.method, redirect: "manual", ...(writes ? { body: Buffer.concat(chunks) } : {}),
+    const ask = () => fetch(base + req.url, { method: req.method, redirect: "manual", ...(writes ? { body: Buffer.concat(chunks) } : {}),
       headers: { cookie: upstreamCookie(req.headers.cookie), ...(writes ? { origin: PUBLIC_ORIGIN } : {}), ...Object.fromEntries(["x-csrf-token", "content-type", "range", "if-range", "accept", "sec-fetch-mode", "sec-fetch-dest", "sec-fetch-site"].filter((name) => req.headers[name]).map((name) => [name, req.headers[name]])) } });
+    // The BFF may close a connection just when it is used again. What only reads is asked once more.
+    const upstream = await ask().catch((error) => { if (writes) throw error; return ask(); });
     const headers = Object.fromEntries([...upstream.headers].filter(([name]) => !["content-encoding", "content-length", "transfer-encoding", "connection", "set-cookie"].includes(name)));
     const cookies = upstream.headers.getSetCookie().map(browserCookie);
     if (cookies.length) headers["set-cookie"] = cookies;

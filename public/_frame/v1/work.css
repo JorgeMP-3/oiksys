@@ -122,7 +122,7 @@
   .ok-crown > .ok-brand { min-height: 2.75rem; }
   .ok-work .ok-band-end { margin-right: -0.625rem; }
   .ok-work .ok-band-end:has(.ok-band-action:not([hidden])) { margin-right: 0; }
-  .ok-work .ok-search-panel { top: 100%; left: 0; right: 0; max-height: calc(100dvh - var(--ok-band)); border-width: 1px 0; border-radius: 0; }
+  .ok-work .ok-search-panel { top: 100%; left: 0; right: 0; max-height: calc(var(--ok-seen, 100dvh) - var(--ok-band) - 3.25rem - var(--ok-strip, 0px) - env(safe-area-inset-top) - var(--ok-under, var(--ok-bar-h))); border-width: 1px 0; border-radius: 0; }
 }
 @media (max-width: 44.99rem) {
   .ok-work .ok-band-action { width: 2.75rem; padding: 0; }
@@ -592,8 +592,8 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-writes-phone { display: none; }
 @media (max-width: 44.99rem), (max-width: 59.99rem) and (max-height: 30rem) and (orientation: landscape) {
   :root:has(.ok-writes) { overflow: hidden; }
-  .ok-work .ok-writes { --ok-paper: var(--ok-raised); position: fixed; inset: var(--ok-seen-top, 0px) 0 auto; display: flex; flex-direction: column; gap: 0.875rem; width: 100%; max-width: none; height: var(--ok-seen, 100%); max-height: none; margin: 0; padding: 0 max(1rem, env(safe-area-inset-right)) calc(1.5rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); overflow: hidden auto; overscroll-behavior: contain; scroll-padding-block: calc(4rem + env(safe-area-inset-top)) 3.5rem; border: 0; background: var(--ok-paper); box-shadow: none; }
-  .ok-work .ok-panel.ok-writes { --ok-paper: var(--ok-surface); z-index: 50; }
+  .ok.ok-work .ok-writes { --ok-paper: var(--ok-raised); position: fixed; inset: var(--ok-seen-top, 0px) 0 auto; display: flex; flex-direction: column; gap: 0.875rem; width: 100%; max-width: none; height: var(--ok-seen, 100%); max-height: none; margin: 0; padding: 0 max(1rem, env(safe-area-inset-right)) calc(1.5rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); overflow: hidden auto; overscroll-behavior: contain; scroll-padding-block: calc(4rem + env(safe-area-inset-top)) 3.5rem; border: 0; background: var(--ok-paper); box-shadow: none; }
+  .ok.ok-work .ok-panel.ok-writes { --ok-paper: var(--ok-surface); z-index: 50; }
   .ok-writes form { display: contents; }
   .ok-writes > *, .ok-writes form > * { flex: none; }
   .ok-work .ok-writes :is(.ok-ask-end, .ok-fill-end) { order: -1; position: sticky; z-index: 2; inset: 0 auto auto; flex-wrap: wrap; justify-content: space-between; align-items: center; margin: 0 -0.25rem -0.5rem; padding: calc(0.375rem + env(safe-area-inset-top)) 0.25rem 0.375rem; background: var(--ok-paper); touch-action: none; }
@@ -609,11 +609,11 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
   .ok-writes-in > .ok-fill-end { order: -1; justify-content: space-between; }
   /* What says or saves something goes with the part that is seen, and the results of a search end over the keyboard. */
   [data-ok-keyboard] .ok-work .ok-done-place { inset: calc(var(--ok-seen-top) + var(--ok-head)) 0 auto; }
-  [data-ok-keyboard] .ok-work .ok-search-panel { max-height: calc(var(--ok-seen) - var(--ok-band)); padding-bottom: 3rem; }
+  [data-ok-keyboard] .ok-work .ok-search-panel { --ok-under: 0px; padding-bottom: 3rem; }
   /* What is under the page being written is not to be reached either. */
   .ok-work:has(.ok-panel.ok-writes) :is(.ok-crown, .ok-band-back, .ok-band-end, .ok-views, .ok-bar, .ok-list-area) { visibility: hidden; }
   /* With the keyboard, one pixel more than fits: a finger then moves this and not the page behind, which would leave it blank. */
-  [data-ok-keyboard] .ok-work .ok-writes { padding-bottom: 3.5rem; }
+  [data-ok-keyboard] .ok.ok-work .ok-writes { padding-bottom: 3.5rem; }
   [data-ok-keyboard] .ok-writes::after { content: ""; position: absolute; inset: 0 auto auto 0; width: 1px; height: calc(100% + 1px); pointer-events: none; }
 }
 

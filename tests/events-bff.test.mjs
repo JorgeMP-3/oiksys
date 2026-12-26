@@ -61,8 +61,8 @@ async function people(t) {
     assert.equal((await permissions.update(owner, { version, changes }, as)).status, 200);
   };
   const registry = new ClientRegistry(db, () => 1), yes = async () => true;
-  const A = (await registry.create(OWNER, { name: "Concesionario Norte", plane_project_id: P1 }, yes)).id;
-  const B = (await registry.create(OWNER, { name: "Talleres del Sur", plane_project_id: P2 }, yes)).id;
+  const A = (await registry.create(OWNER, { name: "Óptica Nortelia", plane_project_id: P1 }, yes)).id;
+  const B = (await registry.create(OWNER, { name: "Hotel del Sur", plane_project_id: P2 }, yes)).id;
   const archived = await registry.create(OWNER, { name: "Ya no", plane_project_id: P3 }, yes);
   await registry.update(OWNER, archived.id, { version: archived.version, state: "archived" }, yes);
   // Ana has the CRM of A; Bea, that of B; Nadie, nothing. All three are of Paid and see Inicio.
@@ -297,7 +297,7 @@ test("Inicio: each person sees only the clients they may read, checked on readin
     envelope({ cliente: ARCH, hours: 1 }), envelope({ cliente: A, hours: 8 * 24 })]) assert.equal(await effect(await deliver(url, ev)), "guardado");
   const ana = await store.home(ANA);
   assert.equal(ana.schema_version, "oiksys.bff.avisos.v1");
-  assert.deepEqual(ana.avisos.map(a => [a.cliente.id, a.cliente.nombre, a.cuantos]), [[A, "Concesionario Norte", 2]],
+  assert.deepEqual(ana.avisos.map(a => [a.cliente.id, a.cliente.nombre, a.cuantos]), [[A, "Óptica Nortelia", 2]],
     "only A, grouped, without the one from 8 days ago or that of the archived client");
   assert.deepEqual(Object.keys(ana.avisos[0]).sort(), ["app", "cliente", "cuantos", "detalle", "enlace", "ref", "tipo", "titulo", "ultimo_en"]);
   assert.equal(ana.avisos[0].ultimo_en, new Date(NOW - HOUR).toISOString());
@@ -381,7 +381,7 @@ test("BFF on, from end to end: Eventos delivers, Ana sees it in her Inicio and B
   const ana = await as(ANA, "/api/inicio/avisos");
   assert.equal(ana.headers.get("cache-control"), "private, no-store");
   assert.deepEqual((await ana.json()).avisos.map(a => [a.cliente.nombre, a.titulo, a.cuantos, a.enlace]),
-    [["Concesionario Norte", "Resultados del CRM actualizados", 1, "/crm/"]]);
+    [["Óptica Nortelia", "Resultados del CRM actualizados", 1, "/crm/"]]);
   assert.deepEqual((await (await as(BEA, "/api/inicio/avisos")).json()).avisos, []);
   assert.equal((await (await as(GUEST, "/auth/session")).json()).capabilities?.eventos_avisos ?? false, false);
   assert.equal((await as(GUEST, "/api/inicio/avisos")).status, 403);

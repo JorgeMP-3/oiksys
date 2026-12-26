@@ -52,20 +52,31 @@ export function createClients({ reads, blocks, send, address, figures = false, d
       return false;
     }
   }
-  // What waits for this person, each source alone, as in Inicio. Only the last answer that was asked for counts: what was
-  // read before something was saved does not cover it.
-  const readWork = (ids = WORK) => Promise.all(ids.map(async (id) => {
-    const still = last("work " + id), answer = await reads.work[id]().then((rows) => ({ kind: "ready", rows }), (error) => ([403, 404].includes(error?.status) ? { kind: "absent", rows: [] } : { kind: "down", rows: strict ? [] : state.work[id].rows }));
+  // What goes beside the names: the figures, and what waits for this person, each source alone, as in Inicio. With
+  // a client open the list has only the names (work.css), and none of it is asked for. Two at a time, so that the next page
+  // somebody opens does not wait for all of them. Only the last answer that was asked for counts.
+  const BESIDE = [...(figures ? ["figures"] : []), ...(reads.later ? ["later"] : []), ...WORK], due = new Set(), hidden = () => state.chosen.kind !== "list";
+  async function readOne(id) {
+    const still = last("beside " + id);
+    if (id === "figures") return reads.figures(state.list.clients.filter((one) => !one.directoryOnly)).then((of) => still() && set({ figures: { kind: of.size ? "ready" : "absent", of } }), (error) => still() && set({ figures: { kind: error?.status === 403 ? "absent" : "down", of: new Map() } }));
+    if (id === "later") return reads.later().then((later) => still() && set({ later }), () => {});
+    const answer = await reads.work[id]().then((rows) => ({ kind: "ready", rows }), (error) => ([403, 404].includes(error?.status) ? { kind: "absent", rows: [] } : { kind: "down", rows: strict ? [] : state.work[id].rows }));
     if (still()) set({ work: { ...state.work, [id]: answer } });
-  }));
-  async function readBeside() {
-    const still = last("beside"), show = () => state.together || set({ together: true }), limit = setTimeout(show, TOGETHER);
-    await Promise.all([
-      figures && reads.figures(state.list.clients.filter((one) => !one.directoryOnly)).then((of) => still() && set({ figures: { kind: of.size ? "ready" : "absent", of } }), (error) => still() && set({ figures: { kind: error?.status === 403 ? "absent" : "down", of: new Map() } })),
-      // All at once the first time: the lines do not come in one by one under the finger.
-      Promise.all([readWork(), reads.later?.().then((later) => still() && set({ later }), () => {})]).then(show),
-    ]);
+  }
+  /** After a long while away, what has to wait for the list to be back does not keep what it said: it may be of nobody here any more. */
+  function drop() {
+    const has = (id) => due.has(id);
+    if (strict && due.size) set({ work: { ...state.work, ...Object.fromEntries(WORK.filter(has).map((id) => [id, { kind: "loading", rows: [] }])) }, ...(has("later") ? { later: new Map() } : {}), ...(has("figures") ? { figures: { kind: "loading", of: new Map() } } : {}), together: state.together && !WORK.every(has) });
+  }
+  async function readBeside(ids = BESIDE) {
+    for (const id of ids) due.add(id);
+    if (!due.size || hidden()) return drop();
+    // All at once the first time: the lines do not come in one by one under the finger.
+    const show = () => state.together || set({ together: true }), limit = setTimeout(show, TOGETHER), next = async () => { for (const id of due) { if (hidden()) return drop(); due.delete(id); await readOne(id); } };
+    await Promise.all([next(), next()]);
     clearTimeout(limit);
+    // With a client open too, when nothing is left to read: the list is then whole when they come back to it.
+    if (!due.size) show();
   }
   async function start() {
     if (state.list.kind === "down") set({ list: { kind: "loading", clients: [] } });
@@ -119,6 +130,7 @@ export function createClients({ reads, blocks, send, address, figures = false, d
     address.push(query({ cliente: id }));
     set({ ...place(), form: null, problems: new Map(), ...(id ? {} : { focus: { key: before, at: Date.now() } }) });
     readBlocks();
+    readBeside([]);
   }
   function choosePeriod(key) {
     address.push(clientsAddress(address.search(), { periodo: key }) || location_());
@@ -230,7 +242,7 @@ export function createClients({ reads, blocks, send, address, figures = false, d
   }
 
   // ── The to-dos of the open client, where they are of OikSys ──
-  const again = (one) => Promise.all([readBlock(one, "todos"), reads.work?.todos && readWork(["todos"])]);
+  const again = (one) => Promise.all([readBlock(one, "todos"), reads.work?.todos && readBeside(["todos"])]);
   /** A no because of who asks: they may no longer see this client, and then nothing of it stays here, going back included. */
   const refused = async ({ kind }) => { if (["denied", "gone"].includes(kind)) await readList(true); };
   async function finish(row) {
@@ -317,13 +329,13 @@ export function createClients({ reads, blocks, send, address, figures = false, d
     /** What Inicio has for this person about a client, in its order. */
     workOf: (id) => (state.together ? beside.get(id) ?? [] : []),
     /** Whether something of that could not be read: what is missing is not said to be nothing. */
-    workDown: () => WORK.some((id) => state.work[id].kind === "down"), readWork: () => readWork(WORK.filter((id) => state.work[id].kind === "down")),
+    workDown: () => WORK.some((id) => state.work[id].kind === "down"), readWork: () => readBeside(WORK.filter((id) => state.work[id].kind === "down")),
     back,
     href: (id) => query({ cliente: id }) || "?",
     // For another person: the client and its period, and not what this one was filtering.
     link: (id) => query({ cliente: id, buscar: null }),
     subscribe(tell) { listeners.add(tell); return () => listeners.delete(tell); },
     /** The address changed under the page (Back, Forward). */
-    moved: () => { set({ ...place(), filter: listFilterOf(address.search()), form: null }); readBlocks(); },
+    moved: () => { set({ ...place(), filter: listFilterOf(address.search()), form: null }); readBlocks(); readBeside([]); },
   };
 }

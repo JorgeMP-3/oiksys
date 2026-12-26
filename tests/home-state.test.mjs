@@ -60,6 +60,21 @@ test("an application is believed only when it says that it did what it was asked
   assert.deepEqual(sent.at(-1), [app.home, { id: "v1", revision: 1, done: false }]);
 });
 
+test("what an application has finished loses its name when its rows are read again, and may still be taken back", async () => {
+  const app = { id: "visits", href: "/visits/", home: "/api/visits/v1/home", label: "Visitas", icon: "calendar" }, key = "app:visits:v1";
+  let rows = [{ id: "v1", title: "Luna", revision: 0, completion: { label: "Ha llegado", past: "Luna ha llegado" } }];
+  const { home, sent } = await setup({ sources: { todos: async () => [], "app:visits": async () => applicationRows({ schema_version: "oiksys-work.v1", items: rows }, app) },
+    answers: [{ status: 200, body: { revision: 1, done: true } }, { status: 403, body: {} }] });
+  await home.act("done", key);
+  assert.equal(home.state().done.past, "Luna ha llegado");
+  rows = [];
+  await home.fresh();
+  const { action, title, past, undo } = home.state().done;
+  assert.deepEqual([action, title, past, Boolean(undo)], ["left", "", undefined, true]);
+  await home.undo();
+  assert.equal(sent.length, 2, "the application says whether it may be taken back");
+});
+
 test("if somebody was first, the row is as it is now and says who", async () => {
   const { home } = await setup({ answers: [{ status: 409, body: { error: { code: "changed", by: "Luis Pardo" }, item: { title: "Otro nombre", revision: 7 } } }] });
   await home.act("done", "todos:d1");

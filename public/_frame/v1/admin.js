@@ -10,7 +10,7 @@ const place = document.querySelector("[data-ok-admin]"), { user } = await sessio
 const at = (query) => location.pathname + (query === "?" ? "" : query);
 const address = { search: () => location.search, hash: () => location.hash, push: (query) => history.pushState(null, "", at(query)), replace: (query) => history.replaceState(null, "", at(query)) };
 const entry = (id) => data.catalogue?.flatMap((group) => group.items).find((item) => item.id === id), clientsTitle = entry("clients")?.label ?? T.titles.clients;
-const admin = createAdmin({ read, send, address, me: { id: user.id, owner: user.is_owner === true, role: user.role ?? null }, where: { local, clientsTitle, issuer: place.dataset.issuer, installed: place.dataset.installed.split(" "), company: entry("company")?.href ?? "" } });
+const admin = createAdmin({ read, send, address, me: { id: user.id, owner: user.is_owner === true, role: user.role ?? null }, where: { local, clientsTitle, issuer: place.dataset.issuer, installed: place.dataset.installed.split(" "), company: entry("company")?.href ?? "", pages: A.pageNames } });
 
 const top = band({ onAction: () => admin.ask("invite", { name: "", email: "", role: "" }), onView: (view) => admin.go({ view, open: null }), onBack: () => admin.go({ view: admin.state().view, open: null }) });
 const show = () => {

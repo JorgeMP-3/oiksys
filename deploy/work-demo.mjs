@@ -1,8 +1,8 @@
 // What the two invented companies answer about the work of a person: the reads Inicio and Clientes are drawn from, and
 // what nobody has built yet (docs/contracts/oiksys-work-v1.md). It is only for the examples. Everything is kept in memory
-// and shared by whoever opens the example, dates are counted from startup, and `restart()` leaves it as at the beginning.
+// and shared by whoever opens the example, its days are counted from today, and `restart()` leaves it as at the beginning.
 import { randomUUID } from "node:crypto";
-import { atWork, workday } from "./calendar.mjs";
+import { onWorkday, workday } from "./calendar.mjs";
 import { busyTasks } from "./example/busy-day.mjs";
 import { approvalRequest } from "../src/format-approvals.mjs";
 import { morePieces, readyPieces, studioAnswer, undoUntil } from "./example/pieces-data.mjs";
@@ -22,8 +22,8 @@ export const PEOPLE = {
 };
 
 const video = {
-  title: "Vídeo testimonio de taller · el cliente pide cambiar la música",
-  note: "El cliente ha escrito después de recibir esta versión. Pide una música más tranquila para el cierre. Falta cambiarla antes de aprobar.",
+  title: "Vídeo de Elena en la óptica",
+  note: "El cliente pidió por correo una música más tranquila para el cierre. Falta cambiarla antes de aprobar.",
 };
 
 // Count deadlines in days and past events in hours from the start of this example, on days and at hours of work (calendar.mjs).
@@ -31,29 +31,29 @@ const START = {
   agency: (client) => ({
     tasks: [
       { id: "t1", title: "Decidir con Cuentas si se para el vídeo de Cendal", client: client(1), due: -2, who: "olga", text: "Cada lead cuesta el doble que hace un mes. La otra opción es cambiarle el principio." },
-      { id: "t2", title: "Subir a Meta el banner que ya está aprobado", client: client(0), due: 0, who: "olga", text: "Es «Banner Nova, entrega en 48 h». Está en Piezas, por publicar." },
-      { id: "t3", title: "Entregar el carrusel de renting de Lumen", client: client(2), due: 1, who: "olga", text: "Son cuatro tarjetas. La última lleva los legales." },
-      { id: "t4", title: "Preparar el informe del mes", client: client(3), due: 2, who: "olga", text: "Lo pide el cliente antes de la reunión." },
+      { id: "t2", title: "Subir a Meta el banner que ya está aprobado", client: client(0), due: 0, who: "olga", text: "Es «Banner de salida tardía el domingo». Está en Piezas, por publicar." },
+      { id: "t3", title: "Entregar el carrusel de desayunos de equipo", client: client(2), due: 1, who: "olga", text: "Son cuatro tarjetas. La última explica cómo pedir pan sin gluten." },
+      { id: "t4", title: "Preparar el informe de matrículas del mes", client: client(3), due: 2, who: "olga", text: "La academia quiere comparar las matrículas de dibujo y de pintura antes de la reunión." },
       { id: "t5", title: "Presentar la campaña de primavera", client: client(2), due: 12, who: "olga", text: "La propuesta está en revisión en Piezas. Falta cerrar la hora con el cliente." },
       ...busyTasks(),
     ],
     pieces: [
-      { n: 1, name: "Carrusel Brisa Line 239 €", format: "1080 × 1350", client: client(0), author: "marta", ago: 20, preview: { src: "/pieces/brisa-line.webp", width: 1080, height: 1350 }, note: "Primera versión, con la oferta de enero.", state: "review" },
+      { n: 1, name: "Carrusel Escapada Salina 239 €", format: "1080 × 1350", client: client(0), author: "marta", ago: 20, preview: { src: "/pieces/brisa-line.webp", width: 1080, height: 1350 }, note: "Primera versión, con la oferta de enero.", state: "review" },
       { n: 2, name: video.title, format: "1080 × 1920", client: client(1), author: "marta", ago: 27, preview: { src: "/pieces/taller.webp", width: 1080, height: 1920 }, note: video.note, state: "review" },
-      { n: 3, name: "Banner de renting Lumen", format: "1200 × 628", client: client(2), author: "olga", ago: 30, preview: { src: "/pieces/lumen-renting.webp", width: 1200, height: 628 }, note: "", state: "review" },
-      { n: 4, name: "Carrusel Nova de invierno", format: "1080 × 1350", client: client(0), author: "luis", due: 5, state: "doing" },
-      { n: 5, name: "Vídeo de entrega inmediata", format: "1080 × 1920", client: client(0), author: "marta", due: -3, state: "doing" },
-      { n: 6, name: "Historia de seminuevos", format: "1080 × 1920", client: client(1), author: "luis", phase: "ready_for_design", state: "todo" },
+      { n: 3, name: "Banner de desayunos de equipo", format: "1200 × 628", client: client(2), author: "olga", ago: 30, preview: { src: "/pieces/lumen-renting.webp", width: 1200, height: 628 }, note: "", state: "review" },
+      { n: 4, name: "Carrusel Dunas de invierno", format: "1080 × 1350", client: client(0), author: "luis", due: 5, state: "doing" },
+      { n: 5, name: "Vídeo de la terraza al amanecer", format: "1080 × 1920", client: client(0), author: "marta", due: -3, state: "doing" },
+      { n: 6, name: "Historia de monturas infantiles", format: "1080 × 1920", client: client(1), author: "luis", phase: "ready_for_design", state: "todo" },
       ...morePieces(client),
     ],
     conversations: [
-      { id: "rcp_1", channel: "whatsapp", title: "«Quiero la oferta del mes»", text: "Hola, buenos días. He visto el anuncio del Brisa y quiero la oferta del mes. ¿Sigue en pie si paso el sábado?", from: "Teléfono acabado en 123", client: null, ago: 2 },
-      { id: "rcp_2", channel: "email", title: "Cambio en el vídeo de taller", text: "Nos gustaría cambiar la música del cierre por algo más tranquilo. El resto nos parece perfecto.", from: "cliente@ejemplo.invalid", client: client(1), ago: 26 },
+      { id: "rcp_1", channel: "whatsapp", title: "«¿Quedan plazas para la escapada Salina?»", text: "Hola. He visto la escapada Salina de 239 € para dos. ¿Queda alguna habitación para el segundo fin de semana de enero?", from: "Teléfono acabado en 123", client: null, ago: 2 },
+      { id: "rcp_2", channel: "email", title: "Cambio en el vídeo de Elena", text: "Nos gustaría cambiar la música del cierre por algo más tranquilo. El resto nos parece perfecto.", from: "carmen.soler@correo.example", client: client(1), ago: 26 },
     ],
     notices: [
-      { id: "n1", kind: "mention", who: "marta", piece: "Carrusel Nova de invierno", client: client(0), text: "¿Lo dejamos en tres tarjetas o metemos la cuarta con los legales?", ago: 1 },
+      { id: "n1", kind: "mention", who: "marta", piece: "Carrusel Dunas de invierno", client: client(0), text: "¿Lo dejamos en tres tarjetas o añadimos una cuarta con el desayuno?", ago: 1 },
       { id: "n2", kind: "comment", who: "bea", piece: video.title, client: client(1), text: "El cliente pide por correo cambiar la música del cierre. No lo aprobéis hasta que esté.", ago: 4 },
-      { id: "n3", kind: "comment", who: "marta", piece: "Banner de renting Lumen", client: client(2), text: "Ya está con el logotipo nuevo.", ago: 50, read: true },
+      { id: "n3", kind: "comment", who: "marta", piece: "Banner de desayunos de equipo", client: client(2), text: "Ya está con el logotipo nuevo.", ago: 50, read: true },
     ],
     agents: [{ id: uuid(901), agent: ["Informe semanal", agent("a")], title: "El resumen de la semana está listo", body: "Ya puedes ver el coste por lead de cada cliente.", ago: 6, link: "/next/resultados/" }],
     // The same ones Resultados shows.
@@ -93,13 +93,13 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
     }
   }
   restart();
-  // Sample work stays put. The current day and the end of a snooze still follow the clock.
+  // The sample work is always as far from today as at the start, as the campaigns of Plan are. What somebody has dated stays.
   const madrid = new Intl.DateTimeFormat("sv-SE", { timeZone: ZONE, year: "numeric", month: "2-digit", day: "2-digit" });
-  const start = now().getTime(), firstDay = madrid.format(start);
+  const start = now().getTime();
   const today = () => madrid.format(now());
-  const day = (offset, from) => (typeof offset === "number" ? new Date(Date.parse((from ?? firstDay) + "T12:00:00Z") + offset * DAY_MS).toISOString().slice(0, 10) : offset ?? null);
-  const due = (value) => (typeof value === "number" ? workday(firstDay, value, { saturdays: fixtures?.saturdays }) : value ?? null);
-  const ago = (hours) => new Date(atWork(start - hours * 3600_000)).toISOString();
+  const day = (offset, from) => (typeof offset === "number" ? new Date(Date.parse((from ?? today()) + "T12:00:00Z") + offset * DAY_MS).toISOString().slice(0, 10) : offset ?? null);
+  const due = (value) => (typeof value === "number" ? workday(today(), value, { saturdays: fixtures?.saturdays }) : value ?? null);
+  const ago = (hours) => new Date(onWorkday(start - hours * 3600_000, start)).toISOString();
   const link = (kind, id) => `/demo/${kind}/${id}/`;
   const work = (own) => ({ schema_version: "oiksys-work.v1", ...own }), error = (status, code, more = {}) => [status, { error: { code, ...more } }];
   const missing = () => error(404, "not_found"), invalid = () => error(422, "invalid_request");
@@ -123,7 +123,10 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
     const lists = { tasks: world.tasks, todos: world.todos, pieces: world.pieces, notifications: world.notices,
       reception: world.conversations, agents: world.agents, offers: world.offers };
     const visibleToMe = one => !one.client || directory.has(one.client);
+    // What Plane keeps is of the projects the person is in: seeing the client in Anuncios is not enough.
+    const inPlane = one => !one.client || !context.projects || context.projects.has(projectOf(one.client));
     const mine = (source, one) => visibleToMe(one) && (source !== "tasks" || one.who === me)
+      && (!["pieces", "notifications", "offers"].includes(source) || inPlane(one))
       && (source !== "notifications" || one.who !== me)
       && (source !== "todos" || one.client || one.who === me || one.creator === me);
     const rows = source => (lists[source] ?? []).filter(one => mine(source, one));
@@ -214,7 +217,7 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
       }
       if (route === "signals") return [200, { schema_version: "nexo-paid.v1", ready_to_publish: { items: readyPieces({ rows: rows("pieces"), query, me, at }) }, stats: { items: [] }, next_cursor: {},
         alerts: { items: world.alerts.filter(visibleToMe).map(one => ({ ad: { name: one.ad }, client: client(one.client), verdict: "vigilar", value: one.value })) },
-        offer_alerts: { items: world.offers.filter(visibleToMe).map(one => ({ work_item: { id: one.id, name: one.name },
+        offer_alerts: { items: rows("offers").map(one => ({ work_item: { id: one.id, name: one.name },
           client: client(one.client), state: one.state, active_ads: one.ads.length, ads: one.ads.map(name => ({ name })) })) } }];
       return null;
     }

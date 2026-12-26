@@ -33,7 +33,7 @@ export function hasOf(data, about) {
   const items = (data.catalogue ?? []).flatMap((group) => group.items), can = data.can ?? [];
   // `clients` is the page, which everybody of the team may have, and also the permission to register one.
   return new Set([...can.map((id) => (id === "clients" ? "registry" : id)), ...(data.notes ?? []), ...items.map((item) => item.id), ...(items.some((item) => item.id.startsWith("tool:")) ? ["tool"] : []),
-    ...(data.search !== false ? ["search"] : []), ...(about.keys ? ["keys"] : []), ...(about.problems ? ["problems"] : [])]);
+    ...(data.search !== false ? ["search"] : []), ...(about.keys ? ["keys"] : []), ...(about.guides?.length ? ["guides"] : []), ...(about.problems ? ["problems"] : [])]);
 }
 /** The answers and the guides of this person, in groups. Each one: { id, group, title, about, steps, points, open, href, video, old } */
 export function guidesFor(about, has, names = {}) {

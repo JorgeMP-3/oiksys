@@ -55,8 +55,9 @@ export function createHome({ sources, later, finished, outcome, send, address, m
   // which is in no list: then it is not named, and the server says whether it may be taken back.
   async function doneAgain() {
     const { done } = state;
-    if (!done?.title || done.action === "unsaved" || find(done.key)) return;
-    const said = ["given", "givenNew", "delete"].includes(done.action) ? { ...done, action: done.action === "delete" ? "delete" : "left", title: "", to: "" }
+    if (!(done?.title || done?.past) || done.action === "unsaved" || find(done.key)) return;
+    // An application keeps to itself what it has finished: nobody can tell that of its rows either.
+    const said = done.past || ["given", "givenNew", "delete"].includes(done.action) ? { ...done, action: done.action === "delete" ? "delete" : "left", title: "", past: undefined, to: "" }
       : await decided(done.key).then((known) => (known ? done : null), (error) => ([403, 404].includes(error?.status) ? null : done));
     if (state.done === done && said !== done) set({ done: said });
   }
