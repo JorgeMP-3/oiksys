@@ -2486,7 +2486,17 @@ test("live company pages use a complete saved version across assets, preview and
   assert.match(await (await get(path + "&modo=dark")).text(), /data-ok-mode="dark"/);
   assert.doesNotMatch(sample, /<script|__Host|href="\/auth|Persona Sintética|data:image/);
   const draftImage = "/brand/company/preview.png?vista=" + draft.id;
-  assert.ok(sample.includes('src="' + draftImage + '"'));
+  assert.doesNotMatch(sample, /ok-company-logo|preview\.png/, "the team does not see the logo in Inicio");
+  const door = await get("/next/?vista=" + draft.id + "&modo=dark"), shown = await door.text();
+  assert.equal(door.headers.get("set-cookie"), null);
+  assert.match(door.headers.get("content-security-policy"), /sandbox/);
+  assert.ok(shown.includes('<img class="ok-company-logo" data-on="dark" src="' + draftImage + '"'));
+  assert.match(shown, /ok-entry-door/);
+  assert.match(shown, /data-ok-theme="oiksys" data-ok-mode="dark"/);
+  assert.match(shown, /Example &amp; Co/);
+  assert.doesNotMatch(shown, /<script|<a\b[^>]*\shref=|modulepreload/);
+  assert.equal((await f.request("/next/?vista=" + draft.id)).status, 403);
+  assert.equal((await get("/next/?vista=" + draft.id + ".nobody")).status, 403);
   const picture = await get(draftImage);
   assert.equal(picture.status, 200);
   assert.equal(picture.headers.get("set-cookie"), null);

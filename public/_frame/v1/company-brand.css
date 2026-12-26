@@ -1,4 +1,4 @@
-/* The name under OikSys is always text. The uploaded logo belongs on the sign-in page and in the brand preview. */
+/* The name under OikSys is always text. The uploaded logo belongs on the sign-in page. */
 .ok img.ok-company-logo { max-width: 14rem; object-fit: contain; object-position: left; }
 .ok img.ok-company-logo[data-on="light"] { padding: 0.125rem 0.25rem; background: #fff; }
 .ok img.ok-company-logo[data-on="dark"] { padding: 0.125rem 0.25rem; background: #0b0b0f; }

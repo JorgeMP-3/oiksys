@@ -35,6 +35,16 @@ function copy(text, word) {
       : word(part));
 }
 
+/** A page to look at has no scripts, so it says which light it has: nothing in it can read the browser's. */
+const still = (html, mode) => {
+  const theme = html.includes('data-ok-theme-default="company"') ? "company" : "oiksys";
+  return html.replace(/<script\b[^>]*>[\s\S]*?<\/script>|<link rel="modulepreload"[^>]*>|<!--ok:data-->/g, "")
+    .replace("<html ", `<html data-ok-theme="${theme}" data-ok-mode="${mode === "dark" ? "dark" : "light"}" `);
+};
+const withoutLinks = html => html.replace(/<a\b[^>]*>/g, tag => tag.replace(/\s+href="[^"]*"/g, ""));
+/** The sign-in page, to look at. */
+export const stillEntry = (html, mode) => withoutLinks(still(html, mode));
+
 export function companyPages({ store, dist, matrix }) {
   const first = store.first, original = originalCopy(first.noun);
   let slots, brandVersion;
@@ -148,10 +158,16 @@ export function companyPages({ store, dist, matrix }) {
     return presentation(company);
   }
 
+  // Of a logo that is only being tried, the address of the draft.
+  const tried = ({ id, company, bytes }) => bytes ? { ...company, logo: { ...company.logo, src: "/brand/company/preview.png?vista=" + id } } : company;
+
+  // The sign-in page of a draft: the one place where the team sees the logo.
+  const previewEntry = (html, draft, mode) => stillEntry(presentation(tried(draft)).template(html, "/next/entrada/index.html"), mode);
+
   // A draft is a static frame with sample rows, never a request as another
   // person. No executable page scripts, session data or navigable links.
   function preview(html, draft, role, mode) {
-    const { company, bytes, people, entries } = draft;
+    const { company, people, entries } = draft;
     const model = people.find(person => person.role === role);
     if (!model) return null;
     const items = entries.filter(entry => model.may.includes(entry.id)).map(entry => ({ ...entry, href: "#" }));
@@ -159,21 +175,16 @@ export function companyPages({ store, dist, matrix }) {
     const show = presentation(company);
     const sample = show.page({ person: { roleId: role, name: T.companySample.person }, menu, foot: menuFoot(),
       data: { catalogue: [{ id: "pages", items }], blocks: [], sources: [], can: [] } }, text => clientText(text, company.noun));
-    const src = bytes ? "/brand/company/preview.png?vista=" + draft.id : company.logo?.src;
-    const logo = src ? `<div class="ok-list-note"><img class="ok-company-logo" src="${escape(src)}" alt="" data-on="${company.logo.on}"></div>` : "";
     const rows = T.companySample.rows.map(row => `<li class="ok-row">
       <span class="ok-row-source">${glyph("task")}</span>
       <span class="ok-row-main"><b>${escape(clientText(row, company.noun))}</b></span></li>`).join("");
-    const themed = show.template(html, "/next/index.html");
-    const theme = themed.includes('data-ok-theme-default="company"') ? "company" : "oiksys";
-    const template = themed.replace(/<script\b[^>]*>[\s\S]*?<\/script>|<link rel="modulepreload"[^>]*>|<!--ok:data-->/g, "")
-      .replace("<html ", `<html data-ok-theme="${theme}" data-ok-mode="${mode === "dark" ? "dark" : "light"}" `)
-      .replace('<div class="ok-app-root" data-ok-home></div>', () => `<div class="ok-list-area">${logo}<ul class="ok-rows">${rows}</ul></div>`);
+    const template = still(show.template(html, "/next/index.html"), mode)
+      .replace('<div class="ok-app-root" data-ok-home></div>', () => `<div class="ok-list-area"><ul class="ok-rows">${rows}</ul></div>`);
     // Keep the frame's classes, hidden controls and current-page indicators.
-    return writeFrame(template, sample).replace(/<a\b[^>]*>/g, tag => tag.replace(/\s+href="[^"]*"/g, ""));
+    return withoutLinks(writeFrame(template, sample));
   }
 
-  return { current, asset, preview,
+  return { current, asset, preview, previewEntry,
     hidden(company, path) {
       return company?.off.some(id => {
         const href = id.startsWith("tool:") ? "/m/" + id.slice(5) + "/" : matrix.sections.find(s => s.id === id)?.href ?? PAGES[id];

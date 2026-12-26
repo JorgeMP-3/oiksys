@@ -17,14 +17,14 @@ export function createLook({ lost = () => {} } = {}) {
   const at = () => { try { const { pathname, search } = shown.contentWindow.location, query = new URLSearchParams(search); query.delete("vista"); return pathname.startsWith("/") ? [pathname, query] : null; } catch { return null; } };
   return {
     place,
-    /** @param {{ preview: string, as: string, device: "phone" | "computer", title: string }} o */
+    /** @param {{ preview: string, as: string, device: "phone" | "computer", title: string }} o  as: a role, or "" for who has not signed in */
     show(o) {
       device = o.device;
       place.dataset.device = device;
       // It carries no script that could read which light this person has.
-      const vista = `${o.preview}.${o.as}`, mode = document.documentElement.dataset.okMode === "dark" ? "dark" : null, wanted = vista + mode;
+      const vista = o.as ? `${o.preview}.${o.as}` : o.preview, mode = document.documentElement.dataset.okMode === "dark" ? "dark" : null, wanted = vista + mode;
       if (wanted !== asked) {
-        const [path, query] = at() ?? ["/next/", new URLSearchParams()];
+        const [path, query] = (o.as && at()) || ["/next/", new URLSearchParams()];
         asked = wanted;
         query.set("vista", vista);
         if (mode) query.set("modo", mode); else query.delete("modo");

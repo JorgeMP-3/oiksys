@@ -968,8 +968,11 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         res.removeHeader("set-cookie");
         const draft = session && company.preview(id, session);
         if (!draft) return res.writeHead(403).end();
+        // Without a role, what somebody sees before signing in.
+        const built = file => readFile(join(config.dist, file), "utf8"), mode = url.searchParams.get("modo");
         const body = previewLogo ? draft.bytes
-          : branding.preview(await readFile(join(config.dist, "next/index.html"), "utf8"), draft, role, url.searchParams.get("modo"));
+          : role === undefined ? branding.previewEntry(await built("next/entrada/index.html"), draft, mode)
+          : branding.preview(await built("next/index.html"), draft, role, mode);
         if (!body || !await store.active(session.id)) return res.writeHead(403).end();
         // Both resources inherit private, no-store and nosniff from portalHeaders.
         res.writeHead(200, { "content-type": MIME[previewLogo ? ".png" : ".html"],

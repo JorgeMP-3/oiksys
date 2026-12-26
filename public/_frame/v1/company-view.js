@@ -8,6 +8,7 @@ import W from "./es-work.js";
 import { clientText } from "./client-words.js";
 import { colourOf, IN_MENU, IN_TABS, NAME_MAX, nounOf, nounProblem, ROLE_MAX, tidy, WORD_MAX } from "./company-model.js";
 import { createLook } from "./company-preview.js";
+import { ENTRY } from "./company-state.js";
 import { readLogo } from "./company-logo.js";
 import { problemText } from "./work-actions.js";
 import { button, doneLine, empty, icon, loading, menu, onNarrow, problemLine } from "./work-controls.js";
@@ -58,7 +59,7 @@ export function mountCompany(place, { company, needs }) {
         <label class="ok-btn ok-file"><input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" ?disabled=${ui.reading} @change=${choose}><span>${ui.reading ? T.logo.reading : one ? T.logo.change : T.logo.add}</span></label>
         ${one ? button({ label: T.logo.remove, variant: "quiet", click: () => { ui.colours = []; company.change({ logo: null }); } }) : nothing}
       </div>
-      ${ui.logo ? problemLine(T.logo.problems[ui.logo]) : note(!one ? T.logo.drop : one.id === "first" ? "" : T.logo.on[one.on])}
+      ${ui.logo ? problemLine(T.logo.problems[ui.logo]) : note([!one ? T.logo.drop : one.id === "first" ? "" : T.logo.on[one.on], T.logo.where].filter(Boolean).join(" "))}
     </fieldset>`;
   }
   function colour() {
@@ -172,11 +173,11 @@ export function mountCompany(place, { company, needs }) {
     return html`<div class="ok-trouble">${problemLine(text, problem.kind === "unknown" ? html`<button type="button" @click=${company.check}>${T.problems.check}</button>` : nothing)}${left}</div>`;
   }
   const looks = () => {
-    const { as, device, server, preview, previewDown } = company.state(), person = server.people.find((one) => one.role === as) ?? server.people[0];
-    if (preview && !(narrow.matches && !company.state().looking)) look.show({ preview, as: person.role, device: narrow.matches ? "phone" : device, title: T.look.frame(named(person) ?? draft().roles[person.role].label) });
+    const { as, device, server, preview, previewDown } = company.state(), person = as === ENTRY ? null : server.people.find((one) => one.role === as) ?? server.people[0];
+    if (preview && !(narrow.matches && !company.state().looking)) look.show({ preview, as: person?.role ?? ENTRY, device: narrow.matches ? "phone" : device, title: person ? T.look.frame(named(person) ?? draft().roles[person.role].label) : T.look.entryFrame });
     return html`<aside class="ok-panel is-look" aria-label=${T.look.title}>
       <header class="ok-look-top">
-        <label><span>${T.look.as}</span><span class="ok-select"><select @change=${(event) => company.lookAs(event.target.value)}>${server.people.map((one) => html`<option value=${one.role} .selected=${one.role === person.role}>${T.look.person(named(one), draft().roles[one.role].label || "…")}</option>`)}</select></span></label>
+        <label><span>${T.look.as}</span><span class="ok-select"><select @change=${(event) => company.lookAs(event.target.value)}>${server.people.map((one) => html`<option value=${one.role} .selected=${one.role === person?.role}>${T.look.person(named(one), draft().roles[one.role].label || "…")}</option>`)}<option value=${ENTRY} .selected=${!person}>${T.look.entry}</option></select></span></label>
         <div class="ok-seg-pair" role="group" aria-label=${T.look.device}>${["phone", "computer"].map((id) => html`<button type="button" class="ok-chip" aria-pressed=${String(device === id)} @click=${() => company.device(id)}>${T.look[id]}</button>`)}</div>
       </header>
       ${previewDown ? problemLine(T.look.down) : nothing}

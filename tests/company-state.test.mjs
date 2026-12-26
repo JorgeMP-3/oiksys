@@ -1,7 +1,7 @@
 // What «Tu empresa» remembers (public/_frame/v1/company-state.js), with the server pretended.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createCompany } from "../public/_frame/v1/company-state.js";
+import { createCompany, ENTRY } from "../public/_frame/v1/company-state.js";
 
 const COMPANY = { name: "Empresa Ejemplo", logo: { id: "first", src: "/x.svg", width: 2, height: 1, on: "any" }, colour: null, noun: null, roles: { admin: { label: "Administrador", menu: ["home"] }, studio: { label: "Estudio", menu: ["home"] } }, off: [] };
 function start({ saves = [], reads = [] } = {}) {
@@ -94,6 +94,19 @@ test("an answer that is lost and somebody else's change are not taken for a save
     assert.deepEqual([s.company.state().done?.action, s.company.state().draft.name, s.company.parts()], [done, name, done ? [] : ["name"]]);
     if (!done) assert.deepEqual([s.company.state().problem.who, s.company.both()], ["Luis Pardo", [{ part: "name", who: "Luis Pardo" }]]);
   }
+});
+
+test("a logo that is being tried is seen where it goes: at sign-in, and only there", async () => {
+  const s = start(), as = () => s.company.state().as;
+  await s.company.start();
+  assert.equal(as(), "admin");
+  s.company.change({ logo: null });
+  assert.equal(as(), ENTRY);
+  s.company.go("words");
+  assert.equal(as(), "admin", "the word is not on the sign-in page");
+  s.company.lookAs("studio");
+  s.company.go("roles");
+  assert.equal(as(), "studio");
 });
 
 test("a preview the server no longer has is asked for again, unless it was just made", async () => {

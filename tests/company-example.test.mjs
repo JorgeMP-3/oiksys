@@ -42,6 +42,10 @@ test("what who administers saves changes for everybody, and goes back", { timeou
   assert.match(seen, /Zafiro &amp; Hijos/);
   assert.match(seen, /Mesa azul/);
   assert.doesNotMatch(await page(studio, "/next/"), /Zafiro|Mesa azul/, "a preview is of whoever looks");
+  const door = await page(admin, `/next/?vista=${id}`);
+  assert.match(door, /<div class="ok-entry-door">\s*<img class="ok-company-logo" data-on="light" src="\/brand\/company\/[0-9a-f]+\.png" alt="Zafiro &amp; Hijos">/);
+  assert.doesNotMatch(door, /<script|\shref="\/auth/, "the sign-in page is only to look at");
+  assert.doesNotMatch(seen, /ok-company-logo/, "the logo is at sign-in, and not in Inicio");
   const from = await fetch(demo.address + "/api/admin/client-registry", { method: "POST", headers: { referer: `${demo.address}/next/?vista=${id}.admin` } });
   assert.equal(from.status, 503, "nothing is written from a preview");
 

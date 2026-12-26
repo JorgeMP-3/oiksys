@@ -75,7 +75,7 @@ Individual access and service availability still determine each real page.
 
 ## The logo
 
-In the proposal the company name stays as text under OikSys. A logo appears at sign-in and in the company preview.
+In the proposal the company name stays as text under OikSys. The logo appears on the sign-in page, and nowhere else.
 
 One person sends it and everybody loads it, so it is never served as it came:
 
@@ -89,6 +89,7 @@ One person sends it and everybody loads it, so it is never served as it came:
 The company editor embeds `/next/?vista=<draft>.<role>` in the company page. Drafts are held only in
 the serving process, for the creating administrator session, for five minutes from the last use or until displaced
 by 32 newer drafts. The frame shows Home with sample rows, the chosen role menu and draft branding.
+`/next/?vista=<draft>`, without a role, is the sign-in page of the draft, the only one with its logo.
 With the original colour it keeps the installation theme. The editor can append `&modo=dark` to
 match a dark browser. The preview defaults to light and cannot read browser preferences.
 It has no scripts, live links or forms, uses only the editor's session, and sends no cookie.

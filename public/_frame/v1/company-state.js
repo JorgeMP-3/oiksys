@@ -5,6 +5,8 @@ import { changedParts, problemOf, carryOver } from "./company-model.js";
 import { problemOf as failureOf } from "./work-actions.js";
 
 const API = "/api/company/v1", VIEWS = ["brand", "words", "roles", "applications"], DRAFT = "company";
+/** Who looks at the preview before signing in: at the sign-in page, the only one with the logo. */
+export const ENTRY = "";
 const copy = (value) => structuredClone(value);
 /** What is sent of a company: of a logo that the server already has, only which one it is. */
 const sent = (company) => ({ ...company, logo: company.logo && (company.logo.png ? { png: company.logo.png, on: company.logo.on } : { id: company.logo.id }) });
@@ -66,7 +68,7 @@ export function createCompany({ read, send, address, drafts, saved = () => {}, w
     }, state.preview ? wait : 0);
   }
   function change(next) {
-    set({ draft: { ...state.draft, ...next }, problem: null, shown: null, done: null });
+    set({ draft: { ...state.draft, ...next }, problem: null, shown: null, done: null, ...("logo" in next ? { as: ENTRY } : {}) });
     remember();
     look();
   }
@@ -97,11 +99,13 @@ export function createCompany({ read, send, address, drafts, saved = () => {}, w
     take(body);
     saved();
   }
+  /** The sign-in page shows nothing of the other parts: they are looked at from inside. */
+  const inside = () => (state.as === ENTRY ? { as: "admin" } : {});
   return {
     start, change, changeRole, parts, wrong,
     state: () => state,
-    go: (view) => { if (view === state.view) return; address.push(view === VIEWS[0] ? "" : `?ver=${view}`); set({ view, role: null, shown: null, looking: false }); },
-    moved: () => set({ view: place(), role: null }),
+    go: (view) => { if (view === state.view) return; address.push(view === VIEWS[0] ? "" : `?ver=${view}`); set({ view, role: null, shown: null, looking: false, ...inside() }); },
+    moved: () => set({ view: place(), role: null, ...inside() }),
     /** A role that is opened is also who looks at the preview. */
     openRole: (role) => set({ role, ...(role ? { as: role } : {}) }),
     lookAs: (as) => set({ as }), device: (device) => set({ device }), looking: (looking) => set({ looking }),
