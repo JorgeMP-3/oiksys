@@ -253,8 +253,10 @@ export const CASES = [
   ["nobody fills it by sending without end", async ({ as, pass }) => {
     const noa = await as("noa"), nuria = await as("nuria"), first = problem();
     await ok(noa.post("", first));
-    for (let n = 1; n < LIMITS.hourly; n++) await told(noa, { title: `Problema ${n}` });
-    const more = await noa.post("", problem());
+    let last;
+    for (let n = 1; n < LIMITS.hourly; n++) last = await told(noa, { title: `Problema ${n}` });
+    await ok(noa.post(`/${last.id}/delete`, { revision: 1 }), 200);
+    const more = await noa.post("", problem()); // deleting one makes no room for another
     assert.deepEqual([more.status, code(more)], [429, "too_many"]);
     assert.ok(Number(more.headers.get("retry-after")) >= 1 && Number(more.headers.get("retry-after")) <= 3600);
     assert.equal((await noa.post("", first)).status, 200, "trying the same again is not another one");

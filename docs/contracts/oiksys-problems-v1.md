@@ -102,7 +102,10 @@ nothing of its own: neither the address of the network nor the `User-Agent` are 
   after a reload. It belongs to the person. Two sends of the same one keep one problem and give one notice, also at the same time.
 - **The same `request_id` with another content is 409 `already_sent`**, with the `item` that was kept: the first one had
   arrived. The page opens it and leaves what was written after as an answer to be sent. Nothing is lost or repeated.
-- If what it made was deleted, the same `request_id` is 404: a late retry does not bring it back. What is refused leaves no receipt.
+- **The receipt is looked at before the `revision`,** which is not part of the content: the retry of an answer that did arrive is 200, and not
+  `changed`. It keeps a print of the content (SHA-256) and not the content.
+- If what it made was deleted, the same `request_id` is 404: a late retry does not bring it back. So the receipt stays when the problem goes.
+  What is refused leaves no receipt.
 - **Without network the page sends nothing by itself later.** It says that it does not know whether it arrived, everything stays
   in the form, and the person presses again.
 - **A picture is drawn again by the browser before it is sent,** as a PNG of at most 1,600 pixels on its longest side and
@@ -111,7 +114,8 @@ nothing of its own: neither the address of the network nor the `User-Agent` are 
 - **The server does not trust that.** It admits only that PNG, 8 bits and not interlaced, with the same limits, bounds what it
   inflates, decodes it and writes a new one from its pixels: the check of the logo ([`src/company-logo.mjs`](https://github.com/JorgeMP-3/oiksys/pull/79)),
   with these sizes. Anything else is 422 `picture_invalid`, and what was written with it is not kept without it.
-- A person sends at most **20 problems and messages in an hour**. The next one is 429 `too_many`, with `Retry-After`.
+- A person sends at most **20 problems and messages in an hour**. The next one is 429 `too_many`, with `Retry-After`. The receipts
+  count them, so deleting makes no room, and a retry of what was kept is always answered.
 
 ### Two at the same time
 
