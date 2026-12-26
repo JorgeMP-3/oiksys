@@ -20,17 +20,21 @@ const FILES = { "/better/bar.js": ["bar.js", "text/javascript"], "/better/bar.cs
 
 /** The page with the bar of the sample in the place of the strip of the proposal, whose options it keeps. */
 function dress(html, req) {
-  // A tool of a company goes in a box inside the page (docs/contracts/oiksys-herramientas): it knows nothing of the bar.
-  if (req.headers["sec-fetch-dest"] === "iframe") return onOf(req).includes("said") ? SAID.reduce((text, [now, then]) => text.replace(now, then), html) : html;
+  const on = onOf(req).join(" "), marked = (text) => text.replace(/<html\b/, `<html${on ? ` data-ok-better="${on}"` : ""}`), sheet = '<link rel="stylesheet" href="/_frame/v1/better.css">\n';
+  // In a box inside the page there is no bar. The pages of the portal that «Tu empresa» shows there are the ones of this
+  // side; a tool of a company (docs/contracts/oiksys-herramientas) knows nothing of the changes, only its words.
+  if (req.headers["sec-fetch-dest"] === "iframe") {
+    if (html.includes('class="ok ok-work"')) return on ? marked(html).replace("</head>", sheet + "</head>") : html;
+    return onOf(req).includes("said") ? SAID.reduce((text, [now, then]) => text.replace(now, then), html) : html;
+  }
   const side = sideOf(req), off = offOf(req), roles = /<select data-role>([\s\S]*?)<\/select>/.exec(html)?.[1] ?? "";
-  const on = onOf(req).join(" ");
   if (cookie(req, TURN)) html = turned(html);
-  const shown = JSON.stringify({ side, off, company: COMPANY, proposals: PROPOSALS.map(({ id, n, name, short, where, works }) => ({ id, n, name, short, where, works })), t: t.bar }).replaceAll("<", "\\u003c");
+  const shown = JSON.stringify({ side, off, company: COMPANY, proposals: PROPOSALS.map(({ id, n, fault, name, short, where, note }) => ({ id, n, fault, name, short, where, note })), t: t.bar }).replaceAll("<", "\\u003c");
   const bar = `<aside class="bt-bar" aria-label="${esc(t.bar.region)}"><script type="application/json" id="bt-data">${shown}</script><select hidden data-roles>${roles}</select></aside>`;
-  return html.replace(/<html\b/, `<html data-bt-side="${side}"${on ? ` data-ok-better="${on}"` : ""}`)
+  return marked(html).replace(/<html\b/, `<html data-bt-side="${side}"`)
     .replace(/<aside class="pr-strip"[\s\S]*?<\/aside>\n?/, "")
     .replace(/<script src="\/demo\/choices\.js"><\/script>\n?|<link rel="stylesheet" href="\/demo\/choices\.css">\n?/g, "")
-    .replace("</head>", `${side === "after" ? '<link rel="stylesheet" href="/_frame/v1/better.css">\n' : ""}<link rel="stylesheet" href="/better/bar.css">\n<script type="module" src="/better/bar.js"></script>\n</head>`)
+    .replace("</head>", `${side === "after" ? sheet : ""}<link rel="stylesheet" href="/better/bar.css">\n<script type="module" src="/better/bar.js"></script>\n</head>`)
     .replace(/(<body\b[^>]*>)/, (start) => start + "\n" + bar);
 }
 
@@ -110,7 +114,7 @@ createServer(async (req, res) => {
   if (path === "/muestra" || path === "/muestra/") {
     const { guide } = await import("./guide.mjs"), ports = JSON.parse(PORTS);
     // One guide for the three companies, so that the marks are in one place.
-    if (COMPANY !== "example" && ports.example) return res.writeHead(302, { location: `https://${String(req.headers.host).split(":")[0]}:${ports.example}/muestra/`, "cache-control": "no-store" }).end();
+    if (COMPANY !== "example" && ports.example) return res.writeHead(302, { location: `${req.headers["x-forwarded-proto"] === "https" ? "https" : "http"}://${String(req.headers.host).split(":")[0]}:${ports.example}/muestra/`, "cache-control": "no-store" }).end();
     return res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'self'; frame-ancestors 'none'; base-uri 'none'" }).end(guide({ ports }));
   }
   if (path === "/") return res.writeHead(302, { location: "/muestra/", "cache-control": "no-store" }).end();

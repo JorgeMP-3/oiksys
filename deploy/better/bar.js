@@ -8,18 +8,18 @@ const again = () => location.reload();
 
 // What changes here: the ones of this company whose address is this one. Those without an address change every screen.
 const here = data.proposals.filter(({ where }) => !where || where.some((one) => { const [of, path] = one.includes(":") ? one.split(":") : ["", one]; return (!of || of === company) && new RegExp(path).test(location.pathname + location.search); }));
-const rest = data.proposals.filter((one) => !here.includes(one));
+const rest = data.proposals.filter((one) => !here.includes(one)), on = here.filter(({ id }) => !off.has(id)).length, some = side === "after" && off.size > 0;
 
 const sides = make("div", { className: "bt-sides", role: "group", ariaLabel: t.sides });
 for (const id of ["before", "after"]) sides.append(make("button", { type: "button", ariaPressed: String(side === id), textContent: t[id], // By the door, that lets in the same person on the other side and comes back to this screen.
   onclick: () => { if (side !== id) location.replace(`/better/go?lado=${id === "before" ? "antes" : "despues"}&a=${encodeURIComponent(location.pathname + location.search + location.hash)}`); } }));
 
 const sheet = make("dialog", { className: "bt-sheet", ariaLabel: t.title });
-const line = ({ id, n, name, short, works }) => {
+const line = ({ id, n, fault, name, short, note }) => {
   const box = make("input", { type: "checkbox", checked: !off.has(id), disabled: side === "before" });
   box.setAttribute("role", "switch");
   box.addEventListener("change", () => { off[box.checked ? "delete" : "add"](id); keep("better-off", [...off].join(".")); sheet.dataset.changed = ""; });
-  return make("li", {}, make("label", {}, make("span", {}, make("b", { textContent: `${n}. ${name}` }), make("small", { textContent: short }), ...(works ? [make("small", { className: "bt-not", textContent: works })] : [])), box));
+  return make("li", {}, make("label", {}, make("span", {}, make("b", { textContent: n ? `${n}. ${name}` : name }), make("small", { textContent: fault ? `${t.fault} ${short}` : short }), ...(note ? [make("small", { className: "bt-not", textContent: note })] : [])), box));
 };
 const list = (all) => make("ul", {}, ...all.map(line));
 const who = roles.options.length ? make("label", { className: "bt-who" }, t.role, make("select", { onchange: (event) => location.assign("/next/?rol=" + encodeURIComponent(event.target.value)) }, ...[...roles.options].map((one) => { const own = one.cloneNode(true); own.selected = one.hasAttribute("selected"); return own; }))) : "";
@@ -50,7 +50,7 @@ const isOdd = /(?:^|;\s*)better-odd=1/.test(document.cookie);
 const odd = make("button", { type: "button", textContent: isOdd ? t.even : t.odd, onclick: () => { document.cookie = isOdd ? "better-odd=; Path=/; Max-Age=0" : "better-odd=1; Path=/; SameSite=Lax; Max-Age=86400"; again(); } });
 sheet.append(
   make("header", {}, make("h2", { textContent: here.length ? (here.length === 1 ? t.one : t.many.replace("{n}", here.length)) : t.none }), make("button", { type: "button", className: "bt-close", ariaLabel: t.close, textContent: "✕", onclick: () => sheet.close() })),
-  make("p", { className: "bt-about", textContent: side === "before" ? t.aboutBefore : t.aboutAfter }),
+  make("p", { className: "bt-about", textContent: side === "before" ? t.aboutBefore : some ? t.aboutSome : t.aboutAfter }),
   list(here),
   ...(rest.length ? [make("details", {}, make("summary", { textContent: t.rest.replace("{n}", rest.length) }), list(rest))] : []),
   make("div", { className: "bt-end" }, who, ...(here.some(({ id }) => id === "kept") ? [menu, make("small", { textContent: t.menuAbout })] : []), ...(here.some(({ id }) => id === "figures") ? [odd, make("small", { textContent: t.oddAbout })] : []), restart, make("a", { href: "/muestra/", textContent: t.guide })), said);
@@ -60,7 +60,7 @@ sheet.addEventListener("click", (event) => { if (event.target === sheet) sheet.c
 // Escape and the keys of the page do not go under the window.
 sheet.addEventListener("keydown", (event) => event.stopPropagation());
 
-const open = make("button", { type: "button", className: "bt-open", ariaHasPopup: "dialog", onclick: () => sheet.showModal() }, make("span", { textContent: t.what }), make("b", { textContent: String(here.length) }));
+const open = make("button", { type: "button", className: "bt-open", ariaHasPopup: "dialog", onclick: () => sheet.showModal() }, make("span", { textContent: t.what }), make("b", { textContent: some && here.length ? t.some.replace("{on}", on).replace("{n}", here.length) : String(here.length) }));
 bar.append(sides, open, sheet, soon);
 // A page kept by the browser may be of the other side.
 addEventListener("pageshow", (event) => { if (event.persisted && (/(?:^|;\s*)better-side=(\w+)/.exec(document.cookie)?.[1] ?? "after") !== side) again(); });

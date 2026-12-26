@@ -1,11 +1,13 @@
 # The sample «antes y después»
 
-Fifteen proposals for the interface, each one behind its own switch, so that the owner can touch how it is and how it would be and say what goes in. It is a sample: it is not joined.
+Changes for the interface, each one behind its own switch, so that the owner can touch how it is and how it would be and say what goes in. It is a sample: it is not joined.
 
-- `proposals.mjs`: what each one is, in the order they are read. Its `id` is what `better("id")` asks for in `public/_frame/v1/`, and `better.css` in `[data-ok-better~="id"]`.
-- `gate.mjs`: the door. One per company, before two servers that run at the same time, the version of today and this branch. It writes the switches that are on in `<html data-ok-better="…">`, puts the bar on top, and passes the rest as it comes.
-- `guide.mjs`, `guide.js`, `guide.css`: `/muestra/`, the list with its pictures and the marks of the owner. The marks stay in the browser.
+- `proposals.mjs`: what each one is. `ORDER` says which ones are asked and in what order; `FAULTS`, the ones that are being corrected anyway, which are shown and not asked. Its id is what `better("id")` asks for in `public/_frame/v1/`, and `better.css` in `[data-ok-better~="id"]`.
+- `gate.mjs`: the door. One per company, before two servers that run at the same time, the version of today and this branch. It writes the switches that are on in `<html data-ok-better="…">`, puts the bar on top, and passes the rest as it comes. The page that «Tu empresa» shows inside has the same switches, without the bar.
+- `guide.mjs`, `guide.js`, `guide.css`: `/muestra/`, the list, one change open at a time, and the marks of the owner. The marks stay in the browser. Its pictures are named by the id of the change, so that moving one breaks nothing.
 - `bar.js`, `bar.css`: «Antes | Después» and «Qué cambia».
+
+To take a change out, or to move it, its id is taken out of `ORDER` or moved in it. It goes out of the guide and of «Qué cambia», the numbers follow, and on the new side that part is again as it is today.
 
 With every switch off, this branch behaves as `dd993082`. When a proposal goes in, its `better("id")` goes away with it, its styles move to `work.css` and it gets its tests.
 
