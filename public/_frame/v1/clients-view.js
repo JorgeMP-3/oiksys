@@ -123,15 +123,17 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
     const state = clients.state(), { list: all, figures: known } = state, shown = clients.shown(), others = all.clients.filter((one) => known.of.get(one.id)?.figures?.otherGroups), own = blocks.find((block) => block.id === "ads"), columns = Boolean(own) && ["ready", "loading"].includes(known.kind);
     if (all.kind === "loading") return html`<section class="ok-list-area" aria-busy="true">${loading()}</section>`;
     if (all.kind !== "ready") return html`<section class="ok-list-area">${empty(all.kind === "denied" ? t.denied.map(named) : t.down, html`${kept(clients.draftOf())}${all.kind === "denied" ? nothing : button({ label: T.retry, click: clients.start })}`)}</section>`;
+    // Everything that could not be read is one notice, with one button that asks for all of it.
+    const lacks = [all.missing === "down" && t.missing.down, known.kind === "down" && t.figuresDown, clients.workDown() && t.workDown].filter(Boolean);
+    const again = () => (all.missing === "down" ? clients.fresh() : Promise.all([known.kind === "down" && clients.readFigures(), clients.workDown() && clients.readWork()]));
     return html`<section class="ok-list-area" aria-label=${T.titles.clients} ?data-figures=${columns} @keydown=${walk}>
       ${/* With few clients too when something is filtered: what was looked for can be read and taken away. */ (ui.filter ||= all.clients.length > 4 || Boolean(state.filter)) ? html`<p class="ok-filter"><label><span class="ok-sr">${t.filter}</span><input type="search" .value=${state.filter} maxlength=${FILTER_MAX} placeholder=${t.filter} autocomplete="off" spellcheck="false" @input=${(event) => clients.filter(event.target.value)}></label></p>` : nothing}
-      ${all.missing ? note(t.missing[all.missing], all.missing === "link" && ui.connect ? html`<a href=${ui.connect}>${t.connect}</a>` : nothing) : nothing}
-      ${known.kind === "down" ? html`<p class="ok-problem is-list" role="alert"><span>${t.figuresDown}</span><button type="button" @click=${clients.readFigures}>${T.retry}</button></p>` : nothing}
+      ${lacks.length ? html`<p class="ok-problem is-list" role="alert"><span>${lacks.join(" ")}</span><button type="button" @click=${again}>${T.retry}</button></p>` : nothing}
+      ${/* What has come badly is not read again, and what was not read already says that something may be missing. */ !clients.workDown() && clients.workWrong() ? html`<p class="ok-problem is-list" role="status"><span>${t.workWrong}</span></p>` : nothing}
+      ${all.missing === "link" ? note(t.missing.link, ui.connect ? html`<a href=${ui.connect}>${t.connect}</a>` : nothing) : nothing}
       ${known.kind === "denied" && all.clients.length ? note(named(t.adsDenied)) : nothing}
       ${others.length ? note(t.otherGroups(new Intl.ListFormat("es").format(others.map((one) => one.name)), others.length)) : nothing}
-      ${clients.workDown() ? html`<p class="ok-problem is-list" role="alert"><span>${t.workDown}</span><button type="button" @click=${clients.readWork}>${T.retry}</button></p>` : nothing}
       ${clients.workMore() ? note(t.workMore, html`<a href=${PAGES.home}>${t.workWhere}</a>`) : nothing}
-      ${clients.workWrong() ? html`<p class="ok-problem is-list" role="status"><span>${t.workWrong}</span></p>` : nothing}
       ${columns && shown.length ? html`<div class="ok-client-head" aria-hidden="true">${["client", "spend", "leads", "cpl", "change"].map((id) => html`<span>${t.cols[id]}</span>`)}</div>` : nothing}
       ${columns ? totals(known, state) : nothing}
       <ul class="ok-rows">${repeat(shown, (one) => one.id, (one) => clientRow(one, one.id === state.chosen.id, columns ? known : null))}</ul>
