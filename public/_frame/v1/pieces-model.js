@@ -248,7 +248,8 @@ export const validDates = ({ from, to }) => (!from && !to) || Boolean(from && to
  */
 export function performanceRows(list, { link, words }) {
   return list.map((item, i) => { const own = item.metrics ?? {}, number = (value) => (value == null || value === "" || !Number.isFinite(Number(value)) ? null : Number(value)), period = dayIn(item.period?.from) && dayIn(item.period?.to) ? { from: item.period.from, to: item.period.to } : null;
-    return { key: `${i}|${text(item.work_item?.id ?? item.href)}`, title: text(item.work_item?.name ?? item.ad?.name ?? item.creative?.name ?? item.name) || words.untitled, client: text(item.client?.name ?? item.project?.name ?? item.project?.identifier), href: link(item.href ?? item.work_item?.href), currency: text(item.currency) || "EUR", period,
+    const advert = text(item.ad?.name ?? item.creative?.name), title = text(item.work_item?.name) || advert || text(item.name) || words.untitled;
+    return { key: `${i}|${text(item.work_item?.id ?? item.href)}`, title, advert: advert === title ? "" : advert, client: text(item.client?.name ?? item.project?.name ?? item.project?.identifier), href: link(item.href ?? item.work_item?.href), currency: text(item.currency) || "EUR", period,
       verdict: ["bien", "vigilar", "mal"].includes(item.verdict?.state ?? item.verdict) ? item.verdict?.state ?? item.verdict : "sin_datos", ...Object.fromEntries(["spend", "impressions", "ctr", "leads", "cpl"].map((name) => [name, number(own[name])])) }; });
 }
 /** The period that all of them share, to say it once; null when each one has to say its own. */

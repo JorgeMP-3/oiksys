@@ -198,4 +198,6 @@ test("creative performance: a row for each advert, no figure is made up, and the
   assert.deepEqual(onePeriod(rows), { from: "2026-11-01", to: "2026-11-15" });
   assert.equal(onePeriod(performanceRows([advert("2026-11-01", {}), advert("2026-10-01", {})], { link, words: P })), null);
   assert.equal(onePeriod([]), null);
+  const [one, alone] = performanceRows([{ work_item: work(7), creative: { name: "Vertical" } }, { creative: { name: "Vertical" } }], { link, words: P });
+  assert.deepEqual([one.title, one.advert, alone.title, alone.advert], [work(7).name, "Vertical", "Vertical", ""], "which of its adverts it is");
 });

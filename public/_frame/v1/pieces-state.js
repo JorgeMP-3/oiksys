@@ -77,7 +77,7 @@ export function createPieces({ reads, sees, send, group, address, me = null, dra
     const main = sees.studio ? studio : paid;
     if (main.status === "rejected") {
       const why = failed(main.reason);
-      if (quiet && !sure && why.kind === "down") return false;
+      if (quiet && !sure && why.kind === "down") return seek(mine), false;
       set({ seeking: false, flow: { ...why, chosen } });
       // The team is everybody: what stopped the list may be one of its filters.
       if (sees.studio && chosen && others++ === 0) readTeam();
@@ -87,7 +87,8 @@ export function createPieces({ reads, sees, send, group, address, me = null, dra
     const first = { pending: sees.studio ? page(studio.value, "pending") : null, review: sees.studio ? page(studio.value, "review") : null, approved: !sees.paid || barred ? null : page(paid.value, "approved") };
     // As many pages as there were on screen: what was further down has not gone because the first one is read again.
     const whole = await Promise.all(Object.entries(first).map(async ([id, list]) => [id, await onwards(id, list, query, wanted[id] - 1)]));
-    if (mine !== run || (quiet && !sure && whole.some(([, { failed }]) => failed))) return false;
+    if (mine !== run) return false;
+    if (quiet && !sure && whole.some(([, { failed }]) => failed)) return seek(mine), false;
     const lists = Object.fromEntries(whole.map(([id, { list }]) => [id, list]));
     pages = Object.fromEntries(whole.map(([id, { got }]) => [id, got + 1]));
     set({ flow: { kind: "ready", lists, chosen }, ...named(lists), ...(barred && state.step === "approved" ? { step: "" } : {}) });
@@ -97,6 +98,7 @@ export function createPieces({ reads, sees, send, group, address, me = null, dra
   }
   /** An address opens a piece that is not among the first ones: a few pages more are read before anything is said of it. */
   async function seek(mine) {
+    if (state.flow.kind !== "ready") return;
     for (let more = 0; more < SEEK && state.open && !shown().row; more++) {
       const ids = Object.keys(LISTS).filter((id) => state.flow.lists?.[id]?.cursor), query = now();
       if (!ids.length) break;

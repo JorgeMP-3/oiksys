@@ -201,6 +201,18 @@ test("a piece that an address opens is looked for further down before anything i
   assert.equal(long.asked.length, read, "it does not read for ever");
 });
 
+test("a search that a failed read cuts goes on: it never stays looking", async () => {
+  let down = false;
+  const { pieces } = await setup({ search: "?abre=" + uuid(8), sees: { paid: false }, studios: (query) => { if (down && !query.includes("cursor_")) throw failure(503); return query.includes("cursor_to_review") ? studio({ to_review: [format(6)] }) : studio({ next_cursor: { to_review: "c2" } }); } });
+  assert.equal(pieces.astray(), "looking");
+  down = true;
+  const now = Date.now;
+  Date.now = () => now() + 30_000;
+  try { await pieces.fresh(); } finally { Date.now = now; }
+  await settled();
+  assert.equal(pieces.astray(), "gone");
+});
+
 test("reading again keeps the pages that were on screen, and what failed leaves them as they were", async () => {
   const pages = { "": studio({ next_cursor: { to_review: "c2" } }), c2: studio({ to_review: [format(6)] }) };
   const { pieces, titles } = await setup({ sees: { paid: false }, studios: paged(pages) });

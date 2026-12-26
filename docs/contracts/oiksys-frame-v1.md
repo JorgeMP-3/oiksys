@@ -208,7 +208,7 @@ These can be linked and shared. Nothing in an address gives access: the page ask
 |---|---|
 | `/next/clientes/?cliente=<cl_…>` | The page of a client. The same answer if it does not exist and if the person may not see it. `periodo`: `last_7_days`, `last_30_days`, `month`, `last_month` or `last_90_days` |
 | `/next/clientes/?buscar=<text>` | The list, filtered, 80 characters at most |
-| `/next/estudio/?persona=<uuid>` | The pieces of a person, by their identifier in Plane. `mias=1`: those of who opens it. Also `proyecto=<uuid>`, `tipo=design` or `video`, `desde` and `hasta` (`YYYY-MM-DD`), `paso=hacer`, `curso`, `revision` or `publicar`, and `vista=equipo` or `rendimiento` |
+| `/next/estudio/?persona=<uuid>` | The pieces of a person, by their identifier in Plane. `mias=1`: those of who opens it. Also `proyecto=<uuid>`, `tipo=design` or `video`, `desde` and `hasta` (`YYYY-MM-DD`), `paso=hacer`, `curso`, `revision` or `publicar`, `vista=equipo` or `rendimiento`, and `aprobar=1`. A view, a step or an approval that this person has not opens their list. Half a period, or one of more than 180 days, is left out |
 | `/next/planificador/?vista=accounts` | What one area has to do, instead of the month: `accounts`, `studio` or `paid`. Also `month=YYYY-MM`, `proyecto=<uuid>`, `show=late`, `tight`, `pending`, `live`, `alerts` or `undecided`, and `#campaign-<uuid>` |
 | `/next/resultados/?cliente=<cl_…>` | The results of a client, or of `todos`. Also `periodo`, as in Clientes, or `desde` and `hasta`; `antes_desde` and `antes_hasta`, `dato`, `fuente`, `por=channels` or `models`, and `serie=day` or `week` |
 | `/next/bandeja/?ver=todo` | Everything that waits, by section: `#ha-entrado`, `#en-mis-piezas`, `#avisos` |
