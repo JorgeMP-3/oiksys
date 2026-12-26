@@ -1,6 +1,7 @@
 // What every renderer shares: escaping, the addresses of the installation, the safe Markdown of the release notes and
 // the order of what is listed. Pure functions, no I/O.
 
+import T from "./es.mjs";
 export function esc(value) {
   return String(value ?? "")
     .replaceAll("&", "&amp;")
@@ -86,7 +87,7 @@ export function sortNews(items) {
 
 // Groups of the applications: they say where each app lives.
 export const GROUPS = [
-  { id: "plane", title: "Dentro de Plane", text: "Una cuenta y unos permisos para las tres." },
-  { id: "ia", title: "Para tu asistente de IA", text: "Conectores para Claude y ChatGPT." },
-  { id: "equipo", title: "Del equipo", text: "Va aparte de las demás." },
+  { id: "plane", title: T.appGroups.inside.title, text: T.appGroups.inside.text },
+  { id: "ia", title: T.appGroups.assistant.title, text: T.appGroups.assistant.text },
+  { id: "equipo", title: T.appGroups.team.title, text: T.appGroups.team.text },
 ];

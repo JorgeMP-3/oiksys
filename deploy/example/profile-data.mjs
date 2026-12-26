@@ -1,5 +1,5 @@
 // What Mi perfil needs and the example companies do not switch on: the access keys, and the menu of each person in a company without Plane, which OikSys does not keep yet.
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 
 const KEYS = "/api/bff/v1/personal-tokens", VIEWS = "/api/views/v1";
 const answer = (res, status, body) => (res.writeHead(status, { "content-type": "application/json", "cache-control": "private, no-store" }).end(JSON.stringify(body)), true);
@@ -8,33 +8,27 @@ async function bodyOf(req) { let text = ""; for await (const chunk of req) if ((
 const allowed = (req, session) => ["GET", "HEAD"].includes(req.method) || (session.csrf_token && req.headers["x-csrf-token"] === session.csrf_token);
 
 /**
- * The keys people make, in memory, with the rules of src/personal-tokens.mjs: eight hours, three at most, shown once.
- * `mode`: «caducada» asks to sign in again, as fifteen minutes after signing in; a number, that failure.
+ * The keys people make, in the portal's own store (src/personal-tokens.mjs), where Administración reads them. What changes is
+ * that the example does not ask to sign in again to make one, fifteen minutes after signing in.
+ * @param {() => ReturnType<typeof import("../../src/personal-tokens.mjs").createPersonalTokens>} store
+ * `mode`: «caducada» asks to sign in again; a number, that failure.
  */
-export function keyDesk(now = Date.now) {
-  const people = new Map(), HOUR = 3600_000;
-  const of = (id) => { if (!people.has(id)) { const at = now() - 50 * HOUR, prefix = "oks_pat_Yq3k"; people.set(id, { tokens: [{ id: randomUUID(), prefix, created_at: at, expires_at: at + 8 * HOUR, revoked_at: null, scope: null }], audit: [{ at: at + HOUR, prefix, action: "use", capability: "bff.my-clients", status: 200 }, { at, prefix, action: "create", capability: null, status: 201 }] }); } return people.get(id); };
+export function keyDesk(store) {
   return async (req, res, url, session, mode = "ok") => {
     if (url.pathname !== KEYS && !url.pathname.startsWith(KEYS + "/")) return false;
     if (!session) return refuse(res, 401, "authentication_required");
     if (session.user.is_guest !== false || !allowed(req, session)) return refuse(res, 403, "forbidden");
     if (/^\d{3}$/.test(mode)) return refuse(res, Number(mode), "unavailable");
-    const own = of(session.user.id), at = now(), note = (one, action, status) => own.audit.unshift({ at, prefix: one.prefix, action, capability: null, status });
-    if (req.method === "GET") return answer(res, 200, { tokens: own.tokens, tokens_next: null, audit: own.audit, audit_next: null });
-    if (req.method === "POST") {
-      if (mode === "caducada") return refuse(res, 403, "reauthentication_required");
-      if (own.tokens.filter((one) => !one.revoked_at && one.expires_at > at).length >= 3) return refuse(res, 409, "token_limit");
-      // Nothing opens with it: the example only keeps its beginning, as the portal does.
-      const secret = "oks_pat_" + randomBytes(32).toString("base64url"), one = { id: randomUUID(), prefix: secret.slice(0, 12), created_at: at, expires_at: at + 8 * HOUR, revoked_at: null, scope: null };
-      own.tokens.unshift(one);
-      note(one, "create", 201);
-      return answer(res, 201, { ...one, token: secret });
-    }
-    const one = req.method === "DELETE" && own.tokens.find((token) => !token.revoked_at && url.pathname === `${KEYS}/${token.id}`);
-    if (!one) return refuse(res, 404, "not_found");
-    one.revoked_at = at;
-    note(one, "revoke", 200);
-    return answer(res, 200, { revoked: true });
+    const keys = store(), me = session.user.id;
+    try {
+      if (req.method === "GET") {
+        const [tokens, audit] = await Promise.all([keys.list(me), keys.audit(me)]);
+        return answer(res, 200, { tokens: tokens.items, tokens_next: tokens.next, audit: audit.items, audit_next: audit.next });
+      }
+      if (req.method === "POST") return mode === "caducada" ? refuse(res, 403, "reauthentication_required") : answer(res, 201, await keys.create(me));
+      if (req.method === "DELETE" && await keys.revoke(url.pathname.slice(KEYS.length + 1), me, me)) return answer(res, 200, { revoked: true });
+    } catch (error) { if (!error.status) throw error; return refuse(res, error.status, error.code); }
+    return refuse(res, 404, "not_found");
   };
 }
 

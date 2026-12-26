@@ -1,5 +1,5 @@
 // OikSys frame v1 · a person of the team whose account has no Plane link yet (docs/contracts/oiksys-frame-v1.md,
-// «Without a Plane link»). Every read of /api/sections/* then answers 409 { error: { code: "plane_link_required"
+// «What the server says»). Every read of /api/sections/* then answers 409 { error: { code: "plane_link_required"
 // [, connect] } }: not a failure to retry, but something the person (or who administers) does once. The blocks that
 // read Plane say so instead of «no responde».
 import T from "./es.js";

@@ -75,7 +75,8 @@ test("agency sessions, registry, work, restricted previews and browser-specific 
       hidden++;
     }
   }
-  assert.deepEqual([offered, hidden], [25, 10]);
+  // Five tasks and seven people: two are of a client that three of them do not see.
+  assert.deepEqual([offered, hidden], [22, 13]);
   const { view } = await paid.json("/api/views/v1", { name: "Mine", menu: ["home", "clients"] }, 201);
   await paid.json("/api/views/v1/active", { view_id: view.id }, 200, "PUT");
   const menu = async () => /<nav class="ok-menu"[^>]*>(.*?)<\/nav>/s.exec((await paid.page()).html)[1];
@@ -87,6 +88,7 @@ test("agency sessions, registry, work, restricted previews and browser-specific 
   await paid.request("/next/?vistas=si&herramientas=ok");
   assert.doesNotMatch(await menu(), /Anuncios/);
   assert.deepEqual(await sampleLinks(), [], "the agency menu omits both SDK fixtures even when published");
+  assert.doesNotMatch(JSON.stringify([await admin.json("/api/admin/permisos"), await admin.json("/api/bff/v1/buscar?q=muestra")]), /"(?:muestra|ejemplo)"|\/m\//i, "nor do Administración and the search");
   for (const path of ["/m/ejemplo/", "/m/muestra/"]) assert.equal((await paid.request(path)).status, 200);
   const { json, request } = admin;
   const before = (await json(registry)).clients[0];
@@ -94,7 +96,7 @@ test("agency sessions, registry, work, restricted previews and browser-specific 
   const revised = await json(registry + "/" + before.id, { version: before.version, name: "Río Sur" }, 200, "PATCH");
   await json(registry + "/" + before.id, { version: before.version, name: "Norte" }, 409, "PATCH");
   assert.equal((await paid.json(list)).clients.find(c => c.id === before.id).name, revised.name);
-  const created = await json(registry, { name: "Nuevo Motor" }, 201);
+  const created = await json(registry, { name: "Nuevo Horno" }, 201);
   assert.ok((await json(list)).clients.some(c => c.id === created.id));
   assert.ok(!(await paid.json(list)).clients.some(c => c.id === created.id));
   await paid.json(registry, { name: "No" }, 403);

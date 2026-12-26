@@ -90,6 +90,7 @@
 /* Whoever is in Administración will have its entry here: its row is kept until the menu arrives, so nothing moves. */
 .ok:has(main[data-ok-current="administration"]) [data-ok-menu-foot]:empty { box-sizing: content-box; min-height: var(--ok-h); }
 .ok .ok-me { display: flex; align-items: center; gap: 0.625rem; margin-top: var(--ok-sp-2); padding: var(--ok-sp-2) 0.625rem; border-radius: var(--ok-r-ctl); color: inherit; text-decoration: none; transition: background var(--ok-dur) var(--ok-ease); }
+.ok :is(.ok-me, .ok-top-me, .ok-btn.ok-menu-btn)[hidden] { display: none; }   /* the session ended (shell.js) */
 .ok .ok-me:hover { background: var(--ok-surface-2); }
 .ok .ok-me[aria-current="page"] { background: var(--ok-surface); box-shadow: var(--ok-shadow-1), 0 0 0 1px var(--ok-line); }
 .ok .ok-me > span:last-child { min-width: 0; }
@@ -770,7 +771,7 @@
   .ok th > a.ok-link:not([hidden]), .ok [data-ok-row-action] > a.ok-link:not([hidden]), .ok [data-ok-client-open] > a.ok-link:not([hidden]), .ok .ok-crumbs a:not([hidden]), .ok .ok-top-grow > .ok-link:not([hidden]) { display: inline-flex; align-items: center; min-width: var(--ok-h); min-height: var(--ok-h); }
   /* The way back from the page of a client to the list («Todos los clientes»), a line of small text. */
   .ok [data-ok-clients-crumb] > a.ok-link:not([hidden]) { display: inline-flex; align-items: center; min-width: var(--ok-h); min-height: var(--ok-h); }
-  /* Plan: a short segment («VN», «VO») is as wide as it is high; the name of a campaign, which opens its piece, is
+  /* Plan: a short segment («Catálogo», «Promoción») is as wide as it is high; the name of a campaign, which opens its piece, is
      a 44 px line; and a link inside a line of facts or a badge keeps its size and takes the 44 px around it. */
   .ok .ok-seg > * { min-width: var(--ok-h); }
   .ok .ok-item-title > a.ok-link:not([hidden]) { display: inline-flex; align-items: center; min-height: var(--ok-h); }
@@ -835,7 +836,7 @@
   .ok .ok-badge { border: 1px solid currentColor; }
   .ok .ok-video-poster::before, .ok .ok-video-poster::after { content: none; }
   /* Plan del mes: the two months side by side, as on a wide screen. Grids inside grids do not paginate (a real
-     PDF painted one dealer's row over the one before and left the first page empty under the heading), so on
+     PDF painted one client's row over the one before and left the first page empty under the heading), so on
      paper the boards, each board and each cell are blocks and a row is a flex row: it breaks between its pieces
      and the next row starts where this one ends. A board is not a card here: a rule sets it apart from the one
      before, so no empty frame is left at the foot of a page. */

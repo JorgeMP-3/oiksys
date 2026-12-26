@@ -1,5 +1,6 @@
 // OikSys frame v1 · «Tu empresa»: what a company makes its own without programming. What it remembers is in company-state.js
 // and what is right in company-model.js; company-view.js draws it. Only who administers gets in: the server says so.
+import { ask } from "./session.js";
 import { band, drafts, read, send, startFrame, T as W } from "./work-frame.js";
 import { createCompany } from "./company-state.js";
 import { mountCompany } from "./company-view.js";
@@ -10,7 +11,7 @@ const at = (query) => location.pathname + query;
 
 /** The company has changed: the menu, the name and the colour of this page are written again by the server, in their place. */
 async function redraw() {
-  const page = await fetch(location.href, { credentials: "same-origin", cache: "no-store" }).then((answer) => (answer.ok ? answer.text() : null), () => null);
+  const page = await ask(location.href).then((answer) => (answer.ok ? answer.text() : null), () => null);
   if (!page) return;
   const fresh = new DOMParser().parseFromString(page, "text/html"), colour = (from) => from.querySelector('link[href*="colours.css"]');
   for (const part of [".ok-brand", ".ok-menu", ".ok-bar", ".ok-who-name"]) {

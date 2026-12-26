@@ -7,7 +7,7 @@ import test from "node:test";
 import { build } from "../test-support/build.mjs";
 import { profilePage } from "../src/render-frame.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
-import { all, copyScripts, fakePage, settled } from "../test-support/frame-page.mjs";
+import { all, copyScripts, fakePage, settled, signIn } from "../test-support/frame-page.mjs";
 import ES from "../public/_frame/v1/es.js";
 import { PERMISSION_APPS, permissionRows, permissionScope, permissionsView, toolsBlock } from "../public/_frame/v1/profile-model.js";
 
@@ -18,7 +18,7 @@ const app = (id, per_client, read = none, edit = none, remove = none) => ({ id, 
 const PERMISSIONS = { schema_version: "oiksys.bff-my-permissions.v1", apps: [
   app("anuncios", true, grant(false, ["cl_a", "cl_b", "cl_x"]), grant(false, ["cl_a"])), app("mcp", false, grant(true)),
   app("plane", true, grant(true, ["cl_a"]), grant(false, ["cl_b", "cl_b"])), app("crm", true), app("tableros", false, grant(true), grant(true)), app("futura", true, grant(true))] };
-const CLIENTS = { schema_version: "oiksys.bff-clientes.v1", clients: [{ id: "cl_b", name: "Beta Motor" }, { id: "cl_a", name: "Alfa Autos" }, { id: "cl_c", name: "Otro" }] };
+const CLIENTS = { schema_version: "oiksys.bff-clientes.v1", clients: [{ id: "cl_b", name: "Beta Jardín" }, { id: "cl_a", name: "Alfa Yoga" }, { id: "cl_c", name: "Otro" }] };
 const TOOLS = { schema_version: "oiksys.bff-my-tools.v1", tools: [{ name: "resumen", title: "Resumen", description: "Lo de la semana.", path: "/m/resumen/" }, { name: "sola", title: "", description: "", path: "/m/sola/" }] };
 const ok = (body) => ({ status: 200, body }), failed = (status) => ({ status, body: null });
 
@@ -26,7 +26,7 @@ test("the scope of a permission: all, N clients with their names, none; yes or n
   assert.deepEqual(permissionScope(true, grant(true, ["cl_a"]), CLIENTS.clients), { scope: "all" });
   assert.deepEqual(permissionScope(true, none, CLIENTS.clients), { scope: "none" });
   // The count is the grant's own: a client the list does not name is counted, and a repeated id is one client.
-  assert.deepEqual(permissionScope(true, grant(false, ["cl_a", "cl_b", "cl_x", "cl_a"]), CLIENTS.clients), { scope: "some", count: 3, names: ["Beta Motor", "Alfa Autos"], unnamed: 1 });
+  assert.deepEqual(permissionScope(true, grant(false, ["cl_a", "cl_b", "cl_x", "cl_a"]), CLIENTS.clients), { scope: "some", count: 3, names: ["Beta Jardín", "Alfa Yoga"], unnamed: 1 });
   assert.deepEqual(permissionScope(true, grant(false, ["cl_a"]), null), { scope: "some", count: 1, names: null, unnamed: 1 });
   assert.deepEqual([permissionScope(false, grant(true)), permissionScope(false, none)], [{ scope: "yes" }, { scope: "no" }]);
   // What is not a grant is not «No».
@@ -45,13 +45,12 @@ test("the rows: the applications by name, in the order of the page; an answer th
     assert.equal(permissionRows(body), null);
 });
 
-test("the section: 401 is the end of the session, 403 hides it, and what is not read is not «No»", () => {
+test("the section: 403 hides it, and what is not read is not «No»", () => {
   const reads = { permissions: ok(PERMISSIONS), tools: ok(TOOLS), clients: ok(CLIENTS) };
   const ready = permissionsView(reads);
   assert.deepEqual([ready.kind, ready.namesUnread, ready.tools.kind, ready.tools.items.map((tool) => tool.title)], ["ready", false, "ready", ["Resumen", "sola"]]);
   for (const status of [503, 500, 400, 404, 0]) assert.deepEqual(permissionsView({ ...reads, permissions: failed(status) }), { kind: "down" });
   assert.deepEqual(permissionsView({ ...reads, permissions: ok({ apps: [] }) }), { kind: "down" });
-  for (const which of ["permissions", "tools", "clients"]) assert.deepEqual(permissionsView({ ...reads, [which]: failed(401) }), { kind: "ended" });
   assert.deepEqual(permissionsView({ ...reads, permissions: failed(403) }), { kind: "hidden" });
   // Without the names the counts stay; it is said only when there is a count to name.
   const unnamed = permissionsView({ ...reads, clients: failed(503) });
@@ -70,7 +69,7 @@ test("the markup: the section goes after «Tu rol», with its sentence and no na
   assert.doesNotMatch(html, /\sstyle=|<style/);
 });
 
-test("Lo que puedes ver y hacer in a page: the table, the names on demand, the tools, and every failure said", { skip: "the page of before; the one of the proposal is tested in profile-state, profile-rows and frame-entry" }, async (t) => {
+test("«Lo que puedes ver y hacer» in a page: the table, the names on demand, the tools, and every failure said", { skip: "the page of before; the one of the proposal is tested in profile-state, profile-rows and frame-entry" }, async (t) => {
   const dist = await tempDir(t, "frame-permissions-dist-");
   await build(dist);
   t.after(() => { for (const name of ["document", "matchMedia", "addEventListener", "localStorage", "location", "fetch"]) delete globalThis[name]; });
@@ -103,7 +102,7 @@ test("Lo que puedes ver y hacer in a page: the table, the names on demand, the t
       Object.values(URLS).map((url) => [url, "GET", "same-origin", "no-store"]));
     assert.deepEqual(page.rows(), [["Aplicación", "Ver", "Editar", "Borrar"], ["Plane", "Todos los clientes", "1 cliente", "No"], ["Anuncios", "3 clientes", "1 cliente", "No"],
       ["CRM", "No", "No", "No"], ["Tableros", "Sí", "Sí", "No"], ["MCP de OikSys", "Sí", "No", "No"]]);
-    assert.deepEqual(page.details(), [["Clientes de Plane", "Editar: Beta Motor"], ["Clientes de Anuncios", `Ver: Beta Motor, Alfa Autos, ${P.unnamed(1)}`, "Editar: Alfa Autos"]]);
+    assert.deepEqual(page.details(), [["Clientes de Plane", "Editar: Beta Jardín"], ["Clientes de Anuncios", `Ver: Beta Jardín, Alfa Yoga, ${P.unnamed(1)}`, "Editar: Alfa Yoga"]]);
     assert.deepEqual(page.links(), [["/m/resumen/", "Resumen"], ["/m/sola/", "sola"]]);
     assert.ok(page.host.textContent.includes(P.tools.title + "ResumenLo de la semana."), page.host.textContent);
     // Read only: nothing to press, nothing written, and no name the reads did not bring.
@@ -128,10 +127,10 @@ test("Lo que puedes ver y hacer in a page: the table, the names on demand, the t
     assert.deepEqual((await opened({ ...whole, permissions: [200, { apps: [] }] })).alerts(), [P.down + F.retry]);
   });
 
-  await t.test("session over: a 401 from any of the three reads says so, with no table", async () => {
+  await t.test("session over: a 401 from any of the three reads ends the page", async () => {
     for (const which of ["permissions", "tools", "clients"]) {
       const page = await opened({ ...whole, [which]: [401, { error: { code: "invalid_token" } }] });
-      assert.deepEqual([page.alerts(), page.rows(), page.links()], [[F.noSession + F.again], [], [["/next/", F.again]]], which);
+      assert.deepEqual([page.ended(), page.rows(), page.links()], [signIn(), [], []], which);
     }
     // A guest (403) has no panel permissions: the section is not shown.
     const guest = await opened({ ...whole, permissions: [403, { error: { code: "forbidden" } }] });

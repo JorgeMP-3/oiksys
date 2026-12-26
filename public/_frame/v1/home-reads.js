@@ -1,0 +1,30 @@
+// OikSys frame v1 · what waits for this person: one read per source, each with its own permission, and the server says in
+// the page which ones there are. Inicio lists them and Clientes says them beside each client, so the two say the same.
+import { agentRows, applicationRows, clientRows, incomingReader, laterOf, notificationRows, ownPieceRows, pieceRows, planeLink, signalRows, taskRows, todoRows } from "./home-model.js";
+import { readAgentNotices } from "../../agent-notices.js";
+
+/**
+ * @param {{ data: object, read: (url: string) => Promise<any>, pages: Record<string, string> }} o
+ * @returns {{ sources: Record<string, (from?: string) => Promise<object[] & { next?: string }>>, later?: () => Promise<Map<string, string>> }}
+ */
+export function homeReads({ data, read, pages }) {
+  const may = (what) => (data.can ?? []).includes(what), link = (href) => planeLink(href, { plane: data.plane, workspace: data.workspace }), pieces = pages.pieces ?? pages.studio;
+  const READS = {
+    tasks: async () => taskRows(await read("/api/sections/plan"), { link }),
+    pieces: async () => {
+      const [mine, all] = await Promise.all([read("/api/sections/studio?mine=1"), may("approve") ? read("/api/sections/studio") : null]);
+      return [...ownPieceRows(mine, { page: pieces }).map((one) => ({ ...one, plane: link(one.plane) })), ...(all ? pieceRows(all, { link, approves: true }) : [])];
+    },
+    reception: incomingReader({ read, link }),
+    signals: async () => signalRows(await read("/api/sections/paid"), { results: pages.results, pieces }),
+    notifications: async () => notificationRows(await read("/api/sections/notifications"), { link }),
+    agents: async () => agentRows(await readAgentNotices()),
+    clients: async () => clientRows(await read("/api/inicio/avisos")),
+    todos: async () => todoRows(await read("/api/work/v1/todos")),
+  };
+  for (const app of data.catalogue?.find((group) => group.id === "applications")?.items ?? []) if (app.home) READS["app:" + app.id] = async () => applicationRows(await read(app.home), app);
+  // Where nothing can be put off, no row offers it.
+  const now = (rows) => Object.assign(rows.map((row) => ({ ...row, actions: row.actions.filter((one) => one !== "later") })), { next: rows.next, all: rows.all });
+  return { sources: Object.fromEntries((data.sources ?? []).filter((id) => Object.hasOwn(READS, id)).map((id) => [id, may("later") ? READS[id] : async (from) => now(await READS[id](from))])),
+    later: may("later") ? async () => laterOf(await read("/api/work/v1/later")) : undefined };
+}

@@ -47,18 +47,18 @@ test("only omission switches off an integration and a configured Plane still nee
 });
 
 async function configFor(t) {
-  const dir = await tempDir(t, "own-login-"), env = { NEXO_OIDC_ENTRADA: "1", NEXO_DIST_DIR: dir };
+  const dir = await tempDir(t, "own-login-"), env = { OIKSYS_OIDC_ENTRADA: "1", OIKSYS_DIST_DIR: dir };
   for (const [file, value] of Object.entries({
-    NEXO_TOKEN_KEY_FILE: randomBytes(32), NEXO_OWNER_IDS_FILE: JSON.stringify([owner]),
-    NEXO_PG_PASSWORD_FILE: randomBytes(32).toString("hex"), NEXO_OIDC_CLIENT_SECRET_FILE: randomBytes(32).toString("hex"),
+    OIKSYS_TOKEN_KEY_FILE: randomBytes(32), OIKSYS_OWNER_IDS_FILE: JSON.stringify([owner]),
+    OIKSYS_PG_PASSWORD_FILE: randomBytes(32).toString("hex"), OIKSYS_OIDC_CLIENT_SECRET_FILE: randomBytes(32).toString("hex"),
   })) {
     env[file] = join(dir, file);
     await writeFile(env[file], value, { mode: 0o600 });
   }
-  await assert.rejects(loadConfig({ ...env, NEXO_OIDC_ENTRADA: "0" }), /Enable OIDC/);
-  await assert.rejects(loadConfig({ ...env, NEXO_FORMAT_APPROVALS_ENABLED: "1" }), /require installation.plane/);
+  await assert.rejects(loadConfig({ ...env, OIKSYS_OIDC_ENTRADA: "0" }), /Enable OIDC/);
+  await assert.rejects(loadConfig({ ...env, OIKSYS_FORMAT_APPROVALS_ENABLED: "1" }), /require installation.plane/);
   const config = await loadConfig(env);
-  assert.deepEqual([config.secret, config.workspace, config.membershipMode, config.clientesPanel],
+  assert.deepEqual([config.secret, config.workspace, config.membershipMode, config.clientsPanel],
     [undefined, null, "1", "1"]);
   return config;
 }
@@ -81,10 +81,10 @@ test("own login checks the directory, owner MFA, current classification and per-
   // The fake issuer supplies the claims. Flow state, cookies, callback and permissions use the production BFF.
   let claims;
   config.oidc.client = { issuer, authorizationUrl: ({ state }) => "/callback?" + new URLSearchParams({ state }), exchange: async () => claims };
-  config.buscador = true;
+  config.search = true;
   const credential = randomBytes(32).toString("hex");
   config.identity = { signer: {}, isInternalRequest: async (req, purpose) => purpose === "proxy" };
-  config.permisos = { services: parseServices(JSON.stringify({ mcp: { token_sha256: tokenHash(credential), apps: ["clientes"] } })) };
+  config.permissions = { services: parseServices(JSON.stringify({ mcp: { token_sha256: tokenHash(credential), apps: ["clientes"] } })) };
   const external = [];
   const server = createBffServer(config, { db, fetchImpl: async url => { external.push(url); throw new Error("external request"); } });
   server.listen(0, "127.0.0.1");
@@ -141,7 +141,7 @@ test("own login checks the directory, owner MFA, current classification and per-
   // A standalone owner has no legacy team flag. The command and the redemption route must agree.
   assert.equal((await db.query("SELECT is_guest FROM identities WHERE user_id=$1", [owner]))[0].is_guest, true);
   const { code } = await issueForInstallation(db, config, owner);
-  await assert.rejects(issueForInstallation(db, config, worker), /administración/);
+  await assert.rejects(issueForInstallation(db, config, worker), /does not administer/);
   const redeem = () => fetch(base + "/auth/callback", { method: "POST",
     headers: { origin: INSTALLATION.origin, "content-type": "application/json" }, body: JSON.stringify({ emergency: code }) });
   const recovery = await redeem();
@@ -177,8 +177,8 @@ test("own login checks the directory, owner MFA, current classification and per-
   const search = async text => (await (await get("/api/bff/v1/buscar?fuentes=clientes&q=" + text, employee)).json()).fuentes[0];
   assert.deepEqual((await search("First")).resultados, []);
   assert.equal((await search("Second")).resultados[0].url, "/next/clientes/?cliente=" + two.id);
-  const connector = async (persona, cliente) => {
-    const params = new URLSearchParams({ persona, app: "clientes", accion: "leer", cliente });
+  const connector = async (person, client) => {
+    const params = new URLSearchParams({ persona: person, app: "clientes", accion: "leer", cliente: client });
     const answer = await fetch(base + "/internal/permisos/v1/comprobar?" + params, { headers: { authorization: "Bearer " + credential } });
     assert.equal(answer.status, 200);
     return (await answer.json()).permitido;
@@ -187,7 +187,7 @@ test("own login checks the directory, owner MFA, current classification and per-
     assert.equal(await connector(id, client.id), (id === owner) === (client === one));
   await db.run("INSERT INTO role_assignments VALUES ($1,'admin',$2,0)", [worker, owner]);
   assert.equal((await classify("client")).status, 200);
-  await assert.rejects(issueForInstallation(db, config, worker), /administración/);
+  await assert.rejects(issueForInstallation(db, config, worker), /does not administer/);
   assert.equal((await session(employee)).user.is_guest, true);
   assert.equal(await connector(worker, two.id), false);
   await db.run("UPDATE local_membership_mode SET mode='0' WHERE id=1");

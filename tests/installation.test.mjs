@@ -1,4 +1,4 @@
-// oiksys#612 row 39: the core does not hard-code any company. Every public address the BFF uses comes from the
+// The core does not hard-code any company. Every public address the BFF uses comes from the
 // installation's site.json. (a) The example installation's settings give exactly its addresses; (b) another
 // installation's settings reach every place, and the example's addresses stop being accepted.
 import { test } from "node:test";
@@ -26,21 +26,21 @@ import { IDENTITY_ISSUER, createIdentitySigner, verifyIdentity } from "./src/ide
 import { PLANE_ISSUER } from "./src/plane-oidc-link.mjs";
 import { ISSUER as MCP_ISSUER, PUBLIC_ORIGIN, CALLBACK as MCP_CALLBACK } from "./src/oauth-client.mjs";
 import { portalHost } from "./src/server.mjs";
-import { colectorCsp } from "./src/csp-informes.mjs";
+import { cspCollector } from "./src/csp-reports.mjs";
 import { loadConfig } from "./src/config.mjs";
 import { VISTA_HOST, VISTA_CSP } from "./src/webs.mjs";
 import { versionValue } from "./src/webs-store.mjs";
 import { CSP } from "./src/serve.mjs";
-import { connectCorreoFramePage, connectPlaneFramePage } from "./src/render-frame-connect.mjs";
+import { connectMailFramePage, connectPlaneFramePage } from "./src/render-frame-connect.mjs";
 import { mobileGuidePage } from "./src/render-frame-sheets.mjs";
 import { profilePage } from "./src/render-frame.mjs";
 import { installationScript } from "./src/installation.mjs";
 
 const dir = process.argv[2];
-const env = { NEXO_TOKEN_KEY_FILE: join(dir, "key"), NEXO_OAUTH_CLIENT_SECRET_FILE: join(dir, "secret"),
-  NEXO_OWNER_IDS_FILE: join(dir, "owners"), NEXO_PG_PASSWORD_FILE: join(dir, "pg") };
-await Promise.all([[env.NEXO_TOKEN_KEY_FILE, Buffer.alloc(32, 7)], [env.NEXO_OAUTH_CLIENT_SECRET_FILE, "synthetic-" + "s".repeat(40)],
-  [env.NEXO_OWNER_IDS_FILE, JSON.stringify(["00000000-0000-4000-8000-000000000001"])], [env.NEXO_PG_PASSWORD_FILE, "synthetic"]]
+const env = { OIKSYS_TOKEN_KEY_FILE: join(dir, "key"), OIKSYS_OAUTH_CLIENT_SECRET_FILE: join(dir, "secret"),
+  OIKSYS_OWNER_IDS_FILE: join(dir, "owners"), OIKSYS_PG_PASSWORD_FILE: join(dir, "pg") };
+await Promise.all([[env.OIKSYS_TOKEN_KEY_FILE, Buffer.alloc(32, 7)], [env.OIKSYS_OAUTH_CLIENT_SECRET_FILE, "synthetic-" + "s".repeat(40)],
+  [env.OIKSYS_OWNER_IDS_FILE, JSON.stringify(["00000000-0000-4000-8000-000000000001"])], [env.OIKSYS_PG_PASSWORD_FILE, "synthetic"]]
   .map(([path, value]) => writeFile(path, value, { mode: 0o600 })));
 const config = await loadConfig(env);
 
@@ -54,12 +54,12 @@ const { token, claims } = signer.issue({ user, authorization_version: "a".repeat
 let verified = false;
 try { verified = Boolean(verifyIdentity(token, { publicKey, kid: "k1", audiences: ["equipo"], now: startedAt })); } catch { verified = false; }
 // The CSP report collector keeps reports only from the installation's own pages and its login.
-const csp = colectorCsp(() => 0), csps = {};
+const csp = cspCollector(() => 0), csps = {};
 for (const page of ["https://oiksys.example/", "https://id.oiksys.example/x", "https://acme.example/", "https://login.example/x"]) {
   const body = Buffer.from(JSON.stringify({ "csp-report": { "effective-directive": "script-src", "blocked-uri": "inline", "document-uri": page } }));
   const req = Readable.from([body]);
   req.headers = { "content-type": "application/csp-report", "content-length": String(body.length) };
-  try { await csp.recibir(req, null); csps[page] = csp.leer().recientes[0].documento; } catch { csps[page] = null; }
+  try { await csp.receive(req, null); csps[page] = csp.read().recientes[0].documento; } catch { csps[page] = null; }
 }
 const SITE = JSON.parse(await readFile("deploy/example/site.json", "utf8"));
 const hostsIn = text => [...new Set(text.match(/[a-z0-9.-]+[.](?:app|example)(?![a-z0-9-])/g) ?? [])].sort();
@@ -74,7 +74,7 @@ console.log(JSON.stringify({
   vistaHost: VISTA_HOST, vistaFramedBy: VISTA_CSP.match(/frame-ancestors ([^;]+)$/)?.[1], shellFrames: CSP.match(/frame-src ([^;]+);/)?.[1],
   preview: versionValue({ id: "v", web_id: "w", label: "v1", source: "{}", slug: "demo" }).preview_url,
   // Hosts named in the guides: the connector of Plane, the one of the mail and the installation itself.
-  texts: [connectPlaneFramePage, connectCorreoFramePage, mobileGuidePage].map(page => hostsIn(page({ site: SITE, lockup: "" }))),
+  texts: [connectPlaneFramePage, connectMailFramePage, mobileGuidePage].map(page => hostsIn(page({ site: SITE, lockup: "" }))),
   webs: [...new Set((installationScript(await readFile("public/_frame/v1/webs-model.js", "utf8")) + await readFile("public/_frame/v1/es-webs.js", "utf8")).match(/https:[/][/][a-z0-9.-]+/g))].map(u => u.slice(8)),
   profile: hrefs(profilePage({ site: SITE, lockup: "" })), csps,
 }));
@@ -199,8 +199,8 @@ test("an installation address that is not an exact https origin stops the start,
     "https://agents.example:443/mcp", "https://*.example/mcp", "https://agents.example/a/../mcp"])
     assert.throws(() => installationAddresses({ ...base, mcpUrl }), /Invalid installation mcpUrl/, String(mcpUrl));
   assert.equal(installationAddresses(base).mcp, "https://agents.example");
-  for (const correoUrl of [undefined, "https://mail.example/", "http://mail.example", "https://*.example"])
-    assert.throws(() => installationAddresses({ ...base, correoUrl }), /Invalid installation correoUrl/, String(correoUrl));
+  for (const mailUrl of [undefined, "https://mail.example/", "http://mail.example", "https://*.example"])
+    assert.throws(() => installationAddresses({ ...base, correoUrl: mailUrl }), /Invalid installation correoUrl/, String(mailUrl));
   assert.throws(() => installationAddresses({}), /origin/);
 });
 

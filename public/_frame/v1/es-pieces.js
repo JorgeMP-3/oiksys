@@ -43,6 +43,6 @@ export default catalogue({
   team: { about: "Piezas abiertas de cada persona", cols: { person: "Persona", open: "Abiertas", late: "Con retraso", review: "Por revisar" }, nameless: "Sin nombre", unassigned: "Sin asignar",
     said: { open: (n) => plural(n, "abierta", "abiertas"), late: (n) => `${n} con retraso`, review: (n) => `${n} por revisar` }, orMore: "o más",
     partial: "Hay más piezas de las que se han leído: las cifras son un mínimo.", missing: { open: "No se han podido leer las piezas abiertas.", review: "No se han podido leer las que esperan revisión." }, down: ["No se ha podido leer el trabajo del equipo", ""] },
-  performance: { name: "Rendimiento creativo", about: "Cómo han ido las piezas que ya están en anuncios", cols: { name: "Pieza", spend: "Inversión", leads: "Leads", cpl: "Coste por lead", ctr: "CTR", verdict: "Lectura" },
+  performance: { name: "Rendimiento creativo", about: "Cómo han ido las piezas que ya están en anuncios", cols: { name: "Pieza", spend: "Gasto", leads: "Leads", cpl: "Coste por lead", ctr: "CTR", verdict: "Lectura" },
     verdicts: { bien: "Bien", vigilar: "Vigilar", mal: "Mal", sin_datos: "Sin datos" }, unknown: "Sin lectura", period: (from, to) => `${/^\d/.test(from) ? "Del" : "De"} ${from} ${/^\d/.test(to) ? "al" : "a"} ${to}` },
 });

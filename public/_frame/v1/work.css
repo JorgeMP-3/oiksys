@@ -367,6 +367,11 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-client .ok-row-main b, .ok-client-next { grid-column: 1 / -1; }
 .ok-client-n, .ok-client-next { color: var(--ok-fg-3); font-size: var(--ok-t-small); font-variant-numeric: tabular-nums; }
 .ok-client-next { grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Its day and how many more there are stay in sight: only the title gives way. */
+.ok-client-next.is-work { display: flex; gap: 0.25em; }
+.is-work > span { overflow: hidden; text-overflow: ellipsis; }
+.is-work > small { flex: none; font-size: inherit; }
+.is-work > small::before { content: "· "; color: var(--ok-fg-3); }
 .ok-client i { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .ok-client em { font-style: normal; }
 .ok-client-n.is-cpl { display: none; }
@@ -470,6 +475,9 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
   .ok-client-head > span + span, .ok-client-n { text-align: right; }
   .ok-client .ok-row-main b { grid-column: 1; }
   .ok-client-next { grid-column: 2 / -1; text-align: right; }
+  .ok-client-next.is-work { justify-content: end; }
+  /* With figures, under the name: at the right it would be read as one of them. */
+  [data-figures] .ok-client-next.is-work { grid-column: 1; grid-row: 2; justify-content: start; }
   .ok-client .ok-client-n { color: var(--ok-fg); font-size: var(--ok-t-body); }
   .ok-client-n.is-cpl { display: block; }
   .ok-client-n.is-change { grid-column: auto; }

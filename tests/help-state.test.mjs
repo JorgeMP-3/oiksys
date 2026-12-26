@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHelp } from "../public/_frame/v1/help-state.js";
-import { guidesFor, meantBy } from "../public/_frame/v1/help-model.js";
+import { guidesFor, hasOf, meantBy } from "../public/_frame/v1/help-model.js";
 import T from "../public/_frame/v1/es-help.js";
 
 function page({ write, installed = true, issues = [] } = {}) {
@@ -64,6 +64,27 @@ test("the answers use the words of each company, and nobody reads about what the
   assert.match(said(["approve", "keys", "connect_plane"]), /Aprobar una pieza.*Plane/);
 });
 
+test("the first day and where each thing is now are told with the menu of today, where there was one before", () => {
+  const names = { who: "Ana", clients: "Clientes", all: "Menú completo", mine: "Te toca", arrived: "Avisos" };
+  const ids = (guides) => guidesFor({ guides, tools: {} }, hasOf({}, { guides }), names).flatMap((group) => group.items.map((one) => one.id));
+  assert.ok(["primer-dia", "interfaz"].every((id) => ids([{ id: "x", group: "first", title: "", about: "", steps: [] }]).includes(id) && !ids([]).includes(id)));
+  assert.equal(Object.keys(T.answers)[0], "primer-dia", "who arrives finds it first");
+  assert.doesNotMatch(T.answers["primer-dia"].flat(2).join(" "), /Bandeja|Estudio|Paid Media|Incidencias|\brol\b/);
+});
+
 test("the addresses of before open what they opened, and #pedir asks for a tool", () => {
   assert.deepEqual([meantBy("#crear").form, meantBy("#pedir").kind, meantBy("#v-nexo")?.ver ?? null], [true, "tool", null]);
+});
+
+test("what could not be shared or taken away says so beside the one that was pressed", async () => {
+  let answer = { status: 503, body: null };
+  const { help } = page({ write: () => { if (!answer) throw new Error("offline"); return answer; } });
+  await help.load();
+  assert.equal(await help.drop("one@example.com"), false);
+  assert.deepEqual([help.state().problem.action, help.state().problem.of.email, help.state().busy], ["drop", "one@example.com", null]);
+  answer = null;
+  await help.drop("two@example.com");
+  assert.deepEqual([help.state().problem.kind, help.state().problem.of.email], ["unknown", "two@example.com"], "the one before is no longer said");
+  help.go({ abrir: "actividad" });
+  assert.equal(help.state().problem, null, "and it leaves with the page it was said in");
 });

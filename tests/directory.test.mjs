@@ -5,9 +5,9 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { readFile } from "node:fs/promises";
-import { PermisosStore, parseServices, tokenHash } from "../src/permisos.mjs";
+import { PermissionsStore, parseServices, tokenHash } from "../src/permisos.mjs";
 import { parseRegistryServices } from "../src/clientes.mjs";
-import { createDirectorioService } from "../src/directorio.mjs";
+import { createDirectoryService } from "../src/directory.mjs";
 import { RoleStore } from "../src/roles.mjs";
 import { IdentityMap } from "../src/auth-oidc/identity-map.mjs";
 import { testDb } from "../test-support/pg.mjs";
@@ -46,7 +46,7 @@ async function setup(t) {
     if (id !== NO_MAIL) await login(map, issuer, "sub-" + id, { email: mail(id), email_verified: true });
   }
   await map.setStatus(DEACTIVATED, "disabled", ADMIN);
-  const store = new PermisosStore(db, matrix, roles, () => 1000);
+  const store = new PermissionsStore(db, matrix, roles, () => 1000);
   const as = actor => tx => roles.effective({ id: actor.id, is_guest: false }, tx).then(me => me.can_manage_roles ? me : null);
   const put = async changes => assert.equal((await store.update(owner, { version: await store.version(), changes }, as(owner))).status, 200);
   // Template of the role paid: anuncios · leer on C1. Exceptions: the owner, everything; whoever has no role, C2; the
@@ -60,7 +60,7 @@ async function setup(t) {
 }
 
 async function serve(t, store, { proxy = true, services = parseServices(SERVICES), issuer = ISSUER } = {}) {
-  const handler = createDirectorioService({ store, services, isProxy: async (req, purpose) => purpose === "proxy" && proxy, issuer: () => issuer });
+  const handler = createDirectoryService({ store, services, isProxy: async (req, purpose) => purpose === "proxy" && proxy, issuer: () => issuer });
   const server = createServer(async (req, res) => { if (!await handler(req, res)) res.writeHead(418).end(); });
   server.listen(0, "127.0.0.1"); await once(server, "listening"); t.after(() => new Promise(r => server.close(r)));
   const origin = `http://127.0.0.1:${server.address().port}`;
@@ -241,7 +241,7 @@ test("directory: if it cannot resolve, 503 with no list; the address never goes 
   output += await captured(async () => {
     // The database fails with a message that carries an address: it does not come out in the body or in the console.
     const broken = Object.create(store);
-    broken.snapshot = async () => { throw new Error(`fallo de la base con ${leak}`); };
+    broken.snapshot = async () => { throw new Error(`the database fails with ${leak}`); };
     const get = await serve(t, broken);
     const failed = await get(ask(), tokens.anuncios);
     assert.equal(failed.status, 503);

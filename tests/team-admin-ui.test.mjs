@@ -37,7 +37,7 @@ async function page(browser, { width = 1280, theme = "light", admin = true, addi
     // Whoever does not administer: the BFF denies them the administration routes (403).
     if (!admin && url.pathname.startsWith("/api/admin/")) return route.fulfill({ status: 403, json: { error: { code: "forbidden" } } });
     if (url.pathname === "/auth/session") return route.fulfill({ json: { authenticated: true, user: { id: ME, display_name: "Ana", role: admin ? "admin" : "paid", is_owner: admin, is_guest: false, can_manage_roles: admin,
-      projects: [{ id: NORTH, name: "Concesionario Norte", identifier: "NOR" }, { id: SOUTH, name: "Talleres del Sur", identifier: "SUR" }],
+      projects: [{ id: NORTH, name: "Óptica Nortelia", identifier: "NOR" }, { id: SOUTH, name: "Hotel del Sur", identifier: "SUR" }],
       ...(additive ? { clientes: [{ id: CL_ARCHIVED, nombre: "Wrong source", nivel: "read" }] } : {}) }, csrf_token: "csrf-ui" } });
     if (url.pathname === "/roles.json") return route.fulfill({ body: await readFile(new URL("../content/roles.json", import.meta.url)), contentType: "application/json" });
     if (url.pathname === "/api/admin/roles") return route.fulfill({ json: { users: [
@@ -72,12 +72,12 @@ async function page(browser, { width = 1280, theme = "light", admin = true, addi
     }
     if (url.pathname === "/api/admin/client-registry") return route.fulfill({ status: registryStatus, json: registryStatus === 200
       ? { schema_version: "oiksys.client-registry.v1", clients: [
-          { id: CL_NORTH, name: "Concesionario Norte", state: "active" },
-          { id: CL_SOUTH, name: "Talleres del Sur", state: "active" },
+          { id: CL_NORTH, name: "Óptica Nortelia", state: "active" },
+          { id: CL_SOUTH, name: "Hotel del Sur", state: "active" },
           { id: CL_ARCHIVED, name: "Archived client", state: "archived" }] }
       : { error: { code: "unavailable" } } });
     if (url.pathname === "/api/admin/clients") return route.fulfill({ json: { schema_version: "oiksys.clients.v1", clients: [
-      { id: "00000000-0000-4000-8000-000000000009", display_name: "Talleres Ejemplo" }] } });
+      { id: "00000000-0000-4000-8000-000000000009", display_name: "Floristería Ejemplo" }] } });
     if (url.pathname === "/api/admin/config" && method === "PUT") {
       state.config = route.request().postDataJSON();
       if (state.configWrite) return state.configWrite(route);
@@ -209,7 +209,7 @@ test("panel: tabs and deactivations; an uncertain write leaves the block read-on
   await p.getByRole("tab", { name: "Clientes" }).click();
   const clientsPanel = p.locator("[data-clients]");
   await clientsPanel.getByText(/«Dar de baja» en «Altas y bajas» cierra ya las sesiones del login de /).waitFor();
-  await clientsPanel.getByRole("row", { name: /Talleres Ejemplo/ }).waitFor();
+  await clientsPanel.getByRole("row", { name: /Floristería Ejemplo/ }).waitFor();
   if (captures) await p.screenshot({ path: join(captures, "clientes-1280-claro.png"), fullPage: true });
   await clientsPanel.getByLabel("Los clientes pueden entrar").uncheck();
   await clientsPanel.getByRole("button", { name: "Guardar" }).click();
@@ -413,7 +413,7 @@ for (const additive of [false, true]) test(`permissions: registry picker and leg
   // By role: Paid.
   await perm.getByLabel("Rol").selectOption("paid");
   assert.equal(await perm.locator("#perm-rol-anuncios-editar").inputValue(), "some");
-  assert.equal(await perm.getByLabel("Concesionario Norte").first().isChecked(), true);
+  assert.equal(await perm.getByLabel("Óptica Nortelia").first().isChecked(), true);
   assert.equal(await perm.locator("#perm-rol-mcp-leer option").count(), 2, "the MCP is not per client: yes or no");
   await perm.locator("#perm-rol-crm-leer").selectOption("all");
   assert.equal(await perm.locator("#perm-rol-anuncios-editar-" + NORTH).isChecked(), true);
@@ -473,7 +473,7 @@ for (const registryStatus of [403, 503]) for (const additive of [false, true])
     const perm = p.locator("[data-permisos]");
     await perm.getByText("El registro de clientes no está disponible ahora.", { exact: false }).waitFor();
     assert.equal(await perm.locator(".adm-perm-grid").count(), 0);
-    assert.equal(await perm.getByText("Concesionario Norte").count(), 0);
+    assert.equal(await perm.getByText("Óptica Nortelia").count(), 0);
     assert.deepEqual(errors, []);
   });
 
@@ -536,7 +536,7 @@ test("Plane down (Equipo without 5xx): Personas shows those of OikSys with an er
     assert.equal(await block.locator("[data-people-rows] tr").count(), 2, "no repeated rows");
     assert.match(await block.getByRole("row", { name: /Bea/ }).textContent(), /Miembro/);
 
-    // What does not depend on Plane (Roles y secciones, Registro) goes on working with Plane down.
+    // What does not depend on Plane («Roles y secciones», «Registro») goes on working with Plane down.
     state.plane = route => route.abort("connectionrefused");
     await p.getByRole("tab", { name: "Roles y secciones" }).click();
     await p.locator("[data-access]").getByText(/tienen el acceso fijo aquí/).waitFor();

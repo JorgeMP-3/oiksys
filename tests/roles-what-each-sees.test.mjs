@@ -16,9 +16,9 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { bff, ANA, GUEST, OWNER } from "../test-support/herramientas.mjs";
 import { testDb } from "../test-support/pg.mjs";
-import { DEFAULT_ADMIN_ROLES } from "../src/ajustes.mjs";
+import { DEFAULT_ADMIN_ROLES } from "../src/admin-settings.mjs";
 import { IDENTITY_MODULES } from "../src/identity/jwt.mjs";
-import { PermisosStore, APPS, ACTIONS, APP_ACTIONS } from "../src/permisos.mjs";
+import { PermissionsStore, APPS, ACTIONS, APP_ACTIONS } from "../src/permisos.mjs";
 import { RoleStore, effectiveRole } from "../src/roles.mjs";
 import { menuFor } from "../public/_frame/v1/menu-model.js";
 import PAGES from "../public/_frame/v1/pages.js";
@@ -93,7 +93,7 @@ test("without a role, the menu only grows with what their permissions let them r
   for (const role of matrix.roles.map((r) => r.id)) assert.deepEqual(menuOf(role, all), MENU[role], role);
 });
 
-test("who administers by default: Administrador, Gerencia / CEO and Administración, and nobody else", () => {
+test("who administers by default: «Administrador», «Gerencia / CEO» and «Administración», and nobody else", () => {
   assert.deepEqual([...DEFAULT_ADMIN_ROLES].sort(), [...ADMINISTER].sort());
   for (const role of [...matrix.roles.map((r) => r.id), null]) {
     const team = effectiveRole({ id: "x", is_guest: false }, role, new Set());
@@ -154,7 +154,7 @@ test("the permission templates: from the factory nobody has anything; with templ
   await roles.seen({ id: none, display_name: "Sin rol", is_guest: false });
   await roles.seen({ id: guest, display_name: "Cliente", is_guest: true });
   for (const { role, user } of team) await db.run("INSERT INTO role_assignments VALUES ($1, $2, $3, 0)", [user, role, OWN]);
-  const store = new PermisosStore(db, matrix, roles, () => 1000);
+  const store = new PermissionsStore(db, matrix, roles, () => 1000);
   const everyone = [...team.map(({ user }) => user), none, guest];
   const nothing = async () => {
     for (const user of everyone) for (const app of APPS) for (const action of (APP_ACTIONS[app.id] ?? ACTIONS))

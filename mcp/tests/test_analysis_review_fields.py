@@ -19,7 +19,7 @@ def test_attention_field_preserves_native_money_reference_quiet_without_retired_
     row["verdict"] = {"class": "bad", "cause": None, "trend": None}
     metric = row["metrics"][0]
     metric["verdict"] = row["verdict"]
-    metric["attention"] = {"at_stake": "43.00", "reference": "20.00", "reference_line": "vo", "quiet": False,
+    metric["attention"] = {"at_stake": "43.00", "reference": "20.00", "reference_line": "cursos", "quiet": False,
         "change": {"previous": "good", "current": "bad", "since": "2026-10-14"}}
     workspace = tool == "get_analysis_workspace_wall"
     report["response"] = page

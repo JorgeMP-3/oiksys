@@ -1,7 +1,7 @@
 // The rows of Inicio, from what each source answers: which button each one may have, and in which list it is.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addressOf, agentRows, incomingReader, flat, laterDays, laterOf, countOf, listsOf, nextTo, notificationRows, outcomeOf, ownPieceRows, pieceRows, placeOf, receptionRows, signalRows, taskRows, todoRows } from "../public/_frame/v1/home-model.js";
+import { addressOf, agentRows, applicationRows, byClient, incomingReader, flat, laterDays, laterOf, countOf, listsOf, MOST, nextTo, notificationRows, outcomeOf, ownPieceRows, pieceRows, placeOf, receptionRows, signalRows, taskRows, todoRows } from "../public/_frame/v1/home-model.js";
 import { workDemo } from "../deploy/work-demo.mjs";
 
 const link = (href) => (typeof href === "string" ? "https://plane.example" + href : null), now = new Date("2026-12-25T11:00:00Z");
@@ -31,9 +31,9 @@ test("a piece is decided only by whoever approves, and never its own", () => {
 });
 
 test("a conversation and a to-do have only the buttons the server gives", () => {
-  const talk = (own) => receptionRows({ schema_version: "oiksys.reception.summary.v1", items: [{ id: "r1", title: "Hola", ...own }] })[0].actions, todo = (own) => todoRows({ schema_version: "oiksys-work.v1", items: [{ id: "d1", title: "Lijar", ...own }] })[0].actions;
+  const talk = (own) => receptionRows({ schema_version: "oiksys.reception.summary.v1", items: [{ id: "r1", title: "Hola", ...own }] })[0].actions, task = (own) => todoRows({ schema_version: "oiksys-work.v1", items: [{ id: "d1", title: "Lijar", ...own }] })[0].actions;
   assert.deepEqual([talk({}), talk({ can: ["classify"] }), talk({ client_name: "Uno" }), talk({ client_name: "Uno", can: ["seen"] })], [["later"], ["classify", "later"], ["later"], ["seen", "later"]]);
-  assert.deepEqual([todo({ can: ["done", "assign"] }), todo({ revision: 1, can: ["done", "assign"] })], [["later"], ["done", "later", "assign"]]);
+  assert.deepEqual([task({ can: ["done", "assign"] }), task({ revision: 1, can: ["done", "assign"] })], [["later"], ["done", "later", "assign"]]);
 });
 
 test("without Recepción, what waits to be classified comes from Plane, with its older pages; an outage is not covered", async () => {
@@ -63,8 +63,8 @@ test("work, decisions and signals are yours; what somebody said has arrived; wha
 
 test("what this person has made and another has to approve comes last, and does not count as theirs", () => {
   const piece = (id, own) => ({ work_item: { name: id }, author: { display_name: "Ana" }, client: { id: "cl_1", name: "Uno" }, approval: { execution_id: id }, can: ["approve"], ...own });
-  const lists = listsOf([...pieceRows({ schema_version: "nexo-estudio.v1", to_review: [piece("own", { blocked: "author", can: [] }), piece("other")] }, { link, approves: true })], new Map(), { now });
-  assert.deepEqual(lists.mine.map((group) => [group.id, group.rows.map((row) => row.context)]), [["today", ["Uno · Ana"]], ["others", ["Uno · Hecha por ti"]]]);
+  const lists = listsOf([...pieceRows({ schema_version: "nexo-estudio.v1", to_review: [piece("own", { blocked: "author", can: [] }), piece("campaign", { approval: null, blocked: "author", can: [] }), piece("other")] }, { link, approves: true })], new Map(), { now });
+  assert.deepEqual(lists.mine.map((group) => [group.id, group.rows.map((row) => row.context)]), [["today", ["Uno · Ana"]], ["others", ["Uno · Hecha por ti", "Uno · Hecha por ti"]]], "also a campaign, which is approved in Plane");
   assert.equal(countOf(lists), 1);
 });
 
@@ -112,4 +112,36 @@ test("what somebody decided is said only when it is known whole, and without a n
   assert.deepEqual(say({ action: "approve", title: "Cartel", by: { id: "u1", name: "Olga" }, at: "2026-12-25T10:30:00Z" }), { action: "approve", title: "Cartel", by: "Olga", by_id: "u1", at: "2026-12-25T10:30:00Z" });
   assert.deepEqual(say({ action: "done", title: "Cartel", by: null, at: null }), { action: "done", title: "Cartel", by: "", by_id: null, at: null });
   assert.deepEqual([say({ action: "exploded", title: "Cartel" }), say({ action: "done" }), outcomeOf(null)], [null, null, null]);
+});
+
+test("an application that sends too much leaves the soonest rows, says how many more there are, and fills no screen", () => {
+  const app = { id: "visits", label: "Citas", href: "/visits/", home: "/api/visits/v1/home" }, schema_version = "oiksys-work.v1";
+  const sent = Array.from({ length: MOST + 40 }, (_, i) => ({ id: "v" + i, title: "Visita " + i, due: i < MOST ? null : "2026-12-25" }));
+  const rows = applicationRows({ schema_version, items: sent }, app), last = rows.at(-1);
+  assert.equal(rows.length, MOST + 1);
+  assert.deepEqual([rows[0].id, rows[39].id, rows[40].id], ["v" + MOST, "v" + (MOST + 39), "v0"], "first the ones with a day, then as they came");
+  assert.deepEqual([last.title, last.href, last.actions, last.due], ["Hay 40 más en Citas", "/visits/", ["open"], null]);
+  assert.equal(new Set(rows.map((one) => one.key)).size, rows.length);
+  assert.deepEqual(applicationRows({ schema_version, items: sent.slice(0, MOST) }, app).map((one) => one.id), sent.slice(0, MOST).map((one) => one.id), "with no more than that, nothing is added nor moved");
+  const some = applicationRows({ schema_version, items: [sent[0], { id: "v1" }, { title: "Visita" }, null] }, app);
+  assert.deepEqual(some.map((one) => one.title), ["Visita 0", "Hay 3 más en Citas"], "what cannot be drawn is not left out in silence");
+
+  const long = "🐕".repeat(3000), [one] = applicationRows({ schema_version, items: [{ id: "a", title: long, context: long, text: long, client: { id: "cl_a", name: long }, completion: { label: long, past: long }, revision: 0 }] }, app);
+  assert.deepEqual([one.title, one.context, one.body, one.client.name, one.completion.label, one.completion.past].map((text) => Array.from(text).length), [200, 120, 2000, 200, 60, 200]);
+  assert.ok(one.title.endsWith("🐕…") && one.client.id === "cl_a");
+});
+
+test("the list of Clientes gets what Inicio has about each one: any source, in its order, and nothing for who has nothing", () => {
+  const clients = [{ id: "cl_1", name: "Uno" }, { id: "cl_2", name: "Dos", plane: "p2" }, { id: "cl_3", name: "Tres" }, { id: "cl_4", name: "Igual" }, { id: "cl_5", name: "Igual" }], open = { link: (href) => href };
+  const rows = [
+    ...todoRows({ schema_version: "oiksys-work.v1", items: [{ id: "d1", title: "Medir", due: "2026-12-29", client: { id: "cl_1", name: "Uno" } }, { id: "d2", title: "Llamar", due: "2026-12-26", client: { id: "cl_1", name: "Uno" } }] }),
+    // Plane names the project, and Recepción only the name: it counts when it can only be of one.
+    ...pieceRows({ schema_version: "nexo-estudio.v1", to_review: [{ work_item: { id: "w", name: "Carrusel" }, project: { id: "p2", name: "Otro nombre" }, approval: { execution_id: "e1" }, can: ["approve"] }] }, { ...open, approves: true }),
+    ...receptionRows({ schema_version: "oiksys.reception.summary.v1", items: ["Tres", "Igual"].map((name) => ({ id: "r" + name, title: "Hola", client_name: name, unassigned: false })) }),
+    ...signalRows({ schema_version: "nexo-paid.v1", alerts: { items: ["cl_1", "cl_2", "cl_2"].map((id, i) => ({ ad: { name: "ad" + i }, client: { id, name: id } })) } }, { results: "/r/", pieces: "/p/" }),
+  ];
+  const said = byClient(listsOf(rows, new Map([["todos:d2", "2027-01-04"]]), { now }), clients), of = (id) => (said.get(id) ?? []).map((one) => [one.place, one.title]);
+  assert.deepEqual(of("cl_1"), [["mine", "Un anuncio necesita que lo mires"], ["mine", "Medir"], ["later", "Llamar"]]);
+  assert.deepEqual(of("cl_2"), [["mine", "Carrusel"], ["mine", "2 anuncios necesitan que los mires"]]);
+  assert.deepEqual([of("cl_3"), of("cl_4"), of("cl_5")], [[["arrived", "Hola"]], [], []]);
 });

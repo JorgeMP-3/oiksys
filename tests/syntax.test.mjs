@@ -12,7 +12,7 @@ const pub = fileURLToPath(new URL("../public/", import.meta.url));
 const scripts = (await readdir(pub, { recursive: true })).filter((f) => f.endsWith(".js"));
 
 for (const file of scripts) {
-  test(`public/${file} se puede leer`, async () => {
+  test(`public/${file} can be read`, async () => {
     await assert.doesNotReject(promisify(execFile)(process.execPath, ["--check", join(pub, file)]), file);
   });
 }

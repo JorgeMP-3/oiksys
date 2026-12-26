@@ -4,7 +4,7 @@
 
 1. Start the portal and pass the tests as [README.md](README.md) says. If something there does not work, that is the first thing to fix.
 2. Read [how it is built](docs/architecture.md): what each piece does and what the names mean.
-3. For anything larger than a correction, open an issue first with what will be seen and how it will be checked. [Next steps](docs/next-steps.md) has the changes already agreed or proposed.
+3. For anything larger than a correction, open an issue first with what will be seen and how it will be checked. Check [the plan](docs/plan.md) for priorities and decisions still with the owner.
 
 ## How a change is made
 
@@ -20,7 +20,7 @@ The tests do not run by themselves when a change is pushed: that line is the evi
 | If you change | It also needs |
 |---|---|
 | Permissions or identity | Two people and two clients: what is allowed is seen and the rest is not, in the portal and through the connector |
-| A database | A new numbered file in `src/migraciones/`, and `REQUIRED_SCHEMA` in `src/db.mjs`. One that has already been applied is never edited. It only adds, so that the previous version of the program keeps working |
+| A database | A new numbered file in `src/migrations/`, and `REQUIRED_SCHEMA` in `src/db.mjs`. One that has already been applied is never edited. It only adds, so that the previous version of the program keeps working |
 | What a piece answers or asks for | Its [contract](docs/contracts/README.md), in the same pull request |
 | A page | Screenshots on a computer and on a phone, light and dark |
 | `devkit/ui/`, `devkit/client/`, `devkit/server/`, `devkit/catalogue/` or `devkit/base/` | `../devkit/devkit preparar .` inside `example/`, which keeps a copy |
@@ -42,7 +42,7 @@ file and put changes in a new migration. `node src/db.mjs version` still reports
 
 ## Rules of the code
 
-- **English** for everything about development: code, names, comments, commits, issues, tests and documentation. **Spanish** for what people read on screen, kept in the text files of each page and never inside the logic.
+- **English** for everything about development: code, names, comments, commits, issues, tests and documentation. **Spanish** for what people read on screen, kept in the text files of each page and never inside the logic. `tests/english.test.mjs` fails when a name, a comment or a test is in Spanish or sends the reader to an issue of the previous repository; the folders still to be translated are listed in it.
 - **Only invented data.** No name, address, figure or password of a real company or person enters the repository, not in a test either. What belongs to one company goes in [its installation](deploy/example/README.md).
 - **If in doubt, deny.** A permission that cannot be read is a no, and an unknown figure is `null`, never zero.
 - **A test is not skipped without writing why,** in the test itself. The command lists them all at the end.

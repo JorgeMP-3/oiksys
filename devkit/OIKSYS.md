@@ -17,13 +17,13 @@ OikSys is for any company. The name, the brand and the data of each one belong t
 
 OikSys is in development and no company runs it yet. The portal starts with an invented company. Of the applications a tool reads from, this repository only has what they promise to answer: the catalogue. The simulator of the kit answers in their place with invented data, so **a tool can be built and tried whole on your computer**. An administrator can [publish a reviewed build](publishing.md) in the example portal.
 
-## The example: a marketing agency for car dealers
+## The example agency and its clients
 
-The invented data of the simulator, and the reads of the catalogue, come from one kind of company: an agency that helps **car dealers** sell more online. Another company would have other words and other applications. Its work each month:
+The invented data of the simulator, and the reads of the catalogue, come from one kind of company: an agency working with a hotel, an optician, a bakery and a drawing school. Another company would have other words and other applications. Its work each month:
 
-1. For each **client**, a dealer or a group of dealers, it prepares the campaign of the month: the **pieces** of design (an offer, a video…), which are ordered, approved and delivered in **Plane**, a task manager.
+1. For each **client**, it prepares the campaign of the month: the **pieces** of design (an offer, a video…), which are ordered, approved and delivered in **Plane**, a task manager.
 2. The pieces are published as **ads** on Facebook and Instagram. The application **Anuncios** gathers what is spent and what each ad brings.
-3. The ads bring **leads**: people who are interested. They arrive at the dealer's CRM (the program that follows each contact until the sale) and may end in an appointment and a sale. The application **CRM** gathers those results.
+3. The ads bring **leads**: people who are interested. They arrive at the client's CRM (the program that follows each contact until the sale) and may end in an appointment and a sale. The application **CRM** gathers those results.
 4. The team looks at it all together to decide what works and what to change next month.
 
 A tool of yours fits there: a view or a sum over that data that you do not have at hand today.
@@ -34,7 +34,7 @@ People see the Spanish ones on the screen.
 
 | Word | On the screen | What it means |
 |---|---|---|
-| Client | Cliente | The company yours works for. In the example, a dealer; not the person who buys the car |
+| Client | Cliente | The company yours works for. For example, the hotel that commissioned a website |
 | Person | Persona | Whoever signs in to OikSys: somebody of the team, or a guest of a client |
 | Permission | Permiso | What a person may see or do, such as `anuncios:leer` (read ads). Administración grants it |
 | Capability | Capacidad | One thing a tool can ask OikSys, to read or to do, with its permission. `./devkit catalogo` lists them |

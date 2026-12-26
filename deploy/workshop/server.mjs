@@ -4,6 +4,7 @@ import { once } from "node:events";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { daysAgo } from "../calendar.mjs";
 import { DEMO_SESSION_MS, demoTransport, listenDemo, respond } from "../demo.mjs";
 import { companyDemo, companyFrame } from "../example/company-data.mjs";
 import { workRoutes } from "../work-routes.mjs";
@@ -32,7 +33,7 @@ const people = {
 };
 
 async function directory(db) {
-  const identities = new IdentityMap({ db });
+  const identities = new IdentityMap({ db, now: daysAgo(40) });
   for (const [subject, { id, name, membership }] of Object.entries(people)) {
     if (id === OWNER) await identities.firstOwner(issuer, subject, OWNER);
     else {
@@ -43,7 +44,7 @@ async function directory(db) {
     if (membership && id !== OWNER) await db.run("INSERT INTO local_membership VALUES ($1,$2)", [id, membership]);
   }
   await db.run("INSERT INTO role_assignments VALUES ($1, 'carpentry', $2, 0)", [ANA, OWNER]);
-  const clients = new ClientRegistry(db);
+  const clients = new ClientRegistry(db, daysAgo(39));
   const first = await clients.create(OWNER, { name: "Librería Papel de Río" }, async () => true);
   const second = await clients.create(OWNER, { name: "Café de la Plazuela" }, async () => true);
   const third = await clients.create(OWNER, { name: "Hostal Las Balconadas" }, async () => true);
@@ -83,10 +84,10 @@ export async function startWorkshop({ port = 4394, host = "127.0.0.1", dist: bui
   const clients = await directory(db);
   const menus = menuDesk((session) => server.pageFor(session));
   const server = createBffServer({
-    key: randomBytes(32), dist, ownerIds: [OWNER], matrix: MATRIX, membershipMode: "1", clientesPanel: "1",
+    key: randomBytes(32), dist, ownerIds: [OWNER], matrix: MATRIX, membershipMode: "1", clientsPanel: "1",
     // The local directory accepts an invitation, without delivering mail to the example address.
     puertaAltas: { orden: async order => order === "invitar" ? { subject: randomUUID() } : { ok: true } },
-    buscador: true, herramientas: { dir, b2: true }, oidc: { entrada: true, client: { issuer } },
+    search: true, tools: { dir, b2: true }, oidc: { signIn: true, client: { issuer } },
   }, { db, renderFrame: companyFrame("workshop", page => company.configure(page)), fetchImpl: async () => { throw new Error("Unexpected external request"); } });
   if (!await server.membershipReady) throw new Error("Could not start the membership directory");
   server.listen(0, "127.0.0.1");

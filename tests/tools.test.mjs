@@ -1,15 +1,15 @@
 // Tools of the team at /m/<name>/, with no browser: the published registry and its way back, the relay of the box
 // (everything that is not a declared read is denied), the CSPs and the BFF with the flag off and on. The browser goes
-// in herramientas-ui.test.mjs. Bundles, people and catalogue, synthetic.
+// in tools-ui.test.mjs. Bundles, people and catalogue, synthetic.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync } from 'node:crypto';
 import { createIdentitySigner } from '../src/identity/jwt.mjs';
 import { mkdir, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { RegistroHerramientas, validarManifiesto, puedeUsar, catalogoDeCaja, configDeCaja, conGuarda, documentoAdmisible, cspHerramienta, cspPagina, paginaHerramienta } from "../src/herramientas.mjs";
-import { peticion, crearRele } from "../public/herramientas/rele.js";
-import { loadHerramientasConfig } from "../src/config.mjs";
+import { PublishedTools, validateManifest, mayUse, readBoxCatalogue, boxConfig, withGuard, admissibleDocument, toolCsp, toolPageCsp, toolPage } from "../src/tools.mjs";
+import { readRequest, createRelay } from "../public/herramientas/rele.js";
+import { loadToolsConfig } from "../src/config.mjs";
 import { CSP } from "../src/serve.mjs";
 import { PUBLIC_ORIGIN } from "../src/oauth-client.mjs";
 import { testDb } from "../test-support/pg.mjs";
@@ -18,19 +18,19 @@ import { ANA, BEA, GUEST, manifiesto, publicar, activarVersion, fotoCatalogo, bf
 const APP_ORIGIN = "https://oiksys.example";
 
 test("manifest: only oiksys-modulo.v1 of a light tool, with no extra fields or repeated ids", () => {
-  assert.equal(validarManifiesto(manifiesto()).nombre, "resumen");
+  assert.equal(validateManifest(manifiesto()).nombre, "resumen");
   for (const bad of [
     manifiesto("resumen", { extra: 1 }), manifiesto("api"), manifiesto("Mayus"), manifiesto("resumen", { ruta: "/m/otra/" }),
     manifiesto("resumen", { tipo: "modulo-completo" }), manifiesto("resumen", { datos_propios: {} }), manifiesto("resumen", { version: "1.0" }),
     manifiesto("resumen", { capacidades: [{ id: "a.b", version: "1" }, { id: "a.b", version: "2" }] }),
     manifiesto("resumen", { publicacion: { nivel: "grupo" } }), manifiesto("resumen", { publicacion: { nivel: "general", roles: ["paid"] } }),
     manifiesto("resumen", { titulo: "x".repeat(61) }), { ...manifiesto(), dueno: undefined },
-  ]) assert.equal(validarManifiesto(bad), null, JSON.stringify(bad).slice(0, 80));
-  assert.deepEqual(validarManifiesto(manifiesto("resumen", { publicacion: { nivel: "grupo", roles: ["paid"] } })).publicacion, { nivel: "grupo", roles: ["paid"] });
+  ]) assert.equal(validateManifest(bad), null, JSON.stringify(bad).slice(0, 80));
+  assert.deepEqual(validateManifest(manifiesto("resumen", { publicacion: { nivel: "grupo", roles: ["paid"] } })).publicacion, { nivel: "grupo", roles: ["paid"] });
 });
 
 test("registry: the active version is the one of the link; going back is moving it; what is odd is not published", async t => {
-  const root = await tempDir(t, "herr-"), clock = { t: 0 }, db = await testDb(t), registry = new RegistroHerramientas({ dir: root, db, now: () => clock.t });
+  const root = await tempDir(t, "herr-"), clock = { t: 0 }, db = await testDb(t), registry = new PublishedTools({ dir: root, db, now: () => clock.t });
   attachToolFixtures(t, root, db);
   await publicar(root, manifiesto("resumen"));
   await publicar(root, manifiesto("resumen", { version: "0.2.0", titulo: "Resumen nuevo" }), { "index.html": "nueva" });
@@ -40,29 +40,29 @@ test("registry: the active version is the one of the link; going back is moving 
   await mkdir(join(root, "sin-enlace", "0.1.0"), { recursive: true });
   // A link that leaves its folder is not valid, even if it points to a valid bundle.
   await mkdir(join(root, "fuera"), { recursive: true }); await symlink(join(root, "resumen", "0.2.0"), join(root, "fuera", "actual"));
-  assert.deepEqual((await registry.publicadas()).map(m => [m.nombre, m.version]), [["personal-x", "0.1.0"], ["resumen", "0.2.0"]]);
-  assert.equal(String((await registry.fichero("resumen", "index.html")).datos), "nueva");
-  assert.equal(await registry.fichero("personal-x", "index.html"), null, "personal: it is never served");
+  assert.deepEqual((await registry.published()).map(m => [m.nombre, m.version]), [["personal-x", "0.1.0"], ["resumen", "0.2.0"]]);
+  assert.equal(String((await registry.file("resumen", "index.html")).data), "nueva");
+  assert.equal(await registry.file("personal-x", "index.html"), null, "personal: it is never served");
   for (const path of ["../0.1.0/index.html", "oiksys-modulo.json", ".git/config", "assets/x.map", "assets", "", "a//b.js"])
-    assert.equal(await registry.fichero("resumen", path), null, path);
+    assert.equal(await registry.file("resumen", path), null, path);
   // Going back: the link to the earlier one, without touching anything else. The registry sees it when its cache
   // expires (30 s).
   await activarVersion(root, "resumen", "0.1.0");
-  assert.equal(String((await registry.fichero("resumen", "index.html")).datos), "<!doctype html><title>0.1.0</title>", "the files, at once");
-  assert.equal((await registry.publicadas()).find(m => m.nombre === "resumen").version, "0.1.0", "the list checks the registry on every read");
+  assert.equal(String((await registry.file("resumen", "index.html")).data), "<!doctype html><title>0.1.0</title>", "the files, at once");
+  assert.equal((await registry.published()).find(m => m.nombre === "resumen").version, "0.1.0", "the list checks the registry on every read");
   clock.t += 30_001;
-  assert.equal((await registry.publicadas()).find(m => m.nombre === "resumen").version, "0.1.0");
+  assert.equal((await registry.published()).find(m => m.nombre === "resumen").version, "0.1.0");
   // The version of the manifest has to be that of its folder.
   await publicar(root, { ...manifiesto("resumen", { version: "0.9.0" }) }, {}, { activar: false });
   await rename(join(root, "resumen", "0.9.0"), join(root, "resumen", "0.4.0")); await activarVersion(root, "resumen", "0.4.0");
-  assert.equal(await registry.activa("resumen"), null);
+  assert.equal(await registry.active("resumen"), null);
 });
 
 test("registry: no link but «actual», and «actual» only to a sibling version; everything inside <root>/<name>/<version>/", async t => {
   const base = await tempDir(t, "herr-enlaces-"), root = join(base, "raiz"), outside = join(base, "fuera");
   await mkdir(root); await mkdir(outside);
   const db = await testDb(t); attachToolFixtures(t, root, db);
-  const registry = new RegistroHerramientas({ dir: root, db, ttl: 0 });
+  const registry = new PublishedTools({ dir: root, db, ttl: 0 });
   // A valid bundle outside the root, and ways to reach it with links.
   await publicar(outside, manifiesto("ajena"), { "index.html": "de fuera", "assets/app-AbCd1234.js": "fuera" });
   await symlink(join(outside, "ajena"), join(root, "ajena"));                                // the folder of the tool, a link
@@ -84,56 +84,56 @@ test("registry: no link but «actual», and «actual» only to a sibling version
   await publicar(root, manifiesto("buena"));
   // The root itself may be a link (a mount): what counts is what is below it.
   await symlink(root, join(base, "raiz-enlace"));
-  for (const r of [registry, new RegistroHerramientas({ dir: join(base, "raiz-enlace"), db, ttl: 0 })]) {
-    assert.deepEqual((await r.publicadas()).map(tool => tool.nombre), ["buena"]);
+  for (const r of [registry, new PublishedTools({ dir: join(base, "raiz-enlace"), db, ttl: 0 })]) {
+    assert.deepEqual((await r.published()).map(tool => tool.nombre), ["buena"]);
     for (const n of ["ajena", "hermana", "absoluta", "relativa", "manifiesto-enlace", "enlace-dentro"]) {
-      assert.equal(await r.activa(n), null, n);
-      assert.equal(await r.fichero(n, "index.html"), null, n);
-      assert.equal(await r.fichero(n, "assets/app-AbCd1234.js"), null, n);
+      assert.equal(await r.active(n), null, n);
+      assert.equal(await r.file(n, "index.html"), null, n);
+      assert.equal(await r.file(n, "assets/app-AbCd1234.js"), null, n);
     }
-    assert.equal(await r.fichero("enlace-dentro", "assets/fuera.js"), null);
-    assert.equal(await r.fichero("enlace-dentro", "otra.html"), null);
+    assert.equal(await r.file("enlace-dentro", "assets/fuera.js"), null);
+    assert.equal(await r.file("enlace-dentro", "otra.html"), null);
   }
 });
 
 test("who uses it: level, role and the permission of the panel; it denies by default and a failure is not a no", async () => {
-  const m = { ...validarManifiesto(manifiesto()), id: "11111111-1111-4111-8111-111111111111" }, forGroup = { ...validarManifiesto(manifiesto("grupo-x", { publicacion: { nivel: "grupo", roles: ["paid"] } })), id: m.id };
+  const m = { ...validateManifest(manifiesto()), id: "11111111-1111-4111-8111-111111111111" }, forGroup = { ...validateManifest(manifiesto("grupo-x", { publicacion: { nivel: "grupo", roles: ["paid"] } })), id: m.id };
   const granted = async () => true, refused = async () => false;
   const ana = { id: ANA, role: "paid", is_guest: false };
-  assert.equal(await puedeUsar(ana, m, granted), true);
-  assert.equal(await puedeUsar(ana, m, refused), false);
-  assert.equal(await puedeUsar(ana, m, undefined), false, "without the function of the panel, nobody");
-  assert.equal(await puedeUsar({ ...ana, is_guest: true }, m, granted), false);
-  assert.equal(await puedeUsar({ ...ana, role: "client" }, m, granted), false);
-  assert.equal(await puedeUsar(ana, forGroup, granted), true);
-  assert.equal(await puedeUsar({ ...ana, role: "studio" }, forGroup, granted), false);
-  assert.equal(await puedeUsar(ana, validarManifiesto(manifiesto("solo-mia", { publicacion: { nivel: "personal" } })), granted), false);
-  await assert.rejects(puedeUsar(ana, m, async () => { throw new Error("base caída"); }));
-  await assert.rejects(puedeUsar(ana, m, async () => "sí"), /permiso_herramienta_invalido/);
+  assert.equal(await mayUse(ana, m, granted), true);
+  assert.equal(await mayUse(ana, m, refused), false);
+  assert.equal(await mayUse(ana, m, undefined), false, "without the function of the panel, nobody");
+  assert.equal(await mayUse({ ...ana, is_guest: true }, m, granted), false);
+  assert.equal(await mayUse({ ...ana, role: "client" }, m, granted), false);
+  assert.equal(await mayUse(ana, forGroup, granted), true);
+  assert.equal(await mayUse({ ...ana, role: "studio" }, forGroup, granted), false);
+  assert.equal(await mayUse(ana, validateManifest(manifiesto("solo-mia", { publicacion: { nivel: "personal" } })), granted), false);
+  await assert.rejects(mayUse(ana, m, async () => { throw new Error("database down"); }));
+  await assert.rejects(mayUse(ana, m, async () => "sí"), /permiso_herramienta_invalido/);
 });
 
 test("catalogue of the box: only reads of the team, stable, of a person and with no personal data; an odd snapshot, empty", () => {
-  const snapshot = fotoCatalogo(), cat = catalogoDeCaja(snapshot);
+  const snapshot = fotoCatalogo(), cat = readBoxCatalogue(snapshot);
   assert.deepEqual([...cat.keys()], ["clientes.listar@1", "anuncios.totales@1"]);
-  assert.deepEqual(cat.get("anuncios.totales@1"), { ruta: "/api/anuncios/v1/clients/{client_id}/totals", enRuta: ["client_id"], query: ["since", "until"], patrones: {} });
+  assert.deepEqual(cat.get("anuncios.totales@1"), { ruta: "/api/anuncios/v1/clients/{client_id}/totals", pathParams: ["client_id"], query: ["since", "until"], patrones: {} });
   for (const change of [{ visibilidad: "oiksys" }, { tipo: "accion" }, { acceso: "servicio" }, { estabilidad: "prueba" }, { datos_personales: true }]) {
     const altered = fotoCatalogo(); Object.assign(altered.catalogo.paths["/api/anuncios/v1/clients"].get["x-oiksys-capacidad"], change);
-    assert.equal(catalogoDeCaja(altered).size, 0, JSON.stringify(change));
+    assert.equal(readBoxCatalogue(altered).size, 0, JSON.stringify(change));
   }
   const withPost = fotoCatalogo(); withPost.catalogo.paths["/api/anuncios/v1/clients"].post = {};
-  assert.equal(catalogoDeCaja(withPost).size, 0);
-  assert.equal(catalogoDeCaja(null).size, 0);
+  assert.equal(readBoxCatalogue(withPost).size, 0);
+  assert.equal(readBoxCatalogue(null).size, 0);
   // The box only carries what the tool declares and exists in the catalogue.
-  const m = validarManifiesto(manifiesto("resumen", { capacidades: [{ id: "anuncios.totales", version: "1" }, { id: "crm.resultados", version: "1" }] }));
-  assert.deepEqual(Object.keys(configDeCaja(m, cat).capacidades), ["anuncios.totales"]);
+  const m = validateManifest(manifiesto("resumen", { capacidades: [{ id: "anuncios.totales", version: "1" }, { id: "crm.resultados", version: "1" }] }));
+  assert.deepEqual(Object.keys(boxConfig(m, cat).capacidades), ["anuncios.totales"]);
 });
 
-const CONFIG = configDeCaja({ ...validarManifiesto(manifiesto()), id: "11111111-1111-4111-8111-111111111111" }, catalogoDeCaja(fotoCatalogo()));
+const CONFIG = boxConfig({ ...validateManifest(manifiesto()), id: "11111111-1111-4111-8111-111111111111" }, readBoxCatalogue(fotoCatalogo()));
 test("relay: builds the URL of a declared read; everything else, denied without asking for anything", () => {
-  assert.deepEqual(peticion(CONFIG, { v: 1, id: "a1", capacidad: "anuncios.totales", params: { client_id: "cl_01h8x.v2", since: "2026-11-01" } }, APP_ORIGIN),
+  assert.deepEqual(readRequest(CONFIG, { v: 1, id: "a1", capacidad: "anuncios.totales", params: { client_id: "cl_01h8x.v2", since: "2026-11-01" } }, APP_ORIGIN),
     { id: "a1", url: `${APP_ORIGIN}/api/anuncios/v1/clients/cl_01h8x.v2/totals?since=2026-11-01` });
-  assert.deepEqual(peticion(CONFIG, { v: 1, id: "a2", capacidad: "clientes.listar" }, APP_ORIGIN), { id: "a2", url: `${APP_ORIGIN}/api/anuncios/v1/clients` });
-  const refuses = (message, status, code) => assert.deepEqual(peticion(CONFIG, message, APP_ORIGIN).respuesta,
+  assert.deepEqual(readRequest(CONFIG, { v: 1, id: "a2", capacidad: "clientes.listar" }, APP_ORIGIN), { id: "a2", url: `${APP_ORIGIN}/api/anuncios/v1/clients` });
+  const refuses = (message, status, code) => assert.deepEqual(readRequest(CONFIG, message, APP_ORIGIN).answer,
     { v: 1, id: message?.id && /^[A-Za-z0-9_-]{1,64}$/.test(message.id) && typeof message === "object" ? message.id : null, ok: false, status, code }, JSON.stringify(message));
   // Outside the manifest, or it is not a capability.
   refuses({ v: 1, id: "b", capacidad: "crm.resultados" }, 403, "caja_fuera_del_manifiesto");
@@ -154,15 +154,15 @@ test("relay: builds the URL of a declared read; everything else, denied without 
   refuses({ v: 1, id: "g", capacidad: "clientes.listar", params: JSON.parse('{"__proto__": {"x": 1}}') }, 400, "caja_parametros_invalidos");
   // A catalogue that pointed outside the public API of a module does not get out either.
   for (const path of ["https://fuera.invalid/api/x/v1/y", "//fuera.invalid/api/x/v1", "/internal/permisos/v1/x", "/api/x/v1/internal/y", "/auth/logout"])
-    assert.equal(peticion({ capacidades: { "x.y": { ruta: path, query: [] } } }, { v: 1, id: "h", capacidad: "x.y" }, APP_ORIGIN).respuesta?.code, "caja_fuera_del_manifiesto", path);
+    assert.equal(readRequest({ capacidades: { "x.y": { ruta: path, query: [] } } }, { v: 1, id: "h", capacidad: "x.y" }, APP_ORIGIN).answer?.code, "caja_fuera_del_manifiesto", path);
 });
 
 test("relay: a path parameter does not leave the declared template (.., encodings, slashes, unicode, empty)", async () => {
-  const requested = [], relay = crearRele(CONFIG, { origen: APP_ORIGIN, fetchImpl: async url => { requested.push(url); return new Response("{}"); } });
+  const requested = [], relay = createRelay(CONFIG, { origin: APP_ORIGIN, fetchImpl: async url => { requested.push(url); return new Response("{}"); } });
   const hostile = ["..", ".", "...", ".x", "%2e%2e", "%2E%2E", ".%2e", "%2F", "a%2Fb", "%5c", "%", "%00", "a/b", "/", "//", "//fuera.invalid", "a//b",
     "\\", "\\..", "a\\b", "..\\..", "?x", "a?b", "#a", "a#b", "a b", " ", "", "\u2025", "\uff0e\uff0e", "\u00e9", "cl_\u0131", "a\u0000b", "a\nb", "x".repeat(257)];
   for (const client_id of hostile) {
-    const r = await relay.atender({ v: 1, id: "p", capacidad: "anuncios.totales", params: { client_id } });
+    const r = await relay.attend({ v: 1, id: "p", capacidad: "anuncios.totales", params: { client_id } });
     assert.deepEqual(r, { v: 1, id: "p", ok: false, status: 400, code: "caja_parametros_invalidos" }, JSON.stringify(client_id));
   }
   assert.deepEqual(requested, [], "none of this is ever asked for");
@@ -171,27 +171,27 @@ test("relay: a path parameter does not leave the declared template (.., encoding
   snapshot.catalogo.components = { parameters: { ClienteId: { name: "client_id", in: "path", required: true, schema: { type: "string", pattern: "cl_[0-9a-z]{4}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}" } },
     Periodo: { name: "period", in: "query", schema: { type: "string", enum: ["month"] } } } };
   totals.parameters = [{ $ref: "#/components/parameters/ClienteId" }, { $ref: "#/components/parameters/Periodo" }];
-  const config = configDeCaja(validarManifiesto(manifiesto()), catalogoDeCaja(snapshot));
+  const config = boxConfig(validateManifest(manifiesto()), readBoxCatalogue(snapshot));
   assert.deepEqual(config.capacidades["anuncios.totales"].query, ["period"]);
-  const ask = client_id => peticion(config, { v: 1, id: "q", capacidad: "anuncios.totales", params: { client_id, period: "month" } }, APP_ORIGIN);
+  const ask = client_id => readRequest(config, { v: 1, id: "q", capacidad: "anuncios.totales", params: { client_id, period: "month" } }, APP_ORIGIN);
   assert.equal(ask("cl_ab12").url, `${APP_ORIGIN}/api/anuncios/v1/clients/cl_ab12/totals?period=month`);
   assert.equal(ask("0f8e4b9a-1c2d-4e5f-8a9b-0c1d2e3f4a5b").url, `${APP_ORIGIN}/api/anuncios/v1/clients/0f8e4b9a-1c2d-4e5f-8a9b-0c1d2e3f4a5b/totals?period=month`);
-  for (const v of ["cl_ab12x", "xcl_ab12", "cl_AB12", "cl_ab1"]) assert.equal(ask(v).respuesta?.code, "caja_parametros_invalidos", v);
+  for (const v of ["cl_ab12x", "xcl_ab12", "cl_AB12", "cl_ab1"]) assert.equal(ask(v).answer?.code, "caja_parametros_invalidos", v);
   totals.parameters = [{ name: "client_id", in: "path", schema: { format: "uuid" } }];
-  const uuid = configDeCaja(validarManifiesto(manifiesto()), catalogoDeCaja(snapshot));
-  assert.equal(peticion(uuid, { v: 1, id: "u", capacidad: "anuncios.totales", params: { client_id: "cl_ab12" } }, APP_ORIGIN).respuesta?.code, "caja_parametros_invalidos");
+  const uuid = boxConfig(validateManifest(manifiesto()), readBoxCatalogue(snapshot));
+  assert.equal(readRequest(uuid, { v: 1, id: "u", capacidad: "anuncios.totales", params: { client_id: "cl_ab12" } }, APP_ORIGIN).answer?.code, "caja_parametros_invalidos");
   // A $ref that does not resolve, a pattern that does not compile or a literal «.» in the path invalidate the whole
   // snapshot.
   for (const broken of [[{ $ref: "#/components/parameters/NoEsta" }], [{ $ref: "https://fuera.invalid/p" }], [{ name: "client_id", in: "path", schema: { pattern: "(" } }]]) {
-    totals.parameters = broken; assert.equal(catalogoDeCaja(snapshot).size, 0, JSON.stringify(broken));
+    totals.parameters = broken; assert.equal(readBoxCatalogue(snapshot).size, 0, JSON.stringify(broken));
   }
   totals.parameters = [];
   snapshot.catalogo.paths["/api/anuncios/v1/./{client_id}/x"] = snapshot.catalogo.paths["/api/anuncios/v1/clients/{client_id}/totals"];
-  assert.equal(catalogoDeCaja(snapshot).size, 0);
+  assert.equal(readBoxCatalogue(snapshot).size, 0);
   // And if the built path were still normalized to another one, it is denied: what is asked for is exactly the
   // template.
   for (const path of ["/api/x/v1/a/../b", "/api/x/v1/./b", "/api/x/v1/%2e%2e/b"])
-    assert.equal(peticion({ capacidades: { "x.y": { ruta: path, query: [] } } }, { v: 1, id: "n", capacidad: "x.y" }, APP_ORIGIN).respuesta?.code, "caja_fuera_del_manifiesto", path);
+    assert.equal(readRequest({ capacidades: { "x.y": { ruta: path, query: [] } } }, { v: 1, id: "n", capacidad: "x.y" }, APP_ORIGIN).answer?.code, "caja_fuera_del_manifiesto", path);
 });
 
 test("relay: GET with the cookie of whoever is looking, following no redirects; errors with their code; a limit in flight and cancelling", async () => {
@@ -207,22 +207,22 @@ test("relay: GET with the cookie of whoever is looking, following no redirects; 
     if (url.includes("cl_html")) return new Response("<html>", { status: 200 });
     return Response.json({ ok: 1 });
   };
-  const relay = crearRele(CONFIG, { origen: APP_ORIGIN, fetchImpl, maxEnVuelo: 2 });
-  assert.deepEqual(await relay.atender({ v: 1, id: "1", capacidad: "clientes.listar" }), { v: 1, id: "1", ok: true, status: 200, datos: { ok: 1 } });
+  const relay = createRelay(CONFIG, { origin: APP_ORIGIN, fetchImpl, maxInFlight: 2 });
+  assert.deepEqual(await relay.attend({ v: 1, id: "1", capacidad: "clientes.listar" }), { v: 1, id: "1", ok: true, status: 200, datos: { ok: 1 } });
   assert.deepEqual(calls[0], { url: `${APP_ORIGIN}/api/anuncios/v1/clients`, method: "GET", credentials: "same-origin", redirect: "error", cache: "no-store",
     headers: { Accept: "application/json" }, signal: undefined });
-  assert.deepEqual(await relay.atender({ v: 1, id: "2", capacidad: "anuncios.totales", params: { client_id: "cl_404" } }), { v: 1, id: "2", ok: false, status: 404, code: "not_found" });
-  assert.equal((await relay.atender({ v: 1, id: "3", capacidad: "anuncios.totales", params: { client_id: "cl_raro" } })).code, "unknown");
-  assert.equal((await relay.atender({ v: 1, id: "4", capacidad: "anuncios.totales", params: { client_id: "cl_html" } })).code, "respuesta_invalida");
+  assert.deepEqual(await relay.attend({ v: 1, id: "2", capacidad: "anuncios.totales", params: { client_id: "cl_404" } }), { v: 1, id: "2", ok: false, status: 404, code: "not_found" });
+  assert.equal((await relay.attend({ v: 1, id: "3", capacidad: "anuncios.totales", params: { client_id: "cl_raro" } })).code, "unknown");
+  assert.equal((await relay.attend({ v: 1, id: "4", capacidad: "anuncios.totales", params: { client_id: "cl_html" } })).code, "respuesta_invalida");
   const before = calls.length;
-  assert.equal((await relay.atender({ v: 1, id: "5", capacidad: "crm.resultados" })).status, 403);
+  assert.equal((await relay.attend({ v: 1, id: "5", capacidad: "crm.resultados" })).status, 403);
   assert.equal(calls.length, before, "what is denied is never asked for");
   // Two in flight at most; the third, 429; an id repeated in flight, 400; cancelling cuts its own.
-  const p1 = relay.atender({ v: 1, id: "l1", capacidad: "anuncios.totales", params: { client_id: "lenta" } });
-  const p2 = relay.atender({ v: 1, id: "l2", capacidad: "anuncios.totales", params: { client_id: "lenta" } });
-  assert.equal((await relay.atender({ v: 1, id: "l1", capacidad: "clientes.listar" })).status, 400);
-  assert.equal((await relay.atender({ v: 1, id: "l3", capacidad: "clientes.listar" })).status, 429);
-  assert.equal(await relay.atender({ v: 1, id: "l1", cancelar: true }), null);
+  const p1 = relay.attend({ v: 1, id: "l1", capacidad: "anuncios.totales", params: { client_id: "lenta" } });
+  const p2 = relay.attend({ v: 1, id: "l2", capacidad: "anuncios.totales", params: { client_id: "lenta" } });
+  assert.equal((await relay.attend({ v: 1, id: "l1", capacidad: "clientes.listar" })).status, 400);
+  assert.equal((await relay.attend({ v: 1, id: "l3", capacidad: "clientes.listar" })).status, 429);
+  assert.equal(await relay.attend({ v: 1, id: "l1", cancelar: true }), null);
   release();
   assert.deepEqual(await p1, { v: 1, id: "l1", ok: false, status: 0, code: "cancelada" });
   assert.equal((await p2).ok, true);
@@ -239,8 +239,8 @@ test("relay: before each read it asks again whether the tool may be used; with t
         : Response.json({ error: { code: "x" } }, { status: access.status });
     return Response.json({ ok: 1 });
   };
-  const open = () => crearRele(CONFIG, { origen: APP_ORIGIN, fetchImpl, alRevocar: () => warnings++ });
-  const readWith = (relay, id = "a") => relay.atender({ v: 1, id, capacidad: "clientes.listar" });
+  const open = () => createRelay(CONFIG, { origin: APP_ORIGIN, fetchImpl, onRevoke: () => warnings++ });
+  const readWith = (relay, id = "a") => relay.attend({ v: 1, id, capacidad: "clientes.listar" });
   let relay = open();
   assert.equal((await readWith(relay)).ok, true);
   assert.deepEqual(requested.splice(0), [`${APP_ORIGIN}/api/herramientas/v1/resumen`, `${APP_ORIGIN}/api/anuncios/v1/clients`], "first the access, then the read");
@@ -279,16 +279,16 @@ test('action relay keeps confirmation identifiers outside the frame and honours 
     throw new Error('unexpected URL');
   };
   const message = { v: 1, id: 'a', ejecutar: { capacidad: 'anuncios.probar', params: { client_id: 'uno' }, cuerpo: { valor: 1 } } };
-  const deny = crearRele(config, { origen: APP_ORIGIN, fetchImpl, confirmar: async () => false });
-  assert.equal((await deny.atender(message)).code, 'cancelada_por_persona');
+  const deny = createRelay(config, { origin: APP_ORIGIN, fetchImpl, confirm: async () => false });
+  assert.equal((await deny.attend(message)).code, 'cancelada_por_persona');
   assert.equal(calls.some(([url]) => url.endsWith('/confirmar')), false);
-  const allow = crearRele(config, { origen: APP_ORIGIN, fetchImpl, confirmar: async value => {
+  const allow = createRelay(config, { origin: APP_ORIGIN, fetchImpl, confirm: async value => {
     assert.deepEqual(value, { titulo: 'Probar', resumen: 'Texto', detalles: [] }); return true;
   } });
-  const result = await allow.atender(message);
+  const result = await allow.attend(message);
   assert.deepEqual(result, { v: 1, id: 'a', ok: true, status: 200, datos: { resumen: 'Hecho' } });
   assert.doesNotMatch(JSON.stringify(result), /shell-only|owner-only/);
-  assert.equal(peticion({ ...config, acciones: {} }, message, APP_ORIGIN).respuesta.code, 'caja_fuera_del_manifiesto');
+  assert.equal(readRequest({ ...config, acciones: {} }, message, APP_ORIGIN).answer.code, 'caja_fuera_del_manifiesto');
 });
 
 test('action dialog is cancelled when the session changes or the box closes', async () => {
@@ -302,12 +302,12 @@ test('action dialog is cancelled when the session changes or the box closes', as
     confirmCalls++; return Response.json({ resumen: 'unexpected' });
   };
   const waitForAbort = (_value, signal) => new Promise(resolve => signal.addEventListener('abort', () => resolve(false), { once: true }));
-  const relay = crearRele(config, { origen: APP_ORIGIN, fetchImpl, confirmar: waitForAbort });
-  assert.equal((await relay.atender(message)).code, 'caja_revocada'); assert.equal(confirmCalls, 0);
+  const relay = createRelay(config, { origin: APP_ORIGIN, fetchImpl, confirm: waitForAbort });
+  assert.equal((await relay.attend(message)).code, 'caja_revocada'); assert.equal(confirmCalls, 0);
   sessionReads = 0;
-  const second = crearRele(config, { origen: APP_ORIGIN, fetchImpl, confirmar: waitForAbort });
-  const pending = second.atender(message);
-  await new Promise(resolve => setTimeout(resolve, 20)); second.cerrar();
+  const second = createRelay(config, { origin: APP_ORIGIN, fetchImpl, confirm: waitForAbort });
+  const pending = second.attend(message);
+  await new Promise(resolve => setTimeout(resolve, 20)); second.close();
   assert.equal((await pending).ok, false); assert.equal(confirmCalls, 0);
 });
 
@@ -359,7 +359,7 @@ test('team action routes are absent while the flag is off', async t => {
 });
 
 test("CSP: the document of the tool, isolated and with no network; the page of the shell only changes the frame", () => {
-  const csp = cspHerramienta(APP_ORIGIN, "resumen"), d = Object.fromEntries(csp.split("; ").map(x => [x.split(" ")[0], x.split(" ").slice(1).join(" ")]));
+  const csp = toolCsp(APP_ORIGIN, "resumen"), d = Object.fromEntries(csp.split("; ").map(x => [x.split(" ")[0], x.split(" ").slice(1).join(" ")]));
   assert.equal(d["default-src"], "'none'");
   assert.equal(d["connect-src"], "'none'");
   assert.equal(d["form-action"], "'none'");
@@ -369,38 +369,38 @@ test("CSP: the document of the tool, isolated and with no network; the page of t
   assert.equal(d["media-src"], `${APP_ORIGIN}/m/resumen/`);
   assert.equal(d["frame-ancestors"], APP_ORIGIN);
   assert.doesNotMatch(csp, /unsafe-(eval|inline)|\*|https:\/\/(?!oiksys\.example)/);
-  const page = cspPagina(CSP, APP_ORIGIN, "resumen");
+  const page = toolPageCsp(CSP, APP_ORIGIN, "resumen");
   assert.equal(page, CSP.replace("frame-src https://vista.oiksys.example", `frame-src ${APP_ORIGIN}/m/resumen/`), "the rest, the same as the shell");
-  const html = paginaHerramienta(validarManifiesto(manifiesto("resumen", { titulo: "<b>x</b>" })), { v: 1, x: "</script><script>alert(1)</script>" });
+  const html = toolPage(validateManifest(manifiesto("resumen", { titulo: "<b>x</b>" })), { v: 1, x: "</script><script>alert(1)</script>" });
   assert.match(html, /<iframe data-caja data-src="\/m\/resumen\/index.html" sandbox="allow-scripts" /);
   assert.doesNotMatch(html, /<b>x<\/b>|<\/script><script>alert/);
 });
 
 test("guard: the first script of the document, behind the doctype or at the start, even if the tool puts one before <head>", () => {
   const g = '<script src="/herramientas/guarda.js"></script>';
-  assert.equal(conGuarda("<!doctype html><html><head><script src=a.js></script>"), `<!doctype html>${g}<html><head><script src=a.js></script>`);
-  assert.equal(conGuarda("\uFEFF  <!DOCTYPE html>\n<script src=antes.js></script><head>"), `\uFEFF  <!DOCTYPE html>${g}\n<script src=antes.js></script><head>`);
-  assert.equal(conGuarda("<script src=antes.js></script><p>sin doctype"), `${g}<script src=antes.js></script><p>sin doctype`);
-  assert.equal(conGuarda("<!-- <!doctype html> --><script src=x.js></script>"), `${g}<!-- <!doctype html> --><script src=x.js></script>`);
+  assert.equal(withGuard("<!doctype html><html><head><script src=a.js></script>"), `<!doctype html>${g}<html><head><script src=a.js></script>`);
+  assert.equal(withGuard("\uFEFF  <!DOCTYPE html>\n<script src=antes.js></script><head>"), `\uFEFF  <!DOCTYPE html>${g}\n<script src=antes.js></script><head>`);
+  assert.equal(withGuard("<script src=antes.js></script><p>sin doctype"), `${g}<script src=antes.js></script><p>sin doctype`);
+  assert.equal(withGuard("<!-- <!doctype html> --><script src=x.js></script>"), `${g}<!-- <!doctype html> --><script src=x.js></script>`);
 });
 
 // A declarative shadow root in the static HTML (the guard does not see it) is not served. Any way of writing it.
 test("document: no declarative shadow root in any form, and only clean UTF-8", () => {
   const b = t => Buffer.from(t, "utf8");
-  assert.equal(documentoAdmisible(b("<!doctype html><title>bien</title><template><p>sin sombra</p></template>")), "<!doctype html><title>bien</title><template><p>sin sombra</p></template>");
-  assert.equal(documentoAdmisible(b("\uFEFF<!doctype html>")), "\uFEFF<!doctype html>", "the UTF-8 BOM is fine");
-  for (const html of SOMBRAS) assert.equal(documentoAdmisible(b(`<!doctype html><body>${html}`)), null, html);
-  assert.equal(documentoAdmisible(Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from("<template shadowrootmode=open>", "utf16le")])), null, "UTF-16 with a BOM");
-  assert.equal(documentoAdmisible(Buffer.from("<template shadowrootmode=open>", "utf16le")), null, "UTF-16 with no BOM (NUL)");
-  assert.equal(documentoAdmisible(Buffer.from([0x3c, 0xc3, 0x28])), null, "broken UTF-8");
+  assert.equal(admissibleDocument(b("<!doctype html><title>bien</title><template><p>sin sombra</p></template>")), "<!doctype html><title>bien</title><template><p>sin sombra</p></template>");
+  assert.equal(admissibleDocument(b("\uFEFF<!doctype html>")), "\uFEFF<!doctype html>", "the UTF-8 BOM is fine");
+  for (const html of SOMBRAS) assert.equal(admissibleDocument(b(`<!doctype html><body>${html}`)), null, html);
+  assert.equal(admissibleDocument(Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from("<template shadowrootmode=open>", "utf16le")])), null, "UTF-16 with a BOM");
+  assert.equal(admissibleDocument(Buffer.from("<template shadowrootmode=open>", "utf16le")), null, "UTF-16 with no BOM (NUL)");
+  assert.equal(admissibleDocument(Buffer.from([0x3c, 0xc3, 0x28])), null, "broken UTF-8");
 });
 
 test("config: OIKSYS_BFF_HERRAMIENTAS off by default; on, it requires an absolute directory", () => {
-  assert.equal(loadHerramientasConfig({}), null);
-  assert.equal(loadHerramientasConfig({ OIKSYS_BFF_HERRAMIENTAS: "0", OIKSYS_BFF_HERRAMIENTAS_DIR: "/srv/h" }), null);
-  assert.deepEqual(loadHerramientasConfig({ OIKSYS_BFF_HERRAMIENTAS: "1", OIKSYS_BFF_HERRAMIENTAS_DIR: "/srv/h" }), { dir: "/srv/h" });
+  assert.equal(loadToolsConfig({}), null);
+  assert.equal(loadToolsConfig({ OIKSYS_BFF_HERRAMIENTAS: "0", OIKSYS_BFF_HERRAMIENTAS_DIR: "/srv/h" }), null);
+  assert.deepEqual(loadToolsConfig({ OIKSYS_BFF_HERRAMIENTAS: "1", OIKSYS_BFF_HERRAMIENTAS_DIR: "/srv/h" }), { dir: "/srv/h" });
   for (const env of [{ OIKSYS_BFF_HERRAMIENTAS: "sí" }, { OIKSYS_BFF_HERRAMIENTAS: "1" }, { OIKSYS_BFF_HERRAMIENTAS: "1", OIKSYS_BFF_HERRAMIENTAS_DIR: "rel" },
-    { OIKSYS_BFF_HERRAMIENTAS: "1", OIKSYS_BFF_HERRAMIENTAS_DIR: "/srv/../etc" }]) assert.throws(() => loadHerramientasConfig(env));
+    { OIKSYS_BFF_HERRAMIENTAS: "1", OIKSYS_BFF_HERRAMIENTAS_DIR: "/srv/../etc" }]) assert.throws(() => loadToolsConfig(env));
 });
 
 test("BFF with the flag off: /m/* goes on as before and there is no menu of tools", async t => {
@@ -450,7 +450,7 @@ test("BFF with the flag: filtered menu, page with the box, document with session
   // The page of the shell: only for whoever may use it; with no session, to the sign-in.
   const page = await pedir("/m/resumen/", ana);
   assert.equal(page.status, 200);
-  assert.equal(page.headers.get("content-security-policy"), cspPagina(CSP, PUBLIC_ORIGIN, "resumen"));
+  assert.equal(page.headers.get("content-security-policy"), toolPageCsp(CSP, PUBLIC_ORIGIN, "resumen"));
   assert.equal(page.headers.get("reporting-endpoints"), 'csp="/api/bff/v1/csp-informes"');
   const html = await page.text(), config = JSON.parse(html.match(/data-caja-config>(.*)<\/script>/)[1]);
   assert.deepEqual(config, { v: 1, id: tool.id, nombre: "resumen", version: "0.1.0", capacidades: {
@@ -470,7 +470,7 @@ test("BFF with the flag: filtered menu, page with the box, document with session
   const doc = await pedir("/m/resumen/index.html", ana, framed);
   assert.equal(doc.status, 200);
   assert.equal(doc.headers.get("reporting-endpoints"), 'csp="/api/bff/v1/csp-informes"');
-  assert.equal(doc.headers.get("content-security-policy"), cspHerramienta(PUBLIC_ORIGIN, "resumen"));
+  assert.equal(doc.headers.get("content-security-policy"), toolCsp(PUBLIC_ORIGIN, "resumen"));
   assert.match(doc.headers.get("content-security-policy"), new RegExp(`script-src ${PUBLIC_ORIGIN}/herramientas/guarda\\.js `));
   assert.equal(doc.headers.get("x-content-type-options"), "nosniff");
   assert.equal(doc.headers.get("cache-control"), "private, no-store");
@@ -478,7 +478,7 @@ test("BFF with the flag: filtered menu, page with the box, document with session
   assert.equal(await doc.text(), '<!doctype html><script src="/herramientas/guarda.js"></script><title>0.1.0</title>', "the guard, before anything else");
   for (const headers of [{}, { "sec-fetch-dest": "document", "sec-fetch-site": "same-origin" }, { "sec-fetch-dest": "document", "sec-fetch-site": "none" },
     { "sec-fetch-dest": "iframe", "sec-fetch-site": "cross-site" }, { "sec-fetch-dest": "iframe", "sec-fetch-site": "same-site" }, { "sec-fetch-dest": "embed", "sec-fetch-site": "same-origin" }])
-    assert.equal((await pedir("/m/resumen/index.html", ana, { headers: headers })).status, 404, JSON.stringify(headers));
+    assert.equal((await pedir("/m/resumen/index.html", ana, { headers })).status, 404, JSON.stringify(headers));
   // A document with a declarative shadow root, even if it is published and asked for from the frame, does not exist.
   for (const [i, html] of SOMBRAS.entries()) {
     await writeFile(join(root, "resumen", "0.1.0", `sombra${i}.html`), `<!doctype html><body>${html}`);
@@ -504,7 +504,7 @@ test("BFF with the flag: filtered menu, page with the box, document with session
 });
 
 test("BFF with the flag: if the permission cannot be read, 503; it is never served or shown by default", async t => {
-  const { raiz: root, sesion, pedir } = await bff(t, { permiso: async () => { throw new Error("base caída"); } });
+  const { raiz: root, sesion, pedir } = await bff(t, { permiso: async () => { throw new Error("database down"); } });
   await publicar(root, manifiesto());
   const ana = await sesion(ANA);
   assert.equal((await pedir("/api/herramientas/v1", ana)).status, 503);

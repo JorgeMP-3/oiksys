@@ -1,14 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { AccessStore, currentActor } from "../src/acceso.mjs";
+import { AccessStore, currentActor } from "../src/access.mjs";
 import { RoleStore } from "../src/roles.mjs";
 import { testDb } from "../test-support/pg.mjs";
 
 const seed = JSON.parse(await readFile(new URL("../content/roles.json", import.meta.url), "utf8"));
 
 test("access: if the database does not answer the seed holds, never a more open one", async () => {
-  const down = new AccessStore({ query: async () => { throw new Error("sin base"); } }, seed, null);
+  const down = new AccessStore({ query: async () => { throw new Error("no database"); } }, seed, null);
   assert.deepEqual(await down.forRole("agile"), seed.roles.find(r => r.id === "agile").access);
   assert.equal(await down.forRole(null), null);
   const rows = [{ role: "agile", section: "studio", level: "full" }, { role: "client", section: "home", level: "full" },

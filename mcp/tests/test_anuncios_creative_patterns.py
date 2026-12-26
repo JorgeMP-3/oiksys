@@ -12,8 +12,8 @@ from plane_fixture import native, BASE, PROJECT  # noqa: F401
 from test_oauth import _call
 
 NAME = "get_analysis_creative_patterns"
-ARGS = {**BASE, "business_line": "aldora:vn", "from_date": "2026-10-01", "to_date": "2026-10-02",
-        "feature": "vehicle"}
+ARGS = {**BASE, "business_line": "aldora:cursos", "from_date": "2026-10-01", "to_date": "2026-10-02",
+        "feature": "scene"}
 EXAMPLES = {**ARGS, "view": "examples", "cohort_id": "b" * 64, "group_id": "c" * 64, "evidence_hash": "a" * 64,
             "cursor": "opaque", "limit": 5}
 ROOT_PATH = f"{PREFIX}/{CLIENT}/creative-patterns"
@@ -22,7 +22,7 @@ ROOT_PATH = f"{PREFIX}/{CLIENT}/creative-patterns"
 def patterns():
     item = {"ad_id": "ad-1", "ad_name": "Anuncio sintético"}
     return {"schema": "analysis.creative-patterns.v1", "mode": "patterns",
-            "scope": {"project_id": PROJECT, "business_line": "aldora:vn"}, "evidence_hash": "a" * 64,
+            "scope": {"project_id": PROJECT, "business_line": "aldora:cursos"}, "evidence_hash": "a" * 64,
             "ranking_allowed": False, "policy": {"interval": {"state": "method_pending"}},
             "evidence": {"state": "no_data", "reasons": []},
             "cohorts": [{"id": "b" * 64, "coverage": {"eligible_ad_days": 0, "total_spend": None},
@@ -39,7 +39,7 @@ def test_same_reading_from_anuncios_with_the_same_query(client, token, native, f
     [request] = fake["calls"]
     assert request.url.path == ROOT_PATH
     assert dict(request.url.params) == {
-        "business_line": "aldora:vn", "from": "2026-10-01", "to": "2026-10-02", "feature": "vehicle",
+        "business_line": "aldora:cursos", "from": "2026-10-01", "to": "2026-10-02", "feature": "scene",
         "temporal_basis": "confirmed_version", "label_basis": "effective", "sample_kind": "balanced",
         "data_origin": "real"}
 

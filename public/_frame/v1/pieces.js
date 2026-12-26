@@ -1,7 +1,7 @@
 // OikSys frame v1 · Piezas (/next/estudio/): in which step each piece is, and approving the ones that wait. It reads GET
 // /api/sections/studio and, for who may read Paid Media, the approved ones of GET /api/sections/paid. What it remembers is
 // in pieces-state.js and pieces-view.js draws it. Each part has its own permission: the page opens with any of them.
-import { data, session, read, csrf, ended, drafts, band, startFrame } from "./work-frame.js";
+import { data, session, read, csrf, drafts, band, startFrame } from "./work-frame.js";
 import { createPieces } from "./pieces-state.js";
 import { groupsOf, performanceRows } from "./pieces-model.js";
 import { mountPieces } from "./pieces-view.js";
@@ -15,8 +15,7 @@ const has = (id) => (data.catalogue ?? []).some((group) => group.items.some((ite
 const sees = { studio: has("studio"), paid: has("paid"), approves: (data.can ?? []).includes("approve") };
 const link = (href) => planeLink(href, { plane: data.plane, workspace: data.workspace });
 // Plane checks each piece of an approval, one by one: it may take longer than any other write.
-const write = sender(csrf, { timeout: 65_000 });
-const send = async (...asked) => { const answer = await write(...asked); return answer.status === 401 && await ended() ? new Promise(() => {}) : answer; };
+const send = sender(csrf, { timeout: 65_000 });
 const section = (id, versions) => async (query, { timeout = 65_000 } = {}) => {
   if (unlinked) throw Object.assign(new Error("plane_link_required"), { status: 409, code: "plane_link_required" });
   const value = await read(`/api/sections/${id}${query ? "?" + query : ""}`, { timeout });

@@ -144,7 +144,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
     const own = [
       main ? button({ label: row.completion?.label ?? a[main], variant: "primary", needs: needsOf(main, row), disabled: busy, click: main === "approve" ? approve : main === "classify" ? () => classifyAs(row) : () => home.act(main, row.key) }) : nothing,
       has("changes") && !ui.writing ? button({ label: a.changes, needs: needsOf("changes", row), disabled: busy, click: write }) : nothing,
-      has("see") && page ? linkButton({ label: a.openClient, href: page, variant: "primary" }) : has("see") && !row.ads?.some((ad) => ad.client) ? linkButton({ label: a.open, href: row.href, variant: "primary" }) : nothing,
+      has("see") && page ? linkButton({ label: a.openClient, href: page, variant: "primary" }) : has("see") && (row.source === "ready" || !row.ads?.some((ad) => ad.client)) ? linkButton({ label: a.open, href: row.href, variant: "primary" }) : nothing,
       has("open") && row.href ? linkButton({ label: a.open, href: row.href }) : nothing,
       !later && has("later") ? menu({ title: a.later, items: laterItems(row), trigger: { label: a.later, needs: needsOf("later", row), disabled: busy } }) : nothing,
     ];

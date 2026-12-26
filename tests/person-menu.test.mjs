@@ -30,9 +30,10 @@ test("an order may name only installed destinations, clients and published tool 
 
 test("views and tools share one deadline and can fail independently", async () => {
   const never = () => new Promise(() => {}), fails = () => { throw new Error("unavailable"); };
-  assert.deepEqual(await preferences(never, () => ["home"], 10), { order: ["home"], tools: [] });
-  assert.deepEqual(await preferences(() => [1], fails, 10), { order: undefined, tools: [1] });
-  assert.deepEqual(await preferences(fails, never, 10), { order: undefined, tools: [] });
+  assert.deepEqual(await preferences(never, () => ["home"], 10), { order: ["home"], tools: [], partial: ["tools"] });
+  assert.deepEqual(await preferences(() => [1], fails, 10), { order: undefined, tools: [1], partial: ["order"] });
+  assert.deepEqual(await preferences(fails, never, 10), { order: undefined, tools: [], partial: ["tools", "order"] });
+  assert.deepEqual(await preferences(() => [], () => undefined, 10), { order: undefined, tools: [], partial: [] }, "nothing of their own is not something missing");
 });
 
 test("every icon the frame asks for has its own drawing", async () => {

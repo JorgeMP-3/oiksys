@@ -89,4 +89,4 @@ them in a frame.
 | 429 | `ingest_busy`: another upload is being opened. Try again |
 | 503 | `webs_unavailable` |
 
-The files are in the folder of `NEXO_WEBS_DIR` and the rest in the portal's database: a backup needs both.
+The files are in the folder of `OIKSYS_WEBS_DIR` and the rest in the portal's database: a backup needs both.

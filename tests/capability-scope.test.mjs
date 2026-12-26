@@ -89,15 +89,15 @@ before(async () => {
   await mkdir(tools); await mkdir(dist);
   attachToolFixtures(shim, tools, db);
   const server = createBffServer({ key: randomBytes(32), secret: 's'.repeat(40), ownerIds: [OWNER], matrix, workspace: 'demo', dist,
-    websDir: join(dir, 'webs'), capacidades: true, herramientas: { dir: tools },
-    permisos: { services: parseServices(SERVICES) }, clientRegistry: { services: parseRegistryServices(SERVICES) },
+    websDir: join(dir, 'webs'), capabilities: true, tools: { dir: tools },
+    permissions: { services: parseServices(SERVICES) }, clientRegistry: { services: parseRegistryServices(SERVICES) },
     identity: { isInternalRequest: async (_req, peer) => peer === 'proxy' && proxy.on },
     // Most capabilities use a Plane session. Invitation reads also require an OikSys session with MFA.
-    oidc: { client: new OidcClient({ secret: 'synthetic-' + 'o'.repeat(48), issuer: ISSUER, redirectUri: ORIGIN + '/auth/oidc/callback', internalOrigin: 'http://127.0.0.1:9' }), entrada: false },
+    oidc: { client: new OidcClient({ secret: 'synthetic-' + 'o'.repeat(48), issuer: ISSUER, redirectUri: ORIGIN + '/auth/oidc/callback', internalOrigin: 'http://127.0.0.1:9' }), signIn: false },
     puertaAltas: { async orden() { throw new Error('no IAM in this test'); } },
     // Off by default: on here so that the proof of every administration operation meets its check and not a 404.
-    altasResend: true, whatsappBinding: { key: randomBytes(32) }, personalTokens: true },
-  { db, now: () => NOW, catalogo: async () => SNAPSHOT, fetchImpl: async (url, options) => {
+    adoptedResend: true, whatsappBinding: { key: randomBytes(32) }, personalTokens: true },
+  { db, now: () => NOW, catalogue: async () => SNAPSHOT, fetchImpl: async (url, options) => {
     const id = tokens.get(options.headers.authorization.slice(7));
     // Plane answers /nexo/estudio as the session's own person: Ana has one piece on P1, everybody else none.
     if (new URL(url).pathname.endsWith('/nexo/estudio')) {
@@ -435,7 +435,7 @@ for (const { id, path, method, cap, kind } of DECLARED) {
 // The panel decision (`GET /internal/permisos/v1/comprobar`, oiksys.permisos.v1): what every module asks.
 const decide = async (person, client, { app = 'anuncios', accion: action = 'leer', token = TOKENS.mcp } = {}) => {
   const response = await f.service(token, 'GET', '/internal/permisos/v1/comprobar' + query({ persona: person, app, accion: action, ...(client === undefined ? {} : { cliente: client }) }));
-  assert.equal(response.status, 200, `comprobar answers: ${JSON.stringify(await f.json(response.clone()))}`);
+  assert.equal(response.status, 200, `/comprobar answers: ${JSON.stringify(await f.json(response.clone()))}`);
   return (await response.json()).permitido;
 };
 

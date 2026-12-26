@@ -5,6 +5,7 @@ import secrets
 import time
 from pathlib import Path
 from html import escape
+from urllib.parse import urlsplit
 from uuid import UUID
 
 import httpx
@@ -23,11 +24,9 @@ from plane_mcp.models import AgentConnection, ConnectAssertion, ConnectConsent, 
 from plane_mcp.oiksys_identity import IdentityClient
 from plane_mcp.oiksys_permissions import PermissionClient
 from plane_mcp.oauth import _with_params
+from plane_mcp.pages import BUILT, HEADERS
 
 router = APIRouter()
-HEADERS = {'Cache-Control': 'no-store', 'Pragma': 'no-cache', 'Referrer-Policy': 'no-referrer',
-           'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY',
-           'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"}
 AREAS = ('plane', 'anuncios', 'crm', 'tableros', 'mcp')
 TOKEN = re.compile(r'^[A-Za-z0-9_-]{43}$')
 
@@ -92,7 +91,7 @@ async def person_profile(person):
 async def receive_page():
     if not active():
         return error(404)
-    page = Path(__file__).parent / 'connect_web' / 'index.html'
+    page = BUILT / 'index.html'
     if not page.is_file():
         return error(503)
     return FileResponse(page, headers=HEADERS)
@@ -144,7 +143,10 @@ async def receive(request: Request):
             session.rollback()
             return error()
         data = json.loads(pending.request_data)
-    return JSONResponse({'marca': branding.NAME, 'client_name': data['client_name'], 'csrf': csrf}, headers=HEADERS)
+    # The redirect was checked against the registered ones when the request was stored: the access goes there.
+    return JSONResponse({'marca': branding.NAME, 'client_name': data['client_name'], 'client_host': data['client_host'],
+                         'verified': data['verified'] is True, 'redirect_host': urlsplit(data['redirect_uri']).hostname,
+                         'csrf': csrf}, headers=HEADERS)
 
 
 @router.post('/oauth/connect/consent')

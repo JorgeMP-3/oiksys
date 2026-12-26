@@ -1,4 +1,5 @@
 import { el } from './dom.js';
+import { ask } from './session.js';
 
 export async function mountPersonalTokens(host, session) {
   const api = '/api/bff/v1/personal-tokens';
@@ -8,7 +9,7 @@ export async function mountPersonalTokens(host, session) {
   async function load(message = '') {
     host.replaceChildren(title(), el('p', { role: 'status', text: 'Cargando…' }));
     let response;
-    try { response = await fetch(api, { credentials: 'same-origin', cache: 'no-store' }); } catch { response = null; }
+    try { response = await ask(api); } catch { response = null; }
     // An answer nobody reads keeps its connection open: it is let go.
     if (response && !response.ok) response.body?.cancel().catch(() => {});
     if (response?.status === 404) { host.hidden = true; return; }
@@ -22,7 +23,7 @@ export async function mountPersonalTokens(host, session) {
     const create = button('Crear token de 8 horas', async () => {
       create.disabled = true;
       try {
-        const r = await fetch(api, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-csrf-token': session.csrf_token }, body: '{}' });
+        const r = await ask(api, { method: 'POST', headers: { 'content-type': 'application/json', 'x-csrf-token': session.csrf_token }, body: '{}' });
         if (r.ok) { shown = (await r.json()).token; return load('Token creado. Cópialo ahora: no volverá a mostrarse.'); }
         status.textContent = r.status === 403 ? 'Vuelve a identificarte para crear un token.' : r.status === 409 ? 'Ya tienes tres tokens activos.' : 'No se pudo crear el token.';
       } catch { status.textContent = 'No se pudo crear el token.'; }
@@ -35,7 +36,7 @@ export async function mountPersonalTokens(host, session) {
     function addToken(token) {
       const row = el('li', { class: 'ok-item' }, el('span', { text: `${token.prefix}… · ${token.revoked_at ? 'Revocado' : token.expires_at <= Date.now() ? 'Caducado' : 'Caduca ' + new Date(token.expires_at).toLocaleString('es-ES')}` }));
       if (!token.revoked_at && token.expires_at > Date.now()) row.append(button('Revocar', async () => {
-        try { const r = await fetch(`${api}/${token.id}`, { method: 'DELETE', credentials: 'same-origin', headers: { 'x-csrf-token': session.csrf_token } }); if (r.ok) { shown = null; return load('Token revocado.'); } } catch {}
+        try { const r = await ask(`${api}/${token.id}`, { method: 'DELETE', headers: { 'x-csrf-token': session.csrf_token } }); if (r.ok) { shown = null; return load('Token revocado.'); } } catch {}
         status.textContent = 'No se pudo revocar el token.';
       }));
       list.append(row);
@@ -52,7 +53,7 @@ export async function mountPersonalTokens(host, session) {
       const control = button('Cargar más', async () => {
         control.disabled = true;
         try {
-          const r = await fetch(`${api}?${new URLSearchParams({ part, cursor: next })}`, { credentials: 'same-origin', cache: 'no-store' });
+          const r = await ask(`${api}?${new URLSearchParams({ part, cursor: next })}`);
           if (!r.ok) throw new Error();
           const page = await r.json();
           container.replaceChildren();

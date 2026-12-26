@@ -22,7 +22,7 @@ PATH = f'/api/v1/workspaces/demo/projects/{P}/work-items/{I}/'
 SHEET_DATA = {'financed_price': '23500.00', 'down_payment': '3500.00', 'term_months': 60,
         'monthly_payment': '242.21', 'final_payment': '12000.00', 'tin_pct': '8.00',
         'tae_pct': '9.10', 'opening_fee_pct': '2.50', 'opening_fee_financed': False,
-        'registration_date': '2025-03-14', 'mileage_km': 12000, 'valid_until': '2026-12-31'}
+        'valid_until': '2026-12-31'}
 GOLD = json.loads((Path(__file__).parent / 'fixtures/offer-legal.json').read_text())
 HEADLINE = GOLD['headline']
 MANUAL = {'source': 'manual', 'status': 'confirmed'}
@@ -37,7 +37,7 @@ def offer_plane(monkeypatch, simulated_plane):
         'can_edit': True, 'data': copy.deepcopy(SHEET_DATA), 'provenance': {}, 'revision': 1,
         'calculations': copy.deepcopy(CALCULATIONS)}, 'requests': [], 'failure': None,
         'race': False, 'attachment_pages': False,
-        'legal': {**GOLD, 'template_id': 'aldora-vo', 'revision': 2, 'missing': [], 'unmet': [], 'checks': []}}
+        'legal': {**GOLD, 'template_id': 'equipamiento', 'revision': 2, 'missing': [], 'unmet': [], 'checks': []}}
 
     def respond(request):
         if not request.url.path.startswith(PATH):
@@ -46,7 +46,7 @@ def offer_plane(monkeypatch, simulated_plane):
         assert 'authorization' not in request.headers
         state['requests'].append(request)
         if request.url.path.endswith('/attachments/'):
-            rows = [{'id': A, 'attributes': {'name': 'Financiera Risco.pdf'}, 'is_uploaded': True,
+            rows = [{'id': A, 'attributes': {'name': 'Presupuesto Risco.pdf'}, 'is_uploaded': True,
                      'asset': 'private/file/path'}]
             if state['attachment_pages']:
                 second = bool(request.url.params.get('cursor'))
@@ -127,7 +127,7 @@ def levels(access, level):
         session.commit()
 
 
-def test_get_troc_literals_headline_doubts_and_attachments(client, access, offer_plane):
+def test_get_equipment_offer_literals_headline_doubts_and_attachments(client, access, offer_plane):
     offer_plane['sheet']['provenance'] = {'model': {**PDF, 'status': 'doubt', 'quote': 'Risco?',
         'by': 'person-a', 'at': '2026-10-16T10:00:00Z'}}
     offer_plane['sheet']['data']['model'] = 'Risco'
@@ -135,12 +135,12 @@ def test_get_troc_literals_headline_doubts_and_attachments(client, access, offer
     assert result['headline'] == HEADLINE and result['headline_reason'] is None
     assert result['fields']['monthly_payment'] == {'value': '242.21', 'display': '242,21 €/mes', 'provenance': None}
     assert result['fields']['tin_pct']['display'] == '8,00 %'
-    assert result['fields']['mileage_km']['display'] == '12.000 km'
+    assert set(result['fields']) == set(offer_plane['sheet']['data'])
     assert result['fields']['valid_until']['display'] == '31/12/2026'
     assert result['doubt_fields'][0]['field'] == 'model'
     assert result['doubt_fields'][0]['provenance']['quote'] == 'Risco?'
     assert result['calculations'] == CALCULATIONS and result['calculation_display']['tae_pct'] == '9,10 %'
-    assert result['attachments'] == [{'id': A, 'name': 'Financiera Risco.pdf'}]
+    assert result['attachments'] == [{'id': A, 'name': 'Presupuesto Risco.pdf'}]
     assert result['legal'] == GOLD['legal'] and result['legal_status'] == 'generado'
     assert result['revision'] == 1 and result['legal_revision'] == 2
     assert [(r.method, r.url.path) for r in offer_plane['requests']] == [('GET', PATH + 'offer/'), ('GET', PATH + 'offer/legal/'), ('GET', PATH + 'attachments/')]
@@ -153,17 +153,18 @@ def test_doubt_metadata_does_not_replace_the_backends_published_text(client, acc
     assert result['doubt_fields'][0]['field'] == 'monthly_payment'
 
 
-def test_renting_uses_native_text_without_local_vo_requirements(client, access, offer_plane):
+def test_renting_uses_only_the_supplied_terms(client, access, offer_plane):
     offer_plane['sheet'].update(offer_type='renting', data={'monthly_payment': '100.00'})
-    offer_plane['legal'].update(headline='Renting nativo: 100 €/mes', legal='Condiciones propias de renting.')
+    offer_plane['legal'].update(headline='Alquiler de equipo: 100 €/mes', legal='Incluye mantenimiento.')
     result = call(client, access, 'get_offer_sheet')
-    assert result['headline'] == 'Renting nativo: 100 €/mes'
-    assert result['legal'] == 'Condiciones propias de renting.'
+    assert result['headline'] == 'Alquiler de equipo: 100 €/mes'
+    assert result['legal'] == 'Incluye mantenimiento.'
 
 
 def test_renting_terms_round_trip_through_mcp_without_rates_or_rounding_price_per_km(client, access, offer_plane):
     fields = {'monthly_payment': '678.22', 'down_payment': '0.00', 'term_months': 48,
-        'annual_km': 10000, 'vat_included': False, 'included_services': 'Mantenimiento',
+        'registration_date': '2025-03-14', 'mileage_km': 12000, 'annual_km': 10000,
+        'vat_included': False, 'included_services': 'Mantenimiento',
         'excess_km_price': '0.0456', 'excess_km_terms': 'Según contrato'}
     written = call(client, access, 'update_offer_sheet', fields=fields,
         provenance={field: MANUAL for field in fields}, expected_revision=1, offer_type='renting')
@@ -171,6 +172,8 @@ def test_renting_terms_round_trip_through_mcp_without_rates_or_rounding_price_pe
     offer_plane['sheet']['calculations'] = {'derived': {'rental_total': '32554.56', 'total_km': '40000', 'cost_per_km': '0.8139'}, 'checks': [], 'incomplete': []}
     offer_plane['legal'].update(headline='', legal='', error='template_missing')
     result = call(client, access, 'get_offer_sheet')
+    assert result['fields']['registration_date']['display'] == '14/03/2025'
+    assert result['fields']['mileage_km']['display'] == '12.000 km'
     assert result['fields']['excess_km_price']['display'] == '0,0456 €/km'
     assert result['fields']['vat_included']['display'] == 'No'
     assert 'tin_pct' not in result['fields'] and 'tae_pct' not in result['fields']
@@ -183,7 +186,7 @@ def test_renting_terms_round_trip_through_mcp_without_rates_or_rounding_price_pe
 def test_attachment_pages_are_followed_in_one_tool_call(client, access, offer_plane):
     offer_plane['attachment_pages'] = True
     result = call(client, access, 'get_offer_sheet')
-    assert [row['name'] for row in result['attachments']] == ['Financiera Risco.pdf', 'Ficha.pdf']
+    assert [row['name'] for row in result['attachments']] == ['Presupuesto Risco.pdf', 'Ficha.pdf']
 
 
 def test_update_provenance_returns_native_checks_and_revision_checked_undo(client, access, offer_plane):

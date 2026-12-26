@@ -2,6 +2,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { pathToFileURL } from "node:url";
+import { daysAgo } from "../calendar.mjs";
 import { DEMO_SESSION_MS, demoTransport, listenDemo, respond } from "../demo.mjs";
 import { companyDemo, companyFrame } from "../example/company-data.mjs";
 import { workRoutes } from "../work-routes.mjs";
@@ -27,7 +28,7 @@ const owner = ids.ines;
 const app = INSTALLED.get("appointments");
 
 async function directory(db) {
-  const identities = new IdentityMap({ db });
+  const identities = new IdentityMap({ db, now: daysAgo(40) });
   for (const [subject, { name, role }] of Object.entries(staff)) {
     const id = ids[subject];
     if (id === owner) await identities.firstOwner(issuer, subject, owner);
@@ -39,7 +40,7 @@ async function directory(db) {
     }
     await db.run("INSERT INTO identities VALUES ($1,$2,true)", [id, name]);
   }
-  const registry = new ClientRegistry(db), clients = [];
+  const registry = new ClientRegistry(db, daysAgo(39)), clients = [];
   for (const { name, family } of patients)
     clients.push(await registry.create(owner, { name: `${name} · familia ${family}` }, async () => true));
   const scope = (...indices) => indices.map(index => clients[index].id);
@@ -76,9 +77,9 @@ export async function startClinic({ port = 4395, host = "127.0.0.1" } = {}) {
   const menus = menuDesk(session => server.pageFor(session));
   const configure = page => menus.configure(clinicSources(page));
   const server = createBffServer({
-    key: randomBytes(32), dist, ownerIds: [owner], matrix: MATRIX, membershipMode: "1", clientesPanel: "1",
+    key: randomBytes(32), dist, ownerIds: [owner], matrix: MATRIX, membershipMode: "1", clientsPanel: "1",
     puertaAltas: { orden: async order => order === "invitar" ? { subject: randomUUID() } : { ok: true } },
-    buscador: true, oidc: { entrada: true, client: { issuer } },
+    search: true, oidc: { signIn: true, client: { issuer } },
   }, { db, renderFrame: companyFrame("clinic", page => company.configure(page)), fetchImpl: async () => { throw new Error("Unexpected external request"); } });
   if (!await server.membershipReady) throw new Error("Could not start the membership directory");
   server.listen(0, "127.0.0.1");

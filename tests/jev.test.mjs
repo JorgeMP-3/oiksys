@@ -5,13 +5,13 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { readFile } from "node:fs/promises";
-import { SettingsStore } from "../src/ajustes.mjs";
-import { JevStore, createJevService, validEstado, ESTADO_SCHEMA, FRESCURA_MS } from "../src/jev.mjs";
-import { PermisosStore, authenticatedService, createPermisosService, parseServices, tokenHash } from "../src/permisos.mjs";
+import { SettingsStore } from "../src/admin-settings.mjs";
+import { JevStore, createJevService, validState, STATE_SCHEMA, FRESHNESS_MS } from "../src/jev.mjs";
+import { PermissionsStore, authenticatedService, createPermissionsService, parseServices, tokenHash } from "../src/permisos.mjs";
 import { parseRegistryServices } from "../src/clientes.mjs";
-import { createDirectorioService } from "../src/directorio.mjs";
+import { createDirectoryService } from "../src/directory.mjs";
 import { RoleStore } from "../src/roles.mjs";
-import { auditLog } from "../src/registro.mjs";
+import { auditLog } from "../src/audit-log.mjs";
 import { testDb } from "../test-support/pg.mjs";
 
 const matrix = JSON.parse(await readFile(new URL("../content/roles.json", import.meta.url), "utf8"));
@@ -25,7 +25,7 @@ const SERVICES = JSON.stringify({
 const NOW = Date.parse("2026-11-05T14:36:00+01:00");
 
 const state = (over = {}) => ({
-  schema_version: ESTADO_SCHEMA, generado_en: "2026-11-05T14:35:10+01:00",
+  schema_version: STATE_SCHEMA, generado_en: "2026-11-05T14:35:10+01:00",
   pasada: { id: "2026-11-05T14:30:00+01:00", perfil: "analysis-jev.v2-images.v1" },
   ajustes: { origen: "bff", imagenes: true, fotogramas: false },
   presupuestos: [{ id: "mensual", gastado_nano: 1_234_000_000, limite_nano: 38e9, techo_nano: null },
@@ -63,9 +63,9 @@ test("jev: the credential of the producer only has its scope; the others are sti
 });
 
 test("jev: the producer gets nothing of permissions or of the directory", async t => {
-  const db = await testDb(t), roles = new RoleStore(db, matrix, [OWNER]), store = new PermisosStore(db, matrix, roles, () => 1);
+  const db = await testDb(t), roles = new RoleStore(db, matrix, [OWNER]), store = new PermissionsStore(db, matrix, roles, () => 1);
   const services = parseServices(SERVICES), isProxy = async () => true;
-  for (const handler of [createPermisosService({ store, services, isProxy }), createDirectorioService({ store, services, isProxy })]) {
+  for (const handler of [createPermissionsService({ store, services, isProxy }), createDirectoryService({ store, services, isProxy })]) {
     const server = createServer(async (req, res) => { if (!await handler(req, res)) res.writeHead(418).end(); });
     server.listen(0, "127.0.0.1"); await once(server, "listening"); t.after(() => new Promise(r => server.close(r)));
     const base = `http://127.0.0.1:${server.address().port}`, auth = { authorization: "Bearer " + tokens.jev };
@@ -144,7 +144,7 @@ test("jev: a state that does not meet the schema gives 400 and is not saved", as
     state({ generado_en: "2026-11-05T14:50:00+01:00" }), // from the future
     state({ generado_en: "2026-11-04T12:00:00+01:00" }), // more than 26 h
     state({ pasada: { id: "persona@ejemplo.test", perfil: "x" } }),
-    state({ pasada: { id: "a", perfil: "x", cliente: "Concesionario" } }),
+    state({ pasada: { id: "a", perfil: "x", cliente: "Cliente" } }),
     state({ ajustes: { origen: "otro", imagenes: true, fotogramas: false } }),
     state({ presupuestos: [{ id: "otro", gastado_nano: 1, limite_nano: 1, techo_nano: null }] }),
     state({ presupuestos: [{ id: "mensual", gastado_nano: 1, limite_nano: 1, techo_nano: null }, { id: "mensual", gastado_nano: 1, limite_nano: 1, techo_nano: null }] }),
@@ -168,12 +168,12 @@ test("jev: the panel sees the state with its time, and after more than 26 h only
   const { store } = await setup(t, { now: () => clock });
   assert.equal((await store.read(nobody)).status, 403);
   assert.deepEqual((await store.read(owner)).body, { schema_version: "oiksys.jev-lectura.v1", frescura_horas: 26, reciente: false, generado_en: null, estado: null });
-  await store.guardar(state());
+  await store.save(state());
   let body = (await store.read(owner)).body;
   assert.equal(body.reciente, true);
   assert.equal(body.generado_en, "2026-11-05T14:35:10+01:00");
   assert.deepEqual(body.estado.experimentos, [{ id: "fotogramas", gastado_nano: 1e9, techo_nano: 1e9 }]);
-  clock = Date.parse("2026-11-05T14:35:10+01:00") + FRESCURA_MS + 1;
+  clock = Date.parse("2026-11-05T14:35:10+01:00") + FRESHNESS_MS + 1;
   body = (await store.read(owner)).body;
   assert.deepEqual([body.reciente, body.estado, body.generado_en], [false, null, "2026-11-05T14:35:10+01:00"], "no old figures");
 });
@@ -181,6 +181,6 @@ test("jev: the panel sees the state with its time, and after more than 26 h only
 test("jev: validEstado accepts the example document of the contract", async () => {
   const text = await readFile(new URL("../docs/contracts/oiksys-jev-lectura-v1.md", import.meta.url), "utf8");
   const sample = JSON.parse(/```json\n(\{\n  "schema_version": "oiksys\.jev-estado\.v1"[\s\S]*?)\n```/.exec(text)[1]);
-  assert.ok(validEstado(sample, Date.parse(sample.generado_en)));
+  assert.ok(validState(sample, Date.parse(sample.generado_en)));
   assert.ok(JSON.stringify(sample).length < 4096);
 });

@@ -7,20 +7,38 @@ import { workDemo } from "../deploy/work-demo.mjs";
 const clients = "/api/bff/v1/my-clients", tasks = "/api/sections/plan", notices = "/api/sections/notifications";
 const studio = "/api/sections/studio", inbox = "/api/reception/v1/summary";
 
-test("past events and deadlines stay fixed as time passes, while today follows Madrid", () => {
+test("what has happened stays where it was as time passes, and what is to be done is always as far from today", () => {
   let time = new Date("2026-07-07T21:59:00Z");
   const demo = workDemo({ company: "agency", clients: [{ id: "c1" }, { id: "c2" }, { id: "c3" }], now: () => time });
   const read = path => demo.answer("GET", new URL(path, "http://localhost"))[1];
   const past = () => [read(inbox).items[0].last_message_at, read(studio + "?from=2026-07-01&to=2026-07-08").to_review[0].since, read(notices).items[0].created_at,
-    read("/api/agentes/v2/notices").notices[0].created_at, read(tasks).items[0].date];
-  const before = past();
-  assert.equal(before[0], "2026-07-07T19:59:00.000Z");
+    read("/api/agentes/v2/notices").notices[0].created_at];
+  const before = past(), due = () => read(tasks).items[0].date, dated = () => read("/api/work/v1/todos").items.find((item) => item.title === "Dated").due;
+  assert.equal(demo.answer("POST", new URL("/api/work/v1/todos", "http://localhost"), { title: "Dated", client_id: null, due: "2026-07-07" })[0], 201);
+  const first = due();
+  // It was opened at midnight: two hours before is told at the end of that afternoon.
+  assert.match(before[0], /^2026-07-07T16:\d\d/);
   assert.equal(read(tasks).day, "2026-07-07");
   time = new Date("2026-07-08T01:03:00Z");
   assert.equal(read(tasks).day, "2026-07-08");
   assert.deepEqual(past(), before);
+  // Plan counts its campaigns from today too: the same piece has the same day in both.
+  assert.ok(due() > first, `${first} → ${due()}`);
+  assert.equal(dated(), "2026-07-07", "what somebody has dated is theirs");
   demo.restart();
   assert.deepEqual(past(), before);
+});
+
+test("what Plane keeps is of the projects a person is in, and seeing the client is not enough", () => {
+  const demo = workDemo({ company: "agency", clients: [{ id: "c1", plane_project_id: "p1" }, { id: "c2", plane_project_id: "p2" }, { id: "c3" }] });
+  const read = (path, projects) => demo.answer("GET", new URL(path, "http://localhost"), null, { projects })[1];
+  const from = (projects) => {
+    const paid = read("/api/sections/paid", projects);
+    return [read(studio, projects).to_review, read(notices, projects).items, paid.offer_alerts.items, paid.ready_to_publish.items].map(list => [...new Set(list.map(item => item.client.id))].sort());
+  };
+  assert.ok(from(undefined).some(clients => clients.length > 1));
+  assert.ok(from(new Set(["p1"])).every(clients => clients.every(id => id === "c1")));
+  assert.deepEqual(from(new Set()), [[], [], [], []]);
 });
 
 test("the agency can have a busy day without changing who can see or act on each client", { timeout: 120000 }, async t => {
@@ -44,7 +62,7 @@ test("the agency can have a busy day without changing who can see or act on each
   assert.match(message.title, /Cambio en el vídeo/);
   assert.match(piece.work_item.name, /Vídeo/);
   for (const text of [message.text, piece.note, notice.text]) assert.match(text, /música .*cierre/);
-  assert.match(piece.work_item.name, /pide cambiar la música/);
+  assert.equal(piece.work_item.name, "Vídeo de Elena en la óptica");
   assert.match(piece.note, /Falta cambiarla antes de aprobar/);
   assert.ok(piece.since < message.last_message_at && message.last_message_at < notice.created_at);
   if (piece.news) {

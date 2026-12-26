@@ -5,14 +5,14 @@ import { createAdmin } from "../public/_frame/v1/admin-state.js";
 
 const ME = "11111111-1111-4111-8111-111111111111", ANA = "22222222-2222-4222-8222-222222222222", NORTH = "cl_" + "a".repeat(26), SOUTH = "cl_" + "b".repeat(26);
 /** A page over a server that keeps what it is sent. `fail`: how the next write ends. */
-function page({ search = "", down = [], fail = null } = {}) {
+function page({ search = "", down = [], fail = null, more = {}, pages } = {}) {
   const server = { version: 1, exceptions: {}, writes: [], invitations: [], fail };
   const answers = {
     "/roles.json": () => ({ roles: [{ id: "admin", label: "Administrador" }, { id: "studio", label: "Estudio" }], sections: [] }),
     "/api/admin/roles": () => ({ users: [{ id: ME, display_name: "Olga", role: "admin", is_owner: true, is_guest: false }, { id: ANA, display_name: "Ana", role: "studio", is_owner: false, is_guest: false }, ...server.invitations.map((one) => ({ id: one.user_id, display_name: "Nora", role: "studio", is_owner: false, is_guest: false }))] }),
     "/api/admin/permisos": () => ({ schema_version: "oiksys.permisos.v1", version: server.version, actions: ["leer", "editar", "borrar"], apps: [{ id: "crm", label: "CRM", por_cliente: true }], templates: {}, exceptions: structuredClone(server.exceptions) }),
     "/api/admin/client-registry": () => ({ clients: [{ id: NORTH, name: "Norte", state: "active" }, { id: SOUTH, name: "Sur", state: "active" }] }),
-    "/api/admin/identities": () => ({ identities: [] }), "/api/admin/invitations": () => ({ invitations: server.invitations }),
+    "/api/admin/identities": () => ({ identities: [] }), "/api/admin/invitations": () => ({ invitations: server.invitations }), ...more,
   };
   const read = async (url) => { if (down.includes(url)) throw Object.assign(new Error(), { status: 503 }); if (!answers[url]) throw Object.assign(new Error(), { status: 404 }); return answers[url](); };
   const send = async (url, body, method = "POST") => {
@@ -27,10 +27,21 @@ function page({ search = "", down = [], fail = null } = {}) {
   };
   let query = search;
   const address = { search: () => query, hash: () => "", push: (next) => (query = next), replace: (next) => (query = next) };
-  return { server, admin: createAdmin({ read, send, address, me: { id: ME, owner: true, role: "admin" }, where: { local: true, issuer: "", installed: ["crm"], uuid: () => "r" } }), query: () => query };
+  return { server, admin: createAdmin({ read, send, address, me: { id: ME, owner: true, role: "admin" }, where: { local: true, issuer: "", installed: ["crm"], uuid: () => "r", pages } }), query: () => query };
 }
 const ana = (admin) => admin.state().people.find((one) => one.id === ANA);
 const give = (admin, clients) => { admin.pick(null, { target: ana(admin), give: true }); admin.pick("crm"); admin.change({ clients }); };
+
+test("the pages have the name of the menu, whoever looks", async () => {
+  const matrix = { roles: [{ id: "admin", label: "Administrador" }], sections: [], menuLabels: { Planificador: "Plan", Estudio: "Piezas" } };
+  const access = { sections: [{ id: "plan", label: "Planificador", editable: true }, { id: "studio", label: "Estudio", editable: true }, { id: "paid", label: "Paid Media", editable: true }, { id: "home", label: "Inicio", editable: true }], access: {} };
+  const { admin } = page({ more: { "/roles.json": () => matrix, "/api/admin/access": () => access }, pages: { paid: "Alertas de los anuncios" } });
+  await admin.start();
+  assert.deepEqual(admin.state().access.sections.map((one) => one.label), ["Plan", "Piezas", "Alertas de los anuncios", "Inicio"]);
+  const without = page({ down: ["/api/admin/access"] });
+  await without.admin.start();
+  assert.equal(without.admin.state().access, null);
+});
 
 test("a permission is given, it can be taken back, and only what was ticked is sent", async () => {
   const { admin, server } = page();

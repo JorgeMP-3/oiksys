@@ -96,7 +96,7 @@ export function pieceRows(value, { link, approves = false }) {
     const name = text(item.work_item.name), client = clientOf(item.client ?? item.project), can = canOf(item), blocked = text(item.blocked), decides = Boolean(item.approval?.execution_id) && !blocked && can.has("approve");
     const id = text(item.approval?.execution_id) || nameless(item.work_item.href, name);
     return row("pieces", id, "decision", { title: name, client, context: [client?.name, blocked === "author" ? t.byYou : text(item.author?.display_name)].filter(Boolean).join(" · "), due: day(item.due_date), body: text(item.note), waits: true, name, format: text(item.format),
-      author: text(item.author?.display_name), since: item.since ?? null, ...versionOf(item), preview: item.preview ?? null, approval: item.approval ?? null, blocked: item.approval?.execution_id ? blocked || null : null, href: link(item.work_item.href), out: true,
+      author: text(item.author?.display_name), since: item.since ?? null, ...versionOf(item), preview: item.preview ?? null, approval: item.approval ?? null, blocked: item.approval?.execution_id || blocked === "author" ? blocked || null : null, href: link(item.work_item.href), out: true,
       actions: [...(decides ? ["review", "approve"] : []), ...(decides && can.has("changes") ? ["changes"] : []), ...(item.approval?.execution_id ? ["later"] : []), "openPlane"] });
   });
 }
@@ -117,7 +117,7 @@ export function outcomeOf(value) {
 export function receptionRows(value) {
   if (value?.schema_version !== "oiksys.reception.summary.v1" || !Array.isArray(value.items)) invalid("reception");
   return Object.assign(value.items.filter((item) => text(item?.id)).map((item) => {
-    const channel = t.channels[item.channel] ?? t.sources.reception, can = canOf(item), client = text(item.client_name) && !item.unassigned ? { id: null, name: text(item.client_name) } : null;
+    const channel = t.channels[item.channel] ?? t.sources.reception, can = canOf(item), client = item.unassigned ? null : clientOf(item.client) ?? clientOf({ name: item.client_name });
     const own = { title: text(item.title) || channel, client, body: text(item.text), at: instant(item.last_message_at), channel, sender: text(item.sender_display), answered: item.answered ?? null, href: null };
     return client ? row("reception", item.id, "notice", { ...own, context: `${client.name} · ${channel}`, unread: true, actions: [...(can.has("seen") ? ["seen"] : []), "later"] })
       : row("reception", item.id, "decision", { ...own, context: [t.noClient, own.sender].filter(Boolean).join(" · "), waits: true, actions: [...(can.has("classify") ? ["classify"] : []), "later"] });
@@ -166,8 +166,8 @@ export function signalRows(value, { results, pieces }) {
   const clients = [...new Map(alerts.map((item) => clientOf(item.client)).filter(Boolean).map((one) => [one.id ?? one.name, one])).values()];
   const ads = alerts.length ? [row("ads", signOf(alerts.map((item) => item.ad.name)), "signal", { waits: true, title: t.ads(alerts.length), client: clients.length === 1 ? clients[0] : null, context: clients.map((one) => one.name).join(" · "),
     ads: alerts.map((item) => ({ name: text(item.ad.name), about: text(item.value), client: clientOf(item.client), since: instant(item.since) ?? day(item.since) })), href: results, actions: ["see", "later"] })] : [];
-  const ready = list(value.ready_to_publish?.items).map((item) => text(item?.work_item?.name)).filter(Boolean);
-  return [...offers, ...ads, ...(ready.length ? [row("ready", "pieces", "signal", { waits: true, title: t.ready(ready.length), context: t.readyAbout, ads: ready.map((name) => ({ name })), href: pieces, actions: ["see"] })] : [])];
+  const ready = list(value.ready_to_publish?.items).filter((item) => text(item?.work_item?.name)).map((item) => ({ name: text(item.work_item.name), client: clientOf(item.client ?? item.project) }));
+  return [...offers, ...ads, ...(ready.length ? [row("ready", "pieces", "signal", { waits: true, title: t.ready(ready.length), context: [...new Set(ready.map((one) => one.client?.name).filter(Boolean))].join(" · ") || t.readyAbout, ads: ready, href: pieces, actions: ["see"] })] : [])];
 }
 
 /** What the applications say about the person's clients, from GET /api/inicio/avisos: seven days, one line per client and matter. It has no identifier, so it only opens. */
@@ -204,19 +204,30 @@ export function todoRows(value) {
   });
 }
 
-/** Only the installed home endpoint can receive its own optional, reversible completion. */
+// How much of one application Inicio takes, whatever it sends: the page has to answer, and a row is one line.
+export const MOST = 200;
+const LONG = { title: 200, context: 120, client: 200, text: 2000, label: 60, past: 200 };
+const cut = (value, most) => { const whole = text(value); return whole.length > most ? Array.from(whole).slice(0, most - 1).join("").trimEnd() + "…" : whole; };
+const soonest = (a, b) => { const [x, y] = [a, b].map((item) => (DAY.test(item.due) ? item.due : "9")); return x < y ? -1 : x > y ? 1 : 0; };
+
+/**
+ * Only the installed home endpoint can receive its own optional, reversible completion. With more rows than MOST, the ones
+ * for soonest stay. One more row says how many are only in the application: those, and the ones that came without a title.
+ */
 export function applicationRows(value, app) {
   const source = "app:" + app.id;
   if (value?.schema_version !== "oiksys-work.v1" || !Array.isArray(value.items)) invalid(source);
-  return value.items.filter(item => text(item?.id) && text(item.title)).map(item => {
-    const action = item.completion, label = text(action?.label), past = text(action?.past);
+  const all = value.items.filter(item => text(item?.id) && text(item.title)), shown = all.length > MOST ? [...all].sort(soonest).slice(0, MOST) : all, left = value.items.length - shown.length;
+  const more = row(source, "", "decision", { title: t.moreOf(left, app.label), label: app.label, icon: app.icon, href: app.href, actions: ["open"] });
+  return shown.map(item => {
+    const action = item.completion, label = cut(action?.label, LONG.label), past = cut(action?.past, LONG.past), client = clientOf(item.client);
     const completion = app.home && label && past && Number.isSafeInteger(item.revision) && item.revision >= 0
       ? { endpoint: app.home, label, past } : null;
-    return row(source, item.id, "decision", { title: text(item.title), label: app.label, icon: app.icon, body: text(item.text),
-      client: clientOf(item.client), context: text(item.context), due: day(item.due),
+    return row(source, item.id, "decision", { title: cut(item.title, LONG.title), label: app.label, icon: app.icon, body: cut(item.text, LONG.text),
+      client: client && { ...client, name: cut(client.name, LONG.client) }, context: cut(item.context, LONG.context), due: day(item.due),
       ...(completion && { completion, revision: item.revision }),
       href: app.href + "?item=" + encodeURIComponent(item.id), actions: completion ? ["done", "open"] : ["open"] });
-  });
+  }).concat(left ? more : []);
 }
 
 /** What this person put off (GET /api/work/v1/later): the key of each row and the day it comes back. */
@@ -249,6 +260,26 @@ export function listsOf(all, later = new Map(), { now = new Date() } = {}) {
     arrived: newest(rest.filter((one) => one.kind === "notice" && one.unread)), seen: newest(rest.filter((one) => one.kind === "notice" && !one.unread)),
     later: waiting.sort((a, b) => (a.until < b.until ? -1 : 1)),
   };
+}
+
+/**
+ * The same lists by client, for the list of Clientes: what Inicio has for this person about each one, in the order of
+ * Inicio and last what was put off. A signal of several clients says to each one how many are theirs. A source that only
+ * knows the name counts when it is of one client alone.
+ * @param {ReturnType<typeof listsOf>} lists
+ * @param {{ id: string, name: string, plane?: string | null }[]} clients  the ones of this person
+ * @returns {Map<string, { key: string, title: string, due: string | null, until?: string, place: "mine" | "others" | "arrived" | "later" }[]>}
+ */
+export function byClient(lists, clients) {
+  const out = new Map(), called = (name) => { const same = clients.filter((one) => one.name === name); return same.length === 1 ? same[0].id : null; };
+  const idOf = (client) => (!client ? null : client.id ? clients.find((one) => one.id === client.id || one.plane === client.id)?.id : called(client.name));
+  const say = (row, place) => {
+    const each = row.client ? [idOf(row.client)] : (row.ads ?? []).map((ad) => idOf(ad.client));
+    for (const id of new Set(each)) if (id) out.set(id, [...(out.get(id) ?? []), { key: row.key, title: row.client ? row.title : t[row.source](each.filter((one) => one === id).length), due: row.due, until: row.until, place }]);
+  };
+  for (const { id, rows } of lists.mine) for (const row of rows) say(row, id === "others" ? "others" : "mine");
+  for (const place of ["arrived", "later"]) for (const row of lists[place]) say(row, place);
+  return out;
 }
 
 /** How many things wait for this person. */

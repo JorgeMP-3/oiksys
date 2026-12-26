@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { myClients } from "../src/my-clients.mjs";
 import { ClientRegistry } from "../src/clientes.mjs";
 import { writeFrame } from "../src/frame-person.mjs";
-import { todoBlock } from "../src/person-menu.es.mjs";
+import { tasksBlock } from "../src/person-menu.es.mjs";
 import W from "../public/_frame/v1/es-work.js";
 import { workDemo } from "./work-demo.mjs";
 import { demoOrigin } from "./demo.mjs";
@@ -21,11 +21,11 @@ export function workPage(company, page) {
       data.sources.sort((a, b) => order.indexOf(a) - order.indexOf(b));
     }
     for (const block of data.blocks) block.simulated = ["ads", "crm"].includes(block.id);
-    if (home) data.blocks.push({ id: "todos", label: todoBlock, href: null, simulated: false }, { id: "reception", label: W.home.sources.reception, href: null, simulated: false });
+    if (home) data.blocks.push({ id: "todos", label: tasksBlock, href: null, simulated: false }, { id: "reception", label: W.home.sources.reception, href: null, simulated: false });
   } else {
     if (home) { data.sources.push("todos"); data.can.push("todos"); }
     const tool = items.find(item => item.id === "tool:cortes");
-    if (home) data.blocks.push({ id: "todos", label: todoBlock, href: null, simulated: false });
+    if (home) data.blocks.push({ id: "todos", label: tasksBlock, href: null, simulated: false });
     if (tool) data.blocks.push({ id: tool.id, label: tool.label, href: tool.href, simulated: false });
   }
   return page;
@@ -55,6 +55,23 @@ async function restoreClients(server, original, owner) {
   }
 }
 
+/**
+ * The reads of a page arrive together, and each one has to know who asks and what they see. They ask it once. Whoever
+ * arrives when that is already being read waits for the next time: what has just been changed always counts.
+ */
+export function together(read) {
+  const turns = new Map();
+  return (key) => {
+    const turn = turns.get(key) ?? { now: null, next: null };
+    turns.set(key, turn);
+    return turn.next ??= (async () => {
+      await turn.now?.catch(() => {});
+      [turn.now, turn.next] = [turn.next, null];
+      try { return await read(key); } finally { if (!turn.next && turns.get(key) === turn) turns.delete(key); }
+    })();
+  };
+}
+
 /** Return true when this request was answered here. Everything else goes through the normal demo transport. */
 export function workRoutes({ company, server, base, transport, clients, ids, owner, fixtures, extra, projects, configure = page => page, mode = () => null }) {
   const demo = workDemo({ company, clients, ids, fixtures });
@@ -66,6 +83,14 @@ export function workRoutes({ company, server, base, transport, clients, ids, own
     const scope = await myClients(server.permisosStore, target, Boolean(projects));
     return new Set(scope.clients.map(client => client.id));
   }
+  const whose = together(async (cookie) => {
+    const response = await fetch(base + "/auth/session", { headers: { cookie } });
+    if (!response.ok) return { status: response.status };
+    const session = await response.json();
+    if (session.user.is_guest !== false) return { status: 403 };
+    const page = configure(workPage(company, await server.pageFor(session)));
+    return { session, page, visible: (await myClients(server.permisosStore, session.user, session.plane_connected)).clients };
+  });
   return async (req, res, url) => {
     const strip = req.method === "GET" && await choicesFile(url.pathname);
     if (strip) return res.writeHead(200, { "content-type": strip.type, "cache-control": "no-cache" }).end(strip.body);
@@ -88,10 +113,9 @@ export function workRoutes({ company, server, base, transport, clients, ids, own
       catch { return error(422, "invalid_request"); }
     }
     // Read again after the body. A tab can outlive its account, a section or a client grant.
-    const response = await fetch(base + "/auth/session", { headers: { cookie: transport.upstreamCookie(req.headers.cookie) } });
-    if (!response.ok) return error(response.status, response.status === 401 ? "authentication_required" : "forbidden");
-    const session = await response.json();
-    if (session.user.is_guest !== false || (registry && !session.user.can_manage_roles)) return error(403, "forbidden");
+    const { status, session, page, visible } = await whose(transport.upstreamCookie(req.headers.cookie));
+    if (status) return error(status, status === 401 ? "authentication_required" : "forbidden");
+    if (registry && !session.user.can_manage_roles) return error(403, "forbidden");
     if (write && (!session.csrf_token || req.headers["x-csrf-token"] !== session.csrf_token
       || (req.headers.origin && req.headers.origin !== demoOrigin(req)))) return error(403, "forbidden");
     if (path === "/demo/restart") {
@@ -108,13 +132,12 @@ export function workRoutes({ company, server, base, transport, clients, ids, own
       if (failure !== "409") return error(503, "unavailable");
     }
     if (registry) return error(422, "invalid_request");
-    const page = configure(workPage(company, await server.pageFor(session))), { data } = page;
-    const { clients: visible } = await myClients(server.permisosStore, session.user, session.plane_connected);
+    const { data } = page;
     const entries = new Set(data.catalogue.flatMap(group => group.items.flatMap(item => item.reads ?? [item.id])));
     if (extra?.handles(path)) return extra.answer({ path, url, req, res, body, json, error, visible, entries, page, user: session.user });
     const allowed = [...data.sources];
     if (data.blocks.some(block => block.id === "studio")) allowed.push("pieces");
-    const context = { allowed, me: session.user.id, visible, approve: data.can.includes("approve"), results: entries.has("results"),
+    const context = { allowed, me: session.user.id, visible, projects: projects && new Set(session.user.projects?.map(project => project.id)), approve: data.can.includes("approve"), results: entries.has("results"),
       conflict: simulate && failure === "409" };
     if (path === "/api/work/v1/people" && !write) {
       context.team = new Map(await Promise.all(people.map(async id => [id, await recipientScope(id)])));

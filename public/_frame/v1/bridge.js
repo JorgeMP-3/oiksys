@@ -1,5 +1,6 @@
 // Both generations of module pages receive the three pieces the portal writes for this person.
 // Only the frame is inserted. Moving the module could drop focus, reload an iframe or lose an error.
+import { ask } from "./session.js";
 import { guard, startFrame, T } from "./work-frame.js";
 
 async function personalFrame(host, signal) {
@@ -7,7 +8,7 @@ async function personalFrame(host, signal) {
   const current = host.dataset.okCurrent || document.body.dataset.okCurrent || document.body.dataset.oiksysModule;
   if (current) url.searchParams.set("current", current);
   else url.searchParams.set("path", location.pathname);
-  const response = await fetch(url, { credentials: "same-origin", cache: "no-store", signal });
+  const response = await ask(url, { signal });
   if (!response.ok) {
     const error = new Error("frame_unavailable");
     error.notice = response.status === 401 ? T.frame.sessionEnded : T.frame.menuDown;

@@ -79,8 +79,8 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
   const has = (...ids) => blocks.some((block) => ids.includes(block.id));
 
   // ── The list ──────────────────────────────────────────────────────────────
-  function clientRow(one, open, known, todos) {
-    const own = known?.of.get(one.id), shown = own?.kind === "ready" ? own.figures : null, next = todos?.[0];
+  function clientRow(one, open, known) {
+    const own = known?.of.get(one.id), shown = own?.kind === "ready" ? own.figures : null, [next, ...rest] = clients.workOf(one.id);
     return html`<li class="ok-client" data-key=${one.id} ?data-open=${open}>
       <a class="ok-row-main" href=${clients.href(one.id)} aria-current=${open ? "true" : nothing} @click=${(event) => { if (plain(event)) { event.preventDefault(); clients.open(one.id); } }}>
         <b>${one.name}</b>
@@ -89,7 +89,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
           <span class="ok-client-n is-leads"><i>${t.cols.leads} </i>${count(shown.leads)}<em aria-hidden="true"> leads</em></span>
           <span class="ok-client-n is-cpl"><i>${t.cols.cpl} </i>${valueOf(amount(shown.cpl, shown.currency))}</span>
           <span class="ok-client-n is-change"><i>${t.cols.change} </i>${changeOf(shown.change.leads)}</span>`}
-        ${!todos ? nothing : html`<span class="ok-client-next">${next ? html`<i>${t.yours}: </i>${next.title}${next.until ? html`<span> · ${t.backOn(namedDay(next.until))}</span>` : next.due ? html`<span ?data-late=${next.due < today()}> · ${shortDay(next.due)}</span>` : nothing}` : t.nothingYours}</span>`}
+        ${!next ? nothing : html`<span class="ok-client-next is-work"><i>${t.places[next.place]}: </i><span>${next.title}</span>${next.until ? html`<small>${t.backOn(namedDay(next.until))}</small>` : next.due ? html`<small ?data-late=${next.due < today()}>${shortDay(next.due)}</small>` : nothing}${rest.length ? html`<small>${t.andMore(rest.length)}</small>` : nothing}</span>`}
       </a>
     </li>`;
   }
@@ -101,8 +101,9 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
       ${all.clients.length > 4 ? html`<p class="ok-filter"><label><span class="ok-sr">${t.filter}</span><input type="search" .value=${state.filter} maxlength=${FILTER_MAX} placeholder=${t.filter} autocomplete="off" spellcheck="false" @input=${(event) => clients.filter(event.target.value)}></label></p>` : nothing}
       ${all.missing ? html`<p class="ok-list-note">${t.missing[all.missing]}</p>` : nothing}
       ${known.kind === "down" ? html`<p class="ok-list-note">${t.figuresDown}</p>` : nothing}
+      ${clients.workDown() ? html`<p class="ok-problem is-list" role="alert"><span>${t.workDown}</span><button type="button" @click=${clients.readWork}>${T.retry}</button></p>` : nothing}
       ${columns && shown.length ? html`<div class="ok-client-head" aria-hidden="true">${["client", "spend", "leads", "cpl", "change"].map((id) => html`<span>${t.cols[id]}</span>`)}</div>` : nothing}
-      <ul class="ok-rows">${repeat(shown, (one) => one.id, (one) => clientRow(one, one.id === state.chosen.id, columns ? known : null, state.todos.kind === "ready" ? clients.todosOf(one.id) : null))}</ul>
+      <ul class="ok-rows">${repeat(shown, (one) => one.id, (one) => clientRow(one, one.id === state.chosen.id, columns ? known : null))}</ul>
       ${shown.length ? nothing : all.clients.length ? html`<p class="ok-list-note" role="status">${t.noMatch}</p>` : empty(manages ? t.emptyNew : t.empty)}
       ${columns && shown.length ? html`<div class="ok-list-foot"><span>${t.figures}</span>${own.simulated ? simulated(own.label) : nothing}</div>` : nothing}
       ${manages ? archived(state) : nothing}
@@ -168,13 +169,12 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
   /** A block of the client: which application it comes from, what it says, and the way in. It loads alone and fails alone. */
   function blockOf(block, one) {
     const answer = clients.answer(block.id), { id } = block, tool = id.startsWith("tool:"), app = id.startsWith("app:");
-    // A 401 that arrives here is of that module alone: `read` (work-frame.js) has seen that the session is open.
-    const kind = answer?.kind === "ended" ? "down" : answer?.kind ?? "loading";
+    const kind = answer?.kind ?? "loading";
     // Nothing of it is this person's, or the client is not in Plane: the block is not there.
     if (["omit", "link"].includes(kind) || !fits(block, one)) return nothing;
     const about = tool && data.catalogue?.flatMap((group) => group.items).find((item) => item.id === id)?.about, ready = !["loading", "down", "big"].includes(kind);
     const href = block.href && (app ? `${block.href}?client=${encodeURIComponent(one.id)}` : ["ads", "crm"].includes(id) ? `${block.href}?cliente=${encodeURIComponent(one.id)}` : ["plan", "studio"].includes(id) && one.plane ? `${block.href}?proyecto=${encodeURIComponent(one.plane)}` : block.href), part = id === "attention", name = part ? t.attention.name : id === "plan" && answer?.month ? t.plan.name(answer.month) : block.label;
-    const said = () => tool ? html`${about ? html`<p>${about}</p>` : nothing}${because("toolClient", T.needs.toolAlone, T.needs.toolClient)}`
+    const said = () => tool ? html`${about ? html`<p>${about}</p>` : nothing}${because("toolClient", T.needs.toolAlone, T.needs.toolClient(block.label))}`
       : kind === "loading" ? html`<div class="ok-block-wait" aria-hidden="true"><i></i><i></i></div>`
       : kind === "big" ? quiet(t.plan.big)
       : kind === "down" ? problemLine(t.blockDown(block.label), html`<button type="button" @click=${() => clients.retry(id)}>${T.retry}</button>`)

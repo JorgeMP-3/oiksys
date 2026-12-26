@@ -58,4 +58,11 @@ test("a standalone owner can grant an application without a menu its first clien
   await panel.getByText("Citas", { exact: true }).waitFor();
   assert.deepEqual(await permissions(), { leer: { all: false, clients: [initial[0].id] }, confirmar: none });
   assert.deepEqual(await clients(), initial);
+
+  // A link kept from the previous interface goes to its page here too (local-home.js), and Inicio alone stays.
+  for (const [kept, page] of [["/shell/#perfil", "/next/perfil/"], ["/movil/?pwa=1#cliente", "/next/clientes/"], ["/shell/", "/next/"]]) {
+    await employee.goto(kept);
+    await employee.waitForURL(workshop.address + page);
+    await employee.locator(".ok-menu a").first().waitFor();
+  }
 });

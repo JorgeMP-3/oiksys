@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 export async function account(address, role) {
   const cookies = new Map();
   let csrf;
-  async function request(path, body, method = body === undefined ? "GET" : "POST") {
+  async function request(path, body, method = body === undefined ? "GET" : "POST", accept) {
     const response = await fetch(address + path, { method, redirect: "manual", headers: {
-      cookie: [...cookies.values()].join("; "), ...(csrf && { "x-csrf-token": csrf }), "content-type": "application/json",
+      cookie: [...cookies.values()].join("; "), ...(csrf && { "x-csrf-token": csrf }), "content-type": "application/json", ...(accept && { accept }),
     }, body: JSON.stringify(body) });
     for (const set of response.headers.getSetCookie()) cookies.set(set.split("=")[0], set.split(";")[0]);
     return response;

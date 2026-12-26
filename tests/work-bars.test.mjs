@@ -38,14 +38,14 @@ for (const { name, launch, context } of browsers(["computer"])) {
     open("on a computer what is wrong also goes before the figures, and with nothing wrong there is no gap", { width: 1440, height: 900 }, "/next/resultados/?rol=admin", ".ok-rs-wrong li", async ({ page }) => {
       await page.waitForSelector('[data-block="crm"] .ok-figures');
       assert.deepEqual((await blocks(page)).slice(0, 3), ["now", "crm", "ads"]);
-      await pick(page, "Motor Ejemplo");
+      await pick(page, "Panadería Calamiga");
       await page.waitForSelector('[data-block="now"]', { state: "detached" });
       await page.waitForSelector('[data-block="crm"] .ok-figures');
       assert.deepEqual((await blocks(page)).slice(0, 2), ["crm", "ads"]);
     });
 
     open("when what is wrong comes late, the figures are already there and do not move", { width: 1440, height: 900 }, "/next/resultados/?rol=admin", ".ok-rs-wrong li", async ({ page }) => {
-      await pick(page, "Motor Ejemplo");
+      await pick(page, "Panadería Calamiga");
       await page.waitForSelector('[data-block="now"]', { state: "detached" });
       let release;
       const held = new Promise((done) => { release = done; });

@@ -71,13 +71,13 @@ def register(server, bridge):
 
     @server.tool(structured_output=True, annotations=READ)
     async def get_work_item_order_type(workspace_slug: Slug, project_id: Id, work_item_id: Id) -> dict[str, Any]:
-        """Read a piece's order type: new_campaign, modify_elements, modify_price, clone, or empty (unspecified). Independent of VN/VO/VIDEO and Pasos progress. Example: get_work_item_order_type(..., work_item_id='uuid')."""
+        """Read a piece's order type: new_campaign, modify_elements, modify_price, clone, or empty (unspecified). Independent of the piece type and Pasos progress. Example: get_work_item_order_type(..., work_item_id='uuid')."""
         return await bridge.api(item(workspace_slug, project_id, work_item_id) + 'piece/', area='work')
 
     @server.tool(structured_output=True, annotations=SET)
     async def set_work_item_order_type(workspace_slug: Slug, project_id: Id, work_item_id: Id,
         order_type: Literal['new_campaign', 'modify_elements', 'modify_price', 'clone', '']) -> dict[str, Any]:
-        """Set one order type; empty clears it. Does not change Pasos, progress, VN/VO/VIDEO or the description. Requires active write membership; archived items and child issues are read-only. Repeating the value is safe. Logged with undoable=false. Example: set_work_item_order_type(..., work_item_id='uuid', order_type='modify_price')."""
+        """Set one order type; empty clears it. Does not change Pasos, progress, the piece type or the description. Requires active write membership; archived items and child issues are read-only. Repeating the value is safe. Logged with undoable=false. Example: set_work_item_order_type(..., work_item_id='uuid', order_type='modify_price')."""
         return await logged(bridge, tool='set_work_item_order_type', area='work', method='PATCH',
             path=item(workspace_slug, project_id, work_item_id) + 'piece/', payload={'order_type': order_type},
             entity_id=uuid(work_item_id), full_result=True, summary=f'Set order type: {order_type or "unspecified"}')

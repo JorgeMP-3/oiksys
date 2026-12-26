@@ -23,7 +23,7 @@ cl_7m2k9d4q8x1v5b3n6r0t2w8y4c
 ```json
 {
   "id": "cl_7m2k9d4q8x1v5b3n6r0t2w8y4c",
-  "name": "Concesionario Ejemplo",
+  "name": "Óptica Nortelia",
   "state": "active",
   "version": 3,
   "plane": { "project_id": "0f8e…-uuid", "link_version": 2, "linked_at": "2026-10-31T12:00:00Z" },
@@ -140,6 +140,6 @@ Each change is written in the log of the panel (`oiksys.audit.v1`, `kind: "clien
 
 ## Adding many clients at once
 
-`node src/sembrar-clientes.mjs < clients.json`, where the portal's server runs, reads
+`node src/seed-clients.mjs < clients.json`, where the portal's server runs, reads
 `[{"plane_project_id": "<UUID>", "name": "…"}]`. It only rehearses; `--aplicar` saves. It can be repeated: a project that
 already belongs to a client creates nothing, and a different name is reported.

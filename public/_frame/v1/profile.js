@@ -1,6 +1,7 @@
 // OikSys frame v1 · Mi perfil (/next/perfil/): how the person sees the application, what they can do in it and what is
 // connected with their account. What it remembers is in profile-state.js, what each thing means in profile-rows.js, and
 // profile-view.js draws it.
+import { ask } from "./session.js";
 import { band, data, read, send, session, startFrame } from "./work-frame.js";
 import { namedSentence, readAdministrators } from "./admins-model.js";
 import { createProfile } from "./profile-state.js";
@@ -19,7 +20,7 @@ const MENUS = ".ok-side .ok-menu:not(.is-foot), .ok-bar";
 const inMenu = () => [...document.querySelectorAll(".ok-side .ok-menu:not(.is-foot) a > span")].map((one) => one.textContent);
 /** The server writes the menu: when the person changes theirs, the one of this page is asked again and put in its place. */
 async function menuChanged() {
-  const text = await fetch(location.pathname, { credentials: "same-origin", cache: "no-store" }).then((response) => (response.ok ? response.text() : null), () => null);
+  const text = await ask(location.pathname).then((response) => (response.ok ? response.text() : null), () => null);
   if (!text) return;
   const fresh = new DOMParser().parseFromString(text, "text/html").querySelectorAll(MENUS), now = document.querySelectorAll(MENUS);
   if (fresh.length !== now.length) return;

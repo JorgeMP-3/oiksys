@@ -9,15 +9,15 @@ import { toNewsItems } from "../src/news.mjs";
 const site = JSON.parse(await readFile(new URL("../deploy/example/site.json", import.meta.url), "utf8"));
 const apps = JSON.parse(await readFile(new URL("../content/apps.json", import.meta.url), "utf8"));
 
-test("cada app resuelve a una URL absoluta de oiksys.example o a una página del portal", () => {
+test("every app resolves to an absolute URL of oiksys.example or to a page of the portal", () => {
   for (const app of apps) {
     const url = resolveUrl(app.url, site);
     assert.match(url, /^(https:\/\/[a-z]+\.oiksys\.example(\/|$)|(\/[a-z]+)+\/$)/, `${app.id}: ${url}`);
-    assert.ok(!url.includes("{"), `${app.id} deja un hueco sin resolver: ${url}`);
+    assert.ok(!url.includes("{"), `${app.id} leaves a gap unresolved: ${url}`);
   }
 });
 
-test("sin slug de workspace, los enlaces profundos caen a la raíz de Plane", () => {
+test("without the slug of a workspace, the deep links fall back to the root of Plane", () => {
   assert.equal(resolveUrl("{planeUrl}/{workspace}/grapheus", { ...site, workspaceSlug: null }), site.planeUrl);
   assert.equal(
     resolveUrl("{planeUrl}/{workspace}/grapheus", { ...site, workspaceSlug: "ejemplo" }),
@@ -25,7 +25,7 @@ test("sin slug de workspace, los enlaces profundos caen a la raíz de Plane", ()
   );
 });
 
-test("el markdown de una release no puede inyectar HTML ni enlaces no http", () => {
+test("the markdown of a release cannot inject HTML nor links that are not http", () => {
   const html = renderMarkdown('<script>alert(1)</script>\n\n[x](javascript:alert(1)) [ok](https://a.b/?q="x")\n- **uno**\n- `dos`');
   assert.ok(!html.includes("<script>"));
   assert.ok(!html.includes('href="javascript:'));
@@ -33,7 +33,7 @@ test("el markdown de una release no puede inyectar HTML ni enlaces no http", () 
   assert.ok(html.includes("<ul><li><strong>uno</strong></li><li><code>dos</code></li></ul>"));
 });
 
-test("una dirección https suelta en una release es un enlace; lo demás sigue siendo texto", () => {
+test("an https address alone in a release is a link; everything else is still text", () => {
   const link = (address) => `<a href="${address}" rel="noopener">${address}</a>`;
   // Up to the first space, without the punctuation that ends the sentence; «&» is escaped once, in both places.
   assert.equal(renderMarkdown("Ver https://a.test/x?a=1&b=2. Y (https://b.test/y), fin"), `<p>Ver ${link("https://a.test/x?a=1&amp;b=2")}. Y (${link("https://b.test/y")}), fin</p>`);
@@ -48,7 +48,7 @@ test("una dirección https suelta en una release es un enlace; lo demás sigue s
   assert.equal(renderMarkdown("**https://n.test**"), `<p><strong>${link("https://n.test")}</strong></p>`);
 });
 
-test("las releases se convierten en noticias, sin borradores y con la más reciente primero", () => {
+test("the releases become news, without drafts and with the most recent first", () => {
   const items = toNewsItems(
     [
       { tag_name: "v1", name: "", published_at: "2026-10-01T00:00:00Z", html_url: "https://github.com/x/v1", body: "a" },
@@ -60,7 +60,7 @@ test("las releases se convierten en noticias, sin borradores y con la más recie
   assert.deepEqual(items.map((i) => i.title), ["v1", "Dos"]);
   const page = news => newsPage({ apps, news, site, lockup: "" });
   const html = page({ items });
-  assert.ok(html.indexOf(">Dos<") < html.indexOf(">v1<"), "la más reciente va primero");
+  assert.ok(html.indexOf(">Dos<") < html.indexOf(">v1<"), "the most recent goes first");
   assert.match(page({ items: [] }), /Todavía no hay noticias publicadas/);
 });
 

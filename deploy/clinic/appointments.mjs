@@ -25,11 +25,14 @@ function home({ today, items }) {
   })));
 }
 
-function record({ items, local }, id) {
+// A visit of today is still to come until somebody says that the patient has arrived, as Inicio says it.
+const came = (item, today) => item.date < today || Boolean(item.arrived);
+
+function record({ items, today }, id) {
   const visits = items.filter(item => item.client.id === id);
   if (!visits.length) return { ...work([]), client_id: id };
-  const last = visits.findLast(item => item.date + " " + item.time < local);
-  const next = visits.find(item => item.date + " " + item.time >= local);
+  const last = visits.findLast(item => came(item, today));
+  const next = visits.find(item => !came(item, today));
   return { ...work([
     { label: t.patient, text: visits[0].species + " · " + visits[0].age },
     { label: t.last, text: summary(last) },
@@ -50,10 +53,13 @@ function visit(item, selected) {
   </li>`;
 }
 
+/** A client this person cannot see, or that does not exist: the page says the same for both, and shows nothing else. */
+const unknownPatient = app => `<div class="ok-app-root consultation"><p class="patient-filter">${t.unknown} <a class="ok-link" href="${app.manifest.ruta}">${t.all}</a></p><div data-arrival-status></div></div>`;
+
 function document(app, lockup, schedule, query, patient) {
   const { today, items } = schedule, selected = items.find(item => item.id === query.get("item"));
   const visits = patient ? items.filter(item => item.client.id === patient.id) : items;
-  const next = visits.find(item => item.date + " " + item.time >= schedule.local);
+  const next = visits.find(item => !came(item, today));
   const date = selected?.date ?? (validDay(query.get("fecha")) ? query.get("fecha") : patient && next ? next.date : today);
   const weekly = query.get("vista") === "semana", step = weekly ? 7 : 1;
   const monday = addDays(date, -((new Date(date + "T12:00:00Z").getUTCDay() + 6) % 7));
@@ -63,7 +69,7 @@ function document(app, lockup, schedule, query, patient) {
   const move = (offset, label, mark) => `<a class="ok-btn is-icon is-quiet" href="${esc(link(addDays(date, offset)))}" aria-label="${label}">${glyph(mark)}</a>`;
   const days = weekly ? week : [date];
   const heading = weekly ? `${short(monday)} – ${short(week.at(-1))}` : full(date);
-  const main = `<div class="ok-app-root consultation">
+  const main = !patient && query.has("client") ? unknownPatient(app) : `<div class="ok-app-root consultation">
     ${patient ? `<p class="patient-filter"><b>${esc(patient.name)}</b> <a class="ok-link" href="${app.manifest.ruta}">${t.all}</a></p>` : ""}
     <nav class="date-bar" aria-label="${t.dates}">
       ${move(-step, t.previous(weekly), "back")}<h2>${heading}</h2>${move(step, t.next(weekly), "forward")}
@@ -107,17 +113,21 @@ export async function appointments(app, permissions, clients, present) {
     async answer({ path, url, req, res, body, json, error, visible, entries, page, user }) {
       const writing = req.method === "POST" && path === interfaz.inicio;
       if (!writing && req.method !== "GET") return error(405, "method_not_allowed");
-      if (!entries.has(app.id)) return error(403, "forbidden");
+      // Whoever is opening the page gets a page, as docs/contracts/oiksys-shell-v1.md says of «Sin acceso». Any other request, the code.
+      const opening = path === ruta && (req.headers["sec-fetch-mode"] === "navigate" || /(?:^|,)\s*text\/html\s*(?:;|,|$)/i.test(req.headers.accept ?? ""));
+      const refuse = () => opening ? res.writeHead(302, { location: `/_shell/sin-acceso/${app.id}/`, "cache-control": "private, no-store" }).end() : error(403, "forbidden");
+      if (!entries.has(app.id)) return refuse();
       // The registry supplies the current names. The application's own grants decide which visits and notes are disclosed.
       const [scope, notes, recordable] = await permissions.snapshot(async tx => [
         await permissions.clients(user.id, app.id, "leer", tx),
         await permissions.clients(user.id, app.id, "historia", tx),
         await permissions.clients(user.id, app.id, "llegada", tx),
       ]);
-      if (!scope.todos && !scope.clientes.length) return error(403, "forbidden");
+      if (!scope.todos && !scope.clientes.length) return refuse();
       const patients = visible.filter(person => scope.clientes.includes(person.id));
       const id = url.searchParams.get("client"), patient = patients.find(person => person.id === id);
-      if ((id !== null || path === interfaz.cliente) && !patient) return error(404, "not_found");
+      const missing = (id !== null || path === interfaz.cliente) && !patient;
+      if (missing && !opening) return error(404, "not_found");
       const schedule = book(clients, patients, new Set(notes.clientes));
       for (const item of schedule.items) {
         if (item.date !== schedule.today) continue;
@@ -142,7 +152,7 @@ export async function appointments(app, permissions, clients, present) {
       if (path === interfaz.cliente) return json(200, record(schedule, id));
       if (path === app.protected) return json(200, schedule);
       const html = document(app, lockup, schedule, url.searchParams, patient);
-      return res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store",
+      return res.writeHead(missing ? 404 : 200, { "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store",
         "content-security-policy": CSP }).end(present(html, page));
     },
   };

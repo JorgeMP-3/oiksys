@@ -45,8 +45,8 @@ export function membershipNotice(body, session) {
   return session?.plane_connected === false ? "link" : "down";
 }
 
-/** Why the list did not arrive: the session ended (401), this account is not of the team (403), or it failed. */
-export const listFailure = (error) => (error?.status === 401 ? "ended" : error?.status === 403 ? "denied" : "down");
+/** Why the list did not arrive: this account is not of the team (403), or it failed. */
+export const listFailure = (error) => (error?.status === 403 ? "denied" : "down");
 
 /** The client the address names, only when it is one of the person's: null otherwise («No encontramos ese cliente»). */
 export const clientOf = (clients, chosen) => (chosen.kind === "client" ? clients.find((client) => client.id === chosen.id) ?? null : null);
@@ -114,13 +114,12 @@ export function matching(clients, text) {
 
 /**
  * What a block does with a failed read of its owner: `omit` it (the owner denies the person, 403, or does not know
- * the client for them, 404), `link` (no Plane link: one whole state on the page), `ended` (the portal's session
- * ended: only the BFF's reads say so) or `down` (say so, with «Reintentar»).
+ * the client for them, 404), `link` (no Plane link: one whole state on the page), `big` (too much to read at once) or
+ * `down` (say so, with «Reintentar»).
  */
-export function blockFailure(error, { bff = false } = {}) {
+export function blockFailure(error) {
   if (error?.status === 403 || error?.status === 404) return "omit";
   if (error?.status === 409 && error.code === "plane_link_required") return "link";
-  if (error?.status === 401 && bff) return "ended";
   if (error?.status === 409 && error.code === "read_limit") return "big";
   return "down";
 }

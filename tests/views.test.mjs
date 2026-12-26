@@ -6,7 +6,7 @@ import { IncomingMessage, request as httpRequest } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { createBffServer } from '../src/server.mjs';
 import { ViewsStore, forgetPerson } from '../src/views.mjs';
-import { AccessStore } from '../src/acceso.mjs';
+import { AccessStore } from '../src/access.mjs';
 import { testDb } from '../test-support/pg.mjs';
 import { tempDir } from '../test-support/tmp.mjs';
 
@@ -81,7 +81,7 @@ test('HTTP flag closes all routes before authentication, and enabled routes chec
   for (const [path,method] of [['','GET'],['','POST'],['/active','GET'],['/active','PUT'],['/catalogue','GET'],['/defaults','PUT'],[`/${id}/copy`,'POST'],[`/${id}`,'PUT'],[`/${id}`,'DELETE']])
     for (const session of [false,true]) assert.equal((await off.request('/api/views/v1'+path,method,{},session)).status,404);
   const on=await server(t,true);
-  // The frame asks for the person's view only on this signal of the session (oiksys-frame.v1, «Views»).
+  // The frame asks for the person's view only on this signal of the session (oiksys-frame.v1, «What the server says»).
   assert.equal((await (await off.request('/auth/session')).json()).views,undefined);
   assert.equal((await (await on.request('/auth/session')).json()).views,true);
   // A guest (a client's account: Plane role 5) never gets the signal, with Views on or off: the frame is the team's.
@@ -131,7 +131,7 @@ async function teamServer(t, local = false) {
   const [{id:toolId}]=await db.query("SELECT id FROM tool_registry WHERE name='group-tool'");
   const members=new Map([[A,15],[B,15]]), tokens=new Map(), now=Date.now();
   const instance=createBffServer({key:randomBytes(32),secret:'s'.repeat(40),ownerIds:[A],matrix,workspace:'demo',dist:root,views:true,
-    herramientas:{dir:tools},membershipMode:local?'1':'0'}, {db,now:()=>now,fetchImpl:async(_url,options)=>{
+    tools: { dir: tools},membershipMode:local?'1':'0'}, {db,now:()=>now,fetchImpl:async(_url,options)=>{
       const id=tokens.get(options.headers.authorization.slice(7));
       return Response.json({schema_version:'nexo-me.v1',user:{id,display_name:'Person'},workspace:{slug:'demo',role:members.get(id)??15},projects:[]});
     }});

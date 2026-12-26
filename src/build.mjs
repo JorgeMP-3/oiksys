@@ -18,9 +18,10 @@ import { IDENTITY_MODULES, MODULE_PATHS, INSTALLED } from "./modules.mjs";
 import { firstPaintCss, firstPaintPre } from "./frame-first-paint.mjs";
 import { guideTitles, videosManifest } from "./guides.mjs";
 import { loadPlugins, DEFAULT_PLUGINS_FILE } from "./plugins-manifest.mjs";
+import { currentSettings } from "./settings.mjs";
 import { architectureModel } from "./architecture.mjs";
 import { architectureText } from "./render-architecture.mjs";
-import { connectClickupFramePage, connectCorreoFramePage, connectHubPage, connectPlaneFramePage, connectionsPage } from "./render-frame-connect.mjs";
+import { connectClickupFramePage, connectMailFramePage, connectHubPage, connectPlaneFramePage, connectionsPage } from "./render-frame-connect.mjs";
 import { withNames } from "./product-name.mjs";
 import { withPreloads } from "./frame-preload.mjs";
 import { versionFrameAssets } from "./frame-asset-versions.mjs";
@@ -68,7 +69,7 @@ export function versionAssets(html, versions) {
   return out;
 }
 
-export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = process.env.NEXO_PLUGINS_FILE ?? DEFAULT_PLUGINS_FILE, installationPublic = join(INSTALLATION_DIR, "public") } = {}) {
+export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = currentSettings().OIKSYS_PLUGINS_FILE ?? DEFAULT_PLUGINS_FILE, installationPublic = join(INSTALLATION_DIR, "public") } = {}) {
   // The installation's addresses in the prose too, from the same site.json.
   const contentText = (text) => installationText(withNames(text)), readContent = async (path) => JSON.parse(contentText(await readFile(join(root, path), "utf8")));
   // Validate before deleting dist: a missing or invalid input cancels the whole build.
@@ -166,7 +167,7 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
       "next/resultados/index.html": resultsPage(common),
       "next/conectar/plane/index.html": connectPlaneFramePage(common),
     } : {}),
-    ...(SERVICES.correo ? { "next/conectar/correo/index.html": connectCorreoFramePage(common) } : {}),
+    ...(SERVICES.correo ? { "next/conectar/correo/index.html": connectMailFramePage(common) } : {}),
     ...(complete ? {
       "next/guias/interfaz/index.html": interfaceGuidePage({ ...common, matrix }),
       "next/guias/primer-dia/index.html": firstDayGuidePage({ ...common, matrix }),
@@ -249,5 +250,5 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
 if (import.meta.url === `file://${process.argv[1]}`) {
   await rm(join(root, "dist"), { recursive: true, force: true }); // Also the second output that versions before wrote.
   const { outDir, pages, example } = await build();
-  console.log(`${pages.length} páginas en ${outDir}${example ? " (noticias de ejemplo)" : ""}`);
+  console.log(`${pages.length} pages in ${outDir}${example ? " (example news)" : ""}`);
 }

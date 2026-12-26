@@ -1,13 +1,13 @@
 // Webs in the frame. Only an upload has a body other than JSON.
-import { band, csrf, data, ended, read, send, session, startFrame } from "./work-frame.js";
+import { ask } from "./session.js";
+import { band, csrf, data, read, send, session, startFrame } from "./work-frame.js";
 import { createWebs } from "./webs-state.js";
 import { mountWebs } from "./webs-view.js";
 import W from "./es-webs.js";
 
 export async function upload(url, body) {
-  const response = await fetch(url, { method: "POST", credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(65_000),
+  const response = await ask(url, { method: "POST", signal: AbortSignal.timeout(65_000),
     headers: { "content-type": "application/gzip", "x-csrf-token": await csrf() }, body });
-  if (response.status === 401 && await ended()) return new Promise(() => {});
   return { status: response.status, body: await response.json().catch(() => null) };
 }
 

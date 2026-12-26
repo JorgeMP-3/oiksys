@@ -28,8 +28,8 @@ test("no tools is a list, not a failure; any other answer is «down», never an 
     assert.deepEqual(galleryOf(value), { kind: "down" });
 });
 
-test("why the read failed: no session, an installation without team tools, or the BFF down", () => {
-  assert.deepEqual([401, 404, 503, undefined].map((status) => galleryFailure({ status })), ["ended", "off", "down", "down"]);
+test("why the read failed: an installation without team tools, or the BFF down", () => {
+  assert.deepEqual([404, 503, undefined].map((status) => galleryFailure({ status })), ["off", "down", "down"]);
 });
 
 test("the gallery leads the tools group for the team where the installation serves tools, with or without a tool", () => {

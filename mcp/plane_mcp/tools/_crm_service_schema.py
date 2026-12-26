@@ -3,6 +3,7 @@ import re
 import unicodedata
 from datetime import date
 from decimal import Decimal
+from functools import lru_cache
 from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
@@ -38,11 +39,15 @@ LeadID = Annotated[str, Field(strict=True, pattern=r'^[A-Za-z0-9._:-]{1,256}$')]
 Amount = Annotated[str, Field(strict=True, pattern=r'^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$')]
 
 
-class Source(Closed):
-    provider: Literal['walcu', 'fidelity', 'motorflash']
-    external_source_id: Annotated[str, Field(strict=True, pattern=r'^[a-z0-9][a-z0-9-]{0,127}$')]
-    source_name: BusinessText
-    timezone_name: Literal['Europe/Madrid', 'Atlantic/Canary', 'UTC']
+@lru_cache
+def source_model(providers):
+    """The source of an installation with these providers. The order of the fields is the one the CRM receives."""
+    class Source(Closed):
+        provider: Literal[providers]
+        external_source_id: Annotated[str, Field(strict=True, pattern=r'^[a-z0-9][a-z0-9-]{0,127}$')]
+        source_name: BusinessText
+        timezone_name: Literal['Europe/Madrid', 'Atlantic/Canary', 'UTC']
+    return Source
 
 
 class Coverage(Closed):
