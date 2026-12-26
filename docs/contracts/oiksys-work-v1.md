@@ -207,7 +207,7 @@ guardado» and offers to read again. It is never sent twice by itself.
 | What waits for this person, beside each client | The same `sources` as Inicio |
 | The version of a client, only with `clients` in `can` | `GET /api/admin/client-registry` |
 | «Nuevo cliente», «Cambiar nombre», «Archivar» | `POST` and `PATCH` of `/api/admin/client-registry` |
-| The figures and each block | Anuncios, CRM, `/api/sections/studio`, `/api/sections/planner`, `/api/webs` |
+| The figures and each block | Anuncios, CRM, `/api/sections/studio`, `/api/sections/planner`, `/api/webs`. A client opened without the list also reads the `pieces` of Inicio: a piece opens there only when Inicio has it, and in Plane when it does not |
 
 **Invented figures say so.** Anuncios marks each group of its figures with `data_origin`, and the answer of the CRM may carry the
 same field. With `synthetic`, the list and the block say «Datos de ejemplo». Without the field nothing is said.

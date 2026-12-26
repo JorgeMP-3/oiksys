@@ -166,7 +166,8 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.goto(new URL(href, origin + "/next/clientes/").href);
       await page.waitForSelector('[data-block="ads"] .ok-figures');
       await page.waitForLoadState("networkidle");
-      assert.deepEqual(asked.filter((one) => besideNames.test(one)), []);
+      // The pieces of Inicio, once: a piece of this client opens there only when Inicio has it, and in Plane when it does not.
+      assert.deepEqual(asked.filter((one) => besideNames.test(one)), ["/api/sections/studio"]);
       assert.ok(asked.length <= 15, `an open client asks ${asked.length} times: ${asked.join(" ")}`);
       asked.length = 0;
       await back(page, wide);
