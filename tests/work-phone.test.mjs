@@ -129,8 +129,32 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     await page.evaluate(() => scrollTo(0, 400));
     const moved = await top();
     assert.ok(moved.top >= CLOCK, `the title is at ${moved.top}`);
-    assert.equal(moved.over, "ok-band", "no row is seen behind the clock");
+    assert.match(moved.over ?? "", /^ok-(crown|band)$/, "no row is seen behind the clock");
   });
+
+  // Upright, the clock and the camera take the top and the line of the system the bottom; on its side, both edges.
+  const UPRIGHT = { top: 62, bottom: 34 }, TURNED = { left: 62, right: 62, bottom: 20 };
+  for (const [how, viewport, insets, opened] of [["upright", PAGE, UPRIGHT], ["on its side", { width: 874, height: 402 }, TURNED], ["on its side with something open", { width: 874, height: 402 }, TURNED, true]]) open(`in the application installed on a phone, the logo, the name, the company and the account are seen from the start (${how})`, "/next/", ".ok-row", async ({ page }) => {
+    if (!name.startsWith("chromium")) return; // Only Chromium can be told how much the camera and the clock take.
+    const own = await page.context().newCDPSession(page), { top: clock = 0, left = 0, right = 0 } = insets;
+    await own.send("Emulation.setSafeAreaInsetsOverride", { insets });
+    if (opened) { await page.locator(".ok-row-main").first().click(); await page.waitForSelector(".ok-panel"); await page.evaluate(() => scrollTo(0, 0)); }
+    const parts = { logo: ".ok-brand-mark", name: ".ok-brandset", company: ".ok-brand-company", account: ".ok-avatar" };
+    const look = (y) => page.evaluate(([y, parts, clock]) => {
+      scrollTo(0, y);
+      const at = (x, y) => document.elementFromPoint(x, y), whole = (node) => { const { left, top, right, bottom } = node.getBoundingClientRect(), over = at((left + right) / 2, (top + bottom) / 2); return { left, top, right, seen: Boolean(over && (node.contains(over) || over.contains(node)) && over.closest(".ok-crown")) }; };
+      const bare = []; for (let high = 4; high < clock; high += 8) for (const x of [20, 130, 200, 380]) if (!at(x, high)?.closest(".pr-strip, .ok-crown, .ok-band")) bare.push([x, high]);
+      return { bare, parts: Object.fromEntries(Object.entries(parts).map(([what, one]) => [what, whole(document.querySelector(`.ok-crown ${one}`))])) };
+    }, [y, parts, clock]);
+    const start = await look(0);
+    for (const [what, { left: from, right: to, seen }] of Object.entries(start.parts)) assert.ok(seen && from >= left && to <= viewport.width - right, `${what} is seen: ${JSON.stringify(start.parts[what])}`);
+    if (!clock) return;
+    for (const y of [0, 20, 44, 60, 80, 96, 140, 400]) {
+      const { bare, parts } = await look(y);
+      assert.deepEqual(bare, [], `with ${y}, nothing of the page is seen under the clock`);
+      for (const [what, { top }] of Object.entries(parts)) assert.ok(top >= clock, `with ${y}, the clock is not over ${what}: ${top}`);
+    }
+  }, viewport);
 
   open("what goes up never passes under the clock: Safari covers that only over something wide that stays at the top", "/next/", ".ok-row", async ({ page }) => {
     // Safari looks at the middle of the first line of the page for something fixed or sticky with its own ground.

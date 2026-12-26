@@ -43,8 +43,10 @@
 /* On an iPhone the page goes up under the clock, and Safari only covers it there with the colour of something as wide as the
    page that stays at the top. So the first line stays as well, until the band, which is higher, has gone over it. */
 @media (max-width: 59.99rem) and (pointer: coarse) {
-  .ok-crown { position: sticky; z-index: 11; top: var(--ok-away); }
+  .ok-crown { position: sticky; z-index: 11; top: calc(var(--ok-away) + var(--ok-seen-top, 0px)); }
   .ok-crown:has([open]) { z-index: 13; }
+  /* The ground of the clock is then the one of this line. The one of the band would go over the name before the page moves. */
+  .ok-band::before { display: none; }
 }
 .ok-work .ok-brand { min-width: 0; padding: 0; }
 .ok-work .ok-brandset { font-size: 0.9375rem; gap: 0 0.5625rem; }
