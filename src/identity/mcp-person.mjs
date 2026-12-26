@@ -1,5 +1,5 @@
 // Service-only person reader for oiksys.mcp-person.v1.
-import { authenticatedService } from '../permisos.mjs';
+import { authenticatedService } from '../permissions.mjs';
 import { UUID } from '../roles.mjs';
 
 const PREFIX = '/internal/identity/v1/people/';

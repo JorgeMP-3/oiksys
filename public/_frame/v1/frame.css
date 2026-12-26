@@ -33,7 +33,7 @@
 .ok .ok-top { display: flex; align-items: center; gap: var(--ok-sp-4); min-height: 3.5rem; }
 .ok .ok-top-grow { flex: 1; display: flex; justify-content: center; min-width: 0; }
 .ok .ok-sheet { container: ok-sheet / inline-size; flex: 1; min-width: 0; padding: var(--ok-sp-6) clamp(var(--ok-sp-4), 3vw, 2.25rem); border: 1px solid var(--ok-line); border-radius: var(--ok-r-sheet); background: var(--ok-surface); box-shadow: var(--ok-shadow-1); }
-/* A panel (Inicio, Clientes, Piezas, Plan): no paper. Its cards sit on the ground, so no box holds another box. */
+/* A panel (Home, Clients, Pieces, Plan): no paper. Its cards sit on the ground, so no box holds another box. */
 .ok .ok-sheet.is-bare { padding: var(--ok-sp-5) clamp(var(--ok-sp-2), 2vw, var(--ok-sp-5)) var(--ok-sp-6); border-color: transparent; background: none; box-shadow: none; }
 .ok .ok-btn.ok-menu-btn { display: none; }
 /* The person in the top bar: only where the rail is a drawer (below), so the profile is always one touch away. */
@@ -99,7 +99,7 @@
 .ok .ok-me :is(b, small):empty::before { content: "\a0"; }   /* the two lines keep their room until the session says who it is */
 .ok .ok-me small { color: var(--ok-fg-3); font-size: var(--ok-t-caption); }
 .ok .ok-rail [data-ok-menu] { display: grid; gap: var(--ok-sp-1); }
-/* Only the entries scroll: the foot (Administración, the person with Mi perfil and Salir) stays at the bottom of the
+/* Only the entries scroll: the foot (Administration, the user profile and sign out) stays at the bottom of the
    rail and of the drawer, also on a laptop of 768 px. The list takes the room left and scrolls inside it, with room
    at its sides for the mark of the current page and the focus ring; it keeps a few entries' height, and below that
    the whole rail scrolls as before. */
@@ -171,7 +171,7 @@
 .ok .ok-input:disabled { border-color: var(--ok-line); background: var(--ok-surface-2); color: var(--ok-fg-3); }
 .ok .ok-input[aria-invalid="true"] { border-color: var(--ok-bad); box-shadow: inset 0 0 0 1px var(--ok-bad); }
 .ok .ok-field.is-inline { display: inline-flex; align-items: center; gap: var(--ok-sp-2); }
-/* Beside its box the label keeps one line: the box gives way, not the words («Buscar un / cliente» in Clientes). */
+/* Beside its box the label keeps one line: the box gives way, not the words («Buscar un / cliente» in Clients). */
 .ok .ok-field.is-inline > label { flex: none; white-space: nowrap; }
 .ok .ok-chips { display: flex; flex-wrap: wrap; gap: var(--ok-sp-2); margin: 0 0 var(--ok-sp-3); }
 .ok .ok-filters > .ok-chips { margin: 0; }
@@ -359,7 +359,7 @@
 .ok .ok-alert.is-warn { border-color: var(--ok-warn); background: var(--ok-warn-soft); }
 .ok .ok-alert > :last-child:not(:first-child) { margin-left: auto; }
 .ok .ok-alert + .ok-metrics, .ok .ok-alert + .ok-state, .ok .ok-alert + .ok-grid { margin-top: var(--ok-sp-3); }
-/* Clientes: the notices above the list (Anuncios down or denied, rows without figures) keep apart from it. */
+/* Clients: the notices above the list (Anuncios down or denied, rows without figures) keep apart from it. */
 .ok [data-ok-clients-notice] > .ok-alert { margin-bottom: var(--ok-sp-3); }
 .ok .ok-alert b { display: block; }
 /* The line of Inicio for the first days of the interface: one row, the button in line with the sentence. */
@@ -511,11 +511,11 @@
 .ok [data-ok-client-period] { margin-bottom: var(--ok-sp-4); }
 .ok .ok-block > .ok-btn { justify-self: start; }
 .ok .ok-list + [data-ok-rest] { margin-top: var(--ok-sp-3); }
-/* Bandeja: the blocks of «Para mí» one under another, the parts of a section of «Todo», and a row's ways on. */
+/* Inbox: the blocks of «Para mí» one under another, the parts of a section of «Todo», and a row's ways on. */
 .ok .ok-tray-mine > * + *, .ok .ok-tray-body > * + * { margin-top: var(--ok-sp-3); }
 .ok .ok-tray-body > .ok-label { margin-bottom: 0; }
 .ok .ok-item.is-read .ok-item-title { font-weight: 400; }
-/* A row of Bandeja, in four parts: the mark of its source, what it is, when and its way on. Narrow, they stack: the
+/* A row of Inbox, in four parts: the mark of its source, what it is, when and its way on. Narrow, they stack: the
    mark and the moment on one line, then what it is, then the way on. */
 .ok .ok-tray-row { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "mark when" "what what" "act act"; align-items: center; gap: var(--ok-sp-1) var(--ok-sp-2); }
 .ok .ok-list.is-plain .ok-tray-row p { margin: 0; }
@@ -540,7 +540,7 @@
 .ok .ok-block .ok-item:last-child { border-bottom: 0; }
 .ok .ok-block .ok-item p { margin-top: var(--ok-sp-1); }
 .ok .ok-block .ok-piece-kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); gap: var(--ok-sp-3); margin: var(--ok-sp-2) 0 0; padding-top: 0; border-top: 0; }
-/* Estudio › Piezas: the path of a piece reads as one row of columns of equal width on a laptop (from 1248 px of
+/* Studio pieces: the path of a piece reads as one row of columns of equal width on a laptop (from 1248 px of
    window: about 930 px of sheet), as many as the page shows (three without Paid Media's). Below that, the usual
    grid stacks them in the same order. A column grows with its cards and scrolls with the page. Only the flow: the
    second view keeps the usual grid. A badge that says «late» wraps inside its narrow column. */
@@ -592,7 +592,7 @@
 .ok .ok-loading > .ok-skel:nth-child(even) { width: 55%; height: 0.875rem; margin-top: var(--ok-sp-3); }
 .ok .ok-loading > .ok-skel:nth-child(2) { margin-top: 0; }
 .ok .ok-loading > .ok-skel:nth-child(odd) { width: 85%; height: 0.625rem; }
-/* Map of connections (Cómo se conecta): the drawing in the frame's colours; the same graph in words on a narrow screen. */
+/* Map of connections («Cómo se conecta»): the drawing in the frame's colours; the same graph in words on a narrow screen. */
 .ok .ok-map { margin: 0; }
 .ok .ok-map > figcaption { max-width: 44rem; margin-top: var(--ok-sp-3); }
 .ok .ok-dg-wide { overflow-x: auto; }
@@ -619,7 +619,7 @@
 .ok .ok-dg-tall .ok-card .ok-card { margin-top: var(--ok-sp-3); }
 .ok .ok-dg-tall .ok-item-title a { color: inherit; text-decoration: none; }
 .ok .ok-dg-tall .ok-item-title a:hover { text-decoration: underline; }
-/* A written document inside a page (Qué vive dónde): its parts and its table keep their distance. */
+/* A written document inside a page («Qué vive dónde»): its parts and its table keep their distance. */
 .ok .ok-doc > .ok-item-title { margin-top: var(--ok-sp-5); }
 .ok .ok-doc > .ok-table-wrap { margin-top: var(--ok-sp-3); }
 /* An address to copy, with its button (the connector guides). */
@@ -674,7 +674,7 @@
   .ok .ok-top-brand .ok-brand-company { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* The search is a button at the end of the bar; open, its input lies over the bar and the list under it. */
   .ok .ok-search-box { position: static; flex: none; margin-left: auto; }
-  /* The person, at the end of the bar: the avatar is the link to Mi perfil, with the room a finger needs. It comes
+  /* The person, at the end of the bar: the avatar is the link to My profile, with the room a finger needs. It comes
      after the search button, or alone at the end when search is off. */
   .ok .ok-top-me { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 2.75rem; min-height: 2.75rem; margin-left: auto; border-radius: var(--ok-r-pill); text-decoration: none; }
   .ok .ok-search-box:not([hidden]) ~ .ok-top-me { margin-left: 0; }
@@ -729,15 +729,15 @@
   /* .is-text: the cells are sentences, not figures. The name of the column goes above its text, both from the left. */
   .ok .ok-table.is-rows.is-text td[data-ok-label] { display: block; padding-block: var(--ok-sp-1); text-align: left; }
   .ok .ok-table.is-rows.is-text td[data-ok-label]::before { display: block; }
-  /* A badge in a cell wraps too: on one line, «Todos los clientes» left the last column of Mi perfil past the edge. */
+  /* A badge in a cell wraps too: on one line, «Todos los clientes» left the last column of My profile past the edge. */
   .ok .ok-table td .ok-badge { white-space: normal; }
-  /* A text box with its label beside it (the filter of Clientes): the label goes above and the box takes the row. */
+  /* A text box with its label beside it (the filter of Clients): the label goes above and the box takes the row. */
   .ok .ok-field.is-inline:has(> .ok-input) { display: grid; width: 100%; }
   /* An alert with its action: when both do not fit on a line, the action goes under the text, at its start (beside
      it, the notice of the role took four lines of half the width). */
   .ok .ok-alert { flex-wrap: wrap; }
   .ok .ok-alert > :last-child:not(:first-child) { margin-left: 0; }
-  /* The editor of Mi vista: each entry's name takes the room left, so «Subir» and «Bajar» stand in one column for
+  /* The editor of My view: each entry's name takes the room left, so «Subir» and «Bajar» stand in one column for
      the thumb instead of following the length of each name. */
   .ok [data-ok-views] .ok-form-row > .ok-check { flex: 1 1 0; min-width: 0; }
   .ok .ok-fieldset.is-inline > legend { flex: 0 0 100%; line-height: 1.3; }
@@ -794,7 +794,7 @@
   .ok .ok-btn, .ok button:not(.ok-video-poster), .ok form, .ok form.ok-form, .ok .ok-filters, .ok .ok-chips, .ok .ok-seg, .ok .ok-select,
   .ok .ok-input, .ok .ok-check, .ok .ok-field:has(> .ok-seg, > .ok-select, > .ok-input),
   .ok .ok-approval-actions, .ok .ok-standin-actions, .ok .ok-section:has(> .ok-card.ok-form .ok-seg), .ok .ok-new { display: none; }
-  /* Clientes: the way back to the list and the «Abrir …» line of each block lead nowhere on paper. */
+  /* Clients: the way back to the list and the «Abrir …» line of each block lead nowhere on paper. */
   .ok [data-ok-client-period] { display: none; }
   .ok [data-ok-clients-crumb], .ok [data-ok-client-open] { display: none; }
   /* An action repeated on every row («Llevar a proyecto en Plane ↗», «Ver entrega en Plane ↗») is not done on paper. */

@@ -1,4 +1,4 @@
-// OikSys frame v1 · Bandeja (#1237, first cut): what is waiting for the person, from the sources Inicio already
+// OikSys frame v1 · Inbox: what is waiting for the person, from the sources Inicio already
 // reads. It parses nothing itself: each source arrives as the block of its own model (receptionBlock or inboxBlock
 // and notificationsBlock of day-model.js, noticesBlock of notices-model.js, the agents' notices of
 // /agent-notices.js), and this file only decides what a row says, which rows wait for the person and in what order.
@@ -32,7 +32,7 @@ export function sourceFailure(error, need = null, { absent = false } = {}) {
 
 // The agents' notices as a source: the validated list of /agent-notices.js (parseAgentNotices), newest first.
 export const agentsBlock = (notices) => ({ kind: "ready", items: [...notices].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)) });
-// The notices of the departments in Bandeja: Inicio's, without the one that counts what has come in, because here
+// The notices of the departments in Inbox: Inicio's, without the one that counts what has come in, because here
 // that is the section «Ha entrado» itself (and its link is a place of Inicio).
 export const trayNotices = (block) => (block.kind === "ready" ? { ...block, tiles: block.tiles.filter((tile) => tile.key !== "inbox") } : block);
 

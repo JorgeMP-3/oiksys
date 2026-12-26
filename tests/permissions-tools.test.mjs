@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile, rm } from 'node:fs/promises';
 import { bff, publishTool, toolManifest } from '../test-support/tools.mjs';
 import { PUBLIC_ORIGIN } from '../src/oauth-client.mjs';
-import { PermissionsStore } from '../src/permisos.mjs';
+import { PermissionsStore } from '../src/permissions.mjs';
 import { RoleStore } from '../src/roles.mjs';
 import { testDb } from '../test-support/pg.mjs';
 

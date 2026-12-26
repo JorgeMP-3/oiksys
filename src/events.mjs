@@ -10,7 +10,7 @@
 // was on is pruned, after 30 days.
 import T from "./es.mjs";
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { CLIENT_ID } from "./clientes.mjs";
+import { CLIENT_ID } from "./clients.mjs";
 
 export const SCHEMA = "oiksys.eventos.v1";
 export const NOTICES_SCHEMA = "oiksys.bff.avisos.v1";

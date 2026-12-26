@@ -69,7 +69,7 @@ test("schema 20 grants become visible orphans until a verified link moves them",
   const db = await testDb(t, { empty: true });
   await db.query("CREATE TABLE schema_migrations (version integer PRIMARY KEY, name text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())");
   for (const migration of (await available()).filter(item => item.version <= 20)) {
-    const sql = await readFile(new URL(`../src/migraciones/${migration.name}`, import.meta.url), "utf8");
+    const sql = await readFile(new URL(`../src/migrations/${migration.name}`, import.meta.url), "utf8");
     for (const statement of splitStatements(sql)) await db.query(statement);
     await db.run("INSERT INTO schema_migrations (version,name) VALUES ($1,$2)", [migration.version, migration.name]);
   }

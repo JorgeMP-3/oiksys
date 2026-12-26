@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bff, publishTool, toolManifest, ANA, GUEST } from '../test-support/tools.mjs';
-import { ClientRegistry } from '../src/clientes.mjs';
+import { ClientRegistry } from '../src/clients.mjs';
 import { search, searchAdapters } from '../src/search.mjs';
 import { searchRateLimit } from '../src/search-rate-limit.mjs';
 
@@ -63,7 +63,7 @@ test('inaccessible clients and tools cannot affect results, ordering or partial 
   const run = async includeHidden => {
     const permissions = {
       snapshot: fn => fn({query: async () => includeHidden ? [...hiddenClients, allowedClient] : [allowedClient]}),
-      comprobarCatalogo: async () => {},
+      checkCatalogue: async () => {},
       clients: async person => ({clientes: person === ANA ? [allowedClient.id] : []})
     };
     const tools = {published: async () => includeHidden ? [...hiddenTools, allowedTool] : [allowedTool]};

@@ -1,4 +1,4 @@
-// OikSys frame v1 · Clientes: /next/clientes/ is the list of the person's clients; with ?cliente=<cl_…> it is
+// OikSys frame v1 · Clients: /next/clientes/ is the list of the person's clients; with ?cliente=<cl_…> it is
 // the page of one. Everything waits for the list (GET /api/bff/v1/my-clients); then each block is asked to its owner
 // with the person's session, loads alone and fails alone: a block whose owner denies the person is omitted, one
 // whose owner does not answer says so with «Reintentar», and nothing that was not read is shown as zero.

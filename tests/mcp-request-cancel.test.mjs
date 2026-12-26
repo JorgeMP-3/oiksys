@@ -101,7 +101,7 @@ test('cancel versus legacy revoke serializes across PostgreSQL connections', { s
 test('request cancellation requires the dedicated service and returns exact terminal and conflict envelopes', async t => {
   const { Readable } = await import('node:stream');
   const { createConsentBindingService } = await import('../src/mcp-consent-service.mjs');
-  const { parseServices } = await import('../src/permisos.mjs');
+  const { parseServices } = await import('../src/permissions.mjs');
   const { store } = await fixture(t);
   const token = 'synthetic-service-only-credential';
   const services = parseServices(JSON.stringify({ mcp: { token_sha256: createHash('sha256').update(token).digest('hex'), apps: [], scopes: ['mcp-connect-consent'] } }));

@@ -25,7 +25,7 @@ Without a session there are only the sign-in, the reports of the content policy,
 | **Own data** | Team, and the answer is made only from the person of the session. No parameter names another person | the route |
 | **Section** | The role sees that section of the menu, as set in Administración. If that cannot be read, as the installation says | `canSee`, `src/roles.mjs` |
 | **Tool** | The tool is published for that person, and Administración lets them use it. A guest, never | `mayUse`, `src/tools.mjs` |
-| **Service** | The connection comes from the internal proxy, with the key of a service that has the scope of that door. From anywhere else the door does not exist (404) | `authenticatedService`, `src/permisos.mjs` |
+| **Service** | The connection comes from the internal proxy, with the key of a service that has the scope of that door. From anywhere else the door does not exist (404) | `authenticatedService`, `src/permissions.mjs` |
 
 If a permission on a client, an application or a tool cannot be read, the answer is 503, never a yes.
 

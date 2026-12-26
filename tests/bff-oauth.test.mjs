@@ -8,7 +8,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { createBffServer } from "../src/server.mjs";
 import { generateKeyPairSync, verify } from "node:crypto";
 import { createIdentitySigner } from "../src/identity/jwt.mjs";
-import { ClientRegistry, parseRegistryServices } from "../src/clientes.mjs";
+import { ClientRegistry, parseRegistryServices } from "../src/clients.mjs";
 import { testDb } from "../test-support/pg.mjs";
 import { seedMembership } from '../src/membership.mjs';
 import { INTERNAL_ORIGIN, ISSUER, PUBLIC_ORIGIN, RESOURCE, CALLBACK } from "../src/oauth-client.mjs";

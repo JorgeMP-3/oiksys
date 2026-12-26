@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { createMcpPersonService } from '../src/identity/mcp-person.mjs';
-import { parseServices, tokenHash } from '../src/permisos.mjs';
+import { parseServices, tokenHash } from '../src/permissions.mjs';
 
 const PERSON = '11111111-1111-4111-8111-111111111111';
 const PLANE = '22222222-2222-4222-8222-222222222222';

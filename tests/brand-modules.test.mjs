@@ -73,12 +73,12 @@ test("marca.js puts the name only in the templates, never in the module's data",
 test("Equipo puts the name in the template before the data, and does not break without marca.js", async () => {
   const source = (await readFile(join(repo, "modulos/equipo/web/marca.js"), "utf8")).replace(/^export /m, "");
   // Shell not deployed: there is no oiksysMarcar and the marker stays in view, with no exception.
-  assert.equal(vm.runInNewContext(source + "\nMARCA", {}), "{marca}");
+  assert.equal(vm.runInNewContext(source + "\nBRAND", {}), "{marca}");
   const d = dom(), p = await page(new d.El(), d);
   globalThis.oiksysMarcar = p.marcar;
   const { confirmText } = await import("../modulos/equipo/web/admin-model.js");
-  const { MARCA } = await import("../modulos/equipo/web/marca.js");
-  assert.equal(MARCA, "OikSys");
+  const { BRAND } = await import("../modulos/equipo/web/marca.js");
+  assert.equal(BRAND, "OikSys");
   assert.match(confirmText({ name: "Ana {marca}" }, "desactivar"), /^Dar de baja a Ana \{marca\} en OikSys\./);
 });
 
@@ -100,7 +100,7 @@ test("no module writes the product's name by hand or leaves a loose marker in th
       });
     }
   }
-  assert.deepEqual(found, [], "templates with data-oiksys-marca or MARCA (docs/contracts/oiksys-shell-v1.md)");
+  assert.deepEqual(found, [], "templates with data-oiksys-marca or BRAND (docs/contracts/oiksys-shell-v1.md)");
 });
 
 // The script has to be before those of the module: its JavaScript takes the name when it is imported.

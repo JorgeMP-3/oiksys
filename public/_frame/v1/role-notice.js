@@ -1,6 +1,5 @@
-// OikSys frame v1 · the notice of Inicio for who has no confirmed role: frame.js asks for this file
-// only for that person, so nobody else pays for it. It reads the person's
-// proposal (GET /api/profile) and sends them to Mi perfil: to propose a role, or to see the one that is waiting.
+// The home page loads this notice only for users without a confirmed role. Their profile tells us
+// whether to offer a link to propose one or to check a pending proposal.
 import T from "./es.js";
 import PAGES from "./pages.js";
 import { el } from "./dom.js";
@@ -11,7 +10,7 @@ export async function mountRoleNotice({ host, session }) {
   let kind = null;
   try {
     const response = await ask("/api/profile", { signal: AbortSignal.timeout(15_000) });
-    // Without an answer the notice would be a guess: nothing is said, and Mi perfil is still in the rail.
+    // If the read fails, leave the notice hidden. The profile link stays in the sidebar.
     if (response.ok) kind = roleNotice(session.user, (await response.json()).profile ?? null);
   } catch { /* nothing to say */ }
   if (!kind) return;

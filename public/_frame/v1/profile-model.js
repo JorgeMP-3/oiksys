@@ -1,4 +1,4 @@
-// OikSys frame v1 · Mi perfil, without the DOM. «Mi agente»: what the WhatsApp agent block shows, decided from
+// OikSys frame v1 · My profile, without the DOM. «Mi agente»: what the WhatsApp agent block shows, decided from
 // GET /api/whatsapp-binding with the rules of today's profile (whatsappControls in /profile.js). «Tu rol»: the
 // role and department a person proposes, kept in the same document as today's profile (GET/PUT /api/profile).
 import { APPLICATIONS, BACKGROUNDS, BLOCKS, DEPARTMENTS, INTERESTS, ROLES, THEMES, emptyProfile } from "../../profile-model.js";
@@ -75,7 +75,7 @@ export function roleNotice(user, profile) {
   return roleState(user, profile).role ? "pending" : "propose";
 }
 
-// ── «Lo que puedes ver y hacer» (#946): the person's own grants (GET /api/bff/v1/my-permissions,
+// ── «Lo que puedes ver y hacer»: the person's own grants (GET /api/bff/v1/my-permissions,
 // oiksys.bff-my-permissions.v1) and usable tools (GET /api/bff/v1/my-tools, oiksys.bff-my-tools.v1), with the client
 // names of GET /api/bff/v1/my-clients (oiksys.bff-my-clients.v1). Each read arrives as { status, body }; status 0 is
 // no answer. Nothing here guesses: what could not be read is "down", never «No».

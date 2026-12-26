@@ -1,4 +1,4 @@
-// OikSys frame v1 · Mi perfil: the frame (page.js) and, in «Mi agente», the person's access to the WhatsApp
+// OikSys frame v1 · My profile: the frame (page.js) and, in «Mi agente», the person's access to the WhatsApp
 // agent: GET /api/whatsapp-binding says whether there is a number to accept or revoke, POST does it. The part is
 // omitted when there is nothing to show.
 // And «Lo que puedes ver y hacer»: the person's own permissions and tools, read only (my-permissions, my-tools).
@@ -106,7 +106,7 @@ if (host) {
   load();
 }
 
-// ── Lo que {marca} guarda de tu perfil ───────────────────────────────────────────────────────────────────────
+// ── Stored profile data ───────────────────────────────────────────────────────────────────────
 // The same document as «Tu rol», read once for the two: whoever reads or writes it says here what is stored now.
 // Deleting asks first, on the page, and then «Tu rol» starts again without a proposal.
 const storedHost = session && document.querySelector("[data-ok-stored]");
@@ -140,7 +140,7 @@ function drawStored(profile, { said = "", removed } = {}) {
   if (message) message.focus();
 }
 
-// ── Tu rol ───────────────────────────────────────────────────────────────────────────────────────────────────
+// ── Your role ───────────────────────────────────────────────────────────────────────────────────────────────────
 const roleHost = session && document.querySelector("[data-ok-role-form]");
 
 if (roleHost) {
@@ -219,7 +219,7 @@ if (roleHost) {
   loadRole();
 }
 
-// ── Lo que puedes ver y hacer ────────────────────────────────────────────────────────────────────────────────
+// ── Your permissions ────────────────────────────────────────────────────────────────────────────────
 // Three reads of the BFF, nothing written. What cannot be read says so, with a way to try again: never «No».
 const permissionsHost = session && document.querySelector("[data-ok-permissions]");
 
@@ -276,7 +276,7 @@ if (permissionsHost) {
   load();
 }
 
-// ── Mi vista ─────────────────────────────────────────────────────────────────────────────────────────────────
+// ── My view ─────────────────────────────────────────────────────────────────────────────────────────────────
 // Only when Views are on: the first GET /api/views/v1/active answered. The editor is asked only then.
 const viewsSection = session && document.querySelector("[data-ok-views-section]");
-if (viewsSection) activeView().then(({ on, active }) => on && import("./views.js").then((module) => module.mountViews({ section: viewsSection, session, active }))).catch(() => { /* Mi perfil works without it */ });
+if (viewsSection) activeView().then(({ on, active }) => on && import("./views.js").then((module) => module.mountViews({ section: viewsSection, session, active }))).catch(() => { /* My profile works without it */ });

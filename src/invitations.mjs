@@ -3,7 +3,7 @@ import { SERVICES } from "./installation.mjs";
 import { randomUUID } from "node:crypto";
 import { UUID } from "./roles.mjs";
 import { IdentityMap } from "./auth-oidc/identity-map.mjs";
-import { PuertaError } from "./auth-oidc/puerta-altas.mjs";
+import { GatewayError } from "./auth-oidc/accounts-gateway.mjs";
 
 const EMAIL = /^[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}$/;
 const MAX_ATTEMPTS = 5;
@@ -14,8 +14,8 @@ const check = (ok, status, code, field) => { if (!ok) throw new InvitationError(
 const expiry = result => Number.isSafeInteger(result.expires_at) && result.expires_at > 0 ? result.expires_at : null;
 
 export class Invitations {
-  constructor({ db, puerta, roles, issuer, now = Date.now }) {
-    this.db = db; this.puerta = puerta; this.roles = roles; this.issuer = issuer; this.now = now;
+  constructor({ db, gateway, roles, issuer, now = Date.now }) {
+    this.db = db; this.gateway = gateway; this.roles = roles; this.issuer = issuer; this.now = now;
   }
   async list() {
     const rows = await this.db.query(`SELECT v.id, v.user_id, v.name, v.email, v.role,
@@ -69,8 +69,8 @@ export class Invitations {
     return row.id;
   }
   async finishSuspension(tx, row) {
-    const result = await this.puerta.orden("suspend", { solicitud: row.id });
-    if (result?.ok !== true) throw new PuertaError(503, "iam_invalid_response");
+    const result = await this.gateway.send("suspend", { solicitud: row.id });
+    if (result?.ok !== true) throw new GatewayError(503, "iam_invalid_response");
     await tx.run("UPDATE invitations SET suspension_pending=false, expires_at=NULL WHERE id=$1", [row.id]);
   }
   async beforeActivation(tx, userId) {
@@ -200,7 +200,7 @@ export class Invitations {
       if (row.suspension_pending) {
         try { await this.finishSuspension(tx, row); }
         catch (error) {
-          if (!(error instanceof PuertaError)) throw error;
+          if (!(error instanceof GatewayError)) throw error;
           await tx.run("UPDATE invitations SET next_attempt=$2 WHERE id=$1", [row.id, this.now() + 30000]);
           return;
         }
@@ -208,16 +208,16 @@ export class Invitations {
       if (!["pending", "resend_pending", "cancel_pending"].includes(row.state)) return;
       let result;
       try {
-        if (row.state === "cancel_pending") result = await this.puerta.orden("anular", { solicitud: row.id });
-        else if (row.state === "resend_pending") result = await this.puerta.orden("reenviar", { subject: row.subject, solicitud: row.operation_id });
+        if (row.state === "cancel_pending") result = await this.gateway.send("anular", { solicitud: row.id });
+        else if (row.state === "resend_pending") result = await this.gateway.send("reenviar", { subject: row.subject, solicitud: row.operation_id });
         else {
           const required = await this.recordEnrollmentPolicy(tx, row);
-          result = await this.puerta.orden("invitar", { solicitud: row.id, correo: row.email, nombre: row.name, admin: required });
+          result = await this.gateway.send("invitar", { solicitud: row.id, correo: row.email, nombre: row.name, admin: required });
         }
         if (row.state === "pending" ? !(result && typeof result.subject === "string" && UUID.test(result.subject)) : result?.ok !== true)
-          throw new PuertaError(503, "iam_invalid_response");
+          throw new GatewayError(503, "iam_invalid_response");
       } catch (error) {
-        if (!(error instanceof PuertaError)) throw error;
+        if (!(error instanceof GatewayError)) throw error;
         const rejected = error.code === "iam_rejected" || row.attempts + 1 >= MAX_ATTEMPTS;
         await tx.run("UPDATE invitations SET state=$2, attempts=attempts+1, next_attempt=$3, updated=$4, failure_reason=$5 WHERE id=$1",
           [id, rejected ? "rejected" : row.state, this.now() + Math.min(3600000, 30000 * 2 ** Math.min(row.attempts, 7)), this.now(),

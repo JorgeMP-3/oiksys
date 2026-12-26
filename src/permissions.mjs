@@ -3,7 +3,7 @@
 // through the internal listener of the proxy, with their service credential; each destination API checks them again.
 import { createHash, timingSafeEqual } from "node:crypto";
 import { UUID } from "./roles.mjs";
-import { CLIENT_ID, allowedClients, clientAllowed, registryIndex } from "./clientes.mjs";
+import { CLIENT_ID, allowedClients, clientAllowed, registryIndex } from "./clients.mjs";
 
 import { availableName } from "../devkit/modules/application.mjs";
 import { APPS, ACTIONS, APP_ACTIONS, AGENT_APPS, ACTION_LABELS, INSTALLED } from "./modules.mjs";
@@ -393,23 +393,23 @@ export class PermissionsStore {
     if ((await handle.query("SELECT 1 FROM oiksys_users WHERE (id=$1 OR plane_user_id=$1) AND status='disabled'", [id])).length) return null;
     const { role } = await this.roles.effective({ id, is_guest: false }, handle);
     const template = role ? (await this.templates(handle, role))[role] ?? {} : {}, own = (await this.exceptions(handle, id))[id] ?? {};
-    const permisos = {}, sources = {};
+    const permissions = {}, sources = {};
     for (const { id: appId } of APPS) for (const action of actionsFor(appId)) {
       if (INSTALLED.has(appId) && !INSTALLED.get(appId).roles.includes(role)) continue;
       const fromPerson = own[appId]?.[action], value = fromPerson !== undefined ? fromPerson : template[appId]?.[action];
       if (value === undefined) continue;
       ((sources[appId] ??= {})[action] = fromPerson !== undefined ? "persona" : "rol");
       // [] is «taken away»: it decides, but nothing is granted.
-      if (value === "*" || value.length) ((permisos[appId] ??= {})[action] = value);
+      if (value === "*" || value.length) ((permissions[appId] ??= {})[action] = value);
     }
-    return { member_type: "team", role: role ?? null, permisos, sources };
+    return { member_type: "team", role: role ?? null, permisos: permissions, sources };
   }
   async snapshot(callback) {
     return this.db.tx(async tx => { await tx.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"); return callback(tx); });
   }
   // Discovery tells an explicit revocation from an unreadable scope, even with an empty catalogue. The APIs of
   // permissions keep their existing rule: an unreadable exception denies without falling back to the role.
-  async comprobarCatalogo(userId, tx) {
+  async checkCatalogue(userId, tx) {
     const person = await this.person(userId, tx);
     if (person?.member_type !== "team") throw new Error("permisos_no_disponibles");
     const { invalid } = await this.exceptionRows(tx, userId.toLowerCase());

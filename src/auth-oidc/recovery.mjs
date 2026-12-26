@@ -50,7 +50,7 @@ export async function recover(db, config, firstAdmin, email) {
     const [pending] = await tx.query(`SELECT 1 FROM pending_recoveries
       WHERE user_id=$1 AND issuer=$2 AND subject=$3 AND request_id=$4`, [user_id, issuer, subject, request]);
     if (!pending) throw new IdentityError("recovery_conflict");
-    const result = await config.puertaAltas.orden("recover", { subject, email, solicitud: request });
+    const result = await config.accountsGateway.send("recover", { subject, email, solicitud: request });
     if (result?.ok !== true) throw new IdentityError("iam_invalid_response");
     // Include sessions opened between attempts. Restore only the configured owner,
     // and only once the gateway confirms that exact subject and registered inbox.

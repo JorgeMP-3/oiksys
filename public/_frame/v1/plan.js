@@ -1,6 +1,6 @@
 // Plan: the campaign chain and area queues, from the existing month read. No writes.
 import { areas, chain, chainMarks, planAddress, planState, remainingCursors } from "./plan-model.js";
-import { dinero } from "../../dinero.js";
+import { formatMoney } from "../../dinero.js";
 import { session } from "./page.js";
 import T from "./es.js";
 import FRAME_PAGES from "./pages.js";
@@ -117,7 +117,7 @@ if (host) {
         ? el("div", {}, ...row.results.map((group, index) => el("div", {},
           row.results.length > 1 && el("p", { class: "ok-meta", text: t.resultGroup(group.currency, index + 1) }),
           el("dl", { class: "ok-piece-kpis", "aria-label": t.resultIn(monthName(list === "previous" ? value.previous_month : value.month)) },
-            ...[[t.cpl, dinero(group.cpl, group.currency)], [t.leads, count(group.leads)], [t.spend, dinero(group.spend, group.currency)]].map(([label, text]) =>
+            ...[[t.cpl, formatMoney(group.cpl, group.currency)], [t.leads, count(group.leads)], [t.spend, formatMoney(group.spend, group.currency)]].map(([label, text]) =>
               el("div", {}, el("dt", { class: "ok-label", text: label }), el("dd", { class: "ok-num", text })))))))
         : row.ads && el("p", { class: "ok-meta", text: !period ? t.notStarted : outcome?.empty ? t.noData : t.noResult }),
       el("p", { class: "ok-piece-foot" }, el("span", { text: t.andIn(monthName(next)) }), choice.link ? tone("", choice.tone, link(choice.link, choice.text)) : tone(choice.text, choice.tone)));
