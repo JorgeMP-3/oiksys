@@ -14,7 +14,7 @@ services:
     mem_limit: 256m
     cpus: 0.5
     pids_limit: 64
-    logging: {driver: local, options: {max-size: "32k", max-file: "1"}}
+    logging: {driver: local, options: {max-size: "32k", max-file: "1", compress: "false"}}
 
   gateway:
     restart: unless-stopped
