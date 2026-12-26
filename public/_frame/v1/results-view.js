@@ -113,7 +113,7 @@ export function mountResults(place, { results, spot, ads: application }) {
   const outside = () => (results.state().clients.length === 1 && results.may.ads ? results.others() : []);
   const again = html`<button type="button" @click=${results.retry}>${T.retry}</button>`;
   /** What is missing of the figures that are on screen, once for all of them. */
-  const lacking = (lost) => (lost ? problemLine(R.ads.lost, again) : results.cut() ? problemLine(R.ads.cut, again) : nothing);
+  const lacking = (lost) => (results.cut() ? problemLine(R.ads.cut, again) : lost ? problemLine(R.ads.lost, again) : nothing);
   /**
    * The table of Clientes, inside the panel. A client leads to its page, where the rest of its figures is; a project that is
    * not in the list has no page, so its row says all of them, one line for each currency or way of counting.
