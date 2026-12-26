@@ -65,6 +65,15 @@ test("the example company", async t => {
     assert.doesNotMatch(html, /<script type="module"|\{marca\}/);
   });
 
+  await t.test("a guest who has no project now does not read its name in a link they kept", async () => {
+    const { user, workspace } = await (await read(demo, "/auth/session", guest)).json(), [{ id, name }] = user.projects;
+    for (const [state, named] of [["ninguno", false], ["503", false], ["si", true]]) {
+      await read(demo, "/next/?proyectos=" + state, guest);
+      const page = await read(demo, `/${workspace.slug}/projects/${id}/issues/`, guest);
+      assert.deepEqual([page.status, (await page.text()).includes(name)], [200, named], state);
+    }
+  });
+
   await t.test("what a person reads or sends is theirs", async () => {
     const owner = await signIn(demo, "dueno"), notices = async who => (await (await read(demo, "/api/agentes/v2/notices", who)).json()).unread;
     const [{ id }] = (await (await read(demo, "/api/agentes/v2/notices", owner)).json()).notices;
@@ -78,7 +87,7 @@ test("the example company", async t => {
     const owner = await signIn(demo, "dueno"), script = await (await read(demo, "/webs.js", owner)).text();
     const base = demo.address + "/demo-app/vista";
     assert.ok(script.includes(`const VISTA = "${base}"`) && !script.includes(INSTALLATION.vista));
-    assert.ok((await read(demo, "/next/webs/", owner)).headers.get("content-security-policy").includes("frame-src " + base));
+    assert.ok((await read(demo, "/next/webs/", owner)).headers.get("content-security-policy").includes(`frame-src ${base}/;`));
     const { versions } = await (await read(demo, "/api/webs/ejemplo-marco/versions", owner)).json();
     assert.equal(versions.length, 2);
     const seen = new Set();

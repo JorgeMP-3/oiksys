@@ -26,8 +26,16 @@ the next request, without deploying anything. A version is published only if:
   other link anywhere.
 
 A tool whose level is `personal` is never served. An `.html` that is not clean UTF-8 or that says `shadowroot` in any
-form is 404, because the guard (below) does not see inside a declarative shadow root. So is one that says
-`dns-prefetch`, `preconnect` or `prerender`, which the browser follows before the guard runs.
+form is 404, because the guard (below) does not see inside a declarative shadow root.
+
+So is one with a `<link>` whose `rel` has `dns-prefetch`, `preconnect` or `prerender`, or with a
+`<meta http-equiv="x-dns-prefetch-control">`, also written with character references: the browser follows them before
+the guard runs. **Only the tag counts.** The text, the identifiers and the code of a tool may say those words. A tag
+written as it is where the browser would not take it for one, inside a `<title>` or after another tag in a comment,
+counts too.
+
+The kit and the publisher look at the same (`devkit/modules/document.mjs`), so `devkit comprobar` says it with the line
+before anything is published.
 
 ## Routes
 
@@ -144,7 +152,8 @@ and one behind a link to another site when the person points at it or presses it
 name has already been asked for. Nothing the portal sends to those browsers prevents it.
 
 The guard is code that runs in the same document as the tool: a defence, not a border of the browser. What it does not
-close, only the review of the tool stops: `devkit comprobar`, which looks for those links in its code, and reading it.
+close, only the review of the tool stops: reading its code. `devkit comprobar` looks at its pages, not at whether its code
+asks for a name.
 
 ## Its own API: full modules
 

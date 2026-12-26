@@ -9,22 +9,12 @@ import { gzipSync } from "node:zlib";
 import { createBffServer } from "../src/server.mjs";
 import { testDb } from "../test-support/pg.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
+import { tar } from "../test-support/tar.mjs";
 import { parseArchive, MAX_UPLOAD, MAX_EXPANDED } from "../src/webs-archive.mjs";
 import { assertCspSafeHtml } from "../src/csp.mjs";
 import { PUBLIC_ORIGIN, INTERNAL_ORIGIN } from "../src/oauth-client.mjs";
 const OWNER="00000000-0000-4000-8000-000000000001", MEMBER="00000000-0000-4000-8000-000000000002", ADMIN="00000000-0000-4000-8000-000000000003", PROJECT="00000000-0000-4000-8000-000000000004";
 const matrix=JSON.parse(await readFile(new URL("../content/roles.json",import.meta.url)));
-function tar(entries) {
-  const blocks=[];
-  for(const {name,data="",type="0",link="",prefix=""} of entries) {
-    const bytes=Buffer.from(data),h=Buffer.alloc(512);
-    h.write(name,0,100);h.write("0000644\0",100);h.write("0000000\0",108);h.write("0000000\0",116);
-    h.write(bytes.length.toString(8).padStart(11,"0")+"\0",124);h.write("00000000000\0",136);h.fill(32,148,156);h.write(type,156);h.write(link,157,100);h.write("ustar\0",257);h.write("00",263);h.write(prefix,345,155);
-    const sum=h.reduce((a,b)=>a+b,0);h.write(sum.toString(8).padStart(6,"0")+"\0 ",148);
-    blocks.push(h,bytes,Buffer.alloc((512-bytes.length%512)%512));
-  }
-  return Buffer.concat([...blocks,Buffer.alloc(1024)]);
-}
 const html='<h1>Vista</h1><script>window.demo=1;</script><script src="./app.js"></script>';
 const artifact=()=>gzipSync(tar([{name:"./",type:"5"},{name:"./index.html",data:html},{name:"assets/",type:"5"},{name:"assets/test.css",data:"body{color:red}"},{name:"app.js",data:"export const example=1"},{name:"sub/index.html",data:"subpage"},{name:"contacto.html",data:"contact page"}]));
 async function fixture(t) {

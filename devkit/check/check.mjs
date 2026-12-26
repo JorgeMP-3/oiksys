@@ -21,6 +21,7 @@ import { fileURLToPath } from "node:url";
 import { installedModules, teamRoles } from "../installation.mjs";
 import { loadCatalogue } from "../catalogue/catalogue.mjs";
 import { oiksysDifferences } from "../bin/prepare.mjs";
+import { readDocument } from "../modules/document.mjs";
 import es from "./es.mjs";
 import { stripComments, testCode, testsOf } from "./source.mjs";
 
@@ -252,9 +253,6 @@ export function checkServer(dir) {
 
 // 4 · No CDN ----------------------------------------------------------------------------------------------------------
 
-// What a browser asks another server for in advance takes out what its name says, and the policy of the box does not stop
-// it.
-const NAME_LOOKUP = /dns-prefetch|preconnect|prefetchDNS|(?<=["'`\s=])prerender(?=["'`\s>])/i;
 const EXTERNAL_URL = /\b(?:https?:)?\/\/(?!www\.w3\.org\/)[a-z0-9.-]+\.[a-z]{2,}[^\s"'`)]*/i;
 
 export function checkNoCdn(dir) {
@@ -267,14 +265,19 @@ export function checkNoCdn(dir) {
     const t = CODE.test(rel) ? stripComments(read(dir, rel)) : read(dir, rel);
     const m = t.match(EXTERNAL_URL);
     if (m) errors.push(es.otherServer(rel, line(t, m.index), m[0].slice(0, 60)));
-    const lookup = t.match(NAME_LOOKUP);
-    if (lookup) errors.push(es.nameLookup(rel, line(t, lookup.index), lookup[0]));
+    if (/\.html$/.test(rel)) errors.push(...page(dir, rel));
   }
   if (existsSync(path.join(dir, "index.html"))) {
     const html = read(dir, "index.html");
     errors.push(...csp(html, "index.html", { development: true }));
   }
   return { errors };
+}
+
+/** What the portal would not serve: the same check, so that it is known here and not after publishing. */
+function page(dir, rel, name = rel) {
+  const bytes = readFileSync(path.join(dir, rel)), { problem, index, word } = readDocument(bytes);
+  return problem ? [es.page[problem](name, line(bytes.toString("utf8"), index), word)] : [];
 }
 
 /** What the shell's CSP does not allow in a page: inline scripts and styles. */
@@ -305,10 +308,7 @@ export function checkBuild(dir, manifest = {}) {
   for (const rel of files) {
     const t = readFileSync(path.join(dist, rel), "utf8");
     if (/\.html$/i.test(rel)) {
-      errors.push(...csp(t, `dist/${rel}`));
-      // Not in the scripts of the build: React brings these words, and the box refuses the links that say them.
-      const lookup = t.match(NAME_LOOKUP);
-      if (lookup) errors.push(es.nameLookup(`dist/${rel}`, line(t, lookup.index), lookup[0]));
+      errors.push(...csp(t, `dist/${rel}`), ...page(dist, rel, `dist/${rel}`));
     }
     if (/\.css$/i.test(rel)) {
       const m = t.match(/(@import\s+(url\()?["']?|url\(\s*["']?)(https?:)?\/\/[^)"'\s]+/i);

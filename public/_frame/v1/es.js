@@ -759,7 +759,7 @@ export default {
     actions: { leer: "Ver", editar: "Editar", borrar: "Borrar" },
     scopes: { all: "Todos los clientes", none: "No", yes: "Sí", no: "No" },
     some: (n) => (n === 1 ? "1 cliente" : `${n} clientes`),
-    clientsOf: (app) => `Clientes de ${app}`,
+    clientsOf: (app) => `Clientes de ${app}`, clientsListed: "Clientes de tu lista",
     unnamed: (n) => (n === 1 ? "1 cliente cuyo nombre no se muestra aquí" : `${n} clientes cuyo nombre no se muestra aquí`),
     namesUnread: "Los nombres de los clientes no se han podido leer ahora.",
     none: "Todavía no tienes ningún permiso.",

@@ -64,7 +64,7 @@ test("a standalone owner can grant an application without a menu its first clien
   const own = employee.locator("[data-ok-permissions]:not([aria-busy])");
   await own.locator("table").waitFor();
   assert.match(await own.locator("table").innerText(), /Lista de clientes/);
-  assert.deepEqual(await own.locator("details").allTextContents(), ["Lista de clientes", "Citas"].map(app => `Clientes de ${app}${app === "Citas" ? "Leer" : "Ver"}: ${initial[0].name}`));
+  assert.deepEqual(await own.locator("details").allTextContents(), ["Clientes de tu listaVer", "Clientes de CitasLeer"].map(start => `${start}: ${initial[0].name}`));
   assert.doesNotMatch(await own.textContent(), /Plane|Anuncios|CRM|Tableros|MCP/);
 
   // A link kept from the previous interface goes to its page here too (local-home.js), and Inicio alone stays.
