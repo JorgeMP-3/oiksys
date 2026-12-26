@@ -6,6 +6,226 @@
     "description": "Existing operations that oiksys-capacidades.v1 can describe. Operations with other controls stay out until the contract can describe them."
   },
   "paths": {
+    "/api/problems/v1": {
+      "get": {
+        "operationId": "problems.list",
+        "summary": "List the problems visible to this person",
+        "security": [{"sesion": []}],
+        "x-oiksys-sin-capacidad": "Only team sessions can report. The author and current administrators can read a conversation. Only the author marks it seen.",
+        "parameters": [{"in": "query", "name": "cursor", "schema": {"type": "string"}}],
+        "responses": {
+          "200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ProblemList"}}}},
+          "401": {"$ref": "#/components/responses/Problem401"},
+          "403": {"$ref": "#/components/responses/Problem403"},
+          "405": {"$ref": "#/components/responses/Problem405"},
+          "422": {"$ref": "#/components/responses/Problem422"},
+          "503": {"$ref": "#/components/responses/Problem503"}
+        }
+      },
+      "post": {
+        "operationId": "problems.create",
+        "summary": "Report a problem or request a tool",
+        "security": [{"sesion": []}],
+        "x-oiksys-sin-capacidad": "Only team sessions can report. The author and current administrators can read a conversation. Only the author marks it seen.",
+        "requestBody": {
+          "required": true,
+          "description": "Up to 1500000 bytes.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["request_id", "kind", "title"],
+                "properties": {
+                  "request_id": {"type": "string", "format": "uuid"},
+                  "kind": {"enum": ["problem", "tool"]},
+                  "title": {"type": "string", "minLength": 1, "maxLength": 200},
+                  "text": {"type": "string", "maxLength": 5000},
+                  "page": {"oneOf": [{"type": "string", "maxLength": 60}, {"type": "null"}]},
+                  "device": {"oneOf": [{"type": "string", "maxLength": 120}, {"type": "null"}]},
+                  "picture": {"$ref": "#/components/schemas/ProblemUpload"}
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [{"name": "Origin", "in": "header", "required": true, "schema": {"type": "string"}}, {"name": "X-CSRF-Token", "in": "header", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {"description": "Already accepted", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ProblemItem"}}}},
+          "201": {"description": "Saved", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ProblemItem"}}}},
+          "401": {"$ref": "#/components/responses/Problem401"},
+          "403": {"$ref": "#/components/responses/Problem403"},
+          "404": {"$ref": "#/components/responses/Problem404"},
+          "405": {"$ref": "#/components/responses/Problem405"},
+          "409": {"$ref": "#/components/responses/Problem409"},
+          "413": {"$ref": "#/components/responses/Problem413"},
+          "422": {"$ref": "#/components/responses/Problem422"},
+          "429": {"$ref": "#/components/responses/Problem429"},
+          "503": {"$ref": "#/components/responses/Problem503"}
+        }
+      }
+    },
+    "/api/problems/v1/home": {
+      "get": {
+        "operationId": "problems.home",
+        "summary": "Read problems waiting for this person in Inicio",
+        "security": [{"sesion": []}],
+        "x-oiksys-sin-capacidad": "Only team sessions can report. The author and current administrators can read a conversation. Only the author marks it seen.",
+        "responses": {
+          "200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ProblemInbox"}}}},
+          "401": {"$ref": "#/components/responses/Problem401"},
+          "403": {"$ref": "#/components/responses/Problem403"},
+          "405": {"$ref": "#/components/responses/Problem405"},
+          "422": {"$ref": "#/components/responses/Problem422"},
+          "503": {"$ref": "#/components/responses/Problem503"}
+        }
+      }
+    },
+    "/api/problems/v1/{id}": {
+      "get": {
+        "operationId": "problems.read",
+        "summary": "Read the conversation",
+        "security": [{"sesion": []}],
+        "x-oiksys-sin-capacidad": "Only team sessions can report. The author and current administrators can read a conversation. Only the author marks it seen.",
+        "parameters": [{"in": "path", "name": "id", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "responses": {
+          "200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ProblemItem"}}}},
+          "401": {"$ref": "#/components/responses/Problem401"},
+          "403": {"$ref": "#/components/responses/Problem403"},
+          "404": {"$ref": "#/components/responses/Problem404"},
+          "405": {"$ref": "#/components/responses/Problem405"},
+          "422": {"$ref": "#/components/responses/Problem422"},
+          "503": {"$ref": "#/components/responses/Problem503"}
+        }
+      }
+    },
+    "/api/problems/v1/{id}/pictures/{message}.png": {
+      "get": {
+        "operationId": "problems.picture",
+        "summary": "Read a screenshot in this conversation",
+        "security": [{"sesion": []}],
+        "x-oiksys-sin-capacidad": "Only team sessions can report. The author and current administrators can read a conversation. Only the author marks it seen.",
+        "parameters": [{"in": "path", "name": "id", "required": true, "schema": {"type": "string", "format": "uuid"}}, {"in": "path", "name": "message", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "responses": {
+          "200": {"description": "Private, re-encoded screenshot", "content": {"image/png": {"schema": {"type": "string", "format": "binary"}}}},
+          "401": {"$ref": "#/components/responses/Problem401"},
+          "403": {"$ref": "#/components/responses/Problem403"},
+          "404": {"$ref": "#/components/responses/Problem404"},
+          "405": {"$ref": "#/components/responses/Problem405"},
+          "422": {"$ref": "#/components/responses/Problem422"},
+          "503": {"$ref": "#/components/responses/Problem503"}
+        }
+      }
+    },
+    "/api/problems/v1/{id}/messages": {
+      "post": {
+        "operationId": "problems.reply",
+        "summary": "Reply, solve or reopen the problem",
+        "security": [{"sesion": []}],
+        "x-oiksys-sin-capacidad": "Only team sessions can report. The author and current administrators can read a conversation. Only the author marks it seen.",
+        "requestBody": {
+          "required": true,
+          "description": "Up to 1500000 bytes.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["request_id", "revision"],
+                "properties": {
+                  "request_id": {"type": "string", "format": "uuid"},
+                  "revision": {"type": "integer", "minimum": 1},
+                  "text": {"type": "string", "maxLength": 5000},
+                  "picture": {"$ref": "#/components/schemas/ProblemUpload"},
+                  "state": {"enum": ["open", "solved", null]}
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [{"in": "path", "name": "id", "required": true, "schema": {"type": "string", "format": "uuid"}}, {"name": "Origin", "in": "header", "required": true, "schema": {"type": "string"}}, {"name": "X-CSRF-Token", "in": "header", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {"description": "Already accepted", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ProblemItem"}}}},
+          "201": {"description": "Saved", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ProblemItem"}}}},
+          "401": {"$ref": "#/components/responses/Problem401"},
+          "403": {"$ref": "#/components/responses/Problem403"},
+          "404": {"$ref": "#/components/responses/Problem404"},
+          "405": {"$ref": "#/components/responses/Problem405"},
+          "409": {"$ref": "#/components/responses/Problem409"},
+          "413": {"$ref": "#/components/responses/Problem413"},
+          "422": {"$ref": "#/components/responses/Problem422"},
+          "429": {"$ref": "#/components/responses/Problem429"},
+          "503": {"$ref": "#/components/responses/Problem503"}
+        }
+      }
+    },
+    "/api/problems/v1/{id}/seen": {
+      "post": {
+        "operationId": "problems.seen",
+        "summary": "Advance the author’s read position",
+        "security": [{"sesion": []}],
+        "x-oiksys-sin-capacidad": "Only team sessions can report. The author and current administrators can read a conversation. Only the author marks it seen.",
+        "requestBody": {
+          "required": true,
+          "description": "Up to 1500000 bytes.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["last"],
+                "properties": {"last": {"type": "string", "format": "uuid"}},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [{"in": "path", "name": "id", "required": true, "schema": {"type": "string", "format": "uuid"}}, {"name": "Origin", "in": "header", "required": true, "schema": {"type": "string"}}, {"name": "X-CSRF-Token", "in": "header", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ProblemAck"}}}},
+          "401": {"$ref": "#/components/responses/Problem401"},
+          "403": {"$ref": "#/components/responses/Problem403"},
+          "404": {"$ref": "#/components/responses/Problem404"},
+          "405": {"$ref": "#/components/responses/Problem405"},
+          "413": {"$ref": "#/components/responses/Problem413"},
+          "422": {"$ref": "#/components/responses/Problem422"},
+          "503": {"$ref": "#/components/responses/Problem503"}
+        }
+      }
+    },
+    "/api/problems/v1/{id}/delete": {
+      "post": {
+        "operationId": "problems.delete",
+        "summary": "Remove a problem and record the deletion",
+        "security": [{"sesion": []}],
+        "x-oiksys-sin-capacidad": "Only team sessions can report. The author and current administrators can read a conversation. Only the author marks it seen.",
+        "requestBody": {
+          "required": true,
+          "description": "Up to 1500000 bytes.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["revision"],
+                "properties": {"revision": {"type": "integer", "minimum": 1}},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [{"in": "path", "name": "id", "required": true, "schema": {"type": "string", "format": "uuid"}}, {"name": "Origin", "in": "header", "required": true, "schema": {"type": "string"}}, {"name": "X-CSRF-Token", "in": "header", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ProblemAck"}}}},
+          "401": {"$ref": "#/components/responses/Problem401"},
+          "403": {"$ref": "#/components/responses/Problem403"},
+          "404": {"$ref": "#/components/responses/Problem404"},
+          "405": {"$ref": "#/components/responses/Problem405"},
+          "409": {"$ref": "#/components/responses/Problem409"},
+          "413": {"$ref": "#/components/responses/Problem413"},
+          "422": {"$ref": "#/components/responses/Problem422"},
+          "503": {"$ref": "#/components/responses/Problem503"}
+        }
+      }
+    },
     "/internal/capacidades/v1/personas/{persona}": {
       "get": {
         "operationId": "capacidades.persona",
@@ -8720,6 +8940,33 @@
     }
   },
   "components": {
+    "responses": {
+      "Problem401": {
+        "description": "authentication_required",
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ProblemError"}}}
+      },
+      "Problem403": {"description": "forbidden", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ProblemError"}}}},
+      "Problem404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ProblemError"}}}},
+      "Problem405": {"description": "method_not_allowed", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ProblemError"}}}},
+      "Problem409": {
+        "description": "changed or already_sent, with the current item",
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ProblemError"}}}
+      },
+      "Problem413": {"description": "too_large", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ProblemError"}}}},
+      "Problem422": {
+        "description": "invalid_request or picture_invalid",
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ProblemError"}}}
+      },
+      "Problem429": {
+        "description": "too_many",
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ProblemError"}}},
+        "headers": {"Retry-After": {"schema": {"type": "integer", "minimum": 1}, "description": "Seconds before the next submission."}}
+      },
+      "Problem503": {
+        "description": "unavailable or result_unknown",
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ProblemError"}}}
+      }
+    },
     "securitySchemes": {
       "personalToken": {
         "type": "http",
@@ -8737,6 +8984,135 @@
       }
     },
     "schemas": {
+      "ProblemWriter": {
+        "type": "object",
+        "required": ["id", "name"],
+        "properties": {"id": {"type": "string"}, "name": {"oneOf": [{"type": "string"}, {"type": "null"}]}},
+        "additionalProperties": false
+      },
+      "ProblemMessage": {
+        "type": "object",
+        "required": ["id", "at", "by", "text", "did", "picture"],
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "at": {"type": "string", "format": "date-time"},
+          "by": {"$ref": "#/components/schemas/ProblemWriter"},
+          "text": {"type": "string", "maxLength": 5000},
+          "did": {"enum": ["open", "solved", null]},
+          "picture": {
+            "oneOf": [{"type": "object", "required": ["src", "width", "height"], "properties": {"src": {"type": "string"}, "width": {"type": "integer", "minimum": 1, "maximum": 1600}, "height": {"type": "integer", "minimum": 1, "maximum": 1600}}, "additionalProperties": false}, {"type": "object", "required": ["removed"], "properties": {"removed": {"const": true}}, "additionalProperties": false}, {"type": "null"}]
+          }
+        },
+        "additionalProperties": false
+      },
+      "ProblemSummary": {
+        "type": "object",
+        "required": ["id", "kind", "title", "state", "waits_for", "unread", "revision", "author", "created_at", "updated_at", "last", "can"],
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "kind": {"enum": ["problem", "tool"]},
+          "title": {"type": "string", "minLength": 1, "maxLength": 200},
+          "state": {"enum": ["open", "solved"]},
+          "waits_for": {"enum": ["admin", "author", null]},
+          "unread": {"type": "integer", "minimum": 0},
+          "revision": {"type": "integer", "minimum": 1},
+          "author": {
+            "type": "object",
+            "required": ["id", "name", "active"],
+            "properties": {"id": {"type": "string"}, "name": {"oneOf": [{"type": "string"}, {"type": "null"}]}, "active": {"type": "boolean"}},
+            "additionalProperties": false
+          },
+          "created_at": {"type": "string", "format": "date-time"},
+          "updated_at": {"type": "string", "format": "date-time"},
+          "last": {
+            "type": "object",
+            "required": ["by", "text", "did"],
+            "properties": {
+              "by": {"$ref": "#/components/schemas/ProblemWriter"},
+              "text": {"type": "string", "maxLength": 5000},
+              "did": {"enum": ["open", "solved", null]}
+            },
+            "additionalProperties": false
+          },
+          "can": {"type": "array", "items": {"enum": ["reply", "solve", "reopen", "delete"]}}
+        }
+      },
+      "ProblemDetail": {
+        "allOf": [{"$ref": "#/components/schemas/ProblemSummary"}, {"type": "object", "required": ["page", "device", "messages"], "properties": {"page": {"oneOf": [{"type": "string", "maxLength": 60}, {"type": "null"}]}, "device": {"oneOf": [{"type": "string", "maxLength": 120}, {"type": "null"}]}, "messages": {"type": "array", "items": {"$ref": "#/components/schemas/ProblemMessage"}}}}]
+      },
+      "ProblemItem": {
+        "type": "object",
+        "required": ["schema_version", "item"],
+        "properties": {"schema_version": {"const": "oiksys-problems.v1"}, "item": {"$ref": "#/components/schemas/ProblemDetail"}},
+        "additionalProperties": false
+      },
+      "ProblemAck": {
+        "type": "object",
+        "required": ["schema_version", "id"],
+        "properties": {"schema_version": {"const": "oiksys-problems.v1"}, "id": {"type": "string", "format": "uuid"}},
+        "additionalProperties": false
+      },
+      "ProblemList": {
+        "type": "object",
+        "required": ["schema_version", "items", "counts", "next"],
+        "properties": {
+          "schema_version": {"const": "oiksys-problems.v1"},
+          "items": {"type": "array", "items": {"$ref": "#/components/schemas/ProblemSummary"}},
+          "counts": {
+            "type": "object",
+            "required": ["open", "solved"],
+            "properties": {"open": {"type": "integer", "minimum": 0}, "solved": {"type": "integer", "minimum": 0}},
+            "additionalProperties": false
+          },
+          "next": {"oneOf": [{"type": "string"}, {"type": "null"}]}
+        },
+        "additionalProperties": false
+      },
+      "ProblemInbox": {
+        "type": "object",
+        "required": ["schema_version", "items", "more"],
+        "properties": {
+          "schema_version": {"const": "oiksys-problems.v1"},
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "title", "kind", "what", "from", "text", "at", "last"],
+              "properties": {
+                "id": {"type": "string", "format": "uuid"},
+                "title": {"type": "string", "minLength": 1, "maxLength": 200},
+                "kind": {"enum": ["problem", "tool"]},
+                "what": {"enum": ["told", "answered", "solved", "reopened"]},
+                "from": {"$ref": "#/components/schemas/ProblemWriter"},
+                "text": {"type": "string", "maxLength": 5000},
+                "at": {"type": "string", "format": "date-time"},
+                "last": {"type": "string", "format": "uuid"}
+              },
+              "additionalProperties": false
+            }
+          },
+          "more": {"type": "integer", "minimum": 0}
+        },
+        "additionalProperties": false
+      },
+      "ProblemUpload": {
+        "oneOf": [{"type": "object", "required": ["png"], "properties": {"png": {"type": "string", "contentEncoding": "base64", "contentMediaType": "image/png", "description": "8-bit non-interlaced PNG, up to 1600 × 1600 pixels and 1000000 bytes."}}, "additionalProperties": false}, {"type": "null"}]
+      },
+      "ProblemError": {
+        "type": "object",
+        "required": ["schema_version", "error"],
+        "properties": {
+          "schema_version": {"const": "oiksys-problems.v1"},
+          "error": {
+            "type": "object",
+            "required": ["code"],
+            "properties": {"code": {"type": "string"}, "by": {"type": "string"}},
+            "additionalProperties": false
+          },
+          "item": {"$ref": "#/components/schemas/ProblemDetail"}
+        },
+        "additionalProperties": false
+      },
       "Error": {
         "oneOf": [
           {

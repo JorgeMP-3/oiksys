@@ -1,8 +1,7 @@
 # Problems people tell: `oiksys-problems.v1`
 
-> **State: proposed.** The page «Problemas» of Ayuda is finished against it, and the three example companies answer it in
-> memory ([`deploy/problems-demo.mjs`](../../deploy/problems-demo.mjs)). No server keeps it yet.
-> [What the server has to pass](#how-to-know-that-a-server-is-right) is written and runs against the examples today.
+> **State: proposed.** The portal implements this contract with PostgreSQL. The three examples use the same routes
+> with disposable databases. Screenshot retention and manual transfer to Incidencias await product confirmation.
 
 Somebody of the team tells what does not work, or asks for a tool, from their phone. It reaches whoever administers OikSys,
 who answers and says when it is solved, and the person who told it sees the answer. It works in a company that has just been
@@ -112,7 +111,7 @@ nothing of its own: neither the address of the network nor the `User-Agent` are 
   1,000,000 bytes, smaller if it does not fit. A photograph leaves its place and its date behind. One that the browser cannot
   open is said at once, before sending. What is sent is what the person has seen.
 - **The server does not trust that.** It admits only that PNG, 8 bits and not interlaced, with the same limits, bounds what it
-  inflates, decodes it and writes a new one from its pixels: the check of the logo ([`src/company-logo.mjs`](https://github.com/JorgeMP-3/oiksys/pull/79)),
+  inflates, decodes it and writes a new one from its pixels: the check of the logo ([`src/company-logo.mjs`](../../src/company-logo.mjs)),
   with these sizes. Anything else is 422 `picture_invalid`, and what was written with it is not kept without it.
 - A person sends at most **20 problems and messages in an hour**. The next one is 429 `too_many`, with `Retry-After`. The receipts
   count them, so deleting makes no room, and a retry of what was kept is always answered.
@@ -181,15 +180,12 @@ without knowing.
 
 The permission comes before anything else: whoever may not read a problem gets 404 for a wrong `revision` too.
 
-## What the page needs of the server
+## What the portal gives the page
 
-`personMenu` ([`src/person-menu.mjs`](../../src/person-menu.mjs)) takes `problems: true` and writes the rest: `problems` in `can`, in `sources` for whoever has Inicio, and «Contar un
-problema» in Todo. Today `createBffServer` passes `config.problems`, which only the examples set. The server that answers this contract
-passes `true` and that setting goes. Without it Ayuda has no «Problemas», unless the installation has Incidencias.
-
-Only the examples answer `trial: true`, in the list and in `/home`: the page marks what they do as a trial. A server that keeps
-it for real does not send it. Then the examples stop answering for it: `problemsRoute` leaves the three `server.mjs`, and
-what the agency and the workshop start with is written in their portal.
+The portal enables problems in [`personMenu`](../../src/person-menu.mjs) without an installation flag.
+It includes `problems` in `can` for the team, in `sources` for those with Inicio, and «Contar un problema» in Todo.
+The examples alone add `trial: true` to the list and `/home` responses. Their reset restores the sample
+conversations of the agency and the workshop and leaves the clinic empty.
 
 ## With Incidencias installed
 
@@ -206,27 +202,21 @@ of whoever administers, and not something that happens on telling it:
 
 ## How to know that a server is right
 
-[`test-support/problems-cases.mjs`](../../test-support/problems-cases.mjs) has the cases, each one with its name: who may, twice, two at the same
-time, Inicio, pictures, who leaves, what is deleted and what is kept. They only speak HTTP. `tests/problems-demo.test.mjs` runs them
-against the examples and `tests/problems-server.test.mjs` against the portal with PostgreSQL. This second one is skipped, and says so, until
-`src/problems.mjs` exists. What it needs and cannot be asked by HTTP (closing an account, letting 90 days go by, starting again with
-the same database) are functions that the second file already has, and they are proved today with the examples' answers in front of the portal.
-
-With the real PostgreSQL (`OIKSYS_TEST_PG_URL`), which has several connections at once: the two cases of the same instant prove little without it.
+[The contract cases](../../test-support/problems-cases.mjs) exercise HTTP, including simultaneous retries,
+two administrators answering at once, permission changes, closed accounts, image expiry, deletion and restart.
+Run `tests/problems-server.test.mjs` with `OIKSYS_TEST_PG_URL` pointing at a disposable PostgreSQL instance
+so the concurrent requests use separate connections. Its browser test builds an installation with the stock
+roles and no applications and checks both sides of a report across a portal restart. The independent model
+in `deploy/problems-demo.mjs` remains a fixture for the contract and page tests.
 
 ### What a server touches
 
-Nothing of the pages. Everything on this list is on the side of the server:
-
-1. **A migration** with its own tables: the problems, their messages, their pictures and the receipts of what was sent.
-2. **`src/problems.mjs`**, with the rules of this contract. The page and the examples check what is written with
-   [`problems-model.js`](../../public/_frame/v1/problems-model.js): the limits, `titleProblem`, `textProblem`. Use the same.
-   [`deploy/problems-demo.mjs`](../../deploy/problems-demo.mjs) answers all of it in memory, in some 230 lines.
-3. **The routes in `src/server.mjs`**, with a body of up to `LIMITS.body` (the usual limit is 16 KB) and the codes of the table above: `requestBody` gives
-   `body_too_large` and `invalid_json`, and here they are `too_large` and `invalid_request`.
-4. **`problems: true`** for `personMenu`, and `config.problems` goes, with `problemsRoute` in the three examples.
-5. **The picture:** the check of the logo, with `LIMITS.picture` in the place of `LOGO`. A picture never goes through `/brand/`, which anybody opens.
-6. **The record:** the kind `problema` in `src/audit-log.mjs`, in the query and in its cursor. The page has its sentence.
-7. **The operations** in [`openapi/bff.v1.json`](../../openapi/bff.v1.json) and their rows in [which check protects each operation](../capability-authorization.md), which two
-   tests compare with the server.
-8. The state at the beginning of this document, and its row in the [list of contracts](README.md).
+- [The migration](../../src/migrations/37_problems.sql) adds problems, messages, pictures, receipts and the deletion log.
+  Pictures use private database rows. The [installer's cold backup](../install.md#back-up-and-restore) includes them.
+- [The handler](../../src/server.mjs) checks the session, origin, CSRF token and body limit.
+  [The store](../../src/problems.mjs) rechecks access inside writes, serializes sends per person, locks
+  the conversation for changes and uses the [shared validation rules](../../public/_frame/v1/problems-model.js).
+  The [PNG reader](../../src/company-logo.mjs) applies screenshot limits and keeps only re-encoded pixels.
+- [The audit log](../../src/audit-log.mjs) reads the deletion records under `problema`.
+  [OpenAPI](../../openapi/bff.v1.json) describes all eight operations.
+  The [authorization table](../capability-authorization.md) describes the checks on each one.

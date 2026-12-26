@@ -45,6 +45,17 @@ If you later connect agents, check which consent page people will see. The [conn
 - In **Mi perfil**, **Código fuente de esta versión** downloads the committed source. Guests have the same link on their page. The archive excludes the installation directory and Git history.
 - Use **Salir** on shared computers. A successful sign-out ends both the portal and Authentik sessions in that browser. If the portal reports a failure, retry before leaving.
 
+## Reporting a problem
+
+Any team member can open **Todo → Contar un problema** and attach a screenshot. Current administrators
+see it in **Inicio**. Reply there and select **Está resuelto**. The person who reported it sees the answer
+in **Inicio → Ha llegado** and can reopen the conversation in **Ayuda → Problemas**. Guests have no access.
+
+The [conversation](contracts/oiksys-problems-v1.md) stays in the portal database. Incidencias is optional.
+Sending text to it requires a separate manual action by an authorized administrator. Screenshots stay local.
+The portal removes them after 90 days continuously resolved and keeps the text. Older backups can still
+contain those images. Treat each backup as private and check a known conversation and its picture after restoration.
+
 ## Lost phone or password
 
 The server operator verifies the person's identity and access to their registered inbox first. For any active account, including the owner, run the following command with the original invitation address.
