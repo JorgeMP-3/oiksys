@@ -84,8 +84,7 @@ function draw(problem = "") {
   const days = Array.from({ length: 7 }, (_, n) => move(from, n)), on = (day) => week.items.filter((visit) => visit.date === day);
   const shown = days.filter((day) => on(day).length || day === week.today), go = (day) => () => { from = day; item = null; load(); };
   const title = `${at(from).getUTCDate()} – ${say(days[6], { day: "numeric", month: "long" }).toLowerCase()}`;
-  // The frame already shows the name of the application: here it is only for whoever listens to the page.
-  host.replaceChildren(el("h1", { class: "ok-sr" }, t.title),
+  host.replaceChildren(el("div", { class: "ok-ph" }, el("div", { class: "ok-ph-main" }, el("h1", { class: "ok-h1" }, t.title))),
     el("div", { class: "cit-week" }, button("‹", go(move(from, -7)), "is-icon is-quiet", { "aria-label": t.previous }), el("h2", { "aria-live": "polite" }, title), button("›", go(move(from, 7)), "is-icon is-quiet", { "aria-label": t.next }),
       days.includes(week.today) ? null : button(t.today, go(monday(week.today)), "is-sm"), week.editable.length ? button(t.make, form, "is-primary") : null),
     el("p", { class: "ok-alert is-warn", role: "status", hidden: !problem }, problem),
