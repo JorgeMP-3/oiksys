@@ -10,15 +10,20 @@ legend { position: absolute; clip-path: inset(50%); }
 input { width: 100%; min-width: 0; min-height: 44px; box-sizing: border-box; padding: 0 var(--ox-sp-3); border: 1px solid var(--ox-line-strong); border-radius: var(--ox-r-s); background: var(--ox-surface); color: var(--ox-fg); font: 1rem var(--ox-font); }
 input:focus-visible, button:focus-visible { outline: 2px solid var(--ox-focus); outline-offset: 1px; }
 input[aria-invalid="true"] { border-color: var(--ox-bad); }
-.remove { display: grid; place-items: center; height: 44px; border: 0; border-radius: var(--ox-r-s); color: var(--ox-fg-2); background: transparent; cursor: pointer; }
+/* A finger has its 44 px, and the sign ends where the page does. */
+.remove { display: grid; place-items: center; justify-self: end; width: 44px; height: 44px; margin-right: -12px; border: 0; border-radius: var(--ox-r-s); color: var(--ox-fg-2); background: transparent; cursor: pointer; }
 .remove:hover { background: var(--ox-bad-soft); color: var(--ox-bad); }
 #add, #retry, #choice button { min-height: 44px; }
-#add { margin-top: var(--ox-sp-2); }
-#add span { font-size: 1.25rem; }
+#add { margin-top: var(--ox-sp-2); border-color: var(--ox-line); word-spacing: .08em; }
+#add:hover { border-color: var(--ox-line-strong); }
+#add svg { flex: none; }
 [hidden] { display: none !important; }
 .total, .subtotal { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .total { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: var(--ox-sp-2); margin: var(--ox-sp-5) 0 var(--ox-sp-1); padding-top: var(--ox-sp-4); border-top: 1px solid var(--ox-line); font-weight: var(--ox-w-semibold); }
-output { color: var(--ox-fg); font-size: var(--ox-t-kpi); line-height: var(--ox-lh-snug); }
+output { color: var(--ox-fg); font-size: var(--ox-t-kpi); line-height: 2.25rem; }
+/* With nothing to add up it is not a figure yet, and the dash is quiet. */
+[data-empty] { color: var(--ox-fg-3); font-weight: var(--ox-w-regular); }
+output[data-empty] { font-size: 1rem; }
 small { color: var(--ox-fg-2); font-size: .875rem; }
 .save { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: var(--ox-sp-2); min-height: 48px; margin-bottom: var(--ox-sp-2); background: var(--ox-surface); }
 .save:has([data-error]) { border-bottom: 1px solid var(--ox-bad); }

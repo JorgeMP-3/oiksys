@@ -163,7 +163,7 @@ export function createPieces({ reads, sees, send, group, address, drafts = { get
     set({ busy: new Set([...state.busy, ...ids]) });
     const problems = await Promise.all(ids.map((id) => perform(send, "unapprove", { source: "pieces", id }).then(({ problem }) => problem ?? null)));
     const left = ids.filter((_, i) => problems[i] && problems[i].kind !== "taken"), problem = problems.find(Boolean) ?? null;
-    set({ busy: new Set([...state.busy].filter((id) => !ids.includes(id))), done: { action: problems.some((one) => !one) ? "undo" : "approve", title, problem, undo: left } });
+    set({ busy: new Set([...state.busy].filter((id) => !ids.includes(id))), done: { action: problems.some((one) => !one) ? "undo" : "approve", title, problem, undo: left, needs: "undo" } });
     if (state.open) go({ open: null }, { replace: true });
     set({ focus: { key: ids[0], at: Date.now() } });
     readFlow({ quiet: true });

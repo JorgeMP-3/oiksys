@@ -45,9 +45,8 @@ function visit(item, selected) {
   return `<li class="visit"${selected === id ? ' aria-current="true"' : ""}>
     <time datetime="${date}T${time}">${time}</time>
     <a class="visit-name" href="/next/clientes/?cliente=${encodeURIComponent(client.id)}">${esc(client.name)}</a>
-    <span class="visit-why">${esc(reason)}</span>
+    <span class="visit-why"><span>${esc(reason)}</span>${preparation ? ` <span class="ok-badge is-accent">${esc(preparation)}</span>` : ""}</span>
     <small>${esc(species)}, ${esc(age)} · ${esc(vet)}</small>
-    ${preparation ? `<span class="ok-badge is-accent">${esc(preparation)}</span>` : ""}
     ${note ? `<p><span>${t.note}</span> ${esc(note)}</p>` : ""}
     ${visitActions(item)}
   </li>`;
@@ -79,7 +78,7 @@ function document(app, lockup, schedule, query, patient) {
       <span>${dateLabel(day, { weekday: "short" })}</span><b>${Number(day.slice(-2))}</b><small>${on(day).length || "·"}</small></a>`).join("")}</nav>
     ${days.map(day => {
       const rows = on(day);
-      return `<section class="schedule"><h3 class="ok-group">${day === today ? t.today : full(day)} <span>${t.count(rows.length)}</span></h3>
+      return `<section class="schedule"><h3 class="ok-group">${day === today ? t.today : full(day)}${rows.length ? ` <span>${t.count(rows.length)}</span>` : ""}</h3>
         ${rows.length ? `<ol>${rows.map(item => visit(item, selected?.id)).join("")}</ol>` : `<p class="ok-quiet">${t.none}</p>`}</section>`;
     }).join("")}
     <div data-arrival-status></div>

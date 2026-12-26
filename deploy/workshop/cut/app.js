@@ -33,9 +33,12 @@ function calculate(focus = document.activeElement) {
     else if (badCount && pieces) error.textContent = count.dataset.error;
     else if (badLength) error.textContent = length.dataset.missing;
     else error.textContent = badCount ? count.dataset.missing : "";
-    row.querySelector(".subtotal").textContent = Number.isFinite(part) ? metres.format(part / 1000) : "—";
+    const subtotal = row.querySelector(".subtotal");
+    subtotal.textContent = long(part);
+    subtotal.toggleAttribute("data-empty", subtotal.textContent === "—");
   }
   total.value = long(sum);
+  total.toggleAttribute("data-empty", total.value === "—");
   add.disabled = rows.childElementCount >= 100;
   $("#limit").hidden = !add.disabled;
 }

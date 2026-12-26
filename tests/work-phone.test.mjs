@@ -47,6 +47,7 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     await page.getByText("Llamar al rotulista").first().waitFor();
     await keyboard(page);
     // What is said of it ends where the text of the page does.
+    await page.locator(".ok-done-why").click();
     const said = await page.locator(".ok-done-needs").boundingBox();
     assert.equal(Math.round(said.x + said.width), PAGE.width - 16);
     assert.deepEqual(await page.evaluate(() => { const { documentElement: root } = document; return [root.hasAttribute("data-ok-keyboard"), root.style.length]; }), [false, 0]);
@@ -208,10 +209,10 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
   open("in the filters of the pieces everything that is pressed is as high, with the same room between them", "/next/estudio/", ".ok-row", async ({ page }) => {
     await page.getByRole("button", { name: /^Filtrar/ }).click();
     const own = page.getByRole("dialog");
-    await own.getByLabel("En revisión y por publicar").selectOption("own");
+    await own.getByLabel("Periodo").selectOption("own");
     const { heights, gaps, spare, looks } = await own.evaluate((box) => {
       const high = (node) => Math.round(node.getBoundingClientRect().height), form = box.querySelector("form"), of = (node) => node.getBoundingClientRect(), groups = [...box.querySelectorAll("fieldset, label")].filter((one) => !one.closest(".ok-fill-pair") || one.matches(":first-child")).map(of).sort((x, y) => x.top - y.top);
-      return { heights: [...box.querySelectorAll("form :is(select, input, .pz-mine, .pz-kinds, .ok-btn)")].map((one) => [one.className || one.tagName, high(one)]), gaps: groups.slice(1).map((one, i) => Math.round(one.top - groups[i].bottom)),
+      return { heights: [...box.querySelectorAll("form :is(select, input, .pz-kinds, .ok-btn)")].map((one) => [one.className || one.tagName, high(one)]), gaps: groups.slice(1).map((one, i) => Math.round(one.top - groups[i].bottom)),
         spare: Math.round(of(form).top - of(box.querySelector("h2")).bottom), looks: [...box.querySelectorAll("select, input")].map((one) => getComputedStyle(one).appearance) };
     });
     assert.deepEqual(heights.filter(([, height]) => height !== 44), [], "44 px each");

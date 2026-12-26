@@ -42,7 +42,7 @@ const compared = (comparison, sure) => [known(hasReading(comparison.previous) ? 
  * @param {{ results: ReturnType<typeof import("./results-state.js").createResults>, spot: Element, ads: { href: string } | null }} o  `spot`: where the band keeps the period on a phone.  `ads`: the application of the ads, for whoever has it
  */
 export function mountResults(place, { results, spot, ads: application }) {
-  const ui = { filter: "", all: false, done: null, touched: false };
+  const ui = { filter: "", all: false, done: null };
   let sheet = null, question = null;
   const many = () => results.state().clients.length > 1;
 
@@ -65,13 +65,14 @@ export function mountResults(place, { results, spot, ads: application }) {
   const filter = (again) => (results.state().clients.length > 4 ? html`<p class="ok-filter"><label><span class="ok-sr">${R.filter}</span><input type="search" .value=${ui.filter} maxlength=${FILTER_MAX} placeholder=${R.filter} autocomplete="off" spellcheck="false" @input=${(event) => { ui.filter = event.target.value; again(); }}></label></p>` : nothing);
   const rows = (choose) => html`<ul class="ok-rows">${repeat(options(), (client) => client?.id ?? ALL, (client) => {
     const id = client?.id ?? ALL, current = id === results.state().place.client;
-    return html`<li class="ok-client" data-key=${id} ?data-open=${current}><a class="ok-row-main" href=${results.href({ client: id, source: null })} aria-current=${current ? "true" : nothing} @click=${(event) => { if (plain(event)) { event.preventDefault(); ui.touched = event.detail > 0; choose(id); } }}><b>${client?.name ?? R.all}</b>${said(client)}</a></li>`;
+    return html`<li class="ok-client" data-key=${id} ?data-open=${current}><a class="ok-row-main" href=${results.href({ client: id, source: null })} aria-current=${current ? "true" : nothing} @click=${(event) => { if (plain(event)) { event.preventDefault(); choose(id); } }}><b>${client?.name ?? R.all}</b>${said(client)}</a></li>`;
   })}</ul>${matching(results.state().clients, ui.filter).length ? nothing : html`<p class="ok-list-note" role="status">${R.noMatch}</p>`}`;
   const list = () => html`<section class="ok-list-area" aria-label=${R.client} @keydown=${walk}>${filter(draw)}${rows(open)}${results.may.ads ? html`<p class="ok-list-foot">${R.foot}</p>` : nothing}</section>`;
-  // On the phone the same rows come from below, when the name is pressed.
+  // On the phone the same rows come from below, when the name is pressed. Which leads they are is said before the first
+  // figure: the ones of the client that opens are those of the CRM.
   function change() {
     ui.filter = "";
-    sheet = ask({ title: R.change, body: (close) => html`<div class="ok-rs-pick">${filter(() => sheet.draw())}${rows((id) => { close(); open(id); })}</div>`, closed: () => { sheet = null; ui.filter = ""; } });
+    sheet = ask({ title: R.change, body: (close) => html`<div class="ok-rs-pick">${results.may.ads ? html`<p class="ok-list-note">${R.foot}</p>` : nothing}${filter(() => sheet.draw())}${rows((id) => { close(); open(id); })}</div>`, closed: () => { sheet = null; ui.filter = ""; } });
     document.querySelector(".ok-rs-pick .ok-client[data-open] a")?.focus();
   }
 
@@ -167,7 +168,7 @@ export function mountResults(place, { results, spot, ads: application }) {
     const client = results.client(), { place: { dates } } = results.state(), before = results.before(), name = client?.name ?? R.all, fiche = client?.page ? clientPageOf(client.page, PAGES.clients) : null;
     const items = [...(fiche ? [{ id: "page", label: R.page, href: fiche }] : []), { id: "print", label: R.print, run: () => print() }], sends = phone.matches && Boolean(navigator.share);
     return html`<article class="ok-panel is-client is-results" aria-labelledby="ok-client-title">
-      <header class="ok-client-top"><h2 class="ok-panel-title" id="ok-client-title" tabindex="-1">${phone.matches && many() ? html`<button type="button" class="ok-rs-switch" aria-haspopup="dialog" ?data-touched=${ui.touched} @click=${change}>${name}${icon("down")}<span class="ok-sr">. ${R.change}</span></button>` : name}</h2>
+      <header class="ok-client-top"><h2 class="ok-panel-title" id="ok-client-title" tabindex="-1">${phone.matches && many() ? html`<button type="button" class="ok-rs-switch" aria-haspopup="dialog" @click=${change}>${name}${icon("down")}<span class="ok-sr">. ${R.change}</span></button>` : name}</h2>
         ${phone.matches ? html`<button class="ok-btn is-quiet is-icon" type="button" aria-label=${sends ? R.share.send : R.share.copy} title=${sends ? R.share.send : R.share.copy} @click=${share}><svg class="ok-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14.5V3.5M8 7l4-4 4 4M8 10.5H5.5V20.5h13v-10H16"/></svg></button>` : button({ label: R.share.copy, click: share })}${menu({ title: T.more, items, trigger: { label: T.more, icon: "dots", only: true, variant: "quiet" } })}</header>
       <p class="ok-rs-dates">${R.dates(rangeOf(dates.from, dates.to), rangeOf(before.from, before.to))}</p>
       <div class="ok-rs-body">${client ? clientBody(client) : allBody()}</div></article>`;

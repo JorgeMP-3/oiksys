@@ -38,8 +38,8 @@ export function mountAdmin(place, { admin, data }) {
     return row(one, html`<b>${name(one)}${one.mine ? html`<small> ${A.you}</small>` : nothing}</b>
       <span class="adm-role">${agent ? (one.paused ? A.kinds.paused : A.kinds.agent) : one.guest ? A.kinds.guest : one.unknown ? A.kinds.unknown : roleName(one.role)}</span>
       <span class="adm-sees">${sees.length ? A.sees(sees) : A.nothing}</span>
-      ${wants ? html`<span class="adm-apart is-ask" ?data-late=${["failed", "invalid"].includes(wants)}>${A.asks[wants]}</span>` : apart.length ? html`<span class="adm-apart">${apart.join("; ")}</span>` : nothing}
-      ${agent ? nothing : html`<span class="adm-status" data-status=${one.status} ?data-late=${one.status === "out"}>${status(one)}</span>`}`);
+      ${wants ? html`<span class="adm-apart is-ask" ?data-late=${wants === "invalid"}>${A.asks[wants]}</span>` : apart.length ? html`<span class="adm-apart">${apart.join("; ")}</span>` : nothing}
+      ${agent ? nothing : html`<span class="adm-status" data-status=${one.status} ?data-late=${["out", "failed"].includes(one.status)}>${status(one)}</span>`}`);
   }
   const head = (cols) => html`<div class="ok-client-head adm-row" aria-hidden="true">${cols.map((text) => html`<span>${text}</span>`)}</div>`;
   function people() {

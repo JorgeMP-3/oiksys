@@ -34,7 +34,7 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
   // ── The path and the filters ──────────────────────────────────────────────
   // The tabs live outside the list. A person with only Paid Media has no tabs and keeps the inline filters.
   const tabs = document.querySelector(".ok-views"), trigger = document.createElement("span");
-  trigger.className = "pz-trigger";
+  trigger.className = "pz-trigger ok-slim";
   tabs?.append(trigger);
   const active = ({ filters: f, step }) => [f.who !== "0", f.project_id, f.kind !== "all", f.from, step].filter(Boolean).length;
   function path(groups, step) {
@@ -48,13 +48,12 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
     if (person && !people.has(own.who)) everyone.push([own.who, P.someone]);
     const list = (name, value, options, change) => html`<select aria-label=${name} @change=${(event) => change(event.target.value)}>${options.map(([id, text]) => html`<option value=${id} .selected=${id === value}>${text}</option>`)}</select>`;
     const choose = (name, value, options, change) => (compact ? html`<label><span>${name}</span><span class="ok-select">${list(name, value, options, change)}</span></label>` : html`<label class="pz-choose" ?data-on=${value !== options[0][0]}><span class="ok-sr">${name}</span>${list(name, value, options, change)}${icon("down")}</label>`);
-    const whose = [["0", P.everybody], ["1", P.me], ...everyone], choosePerson = (who) => pieces.filter({ who });
-    const onlyMine = () => html`<button class="pz-mine" type="button" aria-pressed=${String(mine)} @click=${() => pieces.filter({ who: mine ? "0" : "1" })}>${P.mine}</button>`;
+    const whose = [["0", P.everybody], ["1", P.me], ...everyone];
     return html`<div class="pz-filters" role="group" aria-label=${P.filters}>
-      ${!sees.studio ? nothing : compact ? html`<fieldset><legend>${P.who}</legend><div class="pz-whose">${onlyMine()}<span class="ok-select">${list(P.who, own.who, whose, choosePerson)}</span></div></fieldset>` : html`${onlyMine()}
-      ${choose(P.who, own.who, whose, choosePerson)}`}
+      ${!sees.studio ? nothing : html`${compact ? nothing : html`<button class="pz-mine" type="button" aria-pressed=${String(mine)} @click=${() => pieces.filter({ who: mine ? "0" : "1" })}>${P.mine}</button>`}
+      ${choose(P.who, own.who, whose, (who) => pieces.filter({ who }))}`}
       ${choose(P.client, own.project_id, [["", P.clients], ...all.map((one) => [one.id, one.name || one.identifier])], (project_id) => pieces.filter({ project_id }))}
-      ${compact ? choose(P.facts.step, state.step, [["", P.whole], ...pieces.groups().map(({ key }) => [key, P.steps[key]])], (step) => pieces.go({ step }))
+      ${compact ? choose(P.facts.step, state.step, [["", P.anyStep], ...pieces.groups().map(({ key }) => [key, P.steps[key]])], (step) => pieces.go({ step }))
         : html`<button class="pz-mine pz-others" type="button" aria-haspopup="dialog" aria-label=${P.others.open} ?data-on=${extra > 0} @click=${() => moreFilters()}>${FUNNEL}${extra ? html`<b>${extra}</b>` : nothing}</button>`}
     </div>`;
   }
@@ -65,7 +64,7 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
       return html`<form class="ok-fill" @submit=${(event) => { event.preventDefault(); close(); }}>
         ${compact ? filters(pieces.state(), true) : nothing}
         ${sees.studio ? html`<fieldset><legend>${o.kind}</legend><div class="pz-kinds">${["all", "design", "video"].map((id) => html`<button type="button" aria-pressed=${String(own.kind === id)} @click=${() => pieces.filter({ kind: id })}>${P.kinds[id] ?? o.all}</button>`)}</div></fieldset>` : nothing}
-        <label><span>${o.period}</span><span class="ok-select"><select @change=${(event) => { set({ dates: null, wrong: false }); pieces.choosePeriod(event.target.value); }}>${Object.entries(o.periods).sort(([x], [y]) => (x === "own") - (y === "own") || x - y).map(([id, text]) => html`<option value=${id} .selected=${id === period}>${text}</option>`)}</select></span></label>
+        <label><span>${o.period[0]} <small>${o.period[1]}</small></span><span class="ok-select"><select @change=${(event) => { set({ dates: null, wrong: false }); pieces.choosePeriod(event.target.value); }}>${Object.entries(o.periods).sort(([x], [y]) => (x === "own") - (y === "own") || x - y).map(([id, text]) => html`<option value=${id} .selected=${id === period}>${text}</option>`)}</select></span></label>
         ${period === "own" ? html`<div class="ok-fill-pair">${["from", "to"].map((name) => html`<label><span>${o[name]}</span><input type="date" .value=${ui.dates?.[name] ?? own[name]} @change=${day(name)} aria-invalid=${ui.wrong ? "true" : nothing} aria-describedby=${ui.wrong ? "pz-dates" : nothing}></label>`)}</div>` : nothing}
         ${ui.wrong ? problemLine(o.days, nothing, "pz-dates") : nothing}
         <div class="ok-fill-end">${compact && active(pieces.state()) ? clear() : nothing}${button({ label: o.done, type: "submit", variant: "primary" })}</div>
@@ -198,7 +197,7 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
       ${newerOf(newer?.n, () => pieces.newest(newer.key))}
       ${newsOf(row)}
       ${has("approve") || plane || row.undo ? html`<div class="ok-panel-do">
-        ${has("approve") ? button({ label: a.approve, variant: "primary", disabled: busy || refused, click: approve }) : nothing}
+        ${has("approve") ? button({ label: a.approve, variant: ui.writing ? undefined : "primary", disabled: busy || refused, click: approve }) : nothing}
         ${has("changes") && !ui.writing ? button({ label: a.changes, needs: needsOf("changes", row), disabled: busy || refused, click: write }) : nothing}
         ${plane && alone ? linkButton({ label: a.openPlane, href: row.href, out: true, variant: row.step === "approved" ? "primary" : undefined }) : plane ? menu({ title: T.more, items: [{ id: "plane", label: a.openPlane, icon: "out", href: row.href, out: true }], trigger: { label: T.more, icon: "dots", only: true } }) : nothing}
         ${row.undo ? button({ label: P.undo, needs: "undo", disabled: state.busy.has(row.undo.id), click: () => pieces.undo([row.undo.id], row.title) }) : nothing}

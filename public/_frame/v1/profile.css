@@ -59,3 +59,7 @@
   .ok-row.is-set { display: grid; grid-template-columns: 1.125rem minmax(0, 1fr) minmax(0, 19rem) 13.25rem; }
   .ok-row.is-set .ok-modes { justify-self: start; margin-left: 0; }
 }
+/* In one line, the choice starts where the other rows say how each thing is: the columns of .ok-row and .ok-row-main. */
+@container ok-list (min-width: 56.25rem) {
+  .ok-row.is-set { grid-template-columns: 1.125rem calc(min(35rem, 0.55 * (100% - 15.875rem)) + 0.75rem) minmax(0, 1fr); }
+}
