@@ -50,6 +50,7 @@ export default catalogue({
       return `${mine ? you : `${by || "Alguien"} ${they}`} «${title}»${when ? `, ${when}` : ""}.`;
     },
     badly: "No se ha guardado, y al leerlo otra vez puede haber llegado mal. Míralo en su aplicación.",
+    doubt: "No se sabe si se ha guardado, y al leerlo otra vez puede haber llegado mal. Míralo en su aplicación.",
     unsure: "Ya no tienes permiso para eso, y no se ha podido comprobar si aún puedes verlo.",
     draft: "Qué hay que cambiar", draftHint: "Lo que escribas se guarda en esta pestaña mientras no lo envíes.", draftKept: "Ya no puedes pedir cambios en esta pieza. Copia lo que has escrito antes de borrarlo.", discard: "Borrar", sinceDay: (day) => `desde ${day}`,
     confirm: { title: (name) => `¿Aprobar ${name}?`, text: "Quien prepara los anuncios la verá como lista para publicar. Se guarda tu nombre.", action: "Aprobar" },

@@ -103,6 +103,13 @@ test("nobody is told that something was solved when it may only have come badly"
   await pressed.home.act("done", key);
   assert.deepEqual([pressed.home.state().gone, pressed.home.state().problems.size], [{ who: "", badly: true }, 0], "what was pressed was not saved, and that is said");
 
+  const doubt = await start([luna, tobi], { search, answers: [{ status: 200, body: { done: true } }, { status: 200, body: { done: true } }] });
+  await doubt.home.act("done", key);
+  assert.equal(doubt.home.state().problems.get(key).kind, "unknown", "an answer that does not say its revision");
+  doubt.now([luna, bad]);
+  await doubt.home.check(key);
+  assert.deepEqual([doubt.home.state().gone, doubt.home.state().done, doubt.home.state().problems.size, doubt.home.state().open], [{ who: "", doubt: true }, null, 0, null], "nobody knows whether it was saved, nor that it has gone");
+
   const last = await start([luna, bad], { answers: [{ status: 200, body: { revision: 1, done: true } }] });
   last.now([bad]);
   await last.home.act("done", "app:visits:v1");
