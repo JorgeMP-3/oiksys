@@ -88,11 +88,11 @@ for (const { name, launch, context } of browsers(["computer"])) {
       assert.deepEqual([writes.filter((path) => path === "/auth/logout").length, await out.isEnabled()], [1, true]);
     });
 
-    open("an older page of the frame keeps nothing when the session has ended", "/next/conexiones/", async ({ page }) => {
+    open("an older page of the frame keeps nothing when the session has ended", "/next/conectar/", async ({ page }) => {
       await page.route("**/auth/session", (route) => route.fulfill({ status: 401, json: { error: "authentication_required" } }));
       // The page as it was once more, and then what the server answers to who has no session.
       let asked = 0;
-      await page.route(/\/next\/conexiones\//, (route) => (asked++ ? route.fulfill({ contentType: "text/html", body: "<h1>Entrar</h1>" }) : route.fallback()));
+      await page.route(/\/next\/conectar\//, (route) => (asked++ ? route.fulfill({ contentType: "text/html", body: "<h1>Entrar</h1>" }) : route.fallback()));
       await page.reload();
       await page.getByRole("heading", { name: "Entrar" }).waitFor();
       assert.equal(await page.locator(".ok-who-name").count(), 0);

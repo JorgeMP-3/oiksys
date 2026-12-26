@@ -7,6 +7,8 @@ import T from "../public/_frame/v1/es-work.js";
 import ICONS from "./work-icons.mjs";
 
 const t = T.frame, IN_MENU = 6, IN_TABS = 4;
+// The pages that hang from Ayuda without being it: the written guides, the sheets of the applications and the map.
+const OF_HELP = new Set(["guias", "aplicaciones", "conexiones"]);
 const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 export const glyph = (name) => `<svg class="ok-ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] ?? ICONS.apps}</svg>`;
 
@@ -20,7 +22,7 @@ export const initialsOf = (name) => String(name).split(/\s+/).filter(Boolean).sl
 // One sentence goes without its full stop, as the second line of every other list.
 const line = (about) => (/^[^.]*\.$/.test(about) ? about.slice(0, -1) : about);
 const groupOf = (make) => ({ id, items }) => `<section class="ok-all-group" aria-labelledby="ok-all-${esc(id)}" data-ok-all-group><h2 class="ok-group" id="ok-all-${esc(id)}">${esc(T.all.groups[id] ?? id)}</h2>
-<ul>${items.map(({ label, href, icon, about = "", out = false }) => `<li><a href="${esc(href)}"${out ? ' target="_blank" rel="noopener"' : ""}>${glyph(icon)}<span><b>${esc(label)}</b>${about ? `<small>${esc(line(about))}</small>` : ""}</span>${out ? glyph("out") : ""}</a></li>`).join("")}${id === "tools" && make ? `<li><a href="${esc(make)}">${glyph("plus")}<span><b>${esc(T.all.tool)}</b></span></a></li>` : ""}</ul></section>`;
+<ul>${items.map(({ label, href, icon, about = "", out = false, health = "" }) => `<li><a href="${esc(href)}"${health ? ` data-ok-health="${esc(health)}"` : ""}${out ? ' target="_blank" rel="noopener"' : ""}>${glyph(icon)}<span><b>${esc(label)}</b>${about ? `<small>${esc(line(about))}</small>` : ""}</span>${out ? glyph("out") : ""}</a></li>`).join("")}${id === "tools" && make ? `<li><a href="${esc(make)}">${glyph("plus")}<span><b>${esc(T.all.tool)}</b></span></a></li>` : ""}</ul></section>`;
 
 /**
  * @typedef {{ id: string, label: string, href: string, icon: string, out?: boolean, health?: string }} Entry
@@ -35,7 +37,7 @@ export function writeFrame(html, { person, menu, foot, search = false, data = {}
   const catalogue = data.catalogue ?? [], all = foot.find((item) => item.id === "all");
   const here = module && catalogue.flatMap(group => group.items).find(item =>
     module.current ? item.id === module.current : item.href.startsWith("/") && module.path?.startsWith(item.href));
-  const current = module ? here?.id ?? "" : /data-ok-current="([^"]*)"/.exec(html)?.[1] ?? "";
+  const named = module ? here?.id ?? "" : /data-ok-current="([^"]*)"/.exec(html)?.[1] ?? "", current = !module && OF_HELP.has(named) ? "help" : named;
   const side = menu.slice(0, IN_MENU);
   const underAll = ![...side, ...foot].some(item => item.id === current);
   // On the phone, a page that has no place of its own in the bar is under «Menú».
@@ -45,7 +47,7 @@ export function writeFrame(html, { person, menu, foot, search = false, data = {}
     name: esc(person.name), role: esc(person.role), initials: esc(initialsOf(person.name)),
   };
   const fill = text => text.replace(/<!--ok:([a-z]+)-->/g, (mark, name) => marks[name] ?? mark);
-  if (module) return { ...html, rail: fill(html.rail), top: fill(html.top), bar: fill(html.bar), current, search, catalogue };
+  if (module) return { ...html, rail: fill(html.rail), top: fill(html.top), bar: fill(html.bar), current, search, catalogue, guides: data.guides === true };
   const make = data.can?.includes("tools") ? PAGES.guias + "?abrir=crear" : null;
   marks.catalogue = catalogue.filter((group) => group.items.length || (group.id === "tools" && make)).map(groupOf(make)).join("");
   // Data, not a script: the browser never runs this type, and «<» cannot close it.

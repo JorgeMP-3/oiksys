@@ -22,7 +22,7 @@ test("every application of the catalogue and every written guide has its page, w
   const cookie = await f.signIn(ANA);
   assert.deepEqual(SHEETS.map(([key]) => key).sort(), [...catalogue.map((app) => `app-${app.id}`), "guia-webs", "guia-movil"].sort());
   assert.deepEqual((await readdir(join(f.dist, "next/apps"))).sort(), catalogue.map((app) => app.id).sort());
-  const map = await (await f.request(PAGES.conexiones, cookie)).text();
+  const map = await (await f.request(PAGES.guias, cookie)).text();
 
   for (const [key, address] of SHEETS) {
     const noSession = await f.request(address, undefined, { redirect: "manual" });
@@ -40,8 +40,8 @@ test("every application of the catalogue and every written guide has its page, w
     assert.deepEqual([...html.matchAll(/<script[^>]*src="([^"?]+)/g)].map((m) => m[1]), ["/_frame/v1/pre.js", "/_frame/v1/page.js"], address);
     assert.deepEqual([...html.matchAll(/<link rel="stylesheet" href="([^"?]+)/g)].map((m) => m[1]), ["/_frame/v1/tokens.css", "/_frame/v1/frame.css", "/_frame/v1/work.css"], address);
     assert.doesNotMatch(html, /data-oiksys-shell|class="ox-|\/_shell\/|\sstyle=|<style|\son[a-z]+=|\{marca\}|\{MARCA\}/i, address);
-    // The way back to Aplicaciones or Guías, and the page's name.
-    assert.match(main, new RegExp(`<ol class="ok-crumbs"><li><a href="${PAGES[current]}">${current === "guias" ? "Guías" : "Aplicaciones"}</a></li><li aria-current="page">[^<]+</li></ol>`), address);
+    // The way back to the applications or to Guías, both in Ayuda, and the page's name.
+    assert.match(main, new RegExp(`<ol class="ok-crumbs"><li><a href="${PAGES.guias}${current === "guias" ? "" : "\\?tipo=aplicaciones"}">${current === "guias" ? "Guías" : "Aplicaciones"}</a></li><li aria-current="page">[^<]+</li></ol>`), address);
 
     // Every link stays in the frame: none to a usual address of a page, none to the page itself.
     for (const href of hrefs(main)) {
@@ -54,9 +54,10 @@ test("every application of the catalogue and every written guide has its page, w
     assert.equal(/<title>(.*?)<\/title>/.exec(html)[1], `Ficha de ${said(app.name)} · OikSys`, address);
     for (const text of [app.tagline, app.what, ...app.uses, ...app.steps, ...(app.connects ?? [])])
       assert.ok(main.includes(said(text)), `${address}: ${text}`);
-    // The map link of a sheet goes to its application on «Cómo se conecta», which is there.
-    assert.ok(hrefs(main).includes(`${PAGES.conexiones}#app-${app.id}`), address);
-    assert.ok(map.includes(` id="app-${app.id}"`), `${PAGES.conexiones} has no app-${app.id}`);
+    // The map link of a sheet goes to its application on «Cómo se conecta», in Ayuda, which is there and leads back.
+    assert.ok(hrefs(main).includes(`${PAGES.guias}?abrir=conexiones#app-${app.id}`), address);
+    const own = map.slice(map.indexOf(`<li id="app-${app.id}"`));
+    assert.ok(own.startsWith(`<li id="app-${app.id}"`) && own.slice(0, own.indexOf("</dl>") + 200).includes(`href="${address}"`), `the map has no app-${app.id}`);
   }
 });
 

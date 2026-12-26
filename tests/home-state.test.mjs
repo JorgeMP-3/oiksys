@@ -561,6 +561,19 @@ test("a page that does not come is said and can be asked again, and what was her
   assert.deepEqual(own()[0], ["r1", "r2"]);
 });
 
+test("how many wait besides what has come is counted, and what is not of this person is not missing", async () => {
+  const page = (ids, next, total) => Object.assign(talks(ids, next), { total }), notices = Object.assign([{ key: "notifications:n1", source: "notifications", id: "n1", kind: "notice", title: "Uno", unread: true, actions: [] }, { key: "notifications:n2", source: "notifications", id: "n2", kind: "notice", title: "Dos", unread: false, actions: [] }], { total: 12 });
+  const { home } = await setup({ sources: { reception: async (from) => (from ? page(["r3"], null, 3) : page(["r1", "r2"], "c2", 40)), notifications: async () => notices } });
+  assert.deepEqual(home.beyond(), { mine: 38, arrived: 11 });
+  await home.load("reception", true);
+  assert.equal(home.beyond().mine, 0, "with the last page, none is left");
+  const { home: unknown } = await setup({ sources: { reception: async () => talks(["r1"], "c2") } });
+  assert.equal(unknown.beyond().mine, 0, "how many there are is not made up");
+  // Reception is not installed and their account of Plane is not connected: the line above the list says it.
+  const needs = (code) => async () => { throw Object.assign(new Error("http_409"), { status: 409, code }); }, lacks = async (code) => (await setup({ sources: { reception: needs(code) } })).home.lacks().missing;
+  assert.deepEqual([await lacks("plane_link_required"), await lacks("conflict")], [[], ["reception"]]);
+});
+
 test("what could not be read, by halves or whole, is named, and nothing is said to be finished or gone", async () => {
   const short = (more) => async () => Object.assign(items("Uno"), more), read = async (more, search) => { const { home } = await setup({ sources: { todos: async () => [], tasks: short(more), signals: async () => [] }, search }); return home; };
   const lacks = async (more) => { const { missing, partial, again, ...rest } = (await read(more)).lacks(); return [missing, partial, rest.more.length, again]; };

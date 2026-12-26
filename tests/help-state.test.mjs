@@ -76,6 +76,20 @@ test("the addresses of before open what they opened, and #pedir asks for a tool"
   assert.deepEqual([meantBy("#crear").form, meantBy("#pedir").kind, meantBy("#v-nexo")?.ver ?? null], [true, "tool", null]);
 });
 
+test("the applications and «Cómo se conecta» open here at the addresses of their pages, and inside the map a fragment is a place of it", () => {
+  assert.deepEqual([meantBy("#app-crm"), meantBy("#app-issues"), meantBy("#conexiones")].map((meant) => meant?.abrir), ["app-crm", "problema", "conexiones"]);
+  assert.equal(meantBy("#app-crm", "?abrir=conexiones"), null);
+  assert.equal(meantBy("#que-vive-donde", "?abrir=conexiones"), null);
+});
+
+test("who makes tools has the kit at hand where the installation says where it is, and no button to nowhere", () => {
+  const make = (kit, has = ["tools"]) => guidesFor({ guides: [], tools: {}, kit }, new Set(has)).flatMap((group) => group.items).find((one) => one.id === "crear");
+  assert.deepEqual(make("https://kit.example/")?.open, ["Abrir el kit", "https://kit.example/", true]);
+  assert.equal(make(null).open, null);
+  assert.match(make(null).steps.join(" "), /nadie ve más de lo que ya podía ver/);
+  assert.equal(make("https://kit.example/", []), undefined, "and whoever cannot make them is not told");
+});
+
 test("what could not be shared or taken away says so beside the one that was pressed", async () => {
   let answer = { status: 503, body: null };
   const { help } = page({ write: () => { if (!answer) throw new Error("offline"); return answer; } });

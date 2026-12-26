@@ -16,11 +16,17 @@ export function addressOf(search, change) {
 }
 
 // Two guides of before that were only a recording of the previous interface: the answer that took their place.
-const NOW = { nexo: "sitios", incidencias: "problema", interfaz: "sitios" };
-/** What a fragment of the earlier pages meant: a guide of the search box, one problem, the form, or who may tell them. */
-export function meantBy(hash) {
+const NOW = { nexo: "sitios", incidencias: "problema", interfaz: "sitios", "app-issues": "problema" };
+/** «Cómo se conecta», as an open item of Ayuda. */
+export const MAP = "conexiones";
+/** What a fragment of the earlier pages meant: a guide of the search box, an application, the map, one problem, the form, or who may tell them. */
+export function meantBy(hash, search = "") {
+  // Inside the map a fragment is one of its places (`#app-crm`, `#que-vive-donde`).
+  if (new URLSearchParams(search).get("abrir") === MAP) return null;
   const text = decodeURIComponent(String(hash).replace(/^#/, "")), guide = /^v-([a-z0-9-]+)$/.exec(text)?.[1], problem = /^ver=([\w.-]+\/[\w.-]+\/[1-9][0-9]*)$/.exec(text)?.[1];
   if (guide) return { ver: null, abrir: NOW[guide] ?? guide };
+  if (/^app-[a-z0-9-]+$/.test(text)) return { ver: null, abrir: NOW[text] ?? text };
+  if (text === MAP) return { ver: null, abrir: MAP };
   if (problem) return { ver: VIEWS.problems, abrir: problem };
   if (text === "crear") return { ver: VIEWS.problems, abrir: null, form: true };
   if (text === "pedir") return { ver: VIEWS.guides, abrir: null, form: true, kind: "tool" };
@@ -34,11 +40,13 @@ export function hasOf(data, about) {
   return new Set([...can, ...(data.notes ?? []), ...items.map((item) => item.id), ...(items.some((item) => item.id.startsWith("tool:")) ? ["tool"] : []),
     ...(data.search !== false ? ["search"] : []), ...(about.keys ? ["keys"] : []), ...(about.guides?.length ? ["guides"] : []), "problems"]);
 }
-/** The answers and the guides of this person, in groups. Each one: { id, group, title, about, steps, points, open, href, video, old } */
+// The kit is wherever the installation says, in a tab of its own; without it, the answer has no button.
+const openOf = (open, say, { kit }) => (open?.[1] === "kit" ? (kit ? [say(open[0]), kit, true] : null) : open ? [say(open[0]), open[1]] : null);
+/** The answers and the guides of this person, in groups. Each one: { id, group, title, about, steps, points, open: [name, page of pages.js or address, whether it leaves], href, video, old } */
 export function guidesFor(about, has, names = {}) {
   const say = (text) => text.replace(/\{(who|clients|all|mine|arrived)\}/g, (mark, name) => names[name] ?? mark);
   const own = Object.entries(T.answers).filter(([, answer]) => !answer[4]?.when || has.has(answer[4].when))
-    .map(([id, [group, title, text, steps, more = {}]]) => ({ id, group, title: say(title), about: say(text), steps: steps.map(say), points: more.points === true, open: more.open ? [say(more.open[0]), more.open[1]] : null, ...(["iphone", "android"].includes(id) && about.phone ? { href: about.phone } : {}) }));
+    .map(([id, [group, title, text, steps, more = {}]]) => ({ id, group, title: say(title), about: say(text), steps: steps.map(say), points: more.points === true, open: openOf(more.open, say, about), ...(["iphone", "android"].includes(id) && about.phone ? { href: about.phone } : {}) }));
   const groups = { ...T.groups, ...about.tools };
   return [...Object.keys(T.groups), ...Object.keys(about.tools).filter((id) => id !== "nexo" && id !== "incidencias")]
     .map((id) => ({ id, name: groups[id], items: [...own, ...about.guides].filter((guide) => guide.group === id) })).filter((group) => group.items.length);

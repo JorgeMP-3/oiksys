@@ -89,6 +89,13 @@ export function pagesOf(menu, pages, t, groups = {}, guides = null) {
     all.push({ title: title.trim(), url, context });
   };
   for (const group of menu?.catalogue ?? []) for (const item of group.items) add(item.label, item.href, group.id === "pages" ? "" : groups[group.id] ?? "");
+  // What each page was called before, if this person has the one it is in now. It is said even though that one is above, by its name.
+  const own = new Map((menu?.catalogue ?? []).flatMap((group) => group.items).map((item) => [item.id, item]));
+  if (own.size && pages?.all) own.set("all", { label: t.all, href: pages.all });
+  for (const [title, id, query = "", needs] of t.before ?? []) {
+    const now = own.get(id);
+    if (now && (!needs || pages?.[needs]) && fold(now.label) !== fold(title)) all.push({ title, url: now.href + query, context: t.now(now.label) });
+  }
   for (const item of menu?.top ?? []) add(item.label, item.href);
   for (const area of menu?.areas ?? []) for (const item of area.items) add(item.label, item.href, groups[area.id] ?? "");
   for (const item of menu?.tools ?? []) add(item.label, item.href, groups.tools ?? "");

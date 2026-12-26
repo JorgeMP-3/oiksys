@@ -84,6 +84,21 @@ test("pages: the menu of the person and the sheets and guides with a name, by th
   assert.deepEqual(noteOf(withoutPages(resultsOf(answer([], [])), [{ title: "Visita 1", url: "/" }], true), T), { text: `${T.one}. ${T.more} «${T.groups.pages}».`, quiet: false });
 });
 
+test("whoever looks for a page by its name of before finds where it is now, only if they have that place", () => {
+  const item = (id, label, href) => ({ id, label, href }), menu = (...items) => ({ catalogue: [{ id: "pages", items }] });
+  const home = item("home", "Inicio", PAGES.home), studio = item("studio", "Piezas", PAGES.studio), help = item("guias", "Ayuda", PAGES.guias);
+  const first = (own, text, pages = PAGES) => pagesFor(pagesOf(own, pages, T), text)[0];
+  assert.deepEqual(first(menu(home, help), "bandeja"), { title: "Bandeja", url: PAGES.home, context: "Ahora en Inicio" });
+  assert.deepEqual(first(menu(home, studio, help), "estudio"), { title: "Estudio", url: PAGES.studio, context: "Ahora en Piezas" });
+  assert.equal(first(menu(home, help), "estudio"), undefined);
+  assert.deepEqual([first(menu(help), "aplicaciones"), first(menu(help), "cómo se conecta"), first(menu(help), "galería")].map((page) => page.url),
+    [PAGES.guias + "?tipo=aplicaciones", PAGES.guias + "?abrir=conexiones", PAGES.all]);
+  // A workshop without Plane never had the pages of the applications and of the map.
+  assert.equal(first(menu(home, help), "cómo se conecta", { perfil: PAGES.perfil, all: PAGES.all }), undefined);
+  // The page with the same name is not said twice.
+  assert.equal(pagesFor(pagesOf(menu(item("plan", "Planificador", PAGES.plan)), PAGES, T), "planificador").length, 1);
+});
+
 test("what is asked: never with fewer than two letters, trimmed, and to the two sources of the contract", () => {
   assert.deepEqual([MIN, WAIT], [2, 200]);
   assert.deepEqual(["", " ", "a", " a ", "ab", "  Sur  ", "x".repeat(140)].map(queryOf), ["", "", "", "", "ab", "Sur", "x".repeat(100)]);

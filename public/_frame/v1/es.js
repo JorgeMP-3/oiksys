@@ -295,6 +295,11 @@ export default catalogue({
       "app-mcp": "MCP de {marca}", "app-correo": "Correo para agentes", "app-vault": "Vaultwarden", "app-webs": "Webs",
       "guia-webs": "Administrar Webs", "guia-movil": "{marca} en el móvil",
       "conectar-plane": "Conectar el MCP de {marca}", "conectar-correo": "Conectar Correo para agentes", "conectar-clickup": "Consultar datos de ClickUp" },
+    // What a page was called before and the entry of the menu it is in now: [its name, that entry, what follows its address, and
+    // the page of pages.js without which it was not there].
+    before: [["Bandeja", "home", "", "tray"], ["Estudio", "studio"], ["Planificador", "plan"], ["Resumen de Paid Media", "results"], ["Guías", "guias"], ["Noticias", "guias", "?ver=novedades"], ["Incidencias", "guias", "?ver=problemas"],
+      ["Aplicaciones", "guias", "?tipo=aplicaciones", "aplicaciones"], ["Galería de herramientas", "all"], ["Cómo se conecta", "guias", "?abrir=conexiones", "conexiones"]],
+    now: (name) => `Ahora en ${name}`, all: "Menú completo",
     profile: "Mi perfil",
     sheet: "Ficha de la aplicación",
     guide: "Guía",

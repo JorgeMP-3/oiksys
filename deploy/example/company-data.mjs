@@ -9,6 +9,7 @@ import { inflateSync } from "node:zlib";
 import { clientText, originalCopy } from "../../public/_frame/v1/client-words.js";
 import { changedParts, coloursOf, LOGO, problemOf, tidy } from "../../public/_frame/v1/company-model.js";
 import PAGES from "../../public/_frame/v1/pages.js";
+import { RETIRED } from "../../src/frame-pages.mjs";
 import { writeFrame } from "../../src/frame-person.mjs";
 import { installationFile } from "../../src/installation.mjs";
 import { demoOrigin } from "../demo.mjs";
@@ -210,9 +211,8 @@ export function companyDemo({ kind, site, matrix, server, base, transport, accou
   const json = (res, status, value) => res.writeHead(status, { "content-type": "application/json", "cache-control": "private, no-store" }).end(JSON.stringify(value));
 
   /** The example's server, with the company around it. */
-  // Old bookmarks, role choices and previews follow the work to its current page. The technical map stays in Help.
-  const moved = new Map([[PAGES.paid, PAGES.results + "?cliente=todos"], [PAGES.tray, PAGES.home + "?ver=llegado"],
-    [PAGES.tools, PAGES.all], [PAGES.aplicaciones, PAGES.guias + "?tipo=aplicaciones"]]);
+  // Old bookmarks, role choices and previews follow the work to its current page.
+  const moved = new Map([[PAGES.paid, PAGES.results + "?cliente=todos"], ...Object.entries(RETIRED).map(([key, [to, query]]) => [PAGES[key], PAGES[to] + query])]);
   const around = (answer) => async (req, res) => {
     const url = new URL(req.url, "http://localhost"), path = url.pathname;
     if (moved.has(path) && ["GET", "HEAD"].includes(req.method)) {
