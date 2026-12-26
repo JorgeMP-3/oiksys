@@ -8,7 +8,16 @@ import { browsers, openOn } from "../test-support/work-browser.mjs";
 
 const BEFORE = "/next/todo/";
 // What says in the address of each page that something is open.
-const PAGES = { "/next/": "abre=", "/next/clientes/": "cliente=", "/next/estudio/": "abre=", "/next/planificador/": "#campaign-", "/next/webs/": "web=", "/next/guias/": "abrir=", "/next/perfil/": "ver=", "/equipo/": "abre=" };
+const PAGES = {
+  "/next/": "abre=",
+  "/next/clientes/": "cliente=",
+  "/next/guias/": "abrir=",
+  "/next/perfil/": "ver=",
+  "/equipo/": "abre=",
+  "/next/estudio/": "abre=",
+  "/next/planificador/": "#campaign-",
+  "/next/webs/": "web=",
+};
 let demo;
 before(async () => { demo = await startExample({ port: 0, signIn: true }); });
 after(() => demo?.close());

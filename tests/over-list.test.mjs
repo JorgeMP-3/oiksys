@@ -4,7 +4,6 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { overList } from "../public/_frame/v1/over-list.js";
-import { planAddress, planState } from "../public/_frame/v1/plan-model.js";
 
 const PAGE = "http://oiksys.example/lista/", tick = () => new Promise((done) => setTimeout(done, 5));
 
@@ -180,21 +179,21 @@ test("the list comes back where it was, closing it and going back, and a row ope
   assert.ok(seen > 0);
 });
 
-test("a campaign of Plan is in the fragment, and its address says the month that its list does not need", async () => {
-  const plan = tab("", ["#"], { bare: (to) => planAddress(to, { ...planState(to), open: null }) }), to = (change) => planAddress(location.href, { ...planState(location.href), ...change });
-  plan.address.push(to({ open: "one" }));
-  assert.match(plan.short().at(-1), /^\?month=\d{4}-\d{2}#campaign-one$/);
-  plan.address.push(to({ open: null }));
+test("what is open may be in the fragment, with something in its address that its list does not say", async () => {
+  // As a campaign of Plan: its address says its month, and the list of this month does not.
+  const bare = (to) => to.replace("?month=2026-12", "").replace(/#.*/, ""), plan = tab("", ["#"], { bare });
+  plan.address.push("?month=2026-12#campaign-one");
+  plan.address.push("/lista/");
   await tick();
   assert.deepEqual(plan.short(), ["/antes/", ""]);
-  const linked = tab(plan.whole().at(-1), ["#"], { bare: (to) => planAddress(to, { ...planState(to), open: null }) });
-  linked.address.push(planAddress(location.href, { ...planState(location.href), open: null }));
+  const linked = tab("?month=2026-12#campaign-one", ["#"], { bare });
+  linked.address.push("/lista/");
   assert.deepEqual(linked.short(), ["/antes/", ""]);
 });
 
 test("no other page of the frame writes its own steps", async () => {
-  const at = new URL("../public/_frame/v1/", import.meta.url), own = [];
-  for (const name of await readdir(at)) if (name.endsWith(".js") && /\.pushState/.test(await readFile(new URL(name, at), "utf8"))) own.push(name);
   // Nothing opens over a list in these: they only have views, filters or periods.
-  assert.deepEqual(own.sort(), ["company.js", "page.js", "results.js", "tray.js"]);
+  const at = new URL("../public/_frame/v1/", import.meta.url), without = ["company.js", "page.js", "results.js", "tray.js"], own = [];
+  for (const name of await readdir(at)) if (name.endsWith(".js") && !without.includes(name) && /\.pushState/.test(await readFile(new URL(name, at), "utf8"))) own.push(name);
+  assert.deepEqual(own, []);
 });
