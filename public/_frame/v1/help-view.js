@@ -158,7 +158,7 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
     const own = help.state().form, repos = help.state().me?.createRepos ?? [];
     if (!own) return nothing;
     const f = own.kind === "tool" ? { ...T.form, ...T.toolForm } : T.form;
-    return html`<form class="ok-fill" novalidate @submit=${(event) => { event.preventDefault(); help.submit(own.page ? f.pageLine(own.page) : "", f.said); }}>
+    return html`<form class="ok-fill" data-ok-kept novalidate @submit=${(event) => { event.preventDefault(); help.submit(own.page ? f.pageLine(own.page) : "", f.said); }}>
       <label><span>${f.title}</span><input type="text" maxlength="200" autocomplete="off" enterkeyhint="next" placeholder=${f.titleHint} .value=${own.title} @input=${(event) => help.write({ title: event.target.value })} aria-invalid=${own.problem === "missing" ? "true" : nothing} aria-describedby=${own.problem ? "ok-tell-problem" : nothing}></label>
       <label><span>${f.body}</span><textarea rows="4" maxlength="19000" placeholder=${f.bodyHint} .value=${own.body} @input=${(event) => help.write({ body: event.target.value })}></textarea></label>
       ${repos.length > 1 ? html`<label><span>${f.where}</span><select @change=${(event) => help.write({ repo: event.target.value })}>${repos.map((repo) => html`<option value=${repo} .selected=${repo === own.repo}>${help.nameOf(repo)}</option>`)}</select></label>` : nothing}
@@ -168,9 +168,11 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
     </form>`;
   }
   function solve(item) {
-    let said = "";
-    const box = ask({ title: p.solveTitle, text: p.solveText, body: (close) => html`<form class="ok-fill" @submit=${async (event) => { event.preventDefault(); close(); await help.solve(item, said); }}>
-      <label><span>${p.solveLabel}</span><textarea rows="3" maxlength="2000" @input=${(event) => { said = event.target.value; }}></textarea></label>${askEnd(close, button({ label: p.solve, type: "submit", variant: "primary", needs: about.issues ? "problemSolve" : "problems" }))}</form>` });
+    let said = "", still = false, wrong = null;
+    // It closes when it has arrived: until then, what was written is only here.
+    const send = async (event) => { event.preventDefault(); if (still) return; still = true; wrong = null; box.draw(); if (await help.solve(item, said)) return box.close(); still = false; wrong = help.state().problem; box.draw(); };
+    const box = ask({ title: p.solveTitle, text: p.solveText, body: (close) => html`<form class="ok-fill" @submit=${send}>
+      <label><span>${p.solveLabel}</span><textarea rows="3" maxlength="2000" ?readonly=${still} @input=${(event) => { said = event.target.value; }}></textarea></label>${wrong ? problemLine(problemText(wrong)) : nothing}${askEnd(close, button({ label: p.solve, type: "submit", variant: "primary", needs: about.issues ? "problemSolve" : "problems", disabled: still }))}</form>` });
     return box;
   }
   function addPerson() {
