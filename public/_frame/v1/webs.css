@@ -13,8 +13,6 @@
 .ok .ok-web-summary { align-items: baseline; margin-top: -0.5rem; }
 .ok .ok-web-caption { min-height: var(--ok-h); }
 .ok .ok-web-caption > :last-child { margin-left: auto; }
-.ok .ok-web-caption > button + button { margin-left: 0; }
-.ok .ok-web-caption > button:first-of-type { margin-left: auto; }
 .ok .ok-web-caption b, .ok .ok-web-summary b { font: 500 var(--ok-t-small)/1.4 var(--ok-font); font-variant-numeric: tabular-nums; }
 .ok .ok-web-history { display: grid; gap: 0.625rem; margin-top: 0.75rem; }
 .ok .ok-web-history h3 { font: 650 var(--ok-t-body)/1.4 var(--ok-font); }
