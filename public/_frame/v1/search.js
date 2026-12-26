@@ -7,7 +7,7 @@ import T from "./es.js";
 import { el, read } from "./dom.js";
 import { ask } from "./session.js";
 import PAGES from "./pages.js";
-import { PAGES_GROUP, TIMEOUT, WAIT, noteOf, pagesFor, pagesOf, queryOf, resultsOf, retryDelay, searchUrl, step, withoutPages } from "./search-model.js";
+import { PAGES_GROUP, PAGES_MAX, TIMEOUT, WAIT, noteOf, pagesFor, pagesOf, queryOf, resultsOf, retryDelay, searchUrl, step, withoutPages } from "./search-model.js";
 
 const t = T.search;
 
@@ -31,7 +31,9 @@ export function startSearch(box, { from = null, menu = null, groups = {}, sheets
   let timer = 0, flight = null, options = [], active = -1, shown = null, here = [], there = [], answered = null, eager = false;
   // drawn: the groups the list has now, as text.
   let drawn = "[]";
-  const find = (query) => pagesFor([...own(), ...pages], query);
+  // over: whether there were more than the ones shown, as with the many rows of an application: then the line says it.
+  let over = false;
+  const find = (query) => { const found = pagesFor([...own(), ...pages], query, PAGES_MAX + 1); over = found.length > PAGES_MAX; return found.slice(0, PAGES_MAX); };
   const waiting = () => Boolean(timer || flight);
   // Until the menu is known the box finds the sheets and the guides; with it, also what this person's menu has.
   const addresses = sheets ? PAGES : { perfil: PAGES.perfil, all: PAGES.all };
@@ -87,7 +89,7 @@ export function startSearch(box, { from = null, menu = null, groups = {}, sheets
   }
   // What the BFF answered, under the pages and without repeating them, and the line that counts it all.
   function showAnswer() {
-    const found = withoutPages(answered, here), line = noteOf(found, t);
+    const found = withoutPages(answered, here, over), line = noteOf(found, t);
     paint(found.groups);
     say(line.text, line.quiet);
     if (eager && options[0]) location.assign(options[0].getAttribute("href"));

@@ -42,7 +42,8 @@ export function overNow(row, input, lost = null) {
 }
 /** The request of each action: where, and what. `input` is what the person chose or wrote. */
 const REQUESTS = {
-  done: (row, { undo = false } = {}) => [`${own(row)}/done`, versioned(row, { done: !undo })],
+  // What an application of the installation finishes, it keeps itself.
+  done: (row, { undo = false } = {}) => (row.completion ? [row.completion.endpoint, versioned(row, { id: row.id, done: !undo })] : [`${own(row)}/done`, versioned(row, { done: !undo })]),
   assign: (row, { person }) => [`${own(row)}/assign`, versioned(row, { person_id: person })],
   // Its words, its client, its day and whose it is, in one go, and only what is not as it was. Who had it may be out of
   // sight for a while: correcting a word must not take it from them.
@@ -95,6 +96,12 @@ function approvalProblem(body, request) {
 }
 
 /**
+ * An installed application says itself what it did (oiksys-work.v1): `done` as it was asked, and the new version. If it says
+ * the opposite, it was not saved. Anything else, a page of a proxy for instance, is not a yes: nobody knows.
+ */
+const completionProblem = (body, asked) => (body?.done === asked && Number.isSafeInteger(body.revision) && body.revision >= 0 ? null : { kind: body?.done === !asked ? "down" : "unknown" });
+
+/**
  * @param {(url: string, body: object) => Promise<{ status: number, body: any }>} send  rejects when no answer came
  * @returns {Promise<{ ok: true, body: any } | { ok: false, problem: { kind: string, who?: string } }>}
  */
@@ -102,7 +109,7 @@ export async function perform(send, action, row, input = {}, { uuid = () => cryp
   const request = action === "approve" ? uuid() : undefined, [url, body] = REQUESTS[action](row, { ...input, request });
   let answer;
   try { answer = await send(url, body); } catch { return { ok: false, problem: { kind: "unknown" } }; }
-  const problem = answer.status >= 200 && answer.status < 300 ? (action === "approve" ? approvalProblem(answer.body, request) : null) : unsure(action, answer) ? { kind: "unknown" } : problemOf(answer.status, answer.body);
+  const problem = answer.status >= 200 && answer.status < 300 ? (action === "approve" ? approvalProblem(answer.body, request) : row.completion ? completionProblem(answer.body, body.done) : null) : unsure(action, answer) ? { kind: "unknown" } : problemOf(answer.status, answer.body);
   return problem ? { ok: false, problem } : { ok: true, body: answer.body };
 }
 

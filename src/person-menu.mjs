@@ -96,6 +96,17 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
     const { label, href } = index.get(id);
     blocks.push({ id, label, href });
   }
+  // What an application of the installation gives, only to whoever may read it now, by client or not. It checks each read again.
+  for (const item of applications) {
+    const app = INSTALLED.get(item.id);
+    if (!app || !readable.has(item.id)) continue;
+    const { inicio, cliente } = app.manifest.interfaz, id = "app:" + item.id;
+    if (home && inicio) {
+      item.home = inicio;
+      sources.push(id);
+    }
+    if (cliente) blocks.push({ id, label: item.label, href: item.href, endpoint: cliente });
+  }
   // What each application knows of a client goes before what there is to do for them.
   if (local) blocks.push({ id: "todos", label: tasksBlock, href: null });
   const name = user.display_name ?? "";

@@ -1,6 +1,6 @@
 // OikSys frame v1 · what waits for this person: one read per source, each with its own permission, and the server says in
 // the page which ones there are. Inicio lists them and Clientes says them beside each client, so the two say the same.
-import { about, agentRows, clientRows, incomingReader, laterOf, notificationRows, pieceRows, planeLink, sentRows, signalRows, taskRows, todoNoticeRows, todoRows } from "./home-model.js";
+import { about, agentRows, applicationRows, clientRows, incomingReader, laterOf, notificationRows, pieceRows, planeLink, sentRows, signalRows, taskRows, todoNoticeRows, todoRows } from "./home-model.js";
 import { readAgentNotices } from "../../agent-notices.js";
 
 /**
@@ -29,6 +29,14 @@ export function homeReads({ data, read, pages }) {
       const [own, sent] = await Promise.all(["", "?sent=1"].map((what) => read("/api/work/v1/todos" + what)));
       return [...todoRows(own), ...todoNoticeRows(own), ...sentRows(sent, data.person?.id)];
     },
+  };
+  // The applications of the installation that send rows: the server says which ones, and where each is asked (oiksys-work-v1.md).
+  for (const app of data.catalogue?.find((group) => group.id === "applications")?.items ?? []) if (app.home) READS["app:" + app.id] = async () => {
+    const rows = applicationRows(await read(app.home), app), tell = (list, what) => list.length && console.warn(`oiksys-work.v1: ${list.length} items of ${app.home} ${what}. ${list.slice(0, 20).join("; ")}${list.length > 20 ? "…" : ""}`);
+    // The page tells the person that something is missing, and here whoever programs it finds what.
+    tell(rows.wrong, "are not shown");
+    tell(rows.stray, "do not say well of which client they are");
+    return rows;
   };
   // Where nothing can be put off, no row offers it.
   const now = (rows) => Object.assign(rows.map((row) => ({ ...row, actions: row.actions.filter((one) => one !== "later") })), about(rows));

@@ -10,7 +10,7 @@ function setup({ search = "", blocks = ["ads", "studio"], block = {}, registry =
   const BLOCKS = { ads: { periodic: true, read: async (one, period) => { asked.push(["ads", one.id, period.key]); return block.ads ? block.ads(one, period) : { kind: "ready" }; } }, studio: { plane: true, bff: true, read: async (one) => { asked.push(["studio", one.id]); return { kind: "empty" }; } }, todos: { read: async () => block.todos() } };
   const clients = createClients({ blocks: blocks.map((id) => ({ id })), figures: Boolean(figures),
     drafts: { get: (key) => kept.get(key) ?? null, set: (key, value) => (value ? kept.set(key, value) : kept.delete(key)) },
-    reads: { clients: async () => { if (!Array.isArray(list)) throw list; return { clients: list, missing: null }; }, figures: figures ?? (async () => ({ of: new Map(), totals: null })), work, later, registry: async () => registry, block: (id) => BLOCKS[id] ?? null },
+    reads: { clients: async () => { if (!Array.isArray(list)) throw list; return { clients: list, missing: null }; }, figures: figures ?? (async () => ({ of: new Map(), totals: null })), work, later, registry: async () => registry, block: (id) => BLOCKS[id] ?? block[id] ?? null },
     send: send ?? (async (url, body, method = "POST") => { sent.push([method, url, body]); const answer = answers.shift(); if (!answer) throw new Error("lost"); return answer; }),
     address: { search: () => query, push: (next) => { query = next === "?" ? "" : next; history.push(query); }, replace: (next) => { query = next; } } });
   return { clients, asked, sent, history, query: () => query, list: (next) => { list = next; } };
@@ -372,6 +372,23 @@ test("the page of a client says until when its to-dos wait, also when it is the 
     await tick();
     assert.deepEqual([asked, work], [1, 1]);
   }
+});
+
+test("what an application sent badly may be of any client, and the list says it", async () => {
+  const row = { key: "app:visits:v1", source: "app:visits", id: "v1", kind: "decision", title: "Luna", client: { id: ID(1), name: "" }, due: null, actions: ["open"] };
+  let more = { wrong: ["items[1].id is number"] };
+  const { clients } = setup({ blocks: [], work: { "app:visits": async () => Object.assign([row], more) } }), said = () => [clients.workDown(), clients.workWrong()];
+  await clients.start();
+  assert.deepEqual([clients.workOf(ID(1)).map((one) => one.title), said()], [["Luna"], [false, true]]);
+  for (const [next, now] of [[{ wrong: [], stray: ["items[0].client is string"] }, true], [{}, false]]) { more = next; await clients.fresh(); assert.deepEqual(said(), [false, now]); }
+});
+
+test("a client that is only in the registry has the blocks of the applications, and not the others", async () => {
+  const seen = [], { clients, asked, list } = setup({ search: "?cliente=" + ID(1), blocks: ["ads", "todos", "app:visits"], block: { todos: async () => { seen.push("todos"); return { kind: "omit" }; }, "app:visits": { read: async (one) => { seen.push(one.id); return { kind: "omit" }; } } } });
+  list([{ id: ID(1), name: "Uno", plane: null, directoryOnly: true }]);
+  await clients.start();
+  await tick();
+  assert.deepEqual([asked, seen], [[], ["todos", ID(1)]]);
 });
 
 test("a to-do of a client is corrected or given from its page, with the version of now", async () => {
