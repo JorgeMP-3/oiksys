@@ -3,8 +3,8 @@ from uuid import uuid4
 from types import SimpleNamespace
 import pytest,httpx
 from sqlmodel import Session,select
-from test_i631_consent_proof import proof
-from test_i631_consent_flow import flow,post
+from test_consent_proof import proof
+from test_consent_flow import flow,post
 from test_connect import connect_fixture
 from plane_mcp import consent_proof,consent_outbox,revocations,tokens,connect
 from plane_mcp.config import get_settings

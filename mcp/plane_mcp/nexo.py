@@ -34,7 +34,7 @@ def access_context(value, *, approve=False):
         connection = session.get(AgentConnection, access.connection_id)
         if approve and nexo_profile.APPROVE_SCOPE not in access.scope.split():
             return 'insufficient_scope'
-        allowed = take_limit(session, 'nexo-read-minute', connection.user_id, get_settings().limite_nexo_min, 60)
+        allowed = take_limit(session, 'nexo-read-minute', connection.user_id, get_settings().limit_nexo_min, 60)
         session.commit()
         if not allowed:
             return 'rate_limited'
