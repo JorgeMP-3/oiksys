@@ -1,0 +1,16 @@
+# What could change the choice · 26 December 2026
+
+**Start with one read-only connection if a team already has a source worth connecting. Require recovery before using real data.** One rehearsal supports testing alerts. It cannot establish the same priority for every company.
+
+1. **The first alert depends on an open decision.** The handoff needs the proposed to-dos. The trial used a client rename, a local mailbox and a synthetic Web Push receiver. For a quick mobile read, put the dependency beside the example and the choice above the estimates. Say “If we approve handoffs, start with a generic email. Open the detail with permission. Check iPhone delivery separately.” Neither immediate delivery nor phone readability was measured.
+2. **BookStack can keep a confirmation on the wrong answer.** In an independent 26.09.3 run I changed 30 days to 90 via the API. Revision 1 became 2. The confirmation tag stayed identical. Bind confirmation to a revision, person and time. Treat an edited answer as unconfirmed. With the original trial’s [broad read roles](https://www.bookstackapp.com/docs/user/roles-and-permissions/) both readers found a new third book until permissions were set. An API-only role with explicit grants saw nothing by default, then exactly the granted content. Start there and test portal revocation, including search, before estimating synchronization.
+3. **Storage cost depends on retention.** [Restic 0.20.0](https://github.com/restic/restic/releases/tag/v0.20.0) ([BSD-2-Clause](https://github.com/restic/restic/blob/v0.20.0/LICENSE)) recovered two private installer archives byte for byte. With fresh filenames a dry run of “keep the last one” retained **both** because [restic groups by path and host](https://restic.readthedocs.io/en/stable/060_forget.html). Grouping by host in this dedicated repository retained one. Changing 4 KiB in 16 MiB of random fixture data added another 16.8 MB for the second compressed archive. Quote €4 as an example for a specified capacity, pending verification. Measure retention and downtime, keep recovery credentials separately and detect missed backups even when the portal is down. The local fixture simulated databases and service startup. No off-site recovery was measured.
+4. **Separate importing clients from creating roles.** The estimate in item 3 silently includes both. A company could import a sheet using existing roles. Ask for the smaller outcome first and show what it excludes.
+
+## Strongest alternative order
+
+The owner described shared access to applications, data and agent context. First prove one useful client-scoped answer for a person and their agent. Use Plane only where already wanted. Then add verified knowledge, alerts once there is a recurring event, and spreadsheet onboarding when another company needs it. If people are already missing handoffs, email first is the strongest competing case.
+
+## What held up
+
+Separate BookStack searches, forbidden edits and withdrawal worked. Stock Plane connected without a fork. A personal view needs filtering and paging. Three connector operations were exercised. About 66 are route candidates. Email delivery and failure records worked locally. Restic passed a full read check and both archives passed installer validation and extraction. See `trial.md`, `trial/books.py` and `trial/backup.py`.

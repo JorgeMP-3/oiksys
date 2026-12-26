@@ -1,0 +1,7 @@
+{
+  "dependencies": {
+    "http_ece": "1.2.0",
+    "nodemailer": "10.6.6",
+    "web-push": "3.6.7"
+  }
+}
