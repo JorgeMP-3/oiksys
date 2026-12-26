@@ -6,7 +6,7 @@ from sqlmodel import Session, select
 
 from plane_mcp.db import _engine
 from plane_mcp.models import ToolAudit
-from test_crm_service import crm, MAPPING, KEY, TOKEN
+from test_crm_service import crm, providers, MAPPING, KEY, TOKEN
 from test_oauth import MCP_HEADERS
 
 pytestmark = pytest.mark.oiksys_guard

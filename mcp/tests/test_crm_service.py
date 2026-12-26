@@ -1,8 +1,10 @@
 """MCP → CRM with a synthetic service and the real M2 guard."""
+import asyncio
 import json
 
 import httpx
 import pytest
+from mcp.server.mcpserver import MCPServer
 from sqlmodel import Session, select
 
 from plane_mcp.db import _engine
@@ -22,12 +24,16 @@ KEY = '55555555-5555-4555-8555-555555555555'
 SOURCE_ID = '66666666-6666-4666-8666-666666666666'
 CHANGE_ID = '77777777-7777-4777-8777-777777777777'
 TOKEN = 'opaque-preview-token'
-SOURCE = {'provider': 'walcu', 'external_source_id': 'synthetic', 'source_name': 'Fuente demo', 'timezone_name': 'Europe/Madrid'}
+# Two invented providers: the leads of one have eight digits, and the other can only be trusted by hand.
+PROVIDERS = {'crm-north': {'lead_id': {'characters': 'digits', 'length': 8}}, 'crm-south': {'manual_only': True}}
+CRM_TOOLS = ('list_crm_service_sources', 'preview_crm_source_mapping', 'apply_crm_source_mapping',
+             'preview_crm_capture', 'apply_crm_capture')
+SOURCE = {'provider': 'crm-north', 'external_source_id': 'synthetic', 'source_name': 'Fuente demo', 'timezone_name': 'Europe/Madrid'}
 EXPECTED = {'client_id': ORIGIN, 'revision': 1}
 MAPPING = {'client_id': CLIENT, 'source': SOURCE, 'expected': EXPECTED}
 CAPTURE = {'client_id': CLIENT, 'source_id': SOURCE_ID, 'observed_at': '2026-11-02T09:00:00Z',
     'coverage': {'complete': False, 'scope': 'visible_page', 'since': None, 'until': None},
-    'rows': [{'crm_lead_id': 'abcdef012345abcdef012345', 'identity_robust': True, 'unit': 'lead', 'lead_date': '2026-11-01', 'sale': False,
+    'rows': [{'crm_lead_id': '20260417', 'identity_robust': True, 'unit': 'lead', 'lead_date': '2026-11-01', 'sale': False,
         'appointment': None, 'attended': None, 'provisional': False, 'amount': '12.34',
         'ad_id': None, 'leadgen_id': None, 'status_label': 'Contactado', 'campaign_name': None, 'model': None}]}
 
@@ -37,8 +43,29 @@ def rpc(client, token, name, args):
 
 
 @pytest.fixture
-def crm(client, monkeypatch):
+def providers(monkeypatch):
+    """Register the CRM tools again for the given providers, as a start with that setting does."""
+    from plane_mcp.config import get_settings
     from plane_mcp.main import mcp
+    from plane_mcp.tools import crm_service
+
+    def remove():
+        for tool in asyncio.run(MCPServer.list_tools(mcp.server)):
+            if tool.name in CRM_TOOLS:
+                mcp.server.remove_tool(tool.name)
+
+    def configure(value):
+        remove()
+        monkeypatch.setattr(get_settings(), 'oiksys_crm_providers', json.dumps(value) if value else '')
+        crm_service.register(mcp.server, mcp)
+    yield configure
+    remove()
+
+
+@pytest.fixture
+def crm(client, monkeypatch, providers):
+    from plane_mcp.main import mcp
+    providers(PROVIDERS)
     state = {'requests': [], 'used_keys': {}, 'grants': [CLIENT, PROJECT], 'mcp': '*', 'registry': True,
              'person': True, 'status': 200, 'error_code': 'invalid_request', 'impact_extra': {},
              'identity_not_robust': False,
@@ -124,7 +151,7 @@ def test_preview_apply_and_replay_preserve_identity_confirmation_and_request(cli
         assert replay.content == apply_req.content
         if preview_name == 'preview_crm_capture':
             rows = json.loads(preview_req.content)['rows']
-            assert rows[0]['crm_lead_id'] == 'abcdef012345abcdef012345' and rows[0]['amount'] == 12.34
+            assert rows[0]['crm_lead_id'] == '20260417' and rows[0]['amount'] == 12.34
             assert 'lead_ref' not in rows[0] and 'identity_robust' not in rows[0] and 'unit' not in rows[0]
         changed_key = {**apply_args, 'idempotency_key': '99999999-9999-4999-8999-999999999999'}
         error = rpc(client, token, apply_name, changed_key)
@@ -132,7 +159,7 @@ def test_preview_apply_and_replay_preserve_identity_confirmation_and_request(cli
     with Session(_engine) as session:
         audits = session.exec(select(ToolAudit)).all()
         assert all(row.person_id == PERSON and row.permission_etag == '"photo"' and row.registry_revision == 9 for row in audits)
-        assert 'abcdef012345abcdef012345' not in str([row.model_dump() for row in audits])
+        assert '20260417' not in str([row.model_dump() for row in audits])
         assert TOKEN not in str([row.model_dump() for row in audits])
 
 
@@ -169,7 +196,7 @@ def test_rejected_input_and_errors_do_not_echo_personal_data(client, crm):
     crm['status'] = 400
     result = rpc(client, token, 'preview_crm_capture', CAPTURE)
     assert result['isError'] and 'private-decoy' not in json.dumps(result)
-    assert 'abcdef012345abcdef012345' not in json.dumps(result)
+    assert '20260417' not in json.dumps(result)
 
 
 def test_unknown_identity_stays_null_and_no_raw_fields_are_forwarded(client, crm):
@@ -186,7 +213,7 @@ def test_unknown_identity_stays_null_and_no_raw_fields_are_forwarded(client, crm
 
 
 def test_source_id_with_digits_uses_the_id_format_not_text_detectors(client, crm):
-    source = {**SOURCE, 'external_source_id': 'walcu-2024-123-456'}
+    source = {**SOURCE, 'external_source_id': 'north-2024-123-456'}
     result = _call(client, crm['token'], 'preview_crm_source_mapping', {**MAPPING, 'source': source})
     assert result['source'] == source
 
@@ -285,9 +312,8 @@ def test_capture_change_shows_warning_requires_ack_and_replays_it(client, crm):
     assert replay.content == first.content
 
 
-@pytest.mark.parametrize('provider', ['fidelity', 'motorflash'])
-def test_non_robust_identity_preview_and_apply_fail_without_sending_apply(client, crm, provider):
-    crm['sources'] = [{'source_id': SOURCE_ID, **SOURCE, 'provider': provider, 'capture': 'crmnav', 'revision': 1}]
+def test_non_robust_identity_preview_and_apply_fail_without_sending_apply(client, crm):
+    crm['sources'] = [{'source_id': SOURCE_ID, **SOURCE, 'provider': 'crm-south', 'capture': 'crmnav', 'revision': 1}]
     crm['identity_not_robust'] = True
     preview = rpc(client, crm['token'], 'preview_crm_capture', CAPTURE)
     assert preview['isError'] and 'identity_not_robust' in json.dumps(preview)
@@ -297,7 +323,7 @@ def test_non_robust_identity_preview_and_apply_fail_without_sending_apply(client
     assert not any(req.url.path.endswith('/imports/apply') for req in crm['requests'])
 
 
-@pytest.mark.parametrize('provider', ['fidelity', 'motorflash'])
+@pytest.mark.parametrize('provider', list(PROVIDERS))
 def test_explicitly_manual_source_can_still_apply(client, crm, provider):
     crm['sources'] = [{'source_id': SOURCE_ID, **SOURCE, 'provider': provider, 'capture': 'manual', 'revision': 1}]
     result = _call(client, crm['token'], 'apply_crm_capture',
@@ -307,16 +333,21 @@ def test_explicitly_manual_source_can_still_apply(client, crm, provider):
 
 
 @pytest.mark.parametrize('capture', [None, 'crmnav', 'unrecognised'])
-def test_walcu_unless_manual_rejects_invalid_technical_identity_before_apply(client, crm, capture):
+def test_unless_manual_an_identifier_that_breaks_the_shape_is_refused_before_apply(client, crm, capture):
     crm['sources'] = [{'source_id': SOURCE_ID, **SOURCE, 'capture': capture, 'revision': 1}]
-    invalid = {**CAPTURE, 'rows': [{**CAPTURE['rows'][0], 'crm_lead_id': 'not-24-hex'}]}
-    result = rpc(client, crm['token'], 'apply_crm_capture', {**invalid, 'confirm_token': TOKEN, 'idempotency_key': KEY})
-    assert result['isError'] and 'identity_not_robust' in json.dumps(result)
+    apply = {'confirm_token': TOKEN, 'idempotency_key': KEY}
+    good = CAPTURE['rows'][0]
+    for lead in ('not-digits', '2026041', '202604170', 'x20260417', '20260417x'):  # the whole identifier has to match
+        invalid = {**CAPTURE, 'rows': [good, {**good, 'crm_lead_id': lead}]}
+        result = rpc(client, crm['token'], 'apply_crm_capture', {**invalid, **apply})
+        assert result['isError'] and 'identity_not_robust' in json.dumps(result)
     assert not any(req.url.path.endswith('/imports/apply') for req in crm['requests'])
+    unknown = {**CAPTURE, 'rows': [good, {**good, 'crm_lead_id': None}]}
+    assert _call(client, crm['token'], 'apply_crm_capture', {**unknown, **apply})['state'] == 'applied'
 
 
 def test_replay_fails_closed_if_source_changes_to_crmnav(client, crm):
-    crm['sources'] = [{'source_id': SOURCE_ID, **SOURCE, 'provider': 'fidelity', 'capture': 'manual', 'revision': 1}]
+    crm['sources'] = [{'source_id': SOURCE_ID, **SOURCE, 'provider': 'crm-south', 'capture': 'manual', 'revision': 1}]
     args = {**CAPTURE, 'confirm_token': TOKEN, 'idempotency_key': KEY}
     assert _call(client, crm['token'], 'apply_crm_capture', args)['state'] == 'applied'
     crm['sources'][0]['capture'] = 'crmnav'
@@ -366,3 +397,165 @@ def test_crm_credential_comes_only_from_file_and_is_not_serialized(tmp_path, mon
     assert 'synthetic-file-token' not in str(settings.model_dump())
     monkeypatch.delenv('PLANE_MCP_OIKSYS_CRM_TOKEN_FILE')
     assert Settings().oiksys_crm_token == ''
+
+
+# The providers of the installation --------------------------------------------------------------------------------------
+
+def catalogue(client, token):
+    return {tool['name']: tool for tool in _rpc(client, token, 'tools/list').json()['result']['tools']}
+
+
+def test_the_tools_offer_exactly_the_providers_of_the_installation(client, crm):
+    tools = catalogue(client, crm['token'])
+    assert set(CRM_TOOLS) <= set(tools)
+    for name in ('preview_crm_source_mapping', 'apply_crm_source_mapping'):
+        assert tools[name]['inputSchema']['$defs']['Source']['properties']['provider']['enum'] == list(PROVIDERS)
+    for provider in PROVIDERS:
+        source = {**SOURCE, 'provider': provider}
+        assert _call(client, crm['token'], 'preview_crm_source_mapping', {**MAPPING, 'source': source})['source'] == source
+        assert json.loads(crm['requests'][-1].content)['source'] == source
+    sent = len(crm['requests'])
+    for provider in ('crm-east', 'CRM-NORTH', 'crm-north ', '', None):
+        args = {**MAPPING, 'source': {**SOURCE, 'provider': provider}}
+        assert rpc(client, crm['token'], 'preview_crm_source_mapping', args)['isError']
+        assert rpc(client, crm['token'], 'apply_crm_source_mapping', {**args, 'confirm_token': TOKEN,
+            'idempotency_key': KEY, 'acknowledge_worker_warning': True})['isError']
+    assert len(crm['requests']) == sent
+
+
+def test_a_source_of_a_provider_that_is_not_configured_fails_closed(client, crm):
+    crm['sources'].append({'source_id': CHANGE_ID, **SOURCE, 'provider': 'crm-east', 'revision': 1})
+    assert rpc(client, crm['token'], 'list_crm_service_sources', {'client_id': CLIENT})['isError']
+    assert rpc(client, crm['token'], 'apply_crm_capture', {**CAPTURE, 'confirm_token': TOKEN, 'idempotency_key': KEY})['isError']
+    assert [req.method for req in crm['requests']] == ['GET', 'GET']
+
+
+def test_without_providers_the_tools_are_not_offered_and_nothing_is_sent(client, crm, providers):
+    before = set(catalogue(client, crm['token']))
+    providers({})
+    assert before - set(catalogue(client, crm['token'])) == set(CRM_TOOLS)
+    apply = {'confirm_token': TOKEN, 'idempotency_key': KEY}
+    for name, args in (('list_crm_service_sources', {'client_id': CLIENT}), ('preview_crm_source_mapping', MAPPING),
+                       ('apply_crm_source_mapping', {**MAPPING, **apply}), ('preview_crm_capture', CAPTURE),
+                       ('apply_crm_capture', {**CAPTURE, **apply})):
+        result = rpc(client, crm['token'], name, args)
+        assert result['isError'] and 'Permission denied' in json.dumps(result)
+    assert crm['requests'] == []
+
+
+def test_three_providers_send_the_same_bytes_as_when_they_were_fixed_in_the_code(client, crm, providers):
+    # The rules the code had: one provider with 24 hexadecimal digits and two that only count by hand. The bodies below
+    # were recorded from that version, changing only the name of the provider.
+    providers({'crm-a': {'lead_id': {'characters': 'hex', 'length': 24}}, 'crm-b': {'manual_only': True},
+               'crm-c': {'manual_only': True}})
+    source = catalogue(client, crm['token'])['apply_crm_source_mapping']['inputSchema']['$defs']['Source']
+    assert source['properties']['provider'] == {'enum': ['crm-a', 'crm-b', 'crm-c'], 'title': 'Provider', 'type': 'string'}
+    assert list(source['properties']) == ['provider', 'external_source_id', 'source_name', 'timezone_name']
+    apply = {'confirm_token': TOKEN, 'idempotency_key': KEY}
+    for provider in ('crm-a', 'crm-b', 'crm-c'):
+        # The fields arrive in another order: the connector sends them in its own.
+        mapping = {**MAPPING, 'source': dict(reversed({**SOURCE, 'provider': provider}.items()))}
+        _call(client, crm['token'], 'preview_crm_source_mapping', mapping)
+        _call(client, crm['token'], 'apply_crm_source_mapping', {**mapping, **apply, 'acknowledge_worker_warning': True})
+        body = (b'{"schema":"oiksys-crm.source-mapping-request.v1","client_id":"cl_00000000000000000000000000",'
+                b'"source":{"provider":"' + provider.encode() + b'","external_source_id":"synthetic",'
+                b'"source_name":"Fuente demo","timezone_name":"Europe/Madrid"},'
+                b'"expected":{"client_id":"cl_00000000000000000000000001","revision":1}')
+        assert [req.content for req in crm['requests'][-2:]] == [
+            body + b'}', body + b',"confirm_token":"opaque-preview-token","acknowledge_worker_warning":true}']
+    lead = 'abcdef012345ABCDEF012345'
+    capture = {**CAPTURE, 'rows': [{**CAPTURE['rows'][0], 'crm_lead_id': lead}]}
+    body = (b'{"schema":"oiksys-crm.import-request.v1","client_id":"cl_00000000000000000000000000",'
+            b'"source_id":"66666666-6666-4666-8666-666666666666","observed_at":"2026-11-02T09:00:00Z",'
+            b'"coverage":{"complete":false,"scope":"visible_page","since":null,"until":null},'
+            b'"rows":[{"crm_lead_id":"abcdef012345ABCDEF012345","lead_date":"2026-11-01","sale":false,"appointment":null,'
+            b'"attended":null,"provisional":false,"amount":12.34,"ad_id":null,"leadgen_id":null,'
+            b'"status_label":"Contactado","campaign_name":null,"model":null}],"confirm_token":"opaque-preview-token"}')
+    wrong = {**CAPTURE, 'rows': [{**CAPTURE['rows'][0], 'crm_lead_id': lead[:-1] + 'g'}]}
+    for provider, mode, args, accepted in (
+            ('crm-a', 'crmnav', capture, True), ('crm-a', 'crmnav', wrong, False), ('crm-a', 'manual', wrong, True),
+            ('crm-b', 'crmnav', capture, False), ('crm-b', 'manual', capture, True),
+            ('crm-c', 'crmnav', capture, False), ('crm-c', 'manual', capture, True)):
+        crm['sources'] = [{'source_id': SOURCE_ID, **SOURCE, 'provider': provider, 'capture': mode, 'revision': 1}]
+        sent = len(crm['requests'])
+        result = rpc(client, crm['token'], 'apply_crm_capture', {**args, **apply})
+        assert bool(result.get('isError')) is not accepted
+        applied = [req.content for req in crm['requests'][sent:] if req.url.path.endswith('/imports/apply')]
+        assert len(applied) == accepted
+        if args is capture:
+            assert applied == [body] * accepted
+
+
+def start(monkeypatch, tmp_path, providers, *, token='synthetic-crm-token', url='http://proxy:8081'):
+    from plane_mcp.config import get_settings
+    path = tmp_path / 'crm-token'
+    path.write_text(token)
+    monkeypatch.setenv('PLANE_MCP_OIKSYS_BFF_URL', url)
+    monkeypatch.setenv('PLANE_MCP_OIKSYS_CRM_TOKEN_FILE', str(path))
+    monkeypatch.setenv('PLANE_MCP_OIKSYS_CRM_PROVIDERS', providers)
+    get_settings.cache_clear()
+    return get_settings()
+
+
+@pytest.fixture
+def settings_again():
+    """The next test reads its settings again, from an environment without these."""
+    from plane_mcp.config import get_settings
+    yield
+    get_settings.cache_clear()
+
+
+def test_the_connector_starts_with_the_providers_of_its_environment(monkeypatch, tmp_path, settings_again, caplog):
+    from plane_mcp.mcp_server import CRM_INSTRUCTIONS, PlaneMCP, instructions
+    start(monkeypatch, tmp_path, json.dumps(PROVIDERS))
+    tools = {tool.name: tool for tool in asyncio.run(MCPServer.list_tools(PlaneMCP().server))}
+    assert set(CRM_TOOLS) <= set(tools) and CRM_INSTRUCTIONS in instructions()
+    assert tools['preview_crm_source_mapping'].input_schema['$defs']['Source']['properties']['provider']['enum'] == list(PROVIDERS)
+    assert not caplog.records
+    for empty in ('', '{}'):
+        caplog.clear()
+        start(monkeypatch, tmp_path, empty)
+        assert not set(CRM_TOOLS) & {tool.name for tool in asyncio.run(MCPServer.list_tools(PlaneMCP().server))}
+        assert 'preview_crm_source_mapping' not in instructions()
+        assert 'PLANE_MCP_OIKSYS_CRM_PROVIDERS' in caplog.text and 'synthetic-crm-token' not in caplog.text
+
+
+@pytest.mark.parametrize('value,message', [
+    ('crm-north', 'not valid JSON'), ('["crm-north"]', 'JSON object'), ('{"CRM North": {"manual_only": true}}', 'identifier'),
+    ('{"": {"manual_only": true}}', 'identifier'), ('{"crm-north": {}}', 'exactly one rule'), ('{"crm-north": null}', 'exactly one rule'),
+    ('{"crm-north": {"manual_only": false}}', 'exactly one rule'), ('{"crm-north": {"manual_only": 1}}', 'exactly one rule'),
+    ('{"crm-north": {"manual_only": true, "lead_id": {"characters": "digits", "length": 8}}}', 'exactly one rule'),
+    # A regular expression would start and trust anything, so there is no way to write one.
+    ('{"crm-north": {"lead_id_pattern": ".*"}}', 'exactly one rule'), ('{"crm-north": {"lead_id_pattern": ".+"}}', 'exactly one rule'),
+    ('{"crm-north": {"lead_id": ".*"}}', 'exactly one rule'), ('{"crm-north": {"lead_id": {}}}', 'needs "characters"'),
+    *((f'{{"crm-north": {{"lead_id": {shape}}}}}', 'needs "characters"') for shape in (
+        '{"characters": ".*", "length": 8}', '{"characters": ".+", "length": 8}', '{"characters": "any", "length": 8}',
+        '{"characters": "", "length": 8}', '{"characters": null, "length": 8}', '{"characters": ["digits"], "length": 8}',
+        '{"characters": "digits"}', '{"length": 8}', '{"characters": "digits", "length": 8, "or": "more"}',
+        '{"characters": "digits", "length": 0}', '{"characters": "digits", "length": -1}', '{"characters": "digits", "length": 257}',
+        '{"characters": "digits", "length": true}', '{"characters": "digits", "length": 8.0}', '{"characters": "digits", "length": "8"}',
+        '{"characters": "digits", "length": "1,"}', '{"characters": "digits", "length": null}', '{"characters": "digits", "length": [1, 256]}')),
+    ('{"crm-north": {"manual_only": true}, "crm-north": {"lead_id": {"characters": "hex", "length": 24}}}', 'repeats a key'),
+])
+def test_a_list_that_cannot_be_read_stops_the_start(monkeypatch, tmp_path, settings_again, value, message):
+    with pytest.raises(ValueError, match=message):
+        start(monkeypatch, tmp_path, value)
+
+
+def test_every_shape_that_starts_refuses_another_length_and_other_characters():
+    from plane_mcp.crm_providers import CHARACTERS, MAX_LENGTH, parse, trusted
+    examples = {'digits': ('0123456789', 'a'), 'hex': ('0123456789abcdefABCDEF', 'g'), 'letters_and_digits': ('09azAZ', '-')}
+    assert set(examples) == set(CHARACTERS)
+    for characters, (allowed, other) in examples.items():
+        for length in range(1, MAX_LENGTH + 1):
+            rule = parse(json.dumps({'crm-north': {'lead_id': {'characters': characters, 'length': length}}}))['crm-north']
+            good = (allowed * length)[:length]
+            assert trusted(rule, 'crmnav', [good, None])
+            for bad in ('', good[1:], good + good[0], good[1:] + other, other + good[1:], good[1:] + '\n', good + '\n', good[1:] + '٣'):
+                assert not trusted(rule, 'crmnav', [good, bad]) and trusted(rule, 'manual', [bad])
+
+
+def test_providers_without_the_crm_service_stop_the_start(monkeypatch, tmp_path, settings_again):
+    for missing in ({'token': ''}, {'url': ''}):
+        with pytest.raises(ValueError, match='requires PLANE_MCP_OIKSYS_BFF_URL and PLANE_MCP_OIKSYS_CRM_TOKEN_FILE'):
+            start(monkeypatch, tmp_path, json.dumps(PROVIDERS), **missing)

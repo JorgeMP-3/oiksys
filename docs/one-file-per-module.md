@@ -64,12 +64,14 @@ the portal in Chromium with three users, two clients, a signed assertion and an 
 
 ## What the installer reads
 
+Read `ROUTES` from [the module catalogue](../src/modules.mjs) with the installation directory set. This command prints the routes for the proxy. The operator configures the upstream addresses.
+
 ```sh
 node --input-type=module -e 'import { ROUTES } from "./src/modules.mjs"; console.log(JSON.stringify(ROUTES))'
 ```
 
 Each entry has `id` (identity audience), `path` (one segment), `page`, `health`, `protected` and `timeout`
-(seconds). The operator supplies upstream addresses, service credentials and the proxy peer. The identity
+(seconds). The operator also supplies service credentials and the proxy peer. The identity
 service uses the application ID as its default DNS peer. The installer can override it with an explicit
 `OIKSYS_IDENTITY_PEERS` entry. Forward `/api/<path>/` and, for a page, `/<path>/`. The proxy strips identity
 headers, lets only the exact health GET through unauthenticated, and asks the portal's

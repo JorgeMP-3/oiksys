@@ -1,6 +1,6 @@
 # OikSys
 
-The portal a company works from, a connector for AI agents and a kit to build tools. What each piece does and what the names mean: `docs/architecture.md`. How a change is made and reviewed: `CONTRIBUTING.md`. What is missing and in what order: `docs/next-steps.md`.
+The portal a company works from, a connector for AI agents and a kit to build tools. What each piece does and what the names mean: `docs/architecture.md`. How a change is made and reviewed: `CONTRIBUTING.md`. What is missing and in what order: [the plan](docs/plan.md).
 
 ## Language
 
