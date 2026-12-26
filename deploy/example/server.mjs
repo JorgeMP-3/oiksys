@@ -572,7 +572,13 @@ async function answer(req, res) {
   if (url.pathname === "/api/sections/studio") { const [status, body] = department("studio", url.searchParams); return res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body)); }
   if (url.pathname === "/api/sections/paid") { const [status, body] = department("paid", url.searchParams); return res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body)); }
   if (url.searchParams.has("planificador")) plannerMode = url.searchParams.get("planificador");
-  if (url.pathname === "/api/sections/planner") { const [status, body] = planner(url.searchParams); return res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body)); }
+  if (url.pathname === "/api/sections/planner") {
+    const [status, body] = planner(url.searchParams);
+    // A campaign changes its name with the month and keeps its address: its page says what Plan says now, not what it
+    // said first (remember). In reverse, because the copies of ?datos=muchos share the address of the first.
+    for (const { work_item } of [...body.current ?? [], ...body.previous ?? []].reverse()) linked.set(user.id + work_item.href, work_item.name);
+    return res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body));
+  }
   if (url.searchParams.has("resultados")) resultsMode = url.searchParams.get("resultados");
   if (url.pathname === "/api/sections/results") { const [status, body] = results(url.searchParams); return res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body)); }
   if (url.pathname === "/api/sections/plan") { const [status, body] = plan(); return res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body)); }

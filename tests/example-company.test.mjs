@@ -135,6 +135,21 @@ test("Plan of the example company lives in the month in course", async t => {
   const demo = await startExample({ port: 0, signIn: true });
   t.after(demo.close);
   t.mock.timers.enable({ apis: ["Date"], now: new Date() });
+  await t.test("the page of a campaign says the name Plan gives it now, also when the month changes on a running server", async () => {
+    t.mock.timers.setTime(Date.parse("2026-12-31T22:59:00Z"));
+    const ana = await signIn(demo, "ana"), said = [];
+    for (const [now, month] of [["2026-12-31T22:59:00Z", "2026-12"], ["2026-12-31T23:01:00Z", "2027-01"]]) {
+      t.mock.timers.setTime(Date.parse(now));
+      const { current, previous } = await (await read(demo, "/api/sections/planner?month=" + month, ana)).json();
+      for (const { work_item: { href, name } } of [...current, ...previous]) {
+        const page = await read(demo, new URL(href, demo.address).pathname, ana);
+        assert.ok((await page.text()).includes(name), `${href} at ${now}: ${name}`);
+      }
+      said.push(current[0].work_item);
+    }
+    assert.equal(said[0].href, said[1].href);
+    assert.notEqual(said[0].name, said[1].name);
+  });
   // Each instant, and the month it is in Madrid: the fourth is already March there, the last already January.
   for (const [now, month] of [["2026-12-26T09:00:00Z", "2026-12"], ["2027-01-31T12:00:00Z", "2027-01"], ["2027-02-10T12:00:00Z", "2027-02"], ["2027-02-28T23:30:00Z", "2027-03"],
     ["2027-03-01T08:00:00Z", "2027-03"], ["2027-12-15T12:00:00Z", "2027-12"], ["2028-02-29T12:00:00Z", "2028-02"], ["2028-12-31T23:30:00Z", "2029-01"]]) await t.test(now, async () => {
