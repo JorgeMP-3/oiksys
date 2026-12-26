@@ -66,6 +66,7 @@ class Installation(unittest.TestCase):
         def compose(*args, initializing):
             self.assertTrue(initializing)
             if args[0] == "up":
+                self.assertEqual(args[-1], "login")
                 database = self.state / ".postgres"
                 self.assertFalse((database / "PG_VERSION").exists())
                 (database / "PG_VERSION").write_text("18")
@@ -85,6 +86,37 @@ class Installation(unittest.TestCase):
         self.assertEqual((self.state / "secrets/owners").read_bytes(), owners)
         self.assertEqual(calls, ["original", "original", "database"])
         self.assertEqual(self.ops["revision"](), "original")
+
+    @patch("os.chown")
+    def test_interrupted_authentik_migration_is_only_restarted_before_the_first_invitation(self, _chown):
+        self.setup(self.args, "original")
+        marker = self.state / "installing"
+        (self.state / "release").mkdir()
+        scratch, live = self.state / ".postgres", self.state / "postgres"
+        attempts = []
+
+        def compose(*args, initializing):
+            self.assertTrue(initializing)
+            if args[0] == "up":
+                self.assertEqual(args[-1], "login")
+                self.assertFalse((scratch / "django_migrations").exists())
+                self.assertFalse(live.exists())
+                (scratch / "django_migrations").touch()
+                attempts.append("first migrations")
+                if len(attempts) == 1:
+                    raise InterruptedError()
+            else:
+                self.assertEqual(args, ("down",))
+
+        self.setup.__globals__.update(compose=compose)
+        with self.assertRaises(InterruptedError):
+            self.ops["first_start"](marker)
+        self.assertFalse(live.exists())
+        self.ops["first_start"](marker)
+        (live / "invited").touch()
+        self.ops["first_start"](marker)
+        self.assertTrue((live / "invited").exists())
+        self.assertEqual(len(attempts), 2)
 
     @patch("os.getuid", return_value=0)
     @patch("fcntl.flock")
@@ -309,6 +341,17 @@ class Installation(unittest.TestCase):
         self.ops["restore"](target)
         self.assertTrue((self.state / "release/deploy/server/compose.yaml").is_file())
         self.assertFalse((self.state / self.ops["cold"].INVENTORY).exists())
+
+    @patch("os.getuid", return_value=0)
+    @patch("fcntl.flock")
+    def test_restore_detaches_before_creating_a_private_candidate(self, *_):
+        self.addCleanup(os.umask, os.umask(0o077))
+        calls = []
+        self.setup.__globals__.update(open=mock_open(), detach=lambda: calls.append("detach"),
+                                      restore=lambda archive: calls.append(archive))
+        with patch("sys.argv", ["oiksys", "restore", "copy.tar.gz"]):
+            self.ops["main"]()
+        self.assertEqual(calls, ["detach", Path("copy.tar.gz")])
 
     def test_incomplete_restore_does_not_claim_the_server(self):
         source = self.state.parent / "empty.tgz"

@@ -261,17 +261,18 @@ def first_start(marker):
         stage(staging, marker.read_text())
         staging.rename(RELEASE)
         flush_directory(STATE)
-    # The upstream entrypoint skips initialization once PG_VERSION exists,
-    # even if init.sql never ran. Publish the cluster only after a clean stop.
+    # Neither a partial init.sql nor Authentik's early migrations can safely
+    # resume in place. Keep both in scratch until login is healthy and shut
+    # down cleanly. No worker, invitation or portal can reach this cluster.
     database = STATE / "postgres"
     if not database.exists():
         staging = STATE / ".postgres"
         if staging.exists():
-            compose("rm", "-sf", "postgres", initializing=True)
+            compose("down", initializing=True)
             shutil.rmtree(staging)
         staging.mkdir()
         os.chown(staging, 70, 70)
-        compose("up", "-d", "--wait", "--wait-timeout", "180", "postgres", initializing=True)
+        compose("up", "-d", "--wait", "--wait-timeout", "720", "login", initializing=True)
         compose("down", initializing=True)
         staging.rename(database)
         flush_directory(STATE)
@@ -432,7 +433,7 @@ def restore(source):
         sys.exit("Restore needs an empty host.")
     if source.stat().st_mode & 0o077:
         sys.exit("Only restore a private archive (mode 600).")
-    with tempfile.TemporaryDirectory(dir=STATE.parent) as folder:
+    with tempfile.TemporaryDirectory(prefix=f".{STATE.name}-restore-", dir=STATE.parent) as folder:
         candidate = Path(folder) / STATE.name
         try:
             with source.open("rb") as stream:
@@ -625,7 +626,7 @@ def main():
         elif args.action not in ("install", "start", "smtp", "stop") or (
                 not RELEASE.exists() and args.action not in ("install", "start")):
             sys.exit(TEXT["continueInstall"])
-    if args.action in ("backup", "update", "rollback"):
+    if args.action in ("backup", "restore", "update", "rollback"):
         detach()
     if args.action == "install":
         install(args)
