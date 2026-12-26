@@ -15,7 +15,7 @@ import tarfile
 import tempfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import mock_open, patch
+from unittest.mock import MagicMock, mock_open, patch
 
 
 SERVER = Path(__file__).resolve().parents[1]
@@ -181,8 +181,9 @@ class Installation(unittest.TestCase):
             self.args.login = login
             with self.subTest(login=login), self.assertRaises(SystemExit):
                 self.setup(self.args)
-        for self.args.lab, host in [(False, machine), (True, "school.test"), (True, "bad-.music.ts.net"),
-                                    (True, "school.music.ts.net.example"), (True, "school.example")]:
+        for lab, host in [(False, machine), (True, "school.test"), (True, "bad-.music.ts.net"),
+                          (True, "school.music.ts.net.example"), (True, "school.example")]:
+            self.args.lab = lab
             self.args.portal, self.args.login = host + ":8451", host + ":8452"
             with self.subTest(host=host), self.assertRaises(SystemExit):
                 self.setup(self.args)
@@ -207,8 +208,8 @@ class Installation(unittest.TestCase):
             env = run.call_args.kwargs["env"]
             self.assertEqual((env["TAILNET_HOST"], env["PORTAL_PORT"], env["LOGIN_PORT"]),
                              ("school.music.ts.net", "8451", "8452"))
-        with patch.dict(self.setup.__globals__), patch("http.client.HTTPConnection") as connection:
-            self.setup.__globals__["HTTPConnection"] = connection
+        connection = MagicMock()
+        with patch.dict(self.setup.__globals__, HTTPConnection=connection):
             connection.return_value.getresponse.return_value.status = 200
             self.ops["check_site"](config, timeout=0)
             self.assertEqual([call.args for call in connection.call_args_list],
@@ -218,6 +219,20 @@ class Installation(unittest.TestCase):
             connection.return_value.getresponse.return_value.status = 404
             with self.assertRaisesRegex(self.ops["OperatorError"], "puerto local"):
                 self.ops["check_site"](config, timeout=0)
+
+    def test_regular_installations_and_offline_labs_still_check_both_certificates(self):
+        for lab in ("0", "1"):
+            connection = MagicMock()
+            connection.return_value.getresponse.return_value.status = 200
+            config = dict(LAB=lab, PORTAL=self.args.portal, LOGIN=self.args.login)
+            with self.subTest(lab=lab), patch.dict(self.setup.__globals__, HTTPConnection=connection), \
+                    patch("ssl.create_default_context") as context:
+                self.ops["check_site"](config, timeout=0)
+                self.assertEqual([call.args for call in connection.call_args_list], [("127.0.0.1", 443)] * 2)
+                ca = self.state / "caddy/caddy/pki/authorities/local/root.crt" if lab == "1" else None
+                self.assertEqual([call.kwargs["cafile"] for call in context.call_args_list], [ca, ca])
+                sockets = context.return_value.wrap_socket.call_args_list
+                self.assertEqual([call.kwargs["server_hostname"] for call in sockets], [self.args.portal, self.args.login])
 
     def test_bad_name_or_missing_logo_leaves_no_state(self):
         self.args.name = "Muebles Ñandú & Faro"
@@ -347,6 +362,18 @@ class Installation(unittest.TestCase):
         settings.write_text(json.dumps(config))
         with self.assertRaises(self.ops["OperatorError"]):
             self.ops["backup"](target.with_name("missing-certs.tgz"))
+
+    def test_tailnet_rollback_rejects_an_older_release_before_taking_the_site_down(self):
+        self.args.portal, self.args.login = "school.music.ts.net:8451", "school.music.ts.net:8452"
+        self.installation()
+        previous = self.state / "previous"
+        shutil.copytree(self.state / "release", previous)
+        (previous / "revision").write_text("b" * 40)
+        (previous / "deploy/server/test/tailnet.yaml").unlink()
+        self.setup.__globals__["compose"] = self.fail
+        with self.assertRaisesRegex(SystemExit, "Tailscale lab"):
+            self.ops["switch"](True)
+        self.assertFalse((self.state / "maintenance").exists())
 
     def test_backup_rejects_missing_state_before_publication(self):
         target = self.installation()
