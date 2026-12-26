@@ -21,7 +21,7 @@ export function previewUrl(web, version, path = "") {
   if (version.preview_url !== base || typeof path !== "string" || /[%\\?#]/.test(path)) return null;
   try {
     const url = new URL(path.replace(/^\/+/, ""), base);
-    return url.origin === VISTA && url.href.startsWith(base) && !url.username && !url.password ? url.href : null;
+    return url.origin === new URL(VISTA).origin && url.href.startsWith(base) && !url.username && !url.password ? url.href : null;
   } catch { return null; }
 }
 
@@ -253,7 +253,7 @@ export function mountWebs({ host, request, csrfHeaders, getSession, ui = {}, gui
         const all = field(group, "Todas las personas internas", action + "-all", { type: "checkbox" }); all.checked = rule.all_internal;
         const checks = [];
         for (const [role, label] of Object.entries(roles)) { const check = field(group, label, `${action}-${role}`, { type: "checkbox" }); check.checked = rule.roles.includes(role); checks.push([role, check]); }
-        const ids = field(group, "UUID nativos (uno por línea)", action + "-ids", { tag: "textarea", value: rule.user_ids.join("\n") }); ids.addEventListener("input", () => ids.setCustomValidity(""));
+        const ids = field(group, "Personas concretas (un identificador por línea)", action + "-ids", { tag: "textarea", value: rule.user_ids.join("\n") }); ids.addEventListener("input", () => ids.setCustomValidity(""));
         fields[action] = { all, checks, ids, originalRoles: rule.roles }; form.append(group);
       }
       const threshold = field(form, "Avisar al superar (GB, 1 GB = 1.000.000.000 bytes)", "storage_warning", { type: "number", required: true, value: String(value.storage_warning_bytes / 1_000_000_000) }); threshold.min = "0.000000001"; threshold.step = "any";
@@ -264,7 +264,7 @@ export function mountWebs({ host, request, csrfHeaders, getSession, ui = {}, gui
         event.preventDefault(); if (!current(ticket)) return;
         const permissions = {};
         for (const [action, { all, checks, ids, originalRoles }] of Object.entries(fields)) {
-          const users = [...new Set(ids.value.split(/[\s,;]+/).filter(Boolean))]; ids.setCustomValidity(users.every(id => UUID.test(id)) ? "" : "Revisa los UUID nativos.");
+          const users = [...new Set(ids.value.split(/[\s,;]+/).filter(Boolean))]; ids.setCustomValidity(users.every(id => UUID.test(id)) ? "" : "Revisa los identificadores: alguno no es válido.");
           const selected = checks.filter(([, check]) => check.checked).map(([role]) => role);
           permissions[action] = { all_internal: all.checked, roles: [...originalRoles.filter(role => selected.includes(role)), ...selected.filter(role => !originalRoles.includes(role))], user_ids: users };
         }

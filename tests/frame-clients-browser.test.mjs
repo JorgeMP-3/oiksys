@@ -52,7 +52,7 @@ test("client page in both themes and modes at 360 px: shared period, real costs,
     assert.ok((await page.locator('[data-ok-client-block="crm"]').textContent()).includes("600,00"));
     // What asks for a look: the two adverts of the answer, each whole on the screen.
     const looked = page.locator('[data-ok-client-block="attention"] li');
-    assert.deepEqual(await looked.locator(".ok-badge").allTextContents(), ["Cara", "Vigilar · Jev duda"]);
+    assert.deepEqual(await looked.locator(".ok-badge").allTextContents(), ["Cara", "Vigilar · Con dudas"]);
     assert.ok(await looked.evaluateAll((rows) => rows.every((row) => [...row.querySelectorAll("*")].every((part) => part.getBoundingClientRect().right <= row.closest(".ok-card").getBoundingClientRect().right))), `${theme}/${mode}: an advert past its card`);
     assert.equal(await page.locator('a[href="/next/webs/?web=sur"]').textContent(), "Web Sur");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${theme}/${mode}: page overflow`);

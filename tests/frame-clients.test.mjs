@@ -421,6 +421,13 @@ test("Clientes on a page: the requests it makes and what each block shows", asyn
     assert.deepEqual(empty.urls(), [MINE, "/api/bff/v1/administrators"], "no Anuncios read for nobody; who administers, to ask");
     await empty.answer("/api/bff/v1/administrators", 200, { schema_version: "oiksys.bff-administrators.v1", administrators: [{ name: "Ana Ruiz" }, { name: "Luis Pardo" }] });
     assert.equal(empty.body.textContent, T.states.empty[0] + T.states.emptyNamed.replace("{who}", "Ana Ruiz o Luis Pardo"));
+    // Without Plane there is no Anuncios, CRM or Plane to speak of: a client appears when somebody gives access to it.
+    const alone = await opened("", { ...SESSION, installed: { plane: false, correo: false, vault: false } });
+    await alone.answer(MINE, 200, mine([]));
+    assert.equal(alone.body.textContent, fill(T.states.empty[0] + ES.local.noClients));
+    await alone.answer("/api/bff/v1/administrators", 200, { schema_version: "oiksys.bff-administrators.v1", administrators: [{ name: "Ana Ruiz" }] });
+    assert.equal(alone.body.textContent, T.states.empty[0] + ES.local.noClientsNamed.replace("{who}", "Ana Ruiz"));
+    assert.doesNotMatch(alone.body.textContent, /Anuncios|CRM|Plane/);
   });
 
   await t.test("the list: with Plane membership unknown, one line says a client may be missing; the list stays", async () => {
@@ -721,10 +728,10 @@ test("Clientes on a page: the requests it makes and what each block shows", asyn
     const ads = page.block("ads"), look = page.block("attention");
     assert.match(ads.textContent, /Leads37.*Gasto812,40\s€.*Coste por lead21,96\s€/);
     assert.equal(page.find((node) => node.attrs?.has("data-ok-coverage"), ads)[0].textContent, "Cifras incompletas: con datos 6 de 7 días.");
-    assert.ok(look.textContent.includes("Cara1Vigilar2Pocos datos2En rumbo6Sin lectura de Jev1"));
+    assert.ok(look.textContent.includes("Cara1Vigilar2Pocos datos2En rumbo6Sin analizar1"));
     const rows = page.find((node) => node.tagName === "LI", look).map((row) => row.textContent.replaceAll("\u00a0", " "));
     assert.deepEqual(rows, ["VN · Modelo compacto · Oferta octubreCara 210,00 € de gasto · 70,00 € por lead",
-      "Taller · Revisión de invierno con un nombre bastante largoVigilar · Jev duda 96,50 € de gasto · 48,25 € por lead"]);
+      "Taller · Revisión de invierno con un nombre bastante largoVigilar · Con dudas 96,50 € de gasto · 48,25 € por lead"]);
     assert.ok(look.textContent.includes("Y 1 más en Anuncios."));
     assert.deepEqual(page.links(look), [["/anuncios/?cliente=cl_sur", T.attention.open]]);
     // It fails alone, with its own «Reintentar»; no advert to look at is said, not left empty.

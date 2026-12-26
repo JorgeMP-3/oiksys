@@ -28,7 +28,7 @@ try {
     if (!process.env.FIRST_ADMIN || (await db.query('SELECT 1 FROM oiksys_users LIMIT 1')).length)
       throw new Error('Expected the original owner');
     const { subject } = await config.puertaAltas.orden('invitar', {
-      solicitud: id, correo: process.env.FIRST_ADMIN, nombre: text.owner, admin: true,
+      solicitud: id, correo: process.env.FIRST_ADMIN, nombre: process.env.OWNER_NAME || text.owner, admin: true,
     });
     await new IdentityMap({ db }).firstOwner(issuer, subject, id);
   } else {

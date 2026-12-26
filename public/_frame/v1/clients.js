@@ -112,9 +112,9 @@ if (root) {
       lede.textContent = local ? T.local.clientsHelp : t.ledeNoAds;
       say(t.states.empty[0]);
       // Whom to ask for a client: the general sentence, then the names of who administers when they arrive.
-      const sentence = el("p", { text: t.states.empty[1] });
+      const sentence = el("p", { text: local ? T.local.noClients : t.states.empty[1] });
       body.replaceChildren(...[partial, el("div", { class: "ok-state" }, el("b", { text: t.states.empty[0] }), sentence)].filter(Boolean));
-      return nameAdministrators(sentence, t.states.emptyNamed, T.admins);
+      return nameAdministrators(sentence, local ? T.local.noClientsNamed : t.states.emptyNamed, T.admins);
     }
     const appClients = clients.filter(client => !client.directoryOnly);
     let ads = { kind: "loading" }, shown = clients;

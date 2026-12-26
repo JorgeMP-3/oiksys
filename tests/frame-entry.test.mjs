@@ -621,7 +621,7 @@ test("Planificador: the empty board that plan.js fills in, with the installation
   assert.match(html, /<div data-ok-plan data-ok-plane="https:\/\/plane\.oiksys\.example">/);
   // Each gap that the script fills exists once.
   for (const part of ["lede", "months", "refresh", "type", "dealer", "shows", "kpis", "cycles", "brands", "models", "status", "board"]) assert.equal(html.split(`data-ok-plan-${part}`).length, 2, part);
-  assert.match(html, /<label for="ok-plan-dealer">Concesionario<\/label><span class="ok-select"><select id="ok-plan-dealer" data-ok-plan-dealer>/);
+  assert.match(html, /<label for="ok-plan-dealer">Cliente<\/label><span class="ok-select"><select id="ok-plan-dealer" data-ok-plan-dealer>/);
   assert.doesNotMatch(html, /\sstyle=|<style/);
   // With no address of Plane in the installation, the pieces stay as text: none is invented.
   assert.match(plannerPage({ site: { installation: { plane: "http://plane.example" } }, lockup: "" }), /data-ok-plane=""/);

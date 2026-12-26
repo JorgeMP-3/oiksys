@@ -131,6 +131,8 @@
 .ok .ok-mark { padding: 0 0.125rem; background: linear-gradient(transparent 52%, var(--ok-marker) 52%, var(--ok-marker) 94%, transparent 94%); color: var(--ok-fg); font-weight: 600; }
 .ok .ok-meta { color: var(--ok-fg-3); font-size: var(--ok-t-small); }
 .ok .ok-crumbs { display: flex; flex-wrap: wrap; gap: 0.375rem; margin: 0 0 var(--ok-sp-2); padding: 0; list-style: none; color: var(--ok-fg-3); font-size: var(--ok-t-small); }
+/* The link has the height of a finger on a touch screen: the slash and the other names go by its middle. */
+.ok .ok-crumbs li { display: inline-flex; align-items: center; }
 .ok .ok-crumbs li + li::before { content: "/"; margin-right: 0.375rem; color: var(--ok-line-strong); }
 .ok .ok-crumbs a { color: inherit; }
 .ok .ok-crumbs [aria-current] { color: var(--ok-fg); }

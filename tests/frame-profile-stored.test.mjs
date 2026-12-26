@@ -19,7 +19,7 @@ const PROFILE = { ...emptyProfile(), status: "complete", proposed_role: "studio"
 
 test("what is stored, whole and in words: nothing of it is left out, and an unknown choice is shown as it is", () => {
   assert.deepEqual(storedOf(PROFILE), [["role", ["Estudio"]], ["department", ["Paid Media"]], ["theme", ["Oscuro"]], ["background", ["Gris cálido"]], ["apps", ["Plane", "CRM"]],
-    ["interests", ["Clientes y ventas"]], ["blocks", ["Alertas de Jev", "Hoy"]], ["dismissed", ["2"]]].map(([id, values]) => ({ id, values })));
+    ["interests", ["Clientes y ventas"]], ["blocks", ["Alertas de los anuncios", "Hoy"]], ["dismissed", ["2"]]].map(([id, values]) => ({ id, values })));
   for (const nothing of [null, undefined, "x"]) assert.equal(storedOf(nothing), null);
   assert.deepEqual(storedOf({ ...emptyProfile(), proposed_role: "retired", apps: ["gone"] }).filter(({ values }) => values.length).map(({ id, values }) => [id, values]), [["role", ["retired"]], ["theme", ["Claro"]], ["background", ["Gris neutro"]], ["apps", ["gone"]]]);
   // Every field of the document has its row, except the two that say nothing of the person.
@@ -78,7 +78,7 @@ test("in a browser: somebody of the team reads who sees what, and sees and delet
     const box = page.locator("[data-ok-stored]"), role = page.getByLabel(T.role.role, { exact: true }), button = (name) => box.getByRole("button", { name, exact: true });
     await button(T.stored.remove).waitFor();
     assert.deepEqual(await box.locator("dt").allTextContents(), Object.values(T.stored.rows));
-    assert.deepEqual(await box.locator("dd").allTextContents(), ["Estudio", "Paid Media", "Oscuro", "Gris cálido", "Plane, CRM", "Clientes y ventas", "Alertas de Jev, Hoy", "2"]);
+    assert.deepEqual(await box.locator("dd").allTextContents(), ["Estudio", "Paid Media", "Oscuro", "Gris cálido", "Plane, CRM", "Clientes y ventas", "Alertas de los anuncios, Hoy", "2"]);
     assert.equal(asked.filter((one) => one === "GET /api/profile").length, 1, "one read for «Tu rol» and for what is stored");
 
     // Who sees what: folded, for somebody who administers nothing, and without asking Administración.

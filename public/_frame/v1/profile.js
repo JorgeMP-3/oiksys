@@ -14,7 +14,7 @@ import T from "./es.js";
 import { el, phoneRows, tableBox } from "./dom.js";
 import { mountPersonalTokens } from "./personal-tokens.js";
 
-if (session && document.querySelector('[data-ok-personal-tokens]')) mountPersonalTokens(document.querySelector('[data-ok-personal-tokens]'), session);
+if (session?.capabilities?.personal_tokens === true && document.querySelector('[data-ok-personal-tokens]')) mountPersonalTokens(document.querySelector('[data-ok-personal-tokens]'), session);
 
 // ── Plane connection and project access ─────────────────────────────────────────────────────────────────────
 // Connection and project visibility come from the session. The Administration grants below are a separate read.
@@ -260,16 +260,17 @@ if (permissionsHost) {
     const mine = ++run;
     permissionsHost.setAttribute("aria-busy", "true");
     permissionsHost.replaceChildren(el("span", { class: "ok-skel" }), el("br"), el("span", { class: "ok-skel" }));
-    const [permissions, tools, clients] = await Promise.all(["/api/bff/v1/my-permissions", "/api/bff/v1/my-tools", "/api/bff/v1/clientes"].map(get));
+    const [permissions, tools, clients] = await Promise.all(["/api/bff/v1/my-permissions", "/api/bff/v1/my-tools", "/api/bff/v1/my-clients"].map(get));
     if (mine !== run) return;
-    const view = permissionsView({ permissions, tools, clients });
+    const view = permissionsView({ permissions, tools, clients, alone: session.installed?.plane === false });
     permissionsHost.removeAttribute("aria-busy");
     if (view.kind === "hidden") { section.hidden = true; return permissionsHost.replaceChildren(); }
     if (view.kind === "down") return permissionsHost.replaceChildren(el("div", { class: "ok-state", role: "alert" }, el("p", { text: p.down }), retryButton()));
     const custom = view.rows.filter(row => row.label).map(row => el("div", {},
       el("h3", { class: "ok-label", text: row.label }),
       ...row.cells.map(cell => el("p", {}, el("b", { text: cell.label + " " }), badge(cell)))));
-    permissionsHost.replaceChildren(...[table(view.rows.filter(row => !row.label)), ...custom, view.namesUnread && el("p", { class: "ok-meta", role: "status", text: p.namesUnread }),
+    const own = view.rows.filter(row => !row.label);
+    permissionsHost.replaceChildren(...[own.length > 0 && table(own), !view.rows.length && el("p", { text: p.none }), ...custom, view.namesUnread && el("p", { class: "ok-meta", role: "status", text: p.namesUnread }),
       ...view.rows.map(names), ...toolsPart(view.tools)].filter(Boolean));
   }
   load();
