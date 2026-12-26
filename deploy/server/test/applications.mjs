@@ -1,7 +1,7 @@
 // One isolated --lab host. The owner, member and guest came through the normal invitation flow.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { setTimeout as wait } from "node:timers/promises";
@@ -184,6 +184,37 @@ export async function applications({ admin, employee, guest, origin, newPage, cl
   docker("start", server);
   console.log("Stopped application and gateway showed the shell with retry and home. API errors stayed separate");
   await park();
+  step("update cuts and reject a broken replacement");
+  const updated = mkdtempSync("/tmp/cuts-update-");
+  cpSync(packagePath, updated, { recursive: true });
+  const manifest = updated + "/oiksys-modulo.json";
+  const original = JSON.parse(readFileSync(manifest, "utf8"));
+  const update = version => {
+    writeFileSync(manifest, JSON.stringify({ ...original, version }));
+    const reviewed = cli("review-app", updated).match(/^SHA-256 ([0-9a-f]{64})$/m)[1];
+    return cli("update-app", "cuts", updated, "--digest", reviewed);
+  };
+  const pageFile = updated + "/server/index.html";
+  writeFileSync(pageFile, readFileSync(pageFile, "utf8").replace("Cortes</h1>", "Cortes 2</h1>"));
+  const verifyUpdate = async () => {
+    for (let retry = 0; retry < 20 && (await readAgain(admin, health)).status !== 200; retry++) await wait(250);
+    await verify(readAgain);
+    await afterMaintenance(() => employee.goto(origin + "/cortes/"));
+    await employee.locator("h1").filter({ hasText: "Cortes 2" }).waitFor();
+    await park();
+  };
+  update("1.0.1");
+  await verifyUpdate();
+  writeFileSync(updated + "/server/index.mjs", `
+    import { writeFileSync } from "node:fs";
+    writeFileSync("/data/cuts.db", "failed migration");
+    throw new Error("Cannot finish the migration");
+  `);
+  assert.throws(() => update("1.0.2"), error =>
+    error.status === 1 && error.stderr.includes("Restored previous application and data: cuts"));
+  await verifyUpdate();
+  assert.match(cli("status"), /Application cuts uses .*Version 1\.0\.1\./);
+  console.log("Updated code preserved grants and data. A failed migration restored the previous code and database");
   await rehearse(async label => {
     step(label);
     await park();

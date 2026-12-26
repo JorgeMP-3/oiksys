@@ -362,6 +362,22 @@ class Installation(unittest.TestCase):
             self.ops["restore"](source)
         self.assertFalse(self.state.exists())
 
+    def test_failed_flush_does_not_publish_a_restored_installation(self):
+        target = self.installation()
+        with redirect_stdout(StringIO()):
+            self.ops["backup"](target)
+        self.state.rename(self.state.parent / "original")
+
+        def fail(candidate):
+            self.assertTrue((candidate / "site/roles.json").exists())
+            self.assertFalse(self.state.exists())
+            raise OSError("write failed")
+
+        self.setup.__globals__.update(flush_filesystem=fail, start=self.fail)
+        with self.assertRaisesRegex(OSError, "write failed"):
+            self.ops["restore"](target)
+        self.assertFalse(self.state.exists())
+
     def test_failed_release_restarts_previous_even_with_invalid_candidate_manifest(self):
         def release(path, revision):
             folder = path / "deploy/server"
@@ -452,6 +468,130 @@ class Installation(unittest.TestCase):
             module.apply(self.state, self.fail)
         self.assertEqual(module.installed(self.state), [])
 
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_start_abandons_an_unreadable_add_at_each_rename(self, *_):
+        module, args = self.application_host()
+        state = self.state
+        pending = state / ".application-change"
+        marker = state / "maintenance"
+        calls = []
+        self.setup.__globals__.update(compose=lambda *cmd: calls.append(cmd), rebuild=lambda: calls.append("rebuilt"))
+        for stage in ("staged", "missing-site", "package", "manifest", "published"):
+            with self.subTest(stage=stage):
+                calls.clear()
+                module.prepare(state, "test", args)
+                marker.write_text("application")
+                if stage == "staged":
+                    (pending / "package/server/index.mjs").write_bytes(b"")
+                elif stage == "missing-site":
+                    shutil.rmtree(pending / "site")
+                elif stage == "package":
+                    (pending / "stopped").touch()
+                    (pending / "package").rename(state / "applications/cuts")
+                    (state / "applications/cuts/server/index.mjs").unlink()
+                else:
+                    module.apply(state, lambda *cmd: None)
+                    (state / "site/modules/cuts" / module.MANIFEST).write_bytes(b"")
+                    if stage == "published":
+                        (state / module.OVERLAY).write_text(json.dumps({"services": {"app-cuts": {}}}))
+                        (state / "applications/cuts/data/record").write_text("keep")
+                with patch("subprocess.run"), redirect_stdout(StringIO()) as output:
+                    self.ops["repair"]()
+                self.assertIn("Cancelled installation of cuts", output.getvalue())
+                self.assertEqual("revoke" in str(calls), stage == "published")
+                self.assertEqual(calls[-1], "rebuilt")
+                self.assertFalse(marker.exists() or pending.exists())
+                self.assertFalse((state / "site/modules/cuts").exists())
+                self.assertEqual(module.installed(state), [])
+                self.assertEqual(module.policy(self.site), {})
+        self.assertEqual([p.read_text() for p in (state / "retired").glob("*/record")], ["keep"])
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_interrupted_cancellation_does_not_retry_the_damaged_server(self, *_):
+        module, args = self.application_host()
+        module.prepare(self.state, "test", args)
+        pending = self.state / ".application-change"
+        (pending / "package/server/index.mjs").write_bytes(b"")
+        (self.state / "maintenance").write_text("application")
+        def stop(*cmd):
+            raise InterruptedError()
+
+        self.setup.__globals__.update(rebuild=lambda: [], compose=stop)
+        with redirect_stdout(StringIO()), self.assertRaises(InterruptedError):
+            self.ops["repair"]()
+        self.assertTrue(module.read(pending / "plan")["cancelled"])
+        self.setup.__globals__.update(compose=lambda *cmd: None)
+        with redirect_stdout(StringIO()):
+            self.ops["repair"]()
+        self.assertFalse((self.state / "maintenance").exists())
+        self.assertEqual(module.installed(self.state), [])
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_sync_failure_cannot_publish_an_add_or_confirm_an_update(self, *_):
+        module, args = self.application_host()
+        state, marker = self.state, self.state / "maintenance"
+        calls = []
+        self.setup.__globals__.update(revision=lambda: "test", compose=lambda *cmd: calls.append(cmd))
+        with patch.object(module, "flush_filesystem", side_effect=OSError("write failed")), self.assertRaises(OSError):
+            self.ops["change_application"](args)
+        self.assertEqual(calls, [])
+        self.assertFalse(marker.exists())
+        module.prepare(state, "test", args)
+        module.apply(state, lambda *cmd: None)
+        data = state / "applications/cuts/data/record"
+        data.write_text("old")
+        manifest = args.directory / module.MANIFEST
+        manifest.write_text(json.dumps({**module.read(manifest), "version": "1.0.1"}))
+        args.action, args.id = "update-app", "cuts"
+        args.digest = module.digest(manifest.read_bytes(), args.directory / "server")
+        original = subprocess.run
+
+        def probe(command, **options):
+            if command[0] == "docker":
+                data.write_text("migrated")
+                return subprocess.CompletedProcess(command, 0)
+            return original(command, **options)
+
+        def sync(path):
+            if path == state and data.read_text() == "migrated":
+                self.assertEqual(marker.read_text(), "application-update")
+                self.assertTrue((state / ".application-change/original/data/record").is_file())
+                raise OSError("write failed")
+
+        with patch.object(module, "flush_filesystem", side_effect=sync), patch("subprocess.run", side_effect=probe), \
+                redirect_stdout(StringIO()), self.assertRaisesRegex(OSError, "write failed"):
+            self.ops["change_application"](args)
+        self.assertEqual(data.read_text(), "old")
+        self.assertFalse(marker.exists())
+        self.assertEqual(module.read(self.site / "modules/cuts" / module.MANIFEST)["version"], "1.0.0")
+
+    def test_refuse_an_engine_that_silently_supplies_a_gateway(self):
+        module = self.ops["applications"]
+        for gateway in ("", "172.20.0.1"):
+            with patch("subprocess.run") as run, patch("subprocess.check_output",
+                                                      return_value=json.dumps([{"Gateway": gateway}])):
+                if gateway:
+                    with self.assertRaisesRegex(ValueError, "isolated"):
+                        module.require_isolation()
+                else:
+                    module.require_isolation()
+                self.assertEqual(run.call_args.args[0][:3], ["docker", "network", "rm"])
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_status_survives_a_file_disappearing_during_du(self, *_):
+        module, args = self.application_host()
+        module.prepare(self.state, "test", args)
+        module.apply(self.state, lambda *cmd: None)
+        results = [subprocess.CompletedProcess([], 1, "1234 partial"), subprocess.CompletedProcess([], 0, "running 0 false")]
+        with patch("subprocess.run", side_effect=results), redirect_stdout(StringIO()) as output:
+            module.status(self.state)
+        self.assertIn("Application cuts disk usage unavailable", output.getvalue())
+        self.assertIn("Free on the installation filesystem", output.getvalue())
+
     def test_application_checks_before_touching_the_portal(self):
         module, args = self.application_host()
         roles = (self.site / "roles.json").read_bytes()
@@ -466,6 +606,55 @@ class Installation(unittest.TestCase):
         self.assertEqual((self.site / "roles.json").read_bytes(), roles)
         self.assertFalse((self.site / "modules").exists())
         self.assertEqual(module.installed(self.state), [])
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_application_update_restores_the_original_even_after_a_partial_swap(self, *_):
+        module, args = self.application_host()
+        state = self.state
+        pending = state / ".application-change"
+        current = state / "applications/cuts"
+        manifest = args.directory / module.MANIFEST
+        installed = self.site / "modules/cuts" / module.MANIFEST
+        calls = []
+        record = lambda *call: calls.append(call)
+        module.prepare(state, "test", args)
+        module.apply(state, record)
+        (current / "data/record").write_text("original")
+        before = installed.read_bytes()
+        args.action, args.id = "update-app", "cuts"
+        value = module.read(manifest)
+
+        def prepare(**fields):
+            manifest.write_text(json.dumps({**value, **fields}))
+            args.digest = module.digest(manifest.read_bytes(), args.directory / "server")
+            module.prepare(state, "test", args)
+
+        with self.assertRaisesRegex(ValueError, "same manifest"):
+            prepare(datos_propios=None)
+        args.id = "other"
+        with self.assertRaisesRegex(ValueError, "matching"):
+            prepare(version="1.0.1")
+        args.id = "cuts"
+        for stage in ("copy", "moved", "swapped", "confirmed"):
+            prepare(version="1.0.1")
+            if stage != "copy":
+                current.rename(pending / "original")
+            if stage in ("swapped", "confirmed"):
+                (pending / "package").rename(current)
+                (current / "data").mkdir()
+                (current / "data/record").write_text("modified")
+                installed.write_bytes(manifest.read_bytes())
+            confirmed = stage == "confirmed"
+            self.setup.__globals__.update(compose=record)
+            (state / "maintenance").write_text("application-ready" if confirmed else "application-update")
+            with redirect_stdout(StringIO()):
+                self.ops["repair"]()
+            self.assertEqual(installed.read_bytes(), manifest.read_bytes() if confirmed else before)
+            self.assertEqual((current / "data/record").read_text(), "modified" if confirmed else "original")
+            self.assertFalse(pending.exists())
+            self.assertFalse((state / "maintenance").exists())
+        self.assertNotIn("revoke", str(calls))
 
     @patch("os.fchown")
     @patch("os.chown")
