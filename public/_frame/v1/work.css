@@ -76,6 +76,8 @@
 .ok-views a[aria-current]::after { content: ""; position: absolute; inset: auto 0.625rem 0; height: 2px; background: var(--ok-accent); }
 .ok-views a:focus-visible { outline-offset: -4px; }
 .ok-views-n { color: var(--ok-fg-3); font: 400 var(--ok-t-small) / 1 var(--ok-figure-font); font-variant-numeric: tabular-nums; }
+/* Without a number it leaves no gap: the line under a tab is as long as its word. */
+.ok-views-n:empty { display: none; }
 
 @container ok-band (max-width: 16rem) {
   /* On one line with the buttons if both fit; if not, they go under it. */
