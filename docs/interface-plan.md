@@ -464,8 +464,8 @@ If the owner says yes. Rewritten on 2026-12-26 against the code of the proposal 
 | Order | Piece | What a person can do at the end | Needs | Weight | Which old page goes with it |
 |---:|---|---|---|---|---|
 | Before | **The clients of the example** | Nothing new: only words and invented data change | – | 48 files, +267 −267, line for line | – |
-| 1 | **0 · The frame, Inicio, Clientes and Menú** | Work in the new frame. Approve a piece and mark an agent's notice as seen. The other pages open inside the same frame, as they were | [S1](#on-the-side-of-the-server) in a new installation | 151 files. Code: 59 files, +3,371 −705. Tests: +2,729 −920 | The previous Inicio, in its two versions, and the previous Clientes. [Where what they did is](#nobody-loses-a-function) |
-| 2 | **1 · Ayuda** | Find guides, news and their own problems in one place, also from an old address | 0 | 42 files. Code: 19 files, +684 −43. Tests: +313 −124 | Guías, Noticias, Incidencias |
+| 1 | **0 · The frame, Inicio, Clientes and Menú** | Work in the new frame. Approve a piece and mark an agent's notice as seen. The other pages open inside the same frame, as they were | [S1](#on-the-side-of-the-server) in a new installation | 151 files. Code: 58 files, +3,370 −705. Tests: +2,719 −910 | The previous Inicio, in its two versions, and the previous Clientes. [Where what they did is](#nobody-loses-a-function) |
+| 2 | **1 · Ayuda** | Find guides, news and their own problems in one place, also from an old address | 0 | 43 files. Code: 19 files, +686 −45. Tests: +316 −125 | Guías, Noticias, Incidencias |
 | 3 | **10 · The company's words** | Read «pacientes» or «obras» where another company reads «clientes», with the icons of its applications | 0, 1 | Own 7, +204 −3. Shared 10 | – |
 | 4 | **9 · «Más tarde» and the to-dos** | Put something off, write a to-do and pass it to somebody | 0, S2 | Own 1, +51. Shared 30 | Bandeja leaves Menú, once somebody has checked that Inicio has all it had |
 | 5 | **2 · Search** | Find people, pieces and what the pages say today | 0 | Own 4, +51 −2. Shared 6 | – |
