@@ -56,7 +56,7 @@ This works for pieces that share little. The ones that share the same functions 
 
 ## `pieces.json`
 
-- `pieces`, in the order they are joined: `own` is the files that only that piece touches.
+- `pieces`, in the order they are joined: `own` is the files that only that piece touches. `server`, if it has it, is the branch of a pull request that the piece needs and `integration` does not have yet: `cut` merges it under the first commit of the piece, not in it, and stops doing so when `integration` has it.
 - `shared`: the files of several pieces, with all of them.
 - `never`: what serves to try the proposal and is not joined.
 

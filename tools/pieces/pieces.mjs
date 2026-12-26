@@ -174,6 +174,20 @@ export function splitter(cwd, manifest) {
   }
 
   /**
+   * What a piece goes on when it needs a branch of the server that the base does not have yet: the piece before, and that
+   * branch joined to it. It is under the piece and not in it, because it is reviewed where it is made.
+   */
+  function withServer({ piece, start }, tip) {
+    const server = piece.server && (maybe(`refs/remotes/origin/${piece.server}`) ?? sha(piece.server));
+    if (!server || base(tip, server) === server) return tip;
+    const here = sha(start);
+    if (text("log", "-1", "--format=%P", here) === `${tip} ${server}`) return here;
+    const { out, status } = git(["merge-tree", "--write-tree", "--name-only", "--no-messages", tip, server], { ok: [0, 1] }), [tree, ...clashes] = out.trim().split("\n");
+    if (status) throw new Stop(`${piece.server}, the server of piece ${piece.id}, does not merge by itself under it: ${clashes.join(", ")}. Join it by hand to the branch under the piece, or in its own branch.`);
+    return git(["commit-tree", tree, "-p", tip, "-p", server, "-F", "-"], { input: `Merge the server that piece ${piece.id} needs, ${piece.server}\n\nIt is reviewed in its own pull request. When integration has it, this commit goes away.\n` }).out.trim();
+  }
+
+  /**
    * Makes the branches again from `rev`. Nothing is moved unless every piece could be made.
    * @returns {{ made: { piece: object, tip: string, was: string }[], clashes: object[], unowned: string[], asks: string[], from: string, under: string }}
    */
@@ -184,7 +198,8 @@ export function splitter(cwd, manifest) {
     for (const step of chain) {
       const old = { proposal: files(step.from), base: files(step.under) }, names = renames(step.under, under);
       if (chain[0] === step) for (const [to, was] of names) if (files(step.start).has(to) && !files(step.start).has(was)) names.delete(to);
-      const on = tip, words = renamed(git, step.under, under), said = new Map();
+      const on = withServer(step, tip), words = renamed(git, step.under, under), said = new Map();
+      if (on !== tip) before = files(tip = on);
       const say = (path, entry) => {
         const key = `${path} ${entry}`;
         if (!said.has(key)) {

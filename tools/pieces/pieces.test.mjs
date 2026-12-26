@@ -142,6 +142,34 @@ test("several pieces are cut at the same time from one, each says what it lacks,
   assert.equal(show("piece-d", "late.txt"), text({ two: "two of c", eight: "eight of d" }));
 });
 
+test("the server that a piece needs goes under it and not in it, until the base has it", (t) => {
+  const at = repository(t), { cwd, git, commit, show, first } = at, wide = splitter(cwd, { ...MANIFEST, pieces: [MANIFEST.pieces[0], { ...MANIFEST.pieces[1], server: "server" }] });
+  const cut = (rev) => { const said = wide.cut(rev); wide.move(said.made); return said; }, files = () => git("diff", "--name-only", "piece-b^", "piece-b");
+  git("checkout", "-q", "-b", "server", "integration");
+  const server = commit("The server", { "server.js": "1\n" });
+  assert.deepEqual(cut(first).clashes, []);
+  assert.deepEqual([git("log", "-1", "--format=%P", "piece-b^"), show("piece-b", "server.js"), files()], [`${git("rev-parse", "piece-a")} ${server}`, "1\n", "b/two.js\nboth.txt"]);
+  assert.deepEqual(wide.check("b").touched.map(({ path }) => path), ["b/two.js", "both.txt"]);
+  const once = git("rev-parse", "piece-b");
+  cut(first);
+  assert.equal(git("rev-parse", "piece-b"), once, "the same branch when nothing changes");
+  commit("The server, reviewed", { "server.js": "2\n" });
+  cut(first);
+  assert.deepEqual([show("piece-b", "server.js"), files()], ["2\n", "b/two.js\nboth.txt"]);
+  // What does not merge by itself is said, and no branch moves.
+  const before = git("rev-parse", "piece-a", "piece-b");
+  commit("It clashes", { "both.txt": text({ two: "two of the server" }) });
+  assert.throws(() => cut(first), /does not merge by itself under it: both\.txt/);
+  assert.equal(git("rev-parse", "piece-a", "piece-b"), before);
+  git("reset", "-q", "--hard", "HEAD^");
+  git("checkout", "-q", "integration");
+  git("merge", "-q", "--no-ff", "-m", "Merge the server", "server");
+  git("checkout", "-q", "proposal");
+  git("merge", "-q", "--no-edit", "integration");
+  cut("proposal");
+  assert.deepEqual([git("rev-parse", "piece-b^"), show("piece-b", "server.js")], [git("rev-parse", "piece-a"), "2\n"]);
+});
+
 test("a piece that has been joined is left out, and the rest is made over the new base", (t) => {
   const at = repository(t), { git, show, cut } = at;
   git("checkout", "-q", "integration");

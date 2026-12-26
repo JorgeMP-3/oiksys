@@ -468,18 +468,18 @@ If the owner says yes. Rewritten on 2026-12-26 against the code of the proposal,
 | 2 | **1 · Ayuda** | Find guides, news, their own problems and the map of the applications in one place, also from an old address | 0 | 56 files. Code: 24 files, +865 −60. Tests: +808 −134 | Guías, Noticias, Incidencias |
 | 3 | **10 · The company's words** | Read «pacientes» or «obras» where another company reads «clientes», with the icons of its applications | 0, 1 | Own 7, +204 −3. Shared 10 | – |
 | 4 | **9 · «Más tarde» and the to-dos** | Put something off, write a to-do and pass it to somebody | 0, S2 | Own 1, +51. Shared 31 | Bandeja leaves Menú, once somebody has checked that Inicio has all it had |
-| 5 | **2 · Search** | Find people, pieces and what the pages say today | 0 | Own 3, +43 −2. Shared 7 | – |
-| 6 | **3 · Administración and Mi perfil** | Let somebody in and give a permission from a phone | 0 | Own 39, +2,952 −357. Shared 28 | Administración and Mi perfil of before |
-| 7 | **4 · The tools inside the same frame** | Open a tool without noticing that the page changes hands | 0, and the kit | Own 16, +430 −310. Shared 18 | The previous look inside the tools |
-| 8 | **11 · What an application puts in Inicio and in a client** | See and finish in Inicio what an installed application asks for | 4, 9. S3 to use it for real | Own 4, +77 −7. Shared 21 | – |
-| 9 | **12 · The examples** | Open a clinic with its appointments, a workshop with its cuts and an agency on a busy day | 11 | Own 30, +1,552 −8. Shared 15 | – |
-| 10 | **5 · Piezas** | See in which step each piece is and approve several | 9, S4 to see them | Own 21, +1,669 −3. Shared 35 | The previous Piezas |
+| 5 | **3 · Administración and Mi perfil** | Let somebody in and give a permission from a phone | 0 | Own 39, +2,952 −357. Shared 28 | Administración and Mi perfil of before |
+| 6 | **4 · The tools inside the same frame** | Open a tool without noticing that the page changes hands | 0, and the kit | Own 16, +430 −310. Shared 18 | The previous look inside the tools |
+| 7 | **11 · What an application puts in Inicio and in a client** | See and finish in Inicio what an installed application asks for | 4, 9. S3 to use it for real | Own 4, +77 −7. Shared 21 | – |
+| 8 | **12 · The examples** | Open a clinic with its appointments, a workshop with its cuts and an agency on a busy day | 11 | Own 30, +1,552 −8. Shared 15 | – |
+| 9 | **5 · Piezas** | See in which step each piece is and approve several | 9, S4 to see them | Own 21, +1,669 −3. Shared 35 | The previous Piezas |
+| 10 | **2 · Search** | Find people, pieces and what the pages say today | 9, for the people. 5, for the pieces | Own 3, +43 −2. Shared 7 | – |
 | 11 | **6 · Resultados and Plan** | Open Resultados and find the figures, not a form | 0 | Own 24, +2,871 −776. Shared 22 | The previous Resultados and Plan. **Resumen, when 5 and 6 are both in** |
 | 12 | **7 · Webs and the guest's page** | Upload, compare and decide a website in the new frame. A guest meets the same product | 0 | Own 19, +1,410 −388. Shared 14 | The previous Webs and guest's page |
 | 13 | **13 · Tu empresa** | Change the name, the logo and the menu of each role | 3, S5 | Own 15, +1,321. Shared 15 | – |
 | Last | **8 · Cleaning** | – (less code) | All | Takes away, and sends four addresses to the page that has their work (`RETIRED`, in `src/frame-pages.mjs`) | Bandeja, Aplicaciones, Galería and «Cómo se conecta», which no menu offers by then, and the code nobody loads. Since piece 1, that includes the scripts of the previous Guías and Incidencias (`guides`, `issues`), and the one test of them that is skipped |
 
-**0, 1, 10, 9, 2, 3 and 4 serve every company.** So do 11 and 13, once they have a server. 5 and 6 are only for companies with Plane. In 12, appointments (the clinic) and the list of cuts (the workshop) are examples of applications that are installed, not parts of OikSys. If the first company to use it is the agency, 5 can go after 9.
+**0, 1, 10, 9, 3, 4 and 2 serve every company.** So do 11 and 13, once they have a server. 2 goes after 5 because a result that is a piece opens the new Piezas on it, and a person is asked for at the address of the to-dos: before them, the search box is the one of today, that finds pages, clients and applications. 5 and 6 are only for companies with Plane. In 12, appointments (the clinic) and the list of cuts (the workshop) are examples of applications that are installed, not parts of OikSys. If the first company to use it is the agency, 5 can go after 9.
 
 **The change that goes first, and alone.** The invented agency worked only for car dealers, and some pages said «Concesionario» to any company. Now its clients are a hotel, an optician, a bakery and a drawing school, and the pages say «Cliente». It is read in minutes, and it does not wait for the owner's yes to the interface: it changes no behaviour. Inside the pieces it would touch almost all of them. «VN» and «VO», the two campaign types that Plan reads from Plane, keep their names: they are true only for a company that sells cars, and piece 10 is where each company can say its own.
 
