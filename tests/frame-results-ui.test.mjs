@@ -108,6 +108,31 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     assert.equal(await fits(page), 0);
   });
 
+  open("a currency that lacks its period before says it once, and the other one is compared", PLAN, async ({ page, origin }) => {
+    await only(page, ["paid"]);
+    const recent = new Date(Date.now() - 5 * 864e5).toISOString().slice(0, 10);
+    let down = true, project;
+    await answer(page, "/api/sections/paid", async (url, own) => {
+      const value = await own();
+      if (!url.searchParams.has("from")) return value;
+      const all = value.stats.items, one = all.find((item) => item.project.id === (project ??= all[0].project.id)), dollars = { ...one, currency: "USD", source: "google", spend: "120", leads: 4, cpl: "30" };
+      if (url.searchParams.get("to") < recent) return !url.searchParams.has("cursor_stats") ? { ...value, next_cursor: { stats: "next" } } : down ? { status: 503, json: { error: { code: "request_failed" } } } : { ...value, stats: { items: [{ ...dollars, spend: "90", leads: 3 }] } };
+      return { ...value, stats: { items: [...all, dollars] } };
+    });
+    await page.goto(origin + RESULTS + "?cliente=todos");
+    await page.locator("[data-block=ads] li a").first().waitFor();
+    await page.goto(origin + RESULTS + `?cliente=${project}`);
+    const block = page.locator("[data-block=ads]");
+    await block.getByText("Las cifras de antes no responden ahora").waitFor();
+    assert.equal(await block.locator(".ok-problem").count(), 1);
+    assert.equal(await block.locator(".ok-figures").first().locator(".ok-change").count() > 0, true, "the euros keep their comparison");
+    assert.doesNotMatch(await block.innerText(), /sin periodo anterior/);
+    down = false;
+    await block.locator(".ok-problem button").click();
+    await block.getByText("antes 3", { exact: true }).waitFor();
+    assert.equal(await block.locator(".ok-problem").count(), 0);
+  });
+
   open("whoever has a client and is in no project is told so, and led to it", PLAN, async ({ page, origin }) => {
     await page.goto(origin + "/next/?rol=sin");
     await page.locator(".ok-band").waitFor();
