@@ -5,7 +5,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
-import { bff, publicar, manifiesto, ANA, GUEST, OWNER } from '../test-support/herramientas.mjs';
+import { bff, publishTool, toolManifest, ANA, GUEST, OWNER } from '../test-support/tools.mjs';
 import { handleProfile } from '../src/profile.mjs';
 import { createBffServer } from '../src/server.mjs';
 import { IdentityMap } from '../src/auth-oidc/identity-map.mjs';
@@ -101,33 +101,33 @@ function checkSearch(body) {
 }
 
 test('frame reads: success, no session and guest', async t => {
-  const f = await bff(t, { buscador: true, permiso: async () => true });
+  const f = await bff(t, { search: true, permission: async () => true });
   await writeFile(join(f.dist, 'roles.json'), JSON.stringify(matrix));
-  await publicar(f.raiz, manifiesto('resumen'));
+  await publishTool(f.toolsRoot, toolManifest('resumen'));
   await handleProfile({ method: 'PUT', userId: ANA, db: f.server.db, body: { status: 'complete', proposed_role: 'studio', proposed_department: 'studio' } });
   await f.server.db.run("INSERT INTO oiksys_users (id, plane_user_id, status, created) VALUES ($1,$1,'active',0)", [OWNER]);
-  const user = await f.sesion(ANA), guest = await f.sesion(GUEST);
+  const user = await f.signIn(ANA), guest = await f.signIn(GUEST);
   const search = '/api/bff/v1/buscar?q=resumen&fuentes=clientes,herramientas';
-  const session = await success(await f.pedir('/auth/session', user)); checkSession(session, false);
-  checkSession(await success(await f.pedir('/auth/session', guest)), true);
-  checkMatrix(await success(await f.pedir('/roles.json', user)));
-  checkMatrix(await success(await f.pedir('/roles.json', guest)));
-  checkProfile(await success(await f.pedir('/api/profile', user)));
-  const guestProfile = await success(await f.pedir('/api/profile', guest)); keys(guestProfile, ['profile', 'csrf_token']); assert.equal(guestProfile.profile, null); types(guestProfile, { csrf_token: 'string' });
-  checkTools(await success(await f.pedir('/api/herramientas/v1', user)), true);
-  assert.deepEqual(await success(await f.pedir('/api/herramientas/v1', guest)), { schema_version: 'oiksys-herramientas.menu.v1', herramientas: [] });
-  checkTools(await success(await f.pedir('/api/bff/v1/my-tools', user)), false);
-  checkPermissions(await success(await f.pedir('/api/bff/v1/my-permissions', user)));
-  const admins = await success(await f.pedir('/api/bff/v1/administrators', user));
+  const session = await success(await f.request('/auth/session', user)); checkSession(session, false);
+  checkSession(await success(await f.request('/auth/session', guest)), true);
+  checkMatrix(await success(await f.request('/roles.json', user)));
+  checkMatrix(await success(await f.request('/roles.json', guest)));
+  checkProfile(await success(await f.request('/api/profile', user)));
+  const guestProfile = await success(await f.request('/api/profile', guest)); keys(guestProfile, ['profile', 'csrf_token']); assert.equal(guestProfile.profile, null); types(guestProfile, { csrf_token: 'string' });
+  checkTools(await success(await f.request('/api/herramientas/v1', user)), true);
+  assert.deepEqual(await success(await f.request('/api/herramientas/v1', guest)), { schema_version: 'oiksys-herramientas.menu.v1', herramientas: [] });
+  checkTools(await success(await f.request('/api/bff/v1/my-tools', user)), false);
+  checkPermissions(await success(await f.request('/api/bff/v1/my-permissions', user)));
+  const admins = await success(await f.request('/api/bff/v1/administrators', user));
   keys(admins, ['schema_version', 'administrators']); assert.equal(admins.schema_version, 'oiksys.bff-administrators.v1');
   assert.ok(admins.administrators.length); for (const admin of admins.administrators) { keys(admin, ['name']); types(admin, { name: 'string' }); }
-  checkSearch(await success(await f.pedir(search, user)));
+  checkSearch(await success(await f.request(search, user)));
   for (const path of ['/auth/session', '/api/profile', '/api/herramientas/v1', '/api/bff/v1/my-tools', '/api/bff/v1/my-permissions', '/api/bff/v1/administrators', search, '/api/whatsapp-binding']) {
-    assert.deepEqual(await success(await f.pedir(path), 401), { error: 'authentication_required' }, path);
+    assert.deepEqual(await success(await f.request(path), 401), { error: 'authentication_required' }, path);
   }
-  const noRoles = await f.pedir('/roles.json'); assert.equal(noRoles.status, 401); assert.equal(await noRoles.text(), '');
+  const noRoles = await f.request('/roles.json'); assert.equal(noRoles.status, 401); assert.equal(await noRoles.text(), '');
   for (const path of ['/api/bff/v1/my-tools', '/api/bff/v1/my-permissions', '/api/bff/v1/administrators', search]) {
-    assert.deepEqual(await success(await f.pedir(path, guest), 403), { error: 'forbidden' }, path);
+    assert.deepEqual(await success(await f.request(path, guest), 403), { error: 'forbidden' }, path);
   }
 });
 

@@ -18,12 +18,12 @@ try {
     child.once('exit', () => { clearTimeout(timeout); reject(new Error(es.simulatorEnded)); });
     child.once('message', (message) => { clearTimeout(timeout); resolve(message.url); });
   });
-  const base = `${url}/api/m/${name}/notas`;
+  const base = `${url}/api/m/${name}/notes`;
   const scope = manifest.datos_propios.alcance;
   const request = (method, person, clientId, text) => fetch(base + (clientId ? `?cliente=${clientId}` : ''), {
     method,
     headers: { cookie: `oiksys_sim_persona=${person}`, 'content-type': 'application/json' },
-    ...(method === 'POST' ? { body: JSON.stringify({ texto: text }) } : {}),
+    ...(method === 'POST' ? { body: JSON.stringify({ text }) } : {}),
     signal: AbortSignal.timeout(10000),
   });
   const state = () => new Promise((resolve, reject) => {
@@ -46,7 +46,7 @@ try {
   let result;
   try { result = await read.json(); } catch {}
   const expected = scope === 'cliente' ? 'North note' : "Bruno's note";
-  if (!read.ok || !Array.isArray(result?.notas) || (scope !== 'herramienta' && (result.notas.length !== 1 || result.notas[0]?.text !== expected))) {
+  if (!read.ok || !Array.isArray(result?.notes) || (scope !== 'herramienta' && (result.notes.length !== 1 || result.notes[0]?.text !== expected))) {
     console.error(es.wrongNotes);
     process.exitCode = 1;
   }

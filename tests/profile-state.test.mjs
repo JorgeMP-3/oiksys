@@ -8,11 +8,11 @@ const VIEW = { id: null, name: "", description: "", shared: false, menu: ["home"
 const ENTRIES = ["home", "clients", "tool:a", "studio"].map((id) => ({ id, title: id }));
 
 /** `answers`: what each address says, a body or a status. Every write is kept in `sent`. */
-function page({ search = "", about = {}, answers = {}, write = () => ({ status: 200, body: {} }) } = {}) {
+function page({ search = "", about = {}, capabilities = { personal_tokens: true }, answers = {}, write = () => ({ status: 200, body: {} }) } = {}) {
   const sent = [], reads = [], place = { search }, all = { "/api/profile": { profile: null }, "/api/bff/v1/my-clients": { clients: [] }, "/api/views/v1/active": { source: "builtin", view: VIEW }, "/api/views/v1/catalogue": { entries: ENTRIES, blocks: [] }, "/api/views/v1": { own: [], shared: [] },
     "/api/bff/v1/personal-tokens": { tokens: [], tokens_next: null, audit: [], audit_next: null }, ...answers };
   let menus = 0;
-  const profile = createProfile({ about: { local: false, guides: [], ...about }, session: async () => ({ user: { role: "paid" } }), menuChanged: () => { menus++; },
+  const profile = createProfile({ about: { local: false, guides: [], ...about }, session: async () => ({ user: { role: "paid" }, capabilities }), menuChanged: () => { menus++; },
     read: async (url) => { reads.push(url); const said = all[url]; if (said === undefined || typeof said === "number") throw refusal(said ?? 404); return typeof said === "function" ? said() : said; },
     send: async (url, body, method = "POST") => { sent.push([method, url, body]); return write(method, url, body); },
     address: { search: () => place.search, push: (query) => { place.search = query; }, replace: (query) => { place.search = query; } } });
@@ -32,6 +32,11 @@ test("a company without Plane is not asked for what it does not have", async () 
   await profile.start();
   assert.deepEqual(reads.filter((url) => /tokens|my-permissions|my-tools|whatsapp/.test(url)), []);
   assert.equal(profile.state().keys.kind, "off");
+});
+
+test("the access tokens are asked for only where the installation has them", async () => {
+  const asked = async (capabilities) => { const { profile, reads } = page({ capabilities }); await profile.start(); return [profile.state().keys.kind, reads.includes("/api/bff/v1/personal-tokens")]; };
+  assert.deepEqual([await asked({}), await asked({ personal_tokens: true })], [["off", false], ["ready", true]]);
 });
 
 test("what cannot be read is never a no", async () => {
@@ -78,8 +83,8 @@ test("a key is shown once: it goes when the part is closed", async () => {
   assert.equal(profile.state().secret, "a-new-key");
   profile.go(null);
   assert.equal(profile.state().secret, null);
-  for (const [status, kind] of [[403, "again"], [409, "limit"], [503, "failed"]]) {
-    const other = page({ write: () => ({ status, body: null }) }).profile;
+  for (const [status, kind, code] of [[403, "again", "reauthentication_required"], [403, "factor", "mfa_required"], [409, "limit", "token_limit"], [503, "failed"]]) {
+    const other = page({ write: () => ({ status, body: code ? { error: { code } } : null }) }).profile;
     await other.createKey();
     assert.deepEqual([other.state().problem.kind, other.state().secret], [kind, null]);
   }

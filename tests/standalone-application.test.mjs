@@ -59,6 +59,18 @@ test("a standalone owner can grant an application without a menu its first clien
   assert.deepEqual(await permissions(), { leer: { all: false, clients: [initial[0].id] }, confirmar: none });
   assert.deepEqual(await clients(), initial);
 
+  // The log was read when the page opened: opening its tab shows what has just been done, without reloading.
+  await owner.getByRole("tab", { name: "Registro" }).click();
+  await owner.locator("[data-audit] tbody tr").filter({ hasText: "Citas" }).first().waitFor();
+
+  // Mi perfil of the employee: the clients they were given, by name, and no application this company does not have.
+  await employee.goto("/next/perfil/");
+  const own = employee.locator("[data-ok-permissions]:not([aria-busy])");
+  await own.locator("table").waitFor();
+  assert.match(await own.locator("table").innerText(), /Lista de clientes/);
+  assert.deepEqual(await own.locator("details").allTextContents(), ["Clientes de tu listaVer", "Clientes de CitasLeer"].map(start => `${start}: ${initial[0].name}`));
+  assert.doesNotMatch(await own.textContent(), /Plane|Anuncios|CRM|Tableros|MCP/);
+
   // A link kept from the previous interface goes to its page here too (local-home.js), and Inicio alone stays.
   for (const [kept, page] of [["/shell/#perfil", "/next/perfil/"], ["/movil/?pwa=1#cliente", "/next/clientes/"], ["/shell/", "/next/"]]) {
     await employee.goto(kept);

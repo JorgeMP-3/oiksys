@@ -70,8 +70,7 @@ test("pnpm start: the owner's home page and the example tool with its clients", 
     assert.equal(new URL(page.url()).pathname, "/next/");
     const session = await page.evaluate(async () => (await fetch("/auth/session")).json());
     assert.deepEqual([session.authenticated, session.user.is_owner], [true, true]);
-    // Two services that are not in this repository answer 404, and the page goes on without them.
-    assert.deepEqual(complaints.filter((text) => !/ 404 .*\/api\/(agentes\/v2\/notices|reception\/v1\/summary)/.test(text)), []);
+    assert.deepEqual(complaints, []);
     await close();
   });
 

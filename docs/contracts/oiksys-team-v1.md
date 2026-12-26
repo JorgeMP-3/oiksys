@@ -111,7 +111,10 @@ The codes of `identidad` do not change:
   `identity_linked`, `identity_unlinked`, `plane_linked`, `email_set` and `email_cleared_<reason>`.
 - Emergency sign-in: `emergency_issued` and `emergency_login`. Their `actor` is `null`, because the order is run on the
   host and identifies nobody; `target` is the administrator who gets in.
+- Host recovery records `recovery_requested` and `recovery_sent` with a null actor. Restoring an owner can also record
+  `identity_linked` and `user_active` with that same actor.
 - Probes of the modules: `probe_created`, `probe_expired` and `probe_revoked`.
+- Recovery: `recovery_requested` and `recovery_sent`, also run on the host, with `actor` `null`.
 
-It never gives an email address or the identifier of the sign-in. The page shows an `action` it does not know as it is,
-and today leaves out the entries of `cliente`.
+It never gives an email address or the identifier of the sign-in. The page names the author of an entry of `identidad`
+without `actor` as whoever administers the server, and shows an `action` it does not know as it is.

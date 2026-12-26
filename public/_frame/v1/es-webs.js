@@ -46,7 +46,7 @@ export default catalogue({
   noAdmin: ["Solo la persona propietaria puede cambiar los permisos de Webs."],
   saving: "Guardando…", getHistory: "No se han podido leer los comentarios.", failedStorage: "No se ha podido consultar el espacio ocupado.",
   path: "Página",
-  invalidId: "Escribe el identificador de la persona en formato UUID.", id: "Identificador de la persona (UUID)", add: "Añadir", other: "Otra persona",
+  invalidId: "Escribe el identificador de la persona entero.", id: "Identificador de la persona", add: "Añadir", other: "Otra persona",
   noRoles: "No se han podido leer los puestos.", details: "Antes y después", before: "Antes", after: "Después",
   comparison: (name, label) => `${name} · ${label}`,
   keyCopy: "No se ha podido copiar. Muestra la clave y cópiala del campo.", notice: "No subas datos privados ni claves.",

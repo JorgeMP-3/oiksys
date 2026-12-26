@@ -4,7 +4,7 @@ import { EventEmitter } from "node:events";
 import { request } from "node:http";
 import test from "node:test";
 import { installLastResort, reportUnexpected } from "../src/server.mjs";
-import { bff, ANA } from "../test-support/herramientas.mjs";
+import { bff, ANA } from "../test-support/tools.mjs";
 
 test("raw malformed targets answer 400, signed in or not, and the server keeps answering", async (t) => {
   const f = await bff(t);
@@ -13,7 +13,7 @@ test("raw malformed targets answer 400, signed in or not, and the server keeps a
   // Raw HTTP: fetch would refuse or rewrite these before sending them.
   const raw = (path, cookie) => new Promise((resolve, reject) => request(f.base + "/", { path, headers: cookie ? { cookie: `__Host-nexo=${cookie}` } : {} },
     (res) => { res.resume(); res.on("end", () => resolve(res)); }).on("error", reject).end());
-  const cookie = await f.sesion(ANA);
+  const cookie = await f.signIn(ANA);
   for (const who of [undefined, cookie]) {
     for (const path of ["//", "///", "//?a=1", "//:x", "//[", "http://[::1"]) {
       assert.throws(() => new URL(path, "http://localhost"), path);
@@ -41,11 +41,11 @@ test("a handler that throws past every catch answers 500 and reaches nobody as a
     const writeHead = res.writeHead; let left = 2;
     res.writeHead = function (...args) { if (left-- > 0) throw new TypeError("https://secret.example/?q=person"); return writeHead.apply(this, args); };
   });
-  const response = await f.pedir("/healthz");
+  const response = await f.request("/healthz");
   assert.equal(response.status, 500);
   assert.equal(response.headers.get("cache-control"), "private, no-store");
   broken = false;
-  assert.equal((await f.pedir("/healthz")).status, 200);
+  assert.equal((await f.request("/healthz")).status, 200);
   await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(unhandled, []);
   assert.deepEqual(logged, ["BFF unexpected request: TypeError"]);

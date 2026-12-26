@@ -12,14 +12,14 @@ cp -R deploy/workshop/{site.json,roles.json,news.json,capabilities.json} ../my-c
 export OIKSYS_INSTALLATION_DIR="$PWD/../my-company"
 ```
 
-1. Edit `site.json`. Set `installation.name`, `installation.origin` (the portal) and `installation.login` (the account provider). Use exact HTTPS origins without a path or trailing slash. The portal has the look of OikSys. A logo, tab icons and colours of the company are optional: see `public/` and `theme.css` in [the example](../deploy/example/README.md). Keep the news list empty until you have notices to publish.
+1. Edit `site.json`. Set `installation.name`, `installation.origin` (the portal) and `installation.login` (the account provider). Use exact HTTPS origins without a path or trailing slash. Leave `installation.secondFactor` as `false` unless the provider has the page `/if/flow/oiksys-segundo-factor/`, where people change their own second factor. The portal has the look of OikSys. A logo, tab icons and colours of the company are optional: see `public/` and `theme.css` in [the example](../deploy/example/README.md). Keep the news list empty until you have notices to publish.
 2. Omit `installation.plane`, `planeUrl`, `workspaceSlug`, `correoUrl` and `vaultUrl`. Do not use blank strings or substitute hosts. When Plane is absent, `installation.vista` and `mcpUrl` may also be omitted. Without Vista there are no Webs previews. A site with Plane keeps its existing addresses, workspace, login choices and membership settings.
 3. Edit [the role matrix](contracts/oiksys-access-v1.md#installation-matrix). Include only the sections the company provides. Keep `home` and the `administration` section at `/equipo/` for the local administration page. The build needs `modulos/equipo/web` from this repository. No separate Equipo service is required. An older installation without `roles.json` uses the agency defaults.
 4. Run `pnpm install --frozen-lockfile` and `pnpm build`. Set `OIKSYS_DIST_DIR` to the absolute path of `dist/oiksys`. Rebuild and restart after changing installation files. Serving files from a different installation can expose the wrong navigation.
 
 ## Accounts and database
 
-Provision PostgreSQL for this company alone and an OIDC application with client ID `oiksys-app`. Register the exact redirect URI `https://taller.example/auth/oidc/callback` with your portal origin in place of the example. The default issuer is the login origin followed by `/application/o/oiksys-app/`. The provider must support code flow with PKCE, verified ID tokens and the `mfa` authentication method for administrators. See [the identity contract](contracts/oiksys-identity-v1.md).
+Provision PostgreSQL for this company alone and an OIDC application with client ID `oiksys-app`. Register the exact redirect URI `https://taller.example/auth/oidc/callback` with your portal origin in place of the example. The default issuer is the login origin followed by `/application/o/oiksys-app/`. The provider must support code flow with PKCE, verified ID tokens and the `mfa` authentication method for administrators. See [the identity contract](contracts/oiksys-identity-v1.md). If your team will create [personal tokens](contracts/oiksys-token-personal-v1.md), it must also honour `prompt=login` and `max_age` and put `auth_time` in the ID token.
 
 Supply these environment variables to the server and setup commands. File settings are paths to distinct regular files outside the source tree, readable only by the service account (mode `0600`).
 
@@ -50,7 +50,9 @@ The tools gallery is available when `OIKSYS_BFF_HERRAMIENTAS=1` and `OIKSYS_BFF_
 ## Emergency sign-in
 
 If the identity provider is down, use the portal server's normal installation and database configuration.
-Run `node src/auth-oidc/emergencia.mjs <administrator-uuid>` in a private terminal. Only an active administrator
+Run `node src/auth-oidc/emergency.mjs <administrator-uuid>` in a private terminal. Only an active administrator
 classified as team, whose first sign-in is done, can receive a link. The command prints a private single-use link valid for ten minutes and a
-separate reference. Open the link in the administrator's browser. Keep the link out of logs, tickets and screenshots.
-Use `node src/auth-oidc/emergencia.mjs revoke <reference>` for an unused link or `close <reference>` for its session.
+separate reference. Open the link in a private browser window. The proxy must forward `POST /auth/callback`
+to the portal. The [standalone server](install.md#emergency-access-without-mail-or-authentik) does this
+while blocking Plane's `GET` callback. Keep the link out of logs, tickets and screenshots.
+Use `node src/auth-oidc/emergency.mjs revoke <reference>` for an unused link or `close <reference>` for its session.

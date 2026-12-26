@@ -37,12 +37,14 @@ export function createProfile({ read, send, session, address, about, ownName = "
   const readProfile = async () => { const { status, body } = await quiet(PROFILE); set({ profile: status === 200 ? { kind: "ready", value: body?.profile ?? null } : { kind: "down" } }); };
   async function readCan() {
     if (state.can.kind === "down") set({ can: waiting });
-    const [clients, ...rest] = await Promise.all([quiet("/api/bff/v1/my-clients"), ...(about.local ? [] : ["/api/bff/v1/my-permissions", "/api/bff/v1/my-tools", "/api/bff/v1/clientes"].map(quiet))]);
+    const [clients, permissions, tools] = await Promise.all(["/api/bff/v1/my-clients", ...(about.local ? [] : ["/api/bff/v1/my-permissions", "/api/bff/v1/my-tools"])].map(quiet));
     set({ clients: clients.status === 200 && Array.isArray(clients.body?.clients) ? { kind: "ready", items: clients.body.clients } : { kind: "down" },
-      can: about.local ? { kind: "ready", rows: [], tools: null } : permissionsView({ permissions: rest[0], tools: rest[1], clients: rest[2] }) });
+      can: about.local ? { kind: "ready", rows: [], tools: null } : permissionsView({ permissions, tools, clients }) });
   }
   async function readKeys() {
     if (about.local) return;
+    // Asked for only where the installation has them.
+    if (state.session?.capabilities && state.session.capabilities.personal_tokens !== true) return set({ keys: { kind: "off" } });
     const { status, body } = await quiet(KEYS);
     set({ keys: status === 404 ? { kind: "off" } : status !== 200 ? { kind: status === 403 ? "denied" : "down" } : { kind: "ready", items: body.tokens, next: body.tokens_next, log: body.audit, logNext: body.audit_next } });
   }
@@ -60,7 +62,7 @@ export function createProfile({ read, send, session, address, about, ownName = "
     const known = session().then((value) => set({ session: value }), () => set({ session: { down: true } }));
     const rest = [readCan(), readMenu()];
     // The rows of the list are drawn once it is known which ones there are: one that is slow does not hold the others.
-    await Promise.race([Promise.allSettled([known, readProfile(), readKeys(), readWhatsapp()]), new Promise((done) => setTimeout(done, 900))]);
+    await Promise.race([Promise.allSettled([known.then(readKeys), readProfile(), readWhatsapp()]), new Promise((done) => setTimeout(done, 900))]);
     set({ ready: true });
     await Promise.allSettled(rest);
   }
@@ -109,7 +111,7 @@ export function createProfile({ read, send, session, address, about, ownName = "
   // The keys. A new one is shown once, and it is gone when the part is closed.
   const createKey = () => act("create", async () => {
     const answer = await send(KEYS, {});
-    if (!good(answer)) return { 403: "again", 409: "limit" }[answer.status] ?? "failed";
+    if (!good(answer)) return answer.body?.error?.code === "mfa_required" ? "factor" : { 403: "again", 409: "limit" }[answer.status] ?? "failed";
     set({ secret: answer.body.token });
     await readKeys();
     return null;

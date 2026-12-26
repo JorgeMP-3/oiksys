@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { join } from "node:path";
-import { writeFile } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
+import { readFile, writeFile } from "node:fs/promises";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import test from "node:test";
 import { tempDir } from "../test-support/tmp.mjs";
 
@@ -13,9 +13,9 @@ const { build } = await import("../src/build.mjs");
 const { loadConfig } = await import("../src/config.mjs");
 const { INSTALLATION, SITE, SERVICES, installationAddresses } = await import("../src/installation.mjs");
 const { IdentityMap } = await import("../src/auth-oidc/identity-map.mjs");
-const { issueForInstallation } = await import("../src/auth-oidc/emergencia.mjs");
-const { APPS, APP_ACTIONS, parseServices, tokenHash } = await import("../src/permisos.mjs");
-const { ClientRegistry } = await import("../src/clientes.mjs");
+const { issueForInstallation } = await import("../src/auth-oidc/emergency.mjs");
+const { APPS, APP_ACTIONS, parseServices, tokenHash } = await import("../src/permissions.mjs");
+const { ClientRegistry } = await import("../src/clients.mjs");
 const { guestView } = await import("../public/_frame/v1/guest-model.js");
 const { createBffServer } = await import("../src/server.mjs");
 const { testDb } = await import("../test-support/pg.mjs");
@@ -44,6 +44,19 @@ test("only omission switches off an integration and a configured Plane still nee
   const mcpUrl = "https://agents.example/mcp";
   assert.throws(() => installationAddresses({ ...SITE, installation, mcpUrl }), /workspaceSlug/);
   assert.equal(installationAddresses({ ...SITE, installation, mcpUrl, workspaceSlug: "shop" }).plane, installation.plane);
+});
+
+test("an accounts service with no page for the second factor: nothing offers one", async () => {
+  assert.equal(SITE.installation.secondFactor, false);
+  assert.equal(INSTALLATION.secondFactor, null);
+  const { profilePage } = await import("../src/render-frame.mjs"), { interfaceGuidePage } = await import("../src/render-frame-guide.mjs");
+  const matrix = JSON.parse(await readFile(new URL("../content/roles.json", import.meta.url), "utf8"));
+  assert.doesNotMatch(profilePage({ site: SITE, lockup: "" }), /data-ok-second-factor|segundo-factor/);
+  assert.doesNotMatch(interfaceGuidePage({ site: SITE, lockup: "", matrix }), /segundo factor/i);
+  const settings = { ...SITE.installation };
+  delete settings.secondFactor;
+  assert.match(installationAddresses({ ...SITE, installation: settings }).secondFactor, /^https:/);
+  assert.throws(() => installationAddresses({ ...SITE, installation: { ...settings, secondFactor: "no" } }), /secondFactor/);
 });
 
 async function configFor(t) {
@@ -206,7 +219,7 @@ test("a guest invitation is never a team account, even before delivery or after 
   let invitation;
   config.oidc.client = { issuer, authorizationUrl: ({ state }) => "/callback?" + new URLSearchParams({ state }),
     exchange: async () => ({ issuer, subject, name: "Inés Oliva", mfa: false }) };
-  config.puertaAltas = { orden: async (operation, body) => {
+  config.accountsGateway = { send: async (operation, body) => {
     assert.equal(operation, "invitar");
     invitation = body.solicitud;
     assert.equal(body.admin, false);
@@ -221,6 +234,12 @@ test("a guest invitation is never a team account, even before delivery or after 
   const login = await server.sessionStore.create({ provider: "oidc", issuer, subject: "initial", user: { id: owner }, mfa: true });
   const cookie = "__Host-nexo=" + login.cookie;
   const { csrf_token } = await (await fetch(base + "/auth/session", { headers: { cookie } })).json();
+  // Without the second factor the invitation is refused, and the answer says that it is for that.
+  const plain = await server.sessionStore.create({ provider: "oidc", issuer, subject: "initial", user: { id: owner }, mfa: false });
+  const refused = await fetch(base + "/api/admin/invitations", { method: "POST",
+    headers: { cookie: "__Host-nexo=" + plain.cookie, origin: INSTALLATION.origin, "content-type": "application/json", "x-csrf-token": plain.csrf },
+    body: JSON.stringify({ nombre: "Inés Oliva", correo: "ines@veta.example", role: "client" }) });
+  assert.deepEqual([refused.status, await refused.json()], [403, { error: { code: "mfa_required" } }]);
   const response = await fetch(base + "/api/admin/invitations", { method: "POST",
     headers: { cookie, origin: INSTALLATION.origin, "content-type": "application/json", "x-csrf-token": csrf_token },
     body: JSON.stringify({ nombre: "Inés Oliva", correo: "ines@veta.example", role: "client" }) });
@@ -241,4 +260,92 @@ test("a guest invitation is never a team account, even before delivery or after 
   assert.deepEqual([user.id, user.is_guest, user.role], [created, true, "client"]);
   for (const path of ["/api/bff/v1/my-clients", "/api/admin/membership"])
     assert.equal((await guest(path)).status, 403);
+});
+
+test("an administrator cannot remove an owner or themselves, and reactivation cannot restore prior access", async t => {
+  const db = await testDb(t), config = await configFor(t), map = new IdentityMap({ db });
+  const primary = randomUUID(), secondary = randomUUID(), subject = randomUUID();
+  await map.firstOwner(issuer, primary, owner);
+  const admin = (await map.createUser(issuer, secondary, owner)).id;
+  await db.run("INSERT INTO identities VALUES ($1,'First',true),($2,'Second',true)", [owner, admin]);
+  await db.run("INSERT INTO local_membership VALUES ($1,'team')", [admin]);
+  await db.run("INSERT INTO role_assignments VALUES ($1,'admin',$2,0)", [admin, owner]);
+  const suspensions = [];
+  let available = false;
+  config.oidc.client = { issuer, authorizationUrl: ({ state }) => "/callback?" + new URLSearchParams({ state }),
+    exchange: async () => ({ issuer, subject, name: "Third", mfa: true }) };
+  config.accountsGateway = { async send(order, data) {
+    if (order === "invitar") return { subject };
+    if (order === "grupo-mfa") return { ok: true };
+    assert.equal(order, "suspend");
+    suspensions.push(data.solicitud);
+    return { ok: available };
+  } };
+  const server = createBffServer(config, { db });
+  assert.equal(await server.membershipReady, true);
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => { server.closeAllConnections(); return new Promise(resolve => server.close(resolve)); });
+  const base = "http://127.0.0.1:" + server.address().port;
+  const login = (id, subject) => server.sessionStore.create({ provider: "oidc", issuer, subject, user: { id }, mfa: true });
+  const original = await login(owner, primary), actor = await login(admin, secondary);
+  const inspect = session => fetch(base + "/auth/session", { headers: { cookie: "__Host-nexo=" + session.cookie } });
+  const post = (body, path = "identities", session = actor) => fetch(base + "/api/admin/" + path, { method: "POST",
+    headers: { cookie: "__Host-nexo=" + session.cookie, origin: INSTALLATION.origin,
+      "content-type": "application/json", "x-csrf-token": session.csrf }, body: JSON.stringify(body) });
+  for (const [id, sub] of [[owner, primary], [admin, secondary]]) {
+    for (const order of [{ orden: "desactivar", user_id: id }, { orden: "retirar", issuer, subject: sub },
+      { orden: "retirar", issuer, subject: sub, user_id: randomUUID() }]) {
+      const result = await post(order);
+      assert.equal(result.status, 403);
+      assert.deepEqual(await result.json(), { error: { code: "forbidden" } });
+    }
+  }
+  assert.equal((await post({ orden: "desactivar", user_id: owner }, "identities", original)).status, 403);
+  assert.equal((await inspect(original)).status, 200);
+  assert.equal((await map.resolve(issuer, primary)).id, owner);
+  const invited = await post({ nombre: "Third", correo: "third@veta.example", role: "admin" }, "invitations");
+  assert.equal(invited.status, 202);
+  const { id, user_id } = await invited.json();
+  const first = await login(user_id, subject), second = await login(user_id, subject);
+  const unused = await issueForInstallation(db, config, user_id);
+  const started = await fetch(base + "/auth/oidc/login", { redirect: "manual" });
+  const state = new URL(started.headers.get("location"), base).searchParams.get("state");
+  await db.run("INSERT INTO pending_recoveries VALUES ($1,$2,$3,$4,$5)", [user_id, issuer, subject, randomUUID(), Date.now()]);
+  const off = () => post({ orden: "desactivar", user_id }), on = () => post({ orden: "activar", user_id });
+  assert.equal((await off()).status, 200);
+  assert.deepEqual(await db.query("SELECT * FROM pending_recoveries"), []);
+  assert.equal((await post({}, "invitations/" + id + "/resend")).status, 409);
+  assert.equal((await on()).status, 503);
+  assert.equal((await map.list(user_id))[0].status, "disabled");
+  available = true;
+  assert.equal((await on()).status, 200);
+  assert.deepEqual(suspensions, [id, id, id]);
+  const late = await fetch(base + "/auth/oidc/callback?" + new URLSearchParams({ state, code: "example" }),
+    { redirect: "manual", headers: { cookie: started.headers.get("set-cookie").split(";")[0] } });
+  assert.equal(late.status, 401, "a sign-in started before the disable cannot finish after reactivation");
+  for (const previous of [first, second]) {
+    assert.equal(await server.sessionStore.active(previous.id), false);
+    assert.equal((await inspect(previous)).status, 401);
+  }
+  assert.equal((await fetch(base + "/auth/callback", { method: "POST",
+    headers: { origin: INSTALLATION.origin, "content-type": "application/json" },
+    body: JSON.stringify({ emergency: unused.code }) })).status, 400);
+  const fresh = await login(user_id, subject);
+  assert.equal((await inspect(fresh)).status, 200);
+  // An older installation can have a disabled account with sessions and no queued suspension.
+  await db.run("UPDATE oiksys_users SET status='disabled' WHERE id=$1", [user_id]);
+  assert.equal((await on()).status, 200);
+  assert.deepEqual(suspensions, [id, id, id, id]);
+  assert.equal((await inspect(fresh)).status, 401);
+  assert.equal((await inspect(original)).status, 200);
+  assert.equal((await post({ orden: "retirar", issuer, subject })).status, 200);
+  const relinked = (await (await post({ orden: "crear", issuer, subject })).json()).resultado.id;
+  assert.notEqual(relinked, user_id);
+  available = false;
+  assert.equal((await post({ orden: "desactivar", user_id: relinked })).status, 200);
+  assert.equal((await post({ orden: "activar", user_id: relinked })).status, 503);
+  available = true;
+  assert.equal((await post({ orden: "activar", user_id: relinked })).status, 200);
+  assert.deepEqual(suspensions.slice(4), [id, id, id]);
 });

@@ -1,8 +1,9 @@
 // Run only on an isolated lab host. Never trace URLs, form values, screenshots of enrolment or mail.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
+import { isDeepStrictEqual } from "node:util";
 import { setTimeout as wait } from "node:timers/promises";
 import { chromium } from "playwright-core";
 import { rehearse } from "./recovery.mjs";
@@ -18,7 +19,10 @@ async function invitation(email) {
   // A restore or release switch recreates the private network.
   const mailbox = execFileSync("docker", ["inspect", "-f", "{{range.NetworkSettings.Networks}}{{.IPAddress}}{{end}}",
     "oiksys-mailbox-1"], { encoding: "utf8" }).trim();
-  const api = async path => (await fetch("http://" + mailbox + ":8025/api/v1/" + path)).json();
+  // Synchronous operator commands can stop and restart Mailpit at the same
+  // address before Node has processed the close of a pooled connection.
+  const api = async path => (await fetch("http://" + mailbox + ":8025/api/v1/" + path,
+    { headers: { connection: "close" } })).json();
   for (let attempt = 0; attempt < 20; attempt++) {
     const { messages } = await api("messages");
     const latest = messages.find(message => message.To.some(person => person.Address === email));
@@ -128,11 +132,16 @@ async function enroll(email) {
   }
   await username.fill(email);
   await passwords.first().fill(password);
+  // The identification page already contains an offscreen input named "code"
+  // for password managers. Playwright considers it visible while the password
+  // request is pending. Wait for the actual verification form.
+  const verification = page.locator("#validation-code-input");
+  assert.equal(await verification.count(), 0);
   await submit(page);
   step = "verify factor";
-  await otp.first().waitFor();
+  await verification.waitFor();
   await wait(31000 - Date.now() % 30000);
-  await otp.first().fill(code(seed));
+  await verification.fill(code(seed));
   await submit(page);
   step = "return to portal";
   await page.waitForURL(url => url.origin === origin && !url.pathname.startsWith("/auth/"));
@@ -145,6 +154,97 @@ const session = page => page.evaluate(async () => {
   const user = (await response.json()).user;
   return { status: response.status, owner: user?.is_owner, role: user?.role, guest: user?.is_guest };
 });
+
+const cli = (...args) => execFileSync("deploy/server/oiksys", args, { stdio: "pipe", encoding: "utf8" });
+const database = sql => execFileSync("docker", ["exec", "oiksys-postgres-1", "psql", "-U", "postgres",
+  "-d", "bff", "-v", "ON_ERROR_STOP=1", "-tAc", sql], { stdio: "pipe", encoding: "utf8" }).trim();
+const order = (page, body) => page.evaluate(async body => {
+  const { csrf_token } = await (await fetch("/auth/session")).json();
+  return (await fetch("/api/admin/identities", { method: "POST", body: JSON.stringify(body),
+    headers: { "content-type": "application/json", "x-csrf-token": csrf_token } })).status;
+}, body);
+
+async function checkPasswordPolicy() {
+  step = "check identical password errors and per-source limit";
+  const counters = sql => execFileSync("docker", ["exec", "oiksys-postgres-1", "psql", "-U", "postgres",
+    "-d", "authentik", "-v", "ON_ERROR_STOP=1", "-qtAc", sql], { stdio: "pipe", encoding: "utf8" }).trim();
+  const table = "authentik_policies_reputation_reputation";
+  const page = await newPage();
+  const mistake = randomBytes(24).toString("base64url");
+  async function submitForm(address) {
+    await loginField(page).fill(address);
+    await page.locator('input[type="password"]:visible').first().fill(mistake);
+    const response = page.waitForResponse(r => r.request().method() === "POST"
+      && new URL(r.url()).pathname === "/api/v3/flows/executor/company-login/");
+    await submit(page);
+    return (await response).json();
+  }
+  await page.goto(origin + "/auth/oidc/login");
+  const known = await submitForm(settings.FIRST_ADMIN);
+  const unknown = await submitForm("unused@workshop.test");
+  assert.ok(known.response_errors && isDeepStrictEqual(known, unknown));
+  assert.equal(counters(`SELECT score FROM ${table} WHERE identifier=''`), "2");
+  // Put the lab's own counter at the limit. No repeated password guessing.
+  counters(`UPDATE ${table} SET score=10, expires=now()+interval '60 seconds' WHERE identifier=''`);
+  const denied = await submitForm(settings.FIRST_ADMIN);
+  assert.ok(JSON.stringify(denied).includes(copy.pause));
+  const status = cli("status");
+  assert.ok(status.includes("Direcciones que han superado el límite: 1"));
+  assert.match(status, /Accesos fallidos registrados en 24 h: [1-9]/);
+  assert.ok(status.includes("Veces que se ha superado el límite en 24 h: 1"));
+  assert.ok(!status.includes(settings.FIRST_ADMIN));
+  // Keep the high count on another network. The owner can still sign in from here.
+  counters(`UPDATE ${table} SET ip='192.0.2.1' WHERE identifier=''`);
+  await page.context().close();
+  console.log("The password errors matched, the open form was limited and status reported the attempts");
+}
+
+async function protectOwner(owner, admin) {
+  step = "check owner protection from another administrator";
+  assert.deepEqual(await session(admin), { status: 200, owner: false, role: "admin", guest: false });
+  const id = await owner.evaluate(async () => (await (await fetch("/auth/session")).json()).user.id);
+  assert.match(id, /^[0-9a-f-]{36}$/);
+  const { issuer, subject } = await admin.evaluate(async id =>
+    (await (await fetch("/api/admin/identities")).json()).identities.find(person => person.id === id), id);
+  assert.equal(await order(admin, { orden: "desactivar", user_id: id }), 403);
+  assert.equal(await order(admin, { orden: "retirar", issuer, subject }), 403);
+  await owner.goto(origin + "/auth/oidc/login");
+  await owner.waitForURL(url => url.origin === origin && !url.pathname.startsWith("/auth/"));
+  assert.equal((await session(owner)).owner, true);
+  console.log("Both owner changes were refused and the owner signed in again");
+
+  step = "open a single-use emergency link through the HTTPS proxy";
+  const link = execFileSync("docker", ["exec", "oiksys-portal-1", "node", "src/auth-oidc/emergency.mjs", id],
+    { stdio: "pipe", encoding: "utf8" }).trim();
+  const emergency = await newPage();
+  const exchange = emergency.waitForResponse(r => r.url() === origin + "/auth/callback" && r.request().method() === "POST");
+  await emergency.goto(link);
+  assert.equal((await exchange).status(), 200);
+  // The fragment is cleared on the public entry page before it reloads at
+  // the same address. Wait for the signed-in page, not just its URL.
+  await emergency.locator("a[data-ok-me]").waitFor();
+  assert.equal((await session(emergency)).owner, true);
+  assert.equal(await emergency.evaluate(async () => (await fetch("/auth/callback")).status), 404);
+  console.log("The emergency link signed the owner in through Caddy");
+  return id;
+}
+
+async function interruptEnrollment(admin, target) {
+  step = "disable and reactivate a person during enrolment";
+  const page = await newPage();
+  await page.goto(await invitation(target.email));
+  await submit(page);
+  const fields = page.locator('input[type="password"]:visible');
+  await fields.first().waitFor();
+  assert.equal(await order(admin, { orden: "desactivar", user_id: target.user_id }), 200);
+  assert.equal(await order(admin, { orden: "activar", user_id: target.user_id }), 200);
+  const password = randomBytes(24).toString("base64url");
+  await fields.first().fill(password);
+  await fields.nth(1).fill(password);
+  await submit(page);
+  await page.getByText(copy.expired, { exact: false }).first().waitFor();
+  console.log("Reactivation did not reopen an unfinished enrolment");
+}
 
 async function source(page) {
   const release = "/var/lib/oiksys/release/";
@@ -183,18 +283,64 @@ async function signOut(admin) {
   console.log("Sign-in required credentials again in the same browser");
 }
 
-async function recover(admin, guest) {
+async function restartDelivery(...addresses) {
+  step = "check unopened links after restarting delivery";
+  const links = await Promise.all(addresses.map(invitation));
+  execFileSync("docker", ["restart", "oiksys-invitations-1"], { stdio: "pipe" });
+  cli("start");
+  for (const [index, address] of addresses.entries())
+    assert.ok(links[index] === await invitation(address), "A restart sent a replacement invitation");
+}
+
+async function recover(admin, guest, id) {
   step = "operator recovery";
-  const reset = email => execFileSync("deploy/server/oiksys", ["recover", email], { stdio: "pipe" });
+  const reset = email => cli("recover", email);
   assert.throws(() => reset("sol@workshop.test"));
-  reset(settings.FIRST_ADMIN);
+  if (process.argv.includes("--recovery")) {
+    // Fail after IAM accepted delivery, exactly as if the portal transaction was cut.
+    database(`CREATE FUNCTION interrupt_delivery() RETURNS trigger AS $$
+      BEGIN RAISE EXCEPTION 'drill'; END; $$ LANGUAGE plpgsql;
+      CREATE TRIGGER interrupt_delivery BEFORE INSERT ON oiksys_identity_audit
+      FOR EACH ROW WHEN (NEW.action='recovery_sent') EXECUTE FUNCTION interrupt_delivery()`);
+    try { assert.throws(() => reset(settings.FIRST_ADMIN)); }
+    finally { database("DROP TRIGGER interrupt_delivery ON oiksys_identity_audit; DROP FUNCTION interrupt_delivery()"); }
+    const status = () => {
+      const result = spawnSync("deploy/server/oiksys", ["status"], { encoding: "utf8" });
+      assert.equal(result.status, 0);
+      return (result.stdout + result.stderr).includes(copy.pendingRecovery.replace("{id}", id));
+    };
+    assert.ok(status());
+    const sent = await invitation(settings.FIRST_ADMIN);
+    step = "restart during pending recovery";
+    cli("stop");
+    cli("start");
+    assert.ok(status());
+    reset(settings.FIRST_ADMIN);
+    assert.ok(!status());
+    step = "read the replacement invitation after restart";
+    assert.ok(sent !== await invitation(settings.FIRST_ADMIN));
+  } else reset(settings.FIRST_ADMIN);
+  step = "check sessions after operator recovery";
   assert.equal((await session(admin)).status, 401);
   assert.equal((await session(guest)).status, 200);
   await admin.goto(origin + "/auth/oidc/login");
   await loginField(admin).waitFor();
-  const again = await enroll(settings.FIRST_ADMIN);
+  let again = await enroll(settings.FIRST_ADMIN);
   assert.equal((await session(again)).owner, true);
+  if (process.argv.includes("--recovery")) {
+    console.log("Interrupted recovery sent a fresh invitation after restart and restored the original owner link");
+    step = "restore the disabled owner after restart";
+    database(`UPDATE oiksys_users SET status='disabled' WHERE id='${id}'`);
+    cli("stop");
+    cli("start");
+    reset(settings.FIRST_ADMIN);
+    assert.equal((await session(again)).status, 401);
+    again = await enroll(settings.FIRST_ADMIN);
+    assert.equal((await session(again)).owner, true);
+    console.log("The disabled owner returned after restart");
+  }
   reset("luz@workshop.test");
+  await restartDelivery("luz@workshop.test");
   assert.equal((await session(guest)).status, 401);
   const returning = await enroll("luz@workshop.test");
   assert.deepEqual(await session(returning), { status: 200, owner: false, role: "client", guest: true });
@@ -208,6 +354,8 @@ async function recover(admin, guest) {
 }
 
 async function check() {
+  await checkPasswordPolicy();
+  await restartDelivery(settings.FIRST_ADMIN);
   const admin = await enroll(settings.FIRST_ADMIN);
   assert.deepEqual(await session(admin), { status: 200, owner: true, role: "admin", guest: false });
   step = "load accounts";
@@ -232,8 +380,9 @@ async function check() {
     assert.equal(saved.role, role);
     assert.equal(saved.state, "sent");
     assert.ok(saved.expires_at > Date.now() && saved.expires_at <= Date.now() + 86400000);
+    return saved;
   }
-  await invite("Sol Taller", "sol@workshop.test", "member");
+  const sol = await invite("Sol Taller", "sol@workshop.test", "member");
   await invite("Luz Visita", "luz@workshop.test", "client");
   step = "check guest classification before enrolment";
   const membership = admin.getByLabel("Clasificación de Luz Visita", { exact: true });
@@ -241,6 +390,7 @@ async function check() {
   await admin.evaluate(() => document.fonts.ready);
   await admin.screenshot({ path: pictures + "/owner.png" });
   console.log("Owner invited a team member and a guest directly");
+  await restartDelivery("sol@workshop.test", "luz@workshop.test");
   const employee = await enroll("sol@workshop.test");
   assert.deepEqual(await session(employee), { status: 200, owner: false, role: "member", guest: false });
   await employee.screenshot({ path: pictures + "/employee.png" });
@@ -258,6 +408,11 @@ async function check() {
       assert.equal(await person.evaluate(async path => (await fetch(path)).status, path), 403);
   }
   console.log("Employee and guest could sign in and could not administer");
+  await invite("Mar Taller", "mar@workshop.test", "admin");
+  const second = await enroll("mar@workshop.test");
+  const id = await protectOwner(admin, second);
+  await admin.goto(origin + "/equipo/#altas");
+  await interruptEnrollment(admin, await invite("Nube Taller", "nube@workshop.test", "member"));
   step = "revoke employee";
   await admin.reload();
   const remove = admin.getByRole("row").filter({ hasText: "Sol Taller" }).getByRole("button", { name: "Dar de baja" });
@@ -265,40 +420,46 @@ async function check() {
   const removed = admin.waitForResponse(r => r.url() === origin + "/api/admin/identities" && r.request().method() === "POST");
   await admin.getByRole("dialog").getByRole("button", { name: "Dar de baja" }).click();
   assert.equal((await removed).status(), 200);
+  // Do not touch the old browser while disabled. A rejected request alone could clear its cookie.
+  assert.equal(await order(admin, { orden: "activar", user_id: sol.user_id }), 200);
   assert.equal((await session(employee)).status, 401);
-  step = "try the removed account with the same SSO session";
+  step = "check that sign-in requires credentials again";
   await employee.goto(origin + "/auth/oidc/login");
-  await employee.waitForURL(url => url.origin === origin && url.searchParams.get("aviso") === "sin-vinculo");
-  await employee.locator("[data-ok-login]").waitFor();
-  assert.equal((await session(employee)).status, 401);
+  await loginField(employee).waitFor();
+  assert.equal(await order(admin, { orden: "desactivar", user_id: sol.user_id }), 200);
+  await employee.goto(origin + "/");
   await employee.screenshot({ path: pictures + "/removed.png" });
   assert.equal((await session(guest)).status, 200);
   console.log("Removal ended the employee session and preserved the guest session");
   if (process.argv.includes("--recovery")) {
+    step = "run maintenance with the original owner unlinked";
+    database(`DELETE FROM oiksys_identities WHERE user_id='${id}'`);
+    await second.goto(origin + "/equipo/#altas");
     await rehearse(async label => {
       step = label;
-      await admin.reload();
-      await admin.locator(".adm-inv-form").waitFor();
-      assert.equal((await session(admin)).owner, true);
+      await second.reload();
+      await second.locator(".adm-inv-form").waitFor();
+      assert.equal((await session(second)).role, "admin");
+      assert.equal(database(`SELECT count(*) FROM oiksys_identities WHERE user_id='${id}'`), "0");
       assert.equal((await session(guest)).guest, true);
       assert.equal((await session(employee)).status, 401);
       await guest.reload();
       await source(guest);
-      await admin.getByRole("row").filter({ hasText: "Sol Taller" }).getByText("De baja", { exact: true }).waitFor();
-      await admin.locator(".adm-inv-list li").filter({ hasText: "Sol Taller" }).getByText("Alta completada").waitFor();
+      await second.getByRole("row").filter({ hasText: "Sol Taller" }).getByText("De baja", { exact: true }).waitFor();
+      await second.locator(".adm-inv-list li").filter({ hasText: "Sol Taller" }).getByText("Alta completada").waitFor();
       // The guest page shows the exact revision in its source link.
-      const evidence = ["updated", "rolled-back", "failed-update"].includes(label) ? guest : admin;
+      const evidence = ["updated", "rolled-back", "failed-update"].includes(label) ? guest : second;
       await evidence.screenshot({ path: pictures + "/" + label + ".png" });
     });
   }
-  await recover(admin, guest);
+  await recover(admin, guest, id);
 }
 
 try {
   await check();
   assert.equal(external.size, 0, "A page requested an external resource");
 } catch (error) {
-  console.error("Failed at", step, error.name, error.stack?.match(/accounts.mjs:\d+/g));
+  console.error("Failed at", step, error.name, error.cause?.code ?? "", error.stack?.match(/accounts.mjs:\d+/g)?.join(", "));
   for (const page of pages) {
     console.error(new URL(page.url()).pathname, await page.title());
     if (new URL(page.url()).pathname === "/equipo/")

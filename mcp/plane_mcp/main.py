@@ -144,7 +144,7 @@ class ConnectAssets(StaticFiles):
 app.mount("/oauth/connect/assets", ConnectAssets(directory=Path(__file__).parent / "connect_web" / "assets", check_dir=False), name="connect-assets")
 app.include_router(issues_router)
 app.include_router(nexo_router)
-if get_settings().eventos_enabled:  # when off, the route does not exist
+if get_settings().events_enabled:  # when off, the route does not exist
     app.include_router(event_router)
 app.router.routes.append(Route('/mcp', endpoint=mcp, methods=['GET', 'POST', 'DELETE']))
 

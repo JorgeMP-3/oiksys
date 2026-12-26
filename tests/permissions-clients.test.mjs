@@ -5,8 +5,8 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { readFile } from "node:fs/promises";
-import { PermissionsStore, createPermissionsService, parseServices, tokenHash } from "../src/permisos.mjs";
-import { ClientRegistry, allowedClients } from "../src/clientes.mjs";
+import { PermissionsStore, createPermissionsService, parseServices, tokenHash } from "../src/permissions.mjs";
+import { ClientRegistry, allowedClients } from "../src/clients.mjs";
 import { RoleStore } from "../src/roles.mjs";
 import { testDb } from "../test-support/pg.mjs";
 
@@ -49,7 +49,7 @@ async function setup(t, { proxy = true } = {}) {
   const get = (query, token = tokens.anuncios, headers = {}) => fetch(`http://127.0.0.1:${server.address().port}/internal/permisos/v1/clientes?` +
     new URLSearchParams(query), { headers: { ...(token ? { authorization: "Bearer " + token } : {}), ...headers } });
   const readable = (person = PAID, app = "anuncios", token) => get({ persona: person, app, accion: "leer" }, token);
-  return { db, roles, as, store, put, registry, get, leer: readable, A: A.id, B: B.id, SIN: UNLINKED.id, ARCH: ARCH.id, ARCH_VERSION: ARCH.version + 1 };
+  return { db, roles, as, store, put, registry, get, readable, A: A.id, B: B.id, SIN: UNLINKED.id, ARCH: ARCH.id, ARCH_VERSION: ARCH.version + 1 };
 }
 const sorted = list => [...list].sort();
 
@@ -89,7 +89,7 @@ test('archived clients retain check compatibility but are omitted from client li
 });
 
 test("clients: \"*\" gives all the active ones; a list gives its active clients, without orphans or archived ones", async t => {
-  const { put, leer: readable, get, A, B, SIN: UNLINKED } = await setup(t);
+  const { put, readable, get, A, B, SIN: UNLINKED } = await setup(t);
   const bodyOf = async response => { assert.equal(response.status, 200); return response.json(); };
   const initial = await bodyOf(await readable());
   assert.deepEqual([initial.todos, initial.clientes], [false, []], "from the factory, nothing");
@@ -116,7 +116,7 @@ test("clients: \"*\" gives all the active ones; a list gives its active clients,
 });
 
 test("clients: an unknown, deactivated or guest person gives 200 with no clients", async t => {
-  const { db, put, leer: readable } = await setup(t);
+  const { db, put, readable } = await setup(t);
   await put([{ kind: "rol", role: "paid", app: "anuncios", action: "leer", clients: "*" }]);
   await db.run("INSERT INTO permisos_persona VALUES ($1, 'anuncios', 'leer', '\"*\"', $1, 0)", [GUEST]);
   await db.run("INSERT INTO oiksys_users VALUES ($1, $2, 'disabled', 0)", ["99999999-9999-4999-8999-999999999999", DEACTIVATED]);
@@ -130,7 +130,7 @@ test("clients: an unknown, deactivated or guest person gives 200 with no clients
 });
 
 test("clients: credential, peer, app of the service and parameters", async t => {
-  const { get, leer: readable } = await setup(t);
+  const { get, readable } = await setup(t);
   assert.equal((await readable(PAID, "crm")).status, 403, "anuncios does not ask about crm");
   assert.deepEqual(await (await readable(PAID, "anuncios", tokens.tableros)).json(), { error: { code: "app_forbidden" } });
   assert.equal((await get({ persona: PAID, app: "anuncios", accion: "leer" }, null)).status, 401, "no Bearer");
@@ -140,11 +140,11 @@ test("clients: credential, peer, app of the service and parameters", async t => 
     { persona: PAID, app: "anuncios", accion: "mirar" }])
     assert.equal((await get(q)).status, 400, JSON.stringify(q));
   const outside = await setup(t, { proxy: false });
-  assert.equal((await outside.leer()).status, 404, "a peer that is not the proxy");
+  assert.equal((await outside.readable()).status, 404, "a peer that is not the proxy");
 });
 
 test("clients: with the register or the database down, 503 and never a list", async t => {
-  const { db, put, leer: readable } = await setup(t);
+  const { db, put, readable } = await setup(t);
   await put([{ kind: "rol", role: "paid", app: "anuncios", action: "leer", clients: "*" }]);
   for (const table of ["oiksys_plane_owners", "oiksys_client_registry", "oiksys_clients", "identities", "permisos_cambios"]) {
     await db.run(`ALTER TABLE ${table} RENAME TO fuera`);
@@ -160,7 +160,7 @@ test("clients: with the register or the database down, 503 and never a list", as
 });
 
 test("clients: ETag and 304; the versions change with the register and with the permissions", async t => {
-  const { put, registry, leer: readable, ARCH, ARCH_VERSION } = await setup(t);
+  const { put, registry, readable, ARCH, ARCH_VERSION } = await setup(t);
   await put([{ kind: "rol", role: "paid", app: "anuncios", action: "leer", clients: [P3] }]);
   const first = await readable();
   assert.equal(first.headers.get("cache-control"), "private, no-cache");
@@ -195,7 +195,7 @@ test("clients: ETag and 304; the versions change with the register and with the 
 // change of role (paid → studio) or a deactivation changes the list without anybody touching the panel. Two answers
 // with the same pair of versions bring the same list.
 test("clients: the pair of versions follows the effective scope: role, deactivation, first sign-in and becoming a guest", async t => {
-  const { db, roles, as, put, leer: readable, B } = await setup(t);
+  const { db, roles, as, put, readable, B } = await setup(t);
   const NEWCOMER = "00000000-0000-4000-8000-000000000007", LOGIN = "99999999-9999-4999-8999-999999999999";
   await put([{ kind: "rol", role: "paid", app: "anuncios", action: "leer", clients: [P3] }]);
   const seen = [], read = async (person = PAID) => {

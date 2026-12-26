@@ -1,6 +1,6 @@
 // Optional clients and work for ?datos=muchos. Each brief has a deliverable and sometimes a second one.
 // The person preparing it and the person responsible for its review have separate tasks.
-import { newClientId } from "../../src/clientes.mjs";
+import { newClientId } from "../../src/clients.mjs";
 
 const briefs = [
   ["Líneo", "el menú", "la lista de alérgenos del menú de invierno para los dos comedores escolares"],

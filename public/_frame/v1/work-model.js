@@ -1,7 +1,6 @@
 // OikSys frame v1 · what «Te toca hoy» says, decided from the answer of GET /api/sections/plan (nexo-plan.v1).
-// Same rules as today's Inicio (dailyPlan in /shell.js): at most seven actions in the order the BFF gives,
-// Jev and offers only for who sees Paid Media, and the sources that did not answer are named. Those seven are
-// then grouped by urgency, from the date each one already brings; only a deadline makes one late. No DOM here.
+// Take up to seven actions in server order. Restrict Jev and offers to Paid Media viewers, name unavailable
+// sources and group the actions by urgency. Only a missed deadline makes an action late.
 import { displayDate, displayRelativeDate } from "../../display-dates.js";
 
 const SOURCE_OF = { hoy: "hoy", "hoy-jev": "jev", paid: "ofertas", recepcion: "recepcion" };
@@ -84,8 +83,8 @@ export function workBlock(value, { seesPaid, plane, workspace, now = new Date() 
   // Only a deadline (a piece's due date, an offer's last day) makes something late.
   const urgency = items.map((item) => { const key = urgencyOf(item.date, when); return key === "late" && ARRIVED.includes(SOURCE_OF[item.source?.section]) ? "today" : key; });
   const groups = URGENCY.map((key) => ({ key, rows: rows.filter((_, i) => urgency[i] === key) })).filter((group) => group.rows.length);
-  // Jev's source in Plane is off since r1063 (Analysis has no face in Plane; Jev's alerts reach Inicio from Anuncios), so
-  // Plane answers it «unavailable» every time: that is a retired source, not one that «no responde ahora» (#1396).
+  // Jev's alerts come from Anuncios. Plane always reports its retired source as unavailable, so omit it
+  // from the list of temporary failures.
   return { kind: "ready", rows, groups, missing: sources.filter(([source, part]) => part?.state === "unavailable" && !RETIRED.includes(source)).map(([source]) => source),
     partial: sources.some(([, part]) => part?.state === "partial"), more: value.more === true };
 }

@@ -3,7 +3,7 @@ import { html, nothing, render } from "./lib/lit-html.js";
 import { keyed } from "./lib/directives/keyed.js";
 import { ask, askEnd, because, button, closeButton, empty, facts, focusRow, icon, label, linkButton, loading, plain, walk } from "./work-controls.js";
 import { alerts, count, currentMonth, decision, monthLabel, monthName, shiftMonth, shortDate } from "../../planner-model.js";
-import { dinero } from "../../dinero.js";
+import { formatMoney } from "../../dinero.js";
 import { before, byClient, byStanding, byTask, figuresOf, find, narrowed, SHOWS, standing, STEPS, steps, tasksOf } from "./plan-model.js";
 import { connectHref } from "./plane-link.js";
 import T from "./es-work.js";
@@ -30,7 +30,7 @@ function stepText(row, { id, state }, full = false) {
 function chain(row) {
   const areas = { offer: "accounts", legal: "accounts", piece: "studio", ads: "paid" }, offer = row.offer;
   const details = {
-    offer: [offer?.monthly_payment != null && t.offer.monthly(dinero(offer.monthly_payment)), offer?.down_payment != null && t.offer.down(dinero(offer.down_payment)), offer?.doubt_fields && t.offer.doubts(offer.doubt_fields)].filter(Boolean).join(" · "),
+    offer: [offer?.monthly_payment != null && t.offer.monthly(formatMoney(offer.monthly_payment)), offer?.down_payment != null && t.offer.down(formatMoney(offer.down_payment)), offer?.doubt_fields && t.offer.doubts(offer.doubt_fields)].filter(Boolean).join(" · "),
     ads: row.ads?.linked > 0 && t.linked(row.ads.linked),
   };
   return html`<ol class="ok-plan-steps" aria-label=${t.chain}>${steps(row).map((step) => html`<li data-mark=${step.mark}>
@@ -45,7 +45,7 @@ function results(value, row, list, prior) {
     const name = monthLabel(which === "current" ? value.month : value.previous_month), groups = item.results;
     if (!groups?.length) return html`<tr><th scope="row">${name}</th><td colspan="3">${value.periods?.[which] === null ? head.notStarted : groups ? head.none : head.unknown}</td></tr>`;
     return groups.map((one, i) => html`<tr><th scope="row">${name}${groups.length > 1 ? html`<small>${t.group(one.currency, i + 1)}</small>` : nothing}</th>
-      <td>${count(one.leads)}</td><td>${dinero(one.spend, one.currency)}</td><td>${dinero(one.cpl, one.currency)}</td></tr>`);
+      <td>${count(one.leads)}</td><td>${formatMoney(one.spend, one.currency)}</td><td>${formatMoney(one.cpl, one.currency)}</td></tr>`);
   };
   return html`<div class="ok-scroll"><table class="ok-sources" aria-label=${head.title}><thead><tr>${[head.title, head.leads, head.spend, head.cpl].map((text) => html`<th scope="col">${text}</th>`)}</tr></thead>
     <tbody>${group(row, list)}${prior ? group(prior, "previous") : nothing}</tbody></table></div>`;
@@ -182,7 +182,7 @@ export function mountPlan(place, { plan, plane, piecesHref }) {
     return html`${partial ? html`<p class="ok-list-note" role="status">${t.partial}</p>` : nothing}
       ${board(state)}
       <footer class="ok-list-foot">
-        ${sum ? html`<span>${t.total(monthName(value.month), dinero(sum.spend), count(sum.leads), sum.cpl == null ? null : dinero(sum.cpl))}</span>` : nothing}
+        ${sum ? html`<span>${t.total(monthName(value.month), formatMoney(sum.spend), count(sum.leads), sum.cpl == null ? null : formatMoney(sum.cpl))}</span>` : nothing}
         ${value.current.some((row) => "due_date" in row) ? simulated(t.dates) : nothing}
         <span role="status">${t.read(new Date(at).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", second: "2-digit" }))}</span>
         ${button({ label: t.refresh, variant: "quiet", click: plan.load })}

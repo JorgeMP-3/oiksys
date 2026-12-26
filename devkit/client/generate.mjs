@@ -1,4 +1,4 @@
-// Writes `capabilities.ts` of @oiksys/cliente from the catalogue: the path and parameters of each capability and the
+// Writes `capabilities.ts` of @oiksys/client from the catalogue: the path and parameters of each capability and the
 // types of its answers. A tool gets autocompletion, and the compiler warns if it uses a field that does not exist.
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -53,7 +53,7 @@ function resolve(document, node) {
 export function generateCapabilities(catalogue = loadCatalogue(), { unpublished = false } = {}) {
   const { document, capabilities } = catalogue;
   const out = [
-    "// @oiksys/cliente, written by the kit from the catalogue of capabilities (catalogue/capabilities.openapi.json).",
+    "// @oiksys/client, written by the kit from the catalogue of capabilities (catalogue/capabilities.openapi.json).",
     `// Catalogue ${document.info.version}. Do not edit it: ./devkit preparar writes it again.`,
     "",
   ];
@@ -62,18 +62,18 @@ export function generateCapabilities(catalogue = loadCatalogue(), { unpublished 
     out.push(`export type ${name} = ${typeOf(s)};`, "");
   }
   out.push("/** Each capability: its path in OikSys, its query parameters and the permissions it asks for. */");
-  out.push("export const CAPACIDADES = {");
+  out.push("export const CAPABILITIES = {");
   for (const c of capabilities) {
     const query = c.parametros.filter((p) => p.en === "query").map((p) => p.nombre);
     out.push(
-      `  ${JSON.stringify(c.id)}: { version: ${JSON.stringify(c.version)}, ruta: ${JSON.stringify(c.ruta)}, ` +
-        `query: ${JSON.stringify(query)}, permisos: ${JSON.stringify(c.permisos)}, contrato: ${JSON.stringify(c.contrato)}, tipo: ${JSON.stringify(c.tipo ?? 'lectura')}, publicada: ${!unpublished} },`,
+      `  ${JSON.stringify(c.id)}: { version: ${JSON.stringify(c.version)}, path: ${JSON.stringify(c.ruta)}, ` +
+        `query: ${JSON.stringify(query)}, permissions: ${JSON.stringify(c.permisos)}, contract: ${JSON.stringify(c.contrato)}, kind: ${JSON.stringify(c.tipo === "accion" ? "action" : "read")}, published: ${!unpublished} },`,
     );
   }
-  out.push("} as const;", "", "export type IdCapacidad = keyof typeof CAPACIDADES;", "");
+  out.push("} as const;", "", "export type CapabilityId = keyof typeof CAPABILITIES;", "");
 
   out.push("/** The parameters of each capability: the ones in the path are required, the query ones optional. */");
-  out.push("export interface Parametros {");
+  out.push("export interface CapabilityParams {");
   for (const c of capabilities) {
     const op = document.paths[c.ruta][c.metodo.toLowerCase()];
     const ps = (op.parameters ?? []).map((p) => resolve(document, p));
@@ -83,7 +83,7 @@ export function generateCapabilities(catalogue = loadCatalogue(), { unpublished 
   out.push("}", "");
 
   out.push("/** What each capability answers (the body of its 200). */");
-  out.push("export interface Respuestas {");
+  out.push("export interface CapabilityAnswers {");
   for (const c of capabilities) {
     const op = document.paths[c.ruta][c.metodo.toLowerCase()];
     const s = op.responses["200"].content["application/json"].schema;
@@ -93,7 +93,7 @@ export function generateCapabilities(catalogue = loadCatalogue(), { unpublished 
   return out.join("\n");
 }
 
-/** Every file of @oiksys/cliente: {name: content}. */
+/** Every file of @oiksys/client: {name: content}. */
 export function clientFiles(catalogue, { unpublished = false } = {}) {
   catalogue ??= loadCatalogue();
   if (!unpublished) {
@@ -105,17 +105,17 @@ export function clientFiles(catalogue, { unpublished = false } = {}) {
   const publishedIds = new Set(catalogue.capabilities.map((cap) => cap.id));
   simulator.capabilities = simulator.capabilities.filter((cap) => !publishedIds.has(cap.id));
   const published = generateCapabilities(catalogue)
-    .replace("export const CAPACIDADES = {", "const PUBLISHED = {")
-    .replace("} as const;\n\nexport type IdCapacidad = keyof typeof CAPACIDADES;", `} as const;
+    .replace("export const CAPABILITIES = {", "const PUBLISHED = {")
+    .replace("} as const;\n\nexport type CapabilityId = keyof typeof CAPABILITIES;", `} as const;
 
 /** Unpublished simulator capabilities are available only in explicitly enabled development. */
 declare const __OIKSYS_SIM_UNPUBLISHED__: boolean;
-export const CAPACIDADES = { ...PUBLISHED, ...(typeof __OIKSYS_SIM_UNPUBLISHED__ !== "undefined" && __OIKSYS_SIM_UNPUBLISHED__ ? SIMULATOR : {} as typeof SIMULATOR) } as const;
-export type IdCapacidad = keyof typeof CAPACIDADES;`)
-    .replace("export interface Parametros {", "export interface Parametros extends SimulatorParameters {")
-    .replace("export interface Respuestas {", "export interface Respuestas extends SimulatorResponses {");
+export const CAPABILITIES = { ...PUBLISHED, ...(typeof __OIKSYS_SIM_UNPUBLISHED__ !== "undefined" && __OIKSYS_SIM_UNPUBLISHED__ ? SIMULATOR : {} as typeof SIMULATOR) } as const;
+export type CapabilityId = keyof typeof CAPABILITIES;`)
+    .replace("export interface CapabilityParams {", "export interface CapabilityParams extends SimulatorParameters {")
+    .replace("export interface CapabilityAnswers {", "export interface CapabilityAnswers extends SimulatorResponses {");
   const f = {
-    "capabilities.ts": 'import { CAPACIDADES as SIMULATOR, type Parametros as SimulatorParameters, type Respuestas as SimulatorResponses } from "./simulator";\n' + published,
+    "capabilities.ts": 'import { CAPABILITIES as SIMULATOR, type CapabilityParams as SimulatorParameters, type CapabilityAnswers as SimulatorResponses } from "./simulator";\n' + published,
     "simulator.ts": generateCapabilities(simulator, { unpublished: true }),
   };
   for (const n of SOURCE_FILES) f[n] = readFileSync(path.join(SOURCE, n), "utf8");

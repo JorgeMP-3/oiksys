@@ -1,3 +1,6 @@
+// The tool chooses when this dialog opens, so it can open it under a click that is already on its way. «Confirmar» does
+// nothing during the first second, nor with a press that began in it.
+export const WAIT_MS = 1000;
 export function createConfirmer(page, frame, toolTitle) {
   let open = false;
   return (preview, signal) => new Promise(resolve => {
@@ -15,20 +18,24 @@ export function createConfirmer(page, frame, toolTitle) {
     }
     const accept = page.createElement('button'), cancel = page.createElement('button');
     accept.textContent = 'Confirmar'; cancel.textContent = 'Cancelar';
+    accept.disabled = true;
     accept.className = 'ok-btn is-primary'; cancel.className = 'ok-btn'; summary.className = 'ok-ask-text';
     const end = page.createElement('div'); end.className = 'ok-ask-end'; end.append(cancel, accept);
     dialog.append(title, summary, details, end); page.body.append(dialog);
     frame.inert = true;
+    let early = false, timer;
+    for (const press of ['pointerdown', 'keydown']) dialog.addEventListener(press, () => { early = accept.disabled; }, true);
     const finish = result => {
       if (!open) return;
-      open = false; signal.removeEventListener('abort', abort);
+      open = false; clearTimeout(timer); signal.removeEventListener('abort', abort);
       frame.inert = false; dialog.remove(); resolve(result);
     };
     const abort = () => finish(false);
-    accept.addEventListener('click', event => { if (event.isTrusted) finish(true); });
+    accept.addEventListener('click', event => { if (event.isTrusted && !accept.disabled && !early) finish(true); });
     cancel.addEventListener('click', () => finish(false));
     dialog.addEventListener('cancel', event => { event.preventDefault(); finish(false); });
     signal.addEventListener('abort', abort, { once: true });
     dialog.showModal(); cancel.focus();
+    timer = setTimeout(() => { accept.disabled = false; }, WAIT_MS);
   });
 }

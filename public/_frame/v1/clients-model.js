@@ -1,7 +1,7 @@
-// OikSys frame v1 · Clientes: the list of the person's clients and the page of one, decided from the answers
+// OikSys frame v1 · Clients: the list of the person's clients and the page of one, decided from the answers
 // alone. No DOM here, so tests/ can run it. The figures of Anuncios are summed by those of Inicio
 // (/inicio-anuncios.js) and the month's alerts are those of Plan del mes (/planner-model.js): nothing is recomputed.
-import { resumenPaid } from "../../inicio-anuncios.js";
+import { summarizePaidMedia } from "../../inicio-anuncios.js";
 import { alerts, currentMonth, merge, monthName } from "../../planner-model.js";
 import { CLIENT_ID, clientPageOf } from "./client-id.js";
 export { CLIENT_ID, clientPageOf, currentMonth, merge, monthName };
@@ -74,7 +74,7 @@ export function adsOf(clients, adsClients) {
  * spend; the others are counted, never added. null when Anuncios has nothing for it in the period.
  */
 export function figuresOf(totals) {
-  const summary = resumenPaid([{ id: "client", name: "" }], new Map([["client", totals]]));
+  const summary = summarizePaidMedia([{ id: "client", name: "" }], new Map([["client", totals]]));
   if (!summary) return null;
   const { spend, leads, cpl, currency, change, synthetic, otherGroups } = summary;
   return { spend, leads, cpl, currency, change, synthetic, otherGroups };

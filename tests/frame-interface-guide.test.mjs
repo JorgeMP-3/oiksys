@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import test from "node:test";
-import { bff, ANA } from "../test-support/herramientas.mjs";
+import { bff, ANA } from "../test-support/tools.mjs";
 import { frameRoute, INTERFACE_GUIDE } from "../src/frame-entry.mjs";
 import { installation } from "../src/render-frame.mjs";
 import { aliasRows, interfaceGuidePage, interfaceRows } from "../src/render-frame-guide.mjs";
@@ -33,11 +33,11 @@ test("the guide asks for a session and is not in pages.js", async (t) => {
   assert.equal(INTERFACE_GUIDE, "/next/guias/interfaz/");
   assert.ok(!Object.values(PAGES).includes(INTERFACE_GUIDE), "it is not an entry of the menu nor in the table of the change");
   assert.deepEqual(frameRoute("/next/guias/interfaz", { live: true }), { location: INTERFACE_GUIDE });
-  const on = await bff(t, { construir: true });
-  const cookie = await on.sesion(ANA);
-  const noSession = await on.pedir(INTERFACE_GUIDE, undefined, { redirect: "manual" });
+  const on = await bff(t, { buildPages: true });
+  const cookie = await on.signIn(ANA);
+  const noSession = await on.request(INTERFACE_GUIDE, undefined, { redirect: "manual" });
   assert.deepEqual([noSession.status, noSession.headers.get("location")], [302, "/next/?next=%2Fnext%2Fguias%2Finterfaz%2F"]);
-  const served = await on.pedir(INTERFACE_GUIDE, cookie), html = await served.text();
+  const served = await on.request(INTERFACE_GUIDE, cookie), html = await served.text();
   assert.equal(served.status, 200);
   // A native page of the frame: its rail in the markup, Guías as the menu entry, page.js, no v1 stylesheet.
   assert.match(html, /<body class="ok ok-work" data-ok-issues="[01]" data-ok-current="guias">\n<div class="ok-frame">/);
@@ -46,7 +46,7 @@ test("the guide asks for a session and is not in pages.js", async (t) => {
   assert.doesNotMatch(html, /data-oiksys-shell|\/styles\.css|\/_shell\/v1\/|\sstyle=|<style|\son[a-z]+=|\{[a-zA-Z]+\}/, "no bridge, no inline styles and no marker without a value");
 
   // Ayuda answers it by itself, with the menu of today, and does not lead here (tests/frame-first-day-guide.test.mjs says the same of its own).
-  const guides = await (await on.pedir("/next/guias/", cookie)).text();
+  const guides = await (await on.request("/next/guias/", cookie)).text();
   const { guides: written } = JSON.parse(/data-ok-help="([^"]*)"/.exec(guides)[1].replaceAll("&quot;", '"').replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&#39;", "'").replaceAll("&amp;", "&"));
   assert.ok(!written.some((one) => one.href === INTERFACE_GUIDE));
   assert.equal(H.answers.interfaz[1], "La interfaz nueva");

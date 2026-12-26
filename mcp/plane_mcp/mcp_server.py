@@ -2,7 +2,7 @@
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
 import asyncio
-from functools import wraps
+from functools import partial, wraps
 import importlib
 import json
 import pkgutil
@@ -36,8 +36,7 @@ from plane_mcp.oiksys_permissions import PermissionClient, _uuid, _client_id
 from plane_mcp.oiksys_tool_policies import POLICIES, PROJECT_SCOPED, OPTIONAL_PROJECT, CRM_SERVICE_TOOLS, DYNAMIC_TOOLS
 from plane_mcp import oiksys_listings, anuncios, events, capabilities, delegated_plane, agent_principal, agent_assertion
 from plane_mcp.action_scope import current_projects, action_projects, clickup_filter
-from plane_mcp.clickup_core.planner import canonical
-from plane_mcp.clickup_core.single import projects_named
+from plane_mcp.clickup_core.clients import owners
 
 crm_person = ContextVar('crm_person', default=None)
 
@@ -239,7 +238,7 @@ class CompactMCPServer(MCPServer):
             return bool(scope) if name in PROJECT_SCOPED or name in CRM_SERVICE_TOOLS or name in oiksys_listings.CATALOGS or name == 'get_analysis_workspace_wall' else scope == '*'
 
         result = [tool for tool in tools_available if visible(tool.name)]
-        if get_settings().capacidades == '1' and bridge._capabilities:
+        if get_settings().capability_tools == '1' and bridge._capabilities:
             entries = await bridge._capabilities.available(person.user_id)
             eligible = capabilities.eligible(entries, photo, capabilities.twins())
             result.extend(capabilities.tool(name, *pair) for name, pair in eligible.items()
@@ -362,7 +361,7 @@ class CompactMCPServer(MCPServer):
                     require_consent(area, access)
                 if name in ('get_analysis_dealer_results', 'get_analysis_crm_gap_alert'):
                     require_consent('crm', 'read')
-            if get_settings().capacidades == '1' and isinstance(name, str) and name.startswith('cap_'):
+            if get_settings().capability_tools == '1' and isinstance(name, str) and name.startswith('cap_'):
                 if not call or not bridge._identity or not bridge._permissions or not bridge._capabilities:
                     result_status = 'denied'
                     raise ToolError('Permission denied')
@@ -393,7 +392,7 @@ class CompactMCPServer(MCPServer):
             if name not in POLICIES and name not in DYNAMIC_TOOLS:
                 result_status = 'denied'
                 raise ToolError('Permission denied')
-            listing = (name == oiksys_listings.PERSONAL or name == oiksys_listings.EVENTOS or name in oiksys_listings.CATALOGS
+            listing = (name == oiksys_listings.PERSONAL or name == oiksys_listings.CLIENT_CHANGES or name in oiksys_listings.CATALOGS
                        or name in oiksys_listings.CLICKUP
                        or name in oiksys_listings.MULTI and (name != 'search_work_items' or not arguments.get('project_id')))
             photo = scope = None
@@ -441,7 +440,7 @@ class CompactMCPServer(MCPServer):
                     scope_token = current_projects.set(projects)
             if name == oiksys_listings.PERSONAL:
                 result = await oiksys_listings.personal(self, arguments, call)
-            elif name == oiksys_listings.EVENTOS:
+            elif name == oiksys_listings.CLIENT_CHANGES:
                 # The tool filters each notice with this snapshot and this registry, both asked for in this call.
                 registry = await bridge.registry_for_listing()
                 if registry is None:
@@ -472,7 +471,7 @@ class CompactMCPServer(MCPServer):
                 if name in oiksys_listings.CATALOGS:
                     result = await oiksys_listings.catalog(self, name, arguments, call, photo, scope, registry, registry_denied)
                 elif name in oiksys_listings.CLICKUP:
-                    scoped = clickup_filter.set(lambda project: oiksys_listings.allowed_project(photo, registry, registry_denied, 'plane', project))
+                    scoped = clickup_filter.set(partial(oiksys_listings.clickup_projects, photo, registry, registry_denied))
                     try:
                         result = await oiksys_listings.clickup(self, name, arguments, call, photo, registry)
                     finally:
@@ -482,7 +481,7 @@ class CompactMCPServer(MCPServer):
             else:
                 if name in HEAVY_ANALYSIS:
                     settings = get_settings()
-                    if person.user_id in _heavy_people or len(_heavy_people) >= settings.analysis_pesada_concurrencia:
+                    if person.user_id in _heavy_people or len(_heavy_people) >= settings.analysis_heavy_concurrency:
                         result_status = 'heavy_busy'
                         raise ToolError('Ad reporting is busy. Retry later.')
                     _heavy_people.add(person.user_id)
@@ -499,7 +498,7 @@ class CompactMCPServer(MCPServer):
                             done.exception()  # Consume errors after the caller has timed out.
                     task.add_done_callback(finished)
                     try:
-                        result = await asyncio.wait_for(asyncio.shield(task), settings.analysis_pesada_timeout_s)
+                        result = await asyncio.wait_for(asyncio.shield(task), settings.analysis_heavy_timeout_s)
                     except TimeoutError:
                         result_status = 'heavy_timeout'
                         raise ToolError('Ad reporting timed out. Retry later.') from None
@@ -516,6 +515,9 @@ class CompactMCPServer(MCPServer):
                 result_status = 'denied'
                 if name == 'get_work_item_by_identifier':
                     raise ToolError('Unable to read listing') from None
+            if (name in oiksys_listings.CLICKUP | oiksys_listings.CLICKUP_IMPORT
+                    and str(exc).endswith(('Permission denied', 'Unable to read listing'))):  # the SDK writes in front
+                raise ToolError(f'{exc}. {oiksys_listings.CLICKUP_HINT}') from None
             raise
         finally:
             if scope_token is not None:
@@ -625,7 +627,7 @@ class PlaneMCP:
                     trust_env=False, follow_redirects=False)
             if settings.oiksys_bff_url and settings.oiksys_bff_token:
                 self._identity, self._permissions = IdentityClient(http), PermissionClient(http)
-                if settings.capacidades == '1':
+                if settings.capability_tools == '1':
                     self._capabilities = capabilities.Client(http)
             self._target = target
             try:
@@ -905,7 +907,7 @@ class PlaneMCP:
         photo = await self._permissions.snapshot(person.user_id)
         if not photo or photo.scopes.get('mcp', {}).get('leer') != '*':
             return person, None, None
-        if name in (oiksys_listings.PERSONAL, oiksys_listings.EVENTOS):
+        if name in (oiksys_listings.PERSONAL, oiksys_listings.CLIENT_CHANGES):
             return person, photo, '*'
         if name in oiksys_listings.MULTI | oiksys_listings.CLICKUP:
             return person, photo, '*'
@@ -925,24 +927,21 @@ class PlaneMCP:
             raise ToolError('Permission denied')
         return project
 
-    async def authorize_clickup_source(self, names, projects):
-        """Refuse unless the person may read, in Plane, the clients these ClickUp campaigns belong to.
+    async def authorize_clickup_source(self, places, links):
+        """Refuse unless the person may read, in Plane, the clients these ClickUp spaces and folders belong to.
 
-        ClickUp only gives a name. It is compared with the projects the person sees and with the whole registry, and
-        everything called so has to be readable: whoever manages a project can rename it like somebody else's client.
-        A name that belongs to nobody could be a client this person must not know about, so it asks to read and edit all
-        of them: neither permission implies the other.
-        The answer is the same in every case, so that it does not tell whether a client exists.
+        A place of no known client could be of one this person must not know about, so it asks to read and edit all of
+        them: neither permission implies the other. The answer is the same in every case, so that it does not tell
+        whether a client exists.
         """
         person = await self.principal(self.current_call())
         registry = await self.registry_for_listing()
         if not person or registry is None:
             raise ToolError('Permission denied')
-        for name in names:
-            owners = [str(p['id']) for p in projects_named(projects, name)]
-            owners += registry.named(lambda registered: canonical(registered) == canonical(name))
-            for action, owner in [('leer', owner) for owner in owners] or [('leer', None), ('editar', None)]:
-                if not await self._permissions.allows(person.user_id, 'plane', action, owner,
+        for place in places:
+            clients = [('leer', client) for client in owners(place, registry, links)]
+            for action, client in clients or [('leer', None), ('editar', None)]:
+                if not await self._permissions.allows(person.user_id, 'plane', action, client,
                                                       generation=person.generation):
                     raise ToolError('Permission denied')
 

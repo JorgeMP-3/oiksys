@@ -1,4 +1,4 @@
-import { CLIENT_ID } from './clientes.mjs';
+import { CLIENT_ID } from './clients.mjs';
 import { SERVICES } from './installation.mjs';
 
 export const MY_CLIENTS_SCHEMA = 'oiksys.bff-my-clients.v1';
@@ -20,15 +20,15 @@ const byName = (a, b) => {
 
 // The directory and application grants share one snapshot with the registry. A failed read aborts the list.
 // Only membership verified for this request can reveal a project ID. Listing a client grants no application data.
-export async function myClients(permisos, identity, planeKnown) {
+export async function myClients(permissions, identity, planeKnown) {
   const known = SERVICES.plane && planeKnown === true;
   const projects = new Set((known && Array.isArray(identity.projects) ? identity.projects : [])
     .map(project => typeof project?.id === 'string' ? project.id.toLowerCase() : null).filter(Boolean));
-  return permisos.snapshot(async tx => {
-    await permisos.comprobarCatalogo(identity.id, tx);
-    const ads = scope(await permisos.clients(identity.id, 'anuncios', 'leer', tx));
-    const crm = scope(await permisos.clients(identity.id, 'crm', 'leer', tx));
-    const directory = scope(await permisos.clients(identity.id, 'clientes', 'leer', tx));
+  return permissions.snapshot(async tx => {
+    await permissions.checkCatalogue(identity.id, tx);
+    const ads = scope(await permissions.clients(identity.id, 'anuncios', 'leer', tx));
+    const crm = scope(await permissions.clients(identity.id, 'crm', 'leer', tx));
+    const directory = scope(await permissions.clients(identity.id, 'clientes', 'leer', tx));
     const rows = await tx.query(ACTIVE_WITH_LINK);
     const clients = [];
     for (const row of rows) {

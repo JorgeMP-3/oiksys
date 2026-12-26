@@ -129,7 +129,7 @@ def test_confirmation_binds_inputs_and_connection(client, access, native, change
     assert not native['writes']
 
 
-def test_partial_cas_replay_same_actions_and_new_payload_conflicts(client, access, native):
+def test_a_replay_after_a_partial_conflict_keeps_the_same_actions_and_new_payload_conflicts(client, access, native):
     preview = call(client, access)
     native['sheets'][I]['revision'] = 2
     value = call(client, access, confirm_token=preview['confirm_token'])

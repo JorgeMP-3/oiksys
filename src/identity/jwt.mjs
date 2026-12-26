@@ -70,7 +70,8 @@ export function createIdentitySigner({ privateKey, kid, modules = IDENTITY_MODUL
   check(typeof kid === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(kid));
   check(modules && typeof modules === 'object' && !Array.isArray(modules));
   const names = Object.keys(modules);
-  check(names.length > 0 && names.length <= 128 && names.every(name => (/^[a-z][a-z0-9-]{0,31}$/.test(name) || /^herramienta:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(name)) && name !== PROBE_AUDIENCE));
+  // An explicit empty policy denies every module in both issue and verify. MCP has its own audience.
+  check(names.length <= 128 && names.every(name => (/^[a-z][a-z0-9-]{0,31}$/.test(name) || /^herramienta:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(name)) && name !== PROBE_AUDIENCE));
   const policies = new Map(names.map(name => {
     const types = modules[name];
     check(Array.isArray(types) && types.length > 0 && new Set(types).size === types.length

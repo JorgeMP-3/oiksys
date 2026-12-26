@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { browsers, openOn } from "../test-support/work-browser.mjs";
 import { startExample } from "../deploy/example/server.mjs";
-import { OWNER } from "../test-support/herramientas.mjs";
+import { OWNER } from "../test-support/tools.mjs";
 
 const PAGES = ["/next/", "/next/clientes/", "/next/todo/", "/next/planificador/", "/next/perfil/", "/next/guias/"], WIDTHS = [1440, 1024, 768, 390];
 let demo;

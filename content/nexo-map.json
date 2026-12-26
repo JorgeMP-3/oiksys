@@ -246,9 +246,9 @@
       "what": "El gateway es dueño de la credencial de Meta y conecta con Anuncios."
     },
     {
-      "id": "walcu",
+      "id": "client-crm",
       "layer": "fuera",
-      "name": "CRM Walcu",
+      "name": "CRM del cliente",
       "sub": "Vía lector CRM",
       "row": 4.8,
       "what": "El navegador del CRM recoge los datos permitidos de los clientes."
@@ -281,7 +281,7 @@
       "id": "crm",
       "layer": "entradas",
       "name": "CRM",
-      "sub": "Contactos y resultados de clientes",
+      "sub": "Contactos y resultados de los clientes",
       "row": 11.2,
       "app": "crm"
     },
@@ -382,7 +382,7 @@
       "label": "Trae los anuncios y sus métricas"
     },
     {
-      "from": "walcu",
+      "from": "client-crm",
       "to": "crm",
       "type": "sync",
       "label": "Origen previsto de datos"

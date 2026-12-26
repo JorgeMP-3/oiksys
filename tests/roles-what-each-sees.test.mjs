@@ -14,11 +14,11 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { bff, ANA, GUEST, OWNER } from "../test-support/herramientas.mjs";
+import { bff, ANA, GUEST, OWNER } from "../test-support/tools.mjs";
 import { testDb } from "../test-support/pg.mjs";
 import { DEFAULT_ADMIN_ROLES } from "../src/admin-settings.mjs";
 import { IDENTITY_MODULES } from "../src/identity/jwt.mjs";
-import { PermissionsStore, APPS, ACTIONS, APP_ACTIONS } from "../src/permisos.mjs";
+import { PermissionsStore, APPS, ACTIONS, APP_ACTIONS } from "../src/permissions.mjs";
 import { RoleStore, effectiveRole } from "../src/roles.mjs";
 import { menuFor } from "../public/_frame/v1/menu-model.js";
 import PAGES from "../public/_frame/v1/pages.js";
@@ -112,7 +112,7 @@ test("who administers by default: «Administrador», «Gerencia / CEO» and «Ad
 });
 
 test("the BFF: each role gets from the sections and the administration what its row says, and nothing more", async (t) => {
-  const { server, sesion, pedir } = await bff(t);
+  const { server, signIn, request } = await bff(t);
   // A section of the API is gated by the matrix section it serves.
   const API = { results: "results", studio: "studio", paid: "paid", today: "home", notices: "home", plan: "home", planner: "plan" };
   const ADMIN_API = ["/api/admin/permisos", "/api/admin/access", "/api/admin/roles", "/api/admin/people", "/api/admin/audit", "/api/admin/config"];
@@ -122,8 +122,8 @@ test("the BFF: each role gets from the sections and the administration what its 
       await server.db.run("DELETE FROM role_assignments WHERE user_id=$1", [ANA]);
       if (role !== NONE) await server.db.run("INSERT INTO role_assignments VALUES ($1, $2, $3, 0)", [ANA, role === CLIENT_TEAM ? "client" : role, OWNER]);
     }
-    const cookie = await sesion(id);
-    const me = await (await pedir("/auth/session", cookie)).json();
+    const cookie = await signIn(id);
+    const me = await (await request("/auth/session", cookie)).json();
     assert.equal(me.user.role ?? NONE, role === CLIENT_TEAM ? "client" : role, `${role}: the session says its role`);
     assert.equal(me.user.is_guest === true, id === GUEST, `${role}: guest`);
     // The session's own person gives the menu of the table: what the frame draws is what this role may open.
@@ -131,13 +131,13 @@ test("the BFF: each role gets from the sections and the administration what its 
     assert.equal(me.user.can_manage_roles === true, ADMINISTER.includes(role), `${role}: administers`);
     const menu = shown(MENU[role]);
     for (const [path, section] of Object.entries(API)) {
-      const status = (await pedir(`/api/sections/${path}`, cookie)).status;
+      const status = (await request(`/api/sections/${path}`, cookie)).status;
       // Allowed: the BFF goes on to Plane (which the fixture does not serve); denied: 403 before asking anyone.
       const allowed = section === "home" ? menu.has("home") : menu.has(section);
       assert.equal(status === 403, !allowed, `${role} · /api/sections/${path} → ${status}`);
     }
     for (const path of ADMIN_API) {
-      const status = (await pedir(path, cookie)).status;
+      const status = (await request(path, cookie)).status;
       assert.equal(status === 200, ADMINISTER.includes(role), `${role} · ${path} → ${status}`);
       if (!ADMINISTER.includes(role)) assert.equal(status, 403, `${role} · ${path}`);
     }

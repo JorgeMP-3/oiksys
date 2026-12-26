@@ -50,7 +50,9 @@ test("the people: who owns, who waits for a role, who has not come in and who lo
   }, { me: { id: ME }, issuer: "https://login.example/", local: false });
   assert.deepEqual(people.map((one) => [one.name, one.status, groupOf(one, null)]), [["Ana", "plane", "asks"], ["Iván", "out", "out"], ["Nora", "invited", "invited"], ["Olga", "in", "team"]]);
   assert.equal(asks(people[0], null), "role");
-  // Nobody takes away their own access nor that of the owner.
+  // Nobody takes away their own access nor that of the owner, whose account only another owner links.
+  const titular = { ...people[0], owner: true }, links = (owner) => mayDo(titular, { id: ME, owner, role: "admin" }, { accounts: true, local: false }).link;
+  assert.deepEqual([links(false), links(true)], [false, true]);
   assert.equal(mayDo(people[3], { id: ME, owner: true, role: "admin" }, { accounts: true, departures: true, local: false }).off, false);
 });
 

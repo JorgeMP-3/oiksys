@@ -53,6 +53,15 @@ test('shared views filter every answer, preserve more, and fall back when privat
   assert.equal((await store.list(a,[])).body.own.length,0);
 });
 
+test('the author whose name is an address comes out without a name', async t => {
+  const {db,store} = await setup(t);
+  await store.create(a,payload,auth(a),[]);
+  const author = async () => (await store.list(b,[])).body.shared[0].author;
+  assert.deepEqual(await author(),{id:A,name:'Ana'});
+  await db.run("UPDATE identities SET name='ana@example.test' WHERE user_id=$1",[A]);
+  assert.deepEqual(await author(),{id:A,name:''});
+});
+
 test('defaults must be shared and cannot be removed or made private', async t => {
   const {store} = await setup(t); const admin={...a,can_manage_roles:true};
   const view=(await store.create(a,payload,auth(a),[])).body.view;
@@ -124,10 +133,10 @@ test('membership changed while the body is arriving is checked inside the transa
 async function teamServer(t, local = false) {
   const { mkdir } = await import('node:fs/promises');
   const { join } = await import('node:path');
-  const { attachToolFixtures, publicar, manifiesto } = await import('../test-support/herramientas.mjs');
+  const { attachToolFixtures, publishTool, toolManifest } = await import('../test-support/tools.mjs');
   const db=await testDb(t), root=await tempDir(t,'views-team-'), tools=join(root,'tools');
   await mkdir(tools); attachToolFixtures(t,tools,db);
-  await publicar(tools,manifiesto('group-tool',{publicacion:{nivel:'grupo',roles:['paid']}}));
+  await publishTool(tools,toolManifest('group-tool',{publicacion:{nivel:'grupo',roles:['paid']}}));
   const [{id:toolId}]=await db.query("SELECT id FROM tool_registry WHERE name='group-tool'");
   const members=new Map([[A,15],[B,15]]), tokens=new Map(), now=Date.now();
   const instance=createBffServer({key:randomBytes(32),secret:'s'.repeat(40),ownerIds:[A],matrix,workspace:'demo',dist:root,views:true,

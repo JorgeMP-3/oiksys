@@ -98,7 +98,8 @@ export class ViewsStore {
   // A stored view as this reader may see it: only the IDs of their own catalogue.
   #view(row, catalogue) {
     return { id: row.id, name: row.name, description: row.description,
-      author: row.author_id && row.author_active ? { id: row.author_id, name: row.author_name ?? "" } : null, shared: row.shared === true,
+      // A name with @ is an address: it does not come out, as in the directory.
+      author: row.author_id && row.author_active ? { id: row.author_id, name: row.author_name?.includes("@") ? "" : row.author_name ?? "" } : null, shared: row.shared === true,
       menu: parse(row.menu).filter(id => catalogue.entryIds.has(id)), inicio: parse(row.inicio).filter(id => catalogue.blockIds.has(id)),
       revision: Number(row.revision), updated_at: new Date(Number(row.updated_at)).toISOString() };
   }

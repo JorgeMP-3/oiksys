@@ -357,7 +357,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
   }
 }
 
-/* ── Clientes ───────────────────────────────────────────────────────────── */
+/* ── «Clientes» ───────────────────────────────────────────────────────────── */
 .ok-filter { padding: 0.75rem var(--ok-gutter) 0.25rem; }
 .ok-work :is(.ok-filter, .ok-all-filter, .ok-add) input { width: 100%; min-height: 2.75rem; padding: 0 0.75rem; border: 1px solid transparent; border-radius: var(--ok-r-ctl); background: var(--ok-surface-2); color: var(--ok-fg); font: 400 1rem / 1.2 var(--ok-font); color-scheme: var(--ok-scheme); }
 .ok-work :is(.ok-filter, .ok-all-filter, .ok-add) input:hover { border-color: var(--ok-line); }
@@ -492,7 +492,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
   .ok-filter { max-width: 22rem; padding-top: 1rem; }
 }
 
-/* ── Todo ───────────────────────────────────────────────────────────────── */
+/* ── «Todo» ───────────────────────────────────────────────────────────────── */
 .ok-all { padding: 0.25rem var(--ok-gutter) 5rem; }
 .ok-all .ok-group { padding-inline: 0; }
 .ok-all-filter { padding-top: 0.75rem; }

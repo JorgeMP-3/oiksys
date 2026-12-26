@@ -1,7 +1,7 @@
 // OikSys frame v1 · the menu of the new frame, decided as the v1 rail decides it.
 // Same sources (/roles.json, /auth/session, /api/herramientas/v1) and the same rule as sectionVisible in
 // /chrome.js: tests/frame-entry.test.mjs compares the two for every role. Only the grouping and the names are new:
-// the menu is ordered by work area (oiksys → planes/2026-11-interfaz-nueva/direccion.md, «Frame and navigation»).
+// the menu is ordered by work area.
 //
 // Two exceptions to that parity. Administración is shown only to who administers (session.user.can_manage_roles), not
 // by the role's row: the panel answers «forbidden» to anyone else. And a team member without a role also sees Anuncios, CRM and Tableros when their own
@@ -84,10 +84,10 @@ export function menuFor({ matrix, user, tools = [], issues = false, labels = {},
   const external = plane && !user?.is_guest
     ? { id: "plane", label: labels.plane ?? "Plane", href: plane, icon: "out", out: true } : null;
   const placed = new Set([...TOP, ...FOOT, ...areas.flatMap((area) => area.entries)]);
-  // Clientes is the frame's own entry, like Help: no section of the role matrix and no view moves it. Team only.
+  // The Clients entry is fixed outside the role matrix and visible only to the team.
   const clients = !user?.is_guest && pages.clients ? [{ id: "clients", label: labels.clients ?? "Clientes", href: pages.clients, icon: matrix.clientIcon ?? "clients" }] : [];
   const top = inOrder(seen, TOP);
-  // Bandeja is the frame's own too, and the second entry: right after Inicio, for whoever sees Inicio. It carries
+  // Inbox is the frame's own too, and the second entry: right after Inicio, for whoever sees Inicio. It carries
   // no number: that would cost its reads on every page.
   if (installed.plane !== false && pages.tray && top[0]?.id === "home") top.splice(1, 0, { id: "tray", label: labels.tray ?? "Bandeja", href: pages.tray, icon: "tray" });
   const menu = { top: [...top, ...clients, ...seen.filter((item) => !placed.has(item.id))], areas: [], tools: [], foot: inOrder(seen, FOOT), help: [] };

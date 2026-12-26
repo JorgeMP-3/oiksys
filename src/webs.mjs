@@ -6,11 +6,14 @@ import { WEB_MIME, validPath, readArchive } from "./webs-archive.mjs";
 import { staticResponse } from "./serve.mjs";
 import { OAuthError } from "./oauth-client.mjs";
 import { INSTALLATION } from "./installation.mjs";
+import T from "./es.mjs";
 
 // Vista is the installation's own host for previews, framed only by the installation's pages.
 export const VISTA_HOST = INSTALLATION.vistaHost;
 export const VISTA_CSP = "default-src 'none'; script-src 'self'; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors " + INSTALLATION.origin;
 const fail = (status, code) => { throw new OAuthError(status,code); };
+// The body of an error. Some say what to do too, for whoever reads why their publication failed.
+export const websError = code => ({code,...(Object.hasOwn(T.webs,code) ? {message:T.webs[code]} : {})});
 export function requestHost(req) {
   const count = req.rawHeaders.filter((_,i) => i % 2 === 0 && req.rawHeaders[i].toLowerCase() === "host").length;
   const host = req.headers.host ?? "";
@@ -18,7 +21,7 @@ export function requestHost(req) {
   return host.toLowerCase().replace(/:443$/, "");
 }
 export class Webs {
-  constructor(db, directory, now) { this.store = new WebsStore(db,now); this.directory = resolve(directory); this.ingesting = false; }
+  constructor(db, directory, now, person) { this.store = new WebsStore(db,now,person); this.directory = resolve(directory); this.ingesting = false; }
   async ingest(req, slug, params, user) {
     let web;
     let bearer;

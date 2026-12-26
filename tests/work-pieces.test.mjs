@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { browsers, openOn } from "../test-support/work-browser.mjs";
 import { startExample } from "../deploy/example/server.mjs";
-import { OWNER } from "../test-support/herramientas.mjs";
+import { OWNER } from "../test-support/tools.mjs";
 
 let demo;
 before(async () => { demo = await startExample({ port: 0, signIn: true, person: OWNER, news: "vacio" }); });

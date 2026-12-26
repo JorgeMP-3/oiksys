@@ -8,11 +8,12 @@
 //   ?lento=si|<ms>|no                 every read of /api/sections/ waits (4 s with «si»), to see the grey rows of a list that loads
 //   ?rol=<id>|sin|si                  the sign in as that role, an unassigned member, or the default person
 //   ?vinculo=ok|falta|falta-admin     whether the person's account is linked to Plane
-//   ?proyectos= ?perfil= ?administradores= ?clientes= ?crm-cliente= ?vistas= ?buscador=
-//   ?anuncios= ?lote= ?equipo= ?incidencias= ?herramientas= ?noticias= ?plan= ?avisos= ?notificaciones=
-//   ?recepcion= ?planificador= ?departamento= ?aprobar= ?resultados= ?whatsapp= ?entrada=
+//   `?proyectos= ?perfil= ?administradores= ?clientes= ?crm-cliente= ?vistas= ?buscador=`
+//   `?anuncios= ?lote= ?equipo= ?incidencias= ?herramientas= ?noticias= ?plan= ?avisos= ?notificaciones=`
+//   `?recepcion= ?planificador= ?departamento= ?aprobar= ?resultados= ?whatsapp= ?entrada=`
 //                                     one source: ok, vacio, muchos, or a failure (401, 403, 503…)
 import { spawnSync } from "node:child_process";
+import { get } from "node:http";
 import { DEMO_SESSION_MS, demoOrigin, demoTransport, listenDemo, respond } from "../demo.mjs";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -20,11 +21,11 @@ import { existsSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { packagedCatalogue } from "../../src/capabilities.mjs";
 import { CSP } from "../../src/serve.mjs";
-import { bff, manifiesto, publicar, ANA, BEA, OWNER, GUEST } from "../../test-support/herramientas.mjs";
+import { bff, toolManifest, publishTool, ANA, BEA, OWNER, GUEST } from "../../test-support/tools.mjs";
 import { accounts, directory, ids, members, names as directoryNames, projects, PROJECTS, selectVolume } from "./directory.mjs";
 import { workRoutes } from "../work-routes.mjs";
 import { MATRIX } from "../../src/installation-roles.mjs";
-import { appOf, appPage, withOwnPlane } from "./app-pages.mjs";
+import { appOf, appPage, guestPlanePage, withOwnAddresses } from "./app-pages.mjs";
 import { exampleAdmin } from "./tool-admin.mjs";
 import { companyDemo, companyFrame, laterPage } from "./company-data.mjs";
 import { SITE } from "../../src/installation.mjs";
@@ -32,6 +33,7 @@ import { withNews } from "./news-preview.mjs";
 import { adminRoutes, adminServices, agencyAdmin, anchorOf } from "./admin-data.mjs";
 import { answerHelp, helpDesk } from "./help-data.mjs";
 import { adsOf, advertsOf, crmOf, FIGURES, paidOf, reportOf, windowOf } from "./results-data.mjs";
+import { currentMonth, shiftMonth } from "../../public/planner-model.js";
 import { previousPeriod } from "../../public/results-model.js";
 import { planAnswer } from "./plan-data.mjs";
 import { websDemo } from "./webs-data.mjs";
@@ -55,10 +57,10 @@ async function bundle(folder, at = "") {
   return files;
 }
 // The tools of the team, published as the owner would. The webs are in webs-data.mjs.
-async function publishExamples() {
+async function publishExamples(samples) {
   const standIn = await bundle(new URL("../../test-support/frame-tool/", import.meta.url)), example = await bundle(new URL("../../example/dist/", import.meta.url)).catch(() => null);
-  await publicar(f.raiz, manifiesto("muestra", { titulo: "Muestra", capacidades: [], permisos: [] }), standIn);
-  await publicar(f.raiz, example ? JSON.parse(await readFile(new URL("../../example/oiksys-modulo.json", import.meta.url), "utf8")) : manifiesto("ejemplo", { titulo: "Ejemplo", capacidades: [], permisos: [] }), example ?? standIn);
+  if (samples) await publishTool(f.toolsRoot, toolManifest("muestra", { titulo: "Muestra", capacidades: [], permisos: [] }), standIn);
+  await publishTool(f.toolsRoot, example ? JSON.parse(await readFile(new URL("../../example/oiksys-modulo.json", import.meta.url), "utf8")) : toolManifest("ejemplo", { titulo: "Ejemplo", capacidades: [], permisos: [] }), example ?? standIn);
 }
 let started;
 let mode = "ok", planMode = "ok", noticesMode = "ok", feedMode = "ok", inboxMode = "ok", resultsMode = "ok", plannerMode = "ok", deptMode = "ok", whatsappMode = "ok", entryMode = "propio";
@@ -87,12 +89,14 @@ function attentionOf(id, index, query) {
 // ?equipo=ok|vacio|plane|503: Plane's side of Personas (oiksys-team.personas.v1) crossed with the people of the BFF:
 // ok has one person who matches, one deactivated in Plane and one only in Plane; vacio, nobody in Plane; plane, Plane
 // down (424 plane_unavailable: only the BFF's people show); 503, the module down. Bajas (oiksys-team.bajas.v1): none.
-let equipoMode = "ok";
-async function equipo(path, cookie) {
-  if (equipoMode === "503") return [503, { error: { code: "module_unavailable" } }];
+let teamMode = "ok";
+async function teamResponse(path, cookie) {
+  if (teamMode === "503") return [503, { error: { code: "module_unavailable" } }];
   if (path !== "/personas") return [404, { error: { code: "not_found" } }];
-  if (equipoMode === "plane") return [424, { error: { code: "plane_unavailable" } }];
-  const ours = equipoMode === "vacio" ? [] : (await (await fetch(f.base + "/api/admin/people", { headers: { cookie } })).json()).users ?? [];
+  if (teamMode === "plane") return [424, { error: { code: "plane_unavailable" } }];
+  const known = await fetch(f.base + "/api/admin/people", { headers: { cookie } });
+  if (!known.ok) return [known.status, { error: { code: "forbidden" } }];
+  const ours = teamMode === "vacio" ? [] : (await known.json()).users ?? [];
   const people = ours.map((user, i) => ({ id: user.id, display_name: user.display_name, first_name: "", last_name: "", role: i === 0 ? "admin" : "member", active: i !== 1 }));
   if (ours.length) people.push({ id: "00000000-0000-4000-8000-0000000000aa", display_name: "", first_name: "Solo", last_name: "en Plane", role: "member", active: true },
     { id: "00000000-0000-4000-8000-0000000000ab", display_name: "Cliente invitado", first_name: "", last_name: "", role: "guest", active: true });
@@ -218,12 +222,28 @@ const sourceMode = path => ({
   "/api/sections/notifications": feedMode, "/api/reception/v1/summary": inboxMode, "/api/sections/studio/format-approvals": approveMode,
 })[path];
 
+// This same server, asked as the person who asks.
+const self = (req, path) => fetch(`http://127.0.0.1:${req.socket.localPort}${path}`, { headers: { cookie: req.headers.cookie ?? "", accept: "application/json" } });
+/** What a link to an application opens, as the lists of this person name it now: nobody else is told. */
+async function nameOf(req, address) {
+  const find = (value) => {
+    if (!value || typeof value !== "object") return "";
+    if (value.href === address) { const name = value.name ?? value.title; if (typeof name === "string") return name; }
+    for (const inner of Object.values(value)) { const name = find(inner); if (name) return name; }
+    return "";
+  };
+  if (!/\/(?:issues|browse)\/./.test(address)) return "";
+  const month = currentMonth(), lists = ["plan", "studio", "paid", "notifications", ...[-1, 1].map((by) => "planner?month=" + shiftMonth(month, by))].map((id) => self(req, "/api/sections/" + id).then((answer) => (answer.ok ? answer.json() : null), () => null));
+  for (const list of lists) { const name = find(await list); if (name) return name; }
+  return "";
+}
+
 async function answer(req, res) {
   const url = new URL(req.url, "http://localhost");
   if (url.searchParams.has("datos")) {
     const all = { vacio: "vacio", muchos: "muchos" }[url.searchParams.get("datos")] ?? "ok";
     await selectVolume(all === "muchos");
-    mode = planMode = noticesMode = feedMode = inboxMode = plannerMode = deptMode = myClientsMode = adminsMode = equipoMode = all;
+    mode = planMode = noticesMode = feedMode = inboxMode = plannerMode = deptMode = myClientsMode = adminsMode = teamMode = all;
     newsMode = all === "muchos" ? "muchas" : all;
     resultsMode = issuesMode = all === "vacio" ? "vacio" : "ok";
   }
@@ -257,7 +277,7 @@ async function answer(req, res) {
   if (url.searchParams.has("anuncios")) mode = url.searchParams.get("anuncios");
   if (url.searchParams.has("lote")) batchMode = url.searchParams.get("lote");
   if (url.searchParams.has("herramientas")) publishedMode = url.searchParams.get("herramientas");
-  if (url.searchParams.has("equipo")) equipoMode = url.searchParams.get("equipo");
+  if (url.searchParams.has("equipo")) teamMode = url.searchParams.get("equipo");
   if (url.searchParams.has("plan")) planMode = url.searchParams.get("plan");
   // The notices of the departments (nexo-avisos.v1). ?avisos=ok|vacio|503.
   if (url.searchParams.has("avisos")) noticesMode = url.searchParams.get("avisos");
@@ -270,23 +290,9 @@ async function answer(req, res) {
       ...(noticesMode === "vacio" ? {} : noticesMode === "muchos" ? { inbox: { count: 58, more: true }, to_review: { count: 124, more: true }, alerts: { count: 99, more: true }, offer_alerts: { count: 37, more: true }, ready_to_publish: { count: 215, more: true } } : { inbox: { count: 2, more: false }, to_review: { count: 4, more: false }, alerts: { count: 3, more: true }, offer_alerts: { count: 1, more: false }, ready_to_publish: { count: 5, more: false } }) };
     return res.writeHead(noticesMode === "503" ? 503 : 200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body));
   }
-  // The two feeds of Inicio. ?notificaciones=ok|vacio|403|503 and ?recepcion=ok|vacio|403|503.
+  // The two feeds of Inicio, which work-routes.mjs answers. ?notificaciones=ok|vacio|403|503 and ?recepcion=ok|vacio|403|503.
   if (url.searchParams.has("notificaciones")) feedMode = url.searchParams.get("notificaciones");
   if (url.searchParams.has("recepcion")) inboxMode = url.searchParams.get("recepcion");
-  if (url.pathname === "/api/sections/inbox") {
-    const failed = Number(inboxMode) || 0, empty = inboxMode === "vacio";
-    const ago = hours => new Date(started - hours * 3600_000).toISOString(), second = url.searchParams.has("cursor_items");
-    const body = failed ? { error: "request_failed" } : { schema_version: "nexo-recepcion.v1", workspace_slug: "demo", total: empty ? 0 : 3, next_cursor: { items: empty || second ? null : "c2" }, items: empty ? [] : second
-        ? [{ id: "i3", channel: "email", received_at: ago(80), title: "", sender: "compras@ejemplo.invalid", project: { identifier: "CLI" }, unassigned: false, href: "/demo/projects/p/intake/?inboxIssueId=i3" }]
-        : [{ id: "i1", channel: "whatsapp", received_at: ago(5), last_message_at: ago(2), title: "Conversación de WhatsApp", summary: "¿Quedan plazas para la escapada Salina? [TELÉFONO]", sender: "Perfil · •••123", forwarded: true, project: { name: "Recepción" }, unassigned: true, href: "/demo/projects/p/intake/?inboxIssueId=i1" },
-          { id: "i2", channel: "email", received_at: ago(26), title: "Cambio en el vídeo de Elena", summary: "Nos gustaría cambiar la música del cierre.", sender: "cliente@ejemplo.invalid", project: { name: PROJECTS[1].name }, unassigned: false, href: "/demo/projects/p/intake/?inboxIssueId=i2" }] };
-    if (inboxMode === "muchos" && body.items?.length) {
-      body.items = Array.from({ length: 50 }, (_, i) =>   // what Plane returns at most: ten notifications, fifty conversations a page
-        ({ ...body.items[i % body.items.length], id: `m${i}` }));
-      body.total = 58;
-    }
-    return res.writeHead(failed || 200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body));
-  }
   // The person's WhatsApp binding (Mi perfil → Mi agente): the portal's own, or ?whatsapp=verified|opted_in|none|503|falla: `falla`
   // shows a verified number whose write fails. A write that works moves the state, as the BFF would.
   if (url.searchParams.has("whatsapp")) whatsappMode = url.searchParams.get("whatsapp");
@@ -341,15 +347,18 @@ async function answer(req, res) {
   // Plane and the modules that are not in this repository: a page of the frame that says so (app-pages.mjs).
   const app = appOf(url.pathname);
   if (app) {
-    const session = await fetch(f.base + "/auth/session", { headers: { cookie: transport.upstreamCookie(req.headers.cookie) } }), page = session.ok ? await f.server.pageFor(await session.json()) : null;
-    // Whoever is not of the team has no menu to write: their own page, or the sign-in.
-    if (!page) return res.writeHead(302, { location: "/next/", "cache-control": "no-store" }).end();
-    return res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store", "content-security-policy": CSP }).end(laterPage(appPage(app), page));
+    const said = await self(req, "/auth/session"), session = said.ok ? await said.json() : null, page = session && await f.server.pageFor(session);
+    const send = (html) => res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store", "content-security-policy": CSP }).end(html);
+    if (!session) return res.writeHead(302, { location: "/?" + new URLSearchParams({ next: url.pathname }), "cache-control": "no-store" }).end();
+    if (page) return send(laterPage(appPage(app, await nameOf(req, url.pathname + url.search)), page));
+    // Whoever is not of the team has no menu to write: their project in Plane while it is shared, or their own page.
+    if (app === "plane") return send(await guestPlanePage(session.user.projects?.find(({ id }) => url.pathname.split("/")[3] === id)?.name));
+    return res.writeHead(302, { location: "/next/", "cache-control": "no-store" }).end();
   }
   // The menu asks each module whether it is up. The modules are pretended here, so they all are.
   if (MATRIX.sections.some(section => section.health === url.pathname)) return res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end('{"ok":true}');
   if (url.pathname.startsWith("/api/equipo/v1/")) {
-    const [status, body] = await equipo(url.pathname.slice("/api/equipo/v1".length), transport.upstreamCookie(req.headers.cookie));
+    const [status, body] = await teamResponse(url.pathname.slice("/api/equipo/v1".length), transport.upstreamCookie(req.headers.cookie));
     return res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body));
   }
   if (url.searchParams.has("incidencias")) issuesMode = url.searchParams.get("incidencias");
@@ -366,7 +375,7 @@ async function answer(req, res) {
   const { upstream, headers } = await transport.forward(req, f.base);
   if (await webs.after(req, res, url, upstream, headers)) return;
   // This address, as the browser wrote it: the proxy in front, if there is one, says whether it came by https.
-  const mine = text => withOwnPlane(text, demoOrigin(req));
+  const mine = text => withOwnAddresses(text, demoOrigin(req));
   if (url.pathname === "/next/guias/" && upstream.status === 200) return res.writeHead(200, headers).end(mine(await withNews(await upstream.text(), newsMode)));
   if (url.pathname === "/api/bff/v1/my-clients" && upstream.ok && ["uno", "vacio", "sin-plane"].includes(myClientsMode)) {
     const value = await upstream.json();
@@ -391,34 +400,34 @@ async function answer(req, res) {
 
 /**
  * Starts the example company and answers with its address and how to stop it.
- * @param {{ port?: number, host?: string, dist?: string, signIn?: boolean, person?: string, news?: string, views?: string, key?: Buffer }} [o]
+ * @param {{ port?: number, host?: string, dist?: string, signIn?: boolean, person?: string, news?: string, views?: string, key?: Buffer, samples?: boolean }} [o]
  *   dist: a portal already built; without it, one is built with a synthetic recording for every guide video.
  */
-export async function startExample({ port = 4393, host = "127.0.0.1", dist = null, signIn = false, person = ANA, news = "vacio", views = "si", names, adminDir } = {}) {
+export async function startExample({ port = 4393, host = "127.0.0.1", dist = null, signIn = false, person = ANA, news = "vacio", views = "si", names, adminDir, samples = true } = {}) {
   const examples = new Set();
   const closers = [], t = { after: (fn) => closers.push(fn) };
   const personProjects = id => projectsMode !== "ninguno" && linkMode === "ok" ? projects(id) : [];
-  f = await bff(t, { construir: !dist, dist, buscador: true, views: () => viewsMode === "si",
-    members, names: { ...directoryNames, [GUEST]: "Cliente invitado", ...names }, approvals: true, clientesPanel: "1",
-    permiso: (person, _name, id, tx) => publishedMode === "ok" && (examples.has(id)
+  f = await bff(t, { buildPages: !dist, dist, search: true, views: () => viewsMode === "si",
+    members, names: { ...directoryNames, [GUEST]: "Cliente invitado", ...names }, approvals: true, clientsPanel: "1",
+    permission: (person, _name, id, tx) => publishedMode === "ok" && (examples.has(id)
       || f.server.permisosStore.mayUseTool(person, id, tx)),
     projects: personProjects,
     renderFrame: companyFrame("agency", page => company.configure(page)), services: adminServices,
-    catalogo: packagedCatalogue });
+    catalogue: packagedCatalogue });
   Object.assign(options, { signIn, person });
   started = Date.now();
   [newsMode, viewsMode, publishedMode] = [news, views, "ok"];
-  await publishExamples();
+  await publishExamples(samples);
   for (const { id } of await f.server.db.query("SELECT id FROM tool_registry WHERE state='active'")) examples.add(id);
   if (adminDir) closers.unshift(await exampleAdmin(adminDir, f));
-  transport = demoTransport("oiksys-example", async person => f.sesion(person, { ttl: DEMO_SESSION_MS, anchor: await anchorOf(f.server.db, person) }));
-  admin = adminRoutes({ transport, base: f.base, down: () => equipoMode === "503" });
+  transport = demoTransport("oiksys-example", async person => f.signIn(person, { ttl: DEMO_SESSION_MS, anchor: await anchorOf(f.server.db, person) }));
+  admin = adminRoutes({ transport, base: f.base, down: () => teamMode === "503" });
   const clients = await directory(f.server);
   await agencyAdmin(f.server, ids);
   webs = await websDemo({ server: f.server, base: f.base, transport: () => transport, ids, names: { ...directoryNames, ...names }, projects: PROJECTS, owner: OWNER });
   const company = companyDemo({ kind: "agency", site: SITE, matrix: MATRIX, server: f.server, base: f.base, transport, accounts,
-    session: person => f.sesion(person, { ttl: DEMO_SESSION_MS }), configure,
-    links: (text, origin) => withOwnPlane(webs.page(text, origin), origin) });
+    session: person => f.signIn(person, { ttl: DEMO_SESSION_MS }), configure,
+    links: (text, origin) => withOwnAddresses(webs.page(text, origin), origin) });
   work = workRoutes({ company: "agency", server: f.server, base: f.base, transport, clients, ids, owner: OWNER,
     configure: company.configure, mode: sourceMode, extra: clientBlocks(clients), projects: personProjects });
   return listenDemo(company.around(answer), port, host, closers);
@@ -436,7 +445,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     if (!built) console.error("The example tool could not be built: /m/ejemplo/ shows a stand-in. Try: pnpm install --frozen-lockfile && pnpm build, in example/");
   }
   const port = Number(process.env.PORT ?? 4393), host = process.env.HOST ?? "127.0.0.1";
-  const example = await startExample({ port, host, dist, adminDir: process.env.OIKSYS_EXAMPLE_ADMIN_DIR, signIn: true, person: OWNER, views: "si",
+  const example = await startExample({ port, host, dist, adminDir: process.env.OIKSYS_EXAMPLE_ADMIN_DIR, signIn: true, person: OWNER, views: "si", samples: false,
     names: { [OWNER]: "Olga Ejemplo", [ANA]: "Ana Ejemplo", [BEA]: "Bea Ejemplo", [GUEST]: "Cliente invitado" } });
   console.log(`OikSys is ready: ${example.address}/  (example company, invented data; stop with Ctrl+C)`);
   const stop = async () => { await example.close(); process.exit(0); };

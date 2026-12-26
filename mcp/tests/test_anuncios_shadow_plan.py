@@ -97,7 +97,7 @@ def test_the_shadow_pair_turns_on_together_or_not_at_all(single):
     assert anuncios.parse_tools("get_analysis_wall") == {"get_analysis_wall"}
 
 
-def test_both_tools_are_writes_that_need_editar():
+def test_both_tools_are_writes_that_need_the_edit_permission():
     assert {"apply_analysis_proposal", "get_analysis_meta_write_preview"} <= anuncios.WRITES
     assert anuncios.parse_tools("apply_analysis_proposal, get_analysis_meta_write_preview") == anuncios.WRITES & {
         "apply_analysis_proposal", "get_analysis_meta_write_preview"}

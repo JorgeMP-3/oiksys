@@ -1,7 +1,5 @@
-// OikSys frame v1 · who to ask for access: the names of
-// the people who administer, from GET /api/bff/v1/administrators (oiksys.bff-administrators.v1), and the sentence
-// that names them. One model for the two places that say «ask who administers»: the «sin acceso» page (denied.js)
-// and Mi perfil → Tu rol (profile.js). Both paint the general sentence first; it changes only when names arrive.
+// OikSys frame v1 · GET /api/bff/v1/administrators (oiksys.bff-administrators.v1).
+// Show a general request for help first. Add the administrators' names only if the response is valid.
 import { ask as askSite } from "./session.js";
 
 export const ADMINISTRATORS = "/api/bff/v1/administrators";

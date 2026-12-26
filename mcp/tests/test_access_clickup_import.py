@@ -3,11 +3,14 @@
 The portal is simulated with its two contracts, permissions and registry of clients. The person sees one Plane
 project, P, of the client Norte. Only invented data.
 """
+import json
+
 import httpx
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 
 from plane_mcp import plane
+from plane_mcp.config import get_settings
 from plane_mcp.mcp_server import PlaneMCP
 from plane_mcp.oiksys_identity import Person
 from plane_mcp.oiksys_permissions import PermissionClient
@@ -32,6 +35,11 @@ class Portal:
                 'schema_version': 'oiksys.client-registry.v1', 'revision': 1,
                 'clients': [{'id': cid, **({'name': name} if name else {}), 'state': 'active', 'plane_history': [project],
                              'plane': {'project_id': project}} for cid, (name, project) in self.clients.items()]})
+        if request.url.path.startswith('/internal/permisos/v1/personas/'):
+            scope = {action: granted if granted == '*' else sorted(granted) for action, granted in self.grants.items()}
+            return httpx.Response(200, headers={'etag': '"synthetic"'}, json={
+                'schema_version': 'oiksys.permisos.v1', 'user_id': request.url.path.rsplit('/', 1)[1],
+                'member_type': 'team', 'role': None, 'permisos': {'mcp': {'leer': '*', 'editar': '*'}, 'plane': scope}})
         assert request.url.path == '/internal/permisos/v1/comprobar'
         app, action, client = (request.url.params.get(key) for key in ('app', 'accion', 'cliente'))
         granted = '*' if app == 'mcp' else self.grants[action]
@@ -134,10 +142,26 @@ def test_my_client_is_recognised_by_its_name_in_the_registry(world):
 
 
 @pytest.mark.parametrize('named', [{}, {'project_id': P}])
-def test_calling_my_project_like_another_client_does_not_open_its_campaigns(world, named):
+@pytest.mark.parametrize('registered', ['Sur', 'Automóviles Costa', None])
+def test_calling_my_project_like_a_space_does_not_open_its_campaigns(world, named, registered):
+    """The space is of another client, with the same name or another in the registry, or of no client."""
     world.of('Grupo Sur')
     world.project['name'] = 'Sur'
+    if registered:
+        world.portal.clients[SUR] = (registered, SUR_PROJECT)
+    else:
+        del world.portal.clients[SUR]
     world.refuses(**named)
+
+
+def test_a_space_with_another_name_is_linked_to_my_client(world, monkeypatch, tmp_path):
+    world.portal.clients[NORTE] = ('Automóviles Costa', P)
+    world.refuses()
+    links = tmp_path / 'clickup.json'
+    links.write_text(json.dumps({'clients': {'space809': NORTE, 'space-child': NORTE}}))
+    links.chmod(0o600)
+    monkeypatch.setattr(get_settings(), 'clickup_audiovisual_mapping_file', str(links))
+    world.imports()
 
 
 def test_two_clients_called_the_same_need_both(world):

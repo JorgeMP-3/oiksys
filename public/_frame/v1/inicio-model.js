@@ -1,6 +1,6 @@
 // OikSys frame v1 · what the Ads block of Inicio says, decided from the answers alone. No DOM here, so
-// test/ can run it. The sums are those of /inicio-anuncios.js (oiksys-ads.v1).
-import { resumenPaid, money, count, delta } from "../../inicio-anuncios.js";
+// tests/ can run it. The sums are those of /inicio-anuncios.js (oiksys-ads.v1).
+import { summarizePaidMedia, money, count, delta } from "../../inicio-anuncios.js";
 export { money, count, delta };
 
 // The list of clients did not arrive. Only a 403 means «no access»; a 401 from Anuncios is the module's
@@ -37,7 +37,7 @@ export function adsBlock(open, settled) {
   const totals = new Map(), failed = [];
   settled.forEach((answer, i) => (answer.status === "fulfilled" ? totals.set(open[i].id, answer.value) : failed.push({ name: open[i].name, status: answer.reason?.status })));
   if (!totals.size) return { kind: failed.length && failed.every((f) => f.status === 403) ? "denied" : "down" };
-  const summary = resumenPaid(open, totals), names = failed.map((f) => f.name);
+  const summary = summarizePaidMedia(open, totals), names = failed.map((f) => f.name);
   if (!summary) return { kind: "empty", failed: names };
   return { kind: "ready", summary, failed: names, otherGroups: summary.otherGroups, asked: open.length, partial: names.length > 0 || summary.otherGroups > 0 };
 }

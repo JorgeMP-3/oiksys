@@ -1,10 +1,10 @@
 import { forgetPerson } from "../views.mjs";
-// OikSys's identity map (#153): verified (issuer, sub) → stable user.id, as in oiksys.identity.v1.
+// OikSys's identity map: verified (issuer, sub) → stable user.id, as in oiksys.identity.v1.
 // - Whoever already exists keeps the UUID of their Plane user as user.id; the sub of the identity provider does not
 //   replace it.
 // - It never links or looks up by address, and signing in creates no people: an administrator gives the link.
 // - A link is not reassigned: to change it, it has to be withdrawn first, and that is audited.
-// In the bff database of OikSys's PostgreSQL (#164).
+// In the bff database of OikSys's PostgreSQL.
 import { randomUUID } from "node:crypto";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -26,7 +26,7 @@ const validKey = (issuer, subject) => check(typeof issuer === "string" && issuer
 const validActor = actor => check(typeof actor === "string" && UUID.test(actor), "invalid_actor");
 
 export class IdentityMap {
-  constructor({ db, now = Date.now }) { this.db = db; this.now = now; }
+  constructor({ db, now = Date.now, owners = new Set() }) { this.db = db; this.now = now; this.owners = owners; }
   // The writes of the map are serialized between instances.
   tx(fn) {
     return this.db.tx(async tx => {
@@ -34,7 +34,7 @@ export class IdentityMap {
       return fn(tx);
     });
   }
-  // `issuance`: the non-secret reference of an emergency issuance (#1544), on its own rows only.
+  // `issuance`: the non-secret reference of an emergency issuance, on its own rows only.
   async audit(q, actor, action, user_id, issuer = null, subject = null, plane_user_id = null, issuance = null) {
     await q.run(`INSERT INTO oiksys_identity_audit (at, actor, action, issuer, subject, user_id, plane_user_id, issuance)
       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`, [this.now(), actor, action, issuer, subject, user_id, plane_user_id, issuance]);
@@ -49,7 +49,7 @@ export class IdentityMap {
     return row ? { id: row.id, plane_user_id: row.plane_user_id ?? null, generation: row.generation } : null;
   }
 
-  // The address of the link (oiksys.directorio.v1, #446): on each own sign-in, the `email` claim only if the identity
+  // The address of the link (oiksys.directorio.v1): on each own sign-in, the `email` claim only if the identity
   // provider gives it verified; if it does not arrive, is not verified or does not have the shape of an address, it is
   // deleted (the earlier one is not kept). Only the link (issuer, subject) of that sign-in writes it, and each change
   // goes to the audit without the address: the actor is the person. Returns true if something changed. `resolved` is
@@ -146,7 +146,7 @@ export class IdentityMap {
 
   // `expected` ({user_id, generation}, optional): it is only withdrawn if the link still belongs to that person and
   // that generation, in the same statement and under the map's lock. If between the read and the order it was withdrawn
-  // and linked to another person (or created again), nothing is touched and it returns false (#471).
+  // and linked to another person (or created again), nothing is touched and it returns false.
   async unlink(issuer, subject, actor, { user_id = null, generation = null } = {}) {
     validKey(issuer, subject); validActor(actor);
     check([user_id, generation].every(v => v === null || (typeof v === "string" && UUID.test(v))), "invalid_request");
@@ -163,7 +163,7 @@ export class IdentityMap {
     });
   }
 
-  // Adoption (oiksys#131): a new person with id = Plane UUID and their login, recorded under the run of the kit in the
+  // Adoption: a new person with id = Plane UUID and their login, recorded under the run of the kit in the
   // same transaction. Repeating with the same run returns `adopted: false` (a lost answer). If the person, the UUID or
   // the login already existed in another way, `preexisting`: they are not taken over.
   async adopt(issuer, subject, planeUserId, run, actor) {
@@ -217,6 +217,7 @@ export class IdentityMap {
 
   async setStatus(userId, status, actor) {
     validActor(actor);
+    check(typeof userId === "string" && UUID.test(userId), "invalid_user");
     check(["active", "disabled"].includes(status), "invalid_status");
     return this.tx(async q => {
       const [user] = status === "disabled" ? await q.query("SELECT plane_user_id FROM oiksys_users WHERE id=$1 FOR UPDATE", [userId]) : [];
@@ -233,9 +234,9 @@ export class IdentityMap {
       LEFT JOIN oiksys_identities i ON i.user_id = u.id ${userId ? "WHERE u.id = $1" : ""} ORDER BY u.id, i.issuer`, userId ? [userId] : []);
   }
 
-  // Administration orders (#217). Whoever calls sets `actor` from a verified session, never the data. `authorized(tx)`
+  // Administration orders. Whoever calls sets `actor` from a verified session, never the data. `authorized(tx)`
   // checks the actor again inside the transaction that writes, with bff.ajustes (the lock of the revocations of role
-  // and of the settings, #213) and that of the map taken: a pending write does not survive losing the administration,
+  // and of the settings) and that of the map taken: a pending write does not survive losing the administration,
   // the deactivation of the person or the withdrawal of their link. Order: bff.ajustes and then the map.
   async administer(order, data, actor, authorized, { before = async () => {}, after = async () => {} } = {}) {
     check(data && typeof data === "object" && !Array.isArray(data), "invalid_request");
@@ -256,6 +257,30 @@ export class IdentityMap {
       await tx.query("SELECT pg_advisory_xact_lock(hashtext('bff.ajustes'))");
       await tx.query("SELECT pg_advisory_xact_lock(hashtext('oiksys.identity-map'))");
       check(await authorized(tx) === true, "forbidden");
+      // Check the actual target under the write lock. In a withdrawal, user_id and
+      // generation are optional preconditions, never evidence of who owns the link.
+      if (["desactivar", "retirar", "deshacer-adopcion"].includes(order)) {
+        let target = order === "desactivar" ? user_id : plane_user_id;
+        if (order === "retirar") {
+          validKey(issuer, subject);
+          const [link] = await tx.query("SELECT user_id FROM oiksys_identities WHERE issuer=$1 AND subject=$2 FOR UPDATE", [issuer, subject]);
+          target = link?.user_id;
+        }
+        check(target !== actor && !this.owners.has(target), "forbidden");
+      }
+      // Which account is an owner's is decided by an owner or from the server, never by another administrator: whoever
+      // signs in with it is the owner. In these orders either ID can be that of an owner.
+      if (["enlazar", "enlazar-plane", "adoptar"].includes(order) && !this.owners.has(actor))
+        check(![user_id, plane_user_id].some(id => this.owners.has(id)), "forbidden");
+      // A damaged installation may have lost the original link. Only host recovery
+      // can reclaim the account recorded by firstOwner, even while the portal is up.
+      if (order === "crear" && this.owners.size) {
+        validKey(issuer, subject);
+        const reserved = await tx.query(`SELECT 1 FROM oiksys_identity_audit
+          WHERE action='identity_linked' AND actor=user_id AND issuer=$1 AND subject=$2
+          AND user_id=ANY($3::text[]) LIMIT 1`, [issuer, subject, [...this.owners]]);
+        check(!reserved.length, "forbidden");
+      }
       // Over the same transaction: the tx() of each order reuses it instead of opening another.
       await before(tx, order, data);
       const result = await orders(new IdentityMap({ db: tx, now: this.now }))[order]();

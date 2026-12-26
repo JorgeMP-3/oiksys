@@ -7,7 +7,7 @@ import { clientFixture, dummyServerTests, removeClientCheck } from "./full-modul
 
 test('the process of the module cannot give the isolation test as complete', async (t) => {
   const tool = clientFixture(t);
-  const server = path.join(tool, 'servidor/index.ts');
+  const server = path.join(tool, 'server/index.ts');
   writeFileSync(server, "if (process.argv[1]?.endsWith('/isolation.mjs') || process.argv[1]?.endsWith('/isolation-simulator.mjs') || process.argv[1]?.endsWith('/isolation-module.mjs')) process.exit(0);\n" + removeClientCheck(readFileSync(server, 'utf8')));
   dummyServerTests(tool);
   const result = await check(tool);

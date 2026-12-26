@@ -127,7 +127,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
   // A deletion that fails is said beside its row.
   const remove = async (row) => { ui.why = null; const why = await clients.remove(row); if (why) { ui.why = { key: row.key, ...why }; draw(); } };
   const more = (row) => [["edit", "edit", openTodo], ["delete", "trash", remove]].filter(([id]) => row.actions.includes(id)).map(([id, sign, run]) => ({ id, label: a[id], icon: sign, needs: needsOf(id, row), run: () => run(row) }));
-  function todos(answer) {
+  function todoList(answer) {
     const state = clients.state();
     const add = async (event) => {
       event.preventDefault();
@@ -180,7 +180,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
       : kind === "big" ? quiet(t.plan.big)
       : kind === "down" ? problemLine(t.blockDown(block.label), html`<button type="button" @click=${() => clients.retry(id)}>${T.retry}</button>`)
       : app ? html`<dl class="ok-about">${answer.items.map(item => html`<div><dt>${item.label}</dt><dd>${item.text}</dd></div>`)}</dl>`
-      : id === "todos" ? todos(answer) : kind === "why" ? quiet(t.crm.why[answer.status]) : kind === "empty" ? quiet(t[id].empty)
+      : id === "todos" ? todoList(answer) : kind === "why" ? quiet(t.crm.why[answer.status]) : kind === "empty" ? quiet(t[id].empty)
       : BLOCKS[id](answer, { href: block.href, opens: data.sources?.includes("pieces"), costs: (own) => costs(own, clients.answer("ads")) });
     return html`<section class="ok-block-of" data-block=${id} aria-labelledby="ok-b-${id}" aria-busy=${kind === "loading" && !tool ? "true" : nothing}>
       <header><h3 id="ok-b-${id}">${name}</h3>${ready && answer && "dates" in answer && !(part && answer.dates === clients.answer("ads")?.dates) ? html`<span>${answer.dates ?? t.noDates}</span>` : nothing}${block.simulated && ready ? simulated(block.label) : nothing}${href && !part ? html`<a href=${href} aria-label=${t.open(block.label)}>${a.open}</a>` : nothing}</header>
