@@ -69,6 +69,8 @@ export async function workServer(name, more = {}) {
       const answer = demo.answer(req.method, url, body ? JSON.parse(body) : undefined);
       return answer ? json(...answer) : json(404, { error: { code: "not_found" } });
     }
+    // The build puts here the noun of the installation (src/build.mjs); this server has none.
+    if (path === "/src/installation.mjs") return res.writeHead(200, { "content-type": TYPES[".js"], "cache-control": "no-cache" }).end("export const CLIENT_NOUN = null;");
     const file = normalize(path), place = at("public" + file);
     const found = libraries.get(file.replace("/_frame/v1/", "")) ?? await readFile(place).catch(() => null);
     return found ? res.writeHead(200, { "content-type": TYPES[extname(place)] ?? "application/octet-stream", "cache-control": "no-cache", "content-security-policy": CSP }).end(found) : json(404, { error: { code: "not_found" } });

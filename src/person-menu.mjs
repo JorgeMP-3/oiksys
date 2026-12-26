@@ -48,7 +48,7 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
     (module && id !== "administration" ? applications : pages).push(item);
     if (id !== "administration") daily.push(item);
   }
-  const clients = entry("clients", T.frame.entries.clients, PAGES.clients);
+  const clients = entry("clients", T.frame.entries.clients, PAGES.clients, matrix.clientIcon ?? "clients");
   pages.push(clients);
   daily.push(clients);
   const home = see("home");

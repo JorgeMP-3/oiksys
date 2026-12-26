@@ -2,7 +2,9 @@
 // them. Scripts and pages read it from here; no text of these screens is written anywhere else.
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
-export default {
+import { catalogue, agree, phrase } from "./client-words.js";
+
+export default catalogue({
   frame: {
     nav: "Principal", more: "Más", tabs: "Secciones", crown: "OikSys y tu cuenta", skip: "Saltar al contenido", home: (name) => (name ? `OikSys, ${name}. Ir a Inicio` : "OikSys. Ir a Inicio"),
     all: "Menú completo", allShort: "Menú", search: "Buscar", help: "Ayuda", profile: "Mi perfil", logout: "Salir", logoutFailed: "No se pudo salir. Reintenta", light: "Claro", dark: "Oscuro", mode: "Aspecto", person: "Tu cuenta",
@@ -55,17 +57,17 @@ export default {
     new: "Nuevo cliente", rename: "Cambiar nombre", archive: "Archivar", kind: "Cliente", list: "Todos los clientes", untitled: "Pieza sin nombre",
     filter: "Filtrar clientes", noMatch: "Ningún cliente se llama así.",
     places: { mine: "Te toca", arrived: "Aviso" }, andMore: (n) => `y ${n} más`, workDown: "No se ha podido leer todo lo que te toca. Puede faltar algo junto a cada nombre.", workMore: "Hay más de lo que sale junto a cada nombre.", workWhere: "Verlo en Inicio",
-    archived: { show: "Ver archivados", name: "Archivados", none: "No hay nada archivado.", back: "Recuperar", down: "No se han podido leer los archivados." },
+    archived: { show: agree("Ver archivados", "Ver archivadas"), name: agree("Archivados", "Archivadas"), none: "No hay nada archivado.", back: "Recuperar", down: agree("No se han podido leer los archivados.", "No se han podido leer las archivadas.") },
     cols: { client: "Cliente", spend: "Gasto", leads: "Leads", cpl: "Coste por lead", change: "Leads, frente a antes" }, better: "mejor", worse: "peor",
     figures: "Anuncios, últimos 30 días.", synthetic: "Datos de ejemplo",
-    figuresDown: "Anuncios no responde: la lista va sin cifras.", total: (currency) => (currency ? `Total en ${currency}` : "Total"), totalOf: (n, failed) => (n === 1 ? "Anuncios de un cliente" : `Anuncios de ${n} clientes`) + (failed ? `, ${failed === 1 ? "falta" : "faltan"} ${failed}` : ""),
-    otherGroups: (names, n) => `${n > 3 ? `${n} clientes` : names} ${n > 1 ? "tienen" : "tiene"} también cifras en otra moneda, o contadas de otra forma, que no salen junto a su nombre. Están en ${n > 1 ? "sus fichas" : "su ficha"}.`,
+    figuresDown: "Anuncios no responde: la lista va sin cifras.", total: (currency) => (currency ? `Total en ${currency}` : "Total"), totalOf: (n, failed) => (n === 1 ? phrase`Anuncios de un cliente` : phrase`Anuncios de ${n} clientes`) + (failed ? `, ${failed === 1 ? "falta" : "faltan"} ${failed}` : ""),
+    otherGroups: (names, n) => phrase`${n > 3 ? phrase`${n} clientes` : names} ${n > 1 ? "tienen" : "tiene"} también cifras en otra moneda, o contadas de otra forma, que no salen junto a su nombre. Están en ${n > 1 ? "sus fichas" : "su ficha"}.`,
     totalApart: "No hay un total: las cifras no se cuentan igual en todos los clientes.", units: { leads: "leads", cpl: "por lead" }, noFigures: "Sin anuncios", figuresFailed: "Anuncios no responde", missing: { link: "Sin tu cuenta de Plane puede faltar algún cliente.", down: "Plane no responde: puede faltar algún cliente." },
-    empty: ["Todavía no ves ningún cliente", "Aparecen aquí cuando alguien te da acceso. Si falta alguno, pídeselo a {who}."], emptyNew: ["Todavía no hay clientes", "Para empezar, pulsa «Nuevo cliente»."],
+    empty: ["Todavía no ves ningún cliente", agree("Aparecen aquí cuando alguien te da acceso. Si falta alguno, pídeselo a {who}.", "Aparecen aquí cuando alguien te da acceso. Si falta alguna, pídeselo a {who}.")], emptyNew: ["Todavía no hay clientes", "Para empezar, pulsa «Nuevo cliente»."],
     denied: ["Esta página es del equipo", "Tu cuenta no tiene acceso a los clientes. Si lo necesitas, pídeselo a {who}."], adsDenied: "No tienes acceso a Anuncios, así que la lista va sin sus cifras. Si lo necesitas, pídeselo a {who}.", down: ["No se han podido cargar los clientes", "Suele volver en unos minutos."],
     // {who}: the names of who administers, joined with `admins`, or `anyone` while they are not known.
     anyone: "quien administra", admins: { and: ", ", or: " o ", orBeforeO: " u ", more: " u otra persona que administra" },
-    unknown: ["No encontramos ese cliente", "Puede estar archivado, o no estar entre los que puedes ver."], choose: "Periodo",
+    unknown: ["No encontramos ese cliente", agree("Puede estar archivado, o no estar entre los que puedes ver.", "Puede estar archivada, o no estar entre las que puedes ver.")], choose: "Periodo",
     periods: { last_7_days: "Últimos 7 días", last_30_days: "Últimos 30 días", month: "Este mes", last_month: "Mes pasado", last_90_days: "Últimos 90 días" },
     noPlane: "No tiene un proyecto de Plane en el que estés: aquí no salen sus piezas ni su plan.", link: "Para ver sus piezas y su plan, conecta tu cuenta de Plane.", linkAsk: "Para ver sus piezas y su plan, tu cuenta tiene que estar conectada con Plane. Pídeselo a quien administra.", connect: "Conectar con Plane", reference: "Copiar referencia",
     directoryOnly: "Tienes acceso a su ficha, pero no a sus datos en las aplicaciones.", link_: "Copiar enlace",
@@ -81,11 +83,11 @@ export default {
     studio: { pending: "Pendientes", review: "En revisión", none: "Ninguna", empty: "Nada pendiente ni en revisión.", undated: "sin fecha", more: (n) => `y ${n} más`, moreUnknown: "Y más en Piezas.", down: "No se han podido leer." },
     webs: { empty: "Sin webs publicadas." },
     form: { name: "Nombre del cliente", create: "Crear cliente", save: "Guardar nombre", missing: "Escribe el nombre.", invalid: "Ese nombre no vale: sin «@» y con un máximo de 200 letras.", same: "Es el nombre que ya tiene.",
-      changed: (name) => `Alguien ha cambiado el nombre antes: ahora se llama «${name}». Lo que has escrito sigue aquí.`, archived: "Alguien lo ha archivado antes.",
+      changed: (name) => `Alguien ha cambiado el nombre antes: ahora se llama «${name}». Lo que has escrito sigue aquí.`, archived: agree("Alguien lo ha archivado antes.", "Alguien la ha archivado antes."),
       renamed: (name) => `Alguien le ha cambiado el nombre: ahora se llama «${name}».`, unread: "No se ha podido leer cómo está ahora.",
-      repeated: (name) => `Ya hay uno que se llama «${name}».`, repeatedArchived: (name) => `Hay uno archivado que se llama «${name}».`, another: "Crear otro igual",
-      archive: (name) => `¿Archivar ${name}?`, archiveAbout: `Sale de las listas. No se borra nada. Puedes recuperarlo en «Ver archivados».` },
-    did: { create: "Cliente creado", rename: "Nombre cambiado", archive: "Archivado", recover: "Recuperado", notRecovered: "Sigue archivado", link: "Enlace copiado", reference: "Referencia copiada", notCopied: "No se ha podido copiar. El enlace es", notCopiedReference: "No se ha podido copiar. La referencia es", unsure: "Sin confirmar" },
+      repeated: (name) => `Ya hay ${agree("uno", "una")} que se llama «${name}».`, repeatedArchived: (name) => `Hay ${agree("uno archivado", "una archivada")} que se llama «${name}».`, another: agree("Crear otro igual", "Crear otra igual"),
+      archive: (name) => `¿Archivar ${name}?`, archiveAbout: `Sale de las listas. No se borra nada. Puedes ${agree("recuperarlo en «Ver archivados»", "recuperarla en «Ver archivadas»")}.` },
+    did: { create: "Cliente creado", rename: "Nombre cambiado", archive: agree("Archivado", "Archivada"), recover: agree("Recuperado", "Recuperada"), notRecovered: agree("Sigue archivado", "Sigue archivada"), link: "Enlace copiado", reference: "Referencia copiada", notCopied: "No se ha podido copiar. El enlace es", notCopiedReference: "No se ha podido copiar. La referencia es", unsure: "Sin confirmar" },
   },
   actions: {
     seen: "Visto", approve: "Aprobar", review: "Revisar", see: "Ver", open: "Abrir", openClient: "Abrir el cliente", openSummary: "Ver en Resumen", openPlane: "Abrir en Plane", check: "Comprobar",
@@ -97,4 +99,4 @@ export default {
     unseen: "Está creado, pero tu puesto no tiene permiso para verlo. Dáselo en Administración, en «Permisos».",
     author: "Es tuya: la tiene que aprobar otra persona.", annotations: "Tiene anotaciones sin resolver.",
   },
-};
+});

@@ -29,7 +29,7 @@ import { frameLibraries } from "./frame-libraries.mjs";
 import { allPage, clientsPage, homePage, toolPage } from "./render-layout.mjs";
 import { localAdminPage } from "./render-local.mjs";
 import { connectionsText, helpPage } from "./render-help.mjs";
-import { COMPANY_THEME, INSTALLATION, SERVICES, INSTALLATION_DIR, SITE, installationFile, installationScript, installationText } from "./installation.mjs";
+import { CLIENT_NOUN, COMPANY_THEME, INSTALLATION, SERVICES, INSTALLATION_DIR, SITE, installationFile, installationScript, installationText } from "./installation.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -114,6 +114,11 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
     // The browser and the BFF validate the same proposals. Ship only the two public lists to the browser.
     if (file === "profile-model.js") source = source.replace('import { PROFILE_OPTIONS } from "../src/installation-roles.mjs";',
       () => `const PROFILE_OPTIONS = ${JSON.stringify(PROFILE_OPTIONS)};`);
+    if (file === "_frame/v1/client-words.js") {
+      await writeFile(join(outDir, file), source.replace('import { CLIENT_NOUN } from "../../../src/installation.mjs";',
+        () => `const CLIENT_NOUN = ${JSON.stringify(CLIENT_NOUN)};`));
+      continue;
+    }
     // The installation's addresses too, from the same site.json.
     const own = file.endsWith(".js") ? installationScript(source) : source;
     if (/\{(?:marca|MARCA|company|COMPANY)\}/.test(own)) await writeFile(join(outDir, file), withNames(own));
