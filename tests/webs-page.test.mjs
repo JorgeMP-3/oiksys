@@ -36,9 +36,14 @@ for (const { name, launch, context } of browsers().filter(({ name }) => ["chromi
 
     open("whose it is, who decided and what to do with a blank preview are said, also when the answers say less", "admin", async ({ page, origin }) => {
       await answer(page, "/auth/session", (body) => ({ ...body, user: { ...body.user, projects: [] } }));
-      await answer(page, "/api/webs/citas/versions/v1", (body) => ({ ...body, decisions: body.decisions.map((one) => ({ ...one, actor_id: "3f2a91bc-0000-4000-8000-000000000000" })) }));
+      await answer(page, "/api/webs/citas/versions/v1", (body) => ({ ...body, decisions: body.decisions.map((one) => ({ ...one, actor_id: "00000000-0000-4000-8000-00003f2a91bc" })) }));
       await page.goto(origin + "/next/webs/?web=citas");
       await page.getByText("Alguien del equipo (3f2a91bc) la descartó").first().waitFor();
+      // Two people may share a part of their identifier: the whole of it is one touch away.
+      const id = page.getByText("00000000-0000-4000-8000-00003f2a91bc", { exact: true }).first();
+      assert.equal(await id.isVisible(), false);
+      await page.locator(".ok-said-text summary").first().click();
+      await id.waitFor();
       assert.match(await page.locator(".ok-web-summary").innerText(), /Fuera de tus clientes/);
       const apart = page.locator(".ok-web-preview").getByRole("link", { name: "Abrir en otra pestaña" });
       assert.deepEqual([await apart.getAttribute("href"), await apart.getAttribute("target")], [origin + "/__vista/citas/v1/", "_blank"]);
