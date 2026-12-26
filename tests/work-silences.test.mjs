@@ -25,7 +25,8 @@ for (const { name, launch, context } of browsers()) describe(name, { skip: launc
     await answers();
     await page.getByRole("button", { name: "Reintentar" }).click();
     await back();
-    assert.equal(await seen(page).count(), 0);
+    // One part can come back before the others: the notice goes when all of them have.
+    await seen(page).waitFor({ state: "detached" });
   };
 
   open("Clientes: the figures and the work", "/next/clientes/?rol=admin", async ({ page }) => {

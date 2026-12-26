@@ -51,6 +51,7 @@
 .ok-net ul li { display: flex; align-items: baseline; gap: 0.5rem; padding-block: 0.6875rem; }
 .ok-net ul i { flex: none; color: var(--ok-fg-3); font-style: normal; }
 .ok-net .ok-about { margin-top: 0.25rem; }
+.ok-net .ok-about > :last-child { border-bottom: 0; }
 .ok .ok-help-text .ok-net { margin: 0; padding: 0; list-style: none; }
 .ok-net :is(ul a, .ok-net-sheet) { margin-block: -0.75rem; padding-block: 0.75rem; color: var(--ok-link); text-decoration: none; }
 .ok-net-sheet { flex: none; font-size: var(--ok-t-small); font-weight: 500; }
