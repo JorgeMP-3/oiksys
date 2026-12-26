@@ -120,7 +120,8 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
       return { ...value, stats: { items: [...all, dollars] } };
     });
     await page.goto(origin + RESULTS + "?cliente=todos");
-    await page.locator("[data-block=ads] li a").first().waitFor();
+    // The rows are there before their figures, and it is the figures that say which project it is.
+    await page.locator("[data-block=ads] li .is-leads").first().waitFor({ state: "attached" });
     await page.goto(origin + RESULTS + `?cliente=${project}`);
     const block = page.locator("[data-block=ads]");
     await block.getByText("Las cifras de antes no responden ahora").waitFor();

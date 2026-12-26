@@ -125,7 +125,8 @@ test("pnpm start: the owner's home page and the example tool with its clients", 
       const clients = await (await page.request.get(address + "/api/bff/v1/clientes")).json();
       assert.deepEqual(await rows.locator("td:first-child").allTextContents(), clients.clients.map((client) => client.name));
       assert.equal(clients.clients.length, 3);
-      assert.match(await rows.first().innerText(), /318 resultados[^]*214 contactos/);
+      const [ads, crm] = await Promise.all(["totals", "crm"].map(async (read) => (await page.request.get(`${address}/api/anuncios/v1/clients/${clients.clients[0].id}/${read}?period=last_30_days`)).json()));
+      assert.match(await rows.first().innerText(), new RegExp(`${ads.groups[0].current.leads} resultados[^]*${crm.sources[0].counts.leads_total} contactos`));
       assert.ok(await rows.first().locator("td").first().evaluate((cell) => { const { left, right } = cell.getBoundingClientRect(); return left >= 0 && right <= innerWidth; }), "the name is in view");
       assert.deepEqual(complaints, []);
       await close();
