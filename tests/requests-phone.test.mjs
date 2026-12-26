@@ -90,6 +90,20 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     assert.ok(box.y + box.height >= PAGE.height - 1, JSON.stringify(box));
   });
 
+  for (const [what, path] of [["a new request", "/requests/?rol=video&nueva=1"], ["a new to-do", "/next/?rol=video&nuevo=1"]]) open(`${what} leaves the strip in sight, and its own paper under it`, path, ".ok-panel.ok-writes", async ({ page }) => {
+    // What is painted, because a shadow over the strip is not found by asking what is there.
+    for (const size of [PAGE, { width: 750, height: 342 }]) {
+      await page.setViewportSize(size);
+      await page.waitForFunction(() => !document.documentElement.hasAttribute("data-ok-keyboard"));
+      const box = await page.locator(".rq-strip").boundingBox(), form = await page.locator(".ok-writes").boundingBox(), painted = () => page.screenshot({ clip: box, animations: "disabled" });
+      assert.deepEqual([box.y, box.width, form.y, form.y + form.height], [0, size.width, box.height, size.height], "one ends where the other begins");
+      const now = await painted();
+      await page.evaluate(() => { document.querySelector(".ok-writes").style.visibility = "hidden"; });
+      assert.ok(now.equals(await painted()), `nothing is painted over the strip: ${JSON.stringify(size)}`);
+      await page.evaluate(() => { document.querySelector(".ok-writes").style.visibility = ""; });
+    }
+  });
+
   open("an answer is corrected with its field and its buttons in one sight", "/requests/?rol=paid", ".ok-row", async ({ page }) => {
     await page.locator(".ok-row-main", { hasText: "Texto del botón" }).first().click();
     await page.locator(".ok-panel-do").getByRole("button", { name: "Corregir" }).click();
