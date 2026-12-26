@@ -55,8 +55,6 @@ if (root.dataset.okFrame === "next" || boxed) {
   root.dataset.okLook = "next";
 ${framePre}
   if (boxed) globalThis.oiksysTheme.set({ theme: boxed[1], mode: boxed[2] });
-  // The bridge found search on the last time (it keeps "ok:search"): shell.css keeps the place of its bar.
-  try { if (localStorage.getItem("ok:search") === "1") root.dataset.okSearchBar = "1"; } catch {}
   const follow = () => { root.dataset.theme = root.dataset.okMode; };
   follow();
   document.addEventListener("oiksys:theme", follow);

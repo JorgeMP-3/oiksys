@@ -176,6 +176,20 @@ With its setting on, a `modulo-completo` runs in the same box and may also ask i
   session of the person and its CSRF token.
 - Asked by a tool that is not a full module, or with a `ruta` that is not valid: `403 caja_fuera_del_manifiesto`.
 
+### Unsent edits in this tab
+
+A full module can leave one draft with the host through the same port. This does not open the frame's storage.
+The host chooses a single session-storage slot for the current person, registered tool ID and version. A tool cannot
+choose a key, read another slot or obtain an identity. A host without this feature may deny the request.
+
+- `{v: 1, id, borrador: "…"}` replaces this draft with at most 16 KiB of UTF-8. An empty string clears it.
+  This local operation works offline and returns only `datos: null`. It never calls an API. It is not a save.
+- `{v: 1, id, borrador: null}` asks for the draft, a string or `null`. It first checks live tool access and version as
+  for a read above. The usual reply format, limits and revocation behaviour apply. Unavailable storage returns
+  `borrador_no_disponible`. Light tools cannot use this operation.
+- The host clears drafts on sign-out. The tab closing ends their lifetime. The tool reconciles edits against its
+  current server version and clears the draft only after a successful save.
+
 ## Team actions
 
 With its setting on, a tool may ask for an action that is in its manifest and in the team's part of the catalogue:

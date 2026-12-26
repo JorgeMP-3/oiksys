@@ -1,8 +1,7 @@
-// The end of the session (oiksys-frame.v1): one rule for every page of the frame, kept in session.js and shell.js.
+// The end of the session (oiksys-frame.v1): one rule for every page, of the portal or of a module, kept in session.js.
 // A 401 of the portal, also from a button or in a page that was already open, leaves nothing of the person on screen,
-// takes no answer that comes late and offers to sign in and come back to the same place. The 401 of a module alone does not
-// end anything. A page the server writes for the person is loaded again whole; the content of a module leaves its place to
-// the notice. What Inicio does with a 503 is in work-home.test.mjs.
+// takes no answer that comes late and leads to the sign-in, which comes back to the same place. The 401 of a module alone
+// does not end anything. What Inicio does with a 503 is in work-home.test.mjs.
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { readdir, readFile } from "node:fs/promises";
@@ -10,10 +9,9 @@ import { createServer, request } from "node:http";
 import test, { after, before, describe } from "node:test";
 import { ask, openSession } from "../public/_frame/v1/session.js";
 import PAGES from "../public/_frame/v1/pages.js";
-import ES from "../public/_frame/v1/es.js";
 import WORK from "../public/_frame/v1/es-work.js";
 
-const F = ES.frame, browserModule = process.env.PROFILE_BROWSER_MODULE;
+const browserModule = process.env.PROFILE_BROWSER_MODULE;
 const settled = async () => { for (let turn = 0; turn < 5; turn++) await new Promise((resolve) => setImmediate(resolve)); };
 
 const realFetch = globalThis.fetch;
@@ -109,9 +107,9 @@ test("before the page knows who the person is a 401 is an answer, and so is one 
 });
 
 test("every script of the frame asks through session.js", async () => {
-  // Who does not: the pages without a session (entry.js, guest.js), what puts the frame around a module before it starts
-  // (mount.js, bridge.js), and the frame's own sign-out and health of the modules (shell.js, work-frame.js).
-  const apart = new Set(["session.js", "entry.js", "guest.js", "mount.js", "bridge.js", "shell.js", "work-frame.js"]), found = [];
+  // Who does not: the pages without a session (entry.js, guest.js), and the frame's own sign-out and health of the modules
+  // (shell.js, work-frame.js).
+  const apart = new Set(["session.js", "entry.js", "guest.js", "shell.js", "work-frame.js"]), found = [];
   for (const folder of ["../public/_frame/v1/", "../public/", "../public/herramientas/"]) for (const name of await readdir(new URL(folder, import.meta.url))) {
     if (!name.endsWith(".js") || name === "sw.js" || (folder.includes("_frame") && apart.has(name))) continue;
     if (/(?<![\w.])fetch\(/.test(await readFile(new URL(folder + name, import.meta.url), "utf8"))) found.push(folder + name);
@@ -162,8 +160,7 @@ describe("in a browser, every page: nothing of the person stays, and the way bac
     const DROPPED = "net::ERR_NETWORK_CHANGED";
     let dropped = false;
     page.on("requestfailed", (one) => { dropped ||= one.failure()?.errorText === DROPPED; });
-    // The person comes in, and goes: the server writes the page too, so it no longer knows them either. Around a module it does
-    // not: there the page stays, and what is asked for is what says that it is over.
+    // The person comes in, and goes: the server writes the page too, so it no longer knows them either.
     const enter = async () => { now.over = false; await context.request.get(base + "/__entrar?quien=dueno"); };
     const leave = async () => { await context.clearCookies(); now.over = true; };
     await enter();
@@ -181,71 +178,56 @@ describe("in a browser, every page: nothing of the person stays, and the way bac
       assert.equal(lacks, "", path);
     };
     // The search box is in every page: it is how a page that is already open asks for something. A read of the page that
-    // was still to be made may meet the 401 before it, and then the box is gone: `signIn` or `ended` says whether it ended well.
-    const entry = page.locator("[data-ok-login-plane]"), again = page.getByRole("link", { name: F.again, exact: true });
+    // was still to be made may meet the 401 before it, and then the box is gone: `signIn` says whether it ended well.
+    const entry = page.locator("[data-ok-login-plane]");
     const search = async () => {
       const button = page.locator("[data-ok-search-open]"), until = Date.now() + 30_000;
       const typed = async () => { try { if (await button.isVisible()) await button.click({ timeout: 1_000 }); await page.locator("[data-ok-search-input]").fill("sur", { timeout: 1_000 }); return true; } catch { return false; } };
-      while (!await typed() && !await entry.isVisible() && !await again.isVisible() && Date.now() < until);
+      while (!await typed() && !await entry.isVisible() && Date.now() < until);
     };
-    const lines = () => page.evaluate(() => document.body.innerText.split("\n").map((line) => line.trim()).filter((line) => line && line !== "Saltar al contenido"));
-    // Around a module: the notice, with the way back to the same place, and nothing else to read.
-    const ended = async (path) => {
-      await again.waitFor();
-      assert.deepEqual([await lines(), await again.getAttribute("href"), await again.evaluate((node) => node === document.activeElement)], [LEFT, path, true], path);
-      assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("[data-ok-menu] *, [data-ok-menu-foot] *, #ok-main iframe, #ok-main input, [data-ok-search], dialog")].length), 0, path);
-      const [button, body] = await again.evaluate((node) => [node, document.body].map((one) => getComputedStyle(one)).map((style) => [style.backgroundColor, style.fontFamily]));
-      assert.ok(button[0] !== "rgba(0, 0, 0, 0)" && /^"OK Archivo"/.test(body[1]), `${path}: the notice has lost its look`);
-    };
-    // A written page: the sign-in is in its place, says why, and nothing of the person is there, not even in the title.
+    // The sign-in is in its place, says why, and nothing of the person or of the module is there, not even in the title.
     const signIn = async (path) => {
       await entry.waitFor();
       // entry.js writes it once the page has loaded.
       await page.locator('[data-ok-notice="sesion-terminada"]').waitFor().catch(() => assert.fail(`${path}: it does not say why`));
-      assert.equal(await page.locator(".ok-menu, .ok-who, [data-ok-search], dialog, #ok-data").count(), 0, path);
-      assert.doesNotMatch(await page.title(), /Grupo|Inicio/, path);
+      assert.equal(await page.locator(".ok-menu, .ok-who, [data-ok-search], dialog, #ok-data, [data-ok-frame], [data-oiksys-shell]").count(), 0, path);
+      assert.doesNotMatch(await page.title(), /Grupo|Inicio|Módulo/, path);
     };
-    return { now, base, context, page, errors, client, enter, leave, open, search, ended, signIn, written: () => page.evaluate(() => document.body.classList.contains("ok-work")) };
+    return { now, base, context, page, errors, client, enter, leave, open, search, signIn };
   }
-  // What is left to read, in the look of the page: the company, beside its mark, and the notice.
-  const LEFT = ["Empresa Ejemplo", F.noSession, F.again];
 
-  const EVERY = [...new Set(Object.values(PAGES)), "a client", "/equipo/", "/m/muestra/", "/__modulo/", "/__modulo-v1/"], MODULES = ["/equipo/", "/__modulo/", "/__modulo-v1/"];
+  const EVERY = [...new Set(Object.values(PAGES)), "a client", "/equipo/", "/m/muestra/", "/__modulo/", "/__modulo-v1/"];
   assert.ok(EVERY.length > 12, String(EVERY.length));
   for (let part = 0; part < AT_ONCE; part++) step(`every page of the frame, a client, Administración, a tool and the two kinds of module: part ${part + 1} of ${AT_ONCE}`, async (t) => {
-    const { now, base, page, errors, client, enter, leave, open, search, ended, signIn, written } = await visit(t);
+    const { page, errors, client, enter, leave, open, search, signIn } = await visit(t);
     for (const one of EVERY.filter((_, n) => n % AT_ONCE === part)) {
+      const path = one === "a client" ? client : one;
       await enter();
-      await open(one === "a client" ? client : one);
-      // Where the page says it is: a page may put its own query in the address (the month of the plan).
-      const here = page.url().slice(base.length), whole = await written();
-      assert.equal(whole, !MODULES.includes(one), `${one}: whether the server writes it`);
-      if (whole) await leave(); else now.over = true;
+      await open(path);
+      await leave();
       await search();
-      await (whole ? signIn : ended)(here);
+      await signIn(path);
     }
     assert.deepEqual(errors, []);
   });
 
-  for (const path of ["/__modulo/", "/__modulo-v1/"]) step(`what was typed in the search and every dialog, open or closed, leave the document (${path})`, async (t) => {
-    const { now, page, errors, open, ended } = await visit(t);
-    await open(path);
+  for (const path of ["/__modulo/", "/__modulo-v1/"]) step(`a request of the module ends it too: what was typed and every dialog leave, and it comes back with its query (${path})`, async (t) => {
+    const { base, page, errors, enter, leave, open, signIn } = await visit(t);
+    await open(path + "?cuenta=7#gasto");
     await page.locator("[data-ok-search-input]").fill("sur");
     await page.locator("[data-ok-search-list] a").first().waitFor();
-    // The nodes are kept here to see that they are out, and that a module that still has them can use them.
     await page.evaluate(() => {
       const [read, shown] = ["Grupo Sur", "Grupo Norte"].map((text) => Object.assign(document.createElement("dialog"), { textContent: text }));
       document.body.append(read, shown);
       shown.showModal();
-      window.kept = [document.querySelector("[data-ok-search]"), read, shown];
     });
-    now.over = true;
+    await leave();
     await page.evaluate(() => { import("/_frame/v1/session.js").then(({ ask }) => ask("/api/bff/v1/my-clients")); });
-    await ended(path);
-    assert.deepEqual(await page.evaluate(() => window.kept.map((node) => node.isConnected)), [false, false, false], path);
-    await page.keyboard.press("/");
-    await page.keyboard.press("Control+k");
-    await ended(path);
+    await signIn(path);
+    assert.equal(new URL(page.url()).searchParams.get("next"), path);
+    await enter();
+    await open(path);
+    assert.equal(page.url(), base + path + "?cuenta=7#gasto");
     assert.deepEqual(errors, []);
   });
 
@@ -253,7 +235,7 @@ describe("in a browser, every page: nothing of the person stays, and the way bac
     const { now, page, client, open } = await visit(t);
     now.fails = [/^\/api\/anuncios\//, 401];
     await open(client);
-    assert.equal(await page.getByText(F.noSession).count(), 0);
+    assert.equal(await page.getByText(WORK.frame.sessionEnded).count(), 0);
     assert.ok(await page.locator(".ok-side .ok-menu a").count() > 3);
     await page.getByText(WORK.clients.blockDown("Anuncios")).first().waitFor();
   });

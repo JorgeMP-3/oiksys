@@ -113,19 +113,19 @@ test("inside the box, the pre.js that is served takes the look from the name of 
   for (const storage of ["open", "closed"])
     assert.deepEqual({ ...documentWith(pre, { storage, framed: false, name: good }).dataset }, own, storage);
   const kept = documentWith(pre, { storage: "open", framed: false, name: good, stored: { "ok:theme": "oiksys", "ok:mode": "dark", "ok:search": "1" } });
-  assert.deepEqual({ ...kept.dataset }, { ...own, okTheme: "oiksys", okMode: "dark", theme: "dark", okSearchBar: "1" });
+  assert.deepEqual({ ...kept.dataset }, { ...own, okTheme: "oiksys", okMode: "dark", theme: "dark" });
 });
 
 test("the first-paint block matches with the look and not with the mark: the gap of the rail still belongs to the mark", async (t) => {
   const { f } = await served(t);
   const { START, selectors } = await import("../src/frame-first-paint.mjs");
   const css = await (await f.request("/_shell/v1/shell.css")).text(), source = css.slice(0, css.indexOf(START)), block = css.slice(css.indexOf(START));
-  // Every rule of the block needs data-ok-look; the only one that also needs the mark is the place of the search bar.
+  // The palette needs the look. Only the separate layout of a module page needs the frame mark.
   const all = selectors(block);
   for (const selector of all) assert.match(selector, /^(:root)+\[data-ok-look="next"\]/, selector);
-  assert.deepEqual(all.filter((selector) => selector.includes("data-ok-frame")), [':root[data-ok-look="next"][data-ok-frame="next"][data-ok-search-bar] .ox-app.ox-app > .ox-main']);
-  // The sheet of the shell itself knows nothing of the look nor of the mark: a tool in its box gets no empty column.
-  assert.doesNotMatch(source, /data-ok-(?:look|frame)/);
+  assert.deepEqual(all.filter((selector) => selector.includes("data-ok-frame")), []);
+  for (const selector of selectors(source).filter(s => s.includes(".ox-app") && s.includes("data-ok-frame")))
+    assert.ok(selector.startsWith(':root[data-ok-frame="next"]'));
   // The fonts the built block names are served to another origin, as a tool's frame needs.
   const fonts = [...new Set([...block.matchAll(/url\("\.\.\/\.\.\/(_frame\/v1\/fonts\/[a-z0-9.-]+\.woff2(?:\?v=[0-9a-f]+)?)"\)/g)].map((m) => "/" + m[1]))];
   assert.ok(fonts.length >= 2);

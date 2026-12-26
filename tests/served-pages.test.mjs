@@ -19,8 +19,6 @@ const RETIRED = {
   pages: ["render-frame-issues.mjs issuesPage", "render-frame.mjs clientsPage", "render-frame.mjs framePage", "render-frame.mjs guidesPage", "render-frame.mjs newsPage", "render-local.mjs localHomePage"],
   tests: ["frame-carried-over", "frame-clients", "frame-entry", "frame-first-day", "frame-home-batch", "frame-home-inbox", "frame-home-reception", "frame-issues-page", "frame-new-interface", "frame-plane-link", "frame-role", "frame-views", "home-panel"],
 };
-// Written by the build and asked for by nobody, from before the new interface.
-const UNUSED = ["pre-run.js"];
 // They name those files and look at none of them: this one, and the one that lists which names may be in Spanish.
 const LISTS = ["served-pages.test.mjs", "english.test.mjs"];
 const root = fileURLToPath(new URL("..", import.meta.url)), FRAME = "/_frame/v1/";
@@ -76,7 +74,7 @@ test("the pages of the build: what each one promises is in the file that is serv
     const reached = new Set();
     for (const [from, list] of served) for (const path of await loaded(from, list)) reached.add(path);
     const lost = (await files(join(dist, FRAME), ".js")).filter((name) => !reached.has(FRAME + name));
-    assert.deepEqual(unknown(lost, [...RETIRED.scripts, ...UNUSED]), [], "a script that no page loads: load it, or take it out");
+    assert.deepEqual(unknown(lost, RETIRED.scripts), [], "a script that no page loads: load it, or take it out");
   });
 
   await t.test("the pages that are written and not served are known, and so are the tests that still look at them", async () => {

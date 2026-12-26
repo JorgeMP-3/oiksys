@@ -166,6 +166,7 @@
 /* The page of a module whose frame could not be put (mount.js): the link to Inicio it leaves is the only way out, so
    it is a target of the height of a control (44 px with the finger), not one line of text. */
 .ok [data-ok-frame-error] > .ok-link:first-child { display: inline-flex; align-items: center; min-height: var(--ok-h); margin-bottom: var(--ok-sp-3); }
+.ok [data-ok-frame-error] > .ok-link:first-child + .ok-btn { margin-left: var(--ok-sp-3); }
 
 /* ── 4. Text field ────────────────────────────────────────────────────── */
 .ok .ok-field { display: grid; gap: 0.375rem; }

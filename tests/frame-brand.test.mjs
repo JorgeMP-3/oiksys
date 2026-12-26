@@ -28,9 +28,8 @@ test("one word changes the form of the brand, and both forms have their styles",
 test("the brand is in the rail and in the bar of narrow screens, also in the pages of modules, and leads to Inicio", () => {
   const s = site({ logo: "/brand/acme/logo.svg" }), brand = brandOf(s);
   for (const { rail, top } of [frameChrome({ site: s, lockup: brand }), frameManifest({ site: s, lockup: brand })]) {
-    assert.ok(rail.includes(`<a class="ok-brand" href="/next/" aria-label="{marca}, Acme &amp; Co, inicio">${brand}</a>`));
-    // Right after the menu button: the bar is drawn, and walked with Tab, in the order of the document.
-    assert.match(top, /data-ok-rail-open>.*<\/button>\n<a class="ok-brand ok-top-brand" href="\/next\/" aria-label="\{marca\}, Acme &amp; Co, inicio">/);
+    assert.ok(rail.includes(`<a class="ok-brand" href="/next/" aria-label="OikSys, Acme &amp; Co. Ir a Inicio">${brand}</a>`));
+    assert.match(top, /class="ok-crown"[^>]*>\n<a class="ok-brand" href="\/next\/" aria-label="OikSys, Acme &amp; Co\. Ir a Inicio">/);
     assert.ok(top.includes(brand));
     assert.ok(!rail.includes("ok-inst"), "the chip would say the company twice");
   }
