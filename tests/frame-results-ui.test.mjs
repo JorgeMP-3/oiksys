@@ -74,7 +74,7 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     await page.goto(origin + RESULTS);
     await page.getByText("No se han podido cargar tus clientes").waitFor();
     await page.locator("[data-block=now] li").first().waitFor();
-    assert.ok(await page.locator("[data-block=ads] li").count() > 0);
+    await page.locator("[data-block=ads] li").first().waitFor();
     assert.equal(await page.locator("[data-block=ads] li a").count(), 0, "no client to open");
     down = false;
     await page.locator(".ok-problem button").first().click();
