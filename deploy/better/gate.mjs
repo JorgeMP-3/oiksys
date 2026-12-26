@@ -29,7 +29,7 @@ function dress(html, req) {
   }
   const side = sideOf(req), off = offOf(req), roles = /<select data-role>([\s\S]*?)<\/select>/.exec(html)?.[1] ?? "";
   if (cookie(req, TURN)) html = turned(html);
-  const shown = JSON.stringify({ side, off, company: COMPANY, proposals: PROPOSALS.map(({ id, n, fault, name, short, where, note }) => ({ id, n, fault, name, short, where, note })), t: t.bar }).replaceAll("<", "\\u003c");
+  const shown = JSON.stringify({ side, off, company: COMPANY, proposals: PROPOSALS.map(({ id, fault, name, short, where, only, note }) => ({ id, fault, name, short, where, only, note })), t: t.bar }).replaceAll("<", "\\u003c");
   const bar = `<aside class="bt-bar" aria-label="${esc(t.bar.region)}"><script type="application/json" id="bt-data">${shown}</script><select hidden data-roles>${roles}</select></aside>`;
   return marked(html).replace(/<html\b/, `<html data-bt-side="${side}"`)
     .replace(/<aside class="pr-strip"[\s\S]*?<\/aside>\n?/, "")

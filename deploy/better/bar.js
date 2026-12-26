@@ -7,7 +7,8 @@ const keep = (name, value) => { document.cookie = `${name}=${value}; Path=/; Sam
 const again = () => location.reload();
 
 // What changes here: the ones of this company whose address is this one. Those without an address change every screen.
-const here = data.proposals.filter(({ where }) => !where || where.some((one) => { const [of, path] = one.includes(":") ? one.split(":") : ["", one]; return (!of || of === company) && new RegExp(path).test(location.pathname + location.search); }));
+// What only changes on the phone is not of this screen on a computer, and the other way round.
+const phone = matchMedia("(max-width: 59.99rem)").matches, here = data.proposals.filter(({ where, only }) => (!only || (only === "phone") === phone) && (!where || where.some((one) => { const [of, path] = one.includes(":") ? one.split(":") : ["", one]; return (!of || of === company) && new RegExp(path).test(location.pathname + location.search); })));
 const rest = data.proposals.filter((one) => !here.includes(one)), on = here.filter(({ id }) => !off.has(id)).length, some = side === "after" && off.size > 0;
 
 const sides = make("div", { className: "bt-sides", role: "group", ariaLabel: t.sides });
@@ -15,11 +16,11 @@ for (const id of ["before", "after"]) sides.append(make("button", { type: "butto
   onclick: () => { if (side !== id) location.replace(`/better/go?lado=${id === "before" ? "antes" : "despues"}&a=${encodeURIComponent(location.pathname + location.search + location.hash)}`); } }));
 
 const sheet = make("dialog", { className: "bt-sheet", ariaLabel: t.title });
-const line = ({ id, n, fault, name, short, note }) => {
+const line = ({ id, fault, name, short, note }) => {
   const box = make("input", { type: "checkbox", checked: !off.has(id), disabled: side === "before" });
   box.setAttribute("role", "switch");
   box.addEventListener("change", () => { off[box.checked ? "delete" : "add"](id); keep("better-off", [...off].join(".")); sheet.dataset.changed = ""; });
-  return make("li", {}, make("label", {}, make("span", {}, make("b", { textContent: n ? `${n}. ${name}` : name }), make("small", { textContent: fault ? `${t.fault} ${short}` : short }), ...(note ? [make("small", { className: "bt-not", textContent: note })] : [])), box));
+  return make("li", {}, make("label", {}, make("span", {}, make("b", { textContent: name }), make("small", { textContent: fault ? `${t.fault} ${short}` : short }), ...(note ? [make("small", { className: "bt-not", textContent: note })] : [])), box));
 };
 const list = (all) => make("ul", {}, ...all.map(line));
 const who = roles.options.length ? make("label", { className: "bt-who" }, t.role, make("select", { onchange: (event) => location.assign("/next/?rol=" + encodeURIComponent(event.target.value)) }, ...[...roles.options].map((one) => { const own = one.cloneNode(true); own.selected = one.hasAttribute("selected"); return own; }))) : "";

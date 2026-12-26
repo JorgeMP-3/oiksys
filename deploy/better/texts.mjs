@@ -1,4 +1,5 @@
 // The words of the sample. What each proposal says is in proposals.mjs.
+const WORDS = ["", "un", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez"];
 export default {
   down: "Esta parte de la muestra no responde ahora. Vuelve a probar en un minuto.",
   bar: {
@@ -10,11 +11,14 @@ export default {
   },
   guide: {
     title: "¿Qué entra en OikSys?", list: "Los cambios", see: "Imágenes de", before: "Antes", after: "Después", sizes: { phone: "iPhone", mac: "Ordenador" },
-    about: (n) => `Son ${n} cambios de la interfaz. Toca cada uno, compáralo con lo de hoy y marca si entra. Al acabar, copia tu respuesta y pégala en el chat.`,
+    about: (n) => `Son ${WORDS[n] ?? n} cambios y un grupo de arreglos. Toca cada uno, compáralo con lo de hoy y marca si entra. Al acabar, copia tu respuesta y pégala en el chat.`,
+    than: "«Antes» es la última versión completa, más nueva que la que tienes en la 8452.",
+    fixes: (n) => `${WORDS[n] ? WORDS[n][0].toUpperCase() + WORDS[n].slice(1) : n} arreglos pequeños`, fixesAbout: "Aquí no hay que elegir entre dos formas. Se contestan todos juntos. Toca uno para verlo.", askAll: "¿Entran?",
+    left: "Lo que se ha quitado",
     whole: "Verla entera", allBefore: "Como es hoy", allAfter: "Con todos los cambios", others: "También en", workshop: "el taller", clinic: "la clínica",
     faults: "Fallos que ya se arreglan", faultsAbout: "No hay que elegirlos. Están aquí para que los veas.",
     know: "Sobre la muestra",
-    knows: ["Todo son datos inventados. Puedes tocar lo que quieras: tus tres direcciones de siempre no cambian.", "Arriba de cada pantalla se pasa de «Antes» a «Después», y en «Qué cambia» se apaga y se enciende cada cambio.", "Un subrayado rosa de puntos señala lo que OikSys todavía no hace de verdad.", "«La prueba» es una mañana de trabajo que hizo un agente que no conocía OikSys, con la versión de hoy.", "Cada cambio puede entrar sin los demás."],
+    knows: ["En la 8452 faltan cosas que «Antes» ya tiene: «Nuevo pendiente» y «Más tarde» en Inicio, y «Pendientes» y «Recepción» en la ficha del cliente. Su menú es más largo, con 24 entradas en vez de 18. El aspecto es el mismo.", "Todo son datos inventados. Puedes tocar lo que quieras: tus tres direcciones de siempre no cambian.", "Arriba de cada pantalla se pasa de «Antes» a «Después», y en «Qué cambia» se apaga y se enciende cada cambio.", "Un subrayado rosa de puntos señala lo que OikSys todavía no hace de verdad.", "«Las pruebas» son mañanas de trabajo que hicieron agentes que no conocían OikSys. Ninguno es una persona, ni usó un iPhone de verdad.", "Cada cambio puede entrar sin los demás."],
     picture: (name, side, size) => `${name}, ${side.toLowerCase()}, en ${size}`,
     tryBefore: "Tocar el antes", tryAfter: "Tocar el después", gain: "Se gana", lose: "Se pierde", base: "En qué me baso", piece: "Entra con la pieza", note: "Ojo", why: "Por qué",
     onlyPhone: "Solo cambia en el iPhone. Para tocarlo, abre esta página allí.", onlyComputer: "Solo cambia en el ordenador. Para tocarlo, abre esta página allí.",

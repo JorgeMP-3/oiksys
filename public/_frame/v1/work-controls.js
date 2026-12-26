@@ -163,7 +163,8 @@ export const kept = (text) => (text ? html`<span class="ok-kept">${T.written}<q>
 export const dayField = (value, change, disabled = false) => html`<span class="ok-day" data-none=${value ? nothing : T.todo.undated}><input type="date" ?disabled=${disabled} .value=${value} @change=${change}></span>`;
 export const askEnd = (close, yes) => html`<div class="ok-ask-end">${button({ label: T.cancel, click: close })}${yes}</div>`;
 
-const narrow = matchMedia("(max-width: 45rem)");
+const slim = matchMedia("(max-width: 45rem)");
+export const narrow = () => slim.matches;
 /**
  * On a phone what opens takes the place of the list. It starts at its beginning, wherever the list was, and the list comes
  * back where it was. The browser is told not to do it as well, because it would leave one at the height of the other.
@@ -174,11 +175,11 @@ export function heights() {
   let list = 0;
   history.scrollRestoration = "manual";
   addEventListener("scroll", () => { if (!document.body.hasAttribute("data-ok-open")) list = scrollY; }, { passive: true });
-  const to = (y) => { if (narrow.matches) scrollTo(0, y); };
+  const to = (y) => { if (narrow()) scrollTo(0, y); };
   return { opened: () => to(0), closed: () => to(list) };
 }
 /** Tells whoever draws that the screen went from phone to computer or back: a menu is not the same in both. */
-export const onNarrow = (tell) => narrow.addEventListener("change", tell);
+export const onNarrow = (tell) => slim.addEventListener("change", tell);
 
 const inside = (item) => html`${item.icon ? icon(item.icon) : nothing}${label(item.needs, item.label)}${item.hint ? html`<small>${item.hint}</small>` : nothing}`;
 const entry = (item, role, choose) => (item.href
@@ -204,7 +205,7 @@ document.addEventListener("scroll", (event) => { for (const root of document.que
  * @param {{ title: string, items: object[], trigger: Parameters<typeof button>[0] }} o
  */
 export function menu({ title, items, trigger }) {
-  if (narrow.matches) {
+  if (narrow()) {
     const open = () => {
       let chosen = null;
       ask({ title, giveBack: () => !chosen, body: (close) => html`<ul class="ok-choices-list">${items.map((item) => html`<li>${entry(item, null, (one) => { chosen = one; close(); one.run(); })}</li>`)}</ul>` });
@@ -222,14 +223,15 @@ export const problemLine = (text, way = nothing, id = nothing) => html`<p class=
  * What has just been done, with the way back. It stays until the person closes it or does something else. It is one line:
  * the word that needs something that does not exist yet has the dots, and says what when it is pressed. Of an approval,
  * what is missing is taking it back: the dots are under «Deshacer», and what it says comes once it is done.
+ * `way`: {label, href}, where what was done is now.
  */
-export const doneLine = ({ done, name, undo, dismiss, left = "" }) => {
+export const doneLine = ({ done, name, undo, dismiss, left = "", way = null }) => {
   const back = done?.needs === "undo" && done.action === "approve", why = done?.needs && !back;
   const tell = ({ currentTarget: word }) => word.setAttribute("aria-expanded", String(word.getAttribute("aria-expanded") !== "true"));
   return html`<div role="status" class="ok-done-place">${done ? keyed(`${done.key ?? ""} ${done.action ?? ""} ${done.title ?? ""}`, html`<div class="ok-done">
-  <p>${why ? html`<button type="button" class="ok-done-why" aria-expanded="false" aria-label=${T.needs.ask(name)} @click=${tell}><b>${label(true, name)}</b></button>` : html`<b>${name}</b>`}${done.title && done.free == null ? html`<span>${together(done.title)}</span>` : nothing}</p>
+  <p>${why ? html`<button type="button" class="ok-done-why" aria-expanded="false" aria-label=${T.needs.ask(name)} @click=${tell}><b>${label(true, name)}</b></button>` : html`<b>${name}</b>`}${done.title && done.free == null && !way ? html`<span>${together(done.title)}</span>` : nothing}</p>
   ${done.problem ? html`<p class="ok-done-problem">${problemText(done.problem)}</p>` : nothing}
-  <div>${undo ? html`<button type="button" @click=${undo}>${label(back, T.undo)}</button>` : nothing}<button type="button" class="ok-done-close" aria-label=${T.close} @click=${dismiss}>${icon("close")}</button></div>
+  <div>${way ? html`<a class="ok-done-way" href=${way.href}>${way.label}</a>` : nothing}${undo ? html`<button type="button" @click=${undo}>${label(back, T.undo)}</button>` : nothing}<button type="button" class="ok-done-close" aria-label=${T.close} @click=${dismiss}>${icon("close")}</button></div>
   ${why ? html`<p class="ok-done-needs">${T.needs[done.needs]}</p>` : nothing}
   ${left ? html`<span class="ok-sr">${left}</span>` : nothing}</div>`) : nothing}</div>`;
 };

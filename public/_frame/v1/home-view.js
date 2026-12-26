@@ -4,15 +4,16 @@ import { html, nothing, render } from "./lib/lit-html.js";
 import { repeat } from "./lib/directives/repeat.js";
 import { keyed } from "./lib/directives/keyed.js";
 import T from "./es-work.js";
-import { addressOf, fitting, flat, laterDays } from "./home-model.js";
+import { addressOf, clientsIn, countOf, fitting, flat, laterDays, onlyOf } from "./home-model.js";
 import { clientPageOf } from "./client-id.js";
 import PAGES from "./pages.js";
 import { needsOf, problemText, wayOut } from "./work-actions.js";
 import { editTodo } from "./todo-edit.js";
 import { datedDay, longDay, longMoment, namedDay, shortDay, shortMoment } from "./work-dates.js";
-import { ask, askEnd, button, closeButton, dayField, doneLine, empty, enter, facts, focusRow, icon, kept, label, linkButton, loading, menu, onNarrow, plain, problemLine, heights, reach, settling, walk } from "./work-controls.js";
+import { ask, askEnd, button, closeButton, dayField, doneLine, empty, enter, facts, focusRow, icon, kept, label, linkButton, loading, menu, narrow, onNarrow, plain, problemLine, heights, reach, settling, walk } from "./work-controls.js";
 import { together } from "./together.js";
 import { better } from "./better.js";
+import B from "./es-better.js";
 
 const t = T.home, a = T.actions, NEW = "new-todo";
 const SOURCE_ICON = { tasks: "task", todos: "task", pieces: "piece", reception: "chat", ads: "ads", offers: "signal", notifications: "notice", agents: "agent", clients: "clients", ready: "piece" };
@@ -20,6 +21,8 @@ const SOURCE_ICON = { tasks: "task", todos: "task", pieces: "piece", reception: 
 const FIRST = ["done", "review", "classify", "seen", "see", "back", "open", "openPlane"];
 // The height of a row, at least (work.css, .ok-row).
 const ROW = 68;
+// With fewer things to do than these, they are all in sight and choosing a client is one more thing to read.
+const MANY = 6;
 const dueAt = ({ due, hour }) => [longDay(due), hour].filter(Boolean).join(", ");
 const names = (people) => people.map((person) => person.name).join(", ");
 
@@ -33,29 +36,10 @@ export function mountHome(place, { home, data, read, sheet, notes = [], seen: ol
   const missingName = id => t.missingNames[id === "signals" ? "ads" : id] ?? appOf(id)?.label;
   const named = (ids) => new Intl.ListFormat("es").format([...new Set(ids.map(missingName))]);
   // What is only of this screen: who there is to assign to, and what is half chosen in the open item.
-  const ui = { people: null, clients: null, tried: false, older, writing: false, aside: new Set(), client: "", saving: false, problem: "", closed: new Set() }, seen = { open: null, focus: null, front: null, together: false, rows: 0 };
+  const ui = { people: null, clients: null, tried: false, older, writing: false, aside: new Set(), client: "", only: "", saving: false, problem: "", closed: new Set() }, seen = { open: null, focus: null, front: null, together: false, rows: 0 };
   const set = (change) => { Object.assign(ui, change); draw(); };
-  // With room for both, there is always one open beside the list: the first one, and after an action the next.
-  const wide = matchMedia("(min-width: 75rem)"), beside = () => better("beside") && wide.matches && !ui.shut;
-  const openBeside = (key, how = {}) => { ui.still = true; home.go({ view: home.state().view, open: key }, { replace: true, ...how }); ui.still = false; };
-  /** The arrows open what they reach, and the focus stays in the list. */
-  function step(event) {
-    walk(event);
-    const key = event.defaultPrevented && beside() && document.activeElement?.closest("[data-key]")?.dataset.key;
-    if (key && key !== home.state().open) openBeside(key);
-  }
-
-  /** Before anything has the focus, the first arrow goes on from the one that is open beside the list. */
-  function first(event) {
-    const free = document.activeElement === document.body || document.activeElement?.matches(".ok-band-title");
-    if (!beside() || !free || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || !["ArrowDown", "ArrowUp", "j", "k"].includes(event.key) || document.querySelector("dialog[open]")) return;
-    const own = place.querySelector(".ok-list-area [data-key][data-open] .ok-row-main");
-    if (!own) return;
-    event.preventDefault();
-    own.focus();
-    own.dispatchEvent(new KeyboardEvent("keydown", { key: event.key, bubbles: true, cancelable: true }));
-  }
-
+  // At a glance only on a phone, where few rows fit: a computer has room for them all with their buttons.
+  const glances = () => better("rows") && narrow();
   // Who there is to assign to, and which clients. Each one that has not been read, null, is asked for again; with
   // `all`, both are, and what this person may not see any more leaves.
   const none = (name) => (error) => { if ([403, 404].includes(error?.status)) set({ [name]: [] }); };
@@ -92,7 +76,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [], seen: ol
     const when = view === "later" ? shortDay(row.until) : row.due ? shortDay(row.due) : row.at ? shortMoment(row.at) : "";
     return html`<li class="ok-row" data-key=${row.key} ?data-open=${open} ?data-busy=${busy} ?data-new=${row.unread}>
       <span class="ok-row-source" title=${row.label ?? t.sources[row.source]}>${icon(row.icon ?? SOURCE_ICON[row.source] ?? "apps")}</span>
-      <a class="ok-row-main" href=${addressOf(location.search, { view, open: row.key }) || location.pathname} aria-current=${open ? "true" : nothing} @click=${(event) => { if (plain(event)) { event.preventDefault(); home.go({ view, open: open && !beside() ? null : row.key }); } }}>
+      <a class="ok-row-main" href=${addressOf(location.search, { view, open: row.key }) || location.pathname} aria-current=${open ? "true" : nothing} @click=${(event) => { if (plain(event)) { event.preventDefault(); home.go({ view, open: open ? null : row.key }); } }}>
         <b>${together(row.title)}</b>
         <span class="ok-row-context">${/* «Con retraso» already says why. */ row.urgent && !late ? html`<span data-warn>${t.urgent}</span> ` : nothing}${row.source === "pieces" ? sheet().markOf(row) : nothing}${row.context ? html`<span>${row.context}</span>` : nothing}${row.shared ? html`<span class="ok-row-whose">${t.team}</span>` : nothing}${when ? html`<span class="ok-row-when-in" ?data-late=${late}>${when}</span>` : nothing}</span>
       </a>
@@ -113,7 +97,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [], seen: ol
     return html`<li class="ok-row is-glance" data-key=${row.key} ?data-open=${open} ?data-busy=${busy} ?data-new=${row.unread}>
       ${ticks ? html`<button type="button" class="ok-tick" ?data-needs=${Boolean(needsOf("done", row))} ?disabled=${busy} aria-label="${a.done}: ${row.title}" title=${a.done} @click=${() => home.act("done", row.key)}>${icon("check")}</button>`
         : html`<span class="ok-row-source" ?data-picture=${picture} title=${row.label ?? t.sources[row.source]}>${picture ? html`<img src=${row.preview.src} alt="" loading="lazy" decoding="async" @error=${() => { ui.lost = row.key; draw(); }}>` : icon(row.icon ?? SOURCE_ICON[row.source] ?? "apps")}</span>`}
-      <a class="ok-row-main" href=${addressOf(location.search, { view, open: row.key }) || location.pathname} aria-current=${open ? "true" : nothing} @click=${(event) => { if (plain(event)) { event.preventDefault(); home.go({ view, open: open && !beside() ? null : row.key }); } }}>
+      <a class="ok-row-main" href=${addressOf(location.search, { view, open: row.key }) || location.pathname} aria-current=${open ? "true" : nothing} @click=${(event) => { if (plain(event)) { event.preventDefault(); home.go({ view, open: open ? null : row.key }); } }}>
         <b>${together(row.title)}</b>
         <span class="ok-row-context">${row.urgent && !late ? html`<span data-warn>${t.urgent}</span>` : nothing}${row.source === "pieces" ? sheet().markOf(row) : nothing}${row.context ? html`<span>${row.context}</span>` : nothing}${row.shared ? html`<span class="ok-row-whose">${t.team}</span>` : nothing}${when ? html`<span class="ok-row-when-in" ?data-late=${late}>${when}</span>` : nothing}</span>
       </a>
@@ -132,7 +116,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [], seen: ol
   }
   // What comes a moment later joins the list by itself while nobody has touched anything: there is no finger to surprise.
   let touched = false;
-  if (better("rows")) for (const first of ["pointerdown", "keydown", "scroll"]) addEventListener(first, () => { touched = true; }, { once: true, capture: true, passive: true });
+  if (glances()) for (const first of ["pointerdown", "keydown", "scroll"]) addEventListener(first, () => { touched = true; }, { once: true, capture: true, passive: true });
   const listProblem = (said, retry) => html`<p class="ok-problem is-list" role="alert"><span>${said}</span><button type="button" @click=${retry}>${T.retry}</button></p>`;
   function list(view, open) {
     const state = home.state(), lists = home.lists(), sources = Object.entries(state.sources), of = (kind) => sources.filter(([, source]) => source.kind === kind).map(([id]) => id);
@@ -140,15 +124,19 @@ export function mountHome(place, { home, data, read, sheet, notes = [], seen: ol
     // Where nothing sends rows yet, the page has their clients and not only a sentence. Until they have been read there is nothing to say of them.
     // Their agents only bring notices, and what is not installed or not theirs brings nothing.
     const instead = mine && !sources.some(([id, source]) => id !== "agents" && source.kind !== "absent"), unread = instead && !ui.clients, waiting = of("loading").length > 0 || (unread && !ui.tried);
-    const rows = (items, group) => html`<ul class="ok-rows">${repeat(items, (row) => row.key, (row) => (better("rows") ? glance : rowOf)(row, view, row.key === open, group))}</ul>`;
+    const rows = (items, group) => html`<ul class="ok-rows">${repeat(items, (row) => row.key, (row) => (glances() ? glance : rowOf)(row, view, row.key === open, group))}</ul>`;
+    // Of one client alone, when somebody asks for it. The last thing of that client done, the list is whole again.
+    const chosen = mine && ui.only && onlyOf(lists.mine, ui.only), only = chosen?.length ? ui.only : "", whose = mine && better("filter") ? clientsIn(lists.mine) : [];
     // What applications send and does not fit is said above the list, where it is seen without going down, and where it is missing.
-    const { groups, more } = fitting(mine ? lists.mine : [{ id: view, rows: flat(lists, view) }], { keep: [open, state.focus?.key] }), wrong = sources.filter(([, source]) => source.wrong);
+    const { groups, more } = fitting(only ? chosen : mine ? lists.mine : [{ id: view, rows: flat(lists, view) }], { keep: [open, state.focus?.key] }), wrong = sources.filter(([, source]) => source.wrong);
     const inApp = ({ source, n }, said) => { const app = appOf(source); return app ? said(n, app) : nothing; };
     const above = (said) => (one) => inApp(one, (n, app) => html`<p class="ok-own-note" role="status"><span>${said(n, app.label)}</span><a href=${app.href}>${t.openApp(app.label)}</a></p>`);
     const drawn = ({ id, rows: items, more: left }) => html`${rows(items, id)}${left.map((one) => inApp(one, (n, app) => html`<a class="ok-older" href=${app.href}>${t.moreOf(n, app.label)}</a>`))}`;
     // What is for today goes after what is late: when that fills the screen, today would not be seen.
-    const today = groups.find(({ id }) => id === "today"), before = groups.find(({ id }) => id === "late")?.rows.length ?? 0;
-    const group = (id, name, count, content, late = false) => html`<section aria-labelledby="ok-g-${id}"><h2 class="ok-group" id="ok-g-${id}" ?data-late=${late}>${name} <span>${count}</span></h2>${content}</section>`;
+    const today = groups.find(({ id }) => id === "today"), before = groups.find(({ id }) => ["late", "first"].includes(id))?.rows.length ?? 0;
+    const group = (id, name, count, content, late = false, beside = nothing) => html`<section aria-labelledby="ok-g-${id}"><h2 class="ok-group" id="ok-g-${id}" ?data-late=${late}>${name} <span>${count}</span></h2>${beside}${content}</section>`;
+    // Whose, in the line of the first group: it takes no room of its own.
+    const choose = whose.length < 2 || (!only && countOf(lists) <= MANY) ? nothing : html`<label class="ok-whose" ?data-on=${Boolean(only)}><span aria-hidden="true">${only || B.filter.all}</span><select aria-label=${B.filter.label} @change=${(event) => set({ only: event.target.value })}><option value="" .selected=${!only}>${B.filter.all}</option>${whose.map(({ name, n }) => html`<option value=${name} .selected=${name === only}>${name} (${n})</option>`)}</select></label>`;
     // It moves no row. In «Te toca» it lies over the name of a group, so it goes after the notices; the other views have no
     // groups, and there it would cover the first row: it is at the end, and stays in sight at the foot.
     const held = late ? html`<p class="ok-own-note is-late" ?data-foot=${!mine} role="status"><span>${t.held[view](late)}</span><button type="button" @click=${home.show}>${a.see}</button></p>` : nothing;
@@ -161,13 +149,13 @@ export function mountHome(place, { home, data, read, sheet, notes = [], seen: ol
       return html`<p class="ok-own-note"><span>${said}</span>${href ? html`<a href=${href}>${way}</a>` : nothing}</p>`;
     }) : nothing;
     if (!state.together) return html`<section class="ok-list-area" aria-label=${t.views[view]} aria-busy="true">${gone}${own}${loading()}</section>`;
-    return html`<section class="ok-list-area" aria-label=${t.views[view]} aria-busy=${String(waiting)} @keydown=${step}>
+    return html`<section class="ok-list-area" aria-label=${t.views[view]} aria-busy=${String(waiting)} @keydown=${walk}>
       ${gone}${own}
       ${!navigator.onLine && state.read ? html`<p class="ok-problem is-list" role="status"><span>${t.offline(shortMoment(state.read))}</span></p>` : again.length ? listProblem([missing.length && t.missing(named(missing)), partial.length && t.partial(named(partial))].filter(Boolean).join(" "), () => again.forEach((id) => home.load(id))) : nothing}
       ${wrong.map(([source, { wrong: n }]) => above(t.wrong)({ source, n }))}${more.map(above(t.over))}${mine && further.length ? html`<p class="ok-own-note" role="status"><span>${further.length > 1 ? t.moreOfAll(new Intl.ListFormat("es").format(further.map(({ id }) => t.moreNames[id]))) : t.moreIn[further[0].id][0]}</span>${further.map(({ id, href }) => (href ? html`<a href=${href} target=${/^https?:/.test(href) ? "_blank" : nothing} rel=${/^https?:/.test(href) ? "noopener" : nothing}>${t.moreIn[id][1]}</a>` : nothing))}</p>` : nothing}
       ${today?.rows.length && before * ROW > innerHeight ? html`<p class="ok-own-note"><span>${t.today(today.all)}</span><a href="#ok-g-today" @click=${(event) => { event.preventDefault(); focusRow(today.rows[0].key); }}>${t.seeToday}</a></p>` : nothing}
       ${mine ? held : nothing}
-      ${mine ? repeat(groups, ({ id }) => id, (one) => group(one.id, t.groups[one.id], one.all, drawn(one), one.id === "late")) : none ? nothing : drawn(groups[0])}
+      ${mine ? repeat(groups, ({ id }) => id, (one, i) => group(one.id, t.groups[one.id] ?? B.groups[one.id], one.all, drawn(one), one.id === "late" || (one.id === "first" && one.rows.some((row) => row.urgency === "late")), i ? nothing : choose)) : none ? nothing : drawn(groups[0])}
       ${!none ? nothing : waiting ? loading() : again.length || wrong.length || (mine && (further.length || sources.some(([, source]) => source.next))) ? nothing : unread ? listProblem(t.noClients, () => readLists()) : empty(t.empty[view])}
       ${instead && ui.clients?.length
         ? group("clients", t.clients, ui.clients.length, html`<ul class="ok-rows">${ui.clients.map((one) => html`<li class="ok-client"><a class="ok-row-main" href=${clientPageOf(one.id, PAGES.clients)}><b>${one.name}</b></a></li>`)}</ul>`) : nothing}
@@ -204,15 +192,17 @@ export function mountHome(place, { home, data, read, sheet, notes = [], seen: ol
 
   function panel(row, view, newer = null) {
     const state = home.state(), busy = state.busy.has(row.key) || Boolean(newer), problem = state.problems.get(row.key), has = (id) => row.actions.includes(id), later = view === "later";
-    const main = later ? "back" : ["done", "approve", "classify", "seen"].find(has), page = clientPageOf(row.client?.id, PAGES.clients), owner = row.client && { ...row.client, name: row.client.name || ui.clients?.find((one) => one.id === row.client.id)?.name }, clientOf = (one) => { const href = clientPageOf(one?.id, PAGES.clients); return href ? html`<a href=${href}>${one.name}</a>` : one?.name; }, close = () => { ui.shut = true; home.go({ view, open: null }); }, piece = row.source === "pieces", said = row.source === "reception" || row.kind === "notice";
+    const main = later ? "back" : ["done", "approve", "classify", "seen"].find(has), page = clientPageOf(row.client?.id, PAGES.clients), owner = row.client && { ...row.client, name: row.client.name || ui.clients?.find((one) => one.id === row.client.id)?.name }, clientOf = (one) => { const href = clientPageOf(one?.id, PAGES.clients); return href ? html`<a href=${href}>${one.name}</a>` : one?.name; }, close = () => home.go({ view, open: null }), piece = row.source === "pieces", said = row.source === "reception" || row.kind === "notice";
     const approve = () => sheet().askApprove(row, () => home.act("approve", row.key, { approval: row.approval }));
     const write = () => { ui.aside.delete(row.key); set({ writing: true }); reach(place.querySelector(".ok-fill textarea")); };
+    const give = has("assign") ? able(row.client?.id).filter((person) => !row.people.some((one) => one.id === person.id)).map((person) => ({ id: "to-" + person.id, label: better("who") && person.role ? `${a.assign} a ${person.name} · ${person.role}` : `${a.assign} a ${person.name}`, icon: "profile", needs: needsOf("assign", row), run: () => home.act("assign", row.key, { person: person.id, people: [person], name: person.name }) })) : [];
     const rest = [
       ...(!later && has("openPlane") && row.href ? [{ id: "plane", label: a.openPlane, icon: "out", href: row.href, out: true }] : []),
-      ...(has("assign") ? able(row.client?.id).filter((person) => !row.people.some((one) => one.id === person.id)).map((person) => ({ id: "to-" + person.id, label: better("who") && person.role ? `${a.assign} a ${person.name} · ${person.role}` : `${a.assign} a ${person.name}`, icon: "profile", needs: needsOf("assign", row), run: () => home.act("assign", row.key, { person: person.id, people: [person], name: person.name }) })) : []),
+      ...give,
       ...(has("edit") ? [{ id: "edit", label: a.edit, icon: "edit", needs: needsOf("edit", row), run: () => editTodo(row, { people: ui.people, clients: ui.clients, save: async (change) => (await home.act("edit", row.key, change) ? null : home.state().problems.get(row.key) ?? { kind: "gone" }) }) }] : []),
       ...(has("delete") ? [{ id: "delete", label: a.delete, icon: "trash", needs: needsOf("delete", row), run: () => home.act("delete", row.key) }] : []),
     ];
+    const ownerIs = names(row.people) || (row.shared ? t.theTeam : row.kind === "work" ? t.nobody : "");
     const own = [
       main ? button({ label: row.completion?.label ?? a[main], variant: ui.writing ? undefined : "primary", needs: needsOf(main, row), disabled: busy, click: main === "approve" ? approve : main === "classify" ? () => classifyAs(row) : () => home.act(main, row.key) }) : nothing,
       has("changes") && !ui.writing ? button({ label: a.changes, needs: needsOf("changes", row), disabled: busy, click: write }) : nothing,
@@ -239,7 +229,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [], seen: ol
       ${piece && row.kind !== "work" && row.body ? html`<p class="ok-panel-text">${together(row.body)}</p>` : nothing}
       ${facts([
         [t.facts.client, owner?.name && (row.proposed ? t.proposed(owner.name) : clientOf(owner))], [t.facts.due, row.due && (row.urgency === "late" ? t.late(dueAt(row)) : dueAt(row)), row.urgency === "late"],
-        [t.facts.who, names(row.people) || (row.shared ? t.theTeam : row.kind === "work" ? t.nobody : "")], [t.facts.author, row.author], [row.kind === "signal" ? t.facts.from_ : t.facts.since, row.since && (longDay(row.since) || longMoment(row.since))],
+        [t.facts.who, ownerIs && better("who") && give.length ? html`<span class="ok-owner">${menu({ title: a.assign, items: give, trigger: { label: ownerIs, about: B.who.change, disabled: busy } })}</span>` : ownerIs], [t.facts.author, row.author], [row.kind === "signal" ? t.facts.from_ : t.facts.since, row.since && (longDay(row.since) || longMoment(row.since))],
         [t.facts.from, row.sender], [t.facts.channel, row.source === "reception" && row.channel], [t.facts.received, said ? longMoment(row.at) : ""], [t.facts.code, row.code],
       ])}
       ${!row.body || piece ? nothing : said ? html`<blockquote class="ok-said-text">${together(row.body)}</blockquote>` : html`<p class="ok-panel-text">${together(row.body)}</p>`}
@@ -304,22 +294,17 @@ export function mountHome(place, { home, data, read, sheet, notes = [], seen: ol
 
   // ── The page ──────────────────────────────────────────────────────────────
   function draw() {
-    if (better("rows") && !touched && home.late()) return home.show(false);
+    if (glances() && !touched && home.late()) return home.show(false);
     const state = home.state(), { view, form, focus, done } = state, lists = home.lists(), found = state.open ? home.find(state.open) : null;
     const row = found && { ...found, ...[...flat(lists, "mine"), ...lists.later].find((one) => one.key === found.key) };
     const open = form ? NEW : row ? row.key : null, opened = open !== seen.open;
-    // What nobody has opened opens by itself, without a step in the history and without taking the focus.
-    if (!open && state.together && beside() && !state.busy.size) {
-      const all = flat(lists, view), next = all.find((one) => one.key === focus?.key) ?? all[0];
-      if (next) return openBeside(next.key, { told: true });
-    }
     // The piece as the person has it in front: a version that arrives meanwhile is offered, and does not take its place.
     const newer = !opened && row?.version?.n > seen.front?.version?.n ? row.version.n : null, front = newer ? seen.front : row;
     if (opened) Object.assign(ui, { writing: Boolean(row && home.draftOf(row.key)) && !ui.aside.has(row.key), client: "", saving: false, problem: "" });
     render(html`<div class="ok-split" ?data-side=${Boolean(open)}>
       ${list(view, state.open)}
       ${keyed(open, form ? newTodo() : row ? panel(front, view, newer) : nothing)}
-      ${doneLine({ done, name: done && doneName(done), undo: done?.undo && home.undo, dismiss: home.dismiss, left: t.left(home.left()) })}
+      ${doneLine({ done, name: done && doneName(done), undo: done?.undo && home.undo, dismiss: home.dismiss, left: t.left(home.left()), way: better("said") && done?.action === "classify" && !done.problem && done.undo && clientPageOf(done.client, PAGES.clients) ? { label: B.said.page, href: clientPageOf(done.client, PAGES.clients) } : null })}
     </div>`, place);
     const rows = flat(lists, view).length;
     // Another view is another list: nothing comes up under the finger there.
@@ -327,7 +312,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [], seen: ol
     Object.assign(seen, { rows, view });
     // The focus: to what has just opened; after an action, to the next row, or to the title when none is left.
     if (opened) open ? at.opened() : at.closed();
-    if (opened && open && !ui.still) place.querySelector(form ? ".ok-fill input" : ".ok-panel-title")?.focus({ preventScroll: true });
+    if (opened && open) place.querySelector(form ? ".ok-fill input" : ".ok-panel-title")?.focus({ preventScroll: true });
     if (focus !== seen.focus && focus && !state.open && !form) focusRow(focus.key, opened);
     Object.assign(seen, { open, focus, front });
     // Who there is to assign to and which clients there are, once the rows are in sight: only the buttons need them.
@@ -336,10 +321,8 @@ export function mountHome(place, { home, data, read, sheet, notes = [], seen: ol
     readLists();
   }
   home.subscribe(draw);
-  if (better("beside")) document.addEventListener("keydown", first);
   enter(place);
   for (const change of ["online", "offline"]) addEventListener(change, draw);
-  if (better("beside")) wide.addEventListener("change", draw);
   onNarrow(draw);
   draw();
   return { again: () => seen.together && readLists(true) };

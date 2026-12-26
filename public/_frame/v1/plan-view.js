@@ -10,7 +10,6 @@ import T from "./es-work.js";
 import t from "./es-plan.js";
 import { together } from "./together.js";
 import { better } from "./better.js";
-import B from "./es-better.js";
 
 const phone = matchMedia("(max-width: 44.99rem)");
 const monthText = (month) => monthLabel(month) + " " + month.slice(0, 4);
@@ -110,11 +109,10 @@ export function mountPlan(place, { plan, plane, piecesHref }) {
   }
 
   /**
-   * What is done is a mark, and so is not being published yet, which is how every campaign begins. Everything else says it
-   * in words too: what is missing, what has stopped and what is not known. On a phone the four marks go under the date.
+   * On a phone, where there are no columns: the four steps of the campaign under its name, each with its name and a mark.
    */
-  const track = (row, chain) => html`<span class="ok-plan-track">${chain.map((step) => { const said = stepText(row, step), whole = `${t.steps[step.id]}: ${said}`;
-    return html`<span class="ok-plan-step" data-mark=${step.mark} title=${whole}><span class="ok-plan-mark" aria-hidden="true">${step.mark === "done" ? icon("check") : nothing}</span><span class="ok-sr">${whole}</span>${step.mark === "done" || (step.id === "ads" && step.state === "missing" && step.mark === "") ? nothing : html`<span class="ok-plan-said" aria-hidden="true">${said}</span>`}</span>`; })}</span>`;
+  const track = (row, chain) => html`<span class="ok-plan-track">${chain.map((step) => { const whole = `${t.steps[step.id]}: ${stepText(row, step)}`;
+    return html`<span class="ok-plan-step" data-mark=${step.mark}><span class="ok-plan-mark" aria-hidden="true">${step.mark === "done" ? icon("check") : nothing}</span><span aria-hidden="true">${t.short[step.id]}</span><span class="ok-sr">${whole}</span></span>`; })}</span>`;
   function campaign(state, row, grouped, previous = false) {
     const { value, open } = state, key = row.work_item.id, change = { open: key }, prior = !previous && before(value, row);
     const status = standing(row, value.today).id, warning = alerts(row)[0], task = tasksOf(row)[0], chain = steps(row);
@@ -125,7 +123,7 @@ export function mountPlan(place, { plan, plane, piecesHref }) {
       <a class="ok-row-main" href=${plan.href(change)} aria-current=${open === key ? "true" : nothing} @click=${click(change)}>
         <span class="ok-plan-name"><b>${together(row.work_item.name)}</b>
           ${context || said !== nothing ? html`<small>${context ? html`<span>${context}</span>` : nothing}${said}</small>` : nothing}</span>
-        ${better("plan") ? track(row, chain) : chain.map((step) => html`<span class="ok-plan-step" data-mark=${step.mark}><span class="ok-sr">${t.steps[step.id]} </span>${stepText(row, step)}</span>`)}
+        ${better("plan") && phone.matches ? track(row, chain) : chain.map((step) => html`<span class="ok-plan-step" data-mark=${step.mark}><span class="ok-sr">${t.steps[step.id]} </span>${stepText(row, step)}</span>`)}
         <span class="ok-plan-date" ?data-said=${hint === next}>${!previous && "due_date" in row ? html`<span class="ok-sr">${t.cols.out} </span>${due(row)}` : nothing}
           ${next ?? html`<small>${t.standing[status]}</small>`}</span>
         <span class="ok-plan-prior">${previous ? leads(row) : prior ? leads(prior) : row.origin ? t.noFigures : row.order_type === "new_campaign" ? t.fresh : "—"}</span>
@@ -138,7 +136,7 @@ export function mountPlan(place, { plan, plane, piecesHref }) {
     const rows = (items, grouped, prev = false) => html`<ul class="ok-rows">${items.map((row) => campaign(state, row, grouped, prev))}</ul>`;
     const title = (name, n, late = false, sum = nothing) => html`<h2 class="ok-group" ?data-late=${late}>${name}${n ? html`<span>${numbered(n, partial)}</span>` : nothing}${sum}</h2>`;
     const sumOf = (rows) => { const sum = figuresOf(state, rows); return sum?.spend == null ? nothing : html`<small class="ok-plan-sum">${t.sum(formatMoney(sum.spend), sum.leads, sum.cpl == null ? null : formatMoney(sum.cpl))}</small>`; };
-    const head = html`<div class="ok-plan-columns">${[t.cols.campaign, ...STEPS.map((id) => t.short[id]), value.current.some((row) => "due_date" in row) ? html`<button type="button" class="ok-plan-explain" @click=${explain}>${label(true, t.cols.out)}</button>` : t.narrow.show, t.cols.before(previous)].map((name) => html`<span>${name}</span>`)}</div>${better("plan") ? html`<p class="ok-plan-key">${B.plan.marks}: ${STEPS.map((id) => t.short[id]).join(" · ")}</p>` : nothing}`;
+    const head = html`<div class="ok-plan-columns">${[t.cols.campaign, ...STEPS.map((id) => t.short[id]), value.current.some((row) => "due_date" in row) ? html`<button type="button" class="ok-plan-explain" @click=${explain}>${label(true, t.cols.out)}</button>` : t.narrow.show, t.cols.before(previous)].map((name) => html`<span>${name}</span>`)}</div>`;
     const no = () => empty(partial ? t.incomplete : narrowed(state) ? t.noMatch : view === "month" ? t.empty(monthName(month)) : t.emptyArea(t.views[view]));
     if (view !== "month" || phone.matches) {
       const area = view !== "month", groups = area ? byTask(state, view) : byStanding(state);

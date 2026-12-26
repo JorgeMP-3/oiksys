@@ -1,11 +1,12 @@
 // The page the owner opens first: a list of changes to say what goes in. Each one opens in its place, one at a time, with
-// how it is and how it would be, a door to touch both, and what is won and lost. The marks stay in this browser until
-// they are copied. The faults that are being corrected anyway come after, and nobody is asked about them.
+// how it is and how it would be, a door to touch both, and what is won and lost. The last box is of all the small ones
+// together, and each of them opens inside it. The marks stay in this browser until they are copied, with the names and not
+// with a number: the order may change. The faults that are being corrected anyway come after, and nobody is asked about them.
 import t from "./texts.mjs";
-import PROPOSALS from "./proposals.mjs";
+import PROPOSALS, { LEFT } from "./proposals.mjs";
 
 const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const g = t.guide, SIDES = [["before", "antes"], ["after", "despues"]], asked = PROPOSALS.filter(({ fault }) => !fault), faults = PROPOSALS.filter(({ fault }) => fault);
+const g = t.guide, SIDES = [["before", "antes"], ["after", "despues"]], asked = PROPOSALS.filter(({ fault, fix }) => !fault && !fix), fixes = PROPOSALS.filter(({ fix }) => fix), faults = PROPOSALS.filter(({ fault }) => fault);
 /** The door of a company: another one listens in another port of the same machine (guide.js writes it). */
 const door = ([company, path], side, only) => `href="/better/go?lado=${side}&amp;a=${encodeURIComponent(path)}&amp;solo=${only}" data-company="${esc(company)}"`;
 
@@ -15,8 +16,12 @@ const pictures = ({ id, name, only }) => ["phone", "mac"].filter((size) => only 
 const pieces = (one) => [one.piece, one.also].filter(Boolean).map(([n, name]) => `${n}, ${name}`).join("; ");
 const said = (label, text) => (text ? `<p><b>${esc(label)}.</b> ${esc(text)}</p>` : "");
 
-const opened = (one, next) => `<details id="${one.id}"${one.fault ? "" : ` data-n="${one.n}"`} data-name="${esc(one.name)}"${one.only ? ` data-only="${one.only}"` : ""}>
-      <summary><span class="gd-n">${one.n ?? ""}</span><span class="gd-name">${esc(one.name)}</span><b data-said></b></summary>
+/** The question of a box, and the way to the next one. */
+const ask = (id, legend, next) => `
+        <fieldset><legend>${esc(legend)}</legend>${Object.entries(g.answers).map(([value, label]) => `<label><input type="radio" name="${id}" value="${value}"><span>${esc(label)}</span></label>`).join("")}</fieldset>${next ? `
+        <button type="button" class="gd-btn gd-next" data-next="${next.id}">${esc(g.next)}: ${esc(next.name)}</button>` : ""}`;
+const opened = (one, next) => `<details id="${one.id}"${one.fault || one.fix ? "" : ` data-ask="${esc(one.name)}"`}${one.only ? ` data-only="${one.only}"` : ""}>
+      <summary><span class="gd-name">${esc(one.name)}</span><b data-said></b></summary>
       <div class="gd-in">
         <p>${esc(one.short)}</p>
         ${pictures(one)}
@@ -24,10 +29,18 @@ const opened = (one, next) => `<details id="${one.id}"${one.fault ? "" : ` data-
         <div class="gd-touch"><p>${esc(one.go[2])}</p>
           <div class="gd-doors"><a class="gd-btn" ${door(one.go, "antes", one.id)}>${esc(g.tryBefore)}</a><a class="gd-btn" ${door(one.go, "despues", one.id)}>${esc(g.tryAfter)}</a></div>${one.more ? `
           <p><a ${door(one.more, "despues", one.id)}>${esc(one.more[2])}</a></p>` : ""}</div>${one.only ? `
-        <p class="gd-there">${esc(one.only === "phone" ? g.onlyPhone : g.onlyComputer)}</p>` : ""}${one.fault ? "" : `
-        <fieldset><legend>${esc(g.ask)}</legend>${Object.entries(g.answers).map(([value, label]) => `<label><input type="radio" name="${one.id}" value="${value}"><span>${esc(label)}</span></label>`).join("")}</fieldset>`}
-        <details class="gd-why"><summary>${esc(g.why)}</summary>${said(g.base, one.base)}${said(g.piece, pieces(one) + ".")}</details>${next ? `
-        <button type="button" class="gd-btn gd-next" data-next="${next.id}">${esc(g.next)}: ${esc(next.name)}</button>` : ""}
+        <p class="gd-there">${esc(one.only === "phone" ? g.onlyPhone : g.onlyComputer)}</p>` : ""}
+        <details class="gd-why"><summary>${esc(g.why)}</summary>${said(g.base, one.base)}${said(g.piece, pieces(one) + ".")}</details>${one.fault || one.fix ? "" : ask(one.id, g.ask, next)}
+      </div>
+    </details>`;
+const all = { id: "fixes", name: g.fixes(fixes.length) };
+const together = () => `<details id="${all.id}" data-ask="${esc(`${all.name}: ${fixes.map(({ name }) => name).join("; ")}`)}">
+      <summary><span class="gd-name">${esc(all.name)}</span><b data-said></b></summary>
+      <div class="gd-in">
+        <p>${esc(g.fixesAbout)}</p>
+        <div class="gd-list is-in">
+    ${fixes.map((one) => opened(one)).join("\n    ")}
+        </div>${ask(all.id, g.askAll)}
       </div>
     </details>`;
 
@@ -47,14 +60,17 @@ export const guide = ({ ports }) => `<!doctype html>
   <header>
     <h1>${esc(g.title)}</h1>
     <p>${esc(g.about(asked.length))}</p>
+    <p class="gd-than">${esc(g.than)}</p>
     <div class="gd-sizes" role="group" aria-label="${esc(g.see)}"><button type="button" data-see="mac" aria-pressed="true">${esc(g.sizes.mac)}</button><button type="button" data-see="phone" aria-pressed="false">${esc(g.sizes.phone)}</button></div>
   </header>
   <section class="gd-list" aria-label="${esc(g.list)}">
-    ${asked.map((one, i) => opened(one, asked[i + 1])).join("\n    ")}
+    ${asked.map((one, i) => opened(one, asked[i + 1] ?? (fixes.length ? all : null))).join("\n    ")}${fixes.length ? `
+    ${together()}` : ""}
   </section>
   ${faults.length ? `<section class="gd-list"><h2>${esc(g.faults)}</h2><p>${esc(g.faultsAbout)}</p>
     ${faults.map((one) => opened(one)).join("\n    ")}
   </section>` : ""}
+  ${LEFT.length ? `<section class="gd-left"><h2>${esc(g.left)}</h2>${LEFT.map(([name, why]) => `<p><b>${esc(name)}</b>: ${esc(why)}.</p>`).join("")}</section>` : ""}
   <section class="gd-whole"><h2>${esc(g.whole)}</h2>
     <div class="gd-doors"><a class="gd-btn" ${door(["example", "/next/"], "antes", "")}>${esc(g.allBefore)}</a><a class="gd-btn" ${door(["example", "/next/"], "despues", "")}>${esc(g.allAfter)}</a></div>
     <p>${esc(g.others)} <a ${door(["workshop", "/next/"], "despues", "")}>${esc(g.workshop)}</a> · <a ${door(["clinic", "/next/"], "despues", "")}>${esc(g.clinic)}</a></p>

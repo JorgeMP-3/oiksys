@@ -127,7 +127,8 @@ inside the application. No HTML or arbitrary link is accepted from a row.
   is the full, short confirmation shown next to Undo, without repeating the row title.
   It posts `{id, revision, done: true}` to **the very same installed home endpoint**.
   No URL is read from the item. On success the application returns `{revision, done}` with the
-  new version and omits the row on the next read. `done` is the one it was asked for and `revision` an integer: the page
+  new version, and on the next read it omits the row or sends it again as it is now, without `completion`: a patient who has
+  arrived is still waiting. `done` is the one it was asked for and `revision` an integer: the page
   looks at both before it says that it is done. A `200` with the opposite `done` is «No se ha guardado». One without them,
   an empty body or a page of a proxy is «No se sabe si se ha guardado», and the person can check. In both the row stays.
   What went wrong is said with [the same answers as any other button](#3-what-a-button-asks-for). Undo posts `done: false` with that new version,
@@ -139,8 +140,8 @@ inside the application. No HTML or arbitrary link is accepted from a row.
   `ruta` with the same query. A directory-only entry may also have an independent grant from the
   installation's module. The directory itself grants no access to the block.
 
-- **A row leaves Inicio when the application stops sending it,** and only then: after its `completion`, or because it was
-  solved inside the application. Inicio keeps nothing of it, asks again each time somebody comes back to the tab, and
+- **A row leaves Inicio when the application stops sending it,** and only then: after its `completion`, if it does
+  not send it again, or because it was solved inside the application. Inicio keeps nothing of it, asks again each time somebody comes back to the tab, and
   offers neither «Visto» nor «Más tarde» of its own.
 - **The name of a client is written by the application,** in `client: {id, name}`: the `cl_…` and the current name of
   [the registry](oiksys-client-registry-v1.md#reading-for-services-modules-and-mcp), which its server reads with its own

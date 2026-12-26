@@ -102,6 +102,8 @@ export function doubtful(segment) {
   const now = Boolean(gapOf(segment.series?.current)), before = Boolean(gapOf(segment.series?.previous));
   return now || before ? (now && diff <= 0) || (before && diff >= 0) : true;
 }
+/** The same, of a change that can be believed: «least» when days are missing, because what is missing can only make it greater. */
+export const sureOf = (segment) => !doubtful(segment) && (segment.status === "complete" || !diffOf(totalOf(segment)) || "least");
 const together = (tones) => { const all = new Set(tones.filter((tone) => tone !== "neutral")); return all.size > 1 ? "mixed" : [...all][0] ?? "neutral"; };
 /** Better, worse, the same, some of each, or not known: `parts` has how much each unit that can be compared has moved. */
 export function verdictOf(segments) {

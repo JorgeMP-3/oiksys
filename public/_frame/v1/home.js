@@ -8,6 +8,7 @@ import { connectHref } from "./plane-link.js";
 import { mountHome } from "./home-view.js";
 import { pageOfFragment } from "./menu-model.js";
 import { namedSentence, readAdministrators } from "./admins-model.js";
+import { better } from "./better.js";
 import T from "./es-work.js";
 
 // A link of the previous home named its section behind a fragment (/#plan…): it goes to the page of that section.
@@ -35,6 +36,8 @@ const show = () => {
   const { view, open, form, together } = home.state(), lists = home.lists(), beyond = home.beyond(), mine = countOf(lists);
   top.view(view, together ? { mine: mine + beyond.mine, arrived: lists.arrived.length + beyond.arrived, later: lists.later.length } : {});
   top.open(Boolean(open || form));
+  // What is open is in the title, as in every page: the search offers it again (recent.js).
+  if (better("find")) { const row = open && home.find(open); document.title = `${row ? `${row.title} · ` : ""}${T.titles.home} · OikSys`; }
 };
 home.subscribe(show);
 show();

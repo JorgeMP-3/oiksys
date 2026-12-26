@@ -368,7 +368,7 @@ const time = (value) => { const at = Date.parse(value ?? ""); return Number.isFi
  * @param {Map<string, string>} later  laterOf
  * @returns {{ mine: { id: string, rows: object[] }[], arrived: object[], seen: object[], later: object[] }}
  */
-export function listsOf(all, later = new Map(), { now = new Date() } = {}) {
+export function listsOf(all, later = new Map(), { now = new Date(), first = false } = {}) {
   // A piece that is also one of the tasks of Plane is said once, as the task. What the plan brings from the offers or from
   // the conversations is said by their own source when it has it too, which knows more of it: only the plan knows that it is urgent or of the whole team.
   const tasks = new Set(all.filter((one) => one.source === "tasks" && !one.from && one.href).map((one) => one.href)), told = new Set(all.filter((one) => one.source !== "tasks").map((one) => `${one.source} ${one.plane ?? one.href}`));
@@ -379,11 +379,38 @@ export function listsOf(all, later = new Map(), { now = new Date() } = {}) {
   // Many rows and few different days: each day is looked at once.
   const days = new Map(), urgency = (due, from = today) => { const key = due + from; return days.get(key) ?? days.set(key, urgencyOf(due, { today: from })).get(key); };
   const mine = rest.filter((one) => one.kind !== "notice").map((one) => ({ ...one, urgency: one.blocked === "author" ? "others" : one.due ? urgency(one.due, one.today ?? today) : one.waits ? "today" : "undated" }));
+  const groups = GROUPS.map((id) => ({ id, rows: mine.filter((one) => one.urgency === id).sort((a, b) => (a.due ?? "9") < (b.due ?? "9") ? -1 : (a.due ?? "9") > (b.due ?? "9") ? 1 : 0) })).filter((group) => group.rows.length);
   return {
-    mine: GROUPS.map((id) => ({ id, rows: mine.filter((one) => one.urgency === id).sort((a, b) => (a.due ?? "9") < (b.due ?? "9") ? -1 : (a.due ?? "9") > (b.due ?? "9") ? 1 : 0) })).filter((group) => group.rows.length),
+    mine: first ? firstOf(groups) : groups,
     arrived: newest(rest.filter((one) => one.kind === "notice" && one.unread)), seen: newest(rest.filter((one) => one.kind === "notice" && !one.unread)),
     later: waiting.sort((a, b) => (a.until < b.until ? -1 : 1)),
   };
+}
+
+/** What waits longest goes first, and last what does not say since when. */
+export const oldest = (a, b) => (Date.parse(a.since) || Infinity) - (Date.parse(b.since) || Infinity) || 0;
+/**
+ * One answer to what goes first: what is late and what somebody marked as urgent are one group at the top, in that order,
+ * and not two marks in two places. Among the pieces of a group, the one that has waited longest. Nothing else moves.
+ */
+export function firstOf(groups) {
+  const cannot = (id) => (one) => id === "late" || (one.urgent && id !== "others"), top = groups.flatMap(({ id, rows }) => rows.filter(cannot(id)));
+  const rest = groups.map(({ id, rows }) => { const own = rows.filter((one) => !cannot(id)(one)), waits = (one) => one.source === "pieces" && one.waits, pieces = own.filter(waits).sort(oldest); return { id, rows: own.map((one) => (waits(one) ? pieces.shift() : one)) }; });
+  return [{ id: "first", rows: top }, ...rest].filter((group) => group.rows.length);
+}
+
+/** Whose a row is, by name: a client, or those of the ads or the pieces it adds up. */
+const namesOf = (row) => [...new Set((row.client ? [row.client] : (row.ads ?? []).map((ad) => ad.client)).map((one) => one?.name).filter(Boolean))];
+/** The clients there is something of in these groups, by name, each with how many rows name it. */
+export function clientsIn(groups) {
+  const many = new Map();
+  for (const { rows } of groups) for (const row of rows) for (const name of namesOf(row)) many.set(name, (many.get(name) ?? 0) + 1);
+  return [...many].map(([name, n]) => ({ name, n })).sort((a, b) => a.name.localeCompare(b.name, "es"));
+}
+/** The groups with only what is of one client. A row that adds up several is not theirs alone: it goes apart, at the end. */
+export function onlyOf(groups, name) {
+  const own = groups.map((group) => ({ ...group, rows: group.rows.filter((row) => namesOf(row).includes(name)) })), alone = (row) => namesOf(row).length === 1;
+  return [...own.map((group) => ({ ...group, rows: group.rows.filter(alone) })), { id: "shared", rows: own.flatMap((group) => group.rows.filter((row) => !alone(row))) }].filter((group) => group.rows.length);
 }
 
 /**

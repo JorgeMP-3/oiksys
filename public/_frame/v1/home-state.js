@@ -4,6 +4,7 @@
 // is half written lives in this browser until it is sent.
 import T from "./es-work.js";
 import { about, countOf, DECIDES, isAbsent, listsOf, flat, mineToo, nextTo, placeOf, addressOf, todoRows } from "./home-model.js";
+import { better } from "./better.js";
 import { copyOf, onTheWay, perform, needsOf, todoMaker, undoable, undoOf, LEAVES, TOGETHER } from "./work-actions.js";
 
 /**
@@ -23,10 +24,10 @@ export function createHome({ sources, later, finished, outcome, send, address, m
   const listeners = new Set(), make = todoMaker(send, drafts), place = () => { const asked = placeOf(address.search()); return { ...asked, form: asked.form && writes }; };
   let state = { ...place(), sources: Object.fromEntries(Object.keys(sources).map((id) => [id, { kind: "loading", rows: [] }])), later: new Map(), together: false,
     busy: new Set(), problems: new Map(), finished: null, done: null, gone: null, focus: null, drafts: {}, read: null };
-  let lists = listsOf([], state.later, { now: now() });
+  let lists = listsOf([], state.later, { now: now(), first: better("first") });
   const set = (change) => {
     state = { ...state, ...change };
-    if (change.sources || change.later) lists = listsOf(Object.values(state.sources).flatMap((source) => source.rows), state.later, { now: now() });
+    if (change.sources || change.later) lists = listsOf(Object.values(state.sources).flatMap((source) => source.rows), state.later, { now: now(), first: better("first") });
     for (const tell of listeners) tell();
   };
   const with_ = (map, key, value) => { const copy = new Map(map); value == null ? copy.delete(key) : copy.set(key, value); return copy; };
@@ -106,7 +107,7 @@ export function createHome({ sources, later, finished, outcome, send, address, m
   // What a slow source brings once the list is on screen does not push the rows that somebody is about to press: it is
   // held, and the page says how many there are until they ask to see them.
   const held = () => Object.values(state.sources).flatMap((source) => source.held?.rows ?? []);
-  const withHeld = (more = []) => listsOf([...rows(), ...held(), ...more], state.later, { now: now() });
+  const withHeld = (more = []) => listsOf([...rows(), ...held(), ...more], state.later, { now: now(), first: better("first") });
   const pushes = (answer) => state.together && flat(lists, state.view).length > 0 && !answer.rows.some((row) => row.key === state.open) && flat(withHeld(answer.rows), state.view).length > flat(lists, state.view).length;
   const letIn = () => (held().length ? { sources: Object.fromEntries(Object.entries(state.sources).map(([id, source]) => [id, source.held ?? source])) } : {});
   // Whether what a row comes from sent something badly: that row may be among it, still waiting. A slow source has it in what is held.
@@ -153,12 +154,11 @@ export function createHome({ sources, later, finished, outcome, send, address, m
     stillThere();
   }
 
-  /** `told`: what was just said stays, because this one has opened by itself (home-view.js, `beside`). */
-  function go(to, { replace = false, told = false } = {}) {
+  function go(to, { replace = false } = {}) {
     const next = { view: state.view, open: null, form: false, ...to }, query = addressOf(address.search(), next);
     if (query !== address.search()) address[replace ? "replace" : "push"](query);
     // What was said of the last thing goes when the next one opens: it would cover its buttons.
-    const said = told ? {} : { gone: null, ...(next.open || next.form ? { done: null } : {}) };
+    const said = { gone: null, ...(next.open || next.form ? { done: null } : {}) };
     // Whoever closes a row goes back to it.
     set({ ...next, ...said, ...(next.view === state.view ? {} : letIn()), ...(state.open && !next.open && !next.form ? { focus: { key: state.open, at: Date.now() } } : {}) });
   }
@@ -206,13 +206,15 @@ export function createHome({ sources, later, finished, outcome, send, address, m
     const back = undoable(action, row, result.body) ? { action, row: now_, until: state.later.get(key) ?? null } : null;
     if (action === "changes") draft(key, "");
     const message = row.completion ? { past: row.completion.past } : { title: input.title ?? row.title };
-    set({ busy, focus: { key: focus, at: Date.now() }, done: { key, action: given ? "given" : action, ...message, to: input.name ?? input.until ?? "", free: action === "edit" && !input.people?.length ? input.at?.name ?? "" : null, needs: action === "approve" && back ? needsOf("unapprove", row) : needsOf(action, row), undo: back } });
+    set({ busy, focus: { key: focus, at: Date.now() }, done: { key, action: given ? "given" : action, ...message, to: input.name ?? input.until ?? "", client: input.client ?? null, free: action === "edit" && !input.people?.length ? input.at?.name ?? "" : null, needs: action === "approve" && back ? needsOf("unapprove", row) : needsOf(action, row), undo: back } });
     if (action === "later") set({ later: with_(state.later, key, input.until) });
     else if (action === "back") set({ later: with_(state.later, key, null) });
     else if (action === "assign" && !given) put(key, { people: input.people ?? row.people, revision: result.body?.revision ?? row.revision });
     else if (action === "edit" && !given) put(key, { title: input.title, due: input.due, client: input.at ?? null, context: input.at?.name ?? "", people: input.people, revision: result.body?.revision ?? row.revision });
     // What has been seen stays, among the ones already read.
     else if (action === "seen") put(key, { unread: false, actions: row.actions.filter((one) => !["seen", "later"].includes(one)) });
+    // What an application goes on sending once it is done stays, as it says it now (said).
+    else if (row.completion && better("said")) { put(key, { title: row.completion.past, completion: null, actions: ["open"] }); await load(row.source); }
     else put(key, null);
     if (action === "done" && state.finished) readFinished();
     if (wasOpen && leaves) { go({ open: null }, { replace: true }); set({ focus: { key: focus, at: Date.now() } }); }

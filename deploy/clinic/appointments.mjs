@@ -15,14 +15,19 @@ const full = day => capital(dateLabel(day, { weekday: "long", day: "numeric", mo
 const short = day => dateLabel(day, { day: "numeric", month: "short" });
 const validDay = date => /^20\d\d-\d\d-\d\d$/.test(date) && Number.isFinite(Date.parse(date)) && addDays(date, 0) === date;
 const summary = item => item ? `${short(item.date)} · ${item.time} · ${item.reason}` : t.absent;
+const clock = new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", hour: "2-digit", minute: "2-digit" });
 const work = items => ({ schema_version: "oiksys-work.v1", items });
 
 // The proposal «said» of the sample (public/_frame/v1/better.js): what is pressed and what has happened are not the same
 // words. The door of the sample says in a header that it is on.
 const says = req => (req.headers["x-better"] ?? "").split(" ").includes("said");
 
+// Whoever has arrived is waiting: with «said», reception and who attends them still see it in Inicio, and since when.
 function home({ today, items }, own) {
-  return work(items.filter(item => item.date === today && !item.arrived).map(item => ({
+  return work(items.filter(item => item.date === today && (own || !item.arrived)).map(item => (item.arrived ? {
+    id: item.id, title: t.waiting(item.name, item.arrivedAt, item.preparation), due: today, client: item.client,
+    context: `${t.at(item.time)} · ${item.vet.split(" ")[0]}`, text: [item.species, item.age, item.reason, item.vet].join(" · "),
+  } : {
     id: item.id, title: t.arrival(item.name, item.time, item.preparation), due: today, client: item.client,
     ...(item.canRecord && { completion: { label: own ? t.mark : t.arrived, past: t.registered(item.name) }, revision: item.revision }),
     context: `${item.reason} · ${item.vet.split(" ")[0]}`, text: [item.species, item.age, item.reason, item.vet].join(" · "),
@@ -139,6 +144,7 @@ export async function appointments(app, permissions, clients, present) {
         if (item.date !== schedule.today) continue;
         const state = arrivals.get(item.id);
         item.arrived = Boolean(state?.by);
+        item.arrivedAt = state?.at;
         item.revision = state?.revision ?? 0;
         item.canRecord = recordable.clientes.includes(item.client.id) && (!item.arrived || state.by === user.id);
       }
@@ -151,7 +157,7 @@ export async function appointments(app, permissions, clients, present) {
         if (item.revision !== body.revision || item.arrived === body.done) return error(409, "version_conflict");
         if (!item.canRecord) return error(403, "forbidden");
         const revision = item.revision + 1;
-        arrivals.set(item.id, { revision, by: body.done ? user.id : null });
+        arrivals.set(item.id, { revision, by: body.done ? user.id : null, at: clock.format(new Date()) });
         return json(200, { revision, done: body.done });
       }
       if (path === interfaz.inicio) return json(200, home(schedule, says(req)));
