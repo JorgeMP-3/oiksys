@@ -128,7 +128,13 @@ new UUID, without permissions or data. If the build, the register and the active
 served.
 
 The command publishes a build only with the `digest` that its reviewer recorded: the SHA-256 of its files, this one
-included. It never gives access, and does not take a `personal` tool.
+included. It never gives access, and does not take a `personal` tool. Both review and publication check HTML assets
+and JavaScript imports and re-exports with literal paths in the build. They never execute its scripts.
+
+Withdrawal closes the UUID in the registry before archiving the folder. Repeat `withdraw` with that UUID after
+an interruption. It finishes the archive or confirms the retirement with `retired` if the archive already
+exists. If another active UUID has the name and the archive is missing, the command returns
+`tool_identity_mismatch`. In either case it leaves the new publication alone.
 
 ## Installation applications
 

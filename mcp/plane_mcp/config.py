@@ -17,7 +17,6 @@ class Settings(BaseSettings):
     clickup_token_file: str = '/run/secrets/plane-mcp/clickup-token'
     clickup_audiovisual_mapping_file: str = ''
     clickup_state_dir: str = '/state/clickup-import'
-    clickup_allow_unmapped_admin: bool = True
     database_url: str = 'sqlite:////state/mcp.sqlite3'
     encryption_key: str = Field(default='', repr=False)
     encryption_key_file: str = ''

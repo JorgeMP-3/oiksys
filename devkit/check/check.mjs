@@ -300,6 +300,7 @@ function csp(original, rel, { development = false } = {}) {
 /** The build: no page, stylesheet or script asks another server for anything, and nothing is inline. */
 export function checkBuild(dir, manifest = {}) {
   const errors = [];
+  let firstInvalidFile;
   const dist = path.join(dir, "dist");
   if (!existsSync(path.join(dist, "index.html"))) return { errors: [es.noBuild] };
   // Source exclusions do not apply to the bytes a browser will receive.
@@ -317,6 +318,7 @@ export function checkBuild(dir, manifest = {}) {
       const m = t.match(/\b(import\s*(?:\(\s*)?|from\s*)["'](https?:)?\/\/[^"']+["']/i);
       if (m) errors.push(es.buildImportsOther(rel, m[0].slice(0, 60)));
     }
+    if (errors.length) firstInvalidFile ??= rel;
   }
   const blocks = Array.isArray(manifest.bloques) ? manifest.bloques : [];
   for (const b of blocks) {
@@ -334,10 +336,13 @@ export function checkBuild(dir, manifest = {}) {
           return url.origin === "https://tool.invalid" && (pathname === `/${b.documento}` || (manifest.ruta && pathname === `${manifest.ruta}${b.documento}`));
         } catch { return false; }
       });
-      if (linksBlock) errors.push(es.blockLinked(b.id, rel));
+      if (linksBlock) {
+        firstInvalidFile ??= rel;
+        errors.push(es.blockLinked(b.id, rel));
+      }
     }
   }
-  return { errors };
+  return { errors, firstInvalidFile };
 }
 
 // 5 · Dependencies --------------------------------------------------------------------------------------------------

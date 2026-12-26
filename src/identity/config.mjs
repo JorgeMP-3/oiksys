@@ -1,6 +1,7 @@
 import { open, constants } from 'node:fs/promises';
 import { isIP } from 'node:net';
 import { lookup } from 'node:dns/promises';
+import { CONFIGURED } from "../installation-roles.mjs";
 import { BUILT_IN_IDS, INSTALLED } from "../modules.mjs";
 import { createIdentitySigner } from './jwt.mjs';
 
@@ -72,7 +73,9 @@ export async function loadIdentityConfig(env = process.env, report = console.err
   if (!modules || typeof modules !== 'object' || Array.isArray(modules)) throw new Error('invalid_identity_modules');
   // Only legacy built-ins can be enabled by settings. Native applications always
   // take their policy from the current installation, even after folder and key removal.
+  const inactiveApplications = new Set(CONFIGURED.filter(id => !INSTALLED.has(id)));
   function inactive(setting, id) {
+    inactiveApplications.add(id);
     report("Ignoring " + setting + "." + JSON.stringify(id) + " because the application is not enabled in roles.json");
   }
   for (const id of Object.keys(modules)) {
@@ -80,7 +83,12 @@ export async function loadIdentityConfig(env = process.env, report = console.err
     if (!INSTALLED.has(id)) inactive("OIKSYS_IDENTITY_MODULES", id);
     delete modules[id];
   }
-  if (!Object.keys(modules).length && !(INSTALLED.size && env.OIKSYS_IDENTITY_KEY_FILE)) return undefined;
+  // The trusted proxy and the MCP signer also serve installations with no module audience.
+  // A leftover key or peer setting alone must not enable identity.
+  const service = env.OIKSYS_PERMISOS_SERVICES_FILE !== undefined || env.OIKSYS_BFF_EVENTOS === "1"
+    || env.OIKSYS_BFF_EVENTOS_SALIDA === "1" || env.OIKSYS_BFF_WHATSAPP_BINDING === "1"
+    || env.OIKSYS_MCP_CONNECT === "1" || (env.OIKSYS_BFF_HERRAMIENTAS_B2 === "1" && env.OIKSYS_IDENTITY_B2_PEERS);
+  if (!Object.keys(modules).length && !((INSTALLED.size || service) && env.OIKSYS_IDENTITY_KEY_FILE)) return undefined;
   const peers = JSON.parse(env.OIKSYS_IDENTITY_PEERS ?? '{}');
   if (!peers || typeof peers !== "object" || Array.isArray(peers)) throw new Error("invalid_identity_peers");
   for (const id of Object.keys(peers)) {
@@ -117,5 +125,5 @@ export async function loadIdentityConfig(env = process.env, report = console.err
   }
   const signer = await loadIdentitySigner({ privateKeyFile: env.OIKSYS_IDENTITY_KEY_FILE,
     kid: env.OIKSYS_IDENTITY_KID, modules });
-  return { signer, isInternalRequest: createPeerCheck(allowed) };
+  return { signer, isInternalRequest: createPeerCheck(allowed), inactiveApplications };
 }

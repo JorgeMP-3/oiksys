@@ -636,7 +636,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       return reply(status, body);
     } catch { status = 503; return send(status, 'unavailable'); }
   }
-  const identityHandler = config.identity ? createIdentityHandler({ sessions: store, signer: config.identity.signer,
+  const identityHandler = config.identity?.signer?.modules?.length ? createIdentityHandler({ sessions: store, signer: config.identity.signer,
     authenticate: authenticated, isInternalRequest: config.identity.isInternalRequest, revalidate: stillAnchored,
     secondFactor: agentsSecondFactor, secondFactorHolder: agentsFactorHolder,
     b2: config.tools?.b2 && publishedTools ? { resolve: async name => (await publishedTools.active(name))?.manifest,

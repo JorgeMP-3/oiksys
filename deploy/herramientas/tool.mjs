@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { loadDatabaseConfig, loadToolsConfig } from "../../src/config.mjs";
 import { connect, ready } from "../../src/db.mjs";
-import { withBundle } from "./bundle.mjs";
+import { isBuildDiagnostic, stageBundle } from "./bundle.mjs";
 import { publish } from "./publish.mjs";
 
 function example(directory, operation) {
@@ -25,8 +25,11 @@ function example(directory, operation) {
 
 async function main(args) {
   const command = args.shift();
-  if (command === "check" && args.length === 1)
-    return withBundle(tmpdir(), resolve(args[0]), true, ({ manifest, digest }) => ({ name: manifest.nombre, version: manifest.version, digest }));
+  if (command === "check" && args.length === 1) {
+    const { manifest, digest, cleanup } = await stageBundle(tmpdir(), resolve(args[0]), true);
+    await cleanup();
+    return { name: manifest.nombre, version: manifest.version, digest };
+  }
   const id = command === "publish" ? undefined : args.shift();
   const source = command === "withdraw" ? undefined : args.shift();
   const digest = command === "withdraw" ? undefined : args.shift();
@@ -50,6 +53,6 @@ try { console.log(JSON.stringify(await main(process.argv.slice(2)))); }
 catch (error) {
   // Never print database details, connection strings or manifest contents.
   const reason = error.code ?? error.message;
-  console.error(/^[a-zA-Z0-9_: ()|.-]+$/.test(reason) ? reason : "publication_failed");
+  console.error(/^[a-zA-Z0-9_: ()|.-]+$/.test(reason) || isBuildDiagnostic(reason) ? reason : "publication_failed");
   process.exitCode = 1;
 }
