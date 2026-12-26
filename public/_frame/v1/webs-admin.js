@@ -19,7 +19,7 @@ export const identity = (id) => html`<details class="ok-web-id"><summary>${W.who
 
 export function administration(webs) {
   const { state, draw } = webs;
-  let original, permissions, warning, people, roles, ids, problem, doubt, unnamed, comment, extra, saving, failed;
+  let original, permissions, warning, people, roles, ids, problem, doubt, unnamed, comment, extra, saving, last, failed;
   function reset(value) {
     original = value;
     permissions = structuredClone(value.permissions);
@@ -71,19 +71,19 @@ export function administration(webs) {
     if (problem) return draw();
     saving = true;
     draw();
+    const form = original, mine = last = {};
     const { value, problem: code } = await webs.write(url, { expected_revision: original.revision, permissions, storage_warning_bytes: bytes, comment: comment.trim() }, "PUT", null);
+    const current = code === "changed" ? await read(url).catch(() => null) : value;
+    // Whoever closes the panel and comes back has it read again, and may write and save again. A late answer to the save
+    // from before takes away neither what has been written since nor what a later revision says.
+    if (mine !== last) return;
+    const again = original !== form, draft = code || again ? comment : "";
     saving = false;
-    if (!code) {
-      reset(state.admin = value);
-      webs.done("saved");
-      return;
-    }
-    if (code === "changed") {
-      const current = await read(url).catch(() => null), draft = comment;
-      if (current) { reset(state.admin = current); comment = draft; }
-      else failed = true;
-      problem = t.changed;
-    } else problem = problemText(code);
+    if (current && !(state.admin?.revision >= current.revision)) { reset(state.admin = current); comment = draft; }
+    else if (!code && again) return draw();
+    if (!code) return webs.done("saved");
+    if (code === "changed" && !current) failed = true;
+    problem = code === "changed" ? t.changed : problemText(code);
     // Only who does not know whether it was saved has something to check: checking reads all of it again.
     doubt = code === "unknown";
     draw();

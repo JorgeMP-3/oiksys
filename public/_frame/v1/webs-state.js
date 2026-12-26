@@ -90,7 +90,9 @@ export function createWebs({ read, send, session, ingest, address, together = TO
   async function readAdmin(now = () => true) {
     const mine = ++asked, value = await read(api() + "/admin").catch(() => null);
     if (mine !== asked || !now()) return;
-    Object.assign(state, { admin: value, renewing: false });
+    // Each save adds one to the revision: a read that saw the one before does not take away the answer of the save.
+    if (!(state.admin?.revision > value?.revision)) state.admin = value;
+    state.renewing = false;
     if (state.kind === "ready") draw();
   }
   const atMost = (ms, work) => { let timer; return Promise.race([work, new Promise((done) => { timer = setTimeout(done, ms); })]).finally(() => clearTimeout(timer)); };
@@ -189,15 +191,20 @@ export function createWebs({ read, send, session, ingest, address, together = TO
   async function decide(web, version, action, comment, expected) {
     if (!web.caps.can_decide || web.checking || !DECISIONS.includes(action) || web !== current() || chosen() !== version) return "denied";
     if (!comment.trim() || comment.length > COMMENT_MAX) return "invalid";
+    const began = clock, here = () => web === current() && chosen() === version;
     const { value, problem } = await write(api(web, version) + "/decisions", { state: action, expected_state: expected, comment: comment.trim() });
     if (problem) {
       if (problem === "changed" || problem === "denied") await detail(web, version);
       return problem;
     }
     if (value.version?.label !== version.label || value.version.state !== action || !value.decision) return "unknown";
-    if (web === current() && chosen() === version) ++page;
-    Object.assign(version, value.version, { decisions: [...(version.decisions ?? []), value.decision], at: ++clock });
-    if (web === current() && chosen() === version) done(action, web.name + " · " + version.label);
+    // It has been read since, and it already had this decision or a later one: that is what there is, and not this answer.
+    if (version.at > began && version.state !== expected) { if (here()) await detail(web, version); }
+    else {
+      if (here()) ++page;
+      Object.assign(version, value.version, { decisions: [...(version.decisions ?? []), value.decision], at: ++clock });
+    }
+    if (here() && version.state === action) done(action, web.name + " · " + version.label);
     else draw();
   }
   return { state, start, readProjects, readAdmin, current, chosen, detail, open, moved, href, draw, done, write, decide,
