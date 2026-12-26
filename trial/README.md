@@ -28,3 +28,10 @@ The migration can take several minutes. Only run `seed.py` via `run.py`, which p
 - `notice.mjs` reads changes from the portal, checks permissions and tests Mailpit and a local HTTPS Web Push receiver. Delivery to Apple or an iPhone is outside this setup.
 - `backup.py` runs the installer archive code with its test fixture and restic. It never starts the installed services or an actual database. `books.py` checks content scope and confirmation tags through BookStack's API with its own temporary database.
 - Docker images are recorded in `images.lock`. The two Python environments use `mcp/requirements.lock` and `official.lock`. The product uses its existing pnpm lock and the test sender uses `web/package-lock.json`.
+
+## The other two trials
+
+Each was run by another agent, in its own disposable guest and with invented people.
+
+- `documents/` is the first test of BookStack: three books, two people, and what each one finds, opens and may not write.
+- `judge/` was run at e867b353, the version of the new frame, Inicio and Clientes. `second-day.mjs` opens a company as the installer leaves it and shows what reaches a person when another one works. `phone.mjs` and `owner.mjs` walk it on a phone screen, with their pictures in `judge/shots/`. `permissions.py` copies the permissions of OikSys to BookStack with a throwaway program, takes one away and stops OikSys.
