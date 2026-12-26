@@ -20,7 +20,7 @@ for (const view of document.querySelectorAll("[data-ok-view]")) if (!offered.inc
 const address = { search: () => location.search, push: (query) => history.pushState(null, "", location.pathname + query), replace: (query) => history.replaceState(null, "", location.pathname + query) };
 // What follows the «#» in the addresses of before (a guide, a problem, the form) becomes part of this address.
 // Who may tell and read them is of Incidencias, one step inside when OikSys keeps its own.
-const placed = ({ ver, abrir, at }) => ({ ver, abrir, ...(at === "admin" && keeps && about.issues ? { tipo: "incidencias" } : {}) });
+const placed = ({ ver, abrir, at, ...more }) => ({ ver, abrir, ...("tipo" in more ? { tipo: more.tipo } : {}), ...(at === "admin" && keeps && about.issues ? { tipo: "incidencias" } : {}) });
 const meant = meantBy(location.hash, location.search);
 if (meant) address.replace(addressOf(location.search, placed(meant)));
 
