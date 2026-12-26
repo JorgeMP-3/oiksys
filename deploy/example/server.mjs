@@ -292,6 +292,8 @@ function anuncios(path, query) {
 let myClientsMode = "ok";
 let limited = false, linkMode = "ok", searchMode = "ok", roleMode = "si", profileMode = "ok", adminsMode = "bff";
 let projectsMode = "si", slowMs = 0;
+// What Plane shares with the person now: the session and the page of a project say the same.
+const sharedProjects = () => linkMode === "ok" && !["503", "ninguno"].includes(projectsMode) ? PROJECTS : [];
 let permissionsMode = "ok", toolsMode = "ok";
 const ADMINS = { ok: ["Ana Ruiz", "Luis Pardo"], uno: ["Ana Ruiz"], muchos: ["Ana Ruiz", "Luis Pardo", "Marta Gil", "Olga Sanz", "Pablo Vera"], vacio: [] };
 // The tools are those the real server finds for the person: only what they can open.
@@ -601,9 +603,9 @@ async function answer(req, res) {
   if (app) {
     user = await viewer(req);
     if (!user) return res.writeHead(302, { location: "/?" + new URLSearchParams({ next: url.pathname }), "cache-control": "no-store" }).end();
-    // A guest does open Plane, where their project is: here, the name of the project, which their own page has given them.
+    // A guest does open Plane, where their project is: here, the name of the project while it is shared.
     if (user.is_guest && app === "plane") {
-      const project = PROJECTS.find(({ id }) => url.pathname.split("/")[3] === id);
+      const project = sharedProjects().find(({ id }) => url.pathname.split("/")[3] === id);
       return res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": CSP }).end(await guestPlanePage(project?.name));
     }
     if (user.is_guest) return res.writeHead(302, { location: `/_shell/sin-acceso/${app}/`, "cache-control": "no-store" }).end();
@@ -650,7 +652,7 @@ async function answer(req, res) {
     const projectsKnown = linkMode === "ok" && projectsMode !== "503";
     const user = { ...session.user, ...(roleMode === "sin" ? { role: null } : roleMode === "si" ? {} : { role: roleMode }),
       plane_role: projectsKnown ? session.user.plane_role : null,
-      projects: projectsKnown && projectsMode !== "ninguno" ? PROJECTS : [] };
+      projects: sharedProjects() };
     return res.writeHead(200, headers).end(JSON.stringify({ ...session, search: searchMode !== "no", views: viewsMode === "si" || undefined, ...(linkMode === "ok" ? {} : { plane_connected: false, plane_connectable: linkMode === "falta" }), capabilities: { ...session.capabilities, format_approvals: approveMode !== "sin" }, user }));
   }
   return respond(req, res, url, upstream, headers, mine);
