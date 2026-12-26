@@ -453,7 +453,7 @@ Each option that is not chosen is deleted, with the bar.
 
 ## 6. The construction
 
-If the owner says yes. Rewritten on 2026-12-26 against the code of the proposal (`e3aeb5a`) over `integration` (`8e4be7b`). The first version of this section was written before the screens. The proposal changes 358 files (+21,201 −5,574): too much to review at once. Here it is cut into 13 pieces that are joined one by one, after a change of names. Each one can be used the day it is joined, and leaves the rest as it was.
+If the owner says yes. Rewritten on 2026-12-26 against the code of the proposal (`6b8a507`) over `integration` (`8e4be7b`). The first version of this section was written before the screens. The proposal changes 359 files (+21,331 −5,574): too much to review at once. Here it is cut into 13 pieces that are joined one by one, after a change of names. Each one can be used the day it is joined, and leaves the rest as it was.
 
 **Three branches are cut and on GitHub**, one on another over `integration`: `JorgeMP-3/piece-names-of-the-example`, `JorgeMP-3/piece-0-frame-inicio-clientes` and `JorgeMP-3/piece-1-ayuda`. Each one works without the next. The others come from the same command when their turn comes ([how](#how-the-branches-are-made)).
 
@@ -463,9 +463,9 @@ If the owner says yes. Rewritten on 2026-12-26 against the code of the proposal 
 
 | Order | Piece | What a person can do at the end | Needs | Weight | Which old page goes with it |
 |---:|---|---|---|---|---|
-| Before | **The clients of the example** | Nothing new: only words and invented data change | – | 48 files, +268 −268, line for line | – |
-| 1 | **0 · The frame, Inicio, Clientes and Menú** | Work in the new frame. Approve a piece and mark an agent's notice as seen. The other pages open inside the same frame, as they were | [S1](#on-the-side-of-the-server) in a new installation | 131 files. Code: 49 files, +3,061 −524. Tests: +2,021 −840 | The previous Inicio, in its two versions, and the previous Clientes |
-| 2 | **1 · Ayuda** | Find guides, news and their own problems in one place, also from an old address | 0 | 34 files. Code: 15 files, +657 −32. Tests: +220 −105 | Guías, Noticias, Incidencias |
+| Before | **The clients of the example** | Nothing new: only words and invented data change | – | 48 files, +267 −267, line for line | – |
+| 1 | **0 · The frame, Inicio, Clientes and Menú** | Work in the new frame. Approve a piece and mark an agent's notice as seen. The other pages open inside the same frame, as they were | [S1](#on-the-side-of-the-server) in a new installation | 133 files. Code: 49 files, +3,098 −524. Tests: +2,138 −840 | The previous Inicio, in its two versions, and the previous Clientes |
+| 2 | **1 · Ayuda** | Find guides, news and their own problems in one place, also from an old address | 0 | 35 files. Code: 15 files, +657 −32. Tests: +222 −106 | Guías, Noticias, Incidencias |
 | 3 | **10 · The company's words** | Read «pacientes» or «obras» where another company reads «clientes», with the icons of its applications | 0, 1 | Own 7, +204 −3. Shared 10 | – |
 | 4 | **9 · «Más tarde» and the to-dos** | Put something off, write a to-do and pass it to somebody | 0, S2 | Own 1, +51. Shared 29 | Bandeja leaves Menú, once somebody has checked that Inicio has all it had |
 | 5 | **2 · Search** | Find people, pieces and what the pages say today | 0 | Own 4, +51 −2. Shared 6 | – |
@@ -473,7 +473,7 @@ If the owner says yes. Rewritten on 2026-12-26 against the code of the proposal 
 | 7 | **4 · The tools inside the same frame** | Open a tool without noticing that the page changes hands | 0, and the kit | Own 16, +430 −310. Shared 16 | The previous look inside the tools |
 | 8 | **11 · What an application puts in Inicio and in a client** | See and finish in Inicio what an installed application asks for | 4, 9. S3 to use it for real | Own 4, +63 −4. Shared 21 | – |
 | 9 | **12 · The examples** | Open a clinic with its appointments, a workshop with its cuts and an agency on a busy day | 11 | Own 30, +1,486 −8. Shared 14 | – |
-| 10 | **5 · Piezas** | See in which step each piece is and approve several | 9, S4 to see them | Own 22, +1,189 −288. Shared 33 | The previous Piezas |
+| 10 | **5 · Piezas** | See in which step each piece is and approve several | 9, S4 to see them | Own 22, +1,194 −288. Shared 33 | The previous Piezas |
 | 11 | **6 · Resultados and Plan** | Open Resultados and find the figures, not a form | 0 | Own 23, +2,045 −762. Shared 12 | The previous Resultados and Plan. **Resumen, when 5 and 6 are both in** |
 | 12 | **7 · Webs and the guest's page** | Upload, compare and decide a website in the new frame. A guest meets the same product | 0 | Own 17, +1,165 −387. Shared 13 | The previous Webs and guest's page |
 | 13 | **13 · Tu empresa** | Change the name, the logo and the menu of each role | 3, S5 | Own 15, +1,321. Shared 15 | – |
@@ -481,7 +481,7 @@ If the owner says yes. Rewritten on 2026-12-26 against the code of the proposal 
 
 **0, 1, 10, 9, 2, 3 and 4 serve every company.** So do 11 and 13, once they have a server. 5 and 6 are only for companies with Plane. In 12, appointments (the clinic) and the list of cuts (the workshop) are examples of applications that are installed, not parts of OikSys. If the first company to use it is the agency, 5 can go after 9.
 
-**The change that goes first, and alone.** The invented agency worked only for car dealers, and some pages said «Concesionario» to any company. Now its clients are a hotel, an optician, a bakery and a drawing school, and the pages say «Cliente». It is read in minutes, and it does not wait for the owner's yes to the interface: it changes no behaviour. Inside the pieces it would touch almost all of them. **It leaves out one thing of the proposal:** there, the two campaign types that Plan reads from Plane, «VN» and «VO», become «Catálogo» and «Promoción». In a company that does sell cars that would be untrue. The company should say those words (piece 10).
+**The change that goes first, and alone.** The invented agency worked only for car dealers, and some pages said «Concesionario» to any company. Now its clients are a hotel, an optician, a bakery and a drawing school, and the pages say «Cliente». It is read in minutes, and it does not wait for the owner's yes to the interface: it changes no behaviour. Inside the pieces it would touch almost all of them. «VN» and «VO», the two campaign types that Plan reads from Plane, keep their names: they are true only for a company that sells cars, and piece 10 is where each company can say its own.
 
 **Before a page goes**, somebody goes through [what hangs from it](#what-hangs-from-them) as each role, as a person with only one of its permissions, and from its old addresses. The signals of Inicio that lead to Resumen today change on the same day as Resumen.
 
@@ -493,7 +493,7 @@ The exact list is [`tools/pieces/pieces.json`](../tools/pieces/pieces.json). Eve
 
 | Piece | Its files | Its tests |
 |---|---|---|
-| **0** | In three commits, to be read in this order. **The frame:** `src/person-menu.mjs`, `src/frame-person.mjs`, `src/render-layout.mjs`, `work-frame`, `work-controls`, `work.css`, `all`, and the two free libraries that draw it, `lit-html` and Basecoat, through `src/frame-libraries.mjs`. **Inicio:** `home-*`, `work-actions`, `work-dates`, and the contract `oiksys-work-v1.md` with only what exists. **Clientes:** `clients-*` | `person-menu`, `work-frame`, `work-bars`, `frame-*`; `home-model`, `home-state`, `work-home`, `work-workshop`; `clients-state`, `work-clients` |
+| **0** | In three commits, to be read in this order. **The frame:** `src/person-menu.mjs`, `src/frame-person.mjs`, `src/render-layout.mjs`, `work-frame`, `work-controls`, `work.css`, `all`, and the two free libraries that draw it, `lit-html` and Basecoat, through `src/frame-libraries.mjs`. **Inicio:** `home-*`, `work-actions`, `work-dates`, and the contract `oiksys-work-v1.md` with only what exists. **Clientes:** `clients-*` | `person-menu`, `work-frame`, `work-bars`, `frame-*`; `home-model`, `home-state`, `work-home`, `work-workshop`; `clients-state`, `work-clients`, `work-phone` |
 | **1** | `help-*`, `es-help`, `src/render-help.mjs`, and where the old addresses lead (`src/frame-entry.mjs`) | `help-state`, `work-help`, `frame-dev-news`, `frame-incidencias`, `frame-sheets`, `frame-first-day` |
 | **10** | `client-words`, the icons of `src/icons.mjs`, and what the installation may say (`installation-vocabulary.md`) | `installation-vocabulary` |
 | **9** | `todo-edit`, and the parts of Inicio and Clientes that put off, finish, pass on and take back | Its part of `home-model`, `home-state`, `work-home`, `work-workshop`, `work-phone` |
@@ -523,7 +523,7 @@ The exact list is [`tools/pieces/pieces.json`](../tools/pieces/pieces.json). Eve
 | Each old page goes with its piece | Bandeja, Aplicaciones, Galería and «Cómo se conecta» go in 8 | The proposal still writes them, and only took them out of the menu. Bandeja is in Menú until 9 |
 | Sign-in and the error pages in 7 | Sign-in is in 0. The error pages stay as they are | The proposal changes six lines of the first and nothing of the second |
 
-**Why 0 is not smaller.** The frame alone would need the previous Inicio and Clientes adapted to it, with their tests, to throw them away in the next piece. So it is joined whole and read in three parts: the frame (36 files of code, +1,756, of which 579 are style), Inicio (7 files, +727) and Clientes (6 files, +578 −405).
+**Why 0 is not smaller.** The frame alone would need the previous Inicio and Clientes adapted to it, with their tests, to throw them away in the next piece. So it is joined whole and read in three parts: the frame (36 files of code, +1,793, of which 596 are style), Inicio (7 files, +727) and Clientes (6 files, +578 −405).
 
 ### On the side of the server
 
@@ -600,7 +600,7 @@ node tools/pieces/pieces.mjs cut --push      # makes every branch again from the
 node tools/pieces/pieces.mjs start 10        # opens the branch of the next piece
 ```
 
-`cut` takes any revision of the proposal. It keeps what each branch has decided, adds what the proposal has changed since, and stops where both have changed the same lines. Then somebody settles only those files, and gives the same order again. The first time it was used in earnest, on 2026-12-26, the proposal had changed 28 files: 11 had to be settled for the two branches. The second time, `integration` had moved too, and there were 14. How it works: [`tools/pieces/README.md`](../tools/pieces/README.md).
+`cut` takes any revision of the proposal. It keeps what each branch has decided, adds what the proposal has changed since, and stops where both have changed the same lines. Then somebody settles only those files, and gives the same order again. The first time it was used in earnest, on 2026-12-26, the proposal had changed 28 files: 11 had to be settled for the two branches. The second time, `integration` had moved too, and there were 14. The third, three. How it works: [`tools/pieces/README.md`](../tools/pieces/README.md).
 
 ### Checks that are the same for every piece
 
