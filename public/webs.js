@@ -172,9 +172,10 @@ export function mountWebs({ host, request, csrfHeaders, getSession, ui = {}, gui
     const href = previewUrl(web, version, path);
     if (!href) { card.append(node("p", "El enlace de esta versión no es válido. No se ha cargado el prototipo.", "ox-error")); return card; }
     const open = link("Abrir aparte ↗", href); open.target = "_blank"; open.rel = "noopener noreferrer"; toolbar.append(open);
-    toolbar.append(button("Pantalla completa", () => {
-      const operation = document.fullscreenElement === card ? document.exitFullscreen() : card.requestFullscreen?.();
-      operation?.catch(() => message("No se pudo abrir a pantalla completa. Usa «Abrir aparte»."));
+    // Safari on an iPhone cannot show a part of a page in full screen: there the button would do nothing.
+    if (card.requestFullscreen) toolbar.append(button("Pantalla completa", () => {
+      const operation = document.fullscreenElement === card ? document.exitFullscreen() : card.requestFullscreen();
+      operation.catch(() => message("No se pudo abrir a pantalla completa. Usa «Abrir aparte»."));
     }));
     const frame = node("iframe"); frame.title = `${web.name} · ${version.label} · ${device === "mobile" ? "móvil" : "escritorio"}`; frame.referrerPolicy = "no-referrer"; frame.src = href;
     const width = device === "mobile" ? 375 : 1440, height = device === "mobile" ? 812 : 900;

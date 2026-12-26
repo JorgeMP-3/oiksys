@@ -638,7 +638,8 @@ async function answer(req, res) {
       .end(html ? preview.body.toString("utf8").replaceAll(`="${root}`, `="${PREVIEWS}${root}`) : preview.body);
   }
   const { upstream, headers } = await transport.forward(req, f.base);
-  if (headers["content-security-policy"]) headers["content-security-policy"] = withOwnPreviews(headers["content-security-policy"], demoOrigin(req));
+  // In a policy, a path stands for all that is under it only with its final slash.
+  if (headers["content-security-policy"] && INSTALLATION.vista) headers["content-security-policy"] = headers["content-security-policy"].replaceAll(INSTALLATION.vista, demoOrigin(req) + PREVIEWS + "/");
   if (url.pathname === "/webs.js" || /^\/api\/webs(\/|$)/.test(url.pathname)) return res.writeHead(upstream.status, headers).end(withOwnPreviews(await upstream.text(), demoOrigin(req)));
   // This address, as the browser wrote it: the proxy in front, if there is one, says whether it came by https.
   const mine = text => withOwnAddresses(text, demoOrigin(req));

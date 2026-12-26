@@ -78,7 +78,7 @@ test("the example company", async t => {
     const owner = await signIn(demo, "dueno"), script = await (await read(demo, "/webs.js", owner)).text();
     const base = demo.address + "/demo-app/vista";
     assert.ok(script.includes(`const VISTA = "${base}"`) && !script.includes(INSTALLATION.vista));
-    assert.ok((await read(demo, "/next/webs/", owner)).headers.get("content-security-policy").includes("frame-src " + base));
+    assert.ok((await read(demo, "/next/webs/", owner)).headers.get("content-security-policy").includes(`frame-src ${base}/;`));
     const { versions } = await (await read(demo, "/api/webs/ejemplo-marco/versions", owner)).json();
     assert.equal(versions.length, 2);
     const seen = new Set();

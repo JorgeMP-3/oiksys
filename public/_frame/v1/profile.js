@@ -244,7 +244,7 @@ if (permissionsHost) {
   const names = (row) => {
     const some = row.cells.filter((cell) => cell.scope === "some" && cell.names);
     if (!some.length) return null;
-    return el("details", { class: "ok-more" }, el("summary", { text: p.clientsOf(row.label ?? p.apps[row.id]) }),
+    return el("details", { class: "ok-more" }, el("summary", { text: row.id === "clientes" ? p.clientsListed : p.clientsOf(row.label ?? p.apps[row.id]) }),
       ...some.map((cell) => el("p", {}, el("b", { text: (cell.label ?? p.actions[cell.action]) + ": " }), [...cell.names, ...(cell.unnamed ? [p.unnamed(cell.unnamed)] : [])].join(", "))));
   };
   const toolsPart = (tools) => {
