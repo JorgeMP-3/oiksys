@@ -1,6 +1,7 @@
 // OikSys frame v1 · what Administración remembers: what each source answered, what is open, the form being filled in and
 // what went wrong. No DOM: whoever draws it subscribes (tests/admin-state.test.mjs). What is open lives in the address,
 // so Back, a refresh and a copied link lead to the same place.
+import { better } from "./better.js";
 import { addressOf, archivedOf, asks, clientsOf, found, groupOf, jevOf, locked, mayDo, onlyInPlane, peopleOf, permitsOf, placeOf, placeOfTab, rolesOf, thingOf, topicsOf, valueOf } from "./admin-model.js";
 import { ACTIONS, URLS, perform } from "./admin-actions.js";
 
@@ -166,7 +167,7 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
     start, go, ask, change, pick, save, check, undo, one, agents, roles, readRecord, readTokens, readJev, me, local,
     state: () => state, filter: (filter) => set({ filter }), closeForm: () => set({ form: null }), dismiss: () => set({ done: null }), forget: () => set({ adoption: null }),
     /** The list of this view, by groups, with what was written in the filter. */
-    groups() { const rows = found([...state.people, ...agents()], state.filter), of = new Map(); for (const row of rows) { const id = groupOf(row, state.permits); of.set(id, [...(of.get(id) ?? []), row]); } return of; },
+    groups() { const label = (id) => state.roles.find((role) => role.id === id)?.label ?? "", rows = found([...state.people, ...agents()], state.filter, better("people") ? (one) => (one.kind === "person" ? label(one.role) : "") : undefined), of = new Map(); for (const row of rows) { const id = groupOf(row, state.permits); of.set(id, [...(of.get(id) ?? []), row]); } return of; },
     /** What the open view lacks: `down`, what did not answer; `factor`, who comes in with it sees the invitations. */
     lacks: () => ({ down: state.missing.filter((id) => SHOWS[state.view].includes(id)), factor: state.view === "people" && [state.has.invites, state.has.adopted].includes("secondFactor") }),
     asks: (person) => asks(person, state.permits), locked: (target) => locked(me, target),

@@ -178,7 +178,8 @@ export function mayDo(person, me, { invites, accounts, factor, membership, whats
     link: Boolean(me) && accounts && !local && team && person.status === "plane" && (!person.owner || me.owner), unlink: other && accounts && !local && Boolean(person.link?.generation) && comes,
     whatsapp: Boolean(me) && whatsapp && !local && team && !waits && person.status !== "out", adopted: Boolean(me) && adopted && Boolean(person.adopted) && person.adopted?.state !== "pending" };
 }
-export const found = (people, text) => { const plain = (value) => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase(), wanted = plain(text.trim()); return wanted ? people.filter((one) => plain(one.name).includes(wanted)) : people; };
+/** Whoever has all of it in their name or, with `also`, in what else is known of them. */
+export const found = (people, text, also = () => "") => { const plain = (value) => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase(), wanted = plain(text.trim()); return wanted ? people.filter((one) => plain(one.name).includes(wanted) || plain(also(one)).includes(wanted)) : people; };
 
 // ── Roles, clients and settings ──
 export const rolesOf = (body) => list(body?.roles).filter((role) => typeof role?.id === "string" && typeof role.label === "string").map(({ id, label }) => ({ id, label }));

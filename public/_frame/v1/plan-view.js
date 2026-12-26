@@ -9,6 +9,8 @@ import { connectHref } from "./plane-link.js";
 import T from "./es-work.js";
 import t from "./es-plan.js";
 import { together } from "./together.js";
+import { better } from "./better.js";
+import B from "./es-better.js";
 
 const phone = matchMedia("(max-width: 44.99rem)");
 const monthText = (month) => monthLabel(month) + " " + month.slice(0, 4);
@@ -107,6 +109,12 @@ export function mountPlan(place, { plan, plane, piecesHref }) {
       ${button({ label: t.narrow.clear, variant: "quiet", click: () => { plan.clear(); place.querySelector(".ok-plan-filter button")?.focus(); } })}</div>${dates && ["late", "tight"].includes(filters.show) ? html`<p class="ok-list-note">${t.needs}</p>` : nothing}` : nothing}`;
   }
 
+  /**
+   * What is done is a mark, and so is not being published yet, which is how every campaign begins. Everything else says it
+   * in words too: what is missing, what has stopped and what is not known. On a phone the four marks go under the date.
+   */
+  const track = (row, chain) => html`<span class="ok-plan-track">${chain.map((step) => { const said = stepText(row, step), whole = `${t.steps[step.id]}: ${said}`;
+    return html`<span class="ok-plan-step" data-mark=${step.mark} title=${whole}><span class="ok-plan-mark" aria-hidden="true">${step.mark === "done" ? icon("check") : nothing}</span><span class="ok-sr">${whole}</span>${step.mark === "done" || (step.id === "ads" && step.state === "missing" && step.mark === "") ? nothing : html`<span class="ok-plan-said" aria-hidden="true">${said}</span>`}</span>`; })}</span>`;
   function campaign(state, row, grouped, previous = false) {
     const { value, open } = state, key = row.work_item.id, change = { open: key }, prior = !previous && before(value, row);
     const status = standing(row, value.today).id, warning = alerts(row)[0], task = tasksOf(row)[0], chain = steps(row);
@@ -117,7 +125,7 @@ export function mountPlan(place, { plan, plane, piecesHref }) {
       <a class="ok-row-main" href=${plan.href(change)} aria-current=${open === key ? "true" : nothing} @click=${click(change)}>
         <span class="ok-plan-name"><b>${together(row.work_item.name)}</b>
           ${context || said !== nothing ? html`<small>${context ? html`<span>${context}</span>` : nothing}${said}</small>` : nothing}</span>
-        ${chain.map((step) => html`<span class="ok-plan-step" data-mark=${step.mark}><span class="ok-sr">${t.steps[step.id]} </span>${stepText(row, step)}</span>`)}
+        ${better("plan") ? track(row, chain) : chain.map((step) => html`<span class="ok-plan-step" data-mark=${step.mark}><span class="ok-sr">${t.steps[step.id]} </span>${stepText(row, step)}</span>`)}
         <span class="ok-plan-date" ?data-said=${hint === next}>${!previous && "due_date" in row ? html`<span class="ok-sr">${t.cols.out} </span>${due(row)}` : nothing}
           ${next ?? html`<small>${t.standing[status]}</small>`}</span>
         <span class="ok-plan-prior">${previous ? leads(row) : prior ? leads(prior) : row.origin ? t.noFigures : row.order_type === "new_campaign" ? t.fresh : "—"}</span>

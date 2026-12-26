@@ -4,6 +4,7 @@ import { data, drafts, read, send, session, band, startFrame, T } from "./work-f
 import A from "./es-admin.js";
 import { createAdmin } from "./admin-state.js";
 import { mountAdmin } from "./admin-view.js";
+import { better } from "./better.js";
 
 startFrame();
 const place = document.querySelector("[data-ok-admin]"), { user } = await session(), local = !data.plane;
@@ -26,5 +27,9 @@ admin.subscribe(show);
 show();
 addEventListener("popstate", admin.moved);
 addEventListener("hashchange", admin.turned);
-admin.start();
+const asksNew = better("find") && new URLSearchParams(location.search).get("invitar") === "1";
+if (asksNew) address.replace("?");
+const started = admin.start();
 mountAdmin(place, { admin, data });
+// From the search box. Without the service that sends invitations there is nothing to open.
+if (asksNew) Promise.resolve(started).then(() => { if (["ready", "secondFactor"].includes(admin.state().has.invites)) admin.ask("invite", { name: "", email: "", role: "" }); });

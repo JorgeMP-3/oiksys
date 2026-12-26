@@ -153,11 +153,12 @@ export function createHome({ sources, later, finished, outcome, send, address, m
     stillThere();
   }
 
-  function go(to, { replace = false } = {}) {
+  /** `told`: what was just said stays, because this one has opened by itself (home-view.js, `beside`). */
+  function go(to, { replace = false, told = false } = {}) {
     const next = { view: state.view, open: null, form: false, ...to }, query = addressOf(address.search(), next);
     if (query !== address.search()) address[replace ? "replace" : "push"](query);
     // What was said of the last thing goes when the next one opens: it would cover its buttons.
-    const said = { gone: null, ...(next.open || next.form ? { done: null } : {}) };
+    const said = told ? {} : { gone: null, ...(next.open || next.form ? { done: null } : {}) };
     // Whoever closes a row goes back to it.
     set({ ...next, ...said, ...(next.view === state.view ? {} : letIn()), ...(state.open && !next.open && !next.form ? { focus: { key: state.open, at: Date.now() } } : {}) });
   }
@@ -321,7 +322,7 @@ export function createHome({ sources, later, finished, outcome, send, address, m
     beyond: () => Object.entries(state.sources).reduce((all, [id, { beyond = 0 }]) => { all[id === "reception" ? "mine" : "arrived"] += beyond; return all; }, { mine: 0, arrived: 0 }),
     /** How many rows of this view came late and wait to be seen, and showing them, with the focus in the first one. */
     late: () => (held().length ? flat(withHeld(), state.view).length - flat(lists, state.view).length : 0),
-    show: () => { const seen = new Set(flat(lists, state.view).map((row) => row.key)), first = flat(withHeld(), state.view).find((row) => !seen.has(row.key)); set({ ...letIn(), ...(first ? { focus: { key: first.key, at: Date.now() } } : {}) }); },
+    show: (reach = true) => { if (!reach) return set(letIn()); const seen = new Set(flat(lists, state.view).map((row) => row.key)), first = flat(withHeld(), state.view).find((row) => !seen.has(row.key)); set({ ...letIn(), ...(first ? { focus: { key: first.key, at: Date.now() } } : {}) }); },
     /** Puts the focus on the first row of «Te toca» that is one of these, also when it is one that came late. */
     point: (is) => { const first = state.view === "mine" && !state.open && !state.form && flat(withHeld(), "mine").find(is); if (first) set({ ...letIn(), focus: { key: first.key, at: Date.now() } }); },
     /** The network is back: what could not be read is asked for again. */

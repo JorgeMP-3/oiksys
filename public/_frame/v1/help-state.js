@@ -89,7 +89,7 @@ export function createHelp({ read, send, address, drafts, offered, projects = {}
   }
   function write(change) {
     const form = { ...state.form, ...change, problem: null, said: null };
-    drafts.set(form.kind ?? "problem", form.title || form.body ? JSON.stringify({ title: form.title, body: form.body, repo: form.repo, id: form.id }) : null);
+    drafts.set(form.kind ?? "problem", form.title || form.body ? JSON.stringify({ title: form.title, body: form.body, repo: form.repo, id: form.id, ...(form.app && { app: form.app }) }) : null);
     set({ form });
   }
   async function submit(line, named = (title) => title) {
@@ -97,7 +97,7 @@ export function createHelp({ read, send, address, drafts, offered, projects = {}
     if (form.sending) return;
     if (!title) return set({ form: { ...form, problem: "missing" } });
     set({ form: { ...form, sending: true, problem: null, said: null } });
-    const body = [form.body.trim(), form.withPage && line].filter(Boolean).join("\n\n");
+    const body = [form.body.trim(), (form.withPage || form.app) && line].filter(Boolean).join("\n\n");
     const answer = await send(API + "create", { repo: form.repo ?? state.me?.createRepos[0], title, body, requestId: form.id }).catch(() => null);
     if (!answer || answer.status < 200 || answer.status > 299) {
       const problem = !answer ? "unknown" : answer.status === 403 ? "denied" : "failed";

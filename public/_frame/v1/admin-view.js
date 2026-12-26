@@ -12,6 +12,8 @@ import { problemText, wayOut } from "./work-actions.js";
 import { longMoment } from "./work-dates.js";
 import { ask, askEnd, button, detailPanel, doneLine, empty, facts, focusRow, icon, label, linkButton, loading, menu, onNarrow, plain, problemLine, walk } from "./work-controls.js";
 import { moreOf } from "./admin-more.js";
+import { better } from "./better.js";
+import B from "./es-better.js";
 
 const p = A.permits, f = A.forms, GRAVE = new Set(["off", "cancelInvite", "unlink", "whatsappOff", "token"]);
 const quiet = (text) => html`<p class="ok-quiet">${text}</p>`;
@@ -32,19 +34,28 @@ export function mountAdmin(place, { admin, data }) {
 
   // ── The list ──────────────────────────────────────────────────────────────
   const main = (one, inside) => html`<a class="ok-row-main" href=${one.href ?? admin.href(one.id)} aria-current=${one.id === state().open ? "true" : nothing} @click=${(event) => { if (!one.href && plain(event)) { event.preventDefault(); admin.go({ view: state().view, open: one.id }); } }}>${inside}</a>`;
-  const row = (one, inside) => html`<li class="ok-client adm-row" data-key=${one.id} ?data-open=${one.id === state().open}>${main(one, inside)}</li>`;
+  const row = (one, inside, does = nothing) => html`<li class="ok-client adm-row" data-key=${one.id} ?data-open=${one.id === state().open} ?data-does=${does !== nothing}>${main(one, inside)}${does}</li>`;
+  /** What this person lacks, done from their row: the same question their panel opens. */
+  function doesOf(one, wants) {
+    if (!better("people") || one.kind !== "person") return nothing;
+    const may = admin.may(one), to = (text, action, more = {}) => button({ label: text, about: name(one), click: () => admin.ask(action, { person: one, ...more }) });
+    if (wants === "role" && may.role) return to(B.people.role, "role", { role: one.proposed ?? "" });
+    if (wants === "failed" && may.retry) return to(B.people.failed, "retry");
+    if (wants === "unknown" && may.type) return to(A.menu.type2, "type", { type: null });
+    return !wants && may.resend ? to(A.menu.resend, "resend") : nothing;
+  }
   /** What the list says somebody sees: their applications or, with none, the pages that come with their role. */
   const seesOf = (why, role) => { const sees = seen(why); return sees.length ? sees : pagesWith(role); };
   /** What Plane says that is not as it should be. While it has not answered there is nothing to say. */
   const planeApart = (one) => (one.kind !== "person" || one.plane === undefined || one.guest || one.waiting || one.unknown || one.unsure || ["invited", "failed", "out"].includes(one.status) || state().has.plane !== "ready" ? "" : one.plane === null ? A.planeApart.none : one.plane.active ? "" : A.planeApart.off);
   function personRow(one) {
     const why = reasons(state().permits, one), wants = one.kind === "person" ? admin.asks(one) : null, agent = one.kind === "agent", sees = seesOf(why, one.role);
-    const given = [...new Set(why.given.map((line) => line.thing.label))], taken = [...new Set(why.taken.map((line) => line.thing.label))], apart = agent ? [] : [given.length ? (given.length === sees.length ? p.given(why.given.length) : A.apart.more(A.first(given, 2))) : "", taken.length ? A.apart.less(A.first(taken, 2)) : ""].filter(Boolean), plane = planeApart(one);
+    const does = doesOf(one, wants), given = [...new Set(why.given.map((line) => line.thing.label))], taken = [...new Set(why.taken.map((line) => line.thing.label))], apart = agent ? [] : [given.length ? (given.length === sees.length ? p.given(why.given.length) : A.apart.more(A.first(given, 2))) : "", taken.length ? A.apart.less(A.first(taken, 2)) : ""].filter(Boolean), plane = planeApart(one);
     return row(one, html`<b>${name(one)}${one.mine ? html`<small> ${A.you}</small>` : nothing}</b>
       <span class="adm-role">${agent ? (one.paused ? A.kinds.paused : A.kinds.agent) : one.guest ? A.kinds.guest : one.unknown ? A.kinds.unknown : one.waiting ? "" : roleName(one.role)}</span>
       <span class="adm-sees">${sees.length ? A.sees(sees) : A.nothing}</span>
-      ${wants ? html`<span class="adm-apart is-ask" ?data-late=${wants === "invalid"}>${A.asks[wants]}</span>` : apart.length ? html`<span class="adm-apart">${apart.join("; ")}</span>` : nothing}
-      ${agent ? nothing : html`<span class="adm-status" data-status=${plane ? "plane-apart" : one.unsure ? "unknown" : one.status} ?data-late=${["out", "failed"].includes(one.status)}>${plane || status(one)}</span>`}`);
+      ${wants && does !== nothing ? nothing : wants ? html`<span class="adm-apart is-ask" ?data-late=${wants === "invalid"}>${A.asks[wants]}</span>` : apart.length ? html`<span class="adm-apart">${apart.join("; ")}</span>` : nothing}
+      ${agent ? nothing : html`<span class="adm-status" data-status=${plane ? "plane-apart" : one.unsure ? "unknown" : one.status} ?data-late=${["out", "failed"].includes(one.status)}>${plane || status(one)}</span>`}`, does);
   }
   const head = (cols) => html`<div class="ok-client-head adm-row" aria-hidden="true">${cols.map((text) => html`<span>${text}</span>`)}</div>`;
   /** What did not answer, with the way to ask again. What is not seen for coming in without a second factor, too. */
@@ -63,9 +74,9 @@ export function mountAdmin(place, { admin, data }) {
   }
   function people() {
     const { filter, people: all } = state(), groups = admin.groups();
-    return html`${all.length > 4 ? html`<p class="ok-filter"><label><span class="ok-sr">${A.filter}</span><input type="search" .value=${filter} maxlength="80" placeholder=${A.filter} autocomplete="off" spellcheck="false" @input=${(event) => admin.filter(event.target.value)}></label></p>` : nothing}
+    return html`${all.length > 4 ? html`<p class="ok-filter"><label><span class="ok-sr">${better("people") ? B.people.filter : A.filter}</span><input type="search" .value=${filter} maxlength="80" placeholder=${better("people") ? B.people.filter : A.filter} autocomplete="off" spellcheck="false" @input=${(event) => admin.filter(event.target.value)}></label></p>` : nothing}
       ${lacks()}
-      ${groups.size ? head([A.cols.name, A.cols.role, A.cols.sees, A.cols.apart, A.cols.status]) : filter ? html`<p class="ok-list-note" role="status">${A.noMatch}</p>` : empty(A.nobody)}
+      ${groups.size ? head([A.cols.name, A.cols.role, A.cols.sees, A.cols.apart, A.cols.status]) : filter ? html`<p class="ok-list-note" role="status">${better("people") ? B.people.noMatch : A.noMatch}</p>` : empty(A.nobody)}
       ${repeat(GROUPS.filter((id) => groups.has(id)), (id) => id, (id) => html`<h2 class="ok-group">${A.groups[id]} <span>${groups.get(id).length}</span></h2><ul class="ok-rows">${repeat(groups.get(id), (one) => one.id, personRow)}</ul>`)}
       ${inPlane()}`;
   }

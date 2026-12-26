@@ -12,8 +12,8 @@ const ZONE = "Europe/Madrid", DAY_MS = 86400_000;
 const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const agent = (letter) => "ag_" + letter.repeat(20);
 export const PEOPLE = {
-  agency: [["olga", "Olga Ejemplo"], ["ana", "Ana Ejemplo"], ["luis", "Luis Pardo"], ["marta", "Marta Gil"], ["eva", "Eva Cano"], ["bea", "Bea Ejemplo"], ["leon", "León Gil"], ["paz", "Paz Ríos"]],
-  workshop: [["lucia", "Lucía Roble"], ["mateo", "Mateo Lino"]],
+  agency: [["olga", "Olga Ejemplo", "Administrador"], ["ana", "Ana Ejemplo", "Paid Media"], ["luis", "Luis Pardo", "Gerencia / CEO"], ["marta", "Marta Gil", "Estudio"], ["eva", "Eva Cano", "Agile Coach"], ["bea", "Bea Ejemplo", "Cuentas"], ["leon", "León Gil", "Administración"], ["paz", "Paz Ríos"]],
+  workshop: [["lucia", "Lucía Roble", "Encargada"], ["mateo", "Mateo Lino", "Carpintería"]],
 };
 
 const video = {
@@ -75,6 +75,8 @@ const validDay = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.tes
 // Cast the short names in the fixtures to the very same IDs the session and the directory return.
 export function workDemo({ company, clients, fixtures, me: first, now = () => new Date(), ids = {} }) {
   const people = new Map((fixtures?.people ?? PEOPLE[company]).map(([key, name]) => [ids[key] ?? key, name]));
+  // The role each one has in the company, by its name: null for whoever has none yet.
+  const roles = new Map((fixtures?.people ?? PEOPLE[company]).map(([key, , role]) => [ids[key] ?? key, role ?? null]));
   first ??= people.keys().next().value;
   const person = id => people.has(id) ? { id, display_name: people.get(id) } : null;
   let world, personal;
@@ -153,7 +155,7 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
         const recipients = [];
         for (const [id, name] of people) {
           const scope = context.team ? context.team.get(id) : directory;
-          if (scope) recipients.push({ id, name, client_ids: [...directory.keys()].filter(client => scope.has(client)) });
+          if (scope) recipients.push({ id, name, role: roles.get(id), client_ids: [...directory.keys()].filter(client => scope.has(client)) });
         }
         return [200, work({ people: recipients })];
       }

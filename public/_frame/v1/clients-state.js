@@ -1,6 +1,7 @@
 // OikSys frame v1 · what Clientes remembers: the list, the open client, what each application answered about it, and what
 // went wrong. No DOM and no React: whoever draws it subscribes (tests/clients-state.test.mjs). The open client, the
 // filter and the period live in the address, so Back, a refresh and a copied link lead to the same place.
+import { better } from "./better.js";
 import { blockFailure, chosenOf, clientOf, clientPeriodOf, clientsAddress, listFailure, listFilterOf, matching } from "./clients-model.js";
 import { about, byClient, isAbsent, listsOf } from "./home-model.js";
 import { copyOf, onTheWay, perform, problemOf, todoMaker, undoOf, TOGETHER } from "./work-actions.js";
@@ -55,7 +56,7 @@ export function createClients({ reads, blocks, send, address, figures = false, d
   // What goes beside the names: the figures, and what waits for this person, each source alone, as in Inicio. With
   // a client open the list has only the names (work.css), and none of it is asked for. Two at a time, so that the next page
   // somebody opens does not wait for all of them. Only the last answer that was asked for counts.
-  const BESIDE = [...(figures ? ["figures"] : []), ...(reads.later ? ["later"] : []), ...WORK], due = new Set(), hidden = () => state.chosen.kind !== "list";
+  const BESIDE = [...(figures ? ["figures"] : []), ...(reads.later ? ["later"] : []), ...WORK], due = new Set(), hidden = () => state.chosen.kind !== "list" && !better("client");
   async function readOne(id) {
     const still = last("beside " + id);
     if (id === "figures") return reads.figures(state.list.clients.filter((one) => !one.directoryOnly)).then(({ of, totals }) => still() && set({ figures: { kind: of.size ? "ready" : "absent", of, totals } }), (error) => still() && set({ figures: { kind: error?.status === 403 ? "denied" : "down", of: new Map() } }));

@@ -8,6 +8,7 @@ import { planeLink } from "./work-model.js";
 import { connectHref } from "./plane-link.js";
 import { namedSentence, readAdministrators } from "./admins-model.js";
 import { mountClients } from "./clients-view.js";
+import { better } from "./better.js";
 
 startFrame();
 const may = (what) => (data.can ?? []).includes(what), blocks = (data.blocks ?? []).flatMap((block) => (block.id === "ads" ? [block, { ...block, id: "attention" }] : [block])), has = (id) => blocks.some((block) => block.id === id);
@@ -32,8 +33,12 @@ top.offer(may("clients"));
 addEventListener("popstate", clients.moved);
 returned(clients.fresh);
 clients.start();
+const asksNew = better("find") && may("clients") && new URLSearchParams(location.search).get("nuevo") === "1";
+if (asksNew) address.replace("?");
 mountClients(document.querySelector("[data-ok-clients]"), { clients, data, blocks, costs: reads.costs, manages: may("clients"),
   // Nobody asks themselves.
   administrators: async () => namedSentence("{who}", (await readAdministrators()).filter((name) => name !== data.person?.name), T.clients.admins),
   // Whether they can connect their account by themselves, only the session knows.
   connect: async () => ((await session()).plane_connectable === true ? connectHref("/auth/plane/connect") : null) });
+// From the search box: the form is there at once, as when its button is pressed.
+if (asksNew) clients.ask("create");

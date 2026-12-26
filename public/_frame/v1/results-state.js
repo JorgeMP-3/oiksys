@@ -7,6 +7,7 @@ import { blockOf } from "./dept-model.js";
 import { myClientsOf } from "./clients-model.js";
 import { planeLinkNeeded } from "./plane-link.js";
 import { reportFailure } from "./report-model.js";
+import { better } from "./better.js";
 
 const SLOW = { timeout: 65_000 }, PAGES = 10;
 
@@ -154,7 +155,7 @@ export function createResults({ read, session, link, may, address, memory, today
     if (!now || now.kind !== "ready") return { kind: now?.kind ?? "loading", groups: [] };
     if (before?.kind === "loading" || !before) return { kind: "loading", groups: [] };
     // `lost`: its period before did not come, which is not the same as having nothing before. A currency can lack it and another not.
-    const groups = adsOf(client, now.items, before.items ?? []).map((group) => ({ ...group, lost: before.kind !== "ready" || Boolean(before.more && group.alone) }));
+    const groups = adsOf(client, now.items, before.items ?? [], better("figures") ? { now: place.dates, before: place.before ?? beforeOf(place.dates) } : null).map((group) => ({ ...group, lost: before.kind !== "ready" || Boolean(before.more && group.alone) }));
     // What this client lacks is on its way again: what it has stays, and it is not said meanwhile that it did not come.
     if (groups.length ? before.again && groups.every((group) => group.lost) : now.cut && now.again) return { kind: "loading", groups: [] };
     return { kind: groups.length ? "ready" : now.cut ? "down" : now.more ? "more" : "empty", groups, lost: !before.again && groups.some((group) => group.lost) };

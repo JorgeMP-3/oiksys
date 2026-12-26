@@ -295,8 +295,11 @@ or the application decides.
 `GET /api/work/v1/people` gives the team members who can receive work.
 
 ```json
-{ "schema_version": "oiksys-work.v1", "people": [{ "id": "…", "name": "…", "client_ids": ["cl_…"] }] }
+{ "schema_version": "oiksys-work.v1", "people": [{ "id": "…", "name": "…", "role": "Cuentas", "client_ids": ["cl_…"] }] }
 ```
+
+`role` is the name of the person's role in this company, as Administración says it, so that whoever assigns does not have to
+know by heart who does what. It is `null` when they have none, and an answer without it is valid: then only the name is said.
 
 `client_ids` contains only the active clients that both people can see in `my-clients`. For a task or to-do
 with a client, «Asignar» and «Nuevo pendiente» offer only people whose list includes that client. A missing

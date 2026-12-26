@@ -17,10 +17,14 @@ const validDay = date => /^20\d\d-\d\d-\d\d$/.test(date) && Number.isFinite(Date
 const summary = item => item ? `${short(item.date)} · ${item.time} · ${item.reason}` : t.absent;
 const work = items => ({ schema_version: "oiksys-work.v1", items });
 
-function home({ today, items }) {
+// The proposal «said» of the sample (public/_frame/v1/better.js): what is pressed and what has happened are not the same
+// words. The door of the sample says in a header that it is on.
+const says = req => (req.headers["x-better"] ?? "").split(" ").includes("said");
+
+function home({ today, items }, own) {
   return work(items.filter(item => item.date === today && !item.arrived).map(item => ({
     id: item.id, title: t.arrival(item.name, item.time, item.preparation), due: today, client: item.client,
-    ...(item.canRecord && { completion: { label: t.arrived, past: t.registered(item.name) }, revision: item.revision }),
+    ...(item.canRecord && { completion: { label: own ? t.mark : t.arrived, past: t.registered(item.name) }, revision: item.revision }),
     context: `${item.reason} · ${item.vet.split(" ")[0]}`, text: [item.species, item.age, item.reason, item.vet].join(" · "),
   })));
 }
@@ -89,12 +93,14 @@ function document(app, lockup, schedule, query, patient) {
 }
 
 function visitActions(item) {
+  const own = item.says;
   if (!item.canRecord) return item.arrived ? `<div class="visit-actions"><span class="ok-badge is-good">${t.arrived}</span></div>` : "";
-  const label = item.arrived ? t.undo : t.arrived;
+  const mark = own ? t.mark : t.arrived, label = item.arrived ? t.undo : mark;
   return `<div class="visit-actions">
+    ${own ? `<span class="ok-badge is-good" data-arrived${item.arrived ? "" : " hidden"}>${t.arrived}</span>` : ""}
     <button class="ok-btn is-sm" type="button" aria-live="polite" data-arrival="${esc(item.id)}" data-revision="${item.revision}"
       data-recorded="${item.arrived}" data-name="${esc(item.name)}" aria-label="${label}: ${esc(item.name)}"
-      data-confirmation="${esc(t.registered(item.name))}" data-label="${t.arrived}" data-undo="${t.undo}"
+      data-confirmation="${esc(t.registered(item.name))}" data-label="${mark}" data-undo="${t.undo}"
       data-refresh="${t.refresh}" data-failed="${t.saveFailed}" data-changed="${t.changed}">${label}</button>
   </div>`;
 }
@@ -129,6 +135,7 @@ export async function appointments(app, permissions, clients, present) {
       if (missing && !opening) return error(404, "not_found");
       const schedule = book(clients, patients, new Set(notes.clientes));
       for (const item of schedule.items) {
+        item.says = says(req);
         if (item.date !== schedule.today) continue;
         const state = arrivals.get(item.id);
         item.arrived = Boolean(state?.by);
@@ -147,7 +154,7 @@ export async function appointments(app, permissions, clients, present) {
         arrivals.set(item.id, { revision, by: body.done ? user.id : null });
         return json(200, { revision, done: body.done });
       }
-      if (path === interfaz.inicio) return json(200, home(schedule));
+      if (path === interfaz.inicio) return json(200, home(schedule, says(req)));
       if (path === interfaz.cliente) return json(200, record(schedule, id));
       if (path === app.protected) return json(200, schedule);
       const html = document(app, lockup, schedule, url.searchParams, patient);

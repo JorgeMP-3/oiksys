@@ -62,6 +62,11 @@ export function unreadOf(report, source) {
   const seen = segmentsOf(report, source);
   return seen.filter((segment) => segment && !segment.table && !seen.some((other) => other?.table && other.unit === segment.unit)).map((segment) => segment.unit);
 }
+/**
+ * Whether the CRM gave its sources and no figure of all of them: then the first one is not the whole, and which one comes
+ * first is chance. Each is said apart, and the whole is not known.
+ */
+export const apartOf = (report, source) => source === null && !report?.totals?.length && (report?.sources?.length ?? 0) > 1;
 export const totalOf = (segment) => segment?.table?.total?.total ?? {};
 const diffOf = ({ current, previous }) => (hasReading(current) && hasReading(previous) ? current - previous : null);
 
@@ -153,14 +158,19 @@ export function othersOf(items, clients) {
   return [...all.values()].sort((a, b) => a.name.localeCompare(b.name, "es", { sensitivity: "base" }));
 }
 
-/** The figures of the ads of one client in both periods: one group for each currency and platform, never added. `alone`: the period before has no row for it. */
-export function adsOf(client, now, before) {
+/**
+ * The figures of the ads of one client in both periods: one group for each currency and platform, never added. `alone`: the
+ * period before has no row for it. `asked`: the dates of both; a row that says it is of others is not compared, and `uneven`
+ * has its own, those of now or those of before.
+ */
+export function adsOf(client, now, before, asked = null) {
+  const other = (item, dates) => (asked && item?.period?.from && item.period.to && !same(item.period, dates) ? { from: item.period.from, to: item.period.to } : null);
   const key = (item) => `${item.currency ?? ""}|${item.source ?? ""}`, old = before.filter((item) => isOf(item, client));
   return now.filter((item) => isOf(item, client)).map((item) => {
-    const past = old.find((one) => key(one) === key(item)), pair = (name) => ({ current: decimal(item[name]), previous: decimal(past?.[name]) });
+    const past = old.find((one) => key(one) === key(item)), short = other(item, asked?.now), shortBefore = other(past, asked?.before), pair = (name) => ({ current: decimal(item[name]), previous: short || shortBefore ? null : decimal(past?.[name]) });
     // Not every answer has these two: without them there is no place that says «sin lectura».
     const more = ["impressions", "ctr"].filter((name) => decimal(item[name]) !== null || decimal(past?.[name]) !== null);
-    return { currency: item.currency ?? "EUR", alone: !past, spend: pair("spend"), leads: pair("leads"), cpl: pair("cpl"), ...Object.fromEntries(more.map((name) => [name, pair(name)])) };
+    return { currency: item.currency ?? "EUR", ...(asked && { source: text(item.source), uneven: short ? { now: short } : shortBefore ? { before: shortBefore } : null }), alone: !past, spend: pair("spend"), leads: pair("leads"), cpl: pair("cpl"), ...Object.fromEntries(more.map((name) => [name, pair(name)])) };
   }).sort((a, b) => (b.spend.current ?? 0) - (a.spend.current ?? 0));
 }
 /** The same five seconds for whoever sees the ads and not the report. */
@@ -170,12 +180,20 @@ export function adsVerdictOf({ leads, cpl }) {
   return { kind: cost === "missing" || cost === "neutral" || many === "neutral" || many === cost ? many : many === "good" ? "dearer" : "cheaper", parts };
 }
 
+/** Of several platforms: each with how much it has moved. When all go the same way, that way; if not, some of each. */
+export function platformsVerdictOf(groups) {
+  if (groups.length === 1 && !groups[0].uneven) return adsVerdictOf(groups[0]);
+  const all = groups.map((group) => ({ group, said: group.uneven ? { kind: "unknown" } : adsVerdictOf(group) })), kinds = new Set(all.map(({ said }) => said.kind));
+  if (kinds.has("unknown")) return { kind: "unknown", parts: [] };
+  return { kind: kinds.size > 1 ? "mixed" : [...kinds][0], parts: [], platforms: all.map(({ group }) => [group.source, group.currency, diffOf(group.leads)]) };
+}
+
 /**
  * What the page says of a client before any figure: by its CRM and, for whoever does not see it or when there is none, by its
  * ads. `waiting` only while one of the two is really on its way: what nobody is reading never comes.
  */
-export function saidOf({ answer, segments, ads }) {
-  const said = segments.length ? verdictOf(segments) : answer?.kind !== "loading" && ads.kind === "ready" ? adsVerdictOf(ads.groups[0]) : null;
+export function saidOf({ answer, segments, ads, each = false }) {
+  const said = segments.length ? verdictOf(segments) : answer?.kind !== "loading" && ads.kind === "ready" ? (each ? platformsVerdictOf(ads.groups) : adsVerdictOf(ads.groups[0])) : null;
   return { said, waiting: !said && (answer?.kind === "loading" || ads.kind === "loading") };
 }
 

@@ -14,6 +14,8 @@ import { namedDay, shortDay, shortMoment } from "./work-dates.js";
 import { editTodo } from "./todo-edit.js";
 import { ask, askEnd, because, button, closeButton, doneLine, empty, enter, focusRow, icon, kept, loading, menu, onNarrow, plain, problemLine, heights, settling, walk } from "./work-controls.js";
 import { together } from "./together.js";
+import { better } from "./better.js";
+import B from "./es-better.js";
 
 const t = T.clients, a = T.actions;
 const today = () => new Intl.DateTimeFormat("sv-SE").format(new Date());
@@ -177,7 +179,12 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
       }
       field.focus();
     };
-    return html`${answer.kind === "empty" ? quiet(t.todos.empty) : html`<ul class="ok-todos">${repeat(answer.rows.map(clients.back), (row) => row.key, (row) => {
+    // What this person has to do about this client in the other applications, as Inicio says it: beside it, «Nada pendiente» was not true.
+    const own = better("client") ? clients.workOf(clients.client().id).filter(({ key }) => !key.startsWith("todos:")) : [];
+    const FEW = 5, open = ui.work === clients.client().id || own.length <= FEW + 1, few = open ? own : own.slice(0, FEW);
+    return html`${!own.length ? nothing : html`<ul class="ok-todos is-own">${repeat(few, (row) => row.key, (row) => html`<li data-key=${row.key}><span><b><a href=${PAGES.home + addressOf("", { view: { arrived: "arrived", later: "later" }[row.place] ?? "mine", open: row.key })}>${together(row.title)}</a></b><small><span>${row.place === "mine" ? T.home.sources[row.key.split(":")[0]] ?? B.client.yours : B.client[row.place]}</span>${row.until ? html`<span>${t.backOn(namedDay(row.until))}</span>` : row.due ? html`<span ?data-late=${row.late}>${shortDay(row.due)}</span>` : nothing}</small></span>${icon("forward")}</li>`)}</ul>${open ? nothing : html`<button class="ok-older" type="button" @click=${() => { ui.work = clients.client().id; draw(); }}>${B.client.more(own.length - FEW)}</button>`}`}
+    ${better("client") && clients.workDown() ? quiet(B.client.unread) : nothing}
+    ${answer.kind === "empty" ? (own.length ? nothing : quiet(better("client") ? B.client.none : t.todos.empty)) : html`<ul class="ok-todos">${repeat(answer.rows.map(clients.back), (row) => row.key, (row) => {
       const why = state.problems.get(row.key) ?? (ui.why?.key === row.key ? ui.why : null), items = more(row), busy = state.busy.has(row.key), who = row.people[0];
       return html`<li data-key=${row.key} ?data-busy=${busy}>
         <span><b>${together(row.title)}</b><small><span>${!who ? t.todos.nobody : who.id === me ? t.todos.mine : who.name}</span>${row.until ? html`<span>${t.backOn(namedDay(row.until))}</span>` : row.due ? html`<span ?data-late=${row.due < today()}>${shortDay(row.due)}</span>` : nothing}</small></span>
@@ -192,6 +199,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
     ${ui.text.trim() && data.plane ? html`<p class="ok-quiet">${T.todo.stays}</p>` : nothing}
     ${ui.problem ? problemLine(problemText(ui.problem)) : nothing}`;
   }
+  const period = () => { const state = clients.state(); return html`<p class="ok-period"><label><span class="ok-sr">${t.choose}</span><span class="ok-select"><select @change=${(event) => clients.choosePeriod(event.target.value)}>${CLIENT_PERIODS.map((key) => html`<option value=${key} .selected=${key === state.period.key}>${t.periods[key]}</option>`)}</select></span></label></p>`; };
   /** Whether a block can say anything of this client: some need it to be in Plane. */
   const fits = ({ id }, one) => (!one.directoryOnly || id === "todos" || id === "reception" || id.startsWith("app:") || id.startsWith("tool:")) && (one.plane || !["studio", "plan", "webs"].includes(id));
   /**
@@ -202,7 +210,13 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
     ui.whole ||= !blocks.some((block) => !block.id.startsWith("tool:") && fits(block, one) && (clients.answer(block.id)?.kind ?? "loading") === "loading");
     if (!ui.whole) return loading();
     const shown = blocks.filter((block) => fits(block, one) && !["omit", "link"].includes(clients.answer(block.id)?.kind)), alone = aloneOf(shown.map(({ id }) => id));
-    return html`<div class="ok-blocks">${repeat(shown, (block) => block.id, (block) => blockOf(block, one, alone.has(block.id)))}</div>`;
+    if (!better("client")) return html`<div class="ok-blocks">${repeat(shown, (block) => block.id, (block) => blockOf(block, one, alone.has(block.id)))}</div>`;
+    // What there is to do goes first, and what the figures are of, beside the first ones.
+    const first = shown.filter(({ id }) => id === "todos"), rest = shown.filter(({ id }) => id !== "todos"), dated = rest.some(({ id }) => ["ads", "crm"].includes(id));
+    const names = [...first, ...rest].filter(({ id }) => id !== "attention" && !id.startsWith("tool:"));
+    const go = (id) => (event) => { event.preventDefault(); const to = place.querySelector(`[data-block="${CSS.escape(id)}"]`); to?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); to?.querySelector("h3")?.focus?.({ preventScroll: true }); };
+    return html`${names.length > 2 ? html`<nav class="ok-jump" aria-label=${B.client.jump}>${names.map((block) => html`<a href="#ok-b-${block.id}" @click=${go(block.id)}>${block.id === "plan" ? T.titles.plan ?? block.label : block.label}</a>`)}</nav>` : nothing}
+      <div class="ok-blocks is-first">${repeat([...first, ...(dated ? [{ id: "", period: true }] : []), ...rest], (block) => block.id, (block) => (block.period ? period() : blockOf(block, one, alone.has(block.id))))}</div>`;
   }
   /** A block of the client: which application it comes from, what it says, and the way in. It loads alone and fails alone. */
   function blockOf(block, one, alone) {
@@ -231,7 +245,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
         ${menu({ title: T.more, items: [...(manages ? ["rename", "archive"] : []).map((id) => ({ id, label: t[id], run: () => clients.ask(id) })), { id: "link", label: t.link_, run: () => copy(link, "link") }, { id: "reference", label: t.reference, hint: one.id, run: () => copy(one.id, "reference") }], trigger: { label: T.more, icon: "dots", only: true, variant: "quiet" } })}
         ${closeButton(close)}
       </header>
-      ${apps && has("ads", "crm") ? html`<p class="ok-period"><label><span class="ok-sr">${t.choose}</span><span class="ok-select"><select @change=${(event) => clients.choosePeriod(event.target.value)}>${CLIENT_PERIODS.map((key) => html`<option value=${key} .selected=${key === state.period.key}>${t.periods[key]}</option>`)}</select></span></label></p>` : nothing}
+      ${apps && has("ads", "crm") && !better("client") ? period() : nothing}
       ${allBlocks(one)}
       ${one.directoryOnly && has("ads", "crm", "studio", "plan", "webs") ? quiet(t.directoryOnly) : has("studio", "plan", "webs") && !one.plane ? !data.notes?.includes("connect_plane") ? quiet(t.noPlane) : ui.connect === null ? quiet(t.linkAsk) : html`<p class="ok-quiet">${t.link}${ui.connect ? html` <a href=${ui.connect}>${t.connect}</a>` : nothing}</p>` : nothing}
     </article>`;

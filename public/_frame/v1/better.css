@@ -1,0 +1,183 @@
+/* OikSys frame v1 · the look of each proposal of the sample «antes y después» (better.js), one block for each, that needs none
+   of the others. The door of the sample links this sheet after the ones of the page (deploy/better/gate.mjs). */
+
+/* ── rows · Inicio at a glance ──────────────────────────────────────────── */
+[data-ok-better~="rows"] .ok-row.is-glance { grid-template-columns: 2.25rem minmax(0, 1fr) auto; min-height: 3.375rem; padding-block: 0.4375rem; }
+[data-ok-better~="rows"] .is-glance > :is(.ok-row-source, .ok-tick) { justify-self: center; }
+[data-ok-better~="rows"] .is-glance > .ok-row-source[data-picture] img { display: block; width: 2.25rem; height: 2.25rem; object-fit: cover; background: var(--ok-surface-2); }
+/* The box is drawn small and a finger has its 44 px around it. */
+.ok-work .ok-tick { position: relative; z-index: 1; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin: -0.5rem -0.25rem; padding: 0; border: 0; background: none; color: transparent; cursor: pointer; }
+.ok-work .ok-tick::before { content: ""; position: absolute; width: 1.25rem; height: 1.25rem; border: 1.5px solid var(--ok-line-strong); border-radius: var(--ok-r-ctl); box-sizing: border-box; transition: background var(--ok-dur) var(--ok-ease), border-color var(--ok-dur) var(--ok-ease); }
+.ok-work .ok-tick .ok-ic { position: relative; width: 0.9375rem; height: 0.9375rem; stroke-width: 2.4; }
+.ok-work .ok-tick:is(:active, :disabled) { color: var(--ok-on-action); }
+.ok-work .ok-tick:is(:active, :disabled)::before { border-color: var(--ok-action); background: var(--ok-action); }
+/* What it needs does not exist yet: the dots of the sample, under the box. */
+.ok-work .ok-tick[data-needs]::after { content: ""; position: absolute; top: calc(50% + 0.8125rem); width: 1.25rem; border-top: 2px dotted var(--ok-pencil, #c2187a); }
+@media (hover: hover) {
+  .ok-work .ok-tick:hover { color: var(--ok-fg-2); }
+  .ok-work .ok-tick:hover::before { border-color: var(--ok-fg); }
+}
+[data-ok-better~="rows"] .is-glance .ok-row-main { gap: 0.125rem; }
+[data-ok-better~="rows"] .is-glance .ok-row-main b { -webkit-line-clamp: 2; }
+/* Why it cannot wait, whose it is and when, in one line. */
+[data-ok-better~="rows"] .is-glance .ok-row-context { --ok-sep: "·"; display: flex; flex-wrap: nowrap; }
+[data-ok-better~="rows"] .is-glance .ok-row-context > span { flex: none; margin: 0; white-space: nowrap; }
+[data-ok-better~="rows"] .is-glance .ok-row-context > span:not(.ok-row-when-in, .ok-row-whose, [data-warn]) { flex: 0 1 auto; min-width: 3rem; overflow: hidden; text-overflow: ellipsis; }
+[data-ok-better~="rows"] .is-glance .ok-row-context > [data-warn] { display: inline; margin: 0; }
+[data-ok-better~="rows"] .is-glance .ok-row-context > [data-warn] + span::before { content: "·"; margin-right: var(--ok-dot); color: var(--ok-fg-3); }
+[data-ok-better~="rows"] .is-glance .ok-row-do:not(:has(.ok-btn)) { display: none; }
+[data-ok-better~="rows"] .is-glance > .ok-problem { grid-column: 2 / -1; }
+@media (max-width: 59.99rem) {
+  [data-ok-better~="rows"] .is-glance .ok-row-main b { font-size: 0.9375rem; line-height: 1.25; }
+  [data-ok-better~="rows"] .ok-group:has(+ .ok-rows > .is-glance) { padding-top: 1rem; padding-bottom: 0.375rem; }
+}
+@media (min-width: 60rem) {
+  [data-ok-better~="rows"] .ok-row.is-glance { grid-template-columns: 1.75rem minmax(0, 1fr) auto; min-height: 3rem; }
+  [data-ok-better~="rows"] .is-glance > .ok-row-source[data-picture] img { width: 1.75rem; height: 1.75rem; }
+  .ok-work .ok-tick { width: 2rem; height: 2rem; }
+  /* «Más tarde» comes with the pointer, over the end of the row: it does not take the room of the title. */
+  [data-ok-better~="rows"] .is-glance .ok-row-do:not(:has(> .ok-btn)) { position: absolute; right: var(--ok-gutter); top: 0; bottom: 0; }
+}
+@container ok-list (min-width: 56.25rem) {
+  [data-ok-better~="rows"] .ok-row.is-glance { grid-template-columns: 1.75rem minmax(0, 1fr) 5.5rem 2rem; min-height: 2.5rem; padding-block: 0.25rem; }
+  [data-ok-better~="rows"] .is-glance > .ok-row-main { padding-block: 0.3125rem; }
+  [data-ok-better~="rows"] .is-glance .ok-row-do > .ok-row-wait { min-width: 0; }
+  [data-ok-better~="rows"] .ok-list-area:has(.is-glance .ok-row-do > .ok-btn) .is-glance { grid-template-columns: 1.75rem minmax(0, 1fr) 5.5rem 8rem; }
+  [data-ok-better~="rows"] .is-glance .ok-row-do, [data-ok-better~="rows"] .is-glance .ok-row-do:not(:has(> .ok-btn)) { position: relative; inset: auto; grid-column: 4; }
+}
+/* With very large type the title needs the whole line. */
+@container ok-list (max-width: 17rem) {
+  [data-ok-better~="rows"] .is-glance .ok-row-context { display: block; }
+  [data-ok-better~="rows"] .is-glance .ok-row-context > span { white-space: normal; }
+}
+
+/* ── beside · on a computer, the list and what is open, always ─────────────── */
+@media (min-width: 75rem) {
+  [data-ok-better~="beside"] [data-ok-home] .ok-split[data-side] { grid-template-columns: 27rem minmax(0, 1fr); }
+  [data-ok-better~="beside"] [data-ok-home] .ok-panel { padding: 1.25rem 2rem 5rem; }
+  [data-ok-better~="beside"] [data-ok-home] .ok-panel > * { max-width: 46rem; }
+  [data-ok-better~="beside"] [data-ok-home] .ok-panel-top { max-width: none; }
+}
+
+/* ── write · asking for changes on a phone ─────────────────────────────────── */
+/* While somebody writes, the only button in blue is the one that sends it, and what decides something else is not there. */
+[data-ok-better~="write"] .ok-panel:has(.ok-writes-in) > .ok-panel-do { display: none; }
+@media (max-width: 44.99rem) and (min-height: 30.01rem) {
+  [data-ok-better~="write"]:not([data-ok-keyboard]) .ok-work .ok-writes-in > .ok-fill-end { position: fixed; z-index: 21; inset: auto 0 0; order: 0; flex-wrap: nowrap; margin: 0; padding: 0.625rem 1rem calc(0.625rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--ok-line); background: var(--ok-surface); }
+  [data-ok-better~="write"]:not([data-ok-keyboard]) .ok-work .ok-writes-in > .ok-fill-end > .ok-btn { flex: 1 1 auto; min-height: 2.75rem; }
+}
+
+/* ── turned · a phone on its side ──────────────────────────────────────────── */
+/* The applications leave the room of the bar at the left, as the pages of OikSys do (work.css), and not at the bottom. */
+@media screen and (max-width: 59.99rem) and (max-height: 30rem) and (orientation: landscape) {
+  [data-ok-better~="turned"] body:has(> :is([data-ok-frame], .ox-app[data-oiksys-shell]):not([data-ok-frame-error], [data-shell-error])) { padding-left: calc(5rem + 1px + env(safe-area-inset-left)); padding-right: env(safe-area-inset-right); }
+  [data-ok-better~="turned"] .ok [data-ok-frame]:not([data-ok-frame-error]), [data-ok-better~="turned"] .ox-app[data-oiksys-shell]:not([data-shell-error]) > .ox-main { min-height: calc(100dvh - 5.75rem); padding-bottom: calc(1rem + env(safe-area-inset-bottom)); }
+}
+
+/* ── client · the page of a client begins with what there is to do ───────────── */
+[data-ok-better~="client"] .ok-block-of[data-block="todos"] { padding-top: 0.75rem; }
+[data-ok-better~="client"] .ok-blocks.is-first > .ok-block-of:first-child { border-top: 0; padding-top: 0.25rem; }
+[data-ok-better~="client"] .ok-blocks > .ok-period { grid-column: 1 / -1; justify-self: start; padding: 0 0 1rem; }
+[data-ok-better~="client"] .ok-todos.is-own li { position: relative; }
+[data-ok-better~="client"] .ok-todos.is-own li a::after { content: ""; position: absolute; inset: 0; }
+[data-ok-better~="client"] .ok-todos.is-own li > .ok-ic { color: var(--ok-fg-3); width: 1rem; height: 1rem; }
+[data-ok-better~="client"] .ok-todos.is-own + .ok-todos { margin-top: -0.875rem; }
+[data-ok-better~="client"] .ok-todos.is-own + .ok-older { justify-self: start; margin: -0.5rem 0 0; }
+[data-ok-better~="client"] .ok-panel .ok-todos.is-own li a { display: block; min-height: 0; margin: 0; padding: 0; }
+@media (hover: hover) { [data-ok-better~="client"] .ok-todos.is-own li:hover a { color: var(--ok-link); } }
+/* The parts of the page, one press away: on a phone it is several screens long. */
+.ok-jump { display: flex; min-height: 2.875rem; box-sizing: border-box; gap: 0.375rem; overflow-x: auto; margin-inline: calc(var(--ok-gutter) * -1); padding: 0.375rem var(--ok-gutter) 0.5rem; background: var(--ok-surface); scrollbar-width: none; }
+.ok-work .ok-jump a { position: relative; flex: none; display: flex; align-items: center; height: 2rem; padding: 0 0.75rem; border: 1px solid var(--ok-line); border-radius: var(--ok-r-ctl); color: var(--ok-fg); font-size: var(--ok-t-small); font-weight: 500; text-decoration: none; }
+.ok-jump a::before { content: ""; position: absolute; inset: -0.375rem 0; }
+@media (hover: hover) { .ok-jump a:hover { border-color: var(--ok-line-strong); } }
+@media (max-width: 44.99rem) {
+  .ok-jump { position: sticky; z-index: 5; top: calc(var(--ok-head) + 2.75rem); border-bottom: 1px solid var(--ok-hair); }
+  [data-ok-better~="client"] .ok-block-of { scroll-margin-top: calc(var(--ok-head) + 5.75rem); }
+}
+@media (min-width: 45rem) { .ok-panel.is-client > .ok-jump { margin-inline: 0; padding-inline: 0; } }
+
+/* ── pieces · the pieces as pictures ────────────────────────────────────────── */
+.is-pieces .ok-rows.is-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(50% - 0.375rem, 11rem), 1fr)); gap: 1.25rem 0.75rem; padding: 0.75rem var(--ok-gutter) 0.5rem; }
+.is-pieces .ok-row.pz-tile { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; align-items: start; gap: 0.5rem; min-height: 0; margin: 0; padding: 0; border: 0; background: none; }
+.is-pieces .pz-tile::before { content: none; }
+.pz-tile-shot { display: grid; place-items: center; aspect-ratio: 4 / 5; overflow: hidden; background: var(--ok-surface-2); color: var(--ok-fg-3); }
+.pz-tile-shot img { width: 100%; height: 100%; object-fit: contain; }
+.is-pieces .pz-tile .ok-row-main { gap: 0.125rem; }
+.is-pieces .pz-tile .ok-row-main b { font-size: 0.9375rem; line-height: 1.25; -webkit-line-clamp: 2; }
+.is-pieces .pz-tile .pz-when { gap: 0 var(--ok-dot); }
+/* The list of a wide screen has one line for each piece: a picture never does. */
+@container ok-list (min-width: 56.25rem) {
+  .is-pieces .ok-row.pz-tile { display: grid; grid-template-columns: minmax(0, 1fr); padding: 0; }
+  .is-pieces .ok-row.pz-tile .ok-row-main { grid-template-columns: minmax(0, 1fr); align-items: start; gap: 0.125rem; padding: 0; }
+  .is-pieces .ok-row.pz-tile .ok-row-context { display: flex; }
+  .is-pieces .ok-row.pz-tile .ok-row-main > * { grid-column: 1; justify-content: flex-start; }
+  .is-pieces .ok-row.pz-tile .ok-row-main b { -webkit-line-clamp: 2; }
+}
+.pz-tile[data-open] .pz-tile-shot { outline: 2px solid var(--ok-accent); outline-offset: 2px; }
+@media (hover: hover) { .pz-tile:hover .pz-tile-shot { outline: 1px solid var(--ok-line-strong); outline-offset: 0; } .pz-tile[data-open]:hover .pz-tile-shot { outline: 2px solid var(--ok-accent); outline-offset: 2px; } }
+@media (min-width: 60rem) {
+  .is-pieces .ok-rows.is-tiles { grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 1.5rem 1rem; }
+  .is-pieces .pz-tile .ok-row-main b { font-size: var(--ok-t-body); }
+}
+.pz-look { display: inline-flex; margin-left: auto; border: 1px solid var(--ok-line); }
+.ok-group:has(.pz-look) { align-items: center; padding-top: 0.75rem; }
+.ok-work .pz-look button { position: relative; min-height: 1.875rem; padding: 0 0.625rem; border: 0; background: none; color: var(--ok-fg-3); font: 500 var(--ok-t-small) / 1 var(--ok-font); cursor: pointer; }
+.pz-look button::before { content: ""; position: absolute; inset: -0.4375rem 0; }
+.ok-work .pz-look button[aria-pressed="true"] { background: var(--ok-surface-2); color: var(--ok-fg); }
+
+/* ── plan · what is done is a mark, and only what is missing is said ─────────── */
+[data-ok-better~="plan"] .ok-plan-track { display: contents; }
+[data-ok-better~="plan"] .ok-plan-step > .ok-plan-mark { flex: none; width: 1rem; height: 1rem; }
+[data-ok-better~="plan"] .ok-plan-step .ok-plan-mark .ok-ic { width: 0.9375rem; height: 0.9375rem; stroke-width: 2.2; }
+[data-ok-better~="plan"] .ok-plan-step[data-mark=""] .ok-plan-mark { opacity: 0.55; }
+@container ok-list (min-width: 60rem) {
+  [data-ok-better~="plan"] .ok-plan-step { display: flex; align-items: center; gap: 0.4375rem; }
+  [data-ok-better~="plan"] .ok-plan-said { min-width: 0; }
+}
+@container ok-list (max-width: 59.99rem) {
+  [data-ok-better~="plan"] .ok-plan-row .ok-row-main { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto 1fr; gap: 0.25rem 0.75rem; align-items: start; }
+  [data-ok-better~="plan"] .ok-plan-name { grid-row: 1 / 3; }
+  [data-ok-better~="plan"] .ok-plan-date { grid-column: 2; grid-row: 1; }
+  [data-ok-better~="plan"] .ok-plan-track { display: flex; grid-column: 2; grid-row: 2; justify-content: flex-end; align-items: center; gap: 0.25rem; }
+  [data-ok-better~="plan"] .ok-plan-step { display: block; }
+  [data-ok-better~="plan"] .ok-plan-step .ok-plan-said { display: none; }
+}
+
+/* ── menu · everything one may open, in one screen of a phone ─────────────────── */
+@media (max-width: 44.99rem) {
+  [data-ok-better~="menu"] .ok-all .ok-group { margin: 0; padding: 0.75rem 0 0; border: 0; }
+  [data-ok-better~="menu"] .ok-all ul { grid-template-columns: repeat(auto-fill, minmax(4.75rem, 1fr)); gap: 0.25rem; }
+  [data-ok-better~="menu"] .ok-all li { margin: 0; padding: 0; border: 0; }
+  [data-ok-better~="menu"] .ok-all li > a { flex-direction: column; align-items: center; justify-content: flex-start; gap: 0.3125rem; min-height: 4.25rem; padding: 0.5rem 0.0625rem 0.25rem; text-align: center; }
+  [data-ok-better~="menu"] .ok-all li > a > .ok-ic:first-child { width: 1.5rem; height: 1.5rem; color: var(--ok-accent); }
+  [data-ok-better~="menu"] .ok-all li > a > span { width: 100%; margin: 0; }
+  [data-ok-better~="menu"] .ok-all li b { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 0.75rem; line-height: 1.25; letter-spacing: -0.01em; overflow-wrap: break-word; hyphens: auto; }
+  /* What each one is stays for whoever listens to the page and for the filter; it is not drawn. */
+  [data-ok-better~="menu"] .ok-all li small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  [data-ok-better~="menu"] .ok-all li > a { position: relative; }
+  [data-ok-better~="menu"] .ok-all li > a > .ok-ic:last-child:not(:first-child) { position: absolute; top: 0.375rem; right: 0.5rem; width: 0.75rem; height: 0.75rem; }
+}
+
+/* ── people · what is missing of each person, in their row ─────────────────────── */
+[data-ok-better~="people"] .adm-row[data-does] { grid-template-columns: minmax(0, 1fr) auto; gap: 0.75rem; }
+[data-ok-better~="people"] .adm-row[data-does] > .ok-btn { position: relative; z-index: 1; }
+/* With columns, the button goes in the one that said it in words. */
+@container ok-list (min-width: 46rem) {
+  [data-ok-better~="people"] .adm-row[data-does] { grid-template-columns: minmax(9rem, 1.1fr) minmax(7rem, 0.8fr) minmax(0, 1.5fr) minmax(0, 1.3fr) 8.5rem; gap: 0 1rem; }
+  [data-ok-better~="people"] .adm-row[data-does] > .ok-row-main { grid-area: 1 / 1 / 2 / -1; }
+  [data-ok-better~="people"] .adm-row[data-does] > .ok-btn { grid-area: 1 / 4; justify-self: start; }
+}
+@media (max-width: 59.99rem) { [data-ok-better~="people"] .adm-row[data-does] > .ok-btn { min-height: 2.75rem; } }
+
+/* ── figures · each platform with its own figures ──────────────────────────────── */
+[data-ok-better~="figures"] .ok-block-of[data-block="ads"] h4, [data-ok-better~="figures"] .ok-block-of[data-block="crm"] h4 { margin-top: 0.75rem; }
+[data-ok-better~="figures"] .ok-client b > small { color: var(--ok-fg-3); font-size: var(--ok-t-small); font-weight: 400; }
+
+/* ── find · what is offered before writing anything ────────────────────────────── */
+[data-ok-better~="find"] .ok .ok-search-option { align-items: center; }
+
+/* ── who · whom something is given to, with their role ─────────────────────────── */
+[data-ok-better~="who"] .ok-role { color: var(--ok-fg-3); font-size: inherit; font-weight: 400; }
+
+/* ── said · what has happened is not a button ──────────────────────────────────── */
+[data-ok-better~="said"] .visit-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem; }

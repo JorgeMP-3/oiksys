@@ -14,6 +14,8 @@ import { needsOf, problemText, wayOut } from "./work-actions.js";
 import { longDay, longMoment, shortDay, shortMoment } from "./work-dates.js";
 import { ask, because, button, closeButton, doneLine, empty, facts, focusRow, icon, label, linkButton, loading, menu, onNarrow, plain, problemLine, reach, walk } from "./work-controls.js";
 import { together } from "./together.js";
+import { better } from "./better.js";
+import B from "./es-better.js";
 
 const t = T.home, a = T.actions, FIRST = 6, EVERY = { who: "0", project_id: "", kind: "all", from: "", to: "" };
 const FUNNEL = html`<svg class="ok-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg>`;
@@ -102,13 +104,36 @@ export function mountPieces(place, { pieces, sees, projects, alone, connect, who
     const way = wayOut(problem), again = pieces.state().sheet && !pieces.state().open ? null : () => pieces.act(problem.action, row.key, problem.input);
     return problemLine(problemText(problem), way === "retry" && again ? html`<button type="button" @click=${again}>${T.retry}</button>` : way === "check" ? html`<button type="button" @click=${() => pieces.check(row.key)}>${a.check}</button>` : nothing);
   }
+  /**
+   * A piece as what it is, a picture: whole, with its name under it and what is to be known before deciding. The steps
+   * where there is something to see are pictures; the rest are lines, as always.
+   */
+  function cardOf(row, chosen) {
+    const state = pieces.state(), busy = state.busy.has(row.key), problem = state.problems.get(row.key), who = names(row.people) || (row.assigned ? P.unassigned : ""), when = whenOf(row);
+    return html`<li class="ok-row pz-tile" title=${who || nothing} data-key=${row.key} ?data-open=${chosen} ?data-busy=${busy}>
+      <span class="pz-tile-shot" aria-hidden="true">${shows(row) ? html`<img src=${row.preview.src} alt="" loading="lazy" decoding="async" width=${row.preview.width ?? nothing} height=${row.preview.height ?? nothing} @error=${lost(row)}>` : icon(row.kind === "video" ? "studio" : "piece")}</span>
+      <a class="ok-row-main" href=${pieces.href({ open: row.key })} aria-current=${chosen ? "true" : nothing} @click=${open(chosen ? null : row.key)}>
+        ${row.news.length ? markOf(row) : nothing}
+        <b>${together(row.title)}</b>
+        <span class="ok-row-context"><span>${row.client.name}</span></span>
+        <span class="pz-when">${row.said && !row.news.length ? html`<span ?data-warn=${alert(row)}>${row.said}</span>` : nothing}${when ? html`<span ?data-late=${row.late}>${when}</span>` : nothing}</span>
+      </a>
+      ${problem && !chosen ? problemOf(row, problem) : nothing}
+    </li>`;
+  }
+  const LOOK = "ok:pieces-look";
+  let look = "pictures";
+  try { look = localStorage.getItem(LOOK) === "list" ? "list" : "pictures"; } catch { /* private mode */ }
+  const looks = (id) => { look = id; try { localStorage.setItem(LOOK, id); } catch { /* private mode */ } draw(); };
+  const chooseLook = () => html`<span class="pz-look" role="group" aria-label=${B.pieces.look}>${["pictures", "list"].map((id) => html`<button type="button" aria-pressed=${String(look === id)} @click=${() => looks(id)}>${B.pieces[id]}</button>`)}</span>`;
   function groupOf(group, state) {
     const { key, rows } = group, whole = state.step === key || ui.whole.has(key), shown = whole ? rows : rows.slice(0, FIRST), rest = rows.length - shown.length, { more } = state;
     const failed = more?.step === key && more.failed, notes = [group.count?.bound === "inView" && P.partial, key === "approved" && state.filters.kind !== "all" && P.kindNote].filter(Boolean);
-    return html`<section aria-labelledby="ok-g-${key}"><h2 class="ok-group" id="ok-g-${key}">${P.steps[key]} ${group.count ? html`<span>${group.count.bound === "atLeast" && !group.count.n ? P.count.none : P.count[group.count.bound](group.count.n)}</span>` : nothing}</h2>
+    const seeing = better("pieces") && rows.some(shows), tiles = seeing && look === "pictures" && ["review", "approved"].includes(key);
+    return html`<section aria-labelledby="ok-g-${key}"><h2 class="ok-group" id="ok-g-${key}">${P.steps[key]} ${group.count ? html`<span>${group.count.bound === "atLeast" && !group.count.n ? P.count.none : P.count[group.count.bound](group.count.n)}</span>` : nothing}${better("pieces") && key === pieces.groups().find((one) => ["review", "approved"].includes(one.key) && one.rows.some(shows))?.key ? chooseLook() : nothing}</h2>
       ${notes.map((note) => html`<p class="ok-list-note">${note}</p>`)}
       ${group.state === "down" ? html`<p class="ok-problem is-list" role="alert"><span>${P.down.step(P.steps[key])}</span><button type="button" @click=${pieces.retry}>${T.retry}</button></p>`
-        : rows.length ? html`<ul class="ok-rows">${repeat(shown, (row) => row.key, (row) => rowOf(row, row.key === state.open))}</ul>` : nothing}
+        : rows.length ? html`<ul class="ok-rows ${tiles ? "is-tiles" : ""}">${repeat(shown, (row) => row.key, (row) => (tiles ? cardOf : rowOf)(row, row.key === state.open))}</ul>` : nothing}
       ${rest > 0 ? html`<button class="ok-older" type="button" @click=${() => set({ whole: new Set([...ui.whole, key]) })}>${P.more(rest)}</button>`
         : group.more ? html`<button class="ok-older" type="button" ?disabled=${Boolean(more?.loading)} @click=${() => { ui.whole.add(key); pieces.more(key); }}>${P.next}</button>` : nothing}
       ${failed ? html`<p class="ok-problem is-list" role="alert"><span>${P.down.more}</span></p>` : nothing}

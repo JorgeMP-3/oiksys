@@ -1,5 +1,7 @@
 // OikSys frame v1 · Ayuda, drawn with lit-html: the list on the left and what is open beside it, as in Inicio and
 // Clientes. What is read and remembered is in help-state.js, and what each thing means, in help-model.js.
+import { better } from "./better.js";
+import B from "./es-better.js";
 import { html, nothing, render } from "./lib/lit-html.js";
 import { repeat } from "./lib/directives/repeat.js";
 import { keyed } from "./lib/directives/keyed.js";
@@ -188,10 +190,13 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
     const own = help.state().form, repos = help.state().me?.createRepos ?? [];
     if (!own) return nothing;
     const f = own.kind === "tool" ? { ...T.form, ...T.toolForm } : T.form;
-    return html`<form class="ok-fill" data-ok-kept novalidate @submit=${(event) => { event.preventDefault(); help.submit(own.page ? f.pageLine(own.page) : "", f.said); }}>
+    // What fails is usually an application, and here only the places where problems are kept were offered.
+    const named = repos.map((repo) => help.nameOf(repo)), apps = better("where") && own.kind !== "tool" ? (data.catalogue ?? []).flatMap((group) => (group.id === "pages" ? [] : group.items.map((item) => item.label))).filter((label) => !named.includes(label)) : [];
+    return html`<form class="ok-fill" data-ok-kept novalidate @submit=${(event) => { event.preventDefault(); help.submit([own.page && (own.withPage || !own.app) ? f.pageLine(own.page) : "", own.app ? B.where.line(own.app) : ""].filter(Boolean).join("\n"), f.said); }}>
       <label><span>${f.title}</span><input type="text" maxlength="200" autocomplete="off" enterkeyhint="next" placeholder=${f.titleHint} .value=${own.title} @input=${(event) => help.write({ title: event.target.value })} aria-invalid=${own.problem === "missing" ? "true" : nothing} aria-describedby=${own.problem ? "ok-tell-problem" : nothing}></label>
       <label><span>${f.body}</span><textarea rows="4" maxlength="19000" placeholder=${f.bodyHint} .value=${own.body} @input=${(event) => help.write({ body: event.target.value })}></textarea></label>
-      ${repos.length > 1 ? html`<label><span>${f.where}</span><span class="ok-select"><select @change=${(event) => help.write({ repo: event.target.value })}>${repos.map((repo) => html`<option value=${repo} .selected=${repo === own.repo}>${help.nameOf(repo)}</option>`)}</select></span></label>` : nothing}
+      ${apps.length ? html`<label><span>${B.where.app}</span><span class="ok-select"><select @change=${(event) => { const [kind, id] = event.target.value.split(/:(.*)/s); help.write(kind === "app" ? { app: id, repo: repos[0] ?? null } : { app: null, repo: id || null }); }}>${(repos.length ? repos : [""]).map((repo) => html`<option value=${"repo:" + repo} .selected=${!own.app && repo === (own.repo ?? "")}>${repo ? help.nameOf(repo) : B.where.oiksys}</option>`)}<optgroup label=${B.where.apps}>${apps.map((label) => html`<option value=${"app:" + label} .selected=${label === own.app}>${label}</option>`)}</optgroup></select></span></label>`
+        : repos.length > 1 ? html`<label><span>${f.where}</span><span class="ok-select"><select @change=${(event) => help.write({ repo: event.target.value })}>${repos.map((repo) => html`<option value=${repo} .selected=${repo === own.repo}>${help.nameOf(repo)}</option>`)}</select></span></label>` : nothing}
       ${own.page ? html`<label class="ok-pick"><input type="checkbox" .checked=${own.withPage} @change=${(event) => help.write({ withPage: event.target.checked })}><span>${f.page(own.page)}</span></label>` : nothing}
       ${own.problem ? problemLine([f[own.problem], own.said].filter(Boolean).join(" "), nothing, "ok-tell-problem") : nothing}
       ${askEnd(close, button({ label: f.send, type: "submit", variant: "primary", needs: about.issues ? null : "problems", disabled: own.sending }))}

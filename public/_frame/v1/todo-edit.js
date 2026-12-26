@@ -1,6 +1,7 @@
 // OikSys frame v1 · changing a to-do or giving it to another person: the same question in Inicio and in the page of its
 // client. It asks for nothing: whoever opens it saves, and gives back the problem.
 import { html, nothing } from "./lib/lit-html.js";
+import { better } from "./better.js";
 import T from "./es-work.js";
 import { problemText } from "./work-actions.js";
 import { ask, askEnd, button, dayField, problemLine } from "./work-controls.js";
@@ -37,7 +38,7 @@ export function editTodo(row, { people, clients, save }) {
     problem = problemText(why);
     box.draw();
   };
-  const choose = (name, nobody, list, bad = false) => html`<span class="ok-select"><select ?disabled=${still} @change=${change(name)} aria-invalid=${bad ? "true" : nothing} aria-describedby=${bad ? "ok-edit-problem" : nothing}><option value="" .selected=${!form[name]}>${nobody}</option>${list.map((one) => html`<option value=${one.id} .selected=${one.id === form[name]}>${one.name}</option>`)}</select></span>`;
+  const choose = (name, nobody, list, bad = false) => html`<span class="ok-select"><select ?disabled=${still} @change=${change(name)} aria-invalid=${bad ? "true" : nothing} aria-describedby=${bad ? "ok-edit-problem" : nothing}><option value="" .selected=${!form[name]}>${nobody}</option>${list.map((one) => html`<option value=${one.id} .selected=${one.id === form[name]}>${better("who") && one.role ? `${one.name} · ${one.role}` : one.name}</option>`)}</select></span>`;
   const box = ask({ title: w.edit, body: (close) => { const wrong = unable() || problem; return html`<form class="ok-fill" novalidate @submit=${(event) => send(event, close)}>
       <label><span>${w.title}</span><input type="text" maxlength="200" autocomplete="off" enterkeyhint="done" ?readonly=${still} .value=${form.title} @input=${change("title")} aria-invalid=${problem === w.missing ? "true" : nothing} aria-describedby=${wrong ? "ok-edit-problem" : nothing}></label>
       <label><span>${w.client}</span>${choose("client", w.none, places)}</label>

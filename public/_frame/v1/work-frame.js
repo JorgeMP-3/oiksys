@@ -7,6 +7,9 @@ import { ask, keepPlace, openSession } from "./session.js";
 import { signedOut } from "./session-model.js";
 import { sender } from "./work-actions.js";
 import T from "./es-work.js";
+import { better } from "./better.js";
+import { remember } from "./recent.js";
+import B from "./es-better.js";
 
 const $ = (selector, from = document) => from.querySelector(selector), $$ = (selector, from = document) => [...from.querySelectorAll(selector)];
 /** What the server wrote for this person and this page. An answer of an older server has none: the page then asks. */
@@ -115,7 +118,7 @@ function search(root, source, signal, own) {
   if (/Mac|iPhone|iPad/.test(navigator.platform)) $("[data-ok-search-keys]", box).textContent = "⌘K";
   const open = () => { box.setAttribute("data-open", ""); input.focus(); };
   $("[data-ok-search-open]", box).addEventListener("click", open);
-  const start = (event) => import("./search.js").then((module) => module.startSearch(box, { from: event.relatedTarget, own, catalogue: source.catalogue ?? [], sheets: source.guides === true, menu: Promise.resolve({ catalogue: source.catalogue ?? [] }), groups: T.all.groups }), () => input.addEventListener("focus", start, { once: true }));
+  const start = (event) => import("./search.js").then((module) => module.startSearch(box, { from: event.relatedTarget, own, catalogue: source.catalogue ?? [], sheets: source.guides === true, ...(better("find") && { can: source.can ?? [], who: source.person?.id ?? whose() ?? "" }), menu: Promise.resolve({ catalogue: source.catalogue ?? [] }), groups: T.all.groups }), () => input.addEventListener("focus", start, { once: true }));
   input.addEventListener("focus", start, { once: true });
   addEventListener("keydown", (event) => {
     if (event.defaultPrevented || event.altKey || (typing(event.target) && event.target !== input)) return;
@@ -212,11 +215,36 @@ export const returned = (tell) => { returns.add(tell); };
 const written = (from) => from.querySelector("#ok-data")?.textContent;
 // With the server slow the page comes without the tools or the order of this person, and says so: only alike ones are compared.
 const without = (data) => (data ? String(JSON.parse(data).partial ?? "") : "");
+/** Whether somebody has something written here that is only on screen. */
+const writing = () => $$(".ok-stage :is(textarea, input), dialog[open] :is(textarea, input)").some((field) => (field.localName === "textarea" || /^(text|email|tel|url|number|date|time)$/.test(field.type)) && field.value.trim() && !field.closest("[data-ok-search]"));
+/** What is said at the foot for a moment, in the place of what has just been done. */
+export function tell(text, root = document.body) {
+  const note = Object.assign(document.createElement("div"), { className: "ok-done-place" });
+  note.setAttribute("role", "status");
+  note.append(Object.assign(document.createElement("p"), { className: "ok-done", textContent: text }));
+  root.append(note);
+  setTimeout(() => note.remove(), 8_000);
+}
+let offered = "";
+/** The menu this person has now, in its place, with the page as it was: only what the server has written for them. */
+function swap(page, next) {
+  if (offered === next) return;
+  offered = next;
+  for (const part of [".ok-menu", ".ok-bar"]) {
+    const now = $$(part, page);
+    $$(part).forEach((old, i) => now[i] && old.replaceChildren(...now[i].cloneNode(true).childNodes));
+  }
+  tell(B.kept.wait);
+}
 async function renew() {
   const now = await fetch(location.pathname, { credentials: "same-origin", cache: "no-store" }).then((response) => (response.ok && !response.redirected ? response.text() : ""), () => "");
-  const next = now && written(new DOMParser().parseFromString(now, "text/html"));
+  const page = now && new DOMParser().parseFromString(now, "text/html"), next = page && written(page);
   // It does not end: nothing is to be seen again before it is loaded.
-  if (next && next !== written(document) && without(next) === without(written(document))) { location.reload(); return closed; }
+  if (next && next !== written(document) && without(next) === without(written(document))) {
+    if (better("kept") && writing()) return swap(page, next);
+    location.reload();
+    return closed;
+  }
 }
 
 /** The band of the page: the number beside the title, the numbers of the views, the main action and the way back. */
@@ -326,7 +354,7 @@ export function startFrame({ root = document, source = data, signal, own } = {})
   openSession(over);
   person(root, signal);
   search(root, source, signal, own);
-  if (root === document) { guard(signal); returned(renew); keyboard(signal); }
+  if (root === document) { guard(signal); returned(renew); keyboard(signal); if (better("find") && data.person?.id) remember(data.person.id); }
   menuConnection(root, signal);
   health(root);
 }

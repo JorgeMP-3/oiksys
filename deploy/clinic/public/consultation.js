@@ -32,6 +32,8 @@ for (const button of document.querySelectorAll("[data-arrival]")) {
     visit.recorded = String(done);
     visit.revision = String(result.body.revision);
     button.textContent = done ? visit.undo : visit.label;
+    const state = button.parentElement.querySelector("[data-arrived]");
+    if (state) state.hidden = !done;
     button.setAttribute("aria-label", button.textContent + ": " + visit.name);
     button.disabled = false;
     button.focus({ preventScroll: true });

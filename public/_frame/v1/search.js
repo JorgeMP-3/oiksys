@@ -7,9 +7,14 @@ import T from "./es.js";
 import { el, read } from "./dom.js";
 import { ask } from "./session.js";
 import PAGES from "./pages.js";
+import { better } from "./better.js";
+import { recents } from "./recent.js";
+import B from "./es-better.js";
+import W from "./es-work.js";
 import { PAGES_GROUP, PAGES_MAX, TIMEOUT, WAIT, noteOf, pagesFor, pagesOf, queryOf, resultsOf, retryDelay, searchUrl, step, withMore, withoutPages, SOURCES } from "./search-model.js";
 
-const t = T.search;
+const early = better("find") ? { recent: B.find.recent, make: B.find.do } : {};
+const t = { ...T.search, groups: { ...T.search.groups, ...early } };
 
 /**
  * Gives life to the box the build left in the top bar.
@@ -18,9 +23,10 @@ const t = T.search;
  *   Escape; menu: this person's menu, once known (menuReady of shell.js); groups: the titles of the menu's groups;
  *   own: what the page itself has on screen, found before anything else;
  *   catalogue: what this person may open, that says whether there are pieces and people to find;
+ *   can, who: what this person may do and who they are, for what is offered before anything is written;
  *   sheets: false where the installation has no sheets nor guides, so none of them is found.
  */
-export function startSearch(box, { from = null, menu = null, groups = {}, sheets = true, own = () => [], catalogue = [] } = {}) {
+export function startSearch(box, { from = null, menu = null, groups = {}, sheets = true, own = () => [], catalogue = [], can = [], who = "" } = {}) {
   const part = (name) => box.querySelector(`[data-ok-search-${name}]`);
   const input = part("input"), panel = part("panel"), note = part("note"), list = part("list"), opener = part("open");
   // timer: the wait after the last key, or before the one retry of a 429 (never both: there is one timer);
@@ -88,6 +94,13 @@ export function startSearch(box, { from = null, menu = null, groups = {}, sheets
   function say(text, quiet = false) {
     note.textContent = text;
     note.classList.toggle("ok-sr", quiet);
+  }
+  /** Before anything is written: the last things they opened, and what they may make. Only what is known that they may. */
+  function offers() {
+    const items = catalogue.flatMap((group) => group.items), of = (id) => items.find((item) => item.id === id);
+    const make = [can.includes("todos") && { title: B.find.todo, url: `${PAGES.home}?nuevo=1` }, can.includes("clients") && { title: W.clients.new, url: `${PAGES.clients}?nuevo=1` },
+      of("administration") && { title: B.find.person, url: `${of("administration").href}?invitar=1` }, of("incidencias") && { title: B.find.problem, url: of("incidencias").href }].filter(Boolean);
+    return [{ id: "recent", items: recents(who).slice(0, 4) }, { id: "make", items: make }].filter((group) => group.items.length);
   }
   // The groups of results, each under its title: the pages first, then what the BFF answered. With none, only
   // the line that says why.
@@ -190,7 +203,7 @@ export function startSearch(box, { from = null, menu = null, groups = {}, sheets
     const query = queryOf(input.value);
     here = find(query);
     eager = false;
-    if (!query) { shown = ""; answered = null; paint(); return say(t.short); }
+    if (!query) { shown = ""; answered = null; const before = better("find") ? offers() : []; paint(before); return say(t.short, before.length > 0); }
     // The pages found are shown at once, above what the BFF had answered, which stays while the new answer
     // comes. None is in hand.
     paint(there);
@@ -229,6 +242,8 @@ export function startSearch(box, { from = null, menu = null, groups = {}, sheets
     // Enter goes to the result in hand, or to the first one. The pages found answer what the box holds from the
     // first moment. The BFF's results do not while they are being replaced: none of them is taken then. Kept
     // from an older query (shown is not this text), only one the person chose, never «the first one».
+    // With nothing written there is no first result: only the one that has been chosen.
+    if (active < 0 && !queryOf(input.value)) return;
     const sure = active < 0 ? (here.length || shown === queryOf(input.value) ? 0 : -1) : active;
     const option = waiting() && sure >= here.length ? null : options[sure];
     if (option) location.assign(option.getAttribute("href"));
