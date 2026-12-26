@@ -2411,6 +2411,13 @@ test("company changes require an administrator session, origin and CSRF, and sur
   const put = extra => f.request(api, { headers: { ...headers, ...extra }, method: "PUT", body });
   assert.equal((await put({ origin: "https://other.example" })).status, 403);
   assert.equal((await put({ "x-csrf-token": "" })).status, 403);
+  const large = await f.request(api, { method: "PUT", headers, body: " ".repeat(600_001) });
+  assert.equal(large.status, 413);
+  assert.deepEqual(await large.json(), { error: { code: "too_large" } });
+  const invalid = await f.request(api, { method: "PUT", headers,
+    body: JSON.stringify({ company: { ...company, colour: "#eeeeee" }, revision, request_id: "invalid" }) });
+  assert.equal(invalid.status, 422);
+  assert.deepEqual(await invalid.json(), { error: { code: "company_invalid", part: "colour", problem: "faint" } });
   const preview = await f.request(api + "/preview", { method: "POST", headers, body });
   assert.equal(preview.status, 200);
   assert.ok((await preview.json()).id);
@@ -2419,6 +2426,9 @@ test("company changes require an administrator session, origin and CSRF, and sur
   const saved = await (await second(api, { headers })).json();
   assert.equal(saved.company.name, "Example Studio");
   assert.equal(saved.revision, 2);
+  const conflict = await second(api, { method: "PUT", headers, body: body.replace('"save"', '"other"') });
+  assert.equal(conflict.status, 409);
+  assert.deepEqual(await conflict.json(), { error: { code: "version_conflict", by: session.user.display_name } });
   assert.equal((await put()).status, 200);
   assert.equal((await second(api + "/back", { method: "POST", headers,
     body: JSON.stringify({ revision: 2, request_id: "restore", version: 1 }) })).status, 200);
