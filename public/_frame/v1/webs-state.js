@@ -24,7 +24,7 @@ export function createWebs({ read, send, session, ingest, address, together = TO
       if (body.capabilities?.can_read !== true) return null;
       if (!body.versions.every(versionOf)) throw new Error("invalid_versions");
       return { ...web, caps: allowed(body.capabilities), versions: body.versions };
-    } catch (error) { return unavailable(error) ? null : { ...web, caps: {} }; }
+    } catch (error) { return unavailable(error) ? null : { ...web, caps: {}, versions: undefined }; }
   }
 
   async function start() {
@@ -50,7 +50,7 @@ export function createWebs({ read, send, session, ingest, address, together = TO
           // The list is already on screen: this one stays where it was, and if it is the open one, it opens now.
           const open = web === current();
           state.webs = state.webs.filter((one) => one !== web || answer);
-          open ? moved() : draw();
+          open ? moved(true) : draw();
         }
       };
       const admin = !caps.can_admin ? null : read(api() + "/admin").catch(() => null).then((value) => { if (now()) { state.admin = value; if (state.kind === "ready") draw(); } });
@@ -58,7 +58,7 @@ export function createWebs({ read, send, session, ingest, address, together = TO
       if (!now()) return;
       for (const web of rows) web.late = web.reading;
       Object.assign(state, { kind: "ready", caps, webs: rows });
-      moved();
+      moved(true);
     } catch (error) {
       if (now()) { state.kind = unavailable(error) ? "denied" : "down"; draw(); }
     }
@@ -72,7 +72,7 @@ export function createWebs({ read, send, session, ingest, address, together = TO
   const atMost = (ms, work) => { let timer; return Promise.race([work, new Promise((done) => { timer = setTimeout(done, ms); })]).finally(() => clearTimeout(timer)); };
 
   async function detail(web, version, ticket = page) {
-    const fresh = () => ticket === page && web === current() && web.versions.includes(version);
+    const fresh = () => ticket === page && web === current() && web.versions?.includes(version);
     try {
       const answer = await read(api(web, version));
       if (!fresh()) return;
@@ -88,17 +88,39 @@ export function createWebs({ read, send, session, ingest, address, together = TO
     draw();
   }
 
-  function moved() {
-    const ticket = ++page;
+  function details(web) {
+    const version = chosen(web);
+    if (!version) return;
+    detail(web, version);
+    const previous = web.versions[web.versions.indexOf(version) + 1];
+    if (version.state === "propuesta" && previous && previous.state !== "propuesta") detail(web, previous);
+  }
+  /** Somebody may have uploaded a version since they were read. Until it is known which is the last one, nothing is decided or uploaded. */
+  async function again(web) {
+    const check = web.checking = {}, answer = await versions(web);
+    if (web.checking !== check || !state.webs.includes(web)) return;
+    const shown = web === current() && chosen();
+    if (!answer) state.webs = state.webs.filter((one) => one !== web);
+    else {
+      // The one on screen goes on being the same, with the decisions that were read of it.
+      const known = new Map(web.versions?.map((version) => [version.label, version]));
+      Object.assign(web, answer, { checking: null, versions: answer.versions?.map((version) => Object.assign(known.get(version.label) ?? {}, version)) });
+    }
+    draw();
+    if (web === current() && chosen() !== shown) details(web);
+  }
+
+  /** `fresh`: the versions of the open web have just been read. */
+  function moved(fresh = false) {
+    const before = state.place.web;
+    ++page;
     state.place = placeOf(address.search());
     state.done = null;
-    const web = current(), version = chosen();
+    const web = current();
+    // Who comes into a web, or asks for its last version, reads its versions again.
+    if (web && !fresh && !web.reading && (web.slug !== before || !state.place.version || web.checking)) again(web);
     draw();
-    if (version) {
-      detail(web, version, ticket);
-      const previous = web.versions[web.versions.indexOf(version) + 1];
-      if (version.state === "propuesta" && previous && previous.state !== "propuesta") detail(web, previous, ticket);
-    }
+    if (web) details(web);
   }
   function open(where, replace = false) {
     const query = href(where);
@@ -131,7 +153,7 @@ export function createWebs({ read, send, session, ingest, address, together = TO
     return answer.body ? { value: answer.body } : { problem: "unknown" };
   }
   async function decide(web, version, action, comment, expected) {
-    if (!web.caps.can_decide || !DECISIONS.includes(action) || web !== current() || chosen() !== version) return "denied";
+    if (!web.caps.can_decide || web.checking || !DECISIONS.includes(action) || web !== current() || chosen() !== version) return "denied";
     if (!comment.trim() || comment.length > COMMENT_MAX) return "invalid";
     const { value, problem } = await write(api(web, version) + "/decisions", { state: action, expected_state: expected, comment: comment.trim() });
     if (problem) {

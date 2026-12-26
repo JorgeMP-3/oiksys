@@ -92,3 +92,103 @@ test("what is refused takes its button with it, and in doubt it is a no", async 
     assert.deepEqual([webs.current().caps.can_upload, webs.current().caps.can_publish, webs.current().caps.can_decide], [false, false, left]);
   }
 });
+
+// The list was read when the page loaded: meanwhile, somebody else uploads and decides.
+function meanwhile({ query = "", versions = ["v2", "v1"], ...own } = {}) {
+  const server = { versions: versions.map((label) => ({ label, state: "propuesta" })), fails: 0, held: null }, asked = [], writes = [];
+  const read = async (url) => {
+    asked.push(url);
+    if (url === "/api/webs") return { webs: names.slice(0, 2), capabilities: own.caps ?? ALL };
+    const [, , , , , label] = url.split("/");
+    if (label) return { version: { ...server.versions.find((one) => one.label === label) }, decisions: [{ comment: label }], capabilities: ALL };
+    if (url === "/api/webs/admin") return null;
+    const answer = { versions: structuredClone(server.versions), capabilities: ALL };
+    if (server.fails) throw failing(server.fails);
+    await server.held?.promise;
+    return answer;
+  };
+  const send = async (url, body) => { writes.push(url); return { status: 200, body: { version: { label: url.split("/")[5], state: body.state }, decision: { comment: body.comment } } }; };
+  const webs = createWebs({ read, session: async () => ({ user: { projects: [] } }), send, together: 20, address: { search: () => query, push: (next) => { query = next; }, replace: (next) => { query = next; } } });
+  const times = (url) => asked.filter((one) => one === url).length, decide = () => webs.decide(webs.current(), webs.chosen(), "aprobada", "Texto", "propuesta");
+  return { webs, server, times, writes, decide, upload: (label) => server.versions.unshift({ label, state: "propuesta" }) };
+}
+
+test("a web opened from the list shows the version uploaded since, and nothing is decided until it is known", async () => {
+  const { webs, server, writes, decide, upload } = meanwhile();
+  await webs.start();
+  for (const label of ["v3", "v4"]) {
+    upload(label);
+    const held = server.held = Promise.withResolvers();
+    webs.open({ web: "quick" });
+    await turn();
+    assert.notEqual(webs.chosen().label, label);
+    assert.ok(webs.current().checking);
+    assert.equal(await decide(), "denied");
+    held.resolve();
+    await turn();
+    assert.deepEqual([webs.chosen().label, webs.current().checking, webs.chosen().decisions], [label, null, [{ comment: label }]]);
+    webs.open();
+  }
+  webs.open({ web: "quick" });
+  await turn();
+  assert.equal(await decide(), undefined);
+  assert.deepEqual(writes, ["/api/webs/quick/versions/v4/decisions"]);
+});
+
+test("the versions are read once with the page, again on coming in or asking for the last one, and not between known versions", async () => {
+  const { webs, times, upload } = meanwhile({ query: "?web=quick" }), url = "/api/webs/quick";
+  await webs.start();
+  await turn();
+  assert.equal(times(url), 1);
+  const first = webs.chosen();
+  webs.open({ web: "quick", version: "v1" });
+  webs.open({ web: "quick", version: "v2", compare: "v1" });
+  await turn();
+  assert.deepEqual([times(url), webs.chosen()], [1, first]);
+  upload("v3");
+  webs.open({ web: "quick" });
+  await turn();
+  assert.deepEqual([times(url), webs.chosen().label, webs.current().versions[1]], [2, "v3", first], "the others are the same, with what was read of them");
+  // An address that names a version keeps it, and knows that there is a newer one.
+  webs.open();
+  upload("v4");
+  webs.open({ web: "quick", version: "v2" });
+  await turn();
+  assert.deepEqual([times(url), webs.chosen(), webs.current().versions.map((one) => one.label)], [3, first, ["v4", "v3", "v2", "v1"]]);
+});
+
+test("if the versions cannot be read again nothing is offered, and a web that may no longer be read goes", async () => {
+  const { webs, server, decide } = meanwhile();
+  await webs.start();
+  server.fails = 503;
+  webs.open({ web: "quick" });
+  await turn();
+  assert.deepEqual([webs.current().versions, webs.current().caps, webs.current().checking], [undefined, {}, null]);
+  assert.equal(await decide(), "denied");
+  // Coming in again asks again.
+  server.fails = 0;
+  webs.open();
+  webs.open({ web: "quick" });
+  await turn();
+  assert.deepEqual([webs.chosen().label, webs.current().caps.can_decide], ["v2", true]);
+  server.fails = 404;
+  webs.open({ web: "slow" });
+  await turn();
+  assert.deepEqual([webs.current(), webs.state.webs.map((web) => web.slug)], [undefined, ["quick"]]);
+});
+
+test("an answer from before cannot take away the version that has just been uploaded", async () => {
+  const { webs, server, upload } = meanwhile(), old = server.held = Promise.withResolvers();
+  await Promise.all([webs.start(), turn().then(() => old.resolve())]);
+  const late = server.held = Promise.withResolvers();
+  webs.open({ web: "quick" });
+  await turn();
+  server.held = null;
+  upload("v3");
+  webs.current().versions.unshift({ label: "v3", state: "propuesta" });
+  webs.open({ web: "quick", version: "v3" });
+  await turn();
+  late.resolve();
+  await turn();
+  assert.deepEqual([webs.chosen().label, webs.current().versions.map((one) => one.label), webs.current().checking], ["v3", ["v3", "v2", "v1"], null]);
+});

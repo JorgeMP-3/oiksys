@@ -212,7 +212,7 @@ These can be linked and shared. Nothing in an address gives access: the page ask
 | `/next/planificador/?vista=accounts` | What one area has to do, instead of the month: `accounts`, `studio` or `paid`. Also `month=YYYY-MM`, `proyecto=<uuid>`, `show=late`, `tight`, `pending`, `live`, `alerts` or `undecided`, `type=vn` or `vo`, `brand` and `model` by their names in Plane, and `#campaign-<uuid>` |
 | `/next/resultados/?cliente=<cl_…>` | The results of a client, or of `todos`, which any page may link: whoever does not read the ads, or has one client, gets their own, and with one client the ads of the projects that are not in their list go under it. Also `periodo`, as in Clientes, or `desde` and `hasta`; `antes_desde` and `antes_hasta`, `dato`, `fuente`, `por=channels` or `models`, and `serie=day` or `week` |
 | `/next/bandeja/?ver=todo` | Everything that waits, by section: `#ha-entrado`, `#en-mis-piezas`, `#avisos` |
-| `/next/webs/?web=<slug>` | The last version of a web. Also `version=<label>` and, to compare it, `con=<label>`. `?webs=admin`: its administration |
+| `/next/webs/?web=<slug>` | The last version of a web, asked for each time it is opened: until it is known, nothing is decided or uploaded there. Also `version=<label>` and, to compare it, `con=<label>`. `?webs=admin`: its administration |
 | `/next/incidencias/#ver=<owner>/<repository>/<number>` | An issue. `#crear`: the form. `#admin`: its administration |
 | `/next/noticias/?tipo=<application>` | The news of that application |
 | `/next/guias/?tipo=<application>` | The guides of that application |
