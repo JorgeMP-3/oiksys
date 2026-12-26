@@ -52,6 +52,25 @@ export function settling(place) {
   }, { capture: true });
   return (on = true) => { moved = on ? performance.now() : -Infinity; };
 }
+const PRESS = 1_000, CLICK = 350;
+/**
+ * What arrives while something is pressed is drawn once it is released. If it came in at once, what is under the finger
+ * could move away, and the browser gives a press that ends on something else to neither of them: nothing would open.
+ * @param {Element} place
+ * @param {() => void} draw
+ * @returns {() => void}  the same `draw`, which waits for the press, never longer than `PRESS`
+ */
+export function unmoved(place, draw) {
+  let pressed = false, owed = false, timer;
+  const free = () => { pressed = false; if (owed) { owed = false; draw(); } }, within = (ms) => { clearTimeout(timer); timer = setTimeout(free, ms); };
+  place.addEventListener("pointerdown", () => { pressed = true; within(PRESS); });
+  // The click comes after the finger is up, on a phone a little later. A press that becomes a scroll has none.
+  addEventListener("pointerup", () => pressed && within(CLICK));
+  addEventListener("pointercancel", () => pressed && within(0));
+  // What the click itself does is drawn at once.
+  addEventListener("click", () => { if (pressed) { pressed = false; within(0); } }, { capture: true });
+  return () => { if (pressed) owed = true; else { owed = false; draw(); } };
+}
 /** To a row by its key, or to the title of the page when it is no longer there. `still`: a row in sight stays where it is. */
 export function focusRow(key, still = false) {
   const row = key && document.querySelector(`[data-key="${CSS.escape(key)}"] .ok-row-main`);
@@ -77,7 +96,7 @@ const TYPED = ':is(textarea, input:is(:not([type]), [type="text"], [type="search
  */
 export function ask({ title, text = "", body, giveBack = () => true, closed }) {
   const box = document.createElement("dialog"), id = `ok-ask-${++asked}`, close = () => box.close();
-  const typed = new Map(), written = () => [...typed].some(([field, before]) => field.isConnected && field.value !== before && !field.closest("[data-ok-kept]"));
+  const typed = new Map(), written = (kept = false) => [...typed].some(([field, before]) => field.isConnected && field.value !== before && (kept || !field.closest("[data-ok-kept]")));
   const outside = ({ target, clientX: x, clientY: y }) => { const { left, right, top, bottom } = box.getBoundingClientRect(); return target === box && (x < left || x > right || y < top || y > bottom); };
   // On a phone, what is written in takes the whole screen (work.css gives it its own ground): around it nothing dark is seen.
   const whole = () => box.classList.contains("ok-writes") && getComputedStyle(box).getPropertyValue("--ok-paper") !== "";
@@ -89,7 +108,8 @@ export function ask({ title, text = "", body, giveBack = () => true, closed }) {
   box.addEventListener("pointerdown", (event) => { started = outside(event); });
   box.addEventListener("click", (event) => { if (started && outside(event) && !whole() && !box.querySelector("[data-ok-once]")) leave(); });
   box.addEventListener("focusin", ({ target }) => { if (target.matches(TYPED) && target.type !== "search" && !typed.has(target)) typed.set(target, target.value); });
-  box.addEventListener("input", () => { if (leaving) { leaving = false; draw(); } });
+  // Whether something is being written here, kept or not: the page is not loaded again under it (work-frame.js).
+  box.addEventListener("input", () => { box.toggleAttribute("data-ok-written", written(true)); if (leaving) { leaving = false; draw(); } });
   // A second Escape closes a dialog whatever is said to `cancel`: the key is stopped before.
   const stay = (event) => { if (!event.defaultPrevented && !event.isComposing && written()) { event.preventDefault(); leave(); } };
   box.addEventListener("keydown", (event) => event.key === "Escape" && stay(event));

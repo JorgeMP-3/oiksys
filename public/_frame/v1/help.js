@@ -1,6 +1,6 @@
 // OikSys frame v1 · Ayuda (/next/guias/): the answers, the problems of the person and the news. What it remembers is in
 // help-state.js, what each thing means in help-model.js, and help-view.js draws it.
-import { band, data, drafts, read, send, session, startFrame, PAGES, T as W } from "./work-frame.js";
+import { band, data, drafts, read, said, send, session, startFrame, PAGES, T as W } from "./work-frame.js";
 import { namedSentence, readAdministrators } from "./admins-model.js";
 import { createHelp } from "./help-state.js";
 import { addressOf, guidesFor, hasOf, MAP, meantBy, VIEWS } from "./help-model.js";
@@ -15,7 +15,7 @@ const address = { search: () => location.search, push: (query) => history.pushSt
 const meant = meantBy(location.hash, location.search);
 if (meant) address.replace(addressOf(location.search, { ver: meant.ver, abrir: meant.abrir, ...("tipo" in meant ? { tipo: meant.tipo } : {}) }));
 
-const help = createHelp({ read, send, address, drafts, offered, projects: about.projects });
+const help = createHelp({ read, send, address, drafts, offered, projects: about.projects, done: said(() => help.state().done) });
 const WORDS = { and: ", ", or: " o ", orBeforeO: " u ", more: " u otra persona que administra" };
 const clients = data.catalogue?.flatMap((group) => group.items).find((item) => item.id === "clients")?.label ?? "";
 // An owner gives themselves a permission. Whoever administers asks somebody else who does; if nobody else does, nobody.
@@ -51,7 +51,7 @@ toAdmin(meant);
 if (help.state().open === MAP && location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
 if (meant?.form && help.state().me?.createRepos.length) tell("", meant.kind);
 // Who else administers, by name: until it is known, the sentence without names.
-readAdministrators().then((names) => { const said = namedSentence("{who}", names.filter((name) => name !== data.person?.name), WORDS); if (said) { who = said; guides = named(who); view.draw(); } });
+readAdministrators().then((names) => { const others = namedSentence("{who}", names.filter((name) => name !== data.person?.name), WORDS); if (others) { who = others; guides = named(who); view.draw(); } });
 // A problem somebody has just shared shows without loading the page.
 const again = () => document.hidden || help.state().form || help.state().busy || help.load({ quiet: true });
 if (about.issues) {

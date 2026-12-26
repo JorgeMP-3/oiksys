@@ -15,11 +15,11 @@ const sentence = (answer) => (answer ? said(answer.status, answer.body, { down: 
  * @param {(url: string) => Promise<any>} o.read  @param {(url: string, body: object, method?: string) => Promise<{ status: number, body: any }>} o.send
  * @param {{ search: () => string, push: (query: string) => void, replace: (query: string) => void }} o.address
  * @param {{ get: (key: string) => string | null, set: (key: string, value: string | null) => void }} o.drafts
- * @param {string[]} o.offered  the views this company has
+ * @param {string[]} o.offered  the views this company has  @param {object | null} [o.done]  what the page before this one was saying
  */
-export function createHelp({ read, send, address, drafts, offered, projects = {}, uuid = () => crypto.randomUUID() }) {
+export function createHelp({ read, send, address, drafts, offered, projects = {}, done = null, uuid = () => crypto.randomUUID() }) {
   const listeners = new Set();
-  let state = { ...placeOf(address.search(), offered), list: { kind: "loading", items: [], next: null, pages: 1 }, me: null, admin: null, adminDown: false, team: null, item: null, form: null, done: null, busy: null, problem: null, focus: null }, run = 0;
+  let state = { ...placeOf(address.search(), offered), list: { kind: "loading", items: [], next: null, pages: 1 }, me: null, admin: null, adminDown: false, team: null, item: null, form: null, done, busy: null, problem: null, focus: null }, run = 0;
   const set = (change) => { state = { ...state, ...change }; for (const tell of listeners) tell(); };
   const kindOf = (error) => (error?.status === 403 ? "denied" : "down");
   const nameOf = (repo) => project(repo, projects);

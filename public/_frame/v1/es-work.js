@@ -41,7 +41,7 @@ export default {
     missingNames: { tasks: "tus tareas", pieces: "las piezas por revisar", reception: "Recepción", ads: "Anuncios", offers: "las ofertas", ready: "las piezas listas para publicar", notifications: "los avisos de Plane", agents: "los avisos de tus agentes", clients: "los avisos de tus clientes" },
     left: (n) => (n === null ? "" : n === 0 ? "No queda nada." : n === 1 ? "Queda una." : `Quedan ${n}.`),
     older: (n) => (n ? `Ver ${plural(n, "conversación más antigua", "conversaciones más antiguas")}` : "Ver conversaciones más antiguas"), olderDown: "No se han podido traer las más antiguas.", allInPlane: (n) => (n ? `Ver todos en Plane: hay ${n} más sin leer` : "Ver todos en Plane"), seen: "Vistos",
-    held: { mine: (n) => `Hay ${plural(n, "pendiente", "pendientes")} más`, arrived: (n) => `Hay ${plural(n, "aviso", "avisos")} más` },
+    held: { mine: (n, late) => `Hay ${plural(n, "pendiente", "pendientes")} más${!late ? "" : late < n ? `, ${late} con retraso` : n > 1 ? `, los ${n} con retraso` : ", con retraso"}`, arrived: (n) => `Hay ${plural(n, "aviso", "avisos")} más` },
     gone: "Esto ya no está pendiente. Puede que alguien lo haya resuelto.",
     unsure: "Ya no tienes permiso para eso, y no se ha podido comprobar si aún puedes verlo.",
     sinceDay: (day) => `desde ${day}`,

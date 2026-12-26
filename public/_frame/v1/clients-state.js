@@ -15,15 +15,16 @@ const REGISTRY = "/api/admin/client-registry";
  * @param {{ search: () => string, push: (query: string) => void, replace: (query: string) => void }} o.address
  * @param {boolean} [o.manages]  whether this person registers the clients
  * @param {boolean} [o.figures]  whether the list has the figures of Anuncios. What waits for this person is in `reads.work`
+ * @param {object | null} [o.done]  what the page was saying of what had been done, when it was loaded again
  */
-export function createClients({ reads, blocks, send, address, manages = false, figures = false }) {
+export function createClients({ reads, blocks, send, address, manages = false, figures = false, done = null }) {
   const { last, track, ended } = onTheWay();
   const listeners = new Set(), answers = new Map(), runs = new Map();
   const place = () => { const search = address.search(); return { chosen: chosenOf(search), period: clientPeriodOf(search) }; };
   const WORK = Object.keys(reads.work ?? {}), unread = () => Object.fromEntries(WORK.map((id) => [id, { kind: "loading", rows: [] }]));
   let beside = new Map();
   let state = { ...place(), filter: listFilterOf(address.search()), list: { kind: "loading", clients: [] }, figures: { kind: figures ? "loading" : "absent", of: new Map() }, work: unread(), together: false, archived: null, registered: null,
-    busy: new Set(), form: null, done: null, focus: null };
+    busy: new Set(), form: null, done, focus: null };
   const set = (change) => {
     state = { ...state, ...change };
     if (change.work || change.list) beside = byClient(listsOf(Object.values(state.work).flatMap((source) => source.rows)), state.list.clients);
@@ -35,19 +36,22 @@ export function createClients({ reads, blocks, send, address, manages = false, f
 
   // ── The list ──
   const has = (id) => state.list.clients.some((one) => one.id === id);
-  let reason = null;
+  // `owed`: this person has changed something since the last list that came.
+  let reason = null, owed = false;
   /** What the registry had said is of before, also what it has not answered yet. */
   const unsaid = () => { last("registered"); return { registered: null }; };
   /**
    * With `sure`, what cannot be read again is not left on screen either: somebody has just been told no. With `wrote`, this
-   * person has just changed something: the list that was there does not have it, and a list that cannot be read says so.
+   * person has just changed something, and until a list comes the one on screen is of before: whichever read fails says so,
+   * also one that overtook the first.
    */
   async function readList(sure = false, wrote = false) {
     const still = last("list");
-    if (wrote) set(unsaid());
+    if (wrote) { owed = true; set(unsaid()); }
     try {
       const found = await reads.clients();
       if (!still()) return true;
+      owed = false;
       set({ list: { kind: "ready", ...found } });
       settle();
       reason = why();
@@ -59,7 +63,7 @@ export function createClients({ reads, blocks, send, address, manages = false, f
       if (gone || !state.list.clients.length) {
         answers.clear();
         set({ list: { kind, clients: [] }, ...unsaid(), figures: { kind: "absent", of: new Map() }, work: unread(), archived: null, ...(gone ? { form: null, done: null } : {}) });
-      } else if (wrote) set({ list: { ...state.list, old: true } });
+      } else if (owed) set({ list: { ...state.list, old: true } });
       return false;
     }
   }
@@ -214,11 +218,12 @@ export function createClients({ reads, blocks, send, address, manages = false, f
     if (kind === "rename" && name === one.name) return say({ problem: { kind: "same" } });
     say({ saving: true, problem: null });
     // Whoever has read that there is one and presses again wants another one.
-    const twin = kind === "create" && before?.kind !== "repeated" ? await twinOf(name).catch(() => "unread") : null;
+    let unread = null;
+    const twin = kind === "create" && before?.kind !== "repeated" ? await twinOf(name).catch(({ status }) => { unread = { kind: status === 403 ? "denied" : "down" }; }) : null;
     // Cancelled meanwhile: nothing has been sent yet, and nothing is.
     if (!stays(own)) return;
-    // Without knowing which ones there are, nothing is sent: it could be the second one.
-    if (twin === "unread") return say({ saving: false, problem: before?.kind === "unknown" ? before : { kind: "down" } });
+    // Without knowing which ones there are, nothing is sent: it could be the second one. Whoever may not read them may register none.
+    if (unread) { say({ saving: false, problem: before?.kind === "unknown" ? before : unread }); return refused(unread); }
     if (twin && before?.kind === "unknown" && twin.state === "active") return saved(own, null, twin);
     if (twin) return say({ saving: false, problem: { kind: "repeated", name: twin.name, id: twin.id, archived: twin.state === "archived", version: twin.version } });
     const answer = await (kind === "create" ? send(REGISTRY, { name }) : send(`${REGISTRY}/${encodeURIComponent(one.id)}`, { version: version ?? 0, ...(kind === "rename" ? { name } : { state: "archived" }) }, "PATCH")).catch(() => null);
@@ -235,6 +240,8 @@ export function createClients({ reads, blocks, send, address, manages = false, f
     const { kind } = own, open_ = stays(own);
     const undo = kind === "create" ? null : { id: one.id, version: body.version, ...(kind === "rename" ? { name: one.name } : { state: "active" }) };
     set({ ...(open_ ? { form: null } : {}), done: { of: one?.id ?? body.id, action: kind, title: body.name ?? one.name, undo, ...(kind === "create" ? { waits: true } : {}) } });
+    // The registry has just said its name: the list may take a while, or not come.
+    if (kind === "rename" && body.name) named(one.id, body.name);
     if (kind === "archive" && state.chosen.id === one.id) { address.replace(query({ cliente: null })); set({ ...place(), focus: { key: null, at: Date.now() } }); }
     await readList(false, true);
     if (kind === "archive" && state.archived) readArchived();
@@ -265,6 +272,7 @@ export function createClients({ reads, blocks, send, address, manages = false, f
     const answer = await send(`${REGISTRY}/${encodeURIComponent(id)}`, change, "PATCH").catch(() => null);
     if (answer?.status !== 200) return set({ done: { ...state.done, undo: { id, ...change }, problem: answer ? problemOf(answer.status, answer.body) : { kind: "unknown" } } });
     set({ done: null });
+    if (change.name && answer.body?.name) named(id, answer.body.name);
     await readList(false, true);
     if (change.state) { if (!state.form && has(id)) open(id); if (state.archived) readArchived(); }
   }
