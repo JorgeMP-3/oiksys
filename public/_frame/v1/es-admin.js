@@ -85,6 +85,7 @@ export default catalogue({
   problems: {
     changed: "Alguien lo ha cambiado antes. Esto es lo que hay ahora: revísalo y vuelve a guardar.", own: "Tus propios permisos los cambia otra persona que administre.", secondFactor: "Para esto tienes que haber entrado con segundo factor.", taken: "Ese correo ya tiene cuenta o una invitación.", login: "El servicio de cuentas no responde. No se ha guardado.",
     linked: "Esa cuenta o esa persona ya están unidas a otra. No se ha cambiado nada.", departure: "Plane no ha contestado. No se ha cambiado nada.", already: "Ya estaba así: alguien lo ha hecho antes.", invalid: "El servidor no lo ha aceptado. Revisa lo que has puesto.", identity: "Esa cuenta no existe en el servicio de cuentas. No se ha cambiado nada.", notAdopted: "No la unió este plan, o ha cambiado después. No se ha tocado.", checked: "Comprobado: esto es lo que hay ahora. Si no está hecho, guárdalo otra vez.",
+    undoMoved: "Ya no está como lo dejaste, así que no se ha tocado. Esto es lo que hay ahora.", undoUnread: "No se ha podido leer cómo está ahora, así que no se ha deshecho.", undoUnknown: "No ha llegado la respuesta. Lo que ves es lo que hay ahora.",
   },
   enterAgain: "Entrar otra vez", check: "Comprobar",
   did: {

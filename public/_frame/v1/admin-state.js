@@ -120,38 +120,61 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
     const field = ACTIONS[form.action].missing?.(form, state);
     if (field) return set({ form: { ...form, problem: { kind: "missing", field } } });
     set({ form: { ...form, saving: true, problem: null } });
-    const undo = ACTIONS[form.action].undo?.(form, state), result = await perform(send, form.action, { ...form, me, local, issuer: where.issuer }, state);
+    const { undo, left } = ACTIONS[form.action], back = { undo: undo?.(form, state), left: left?.(form, state) }, result = await perform(send, form.action, { ...form, me, local, issuer: where.issuer }, state);
     if (form.action === "adopted" && !["unknown", "down", "login"].includes(result.problem?.kind)) kept.set(KEPT(form.person), null);
     if (!result.ok) {
       // Somebody was first: what there is now, with its version for the next try, and what was chosen stays.
       if (["changed", "already"].includes(result.problem.kind)) await load();
-      return state.form && set({ form: { ...state.form, saving: false, problem: result.problem } });
+      return isOpen(form) ? set({ form: { ...state.form, saving: false, problem: result.problem } }) : unseen(form, result.problem);
     }
-    if (form.action === "adopt") { set({ form: null, adoption: result.results, adoptionBack: form.back }); return void await load(); }
-    await done(form, undo, result);
+    if (form.action === "adopt") { set({ ...shut(form), adoption: result.results, adoptionBack: form.back }); return void await load(); }
+    await done(form, back, result);
   }
-  async function done(form, undo, { body, note = null }) {
-    set({ form: null, done: { action: form.action, form, undo, note } });
+  /** A question can be closed while it is being saved, and another one opened: the answer only touches its own. */
+  const isOpen = (form) => state.form?.request === form.request, shut = (form) => (isOpen(form) ? { form: null } : {});
+  /** It went wrong, or nobody knows, and its question is no longer there to say it: the bar below does. */
+  async function unseen(form, problem) {
+    const { read, sent } = problem.kind === "unknown" ? await look(form) : {};
+    set({ done: { action: form.action, form, undo: null, note: null, ...(sent ? {} : { failed: true, problem: read ? { kind: "checked" } : problem }) } });
+  }
+  async function done(form, back, { body, note = null }) {
+    const waited = isOpen(form);
+    set({ ...shut(form), done: { action: form.action, form, ...back, note } });
     await load();
-    if (form.action === "invite" && body?.user_id) go({ view: "people", open: body.user_id });
+    // Whoever has gone on to something else is not taken away from it.
+    if (waited && !state.form && form.action === "invite" && body?.user_id) go({ view: "people", open: body.user_id });
     if (form.action === "token") await readTokens();
-    if (["cancelInvite", "off"].includes(form.action) && state.open && !one()) go({ view: "people", open: null });
+    if (["cancelInvite", "off"].includes(form.action) && !state.form && state.open && !one()) go({ view: "people", open: null });
     if (state.view === "record") await readRecord();
+  }
+  /** Reads again what nobody knows whether it was saved. An invitation that is there now was sent. */
+  async function look(form) {
+    const before = new Set(state.people.map((person) => person.id)), read = await load();
+    return { read, sent: form.action === "invite" ? state.people.find((person) => !before.has(person.id) && person.invite?.email === form.email.trim().toLowerCase()) : null };
   }
   /** It is not known whether it was saved: it reads again, and the person sees what there is. Nothing is sent. */
   async function check() {
-    const { form } = state, before = form.action === "invite" ? new Set(state.people.map((person) => person.id)) : null;
+    const { form } = state;
     set({ form: { ...form, saving: true } });
-    const read = await load();
-    const arrived = before && state.people.find((person) => !before.has(person.id) && person.invite?.email === form.email.trim().toLowerCase());
-    if (arrived) { set({ form: null, done: { action: "invite", form, undo: null } }); return go({ view: "people", open: arrived.id }); }
-    set({ form: { ...state.form, saving: false, problem: { kind: read ? "checked" : "unknown" } } });
+    const { read, sent } = await look(form), problem = { kind: read ? "checked" : "unknown" };
+    if (!isOpen(form)) return set({ done: { action: form.action, form, undo: null, note: null, ...(sent ? {} : { failed: true, problem }) } });
+    if (sent) { set({ form: null, done: { action: "invite", form, undo: null } }); return go({ view: "people", open: sent.id }); }
+    set({ form: { ...state.form, saving: false, problem } });
   }
+  /** Takes back what this person did, only while it is still as they left it: what somebody else decided later stays. */
   async function undo() {
-    const [action, input] = state.done.undo, back = state.done, result = await perform(send, action, { ...input, me, local }, state);
-    if (!result.ok) { if (result.problem.kind === "changed") await load(); return set({ done: { ...back, problem: result.problem, undo: result.problem.kind === "changed" ? null : back.undo } }); }
-    set({ done: null });
-    await load();
+    const before = state.done;
+    if (!before?.undo) return;
+    const [action, input] = before.undo, { needs } = ACTIONS[before.action], doing = { ...before, undo: null, problem: null };
+    const read = async () => (await load()) && (!needs || state.has[needs] === "ready"), end = (kind, more) => set({ done: { ...before, undo: more ? before.undo : null, problem: { kind } } });
+    set({ done: doing });
+    if (!await read()) return end("undoUnread", true);
+    if (!before.left(state)) return end("undoMoved", false);
+    const result = await perform(send, action, { ...input, me, local }, state);
+    if (result.ok) { if (state.done === doing) set({ done: null }); return void await load(); }
+    if (result.problem.kind === "changed") { await load(); return end("undoMoved", false); }
+    if (result.problem.kind === "unknown") return end("undoUnknown", !await read() || before.left(state));
+    set({ done: { ...before, problem: result.problem } });
   }
 
   /** The address changed under the page: Back, Forward, or a kept link pasted in the same tab. */
