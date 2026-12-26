@@ -75,7 +75,8 @@ was sent when it was not.
 - **`state`**: `open` or `solved`. In a write it is optional: `solved` solves it and `open` opens it again, in the same
   write as the answer. Asking for the state it already has is 422.
 - **`waits_for`**: `admin` while it is open and the last to write was whoever told it; `author` while it is open and it was
-  somebody else; `null` when it is solved.
+  somebody else; `null` when it is solved. So a message in a solved one waits for nobody: the page there only offers to open it
+  again, with or without words.
 - **`unread`**: for whoever told it, how many messages of others they have not seen. For the rest, 0.
 - **`did`**: what a message did besides saying something: `solved`, `open` or `null`.
 - **`name`** is the one they have today, and the one they had when they wrote if they have none today. `null` if neither is
@@ -146,8 +147,8 @@ without knowing.
 - **An administrator leaves.** What they answered stays with their name.
 - **Whoever told it deletes it** while nobody else has written: the wrong picture, or somebody's data. Afterwards it is a conversation of two.
 - **Whoever administers deletes any,** because it may have what should not be there. The row, its messages and its pictures leave
-  for good, and it leaves the lists and the Inicio of everybody. `oiksys.audit.v1` keeps who deleted it, when and of whom it was, and nothing
-  of what it said.
+  for good, and it leaves the lists and the Inicio of everybody. [`oiksys.audit.v1`](oiksys-team-v1.md#the-log-get-apiadminaudit-oiksysauditv1) keeps who deleted it, when and of whom it was
+  (`kind: "problema"`, `action: "problem_deleted"`), and nothing of what it said. The page of Administración already has its sentence.
 - **The pictures of a solved problem are deleted 90 days after it was solved,** if nobody has opened it again. They are what weighs in each
   copy and what may show data of a client. The text stays. The message then says `"picture": { "removed": true }`, and the address of the
   picture is 404. It is enough to do it when the portal starts and with the first write of each day.
@@ -178,10 +179,13 @@ The permission comes before anything else: whoever may not read a problem gets 4
 
 ## What the page needs of the server
 
-`personMenu` ([`src/person-menu.mjs`](../../src/person-menu.mjs)) takes `problems: true` and writes the rest: `problems` in `can` and in `sources`, and «Contar un
-problema» in Todo. A server that does not answer this contract does not pass it, and then Ayuda has no «Problemas», unless the
-installation has Incidencias. Only the examples answer `trial: true` in the list: the page marks what they do as a trial, and a server that keeps
-it for real does not send it.
+`personMenu` ([`src/person-menu.mjs`](../../src/person-menu.mjs)) takes `problems: true` and writes the rest: `problems` in `can`, in `sources` for whoever has Inicio, and «Contar un
+problema» in Todo. Today `createBffServer` passes `config.problems`, which only the examples set. The server that answers this contract
+passes `true` and that setting goes. Without it Ayuda has no «Problemas», unless the installation has Incidencias.
+
+Only the examples answer `trial: true`, in the list and in `/home`: the page marks what they do as a trial. A server that keeps
+it for real does not send it. Then the examples stop answering for it: `problemsRoute` leaves the three `server.mjs`, and
+what the agency and the workshop start with is written in their portal.
 
 ## With Incidencias installed
 
@@ -202,7 +206,9 @@ of whoever administers, and not something that happens on telling it:
 time, Inicio, pictures, who leaves, what is deleted and what is kept. They only speak HTTP. `tests/problems-demo.test.mjs` runs them
 against the examples and `tests/problems-server.test.mjs` against the portal with PostgreSQL. This second one is skipped, and says so, until
 `src/problems.mjs` exists. What it needs and cannot be asked by HTTP (closing an account, letting 90 days go by, starting again with
-the same database) are functions that the second file already has.
+the same database) are functions that the second file already has, and they are proved today with the examples' answers in front of the portal.
+
+With the real PostgreSQL (`OIKSYS_TEST_PG_URL`), which has several connections at once: the two cases of the same instant prove little without it.
 
 Also: the operations in [`openapi/bff.v1.json`](../../openapi/bff.v1.json) and their rows in
 [which check protects each operation](../capability-authorization.md), which two tests compare with the server.

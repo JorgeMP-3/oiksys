@@ -219,11 +219,11 @@ export async function answerProblems(desk, req, res, { url, session, origin, fai
 
 /**
  * All of it in front of the portal of an example: who they are and what they are called, as the directory says it now.
- * @param {{ transport: object, base: string, db: { query: Function }, first?: object[], rival?: string[] }} o  `rival`: who may answer first
+ * @param {{ transport: object, base: string, db: { query: Function }, first?: object[], now?: () => number, rival?: string[] }} o  `rival`: who may answer first
  */
-export function problemsRoute({ transport, base, db, first, rival = [] }) {
+export function problemsRoute({ transport, base, db, first, now, rival = [] }) {
   let people = new Map();
-  const desk = problemsDesk({ person: (id) => people.get(id) ?? null, first, rival: ({ author }, me) => [...rival, author].find((id) => id !== me.id) ?? null });
+  const desk = problemsDesk({ person: (id) => people.get(id) ?? null, first, now, rival: ({ author }, me) => [...rival, author].find((id) => id !== me.id) ?? null });
   const route = async (req, res, url) => {
     if (url.pathname !== API && !url.pathname.startsWith(API + "/")) return false;
     const response = await fetch(base + "/auth/session", { headers: { cookie: transport.upstreamCookie(req.headers.cookie) } });

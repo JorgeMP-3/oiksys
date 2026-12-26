@@ -199,7 +199,7 @@ export const CASES = [
     await ok(olga.post(`/${one.id}/messages`, said(2, "Lo miro.")));
     assert.deepEqual([(await noa.post(`/${one.id}/delete`, { revision: 3 })).status, (await luis.post(`/${one.id}/delete`, { revision: 3 })).status], [403, 200]);
     for (const who of [noa, olga, luis]) assert.deepEqual([(await who.get(`/${one.id}`)).status, (await who.get(path)).status, (await who.get("/home")).body.items, await titles(who)], [404, 404, [], []]);
-    if (audit) { const [entry] = await audit(); assert.deepEqual([entry.by, entry.of], [ids.luis, ids.noa]); assert.doesNotMatch(JSON.stringify(await audit()), /No me deja guardar|Lo miro/, "who and of whom, and nothing of what it said"); }
+    if (audit) { const [entry] = await audit(); assert.deepEqual([entry.action, entry.by, entry.of], ["problem_deleted", ids.luis, ids.noa]); assert.doesNotMatch(JSON.stringify(await audit()), /No me deja guardar|Lo miro/, "who and of whom, and nothing of what it said"); }
     const own = await told(noa);
     await ok(noa.post(`/${own.id}/delete`, { revision: 1 }), 200);
     assert.equal((await noa.post(`/${own.id}/delete`, { revision: 1 })).status, 404);

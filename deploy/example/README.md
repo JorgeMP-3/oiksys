@@ -37,7 +37,7 @@ An **installation** is one folder like this one.
 | `mcpUrl` | The address of the connector, with its path. Required with Plane | No connector |
 | `correoUrl`, `vaultUrl` | The address where each person prepares their mail for agents, and that of the password manager | Not installed |
 | `devkitUrl` | Where the kit to make tools is. The gallery of tools links to it | No link |
-| `issuesEnabled`, with `issueProjects` | Whether there is Incidencias, and the name to show for each repository | No Incidencias |
+| `issuesEnabled`, with `issueProjects` | Whether there is Incidencias, and the name to show for each repository. Telling a problem does not need it | No Incidencias |
 | `news` | The repositories on GitHub whose releases `node src/news.mjs` writes in `news.json` | That command does not work |
 
 To try your own company, copy the folder, change the files and build with it:
