@@ -219,7 +219,8 @@ export function splitter(cwd, manifest) {
         tip = same ? commit : git(["commit-tree", tree, "-p", tip, "-F", "-"], { input: message + "\n", env: { GIT_AUTHOR_NAME: name, GIT_AUTHOR_EMAIL: email, GIT_AUTHOR_DATE: date } }).out.trim();
         before = out;
       });
-      made.push({ piece: step.piece, tip, was: step.tip, on });
+      const patch = patchOf(on, tip);
+      made.push({ piece: step.piece, tip, was: step.tip, on, patch, same: patch === patchOf(step.start, step.tip) });
     }
     // A file that the proposal had already changed, that these pieces left as the base has it, and that it changes again.
     const ids = chain.map(({ piece }) => piece.id), was = chain.length ? files(chain.at(-1).from) : now.proposal;
@@ -310,7 +311,7 @@ export function splitter(cwd, manifest) {
     if (!step) throw new Stop(`Piece ${id} has no branch.`);
     const proposal = files(step.from), touched = numbers(step.start, step.tip), left = new Map(numbers(step.tip, step.from).map((one) => [one.path, one]));
     const marks = git(["grep", "-lE", "^(<{7}|>{7}) ", step.tip], { ok: [0, 1] }).out.split("\n").filter(Boolean).map((line) => line.slice(step.tip.length + 1));
-    return { piece: step.piece, tip: step.tip, from: step.from, touched, marks, asks: missing(step.tip, step.start, proposal), unstyled: unstyled(step.tip, step.start, proposal),
+    return { piece: step.piece, tip: step.tip, from: step.from, under: sha(step.start), patch: patchOf(step.start, step.tip), touched, marks, asks: missing(step.tip, step.start, proposal), unstyled: unstyled(step.tip, step.start, proposal),
       foreign: touched.filter(({ path }) => !ownerOf(path)?.includes(id)).map(({ path }) => path),
       left: [...left.values()].filter(({ path }) => ownerOf(path)?.includes(id)) };
   }
@@ -335,6 +336,11 @@ export function splitter(cwd, manifest) {
   function numbers(a, b) {
     return git(["diff", "--numstat", "--no-renames", "-z", a, b]).out.split("\0").filter(Boolean).map((line) => { const [added, deleted, path] = line.split("\t"); return { path, added: Number(added) || 0, deleted: Number(deleted) || 0 }; });
   }
+  /**
+   * The number of what a piece changes: `git diff UNDER..PIECE | git patch-id --stable`. While it is the same, what somebody
+   * said when they reviewed it still holds, however much has moved under it.
+   */
+  const patchOf = (under, tip) => git(["patch-id", "--stable"], { input: git(["diff", under, tip], { raw: true }).stdout }).out.split(" ")[0].trim() || "nothing";
   /** It moves a branch only from where it was read: a commit made meanwhile is not lost. */
   const move = (made) => { for (const { piece, tip, was } of made) { const ref = `refs/heads/${piece.branch}`, here = maybe(ref); if (tip !== here) git(["update-ref", "-m", "pieces: cut", ref, tip, here ? was : "0".repeat(40)]); } };
   const checkedOut = (branch) => text("worktree", "list", "--porcelain").split("\n\n").find((one) => one.includes(`branch refs/heads/${branch}\n`) || one.endsWith(`branch refs/heads/${branch}`))?.split("\n")[0].slice("worktree ".length) ?? null;
@@ -383,9 +389,9 @@ function main(argv) {
       console.log(`\nNo branch has moved. Settle each file in ${resolved}/PIECE/PATH, whole and without marks, and give the same order again.`);
       return 1;
     }
-    for (const { piece, tip, was } of made) {
+    for (const { piece, tip, was, on, patch, same } of made) {
       const open = tool.checkedOut(piece.branch);
-      console.log(`${piece.branch} ${tip.slice(0, 7)}${tip === was ? " (as it was)" : ` (was ${was.slice(0, 7)})`}${open && tip !== was ? `\n  open in ${open}: git reset --hard there` : ""}`);
+      console.log(`${piece.branch} ${tip.slice(0, 7)}${tip === was ? " (as it was)" : ` (was ${was.slice(0, 7)})`}\n  ${on.slice(0, 7)}..${tip.slice(0, 7)}, ${same ? "the same difference: a review of it holds" : "its difference has changed"}: ${patch}${open && tip !== was ? `\n  open in ${open}: git reset --hard there` : ""}`);
     }
     if (only) return 0;
     tool.move(made);
@@ -399,8 +405,8 @@ function main(argv) {
     return 0;
   }
   if (command === "check" && rest[0]) {
-    const { piece, tip, from, touched, marks, asks, unstyled, foreign, left } = tool.check(rest[0]), say = (title, lines) => lines.length && console.log(`\n${title}\n  ${lines.join("\n  ")}`);
-    console.log(`${piece.branch} ${tip.slice(0, 7)}, from ${from.slice(0, 7)}: ${touched.length} files, +${touched.reduce((n, one) => n + one.added, 0)} −${touched.reduce((n, one) => n + one.deleted, 0)}`);
+    const { piece, tip, from, under, patch, touched, marks, asks, unstyled, foreign, left } = tool.check(rest[0]), say = (title, lines) => lines.length && console.log(`\n${title}\n  ${lines.join("\n  ")}`);
+    console.log(`${piece.branch} ${tip.slice(0, 7)}, from ${from.slice(0, 7)}: ${touched.length} files, +${touched.reduce((n, one) => n + one.added, 0)} −${touched.reduce((n, one) => n + one.deleted, 0)}\n${under.slice(0, 7)}..${tip.slice(0, 7)}, the number of its difference: ${patch}`);
     say("With marks to settle:", marks);
     say("Asked for, and not there:", asks);
     say("Touched, and not of this piece in pieces.json (say why, or give them to it):", foreign);

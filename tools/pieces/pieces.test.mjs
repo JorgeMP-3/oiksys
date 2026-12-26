@@ -85,6 +85,17 @@ test("the same lines changed on both sides are settled by hand, once, and no bra
   assert.equal(git("rev-list", "--count", "integration..piece-a"), "2", "its commits are still two");
 });
 
+test("the number of a piece stays while its difference does, and changes when it does not", (t) => {
+  const at = repository(t), { git, commit, cut, tool } = at, number = (id) => execFileSync("sh", ["-c", `git diff piece-${id}^ piece-${id} | git patch-id --stable`], { cwd: at.cwd, encoding: "utf8" }).split(" ")[0];
+  const before = tool.check("b").patch;
+  assert.equal(before, number("b"));
+  git("checkout", "-q", "piece-a");
+  commit("What the review asked for", { "a/one.js": "export const one = 2;\n" });
+  const said = cut(at.first).made;
+  assert.deepEqual(said.map(({ piece, same, patch, tip, was }) => [piece.id, same, patch === before, tip === was]), [["a", true, false, true], ["b", true, true, false]]);
+  assert.deepEqual(cut(propose(at, { "b/two.js": 'import { one } from "../a/one.js";\nexport const two = one;\n' })).made.map(({ same }) => same), [true, false]);
+});
+
 test("a file settled by hand counts also when nobody else has changed it, or when the piece did not touch it yet", (t) => {
   const at = repository(t), { cwd, git, commit, show, cut } = at, resolved = join(cwd, ".settled");
   git("checkout", "-q", "piece-a");

@@ -34,7 +34,7 @@ Two lines ask for nothing and are read anyway:
 
 ## When a review changes a piece
 
-Commit it in the branch of the piece, and `cut` with the revision it already had: the pieces on top are made again over it. When a piece has been joined to `integration`, `cut --joined 0` makes the rest over the new base.
+Commit it in the branch of the piece, and `cut` with the revision it already had: the pieces on top are made again over it. `cut` and `check` say the number of the difference of each piece (`git diff UNDER..PIECE | git patch-id --stable`): while it is the same, a review of it still holds. When a piece has been joined to `integration`, `cut --joined 0` makes the rest over the new base.
 
 ## To open the next piece
 
