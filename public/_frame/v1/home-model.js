@@ -242,7 +242,7 @@ export function applicationRows(value, app) {
 }
 
 // How many rows of applications Inicio draws at once. The rest is counted, found by the search and said beside each client.
-export const MOST = 200;
+export const MOST = 100;
 /**
  * What a list draws when the applications send more than fits. The rest of the sources are always whole. What is for today
  * has its room before what is late, and then each group in its order; with several applications, what one does not need is
