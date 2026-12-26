@@ -297,11 +297,11 @@ export default catalogue({
       "conectar-plane": "Conectar el MCP de {marca}", "conectar-correo": "Conectar Correo para agentes", "conectar-clickup": "Consultar datos de ClickUp" },
     profile: "Mi perfil",
     all: "Menú completo",
+    connections: "Cómo se conecta",
     // What a page is also found by: the names it had before (by the id of its entry in the menu).
     also: { home: "Bandeja", plan: "Planificador", studio: "Estudio", results: "Paid Media", guias: "Guías", all: "Aplicaciones Herramientas Galería" },
     // The views of Ayuda: [the entry that whoever has it needs, name, its `ver`, the name it had before].
     views: [["guias", "Novedades", "novedades", "Noticias"], ["incidencias", "Problemas", "problemas", "Incidencias"]],
-    map: "Cómo se conecta cada aplicación",
     sheet: "Ficha de la aplicación",
     guide: "Guía",
     video: "Vídeo",

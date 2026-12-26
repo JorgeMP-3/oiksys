@@ -44,6 +44,7 @@
 .ok-net small { color: var(--ok-fg-3); font-size: var(--ok-t-small); }
 .ok-net p { margin: 0; }
 .ok-net ul { display: grid; margin: 0; padding: 0; list-style: none; }
+.ok .ok-help-text .ok-net { margin: 0; padding: 0; list-style: none; }
 .ok-net :is(ul a, .ok-net-sheet) { display: flex; align-items: center; min-height: 2.75rem; color: var(--ok-link); text-decoration: none; }
 .ok-net :is(ul a, .ok-net-sheet):hover { text-decoration: underline; text-underline-offset: 0.2em; }
 

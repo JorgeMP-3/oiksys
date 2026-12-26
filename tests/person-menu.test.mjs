@@ -58,6 +58,7 @@ test("Paid Media alone gives both destinations, only the paid feed and no creati
   const entries = new Map(page.data.catalogue.flatMap(group => group.items.map(item => [item.id, item])));
   for (const id of ["studio", "results"]) assert.deepEqual(entries.get(id).reads, ["paid"]);
   for (const id of ["paid", "tray", "tools", "conexiones", "aplicaciones"]) assert.ok(!entries.has(id));
+  assert.equal(page.data.guides, true, "this company has the sheets and the written guides");
   assert.ok(!page.data.sources.includes("pieces") && !page.data.can.includes("approve"));
   assert.ok(!page.data.blocks.some(block => block.id === "studio"));
 });

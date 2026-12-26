@@ -111,6 +111,5 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   const name = user.display_name ?? "";
   return { person: { name, role: role?.label ?? "", roleId: role?.id ?? null }, menu, foot, search: search === true,
     data: { schema_version: "oiksys-page.v1", person: { id: user.id, name }, plane, workspace: plane ? workspace : null,
-      // guides: whether the installation has the sheets of its applications and the written guides (src/build.mjs).
-      sources, can, notes, blocks, guides: SERVICES.plane && SERVICES.correo && SERVICES.vault, catalogue: [{ id: "pages", items: pages }, { id: "applications", items: applications }, { id: "tools", items: published }], ...(partial.length ? { partial } : {}) } };
+      sources, can, notes, blocks, ...(SERVICES.plane && SERVICES.correo && SERVICES.vault ? { guides: true } : {}), catalogue: [{ id: "pages", items: pages }, { id: "applications", items: applications }, { id: "tools", items: published }], ...(partial.length ? { partial } : {}) } };
 }
