@@ -469,6 +469,55 @@ class Installation(unittest.TestCase):
 
     @patch("os.fchown")
     @patch("os.chown")
+    def test_application_update_restores_the_original_even_after_a_partial_swap(self, *_):
+        module, args = self.application_host()
+        state = self.state
+        pending = state / ".application-change"
+        current = state / "applications/cuts"
+        manifest = args.directory / module.MANIFEST
+        installed = self.site / "modules/cuts" / module.MANIFEST
+        calls = []
+        record = lambda *call: calls.append(call)
+        module.prepare(state, "test", args)
+        module.apply(state, record)
+        (current / "data/record").write_text("original")
+        before = installed.read_bytes()
+        args.action, args.id = "update-app", "cuts"
+        value = module.read(manifest)
+
+        def prepare(**fields):
+            manifest.write_text(json.dumps({**value, **fields}))
+            args.digest = module.digest(manifest.read_bytes(), args.directory / "server")
+            module.prepare(state, "test", args)
+
+        with self.assertRaisesRegex(ValueError, "same manifest"):
+            prepare(datos_propios=None)
+        args.id = "other"
+        with self.assertRaisesRegex(ValueError, "matching"):
+            prepare(version="1.0.1")
+        args.id = "cuts"
+        for stage in ("copy", "moved", "swapped", "confirmed"):
+            prepare(version="1.0.1")
+            if stage != "copy":
+                current.rename(pending / "original")
+            if stage in ("swapped", "confirmed"):
+                (pending / "package").rename(current)
+                (current / "data").mkdir()
+                (current / "data/record").write_text("modified")
+                installed.write_bytes(manifest.read_bytes())
+            confirmed = stage == "confirmed"
+            self.setup.__globals__.update(compose=record)
+            (state / "maintenance").write_text("application-ready" if confirmed else "application-update")
+            with redirect_stdout(StringIO()):
+                self.ops["repair"]()
+            self.assertEqual(installed.read_bytes(), manifest.read_bytes() if confirmed else before)
+            self.assertEqual((current / "data/record").read_text(), "modified" if confirmed else "original")
+            self.assertFalse(pending.exists())
+            self.assertFalse((state / "maintenance").exists())
+        self.assertNotIn("revoke", str(calls))
+
+    @patch("os.fchown")
+    @patch("os.chown")
     def test_application_retry_and_retirement_leave_the_second_service_intact(self, *_):
         module, args = self.application_host()
         state = self.state

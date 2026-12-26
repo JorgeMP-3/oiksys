@@ -110,7 +110,7 @@ the portal's retry page and API calls still return errors. After an interrupted 
 
 The private installation stores each package and, when declared, its database under
 `/var/lib/oiksys/applications/<id>/`. Stop, start, backup, restore, update and rollback include installed
-applications. **There is no in-place application upgrade yet.** Updates and rollbacks change the portal release
+applications. Portal updates and rollbacks change the portal release
 and Node runtime, retaining application code and data. A switch to a release without application support requires
 retiring all applications first. Check compatibility and
 the application's own records after recovery. Keep backups private, including those from before a removal.
@@ -119,6 +119,28 @@ the application's own records after recovery. Keep backups private, including th
 filesystem and interrupt the whole installation. Monitor free space and retention before enabling writes.
 `status` reports each installed package's disk use including data and the free space on the installation
 filesystem. Account for backups and retired data separately. Use filesystem quotas where available.
+
+### Update an application
+
+Use `update-app` for a correction that preserves the manifest apart from `version`. It keeps the application's
+grants, roles, routes, service credential and stored records. Changing what a grant means or how data is stored
+requires a separate migration plan. Removing and reinstalling would start with empty storage and no grants.
+
+Back up the installation. Allow room for another copy of the application's data. Review the new directory as
+above and set `REVIEWED_SHA256` to the new digest from the reviewer. On the running installation, use
+
+```sh
+sudo deploy/server/oiksys update-app cuts /root/cuts-v2 --digest "$REVIEWED_SHA256"
+sudo deploy/server/oiksys status
+```
+
+Only this application closes during the change. The installer stops its server and gateway, copies its private
+data and checks the new server from a separate process on its private network. Keep the health endpoint independent
+of the gateway and return 200 only after startup and data migrations succeed. A failed startup returns an error
+and reopens the previous package with the untouched original data. After an interruption run `oiksys start`.
+It restores the previous version unless the new server already passed the check and the installer recorded that
+decision. After confirmation the new data is authoritative. Check the version in `status`, open the page and verify
+the records with two team accounts. `rollback` changes the portal release only.
 
 ### Remove an application
 
@@ -266,7 +288,8 @@ sudo node deploy/server/test/accounts.mjs --applications
 ```
 
 It installs [the cuts test package](../deploy/server/test/cuts), opens it from the menu, checks two team accounts
-and two clients, a guest, immediate revocation, isolation, slow and failed responses, restart, backup and restore,
-upgrade, rollback and retirement. It moves the original installation and retains the private copy on the lab host.
+and two clients, a guest, immediate revocation, isolation, slow and failed responses, application update, automatic
+recovery from a failed data migration, restart, backup and restore, portal upgrade, rollback and retirement.
+It moves the original installation and retains the private copy on the lab host.
 
 For a quick check without starting services, run `python3 deploy/server/test/site.py` after installing the repository's Node.js dependencies. It generates an isolated installation, checks file permissions and builds the standalone pages.

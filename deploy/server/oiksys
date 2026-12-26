@@ -380,6 +380,14 @@ def start():
     return routes
 
 
+def finish_application_update(confirmed):
+    name = applications.finish_update(STATE, compose, confirmed)
+    (STATE / "maintenance").unlink()
+    flush_directory(STATE)
+    shutil.rmtree(STATE / ".application-change")
+    print("Application updated:" if confirmed else "Restored previous application and data:", name)
+
+
 def change_application(args=None):
     marker = STATE / "maintenance"
     pending = STATE / ".application-change"
@@ -389,6 +397,18 @@ def change_application(args=None):
         except (ValueError, OSError, subprocess.CalledProcessError):
             shutil.rmtree(pending, ignore_errors=True)
             raise
+        if args.action == "update-app":
+            applications.store(marker, b"application-update")
+            flush_directory(STATE)
+            try:
+                applications.try_update(STATE, revision(), compose)
+                applications.store(marker, b"application-ready")
+            except BaseException:
+                finish_application_update(False)
+                raise
+            flush_directory(STATE)
+            finish_application_update(True)
+            return
         applications.store(marker, b"application")
         flush_directory(STATE)
     added = applications.apply(STATE, compose)
@@ -526,6 +546,9 @@ def clean_images():
 
 def repair():
     old, marker = STATE / "recovery", STATE / "maintenance"
+    if marker.is_file() and marker.read_text() in ("application-update", "application-ready"):
+        finish_application_update(marker.read_text() == "application-ready")
+        return
     if marker.is_file() and marker.read_text() == "application":
         change_application()
         return
@@ -593,8 +616,11 @@ def main():
     review = commands.add_parser("review-app", help="record a package digest during review, without running it")
     review.add_argument("directory", type=Path)
     add = commands.add_parser("add-app", help="install a reviewed application")
-    add.add_argument("directory", type=Path)
-    add.add_argument("--digest", required=True, help="SHA-256 recorded by the reviewer")
+    update = commands.add_parser("update-app", help="replace reviewed code and preserve grants and data")
+    update.add_argument("id")
+    for action in (add, update):
+        action.add_argument("directory", type=Path)
+        action.add_argument("--digest", required=True, help="SHA-256 recorded by the reviewer")
     add.add_argument("--roles", required=True, nargs="+", help="eligible team roles, no grants")
     remove = commands.add_parser("remove-app", help="retire an application and revoke its grants")
     remove.add_argument("id")
@@ -621,6 +647,10 @@ def main():
     if (STATE / "maintenance").exists() or (STATE / "recovery").exists():
         if args.action != "start":
             marker = STATE / "maintenance"
+            if marker.exists() and marker.read_text() == "application-update":
+                sys.exit("Application update interrupted. Run oiksys start to restore its previous version and data.")
+            if marker.exists() and marker.read_text() == "application-ready":
+                sys.exit("Application update confirmed. Run oiksys start to finish reopening the application.")
             if marker.exists() and marker.read_text() == "application":
                 sys.exit("Application change interrupted. Run oiksys start to finish the pending change.")
             sys.exit("Maintenance was interrupted. Run oiksys start to recover the last confirmed release.")
@@ -641,8 +671,8 @@ def main():
         install(args)
     elif args.action == "smtp":
         change_relay(args)
-    elif args.action in ("add-app", "remove-app"):
-        if args.action == "add-app":
+    elif args.action in ("add-app", "update-app", "remove-app"):
+        if args.action != "remove-app":
             print("Application pages share the portal origin and can act with the visitor's session.")
         detach()
         change_application(args)

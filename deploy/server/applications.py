@@ -42,8 +42,9 @@ def status(state):
     names = sorted(installed(state))
     for name in names:
         package = state / "applications" / name
+        version = read(state / "site/modules" / name / MANIFEST)["version"]
         used = subprocess.check_output(["du", "-sk", package], text=True).split()[0]
-        print(f"Application {name} uses {used} KiB including private data.")
+        print(f"Application {name} uses {used} KiB including private data. Version {version}.")
         container = "oiksys-app-" + name + "-1"
         result = subprocess.run(["docker", "inspect", "-f",
                                  "{{.State.Status}} {{.State.ExitCode}} {{.State.OOMKilled}}", container],
@@ -158,11 +159,12 @@ def prepare(state, revision, args):
     names = installed(state)
     if set(names) != set(policies):
         raise ValueError("Check the installed applications against roles.json.")
-    adding = args.action == "add-app"
+    adding, updating = args.action == "add-app", args.action == "update-app"
     if adding:
         eligible = [role["id"] for role in roles["roles"] if role["id"] != "client"]
         if len(set(args.roles)) != len(args.roles) or not set(args.roles) <= set(eligible):
             raise ValueError("Choose each role once from " + ", ".join(eligible) + ".")
+    if adding or updating:
         content = manifest_bytes(args.directory)
         package = pending / "package"
         package.mkdir()
@@ -174,6 +176,18 @@ def prepare(state, revision, args):
         if not isinstance(name, str) or not re.fullmatch("[a-z][a-z0-9-]{1,30}[a-z0-9]", name):
             raise ValueError("Check the application name.")
         module = site / "modules" / name
+        if updating:
+            if name != args.id or name not in policies:
+                raise ValueError("Choose an installed application matching the package name.")
+            previous = read(module / MANIFEST)
+            # A correction cannot silently reinterpret grants, routes or stored records.
+            if manifest != {**previous, "version": manifest.get("version")}:
+                raise ValueError("The package must keep the same manifest apart from version.")
+            store(pending / "original.json", manifest_bytes(module))
+            store(module / MANIFEST, content)
+            route = next(row for row in catalogue(site, revision, names) if row["id"] == name)
+            store(pending / "plan", json.dumps(route).encode())
+            return
         if name in policies or module.exists():
             raise ValueError("This name already belongs to an application.")
         module.mkdir(parents=True)
@@ -256,6 +270,57 @@ def apply(state, compose):
             f"@withdrawn-{path} path /api/{path} /api/{path}/*{pages}\n"
             f"handle @withdrawn-{path} {{\n\trespond 404\n}}\n").encode())
     return name if plan["add"] else None
+
+
+def try_update(state, revision, compose):
+    """Keep the original offline and the candidate out of public routing until it answers."""
+    pending = state / ".application-change"
+    route = read(pending / "plan")
+    name = route["id"]
+    app = "app-" + name
+    current, candidate = state / "applications" / name, pending / "package"
+    compose("rm", "-sf", "gateway-" + name, app)
+    # Copy only after the last write. A failed startup may already have migrated /data.
+    for item in ("credential", "data"):
+        if (current / item).exists():
+            subprocess.run(["cp", "-a", "--reflink=auto", current / item, candidate], check=True)
+    current.rename(pending / "original")
+    candidate.rename(current)
+    compose("up", "-d", "--no-deps", app)
+    # Probe from a separate network peer, so a loopback-only listener also fails.
+    with Path(__file__).with_name("probe.mjs").open("rb") as script:
+        probe = subprocess.run([
+            "docker", "run", "--rm", "-i", "--network=oiksys_" + app, "oiksys-local:" + revision,
+            "node", "--input-type=module", "-", f"http://{app}:8080{route['health']}",
+            str(route["timeout"] * 1000)], stdin=script)
+    if probe.returncode:
+        status(state)
+        raise ValueError("The new application did not answer its health check.")
+    module = Path("site/modules") / name / MANIFEST
+    store(state / module, (pending / module).read_bytes())
+
+
+def finish_update(state, compose, confirmed):
+    """An interruption before the private check commits always restores the untouched package."""
+    pending = state / ".application-change"
+    name = read(pending / "plan")["id"]
+    app, gateway = "app-" + name, "gateway-" + name
+    if not confirmed:
+        compose("rm", "-sf", gateway, app)
+        if (pending / "package").exists():
+            # A failed data copy can leave no room to restart the original.
+            shutil.rmtree(pending / "package")
+        current, previous = state / "applications" / name, pending / "original"
+        if previous.exists():
+            if current.exists():
+                current.rename(pending / "failed")
+            previous.rename(current)
+        if (pending / "failed").exists():
+            shutil.rmtree(pending / "failed")
+        if (pending / "original.json").exists():
+            (pending / "original.json").replace(state / "site/modules" / name / MANIFEST)
+    compose("up", "-d", "--no-deps", app, gateway)
+    return name
 
 
 def identity(state, revision):

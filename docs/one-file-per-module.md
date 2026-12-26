@@ -35,6 +35,10 @@ The installer reads `ROUTES` in the installed portal image and generates Caddy a
 Only the manifest goes into the portal's installation folder. The application runs separately and gets only
 its own service credential, public verification key and, when declared, its own data directory.
 
+For a corrected package with the same manifest apart from `version`, [update the application](install.md#update-an-application)
+using `update-app cita /root/cita-v2 --digest "$REVIEWED_SHA256"` with the newly reviewed digest. The server
+checks the candidate privately before reopening the gateway. Report healthy only when its data is ready.
+
 On this server `remove-app cita --keep-data` revokes the stored grants as well as closing access, removes the
 credential and archives the data privately. The manual steps below apply to the example or to operators
 supplying their own proxy and runtime.
