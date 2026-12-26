@@ -141,7 +141,7 @@ If a migration differs from the recorded database history, setup names the chang
 
 This applies once, on the update that brings database migration 36. Without Plane or without Webs there is nothing to do.
 
-From then on a key publishes only while the person who made it may publish, and what Plane says of that person is kept from the last time they used the portal with Plane connected. The update starts with nothing kept. **Until that person connects Plane, their key answers 401** in two cases: they publish because they administer the workspace in Plane, or the web belongs to a Plane project. **Signing in without connecting Plane does not bring it back.** The keys of an owner go on, and so do those of whoever publishes by their role or by name, for a web without a project.
+From then on a key publishes only while the person who made it may publish, and what Plane says of that person is kept from the last time they used the portal with Plane connected. The update starts with nothing kept. **Until that person connects Plane, their key answers 401** if the web belongs to a Plane project or either read or publish permission depends on Plane. **Signing in without connecting Plane does not bring it back.** Owners' keys keep working. For a web without a project, other keys keep working without a pause only when OikSys grants **both read and publish** locally, by role or by name.
 
 1. **Before.** Ask the portal's database who made each key in use, and whether its web belongs to a project. Tell those people the day and the hour. Stop what publishes by itself, or expect it to fail until step 2.
 
