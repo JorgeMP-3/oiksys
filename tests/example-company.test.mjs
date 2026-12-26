@@ -86,26 +86,6 @@ test("the example company", async t => {
       assert.equal((await (await read(demo, "/api/issues/me", who)).json()).label, (await session(who)).user.display_name);
   });
 
-  await t.test("the versions of a web are seen, closed in a box of their own", async () => {
-    const script = await (await read(demo, "/webs.js", owner)).text();
-    const base = demo.address + "/demo-app/vista";
-    assert.ok(script.includes(`const VISTA = "${base}"`) && !script.includes(INSTALLATION.vista));
-    assert.ok((await read(demo, "/next/webs/", owner)).headers.get("content-security-policy").includes(`frame-src ${base}/;`));
-    const { versions } = await (await read(demo, "/api/webs/ejemplo-marco/versions", owner)).json();
-    assert.equal(versions.length, 2);
-    const seen = new Set();
-    for (const { label, preview_url: url } of versions) {
-      assert.equal(url, `${base}/ejemplo-marco/${label}/`);
-      const page = await fetch(url), policy = page.headers.get("content-security-policy");
-      assert.equal(page.status, 200);
-      assert.match(policy, /frame-ancestors 'self'; sandbox allow-scripts$/);
-      seen.add(/<h1>(.+)<\/h1>/.exec(await page.text())[1]);
-      assert.equal((await fetch(url + "contacto")).status, 200);
-    }
-    assert.equal(seen.size, 2);
-    assert.equal((await fetch(base + "/ejemplo-marco/otra/")).status, 404);
-  });
-
   await t.test("no page links an address of the invented company: each opens here", async () => {
     const hosts = [INSTALLATION.origin, INSTALLATION.plane, INSTALLATION.login, INSTALLATION.correo, INSTALLATION.vault, INSTALLATION.mcp, "https://github.com/empresa-ejemplo"];
     const opened = new Set();

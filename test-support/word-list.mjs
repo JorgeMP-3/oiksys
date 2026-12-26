@@ -3,6 +3,7 @@
 import frame from "../public/_frame/v1/es.js";
 import work from "../public/_frame/v1/es-work.js";
 import help from "../public/_frame/v1/es-help.js";
+import webs from "../public/_frame/v1/es-webs.js";
 import menu from "../src/person-menu.es.mjs";
 
 const phrases = {};
@@ -18,6 +19,6 @@ function collect(path, item) {
     for (const [key, value] of Object.entries(item)) collect(path ? path + "." + key : key, value);
   }
 }
-collect("", { frame, work, help, menu });
+collect("", { frame, work, help, menu, webs });
 phrases.userInput = frame.clients.clientTitle("Cliente Nuevo");
 console.log(JSON.stringify(phrases));

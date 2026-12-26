@@ -28,12 +28,14 @@ function draw() {
   const now = JSON.stringify([view, session.user.display_name]);
   if (now === drawn) return;
   drawn = now;
-  const words = view.kind === "ready" ? t : t[view.kind];
+  // With no project there is nothing to open and nothing for the guide to explain. Before Plane is connected nobody knows yet.
+  const none = view.kind === "ready" && !view.projects.length;
+  const words = view.kind !== "ready" ? t[view.kind] : !none ? t : view.connect ? { title: t.title, lede: "" } : t.empty;
   // Without Plane there is no project to name: the page says whose account it is.
   title.textContent = view.kind === "alone" && session.user.display_name ? T.local.greeting(session.user.display_name) : words.title;
   lede.textContent = words.lede ?? words.text;
-  status.textContent = view.kind === "ready" && !view.projects.length ? t.none : "";
-  for (const part of root.querySelectorAll("[data-ok-guest-part]")) part.hidden = view.kind !== "ready" || (part.dataset.okGuestPart === "projects" && !view.projects.length);
+  status.textContent = "";
+  for (const part of root.querySelectorAll("[data-ok-guest-part]")) part.hidden = view.kind !== "ready" || none;
   connect.hidden = !view.connect;
   if (view.connect) {
     const said = view.kind === "ready" ? t.connect[view.failed ? "failed" : "first"] : null;

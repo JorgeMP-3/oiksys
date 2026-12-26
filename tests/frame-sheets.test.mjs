@@ -79,7 +79,7 @@ test("the buttons of a sheet and of a guide lead to the pages of the frame", asy
   // The video of Plane in Guías, from its sheet.
   assert.ok((await main(PAGES["app-plane"])).includes(`<a class="ok-link" href="${PAGES.guias}#v-plane">`));
   // Administrar Webs opens the administration of Webs in the frame; the mobile guide, the installed app's address.
-  assert.deepEqual(buttons(await main(PAGES["guia-webs"])), [[`${PAGES.webs}?webs=admin`, "Abrir Administrar Webs"]]);
+  assert.deepEqual(buttons(await main(PAGES["guia-webs"])), [[`${PAGES.webs}?webs=admin`, "Abrir «Permisos y espacio»"]]);
   assert.deepEqual(buttons(await main(PAGES["guia-movil"])).map(([href]) => href), ["/movil/"]);
 });
 

@@ -6,14 +6,14 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { frameRoute } from "../src/frame-entry.mjs";
-import { appsPage, departmentPage, framePage, guidesPage, installation, frameChrome, newsPage, plannerPage, profilePage, resultsPage, websPage } from "../src/render-frame.mjs";
+import { appsPage, departmentPage, framePage, guidesPage, installation, frameChrome, newsPage, plannerPage, profilePage, resultsPage } from "../src/render-frame.mjs";
+import { websPage } from "../src/render-webs-page.mjs";
 import { BLOCKS, blockOf, rowOf, sectionFailure } from "../public/_frame/v1/dept-model.js";
 import { COLUMNS } from "../public/_frame/v1/pieces-model.js";
 import ES from "../public/_frame/v1/es.js";
 import { reportFailure, reportRows } from "../public/_frame/v1/report-model.js";
 import { periodPreset } from "../public/results-model.js";
 import PAGES from "../public/_frame/v1/pages.js";
-import WEBS_CLASSES from "../public/_frame/v1/webs-classes.js";
 import { menuFor, pageOfFragment, sectionVisible } from "../public/_frame/v1/menu-model.js";
 import { adsBlock, adsFailure } from "../public/_frame/v1/inicio-model.js";
 import { sessionProblem, signedOut } from "../public/_frame/v1/session-model.js";
@@ -787,33 +787,23 @@ test("the BFF serves «Cómo se conecta» and the guides of the connectors", asy
   assert.ok((await (await f.request("/next/aplicaciones/", cookie)).text()).includes('<a class="ok-link" href="/next/conexiones/">'));
 });
 
-test("Webs: its place, its sheet and the classes of the frame", async () => {
+test("Webs uses the server-written frame and offers a main action only after reading permissions", async () => {
   const site = JSON.parse(await readFile(join(root, "deploy/example/site.json"), "utf8"));
   const html = websPage({ site, lockup: "<svg></svg>" });
   assert.match(html, /data-ok-current="webs"/);
-  assert.match(html, /<div class="ok-webs" data-ok-webs aria-busy="true"><\/div>/);
+  assert.match(html, /<div class="ok-app-root" data-ok-webs><\/div>/);
   assert.match(html, /<link rel="stylesheet" href="\/_frame\/v1\/webs\.css">/);
   assert.match(html, /<script type="module" src="\/_frame\/v1\/webs\.js"><\/script>/);
   assert.doesNotMatch(html, /style=|<script(?![^>]* src=)/);
   assert.deepEqual(frameRoute("/next/webs/", { live: false }), { location: "/next/?next=%2Fnext%2Fwebs%2F" });
   assert.equal(menuFor({ matrix, user: { role: "studio" }, pages: PAGES }).areas.find((area) => area.id === "studio").items.find((item) => item.id === "webs").href, "/next/webs/");
 
-  // /webs.js keeps its markup and its class names; the frame dresses each one. A class it writes and the map does
-  // not know would arrive without style, so every one is listed, and what the map names exists in a stylesheet.
-  const source = await readFile(join(root, "public/webs.js"), "utf8");
-  const written = new Set([...source.matchAll(/(?<![a-z-])(?:ox|shell|webs)-[a-z0-9-]+/g)].map((m) => m[0]).concat(["chip", "is-secondary", "is-ghost"]));
-  assert.ok(written.size > 20, `only ${written.size} classes`);
-  assert.deepEqual([...written].filter((name) => !Object.hasOwn(WEBS_CLASSES, name)), []);
-  const sheets = (await Promise.all(["frame.css", "webs.css"].map((name) => readFile(join(root, "public/_frame/v1", name), "utf8")))).join("\n");
-  const named = new Set(Object.values(WEBS_CLASSES).flatMap((value) => value.split(" ").filter(Boolean)));
-  assert.deepEqual([...named].filter((name) => !sheets.includes(`.${name}`)), []);
-  // The module itself: without the map every class is its own; an inherited name is not a class.
-  assert.match(source, /Object\.hasOwn\(UI, name\) \? UI\[name\] : name/);
-  assert.match(source, /export function mountWebs\(\{ host, request, csrfHeaders, getSession, ui = \{\}, guide = "\/guias\/webs\/" \}\)/);
-  // The written guide: its usual address unless the page names its own.
-  assert.equal(source.match(/link\("Guía[^"]*", guide\)/g)?.length, 2);
-  assert.doesNotMatch(source.replace(/guide = "\/guias\/webs\/"/, ""), /"\/guias\/webs\/"/);
-  assert.match(await readFile(join(root, "public/_frame/v1/webs.js"), "utf8"), /guide: PAGES\["guia-webs"\]/);
+  assert.match(html, /data-ok-action="new-web" hidden/);
+  assert.match(html, /<!--ok:menu-->/);
+  for (const name of ["webs-view", "webs-admin"]) {
+    const source = await readFile(join(root, "public/_frame/v1", name + ".js"), "utf8");
+    assert.ok(source.includes('PAGES["guia-webs"]'));
+  }
 });
 
 test("the BFF serves Webs, with its module versioned; the API of Webs does not change", async (t) => {
@@ -826,8 +816,8 @@ test("the BFF serves Webs, with its module versioned; the API of Webs does not c
   assert.equal(sheet.status, 200);
   assert.match(sheet.headers.get("content-type"), /^text\/css/);
   const script = await (await f.request(html.match(/src="(\/_frame\/v1\/webs\.js\?v=[0-9a-f]{16})"/)[1])).text();
-  for (const path of ["./page.js", "./session.js", "./webs-classes.js", "../../webs.js"]) assert.ok(new RegExp(`from "${path.replaceAll(".", "\\.")}\\?v=[0-9a-f]{16}"`).test(script), path);
-  const module = await f.request(script.match(/from "\.\.\/\.\.(\/webs\.js\?v=[0-9a-f]{16})"/)[1]);
+  for (const path of ["./work-frame.js", "./webs-state.js", "./webs-view.js", "./es-webs.js"]) assert.ok(new RegExp(`from "${path.replaceAll(".", "\\.")}\\?v=[0-9a-f]{16}"`).test(script), path);
+  const module = await f.request("/_frame/v1" + script.match(/from "\.(\/webs-view\.js\?v=[0-9a-f]{16})"/)[1]);
   assert.equal(module.status, 200);
   assert.match(await module.text(), /export function mountWebs/);
   // The page brings no data: Webs answers the person through its own API.

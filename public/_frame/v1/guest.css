@@ -5,6 +5,7 @@
 .ok .ok-guest .ok-brand { padding-inline: 0; }
 .ok .ok-guest .ok-brandset { margin-bottom: 0; }
 .ok .ok-guest .ok-item-title { margin: 0; overflow-wrap: anywhere; }
+.ok .ok-guest .ok-lede { margin-top: var(--ok-sp-2); }
 .ok .ok-guest .ok-section:last-child { margin-bottom: 0; }
 
 @media (max-width: 40rem) {

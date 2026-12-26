@@ -69,17 +69,17 @@ const part = (id, title, paragraphs) => `<section class="ok-section" aria-labell
 export function websGuidePage({ site, lockup }) {
   return guide({ site, lockup, title: "Administrar Webs · {marca}", crumb: "Administrar Webs", h1: "Administrar Webs",
     lede: "El propietario de {MARCA} decide quién puede leer, añadir webs, publicar versiones y aprobar o descartar propuestas.",
-    action: `<a class="ok-btn is-primary" href="${PAGES.webs}?webs=admin">Abrir Administrar Webs</a>`,
+    action: `<a class="ok-btn is-primary" href="${PAGES.webs}?webs=admin">Abrir «Permisos y espacio»</a>`,
     body: [
-      part("permisos", "Cuatro permisos independientes", ["En Webs, abre «Administrar Webs». Para cada acción puedes permitir a todas las personas internas, elegir roles confirmados o añadir personas concretas por su identificador. Escribe un comentario y confirma. La revisión evita sobrescribir un cambio de otra persona.",
+      part("permisos", "Cuatro permisos independientes", ["En Webs, abre «Permisos y espacio». Para cada acción puedes marcar a todo el equipo, elegir puestos o añadir a personas concretas. Escribe por qué lo cambias y guarda. La revisión evita sobrescribir un cambio de otra persona.",
         "Al principio, las personas internas pueden leer y los administradores del workspace de Plane pueden añadir, publicar y decidir. Las propuestas de rol del perfil no conceden permisos. Los invitados no entran. Solo el propietario de {MARCA} puede cambiar estas reglas."]),
       part("clientes", "Clientes y contenido público", ["Asociar una web a un proyecto de Plane limita su catálogo y sus comentarios a quienes tienen acceso. Los archivos de las vistas previas son públicos y se abren sin sesión: incluye solo contenido que puedas compartir."]),
       part("versiones", "Versiones y decisiones", ["Cada versión conserva sus archivos, etiqueta y enlace. Aprobar o descartar exige un comentario y registra persona, fecha y cambio de estado. Aprobar no publica la web y descartar no borra archivos. El comparador desplaza cada panel por separado."]),
-      part("claves", "Publicar y custodiar las claves", ["En cada web, «Publicar versión» admite la web ya construida en un archivo tar.gz de formato ustar, con index.html en la raíz, hasta 25 MiB comprimidos y 100 MiB de tar expandido. Un ZIP o el código fuente no son una web construida.",
+      part("claves", "Publicar y custodiar las claves", ["En cada web, «Subir versión» admite la web ya construida: una carpeta con su index.html, un index.html suelto o un archivo tar.gz de formato ustar con index.html en la raíz, hasta 25 MiB comprimidos y 100 MiB al abrir. Un ZIP o el código fuente no son una web construida.",
         "La clave de publicación sirve solo para esa web. Se muestra una vez: guárdala fuera del repositorio. Generar otra invalida la anterior; revocar la clave impide seguir publicando con ella. Cambiar el permiso de publicación revoca todas las claves existentes. Los gestores autorizados pueden publicar también desde su sesión.",
         "Una clave publica mientras pueda hacerlo quien la generó. Si una subida falla, su respuesta dice qué falta: que esa persona pulse «Conectar con Plane» o que alguien con permiso genere otra clave."]),
-      part("espacio", "Conservación y aviso de espacio", ["Se guardan todas las versiones. El aviso inicial se activa al superar 5 GB y el propietario puede ajustar el umbral en Administrar Webs. El aviso no elimina versiones ni sustituye el espacio disponible del servidor."]),
-      part("auditoria", "Auditoría", ["Administrar Webs conserva quién cambió los permisos, cuándo y con qué comentario. El historial de cada versión registra sus decisiones. Las claves y sus hashes no aparecen en la auditoría."]),
+      part("espacio", "Conservación y aviso de espacio", ["Se guardan todas las versiones. El aviso inicial se activa al superar 5 GB y el propietario puede ajustarlo en «Permisos y espacio». El aviso no elimina versiones ni sustituye el espacio disponible del servidor."]),
+      part("auditoria", "Auditoría", ["«Permisos y espacio» conserva quién cambió los permisos, cuándo y con qué comentario. El historial de cada versión registra sus decisiones. Las claves y sus hashes no aparecen en la auditoría."]),
     ].join("\n") });
 }
 

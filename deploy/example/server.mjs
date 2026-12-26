@@ -13,17 +13,13 @@
 //   `?recepcion= ?planificador= ?departamento= ?aprobar= ?resultados= ?whatsapp= ?entrada=`
 //                                     one source: ok, vacio, muchos, or a failure (401, 403, 503…)
 import { spawnSync } from "node:child_process";
-import { get } from "node:http";
 import { DEMO_SESSION_MS, demoOrigin, demoTransport, listenDemo, respond } from "../demo.mjs";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { gzipSync } from "node:zlib";
 import { existsSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { currentMonth, monthName, shiftMonth } from "../../public/planner-model.js";
-import { PUBLIC_ORIGIN } from "../../src/oauth-client.mjs";
 import { packagedCatalogue } from "../../src/capabilities.mjs";
-import { INSTALLATION } from "../../src/installation.mjs";
 import { CSP } from "../../src/serve.mjs";
 import { bff, toolManifest, publishTool, ANA, BEA, OWNER, GUEST } from "../../test-support/tools.mjs";
 import { accounts, directory, ids, members, names as directoryNames, projects, PROJECTS } from "./directory.mjs";
@@ -31,9 +27,10 @@ import { writeFrame } from "../../src/frame-person.mjs";
 import { workRoutes } from "../work-routes.mjs";
 import { ADVERTS, FIGURES } from "../work-demo.mjs";
 import { MATRIX } from "../../src/installation-roles.mjs";
-import { PREVIEWS, appOf, appPage, guestPlanePage, withOwnAddresses, withOwnPreviews } from "./app-pages.mjs";
+import { appOf, appPage, guestPlanePage, withOwnAddresses } from "./app-pages.mjs";
 import { exampleAdmin } from "./tool-admin.mjs";
 import { withNews } from "./news-preview.mjs";
+import { websDemo } from "./webs-data.mjs";
 
 // The team's tools (/m/<name>/), served by the real BFF with tools on: the page of the shell with the tool in its
 // sandboxed frame, its CSP and the permission of who looks. ?herramientas=ok|ninguna|403: ok, the person may use
@@ -52,34 +49,11 @@ async function bundle(folder, at = "") {
   }
   return files;
 }
-function tar(entries) {
-  const blocks = [];
-  for (const [name, data = "", type = "0"] of entries) {
-    const bytes = Buffer.from(data), h = Buffer.alloc(512);
-    h.write(name, 0, 100); h.write("0000644\0", 100); h.write("0000000\0", 108); h.write("0000000\0", 116);
-    h.write(bytes.length.toString(8).padStart(11, "0") + "\0", 124); h.write("00000000000\0", 136); h.fill(32, 148, 156); h.write(type, 156); h.write("ustar\0", 257); h.write("00", 263);
-    h.write(h.reduce((a, b) => a + b, 0).toString(8).padStart(6, "0") + "\0 ", 148);
-    blocks.push(h, bytes, Buffer.alloc((512 - bytes.length % 512) % 512));
-  }
-  return Buffer.concat([...blocks, Buffer.alloc(1024)]);
-}
-// A proposal of the web, with a second page: what «Página dentro de esta versión» opens.
-const proposal = (title, text, [paper, ink]) => [["index.html", title, text, ["contacto.html", "Contacto"]], ["contacto.html", "Contacto", "Escríbenos y te respondemos en el día.", ["index.html", "Volver a la portada"]]]
-  .map(([file, heading, body, [href, label]]) => ["./" + file, `<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${heading}</title>
-<style>body{margin:0;min-height:100vh;display:grid;place-content:center;gap:1.5rem;padding:8vw;box-sizing:border-box;background:${paper};color:${ink};font:clamp(1.1rem,2vw,2rem)/1.5 sans-serif}h1{margin:0;font-size:clamp(2.2rem,7vw,7rem);line-height:1}p{margin:0;max-width:32em}a{color:inherit}</style>
-<h1>${heading}</h1><p>${body}</p><p><a href="${href}">${label}</a></p></html>`]);
-const PROPOSALS = { "propuesta-uno": proposal("Tu próximo viaje empieza aquí", "Primera propuesta: fondo oscuro y un titular grande.", ["#10243f", "#ffffff"]),
-  "propuesta-dos": proposal("Viaja a tu ritmo", "Segunda propuesta: fondo claro y un tono más cercano.", ["#fbf3e4", "#3a2413"]) };
-// The tools of the team and one web with two versions, created as the owner would.
+// The tools of the team, published as the owner would. The webs are in webs-data.mjs.
 async function publishExamples(samples) {
   const standIn = await bundle(new URL("../../test-support/frame-tool/", import.meta.url)), example = await bundle(new URL("../../example/dist/", import.meta.url)).catch(() => null);
   if (samples) await publishTool(f.toolsRoot, toolManifest("muestra", { titulo: "Muestra", capacidades: [], permisos: [] }), standIn);
   await publishTool(f.toolsRoot, example ? JSON.parse(await readFile(new URL("../../example/oiksys-modulo.json", import.meta.url), "utf8")) : toolManifest("ejemplo", { titulo: "Ejemplo", capacidades: [], permisos: [] }), example ?? standIn);
-  const mine = { cookie: `__Host-nexo=${await f.signIn(OWNER)}` }, { csrf_token: csrf } = await (await fetch(f.base + "/auth/session", { headers: mine })).json();
-  const created = await (await fetch(f.base + "/api/webs", { method: "POST", headers: { ...mine, origin: PUBLIC_ORIGIN, "x-csrf-token": csrf, "content-type": "application/json" },
-    body: JSON.stringify({ slug: "ejemplo-marco", name: "Web de ejemplo", project_id: PROJECTS[0].id, source: { type: "upload" } }) })).json();
-  for (const [label, files] of Object.entries(PROPOSALS)) await fetch(`${f.base}/api/webs/ejemplo-marco/ingest?label=${label}&source_type=upload`, { method: "POST",
-    headers: { authorization: "Bearer " + created.publish_token, "content-type": "application/gzip" }, body: gzipSync(tar([["./", "", "5"], ...files])) });
 }
 let mode = "ok", planMode = "ok", noticesMode = "ok", feedMode = "ok", inboxMode = "ok", resultsMode = "ok", plannerMode = "ok", deptMode = "ok", whatsappMode = "verified", entryMode = "propio";
 let approveMode = "ok";
@@ -282,7 +256,7 @@ let newsMode = "vacio", viewsMode = "no", publishedMode = "ok";
 const options = { signIn: false, person: ANA, roles: accounts };
 const PEOPLE = { ana: ANA, dueno: OWNER, invitado: GUEST };
 
-let transport, work;
+let transport, work, webs;
 function configure(page) {
   if (searchMode === "no") page.search = false;
   const { data } = page;
@@ -312,14 +286,6 @@ async function viewer(req) {
 }
 const refusal = (user, path) => (!user ? 401 : user.is_guest || (path.startsWith("/api/equipo/") && !user.can_manage_roles) ? 403 : 0);
 
-// The answer of the portal to the host of the previews. fetch does not let the name of the host be chosen.
-const previewOf = (path) => new Promise((resolve, reject) => {
-  get(f.base + path, { headers: { host: INSTALLATION.vistaHost } }, async (answer) => {
-    const chunks = [];
-    for await (const chunk of answer) chunks.push(chunk);
-    resolve({ status: answer.statusCode, headers: answer.headers, body: Buffer.concat(chunks) });
-  }).on("error", reject);
-});
 const self = (req, path) => fetch(`http://127.0.0.1:${req.socket.localPort}${path}`, { headers: { cookie: req.headers.cookie ?? "", accept: "application/json" } });
 /** What a link to an application opens, as the lists of this person name it now: nobody else is told. */
 async function nameOf(req, address) {
@@ -436,6 +402,7 @@ async function answer(req, res) {
   // Both logins end in the synthetic session: there is no identity provider here.
   if (url.searchParams.has("entrada")) entryMode = url.searchParams.get("entrada");
   if (url.pathname === "/auth/metodos") return res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify({ plane: true, propio: entryMode !== "plane", unico: entryMode === "unico" }));
+  if (await webs.answer(req, res, url)) return;
   if (await transport.enter(req, res, url, options, PEOPLE)) return;
   if (await work(req, res, url)) return;
   // A page as a module would serve it: its own content, and the frame put around it by mount.js.
@@ -497,23 +464,10 @@ async function answer(req, res) {
     const [status, body] = issues(url.pathname.slice("/api/issues/".length), url.searchParams, chunks.length ? JSON.parse(Buffer.concat(chunks)) : null, user);
     return res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body));
   }
-  // A preview of Webs: the portal serves it by the name of its own host. Here it shares the address of the portal, so it
-  // is closed in a box of its own: its scripts run, and reach nothing of the portal.
-  if (url.pathname.startsWith(PREVIEWS + "/") && INSTALLATION.vistaHost) {
-    const path = url.pathname.slice(PREVIEWS.length), preview = await previewOf(path);
-    const root = path.split("/").slice(0, 3).join("/") + "/", html = /^text\/html/.test(preview.headers["content-type"]);
-    const { "content-type": type = "text/plain", "content-security-policy": policy = CSP } = preview.headers;
-    return res.writeHead(preview.status, { "content-type": type, "cache-control": "no-store", "x-content-type-options": "nosniff",
-      "content-security-policy": policy.replace(/frame-ancestors [^;]*/, "frame-ancestors 'self'") + "; sandbox allow-scripts" })
-      // A web is built for the root of its host: what it asks for from there is under this path.
-      .end(html ? preview.body.toString("utf8").replaceAll(`="${root}`, `="${PREVIEWS}${root}`) : preview.body);
-  }
   const { upstream, headers } = await transport.forward(req, f.base);
-  // In a policy, a path stands for all that is under it only with its final slash.
-  if (headers["content-security-policy"] && INSTALLATION.vista) headers["content-security-policy"] = headers["content-security-policy"].replaceAll(INSTALLATION.vista, demoOrigin(req) + PREVIEWS + "/");
-  if (url.pathname === "/webs.js" || /^\/api\/webs(\/|$)/.test(url.pathname)) return res.writeHead(upstream.status, headers).end(withOwnPreviews(await upstream.text(), demoOrigin(req)));
+  if (await webs.after(req, res, url, upstream, headers)) return;
   // This address, as the browser wrote it: the proxy in front, if there is one, says whether it came by https.
-  const mine = text => withOwnAddresses(text, demoOrigin(req));
+  const mine = text => withOwnAddresses(webs.page(text, demoOrigin(req)), demoOrigin(req));
   if (url.pathname === "/next/guias/" && upstream.status === 200) return res.writeHead(200, headers).end(mine(await withNews(await upstream.text(), newsMode)));
   if (url.pathname === "/api/bff/v1/my-clients" && upstream.ok && ["uno", "vacio", "sin-plane"].includes(myClientsMode)) {
     const value = await upstream.json();
@@ -557,6 +511,7 @@ export async function startExample({ port = 4393, host = "127.0.0.1", dist = nul
   if (adminDir) closers.unshift(await exampleAdmin(adminDir, f));
   transport = demoTransport("oiksys-example", person => f.signIn(person, { ttl: DEMO_SESSION_MS }));
   const clients = await directory(f.server);
+  webs = await websDemo({ server: f.server, base: f.base, ids, projects: PROJECTS, owner: OWNER });
   work = workRoutes({ company: "agency", server: f.server, base: f.base, transport, clients, ids,
     configure, mode: sourceMode, extra: clientBlocks(clients) });
   return listenDemo(answer, port, host, closers);

@@ -118,7 +118,8 @@ test("in a browser: projects as text, the Plane guide, no reads of the team, and
     // Without projects, without Plane, with clients off, and unknown yet: one thing at a time.
     const shown = async () => { await page.reload(); await page.waitForFunction(() => !document.querySelector("[data-ok-guest-logout]").disabled); return page.locator("main").innerText(); };
     answer = session();
-    assert.match(await shown(), new RegExp(T.guestPage.none));
+    const nothing = await shown();
+    assert.ok(nothing.includes(T.guestPage.empty.title) && !nothing.includes(T.guestPage.lede) && !nothing.includes(T.guestPage.guides), "nothing to open, and no guide about it");
     answer = session({}, { plane_connected: false, plane_autolink_attempted: true });
     assert.ok((await shown()).includes(T.guestPage.connect.failed[0]));
     assert.equal(await page.locator("[data-ok-guest-connect] a").getAttribute("href"), "/auth/plane/connect?next=%2Fnext%2Fguias%2F");
