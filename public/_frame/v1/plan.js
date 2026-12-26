@@ -125,6 +125,9 @@ if (host) {
 
   function render() {
     if (!value) return;
+    // A client who is not in the list (an address shared by somebody who sees more) is «Todos», here and in the address.
+    const dealers = (value.projects ?? []).map((entry) => entry.project);
+    if (!dealers.some((project) => project.id === filters.dealer)) filters.dealer = "all";
     const list = board(value, filters), sum = summary(value, filters), previous = value.previous_month, current = value.month;
     $("[data-ok-plan-lede]").textContent = t.ledeOf(monthName(current), monthName(previous));
     const all = !partial && sum.total, figure = (label, text, note) => el("div", { class: "ok-metric" }, el("dt", { class: "ok-label", text: label }),
@@ -136,9 +139,9 @@ if (host) {
       figure(t.kpi.alerts, numbered(sum.alerts), t.kpi.alertsNote));
     $("[data-ok-plan-kpis]").hidden = false;
 
-    const dealers = (value.projects ?? []).map((entry) => entry.project), select = $("[data-ok-plan-dealer]");
+    const select = $("[data-ok-plan-dealer]");
     select.replaceChildren(el("option", { value: "all", text: t.allDealers }), ...dealers.map((project) => el("option", { value: project.id, text: project.name || project.identifier })));
-    select.value = dealers.some((project) => project.id === filters.dealer) ? filters.dealer : "all";
+    select.value = filters.dealer;
     const missing = (value.projects ?? []).filter((entry) => entry.cycles?.current?.state !== "available"), note = $("[data-ok-plan-cycles]");
     note.hidden = !missing.length;
     note.textContent = missing.length ? t.noCycle(missing.map((entry) => entry.project.name || entry.project.identifier), monthName(current)) : "";

@@ -137,6 +137,25 @@ test("Plan renders only the existing read, preserves the address and keeps incom
     assert.equal(page.asked.length, reads);
   });
 
+  await t.test("a client in the address who is not in the list is «Todos»: in the selector, on the board and in the address", async () => {
+    const shown = (page) => [page.part("dealer").value, new URL(location.href).searchParams.get("dealer"), nodes(page.part("board"), "article").length];
+    let page = await open();
+    await page.answer(fixture);
+    const whole = shown(page);
+    assert.ok(whole[2] > 0);
+    page = await open("&dealer=00000000-0000-4000-8000-00000000dead");
+    await page.answer(fixture);
+    assert.deepEqual(shown(page), whole);
+    assert.ok(page.history.every((how) => how === "replace"), "the page settles it: no entry of the person's");
+    // One who is in the list still filters.
+    const { id } = fixture.projects.find(({ project }) => project.identifier === "CARH").project;
+    page = await open("&dealer=" + id);
+    await page.answer(fixture);
+    const own = shown(page);
+    assert.deepEqual(own.slice(0, 2), [id, id]);
+    assert.ok(own[2] > 0 && own[2] < whole[2]);
+  });
+
   await t.test("all three empty areas say there is no matching work", async () => {
     const page = await open("&vista=areas");
     await page.answer({ ...fixture, current: [], previous: [] });
