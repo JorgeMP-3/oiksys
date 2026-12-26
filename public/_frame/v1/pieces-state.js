@@ -179,7 +179,7 @@ export function createPieces({ reads, sees, send, group, address, drafts = { get
     state: () => state, groups: () => groups, draftOf: (key) => state.drafts[key] ?? drafts.get(key) ?? "",
     /** The period: a known one is applied at once; the person's own days, when the read takes them. */
     period: () => (state.custom ? "own" : periodOf(state.filters, today())),
-    choosePeriod(id) { set({ custom: id === "own" }); filter(datesOf(id, today())); },
+    choosePeriod(id) { set({ custom: id === "own" }); filter(datesOf(id, today(), state.filters)); },
     chooseDates(dates) { const next = { from: state.filters.from, to: state.filters.to, ...dates }; if (!validDates(next)) return false; set({ custom: true }); filter(next); return true; },
     /** After an answer that never came: reads again, never sends twice, and says what it has found. */
     async check(key) {

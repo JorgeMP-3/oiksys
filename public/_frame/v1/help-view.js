@@ -168,9 +168,11 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
     </form>`;
   }
   function solve(item) {
-    let said = "";
-    const box = ask({ title: p.solveTitle, text: p.solveText, body: (close) => html`<form class="ok-fill" @submit=${async (event) => { event.preventDefault(); close(); await help.solve(item, said); }}>
-      <label><span>${p.solveLabel}</span><textarea rows="3" maxlength="2000" @input=${(event) => { said = event.target.value; }}></textarea></label>${askEnd(close, button({ label: p.solve, type: "submit", variant: "primary", needs: about.issues ? "problemSolve" : "problems" }))}</form>` });
+    let said = "", still = false, wrong = null;
+    // It closes when it has arrived: until then, what was written is only here.
+    const send = async (event) => { event.preventDefault(); if (still) return; still = true; wrong = null; box.draw(); if (await help.solve(item, said)) return box.close(); still = false; wrong = help.state().problem; box.draw(); };
+    const box = ask({ title: p.solveTitle, text: p.solveText, body: (close) => html`<form class="ok-fill" @submit=${send}>
+      <label><span>${p.solveLabel}</span><textarea rows="3" maxlength="2000" ?readonly=${still} @input=${(event) => { said = event.target.value; }}></textarea></label>${wrong ? problemLine(problemText(wrong)) : nothing}${askEnd(close, button({ label: p.solve, type: "submit", variant: "primary", needs: about.issues ? "problemSolve" : "problems", disabled: still }))}</form>` });
     return box;
   }
   function addPerson() {

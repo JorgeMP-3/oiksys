@@ -51,7 +51,7 @@ export function forms(webs, data) {
     let expected = version.state, text = drafts.get(key) ?? "", other;
     form({ title: t.title[action](W.comparison(web.name, version.label)), confirm: W.acts[action], needs: action === "cambios" ? "websChanges" : null,
       content: () => html`${quote(other)}<label><span>${t.label[action]}</span>
-        <textarea autofocus required rows="4" name="comment" maxlength=${COMMENT_MAX} .value=${text}
+        <textarea data-ok-kept autofocus required rows="4" name="comment" maxlength=${COMMENT_MAX} .value=${text}
           @input=${(event) => { text = event.target.value; drafts.set(key, text); }}></textarea></label>${note(t.hint[action])}`,
       check: () => webs.detail(web, version),
       save: async (box) => {

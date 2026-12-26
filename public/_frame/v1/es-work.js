@@ -13,7 +13,7 @@ export default catalogue({
     notice: "Aviso", unread: "No se ha podido volver a leer esta pantalla.", apart: "Has estado un rato fuera. Lo demás se vuelve a leer cuando termines esto.", leave: "Dejarlo sin guardar", unchanged: "Esta pantalla aún no ha cambiado.", back: (page) => `Volver a ${page}`, views: "Vistas", entryDown: "No disponible",
   },
   titles: { home: "Inicio", clients: "Clientes", all: "Menú completo", help: "Ayuda", company: "Tu empresa" },
-  retry: "Reintentar", close: "Cerrar", cancel: "Cancelar", undo: "Deshacer", written: "Habías escrito:", loading: "Cargando…", more: "Más acciones",
+  retry: "Reintentar", close: "Cerrar", cancel: "Cancelar", undo: "Deshacer", written: "Habías escrito:", leave: { lost: "Si cierras, pierdes lo que has escrito.", yes: "Cerrar de todos modos" }, loading: "Cargando…", more: "Más acciones",
   home: {
     views: { mine: "Te toca", arrived: "Avisos", later: "Más tarde" },
     groups: { late: "Con retraso", today: "Hoy", week: "Esta semana", later: "Más adelante", undated: "Sin fecha", others: "Espera a otra persona" }, byYou: "Hecha por ti", askedBack: "Cambios pedidos",

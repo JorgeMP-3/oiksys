@@ -132,6 +132,44 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     assert.equal(moved.over, "ok-band", "no row is seen behind the clock");
   });
 
+  open("what goes up never passes under the clock: Safari covers that only over something wide that stays at the top", "/next/", ".ok-row", async ({ page }) => {
+    // Safari looks at the middle of the first line of the page for something fixed or sticky with its own ground.
+    const at = (y) => page.evaluate((y) => {
+      scrollTo(0, y);
+      const wide = (node) => { const { position, backgroundColor } = getComputedStyle(node); return /fixed|sticky/.test(position) && node.getBoundingClientRect().width >= innerWidth * 0.9 && backgroundColor !== "rgba(0, 0, 0, 0)"; };
+      let node = document.elementFromPoint(innerWidth / 2, 4);
+      while (node && !wide(node)) node = node.parentElement;
+      const strip = document.querySelector(".pr-strip")?.getBoundingClientRect().bottom ?? 0, { top } = document.querySelector(".ok-crown .ok-brand").getBoundingClientRect();
+      return { over: node?.classList[0] ?? null, strip, top };
+    }, y);
+    const { strip } = await at(0), seen = [];
+    for (const y of [0, 10, 26, 40, 52, 60, 90, 300]) {
+      const { over, top } = await at(strip + y);
+      assert.ok(top >= 0, `the name of the application stays whole: ${top} with ${y}`);
+      seen.push(over);
+    }
+    assert.deepEqual([...new Set(seen)], ["ok-crown", "ok-band"], seen.join());
+    // What opens from the first line is over the band.
+    await at(0);
+    await page.locator(".ok-crown summary").click();
+    assert.ok(await page.locator(".ok-crown .ok-who-menu a").evaluate((node) => { const { left, top, width, height } = node.getBoundingClientRect(); return node.contains(document.elementFromPoint(left + width / 2, top + height / 2)); }));
+  });
+
+  open("a form opened by its address is seen from its beginning, though Safari moves it while the keyboard comes up", "/next/?nuevo=1", ".ok-new", async ({ page }) => {
+    const { own } = form(page), title = own.getByLabel("Qué hay que hacer");
+    await title.focus();
+    // Safari moves it before the keyboard says that it is open, and again just after.
+    const push = (says) => page.evaluate((says) => { const own = document.querySelector(".ok-writes"), move = () => { own.style.paddingBottom = "60rem"; own.scrollTop = 63; return own.scrollTop; }; if (says) visualViewport.addEventListener("resize", () => { window.found = own.scrollTop; move(); }, { once: true }); return move(); }, says);
+    assert.equal(await push(true), 63);
+    await keyboard(page, SEEN);
+    assert.equal(await page.evaluate(() => window.found), 0);
+    await page.waitForFunction(() => document.querySelector(".ok-writes").scrollTop === 0, null, { timeout: 5000 });
+    // After that, whoever moves it is a person.
+    await push(false);
+    await page.waitForTimeout(700);
+    assert.equal(await own.evaluate((node) => node.scrollTop), 63);
+  });
+
   open("the key of the keyboard does not change the company for everybody", "/next/empresa/?rol=admin", ".ok-company", async ({ page, writes }) => {
     const name = page.locator(".ok-company input[type=text]").first(), save = page.locator("[data-ok-action]");
     await name.click();
@@ -172,7 +210,15 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
   });
 
   // The two heights that the keyboard leaves with the phone on its side: in Safari and in the installed application.
-  const SIDE = { width: 874, height: 360 }, STRIPS = [62, 126];
+  const SIDE = { width: 874, height: 360 }, STRIPS = [62, 126], FREE = 76;
+  /** An iPhone takes the focus from the field with the finger already on the button: the keyboard closes, and only then the press arrives. */
+  const pressLate = async (page, button) => {
+    await page.evaluate(() => addEventListener("focusout", () => { for (const name of ["height", "offsetTop"]) delete visualViewport[name]; visualViewport.dispatchEvent(new Event("resize")); }));
+    const { x, y, width, height } = await button.boundingBox();
+    await page.mouse.click(x + width / 2, y + height / 2, { delay: 60 });
+  };
+  /** Safari cuts what is fixed at the edges of a box with its own scroll, and no engine on Linux does: there must be none around. */
+  const cutting = (own) => own.evaluate((node) => { const cut = []; for (let box = node.parentElement; box && box !== document.body; box = box.parentElement) if (getComputedStyle(box).overflow !== "visible") cut.push(box.className); return cut; });
   /** The field and the button that saves, whole in the strip, in one line and with nothing over them. */
   const inOneLine = async (field, save, low, top, what) => {
     const [own, button] = [await field.boundingBox(), await save.boundingBox()];
@@ -189,7 +235,14 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     await title.focus();
     await keyboard(page, low);
     await inOneLine(title, save, low, 0, "the title");
-    assert.equal((await own.boundingBox()).width, SIDE.width);
+    // The arrows of the keyboard only go to a field that is inside the form, which goes on under the keyboard.
+    const [whole, next] = [await own.boundingBox(), await own.getByLabel("Cliente").boundingBox()];
+    assert.deepEqual([whole.width, whole.height], [SIDE.width, SIDE.height]);
+    assert.ok(next.y >= FREE && next.y + next.height <= SIDE.height, `the next field is not seen in half: ${JSON.stringify(next)}`);
+    // Just turned, Safari says that less is seen than there is.
+    await keyboard(page, 34);
+    await inOneLine(title, save, 62, 0, "the title, with 34 px said");
+    await keyboard(page, low);
     // The arrows of the keyboard go to the next field, and a finger can have taken the page down.
     for (const [name, top] of [["Cliente", 0], ["Para cuándo", 0], ["Quién lo hace", 120], ["Qué hay que hacer", 120]]) {
       await keyboard(page, low, top);
@@ -204,7 +257,7 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     await keyboard(page, low);
     await inOneLine(title, save, low, 0, "the title, turned again");
     await title.fill("Llamar al rotulista");
-    await save.click();
+    await pressLate(page, save);
     await own.waitFor({ state: "detached" });
     await page.getByText("Llamar al rotulista").first().waitFor({ state: "attached" });
   }, SIDE);
@@ -220,16 +273,27 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     }
   }, SIDE);
 
-  for (const [where, path] of [["Inicio", "/next/"], ["Piezas", "/next/estudio/"]]) open(`on its side, changes are asked for in one line (${where})`, path, ".ok-row", async ({ page }) => {
+  for (const [where, path] of [["Inicio", "/next/"], ["Piezas", "/next/estudio/"]]) open(`on its side, changes are asked for in one line (${where})`, path, ".ok-row", async ({ page, writes }) => {
     await page.locator(".ok-row-main", { hasText: "Carrusel Escapada Salina 239 €" }).first().click();
     await page.locator(".ok-panel-do").getByRole("button", { name: "Pedir cambios" }).click();
     const own = page.locator(".ok-writes-in"), field = own.locator("textarea");
     for (const [low, top] of [[62, 0], [62, 150], [126, 0]]) {
       await keyboard(page, low, top);
       await inOneLine(field, own.locator("[type=submit]"), low, top, "what has to change");
+      assert.deepEqual(await cutting(own), []);
     }
     await keyboard(page);
     assert.equal(await own.evaluate((node) => getComputedStyle(node).position), "static", "without the keyboard it is back in its place");
+    const back = await field.boundingBox();
+    assert.ok(back.y >= 0 && back.y + back.height <= SIDE.height, `and in sight: ${JSON.stringify(back)}`);
+    // Not to the server, where the piece is the same for every test.
+    await page.route("**/changes", (route) => route.fulfill({ json: {} }));
+    await field.focus();
+    await keyboard(page, 62);
+    await field.fill("Falta el precio");
+    await pressLate(page, own.locator("[type=submit]"));
+    await own.waitFor({ state: "detached" });
+    assert.equal(writes.length, 1, writes.join());
   }, SIDE);
 
   open("on its side, nothing of the page stays over the name of the company", "/next/empresa/?rol=admin", ".ok-company", async ({ page }) => {
@@ -237,6 +301,8 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     await page.waitForLoadState("networkidle");
     await name.focus();
     await keyboard(page, low);
+    // Safari brings by itself a field of the page: here it is done for it.
+    await name.evaluate((node) => scrollBy(0, node.getBoundingClientRect().top - 9));
     const box = await name.boundingBox();
     assert.ok(box.y >= 0 && box.y + box.height <= low, JSON.stringify(box));
     assert.ok(await name.evaluate((node) => { const { left, top, width, height } = node.getBoundingClientRect(); return document.elementFromPoint(left + width / 2, top + height / 2) === node; }));

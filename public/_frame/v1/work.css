@@ -40,6 +40,12 @@
 .ok-app-root { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 
 .ok-crown { position: relative; z-index: 13; display: flex; align-items: center; justify-content: space-between; min-height: calc(3.25rem + env(safe-area-inset-top)); padding: calc(0.25rem + env(safe-area-inset-top)) 0.75rem 0.25rem 1rem; background: var(--ok-bg); }
+/* On an iPhone the page goes up under the clock, and Safari only covers it there with the colour of something as wide as the
+   page that stays at the top. So the first line stays as well, until the band, which is higher, has gone over it. */
+@media (max-width: 59.99rem) and (pointer: coarse) {
+  .ok-crown { position: sticky; z-index: 11; top: var(--ok-away); }
+  .ok-crown:has([open]) { z-index: 13; }
+}
 .ok-work .ok-brand { min-width: 0; padding: 0; }
 .ok-work .ok-brandset { font-size: 0.9375rem; gap: 0 0.5625rem; }
 .ok-work .is-beside > .ok-brand-mark { width: 1.875rem; height: 1.875rem; }
@@ -247,7 +253,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-panel-close { display: none; }
 .ok-panel-title { color: var(--ok-fg); font: var(--ok-strong) 1.375rem / 1.25 var(--ok-title-font); letter-spacing: -0.014em; text-wrap: balance; overflow-wrap: anywhere; }
 .ok-panel-do { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.ok-panel-text { max-width: 38rem; font-size: 1rem; line-height: 1.5; }
+.ok-panel-text { max-width: 38rem; font-size: 1rem; line-height: 1.5; white-space: pre-line; }
 .ok-said-text { max-width: 38rem; padding-left: 0.875rem; border-left: 2px solid var(--ok-accent); font-size: 1rem; line-height: 1.5; }
 .ok-panel-list { border-top: 1px solid var(--ok-line); }
 .ok-panel-list li { padding: 0.625rem 0; border-bottom: 1px solid var(--ok-line); }
@@ -618,18 +624,21 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
   [data-ok-keyboard] .ok.ok-work .ok-writes { padding-bottom: 3.5rem; }
   [data-ok-keyboard] .ok-writes::after { content: ""; position: absolute; inset: 0 auto auto 0; width: 1px; height: calc(100% + 1px); pointer-events: none; }
   /* On its side, the keyboard leaves a strip little higher than a button: one line with the name of the field, the field and
-     the button that saves. work-frame.js keeps in it the field being written, and as much room as over it goes between two
-     fields, so that no other is seen in half. The way out comes back when the keyboard closes. */
-  [data-ok-keyboard="low"] .ok.ok-work :is(.ok-writes, .ok-writes-in) { --ok-beside: 11rem; --ok-over: max(0.5rem, (var(--ok-seen) - 2.75rem) / 2); position: fixed; z-index: 50; inset: var(--ok-seen-top) 0 auto; display: flex; flex-direction: column; gap: calc(var(--ok-over) + 2px); width: 100%; height: var(--ok-seen); padding: 0 calc(var(--ok-beside) + max(1rem, env(safe-area-inset-right))) calc(var(--ok-seen) / 2) max(1rem, env(safe-area-inset-left)); overflow: hidden auto; overscroll-behavior: contain; scroll-padding-block: 0; background: var(--ok-paper, var(--ok-surface)); box-shadow: 0 0 0 100vmax var(--ok-paper, var(--ok-surface)); }
+     the button that saves. work-frame.js brings to it the field being written. The line is at the top, and the form goes on
+     under the keyboard to the end of the page, because what Safari says that is seen comes late and short, and the arrows of
+     its keyboard only go to a field that is inside the form. The next one begins where the keyboard does (76 px). The way
+     out comes back when the keyboard closes. */
+  [data-ok-keyboard="low"] .ok.ok-work :is(.ok-writes, .ok-writes-in) { --ok-beside: 11rem; --ok-over: 0.5625rem; position: fixed; z-index: 50; inset: var(--ok-seen-top) 0 auto; display: flex; flex-direction: column; gap: 1.5rem; width: 100%; height: 100%; padding: 0 calc(var(--ok-beside) + max(1rem, env(safe-area-inset-right))) 100vh max(1rem, env(safe-area-inset-left)); overflow: hidden auto; overscroll-behavior: contain; scroll-padding-block: var(--ok-over) 0; background: var(--ok-paper, var(--ok-surface)); box-shadow: 0 0 0 100vmax var(--ok-paper, var(--ok-surface)); }
   [data-ok-keyboard="low"] :is(.ok-writes, .ok-writes-in) > * { flex: none; }
   [data-ok-keyboard="low"] .ok-work :is(.ok-writes, .ok-writes-in) :is(.ok-ask-end, .ok-fill-end) { order: -1; position: sticky; z-index: 2; inset: var(--ok-over) auto auto; flex-wrap: nowrap; align-items: flex-start; justify-content: flex-end; height: 0; margin: var(--ok-over) calc(var(--ok-beside) * -1) 0 0; padding: 0; }
   [data-ok-keyboard="low"] .ok-work :is(.ok-writes, .ok-writes-in) :is(.ok-ask-end, .ok-fill-end) > * { flex: none; width: calc(var(--ok-beside) - 1rem); min-height: 2.75rem; }
   [data-ok-keyboard="low"] .ok-work :is(.ok-writes, .ok-writes-in) :is(.ok-ask-end, .ok-fill-end) > :not([type="submit"]) { display: none; }
   [data-ok-keyboard="low"] .ok-work :is(.ok-writes, .ok-writes-in) label:not(.ok-pick) { grid-template-columns: fit-content(9rem) minmax(0, 1fr); align-items: center; gap: 0.75rem; }
-  [data-ok-keyboard="low"] .ok-work :is(.ok-writes, .ok-writes-in) textarea { height: calc(var(--ok-seen) - 1rem); min-height: 2.75rem; max-height: 7rem; }
-  /* Nothing of the page stays over a field that is written in its place. */
-  [data-ok-keyboard="low"] .ok-panel:has(.ok-writes-in) { z-index: 50; }
-  [data-ok-keyboard="low"] .ok-work :is(.ok-band, .ok-views, .ok-client-top, .ok-own-note.is-late, .ok-pending) { position: static; }
+  [data-ok-keyboard="low"] .ok-work :is(.ok-writes, .ok-writes-in) textarea { height: calc(var(--ok-seen) - 1rem); min-height: 2.75rem; max-height: 6.5rem; }
+  /* Nothing of the page stays over a field that is written in its place. Safari cuts what is fixed at the edges of a box
+     that scrolls by itself, as this panel does on its side. */
+  [data-ok-keyboard="low"] .ok-work .ok-split > .ok-panel:has(.ok-writes-in) { z-index: 50; overflow: visible; }
+  [data-ok-keyboard="low"] .ok-work :is(.ok-crown, .ok-band, .ok-views, .ok-client-top, .ok-own-note.is-late, .ok-pending) { position: static; }
   [data-ok-keyboard="low"] .ok-work :is(.ok-panel-do, .pz-bar) { visibility: hidden; }
 }
 
