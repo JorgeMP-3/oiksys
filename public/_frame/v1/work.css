@@ -515,7 +515,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 }
 
 /* ── Todo ───────────────────────────────────────────────────────────────── */
-.ok-all { padding: 0.25rem var(--ok-gutter) 5rem; }
+.ok-all { padding: 0 var(--ok-gutter) 5rem; }
 .ok-all .ok-group { padding-inline: 0; }
 .ok-all-filter { padding-top: 0.75rem; }
 .ok-all ul { display: grid; }
@@ -534,6 +534,12 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
   .ok-all li > a:hover b { color: var(--ok-link); }
 }
 
+/* In one column it is a list like the others: its lines from side to side, and the sign in the middle of its row. */
+@media (max-width: 44.99rem) {
+  .ok-all :is(.ok-group, li) { margin-inline: calc(-1 * var(--ok-gutter)); padding-inline: var(--ok-gutter); }
+  .ok-all li > a { align-items: center; min-height: 4.25rem; }
+  .ok-all li small { margin-top: 0.1875rem; }
+}
 /* ── A page that has not changed yet ────────────────────────────────────── */
 .ok-stage.is-old { padding-inline: var(--ok-gutter); }
 .ok-work .ok-stage.is-old > .ok-sheet { width: 100%; max-width: none; margin: 0; padding: 1rem 0 4rem; border: 0; background: none; box-shadow: none; }
