@@ -190,7 +190,7 @@ The pages of the portal live under `/next/`.
 | Address | Without a session | With a session |
 |---|---|---|
 | `/next/` | The entry page | Inicio |
-| `/next/<page>/` | 302 to the entry page, which comes back here after signing in, without what followed the address. Only `?ver=todo` of Bandeja is kept | The page, or 404 if this installation does not have it. Webs answers 403 to who does not have the section. The news and the issues answer 302 to their part of Ayuda |
+| `/next/<page>/` | 302 to the entry page, which comes back here after signing in, without what followed the address. Only `?ver=todo` of Bandeja is kept | The page, or 404 if this installation does not have it. Webs answers 403 to who does not have the section. The news, the issues and the two written guides about the interface (`/next/guias/interfaz/` and `/next/guias/primer-dia/`) answer 302 to their part of Ayuda |
 | Any other under `/next/` | 404 | 404 |
 
 A session that turns out to have ended while the page is asked for counts as none.
