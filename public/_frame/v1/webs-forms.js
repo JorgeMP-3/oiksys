@@ -51,7 +51,7 @@ export function forms(webs, data) {
     let expected = version.state, text = drafts.get(key) ?? "", other;
     form({ title: t.title[action](W.comparison(web.name, version.label)), confirm: W.acts[action], needs: action === "cambios" ? "websChanges" : null,
       content: () => html`${quote(other)}<label><span>${t.label[action]}</span>
-        <textarea autofocus required rows="4" name="comment" maxlength=${COMMENT_MAX} .value=${text}
+        <textarea data-ok-kept autofocus required rows="4" name="comment" maxlength=${COMMENT_MAX} .value=${text}
           @input=${(event) => { text = event.target.value; drafts.set(key, text); }}></textarea></label>${note(t.hint[action])}`,
       check: () => webs.detail(web, version),
       save: async (box) => {
@@ -161,7 +161,7 @@ export function forms(webs, data) {
       if (dialog === question) question.draw();
     }
     const question = ask({ title: t.title, text: t.about(web.name), body: (done) => html`
-      <div class="ok-fill"><p>${t.once}</p><label><span>${t.value}</span>
+      <div class="ok-fill" data-ok-once><p>${t.once}</p><label><span>${t.value}</span>
         <input data-webs-secret type=${visible ? "text" : "password"} autocomplete="off" readonly .value=${token}></label>
         <div class="ok-web-pickers">${button({ label: visible ? t.hide : t.show, click: () => { visible = !visible; question.draw(); } })}${button({ label: t.copy, click: copy })}</div>
         <p role="status">${feedback}</p>${button({ label: t.done, variant: "primary", click: done })}</div>`,

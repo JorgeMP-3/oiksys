@@ -247,7 +247,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-panel-close { display: none; }
 .ok-panel-title { color: var(--ok-fg); font: var(--ok-strong) 1.375rem / 1.25 var(--ok-title-font); letter-spacing: -0.014em; text-wrap: balance; overflow-wrap: anywhere; }
 .ok-panel-do { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.ok-panel-text { max-width: 38rem; font-size: 1rem; line-height: 1.5; }
+.ok-panel-text { max-width: 38rem; font-size: 1rem; line-height: 1.5; white-space: pre-line; }
 .ok-said-text { max-width: 38rem; padding-left: 0.875rem; border-left: 2px solid var(--ok-accent); font-size: 1rem; line-height: 1.5; }
 .ok-panel-list { border-top: 1px solid var(--ok-line); }
 .ok-panel-list li { padding: 0.625rem 0; border-bottom: 1px solid var(--ok-line); }
