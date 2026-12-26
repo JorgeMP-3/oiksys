@@ -44,6 +44,7 @@
       "title": "The frame, Inicio, Clientes and Menú",
       "own": [
         "THIRD_PARTY_NOTICES.md",
+        "deploy/example/public/brand/company/logo.svg",
         "package.json",
         "pnpm-lock.yaml",
         "docs/contracts/{README,oiksys-views-v1}.md",
@@ -283,7 +284,7 @@
     "tests/webs-ui.test.mjs": "0 7",
     "tests/work-bars.test.mjs": "0 5 6",
     "tests/work-home.test.mjs": "0 9 5",
-    "tests/work-phone.test.mjs": "9 2 3 5 13",
+    "tests/work-phone.test.mjs": "0 1 9 2 3 5 13",
     "tests/work-tool.test.mjs": "0 12",
     "tests/work-workshop.test.mjs": "0 1 9 12",
     "tools/start.test.mjs": "0 1 9 3 4 12 5 6 7 13"
