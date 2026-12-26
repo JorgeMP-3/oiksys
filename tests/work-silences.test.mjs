@@ -29,7 +29,7 @@ for (const { name, launch, context } of browsers()) describe(name, { skip: launc
   };
 
   open("Clientes: the figures and the work", "/next/clientes/?rol=admin", async ({ page }) => {
-    const answers = await silence(page, ["/api/sections/paid", "/api/sections/plan", "/api/sections/studio", "/api/work/v1/todos"]);
+    const answers = await silence(page, ["/api/anuncios/v1", "/api/sections/plan", "/api/sections/studio", "/api/work/v1/todos"]);
     await once(page, /Anuncios no responde.*Puede faltar/s, () => page.waitForSelector(".ok-client-n"), answers);
   });
 
