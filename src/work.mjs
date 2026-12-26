@@ -269,6 +269,7 @@ async function change(tx, team, me, { action, id }, body) {
   } else if (action === "assign") {
     const to = body.person_id;
     if (to && !eligible(team.get(to), row.client_id)) return unavailable();
+    if (to === row.assignee_id) return result({ id, revision: row.revision });
     await tx.run(`UPDATE work_todos SET assignee_id=$1, assigned_by=$2, changed_by=$3,
       revision=revision+1 WHERE id=$4`, [to, to ? me.id : null, me.id, id]);
     await notify(tx, me.id, id, "assigned", row.done ? null : to);
