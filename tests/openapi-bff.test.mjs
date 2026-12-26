@@ -10,6 +10,7 @@ const operations = doc => new Set(Object.entries(doc.paths).flatMap(([path, item
 // routes and perimeter guards.
 const ROUTER_LINES = {
   "server": {
+    'const work = url.pathname.startsWith("/api/work/v1/");': "Work routes are for team sessions in the portal. The dispatch table is checked against the Work API section.",
     'if (!VISTA_HOST && (path === "/api/webs" || path.startsWith("/api/webs/"))) throw new OAuthError(404, "not_found");': "Webs installation guard before service ingestion.",
     'if ((path === "/api/webs" || path.startsWith("/api/webs/")) && !see("webs")) throw new OAuthError(403, "forbidden");': "Webs role guard before authenticated reads and writes.",
     'if (/^\\/api\\/herramientas\\/v1\\/[^/]+\\/acciones\\//.test(path) && !actionsEnabled) return json(res, 404, { error: { code: \'not_found\' } });': "Disabled actions flag guard; not a route.",
@@ -80,6 +81,7 @@ function bffRoutes(routers) {
     if (file === 'server' && (line.includes('personal-tokens') || line.includes('/api/kit/v1/') || line.includes('\\/api\\/kit\\/v1\\/') || line.includes('cap.ruta ==='))) continue;
     if (line.startsWith('//') || !['/api', '/internal', '\\/api', '\\/internal'].some(prefix => line.includes(prefix))) continue;
     if (Object.hasOwn(ROUTER_LINES[file] ?? {}, line)) continue;
+    if (file === 'work' && /^\["(GET|POST)", "\/api\/work\/v1\/[a-z/:-]+", "[a-z]+"\],$/.test(line)) continue;
     if (file === 'permisos' && line.includes('\\/agentes\\/')) continue;
     if (file === 'server' && ['if (path === "/api/bff/v1/buscar") {', 'if (path === "/api/bff/v1/clientes") {', 'if (path === "/api/bff/v1/administrators") {', 'if (path === "/api/bff/v1/my-tools") {', 'if (path === "/api/bff/v1/my-pieces") {', 'if (path === "/api/bff/v1/my-permissions") {', 'if (path === "/api/bff/v1/my-clients") {', 'if (path === "/api/bff/v1/csp-informes") {'].includes(line)) continue;
     if (file === 'server' && /^const (registryPath|invitationPath|adoptedResendPath) = path\.match\(\/.*\/\);$/.test(line)) continue;
@@ -202,6 +204,7 @@ const readRouters = async () => Object.fromEntries(await Promise.all([
   ['server', 'src/server.mjs'], ['profile', 'src/profile.mjs'], ['permisos', 'src/permissions.mjs'], ['directorio', 'src/directory.mjs'],
   ['identity', 'src/identity/resolve-plane.mjs'], ['jev', 'src/jev.mjs'],
   ['identityRoutes', 'src/identity/routes.mjs'], ['eventos', 'src/events.mjs'], ['eventsOutbox', 'src/events-outbox.mjs'], ['webs', 'src/webs.mjs'],
+  ['work', 'src/work.mjs'],
 ].map(async ([name, file]) => [name, await read(file)])));
 
 test('an installed application cannot claim an API prefix from the BFF routers or their specification', async () => {
@@ -313,6 +316,15 @@ function viewsDocumented(doc) {
   return [...section.matchAll(/`(GET|PUT|POST|DELETE) (\/[^`]*)`/g)]
     .map(([, method, route]) => `${method} ${route === '/api/views/v1' ? '/' : route}`).sort();
 }
+
+test('every work operation is documented with its authorization rule', async () => {
+  const { WORK_ROUTES } = await import('../src/work.mjs');
+  const section = (await read('docs/capability-authorization.md')).split('## Work API\n')[1].split('\n## ')[0];
+  const documented = [...section.matchAll(/`((?:GET|POST) \/api\/work\/v1\/[^`]+)`/g)].map(m => m[1]);
+  const dispatched = WORK_ROUTES.map(([method, path]) => method + ' ' + path.replace(/:(\w+)/g, '{$1}'));
+  assert.equal(new Set(dispatched).size, 10);
+  assert.deepEqual(documented.sort(), dispatched.sort());
+});
 
 test('the routes of Views are in the authorization table', async () => {
   const doc = await read('docs/capability-authorization.md');

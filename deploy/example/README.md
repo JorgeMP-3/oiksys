@@ -35,6 +35,7 @@ An **installation** is one folder like this one.
 | `installation.vista` | The address that shows the previews of Webs. Required with Plane | There is no Webs |
 | `installation.theme` | What everybody meets first: `oiksys` or `company`, the one of `theme.css`. With `company` and a logo, the icons of the tab are the company's: `favicon.svg`, `favicon-32.png` and `apple-touch-icon.png` in `public/brand/` | `oiksys` |
 | `installation.logo` | The logo of the company in the entry page: an SVG under `/brand/`, which is the folder `public/brand/`. The file starts with `<svg`, without an XML declaration, or it is not shown. Its dark shapes use `currentColor`, to be seen in the dark too | None |
+| `installation.timeZone` | Where the company's day begins and ends, for «Más tarde»: the [name of a zone](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones), such as `Atlantic/Canary` or `America/Mexico_City`. With one that does not exist neither the build nor the portal starts, and the error names it | `Europe/Madrid` |
 | `installation.newInterfaceUntil` | Until which day Inicio says that the interface is new, `YYYY-MM-DD` | It does not say it |
 | `mcpUrl` | The address of the connector, with its path. Required with Plane | No connector |
 | `correoUrl`, `vaultUrl` | The address where each person prepares their mail for agents, and that of the password manager | Not installed |

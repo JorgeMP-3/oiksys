@@ -19,6 +19,7 @@ import tarfile
 import tempfile
 import time
 import uuid
+import zoneinfo
 
 SERVER = Path(__file__).resolve().parent
 sys.path.insert(0, str(SERVER))
@@ -149,6 +150,11 @@ def setup(args, initial_revision=None):
     if not re.fullmatch(r"[^\W_][\w .·-]{0,59}", args.name) or "_" in args.name:
         sys.exit("Start the company name with a letter or digit. Use up to 60 letters, digits, "
                  "spaces, dots, middle dots or hyphens.")
+    # A minimal server may have no list of zones. The portal checks the name again when it is built.
+    zones = zoneinfo.available_timezones()
+    if zones and args.time_zone not in zones:
+        sys.exit(f"Unknown time zone {args.time_zone}. Use a name such as Europe/Madrid, "
+                 "Atlantic/Canary or America/Mexico_City.")
     if not re.fullmatch(r"[^\x00-\x1f@]{0,150}", args.owner_name):
         sys.exit("Use up to 150 characters for the owner's name, without an address.")
     try:
@@ -206,6 +212,7 @@ def setup(args, initial_revision=None):
         "title": "{company} {MARCA}", "issuesEnabled": False,
         "installation": {"origin": "https://" + args.portal, "login": "https://" + args.login,
                          "name": args.name, "logo": "/brand/logo.svg", "theme": "oiksys",
+                         "timeZone": args.time_zone,
                          # Nobody changes their own second factor here: recover does it.
                          "secondFactor": False},
     })
@@ -530,6 +537,7 @@ def main():
     installer.add_argument("owner")
     installer.add_argument("logo", type=Path)
     installer.add_argument("--owner-name", default="", help="how the lists of people name the owner")
+    installer.add_argument("--time-zone", default="Europe/Madrid")
     installer.add_argument("--lab", action="store_true")
     for action in (installer, commands.add_parser("smtp")):
         action.add_argument("--smtp-host")

@@ -50,6 +50,7 @@ import { availableCapabilities, packagedCatalogue, readCatalogue } from "./capab
 import { myPermissions } from "./my-permissions.mjs";
 import { myPieces } from "./my-pieces.mjs";
 import { myClients } from "./my-clients.mjs";
+import { dispatchWork } from "./work.mjs";
 import { createPersonalTokens } from "./personal-tokens.mjs";
 import { administrators } from "./administrators.mjs";
 import { createPlaneIdentityService } from "./identity/resolve-plane.mjs";
@@ -905,7 +906,10 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     portalHeaders(res);
     try {
       if (!req.url.startsWith("/") || req.url.startsWith("//") || req.url.length > 8192) throw new OAuthError(400, "invalid_url");
-      const url = new URL(req.url, PUBLIC_ORIGIN), path = decodeURIComponent(url.pathname);
+      const url = new URL(req.url, PUBLIC_ORIGIN);
+      // Work decodes its own IDs, so that a malformed one is an invalid request and not a failure of the portal.
+      const work = url.pathname.startsWith("/api/work/v1/");
+      const path = work ? url.pathname : decodeURIComponent(url.pathname);
       if ((path.startsWith('/api/kit/v1/') || path === '/api/bff/v1/personal-tokens' || path.startsWith('/api/bff/v1/personal-tokens/')
         || path === '/api/admin/personal-tokens' || path.startsWith('/api/admin/personal-tokens/')) && !config.personalTokens)
         return json(res, 404, { error: { code: 'not_found' } });
@@ -1169,7 +1173,18 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         const session = await authenticated(req, res);
         let identity = session.user;
         if (!["GET", "HEAD"].includes(req.method)) {
-          if (req.headers.origin !== PUBLIC_ORIGIN || !equalSecret(req.headers["x-csrf-token"], session.csrf)) throw new OAuthError(403, "csrf_failed");
+          if (req.headers.origin !== PUBLIC_ORIGIN || !equalSecret(req.headers["x-csrf-token"], session.csrf)) {
+            if (work) return json(res, 403, { error: { code: "forbidden" } });
+            throw new OAuthError(403, "csrf_failed");
+          }
+        }
+        if (work) {
+          if (identity.is_guest !== false || session.tokens.provider === "sonda") return json(res, 403, { error: { code: "forbidden" } });
+          const authorized = tx => currentPerson(tx, roles, identity, session.id, now(),
+            () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now })));
+          const result = await dispatchWork({ db, now, identity, roles, sectionAccess, permissions, authorized,
+            issuer: config.oidc?.client?.issuer }, req.method, url, () => requestBody(req).catch(() => null));
+          return json(res, result.status, result.body);
         }
         // Clients switched off from the panel (clientes.pueden_entrar): the guest keeps their session to see the
         // notice and sign out, but /auth/session does not bring their projects and the rest of /api/ gives 403. Plane
