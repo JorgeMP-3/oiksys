@@ -11,9 +11,14 @@ export default {
   pending: (parts) => `Sin guardar: ${list(parts)}`,
   last: (day, who, parts) => `${day}, ${who} cambió ${list(parts)}.`, someone: "alguien",
   back: { one: "Volver a como estaba", many: "Volver atrás", title: "¿Hasta dónde quieres volver?", before: (parts) => `Antes de cambiar ${list(parts)}`, called: (name) => `Cuando se llamaba «${name}»`, same: "Antes de guardar", first: "Como al principio" },
-  did: { save: "Guardado en esta prueba", back: "Restaurado en esta prueba" },
+  did: { save: "Guardado", back: "Restaurado" }, trial: { save: "Guardado en esta prueba", back: "Restaurado en esta prueba" },
   denied: ["Esto lo cambia quien administra", "Tu cuenta no puede cambiar los datos de la empresa."], down: ["No se han podido cargar los datos de la empresa", "Suele volver en unos minutos."],
-  problems: { conflict: (who) => `${who || "Alguien"} ha guardado otros cambios antes. Los tuyos siguen aquí: revísalos y vuelve a guardar.`, lost: "No se llegó a guardar.", check: "Comprobar" },
+  problems: { conflict: (who, parts, left) => `${who || "Alguien"} ha guardado antes${parts.length ? ` ${list(parts)}` : ""}.${left ? " Lo tuyo sigue aquí, sin guardar." : ""}`, lost: "No se llegó a guardar.", check: "Comprobar" },
+
+  // What the two changed: what the other one wrote, before this person saves over it.
+  both: { title: "Habéis cambiado lo mismo. Si guardas, queda lo tuyo:", keep: "Dejar lo suyo",
+    name: (who, value) => `${who} puso el nombre «${value}».`, logo: (who, value) => (value ? `${who} puso otro logotipo.` : `${who} quitó el logotipo.`), colour: (who, value) => `${who} puso ${value ? `el color ${value}` : "el color de OikSys"}.`, noun: (who, value) => `${who} puso la palabra «${value}».`,
+    label: (who, value, role) => `${who} llamó «${value}» al puesto «${role}».`, menu: (who, names, role) => `${who} dejó así el menú de «${role}»: ${names.length ? list(names) : "el que trae OikSys"}.` },
 
   name: { label: "Nombre", missing: "Escribe el nombre de la empresa.", long: "Como mucho, 60 letras.", invalid: "Tiene que empezar por una letra o un número, y sin < > { } ni comillas dobles." },
   logo: { label: "Logotipo", add: "Subir un logotipo", change: "Cambiar", remove: "Quitar", reading: "Preparando la imagen…", light: "Sobre claro", dark: "Sobre oscuro", drop: "PNG, JPG, SVG o WebP.",
@@ -34,6 +39,6 @@ export default {
     loses: (names) => (names.length === 1 && names[0] !== "todos los puestos" ? `Deja de verla ${names[0]}.` : `Dejan de verla ${first(names)}.`), gains: (names) => (names.length === 1 && names[0] !== "todos los puestos" ? `Vuelve a verla ${names[0]}.` : `Vuelven a verla ${first(names)}.`),
     home: { pieces: "En Inicio ya no sale lo que hay que revisar.", signals: "En Inicio ya no salen sus avisos." }, page: "En la ficha de un cliente ya no sale su apartado.", keeps: "No se borra nada: al encenderla vuelve igual.", nobody: "Nadie la usa: no cambia nada para nadie." },
 
-  look: { title: "Así queda", as: "Lo ve", device: "Aparato", phone: "Móvil", computer: "Ordenador", frame: (name) => `Vista previa: OikSys como lo ve ${name}`, waiting: "Preparando la vista previa…", down: "No se ha podido preparar la vista previa.", person: (name, role) => `${role} · ${name}` },
+  look: { title: "Así queda", as: "Lo ve", device: "Aparato", phone: "Móvil", computer: "Ordenador", frame: (name) => `Vista previa: OikSys como lo ve ${name}`, waiting: "Preparando la vista previa…", down: "No se ha podido preparar la vista previa.", person: (name, role) => (name ? `${role} · ${name}` : role) },
   count: (n) => plural(n, "cambio sin guardar", "cambios sin guardar"),
 };

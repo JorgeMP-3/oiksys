@@ -9,7 +9,11 @@
 .ok-company .ok-fill .ok-fill > label + .ok-problem { margin-top: 0; }
 .ok-history { align-items: center; justify-content: space-between; background: var(--ok-surface-2); }
 .ok-history > span { flex: 1 1 14rem; }
-.ok-trouble { padding: 0.75rem var(--ok-gutter) 0; }
+.ok-trouble { display: grid; gap: 0.75rem; padding: 0.75rem var(--ok-gutter) 0; }
+.ok-both { display: grid; gap: 0.5rem; padding: 0.625rem 0.75rem; border-left: 3px solid var(--ok-warn); background: var(--ok-warn-soft); font-size: var(--ok-t-small); }
+.ok-both ul { display: grid; gap: 0.5rem; }
+.ok-both li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.ok-both li > span { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
 .ok-fill .ok-part { display: grid; gap: 0.625rem; min-width: 0; }
 .ok-part > legend { padding: 0; }
 .ok-part-do { display: flex; flex-wrap: wrap; gap: 0.5rem; }

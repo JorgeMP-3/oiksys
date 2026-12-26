@@ -25,10 +25,12 @@ export function mountCompany(place, { company, needs }) {
   // «Guardar» changes it for everybody. The key of a phone says «Listo»: there it only puts the keyboard away.
   const send = (event) => { event.preventDefault(); document.documentElement.hasAttribute("data-ok-keyboard") ? document.activeElement.blur() : company.save(); };
   // What is only of this screen: a word being corrected by hand, and the logo that is being read.
-  const ui = { byHand: false, other: false, reading: false, logo: null, colours: [], ours: null, hex: null }, seen = { role: null, shown: null, looking: false, top: 0 }, look = createLook();
+  const ui = { byHand: false, other: false, reading: false, logo: null, colours: [], ours: null, hex: null }, seen = { role: null, shown: null, problem: null, looking: false, top: 0 }, look = createLook({ lost: () => company.previewLost() });
   const draft = () => company.state().draft, word = (text, noun = draft().noun) => clientText(text, noun);
   const nameOf = (entry) => (entry.id.startsWith("tool:") ? entry.label : word(entry.label));
   const peopleOf = (id) => company.state().server.people.filter((person) => person.role === id);
+  // Only the example has somebody in each role: an installation sends roles, and there the name would be the role's old one.
+  const named = (person) => (company.state().server.trial ? person.name : null), needsOf = () => (company.state().server.trial ? "company" : null);
   const labels = (people) => (people.length === company.state().server.people.length ? [T.applications.everyone] : people.map((person) => draft().roles[person.role].label));
   /** What is not right shows once the person has asked to save. */
   const wrongIn = (part, role) => { const { shown } = company.state(); return shown?.part === part && (role === undefined || shown.role === role) ? shown.problem : null; };
@@ -120,7 +122,7 @@ export function mountCompany(place, { company, needs }) {
     return html`<ul class="ok-roles">${repeat(ids, (id) => id, (id) => {
       const role = draft().roles[id], people = server.people.filter((person) => person.role === id), problem = wrongIn("roles", id), on = open === id;
       return html`<li data-role=${id} ?data-open=${on}>
-        <button type="button" class="ok-role" aria-expanded=${String(on)} @click=${() => company.openRole(on ? null : id)}><span><b>${role.label || "…"}</b><small>${T.roles.people(people.map((person) => person.name))}</small></span>${icon(on ? "up" : "down")}</button>
+        <button type="button" class="ok-role" aria-expanded=${String(on)} @click=${() => company.openRole(on ? null : id)}><span><b>${role.label || "…"}</b><small>${T.roles.people(people.map(named).filter(Boolean))}</small></span>${icon(on ? "up" : "down")}</button>
         ${!on ? nothing : html`<div class="ok-fill">${field({ id: "ok-role-name", label: T.roles.name, value: role.label, max: ROLE_MAX, problem: problem && T.roles[problem], input: (label) => company.changeRole(id, { label }) })}${note(T.roles.same)}${menuOf(id)}</div>`}
       </li>`;
     })}</ul>`;
@@ -148,27 +150,38 @@ export function mountCompany(place, { company, needs }) {
     const { server, saving } = company.state();
     if (!server.last) return nothing;
     const { at, by, parts } = server.last, items = server.versions.filter((version) => version.parts.length).map((version, i, all) => ({ id: String(version.id), label: i === all.length - 1 && version.id === 1 ? T.back.first : wasSo(version), hint: moment(version.until), run: () => company.back(version.id) }));
-    // Back where it started, there is nothing to go back from: «Deshacer» has just offered the other way.
-    if (!items.length || !server.versions.some((version) => version.id === 1 && version.parts.length)) return nothing;
-    return html`<div class="ok-own-note ok-history"><span>${upper(T.last(moment(at), by || T.someone, parts.map((part) => T.parts[part])))}</span>${items.length === 1 ? button({ label: T.back.one, needs: "company", disabled: saving, click: items[0].run }) : menu({ title: T.back.title, items, trigger: { label: T.back.many, needs: "company", disabled: saving } })}</div>`;
+    // Back where it started, there is nothing to go back from: «Deshacer» has just offered the other way. The first version
+    // is not always there: only the last ones are kept.
+    if (!items.length || server.versions.some((version) => version.id === 1 && !version.parts.length)) return nothing;
+    return html`<div class="ok-own-note ok-history"><span>${upper(T.last(moment(at), by || T.someone, parts.map((part) => T.parts[part])))}</span>${items.length === 1 ? button({ label: T.back.one, needs: needsOf(), disabled: saving, click: items[0].run }) : menu({ title: T.back.title, items, trigger: { label: T.back.many, needs: needsOf(), disabled: saving } })}</div>`;
+  }
+  /** What the two changed: what the other one left, and that this person's goes over it unless they say so. */
+  function both() {
+    const { server } = company.state(), entries = new Map(server.entries.map((entry) => [entry.id, nameOf(entry)]));
+    const said = ({ part, role, field, who }) => {
+      const now = role ? server.company.roles[role][field] : server.company[part], by = who || upper(T.someone);
+      return role ? T.both[field](by, field === "menu" ? (now ?? []).map((id) => entries.get(id)).filter(Boolean) : now, draft().roles[role].label || server.company.roles[role].label) : T.both[part](by, part === "noun" ? (now ?? PLAIN).singular : now);
+    };
+    const list = company.both();
+    return list.length ? html`<div class="ok-both"><p id="ok-both">${T.both.title}</p><ul aria-labelledby="ok-both">${repeat(list, ({ part, role, field }) => [part, role, field].join(), (one) => html`<li><span>${said(one)}</span>${button({ label: T.both.keep, about: said(one), click: () => { clear(); company.keepTheirs(one); } })}</li>`)}</ul></div>` : nothing;
   }
   function trouble() {
-    const { problem } = company.state();
-    if (!problem) return nothing;
-    const text = problem.kind === "changed" ? T.problems.conflict(problem.who) : problem.kind === "lost" ? T.problems.lost : problem.kind === "invalid" ? W.problems.down : problemText(problem);
-    return html`<div class="ok-trouble">${problemLine(text, problem.kind === "unknown" ? html`<button type="button" @click=${company.check}>${T.problems.check}</button>` : nothing)}</div>`;
+    const { problem } = company.state(), left = both();
+    if (!problem) return left === nothing ? nothing : html`<div class="ok-trouble">${left}</div>`;
+    const text = problem.kind === "changed" ? T.problems.conflict(problem.who, problem.parts.map((part) => T.parts[part]), company.parts().length) : problem.kind === "lost" ? T.problems.lost : problem.kind === "invalid" ? W.problems.down : problemText(problem);
+    return html`<div class="ok-trouble">${problemLine(text, problem.kind === "unknown" ? html`<button type="button" @click=${company.check}>${T.problems.check}</button>` : nothing)}${left}</div>`;
   }
   const looks = () => {
     const { as, device, server, preview, previewDown } = company.state(), person = server.people.find((one) => one.role === as) ?? server.people[0];
-    if (preview && !(narrow.matches && !company.state().looking)) look.show({ preview, as: person.role, device: narrow.matches ? "phone" : device, title: T.look.frame(person.name) });
+    if (preview && !(narrow.matches && !company.state().looking)) look.show({ preview, as: person.role, device: narrow.matches ? "phone" : device, title: T.look.frame(named(person) ?? draft().roles[person.role].label) });
     return html`<aside class="ok-panel is-look" aria-label=${T.look.title}>
       <header class="ok-look-top">
-        <label><span>${T.look.as}</span><span class="ok-select"><select @change=${(event) => company.lookAs(event.target.value)}>${server.people.map((one) => html`<option value=${one.role} .selected=${one.role === person.role}>${T.look.person(one.name, draft().roles[one.role].label || "…")}</option>`)}</select></span></label>
+        <label><span>${T.look.as}</span><span class="ok-select"><select @change=${(event) => company.lookAs(event.target.value)}>${server.people.map((one) => html`<option value=${one.role} .selected=${one.role === person.role}>${T.look.person(named(one), draft().roles[one.role].label || "…")}</option>`)}</select></span></label>
         <div class="ok-seg-pair" role="group" aria-label=${T.look.device}>${["phone", "computer"].map((id) => html`<button type="button" class="ok-chip" aria-pressed=${String(device === id)} @click=${() => company.device(id)}>${T.look[id]}</button>`)}</div>
       </header>
       ${previewDown ? problemLine(T.look.down) : nothing}
       ${look.place}
-      <div class="ok-panel-do">${button({ label: T.save, variant: "primary", needs: "company", disabled: !company.parts().length || company.state().saving, click: () => company.save() })}${button({ label: T.discard, disabled: !company.parts().length, click: () => { clear(); company.discard(); company.looking(false); } })}</div>
+      <div class="ok-panel-do">${button({ label: T.save, variant: "primary", needs: needsOf(), disabled: !company.parts().length || company.state().saving, click: () => company.save() })}${button({ label: T.discard, disabled: !company.parts().length, click: () => { clear(); company.discard(); company.looking(false); } })}</div>
     </aside>`;
   };
   const clear = () => Object.assign(ui, { byHand: false, other: false, logo: null, hex: null, colours: [] });
@@ -188,10 +201,12 @@ export function mountCompany(place, { company, needs }) {
         ${pending()}
       </section>
       ${looks()}
-      ${doneLine({ done, name: done && T.did[done.action], undo: done?.undo && (() => company.back(done.undo)), dismiss: company.dismiss })}
+      ${doneLine({ done, name: done && (state.server.trial ? T.trial : T.did)[done.action], undo: done?.undo && (() => company.back(done.undo)), dismiss: company.dismiss })}
     </div>`, place);
     // The focus: to what is not right, and to the title when the preview takes the screen or leaves it.
     if (state.shown && state.shown !== seen.shown) place.querySelector("[aria-invalid], .ok-problem")?.focus?.();
+    // Somebody saved first: what they left is read before saving again, wherever the person was.
+    if (state.problem?.kind === "changed" && state.problem !== seen.problem) requestAnimationFrame(() => place.querySelector(".ok-trouble")?.scrollIntoView({ block: "center" }));
     if (looking !== seen.looking) {
       // On a phone the preview takes the page: it starts at the top, and the form comes back where it was.
       if (looking) seen.top = scrollY;
@@ -199,7 +214,7 @@ export function mountCompany(place, { company, needs }) {
       document.querySelector(".ok-band-title").focus({ preventScroll: true });
     }
     if (state.role && state.role !== seen.role) place.querySelector(`[data-role="${state.role}"]`)?.scrollIntoView({ block: "nearest" });
-    Object.assign(seen, { shown: state.shown, looking, role: state.role });
+    Object.assign(seen, { shown: state.shown, problem: state.problem, looking, role: state.role });
   }
   const narrow = matchMedia("(max-width: 44.99rem)");
   company.subscribe(draw);

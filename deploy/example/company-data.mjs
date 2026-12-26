@@ -139,7 +139,7 @@ export function companyDemo({ kind, site, matrix, server, base, transport, accou
     return { people: people.map(({ items, may, ...person }) => ({ ...person, may: may.filter((id) => places.has(id)) })),
       entries: [...places].filter((id) => every.has(id)).map((id) => { const { label, icon, about } = every.get(id); return { id, label: id.startsWith("tool:") ? label : original(label), icon, about: original(about ?? ""), application: !["home", "clients"].includes(id), brings: SOURCES[id] ?? [] }; }) };
   }
-  const body = async () => { const { company, at, by, parts } = versions[0]; return { schema_version: "oiksys-company.v1", revision, company, last: at && { at, by, parts },
+  const body = async () => { const { company, at, by, parts } = versions[0]; return { schema_version: "oiksys-company.v1", trial: true, revision, company, last: at && { at, by, parts },
     versions: versions.slice(1).map((one, i) => ({ id: one.id, name: one.company.name, parts: changedParts(one.company, company), changed: changedParts(one.company, versions[i].company), until: versions[i].at })), ...await open() }; };
   function logoOf(sent) {
     if (sent == null) return null;

@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { changedParts, colourOf, coloursOf, contrast, isLong, nameProblem, nounOf, nounProblem, problemOf } from "../public/_frame/v1/company-model.js";
+import { changedParts, colourOf, coloursOf, contrast, isLong, nameProblem, nounOf, nounProblem, problemOf, rebase } from "../public/_frame/v1/company-model.js";
 
 const company = (over = {}) => ({ name: "Empresa Ejemplo", logo: null, colour: null, noun: null, roles: { admin: { label: "Administrador", menu: ["home"] }, studio: { label: "Estudio", menu: ["home", "clients"] } }, off: [], ...over });
 
@@ -61,6 +61,23 @@ test("what has changed is said by its parts, and the first thing that is wrong w
   assert.equal(problemOf(now), null);
   assert.deepEqual(problemOf(company({ colour: "#ffee00" })), { part: "colour", problem: "faint" });
   assert.deepEqual(problemOf(company({ roles: { ...now.roles, studio: { label: "administrador", menu: null } } })), { part: "roles", role: "studio", problem: "repeated" });
+  const old = company({ name: "x".repeat(80), roles: { ...now.roles, studio: { label: "administrador", menu: null } } });
+  assert.equal(problemOf({ ...old, colour: "#0f766e" }, old), null, "what was already there stops nobody");
+  assert.deepEqual(problemOf({ ...old, name: "y".repeat(80) }, old), { part: "name", problem: "long" });
+  assert.deepEqual(problemOf(company({ roles: { ...now.roles, admin: { label: "Estudio", menu: null } } }), now), { part: "roles", role: "admin", problem: "repeated" });
   assert.equal(isLong({ width: 300, height: 100 }), true);
   assert.equal(isLong({ width: 100, height: 100 }), false);
+});
+
+test("over what somebody else saved goes only what this person changed, and what both changed is said", () => {
+  const base = company(), roles = (admin, studio) => ({ admin: { ...base.roles.admin, ...admin }, studio: { ...base.roles.studio, ...studio } });
+  const mine = company({ name: "Sol", off: ["crm"], roles: roles({}, { label: "Taller" }) }), theirs = company({ colour: "#14532d", off: ["plan"], roles: roles({ menu: ["home"] }, { menu: ["home", "plan"] }) });
+  assert.deepEqual(rebase(base, mine, theirs), { both: [], company: company({ name: "Sol", colour: "#14532d", off: ["plan", "crm"], roles: roles({ menu: ["home"] }, { label: "Taller", menu: ["home", "plan"] }) }) });
+  const other = rebase(base, mine, company({ name: "Luna", roles: roles({}, { label: "Mesa" }) }));
+  assert.deepEqual([other.company.name, other.company.roles.studio.label, other.both], ["Sol", "Taller", [{ part: "name" }, { part: "roles", role: "studio", field: "label" }]]);
+  assert.deepEqual(rebase(base, mine, mine).both, [], "the same twice is not two things");
+  assert.deepEqual(rebase(company({ off: ["crm"] }), company(), company({ off: ["crm", "plan"] })).company.off, ["plan"], "one turned on again stays on");
+  // An upgrade: a role that came, and one that went.
+  const { admin } = base.roles, night = { label: "Noche", menu: null };
+  assert.deepEqual(rebase(base, mine, company({ roles: { admin, night } })).company.roles, { admin, night });
 });

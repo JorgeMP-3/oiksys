@@ -33,6 +33,9 @@ write carries `X-CSRF-Token` and, when the browser sends it, the `Origin` of the
 `request_id` is of one press of the button. A browser may send again on its own what got no answer: the same one is
 answered with what was saved, not with a conflict.
 
+Only the examples answer `trial: true`: there a role has an invented person, whose name the page shows, and what is
+saved lasts as long as the example. An installation does not send it.
+
 `versions` are what it can go back to, the newest first: `{ id, name, parts, changed, until }`. `parts` is what would
 change on going back to it now, `changed`, what was changed after it, at `until`, and `name`, the name of the company then.
 
