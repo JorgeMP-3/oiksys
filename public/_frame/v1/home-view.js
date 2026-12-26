@@ -158,14 +158,14 @@ export function mountHome(place, { home, data, read, sheet, notes = [], seen: ol
     </div>`;
 
   function panel(row, view, newer = null) {
-    const state = home.state(), busy = state.busy.has(row.key) || Boolean(newer), problem = state.problems.get(row.key), has = (id) => row.actions.includes(id), later = view === "later";
+    const state = home.state(), busy = state.busy.has(row.key) || Boolean(newer), problem = state.problems.get(row.key), has = (id) => row.actions.includes(id), later = Boolean(row.until);
     const main = later ? "back" : ["done", "approve", "classify", "seen"].find(has), page = clientPageOf(row.client?.id, PAGES.clients), owner = row.client && { ...row.client, name: row.client.name || ui.clients?.find((one) => one.id === row.client.id)?.name }, clientOf = (one) => { const href = clientPageOf(one?.id, PAGES.clients); return href ? html`<a href=${href}>${one.name}</a>` : one?.name; }, close = () => home.go({ view, open: null }), piece = row.source === "pieces", said = row.source === "reception" || row.kind === "notice";
     const approve = () => sheet().askApprove(row, () => home.act("approve", row.key, { approval: row.approval }));
     const write = () => { set({ writing: true }); reach(place.querySelector(".ok-fill textarea")); };
     const rest = [
       ...(!later && has("openPlane") && row.href ? [{ id: "plane", label: a.openPlane, icon: "out", href: row.href, out: true }] : []),
       ...(has("assign") ? able(row.client?.id).filter((person) => !row.people.some((one) => one.id === person.id)).map((person) => ({ id: "to-" + person.id, label: `${a.assign} a ${person.name}`, icon: "profile", needs: needsOf("assign", row), run: () => home.act("assign", row.key, { person: person.id, people: [person], name: person.name }) })) : []),
-      ...(has("edit") ? [{ id: "edit", label: a.edit, icon: "edit", needs: needsOf("edit", row), run: () => editTodo(row, { people: ui.people, clients: ui.clients, save: async (change) => (await home.act("edit", row.key, change) ? null : home.state().problems.get(row.key) ?? { kind: "gone" }) }) }] : []),
+      ...(has("edit") ? [{ id: "edit", label: a.edit, icon: "edit", needs: needsOf("edit", row), run: () => editTodo(row, { people: ui.people, clients: ui.clients, latest: () => home.find(row.key), save: async (change) => (await home.act("edit", row.key, change) ? null : home.state().problems.get(row.key) ?? { kind: "gone" }) }) }] : []),
       ...(has("delete") ? [{ id: "delete", label: a.delete, icon: "trash", needs: needsOf("delete", row), run: () => home.act("delete", row.key) }] : []),
     ];
     const own = [

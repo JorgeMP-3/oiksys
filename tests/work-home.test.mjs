@@ -312,6 +312,36 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.waitForSelector(row("tasks:t1"));
     });
 
+    open("what was put off stays put off when the first read of it comes later, and an address of before offers to bring it back", "agency", "/next/", async ({ page }) => {
+      const later = "**/api/work/v1/later*", panel = page.locator(".ok-panel"), week = async () => { await panel.locator(".ok-panel-do").getByRole("button", { name: "Más tarde" }).click(); await page.getByRole(wide ? "menuitem" : "button", { name: /En una semana/ }).click(); };
+      let let_, held = new Promise((done) => { let_ = done; });
+      await page.route(later, async (route) => { const answer = await route.fetch(); await held; await route.fulfill({ response: answer }); });
+      const asked = page.waitForRequest(later);
+      await page.goto(new URL("/next/?abre=tasks:t1", page.url()).href);
+      await asked;
+      await panel.locator(".ok-panel-do").waitFor();
+      await week();
+      await page.waitForSelector(row("tasks:t1"), { state: "detached" });
+      const read = page.waitForResponse(later);
+      let_();
+      await read;
+      await page.waitForLoadState("networkidle");
+      assert.equal(await page.locator(row("tasks:t1")).count(), 0, "a read asked for before does not bring it back");
+      // Saved, and nobody hears it.
+      await page.route("**/tasks/t2/later", async (route) => { await route.fetch(); await route.abort(); });
+      await page.goto(new URL("/next/?abre=tasks:t2", page.url()).href);
+      await panel.locator(".ok-panel-do").waitFor();
+      await week();
+      await panel.getByRole("button", { name: "Comprobar" }).click();
+      await page.locator(".ok-done").waitFor();
+      assert.deepEqual([await panel.getByRole("button", { name: "Más tarde" }).count(), await panel.getByRole("button", { name: "Traer ahora" }).count()], [0, 1]);
+      await page.goto(new URL("/next/?abre=tasks:t1", page.url()).href);
+      const back = panel.locator(".ok-panel-do").getByRole("button", { name: "Traer ahora" });
+      await back.waitFor();
+      await back.press("Enter");
+      await page.waitForFunction(() => document.activeElement?.closest("[data-key='tasks:t1']"));
+    });
+
     open("«Más tarde» opens with the keyboard, takes the row away and it can be brought back", "agency", "/next/?abre=tasks:t1", async ({ page, focused }) => {
       const button = page.locator(".ok-panel-do").getByRole("button", { name: "Más tarde" });
       await button.focus();

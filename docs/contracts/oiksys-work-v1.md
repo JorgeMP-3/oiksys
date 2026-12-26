@@ -223,7 +223,7 @@ Common optional fields: `client` (`{ id, name }`, the one of the registry, or `n
 
 - **Every item of the plan is a row.** Those of `hoy` are tasks. Those of `paid` and `recepcion` say «Ofertas» and «Recepción»: they
   open in Plane, and with an `id` they can wait. One that `signals` or `reception` also has, with the same link, is said once,
-  there. Of two with the same `id` only the first one has buttons, and one without a title says «Revisa en Plane».
+  there. Of two with the same `id` neither has buttons: in another order what was put off would be the other one. And one without a title says «Revisa en Plane».
 - **What cannot wait says so, and what is not only theirs.** With `urgent: true`, «Urgente» over the client, but not in «Con
   retraso», which already says why. With `scope: "shared"`, «Del equipo» behind the client; any other `scope` says nothing,
   because the list is of this person. Both go with the row also when `signals` or `reception` says it.
@@ -323,9 +323,9 @@ If no answer comes, it says that it does not know whether it was saved, and offe
 | «Visto» | `/api/work/v1/<notifications or reception>/<id>/seen` | `{ seen }`. `seen: false` takes it back | New |
 | «Visto», of a problem | `/api/problems/v1/<id>/seen` | `{ last }`, the message that was seen. It is not taken back | New |
 | «Visto», of an agent | `/api/agentes/v2/notices/<id>/read` | `{}` | With its application |
-| «Editar», only a to-do whose `can` has `edit` | `/api/work/v1/todos/<id>/edit` | `{ revision, title, due, client_id, assignee_id }`. The last three may be `null`, and what is not sent stays. Whoever wrote it, has it or gave it last may do it | New |
-| «Borrar», with `delete` in `can` | `/api/work/v1/todos/<id>/delete` | `{ revision }`. Nothing of it is kept: «Deshacer» creates another one like it, with its own `request_id`. Only whoever wrote it has it, or whoever sent it once the account of the first is closed | New |
-| «Más tarde», «Traer ahora» | `/api/work/v1/<source>/<id>/later` | `{ until }`, a day after today, or `null` | New |
+| «Editar», only a to-do whose `can` has `edit` | `/api/work/v1/todos/<id>/edit` | `{ revision }` and **only what this person has changed** of `title`, `due`, `client_id` and `assignee_id`. The last three may be `null`, and what is not sent stays: what somebody else has changed since the question was opened, too. What the two have changed is said before it is sent. Whoever wrote it, has it or gave it last may do it | New |
+| «Borrar», with `delete` in `can` | `/api/work/v1/todos/<id>/delete` | `{ revision }`. Nothing of it is kept: «Deshacer» creates another one like it, with its own `request_id`, and puts it off until the day that this one had. Only whoever wrote it has it, or whoever sent it once the account of the first is closed | New |
+| «Más tarde», «Traer ahora» | `/api/work/v1/<source>/<id>/later` | `{ until }`, a day after today, or `null`. «Deshacer» asks for the day it already had, or for `null` | New |
 | «Clasificar» | `/api/work/v1/reception/<id>/classify` | `{ client_id }`. `null` takes it back, for whoever has just classified it | New |
 | «Pedir cambios» | `/api/work/v1/pieces/<id>/changes` | `{ text, approval }`, `text` up to 2,000 characters | New |
 | «Deshacer», after an approval | `/api/work/v1/pieces/<execution id>/undo` | `{}`. 200 when it waits for review again; 409 `taken` when the time has gone by, somebody has picked it up or it was approved by another person | New |
@@ -347,7 +347,7 @@ It did not. The permission is checked **again** on each request, whatever `can` 
 | `403` | `{ "error": { "code": "forbidden" } }` | «Ya no tienes permiso para esto». What was written stays, to be copied |
 | `403` | `{ "error": { "code": "recipient_unavailable" } }` | «Esa persona no puede recibir tareas de este cliente. Elige a otra.» |
 | `404` | `not_found` | It is read again. If it is no longer in the list, «Esto ya no está pendiente». Also what the person may not know that exists |
-| `409` | `{ "error": { "code": "changed", "by": "Luis Pardo" }, "item": { "title", "due", "revision", "people" } }` | «Luis Pardo lo ha cambiado antes», and the row as it is now. Without `by`, «Alguien» |
+| `409` | `{ "error": { "code": "changed", "by": "Luis Pardo" }, "item": { "title", "due", "revision", "people" } }` | «Luis Pardo lo ha cambiado antes», and the row as it is now. Without `by`, «Alguien». The same when it is «Deshacer», which is not offered again |
 | `422` | `invalid_request` | It was not saved |
 | `502`, `503` | `result_unknown` if it may have been saved; any other code if it was not | «No se sabe si se ha guardado», or «No se ha guardado» |
 
@@ -372,7 +372,8 @@ the order of Inicio, and how many more there are: what is theirs to do, what wai
 last, what they put off. A client with nothing says nothing. A source that fails, whole or in part, is said once above the list, with «Reintentar»; one that has more than what is here,
 with a link to Inicio; and so is one that sent something that [cannot be a row](#installed-applications), or that does not say of which client it is: it may be of any of them.
 Both pages read through `home-reads.js`, so a new source is in the two. Clientes asks for it two sources at a time, so that the
-next page does not wait for them, and not while a client is open: then the list has only the names. What it said is still
+next page does not wait for them, and not while a client is open: then the list has only the names. Only what was put off is asked for there too, where the
+to-dos are of OikSys, because those of the client say the day they come back. What it said is still
 there when the client is closed, while it is read again.
 **Still to be built:** one read of the server, «what waits for this person, by client», in place of one for each source. It
 gives for each client the first thing, its place and how many more, with the permissions and the order of Inicio.

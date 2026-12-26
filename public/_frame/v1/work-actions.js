@@ -26,14 +26,30 @@ const NEEDS = {
 // What only the examples do says so in its answer (`trial`): with a server that keeps it, there is nothing to say.
 export const needsOf = (action, row) => (action === "seen" && row?.trial ? row.source : null) ?? NEEDS[action]?.[row?.source] ?? NEEDS[action]?.any ?? null;
 
+// The fields of a to-do that can be corrected, by the name each one has in the request.
+const FIELDS = { title: "title", due: "due", client: "client_id", person: "assignee_id" };
+export const fieldsOf = (row) => ({ title: row.title, due: row.due ?? null, client: row.client?.id ?? null, person: row.people[0]?.id ?? null });
+/**
+ * A correction of a to-do over how it is now: somebody may have changed it while the question was open, and `input.was` is
+ * how it was then. What this person has not touched is as it is now. `both`: what the two have changed, each one to
+ * something else, which is not saved before saying it. `same`: there is nothing left to change. `lost`: what this person
+ * sent before and nobody answered: if it is what there is now, it is theirs, and nobody was first.
+ */
+export function overNow(row, input, lost = null) {
+  const now = fieldsOf(row), was = Object.fromEntries(Object.entries(input.was ?? now).map(([key, value]) => [key, lost && now[key] === lost[key] ? now[key] : value])), mine = Object.keys(FIELDS).filter((key) => input[key] !== was[key]), has = (key) => mine.includes(key);
+  const change = { ...input, was: now, title: has("title") ? input.title : now.title, due: has("due") ? input.due : now.due,
+    ...(has("client") ? {} : { client: now.client, at: row.client ?? null }), ...(has("person") ? {} : { person: now.person, people: row.people, name: row.people[0]?.name }) };
+  return { change, both: mine.filter((key) => now[key] !== was[key] && now[key] !== input[key]), same: Object.keys(FIELDS).every((key) => change[key] === now[key]) };
+}
 /** The request of each action: where, and what. `input` is what the person chose or wrote. */
 const REQUESTS = {
   done: (row, { undo = false } = {}) => row.completion
     ? [row.completion.endpoint, versioned(row, { id: row.id, done: !undo })]
     : [`${own(row)}/done`, versioned(row, { done: !undo })],
   assign: (row, { person }) => [`${own(row)}/assign`, versioned(row, { person_id: person })],
-  // Only a to-do of OikSys: its words, its client, its day and whose it is, in one go.
-  edit: (row, { title, due, client, person }) => [`${own(row)}/edit`, versioned(row, { title, due, client_id: client, assignee_id: person })],
+  // Only a to-do of OikSys: its words, its client, its day and whose it is, in one go, and only what is not as it was. Who
+  // had it may be out of sight for a while: correcting a word must not take it from them.
+  edit: (row, { was = fieldsOf(row), ...now }) => [`${own(row)}/edit`, versioned(row, Object.fromEntries(Object.entries(FIELDS).filter(([key]) => now[key] !== was[key]).map(([key, name]) => [name, now[key]])))],
   delete: (row) => [`${own(row)}/delete`, versioned(row, {})],
   // The module of the agents and the problems have their own route for this, and it cannot be taken back. Of a problem, up to
   // the message that was seen: one that has come since is still new.
@@ -50,8 +66,8 @@ const REQUESTS = {
 export const LEAVES = new Set(["done", "seen", "later", "back", "classify", "changes", "approve", "delete"]);
 // An approval, only when the server says until when: it may have gone out already.
 export const undoable = (action, row, body) => ["done", "later", "edit", "delete"].includes(action) || action === "classify" || (action === "approve" && Boolean(body?.results?.[0]?.undo_until)) || (action === "seen" && !["agents", "problems"].includes(row.source)) || (action === "assign" && row.people.length < 2);
-/** The action that takes back another one, as [action, input]. */
-export const undoOf = (action, row) => (action === "later" ? ["back", {}] : action === "approve" ? ["unapprove", {}] : action === "assign" ? ["assign", { person: row.people[0]?.id ?? null }] : action === "edit" ? ["edit", { title: row.title, due: row.due, client: row.client?.id ?? null, person: row.people[0]?.id ?? null }] : action === "classify" ? ["classify", { client: null }] : [action, { undo: true }]);
+/** The action that takes back another one, as [action, input]. `input`: what that one was done with. `until`: the day it already had. */
+export const undoOf = (action, row, input = {}, until = null) => (action === "later" ? (until ? ["later", { until }] : ["back", {}]) : action === "approve" ? ["unapprove", {}] : action === "assign" ? ["assign", { person: row.people[0]?.id ?? null }] : action === "edit" ? ["edit", { ...fieldsOf(row), was: input }] : action === "classify" ? ["classify", { client: null }] : [action, { undo: true }]);
 
 /** What a deleted to-do is written again with: the server keeps nothing of it, so taking it back makes another one like it. */
 export const copyOf = (row) => ({ title: row.title, note: row.body ?? "", client_id: row.client?.id ?? null, due: row.due ?? null, assignee_id: row.people[0]?.id ?? null });
@@ -126,7 +142,7 @@ export function todoMaker(send, kept = { get: () => null, set() {} }, { uuid = (
 }
 
 /** What the problem offers next: trying again, reading again, or nothing. */
-export const wayOut = (problem) => ({ down: "retry", notSaved: "retry", unknown: "check" }[problem.kind] ?? null);
+export const wayOut = (problem) => ({ down: "retry", notSaved: "retry", unknown: "check", busy: "retry" }[problem.kind] ?? null);
 export const problemText = (problem) => (problem.kind === "changed" ? T.problems.changed(problem.who) : T.problems[problem.kind] ?? T.problems.down);
 
 /** A write of the browser: the session's token, JSON both ways, and an answer that is not JSON is an empty one. */

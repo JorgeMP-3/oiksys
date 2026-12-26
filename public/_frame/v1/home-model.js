@@ -98,13 +98,14 @@ const inZone = (timeZone, options) => { try { return new Intl.DateTimeFormat("sv
 export function taskRows(value, { link, plane = null }) {
   if (value?.schema_version !== "nexo-plan.v1" || !Array.isArray(value.items) || value.state === "unavailable") invalid("plan");
   const zone = text(value.timezone) || undefined, days = inZone(zone, { year: "numeric", month: "2-digit", day: "2-digit" }), hours = inZone(zone, { hour: "2-digit", minute: "2-digit" });
-  const today = day(value.day), seen = new Set(), keys = new Set();
-  const rows = value.items.filter((item) => item && typeof item === "object").map((item) => {
+  const today = day(value.day), keys = new Set(), items = value.items.filter((item) => item && typeof item === "object"), met = new Set(), twice = new Set();
+  for (const id of items.map((item) => text(item.id))) met.has(id) ? twice.add(id) : met.add(id);
+  const rows = items.map((item) => {
     // A button needs three things: whose row it is, which version was seen and that this person may. Without them it only opens.
-    // Of two with the same identifier only the first one has it: a button could not tell them apart.
-    const id = text(item.id), own = Boolean(id) && !seen.has(id), can = canOf(item), versioned = own && item.revision != null, client = clientOf(item.client), people = peopleOf(item.assignees);
+    // Of two with the same identifier neither has it: a button could not tell them apart, and in another order what was put
+    // off would be the other one.
+    const id = text(item.id), own = Boolean(id) && !twice.has(id), can = canOf(item), versioned = own && item.revision != null, client = clientOf(item.client), people = peopleOf(item.assignees);
     const { area = "tasks", icon, arrived = false } = SECTIONS[item.source?.section] ?? {}, at = instant(item.date), on = day(item.date) ?? (at && days.format(new Date(at))), title = text(item.title) || t.untitled;
-    if (own) seen.add(id);
     return row("tasks", own ? id : nameless(item.href, title), area === "tasks" ? "work" : "decision", { title, client, context: client?.name ?? "", body: readableReason(text(item.reason), { timeZone: zone }), people, revision: item.revision ?? null, today, urgent: item.urgent === true, shared: item.scope === "shared",
       ...(area === "tasks" ? {} : { from: area, label: t.sources[area], icon }), ...(arrived ? { waits: true, at, since: at ?? on } : { due: on, hour: at ? hours.format(new Date(at)) : "" }),
       href: link(item.href), out: true, actions: [...(versioned && can.has("done") ? ["done"] : []), ...(own ? ["later"] : []), ...(versioned && can.has("assign") ? ["assign"] : []), "openPlane"] });
@@ -369,7 +370,7 @@ export function laterOf(value) {
   return new Map(value.items.filter((item) => text(item?.source) && text(item.id) && day(item.until)).map((item) => [`${item.source}:${item.id}`, item.until]));
 }
 
-const localDay = (now) => new Intl.DateTimeFormat("sv-SE", { year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+export const localDay = (now) => new Intl.DateTimeFormat("sv-SE", { year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 const newest = (rows) => rows.sort((a, b) => time(b.at) - time(a.at));
 const time = (value) => { const at = Date.parse(value ?? ""); return Number.isFinite(at) ? at : -Infinity; };
 

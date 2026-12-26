@@ -3,7 +3,7 @@
 // filter and the period live in the address, so Back, a refresh and a copied link lead to the same place.
 import { blockFailure, chosenOf, clientOf, clientPeriodOf, clientsAddress, listFailure, listFilterOf, matching } from "./clients-model.js";
 import { about, byClient, isAbsent, listsOf } from "./home-model.js";
-import { copyOf, lastAsked, perform, problemOf, todoMaker, undoOf, TOGETHER } from "./work-actions.js";
+import { copyOf, lastAsked, overNow, perform, problemOf, todoMaker, undoOf, wayOut, TOGETHER } from "./work-actions.js";
 
 const REGISTRY = "/api/admin/client-registry";
 const today = () => new Intl.DateTimeFormat("sv-SE").format(new Date());
@@ -53,7 +53,7 @@ export function createClients({ reads, blocks, send, address, figures = false, d
     }
   }
   // What goes beside the names: the figures, and what waits for this person, each source alone, as in Inicio. With
-  // a client open the list has only the names (work.css), and none of it is asked for. Two at a time, so that the next page
+  // a client open the list has only the names (work.css), and it is not asked for. Two at a time, so that the next page
   // somebody opens does not wait for all of them. Only the last answer that was asked for counts.
   const BESIDE = [...(figures ? ["figures"] : []), ...(reads.later ? ["later"] : []), ...WORK], due = new Set(), hidden = () => state.chosen.kind !== "list";
   async function readOne(id) {
@@ -65,7 +65,9 @@ export function createClients({ reads, blocks, send, address, figures = false, d
   }
   async function readBeside(ids = BESIDE) {
     for (const id of ids) due.add(id);
-    if (!due.size || hidden()) return;
+    // What was put off is also said beside the to-dos of the open client, and it is known from nowhere else.
+    if (hidden()) return due.has("later") && blocks.some(({ id }) => id === "todos") && due.delete("later") && readOne("later");
+    if (!due.size) return;
     // All at once the first time: the lines do not come in one by one under the finger.
     const show = () => state.together || set({ together: true }), limit = setTimeout(show, TOGETHER), next = async () => { for (const id of due) { if (hidden()) return; due.delete(id); await readOne(id); } };
     await Promise.all([next(), next()]);
@@ -252,11 +254,21 @@ export function createClients({ reads, blocks, send, address, figures = false, d
     set({ busy, done: { of: one.id, action: "done", title: row.title, needs: "todos", todo: { ...row, revision: result.body?.revision ?? row.revision }, client: one } });
     await again(one);
   }
+  /** A to-do of the open client as it is now, or null. */
+  const todo = (key) => answers.get(keyOf(client(), "todos"))?.rows?.find((other) => other.key === key) ?? null;
   /** `edit` with what changes, or `delete`. @returns the problem, or null when it was saved */
   async function change_(action, { key }, change = {}) {
-    const one = client(), row = answers.get(keyOf(one, "todos"))?.rows?.find((other) => other.key === key);
+    const one = client(), row = todo(key);
     if (!row) return { kind: "gone" };
     if (state.busy.has(key)) return { kind: "busy" };
+    if (action === "edit") {
+      const over = overNow(row, change);
+      if (over.both.length) return { kind: "changed", who: "" };
+      if (over.same) return null;
+      change = over.change;
+    }
+    // The day until which it waits: the server does not keep it for what is deleted.
+    const until = state.later.get(key);
     set({ busy: new Set([...state.busy, key]), done: null });
     const result = await perform(send, action, row, change), busy = new Set(state.busy);
     busy.delete(key);
@@ -268,16 +280,28 @@ export function createClients({ reads, blocks, send, address, figures = false, d
       return result.problem;
     }
     const given = change.person && change.person !== row.people[0]?.id;
-    set({ done: { of: one.id, action: given ? "given" : action, title: change.title ?? row.title, to: change.name, free: action === "edit" && !change.person ? change.at?.name ?? "" : null, needs: "todos", did: action, at: change.at?.id, todo: { ...row, revision: result.body?.revision ?? row.revision }, client: one } });
+    set({ done: { of: one.id, action: given ? "given" : action, title: change.title ?? row.title, to: change.name, free: action === "edit" && !change.person ? change.at?.name ?? "" : null, needs: "todos", did: action, input: change, until, at: change.at?.id, todo: { ...row, revision: result.body?.revision ?? row.revision }, client: one } });
     await again(one);
     return null;
   }
   async function unfinish() {
-    const { todo, client: one, did = "done" } = state.done, [action, input] = undoOf(did, todo);
-    set({ done: { ...state.done, todo: null } });
+    const said = state.done, { todo, client: one, did = "done", input: before, until } = said, [action, input] = undoOf(did, todo, before);
+    set({ done: { ...said, todo: null } });
     const made = did === "delete" ? await make(copyOf(todo)) ?? { ok: false, problem: { kind: "busy" } } : null, result = made ?? await perform(send, action, todo, input);
-    if (!result.ok) { set({ done: { ...state.done, todo, problem: result.problem } }); return refused(result.problem); }
-    set({ done: null });
+    if (!result.ok) {
+      // It is offered again only if it can still go well. If somebody was first, what there is now is read.
+      const more = wayOut(result.problem), { done } = state;
+      set({ done: { ...(done?.of === said.of ? done : { ...said, title: "", to: "" }), todo: more ? todo : null, problem: result.problem } });
+      await refused(result.problem);
+      if (!more && client()?.id === one.id) await again(one);
+      return;
+    }
+    // What was deleted is another one for the server, which has to be told again until when it waits.
+    const row = { source: "todos", id: result.item?.id }, waits = did === "delete" && until > today();
+    if (waits) {
+      const { ok } = await perform(send, "later", row, { until });
+      set({ done: ok ? null : { of: one.id, action: "back", title: todo.title }, ...(ok ? { later: new Map([...state.later, [`todos:${row.id}`, until]]) } : {}) });
+    } else set({ done: null });
     await again(one);
   }
   /** @returns {Promise<{ kind: string } | null>} the problem, or null when it was saved; `twice`: this very one is on its way */
@@ -303,7 +327,7 @@ export function createClients({ reads, blocks, send, address, figures = false, d
   const back = (row) => { const until = state.later.get(row.key); return until > today() ? { ...row, until } : row; };
 
   return {
-    start, fresh, open, choosePeriod, filter, ask, again: seeNow, save, finish, edit: (row, change) => change_("edit", row, change), remove: (row) => change_("delete", row), add, client, recover, people: reads.people,
+    start, fresh, open, choosePeriod, filter, ask, again: seeNow, save, finish, edit: (row, change) => change_("edit", row, change), remove: (row) => change_("delete", row), add, todo, client, recover, people: reads.people,
     draft: (text) => drafts?.set(`todo:${client()?.id}`, text || null), /** What was half written for the client of the address, also when it is not of this person any more. */
     draftOf: () => draftOf(state.chosen.id),
     archived: async (on) => (on ? readArchived() : set({ archived: null })),
