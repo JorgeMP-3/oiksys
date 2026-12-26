@@ -8,11 +8,11 @@ import { planeLink } from "./work-model.js";
 import { connectHref } from "./plane-link.js";
 import { namedSentence, readAdministrators } from "./admins-model.js";
 import { mountClients } from "./clients-view.js";
+import { overList } from "./over-list.js";
 
 startFrame();
 const may = (what) => (data.can ?? []).includes(what), blocks = (data.blocks ?? []).flatMap((block) => (block.id === "ads" ? [block, { ...block, id: "attention" }] : [block])), has = (id) => blocks.some((block) => block.id === id);
-const at = (query) => location.pathname + (query === "?" ? "" : query);
-const address = { search: () => location.search, push: (query) => history.pushState(null, "", at(query)), replace: (query) => history.replaceState(null, "", at(query)) };
+const address = overList(["cliente"], () => clients.moved());
 // The notices of the agents and the problems that people tell are of no client.
 const work = homeReads({ data, read, pages: PAGES });
 delete work.sources.agents;
@@ -30,7 +30,6 @@ const show = () => {
 clients.subscribe(show);
 show();
 top.offer(may("clients"));
-addEventListener("popstate", clients.moved);
 returned(clients.fresh);
 clients.start();
 mountClients(document.querySelector("[data-ok-clients]"), { clients, data, blocks, costs: reads.costs, manages: may("clients"),

@@ -6,6 +6,7 @@ import { addressOf, countOf, doneRows, fromTray, outcomeOf, toClassify } from ".
 import { homeReads } from "./home-reads.js";
 import { connectHref } from "./plane-link.js";
 import { mountHome } from "./home-view.js";
+import { overList } from "./over-list.js";
 import { pageOfFragment } from "./menu-model.js";
 import { namedSentence, readAdministrators } from "./admins-model.js";
 import T from "./es-work.js";
@@ -26,7 +27,7 @@ const { sources, later } = homeReads({ data, read, pages: PAGES });
 let sheet = null;
 const { pieces } = sources;
 if (pieces) sources.pieces = async () => { const [rows, own] = await Promise.all([pieces(), import("./piece-sheet.js")]); sheet = own; return rows; };
-const address = { search: () => location.search, push: (query) => history.pushState(null, "", location.pathname + query), replace: (query) => history.replaceState(null, "", location.pathname + query) };
+const address = overList(["abre", "nuevo"], () => home.moved());
 const home = createHome({ sources, me: data.person?.id, writes: "todos" in sources && may("todos"), later, finished: !may("done") ? undefined : () => read("/api/work/v1/done").then(doneRows),
   outcome: !may("outcome") ? undefined : (key) => { const at = key.indexOf(":"); return read(`/api/work/v1/outcome?${new URLSearchParams({ source: key.slice(0, at), id: key.slice(at + 1) })}`).then(outcomeOf); }, send, address, drafts });
 
@@ -39,7 +40,6 @@ const show = () => {
 home.subscribe(show);
 show();
 top.offer("todos" in sources && may("todos"));
-addEventListener("popstate", home.moved);
 addEventListener("online", home.back);
 const started = home.start();
 // Whom to ask, by their names; without them, the general words.

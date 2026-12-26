@@ -7,6 +7,7 @@ import { namedSentence, readAdministrators } from "./admins-model.js";
 import { createHelp } from "./help-state.js";
 import { addressOf, guidesFor, hasOf, MAP, meantBy, placeOfPage, VIEWS } from "./help-model.js";
 import { mountHelp } from "./help-view.js";
+import { overList } from "./over-list.js";
 import { createProblems } from "./problems-state.js";
 import { deviceOf, UUID } from "./problems-model.js";
 import { readPicture } from "./problems-picture.js";
@@ -17,7 +18,7 @@ const place = document.querySelector("[data-ok-help]"), about = { ...JSON.parse(
 const keeps = (data.can ?? []).includes("problems");
 const offered = Object.keys(VIEWS).filter((id) => (id === "news" ? news.length : id !== "problems" || keeps || about.issues));
 for (const view of document.querySelectorAll("[data-ok-view]")) if (!offered.includes(view.dataset.okView)) view.remove();
-const address = { search: () => location.search, push: (query) => history.pushState(null, "", location.pathname + query), replace: (query) => history.replaceState(null, "", location.pathname + query) };
+const address = overList(["abrir"], () => help.moved());
 // What follows the «#» in the addresses of before (a guide, a problem, the form) becomes part of this address.
 // Who may tell and read them is of Incidencias, one step inside when OikSys keeps its own.
 const placed = ({ ver, abrir, at }) => ({ ver, abrir, ...(at === "admin" && keeps && about.issues ? { tipo: "incidencias" } : {}) });
@@ -54,7 +55,6 @@ show();
 let opened = null;
 const follow = () => { const { view, open } = help.state(), id = view === "problems" && UUID.test(open ?? "") ? open : null; if (id !== opened) { opened = id; problems.open(id); } };
 if (problems) { help.subscribe(follow); follow(); }
-addEventListener("popstate", help.moved);
 addEventListener("hashchange", () => { const again = meantBy(location.hash, location.search); if (!again) return; help.go(placed(again), { replace: true }); if (again.form) tell("", again.kind); toAdmin(again); });
 const view = mountHelp(place, { help, problems, about, news, data, guides: () => guides, who: () => who, reach: () => reach, tell, pages: PAGES });
 // With OikSys keeping them, the form does not wait for Incidencias.

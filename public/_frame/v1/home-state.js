@@ -150,6 +150,8 @@ export function createHome({ sources, later, finished, outcome, send, address, m
   function go(to, { replace = false } = {}) {
     const next = { view: state.view, open: null, form: false, ...to }, query = addressOf(address.search(), next);
     if (query !== address.search()) address[replace ? "replace" : "push"](query);
+    // «Nuevo pendiente» opens over the view it is asked from: whoever closes it is in that one again.
+    next.view = placeOf(address.search()).view;
     // What was said of the last thing goes when the next one opens: it would cover its buttons.
     const said = { gone: null, ...(next.open || next.form ? { done: null } : {}) };
     // Whoever closes a row goes back to it.

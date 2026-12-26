@@ -5,6 +5,7 @@ import { data, session, read, csrf, drafts, band, returned, startFrame } from ".
 import { createPieces } from "./pieces-state.js";
 import { groupsOf, performanceRows } from "./pieces-model.js";
 import { mountPieces } from "./pieces-view.js";
+import { overList } from "./over-list.js";
 import { planeLink } from "./work-model.js";
 import { sender } from "./work-actions.js";
 import { connectHref, planeLinkNeeded, planeProjectCount } from "./plane-link.js";
@@ -24,8 +25,7 @@ const section = (id, versions) => async (query, { timeout = 65_000 } = {}) => {
   return value;
 };
 let projects = null, connect = null, alone = false, who = null, asked = false;
-const at = (query) => location.pathname + query;
-const address = { search: () => location.search, push: (query) => history.pushState(null, "", at(query)), replace: (query) => history.replaceState(null, "", at(query)) };
+const address = overList(["abre", "aprobar"], () => pieces.moved());
 const pieces = createPieces({ me: data.person?.id?.toLowerCase(), sees, send, address, drafts, reads: { studio: section("studio", ["nexo-estudio.v1", "nexo-estudio.v2"]), paid: section("paid", ["nexo-paid.v1"]) },
   group: (lists, today) => groupsOf(lists, { today, link, projects: projects ?? [], words: P, approves: sees.approves }) });
 
@@ -46,7 +46,6 @@ const draw = mountPieces(document.querySelector("[data-ok-pieces]"), { pieces, s
   // Where to link the account: what the server says in its answer, or the session. Only an address of this site.
   connect: (own) => { const way = planeLinkNeeded({ status: 409, code: "plane_link_required", connect: own })?.connect ?? connect; return way && connectHref(way); },
   who: () => { if (!asked) { asked = true; readAdministrators().then((names) => { who = namedSentence("{who}", names.filter((name) => name !== data.person?.name), P.admins); if (who) draw(); }); } return who ?? P.whoRuns; } });
-addEventListener("popstate", pieces.moved);
 returned(pieces.fresh);
 pieces.start();
 show();

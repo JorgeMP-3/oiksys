@@ -7,11 +7,12 @@ import { namedSentence, readAdministrators } from "./admins-model.js";
 import { createProfile } from "./profile-state.js";
 import { addressOf, meantBy } from "./profile-rows.js";
 import { mountProfile } from "./profile-view.js";
+import { overList } from "./over-list.js";
 import T from "./es-profile.js";
 
 startFrame();
 const place = document.querySelector("[data-ok-profile]"), about = JSON.parse(place.dataset.okProfile), source = document.querySelector("[data-ok-source]").content.firstElementChild;
-const address = { search: () => location.search, push: (query) => history.pushState(null, "", location.pathname + query), replace: (query) => history.replaceState(null, "", location.pathname + query) };
+const address = overList(["ver"], () => profile.moved());
 // What follows the «#» in the addresses of before becomes part of this address.
 const meant = meantBy(location.hash);
 if (meant) address.replace(addressOf(location.search, meant));
@@ -34,7 +35,6 @@ const profile = createProfile({ read, send, session, address, about, ownName: T.
 const top = band({ onBack: () => profile.go(null) }), show = () => top.open(Boolean(profile.state().open));
 profile.subscribe(show);
 show();
-addEventListener("popstate", profile.moved);
 addEventListener("hashchange", () => { const again = meantBy(location.hash); if (again) profile.go(again, { replace: true }); });
 const view = mountProfile(place, { profile, about, data, who: () => who, inMenu, role: document.querySelector(".ok-who-name small")?.textContent ?? "", source });
 // Who else administers, by name: until it is known, the sentence without names.

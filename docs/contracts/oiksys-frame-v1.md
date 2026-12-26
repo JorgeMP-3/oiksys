@@ -221,6 +221,8 @@ These can be linked and shared. Nothing in an address gives access: the page ask
 
 A filter that is not one of these is ignored.
 
+**Closing is going back.** What a page opens over its list is a step of the history: `abre`, `nuevo`, `aprobar`, `cliente`, `web`, `abrir`, `#campaign-<uuid>` and, in Mi perfil, `ver`. Closing it takes back every step since the list, whether it is closed with the way back, the cross, Escape or by finishing with it. Back then leads to where the person was before the list and does not open it again, and the list is where it was. Who arrived by the address of something open gets the list in its place. Another view, a filter or a period are still steps. A page of the portal gets all this from `overList`, in [`over-list.js`](../../public/_frame/v1/over-list.js), and writes no steps by itself.
+
 **Four pages end with the proposed design,** and what linked them goes on working, with what follows `?` and `#`. Until then each one
 still opens. The table is `RETIRED`, in [`src/frame-pages.mjs`](../../src/frame-pages.mjs).
 

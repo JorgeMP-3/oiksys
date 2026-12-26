@@ -2,15 +2,16 @@
 // month for each area. What is read and chosen is in plan-state.js, what it means in plan-model.js, and plan-view.js
 // draws it. It writes nothing.
 import { data, session, read, band, startFrame, PAGES } from "./work-frame.js";
-import { AREAS, waiting } from "./plan-model.js";
+import { AREAS, planAddress, planState, waiting } from "./plan-model.js";
 import { createPlan } from "./plan-state.js";
 import { mountPlan } from "./plan-view.js";
+import { overList } from "./over-list.js";
 import { myClientsOf, planClientPageOf } from "./clients-model.js";
 import { planeLink } from "./work-model.js";
 import t from "./es-plan.js";
 
 startFrame();
-const plan = createPlan({ read, address: { href: () => location.href, push: (to) => history.pushState(null, "", to), replace: (to) => history.replaceState(null, "", to) } });
+const plan = createPlan({ read, address: overList(["#"], () => plan.moved(), (to) => planAddress(to, { ...planState(to), open: null })) });
 const top = band({ onView: (view) => plan.go({ view, open: null }), onBack: () => plan.go({ open: null }) });
 // The addresses of before had one page for the three areas: it opens the one of this person's role.
 if (plan.state().view === "areas") {
@@ -26,7 +27,6 @@ const show = () => {
 };
 plan.subscribe(show);
 show();
-addEventListener("popstate", plan.moved);
 const draw = mountPlan(document.querySelector("[data-ok-plan]"), { plan,
   plane: (href) => planeLink(href, { plane: data.plane, workspace: data.workspace }), piecesHref: (data.blocks ?? []).find(({ id }) => id === "studio")?.href ?? null });
 plan.load();

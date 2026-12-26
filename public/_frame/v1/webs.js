@@ -3,6 +3,7 @@ import { ask } from "./session.js";
 import { band, csrf, data, read, send, session, startFrame } from "./work-frame.js";
 import { createWebs } from "./webs-state.js";
 import { mountWebs } from "./webs-view.js";
+import { overList } from "./over-list.js";
 import W from "./es-webs.js";
 
 export async function upload(url, body) {
@@ -12,7 +13,7 @@ export async function upload(url, body) {
 }
 
 startFrame();
-const address = { search: () => location.search, push: (query) => history.pushState(null, "", location.pathname + query), replace: (query) => history.replaceState(null, "", location.pathname + query) };
+const address = overList(["web", "version", "con", "webs"], () => { view.close(); webs.moved(); });
 const webs = createWebs({ read, send, session, ingest: upload, address });
 const view = mountWebs(document.querySelector("[data-ok-webs]"), webs, data);
 const top = band({ onAction: view.create, onBack: () => webs.open() });
@@ -24,5 +25,4 @@ webs.subscribe(() => {
   document.title = W.titleOf(place.kind === "admin" ? W.admin : webs.current()?.name);
   view.draw();
 });
-addEventListener("popstate", () => { view.close(); webs.moved(); });
 webs.start();
