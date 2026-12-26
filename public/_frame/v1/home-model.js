@@ -101,6 +101,12 @@ export function taskRows(value, { link, plane = null }) {
 }
 
 /**
+ * What tells a piece from another one with the same execution. The list of Inicio and the one of a client come from the
+ * same place, so it is the same in both.
+ */
+export const pieceOf = (item) => JSON.stringify([item?.what, item?.work_item?.id, item?.work_item?.href, item?.work_item?.name, item?.format].map((value) => value ?? null));
+
+/**
  * The pieces that wait for a review, from GET /api/sections/studio (`to_review`), for whoever approves
  * (`capabilities.format_approvals`): for the rest it is not a decision of theirs. Which ones can be decided here, the
  * same rule as in Piezas says it (format-candidates.js); any other piece opens where it lives.
@@ -117,7 +123,7 @@ export function pieceRows(value, { link, approves = false }) {
   return (approves ? items : []).filter((item) => text(item?.work_item?.name)).map((item) => {
     const name = text(item.work_item.name), client = clientOf(item.client ?? item.project), approval = approvals.get(item);
     const execution = text(item.approval?.execution_id), id = named.get(execution) === item ? execution : nameless(item.work_item.href, name);
-    return row("pieces", id, "decision", { title: name, client, context: [client?.name, text(item.author?.display_name)].filter(Boolean).join(" · "), due: day(item.due_date), body: text(item.note), waits: true, name, format: text(item.format),
+    return row("pieces", id, "decision", { title: name, piece: pieceOf(item), client, context: [client?.name, text(item.author?.display_name)].filter(Boolean).join(" · "), due: day(item.due_date), body: text(item.note), waits: true, name, format: text(item.format),
       author: text(item.author?.display_name), since: item.since ?? null, approval, href: link(item.work_item.href), out: true,
       actions: [...(approval ? ["review", "approve"] : []), "openPlane"] });
   });

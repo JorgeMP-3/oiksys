@@ -16,9 +16,9 @@ export function clientReads({ read, link, work = { sources: {} }, session = null
   const id = (client) => encodeURIComponent(client.id), waiting = { ...work.sources };
   // Who Anuncios has, once the list has asked for it. An open client asks only for what is its own, and not for this.
   let inAds = null;
-  // The pieces that Inicio has, by the name of their row: only those can be opened there. With the list read, it is known.
+  // The piece that each row of Inicio opens, by the name of the row: only those can be opened there. With the list read, it is known.
   let inHome = null;
-  if (waiting.pieces) waiting.pieces = async () => { const rows = await work.sources.pieces(); inHome = new Set(rows.map((row) => row.key)); return rows; };
+  if (waiting.pieces) waiting.pieces = async () => { const rows = await work.sources.pieces(); inHome = new Map(rows.map((row) => [row.key, row.piece])); return rows; };
   async function studio(client) {
     const [value] = await Promise.all([read("/api/sections/studio?" + new URLSearchParams({ project_id: client.plane }), { timeout: SLOW }), inHome ?? waiting.pieces?.().catch(() => null)]);
     return studioBlockOf(value, link, T.clients.untitled, inHome);
