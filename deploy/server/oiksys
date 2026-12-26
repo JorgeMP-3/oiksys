@@ -318,6 +318,8 @@ def check_https(config, timeout=90, route=None):
                 context = ssl.create_default_context(cafile=ca)
                 with socket.create_connection(("127.0.0.1", 443), timeout=5) as sock:
                     conn.sock = context.wrap_socket(sock, server_hostname=name)
+                    if route:
+                        conn.sock.settimeout(route["timeout"] + 1)
                     conn.request("GET", path)
                     if conn.getresponse().status == status:
                         break

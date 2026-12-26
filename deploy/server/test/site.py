@@ -432,6 +432,9 @@ class Installation(unittest.TestCase):
         self.assertEqual(module.read(keys / "services"), {"reserve": services["reserve"]})
         self.assertEqual([p.read_text() for p in (state / "retired").glob("*/example")], ["one"])
         self.assertNotIn("cuts", (state / module.OVERLAY).read_text())
+        withdrawn = (state / "caddy/withdrawn/cortes.caddy").read_text()
+        self.assertIn("/api/cortes/* /cortes /cortes/*", withdrawn)
+        self.assertIn("respond 404", withdrawn)
         self.assertEqual(set(module.policy(self.site)), {"reserve"})
 
     @patch("os.chown")

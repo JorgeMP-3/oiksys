@@ -49,6 +49,8 @@ def catalogue(site, revision, names):
         "oiksys-local:" + revision, "node", OPERATOR, "routes"]))
     if set(names) != {route["id"] for route in routes} or set(names) != set(policy(site)):
         raise ValueError("Check the application manifest, route and allowed roles.")
+    if len(routes) > 128:
+        raise ValueError("The portal signer supports at most 128 application audiences.")
     for route in routes:
         # The source download belongs to Caddy and is not in the portal's reserved list.
         if route["page"] and route["path"] == "source":
@@ -144,9 +146,10 @@ def apply(state, compose):
         targets = [] if plan["add"] else ["gateway-" + name, "app-" + name]
         compose("rm", "-sf", "proxy", "portal", *targets)
         if not plan["add"]:
-            subprocess.run(["docker", "network", "rm", "--force", "oiksys_app-" + name], check=True)
             compose("up", "-d", "--wait", "--wait-timeout", "180", "postgres")
             compose("run", "--rm", "--no-deps", "-T", "portal", "node", OPERATOR, "revoke", name)
+            # Even a targeted Compose run can create every network of the old project.
+            subprocess.run(["docker", "network", "rm", "--force", "oiksys_app-" + name], check=True)
         store(pending / "stopped", b"")
     if plan["add"]:
         if not package.exists():
