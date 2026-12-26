@@ -154,15 +154,16 @@ export function mountPieces(place, { pieces, sees, projects, alone, connect, who
 
   // ── Approving several, seeing each one ────────────────────────────────────
   function sheet(state) {
-    const s = P.sheet, rows = pieces.forSheet(), able = pieces.approvable().length, calm = pieces.calm().length, { marked, busy, more } = state, own = pieces.groups().find((group) => group.key === "review"), working = rows.some((row) => busy.has(row.key)), skipped = pieces.waiting().length - rows.length, all = marked.size > 0 && marked.size >= Math.min(calm, pieces.most);
+    const s = P.sheet, rows = pieces.forSheet(), able = pieces.approvable().length, calm = pieces.calm().length, { marked, busy, more } = state, own = pieces.groups().find((group) => group.key === "review"), working = rows.some((row) => busy.has(row.key)), unsure = rows.filter((row) => state.problems.get(row.key)?.kind === "unknown"), skipped = pieces.waiting().length - rows.length, all = marked.size > 0 && marked.size >= Math.min(calm, pieces.most);
     const back = () => pieces.go({ sheet: false });
     return html`<section class="ok-list-area pz-sheet" aria-labelledby="pz-sheet-title" @keydown=${(event) => { if (event.key === "Escape" && !event.defaultPrevented && !state.open) back(); }}>
       <header class="pz-sheet-top"><h2 class="ok-panel-title" id="pz-sheet-title" tabindex="-1">${P.many}</h2><p>${s.text}${able > pieces.most ? ` ${s.limit}` : nothing}</p>
+        ${unsure.length ? problemLine(s.unsure(unsure.length), html`<button type="button" ?disabled=${working} @click=${() => pieces.check(unsure[0].key)}>${a.check}</button>`) : nothing}
         ${calm ? html`<button class="ok-older" type="button" ?disabled=${working} @click=${pieces.markAll}>${all ? s.none : calm < able ? s.calm : s.all}</button>` : nothing}</header>
       ${own?.state === "down" ? empty([P.down.step(P.steps.review), ""], button({ label: T.retry, click: pieces.retry })) : !rows.length ? empty(own?.more ? P.empty.sheetSoFar : P.empty.sheet, button({ label: P.back, click: back })) : html`<ul class="pz-cards">${repeat(rows, (row) => row.key, (row) => { const on = marked.has(row.key), problem = state.problems.get(row.key), waits = busy.has(row.key), may = row.actions.includes("approve");
         return html`<li class="pz-card" data-key=${row.key} ?data-on=${on} ?data-busy=${waits} ?data-open=${state.open === row.key}>
           <label><span class="pz-shot">${shows(row) ? html`<img @error=${lost(row)} src=${row.preview.src} width=${row.preview.width ?? nothing} height=${row.preview.height ?? nothing} alt=${row.title}>` : icon("piece")}</span>
-            <span class="pz-pick"><input type="checkbox" .checked=${on} ?disabled=${waits || !may || (!on && marked.size >= pieces.most)} aria-label="${s.pick}: ${row.title}" @change=${() => pieces.mark(row.key)}><span aria-hidden="true">${s.pick}</span></span></label>
+            <span class="pz-pick"><input type="checkbox" .checked=${on} ?disabled=${waits || !may || unsure.includes(row) || (!on && marked.size >= pieces.most)} aria-label="${s.pick}: ${row.title}" @change=${() => pieces.mark(row.key)}><span aria-hidden="true">${s.pick}</span></span></label>
           <div><a class="ok-row-main" href=${pieces.href({ open: row.key })} @click=${open(row.key)}><b>${together(row.title)}</b><span class="ok-row-context"><span>${row.client.name}</span>${row.format ? html`<span>${together(row.format)}</span>` : nothing}</span></a></div>
           ${newsOf(row)}${problem ? problemOf(row, problem) : nothing}</li>`; })}</ul>`}
       ${own?.more ? html`<button class="ok-older" type="button" ?disabled=${Boolean(more?.loading)} @click=${() => pieces.more("review")}>${P.next}</button>` : nothing}
@@ -211,11 +212,11 @@ export function mountPieces(place, { pieces, sees, projects, alone, connect, who
     return html`<form class="ok-fill ok-writes-in" @submit=${send}>
       <label><span>${t.draft}</span><textarea rows="4" maxlength="2000" .value=${text} @input=${(event) => pieces.draft(row.key, event.target.value)}></textarea></label>
       <p class="ok-fill-note">${t.draftHint}</p>
-      <div class="ok-fill-end">${button({ label: T.cancel, click: () => { pieces.draft(row.key, ""); set({ writing: false }); } })}${button({ label: a.changes, type: "submit", variant: "primary", needs: needsOf("changes", row), disabled: pieces.state().busy.has(row.key) })}</div>
+      <div class="ok-fill-end">${button({ label: T.cancel, click: () => { pieces.draft(row.key, ""); set({ writing: false }); } })}${button({ label: a.changes, type: "submit", variant: "primary", needs: needsOf("changes", row), disabled: pieces.state().busy.has(row.key) || pieces.state().problems.get(row.key)?.kind === "unknown" })}</div>
     </form>`;
   }
   function panel(row, newer) {
-    const state = pieces.state(), busy = state.busy.has(row.key), problem = state.problems.get(row.key), has = (id) => row.actions.includes(id), close = () => pieces.go({ open: null }), refused = Boolean(newer) || ["denied", "author"].includes(problem?.kind);
+    const state = pieces.state(), busy = state.busy.has(row.key), problem = state.problems.get(row.key), has = (id) => row.actions.includes(id), close = () => pieces.go({ open: null }), refused = Boolean(newer) || ["denied", "author", "unknown"].includes(problem?.kind);
     const all = row.step === "review" ? pieces.waiting() : [], at = all.findIndex((one) => one.key === row.key), beside = (step) => all[at + step] && (() => pieces.go({ open: all[at + step].key }, { replace: true }));
     const approve = () => askApprove(row, () => pieces.act("approve", row.key));
     const write = () => { set({ writing: true }); reach(place.querySelector(".ok-fill textarea")); };

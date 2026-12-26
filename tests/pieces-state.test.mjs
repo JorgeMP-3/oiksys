@@ -70,6 +70,27 @@ test("an answer that never came is not sent again: the lists are read, and what 
   assert.deepEqual([gone.pieces.state().problems.size, gone.pieces.state().done.title, gone.sent.length], [0, "Formato 1", 1]);
 });
 
+test("a piece whose answer never came is not marked nor sent again before checking, alone or with others", async () => {
+  const { pieces, sent } = await setup({ search: "?aprobar=1", answers: [null, approved(yes(3))] }), marked = () => [...pieces.state().marked], problem = (n) => pieces.state().problems.get(uuid(n))?.kind;
+  pieces.mark(uuid(1));
+  pieces.mark(uuid(2));
+  await pieces.approveMarked();
+  assert.deepEqual([problem(1), problem(2), marked()], ["unknown", "unknown", []]);
+  pieces.mark(uuid(1));
+  assert.deepEqual([marked(), problem(1)], [[], "unknown"], "one by one");
+  pieces.markAll();
+  assert.deepEqual(marked(), [uuid(3)], "nor with the rest");
+  await pieces.approveMarked();
+  assert.deepEqual([sent.map(([, body]) => body.items.map((one) => one.execution_id)), problem(1), problem(2)], [[[uuid(1), uuid(2)], [uuid(3)]], "unknown", "unknown"], "approving another one does not forget them");
+  pieces.go({ sheet: false });
+  assert.equal(problem(1), "unknown", "nor going back to the list");
+  await pieces.act("approve", uuid(1));
+  assert.deepEqual([sent.length, problem(1), problem(2)], [2, "down", "down"], "it is looked at first, and the lists say that it was not saved");
+  pieces.go({ sheet: true });
+  pieces.mark(uuid(1));
+  assert.deepEqual(marked(), [uuid(1)]);
+});
+
 test("a draft is kept until the changes are asked for", async () => {
   const { pieces, kept, sent } = await setup({ answers: [{ status: 503, body: null }, { status: 200, body: {} }] });
   pieces.draft(uuid(2), "No se lee");
