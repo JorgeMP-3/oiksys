@@ -27,10 +27,10 @@ export async function anchorOf(db, id) {
 
 // Two people who have not come in yet: one who has the mail, and one whose mail did not go out.
 async function invited(server, sent, failed) {
-  const make = (door, days) => new Invitations({ db: server.db, roles: server.roleStore, issuer, puerta: door, now: daysAgo(days) }), actor = { id: OWNER };
-  if (sent) await make({ orden: async () => ({ subject: randomUUID(), expires_at: Date.now() + 5 * DAY }) }, 2).create(actor, sent, yes);
+  const make = (door, now) => new Invitations({ db: server.db, roles: server.roleStore, issuer, puerta: door, now }), actor = { id: OWNER }, at = daysAgo(2)();
+  if (sent) await make({ orden: async () => ({ subject: randomUUID(), expires_at: at + WEEK }) }, () => at).create(actor, sent, yes);
   if (!failed) return;
-  const { id } = await make({ orden: async () => { throw new PuertaError(503, "iam_unavailable"); } }, 1).create(actor, failed, yes);
+  const { id } = await make({ orden: async () => { throw new PuertaError(503, "iam_unavailable"); } }, daysAgo(1)).create(actor, failed, yes);
   await server.db.run("UPDATE invitations SET state='rejected', attempts=5, failure_reason='unavailable' WHERE id=$1", [id]);
 }
 const role = (db, days, target, before, after) => db.run("INSERT INTO role_audit (actor_id,target_id,previous_role,new_role,confirmed_at) VALUES ($1,$2,$3,$4,$5)", [OWNER, target, before, after, daysAgo(days)()]);

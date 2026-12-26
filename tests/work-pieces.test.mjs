@@ -27,13 +27,13 @@ for (const { name, wide, launch, context } of browsers()) {
 
     open("a piece is approved seeing its version and what nobody has answered, the next one opens, and it can be taken back", PAGE, async ({ page, writes }) => {
       assert.equal(await figures(page), "4,5,6,3");
-      await row(page, "Vídeo testimonio de taller").locator("a").first().click();
+      await row(page, "Vídeo de Elena en la óptica").locator("a").first().click();
       const panel = page.locator(".ok-panel");
       assert.match(await panel.innerText(), /versión 1[\s\S]*Sin contestar[\s\S]*música del cierre/);
       assert.equal(await page.evaluate(() => document.activeElement.id), "ok-panel-title");
       await panel.getByRole("button", { name: "Aprobar" }).click();
       await page.getByRole("dialog").getByRole("button", { name: "Aprobar la versión 1" }).click();
-      await page.locator("#ok-panel-title", { hasText: "Carrusel Nova de ocasión" }).waitFor();
+      await page.locator("#ok-panel-title", { hasText: "Carrusel Dunas con desayuno" }).waitFor();
       assert.deepEqual(writes.filter((path) => path.includes("approvals")), ["/api/sections/studio/format-approvals"]);
       await steps(page, "4,5,5,4");
       await page.getByRole("button", { name: "Deshacer", exact: true }).click();
@@ -53,15 +53,15 @@ for (const { name, wide, launch, context } of browsers()) {
     });
 
     open("changes are asked for saying what fails, and what is written survives a refresh", PAGE, async ({ page }) => {
-      await row(page, "Vídeo de neumáticos").locator("a").first().click();
+      await row(page, "Vídeo de gafas de sol Cendal").locator("a").first().click();
       await page.locator(".ok-panel").getByRole("button", { name: "Pedir cambios" }).click();
       await page.keyboard.type("La fecha no se lee");
       await page.reload();
       await page.locator(".ok-panel textarea").waitFor();
       assert.equal(await page.locator(".ok-panel textarea").inputValue(), "La fecha no se lee");
       await page.locator(".ok-fill").getByRole("button", { name: "Pedir cambios" }).click();
-      await row(page, "Vídeo de neumáticos").filter({ hasText: "Cambios pedidos" }).waitFor();
-      await row(page, "Vídeo de neumáticos").locator("a").first().click();
+      await row(page, "Vídeo de gafas de sol Cendal").filter({ hasText: "Cambios pedidos" }).waitFor();
+      await row(page, "Vídeo de gafas de sol Cendal").locator("a").first().click();
       assert.match(await page.locator(".ok-said-text").innerText(), /La fecha no se lee/);
       if (wide) await page.keyboard.press("Escape"); else await page.locator("[data-ok-back]").click();
       await page.waitForSelector(".ok-panel", { state: "detached" });
@@ -89,7 +89,7 @@ for (const { name, wide, launch, context } of browsers()) {
       const choices = page.locator(wide ? ".pz-choose select" : "dialog .pz-filters select");
       await choices.first().selectOption({ label: "Luis Pardo" });
       await page.waitForFunction(() => [...document.querySelectorAll(".ok-row-context")].every((one) => one.textContent.includes("Luis Pardo")));
-      await choices.nth(1).selectOption({ label: "Concesionario Norte" });
+      await choices.nth(1).selectOption({ label: "Óptica Nortelia" });
       await page.waitForFunction(() => [...document.querySelectorAll(".ok-row-context")].every((one) => /Norte.*Luis/s.test(one.textContent)));
       const names = await page.locator(".ok-row b").allInnerTexts();
       await page.goto(page.url());
@@ -115,7 +115,7 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.route(/\/next\/estudio\//, (route) => route.fulfill({ contentType: "text/html", body: "<h1>Entrar</h1>" }));
       await page.getByRole("button", { name: "Aprobar 2 piezas" }).click();
       await page.getByRole("heading", { name: "Entrar" }).waitFor();
-      assert.doesNotMatch(await page.content(), /Brisa|Marta Gil|ok-data/);
+      assert.doesNotMatch(await page.content(), /Salina|Marta Gil|ok-data/);
       assert.ok(writes.filter((path) => path.includes("approvals")).length <= 1);
     });
 

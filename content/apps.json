@@ -3,13 +3,13 @@
     "id": "plane",
     "group": "plane",
     "name": "Plane",
-    "tagline": "El gestor del trabajo de diseño",
+    "tagline": "Proyectos y tareas del equipo",
     "url": "{planeUrl}/{workspace}/",
     "action": "Abrir",
-    "what": "Plane reúne el trabajo de diseño: campañas, anuncios y vídeos, con sus proyectos, encargos, briefing, aprobaciones y adjuntos.",
+    "what": "Plane reúne los proyectos del equipo, sus tareas, las aprobaciones y los archivos adjuntos.",
     "uses": [
       "Ver y repartir el trabajo de cada proyecto.",
-      "Seguir una campaña de principio a fin, con sus archivos y decisiones.",
+      "Seguir una tarea de principio a fin, con sus archivos y decisiones.",
       "Escribir páginas y documentación del proyecto."
     ],
     "steps": [
@@ -38,7 +38,7 @@
     ],
     "steps": [
       "Entra en {marca} con tu cuenta.",
-      "Abre Anuncios desde la navegación, cuando esté disponible para tu cuenta."
+      "Abre Anuncios en tu menú o en «Menú completo». Si no está, pídeselo a quien administra {marca}."
     ],
     "connects": [
       "La pasarela de Meta trae los anuncios y sus resultados."
@@ -49,16 +49,16 @@
     "id": "crm",
     "group": "plane",
     "name": "CRM",
-    "tagline": "Contactos y resultados de concesionarios",
-    "url": "/apps/crm/",
-    "action": "Ver estado",
-    "what": "CRM reúne los contactos y resultados de los concesionarios. El módulo está en pruebas antes de abrirse al equipo.",
+    "tagline": "Contactos y resultados de clientes",
+    "url": "/crm/",
+    "action": "Abrir",
+    "what": "CRM reúne los contactos y resultados de los clientes.",
     "uses": [
-      "Consultar contactos, citas y ventas cuando esté disponible."
+      "Consultar contactos, citas y ventas."
     ],
     "steps": [
       "Entra en {marca} con tu cuenta.",
-      "Abre CRM desde la navegación, cuando esté disponible para tu cuenta."
+      "Abre CRM en tu menú o en «Menú completo». Si no está, pídeselo a quien administra {marca}."
     ],
     "connects": [
       "Recibirá datos del navegador CRM y de cargas manuales.",
@@ -70,16 +70,16 @@
     "id": "tableros",
     "group": "plane",
     "name": "Tableros",
-    "tagline": "Pizarras de campañas del equipo",
+    "tagline": "Pizarras de proyectos del equipo",
     "url": "/tableros/",
     "action": "Abrir",
-    "what": "Tableros reúne las pizarras de campañas del equipo. Sigue usando ClickUp como origen.",
+    "what": "Tableros reúne las pizarras de proyectos del equipo. Sigue usando ClickUp como origen.",
     "uses": [
-      "Consultar las campañas en sus pizarras."
+      "Consultar los proyectos en sus pizarras."
     ],
     "steps": [
       "Entra en {marca} con tu cuenta.",
-      "Abre Tableros desde la navegación, cuando esté disponible para tu cuenta."
+      "Abre Tableros en tu menú o en «Menú completo». Si no está, pídeselo a quien administra {marca}."
     ],
     "connects": [
       "Lee Anuncios; ClickUp es origen de datos hasta su corte."
@@ -90,16 +90,16 @@
     "id": "administracion",
     "group": "plane",
     "name": "Administración",
-    "tagline": "Personas, roles y permisos",
+    "tagline": "Personas, puestos y permisos",
     "url": "/equipo/",
     "action": "Abrir",
-    "what": "Administración reúne las personas, sus altas y bajas y el panel de ajustes, roles y permisos, incluidos los del MCP.",
+    "what": "Administración reúne las personas, sus altas y bajas y el panel de ajustes, puestos y permisos, incluidos los del MCP.",
     "uses": [
       "Gestionar personas y permisos según el acceso concedido."
     ],
     "steps": [
       "Entra en {marca} con tu cuenta.",
-      "Abre Administración desde la navegación, cuando esté disponible para tu cuenta."
+      "Abre Administración en tu menú o en «Menú completo». Si no está, pídeselo a quien administra {marca}."
     ],
     "connects": [
       "Se conecta con {marca}, Plane y el MCP."

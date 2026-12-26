@@ -6,7 +6,9 @@ import { shiftMonth as shift } from "../../public/planner-model.js";
 import { workday } from "../calendar.mjs";
 
 const DAY_MS = 86400_000, DEFINITION = "00000000-0000-4000-8000-0000000000d1";
-export const dayOf = (date) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid" }).format(date);
+// One calendar for all: each one made holds memory that JavaScript does not count, and the figures ask for thousands of days.
+const MADRID = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid" });
+export const dayOf = (date) => MADRID.format(date);
 const plus = (day, n) => new Date(Date.parse(day + "T12:00:00Z") + n * DAY_MS).toISOString().slice(0, 10);
 const lastDay = (month) => plus(shift(month, 1) + "-01", -1);
 
@@ -19,35 +21,35 @@ export const expiredDays = 4;
 const LIVE = { group: "completed", phase: null };
 const CAMPAIGNS = [
   // Two months ago
-  { n: 101, at: -2, client: 0, name: "Menú de temporada", ...LIVE, ads: [3, 0], result: [961.2, 58] },
-  { n: 102, at: -2, client: 0, name: "Reservas de grupo", ...LIVE, ads: [2, 0], result: [744.5, 39] },
-  { n: 103, at: -2, client: 1, name: "Clases de prueba", ...LIVE, ads: [2, 0], result: [612.8, 31] },
-  { n: 104, at: -2, client: 2, name: "Visita guiada", ...LIVE, ads: [2, 0], result: [518.3, 36] },
+  { n: 101, at: -2, client: 0, name: "Habitación Albor", ...LIVE, ads: [3, 0], result: [961.2, 58] },
+  { n: 102, at: -2, client: 0, name: "Suite Mirador", ...LIVE, ads: [2, 0], result: [744.5, 39] },
+  { n: 103, at: -2, client: 1, name: "Gafas de sol Cendal", ...LIVE, ads: [2, 0], result: [612.8, 31] },
+  { n: 104, at: -2, client: 2, name: "Desayunos de equipo", ...LIVE, ads: [2, 0], result: [518.3, 36] },
   // The month before
-  { n: 111, at: -1, client: 0, name: "Menú de temporada", from: 101, order: "clone", ...LIVE, ads: [3, 0], result: [1042.6, 71] },
-  { n: 112, at: -1, client: 0, name: "Reservas de grupo", from: 102, order: "clone", ...LIVE, ads: [2, 0], result: [812.3, 41] },
-  { n: 113, at: -1, client: 0, name: "Taller de cocina de otoño", order: "new_campaign", ...LIVE, ads: [2, 0], result: [402, 17] },
-  { n: 114, at: -1, client: 0, name: "Cenas de empresa", order: "modify_price", ...LIVE, ads: [2, 0], result: [388.4, 24] },
-  { n: 115, at: -1, client: 1, name: "Clases de prueba", from: 103, order: "modify_price", ...LIVE, ads: [2, 0], result: [655.9, 37] },
-  { n: 116, at: -1, client: 1, name: "Curso intensivo de inglés", order: "new_campaign", ...LIVE, ads: [1, 0], result: [265.9, 5] },
-  { n: 117, at: -1, client: 1, name: "Matrícula gratuita", ...LIVE, ads: [2, 0], result: [301.7, 19] },
-  { n: 118, at: -1, client: 2, name: "Visita guiada", from: 104, order: "clone", ...LIVE, ads: [2, 2], until: 12, result: [671.3, 44] },
+  { n: 111, at: -1, client: 0, name: "Habitación Albor", from: 101, order: "clone", ...LIVE, ads: [3, 0], result: [1042.6, 71] },
+  { n: 112, at: -1, client: 0, name: "Suite Mirador", from: 102, order: "clone", ...LIVE, ads: [2, 0], result: [812.3, 41] },
+  { n: 113, at: -1, client: 0, name: "Carrusel Dunas de otoño", order: "new_campaign", ...LIVE, ads: [2, 0], result: [402, 17] },
+  { n: 114, at: -1, client: 0, name: "Domingo con salida tardía", order: "modify_price", ...LIVE, ads: [2, 0], until: 37, result: [388.4, 24] },
+  { n: 115, at: -1, client: 1, name: "Gafas de sol Cendal", from: 103, order: "modify_price", ...LIVE, ads: [2, 0], result: [655.9, 37] },
+  { n: 116, at: -1, client: 1, name: "Gafas progresivas Nacarí", order: "new_campaign", ...LIVE, ads: [1, 0], result: [265.9, 5] },
+  { n: 117, at: -1, client: 1, name: "Monturas infantiles", ...LIVE, ads: [2, 0], result: [301.7, 19] },
+  { n: 118, at: -1, client: 2, name: "Desayunos de equipo", from: 104, order: "clone", ...LIVE, ads: [2, 2], until: 12, result: [671.3, 44] },
   { n: 119, at: -1, client: 2, name: "Jornadas de puertas abiertas", order: "new_campaign", ...LIVE, ads: [1, 1], until: 12, legal: "descuadre", result: [109.3, 4] },
   // This month
-  { n: 121, at: 0, client: 0, name: "Vídeo de la nueva carta", video: true, until: 21, order: "new_campaign", phase: "producing", due: -3, who: ["marta"], ads: [0, 0] },
-  { n: 122, at: 0, client: 0, name: "Brunch de fin de semana", until: 37, order: "new_campaign", phase: "final_review", due: 3, who: ["marta"], ads: [0, 0] },
-  { n: 123, at: 0, client: 0, name: "Taller de cocina de invierno", until: 37, legal: "faltan_datos", doubts: 2, from: 113, order: "clone", phase: "producing", due: 5, who: ["luis"], ads: [0, 0] },
-  { n: 124, at: 0, client: 0, name: "Menú de temporada", until: -expiredDays, from: 111, order: "clone", ...LIVE, ads: [3, 3], due: -20, result: [782.4, 45] },
-  { n: 125, at: 0, client: 0, name: "Reservas de grupo", until: 21, from: 112, order: "modify_price", ...LIVE, ads: [2, 2], due: -21, result: [640.2, 53] },
-  { n: 126, at: 0, client: 1, name: "Becas para familias", until: 37, order: "new_campaign", phase: "production", due: 4, who: ["marta"], ads: [0, 0] },
-  { n: 127, at: 0, client: 1, name: "Cuidado de las lentillas", missing: true, due: 14, group: "unstarted", phase: null, who: [], ads: [0, 0] },
-  { n: 128, at: 0, client: 1, name: "Conversación en línea", until: null, order: "new_campaign", phase: "ready_for_design", due: null, who: ["luis"], ads: [0, 0] },
-  { n: 129, at: 0, client: 1, name: "Clases de prueba", until: 21, from: 115, order: "clone", ...LIVE, ads: [2, 2], due: -22, result: [520, 29] },
-  { n: 130, at: 0, client: 1, name: "Matrícula gratuita", until: 21, from: 117, order: "clone", ...LIVE, ads: [2, 0], due: -18, result: [146.6, 11] },
+  { n: 121, at: 0, client: 0, name: "Vídeo de la terraza al amanecer", video: true, until: 21, order: "new_campaign", phase: "producing", due: -3, who: ["marta"], ads: [0, 0] },
+  { n: 122, at: 0, client: 0, name: "Escapada Salina 239 €", until: 37, order: "new_campaign", phase: "final_review", due: 3, who: ["marta"], ads: [0, 0] },
+  { n: 123, at: 0, client: 0, name: "Carrusel Dunas de invierno", until: 37, legal: "faltan_datos", doubts: 2, from: 113, order: "clone", phase: "producing", due: 5, who: ["luis"], ads: [0, 0] },
+  { n: 124, at: 0, client: 0, name: "Habitación Albor", until: -expiredDays, from: 111, order: "clone", ...LIVE, ads: [3, 3], due: -20, result: [782.4, 45] },
+  { n: 125, at: 0, client: 0, name: "Suite Mirador", until: 21, from: 112, order: "modify_price", ...LIVE, ads: [2, 2], due: -21, result: [640.2, 53] },
+  { n: 126, at: 0, client: 1, name: "Cita para una revisión visual", until: 37, order: "new_campaign", phase: "production", due: 4, who: ["marta"], ads: [0, 0] },
+  { n: 127, at: 0, client: 1, name: "Cuidado de las lentillas", missing: true, due: 14, group: "unstarted", phase: "needs_information", who: [], ads: [0, 0] },
+  { n: 128, at: 0, client: 1, name: "Monturas infantiles con estuche", until: null, order: "new_campaign", phase: "ready_for_design", due: null, who: ["luis"], ads: [0, 0] },
+  { n: 129, at: 0, client: 1, name: "Gafas de sol Cendal", until: 21, from: 115, order: "clone", ...LIVE, ads: [2, 2], due: -22, result: [520, 29] },
+  { n: 130, at: 0, client: 1, name: "Monturas infantiles", until: 21, from: 117, order: "clone", ...LIVE, ads: [2, 0], due: -18, result: [146.6, 11] },
   // The next one
-  { n: 141, at: 1, client: 0, name: "Reservas de grupo", from: 125, order: "clone", phase: "briefing", due: 14, who: ["marta"], ads: [0, 0] },
-  { n: 142, at: 1, client: 0, name: "Taller de repostería", missing: true, group: "backlog", phase: null, due: null, who: [], ads: [0, 0] },
-  { n: 143, at: 1, client: 2, name: "Visita guiada", until: null, order: "modify_price", phase: "briefing", due: 17, who: ["luis"], ads: [0, 0] },
+  { n: 141, at: 1, client: 0, name: "Suite Mirador", from: 125, order: "clone", phase: "briefing", due: 14, who: ["marta"], ads: [0, 0] },
+  { n: 142, at: 1, client: 0, name: "Bonos de spa para dos", missing: true, group: "backlog", phase: null, due: null, who: [], ads: [0, 0] },
+  { n: 143, at: 1, client: 2, name: "Desayunos de equipo", until: null, order: "modify_price", phase: "briefing", due: 17, who: ["luis"], ads: [0, 0] },
 ];
 const idOf = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 

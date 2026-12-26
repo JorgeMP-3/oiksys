@@ -126,8 +126,8 @@ test("the figure columns and the dates of a period: only from what the answers b
 });
 
 test("the filter: every word starts a word of the name, without accents or case", () => {
-  const clients = [{ name: "Concesionario Ébano" }, { name: "Motor Ejemplo" }, { name: "Talleres de Prueba" }];
-  assert.deepEqual([["eba"], ["mot eje"], ["PRUEBA"], ["tro"], [""]].map(([text]) => matching(clients, text).length), [1, 1, 1, 0, 3]);
+  const clients = [{ name: "Óptica Ébano" }, { name: "Panadería Calamiga" }, { name: "Academia Trazal" }];
+  assert.deepEqual([["eba"], ["pan cal"], ["TRAZAL"], ["tro"], [""]].map(([text]) => matching(clients, text).length), [1, 1, 1, 0, 3]);
 });
 
 test("each block: what a failure of its owner does, and what it shows for each answer", () => {
@@ -142,8 +142,8 @@ test("each block: what a failure of its owner does, and what it shows for each a
   for (const status of ["unlinked", "no_window", "not_in_crm"]) assert.deepEqual(crmBlockOf({ schema: "oiksys-ads.crm.v1", status, sources: [] }), { kind: "why", status });
   assert.deepEqual(crmBlockOf({ schema: "oiksys-ads.crm.v1", status: "ok", sources: [] }), { kind: "empty" });
   for (const body of [null, { schema: "x", status: "ok", sources: [] }, { schema: "oiksys-ads.crm.v1", status: "raro", sources: [] }, { schema: "oiksys-ads.crm.v1", status: "ok" }]) assert.deepEqual(crmBlockOf(body), { kind: "down" });
-  assert.deepEqual(crmBlockOf({ schema: "oiksys-ads.crm.v1", status: "ok", sources: [{ provider: "walcu", counts: { leads_total: 12, appointments_total: 0, sales_total: null } }, { source_name: "Web", complete: false, counts: { leads_total: -1 } }] }).sources,
-    [{ name: "walcu", leads: 12, appointments: 0, sales: null, complete: true }, { name: "Web", leads: null, appointments: null, sales: null, complete: false }]);
+  assert.deepEqual(crmBlockOf({ schema: "oiksys-ads.crm.v1", status: "ok", sources: [{ provider: "crm-north", counts: { leads_total: 12, appointments_total: 0, sales_total: null } }, { source_name: "Web", complete: false, counts: { leads_total: -1 } }] }).sources,
+    [{ name: "crm-north", leads: 12, appointments: 0, sales: null, complete: true }, { name: "Web", leads: null, appointments: null, sales: null, complete: false }]);
   // Plan del mes: the month's pieces, how many are published, how many carry an alert (active ads on an expired offer).
   const row = (group, extra = {}) => ({ work_item: { id: group }, state: { group }, ...extra });
   assert.deepEqual(planBlockOf({ schema_version: "nexo-planificador.v1", month: "2026-11", current: [row("completed"), row("started", { ads: { active: 2 }, offer: { state: "available", expired: true } }), row("backlog")] }),
@@ -178,8 +178,8 @@ test("the days without data are said, and what asks for a look: the verdicts of 
 
   const shown = attentionOf(PHONE.ads);
   assert.deepEqual(shown.verdicts, [{ id: "bad", count: 1 }, { id: "warn", count: 2 }, { id: "insufficient", count: 2 }, { id: "good", count: 6 }, { id: "unknown", count: 1 }]);
-  assert.deepEqual(shown.ads, [{ name: "VN · Modelo compacto · Oferta octubre", verdict: "bad", doubt: false, figures: [{ currency: "EUR", spend: 210, cpl: 70 }] },
-    { name: "Taller · Revisión de invierno con un nombre bastante largo", verdict: "warn", doubt: true, figures: [{ currency: "EUR", spend: 96.5, cpl: 48.25 }] }], "only the expensive ones and the ones to watch");
+  assert.deepEqual(shown.ads, [{ name: "Albor · Dos noches con desayuno", verdict: "bad", doubt: false, figures: [{ currency: "EUR", spend: 210, cpl: 70 }] },
+    { name: "Escapada de invierno · Desayuno en la terraza frente al mar", verdict: "warn", doubt: true, figures: [{ currency: "EUR", spend: 96.5, cpl: 48.25 }] }], "only the expensive ones and the ones to watch");
   assert.deepEqual([shown.kind, shown.extra], ["ready", 1], "three ask for a look and two are named");
   const advert = (verdict, extra = {}) => ({ name: "A", verdict: { class: verdict }, metrics: [], ...extra }), answer = (by_verdict, results) => attentionOf({ schema: "oiksys-ads.ads.v1", kpis: { by_verdict }, results });
   assert.deepEqual(answer({ good: 3, bad: 0 }, [advert("good")]), { kind: "ready", verdicts: [{ id: "good", count: 3 }], ads: [], extra: 0 });
@@ -217,7 +217,7 @@ test("client periods use only supported owner filters and handle closed months a
 
 const windowTotals = () => { const value = totals(1200, 40); value.groups[0].period = { from: "2026-10-01", to: "2026-10-31" }; return value; };
 const costCRM = () => ({ schema: "oiksys-ads.crm.v1", status: "ok", from: "2026-10-01", to: "2026-10-31", spend: { amount: "1200", currency: "EUR", reason: null }, sources: [
-  { provider: "walcu", complete: true, counts: { leads_total: 30, appointments_total: 10, sales_total: 2 }, cost: { lead: { value: "40.00", reason: null }, appointment: { value: "120.00", reason: null }, sale: { value: "600.00", reason: null } } }] });
+  { provider: "crm-north", complete: true, counts: { leads_total: 30, appointments_total: 10, sales_total: 2 }, cost: { lead: { value: "40.00", reason: null }, appointment: { value: "120.00", reason: null }, sale: { value: "600.00", reason: null } } }] });
 
 test("CRM costs require the displayed spend, currency and dates and preserve every owner restriction", () => {
   assert.deepEqual(crmCostsOf(costCRM(), windowTotals()), { currency: "EUR", rows: [[40, 120, 600]] });

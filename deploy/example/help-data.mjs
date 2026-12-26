@@ -2,11 +2,11 @@
 // (/api/issues/*), which is not in this repository, with the answers it gives; in the workshop, what OikSys would do by
 // itself. Three things do not exist today in the module and are only here, and the page says so (es-help.js → needs):
 // that a person reads what they told, the reply, and closing a problem from OikSys. Kept in memory until it stops.
-import { atWork } from "../calendar.mjs";
+import { onWorkday } from "../calendar.mjs";
 
 const AGENCY = { portal: "empresa-ejemplo/portal", plane: "empresa-ejemplo/plane" }, WORKSHOP = "taller-ejemplo/portal";
 // What is told now has its own time; what was told before, one of work.
-const ago = (hours) => new Date(hours ? atWork(Date.now() - hours * 3_600_000) : Date.now()).toISOString();
+const ago = (hours) => new Date(hours ? onWorkday(Date.now() - hours * 3_600_000) : Date.now()).toISOString();
 const foot = (name, id) => `\n\n---\nCreada desde OikSys por ${name} · ${id}.`;
 
 /**
@@ -19,13 +19,13 @@ export function helpDesk(company, people, repository = WORKSHOP) {
   const one = (repo, number, title, state, who, hours, text, reply = null) => ({ repo, number, title, state, who, updatedAt: ago(hours), text, reply });
   const { ana, luis, marta, lucia, mateo } = people;
   const problems = agency ? [
-    one(AGENCY.plane, 31, "Al mover una columna, vuelve a su sitio", "open", ana, 3, "Muevo «En curso» a la izquierda, recargo y está donde antes.\n\n## Pasos\n\n1. Abrir el tablero de Concesionario Norte\n2. Mover «En curso»\n3. Recargar"),
+    one(AGENCY.plane, 31, "Al mover una columna, vuelve a su sitio", "open", ana, 3, "Muevo «En curso» a la izquierda, recargo y está donde antes.\n\n## Pasos\n\n1. Abrir el tablero de Óptica Nortelia\n2. Mover «En curso»\n3. Recargar"),
     one(AGENCY.portal, 28, "No encuentro el informe del mes pasado", "open", luis, 26, "Lo abrí el lunes y ahora no lo veo en Resultados."),
     one(AGENCY.portal, 33, "El correo de un aviso me llega dos veces", "open", marta, 1, "Desde el martes."),
     one(AGENCY.portal, 7, "Falta el botón de exportar en Resultados", "closed", ana, 50, "Lo necesito para la reunión de los lunes.", { by: "Luis Pardo", at: ago(50), text: "Ya está: en Resultados, arriba a la derecha, «Imprimir» lo guarda en PDF." }),
     one(AGENCY.portal, 5, "No puedo cambiar el nombre de un cliente", "closed", marta, 190, "Pone que no tengo permiso.", { by: "Olga Ejemplo", at: ago(190), text: "Solo lo cambia quien administra. Lo he cambiado yo." }),
   ] : company !== "workshop" ? [] : [
-    one(WORKSHOP, 3, "La lista de cortes no suma los de 40 × 20", "open", mateo, 5, "Pongo doce metros y salen diez."),
+    one(WORKSHOP, 3, "La lista de cortes no me deja poner 82,25 cm", "open", mateo, 5, "Con un decimal, sí. Con dos, me pide que lo corrija."),
     one(WORKSHOP, 1, "No veo el Hostal Las Balconadas", "closed", mateo, 98, "En Clientes solo me sale la librería.", { by: lucia?.name, at: ago(98), text: "Es a propósito: ese lo llevo yo." }),
   ];
   // In the agency the module says who may tell and read; each one starts with what they told, but the last.

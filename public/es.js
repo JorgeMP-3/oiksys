@@ -3,7 +3,7 @@ export default {
   planner: {
     months: ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"],
     noOffer: "Sin ficha de oferta",
-    noModel: "Sin modelo",
+    noModel: "Sin producto",
     phases: { briefing: "Briefing", needs_information: "Falta información", ready_for_design: "Lista para diseñar", producing: "En producción",
   needs_attention: "Necesita atención", proposal_review: "Propuesta en revisión", final_review: "Revisión final", production: "Lista para publicar" },
     groups: { backlog: "Pendiente", unstarted: "Sin empezar", started: "En marcha", completed: "Hecha", cancelled: "Cancelada", triage: "Por clasificar" },

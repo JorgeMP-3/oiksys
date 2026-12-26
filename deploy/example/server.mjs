@@ -31,7 +31,7 @@ import { SITE } from "../../src/installation.mjs";
 import { withNews } from "./news-preview.mjs";
 import { adminRoutes, adminServices, agencyAdmin, anchorOf } from "./admin-data.mjs";
 import { answerHelp, helpDesk } from "./help-data.mjs";
-import { adsOf, advertsOf, crmOf, FIGURES, paidOf, reportOf } from "./results-data.mjs";
+import { adsOf, advertsOf, crmOf, FIGURES, paidOf, reportOf, windowOf } from "./results-data.mjs";
 import { previousPeriod } from "../../public/results-model.js";
 import { planAnswer } from "./plan-data.mjs";
 import { websDemo } from "./webs-data.mjs";
@@ -100,17 +100,8 @@ async function equipo(path, cookie) {
 }
 let batchMode = "si";
 // The CRM results of a client as Anuncios reads them (GET /clients/<id>/crm, oiksys-ads.crm.v1). ?crm-cliente=ok|unlinked|no_window|not_in_crm|404|503:
-// ok has two sources, one without sales yet, with the same leads as Resultados; Talleres de Prueba is never in the CRM.
+// ok has two sources, one without sales yet, with the same leads as Resultados; Academia Trazal is never in the CRM.
 let crmClientMode = "ok";
-// The days a read asks for, as Anuncios takes them (period=last_30_days|month, or custom with from and to), and how
-// much of thirty days they are: the invented figures grow with them, so that changing the period changes something.
-function windowOf(query) {
-  const iso = date => date.toISOString().slice(0, 10), DAY = 86400_000, now = new Date();
-  const today = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())), yesterday = new Date(today - DAY);
-  const custom = query?.get("period") === "custom", month = query?.get("period") === "month";
-  const from = custom ? query.get("from") : iso(month ? new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1)) : new Date(today - 30 * DAY)), to = custom ? query.get("to") : iso(month ? today : yesterday);
-  return { from, to, share: ((Date.parse(to) - Date.parse(from)) / DAY + 1) / 30 };
-}
 function crmOfClient(id, index, query) {
   if (crmClientMode === "404" || crmClientMode === "503") return [Number(crmClientMode), { error: crmClientMode === "404" ? "not_found" : "unavailable" }];
   const status = (index < 0 || index >= 3) ? "not_in_crm" : crmClientMode;
@@ -137,9 +128,9 @@ function clientBlocks(clients) {
       const group = { currency: mode === "moneda" && i === 2 ? "USD" : "EUR", definition_id: "leads",
         data_origin: "synthetic", period: { from, to }, current: { spend, leads }, previous: { spend: prevSpend, leads: prevLeads },
         change: { leads_percent: prevLeads ? (leads - prevLeads) / prevLeads * 100 : null } };
-      if (i !== 0) return { groups: [group] };
-      // The figures of the first client lack a day, and its page says so. With ?anuncios=moneda it also has an account in dollars that lacks five.
-      return { groups: [{ ...group, ...short(1) }, ...(mode === "moneda" ? [{ ...group, currency: "USD", current: { spend: "120.00", leads: 4 }, previous: { spend: "96.00", leads: 3 }, change: { leads_percent: 100 / 3 }, ...short(5) }] : [])] };
+      if (i !== 0 || mode !== "moneda") return { groups: [group] };
+      // With ?anuncios=moneda the first client lacks a day, and has an account in dollars that lacks five. Without it, no page doubts a figure that the others give for good.
+      return { groups: [{ ...group, ...short(1) }, { ...group, currency: "USD", current: { spend: "120.00", leads: 4 }, previous: { spend: "96.00", leads: 3 }, change: { leads_percent: 100 / 3 }, ...short(5) }] };
     };
     if (route === "/clients") return json(200, { clients: mode === "vacio" ? [] : own.map(({ id, name }) => ({ id, name, wall_enabled: true })) });
     if (route === "/clients/totals") {
@@ -188,12 +179,24 @@ let newsMode = "vacio", viewsMode = "no", publishedMode = "ok", keysMode = "ok";
 const options = { signIn: false, person: ANA, roles: accounts };
 const PEOPLE = { ana: ANA, dueno: OWNER, invitado: GUEST };
 
+// The two SDK fixtures have direct URLs for demonstrations. They are not work the agency does: no page names them.
+const FIXTURES = ["muestra", "ejemplo"];
+function withoutFixtures(path, body) {
+  if (path === "/api/bff/v1/buscar") {
+    for (const source of body.fuentes ?? []) if (source.fuente === "herramientas") source.resultados = source.resultados?.filter(({ url }) => !FIXTURES.some(name => url === `/m/${name}/`));
+    return body;
+  }
+  const hidden = new Set(body.herramientas?.filter(({ nombre }) => FIXTURES.includes(nombre)).map(({ id }) => id));
+  const kept = (grants) => Object.fromEntries(Object.entries(grants ?? {}).map(([who, tools]) => [who, Object.fromEntries(Object.entries(tools).filter(([id]) => !hidden.has(id)))]).filter(([, tools]) => Object.keys(tools).length));
+  return hidden.size ? { ...body, herramientas: body.herramientas.filter(({ id }) => !hidden.has(id)), herramientas_no_publicadas: body.herramientas_no_publicadas.filter((id) => !hidden.has(id)),
+    herramientas_roles: kept(body.herramientas_roles), herramientas_personas: kept(body.herramientas_personas) } : body;
+}
+
 let transport, work, admin, webs;
 function configure(page) {
   if (searchMode === "no") page.search = false;
   const { data } = page;
-  // The two SDK fixtures have direct URLs for demonstrations. They are not work the agency does.
-  const offered = (item) => !["tool:muestra", "tool:ejemplo"].includes(item.id);
+  const offered = (item) => !FIXTURES.some(name => item.id === "tool:" + name);
   for (const group of data.catalogue) group.items = group.items.filter(offered);
   data.catalogue = data.catalogue.filter(group => group.items.length);
   page.menu = page.menu.filter(offered);
@@ -275,8 +278,8 @@ async function answer(req, res) {
     const ago = hours => new Date(started - hours * 3600_000).toISOString(), second = url.searchParams.has("cursor_items");
     const body = failed ? { error: "request_failed" } : { schema_version: "nexo-recepcion.v1", workspace_slug: "demo", total: empty ? 0 : 3, next_cursor: { items: empty || second ? null : "c2" }, items: empty ? [] : second
         ? [{ id: "i3", channel: "email", received_at: ago(80), title: "", sender: "compras@ejemplo.invalid", project: { identifier: "CLI" }, unassigned: false, href: "/demo/projects/p/intake/?inboxIssueId=i3" }]
-        : [{ id: "i1", channel: "whatsapp", received_at: ago(5), last_message_at: ago(2), title: "Conversación de WhatsApp", summary: "Quiero la oferta del mes [TELÉFONO]", sender: "Perfil · •••123", forwarded: true, project: { name: "Recepción" }, unassigned: true, href: "/demo/projects/p/intake/?inboxIssueId=i1" },
-          { id: "i2", channel: "email", received_at: ago(26), title: "Cambio en el vídeo de taller", summary: "Nos gustaría cambiar la música del cierre.", sender: "cliente@ejemplo.invalid", project: { name: PROJECTS[1].name }, unassigned: false, href: "/demo/projects/p/intake/?inboxIssueId=i2" }] };
+        : [{ id: "i1", channel: "whatsapp", received_at: ago(5), last_message_at: ago(2), title: "Conversación de WhatsApp", summary: "¿Quedan plazas para la escapada Salina? [TELÉFONO]", sender: "Perfil · •••123", forwarded: true, project: { name: "Recepción" }, unassigned: true, href: "/demo/projects/p/intake/?inboxIssueId=i1" },
+          { id: "i2", channel: "email", received_at: ago(26), title: "Cambio en el vídeo de Elena", summary: "Nos gustaría cambiar la música del cierre.", sender: "cliente@ejemplo.invalid", project: { name: PROJECTS[1].name }, unassigned: false, href: "/demo/projects/p/intake/?inboxIssueId=i2" }] };
     if (inboxMode === "muchos" && body.items?.length) {
       body.items = Array.from({ length: 50 }, (_, i) =>   // what Plane returns at most: ten notifications, fifty conversations a page
         ({ ...body.items[i % body.items.length], id: `m${i}` }));
@@ -373,6 +376,8 @@ async function answer(req, res) {
     } else value.clients = value.clients.slice(0, myClientsMode === "uno" ? 1 : 0);
     return res.writeHead(200, headers).end(JSON.stringify(value));
   }
+  if (["/api/admin/permisos", "/api/bff/v1/buscar"].includes(url.pathname) && req.method === "GET" && upstream.ok)
+    return res.writeHead(200, headers).end(JSON.stringify(withoutFixtures(url.pathname, await upstream.json())));
   if (url.pathname === "/auth/session" && upstream.ok) {
     const session = await upstream.json();
     const projectsKnown = linkMode === "ok" && projectsMode !== "503";
