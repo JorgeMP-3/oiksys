@@ -282,18 +282,29 @@ export function createClients({ reads, blocks, send, address, figures = false, d
   const todo = (key) => answers.get(keyOf(client(), "todos"))?.rows?.find((other) => other.key === key) ?? null;
   /** `edit` with what changes, or `delete`. @returns the problem, or null when it was saved */
   async function alter(action, { key }, change = {}) {
-    const one = client(), row = todo(key);
-    if (!row) return { kind: "gone" };
+    const one = client(), read = () => ["ready", "empty"].includes(answers.get(keyOf(one, "todos"))?.kind);
     if (state.busy.has(key)) return { kind: "busy" };
+    // Nobody knows whether the last one was saved: it is looked at before anything else is sent.
+    if (change.lost) {
+      set({ busy: new Set([...state.busy, key]) });
+      await again(one);
+      const left = new Set(state.busy);
+      left.delete(key);
+      set({ busy: left });
+      if (!read()) return { kind: "unknown" };
+    }
+    const row = todo(key);
+    if (!row) return { kind: read() ? "gone" : "down" };
     if (action === "edit") {
-      const over = overNow(row, change);
+      const over = overNow(row, change, change.lost);
       if (over.both.length) return { kind: "changed", who: "" };
       if (over.same) return null;
       change = over.change;
     }
-    // The day until which it waits: the server does not keep it for what is deleted.
-    const until = state.later.get(key);
+    let until = state.later.get(key);
     set({ busy: new Set([...state.busy, key]), done: null });
+    // The day until which it waits: the server forgets it with what is deleted, and it is asked for before.
+    if (action === "delete" && reads.later) await reads.later().then((days) => { until = days.get(key); }, () => {});
     const result = await perform(send, action, row, change), busy = new Set(state.busy);
     busy.delete(key);
     set({ busy });
@@ -323,8 +334,9 @@ export function createClients({ reads, blocks, send, address, figures = false, d
     // What was deleted is another one for the server, which has to be told again until when it waits.
     const row = { source: "todos", id: result.item?.id }, waits = did === "delete" && until > today();
     if (waits) {
-      const { ok } = await perform(send, "later", row, { until });
-      set({ done: ok ? null : { of: one.id, action: "back", title: todo.title }, ...(ok ? { later: new Map([...state.later, [`todos:${row.id}`, until]]) } : {}) });
+      const key = "todos:" + row.id, { ok, problem } = await perform(send, "later", row, { until });
+      const kept = ok || (problem.kind === "unknown" && await reads.later().then((days) => days.get(key) === until, () => false));
+      set({ done: kept ? null : { of: one.id, action: "back", title: todo.title }, ...(kept ? { later: new Map([...state.later, [key, until]]) } : {}) });
     } else set({ done: null });
     await again(one);
   }

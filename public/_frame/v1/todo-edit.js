@@ -8,7 +8,7 @@ import { namedDay } from "./work-dates.js";
 
 /**
  * @param {object} row  the to-do (home-model.js → todoRows), as it was when the question was opened
- * @param {{ people: { id: string, name: string, client_ids: string[] }[] | null, clients: { id: string, name: string }[] | null, latest: () => object | null, save: (change: { was: object, title: string, due: string | null, client: string | null, at: object | null, person: string | null, people: object[], name?: string }) => Promise<{ kind: string } | null> }} o  latest: the same to-do as it is now, or null
+ * @param {{ people: { id: string, name: string, client_ids: string[] }[] | null, clients: { id: string, name: string }[] | null, latest: () => object | null, save: (change: { was: object, title: string, due: string | null, client: string | null, at: object | null, person: string | null, people: object[], name?: string, lost: object | null }) => Promise<{ kind: string } | null> }} o  latest: the same to-do as it is now, or null; lost: what was sent before and nobody answered
  */
 export function editTodo(row, { people, clients, latest, save }) {
   // Whoever has it and its client stay in their lists, also when it could not be read what else there is.
@@ -40,12 +40,13 @@ export function editTodo(row, { people, clients, latest, save }) {
     const both = follow(), asked = written();
     if (both.length) problem = w.changed("", both);
     if (both.length || unable()) { box.draw(); return document.querySelector(".ok-ask select[aria-invalid]")?.focus(); }
-    if (overNow(row, asked).same) return close();
+    // While nobody knows whether the last one was saved, how it was may not be how it is: that is looked at first.
+    if (!lost && overNow(row, asked).same) return close();
     // What is on its way is what will be there when it closes: nothing else can be written until it is known.
     still = true;
     problem = "";
     box.draw();
-    const before = row.revision, why = await save(asked);
+    const before = row.revision, why = await save({ ...asked, lost });
     if (!why) return close();
     if (why.kind === "unknown") lost = asked;
     // After a no it is not offered again; what was written stays, to be copied.

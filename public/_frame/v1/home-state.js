@@ -202,8 +202,11 @@ export function createHome({ sources, later, finished, outcome, send, address, m
       input = change;
     }
     // The day it already had, to go back to it. Until it has been read what was put off, nobody knows whether it had one.
-    const until = state.later.get(key) ?? null, sure = action !== "later" || shown > 0;
+    let until = state.later.get(key) ?? null, unread = false;
+    const sure = action !== "later" || shown > 0;
     set({ busy: new Set([...state.busy, key]), problems: with_(state.problems, key, null), done: null, gone: null });
+    // The server forgets it with what is deleted: it is asked for before.
+    if (action === "delete" && later) await later().then((days) => { until = days.get(key) ?? null; }, () => { unread = !shown; });
     const result = await perform(send, action, row, input), busy = new Set(state.busy);
     busy.delete(key);
     if (!result.ok) {
@@ -236,7 +239,7 @@ export function createHome({ sources, later, finished, outcome, send, address, m
     // Opened with an address of before, it may not be in this list, and bringing it back puts it here.
     const focus = leaves && !(action === "back" && state.view !== "later") ? nextTo(flat(lists, state.view), key) : key, wasOpen = state.open === key, now_ = { ...row, revision: result.body?.revision ?? row.revision };
     set({ busy, focus: { key: focus, at: Date.now() }, done: { key, action: given ? "given" : action, title: input.title ?? row.title, to: input.name ?? input.until ?? "", free: action === "edit" && !input.people.length ? input.at?.name ?? "" : null,
-      undo: sure && undoOf(action, row) ? { action, row: now_, until, input } : null } });
+      undo: sure && undoOf(action, row) ? { action, row: now_, until, unread, input } : null } });
     if (action === "later") set(putOff(key, input.until));
     else if (action === "back") set(putOff(key, null));
     // A to-do stays in sight, also of whoever has just given it: it says who has it.
@@ -261,8 +264,11 @@ export function createHome({ sources, later, finished, outcome, send, address, m
       const made = await make(copyOf(last.row)), [again] = made?.ok ? todoRows({ schema_version: "oiksys-work.v1", items: [made.item] }) : [];
       if (!again) return not(made?.problem ?? { kind: "busy" });
       // It is another one for the server, which has to be told again until when it waits.
-      const row = placed(again, me), waits = until && (await perform(send, "later", row, { until })).ok;
-      return set({ done: until && !waits ? { key: row.key, action: "back", title: row.title, undo: null } : null, focus: { key: row.key, at: Date.now() }, ...withRow("todos", row), ...(waits ? putOff(row.key, until) : {}) });
+      const row = placed(again, me), told = until && await perform(send, "later", row, { until });
+      if (told?.problem?.kind === "unknown") await readLater();
+      const waits = told && (told.ok || state.later.get(row.key) === until);
+      // Where it is, when it could not have the day or nobody knows whether it had one.
+      return set({ done: (until && !waits) || last.unread ? { key: row.key, action: "back", title: row.title, undo: null } : null, focus: { key: row.key, at: Date.now() }, ...withRow("todos", row), ...(waits ? putOff(row.key, until) : {}) });
     }
     const [action, input] = undoOf(last.action, last.row, last.input, until), result = await perform(send, action, last.row, input);
     if (!result.ok) return not(result.problem);

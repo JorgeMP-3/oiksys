@@ -645,6 +645,22 @@ test("a to-do that was put off and deleted comes back with its day, and it is sa
   }
 });
 
+test("the day of what is deleted is asked for before, and looked at when nobody answers that it was saved", async () => {
+  const made = { status: 201, body: { item: { id: "d8", title: "Uno", due: null, revision: 1, can: ["done", "delete"] } } }, ok = { status: 200, body: { revision: 1 } }, down = new Error("down");
+  // The first read never comes. The next ones: before deleting, and after the answer that was lost.
+  for (const [reads, answers, waits, says] of [
+    [[new Map([["todos:d1", MONDAY]])], [ok, made, ok], [["d8", MONDAY]], undefined],
+    [[new Map([["todos:d1", MONDAY]]), new Map([["todos:d8", MONDAY]])], [ok, made, undefined], [["d8", MONDAY]], undefined],
+    [[down], [ok, made], [], "back"],
+  ]) {
+    let started = false;
+    const { home } = await workshop({ answers, later: async () => { if (!started) { started = true; throw down; } const read = reads.shift(); if (read === down) throw down; return read; } });
+    await home.act("delete", "todos:d1");
+    await home.undo();
+    assert.deepEqual([home.lists().later.map((row) => [row.id, row.until]), home.state().done?.action, reads.length], [waits, says, 0]);
+  }
+});
+
 test("«Deshacer» goes when somebody was first, and what there is now is read", async () => {
   let list = items("Uno", "Dos");
   const { home } = await workshop({ sources: { todos: async () => list }, answers: [{ status: 200, body: { revision: 2 } }, failure(409, "changed")] });
@@ -670,6 +686,16 @@ test("what is written after an answer that was lost is saved too, and nobody els
   later = new Map([["todos:d2", MONDAY]]);
   assert.equal(await home.act("edit", "todos:d2", { ...asked, title: "Dos, bien", was: { ...was, title: "Dos" } }), true);
   assert.deepEqual([sent[3][1], home.lists().later.map((row) => row.title)], [{ revision: 1, title: "Dos, bien" }, ["Dos, bien"]]);
+});
+
+test("going back to the words of before, after an answer that was lost, changes what was saved", async () => {
+  const was = { title: "Uno", due: null, client: null, person: null }, asked = { title: "Dos unos", due: null, client: null, at: null, person: null, people: [], was };
+  let list = items("Uno");
+  const { home, sent } = await workshop({ sources: { todos: async () => list }, answers: [undefined, { status: 200, body: { revision: 3 } }] });
+  await home.act("edit", "todos:d1", asked);
+  list = [{ ...list[0], title: "Dos unos", revision: 2 }];
+  assert.equal(await home.act("edit", "todos:d1", { ...asked, title: "Uno" }), true);
+  assert.deepEqual([sent[1][1], home.find("todos:d1").title], [{ revision: 2, title: "Uno" }, "Uno"]);
 });
 
 test("a correction whose answer was lost is not sent again if it was saved", async () => {

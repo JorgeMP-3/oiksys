@@ -168,18 +168,31 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     if (where === "Inicio") await page.reload();
     else await page.goto(new URL(`/next/clientes/?cliente=${id}`, page.url()).href);
     if (where === "Inicio") await row(page, title).locator(".ok-row-main").press("Enter");
-    await (where === "Inicio" ? page.locator(".ok-panel") : page.locator('[data-block="todos"] li', { hasText: title })).getByRole("button", { name: "Más acciones" }).click();
-    await option(page, "Editar").click();
+    const edit = async (words) => {
+      await (where === "Inicio" ? page.locator(".ok-panel") : page.locator('[data-block="todos"] li', { hasText: words })).getByRole("button", { name: "Más acciones" }).click();
+      await option(page, "Editar").click();
+      // It is saved, and nobody hears it.
+      await page.route("**/edit", async (route) => { await route.fetch(); await route.abort(); }, { times: 1 });
+    };
+    await edit(title);
     const box = page.getByRole("dialog"), field = box.getByLabel("Qué hay que hacer"), save = box.getByRole("button", { name: "Guardar" });
-    // It is saved, and nobody hears it.
-    await page.route("**/edit", async (route) => { await route.fetch(); await route.abort(); }, { times: 1 });
     await field.fill(first);
     await save.click();
     await box.getByText("No se sabe si se ha guardado.").waitFor();
     await field.fill(then);
     await press(page, save, "/edit");
     await box.waitFor({ state: "detached" });
-    assert.equal((await api(`${LIST}?client=${id}`)).body.items.filter((one) => one.title === then).length, 1);
+    const saved = async (words) => assert.equal((await api(`${LIST}?client=${id}`)).body.items.filter((one) => one.title === words).length, 1);
+    await saved(then);
+    // The same, and back to the words of before.
+    await edit(then);
+    await field.fill(first);
+    await save.click();
+    await box.getByText("No se sabe si se ha guardado.").waitFor();
+    await field.fill(then);
+    await press(page, save, "/edit");
+    await box.waitFor({ state: "detached" });
+    await saved(then);
   }));
 
   test("«Deshacer» of what was given and is already finished reads what there is now", async (t) => {
@@ -200,6 +213,30 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
       assert.equal(await given.getByRole("button", { name: "Deshacer" }).count(), 0);
     }));
   });
+
+  test("a to-do that was put off, deleted and taken back waits until the same day", (t) => open(t, "admin", async ({ page, api, origin }) => {
+    const title = "Afilar los formones " + name, { id } = await write(page, title), until = new Date(Date.now() + 9 * 86400_000).toISOString().slice(0, 10);
+    assert.equal((await api(`${LIST}/${id}/later`, "POST", { until })).status, 200);
+    // It is opened from an address of before, and until when it waits has not come yet.
+    let come;
+    const held = new Promise((done) => { come = done; });
+    await page.route("**/api/work/v1/later", async (route) => { await held; await route.continue(); });
+    await page.goto(`${origin}/next/?abre=todos:${id}`);
+    await page.locator(".ok-panel").getByRole("button", { name: "Más acciones" }).click();
+    await option(page, "Borrar").click();
+    come();
+    await page.locator(".ok-panel").waitFor({ state: "detached" });
+    // Saved, and nobody hears it.
+    await page.route("**/api/work/v1/todos/*/later", async (route) => { await route.fetch(); await route.abort(); });
+    const looked = page.waitForResponse((one) => new URL(one.url()).pathname === "/api/work/v1/later");
+    await press(page, page.getByRole("button", { name: "Deshacer" }), "/todos", 201);
+    await looked;
+    await page.locator(".ok-done").waitFor({ state: "detached" });
+    assert.equal(await row(page, title).count(), 0, "it is not for today");
+    await page.getByRole("link", { name: /Más tarde/ }).click();
+    await row(page, title).waitFor();
+    assert.deepEqual((await api("/api/work/v1/later")).body.items.map((one) => one.until).filter((one) => one === until), [until]);
+  }));
 
   test("a correction that is refused keeps what was written, and is not offered again", (t) => open(t, "admin", async ({ page }) => {
     const title = "Lijar el canto " + name;

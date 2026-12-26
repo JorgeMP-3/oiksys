@@ -401,20 +401,40 @@ test("on the page of a client a correction keeps what somebody else has changed 
 });
 
 test("taking back what somebody has changed since reads it again, and what was put off comes back with its day", async () => {
-  const row = { id: "d1", key: "todos:d1", source: "todos", title: "Medir", due: null, client: { id: ID(1), name: "Uno" }, revision: 1, people: [], actions: ["edit", "delete"] }, ok = { status: 200, body: { revision: 2 } }, made = { status: 201, body: { item: { id: "d8" } } }, days = async () => new Map([["todos:d1", "2099-01-04"]]);
-  let rows = [row];
+  const row = { id: "d1", key: "todos:d1", source: "todos", title: "Medir", due: null, client: { id: ID(1), name: "Uno" }, revision: 1, people: [], actions: ["edit", "delete"] }, ok = { status: 200, body: { revision: 2 } }, made = { status: 201, body: { item: { id: "d8" } } }, days = async () => new Map([[saved ? "todos:d8" : "todos:d1", "2099-01-04"]]);
+  let rows = [row], saved = false;
   const open = async (answers) => { const own = setup({ search: "?cliente=" + ID(1), blocks: ["todos"], block: { todos: async () => ({ kind: "ready", rows }) }, later: days, answers }); await own.clients.start(); await tick(); return own; };
   const { clients } = await open([ok, { status: 409, body: {} }]);
   await clients.edit(row, { title: "Medir dos veces", due: null, client: ID(1), person: null });
   rows = [{ ...row, title: "Medir tres veces", revision: 3 }];
   await clients.undo();
   assert.deepEqual([clients.todo("todos:d1").title, clients.state().done.problem.kind, clients.state().done.todo], ["Medir tres veces", "changed", null]);
-  for (const [answer, until, says] of [[ok, "2099-01-04", undefined], [undefined, undefined, "back"]]) {
+  // The answer is lost: whether it was saved is looked at.
+  for (const [answer, until, says, after] of [[ok, "2099-01-04", undefined], [undefined, undefined, "back"], [undefined, "2099-01-04", undefined, true]]) {
     const { clients, sent } = await open([ok, made, answer]);
+    saved = false;
     await clients.remove(row);
+    saved = Boolean(after);
     await clients.undo();
     assert.deepEqual([sent.at(-1).slice(1), clients.withLater({ key: "todos:d8" }).until, clients.state().done?.action], [["/api/work/v1/todos/d8/later", { until: "2099-01-04" }], until, says]);
   }
+});
+
+test("on the page of a client, a correction that nobody answered is looked at before the next one, and nobody else is named", async () => {
+  const row = { id: "d1", key: "todos:d1", source: "todos", title: "Preparar listones", due: null, client: { id: ID(1), name: "Uno" }, revision: 1, people: [], actions: ["edit"] }, was = { title: row.title, due: null, client: ID(1), person: null };
+  let now = row, down = false;
+  const { clients, sent } = setup({ search: "?cliente=" + ID(1), blocks: ["todos"], block: { todos: async () => { if (down) throw Object.assign(new Error(), { status: 503 }); return { kind: "ready", rows: [now] }; } }, answers: [undefined, { status: 200, body: { revision: 3 } }] });
+  await clients.start();
+  await tick();
+  const first = { title: "Preparar dos listones", due: null, client: ID(1), at: row.client, person: null, people: [], was }, back = { ...first, title: row.title, lost: first };
+  down = true;
+  assert.equal((await clients.edit(row, first)).kind, "unknown");
+  // Nor can it be read: nothing is sent, and it is not said that somebody has solved it.
+  assert.deepEqual([(await clients.edit(row, back)).kind, sent.length, clients.state().busy.size], ["unknown", 1, 0]);
+  down = false;
+  now = { ...row, title: first.title, revision: 2 };
+  assert.equal(await clients.edit(row, back), null);
+  assert.deepEqual(sent[1][2], { revision: 2, title: row.title });
 });
 
 test("a to-do that nobody knows whether it was saved is looked at before it is sent again", async () => {
