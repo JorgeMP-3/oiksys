@@ -86,7 +86,10 @@ export function loadInstallation(file = installationFile("roles.json"), report) 
 }
 
 export const loadMatrix = file => loadInstallation(file).matrix;
-export const publicRoles = matrix => JSON.stringify({ ...matrix, sections: matrix.sections.map(({ preferences, ...section }) => section) });
+// Anybody with a session may read it, a guest too: the menu of a role does not say which tools it has.
+export const withoutTools = menu => menu?.filter(id => !id.startsWith("tool:"));
+export const publicRoles = matrix => JSON.stringify({ ...matrix, roles: matrix.roles.map(role => role.menu ? { ...role, menu: withoutTools(role.menu) } : role),
+  sections: matrix.sections.map(({ preferences, ...section }) => section) });
 
 // Plane-backed sections cannot be re-enabled by a stale assignment or a saved override.
 export function installedMatrix(matrix, services) {

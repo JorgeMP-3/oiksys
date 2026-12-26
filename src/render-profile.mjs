@@ -9,6 +9,7 @@ import { framed } from "./render-frame.mjs";
 import { sourceLink } from "./source-link.mjs";
 import { installationUrl } from "./plugins-manifest.mjs";
 import { COMPANY_THEME, INSTALLATION } from "./installation.mjs";
+import { withoutTools } from "./installation-roles.mjs";
 
 const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
@@ -22,12 +23,13 @@ const nameIn = (matrix) => (section) => A.pageNames[section.id] ?? sectionName(m
  */
 export function rolesOf(matrix) {
   const sections = matrix.sections.filter((section) => section.id !== "home" && section.status !== "soon"), name = nameIn(matrix);
-  // The company can rename its client list after the build. Resolve it and tool names from the current catalogue.
-  const nameOf = (id) => (id === "clients" || id.startsWith("tool:") ? id : id === "home" ? name(matrix.sections.find((one) => one.id === "home")) : sections.some((one) => one.id === id) ? name(sections.find((one) => one.id === id)) : null);
+  // The company can rename its client list after the build: it is resolved from the current catalogue. The whole team gets
+  // this page, so it does not say which tools a role has.
+  const nameOf = (id) => (id === "clients" ? id : id === "home" ? name(matrix.sections.find((one) => one.id === "home")) : sections.some((one) => one.id === id) ? name(sections.find((one) => one.id === id)) : null);
   return matrix.roles.filter((role) => role.id !== "client").map((role) => {
     const level = (id) => (id === "administration" ? (matrix.administrators?.includes(role.id) ? "full" : "none") : ["full", "partial"].includes(role.access?.[id]) ? role.access[id] : "none");
     const by = (wanted) => sections.filter((section) => level(section.id) === wanted);
-    return { id: role.id, label: role.label, menu: [...new Set((role.menu ?? []).map((id) => nameOf(id === "paid" ? "results" : id)).filter(Boolean))], full: by("full").map(name), partial: by("partial").map((section) => [name(section), role.partial?.[section.id] ?? ""]), none: by("none").map(name) };
+    return { id: role.id, label: role.label, menu: [...new Set((withoutTools(role.menu) ?? []).map((id) => nameOf(id === "paid" ? "results" : id)).filter(Boolean))], full: by("full").map(name), partial: by("partial").map((section) => [name(section), role.partial?.[section.id] ?? ""]), none: by("none").map(name) };
   });
 }
 

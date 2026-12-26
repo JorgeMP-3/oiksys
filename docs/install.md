@@ -244,6 +244,18 @@ From then on a key publishes only while the person who made it may publish, and 
 
 The answer to a refused upload says which of these it is: `token_waits_for_plane` is step 2 and `token_without_permission` is step 3, with a sentence in Spanish.
 
+### Administración, when Plane is connected
+
+This applies once, to an installation with its own proxy and the module Equipo. The standalone server already does it.
+**Administración is now a page of the portal.** On the update that brings it, change the proxy in the same window:
+
+- send `/equipo` and `/equipo/*` to the portal, which checks who may manage roles before it serves the page;
+- leave `/api/equipo/*` in the module, behind [`verify`](contracts/oiksys-identity-v1.md) as before. The page still asks it for the
+  people of Plane.
+
+Open `/equipo/` as an administrator and as somebody who is not. The second one gets «No tienes permiso para entrar aquí».
+On a rollback, send the page back to the module too.
+
 ## Rehearse without public DNS or outgoing mail
 
 See the [measured installation, network checks and browser screenshots](installation-rehearsal.md).
