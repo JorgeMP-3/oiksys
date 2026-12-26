@@ -84,6 +84,17 @@ test("the same lines changed on both sides are settled by hand, once, and no bra
   assert.equal(git("rev-list", "--count", "integration..piece-a"), "2", "its commits are still two");
 });
 
+test("a file settled by hand counts also when nobody else has changed it, or when the piece did not touch it yet", (t) => {
+  const at = repository(t), { cwd, git, commit, show, cut } = at, resolved = join(cwd, ".settled");
+  git("checkout", "-q", "piece-a");
+  commit("A file that only the piece has", { "a/own.txt": "as it was\n" });
+  mkdirSync(join(resolved, "a/a"), { recursive: true });
+  for (const [name, content] of [["own", "settled\n"], ["old", "settled too\n"]]) writeFileSync(join(resolved, `a/a/${name}.txt`), content);
+  cut(at.first, { resolved });
+  assert.deepEqual([show("piece-a", "a/own.txt"), show("piece-b", "a/own.txt"), show("piece-a", "a/old.txt")], ["settled\n", "settled\n", "settled too\n"]);
+  assert.equal(git("diff", "--name-only", "piece-a~2", "piece-a~1"), "a/one.js\nboth.txt", "each file in the commit that touches it");
+});
+
 test("a piece that asks for a file, or for a name, of a later one stops the cut", (t) => {
   const at = repository(t), { git, commit, cut } = at;
   git("checkout", "-q", "piece-a");

@@ -115,7 +115,8 @@ export function splitter(cwd, manifest) {
    * One commit of a piece, on another revision of the proposal and on what the piece before it is now. For each file there
    * are three answers: this commit does not touch it, and it stays as the commit before leaves it; it takes it whole, and
    * it is the one of the new revision; or it takes a part, and then two things are merged into that part: what has changed
-   * under it, and what the proposal has changed since the last cut. A file settled by hand goes before all three.
+   * under it, and what the proposal has changed since the last cut. A file settled by hand goes before all three: in every
+   * commit that touches it, and in the last one if none did.
    */
   function carry({ piece, commit, last, old, now, before, resolved }) {
     const tree = files(commit), parent = files(`${commit}^`), out = new Map(), clashes = [], unowned = [];
@@ -126,19 +127,20 @@ export function splitter(cwd, manifest) {
     /** The file as somebody has settled it by hand, or null. */
     const settled = (path, entry) => {
       const hand = resolved && join(resolved, piece.id, path);
-      return hand && existsSync(hand) && !/^(<{7}|>{7}|\|{7})/m.test(readFileSync(hand, "utf8")) ? `${entry.split(" ")[0]} ${text("hash-object", "-w", hand)}` : null;
+      return hand && entry && existsSync(hand) && !/^(<{7}|>{7}|\|{7})/m.test(readFileSync(hand, "utf8")) ? `${entry.split(" ")[0]} ${text("hash-object", "-w", hand)}` : null;
     };
     for (const path of paths) {
       const was = names.get(path) ?? path, under = before.get(path), next = p1.get(path);
       let mine = tree.get(was), above = parent.get(was), first = p0.get(was);
+      const hand = last || mine !== above ? settled(path, mine ?? next ?? under) : null;
+      if (hand) { put(path, hand); continue; }
       // The proposal starts to touch it now: only the list can say whose it is.
       if (last && first === i0.get(was) && mine === above && next !== i1.get(path) && next !== first) {
         const whose = ownerOf(path);
         if (!whose) unowned.push(path);
         else if (whose[0] === piece.id) {
-          const hand = next && whose.length > 1 ? settled(path, next) : null;
-          if (next && whose.length > 1 && !hand) clashes.push({ path, why: `new, and shared: leave in it only what is not of ${whose.slice(1).join(", ")}`, content: contentOf(next) });
-          put(path, hand ?? next);
+          if (next && whose.length > 1) clashes.push({ path, why: `new, and shared: leave in it only what is not of ${whose.slice(1).join(", ")}`, content: contentOf(next) });
+          put(path, next);
           continue;
         }
       }
@@ -147,8 +149,6 @@ export function splitter(cwd, manifest) {
       // The names that the base has changed under the piece, changed in it too: what is left is what really differs.
       if (mine !== next) [mine, above, first] = [mine, above, first].map((entry) => entry && say(path, entry));
       const below = under !== above && under !== mine, ahead = next !== first && next !== mine;
-      const hand = below || ahead ? settled(path, mine) : null;
-      if (hand) { put(path, hand); continue; }
       let entry = mine;
       for (const [moved, from, to, side] of [[below, above, under, "what is under it"], [ahead, first, next, "the proposal"]]) {
         if (!moved) continue;

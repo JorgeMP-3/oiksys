@@ -15,7 +15,6 @@
         "example/src/App.spec.tsx",
         "public/_frame/v1/tray-model.js",
         "public/es.js",
-        "public/planner-model.js",
         "src/render-frame-sheets.mjs",
         "src/sections.mjs",
         "test-support/fixtures/oiksys-ads-movil.json",
@@ -27,7 +26,6 @@
         "tests/frame-contract-sections.test.mjs",
         "tests/frame-css.test.mjs",
         "tests/frame-phone-rows.test.mjs",
-        "tests/frame-pieces-model.test.mjs",
         "tests/home-ads.test.mjs",
         "tests/jev.test.mjs",
         "tests/permissions-bridge.test.mjs",
@@ -46,17 +44,17 @@
         "deploy/example/public/brand/company/logo.svg",
         "package.json",
         "pnpm-lock.yaml",
-        "docs/contracts/{README,oiksys-views-v1}.md",
+        "docs/contracts/README.md",
         "deploy/server/test/site.py",
         "deploy/workshop/roles.json",
-        "public/_frame/v1/{all,clients-model,entry,org,pre,session,shell,tool,views,work-dates}.js",
+        "public/_frame/v1/{all,clients-model,entry,new-interface,org,pre,session,shell,tool,views,work-dates}.js",
         "public/{format-approvals,format-candidates}.js",
         "public/_frame/v1/{entry,frame}.css",
         "public/herramientas/dialogo.js",
         "example/src/Clients.tsx",
-        "src/{frame-libraries,tools,views}.mjs",
+        "src/{frame-libraries,tools}.mjs",
         "test-support/{demo-session,frame-page,previous-look,work-browser,work-pages,written-pages}.mjs",
-        "tests/{clients-reads,clients-state,events-home-ui,frame-carried-over,frame-clients-browser,frame-dev-modules,frame-phone-ui,frame-preload,frame-profile-stored,frame-profile-writes,frame-session,frame-stand-in,modules,person-menu,previous-look,service-worker-ui,team-action-dialog,tools-ui,undefined-names,views,without-plane,work-clients,work-frame,work-journeys}.test.mjs"
+        "tests/{clients-reads,clients-state,events-home-ui,frame-carried-over,frame-clients-browser,frame-new-interface,frame-phone-ui,frame-preload,frame-profile-stored,frame-profile-writes,frame-session,frame-stand-in,previous-look,service-worker-ui,team-action-dialog,tools-ui,undefined-names,without-plane,work-clients,work-frame,work-journeys}.test.mjs"
       ]
     },
     {
@@ -107,10 +105,12 @@
         "public/_frame/v1/{admin,admin-actions,admin-model,admin-more,admin-record,admin-state,admin-view,es-admin,es-profile,profile,profile-rows,profile-state,profile-view}.js",
         "public/_frame/v1/{admin,profile}.css",
         "src/{admin-settings,render-admin,render-profile}.mjs",
-        "docs/contracts/{oiksys-permisos-v1,oiksys-team-v1}.md",
+        "docs/contracts/{oiksys-jev-lectura-v1,oiksys-permisos-v1,oiksys-team-v1}.md",
+        "docs/{install,without-plane}.md",
+        "deploy/herramientas/README.md",
         "deploy/example/{admin-data,profile-data}.mjs",
         "content/{apps,nexo-map}.json",
-        "tests/{admin-model,admin-record,admin-settings,admin-state,frame-permissions,profile-rows,profile-state}.test.mjs"
+        "tests/{admin-carried-over,admin-model,admin-record,admin-settings,admin-state,frame-permissions,profile-rows,profile-state}.test.mjs"
       ]
     },
     {
@@ -168,7 +168,7 @@
         "public/_frame/v1/{plan,results}.css",
         "src/{render-plan,render-results}.mjs",
         "deploy/example/{plan-data,results-data}.mjs",
-        "tests/{frame-plan,frame-plan-model,frame-plan-more,frame-plan-ui,results-facts,results-state}.test.mjs"
+        "tests/{frame-plan,frame-plan-model,frame-plan-more,frame-plan-ui,frame-results-ui,results-facts,results-state}.test.mjs"
       ]
     },
     {
@@ -220,7 +220,9 @@
     "docs/contracts/oiksys-access-v1.md": "0 1 3",
     "docs/contracts/oiksys-caja-v1.md": "0 4",
     "docs/contracts/oiksys-frame-v1.md": "0 1 10 3 4 5 6 7 13",
+    "docs/contracts/oiksys-views-v1.md": "0 6",
     "docs/contracts/oiksys-work-v1.md": "0 9 11 5 12",
+    "public/planner-model.js": "names 6",
     "public/_frame/v1/clients-reads.js": "0 9 11",
     "public/_frame/v1/clients-state.js": "0 9 11",
     "public/_frame/v1/clients-view.js": "0 9 10 11 5",
@@ -253,6 +255,7 @@
     "src/render-frame.mjs": "0 1 3 5 6 7",
     "src/render-layout.mjs": "0 1 9 4",
     "src/server.mjs": "0 3 4 11",
+    "src/views.mjs": "0 6",
     "src/work-icons.mjs": "0 3 13",
     "test-support/tools.mjs": "0 3",
     "test-support/same-work.mjs": "0 9",
@@ -262,12 +265,14 @@
     "tests/example-company.test.mjs": "0 6 12",
     "tests/frame-clients.test.mjs": "0 1 3 5 6 7",
     "tests/frame-contract.test.mjs": "0 4",
+    "tests/frame-dev-modules.test.mjs": "0 3",
     "tests/frame-entry.test.mjs": "0 1 3 4 5 6 7 13",
     "tests/frame-first-day-guide.test.mjs": "0 1",
     "tests/frame-guest.test.mjs": "0 1 7",
     "tests/frame-issues-page.test.mjs": "0 1",
     "tests/frame-interface-guide.test.mjs": "0 1",
     "tests/frame-pages.test.mjs": "0 1 13",
+    "tests/frame-pieces-model.test.mjs": "names 0 5",
     "tests/frame-role.test.mjs": "0 3",
     "tests/frame-search.test.mjs": "0 2",
     "tests/frame-semantics.test.mjs": "0 1 3 4 5 6",
@@ -280,10 +285,13 @@
     "tests/home-state.test.mjs": "0 9 11 5",
     "tests/installation.test.mjs": "0 7",
     "tests/installed-application.test.mjs": "0 3 11",
+    "tests/modules.test.mjs": "0 6",
     "tests/openapi-bff.test.mjs": "0 3",
     "tests/pages.test.mjs": "0 1 3",
+    "tests/person-menu.test.mjs": "0 6",
     "tests/pressed-answers.test.mjs": "1 6",
     "tests/standalone-application.test.mjs": "0 3",
+    "tests/views.test.mjs": "0 6",
     "tests/webs-ui.test.mjs": "0 7",
     "tests/windows.test.mjs": "0 1 9 3",
     "tests/work-bars.test.mjs": "0 5 6",

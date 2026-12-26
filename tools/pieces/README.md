@@ -21,7 +21,7 @@ It reads and writes git objects and branches, never the files of a folder. If a 
 `git fetch`, and `cut`. It says one of three things:
 
 - **The branches it has made.** Run the tests of each one ([which](../../docs/interface-plan.md#what-each-piece-carries-and-its-tests)), and `cut --push`.
-- **Files to settle.** Both the piece and the proposal have changed the same lines. They are left, with marks, in `/tmp/pieces-clashes/<revision>-<branch>/PIECE/PATH` (or in `--resolved FOLDER`). Leave there each one whole and without marks, and give the same order again. No branch has moved meanwhile. A file put there by hand also goes before one that merged by itself.
+- **Files to settle.** Both the piece and the proposal have changed the same lines. They are left, with marks, in `/tmp/pieces-clashes/<revision>-<branch>/PIECE/PATH` (or in `--resolved FOLDER`). Leave there each one whole and without marks, and give the same order again. No branch has moved meanwhile. A file put there by hand also goes before one that merged by itself, and before one that only the piece has.
 - **A file that is nobody's.** The proposal has a new one. Say in `pieces.json` which piece it is of.
 
 When `integration` has given other names to functions or to files of code, the branches cut before are read with the new ones (`words.mjs` takes them from what `integration` changed). Only a name that no longer exists there, and that was always changed for the same one, is changed.
