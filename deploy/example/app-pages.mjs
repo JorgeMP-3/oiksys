@@ -41,8 +41,8 @@ const lockup = brandLockup({ site: SITE, mark: brand("oiksys-mark-small"), wordm
 export function appPage(id, item = "", waiting = []) {
   const [name, current] = APPS[id], sheet = SHEETS.includes(id);
   return workDocument({ site: SITE, lockup, current, title: name, script: "/_frame/v1/page.js", main: `<div class="ok-none"><b>${item ? esc(item) : TEXT.title(name)}</b><p>${item ? TEXT.item(name) : TEXT.about[id]}</p><p>${TEXT.example}</p>
-<div class="ok-none-do">${sheet ? `<a class="ok-btn is-primary" href="/next/apps/${id}/">${TEXT.sheet(name)}</a><a class="ok-btn" href="/next/">${TEXT.home}</a>` : `<a class="ok-btn is-primary" href="/next/">${TEXT.home}</a>`}</div></div>
-${waiting.length ? `<dl class="ok-about">${waiting.map(({ title, sender_display, href }) => `<div id="${esc(href.split("#")[1] ?? "")}"><dt>${esc(sender_display ?? "")}</dt><dd>${esc(title)}</dd></div>`).join("")}</dl>` : ""}` });
+<div class="ok-none-do">${sheet ? `<a class="ok-btn is-primary" href="/next/apps/${id}/">${TEXT.sheet(name)}</a><a class="ok-btn" href="/next/">${TEXT.home}</a>` : `<a class="ok-btn is-primary" href="/next/">${TEXT.home}</a>`}</div>
+${waiting.length ? `<ul class="ok-panel-list">${waiting.map(({ title, sender_display, href }) => `<li id="${esc(href.split("#")[1] ?? "")}"><b>${esc(title)}</b><small>${esc(sender_display ?? "")}</small></li>`).join("")}</ul>` : ""}</div>` });
 }
 
 /**

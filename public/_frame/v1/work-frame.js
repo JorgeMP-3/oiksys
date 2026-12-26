@@ -192,15 +192,20 @@ async function look() {
 export const returned = (tell) => { returns.add(tell); };
 
 // The menu, the catalogue and what the page may ask for are written by the server. When it would write them otherwise now,
-// because somebody has changed what this person may open, the page is loaded again: where it was is in its address.
+// because somebody has changed what this person may open, the page is loaded again: where it was is in its address. So it
+// is when this page is not for them any more. When the server does not answer, or fails, nobody knows, and it stays.
 const written = (from) => from.querySelector("#ok-data")?.textContent;
 // With the server slow the page comes without the tools or the order of this person, and says so: only alike ones are compared.
 const without = (data) => (data ? String(JSON.parse(data).partial ?? "") : "");
 async function renew() {
-  const now = await fetch(location.pathname, { credentials: "same-origin", cache: "no-store" }).then((response) => (response.ok && !response.redirected ? response.text() : ""), () => "");
-  const next = now && written(new DOMParser().parseFromString(now, "text/html"));
+  const answer = await fetch(location.pathname, { credentials: "same-origin", cache: "no-store" }).catch(() => null), taken = [403, 404].includes(answer?.status);
+  if (!taken && (!answer?.ok || answer.redirected)) return;
+  const text = taken ? "" : await answer.text().catch(() => null), now = written(document);
+  if (text === null) return;
+  // The page of a guest has none of it.
+  const next = written(new DOMParser().parseFromString(text, "text/html"));
   // It does not end: nothing is to be seen again before it is loaded.
-  if (next && next !== written(document) && without(next) === without(written(document))) { location.reload(); return closed; }
+  if (next !== now && (!next || without(next) === without(now))) { location.reload(); return closed; }
 }
 
 /** The band of the page: the number beside the title, the numbers of the views, the main action and the way back. */

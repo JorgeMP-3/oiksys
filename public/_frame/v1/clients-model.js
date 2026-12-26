@@ -223,14 +223,15 @@ export function planBlockOf(value) {
  * inside the installation's Plane (or none), and how many more: a number when the answer has them, `more: true`
  * when there is a next page.
  * @param {(href: unknown) => string | null} link  planeLink of work-model.js, for this person's Plane
+ * @param {Set<string>} [here]  the rows of Inicio: a piece that is not one of them opens where it lives
  */
-export function studioBlockOf(value, link, untitled) {
+export function studioBlockOf(value, link, untitled, here = null) {
   if (!["nexo-estudio.v1", "nexo-estudio.v2"].includes(value?.schema_version)) return { kind: "down" };
   const list = (field) => {
     const items = Array.isArray(value[field]) ? value[field] : value[field]?.items;
     if (!Array.isArray(items) || value[field]?.state === "unavailable") return null;
     const known = items.map((item) => ({ name: typeof item?.work_item?.name === "string" && item.work_item.name.trim() ? item.work_item.name : untitled, href: link(item?.href ?? item?.work_item?.href),
-      due: DAY.test(item?.due_date ?? "") ? item.due_date : null, who: item?.author?.display_name ?? item?.assignees?.[0]?.display_name ?? "", key: item?.approval?.execution_id && !item.blocked ? `pieces:${item.approval.execution_id}` : null }));
+      due: DAY.test(item?.due_date ?? "") ? item.due_date : null, who: item?.author?.display_name ?? item?.assignees?.[0]?.display_name ?? "", key: here?.has(`pieces:${item?.approval?.execution_id}`) ? `pieces:${item.approval.execution_id}` : null }));
     // What is late first, and what has no day last.
     known.sort((a, b) => (a.due ?? "9").localeCompare(b.due ?? "9"));
     return { items: known.slice(0, MAX_SHOWN), extra: Math.max(0, items.length - MAX_SHOWN), more: Boolean(value.next_cursor?.[field]) };

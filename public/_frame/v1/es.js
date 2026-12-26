@@ -61,7 +61,7 @@ export default {
   },
   menuGuide: (modules, size, admin) => ({
     foot: admin ? admin + ", si administras, y tu nombre: " : "Tu nombre: ",
-    applications: size ? modules + (size === 1 ? " lleva" : " llevan") + " ahora el mismo menú que el resto de {marca}." : "",
+    applications: size ? modules + (size === 1 ? " conserva" : " conservan") + " por ahora su menú de antes." : "",
   }),
   // The written guide and the first-day guide share the installed names.
   interfaceGuide: {
@@ -79,7 +79,7 @@ export default {
       ["{clients}, con lo que te toca", "La lista dice las cifras de cada cliente y lo primero que te toca de él. Abre uno y verás al lado lo que sabe de él cada aplicación."],
       ["Hay un buscador arriba", "Encuentra {found}. Escribe al menos dos letras, muévete con las flechas y pulsa Intro para abrir. En el móvil se abre con la lupa.", "search"],
       ["Lo tuyo está en tu nombre", "Púlsalo, al pie del menú o arriba en el móvil: ahí están el modo claro u oscuro, {profile} y «{logout}». En {profile} tienes tu rol, tus permisos y tu agente."],
-      ["El mismo menú en todas partes", "{applications}"],
+      ["Las aplicaciones, como estaban", "{applications}"],
     ],
     // Profile sections in display order, each with a name and a description.
     profileTitle: "Qué hay en {profile}",

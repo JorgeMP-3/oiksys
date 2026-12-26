@@ -5,7 +5,7 @@ import { cp, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { tempDir } from "../test-support/tmp.mjs";
-import { MATRIX, loadMatrix, validateMatrix } from "../src/installation-roles.mjs";
+import { MATRIX, loadMatrix, publicRoles, validateMatrix } from "../src/installation-roles.mjs";
 import { AccessStore } from "../src/access.mjs";
 import { descriptor, SettingsStore } from "../src/admin-settings.mjs";
 
@@ -63,6 +63,22 @@ test("the server, browser, profile proposals and plugin lists share one installa
   const { ROLES, DEPARTMENTS } = await import(join(dir, "dist/profile-model.js"));
   assert.deepEqual(ROLES, { admin: "Dirección", repair: "Reparación" });
   assert.deepEqual(DEPARTMENTS, { repair: "Reparación" });
+});
+
+test("the tools in the menu of a role are told to nobody through /roles.json, and their order still counts", async t => {
+  const { bff, publishTool, toolManifest, ANA, BEA, GUEST } = await import("../test-support/tools.mjs");
+  const rolesMatrix = structuredClone(MATRIX);
+  rolesMatrix.roles.find(r => r.id === "admin").menu = ["home", "tool:nominas", "clients"];
+  const f = await bff(t, { rolesMatrix, buildPages: true });
+  await writeFile(join(f.dist, "roles.json"), publicRoles(rolesMatrix));
+  await f.server.db.run("DELETE FROM role_assignments WHERE user_id=$1", [BEA]);
+  for (const who of [ANA, BEA, GUEST]) {
+    const answer = await f.request("/roles.json", await f.signIn(who)), text = await answer.text();
+    assert.equal(answer.status, 200);
+    assert.doesNotMatch(text, /tool:|nominas/, who);
+    assert.deepEqual(JSON.parse(text).roles.find(r => r.id === "admin").menu, ["home", "clients"]);
+  }
+  assert.deepEqual(rolesMatrix.roles.find(r => r.id === "admin").menu, ["home", "tool:nominas", "clients"], "the menu that the server writes keeps it");
 });
 
 test("Webs requires a current grant in the page, API, menu and views. A future section stays closed", async t => {

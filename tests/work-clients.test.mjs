@@ -256,6 +256,18 @@ for (const { name, wide, launch, context } of browsers()) {
       await block.getByText("Ninguna").waitFor();
     });
 
+    open("a client says how many adverts go badly and how many are to be watched, also the ones it does not name", "/next/clientes/", async ({ page }) => {
+      await page.route("**/api/anuncios/v1/clients/*/ads?*", async (route) => {
+        const answer = await (await route.fetch()).json(), [first] = answer.results;
+        await route.fulfill({ json: { ...answer, kpis: { ...answer.kpis, by_verdict: { bad: 6, warn: 4, good: 2 } }, results: Array.from({ length: 5 }, () => ({ ...first, verdict: { ...first.verdict, class: "bad" } })) } });
+      });
+      await client(page, "Hotel Cala Surna").getByRole("link").click();
+      const block = page.locator('[data-block="attention"]');
+      await block.getByText("6 mal, 4 por vigilar", { exact: true }).waitFor();
+      assert.equal(await block.locator("li").count(), 5);
+      assert.match(await block.innerText(), /Y 5 más en Anuncios\.\s+Los demás anuncios: 2 van bien\./);
+    });
+
     open("whoever can connect their account with Plane does it from here, and comes back", "/next/clientes/", async ({ page }) => {
       const list = page.url().split("?")[0], link = page.getByRole("link", { name: "Conectar con Plane" }), to = "/auth/plane/connect?next=%2Fnext%2Fclientes%2F";
       try {

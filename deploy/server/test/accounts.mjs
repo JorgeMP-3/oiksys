@@ -155,6 +155,9 @@ const session = page => page.evaluate(async () => {
   return { status: response.status, owner: user?.is_owner, role: user?.role, guest: user?.is_guest };
 });
 
+// The menu under the person's own name, in the side column of a wide screen and at the top of a phone.
+const account = page => page.locator("[data-ok-who] > summary:visible").click();
+
 const cli = (...args) => execFileSync("deploy/server/oiksys", args, { stdio: "pipe", encoding: "utf8" });
 const database = sql => execFileSync("docker", ["exec", "oiksys-postgres-1", "psql", "-U", "postgres",
   "-d", "bff", "-v", "ON_ERROR_STOP=1", "-tAc", sql], { stdio: "pipe", encoding: "utf8" }).trim();
@@ -222,7 +225,7 @@ async function protectOwner(owner, admin) {
   assert.equal((await exchange).status(), 200);
   // The fragment is cleared on the public entry page before it reloads at
   // the same address. Wait for the signed-in page, not just its URL.
-  await emergency.locator("a[data-ok-me]").waitFor();
+  await emergency.locator("[data-ok-who]:visible").waitFor();
   assert.equal((await session(emergency)).owner, true);
   assert.equal(await emergency.evaluate(async () => (await fetch("/auth/callback")).status), 404);
   console.log("The emergency link signed the owner in through Caddy");
@@ -269,9 +272,9 @@ async function signOut(admin) {
     await wait(500);
     await route.continue();
   }, { times: 1 });
-  await admin.locator("a[data-ok-me]").click();
+  await account(admin);
   const signedOut = admin.waitForResponse(r => r.url() === origin + "/auth/logout" && r.request().method() === "POST");
-  await admin.locator("[data-ok-logout]").click();
+  await admin.locator("[data-ok-logout]:visible").click();
   assert.equal((await signedOut).status(), 200);
   await admin.locator("[data-ok-login]").waitFor();
   assert.equal((await session(admin)).status, 401);
@@ -399,7 +402,8 @@ async function check() {
   await guest.screenshot({ path: pictures + "/guest.png" });
   step = "check the source archive";
   await source(guest);
-  await employee.locator("a[data-ok-me]").click();
+  await account(employee);
+  await employee.locator('a[href="/next/perfil/"]:visible').click();
   await source(employee);
   await employee.locator('a[href^="/source/"]').scrollIntoViewIfNeeded();
   await employee.screenshot({ path: pictures + "/source.png" });

@@ -119,7 +119,7 @@ test("the guide says what there is: sections, names of the menu and of Mi perfil
   assert.ok(text.includes(`está en «${W.frame.all}», por grupos y con un filtro`) && text.includes("seis en el ordenador y cuatro en la barra del móvil"));
   assert.match(await readFile(join(root, "src/frame-person.mjs"), "utf8"), /IN_MENU = 6, IN_TABS = 4/);
   assert.ok(text.includes("En «Menú completo» solo sale lo que tú puedes abrir."));
-  assert.ok(html.includes("Anuncios, CRM, Tableros y Administración llevan ahora el mismo menú"));
+  assert.ok(html.includes("Anuncios, CRM, Tableros y Administración conservan por ahora su menú de antes."));
   assert.doesNotMatch(html, /\{(?!marca\})[a-z]+\}/, "no name left without a value ({marca} is put by the build)");
 
   // Mi perfil: the guide names its sections as the page does, and in the page's order.

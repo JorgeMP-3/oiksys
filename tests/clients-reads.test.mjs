@@ -43,3 +43,20 @@ test("the list is read with what it adds up to, in one read or client by client"
   }
   assert.deepEqual(await reads(() => ({ clients: [] })).figures([{ id: "cl_a" }]), { of: new Map(), totals: null });
 });
+
+test("a piece of a client opens in Inicio only when Inicio has it, and where it lives when not", async () => {
+  const PROJECT = "/api/sections/studio?project_id=p1", piece = (id) => ({ work_item: { name: id, href: "/demo/" + id }, approval: { execution_id: id } });
+  const ask = async (pieces, before = async () => {}) => {
+    const asked = [], own = clientReads({ link: (href) => href, work: { sources: pieces ? { pieces: async () => { asked.push("pieces"); return pieces(); } } : {} },
+      read: async (url) => { asked.push(url); return url === PROJECT ? { schema_version: "nexo-estudio.v1", pending: [], to_review: [piece("e1"), piece("e2")], next_cursor: {} } : { schema_version: "oiksys.bff-my-clients.v1", clients: [] }; } });
+    await before(own);
+    asked.length = 0;
+    return { keys: (await own.block("studio").read({ id: "cl_a", plane: "p1" })).review.items.map((one) => [one.key, one.href]), asked };
+  };
+  const home = async () => [{ key: "pieces:e1" }], one = [["pieces:e1", "/demo/e1"], [null, "/demo/e2"]], none = [[null, "/demo/e1"], [null, "/demo/e2"]];
+  assert.deepEqual(await ask(home), { keys: one, asked: [PROJECT, "pieces"] }, "a client opened by its address");
+  assert.deepEqual(await ask(home, (own) => own.work.pieces()), { keys: one, asked: [PROJECT] }, "the list has asked already");
+  assert.deepEqual((await ask(home, async (own) => { await own.work.pieces(); await own.clients(); })).asked, [PROJECT, "pieces"], "and what it knew ends when it is read again");
+  assert.deepEqual(await ask(async () => { throw refused(503); }), { keys: none, asked: [PROJECT, "pieces"] }, "the pieces of the client do not depend on it");
+  assert.deepEqual(await ask(null), { keys: none, asked: [PROJECT] }, "who does not review");
+});

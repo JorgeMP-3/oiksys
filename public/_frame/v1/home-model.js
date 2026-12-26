@@ -107,12 +107,16 @@ export function taskRows(value, { link, plane = null }) {
  */
 export function pieceRows(value, { link, approves = false }) {
   if (!["nexo-estudio.v1", "nexo-estudio.v2"].includes(value?.schema_version)) invalid("studio");
-  const items = Array.isArray(value.to_review) ? value.to_review : value.to_review?.items;
-  if (!Array.isArray(items)) invalid("studio");
+  const items = partOf(value.to_review);
+  if (!items) invalid("studio");
   const approvals = new Map(approvalsOf(items).map((approval, i) => [items[i], approval]));
+  // Its execution names a piece also when it cannot be decided here: the page of a client leads to it by that name. Of
+  // two with the same one, it is of the one that can be decided, or of the first.
+  const named = new Map();
+  for (const item of items) { const id = text(item?.approval?.execution_id); if (id && (!named.has(id) || approvals.get(item))) named.set(id, item); }
   return (approves ? items : []).filter((item) => text(item?.work_item?.name)).map((item) => {
     const name = text(item.work_item.name), client = clientOf(item.client ?? item.project), approval = approvals.get(item);
-    const id = text(approval?.execution_id) || nameless(item.work_item.href, name);
+    const execution = text(item.approval?.execution_id), id = named.get(execution) === item ? execution : nameless(item.work_item.href, name);
     return row("pieces", id, "decision", { title: name, client, context: [client?.name, text(item.author?.display_name)].filter(Boolean).join(" · "), due: day(item.due_date), body: text(item.note), waits: true, name, format: text(item.format),
       author: text(item.author?.display_name), since: item.since ?? null, approval, href: link(item.work_item.href), out: true,
       actions: [...(approval ? ["review", "approve"] : []), "openPlane"] });

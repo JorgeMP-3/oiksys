@@ -204,6 +204,21 @@ test("what could not be read, by halves or whole, is named, and nothing is said 
   assert.deepEqual([down.lacks().missing, down.left()], [["agents"], null]);
 });
 
+test("a piece that changes while it is open is not approved unseen", async () => {
+  let version = "v1";
+  const { home, sent } = await setup({ search: "?abre=pieces:e1", answers: [{ status: "failed", code: "changed" }, approved],
+    sources: { pieces: async () => pieces("e1", "e2").map((row) => ({ ...row, approval: { ...row.approval, version } })) } });
+  version = "v2";
+  await home.fresh();
+  await home.act("approve", "pieces:e1");
+  assert.deepEqual([home.state().problems.get("pieces:e1").kind, home.state().open], ["changed", "pieces:e1"]);
+  await home.act("approve", "pieces:e1");
+  assert.deepEqual(sent.map(([, body]) => body.items[0].version), ["v1", "v2"], "once they have been told, what they approve is what there is");
+  version = "v3";
+  home.go({ open: "pieces:e2" });
+  assert.equal(home.find("pieces:e2").approval.version, "v2");
+});
+
 test("a piece that is of whoever wanted to approve it is not offered again, whatever is read later", async () => {
   const { home, sent } = await setup({ answers: [{ status: "error", error: { code: "author_cannot_approve" } }] });
   const said = () => { const row = home.find("pieces:e1"); return [row.actions, row.blocked]; }, theirs = [["openPlane"], "author"];

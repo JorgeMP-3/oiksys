@@ -169,6 +169,9 @@ whoever may register clients and sees none, it offers to add the first one. Whil
 - **While something is missing nothing is said to be finished:** neither «No tienes nada pendiente» nor «No queda nada», and a
   link to a row that is not here does not say that it was solved.
 - **«Aprobar» is not offered again after `author_cannot_approve`.** The piece says why, also when it is read again.
+- **A piece has the name of its execution** (`approval.execution_id`) in the address of Inicio, also when it can only be opened. The
+  page of a client leads to it there when it is in what Inicio reads, and to Plane when it is not: in another page of the
+  list, or not for this person.
 - `/next/#por-clasificar`, an address of the previous home, puts the focus on the first conversation without a client.
 
 ## 3. What a button asks for

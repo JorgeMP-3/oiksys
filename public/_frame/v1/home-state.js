@@ -17,9 +17,14 @@ export function createHome({ sources, send, address, now = () => new Date() }) {
   let state = { ...place(), sources: Object.fromEntries(Object.keys(sources).map((id) => [id, { kind: "loading", rows: [] }])), together: false,
     busy: new Set(), problems: new Map(), done: null, gone: null, focus: null, read: null };
   let lists = listsOf([], { now: now() });
+  // The approval of the row that is open, as it was when they opened it. The lists are read again by themselves, and a
+  // piece that changes meanwhile is not approved unseen: the server compares it and says no.
+  let front = null;
+  const inFront = () => { if (front?.key !== state.open) front = null; const approval = !front && state.open && find(state.open)?.approval; if (approval) front = { key: state.open, approval }; };
   const set = (change) => {
     state = { ...state, ...change };
     if (change.sources) lists = listsOf(rows(), { now: now() });
+    inFront();
     for (const tell of listeners) tell();
   };
   const with_ = (map, key, value) => { const copy = new Map(map); value == null ? copy.delete(key) : copy.set(key, value); return copy; };
@@ -129,7 +134,7 @@ export function createHome({ sources, send, address, now = () => new Date() }) {
     // Nobody knows whether the last one was saved: it is looked at before anything else is sent.
     if (state.problems.get(key)?.kind === "unknown") { await check(key); return false; }
     set({ busy: new Set([...state.busy, key]), problems: with_(state.problems, key, null), done: null, gone: null });
-    const result = await perform(send, action, row), busy = new Set(state.busy);
+    const result = await perform(send, action, front?.key === key ? { ...row, approval: front.approval } : row), busy = new Set(state.busy);
     busy.delete(key);
     if (!result.ok) {
       const { problem } = result;
@@ -137,6 +142,9 @@ export function createHome({ sources, send, address, now = () => new Date() }) {
       // Somebody was first: it is read again.
       if (["changed", "gone"].includes(problem.kind)) {
         await load(sourceOf(key));
+        // What is said beside it is that it has changed: from here on, what is in front is what there is now.
+        front = null;
+        inFront();
         if (!find(key)) set({ problems: with_(state.problems, key, null), gone: {} });
       }
       if (problem.kind === "author" && find(key)) { refused.add(key); put(key, mineToo(row)); }

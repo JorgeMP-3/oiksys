@@ -70,7 +70,7 @@ test("without Recepción, what waits to be classified comes from Plane, with its
 });
 
 test("a list that is not the one of the contract is a failure, never an empty list", () => {
-  for (const read of [() => taskRows({}, { link }), () => pieceRows({ schema_version: "nexo-estudio.v1" }, { link }), () => receptionRows({ items: [] }), () => notificationRows(null, { link }), () => signalRows({}, {})]) assert.throws(read, { status: 502 });
+  for (const read of [() => taskRows({}, { link }), () => pieceRows({ schema_version: "nexo-estudio.v1" }, { link }), () => pieceRows({ schema_version: "nexo-estudio.v1", to_review: { state: "unavailable", items: [] } }, { link, approves: true }), () => receptionRows({ items: [] }), () => notificationRows(null, { link }), () => signalRows({}, {})]) assert.throws(read, { status: 502 });
 });
 
 test("work, decisions and signals are yours; what somebody said has arrived", () => {
@@ -99,6 +99,8 @@ test("a piece is approved from Inicio with the same rule as from Piezas: a forma
   assert.deepEqual(rows.map((row) => Boolean(row.approval)), approvalsOf(items).map(Boolean));
   assert.ok(rows.every((row) => row.actions.includes("openPlane")), "the rest open where they live");
   assert.equal(new Set(rows.map((row) => row.key)).size, rows.length, "two rows are never the same one");
+  assert.deepEqual(rows.slice(0, 3).map((row) => row.key), ["pieces:e1", "pieces:e2", "pieces:e3"], "the page of a client leads by it also to the ones that only open");
+  assert.equal(pieceRows({ schema_version: "nexo-estudio.v1", to_review: [item("repetida", { what: "proposal" }), items[0]] }, { link, approves: true })[1].key, "pieces:e1", "of two with one execution, the one that is decided");
   assert.deepEqual(pieceRows({ schema_version: "nexo-estudio.v1", to_review: items }, { link }), []);
 });
 
