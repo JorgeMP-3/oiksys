@@ -6,7 +6,7 @@ import { keyed } from "./lib/directives/keyed.js";
 import W from "./es-work.js";
 import T from "./es-help.js";
 import { blocks, accessOf, authorIn, inbox, nameOf } from "./issues-model.js";
-import { addressOf, byMonth, groupOf, having, keyOf, kindName, matching, problemAt } from "./help-model.js";
+import { addressOf, byMonth, groupOf, having, keyOf, kindName, MAP, matching, problemAt } from "./help-model.js";
 import { problemText } from "./work-actions.js";
 import { longDay, longMoment, shortDay, shortMoment } from "./work-dates.js";
 import { ask, askEnd, because, button, detailPanel, detailRow, doneLine, empty, focusRow, icon, linkButton, loading, onNarrow, problemLine, walk } from "./work-controls.js";
@@ -19,11 +19,11 @@ const text = (one) => (one.type === "code" ? html`<pre><code>${one.text}</code><
 
 /** @param {Element} place  @param {{ help: object, about: object, news: object[], data: object, guides: () => object[], who: () => string, tell: (title?: string) => void, pages: object }} o */
 export function mountHelp(place, { help, about, news, data, guides, who, tell, pages }) {
-  const seen = { open: null, focus: null, problem: null }, ui = { person: null, grant: null, film: null, who: "" };
+  const seen = { open: null, focus: null, problem: null }, ui = { person: null, grant: null, film: null, who: "", map: null };
   let question = null;
   const go = (change, how) => help.go(change, how), nowhere = { abrir: null };
   const at = (change) => addressOf(location.search, change) || location.pathname;
-  const pageOf = (to) => { const [name, query] = to.split("?"); return to.startsWith("/") ? to : pages[name] + (query ? "?" + query : ""); };
+  const pageOf = (to) => { const [name, query] = to.split("?"); return /^(\/|https?:)/.test(to) ? to : pages[name] + (query ? "?" + query : ""); };
   const ref = (item) => `${help.nameOf(item.repo)} #${item.number}`;
   /** What went wrong, and what the module itself says of it. */
   const why = (problem) => [problemText(problem), problem.said].filter(Boolean).join(" ");
@@ -45,14 +45,14 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
   // Nobody is sent to ask themselves.
   const administers = data.catalogue?.some((own) => own.items.some((item) => item.id === "administration"));
   function guidesList({ filter, kind, without }) {
-    const all = guides(), name = kindName(kind, all, []), left = matching(all, filter, name ? kind : null), able = help.state().me?.createRepos.length > 0;
+    const all = guides(), name = kindName(kind, all, []), left = matching(all, filter, name ? kind : null), map = about.connections && having([T.connections], filter, (said) => said.join(" ")).length > 0, able = help.state().me?.createRepos.length > 0;
     return html`${field(T.filter, filter, byAddress)}
       ${without === "news" ? html`<p class="ok-list-note" role="status">${T.news.none}</p>` : nothing}
       ${only(name)}
       ${left.map((one) => group(one.id, one.name, 0, repeat(one.items, (guide) => guide.id, (guide) => row({ key: guide.id, sign: "guides", title: guide.title, context: [guide.about], when: guide.video ? clock(guide.video.seconds) : "" }))))}
-      ${left.length ? nothing : empty([T.noMatch, able ? T.noMatchAbout : T.noMatchAsk], able ? button({ label: T.tell, needs: about.issues ? null : "problems", click: () => tell(filter) }) : nothing)}
+      ${left.length || map ? nothing : empty([T.noMatch, able ? T.noMatchAbout : T.noMatchAsk], able ? button({ label: T.tell, needs: about.issues ? null : "problems", click: () => tell(filter) }) : nothing)}
       <div class="ok-help-end">${who() === p.anyone && administers ? nothing : html`<p><b>${T.ask}</b> ${who() === p.anyone ? T.askAnyone : T.askWho.replace("{who}", who())}</p>`}
-      ${about.connections && !filter ? html`<a href=${pages.conexiones}>${icon("connections")}<span><b>${T.connections[0]}</b><small>${T.connections[1]}</small></span></a>` : nothing}</div>`;
+      ${map ? inPage(MAP, html`${icon("connections")}<span><b>${T.connections[0]}</b><small>${T.connections[1]}</small></span>`) : nothing}</div>`;
   }
   const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
@@ -104,7 +104,10 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
   /** A link to something else of Ayuda: it opens here, and in another tab as any link. */
   const inPage = (key, name) => html`<a href=${at({ abrir: key })} @click=${(event) => { if (event.metaKey || event.ctrlKey || event.shiftKey || event.button) return; event.preventDefault(); go({ abrir: key }); }}>${name}</a>`;
   const TOLD = ["problema", "pedir"];
+  /** «Cómo se conecta»: the build wrote it in the page. While it is open it is the same nodes: whoever reads it keeps their place. */
+  const mapPage = () => panel({ kind: T.title, sign: "connections", title: T.connections[0] }, html`<div class="ok-net-all">${ui.map ??= document.importNode(document.querySelector("template[data-ok-connections]").content, true)}</div>`);
   function guidePage(id) {
+    if (id === MAP && about.connections) return mapPage();
     const groups = guides(), own = groups.find((one) => one.items.some((guide) => guide.id === id)), guide = own?.items.find((one) => one.id === id);
     if (!guide) return missing(T.unknown);
     if (ui.film?.id !== id) ui.film = { id, part: null, down: false };
@@ -112,7 +115,7 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
     // The part that is being played, marked among the others.
     const playing = ({ target }) => { const part = video.chapters.findLast(({ at }) => at <= target.currentTime) ?? null; if (part !== film.part) { film.part = part; draw(); } };
     const seek = (event, to) => { const own = event.target.closest(".ok-panel").querySelector("video"); if (own.readyState >= 1) own.currentTime = to; else own.addEventListener("loadedmetadata", () => { own.currentTime = to; }, { once: true }); own.play().catch(() => {}); };
-    const does = html`${guide.open ? linkButton({ label: guide.open[0], href: pageOf(guide.open[1]), variant: "primary" }) : nothing}${guide.href ? linkButton({ label: T.whole, href: guide.href, variant: guide.open ? undefined : "primary" }) : nothing}${id === "problema" && help.state().me?.createRepos.length ? button({ label: T.tell, needs: about.issues ? null : "problems", variant: "primary", click: () => tell() }) : nothing}${id === "pedir" && help.state().me?.createRepos.length ? button({ label: T.toolForm.open, needs: about.issues ? null : "problems", variant: "primary", click: () => tell("", "tool") }) : nothing}`;
+    const does = html`${guide.open ? linkButton({ label: guide.open[0], href: pageOf(guide.open[1]), out: guide.open[2] === true, variant: "primary" }) : nothing}${guide.href ? linkButton({ label: T.whole, href: guide.href, variant: guide.open ? undefined : "primary" }) : nothing}${id === "problema" && help.state().me?.createRepos.length ? button({ label: T.tell, needs: about.issues ? null : "problems", variant: "primary", click: () => tell() }) : nothing}${id === "pedir" && help.state().me?.createRepos.length ? button({ label: T.toolForm.open, needs: about.issues ? null : "problems", variant: "primary", click: () => tell("", "tool") }) : nothing}`;
     const list = guide.steps.map((step) => html`<li>${step}</li>`);
     return panel({ kind: own.name, sign: "guides", title: guide.title, does: guide.open || guide.href || TOLD.includes(id) ? does : nothing }, html`
       <p class="ok-panel-text">${guide.about}.</p>
@@ -214,7 +217,7 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
   // ── The page ──────────────────────────────────────────────────────────────
   function draw() {
     const state = help.state(), { view, open, done, focus } = state, opens = open !== seen.open, key = `${view} ${open}`;
-    if (opens) ui.person = ui.film = null;
+    if (opens) ui.person = ui.film = ui.map = null;
     if (!state.form && question) { question.close(); question = null; }
     render(html`<div class="ok-split is-help" ?data-side=${Boolean(open)}>
       <section class="ok-list-area" aria-label=${T.views[view]} aria-busy=${view === "problems" && state.list.kind === "loading" ? "true" : nothing} @keydown=${walk}>${view === "guides" ? guidesList(state) : view === "news" ? newsList(state) : problemsList(state)}</section>

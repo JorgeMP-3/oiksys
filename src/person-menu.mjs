@@ -61,7 +61,9 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   if (SITE.issuesEnabled) pages.push(entry("incidencias", H.tell, `${PAGES.guias}?ver=problemas#crear`, "issues"));
   if (user.can_manage_roles === true) pages.push(entry("company", W.titles.company, PAGES.company));
   pages.push(entry("perfil", W.frame.profile, PAGES.perfil, "profile"));
-  if (linked && workspace) applications.push(entry("plane", T.frame.entries.plane, plane + "/" + encodeURIComponent(workspace) + "/", "plane", "", true));
+  // Other applications, each with its own account: also for whoever has not connected theirs of Plane here.
+  if (plane && workspace) applications.push(entry("plane", T.frame.entries.plane, plane + "/" + encodeURIComponent(workspace) + "/", "plane", "", true));
+  for (const [id, icon] of [["correo", "mail"], ["vault", "vault"]]) if (SERVICES[id]) applications.push(entry(id, T.search.pages["app-" + id], INSTALLATION[id] + "/", icon, "", true));
   for (const tool of tools) {
     const item = entry("tool:" + tool.nombre, tool.titulo, tool.ruta, "tool", tool.descripcion);
     published.push(item);
@@ -80,17 +82,13 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   const admin = pages.find(item => item.id === "administration");
   if (admin) foot.push(admin);
 
-  const sources = [], can = [], notes = [], blocks = [];
-  if (linked) {
-    if (home) sources.push("tasks");
-    if (index.has("studio") && studio) sources.push("pieces");
-    if (index.has("studio") && studio && approve) can.push("approve");
-    // Recepción when it is installed; if not, the intake of Plane, which checks its own permission (home-model.js).
-    if (home) sources.push("reception");
-    if (paid) sources.push("signals");
-    if (home) sources.push("notifications");
-  } else if (plane) notes.push("connect_plane");
-  if (events && home) sources.push("clients");
+  // Their agents and Recepción do not need the account of Plane: where one is not installed it answers 404, and nothing is
+  // said about it. Without Recepción, the intake of Plane, which checks its own permission (home-model.js).
+  const sources = [["tasks", linked && home], ["pieces", linked && index.has("studio") && studio], ["reception", plane && home], ["signals", linked && paid],
+    ["notifications", linked && home], ["agents", plane && home], ["clients", events && home]].filter(([, on]) => on).map(([id]) => id);
+  const can = [], notes = [], blocks = [];
+  if (linked && index.has("studio") && studio && approve) can.push("approve");
+  if (plane && !linked) notes.push("connect_plane");
   if (!user.role) notes.push("choose_role");
   if (user.can_manage_roles === true) can.push("clients");
   if (gallery) can.push("tools");

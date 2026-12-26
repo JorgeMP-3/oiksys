@@ -93,7 +93,7 @@ test("a page is found by the name it had before, and each view of Ayuda by its o
   const all = of(["home", "plan", "studio", "paid", "webs"]), leads = (text) => pagesFor(all, text).map((page) => [page.title, page.url, page.context]);
   for (const [before, ...found] of [["Bandeja", "Inicio", PAGES.home, ""], ["planificador", "Plan", PAGES.plan, ""], ["estudio", "Piezas", PAGES.studio, ""], ["paid media", "Resultados", PAGES.results, ""],
     ["guías", HELP.title, PAGES.guias, ""], ["noticias", HELP.views.news, `${PAGES.guias}?ver=${VIEWS.news}`, HELP.title], ["incidencias", HELP.views.problems, `${PAGES.guias}?ver=${VIEWS.problems}`, HELP.title],
-    ["aplicaciones", WORK.frame.all, PAGES.all, ""], ["galería", WORK.frame.all, PAGES.all, ""], ["cómo se conecta", T.connections, PAGES.conexiones, HELP.title]]) assert.deepEqual(leads(before)[0], found, before);
+    ["aplicaciones", WORK.frame.all, PAGES.all, ""], ["galería", WORK.frame.all, PAGES.all, ""], ["cómo se conecta", T.connections, `${PAGES.guias}?abrir=conexiones`, HELP.title]]) assert.deepEqual(leads(before)[0], found, before);
   // By the name they have now as well, and the page keeps its own: the one of before is never what is read.
   assert.deepEqual([leads("novedades")[0]?.[0], leads("problemas")[0]?.[0], leads("menú")[0]?.[0]], [HELP.views.news, HELP.views.problems, WORK.frame.all]);
   assert.ok(!all.some((page) => /bandeja|estudio|planificador|noticias|incidencias/i.test(page.title)));

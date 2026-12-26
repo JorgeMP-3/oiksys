@@ -31,7 +31,7 @@ import { frameLibraries } from "./frame-libraries.mjs";
 import { allPage, clientsPage, homePage, toolPage } from "./render-layout.mjs";
 import { adminPage } from "./render-admin.mjs";
 import { profilePage } from "./render-profile.mjs";
-import { helpPage } from "./render-help.mjs";
+import { connectionsText, helpPage } from "./render-help.mjs";
 import { piecesPage } from "./render-pieces.mjs";
 import { planPage } from "./render-plan.mjs";
 import { companyPage } from "./render-company.mjs";
@@ -156,7 +156,7 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
     "next/invitado/index.html": guestPage({ ...common, guides }),
     "next/clientes/index.html": clientsPage(common),
     "next/herramientas/index.html": toolsPage(common),
-    "next/guias/index.html": helpPage({ ...common, news, apps: complete ? [...apps, websApp] : [], guides: complete ? guides : null }),
+    "next/guias/index.html": helpPage({ ...common, news, apps: complete ? [...apps, websApp] : [], guides: complete ? guides : null, connections: complete ? connectionsText({ model: architecture, text: architectureSource }) : "" }),
     "next/perfil/index.html": profilePage({ ...common, matrix, plugins, local: !SERVICES.plane, guides: complete }),
     ...(complete || matrix.sections.some((section) => section.id === "webs") ? { "next/webs/index.html": websPage(common) } : {}),
     ...(SERVICES.plane ? {
