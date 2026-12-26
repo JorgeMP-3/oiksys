@@ -453,7 +453,7 @@ Each option that is not chosen is deleted, with the bar.
 
 ## 6. The construction
 
-If the owner says yes. Rewritten on 2026-12-26 against the code of the proposal (`6b8a507`) over `integration` (`8e4be7b`). The first version of this section was written before the screens. The proposal changes 359 files (+21,331 −5,574): too much to review at once. Here it is cut into 13 pieces that are joined one by one, after a change of names. Each one can be used the day it is joined, and leaves the rest as it was.
+If the owner says yes. Rewritten on 2026-12-26 against the code of the proposal (`cd368be`) over `integration` (`8e4be7b`). The first version of this section was written before the screens. The proposal changes 359 files (+21,332 −5,574): too much to review at once. Here it is cut into 13 pieces that are joined one by one, after a change of names. Each one can be used the day it is joined, and leaves the rest as it was.
 
 **Three branches are cut and on GitHub**, one on another over `integration`: `JorgeMP-3/piece-names-of-the-example`, `JorgeMP-3/piece-0-frame-inicio-clientes` and `JorgeMP-3/piece-1-ayuda`. Each one works without the next. The others come from the same command when their turn comes ([how](#how-the-branches-are-made)).
 
