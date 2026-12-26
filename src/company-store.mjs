@@ -140,7 +140,7 @@ export class CompanyStore {
       const history = await this.history(tx), head = history[0];
       const options = await catalogue(tx);
       if (action === "get") return answer(history, options);
-      if (action === "preview") return prepare(sent?.company, history, this.first, options.entries, true);
+      if (action === "preview") return { ...options, ...prepare(sent?.company, history, this.first, options.entries, true) };
       requireValue(save);
       const request = sent.request_id;
       const hash = createHash("sha256").update(action + JSON.stringify(sent)).digest("hex");

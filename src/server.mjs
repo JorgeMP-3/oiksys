@@ -20,6 +20,7 @@ import { writeFrame } from "./frame-person.mjs";
 import { personMenu, preferences } from "./person-menu.mjs";
 import { FRAME_ROOT, frameRoute, usualLocation } from "./frame-entry.mjs";
 import { RoleStore, UUID } from "./roles.mjs";
+import { companyPages, companyCss } from "./company-pages.mjs";
 import { companyService } from "./company.mjs";
 import { CompanyError } from "./company-store.mjs";
 import { SettingsStore } from "./admin-settings.mjs";
@@ -237,6 +238,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   // PermissionsStore.mayUseTool(personId, toolId).
   const publishedTools = config.tools ? new PublishedTools({ dir: config.tools.dir, b2: config.tools.b2, db, now }) : null;
   const company = companyService({ db, matrix: config.matrix, access: sectionAccess, published: publishedTools, now });
+  const branding = companyPages({ store: company.store, dist: config.dist, matrix: config.matrix });
   const toolPermission = toolPermissionOverride ?? (typeof permissions.mayUseTool === "function"
     ? (id, name) => permissions.mayUseTool(id, name) : async () => false);
   // The published tools this person can use now (level and panel permission); a tool probe session sees only its tool.
@@ -648,6 +650,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   }
   const identityHandler = config.identity?.signer?.modules?.length ? createIdentityHandler({ sessions: store, signer: config.identity.signer,
     authenticate: authenticated, isInternalRequest: config.identity.isInternalRequest, revalidate: stillAnchored,
+    hiddenPage: async path => branding.hidden(await company.store.current(), path),
     secondFactor: agentsSecondFactor, secondFactorHolder: agentsFactorHolder,
     b2: config.tools?.b2 && publishedTools ? { resolve: async name => (await publishedTools.active(name))?.manifest,
       allowed: (user, tool) => mayUse(user, tool, toolPermission),
@@ -774,11 +777,24 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       const found = assets.get(file), asset = found && team ? { ...found, cache: found.cache.endsWith("no-cache") ? "private, no-cache" : "private, max-age=3600, must-revalidate" } : found;
       // A restart can change the set of installed modules since the static build.
       const dynamicRoles = path === "/roles.json" && CONFIGURED.length;
-      const data = dynamicRoles ? Buffer.from(publicRoles(config.matrix)) : asset?.data ?? await readFile(file);
+      let data = dynamicRoles ? Buffer.from(publicRoles(config.matrix)) : asset?.data ?? await readFile(file);
+      const builtPath = "/" + posix.relative(root, file);
+      const id = new URL(req.url, PUBLIC_ORIGIN).searchParams.get("c");
+      if (id && builtPath.endsWith(".js")) {
+        const revised = await branding.asset(builtPath, data, id);
+        if (revised) return staticResponse(req, res, revised, MIME[".js"]);
+      }
+      const show = (builtPath.endsWith(".html") || builtPath === "/roles.json" || builtPath === "/manifest.webmanifest")
+        && await branding.current();
+      if (show) {
+        if (builtPath === "/roles.json") data = Buffer.from(publicRoles(show.matrix));
+        else if (builtPath === "/manifest.webmanifest") data = Buffer.from(show.manifest(data.toString()));
+        else data = Buffer.from(show.template(data.toString(), builtPath));
+      }
       if (session && extname(file) === ".html" && data.includes("<!--ok:menu-->")) {
         if (data.includes("<!--ok:box-->")) return errorPage(req, res, 404); // half a page: the server fills it in
         if (session.tokens.provider === "sonda") return res.writeHead(403).end();
-        const page = await pageOf(session);
+        const original = await pageOf(session), page = show ? show.page(original) : original;
         if (!page || !await store.active(session.id)) return res.writeHead(403).end();
         // Always a fresh, complete document, including on a conditional, Range or HEAD request.
         const html = Buffer.from(renderFrame(data.toString("utf8"), page));
@@ -833,7 +849,10 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       res.setHeader("Content-Security-Policy", toolPageCsp(CSP, PUBLIC_ORIGIN, name));
       const own = boxConfig(active.manifest, await currentBoxCatalogue(), { actionsEnabled });
       const page = await pageOf(session), built = page && await readFile(join(config.dist, "_frame/v1/tool.html"), "utf8").catch(() => null);
-      const html = Buffer.from(built ? renderFrame(toolInFrame(built, active.manifest, own), page) : toolPage(active.manifest, own));
+      const show = await branding.current();
+      if (branding.hidden(show?.company, url.pathname)) return res.writeHead(302, { location: "/next/todo/" }).end();
+      const template = show && built ? show.template(built, "/_frame/v1/tool.html") : built;
+      const html = Buffer.from(template ? renderFrame(toolInFrame(template, active.manifest, own), show ? show.page(page) : page) : toolPage(active.manifest, own));
       res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-length": html.length, ...(built ? { "cache-control": "private, no-store" } : {}) });
       return res.end(req.method === "HEAD" ? undefined : html);
     }
@@ -915,6 +934,27 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         return json(res, 404, { error: { code: 'not_found' } });
       if (path.startsWith('/api/kit/v1/')) return await kitRead(req, res, url);
       if ((path === "/api/views/v1" || path.startsWith("/api/views/v1/")) && !config.views) throw new OAuthError(404, "not_found");
+      if (path === "/brand/company/colours.css" && ["GET", "HEAD"].includes(req.method)) {
+        const hex = url.searchParams.get("c");
+        if (!/^[a-f0-9]{6}$/.test(hex ?? "")) return res.writeHead(404).end();
+        res.writeHead(200, { "content-type": MIME[".css"], "cache-control": "private, no-store" });
+        return res.end(req.method === "HEAD" ? undefined : companyCss("#" + hex));
+      }
+      let fromDraft = false;
+      try { fromDraft = new URL(req.headers.referer).searchParams.has("vista"); } catch { /* No referring page. */ }
+      if ((url.searchParams.has("vista") || fromDraft) && !["GET", "HEAD"].includes(req.method))
+        return json(res, 503, { error: { code: "preview" } });
+      if (path === "/next/" && url.searchParams.has("vista")) {
+        const [id, role] = url.searchParams.get("vista").split(".");
+        const session = await pageSession(req, res);
+        res.removeHeader("set-cookie");
+        const draft = session && company.preview(id, session);
+        const html = draft && branding.preview(await readFile(join(config.dist, "next/index.html"), "utf8"), draft, role);
+        if (!html || !await store.active(session.id)) return res.writeHead(403).end();
+        res.writeHead(200, { "content-type": MIME[".html"], "content-security-policy":
+          "default-src 'none'; style-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox allow-same-origin" });
+        return res.end(req.method === "HEAD" ? undefined : html);
+      }
       const png = /^\/brand\/company\/([0-9a-f]{64})\.png$/.exec(path);
       if (png && ["GET", "HEAD"].includes(req.method)) {
         const image = await company.store.image(png[1]);
@@ -1827,9 +1867,10 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         if (!session) return res.writeHead(401).end();
         const page = session.tokens.provider !== "sonda" && await pageOf(session);
         if (!page) return res.writeHead(403).end();
-        const template = JSON.parse(await readFile(join(config.dist, "_frame/v1/frame.json"), "utf8"));
+        const text = await readFile(join(config.dist, "_frame/v1/frame.json"), "utf8"), show = await branding.current();
+        const template = show ? show.frame(text) : JSON.parse(text);
         if (!await store.active(session.id)) return res.writeHead(401).end();
-        const frame = renderFrame(template, page, { current: url.searchParams.get("current"), path: url.searchParams.get("path") });
+        const frame = renderFrame(template, show ? show.page(page) : page, { current: url.searchParams.get("current"), path: url.searchParams.get("path") });
         const body = Buffer.from(JSON.stringify(frame));
         res.writeHead(200, { "content-type": MIME[".json"], "content-length": body.length, "cache-control": "private, no-store" });
         return res.end(req.method === "HEAD" ? undefined : body);
@@ -1877,6 +1918,12 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       }
       // Choosing the HTML before painting avoids loading internal menus and readers for the guest.
       if (portalPage) {
+        if (clean === "/next/empresa/" || clean === "/next/empresa/index.html") {
+          if (session.user.is_guest !== false || session.user.can_manage_roles !== true) return await errorPage(req, res, 403);
+          res.setHeader("Content-Security-Policy", CSP.replace(/frame-src [^;]+/, "frame-src 'self'"));
+        }
+        if (clean.startsWith("/next/") && branding.hidden(await company.store.current(), clean))
+          return res.writeHead(302, { location: "/next/todo/", "cache-control": "no-store" }).end();
         if ((clean === "/equipo" || clean.startsWith("/equipo/")) && !session.user.can_manage_roles)
           return await errorPage(req, res, 403);
         if (/^\/(?:next\/)?webs(?:\/index\.html|\/)?$/.test(clean)) {

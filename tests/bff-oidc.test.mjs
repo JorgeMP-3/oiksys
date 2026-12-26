@@ -2435,3 +2435,66 @@ for (const guest of [true, false]) test(`company settings are private from a ${g
   for (const [method, suffix] of [["GET", ""], ["PUT", ""], ["POST", "/preview"], ["POST", "/back"]])
     assert.equal((await f.request("/api/company/v1" + suffix, { method, headers })).status, 403);
 });
+
+test("live company pages use a complete saved version across assets, preview and personal frames", async t => {
+  const { build } = await import("../src/build.mjs"), { PNG } = await import("pngjs");
+  const dist = join(await tempDir(t, "company-"), "portal");
+  await build(dist);
+  const f = await fixture(t, { configExtra: { dist } });
+  await f.map.linkPlaneUser(ISSUER, SUB, OWNER, ADMIN);
+  await f.db.run("INSERT INTO identities VALUES ($1,'Example',false)", [OWNER]);
+  const cookie = f.sessionCookie(await (await f.login()).callback());
+  const get = path => f.request(path, { headers: { cookie } });
+  const session = await (await get("/auth/session")).json(), api = "/api/company/v1";
+  const send = (method, path, body) => f.request(path, { method, headers: { cookie, origin: "https://oiksys.example",
+    "content-type": "application/json", "x-csrf-token": session.csrf_token }, body: JSON.stringify(body) });
+  const before = await (await get("/next/")).text();
+  const first = await (await get(api)).json();
+  const png = PNG.sync.write({ data: Buffer.from([155, 30, 200, 255]), width: 1, height: 1 }).toString("base64");
+  const company = { ...first.company, colour: "#124357", name: "Example & Co", logo: { png, on: "dark" },
+    roles: { ...first.company.roles, admin: { label: "Example role", menu: ["home", "clients"] } },
+    noun: { singular: "obra", plural: "obras", gender: "f" }, off: ["studio"] };
+  const draft = await (await send("POST", api + "/preview", { company })).json();
+  const path = "/next/?vista=" + draft.id + ".admin";
+  const preview = await get(path);
+  assert.equal(preview.status, 200);
+  assert.equal(preview.headers.get("set-cookie"), null);
+  const sample = await preview.text();
+  assert.match(sample, /Example &amp; Co/);
+  assert.match(sample, /Example role/);
+  assert.doesNotMatch(sample, /<script|__Host|href="\/auth|Persona Sintética/);
+  assert.equal((await f.request(path)).status, 403);
+  assert.equal((await send("POST", path, {})).status, 503);
+  assert.equal((await get("/next/empresa/")).headers.get("content-security-policy").includes("frame-src 'self'"), true);
+  assert.equal(await (await get("/next/")).text(), before);
+  const saved = await send("PUT", api, { revision: 1, request_id: "one", company });
+  assert.equal(saved.status, 200);
+  const logo = (await saved.json()).company.logo;
+  const entry = await (await f.request("/next/")).text();
+  assert.ok(entry.includes(logo.src));
+  const file = await f.request(logo.src);
+  assert.equal(file.headers.get("x-content-type-options"), "nosniff");
+  assert.match(file.headers.get("content-security-policy"), /sandbox/);
+  assert.equal(PNG.sync.read(Buffer.from(await file.arrayBuffer())).width, 1);
+  const home = await (await get("/next/")).text();
+  assert.match(home, /Example &amp; Co/);
+  assert.match(home, /Example role/);
+  assert.match(home, /Obras/);
+  assert.doesNotMatch(home, /href="\/next\/estudio\//);
+  assert.equal((await get("/next/estudio/")).headers.get("location"), "/next/todo/");
+  const frame = await (await get("/_frame/v1/frame.json")).json();
+  assert.match(frame.rail, /Example &amp; Co/);
+  assert.match(frame.rail, /Example role/);
+  assert.match(await (await get("/next/perfil/")).text(), /Example role/);
+  assert.match(await (await get("/brand/company/colours.css?c=124357")).text(), /--ok-accent: #124357/);
+  const main = home.match(/src="([^"]*home\.js\?v=\w+&c=\w+)"/)[1];
+  assert.ok(!before.includes(main));
+  const script = await get(main);
+  assert.match(script.headers.get("cache-control"), /no-store/);
+  assert.match(await script.text(), /\.js\?v=\w+&c=\w+/);
+  const words = home.match(/href="([^"]*client-words\.js\?v=\w+&c=\w+)"/)[1];
+  assert.match(await (await get(words)).text(), /"plural":"obras"/);
+  assert.equal((await send("POST", api + "/back", { revision: 2, request_id: "two", version: 1 })).status, 200);
+  assert.doesNotMatch(await (await get("/next/")).text(), /Example role/);
+  assert.match(await (await get(words)).text(), /"plural":"obras"/);
+});
