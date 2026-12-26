@@ -266,7 +266,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 
 /* What went wrong, beside what it went wrong with. */
 .ok-problem { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.875rem; padding: 0.5rem 0.75rem; border-left: 3px solid var(--ok-bad); background: var(--ok-bad-soft); color: var(--ok-fg); font-size: var(--ok-t-small); }
-.ok-problem button { min-height: 1.75rem; padding: 0; border: 0; background: none; color: var(--ok-fg); font: var(--ok-strong) var(--ok-t-small) / 1 var(--ok-font); text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
+.ok-problem :is(button, a:not(.ok-btn)) { display: inline-flex; align-items: center; min-height: 1.75rem; padding: 0; border: 0; background: none; color: var(--ok-fg); font: var(--ok-strong) var(--ok-t-small) / 1 var(--ok-font); text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
 .ok-problem.is-list { margin: 0.75rem var(--ok-gutter) 0; border-color: var(--ok-line-strong); background: var(--ok-surface-2); }
 .ok-note { padding: 0.5rem 0.75rem; border-left: 3px solid var(--ok-line-strong); background: var(--ok-surface-2); color: var(--ok-fg-2); font-size: var(--ok-t-small); }
 
@@ -496,7 +496,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
   /* Whose page it is stays in sight, and what can be pressed has room for a finger. */
   .ok-client-top { position: sticky; z-index: 5; top: var(--ok-head); margin-inline: calc(var(--ok-gutter) * -1); padding-inline: var(--ok-gutter); background: var(--ok-surface); }
   .ok-block-of > header > a { margin-block: -0.8125rem; padding: 0.8125rem 0 0.8125rem 1rem; }
-  .ok-problem button { min-height: 2.75rem; min-width: 2.75rem; margin-block: -0.5rem; }
+  .ok-problem :is(button, a:not(.ok-btn)) { min-height: 2.75rem; min-width: 2.75rem; margin-block: -0.5rem; }
   .ok-block-of li a { display: flex; align-items: center; min-height: 2.75rem; }
   .ok-work[data-ok-open][data-ok-current="clients"] .ok-bar { display: block; }
 }

@@ -3,7 +3,7 @@
 import A from "./es-admin.js";
 
 const r = A.record;
-const plainValue = (value, roleName) => (value === true ? A.yes : value === false ? A.no : Array.isArray(value) ? A.list(value.map(roleName)) || r.nothing : value == null ? r.nothing : String(value));
+const plainValue = (value, roleName) => (value === true ? A.yes.toLowerCase() : value === false ? A.no.toLowerCase() : Array.isArray(value) ? A.list(value.map(roleName)) || r.noRoles : value == null ? r.nothing : String(value));
 /**
  * @param {object} entry  a change, as GET /api/admin/audit gives it
  * @param {object} o  what was read of the settings, the pages and the permissions, and the names of people, roles and scopes
@@ -15,9 +15,11 @@ export function sentenceOf(entry, { config, access, permits, who, roleName, scop
   if (entry.action === "email_set") return r.emailSet(target);
   if (entry.action?.startsWith("email_cleared_")) return r.emailCleared(target);
   if (entry.kind === "rol") return entry.before ? r.role(actor, target, roleName(entry.before), roleName(entry.after)) : r.firstRole(actor, target, roleName(entry.after));
-  if (entry.kind === "ajuste") return r.setting(actor, A.settingNames[entry.key]?.[0] ?? config?.settings?.find((one) => one.key === entry.key)?.label ?? entry.key, plainValue(entry.after, roleName));
-  if (entry.kind === "acceso") return r.level(actor, roleName(entry.role), access?.sections?.find((one) => one.id === entry.section)?.label ?? entry.section, A.levels[entry.after] ?? entry.after);
-  if (entry.kind === "membresia") return r.type(actor, target, r.types[entry.after] ?? entry.after);
+  const level = (id) => (A.levels[id] ?? id ?? A.levels.none).toLowerCase();
+  if (entry.kind === "ajuste") return r.setting(actor, A.settingNames[entry.key]?.[0] ?? config?.settings?.find((one) => one.key === entry.key)?.label ?? entry.key, plainValue(entry.before, roleName), plainValue(entry.after, roleName));
+  if (entry.kind === "acceso") return r.level(actor, roleName(entry.role), access?.sections?.find((one) => one.id === entry.section)?.label ?? entry.section, level(entry.before), level(entry.after));
+  if (entry.kind === "membresia") return r.type(actor, target, r.types[entry.before], r.types[entry.after] ?? entry.after);
+  if (entry.action === "client_renamed" && entry.before && entry.after) return r.renamed(actor, r.clientVerbs.client_renamed, entry.before, entry.after);
   if (entry.kind === "cliente") return r.client(actor, r.clientVerbs[entry.action] ?? entry.action, entry.client?.name || r.someone);
   if (entry.kind === "permiso") {
     const thing = [...permits.apps, ...permits.tools].find((one) => one.id === entry.app) ?? { label: entry.app, byClient: true, names: {} };

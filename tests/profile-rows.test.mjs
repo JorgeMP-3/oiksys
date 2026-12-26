@@ -1,7 +1,7 @@
 // What each thing of Mi perfil means, without a screen.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { freeName, grantText, keysOf, meantBy, orderOf, placesOf } from "../public/_frame/v1/profile-rows.js";
+import { freeName, grantText, keysOf, meantBy, orderOf, placesOf, postOf } from "../public/_frame/v1/profile-rows.js";
 import { roleMenu } from "../public/_frame/v1/profile-rows.js";
 import { rolesOf } from "../src/render-profile.mjs";
 
@@ -20,6 +20,14 @@ test("what they may open and what they do not have are never the same place", ()
   const { open, missing, tools } = placesOf({ catalogue, sections: [["plan", "Plan"], ["ads", "Anuncios"], ["crm", "CRM"]], view });
   assert.deepEqual(open.map(({ label, text }) => [label, text]), [["Plan", "El mes"], ["Anuncios", "Ver · todo"]]);
   assert.deepEqual([missing, tools.length], [["CRM"], 1]);
+});
+
+test("what a page shows with another permission is not lacking, and a permission without a page is not called as one", () => {
+  const catalogue = (...reads) => [{ id: "pages", items: [{ id: "results", label: "Resultados", href: "/next/resultados/", reads }] }], sections = [["results", "Resultados"], ["paid", "Alertas de los anuncios"]];
+  assert.deepEqual(placesOf({ catalogue: catalogue("results", "paid"), sections }).missing, []);
+  assert.deepEqual(placesOf({ catalogue: catalogue("results"), sections }).missing, ["Alertas de los anuncios"]);
+  const [role] = rolesOf({ menuLabels: { "Paid Media": "Resumen" }, sections: [{ id: "results", label: "Resultados", status: "ready" }, { id: "paid", label: "Paid Media", status: "ready" }], roles: [{ id: "ads", label: "Anuncios", menu: ["paid", "results"], access: { results: "full", paid: "full" } }] });
+  assert.deepEqual([role.menu, role.full], [["Resultados"], ["Resultados", "Alertas de los anuncios"]]);
 });
 
 test("a key works until it is withdrawn or its time comes", () => {
@@ -49,4 +57,11 @@ test("a company rename reaches role menus and grants without rewriting the insta
   assert.deepEqual(roleMenu(rolesOf(matrix)[0].menu, catalogue), ["Animales", "Pacientes citados"]);
   const view = { kind: "ready", rows: [{ id: "clientes", label: "Pacientes", cells: [{ action: "leer", scope: "all" }] }] };
   assert.equal(placesOf({ catalogue, view }).open[0].label, "Animales");
+});
+
+test("a role that could not be read is not «none»: they may have asked for one already", () => {
+  const user = { role: null, is_owner: false }, ready = (value) => ({ kind: "ready", value });
+  assert.deepEqual([postOf(user, { kind: "down" }), postOf(user, { kind: "loading" })], [{ kind: "unread" }, { kind: "loading" }]);
+  assert.deepEqual([postOf(user, ready(null)), postOf({ ...user, is_owner: true }, ready(null))], [{ kind: "none", free: true }, { kind: "none", free: false }]);
+  assert.deepEqual([postOf(user, ready({ proposed_role: "studio" })).kind, postOf({ role: "studio" }, ready({ proposed_role: "studio" })).kind, postOf({ role: "studio" }, { kind: "down" }).kind], ["waiting", "confirmed", "confirmed"]);
 });

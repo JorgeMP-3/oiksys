@@ -1,6 +1,6 @@
 // OikSys frame v1 · Administración (/equipo/): who comes in, with which role, and what each one can see and why. What it
 // remembers is in admin-state.js, what it can change in admin-actions.js, and admin-view.js draws it.
-import { data, read, send, session, band, startFrame, T } from "./work-frame.js";
+import { data, drafts, read, send, session, band, startFrame, T } from "./work-frame.js";
 import A from "./es-admin.js";
 import { createAdmin } from "./admin-state.js";
 import { mountAdmin } from "./admin-view.js";
@@ -10,7 +10,7 @@ const place = document.querySelector("[data-ok-admin]"), { user } = await sessio
 const at = (query) => location.pathname + (query === "?" ? "" : query);
 const address = { search: () => location.search, hash: () => location.hash, push: (query) => history.pushState(null, "", at(query)), replace: (query) => history.replaceState(null, "", at(query)) };
 const clientsTitle = data.catalogue?.flatMap(group => group.items).find(item => item.id === "clients")?.label ?? T.titles.clients;
-const admin = createAdmin({ read, send, address, me: { id: user.id, owner: user.is_owner === true, role: user.role ?? null }, where: { local, clientsTitle, issuer: place.dataset.issuer, installed: place.dataset.installed.split(" "), company: place.dataset.company, pages: A.pageNames } });
+const admin = createAdmin({ read, send, address, kept: drafts, me: { id: user.id, owner: user.is_owner === true, role: user.role ?? null }, where: { local, clientsTitle, issuer: place.dataset.issuer, installed: place.dataset.installed.split(" "), company: place.dataset.company, pages: A.pageNames } });
 
 const top = band({ onAction: () => admin.ask("invite", { name: "", email: "", role: "" }), onView: (view) => admin.go({ view, open: null }), onBack: () => admin.go({ view: admin.state().view, open: null }) });
 const show = () => {

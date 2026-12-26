@@ -299,10 +299,33 @@ test('the view editor uses the same installed names as the menu', async t => {
     return Object.fromEntries(entries.map(entry => [entry.id, entry.title]));
   };
   const agency = await names();
-  assert.deepEqual([agency.plan, agency.studio, agency.paid], ['Plan', 'Piezas', 'Resumen']);
+  assert.deepEqual([agency.plan, agency.studio, agency.results, agency.paid], ['Plan', 'Piezas', 'Resultados', undefined]);
   store.matrix = structuredClone(matrix);
   store.matrix.sections.find(s => s.id === 'plan').label = 'Agenda';
   assert.equal((await names()).plan, 'Agenda');
+});
+
+test('Resumen cannot be chosen any more: who had it sees Resultados in its place, once, and only with the permission', async t => {
+  const { db, store } = await setup(t);
+  const offered = async person => (await store.catalogueFor(person,[])).body.entries.map(entry => entry.id);
+  const active = async person => (await store.active(person,[])).body;
+  assert.ok(!(await offered(a)).includes('paid'));
+  const { body: { view } } = await store.create(a,{...payload,menu:['home','ads']},auth(a),[]);
+  await store.choose(a,{view_id:view.id},auth(a),[]);
+  await store.choose(b,{view_id:view.id},auth(b),[]);
+  const kept = async (...menu) => { await db.run('UPDATE views SET menu=$2 WHERE id=$1',[view.id,JSON.stringify(menu)]); return (await active(a)).view.menu; };
+  assert.deepEqual(await kept('home','paid','ads'), ['home','results','ads']);
+  assert.ok(!(await active(a)).more.includes('results'));
+  assert.deepEqual(await kept('home','results','ads','paid'), ['home','results','ads']);
+  // Of the same view, whoever does not have that permission gets neither.
+  assert.deepEqual(await kept('home','paid'), ['home','results']);
+  assert.deepEqual((await active(b)).view.menu, ['home']);
+  // The permission alone opens Resultados and Piezas: both can be put in the menu.
+  for (const section of ['results','studio']) await db.run("INSERT INTO role_access VALUES ('paid',$1,'none',$2,1)",[section,A]);
+  const alone = await offered(a);
+  assert.deepEqual(['results','studio','paid'].map(id => alone.includes(id)), [true,true,false]);
+  await db.run("INSERT INTO role_access VALUES ('paid','paid','none',$1,1)",[A]);
+  assert.deepEqual((await offered(a)).filter(id => ['results','studio','paid'].includes(id)), []);
 });
 
 test('with Inicio closed a team member can create and edit views, without restoring any closed blocks', async t => {
@@ -313,6 +336,7 @@ test('with Inicio closed a team member can create and edit views, without restor
   const original = await request(path, 'POST', view);
   assert.equal(original.status, 201);
   const { view: saved } = await original.json();
+  assert.deepEqual(saved.menu, ['home','results'], 'a page opened before still says Resumen');
   await db.run("INSERT INTO role_access VALUES ('paid','home','none',$1,1)", [A]);
   const catalogue = await (await request(path + '/catalogue')).json();
   assert.equal(catalogue.entries[0].id, 'home');
