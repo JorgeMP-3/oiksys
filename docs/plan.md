@@ -26,9 +26,11 @@ The [rehearsal](installation-rehearsal.md) covered installation with invented ac
 
 ### Before activation
 
-**Known failures on 25 December 2026.** Restore accepted an incomplete archive and left the destination occupied. After an interrupted first installation, both `install` and `start` could fail to resume. Password attempts were unlimited and an interrupted mail relay change could mix old and new settings. [`installer-recovery`](https://github.com/JorgeMP-3/oiksys/tree/JorgeMP-3/installer-recovery) addresses these failures.
+**Installer safeguards.** [PR 68](https://github.com/JorgeMP-3/oiksys/pull/68) checks cold copies at creation and restore, frees the destination after failed startup, resumes interrupted setup, limits password attempts by source address and switches mail settings and the password together. Unopened invitation and recovery links keep working after a service restart until used, replaced or expired.
 
-Before activation, an independent operator must demonstrate each correction on an installed lab server using the [guide](install.md). Record the evidence separately from automated test results. The reviewer assesses findings against [SECURITY.md](../SECURITY.md) and recommends any blockers. The owner decides which findings block activation. Resolve and retest those before requesting approval.
+The author tested the installer with temporary files and simulated interruptions, then backed up and upgraded a Docker lab with invented accounts. The [independent reviewer](https://github.com/JorgeMP-3/oiksys/pull/68#issuecomment-8080470583) checked address confirmation, three interrupted installations and 350 damaged archives. The review also found that Docker could group IPv6 clients under one address. The installer now publishes only IPv4.
+
+Before activation, an operator who neither wrote nor reviewed these changes must demonstrate each correction on an installed lab server using the [guide](install.md), including opening invitation and recovery links after a restart. Record the evidence separately from automated test results. The reviewer assesses findings against [SECURITY.md](../SECURITY.md) and recommends any blockers. The owner decides which findings block activation. Resolve and retest those before requesting approval.
 
 - Interrupt first setup and resume without losing state. Verify the owner's address before delivery. Interrupt a mail relay change and confirm that one complete configuration survives.
 - Check that repeated sign-in failures are limited and visible to the operator, that replies do not disclose which accounts exist and that a stranger cannot lock out an account. Rehearse owner recovery and revocation for a departing user.
