@@ -8,6 +8,7 @@ import { before, byClient, byStanding, byTask, carriedOf, choicesOf, countsOf, f
 import { connectHref } from "./plane-link.js";
 import T from "./es-work.js";
 import t from "./es-plan.js";
+import { together } from "./together.js";
 
 const phone = matchMedia("(max-width: 44.99rem)");
 const monthText = (month) => monthLabel(month) + " " + month.slice(0, 4);
@@ -112,7 +113,7 @@ export function mountPlan(place, { plan, plane, piecesHref }) {
     const next = previous ? t.next[decision(row, value.month).id] : null, said = hint === next ? nothing : html`<span class="ok-plan-hint" ?data-late=${Boolean(warning) || (state.view !== "month" && status === "late")}>${hint}</span>`;
     return html`<li class="ok-row ok-plan-row" data-key=${key} ?data-open=${open === key} data-risk=${warning ? "late" : status}>
       <a class="ok-row-main" href=${plan.href(change)} aria-current=${open === key ? "true" : nothing} @click=${click(change)}>
-        <span class="ok-plan-name"><b>${row.work_item.name}</b>
+        <span class="ok-plan-name"><b>${together(row.work_item.name)}</b>
           ${context || said !== nothing ? html`<small>${context ? html`<span>${context}</span>` : nothing}${said}</small>` : nothing}</span>
         ${chain.map((step) => html`<span class="ok-plan-step" data-mark=${step.mark}><span class="ok-sr">${t.steps[step.id]} </span>${stepText(row, step)}</span>`)}
         <span class="ok-plan-date" ?data-said=${hint === next}>${!previous && "due_date" in row ? html`<span class="ok-sr">${t.cols.out} </span>${due(row)}` : nothing}
@@ -165,7 +166,7 @@ export function mountPlan(place, { plan, plane, piecesHref }) {
     ];
     return html`<article class="ok-panel" aria-labelledby="ok-plan-title">
       <header class="ok-panel-top"><span class="ok-panel-kind"><span>${clientName(project)} · ${monthLabel(list === "current" ? value.month : value.previous_month)}</span></span>${back}</header>
-      <h2 class="ok-panel-title" id="ok-plan-title" tabindex="-1">${row.work_item.name}</h2>
+      <h2 class="ok-panel-title" id="ok-plan-title" tabindex="-1">${together(row.work_item.name)}</h2>
       <div class="ok-plan-why" data-risk=${id}><strong>${t.standing[id]}</strong> ${reason}
         ${item.alerts.map((text) => html`<p data-late>${text}</p>`)}
         ${first && list === "current" ? html`<p>${t.views[first.area]} · ${t.tasks[first.id]}</p>` : nothing}</div>

@@ -13,6 +13,7 @@ import { needsOf, problemText, TOGETHER } from "./work-actions.js";
 import { namedDay, shortDay, shortMoment } from "./work-dates.js";
 import { editTodo } from "./todo-edit.js";
 import { ask, askEnd, because, button, closeButton, doneLine, empty, enter, focusRow, icon, kept, loading, menu, onNarrow, plain, problemLine, heights, settling, walk } from "./work-controls.js";
+import { together } from "./together.js";
 
 const t = T.clients, a = T.actions;
 const today = () => new Intl.DateTimeFormat("sv-SE").format(new Date());
@@ -39,7 +40,7 @@ const ads = ({ groups }) => groups.map(({ figures: own, missing }) => html`${gro
 function attention({ verdicts, ads: adverts, extra }) {
   const others = verdicts.filter(({ id }) => t.attention.others[id]).map(({ id, count: many }) => t.attention.others[id](count(many)));
   const said = (group) => t.attention.figures(money(group.spend, group.currency), group.cpl === null ? "—" : money(group.cpl, group.currency));
-  return html`${!adverts.length ? quiet(t.attention.none) : html`<ul class="ok-todos">${adverts.map((one) => html`<li><span><b>${one.name ?? t.attention.unnamed}</b>
+  return html`${!adverts.length ? quiet(t.attention.none) : html`<ul class="ok-todos">${adverts.map((one) => html`<li><span><b>${together(one.name) ?? t.attention.unnamed}</b>
       <small><span ?data-late=${one.verdict === "bad"}>${t.attention.verdicts[one.verdict]}</span>${one.doubt ? html`<span>${t.attention.doubt}</span>` : nothing}${one.figures.filter((group) => group.spend !== null).map((group) => html`<span>${said(group)}</span>`)}</small></span></li>`)}</ul>`}
     ${extra > 0 ? quiet(t.attention.more(extra)) : nothing}${others.length ? quiet(t.attention.rest(others.join(", "))) : nothing}`;
 }
@@ -61,8 +62,8 @@ const BLOCKS = {
   studio: (answer, { opens, retry }) => html`<div class="ok-pieces">${pieces(t.studio.review, answer.review, opens, retry)}${pieces(t.studio.pending, answer.pending, opens, retry)}</div>`,
   // What was said is read here too: each conversation opens in its place.
   reception: (answer) => html`<ul class="ok-todos">${answer.rows.map((row) => {
-    const head = html`<b>${row.title}</b><small>${row.sender ? html`<span>${row.sender}</span>` : nothing}<span>${shortMoment(row.at)}</span>${typeof row.answered === "boolean" ? html`<span>${t.reception[row.answered ? "answered" : "open"]}</span>` : nothing}</small>`;
-    return html`<li>${row.body ? html`<details class="ok-read"><summary>${head}</summary><blockquote class="ok-said-text">${row.body}</blockquote></details>` : html`<span>${head}</span>`}</li>`;
+    const head = html`<b>${together(row.title)}</b><small>${row.sender ? html`<span>${row.sender}</span>` : nothing}<span>${shortMoment(row.at)}</span>${typeof row.answered === "boolean" ? html`<span>${t.reception[row.answered ? "answered" : "open"]}</span>` : nothing}</small>`;
+    return html`<li>${row.body ? html`<details class="ok-read"><summary>${head}</summary><blockquote class="ok-said-text">${together(row.body)}</blockquote></details>` : html`<span>${head}</span>`}</li>`;
   })}${answer.more ? html`<li class="ok-quiet">${t.reception.more}</li>` : nothing}</ul>`,
   webs: (answer, { href }) => html`<ul class="ok-links">${answer.webs.map((web) => html`<li><a href="${href}?web=${encodeURIComponent(web.slug)}">${web.name}</a></li>`)}</ul>`,
 };
@@ -177,7 +178,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
     return html`${answer.kind === "empty" ? quiet(t.todos.empty) : html`<ul class="ok-todos">${repeat(answer.rows.map(clients.back), (row) => row.key, (row) => {
       const why = state.problems.get(row.key) ?? (ui.why?.key === row.key ? ui.why : null), items = more(row), busy = state.busy.has(row.key), who = row.people[0];
       return html`<li data-key=${row.key} ?data-busy=${busy}>
-        <span><b>${row.title}</b><small><span>${!who ? t.todos.nobody : who.id === me ? t.todos.mine : who.name}</span>${row.until ? html`<span>${t.backOn(namedDay(row.until))}</span>` : row.due ? html`<span ?data-late=${row.due < today()}>${shortDay(row.due)}</span>` : nothing}</small></span>
+        <span><b>${together(row.title)}</b><small><span>${!who ? t.todos.nobody : who.id === me ? t.todos.mine : who.name}</span>${row.until ? html`<span>${t.backOn(namedDay(row.until))}</span>` : row.due ? html`<span ?data-late=${row.due < today()}>${shortDay(row.due)}</span>` : nothing}</small></span>
         <span class="ok-todo-do">${items.length ? menu({ title: row.title, items, trigger: { label: T.more, about: row.title, icon: "dots", only: true, variant: "quiet", disabled: busy } }) : nothing}${row.actions.includes("done") ? button({ label: a.done, about: row.title, needs: needsOf("done", row), disabled: busy, click: () => clients.finish(row) }) : nothing}</span>
         ${why ? problemLine(problemText(why), why.kind === "unknown" ? html`<button type="button" @click=${() => clients.finish(row)}>${a.check}</button>` : nothing) : nothing}
       </li>`;

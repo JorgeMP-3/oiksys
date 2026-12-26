@@ -14,6 +14,7 @@ import { ALL, beforeOf, causesOf, doubtful, gapOf, isOf, partedOf, PERIODS, rows
 import { connectHref } from "./plane-link.js";
 import { bar, chart, nameOf } from "./results-chart.js";
 import { ask, askEnd, button, doneLine, empty, icon, linkButton, loading, menu, onNarrow, plain, problemLine, walk } from "./work-controls.js";
+import { together } from "./together.js";
 
 const phone = matchMedia("(max-width: 45rem)"), FEW = 6;
 const percent = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 2 });
@@ -86,7 +87,7 @@ export function mountResults(place, { results, spot, ads: application }) {
   function wrongRow(row, seen, whose) {
     const what = row.offer ? [{ ended: R.now.ended(row.until && dayOf(row.until)), undated: R.now.undated, unknown: R.now.validity }[row.offer]] : [row.value ?? R.unknown, ...(row.since ? [R.now.since(dayOf(row.since))] : [])];
     const running = row.offer && R.now.running(row.running);
-    return html`<li class=${seen ? nothing : "ok-rs-paper"}><span><b>${row.name ?? (row.offer ? R.now.offer : R.now.ad)}</b><small>${whose ? html`<span>${whose.id ? html`<a href=${results.href({ client: whose.id, source: null })} @click=${(event) => { if (plain(event)) { event.preventDefault(); open(whose.id); } }}>${whose.name}</a>` : whose.name}</span>` : nothing}${row.offer ? nothing : html`<span ?data-late=${row.verdict === "mal"}>${R.now.verdicts[row.verdict] ?? R.now.verdicts.sin_datos}</span>`}${what.map((text) => html`<span>${text}</span>`)}</small>
+    return html`<li class=${seen ? nothing : "ok-rs-paper"}><span><b>${together(row.name) ?? (row.offer ? R.now.offer : R.now.ad)}</b><small>${whose ? html`<span>${whose.id ? html`<a href=${results.href({ client: whose.id, source: null })} @click=${(event) => { if (plain(event)) { event.preventDefault(); open(whose.id); } }}>${whose.name}</a>` : whose.name}</span>` : nothing}${row.offer ? nothing : html`<span ?data-late=${row.verdict === "mal"}>${R.now.verdicts[row.verdict] ?? R.now.verdicts.sin_datos}</span>`}${what.map((text) => html`<span>${text}</span>`)}</small>
       ${!row.offer ? nothing : row.ads.length ? html`<details><summary>${running}${icon("down")}</summary><ul>${row.ads.map((ad) => html`<li>${ad.href ? html`<a href=${ad.href} target="_blank" rel="noopener">${ad.name ?? R.now.ad}</a>` : ad.name ?? R.now.ad}</li>`)}</ul></details>` : html`<small>${running}</small>`}</span>
       ${row.href ? linkButton({ label: T.actions.openPlane, href: row.href, out: true }) : nothing}</li>`;
   }

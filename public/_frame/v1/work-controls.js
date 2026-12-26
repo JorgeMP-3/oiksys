@@ -9,6 +9,7 @@ import "./lib/dropdown-menu.js";
 import ICONS from "./work-icons.js";
 import T from "./es-work.js";
 import { problemText } from "./work-actions.js";
+import { together } from "./together.js";
 
 /** An icon of the frame. Its shapes are the repository's own markup, never data. */
 export const icon = (name) => html`<svg class="ok-ic" viewBox="0 0 24 24" aria-hidden="true">${unsafeSVG(ICONS[name] ?? ICONS.apps)}</svg>`;
@@ -120,7 +121,7 @@ export function detailRow({ key, sign, title, href, open, toggle, context, when,
   return html`<li class="ok-row" data-key=${key} ?data-open=${open} ?data-busy=${busy}>
     <span class="ok-row-source">${icon(sign)}</span>
     <a class="ok-row-main" href=${href} aria-current=${open ? "true" : nothing} @click=${follow}>
-      <b>${title}</b>${context || when ? html`<span class="ok-row-context">${context ? html`<span ?data-late=${late}>${context}</span>` : nothing}${when ? html`<span class="ok-row-when-in">${when}</span>` : nothing}</span>` : nothing}
+      <b>${together(title)}</b>${context || when ? html`<span class="ok-row-context">${context ? html`<span ?data-late=${late}>${context}</span>` : nothing}${when ? html`<span class="ok-row-when-in">${when}</span>` : nothing}</span>` : nothing}
     </a>
     ${when ? html`<span class="ok-row-when" aria-hidden="true">${when}</span>` : nothing}
     <span class="ok-row-do">${does}</span>${problem}
@@ -135,7 +136,7 @@ export function detailPanel({ section, kind, sign, title, actions = nothing, bod
   }
   return html`<article class="ok-panel is-${section}" ?data-do=${actions !== nothing} aria-labelledby=${id} @keydown=${escape}>
     <header class="ok-panel-top"><p class="ok-panel-kind">${icon(sign)}${kind}</p>${closeButton(close)}</header>
-    <h2 class="ok-panel-title" id=${id} tabindex="-1">${title}</h2>
+    <h2 class="ok-panel-title" id=${id} tabindex="-1">${together(title)}</h2>
     ${actions === nothing ? nothing : html`<div class="ok-panel-do">${actions}</div>`}
     ${body}
   </article>`;
@@ -220,7 +221,7 @@ export const doneLine = ({ done, name, undo, dismiss, left = "" }) => {
   const back = done?.needs === "undo" && done.action === "approve", why = done?.needs && !back;
   const tell = ({ currentTarget: word }) => word.setAttribute("aria-expanded", String(word.getAttribute("aria-expanded") !== "true"));
   return html`<div role="status" class="ok-done-place">${done ? keyed(`${done.key ?? ""} ${done.action ?? ""} ${done.title ?? ""}`, html`<div class="ok-done">
-  <p>${why ? html`<button type="button" class="ok-done-why" aria-expanded="false" aria-label=${T.needs.ask(name)} @click=${tell}><b>${label(true, name)}</b></button>` : html`<b>${name}</b>`}${done.title && done.free == null ? html`<span>${done.title}</span>` : nothing}</p>
+  <p>${why ? html`<button type="button" class="ok-done-why" aria-expanded="false" aria-label=${T.needs.ask(name)} @click=${tell}><b>${label(true, name)}</b></button>` : html`<b>${name}</b>`}${done.title && done.free == null ? html`<span>${together(done.title)}</span>` : nothing}</p>
   ${done.problem ? html`<p class="ok-done-problem">${problemText(done.problem)}</p>` : nothing}
   <div>${undo ? html`<button type="button" @click=${undo}>${label(back, T.undo)}</button>` : nothing}<button type="button" class="ok-done-close" aria-label=${T.close} @click=${dismiss}>${icon("close")}</button></div>
   ${why ? html`<p class="ok-done-needs">${T.needs[done.needs]}</p>` : nothing}

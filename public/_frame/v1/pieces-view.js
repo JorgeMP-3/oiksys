@@ -13,6 +13,7 @@ import { askApprove, kindOf, markOf, moment, newerOf, newsOf } from "./piece-she
 import { needsOf, problemText, wayOut } from "./work-actions.js";
 import { longDay, longMoment, shortDay, shortMoment } from "./work-dates.js";
 import { ask, because, button, closeButton, doneLine, empty, facts, focusRow, icon, label, linkButton, loading, menu, onNarrow, plain, problemLine, reach, walk } from "./work-controls.js";
+import { together } from "./together.js";
 
 const t = T.home, a = T.actions, FIRST = 6, EVERY = { who: "0", project_id: "", kind: "all", from: "", to: "" };
 const FUNNEL = html`<svg class="ok-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg>`;
@@ -81,7 +82,7 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
     return html`<li class="ok-row" data-key=${row.key} ?data-open=${chosen} ?data-busy=${busy}>
       ${thumb(row)}
       <a class="ok-row-main" href=${pieces.href({ open: row.key })} aria-current=${chosen ? "true" : nothing} @click=${open(chosen ? null : row.key)}>
-        <b>${row.title}</b>
+        <b>${together(row.title)}</b>
         <span class="ok-row-context"><span>${row.client.name}</span>${who ? html`<span>${who}</span>` : nothing}</span>
         <span class="pz-when">${row.news.length ? markOf(row) : row.said ? html`<span ?data-warn=${alert(row)}>${row.said}</span>` : nothing}${when ? html`<span ?data-late=${row.late}>${when}</span>` : nothing}</span>
       </a>
@@ -136,7 +137,7 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
         return html`<li class="pz-card" data-key=${row.key} ?data-on=${on} ?data-busy=${waits} ?data-open=${state.open === row.key}>
           <label><span class="pz-shot">${row.preview ? html`<img src=${row.preview.src} width=${row.preview.width ?? nothing} height=${row.preview.height ?? nothing} alt=${row.title}>` : icon("piece")}</span>
             <span class="pz-pick"><input type="checkbox" .checked=${on} ?disabled=${waits || (!on && marked.size >= pieces.most)} aria-label="${s.pick}: ${row.title}" @change=${() => pieces.mark(row.key)}><span aria-hidden="true">${s.pick}</span></span></label>
-          <div><a class="ok-row-main" href=${pieces.href({ open: row.key })} @click=${open(row.key)}><b>${row.title}</b><span class="ok-row-context"><span>${row.client.name}</span>${row.format ? html`<span>${row.format}</span>` : nothing}</span></a></div>
+          <div><a class="ok-row-main" href=${pieces.href({ open: row.key })} @click=${open(row.key)}><b>${together(row.title)}</b><span class="ok-row-context"><span>${row.client.name}</span>${row.format ? html`<span>${together(row.format)}</span>` : nothing}</span></a></div>
           ${newsOf(row)}${problem ? problemOf(row, problem) : nothing}</li>`; })}</ul>`}
       ${skipped > 0 && rows.length ? html`<p class="ok-list-note">${s.skipped(skipped)}</p>` : nothing}
       ${rows.length ? html`<div class="pz-bar">${button({ label: T.cancel, click: back })}${button({ label: marked.size ? s.approve(marked.size) : s.nothing, variant: "primary", disabled: working || !marked.size, click: pieces.approveMarked })}</div>` : nothing}
@@ -163,7 +164,7 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
   function performance({ performance: own }) {
     const f = P.performance, cols = ["spend", "leads", "cpl", "ctr"], rows = own.items ? performanceRows(own.items, { link, words: P }) : [], period = rows[0]?.period;
     const value = (row, id) => (row[id] == null ? null : id === "ctr" ? metricValue(id, row[id]) : id === "leads" ? count(row[id]) : money(row[id], row.currency));
-    const inside = (row) => html`<b>${row.title}${row.href ? icon("out") : nothing}</b><span class="pz-n is-client">${row.client}</span>${cols.map((id) => html`<span class="pz-n is-${id}"><i>${f.cols[id]} </i><em>${known(value(row, id))}</em></span>`)}<span class="pz-n is-verdict" data-verdict=${row.verdict}>${f.verdicts[row.verdict]}</span>`;
+    const inside = (row) => html`<b>${together(row.title)}${row.href ? icon("out") : nothing}</b><span class="pz-n is-client">${row.client}</span>${cols.map((id) => html`<span class="pz-n is-${id}"><i>${f.cols[id]} </i><em>${known(value(row, id))}</em></span>`)}<span class="pz-n is-verdict" data-verdict=${row.verdict}>${f.verdicts[row.verdict]}</span>`;
     return html`<section class="ok-list-area" aria-labelledby="pz-how" aria-busy=${String(own.kind === "loading")} @keydown=${walk}>
       <header class="pz-sheet-top"><h2 class="ok-panel-title" id="pz-how" tabindex="-1">${f.name}</h2><p>${f.about}${period?.from ? `. ${f.period(shortDay(period.from), shortDay(period.to))}` : ""}.</p></header>
       ${own.kind === "loading" ? loading() : own.kind !== "ready" ? stopped(own.kind) : !rows.length ? empty(P.empty.performance) : html`
@@ -193,7 +194,7 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
       <header class="ok-panel-top"><p class="ok-panel-kind">${icon("piece")}${kindOf(row)}</p>
         ${all.length > 1 ? html`<span class="pz-turn"><span>${P.place(at + 1, all.length)}</span>${button({ label: P.prev, icon: "back", only: true, variant: "quiet", disabled: !beside(-1), click: beside(-1) || undefined })}${button({ label: P.following, icon: "forward", only: true, variant: "quiet", disabled: !beside(1), click: beside(1) || undefined })}</span>` : nothing}
         ${closeButton(close)}</header>
-      <h2 class="ok-panel-title" id="ok-panel-title" tabindex="-1">${row.title}</h2>
+      <h2 class="ok-panel-title" id="ok-panel-title" tabindex="-1">${together(row.title)}</h2>
       ${newerOf(newer?.n, () => pieces.newest(newer.key))}
       ${newsOf(row)}
       ${has("approve") || plane || row.undo ? html`<div class="ok-panel-do">
@@ -207,7 +208,7 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
       ${row.undo ? html`<p class="ok-fill-note">${P.until(moment(row.undo.until))}</p>` : nothing}
       ${ui.writing && has("changes") ? changes(row) : nothing}
       ${row.asked ? html`<blockquote class="ok-said-text">${row.asked.text}<footer>${[row.asked.by, row.asked.at && longMoment(row.asked.at)].filter(Boolean).join(", ")}</footer></blockquote>` : nothing}
-      ${row.preview ? html`<figure class="ok-shot"><img src=${row.preview.src} width=${row.preview.width ?? nothing} height=${row.preview.height ?? nothing} ?data-wide=${row.preview.width > row.preview.height} alt=${row.title}><figcaption><span>${row.format}</span><details><summary>${label("preview", t.preview)}</summary><p>${T.needs.preview}</p></details></figcaption></figure>` : nothing}
+      ${row.preview ? html`<figure class="ok-shot"><img src=${row.preview.src} width=${row.preview.width ?? nothing} height=${row.preview.height ?? nothing} ?data-wide=${row.preview.width > row.preview.height} alt=${row.title}><figcaption><span>${together(row.format)}</span><details><summary>${label("preview", t.preview)}</summary><p>${T.needs.preview}</p></details></figcaption></figure>` : nothing}
       ${row.body ? html`<p class="ok-panel-text">${row.body}</p>` : nothing}
       ${facts([[t.facts.client, row.client.name], [P.facts.step, [P.steps[row.step], row.said].filter(Boolean).join(". ")], [t.facts.due, row.due ? (row.late ? t.late(longDay(row.due)) : longDay(row.due)) : row.dated && row.step !== "review" ? P.undated : "", row.late],
         [row.step === "review" && row.author ? t.facts.author : t.facts.who, row.step === "review" && row.author ? row.author : names(row.people) || (row.assigned ? P.unassigned : "")], [P.facts.reviewers, names(row.reviewers)],
