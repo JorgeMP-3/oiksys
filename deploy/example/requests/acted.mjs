@@ -175,7 +175,8 @@ export function actedDesk({ config, team, perform, pace = 2600 }) {
       const told = item => one.turns.some(turn => turn.kind === "answered" && turn.request_id === item.id && turn.state !== "failed" && turn.created_at >= item.updated_at);
       for (const item of items) if (!item.sample || item.updated_at) { if (item.state === "open") asked(item); else if (!told(item)) answered(item); }
     },
-    spent: area => world[area]?.mode === "spent",
+    /** Whether the requests take nothing more from it today. What it had started ends as usual, and it may still write. */
+    spent: area => world[area]?.mode === "spent" && !world[area].turns.some(turn => turn.state === "working"),
     /** Before the requests start again. When it ends, no turn of before can write: they start right after, with nothing in between. */
     async restart() {
       for (;;) {

@@ -19,8 +19,9 @@ for (const file of ["deploy/example/requests/agency.json", "deploy/workshop/requ
 
   /** A board of the first day with its acted agents. `at(area, action)`: when that agent is about to do that. */
   function open() {
-    let run;
-    const begin = () => { run = createBoard(samples(config, team, Date.now()), areas); };
+    let run, desk = null;
+    // As the server starts it: the desk says who has nothing left for today.
+    const begin = () => { run = createBoard(samples(config, team, Date.now()), areas, Date.now, area => desk?.spent(area) === true); };
     // The list is what the page reads: it is not one of the actions that somebody sends.
     const as = (board, actor, command) => board({ actor, clients: [], grants }, command.action === "board" ? command : validate(command, actor.agent));
     const met = [], gates = [];
@@ -31,7 +32,7 @@ for (const file of ["deploy/example/requests/agency.json", "deploy/workshop/requ
       return as(board, { ...team.actor(key, true), simulated: true }, command);
     };
     begin();
-    const desk = actedDesk({ config, team, perform, pace: PACE });
+    desk = actedDesk({ config, team, perform, pace: PACE });
     const person = key => command => as(run, team.actor(key), command);
     return { desk, begin, person,
       at: (area, action) => new Promise(done => met.push({ key: areas[area].lead, action, done })),
@@ -108,6 +109,9 @@ for (const file of ["deploy/example/requests/agency.json", "deploy/workshop/requ
     await prepares;
     await one.desk.set(change.to, "spent");
     await until(() => one.news()[0] === "waiting", "what had started ends");
+    await wait(PACE);
+    assert.deepEqual([await one.turns(change.to), await one.state(change.to)], [[["open", "done", null]], "spent"]);
+    assert.equal(one.person(decider)({ action: "board" }).quota.remaining, 0, "and then it writes nothing more today");
     const other = open();
     other.ask();
     await other.desk.set(change.to, "spent");
