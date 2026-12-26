@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { createHome } from "../public/_frame/v1/home-state.js";
-import { agentRows, flat, toClassify } from "../public/_frame/v1/home-model.js";
+import { agentRows, flat, signalRows, taskRows, toClassify } from "../public/_frame/v1/home-model.js";
 import { INBOX_ANCHOR } from "../public/_frame/v1/notices-model.js";
 import { perform, TOGETHER } from "../public/_frame/v1/work-actions.js";
 
@@ -236,4 +236,21 @@ test("the old address of the conversations without a client leads to the first o
   assert.deepEqual([home.state().focus?.key, home.state().open, other.state().focus], ["reception:r1", null, null]);
   assert.deepEqual([toClassify({ kind: "notice", source: "reception" }), toClassify({ kind: "decision", source: "tasks", from: "reception" })], [false, true]);
   assert.ok((await readFile(new URL("../public/_frame/v1/home.js", import.meta.url), "utf8")).includes(`"#${INBOX_ANCHOR}"`), "it is the one the links have");
+});
+
+test("what waits behind the line is late one by one: a row on screen that changes its group is not among them", async () => {
+  const link = (href) => (href ? "https://plane.example" + href : null), at = "2026-12-20T08:00:00Z";
+  const plan = (...items) => taskRows({ schema_version: "nexo-plan.v1", state: "available", sources: {}, more: false, day: "2026-12-25", timezone: "Europe/Madrid", items }, { link });
+  const offer = { id: "o1", title: "Oferta de otoño", date: "2026-12-20", href: "/o/1", source: { section: "paid" } }, work = (id, date) => ({ id, title: "Tarea " + id, date, href: "/t/" + id, source: { section: "hoy" } });
+  const signals = () => signalRows({ schema_version: "nexo-paid.v1", alerts: [], offer_alerts: [{ state: "vencida", since: at, active_ads: 2, href: "/o/1", work_item: { id: "o1", name: "Oferta de otoño" } }], ready_to_publish: [{ work_item: { name: "Cartel" } }] }, { link });
+  const said = async (first, held) => {
+    let come;
+    const home = createHome({ sources: { first: async () => first, held: () => new Promise((done) => { come = done; }) }, now: () => new Date("2026-12-25T11:00:00Z"), send: async () => null, address: { search: () => "", push() {}, replace() {} } }), start = home.start();
+    await new Promise((done) => setTimeout(done, TOGETHER + 50));
+    come(held);
+    await start;
+    return [home.late(), home.overdue()];
+  };
+  // The offer that is late in the plan is for today once Anuncios brings it too.
+  assert.deepEqual(await Promise.all([said(plan(offer), signals()), said(plan(offer, work("a", "2026-12-26")), signals()), said(signals(), plan(offer, work("b", "2026-12-21"))), said(plan(offer), [...signals(), ...plan(work("c", "2026-12-21"))])]), [[1, 0], [1, 0], [1, 1], [2, 1]]);
 });
