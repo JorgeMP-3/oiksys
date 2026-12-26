@@ -1,5 +1,6 @@
 // Webs: only the catalogue tells us which sites we can ask about. A version is identified by its web and label,
 // never by its position in that catalogue. Older reads cannot reopen a panel or replace a more recent decision.
+import { TOGETHER } from "./work-actions.js";
 import { addressOf, placeOf, problemOf, SLUG, LABEL, STATES, DECISIONS, COMMENT_MAX } from "./webs-model.js";
 
 export const api = (web, version) => "/api/webs" + (web ? "/" + web.slug : "") + (version ? "/versions/" + version.label : "");
@@ -7,8 +8,10 @@ const allowed = (caps) => Object.fromEntries(["can_add", "can_admin", "can_decid
 const unavailable = (error) => [401, 403, 404].includes(error.status);
 const versionOf = (v) => LABEL.test(v?.label ?? "") && STATES.includes(v.state);
 
-export function createWebs({ read, send, session, ingest, address }) {
-  const state = { kind: "loading", place: placeOf(address.search()), webs: [], caps: {}, filter: "", done: null, projects: [] };
+/** `together`: how long the list waits for all of its webs before it is shown. */
+export function createWebs({ read, send, session, ingest, address, together = TOGETHER }) {
+  // Of the space and of the clients of the person: `undefined` until they come, and `null` if they could not be read.
+  const state = { kind: "loading", place: placeOf(address.search()), webs: [], caps: {}, filter: "", done: null, projects: undefined, admin: undefined };
   const listeners = new Set(), draw = () => listeners.forEach((f) => f());
   const current = () => state.webs.find((w) => w.slug === state.place.web);
   const chosen = (web = current()) => web?.versions?.find((v) => v.label === state.place.version) ?? web?.versions?.[0];
@@ -26,25 +29,47 @@ export function createWebs({ read, send, session, ingest, address }) {
 
   async function start() {
     const ticket = ++generation;
-    Object.assign(state, { kind: "loading", caps: {}, webs: [], admin: null, done: null });
+    const now = () => ticket === generation;
+    Object.assign(state, { kind: "loading", caps: {}, webs: [], admin: undefined, done: null });
     draw();
     try {
-      const [list, mine] = await Promise.all([read(api()), session().catch(() => null)]);
-      if (ticket !== generation) return;
+      const mine = readProjects(now), list = await read(api());
+      if (!now()) return;
       if (list.capabilities?.can_read !== true) throw Object.assign(new Error(), { status: 403 });
-      const caps = allowed(list.capabilities), pending = list.webs.filter((web) => SLUG.test(web.slug) && typeof web.name === "string");
-      // The API has no summary. Limit concurrent requests, keep the server's order and isolate a failed read.
-      const rows = [], indices = pending.keys();
-      const worker = async () => { for (const i of indices) { if (ticket !== generation) break; rows[i] = await versions(pending[i]); } };
-      const [admin] = await Promise.all([caps.can_admin ? read(api() + "/admin").catch(() => null) : null,
-        ...Array.from({ length: Math.min(4, pending.length) }, worker)]);
-      if (ticket !== generation) return;
-      Object.assign(state, { kind: "ready", caps, webs: rows.filter(Boolean), projects: mine?.user?.projects ?? [], admin });
+      const caps = allowed(list.capabilities);
+      let rows = list.webs.filter((web) => SLUG.test(web.slug) && typeof web.name === "string").map((web) => ({ ...web, caps: {}, reading: true }));
+      // The API has no summary. Limit concurrent requests, the web of the address first, and isolate a failed read.
+      const order = [...rows].sort((a, b) => (b.slug === state.place.web) - (a.slug === state.place.web)).values();
+      const worker = async () => {
+        for (const web of order) {
+          const answer = await versions(web);
+          if (!now()) return;
+          if (answer) Object.assign(web, answer, { reading: false });
+          else rows = rows.filter((one) => one !== web);
+          if (!web.late) continue;
+          // The list is already on screen: this one stays where it was, and if it is the open one, it opens now.
+          const open = web === current();
+          state.webs = state.webs.filter((one) => one !== web || answer);
+          open ? moved() : draw();
+        }
+      };
+      const admin = !caps.can_admin ? null : read(api() + "/admin").catch(() => null).then((value) => { if (now()) { state.admin = value; if (state.kind === "ready") draw(); } });
+      await atMost(together, Promise.all([mine, admin, ...Array.from({ length: 4 }, worker)]));
+      if (!now()) return;
+      for (const web of rows) web.late = web.reading;
+      Object.assign(state, { kind: "ready", caps, webs: rows });
       moved();
     } catch (error) {
-      if (ticket === generation) { state.kind = unavailable(error) ? "denied" : "down"; draw(); }
+      if (now()) { state.kind = unavailable(error) ? "denied" : "down"; draw(); }
     }
   }
+  async function readProjects(now = () => true) {
+    const projects = await session().then((mine) => mine.user.projects ?? []).catch(() => null);
+    if (!now()) return;
+    state.projects = projects;
+    if (state.kind === "ready") draw();
+  }
+  const atMost = (ms, work) => { let timer; return Promise.race([work, new Promise((done) => { timer = setTimeout(done, ms); })]).finally(() => clearTimeout(timer)); };
 
   async function detail(web, version, ticket = page) {
     const fresh = () => ticket === page && web === current() && web.versions.includes(version);
@@ -78,18 +103,31 @@ export function createWebs({ read, send, session, ingest, address }) {
   function open(where, replace = false) {
     const query = href(where);
     if (query !== address.search()) address[replace ? "replace" : "push"](query);
+    for (const web of state.webs) web.late &&= web.reading;
     moved();
   }
   function done(action, title = "") {
     state.done = { action, title, needs: action === "cambios" ? "websChanges" : null };
     draw();
   }
-  // An absent or unreadable success is uncertain. A check reads again, never repeats a write.
-  async function write(url, body, method) {
+  /** Refused: what the person may do has changed, and it is read again, so that no button stays for it. In doubt, no. */
+  async function rights(web) {
+    const of = (url) => read(url).then((body) => allowed(body.capabilities), () => allowed());
+    const [all, own] = await Promise.all([of(api()), web && of(api(web))]);
+    state.caps = all;
+    if (web) web.caps = own;
+    draw();
+  }
+  // An absent or unreadable success is uncertain. `web`: whose permission is read again if it is refused (null, that of all). A check reads again, never repeats a write.
+  async function write(url, body, method, web) {
     let answer;
     try { answer = await (method === "gzip" ? ingest(url, body) : send(url, body, method)); }
     catch { return { problem: "unknown" }; }
-    if (answer.status < 200 || answer.status >= 300) return { problem: problemOf(answer.status, answer.body?.error?.code).kind };
+    if (answer.status < 200 || answer.status >= 300) {
+      const problem = problemOf(answer.status, answer.body?.error?.code).kind;
+      if (problem === "denied" && web !== undefined) await rights(web);
+      return { problem };
+    }
     return answer.body ? { value: answer.body } : { problem: "unknown" };
   }
   async function decide(web, version, action, comment, expected) {
@@ -106,6 +144,6 @@ export function createWebs({ read, send, session, ingest, address }) {
     if (web === current() && chosen() === version) done(action, web.name + " · " + version.label);
     else draw();
   }
-  return { state, start, current, chosen, detail, open, moved, href, draw, done, write, decide,
+  return { state, start, readProjects, current, chosen, detail, open, moved, href, draw, done, write, decide,
     dismiss() { state.done = null; draw(); }, subscribe(fn) { listeners.add(fn); } };
 }

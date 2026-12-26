@@ -40,12 +40,12 @@ export function addressOf(search, { web = null, version = null, compare = null, 
   return text ? "?" + text : "";
 }
 
-/** The group of a web is the state of its last version. */
-export const stateOf = (web) => (!web.versions ? "unread" : !web.versions.length ? "empty" : STATES.includes(web.versions[0].state) ? web.versions[0].state : "unread");
+/** The group of a web is the state of its last version; one that came late stays where it was (webs-state.js). */
+export const stateOf = (web) => (web.reading ? "reading" : !web.versions ? "unread" : !web.versions.length ? "empty" : STATES.includes(web.versions[0].state) ? web.versions[0].state : "unread");
 /** What asks something of this person goes first: a decision for who decides, a change for who prepares. */
 export function grouped(webs, { can_decide: decides = false } = {}) {
-  const order = [...(decides ? ["propuesta", "cambios"] : ["cambios", "propuesta"]), "empty", "aprobada", "descartada", "unread"];
-  return order.map((id) => ({ id, webs: webs.filter((web) => stateOf(web) === id) })).filter((group) => group.webs.length);
+  const order = [...(decides ? ["propuesta", "cambios"] : ["cambios", "propuesta"]), "empty", "aprobada", "descartada", "unread", "late"];
+  return order.map((id) => ({ id, webs: webs.filter((web) => (web.late ? "late" : stateOf(web)) === id) })).filter((group) => group.webs.length);
 }
 const plainText = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 export const matching = (webs, text) => { const wanted = plainText(text.trim()); return wanted ? webs.filter((web) => plainText(web.name).includes(wanted)) : webs; };
