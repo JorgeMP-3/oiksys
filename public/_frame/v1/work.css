@@ -65,6 +65,9 @@
 .ok-work :is(.ok-app-root, .ok-ask) .ok-btn { min-height: var(--ok-h); padding: 0 0.75rem; font-size: var(--ok-t-small); }
 .ok-work :is(.ok-app-root, .ok-ask) .ok-btn.is-icon { width: var(--ok-h); padding: 0; }
 .ok-work :is(.ok-app-root, .ok-ask) .ok-btn .ok-ic { width: 1rem; height: 1rem; }
+/* A browser takes the space between words away from its controls, and «Ha llegado» was read as one. */
+.ok-work :is(button, input, select, textarea) { word-spacing: inherit; }
+.ok-work .ok-btn { word-spacing: 0.08em; }
 .ok-work .ok-btn.is-quiet { color: var(--ok-fg-2); }
 .ok-work .ok-btn:disabled { opacity: 0.45; }
 .ok-work .ok-btn.is-icon.is-quiet:disabled { border-color: transparent; background: none; opacity: 0.35; }
@@ -272,7 +275,8 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-about > div { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: 0.75rem; padding: 0.625rem 0; border-bottom: 1px solid var(--ok-line); }
 .ok-about dt { color: var(--ok-fg-3); }
 .ok-about dd { overflow-wrap: anywhere; }
-.ok-about dd > a { display: inline-flex; align-items: center; min-height: 2.75rem; min-width: 2.75rem; margin-block: -0.625rem; max-width: 100%; }
+/* A finger has its 44 px, and the row is as high as the others and on the line of its name. */
+.ok-about dd > a { display: inline-flex; align-items: center; min-height: 2.75rem; min-width: 2.75rem; margin-block: calc((1lh - 2.75rem) / 2); max-width: 100%; vertical-align: top; }
 .ok-shot { display: grid; gap: 0.5rem; justify-items: start; }
 .ok-shot img { display: block; width: auto; max-width: 100%; height: auto; max-height: 27rem; border: 1px solid var(--ok-line); background: var(--ok-surface-2); }
 /* Its height is known before it comes, so nothing under it moves (home-view.js gives both measures). */
