@@ -84,6 +84,9 @@
 @media (max-width: 44.99rem) {
   /* The three views fit without moving them sideways. */
   .ok-work[data-ok-current="help"] .ok-views { gap: 1.25rem; }
+  /* One with nothing to do in a bar has no bar: what has just been done goes to the edge, and what it covers can be brought out. */
+  .ok-work[data-ok-open]:has(.ok-panel.is-help:not([data-do])) .ok-done-place { bottom: env(safe-area-inset-bottom); }
+  .ok-split:has(.ok-done) > .ok-panel.is-help { padding-bottom: 8.5rem; }
 }
 @media (min-width: 60rem) {
   .ok-steps li, .ok .ok-prose.ok-help-text { font-size: var(--ok-t-body); line-height: 1.55; }
