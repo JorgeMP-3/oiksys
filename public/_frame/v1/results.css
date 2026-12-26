@@ -34,9 +34,6 @@
 .ok-work .is-results .ok-client-top > :last-child { margin-right: -0.5rem; }
 .ok-rs-dates { margin-top: -0.75rem; color: var(--ok-fg-3); font-size: var(--ok-t-small); font-variant-numeric: tabular-nums; }
 
-/* The focus comes back to the name when its list closes: chosen with a finger, it needs no mark. */
-.ok-work .ok-rs-switch[data-touched]:focus-visible { outline: none; }
-
 /* What is understood in five seconds. */
 .ok-rs-says { display: grid; gap: 0.375rem; min-height: 4.75rem; align-content: start; padding-block: 0.25rem 1.25rem; }
 .ok-rs-says > p { max-width: 44rem; }
