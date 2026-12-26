@@ -471,6 +471,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-block-of li a:hover { color: var(--ok-link); }
 .ok-block-of li a .ok-ic { width: 0.875rem; height: 0.875rem; margin-left: 0.25rem; color: var(--ok-fg-3); vertical-align: -0.125rem; }
 .ok-todos li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.25rem 0.75rem; min-height: 3.25rem; padding: 0.375rem 0; border-bottom: 1px solid var(--ok-line); }
+.ok-pair { display: flex; align-items: center; gap: 0.25rem; }
 .ok-todos b { display: block; font-weight: 500; line-height: 1.3; }
 .ok-block-wait { display: grid; gap: 0.5rem; }
 .ok-block-wait i { height: 1.375rem; width: 60%; background: var(--ok-surface-3, var(--ok-line)); opacity: 0.5; }
@@ -590,6 +591,8 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-work .ok-fill textarea { padding-block: 0.625rem; resize: vertical; }
 .ok-fill [aria-invalid] { border-color: var(--ok-bad); }
 .ok-fill-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.ok-fill-note { color: var(--ok-fg-3); font-size: var(--ok-t-small); }
+.ok-fill-end { display: flex; justify-content: flex-end; gap: 0.5rem; }
 .ok-fill fieldset { display: grid; }
 .ok-work .ok-fill .ok-pick { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; border-top: 1px solid var(--ok-line); cursor: pointer; }
 .ok-work .ok-fill .ok-pick > span { color: var(--ok-fg); font-size: var(--ok-t-body); font-weight: 400; }

@@ -269,7 +269,7 @@ From then on a key publishes only while the person who made it may publish, and 
    ```
 
 2. **After.** Each of them signs in and presses «Conectar con Plane». Then publish once with each key: the same one has to work.
-3. **If somebody cannot,** an owner, or somebody else who may publish, opens that web, «Gestionar clave de publicación», and generates another. The earlier one stops, so put the new one where the publication runs.
+3. **If somebody cannot,** an owner, or somebody else who may publish, opens that web, «Clave de publicación», and generates another. The earlier one stops, so put the new one where the publication runs.
 
 The answer to a refused upload says which of these it is: `token_waits_for_plane` is step 2 and `token_without_permission` is step 3, with a sentence in Spanish.
 

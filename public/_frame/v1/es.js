@@ -24,7 +24,7 @@ export default catalogue({
     lede: "Este es tu punto de entrada. Abre tu proyecto en Plane para seguir el trabajo y compartir tus comentarios.",
     loading: "Cargando tus proyectos…",
     projects: "Tus proyectos",
-    none: "Todavía no tienes proyectos compartidos en Plane.",
+    empty: { title: "Todavía no hay ningún proyecto", lede: "Lo verás aquí en cuanto el equipo comparta uno contigo. No tienes que hacer nada." },
     open: "Abrir proyecto en Plane ↗",
     openNamed: (name) => `Abrir ${name} en Plane`,
     guides: "Guías de Plane",
@@ -559,11 +559,6 @@ export default catalogue({
       tooBig: ["Demasiadas piezas para cargarlas juntas", "Elige un cliente y vuelve a intentarlo."],
       down: ["No hemos podido cargar el plan", "Puede ser un fallo momentáneo de Plane."],
     },
-  },
-  webs: {
-    pageTitle: "Webs · {marca}",
-    title: "Webs",
-    lede: "Las webs en preparación: sus versiones, la vista previa y la decisión de cada una.",
   },
   // Incidencias: ask for something in a project and follow what was shared with you; who administers decides who
   // may create and who may read. 
