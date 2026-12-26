@@ -9,13 +9,13 @@ What is looked at before a tool is proposed, and again when it is reviewed. It p
 | `oiksys` | `oiksys` | The `oiksys/` folder is the one of this kit, untouched |
 | `lecturas` | `reads` | It only uses `leer`, `useCapacidad`, `rutaDe` and `ejecutar`, with the id written as it is and present in the manifest. No other network and no address by hand. A tool with actions has the tests of a cancelled one and of a preview that has changed |
 | `servidor` | `server` | Full module only: migrations numbered and that only add, a test of isolation and one of retention (by their names; a comment or an empty test does not count), and no forbidden import or call |
-| `sin-cdn` | `no-cdn` | Nothing from another server in the code, the page or the styles, and nothing inline in the HTML |
+| `sin-cdn` | `no-cdn` | Nothing from another server in the code, the page or the styles, nothing inline in the HTML, and a page that the portal would serve |
 | `dependencias` | `dependencies` | `pnpm-lock.yaml`, exact versions, a fixed `packageManager`, `minimumReleaseAge` of 14 days or more, no install scripts, and the versions of `@oiksys/ui` |
 | `secretos` | `secrets` | Keys, tokens, passwords written in the code and `.env` files |
 | `bloques-sin-permiso` | `block-tests` | Only with blocks: each one has its test without permission |
 | `instalar`, `tipos`, `pruebas`, `pruebas-servidor`, `build` | `install`, `types`, `tests`, `server-tests`, `build` | `pnpm install --frozen-lockfile --ignore-scripts`, `typecheck`, `test` against the simulator, the tests of `servidor/` and `build` |
 | `aislamiento-clientes` | `isolation` | Full module only: below |
-| `build-sin-cdn` | `build-no-cdn` | The build asks no other server for anything, has nothing inline, and has the page of each block |
+| `build-sin-cdn` | `build-no-cdn` | The build asks no other server for anything, has nothing inline, has only pages [that the portal would serve](../../docs/contracts/oiksys-caja-v1.md), and has the page of each block |
 
 `--rapido` leaves out what installs or builds: from `instalar` on.
 
