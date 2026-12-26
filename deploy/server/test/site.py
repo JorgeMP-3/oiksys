@@ -517,6 +517,8 @@ class Installation(unittest.TestCase):
         self.ops["cold"].check_applications(state)
         self.assertIn("import application reserve reservas /api/reservas/salud 2\n",
                       (state / "routes/routes.caddy").read_text())
+        started = module.read(state / module.OVERLAY)["services"]["app-reserve"]["environment"]
+        self.assertEqual(started["TZ"], module.read(self.site / "site.json")["installation"]["timeZone"])
         services = module.read(keys / "services")
         self.assertEqual(set(services), {"cuts", "reserve"})
         self.assertNotEqual(services["cuts"]["token_sha256"], services["reserve"]["token_sha256"])

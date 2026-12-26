@@ -34,6 +34,12 @@ export function homeReads({ data, read, pages }) {
     // The page tells the person that something is missing, and here whoever programs it finds what.
     tell(rows.wrong, "are not shown");
     tell(rows.stray, "do not say well of which client they are");
+    // An application may know a client only by its identifier. The portal writes the names of those this person sees.
+    const unnamed = rows.filter(({ client }) => client?.id && !client.name);
+    if (unnamed.length) {
+      const names = new Map((await read("/api/bff/v1/my-clients").catch(() => null))?.clients?.map(({ id, name }) => [id, name]));
+      for (const { client } of unnamed) client.name = names.get(client.id) ?? client.name;
+    }
     return rows;
   };
   // Where nothing can be put off, no row offers it.

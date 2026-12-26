@@ -28,7 +28,7 @@
 .ok-order > li:last-child { border-bottom: 0; }
 .ok-block-of > .ok-order { border-top: 0; margin-top: -0.5rem; }
 
-.ok-more-of > summary { width: max-content; min-height: 2.75rem; display: flex; align-items: center; gap: 0.375rem; color: var(--ok-link); font-size: var(--ok-t-small); font-weight: 500; list-style: none; cursor: pointer; }
+.ok-more-of > summary { width: max-content; min-width: 2.75rem; min-height: 2.75rem; display: flex; align-items: center; gap: 0.375rem; color: var(--ok-link); font-size: var(--ok-t-small); font-weight: 500; list-style: none; cursor: pointer; }
 .ok-more-of > summary::-webkit-details-marker { display: none; }
 .ok-more-of > summary span { color: var(--ok-fg-3); font-weight: 400; }
 .ok-more-of .ok-older.is-flush { margin-inline: 0; }

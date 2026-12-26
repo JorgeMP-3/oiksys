@@ -1,9 +1,11 @@
 // OikSys frame v1 · the Spanish text of Mi perfil: the name of each part, what its row says of it and what can be done
 // inside. `{who}` is who administers, by name. What a company does not have is not named (render-profile.mjs).
+import { catalogue } from "./client-words.js";
+
 const many = (n, one, more) => `${n} ${n === 1 ? one : more}`;
 const list = (names) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} ${/^h?i(?![aeou])/i.test(names.at(-1)) ? "e" : "y"} ${names.at(-1)}`);
 
-export default {
+export default catalogue({
   title: "Mi perfil", anyone: "quien administra", unread: "No se ha podido leer", unreadLong: "No se ha podido leer ahora.", list, many,
   groups: { look: "Cómo lo ves", can: "Tu acceso", connected: "Conexiones", more: "Tu cuenta" },
   unknown: ["Eso no está en tu perfil", "Elige otra cosa de la lista."],
@@ -44,4 +46,4 @@ export default {
   stored: { title: "Lo que se guarda de ti", nothing: "Nada", some: (n) => many(n, "dato", "datos"), about: "Tu puesto pedido y lo que elegiste en la interfaz anterior.", rows: { role: "Puesto pedido", department: "Departamento", theme: "Aspecto", background: "Fondo", apps: "Aplicaciones", interests: "Intereses", blocks: "Bloques de Inicio", dismissed: "Sugerencias descartadas" }, remove: "Borrar todo", ask: "¿Borrar lo que se guarda de ti?", text: "También se borra el puesto que has pedido. No cambia lo que puedes ver. No se puede deshacer.", did: "Borrado", failed: "No se ha borrado.", none: "No hay nada guardado." },
   out: "Cerrar sesión", me: "Tú",
   // What does not exist yet, said where it is pressed.
-};
+});

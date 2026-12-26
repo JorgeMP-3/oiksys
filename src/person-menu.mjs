@@ -96,8 +96,8 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   // The to-dos of OikSys are for a company without a task manager of its own (oiksys-work-storage-v1.md). Their agents and
   // Recepción do not need the account of Plane: where one is not installed it answers 404, and nothing is said about it.
   // Without Recepción, the intake of Plane, which checks its own permission (home-model.js).
-  const sources = [["todos", !plane && home], ["tasks", linked && home], ["pieces", linked && index.has("studio") && studio], ["reception", plane && home], ["signals", linked && paid],
-    ["notifications", linked && home], ["agents", plane && home], ["clients", events && home], ["problems", problems && home]].filter(([, on]) => on).map(([id]) => id);
+  const sources = [["tasks", linked && home], ["pieces", linked && index.has("studio") && studio], ["reception", plane && home], ["signals", linked && paid],
+    ["notifications", linked && home], ["agents", plane && home], ["clients", events && home], ["problems", problems && home], ["todos", !plane && home]].filter(([, on]) => on).map(([id]) => id);
   const can = home ? ["later", ...(plane ? [] : ["todos", "done", "outcome"])] : [], notes = [], blocks = [];
   if (linked && index.has("studio") && studio && approve) can.push("approve");
   if (problems) can.push("problems");

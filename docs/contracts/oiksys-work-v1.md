@@ -148,7 +148,8 @@ inside the application. No HTML or arbitrary link is accepted from a row.
 - **The name of a client is written by the application,** in `client: {id, name}`: the `cl_…` and the current name of
   [the registry](oiksys-client-registry-v1.md#reading-for-services-modules-and-mcp), which its server reads with its own
   credential and `client_registry: "read"`. Reading a name is not a permission to show it. The `id` is what puts the row beside its
-  client: without the name, because the registry did not answer for instance, it is there all the same. A `client` that is not
+  client. **Without the name, Inicio writes that of the clients this person sees,** which an application of the
+  [standalone server](oiksys-modulo-v1.md#package-for-the-standalone-server) needs: it only learns identifiers. Of any other, the row is there without a name. A `client` that is not
   `null` and has no `id` in text leaves the row in Inicio, and it is said in Clientes and in the console, `items[3].client.id is undefined`.
 - **A row of a client who is not in the list of that person stays in Inicio,** with the name that the application gives, and
   Clientes says nothing of it. Who may see it is for the application, which already asks for the permissions.
@@ -157,8 +158,7 @@ inside the application. No HTML or arbitrary link is accepted from a row.
   [«Sin acceso»](oiksys-shell-v1.md#sin-acceso), `/_shell/sin-acceso/<nombre>/`, with a 302. Any other request gets the 403 in JSON.
 - **Whoever operates the installation puts it in front:** they run it and make the proxy ask
   [`verify`](oiksys-identity-v1.md) before each request, [in these steps](../one-file-per-module.md#what-the-installer-reads).
-  The portal only announces it. The [standalone server](../install.md) has no modules behind its proxy yet: there an
-  application would be in the menu and nothing would answer its addresses.
+  The portal only announces it. The [standalone server](../install.md#install-a-reviewed-application) does it all with `add-app`.
 
 The [clinic](../../deploy/clinic/README.md) exercises both reads. Menu order never grants access.
 
@@ -444,7 +444,7 @@ the adapter only answers what the portal does not have.
 
 | | Agency | Workshop |
 |---|---|---|
-| `sources` | `tasks`, `todos` (empty until somebody notes something; the tasks are those of Plane), `pieces`, `reception`, `signals`, `problems`, `notifications`, `agents` | `todos`, `problems` |
+| `sources` | `tasks`, `todos` (empty until somebody notes something; the tasks are those of Plane), `pieces`, `reception`, `signals`, `problems`, `notifications`, `agents` | `problems`, `todos` |
 | `can` | By role: `approve` for who approves, `clients` for who administers, `todos`, `later`, `done` and `problems` for all | `later`, `todos`, `done`, `outcome`, `problems`; `clients` for the manager |
 | `blocks` | `ads` and `crm` (simulated), `studio`, `plan`, `webs`, each only for a role that may read it, `todos` and `reception` | `todos`, `tool:cortes` |
 | `menu` | [The table of the plan](../interface-plan.md#what-each-role-sees) | Inicio, Clientes, Lista de cortes |

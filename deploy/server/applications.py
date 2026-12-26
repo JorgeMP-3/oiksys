@@ -285,6 +285,8 @@ def configure(state, revision):
     require_support(state / "release")
     routes = catalogue(state / "site", revision, names)
     keys = identity(state, revision)
+    # Where the company's day begins and ends, as in src/installation.mjs.
+    zone = read(state / "site/site.json")["installation"].get("timeZone", "Europe/Madrid")
     rules = state / "routes"
     rules.mkdir(exist_ok=True)
     peers = {"proxy": ["proxy"]}
@@ -314,7 +316,7 @@ def configure(state, revision):
             mounts.append(f"{package}/data:/data")
         services[app] = {
             "extends": {"file": "application.yaml", "service": "application"},
-            "environment": {"OIKSYS_APPLICATION": name, "OIKSYS_ORIGIN": "https://${PORTAL}"},
+            "environment": {"OIKSYS_APPLICATION": name, "OIKSYS_ORIGIN": "https://${PORTAL}", "TZ": zone},
             "networks": [app], "volumes": mounts,
         }
     services["portal"] = {

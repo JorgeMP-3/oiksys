@@ -193,6 +193,7 @@ The standalone server reserves the page path `/source/` for the release archive.
   `/data` directory. Put the application's own database there. Each application implements its declared retention.
   The container has 256 MiB of memory, half a CPU and at most 64 processes or threads. The default installation
   shares disk space with PostgreSQL without a per-application quota.
+- `TZ` is the time zone of the company: today, on the server, is its day.
 - `OIKSYS_APPLICATION` is the audience and `OIKSYS_ORIGIN` the issuer. Verify the
   [signed pass](oiksys-identity-v1.md#the-pass) with the public JWK in `/run/identity.jwk`.
   The proxy forwards the pass, method, URI, body, content type and Accept. It drops browser credentials and
@@ -201,5 +202,8 @@ The standalone server reserves the page path `/source/` for the release archive.
   [permission checks](oiksys-permisos-v1.md#questions-from-a-service) use `http://proxy:8081/internal/permisos/v1/`
   with the bearer credential in `/run/secrets/service`. It covers only this application. Check the exact action
   and client on each request. Deny when identity or permissions cannot be verified.
+- **An application learns the identifier of a client, never its name.** Its rows in Inicio may go
+  [without it](oiksys-work-v1.md#installed-applications), and its page can read the names of the clients that the visitor sees in
+  [`/api/bff/v1/my-clients`](oiksys-bff-my-clients-v1.md). [Citas](../../deploy/appointments) does both.
 - The exact health GET must answer 200 without a pass. Return no private data. The installer checks for 401 without
   a session on the protected address. `timeout_s` limits upstream connection, response header and idle read times.
