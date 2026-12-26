@@ -82,7 +82,7 @@ for (const { name, wide, launch, context } of browsers()) describe(name, { skip:
     assert.match(await page.locator(".ok-panel-text", { hasText: "Dos cajas" }).innerText(), /Dos cajas\nUna de repuesto/);
   });
 
-  open("what is said of a solved problem stays until it has arrived", "/next/guias/?rol=admin&ver=problemas", ".ok-row", async ({ page }) => {
+  open("what is said of a solved problem stays until it has arrived", "/next/guias/?rol=admin&ver=problemas&tipo=incidencias", "[aria-labelledby=ok-g-open] .ok-row", async ({ page }) => {
     await page.locator("[aria-labelledby=ok-g-open] .ok-row-main").first().click();
     await page.getByRole("button", { name: "Marcar como resuelto" }).click();
     const box = page.locator(".ok-ask"), field = box.locator("textarea");

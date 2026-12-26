@@ -15,9 +15,9 @@ const sentence = (answer) => (answer ? said(answer.status, answer.body, { down: 
  * @param {(url: string) => Promise<any>} o.read  @param {(url: string, body: object, method?: string) => Promise<{ status: number, body: any }>} o.send
  * @param {{ search: () => string, push: (query: string) => void, replace: (query: string) => void }} o.address
  * @param {{ get: (key: string) => string | null, set: (key: string, value: string | null) => void }} o.drafts
- * @param {string[]} o.offered  the views this company has  @param {boolean} [o.installed]  whether it has the module of the problems
+ * @param {string[]} o.offered  the views this company has
  */
-export function createHelp({ read, send, address, drafts, offered, projects = {}, installed = true, uuid = () => crypto.randomUUID() }) {
+export function createHelp({ read, send, address, drafts, offered, projects = {}, uuid = () => crypto.randomUUID() }) {
   const listeners = new Set();
   let state = { ...placeOf(address.search(), offered), list: { kind: "loading", items: [], next: null, pages: 1 }, me: null, admin: null, adminDown: false, team: null, item: null, form: null, done: null, busy: null, problem: null, focus: null }, run = 0;
   const set = (change) => { state = { ...state, ...change }; for (const tell of listeners) tell(); };
@@ -106,8 +106,8 @@ export function createHelp({ read, send, address, drafts, offered, projects = {}
       return problem === "denied" ? load({ quiet: true }) : undefined;
     }
     drafts.set(form.kind ?? "problem", null);
-    const which = installed && answer.body?.number ? `${nameOf(answer.body.repo)} #${answer.body.number} · ${title}` : title;
-    set({ form: null, done: { action: "tell", title: which, needs: installed ? "problemOwn" : "problems", key: keyOf(answer.body) } });
+    const which = answer.body?.number ? `${nameOf(answer.body.repo)} #${answer.body.number} · ${title}` : title;
+    set({ form: null, done: { action: "tell", title: which, needs: "problemOwn", key: keyOf(answer.body) } });
     await load({ quiet: true });
     if (state.view !== "problems") go({ ver: "problemas", abrir: null, buscar: null, tipo: null });
   }
@@ -118,7 +118,7 @@ export function createHelp({ read, send, address, drafts, offered, projects = {}
     if (state.busy) return false;
     set({ busy: action, problem: null, done: null });
     const answer = await send(API + path, body).catch(() => null), ok = answer?.status >= 200 && answer.status < 300;
-    set({ busy: null, ...(ok ? { done: { action, title, ...(action === "solve" ? { needs: installed ? "problemSolve" : "problems" } : {}) } } : { problem: { action, of: body, ...(answer ? wentWrong(answer) : { kind: "unknown" }) } }) });
+    set({ busy: null, ...(ok ? { done: { action, title, ...(action === "solve" ? { needs: "problemSolve" } : {}) } } : { problem: { action, of: body, ...(answer ? wentWrong(answer) : { kind: "unknown" }) } }) });
     if (ok || answer?.status === 409) await (action === "solve" ? load({ quiet: true }).then(openItem) : loadAdmin());
     return ok;
   }
@@ -128,6 +128,8 @@ export function createHelp({ read, send, address, drafts, offered, projects = {}
   return {
     state: () => state, subscribe(tell) { listeners.add(tell); return () => listeners.delete(tell); }, go, moved, load, more, loadAdmin, loadTeam, openItem, tell, write, submit, userOf, grant, nameOf,
     closeForm: () => set({ form: null }), dismiss: () => set({ done: null }), forgive: () => set({ problem: null }),
+    /** One that OikSys keeps, told there as well. `requestId` is its own, so it is never there twice. */
+    pass: async (one) => { const answer = await send(API + "create", one).catch(() => null), { number, repo } = answer?.body ?? {}; if (answer && answer.status < 300 && number) { load({ quiet: true }); return { ref: `${nameOf(repo)} #${number}` }; } return { problem: sentence(answer) ?? (answer ? T.told.why.failed : T.told.why.unknown) }; },
     share: (id, item, name) => { const user = userOf(id); return act("share", "admin/grant", { id, revision: user.revision, repo: item.repo, number: item.number, allow: true }, name); },
     add: (person) => act("added", "admin/user", { id: person.id, label: person.display_name || person.id, active: false, createRepos: [], revision: 0 }, person.display_name || person.id),
     allow: (id, change) => { const user = userOf(id); return act("person", "admin/user", { id, label: user.label, revision: user.revision, ...change }, user.label); },

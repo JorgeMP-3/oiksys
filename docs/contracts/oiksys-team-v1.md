@@ -103,6 +103,7 @@ From the newest to the oldest, with `at` in milliseconds. `next` is opaque, and 
 | `membresia` | `membership_changed` | `before`, `after` |
 | `mfa` | `mfa_required`, `mfa_by_role` | |
 | `identidad` | Below | |
+| `problema` | `problem_deleted`: `target` is who had told it. Nothing of what it said. Proposed, with [the problems](oiksys-problems-v1.md) | |
 | `invitacion`, `adopted_resend` | The steps of an invitation, and sending an enrolment again | |
 
 The codes of `identidad` do not change:

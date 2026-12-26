@@ -242,7 +242,7 @@ Two things about writing are **assumed and not checked**, because the additions 
 | **Resultados** | Period and project, applied when chosen. «Imprimir» | No main one | **Today** | `frame.css` already prepares the paper |
 | **Webs** | «Añadir web», «Publicar versión», «Comparar», «Decidir» | Yes | **Today** | `/api/webs`, by permission |
 | **Todo** | Open. «Crear una herramienta» | Yes, outline | **Today** | It opens the kit's guide. See the [tool publisher](../deploy/herramientas/README.md) |
-| **Ayuda** | «Contar un problema» | Yes | With its application | `POST /api/issues/create`. It shows only if Incidencias is installed and there is a project where this person may create one (`createRepos`). Its administration, only for whoever has it there |
+| **Ayuda** | «Contar un problema» | Yes | New | `POST /api/problems/v1`, in every company and for all the team ([contract](contracts/oiksys-problems-v1.md)). With a server that does not answer it, `POST /api/issues/create`, only with Incidencias and a project where this person may create one (`createRepos`) |
 | **Administración** | «Invitar» | Yes | **Today** | If the company connects its accounts to send invitations, and the person signed in with a second factor. Roles, permissions, clients and the record of changes, too |
 | **Mi perfil** | Save each block | One per block | **Today** | |
 

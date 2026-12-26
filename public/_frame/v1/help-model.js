@@ -38,8 +38,10 @@ export function meantBy(hash, search = "") {
 export function hasOf(data, about) {
   const items = (data.catalogue ?? []).flatMap((group) => group.items), can = data.can ?? [];
   return new Set([...can, ...(data.notes ?? []), ...items.map((item) => item.id), ...(items.some((item) => item.id.startsWith("tool:")) ? ["tool"] : []),
-    ...(data.search !== false ? ["search"] : []), ...(about.keys ? ["keys"] : []), ...(about.guides?.length ? ["guides"] : []), "problems"]);
+    ...(data.search !== false ? ["search"] : []), ...(about.keys ? ["keys"] : []), ...(about.guides?.length ? ["guides"] : []), ...(about.issues ? ["problems"] : [])]);
 }
+/** The name of the page somebody was in, from its path: of an application, whatever was open in it. `null` if it is not in their menu. */
+export const placeOfPage = (path, items) => items.filter(({ href }) => { const own = href.split("?")[0]; return path === own || (own !== "/next/" && own.endsWith("/") && path?.startsWith(own)); }).sort((a, b) => b.href.length - a.href.length)[0]?.label ?? null;
 // The kit is wherever the installation says, in a tab of its own; without it, the answer has no button.
 const openOf = (open, say, { kit }) => (open?.[1] === "kit" ? (kit ? [say(open[0]), kit, true] : null) : open ? [say(open[0]), open[1]] : null);
 /** The answers and the guides of this person, in groups. Each one: { id, group, title, about, steps, points, open: [name, page of pages.js or address, whether it leaves], href, video, old } */

@@ -1,5 +1,6 @@
 // OikSys frame v1 · Ayuda, drawn with lit-html: the list on the left and what is open beside it, as in Inicio and
-// Clientes. What is read and remembered is in help-state.js, and what each thing means, in help-model.js.
+// Clientes. What is read and remembered is in help-state.js, and what each thing means, in help-model.js. The problems that
+// OikSys keeps are drawn by problems-view.js; the ones here are those of the module Incidencias.
 import { html, nothing, render } from "./lib/lit-html.js";
 import { repeat } from "./lib/directives/repeat.js";
 import { keyed } from "./lib/directives/keyed.js";
@@ -8,8 +9,10 @@ import T from "./es-help.js";
 import { blocks, accessOf, authorIn, inbox, nameOf } from "./issues-model.js";
 import { addressOf, byMonth, groupOf, having, keyOf, kindName, MAP, matching, problemAt } from "./help-model.js";
 import { problemText } from "./work-actions.js";
+import { UUID } from "./problems-model.js";
+import { problemViews } from "./problems-view.js";
 import { longDay, longMoment, shortDay, shortMoment } from "./work-dates.js";
-import { ask, askEnd, because, button, detailPanel, detailRow, doneLine, empty, focusRow, icon, linkButton, loading, onNarrow, problemLine, walk } from "./work-controls.js";
+import { ask, askEnd, because, button, detailPanel, detailRow, doneLine, empty, focusRow, icon, linkButton, loading, onNarrow, plain, problemLine, walk } from "./work-controls.js";
 
 const p = T.problems, a = T.admin, f = T.form;
 // The line that says what has been done reads its reasons from the shared words.
@@ -17,8 +20,8 @@ Object.assign(W.needs, T.needs);
 const quiet = (text) => html`<p class="ok-quiet">${text}</p>`;
 const text = (one) => (one.type === "code" ? html`<pre><code>${one.text}</code></pre>` : one.type === "ol" ? html`<ol>${one.items.map((item) => html`<li>${item}</li>`)}</ol>` : one.type === "ul" ? html`<ul>${one.items.map((item) => html`<li>${item}</li>`)}</ul>` : one.type === "h" ? html`<h4>${one.text}</h4>` : html`<p>${one.text}</p>`);
 
-/** @param {Element} place  @param {{ help: object, about: object, news: object[], data: object, guides: () => object[], who: () => string, tell: (title?: string) => void, pages: object }} o */
-export function mountHelp(place, { help, about, news, data, guides, who, tell, pages }) {
+/** @param {Element} place  @param {{ help: object, problems: object | null, about: object, news: object[], data: object, guides: () => object[], who: () => string, reach: () => string[] | null, tell: (title?: string) => void, pages: object }} o */
+export function mountHelp(place, { help, problems, about, news, data, guides, who, reach, tell, pages }) {
   const seen = { open: null, focus: null, problem: null }, ui = { person: null, grant: null, film: null, who: "", map: null };
   let question = null;
   const go = (change, how) => help.go(change, how), nowhere = { abrir: null };
@@ -29,7 +32,10 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
   const why = (problem) => [problemText(problem), problem.said].filter(Boolean).join(" ");
   const again = (click) => html`<button type="button" @click=${click}>${W.retry}</button>`;
   const denied = () => empty([p.denied[0], p.denied[1].replace("{who}", who())]);
-  const mayNot = () => { const { me, list } = help.state(); return list.kind === "denied" || (me && !me.createRepos.length); };
+  /** Whether this person may tell one: `null` until the module has said it. */
+  const able = () => { if (problems) return problems.mayTell(); if (!about.issues) return false; const { me, list } = help.state(); return list.kind === "denied" ? false : me && me.createRepos.length > 0; };
+  // What only the examples do has the dots.
+  const dots = () => (problems?.state().list.trial ? "problems" : null);
 
   // ── The list ──────────────────────────────────────────────────────────────
   function row({ key, context = [], ...rest }) {
@@ -45,12 +51,12 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
   // Nobody is sent to ask themselves.
   const administers = data.catalogue?.some((own) => own.items.some((item) => item.id === "administration"));
   function guidesList({ filter, kind, without }) {
-    const all = guides(), name = kindName(kind, all, []), left = matching(all, filter, name ? kind : null), map = about.connections && having([T.connections], filter, (said) => said.join(" ")).length > 0, able = help.state().me?.createRepos.length > 0;
+    const all = guides(), name = kindName(kind, all, []), left = matching(all, filter, name ? kind : null), map = about.connections && having([T.connections], filter, (said) => said.join(" ")).length > 0, may = able();
     return html`${field(T.filter, filter, byAddress)}
       ${without === "news" ? html`<p class="ok-list-note" role="status">${T.news.none}</p>` : nothing}
       ${only(name)}
       ${left.map((one) => group(one.id, one.name, 0, repeat(one.items, (guide) => guide.id, (guide) => row({ key: guide.id, sign: "guides", title: guide.title, context: [guide.about], when: guide.video ? clock(guide.video.seconds) : "" }))))}
-      ${left.length || map ? nothing : empty([T.noMatch, able ? T.noMatchAbout : T.noMatchAsk], able ? button({ label: T.tell, needs: about.issues ? null : "problems", click: () => tell(filter) }) : nothing)}
+      ${left.length || map ? nothing : empty([T.noMatch, may ? T.noMatchAbout : T.noMatchAsk], may ? button({ label: T.tell, needs: dots(), click: () => tell(filter) }) : nothing)}
       <div class="ok-help-end">${who() === p.anyone && administers ? nothing : html`<p><b>${T.ask}</b> ${who() === p.anyone ? T.askAnyone : T.askWho.replace("{who}", who())}</p>`}
       ${map ? inPage(MAP, html`${icon("connections")}<span><b>${T.connections[0]}</b><small>${T.connections[1]}</small></span>`) : nothing}</div>`;
   }
@@ -66,14 +72,14 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
     // What waits to be shared is above: it is not said twice.
     const by = (state) => list.items.filter((item) => groupOf(item.state) === state && !waiting.some((one) => keyOf(one) === keyOf(item)));
     const some = (n) => (list.next != null ? T.least(n) : n);
-    const problem = (item) => row({ key: keyOf(item), sign: "issues", title: item.title, context: [groupOf(item.state) === "other" ? p.states[item.state] : null, me.admin && about.issues ? ref(item) : null, item.reply?.text], when: shortMoment(item.updatedAt) });
+    const problem = (item) => row({ key: keyOf(item), sign: "issues", title: item.title, context: [groupOf(item.state) === "other" ? p.states[item.state] : null, me.admin ? ref(item) : null, item.reply?.text], when: shortMoment(item.updatedAt) });
     return html`
       ${me.createRepos.length ? nothing : html`<p class="ok-list-note">${p.readOnly.replace("{who}", who())}</p>`}
       ${list.part ? html`<p class="ok-list-note is-only" role="status">${p.part} ${again(() => help.load())}</p>` : nothing}
       ${waiting.length ? group("share", a.share, waiting.length, repeat(waiting, keyOf, (item) => row({ key: keyOf(item), sign: "later", title: titleOf(item) ?? ref(item), context: [nameOf(item.actor, admin, team ?? []), ref(item)], when: shortMoment(item.at),
         problem: wrong("share", (one) => keyOf(one) === keyOf(item)), does: button({ label: a.shareShort, disabled: busy === "share", click: () => help.share(item.actor, item, nameOf(item.actor, admin, team ?? [])) }) })), a.shareAbout) : nothing}
       ${Object.keys(p.groups).map((state) => { const items = by(state); return items.length ? group(state, p.groups[state], some(items.length), repeat(items, keyOf, problem)) : nothing; })}
-      ${list.unread ? empty(p.down, button({ label: W.retry, click: () => help.load() })) : list.items.length || waiting.length ? nothing : empty(me.admin ? p.noneAdmin : about.issues ? p.noneShared : p.none)}
+      ${list.unread ? empty(p.down, button({ label: W.retry, click: () => help.load() })) : list.items.length || waiting.length ? nothing : empty(me.admin ? p.noneAdmin : p.noneShared)}
       ${list.next != null ? html`<button class="ok-older" type="button" @click=${help.more}>${p.more}</button>` : nothing}
       ${adminDown ? html`<p class="ok-list-note is-only" role="status">${a.down} ${again(help.loadAdmin)}</p>` : nothing}
       ${admin?.repositories?.length ? people(admin, busy) : nothing}`;
@@ -99,7 +105,7 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
   // ── What is open ──────────────────────────────────────────────────────────
   const panel = ({ kind, sign, title, does }, body) =>
     detailPanel({ section: "help", kind, sign, title, actions: does, body, close: () => go(nowhere) });
-  const missing = (said) => html`<article class="ok-panel">${empty(said, button({ label: T.all, click: () => go(nowhere) }))}</article>`;
+  const missing = (said, more = nothing) => html`<article class="ok-panel">${empty(said, html`${more}${button({ label: T.all, click: () => go(nowhere) })}`)}</article>`;
 
   /** A link to something else of Ayuda: it opens here, and in another tab as any link. */
   const inPage = (key, name) => html`<a href=${at({ abrir: key })} @click=${(event) => { if (event.metaKey || event.ctrlKey || event.shiftKey || event.button) return; event.preventDefault(); go({ abrir: key }); }}>${name}</a>`;
@@ -115,11 +121,11 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
     // The part that is being played, marked among the others.
     const playing = ({ target }) => { const part = video.chapters.findLast(({ at }) => at <= target.currentTime) ?? null; if (part !== film.part) { film.part = part; draw(); } };
     const seek = (event, to) => { const own = event.target.closest(".ok-panel").querySelector("video"); if (own.readyState >= 1) own.currentTime = to; else own.addEventListener("loadedmetadata", () => { own.currentTime = to; }, { once: true }); own.play().catch(() => {}); };
-    const does = html`${guide.open ? linkButton({ label: guide.open[0], href: pageOf(guide.open[1]), out: guide.open[2] === true, variant: "primary" }) : nothing}${guide.href ? linkButton({ label: T.whole, href: guide.href, variant: guide.open ? undefined : "primary" }) : nothing}${id === "problema" && help.state().me?.createRepos.length ? button({ label: T.tell, needs: about.issues ? null : "problems", variant: "primary", click: () => tell() }) : nothing}${id === "pedir" && help.state().me?.createRepos.length ? button({ label: T.toolForm.open, needs: about.issues ? null : "problems", variant: "primary", click: () => tell("", "tool") }) : nothing}`;
+    const does = html`${guide.open ? linkButton({ label: guide.open[0], href: pageOf(guide.open[1]), out: guide.open[2] === true, variant: "primary" }) : nothing}${guide.href ? linkButton({ label: T.whole, href: guide.href, variant: guide.open ? undefined : "primary" }) : nothing}${id === "problema" && able() ? button({ label: T.tell, needs: dots(), variant: "primary", click: () => tell() }) : nothing}${id === "pedir" && able() ? button({ label: T.toolForm.open, needs: dots(), variant: "primary", click: () => tell("", "tool") }) : nothing}`;
     const list = guide.steps.map((step) => html`<li>${step}</li>`);
     return panel({ kind: own.name, sign: "guides", title: guide.title, does: guide.open || guide.href || TOLD.includes(id) ? does : nothing }, html`
       <p class="ok-panel-text">${guide.about}.</p>
-      ${TOLD.includes(id) && mayNot() ? quiet(p.mayNot.replace("{who}", who())) : nothing}
+      ${TOLD.includes(id) && able() === false ? quiet(p.mayNot.replace("{who}", who())) : nothing}
       ${!guide.steps.length ? nothing : guide.points ? html`<ul class="ok-steps is-points">${list}</ul>` : html`<ol class="ok-steps">${list}</ol>`}
       ${video ? html`<figure class="ok-film"><video controls playsinline preload="none" @error=${() => { film.down = true; draw(); }} @timeupdate=${playing} poster="${video.src}.webp" src="${video.src}.mp4" aria-label=${guide.title}><track kind="captions" srclang="es" label=${T.captions} src="${video.src}.vtt" ?default=${!video.burned}></video>
         ${film.down ? problemLine(T.videoDown, again((event) => { const own = event.target.closest(".ok-film").querySelector("video"); film.down = false; draw(); own.load(); own.play().catch(() => {}); })) : nothing}
@@ -135,12 +141,12 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
     if (!own || item?.kind === "gone") return missing(p.unknown);
     if (item?.kind === "down") return panel({ kind: ref(own), sign: "issues", title: known.title ?? ref(own) }, problemLine(p.unread, html`<button type="button" @click=${help.openItem}>${W.retry}</button>`));
     const author = authorIn(admin, known), shareWith = author && !author.grants.some((one) => keyOf(one) === key) ? author : null, solves = known.actions?.includes("solve");
-    const does = html`${shareWith ? button({ label: a.shareWith(author.label), variant: "primary", disabled: busy === "share", click: () => help.share(author.id, own, author.label) }) : nothing}${solves ? button({ label: p.solve, needs: about.issues ? "problemSolve" : "problems", variant: shareWith ? undefined : "primary", click: () => solve(known) }) : nothing}`;
+    const does = html`${shareWith ? button({ label: a.shareWith(author.label), variant: "primary", disabled: busy === "share", click: () => help.share(author.id, own, author.label) }) : nothing}${solves ? button({ label: p.solve, needs: "problemSolve", variant: shareWith ? undefined : "primary", click: () => solve(known) }) : nothing}`;
     const said = known.text === undefined ? null : blocks(known.text), mine = known.authorId && known.authorId === data.person?.id;
-    return panel({ kind: about.issues ? ref(own) : p.one, sign: "issues", title: known.title ?? "\u00a0", does: shareWith || solves ? does : nothing }, html`
+    return panel({ kind: ref(own), sign: "issues", title: known.title ?? "\u00a0", does: shareWith || solves ? does : nothing }, html`
       <p class="ok-quiet">${known.state ? html`<b class="ok-state-word" data-state=${known.state}>${p.states[known.state] ?? p.states.unavailable}</b>` : nothing}${[mine ? p.mine : known.author ? p.by(known.author) : null, known.updatedAt ? p.updated(longMoment(known.updatedAt)) : null].filter(Boolean).map((one) => html`<span>${one}</span>`)}</p>
       ${problem && ["share", "solve"].includes(problem.action) ? problemLine(why(problem)) : nothing}
-      ${known.reply ? html`<section class="ok-block-of" aria-label=${p.reply(known.reply.by)}><header><h3>${p.reply(known.reply.by)}</h3><span>${shortMoment(known.reply.at)}</span>${about.issues ? because("problemReply", W.needs.title, T.needs.problemReply) : nothing}</header><p class="ok-said-text">${known.reply.text}</p></section>` : nothing}
+      ${known.reply ? html`<section class="ok-block-of" aria-label=${p.reply(known.reply.by)}><header><h3>${p.reply(known.reply.by)}</h3><span>${shortMoment(known.reply.at)}</span>${because("problemReply", W.needs.title, T.needs.problemReply)}</header><p class="ok-said-text">${known.reply.text}</p></section>` : nothing}
       ${said === null ? html`<div class="ok-block-wait" aria-hidden="true"><i></i><i></i></div>` : said.length ? html`<div class="ok-prose ok-help-text">${said.map(text)}</div>` : quiet(p.noText)}`);
   }
   // What a person may tell and read.
@@ -180,7 +186,12 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
     const is = help.administers();
     return is === "ready" ? body() : is === "denied" ? missing(a.only) : html`<article class="ok-panel">${is === "loading" ? loading() : empty([a.down], button({ label: W.retry, click: () => help.load() }))}</article>`;
   }
-  const opened = ({ view, open }) => (view === "guides" ? guidePage(open) : view === "news" ? newsPage(open) : open === "actividad" ? ofAdmin(activityPage) : open.startsWith("persona-") ? ofAdmin(() => personPage(open.slice(8))) : problemPage(open));
+  // ── The problems that OikSys keeps ──
+  // Incidencias, where it is installed: who may use it finds what was told there before, one step inside (`?tipo=`).
+  const inModule = ({ kind, open }) => !problems || kind === "incidencias" || Boolean(open && !UUID.test(open));
+  const own = problems && problemViews({ problems, me: data.person?.id, administers, reach, ui: { row, group, panel, missing }, module: { nameOf: help.nameOf, repos: () => (about.issues && administers ? help.state().me?.createRepos ?? [] : []), pass: help.pass } });
+  const toModule = () => { const { me } = help.state(); return about.issues && (me?.admin || me?.grants.length) ? html`<div class="ok-help-end"><a href=${at({ tipo: "incidencias", abrir: null })} @click=${(event) => { if (!plain(event)) return; event.preventDefault(); go({ tipo: "incidencias", abrir: null }); }}>${icon("issues")}<span><b>${T.told.older[0]}</b><small>${T.told.older[1]}</small></span></a></div>` : nothing; };
+  const opened = ({ view, open }) => (view === "guides" ? guidePage(open) : view === "news" ? newsPage(open) : open === "actividad" ? ofAdmin(activityPage) : open.startsWith("persona-") ? ofAdmin(() => personPage(open.slice(8))) : own && UUID.test(open) ? own.page(open) : problemPage(open));
 
   // ── The questions ─────────────────────────────────────────────────────────
   /** Telling a problem: one line is enough. It comes from below on a phone, as every short form. */
@@ -194,7 +205,7 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
       ${repos.length > 1 ? html`<label><span>${f.where}</span><span class="ok-select"><select @change=${(event) => help.write({ repo: event.target.value })}>${repos.map((repo) => html`<option value=${repo} .selected=${repo === own.repo}>${help.nameOf(repo)}</option>`)}</select></span></label>` : nothing}
       ${own.page ? html`<label class="ok-pick"><input type="checkbox" .checked=${own.withPage} @change=${(event) => help.write({ withPage: event.target.checked })}><span>${f.page(own.page)}</span></label>` : nothing}
       ${own.problem ? problemLine([f[own.problem], own.said].filter(Boolean).join(" "), nothing, "ok-tell-problem") : nothing}
-      ${askEnd(close, button({ label: f.send, type: "submit", variant: "primary", needs: about.issues ? null : "problems", disabled: own.sending }))}
+      ${askEnd(close, button({ label: f.send, type: "submit", variant: "primary", disabled: own.sending }))}
     </form>`;
   }
   function solve(item) {
@@ -202,7 +213,7 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
     // It closes when it has arrived: until then, what was written is only here.
     const send = async (event) => { event.preventDefault(); if (still) return; still = true; wrong = null; box.draw(); if (await help.solve(item, said)) return box.close(); still = false; wrong = help.state().problem; box.draw(); };
     const box = ask({ title: p.solveTitle, text: p.solveText, body: (close) => html`<form class="ok-fill" @submit=${send}>
-      <label><span>${p.solveLabel}</span><textarea rows="3" maxlength="2000" ?readonly=${still} @input=${(event) => { said = event.target.value; }}></textarea></label>${wrong ? problemLine(why(wrong)) : nothing}${askEnd(close, button({ label: p.solve, type: "submit", variant: "primary", needs: about.issues ? "problemSolve" : "problems", disabled: still }))}</form>` });
+      <label><span>${p.solveLabel}</span><textarea rows="3" maxlength="2000" ?readonly=${still} @input=${(event) => { said = event.target.value; }}></textarea></label>${wrong ? problemLine(why(wrong)) : nothing}${askEnd(close, button({ label: p.solve, type: "submit", variant: "primary", needs: "problemSolve", disabled: still }))}</form>` });
     return box;
   }
   function addPerson() {
@@ -216,25 +227,27 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
 
   // ── The page ──────────────────────────────────────────────────────────────
   function draw() {
-    const state = help.state(), { view, open, done, focus } = state, opens = open !== seen.open, key = `${view} ${open}`;
+    const state = help.state(), { view, open, focus } = state, opens = open !== seen.open, key = `${view} ${open}`, module = view === "problems" && inModule(state);
+    const mine = problems?.state(), telling = mine?.form ?? state.form, done = mine?.done ? { ...mine.done, needs: dots() } : state.done, waits = view === "problems" && (module ? state : mine).list.kind === "loading";
     if (opens) ui.person = ui.film = ui.map = null;
-    if (!state.form && question) { question.close(); question = null; }
+    if (!telling && question) { question.close(); question = null; }
     render(html`<div class="ok-split is-help" ?data-side=${Boolean(open)}>
-      <section class="ok-list-area" aria-label=${T.views[view]} aria-busy=${view === "problems" && state.list.kind === "loading" ? "true" : nothing} @keydown=${walk}>${view === "guides" ? guidesList(state) : view === "news" ? newsList(state) : problemsList(state)}</section>
+      <section class="ok-list-area" aria-label=${T.views[view]} aria-busy=${waits ? "true" : nothing} @keydown=${walk}>${view === "guides" ? guidesList(state) : view === "news" ? newsList(state) : module ? html`${problems ? only(T.told.older[0]) : nothing}${problemsList(state)}` : own.list({ older: toModule() })}</section>
       ${keyed(key, open ? opened(state) : nothing)}
-      ${doneLine({ done, name: done && p.did[done.action], undo: null, dismiss: help.dismiss })}
+      ${doneLine({ done, name: done && (mine?.done ? T.told.done : p.did)[done.action], undo: null, dismiss: mine?.done ? problems.dismiss : help.dismiss })}
     </div>`, place);
     if (opens && open) place.querySelector(".ok-panel-title")?.focus({ preventScroll: true });
     if (focus && focus !== seen.focus && !open) focusRow(focus.key);
     Object.assign(seen, { open, focus });
-    if (state.form) {
+    if (telling) {
       if (question) question.draw();
-      else question = ask({ title: state.form.kind === "tool" ? T.toolForm.open : T.tell, text: state.form.kind === "tool" ? T.toolForm.text : T.formText, body: form, closed: () => { if (help.state().form) help.closeForm(); } });
-      if (state.form.problem && state.form.problem !== seen.problem) document.querySelector(".ok-ask input")?.focus();
+      else question = ask({ title: telling.kind === "tool" ? T.toolForm.open : T.tell, text: telling.kind === "tool" ? T.toolForm.text : T.formText, body: mine?.form ? own.form : form, closed: () => { question = null; if (mine?.form) problems.closeForm(); else if (help.state().form) help.closeForm(); } });
+      if (telling.problem && telling.problem !== seen.problem) document.querySelector(".ok-ask input")?.focus();
     }
-    seen.problem = state.form?.problem ?? null;
+    seen.problem = telling?.problem ?? null;
   }
   help.subscribe(draw);
+  problems?.subscribe(draw);
   onNarrow(draw);
   draw();
   return { draw };

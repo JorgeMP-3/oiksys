@@ -13,9 +13,10 @@ startFrame();
 const may = (what) => (data.can ?? []).includes(what), blocks = (data.blocks ?? []).flatMap((block) => (block.id === "ads" ? [block, { ...block, id: "attention" }] : [block])), has = (id) => blocks.some((block) => block.id === id);
 const at = (query) => location.pathname + (query === "?" ? "" : query);
 const address = { search: () => location.search, push: (query) => history.pushState(null, "", at(query)), replace: (query) => history.replaceState(null, "", at(query)) };
-// The notices of the agents are of no client.
+// The notices of the agents and the problems that people tell are of no client.
 const work = homeReads({ data, read, pages: PAGES });
 delete work.sources.agents;
+delete work.sources.problems;
 const reads = clientReads({ read, blocks, work, link: (href) => planeLink(href, { plane: data.plane, workspace: data.workspace }), session: { installed: { plane: Boolean(data.plane) }, plane_connected: !(data.notes ?? []).includes("connect_plane") } });
 const clients = createClients({ reads, blocks, send, address, drafts, figures: has("ads") });
 

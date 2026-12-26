@@ -31,7 +31,7 @@ export function menuFoot() {
 }
 
 // OikSys owns the pages. A module comes from its installed path and the shared catalogue, never from a saved view.
-export function personMenu({ matrix, user, see, readable, applications: granted = new Set(), connected, workspace, search, approve, events, gallery, tools, order, partial = [] }) {
+export function personMenu({ matrix, user, see, readable, applications: granted = new Set(), connected, workspace, search, approve, events, gallery, problems = false, tools, order, partial = [] }) {
   if (user?.is_guest !== false || user.role === "client") return null;
   const role = matrix.roles.find(r => r.id === user.role);
   const pages = [], applications = [], published = [], daily = [], stable = new Map();
@@ -66,9 +66,10 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   pages.push(clients);
   daily.push(clients);
   const home = see("home");
-  // Guías, Noticias and Incidencias are one page, Ayuda, that every company has. Telling a problem has its own line.
+  // Guías, Noticias and Incidencias are one page, Ayuda, that every company has. Telling a problem has its own line, where
+  // something answers it: this server (`problems`, docs/contracts/oiksys-problems-v1.md) or the module Incidencias.
   pages.push(entry("guias", W.frame.help, PAGES.guias, "help"));
-  if (SITE.issuesEnabled) pages.push(entry("incidencias", H.tell, `${PAGES.guias}?ver=problemas#crear`, "issues"));
+  if (problems || SITE.issuesEnabled) pages.push(entry("incidencias", H.tell, `${PAGES.guias}?ver=problemas#crear`, "issues"));
   if (user.can_manage_roles === true) pages.push(entry("company", W.titles.company, PAGES.company));
   pages.push(entry("perfil", W.frame.profile, PAGES.perfil, "profile"));
   // Other applications, each with its own account: also for whoever has not connected theirs of Plane here.
@@ -95,9 +96,10 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   // Their agents and Recepción do not need the account of Plane: where one is not installed it answers 404, and nothing is
   // said about it. Without Recepción, the intake of Plane, which checks its own permission (home-model.js).
   const sources = [["tasks", linked && home], ["pieces", linked && index.has("studio") && studio], ["reception", plane && home], ["signals", linked && paid],
-    ["notifications", linked && home], ["agents", plane && home], ["clients", events && home]].filter(([, on]) => on).map(([id]) => id);
+    ["notifications", linked && home], ["agents", plane && home], ["clients", events && home], ["problems", problems && home]].filter(([, on]) => on).map(([id]) => id);
   const can = [], notes = [], blocks = [];
   if (linked && index.has("studio") && studio && approve) can.push("approve");
+  if (problems) can.push("problems");
   if (plane && !linked) notes.push("connect_plane");
   if (!user.role) notes.push("choose_role");
   if (user.can_manage_roles === true) can.push("clients");

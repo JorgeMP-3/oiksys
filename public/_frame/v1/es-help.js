@@ -49,8 +49,28 @@ export default {
     unknown: ["No encontramos ese problema", "Puede que aún no lo hayan compartido contigo."], reply: (name) => (name ? `Respuesta de ${name}` : "Respuesta"), list: "Todos los problemas",
     solve: "Marcar como resuelto", solveTitle: "¿Está resuelto?", solveText: "Quien lo contó verá que está resuelto y lo que escribas.", solveLabel: "Qué se ha hecho", one: "Problema", did: { tell: "Contado",  solve: "Resuelto", share: "Compartido", grant: "Ya puede leerlo", revoke: "Ya no puede leerlo", person: "Permisos guardados", added: "Añadida. Di qué puede hacer", drop: "Quitada de la lista" },
   },
+  // The ones that OikSys keeps itself (problems-view.js): a conversation between who tells one and who administers.
+  told: {
+    groups: { answered: "Te han contestado", asks: "Por contestar", open: "Abiertos", solved: "Resueltos" }, you: "Tú", someone: "Alguien", tool: "Herramienta", all: "Lo que se ha dicho", fresh: "Nuevo",
+    states: { solved: "Resuelto", you: "Espera tu respuesta", author: "Contestado", waiting: "Sin contestar todavía", asks: "Por contestar" }, denied: ["Tu cuenta no puede contar problemas", "Solo puede quien es del equipo."],
+    gone: ["Este problema ya no está", "Puede que alguien lo haya borrado."], from: (what) => `Se envió desde ${what}`, left: (name) => `${name} ya no tiene cuenta: no verá lo que contestes.`,
+    more: "Añadir algo", answerTo: (name) => `Contestar a ${name}`, again: "Si sigue pasando, di cuándo", reopenAsk: "Por qué se abre otra vez", solve: "Está resuelto", still: "Sigue pasando", reopen: "Volver a abrir",
+    add: "Añadir una captura", drawing: "Preparando la captura…", takeOff: "Quitar", pictureAlt: "La captura que se enviará", pictureOf: (name) => `Captura de ${name}`, pictureGone: "La captura se borró a los 90 días de resolverse.",
+    also: "Enviar también dónde estabas y con qué", goes: (who) => `Le llega a ${who}. No sale de OikSys.`, goesHere: "Lo ve quien administra. No sale de OikSys.", goesNowhere: "Nadie más administra: queda apuntado aquí y no sale de OikSys.", rest: "las demás personas que administran",
+    did: { solved: (who) => (who === "Tú" ? "Lo diste por resuelto" : `${who} lo dio por resuelto`), open: (who) => (who === "Tú" ? "Lo abriste otra vez" : `${who} lo abrió otra vez`) },
+    done: { tell: "Contado", reply: "Enviado", solve: "Resuelto", reopen: "Abierto otra vez", delete: "Borrado", pass: "Pasado a Incidencias" },
+    delete: { title: "¿Borrar este problema?", own: "Se borra lo que has escrito y la captura. No se puede recuperar.", text: (name) => `Se borra todo, también las capturas, y ${name} dejará de verlo. No se puede recuperar.` },
+    pass: { open: "Pasar a Incidencias", title: "Pasar a Incidencias", text: "Va a GitHub, fuera de OikSys. No van la captura ni quién lo contó. Quita los nombres y los datos personales.", name: "Título", body: "Qué pasa", send: "Pasar", said: (ref) => `Lo hemos apuntado en Incidencias (${ref}). Te contestaremos aquí.` },
+    older: ["Incidencias", "Lo contado antes, y lo que se lleva en GitHub"], olderBack: "Incidencias",
+    why: {
+      missing: "Escribe algo o añade una captura.", failed: "No se ha enviado. Lo que has escrito sigue aquí.", unknown: "No se sabe si ha llegado. Puedes enviarlo otra vez: no saldrá dos veces.", denied: "Ya no tienes permiso para esto. Lo que has escrito sigue aquí.",
+      gone: "Este problema ya no está.", changed: (who) => `${who || "Alguien"} ha escrito antes. Léelo y envía lo tuyo si aún hace falta.`, arrived: "Lo primero que enviaste sí llegó. Esto lo has escrito después y aún no se ha enviado.",
+      many: "Has enviado muchos en una hora. Espera un poco: lo que has escrito sigue aquí.", large: "La captura pesa demasiado. Quítala o añade otra.", picture: "Esa captura no se ha podido guardar. Quítala o añade otra.", type: "Esa imagen no se puede abrir. Prueba con otra.", heavy: "Esa imagen pesa demasiado. Prueba con otra.",
+    },
+  },
   // Asking for a tool goes the same way as a problem, with other questions.
   toolForm: { open: "Pedir una herramienta", text: "No hace falta saber cómo se hace. No pongas datos de nadie.", title: "Qué quieres que haga", titleHint: "Avisarme de lo que caduca esta semana", body: "Un ejemplo", bodyHint: "Con qué empiezas hoy y qué te gustaría que saliera", missing: "Di qué quieres que haga, con una frase.", said: (title) => `Herramienta: ${title}` },
+  device: { in: (browser, system) => `${browser} en ${system}`, installed: "instalado", unknown: "Otro navegador" },
   formText: "Algo de la aplicación que no va o no se entiende. No pongas datos de nadie.",
   form: {
     title: "Qué ha pasado", titleHint: "No me deja guardar los cambios", body: "Más detalle, si ayuda", bodyHint: "Qué hacías y qué esperabas que pasara", where: "Dónde", page: (name) => `Decir que estaba en ${name}`, pageLine: (name) => `Página: ${name}`,
@@ -70,7 +90,6 @@ export default {
   news: { house: "Aviso", filter: "Buscar en las novedades", noMatch: ["Ninguna novedad con esas palabras", "Prueba con otra, o con el nombre de la aplicación."], none: "Todavía no hay novedades publicadas. Saldrán aquí en cuanto las haya.", months: ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"], unknown: ["Esa novedad ya no está", "Mira las últimas en la lista."] },
   // What does not exist yet, said where it is pressed.
   needs: {
-    problems: "Necesita que OikSys guarde los problemas y avise a quien administra. Hoy no tiene dónde.",
     problemOwn: "Necesita que Incidencias deje leer lo que uno mismo cuenta. Hoy solo se ve cuando alguien lo comparte contigo.",
     problemReply: "Necesita que Incidencias traiga la respuesta. Hoy solo dice si está abierto o cerrado.",
     problemSolve: "Necesita que OikSys pueda cerrar un problema y contestar. Hoy se hace en GitHub.",

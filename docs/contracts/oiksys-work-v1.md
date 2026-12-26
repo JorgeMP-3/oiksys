@@ -80,7 +80,7 @@ and `data.partial` names what is missing. A page with something missing is not a
 |---|---|---|
 | `plane`, `workspace` | Where links to Plane may lead, or `null`. A link to anywhere else is not shown | All |
 | `sources` | Which reads of Inicio exist for this person. The page asks for no other | Inicio |
-| `can` | What this person may do that does not depend on a row: `approve` (the session's `format_approvals`), `later` (without it no row offers «Más tarde»), `done` (reading what they have finished), `todos` (creating a to-do), `clients` (the registry: create, rename, archive), `tools` (creating a tool) | All |
+| `can` | What this person may do that does not depend on a row: `approve` (the session's `format_approvals`), `later` (without it no row offers «Más tarde»), `done` (reading what they have finished), `todos` (creating a to-do), `clients` (the registry: create, rename, archive), `tools` (creating a tool), `problems` (telling one and following it in Ayuda, [`oiksys-problems.v1`](oiksys-problems-v1.md)) | All |
 | `blocks` | The blocks of a client's page, in order: `todos`, `ads`, `crm`, `studio`, `plan`, `webs` or `tool:<name>`. `href` is `null` if there is nowhere to open it. `simulated`: its figures are invented and the page says so | Clientes |
 | `notes` | Lines above the list of Inicio: `connect_plane` (the account has no link with Plane), `choose_role` (it can propose its role) | Inicio |
 | `guides` | `true` where the build wrote the sheets of the applications and the guides: with Plane, the mail and the passwords. Ayuda is in every company, and does not say it. Without it the search box offers none of them | All |
@@ -216,6 +216,7 @@ Common optional fields: `client` (`{ id, name }`, the one of the registry, or `n
 | `reception` | `GET /api/reception/v1/summary`; when its first page answers 403 or 404, `GET /api/sections/inbox` (`nexo-recepcion.v1`), which Plane authorizes. Its rows only open in Plane | With its application; the intake, yes. Both, also without the link with Plane | `href`, only `/reception/#<rcp_…>`: «Abrir» goes to the conversation. `forwarded`: who sent it on. `pending_total`: how many wait, with those that did not come. `text`, and `client` (`{ id, name }`): without it, the name of `client_name` counts only when one client alone is called so, and without `seen` in `can` it is a proposal: the row says «Propuesta» and asks to classify it. The older ones are asked for with `?cursor=` and its `next_cursor`. With `?client=<id>`, every conversation of that client, also the ones already seen |
 | `agents` | `GET /api/agentes/v2/notices` | With its application, also without the link with Plane | Nothing |
 | `clients` | `GET /api/inicio/avisos` | With its application | Nothing |
+| `problems` | `GET /api/problems/v1/home` ([`oiksys-problems.v1`](oiksys-problems-v1.md#in-inicio)) | **New** | All of it. `told` waits in «Te toca»; `answered`, `solved` and `reopened` are news. Not in Clientes: they are of no client |
 | `todos` | `GET /api/work/v1/todos` | **New** | Below |
 
 ### The plan, and what is not whole
@@ -320,6 +321,7 @@ If no answer comes, it says that it does not know whether it was saved, and offe
 | «Hecho» | `/api/work/v1/<tasks or todos>/<id>/done` | `{ revision, done }`. `done: false` takes it back | New |
 | «Asignar» | `/api/work/v1/<tasks or todos>/<id>/assign` | `{ revision, person_id }`. `null` leaves it with nobody. Whoever gave it may take it back with the new version | New |
 | «Visto» | `/api/work/v1/<notifications or reception>/<id>/seen` | `{ seen }`. `seen: false` takes it back | New |
+| «Visto», of a problem | `/api/problems/v1/<id>/seen` | `{ last }`, the message that was seen. It is not taken back | New |
 | «Visto», of an agent | `/api/agentes/v2/notices/<id>/read` | `{}` | With its application |
 | «Editar», only a to-do whose `can` has `edit` | `/api/work/v1/todos/<id>/edit` | `{ revision, title, due, client_id, assignee_id }`. The last three may be `null`, and what is not sent stays. Whoever wrote it, has it or gave it last may do it | New |
 | «Borrar», with `delete` in `can` | `/api/work/v1/todos/<id>/delete` | `{ revision }`. Nothing of it is kept: «Deshacer» creates another one like it, with its own `request_id`. Only whoever wrote it has it, or whoever sent it once the account of the first is closed | New |
@@ -408,7 +410,7 @@ what depends on it is not offered.
 | Resultados, `/next/resultados/` | `GET /api/sections/results` and `GET /api/sections/paid` | |
 | Webs, `/next/webs/` | [`nexo-webs.v1`](nexo-webs-v1.md) | The decision `cambios`, `actor_name` in each decision, and `vista` in `data`: where the preview is served |
 | Mi perfil, `/next/perfil/` | The session, the [views](oiksys-views-v1.md), the permissions and the keys of the person | The order of the menu where the installation has one application only. The keys of the examples live in memory |
-| Ayuda, `/next/guias/` | The module of issues, only with it installed | |
+| Ayuda, `/next/guias/` | The module of issues, only with it installed | [`oiksys-problems.v1`](oiksys-problems-v1.md): telling a problem in any company, and the answer |
 | «Tu empresa», `/next/empresa/` | [`oiksys-company.v1`](oiksys-company-v1.md) | All of it |
 
 - **A count is true.** A list that is not read to its end says «al menos N», and what cannot be counted has no figure.
@@ -423,8 +425,8 @@ above with their errors, and `restart()`, that leaves everything as at the begin
 
 | | Agency | Workshop |
 |---|---|---|
-| `sources` | `tasks`, `todos` (empty until somebody notes something; the tasks are those of Plane), `pieces`, `reception`, `signals`, `notifications`, `agents` | `todos` |
-| `can` | By role: `approve` for who approves, `clients` for who administers, `todos`, `later` and `done` for all | `todos`, `later`, `done`; `clients` for the manager |
+| `sources` | `tasks`, `todos` (empty until somebody notes something; the tasks are those of Plane), `pieces`, `reception`, `signals`, `problems`, `notifications`, `agents` | `problems`, `todos` |
+| `can` | By role: `approve` for who approves, `clients` for who administers, `todos`, `later`, `done` and `problems` for all | `todos`, `later`, `done`, `problems`; `clients` for the manager |
 | `blocks` | `ads` and `crm` (simulated), `studio`, `plan`, `webs`, each only for a role that may read it, `todos` and `reception` | `todos`, `tool:cortes` |
 | `menu` | [The table of the plan](../interface-plan.md#what-each-role-sees) | Inicio, Clientes, Lista de cortes |
 

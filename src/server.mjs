@@ -756,7 +756,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       () => useViews && SERVICES.plane ? views.menuOrder(user) : undefined);
     return personMenu({ matrix, user, see: id => id === "webs" ? webAccess : roles.canSee(user, id, levels), readable, applications,
       connected: plane_connected, workspace: config.workspace, search, approve: capabilities.format_approvals,
-      events: config.events, gallery: Boolean(publishedTools), ...own });
+      events: config.events, gallery: Boolean(publishedTools), problems: config.problems === true, ...own });
   }
   const pageOf = (session, show) => pageFor({ user: session.user, plane_connected: planeConnected(session),
     views: config.views, search: config.search,
