@@ -61,6 +61,9 @@
   /* Where there is nothing to press at the foot, the bar of the application stays. */
   .ok-work[data-ok-open][data-ok-current="administration"]:not(:has(.ok-panel[data-do])) .ok-bar { display: block; }
 }
+@media (max-width: 44.99rem) and (max-height: 30rem) and (orientation: landscape) {
+  .ok-work[data-ok-open][data-ok-current="administration"]:not(:has(.ok-panel[data-do])) .ok-frame { padding-left: calc(5rem + 1px + env(safe-area-inset-left)); }
+}
 @media (min-width: 45rem) {
   .ok-split.is-admin[data-side] { grid-template-columns: minmax(15rem, 20rem) minmax(0, 1fr); }
   /* The selected person joins the dismissible panel, which has a different ground from a permanent client page. */

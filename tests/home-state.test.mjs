@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { test } from "node:test";
 import { createHome } from "../public/_frame/v1/home-state.js";
-import { applicationRows, flat, todoRows } from "../public/_frame/v1/home-model.js";
+import { applicationRows, flat, pieceRows, todoRows } from "../public/_frame/v1/home-model.js";
 import { homeReads } from "../public/_frame/v1/home-reads.js";
 import { perform, TOGETHER } from "../public/_frame/v1/work-actions.js";
 
@@ -114,6 +114,16 @@ test("nobody is told that something was solved when it may only have come badly"
   last.now([bad]);
   await last.home.act("done", "app:visits:v1");
   assert.equal(last.home.left(), 2, "a to-do and what came badly");
+});
+
+test("what is left is what waits for this person: a piece that waits for somebody else is in the list and not in the number", async () => {
+  const own = { schema_version: "nexo-estudio.v1", to_review: [{ work_item: { id: "p1", name: "Banner", href: "/demo/2" }, approval: null, blocked: "author", can: [] }] };
+  const { home, rows } = await setup({ sources: { pieces: async () => pieceRows(own, { link: (href) => href, approves: true }) }, answers: [{ status: 200, body: { revision: 2 } }, { status: 200, body: { revision: 3 } }] });
+  assert.deepEqual([rows().length, home.left()], [3, 2]);
+  await home.act("done", "todos:d1");
+  assert.deepEqual([rows().length, home.left()], [2, 1]);
+  await home.undo();
+  assert.equal(home.left(), 2);
 });
 
 test("what an application has finished loses its name when its rows are read again, and may still be taken back", async () => {

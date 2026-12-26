@@ -166,7 +166,8 @@
 }
 @media (max-width: 44.99rem) and (max-height: 30rem) and (orientation: landscape) {
   .ok-work[data-ok-open] { --ok-away: 0px; }
-  .ok-work[data-ok-open] .ok-frame { padding-left: env(safe-area-inset-left); }
+  /* The bar goes and leaves its place, except in an open client, where it stays (and in Administración, admin.css). */
+  .ok-work[data-ok-open]:not([data-ok-current="clients"]) .ok-frame { padding-left: env(safe-area-inset-left); }
 }
 
 @media (min-width: 60rem) {
