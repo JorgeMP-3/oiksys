@@ -22,7 +22,7 @@ flowchart LR
 
 - **Portal** (`src/`, `public/`, `content/`). `pnpm build` writes the pages in `dist/`; `src/server.mjs` serves them and answers their requests. In the code, this server is the **BFF** (*backend for frontend*: the server that exists to serve one interface). It owns the sessions, the people and their roles, the permissions, the registry of clients and the pages under preparation (Webs).
 - **Connector** (`mcp/`). A separate service in Python. An agent works in OikSys through it, as the person who connected it. It keeps its state in one SQLite file, so only one copy can run at a time.
-- **Kit** (`devkit/`). It creates, tries and checks **tools**: pages that read data with the permissions of whoever opens them. The portal also ships `devkit/modules/` and `devkit/LICENSE`. Only the shared catalogue runs in an installation. The rest of the kit is for development.
+- **Kit** (`devkit/`). It creates, tries and checks **tools**: pages that read data with the permissions of whoever opens them. The portal also ships `devkit/modules/` and `devkit/LICENSE`. Only what is in `devkit/modules/`, which the portal and the kit share, runs in an installation. The rest of the kit is for development.
 - **Modules.** Whole applications, each with its own server and database, such as Anuncios (advertising) or CRM. The repository includes the Administración page and the portal side of Eventos. An installation supplies any separate module services.
 - **From outside.** Accounts (Authentik, which handles sign-in) and PostgreSQL. Plane is an optional task manager. The connector’s Plane operations and the project screens need extra Plane routes outside this repository.
 

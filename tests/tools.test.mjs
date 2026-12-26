@@ -5,11 +5,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync } from 'node:crypto';
 import { createIdentitySigner } from '../src/identity/jwt.mjs';
-import { mkdir, rename, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { PublishedTools, validateManifest, mayUse, readBoxCatalogue, boxConfig, withGuard, admissibleDocument, toolCsp, toolPageCsp, toolPage } from "../src/tools.mjs";
 import { readRequest, createRelay } from "../public/herramientas/rele.js";
 import { loadToolsConfig } from "../src/config.mjs";
+import { checkBuild } from "../devkit/check/check.mjs";
+import { stageBundle } from "../deploy/herramientas/bundle.mjs";
 import { CSP } from "../src/serve.mjs";
 import { PUBLIC_ORIGIN } from "../src/oauth-client.mjs";
 import { testDb } from "../test-support/pg.mjs";
@@ -395,6 +397,49 @@ test("document: no declarative shadow root in any form, and only clean UTF-8", (
   assert.equal(admissibleDocument(Buffer.from([0x3c, 0xc3, 0x28])), null, "broken UTF-8");
 });
 
+// The browser follows these while it reads the document, before any script. A tool with many documents, each with its
+// own name, would say something by going to one of them.
+const LOOKUPS = ['<link rel="dns-prefetch" href="//a.invalid">', '<LINK REL=PreConnect href="//a.invalid">', '<link rel="icon dns-prefetch" href="//a.invalid">', '<link rel=prerender href="//a.invalid">',
+  '<link rel="dns&#45;prefetch" href="//a.invalid">', '<link rel="dns&#x2Dprefetch" href="//a.invalid">', '<link rel="&#0112;reconnect" href="//a.invalid">',
+  "<link/rel='prerender'/href=//a.invalid>", "<link\n\tHREF=//a.invalid\n\tRel\n=\npreconnect>", '<link title="a > b" rel="preconnect" href="//a.invalid">', '<link title=rel=icon rel=preconnect href=//a.invalid>',
+  '<link " rel=preconnect href="//a.invalid">', '<link rel="icon&Tab;preconnect" href="//a.invalid">', '<link rel="icon" href="a.svg"><link rel="preconnect" href="//a.invalid">',
+  // What only looks like a comment to whoever does not read as a browser does.
+  '<title><!--</title><link rel=preconnect href="//a.invalid">-->', '<p title="<!--"></p><link rel=preconnect href="//a.invalid">-->', '<!--><link rel=preconnect href="//a.invalid">-->',
+  '<svg><![CDATA[<!--]]></svg><link rel=preconnect href="//a.invalid">-->', '<script src=a.js><!--<script></script><!-- </script><link rel=preconnect href="//a.invalid">-->', '<?x <!-- ?><link rel=preconnect href="//a.invalid">',
+  // The browser would look up by itself every link of the page.
+  '<meta http-equiv="X-DNS-Prefetch-Control" content="on">'];
+// The words, where they ask for nothing.
+const WORDS = ['<main id="prerendered" class="preconnect">Agenda</main>', "<p>Contenido prerenderizado con prerender y dns-prefetch</p>", "<p>Usa &lt;link rel=\"preconnect\"> en tu web</p>",
+  '<code>rel="dns-prefetch"</code>', '<meta name="description" content="Qué es preconnect"><title>prerender</title>', '<!-- <link rel="preconnect" href="/"> -->', '<!-- no preconnect -->',
+  '<link rel="stylesheet" href="prerender.css" title="preconnect">', '<link rel="x-prerender" href="a.css">', '<a rel="prerender" href="b.html">b</a>', '<linked rel="preconnect"></linked>',
+  '<link rel="modulepreload" href="a.js"><link rel="stylesheet" href="a.css"><p>it&#39;s fine &#128512;</p>'];
+test("document: none that asks for a name in advance, in any form; the words alone are fine", () => {
+  for (const html of LOOKUPS) assert.equal(admissibleDocument(Buffer.from(`<!doctype html><head>${html}`)), null, html);
+  for (const html of WORDS) assert.equal(admissibleDocument(Buffer.from("<!doctype html>" + html)), "<!doctype html>" + html);
+  const start = performance.now(), many = "<link a=".repeat(100_000);
+  assert.equal(admissibleDocument(Buffer.from(many)), null, "one tag inside another, without end");
+  assert.ok(performance.now() - start < 2000, "and it does not take the server with it");
+});
+
+// Whoever makes a tool finds out on their own computer, not when it is published or opened.
+test("the kit, the publisher and the portal say the same of a page", async t => {
+  const { toolsRoot, signIn, request } = await bff(t, { permission: async id => id === ANA }), reader = await signIn(ANA);
+  const example = JSON.parse(await readFile(new URL("../example/oiksys-modulo.json", import.meta.url)));
+  const pages = [...WORDS.map(html => [html, true]), ...LOOKUPS.map(html => [html, false]), ...SHADOW_ROOTS.map(html => [html, false]), [Buffer.from([0x3c, 0xc3, 0x28]), false]];
+  for (const [i, [html, fine]] of pages.entries()) {
+    const dir = await tempDir(t, "page-"), name = `pagina-${i}`, manifest = { ...example, nombre: name, ruta: `/m/${name}/`, capacidades: [], permisos: [] };
+    await mkdir(join(dir, "dist"));
+    await writeFile(join(dir, "oiksys-modulo.json"), JSON.stringify(manifest));
+    for (const file of ["dist/index.html", "dist/a.js", "dist/a.css", "dist/prerender.css", "dist/a.svg"]) await writeFile(join(dir, file), file.endsWith("html") ? html : "");
+    const kit = checkBuild(dir, manifest).errors.filter(error => / el portal no (?:lo )?sirve/.test(error));
+    const publisher = await stageBundle(toolsRoot, dir, false).then(staged => staged.cleanup().then(() => "ok"), error => error.message);
+    await publishTool(toolsRoot, manifest, { "index.html": html });
+    const portal = await request(`/m/${name}/index.html`, reader, { headers: { "sec-fetch-dest": "iframe", "sec-fetch-site": "same-origin" } });
+    await portal.arrayBuffer();
+    assert.deepEqual([kit.length, publisher, portal.status], fine ? [0, "ok", 200] : [1, "invalid_html", 404], String(html));
+  }
+});
+
 test("config: OIKSYS_BFF_HERRAMIENTAS off by default; on, it requires an absolute directory", () => {
   assert.equal(loadToolsConfig({}), null);
   assert.equal(loadToolsConfig({ OIKSYS_BFF_HERRAMIENTAS: "0", OIKSYS_BFF_HERRAMIENTAS_DIR: "/srv/h" }), null);
@@ -475,6 +520,8 @@ test("BFF with the flag: filtered menu, page with the box, document with session
   assert.equal(doc.headers.get("x-content-type-options"), "nosniff");
   assert.equal(doc.headers.get("cache-control"), "private, no-store");
   assert.equal(doc.headers.get("access-control-allow-origin"), null);
+  assert.equal(doc.headers.get("connection-allowlist"), "(response-origin)");
+  assert.equal(doc.headers.get("x-dns-prefetch-control"), "off");
   assert.equal(await doc.text(), '<!doctype html><script src="/herramientas/guarda.js"></script><title>0.1.0</title>', "the guard, before anything else");
   for (const headers of [{}, { "sec-fetch-dest": "document", "sec-fetch-site": "same-origin" }, { "sec-fetch-dest": "document", "sec-fetch-site": "none" },
     { "sec-fetch-dest": "iframe", "sec-fetch-site": "cross-site" }, { "sec-fetch-dest": "iframe", "sec-fetch-site": "same-site" }, { "sec-fetch-dest": "embed", "sec-fetch-site": "same-origin" }])
@@ -485,6 +532,10 @@ test("BFF with the flag: filtered menu, page with the box, document with session
     assert.equal((await request(`/m/resumen/sombra${i}.html`, ana, framed)).status, 404, html);
     await rm(join(root, "resumen", "0.1.0", `sombra${i}.html`));
   }
+  await writeFile(join(root, "resumen", "0.1.0", "lookup.html"), `<!doctype html><head>${LOOKUPS[3]}`);
+  assert.equal((await request("/m/resumen/lookup.html", ana, framed)).status, 404);
+  await rm(join(root, "resumen", "0.1.0", "lookup.html"));
+  assert.equal((await request("/m/resumen/assets/app-AbCd1234.js", ana, framed)).status, 404, "its frame only goes to documents");
   assert.equal((await request("/m/resumen/index.html", bea, framed)).status, 404);
   assert.equal((await request("/m/resumen/index.html", null, framed)).status, 404);
   // Its files: public (the frame carries no cookie), with CORS for the opaque origin and cache if they have a

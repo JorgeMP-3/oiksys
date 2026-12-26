@@ -393,6 +393,8 @@ test("link a login: who is offered linking and withdrawing", () => {
   assert.equal(parseIdentities({ identities: [{ id: C, status: "active", issuer: LOGIN_ISSUER, subject: "c", generation: GEN }] }).get(C).links[0].generation, GEN);
   assert.equal(parseIdentities({ identities: [{ id: C, status: "active", issuer: LOGIN_ISSUER, subject: "c", generation: "x" }] }).get(C).links[0].generation, null);
   assert.equal(by[A].loginAction, null, "an owner does not have theirs withdrawn from here");
+  assert.equal(accountRows(users, new Map(), me).find(r => r.id === A).loginAction, null, "only an owner links the login of an owner");
+  assert.equal(accountRows(users, new Map(), { ...me, owner: true }).find(r => r.id === A).loginAction, "enlazar");
   assert.equal(accountRows(users, people, { id: C, owner: true }).find(r => r.id === C).loginAction, null, "nobody withdraws their own");
   assert.equal(accountRows(users, new Map([[C, { status: "active", login: true, links: [{ issuer: "https://otro.example/x/", subject: "c" }] }]]), me)
     .find(r => r.id === C).loginAction, null, "only the link of the OikSys login is withdrawn");

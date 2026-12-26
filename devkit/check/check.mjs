@@ -21,6 +21,7 @@ import { fileURLToPath } from "node:url";
 import { installedModules, teamRoles } from "../installation.mjs";
 import { loadCatalogue } from "../catalogue/catalogue.mjs";
 import { oiksysDifferences } from "../bin/prepare.mjs";
+import { readDocument } from "../modules/document.mjs";
 import es from "./es.mjs";
 import { stripComments, testCode, testsOf } from "./source.mjs";
 
@@ -264,12 +265,19 @@ export function checkNoCdn(dir) {
     const t = CODE.test(rel) ? stripComments(read(dir, rel)) : read(dir, rel);
     const m = t.match(EXTERNAL_URL);
     if (m) errors.push(es.otherServer(rel, line(t, m.index), m[0].slice(0, 60)));
+    if (/\.html$/.test(rel)) errors.push(...page(dir, rel));
   }
   if (existsSync(path.join(dir, "index.html"))) {
     const html = read(dir, "index.html");
     errors.push(...csp(html, "index.html", { development: true }));
   }
   return { errors };
+}
+
+/** What the portal would not serve: the same check, so that it is known here and not after publishing. */
+function page(dir, rel, name = rel) {
+  const bytes = readFileSync(path.join(dir, rel)), { problem, index, word } = readDocument(bytes);
+  return problem ? [es.page[problem](name, line(bytes.toString("utf8"), index), word)] : [];
 }
 
 /** What the shell's CSP does not allow in a page: inline scripts and styles. */
@@ -299,7 +307,9 @@ export function checkBuild(dir, manifest = {}) {
   const files = listFiles(dist, f => /\.(html|m?js|css)$/i.test(f), dist, new Set());
   for (const rel of files) {
     const t = readFileSync(path.join(dist, rel), "utf8");
-    if (/\.html$/i.test(rel)) errors.push(...csp(t, `dist/${rel}`));
+    if (/\.html$/i.test(rel)) {
+      errors.push(...csp(t, `dist/${rel}`), ...page(dist, rel, `dist/${rel}`));
+    }
     if (/\.css$/i.test(rel)) {
       const m = t.match(/(@import\s+(url\()?["']?|url\(\s*["']?)(https?:)?\/\/[^)"'\s]+/i);
       if (m) errors.push(es.buildAsksOther(rel, m[0].slice(0, 60)));

@@ -268,6 +268,10 @@ export class IdentityMap {
         }
         check(target !== actor && !this.owners.has(target), "forbidden");
       }
+      // Which account is an owner's is decided by an owner or from the server, never by another administrator: whoever
+      // signs in with it is the owner. In these orders either ID can be that of an owner.
+      if (["enlazar", "enlazar-plane", "adoptar"].includes(order) && !this.owners.has(actor))
+        check(![user_id, plane_user_id].some(id => this.owners.has(id)), "forbidden");
       // A damaged installation may have lost the original link. Only host recovery
       // can reclaim the account recorded by firstOwner, even while the portal is up.
       if (order === "crear" && this.owners.size) {

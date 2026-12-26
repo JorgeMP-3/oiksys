@@ -132,6 +132,19 @@ test("nothing from a CDN and nothing inline", async () => {
   assert.match((await errorsOf(dir))["no-cdn"], /src\/index\.css:1 apunta a otro servidor/);
 });
 
+test("nor a name looked up in advance, which would take out what it says", async () => {
+  for (const [text, what] of [[`\n<link rel="preconnect" href="/">\n`, "preconnect"], [`\n<link rel=prerender href="/">\n`, "prerender"], [`\n<link rel="dns&#45;prefetch" href="/">\n`, "dns-prefetch"]]) {
+    copyExample();
+    appendFileSync(path.join(dir, "index.html"), text);
+    assert.match((await errorsOf(dir))["no-cdn"], new RegExp(`index\\.html:\\d+ ${what}: el navegador pregunta a otro servidor`), text);
+  }
+  // The words are not the request: what the tool says, and its code, which runs after the guard of the box.
+  copyExample();
+  appendFileSync(path.join(dir, "index.html"), `\n<p id="prerendered">Contenido prerenderizado, sin preconnect.</p>\n`);
+  appendFileSync(path.join(dir, "src", "data.ts"), `\nexport const prerender = "dns-prefetch";\n`);
+  assert.deepEqual(await errorsOf(dir), {});
+});
+
 test("dependencies without an exact version, without a lockfile or with install scripts", async () => {
   copyExample();
   edit("package.json", (t) => t.replace('"react": "19.3.1"', '"react": "^19.3.1"').replace('"dev": "vite"', '"dev": "vite", "postinstall": "node x.js"'));

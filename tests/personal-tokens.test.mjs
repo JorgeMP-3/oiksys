@@ -69,14 +69,15 @@ test('token-only kit reads bind assertions to the token, enforce versions and st
   } } });
   const signer = createIdentitySigner({ privateKey: generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey, kid: 'test' });
   const matrix = JSON.parse(await readFile(new URL('../content/roles.json', import.meta.url), 'utf8'));
-  let assertion, target, redirect = false;
+  let assertion, target, capabilities, redirect = false;
   const server = createBffServer({ key: randomBytes(32), secret: 's'.repeat(40), ownerIds: [person], matrix, workspace: 'demo', dist: await tempDir(t, 'token-'), personalTokens: true, membershipMode: '1', clientsPanel: '1',
     identity: { signer, isInternalRequest: async () => true } }, { db, now: () => now, catalogue, fetchImpl: async (url, options) => {
     target = String(url); assertion = options.headers['x-oiksys-identity'];
     assert.equal(options.redirect, 'manual');
     if (redirect) return new Response(null, { status: 302, headers: { location: 'http://elsewhere.invalid/' } });
     const read = await fetch(base + '/internal/identity/v1/me', { headers: { 'x-oiksys-identity': assertion } });
-    return Response.json({ identity: signer.verify(assertion, now).sub, clients: (await read.json()).clientes });
+    const me = await read.json(); capabilities = me.capabilities;
+    return Response.json({ identity: signer.verify(assertion, now).sub, clients: me.clientes });
   } });
   server.listen(0, '127.0.0.1'); await once(server, 'listening');
   t.after(() => { server.closeAllConnections(); return new Promise(resolve => server.close(resolve)); });
@@ -91,6 +92,7 @@ test('token-only kit reads bind assertions to the token, enforce versions and st
   assert.deepEqual(await firstRead.json(), { identity: person, clients: [{ id: clientA.id, nivel: 'read' }] });
   assert.equal(target, 'http://proxy:8081/api/anuncios/v1/test');
   assert.equal(signer.verify(assertion, now).canal, 'token_personal');
+  assert.deepEqual(capabilities, { manage_people: false, see_clients: false }, 'the owner administers, and their token does not say so');
   const me = () => fetch(base + '/internal/identity/v1/me', { headers: { 'x-oiksys-identity': assertion } });
   assert.equal((await me()).status, 200);
   await db.run("UPDATE local_membership_mode SET mode='0' WHERE id=1");
