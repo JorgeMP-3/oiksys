@@ -77,7 +77,7 @@ export function roleNotice(user, profile) {
 
 // ── «Lo que puedes ver y hacer» (#946): the person's own grants (GET /api/bff/v1/my-permissions,
 // oiksys.bff-my-permissions.v1) and usable tools (GET /api/bff/v1/my-tools, oiksys.bff-my-tools.v1), with the client
-// names of GET /api/bff/v1/clientes (oiksys.bff-clientes.v1). Each read arrives as { status, body }; status 0 is
+// names of GET /api/bff/v1/my-clients (oiksys.bff-my-clients.v1). Each read arrives as { status, body }; status 0 is
 // no answer. Nothing here guesses: what could not be read is "down", never «No».
 export const PERMISSION_APPS = Object.keys(T.permissions.apps), PERMISSION_ACTIONS = Object.keys(T.permissions.actions);
 const okRead = (read) => read?.status >= 200 && read.status < 300;
@@ -97,8 +97,12 @@ export function permissionScope(perClient, grant, clients) {
   return { scope: "some", count: ids.size, names: names ?? null, unnamed: names ? ids.size - names.length : ids.size };
 }
 
-/** The apps of the answer this page has a name for, in the page's order; null when the answer is not the contract's. */
-export function permissionRows(body, clients = null) {
+/**
+ * The apps of the answer this page has a name for, in the page's order; null when the answer is not the contract's.
+ * `alone`: a company without Plane. The answer names every application of the product, and the company does not have
+ * them all: one that gives the person nothing is not there, instead of a «No» about something nobody has.
+ */
+export function permissionRows(body, clients = null, { alone = false } = {}) {
   if (body?.schema_version !== "oiksys.bff-my-permissions.v1" || !Array.isArray(body.apps)) return null;
   const rows = [];
   for (const id of PERMISSION_APPS) {
@@ -106,6 +110,8 @@ export function permissionRows(body, clients = null) {
     if (!app) continue;
     const cells = PERMISSION_ACTIONS.map((action) => permissionScope(app.per_client === true, app.actions?.[action], clients));
     if (typeof app.per_client !== "boolean" || cells.includes(null)) return null;
+    // Being in the list of clients is one of several ways to see one: without it there is nothing to say, not a «No».
+    if ((alone || id === "clientes") && cells.every((cell) => ["none", "no"].includes(cell.scope))) continue;
     rows.push({ id, perClient: app.per_client, cells: cells.map((cell, i) => ({ action: PERMISSION_ACTIONS[i], ...cell })) });
   }
   // A native application can define an entirely different set of actions.
@@ -138,10 +144,10 @@ export function toolsBlock(read) {
  * "ready". The client names are a help: without them the counts stay and
  * `namesUnread` says so.
  */
-export function permissionsView({ permissions, tools, clients }) {
+export function permissionsView({ permissions, tools, clients, alone = false }) {
   if (permissions?.status === 403) return { kind: "hidden" };
   const list = okRead(clients) && Array.isArray(clients.body?.clients) ? clients.body.clients.filter((client) => typeof client?.id === "string" && typeof client.name === "string") : null;
-  const rows = okRead(permissions) ? permissionRows(permissions.body, list) : null;
+  const rows = okRead(permissions) ? permissionRows(permissions.body, list, { alone }) : null;
   if (!rows) return { kind: "down" };
   return { kind: "ready", rows, namesUnread: list === null && rows.some((row) => row.cells.some((cell) => cell.scope === "some")), tools: toolsBlock(tools) };
 }

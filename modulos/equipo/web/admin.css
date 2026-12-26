@@ -199,6 +199,15 @@ span.adm-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 
   .jev-table.is-rows { min-width: 0; }
   .adm-block .ok-table.is-rows tbody th:first-child { position: static; box-shadow: none; }
   .jev-table.is-rows .jev-uso { white-space: normal; }
+  /* Altas y bajas: «Confirmar» goes below the role, where it is seen, and takes no room while there is nothing to
+     confirm; the buttons of the row wrap instead of leaving the card. */
+  [data-accounts] .adm-role { flex-wrap: wrap; }
+  [data-accounts] .adm-role select { width: 10rem; }
+  [data-accounts] .adm-role .ok-btn:disabled { display: none; }
+  [data-accounts] .is-rows .adm-role { flex: 0 1 13.5rem; justify-content: flex-end; min-width: 0; }
+  [data-accounts] .is-rows .adm-role select { width: 100%; }
+  .adm .ok-table.is-rows td.adm-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; white-space: normal; }
+  .adm .ok-table.is-rows td.adm-acts .ok-btn + .ok-btn { margin-left: 0; }
 }
 
 /* Touch: what a finger presses in the panel and its dialog gets 44 px. The frame raises --ok-h to 44 px on a coarse

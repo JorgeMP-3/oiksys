@@ -76,7 +76,8 @@ A token is `{id, prefix, person_id, created_at, expires_at, revoked_at, scope}`;
 person_id, actor_id, action, capability, status, at}`, with `action` `create`, `use` or `revoke`. Times are milliseconds.
 
 Creating one answers 403 without a recent sign-in (`/auth/oidc/login?reauth=1`), 409 with three active and 400 if the
-body is not valid. The status says which; the code in the body does not.
+body is not valid. `{"error": {"code"}}` says which: `reauthentication_required`, `token_limit`. `GET /auth/session` carries
+`capabilities.personal_tokens: true` only while they are on and for the team, and «Mi perfil» asks for them only then.
 
 ## On the laptop
 

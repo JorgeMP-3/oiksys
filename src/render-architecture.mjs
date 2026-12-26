@@ -44,7 +44,7 @@ export function diagramWide(model) {
   const edges=model.edges.map((edge,i)=>{
     const from=positions.get(edge.from),to=positions.get(edge.to),fy=centerY(from)+(edge.from==="claude"?(edge.to==="correo"?24:edge.to==="clickup"?-24:0):0),ty=centerY(to)+(edge.from==="mac"?24:0),key=`${edge.from}:${edge.to}`;
     // Keep number badges off crossings; tests/architecture-map-ui.test.mjs checks every foreign curve.
-    const numberAt={"personas:nexo":.7,"personas:issues":.7,"personas:webs":.8,"personas:vault":.8,"claude:mcp":.8,"mac:mcp":.9,"mcp:plane":.7,"buzon:recepcion":.65,"claude:correo":.7,"claude:clickup":.7,"meta:gateway":.49,"gateway:anuncios":.3,"walcu:crm":.61,"archivo-clickup:tableros":.46};
+    const numberAt={"personas:nexo":.7,"personas:issues":.7,"personas:webs":.8,"personas:vault":.8,"claude:mcp":.8,"mac:mcp":.9,"mcp:plane":.7,"buzon:recepcion":.65,"claude:correo":.7,"claude:clickup":.7,"meta:gateway":.49,"gateway:anuncios":.3,"client-crm:crm":.61,"archivo-clickup:tableros":.46};
     let start,end,c1,c2,t=numberAt[key]??.5;
     if(from.column===to.column) {
       const left=from.column===3,x=left?from.x:from.x+from.w,outside=left?x-80:x+90;
@@ -54,7 +54,7 @@ export function diagramWide(model) {
       start=[fx,fy];end=[tx,ty];c1=[mx,fy];c2=[mx,ty];
     }
     // The new connections go around the cards of Plane in the desktop diagram.
-    const bends = { "gateway:anuncios": [[1030,454],[984,1034]], "walcu:crm": [[982,613],[798,1143]], "archivo-clickup:tableros": [[988,171],[1032,1287]] };
+    const bends = { "gateway:anuncios": [[1030,454],[984,1034]], "client-crm:crm": [[982,613],[798,1143]], "archivo-clickup:tableros": [[988,171],[1032,1287]] };
     if (bends[key]) [c1,c2] = bends[key];
     const point = axis => (1-t)**3*start[axis]+3*(1-t)**2*t*c1[axis]+3*(1-t)*t*t*c2[axis]+t**3*end[axis];
     const x=point(0),y=point(1),d=`M${start.join(" ")}C${c1.join(" ")} ${c2.join(" ")} ${end.join(" ")}`;

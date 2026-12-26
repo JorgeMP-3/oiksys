@@ -557,7 +557,7 @@ test("«Lectura de Jev»: notices, switches, spending and limits; with no recent
   await p.goto(ORIGIN + "/equipo/#jev");
   const jev = p.locator("[data-jev]");
   await jev.locator(".jev-table").first().waitFor();
-  assert.equal(await p.getByRole("tab", { name: "Lectura de Jev" }).getAttribute("aria-selected"), "true");
+  assert.equal(await p.getByRole("tab", { name: "Análisis de anuncios" }).getAttribute("aria-selected"), "true");
   const notices = await jev.locator(".jev-aviso").allTextContents();
   assert.match(notices[0], /sin presupuesto en 2 de 8 clientes \(budget_exhausted\)/);
   assert.ok(notices.some(a => /«Fotogramas de los vídeos» está agotado: 1,00 USD de 1,00 USD/.test(a)), notices.join(" | "));

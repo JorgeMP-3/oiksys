@@ -69,6 +69,17 @@ async function setup(t) {
   };
 }
 
+test("«Altas y bajas»: whoever changes a role on a phone sees «Confirmar» without moving the table", { skip: !browserModule, timeout: 120_000 }, async t => {
+  const open = await setup(t), { page, errors } = await open("/equipo/#altas", { width: 390, height: 844 });
+  await page.getByLabel("Rol de Sergio Navarro Fernández").selectOption("admin");
+  const seen = await page.locator(".adm-role .ok-btn:enabled").evaluate(button => {
+    const box = button.closest(".ok-table-wrap").getBoundingClientRect(), own = button.getBoundingClientRect();
+    return own.left >= box.left && own.right <= box.right;
+  });
+  assert.equal(seen, true);
+  assert.deepEqual(errors, []);
+});
+
 test("Invitations: inviting saves name, address and role and shows the pending sending", { skip: !browserModule, timeout: 120_000 }, async t => {
   const open = await setup(t), { page, errors } = await open("/equipo/#altas", { width: 390, height: 844 });
   let saved = null;

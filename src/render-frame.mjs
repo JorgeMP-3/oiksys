@@ -242,7 +242,7 @@ ${fresh}<div data-ok-role-notice hidden></div>
 <h2 class="ok-h2" id="ok-s-apps">${esc(i.apps.title)} <span class="ok-meta">${esc(i.apps.text)}</span></h2>
 <div class="ok-grid is-pairs" data-ok-apps data-ok-plane="${esc(plane)}"></div>
 </section>
-<section class="ok-section" aria-labelledby="ok-agent-notices-title" data-agent-notices hidden><div class="ok-h2"><h2 class="ok-h2" id="ok-agent-notices-title">${esc(T.agentNotices.title)}</h2><a class="ok-link" href="${esc(PAGES.tray)}?ver=todo#avisos">${esc(i.tray)}</a></div><ul class="ok-list is-plain" data-agent-notices-list></ul></section>
+<section class="ok-section" aria-labelledby="ok-agent-notices-title" data-agent-notices hidden><div class="ok-h2"><h2 class="ok-h2" id="ok-agent-notices-title">${esc(T.agentNotices.title)}</h2><a class="ok-link" href="${esc(PAGES.tray)}?ver=todo#avisos">${esc(i.tray)}</a></div><div class="ok-card"><ul class="ok-list is-plain" data-agent-notices-list></ul></div></section>
 <section class="ok-section" aria-labelledby="ok-s-client-notices" data-ok-client-notices hidden>
 <h2 class="ok-h2" id="ok-s-client-notices">${esc(i.clientNotices.title)}</h2>
 <ul class="ok-list" data-ok-client-notices-list></ul>
@@ -476,11 +476,11 @@ ${local ? "" : `<div class="ok-section" data-ok-profile-plane hidden></div>
 <h2 class="ok-h2" id="ok-s-role">${esc(T.role.title)}</h2>
 <div class="ok-card ok-block" data-ok-role-form aria-busy="true"><span class="ok-skel"></span><br><span class="ok-skel"></span></div>
 </section>
-${local ? "" : `<section class="ok-section" aria-labelledby="ok-s-permissions" data-ok-permissions-section>
+<section class="ok-section" aria-labelledby="ok-s-permissions" data-ok-permissions-section>
 <h2 class="ok-h2" id="ok-s-permissions">${esc(T.permissions.title)}</h2>
 <p class="ok-meta" data-ok-permissions-lede>${esc(T.permissions.lede)}</p>
 <div class="ok-card ok-block" data-ok-permissions aria-busy="true"><span class="ok-skel"></span><br><span class="ok-skel"></span></div>
-</section>`}
+</section>
 ${whoSeesWhat(matrix, { plane: !local })}
 <section class="ok-section" aria-labelledby="ok-s-look">
 <h2 class="ok-h2" id="ok-s-look">${esc(t.look)}</h2>
@@ -525,11 +525,11 @@ ${team.length ? `<section class="ok-section" aria-labelledby="ok-s-view-as" data
 <p class="ok-alert" role="status" data-ok-view-as-notice hidden></p>
 </div>
 </section>` : ""}
-<section class="ok-section" aria-labelledby="ok-s-second" data-ok-second-factor hidden>
+${!INSTALLATION.secondFactor ? "" : `<section class="ok-section" aria-labelledby="ok-s-second" data-ok-second-factor hidden>
 <h2 class="ok-h2" id="ok-s-second">${esc(t.secondFactor.title)}</h2>
 <p class="ok-meta">${esc(t.secondFactor.text)}</p>
 <p><a class="ok-btn" href="${esc(INSTALLATION.secondFactor)}">${esc(t.secondFactor.open)}</a></p>
-</section>
+</section>`}
 <section class="ok-section" aria-labelledby="ok-s-stored" data-ok-stored-section>
 <h2 class="ok-h2" id="ok-s-stored">${esc(T.stored.title)}</h2>
 <p class="ok-meta">${esc(T.stored.text)}</p>
