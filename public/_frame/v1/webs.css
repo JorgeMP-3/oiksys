@@ -66,7 +66,7 @@
 
 /* The browser still owns the file picker, and the keyboard can reach it. */
 .ok .ok-web-form { overflow-wrap: anywhere; grid-template-columns: minmax(0, 1fr); }
-.ok .ok-web-panel .ok-web-form > label { max-width: 26rem; }
+.ok .ok-web-panel .ok-web-form > :is(label, .ok-fill-end) { max-width: 26rem; }
 .ok .ok-web-form :is(details, fieldset) { min-width: 0; }
 .ok .ok-web-form details > * + * { margin-top: 0.625rem; }
 .ok .ok-web-form summary, .ok .ok-web-history summary { cursor: pointer; color: var(--ok-link); font-size: var(--ok-t-small); }
