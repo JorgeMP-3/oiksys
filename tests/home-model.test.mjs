@@ -149,6 +149,16 @@ test("an item that cannot be a row says which one it is and why, without what it
   assert.deepEqual([some.map((one) => one.title), some.wrong.length], [["Bien"], 3], "what cannot be drawn is counted, whatever it lacks");
 });
 
+test("a row is beside its client with the `id` alone, and one that does not say well whose it is stays and is told", () => {
+  const cloud = { id: "cl_1", name: "Nube" }, sent = [cloud, { id: "cl_1" }, { id: "cl_1", name: null }, "cl_1", ["cl_1"], { nombre: "Nube" }, { id: 7, name: "Nube" }, { id: "cl_9", name: "Sol" }, null, undefined];
+  const rows = sentBy(VISITS, sent.map((client, i) => ({ id: "v" + i, title: "Visita " + i, client }))), said = byClient(listsOf(rows, new Map(), { now }), [cloud]);
+  assert.deepEqual([rows.length, rows.wrong], [sent.length, []], "every one is in Inicio");
+  assert.deepEqual(said.get("cl_1").map((one) => one.title), ["Visita 0", "Visita 1", "Visita 2", "Visita 6"]);
+  assert.deepEqual([[...said.keys()], rows[7].client], [["cl_1"], { id: "cl_9", name: "Sol" }], "of a client this person does not have, only Inicio says it");
+  assert.deepEqual(rows.stray, ["items[3].client is string", "items[4].client is array", "items[5].client.id is undefined", "items[6].client.id is number"]);
+  assert.deepEqual(sentBy(VISITS, [{ id: "a", client: "cl_1" }]).stray, [], "what is not a row is told once");
+});
+
 test("a text of an application that is too long is cut, and fills no screen", () => {
   const app = VISITS, schema_version = "oiksys-work.v1";
   const long = "🐕".repeat(3000), [one] = applicationRows({ schema_version, items: [{ id: "a", title: long, context: long, text: long, client: { id: "cl_a", name: long }, completion: { label: long, past: long }, revision: 0 }] }, app);

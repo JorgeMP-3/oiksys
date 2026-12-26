@@ -85,6 +85,30 @@ test("a visit without its title is not lost in silence, whether it is one or all
   assert.deepEqual(await read(five.map(({ id }) => ({ id }))), ["ready", 0, 5, 2]);
 });
 
+test("nobody is told that something was solved when it may only have come badly", async () => {
+  const app = { id: "visits", href: "/visits/", home: "/api/visits/v1/home", label: "Visitas", icon: "calendar" }, key = "app:visits:v2", search = "?abre=app%3Avisits%3Av2";
+  const luna = { id: "v1", title: "Luna", revision: 0, completion: { label: "Ha llegado", past: "Luna ha llegado" } }, tobi = { ...luna, id: "v2", title: "Tobi" }, bad = { ...tobi, title: null };
+  const start = async (first, { wait = 0, ...more } = {}) => { let sent = first; const all = await setup({ sources: { todos: async () => items("Uno"), "app:visits": async () => { if (wait) await new Promise((done) => { setTimeout(done, wait); }); return applicationRows({ schema_version: "oiksys-work.v1", items: sent }, app); } }, ...more }); return { ...all, now: (next) => { sent = next; } }; };
+  const open = await start([luna, tobi], { search });
+  open.now([luna, bad]);
+  await open.home.fresh();
+  assert.deepEqual([open.home.state().open, open.home.state().gone], [null, null], "it was open, and is sent again without its title");
+  assert.equal((await start([luna, bad], { search })).home.state().gone, null, "by its address");
+  const slow = await start([luna, bad], { search, wait: TOGETHER + 100 });
+  assert.deepEqual([slow.home.state().sources["app:visits"].kind, slow.home.state().gone], ["held", null], "in what is held");
+  assert.equal((await start([luna], { search })).home.state().gone.who, "", "with everything well sent, it is not pending any more");
+
+  const pressed = await start([luna, tobi], { answers: [{ status: 409, body: { error: { code: "changed", by: "Elia" } } }] });
+  pressed.now([luna, bad]);
+  await pressed.home.act("done", key);
+  assert.deepEqual([pressed.home.state().gone, pressed.home.state().problems.size], [{ who: "", badly: true }, 0], "what was pressed was not saved, and that is said");
+
+  const last = await start([luna, bad], { answers: [{ status: 200, body: { revision: 1, done: true } }] });
+  last.now([bad]);
+  await last.home.act("done", "app:visits:v1");
+  assert.equal(last.home.left(), 2, "a to-do and what came badly");
+});
+
 test("what an application has finished loses its name when its rows are read again, and may still be taken back", async () => {
   const app = { id: "visits", href: "/visits/", home: "/api/visits/v1/home", label: "Visitas", icon: "calendar" }, key = "app:visits:v1";
   let rows = [{ id: "v1", title: "Luna", revision: 0, completion: { label: "Ha llegado", past: "Luna ha llegado" } }];

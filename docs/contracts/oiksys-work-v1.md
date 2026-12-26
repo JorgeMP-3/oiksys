@@ -113,7 +113,8 @@ inside the application. No HTML or arbitrary link is accepted from a row.
   **An item that cannot be a row is said too:** one without a string `id` or a title, or with the `id` of another one before it, because
   a button could not tell them apart. Above the list, «2 cosas de Citas han llegado mal y no salen aquí», with the link;
   Clientes says that something may be missing. For whoever programs it, the console of the browser says which items and why, and
-  nothing of what they say: `items[3].id is number`, `items[7].id is repeated`.
+  nothing of what they say: `items[3].id is number`, `items[7].id is repeated`. While an application sends something so, Inicio
+  does not say of a row of it that is no longer there that it was solved: it may be that one.
   What is longer than this is cut with «…»: 200 characters for `title`, for the name of the client and for `past`, 120 for
   `context`, 60 for `label` and 2,000 for `text`.
   An item can also supply `completion: {label, past}` and a non-negative integer `revision`.
@@ -138,7 +139,11 @@ inside the application. No HTML or arbitrary link is accepted from a row.
   offers neither «Visto» nor «Más tarde» of its own.
 - **The name of a client is written by the application,** in `client: {id, name}`: the `cl_…` and the current name of
   [the registry](oiksys-client-registry-v1.md#reading-for-services-modules-and-mcp), which its server reads with its own
-  credential and `client_registry: "read"`. Reading a name is not a permission to show it.
+  credential and `client_registry: "read"`. Reading a name is not a permission to show it. The `id` is what puts the row beside its
+  client: without the name, because the registry did not answer for instance, it is there all the same. A `client` that is not
+  `null` and has no `id` in text leaves the row in Inicio, and it is said in Clientes and in the console, `items[3].client.id is undefined`.
+- **A row of a client who is not in the list of that person stays in Inicio,** with the name that the application gives, and
+  Clientes says nothing of it. Who may see it is for the application, which already asks for the permissions.
 - **Whoever opens its page without permission gets a page.** The menu has the application for anybody with one of its
   permissions, also without `leer`. An application that does not let them read sends whoever is opening its page to
   [«Sin acceso»](oiksys-shell-v1.md#sin-acceso), `/_shell/sin-acceso/<nombre>/`, with a 302. Any other request gets the 403 in JSON.
@@ -327,7 +332,7 @@ It did not. The permission is checked **again** on each request, whatever `can` 
 **The list says what Inicio says.** Each client carries the first thing Inicio has for this person about it, of any source, in
 the order of Inicio, and how many more there are: what is theirs to do, what waits for another person, what has arrived and,
 last, what they put off. A client with nothing says nothing. A source that fails is said once above the list, with «Reintentar», and so is one that sent
-something that [cannot be a row](#installed-applications): nobody knows of which client it was.
+something that [cannot be a row](#installed-applications), or that does not say of which client it is: it may be of any of them.
 Both pages read through `home-reads.js`, so a new source is in the two. Clientes asks for it two sources at a time, so that the
 next page does not wait for them, and not while a client is open: then the list has only the names. What it said is still
 there when the client is closed, while it is read again. After more than a minute away it is not: it starts empty.

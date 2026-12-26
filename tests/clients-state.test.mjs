@@ -387,6 +387,9 @@ test("the list says what waits for this person from every source, and that somet
   answer = async () => [row("tasks", "t2", 1)];
   await clients.fresh();
   assert.equal(clients.workWrong(), false);
+  answer = async () => Object.assign([row("tasks", "t2", 1)], { wrong: [], stray: ["items[0].client is string"] });
+  await clients.fresh();
+  assert.equal(clients.workWrong(), true, "nor is it known whose a row is that does not say it well");
 });
 
 test("what waits for the list to be back does not keep what it said, whatever the source answers then", async () => {

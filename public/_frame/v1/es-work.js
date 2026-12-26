@@ -49,6 +49,7 @@ export default catalogue({
       const [they, you] = { approve: ["aprobó", "Aprobaste"], changes: ["pidió cambios en", "Pediste cambios en"], done: ["terminó", "Terminaste"], classify: ["clasificó", "Clasificaste"] }[action];
       return `${mine ? you : `${by || "Alguien"} ${they}`} «${title}»${when ? `, ${when}` : ""}.`;
     },
+    badly: "No se ha guardado. Al leerlo otra vez ha llegado mal: míralo en su aplicación.",
     unsure: "Ya no tienes permiso para eso, y no se ha podido comprobar si aún puedes verlo.",
     draft: "Qué hay que cambiar", draftHint: "Lo que escribas se guarda en esta pestaña mientras no lo envíes.", draftKept: "Ya no puedes pedir cambios en esta pieza. Copia lo que has escrito antes de borrarlo.", discard: "Borrar", sinceDay: (day) => `desde ${day}`,
     confirm: { title: (name) => `¿Aprobar ${name}?`, text: "Quien prepara los anuncios la verá como lista para publicar. Se guarda tu nombre.", action: "Aprobar" },
@@ -63,7 +64,7 @@ export default catalogue({
   clients: {
     new: "Nuevo cliente", rename: "Cambiar nombre", archive: "Archivar", kind: "Cliente", list: "Todos los clientes", untitled: "Pieza sin nombre",
     filter: "Filtrar clientes", noMatch: "Ningún cliente se llama así.", backOn: (day) => `vuelve ${day}`,
-    places: { mine: "Te toca", others: "Espera a otra persona", arrived: "Aviso", later: "Más tarde" }, andMore: (n) => `y ${n} más`, workDown: "No se ha podido leer todo lo que te toca. Puede faltar algo junto a cada nombre.", workWrong: "Algo de lo que te toca ha llegado mal y no sale aquí. Puede faltar junto a cualquier nombre.",
+    places: { mine: "Te toca", others: "Espera a otra persona", arrived: "Aviso", later: "Más tarde" }, andMore: (n) => `y ${n} más`, workDown: "No se ha podido leer todo lo que te toca. Puede faltar algo junto a cada nombre.", workWrong: "Algo de lo que te toca ha llegado mal. Puede faltar junto a cualquier nombre.",
     archived: { show: agree("Ver archivados", "Ver archivadas"), name: agree("Archivados", "Archivadas"), none: "No hay nada archivado.", back: "Recuperar", down: agree("No se han podido leer los archivados.", "No se han podido leer las archivadas.") },
     cols: { client: "Cliente", spend: "Gasto", leads: "Leads", cpl: "Coste por lead", change: "Leads, frente a antes" }, better: "mejor", worse: "peor",
     figures: "Anuncios, últimos 30 días.", simulated: "Cifras simuladas", simulatedAbout: (app) => `En el ejemplo, ${app} no está instalada: estas cifras son inventadas.`,

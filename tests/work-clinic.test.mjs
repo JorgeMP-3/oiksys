@@ -236,6 +236,19 @@ test("Inicio says above the list what does not fit and what came badly, and lead
   assert.deepEqual([await visits.count(), await above()], [4, ["Una cosa de Citas ha llegado mal y no sale aquí. Abrir Citas"]]);
   await open(today.map(({ id, due }) => ({ id, due })), "/next/", ".ok-own-note");
   assert.deepEqual([await visits.count(), await above()], [0, ["5 cosas de Citas han llegado mal y no salen aquí. Abrir Citas"]]);
+  await page.goto(demo.address + "/next/?abre=app:appointments:h4");
+  await page.waitForSelector(".ok-own-note");
+  await page.waitForLoadState("networkidle");
+  assert.deepEqual([await page.locator(".ok-panel").count(), await above()], [0, ["5 cosas de Citas han llegado mal y no salen aquí. Abrir Citas"]], "it is not said to be solved");
+  // The name of a client is the one of the portal when the application does not have it.
+  const [client] = await page.evaluate(async () => (await (await fetch("/api/bff/v1/my-clients")).json()).clients);
+  await open([{ ...today[0], client: { id: client.id } }]);
+  await visits.locator(".ok-row-main").click();
+  await page.locator(".ok-panel a", { hasText: client.name }).waitFor();
+  await open(items, "/next/clientes/", ".ok-client");
+  assert.match(await page.locator(`.ok-client[data-key="${client.id}"] .is-work`).innerText(), /Urgencia 0/);
+  items = today.map(({ id, due }) => ({ id, due }));
+
   // With nothing else in the list, it is not said that there is nothing to do.
   for (const url of ["**/api/work/v1/todos", "**/api/reception/v1/summary"]) await page.route(url, (route) => route.fulfill({ json: { schema_version: url.includes("work") ? "oiksys-work.v1" : "oiksys.reception.summary.v1", items: [] } }));
   await open(items, "/next/", ".ok-own-note");

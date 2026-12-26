@@ -46,7 +46,7 @@ export function createHome({ sources, later, finished, outcome, send, address, m
   // Who decided it and its title are of whoever may still see it. Without a yes, only that it is gone is said.
   async function leftAgain() {
     const { gone } = state;
-    if (!gone || gone.unsure) return;
+    if (!gone || gone.unsure || gone.badly) return;
     const { outcome: _, ...rest } = gone, unnamed = { ...rest, who: "" }, sure = strict, still = last("outcome");
     const said = !outcome ? (sure ? unnamed : gone) : await decided(left).then((known) => (known ? { ...rest, outcome: known } : unnamed), (error) => (sure || [403, 404].includes(error?.status) ? unnamed : gone));
     if (still() && state.gone === gone && said !== gone) set({ gone: said });
@@ -88,14 +88,16 @@ export function createHome({ sources, later, finished, outcome, send, address, m
   const withHeld = (more = []) => listsOf([...rows(), ...held(), ...more], state.later, { now: now() });
   const pushes = (answer) => state.together && flat(lists, state.view).length > 0 && !answer.rows.some((row) => row.key === state.open) && flat(withHeld(answer.rows), state.view).length > flat(lists, state.view).length;
   const letIn = () => (held().length ? { sources: Object.fromEntries(Object.entries(state.sources).map(([id, source]) => [id, source.held ?? source])) } : {});
+  // Whether what a row comes from sent something badly: that row may be among it, still waiting. A slow source has it in what is held.
+  const cameBadly = (key) => Object.entries(state.sources).some(([id, source]) => key.startsWith(id + ":") && (source.wrong || source.held?.wrong));
   /** What is open and is in no list any more, once everything has answered: the list as always, and one line that says it. */
   function stillThere() {
     const kinds = Object.values(state.sources).map((source) => source.kind);
     if (!state.open || find(state.open) || kinds.includes("loading")) return;
     const key = state.open, gone = goneWith(key);
     go({ open: null }, { replace: true });
-    // What could not be read may still be waiting, and the list already says that something is missing.
-    if (!kinds.includes("down")) leave(key, { gone });
+    // What could not be read, or came badly, may still be waiting, and the list already says that something is missing.
+    if (!kinds.includes("down") && !cameBadly(key)) leave(key, { gone });
   }
   async function start() {
     const show = () => state.together || set({ together: true }), limit = setTimeout(show, TOGETHER);
@@ -160,7 +162,8 @@ export function createHome({ sources, later, finished, outcome, send, address, m
       if (problem.item) put(key, itemOf(problem.item));
       else if (["changed", "gone"].includes(problem.kind)) {
         await load(sourceOf(key));
-        if (!find(key)) leave(key, { problems: with_(state.problems, key, null), gone: goneWith(key, problem.who) });
+        // Of what comes badly only this is known: that it was not saved.
+        if (!find(key)) cameBadly(key) ? set({ problems: with_(state.problems, key, null), gone: { ...goneWith(key), badly: true } }) : leave(key, { problems: with_(state.problems, key, null), gone: goneWith(key, problem.who) });
       }
       // What the server refuses is not offered again, and whether they may still see the row is asked again.
       if (problem.kind === "denied") {
@@ -288,6 +291,8 @@ export function createHome({ sources, later, finished, outcome, send, address, m
     /** The address changed under the page (Back, Forward). */
     moved: () => { set({ ...place(), ...letIn(), done: null, gone: null }); stillThere(); },
     dismiss: () => set({ done: null, gone: null }),
+    /** How many things are left in this view, also what came badly and cannot be drawn. */
+    left: () => flat(lists, state.view).length + (state.view === "mine" ? Object.values(state.sources).reduce((sum, { wrong = 0 }) => sum + wrong, 0) : 0),
     /** How many rows of this view came late and wait to be seen, and showing them, with the focus in the first one. */
     late: () => (held().length ? flat(withHeld(), state.view).length - flat(lists, state.view).length : 0),
     show: () => { const seen = new Set(flat(lists, state.view).map((row) => row.key)), first = flat(withHeld(), state.view).find((row) => !seen.has(row.key)); set({ ...letIn(), ...(first ? { focus: { key: first.key, at: Date.now() } } : {}) }); },

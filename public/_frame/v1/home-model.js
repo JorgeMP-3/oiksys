@@ -218,27 +218,37 @@ function faultOf(item, seen) {
   if (seen.has(item.id)) return ".id is repeated";
   return text(item.title) ? null : `.title is ${kindOf(item.title)}`;
 }
+/** Whose a row is. Its `id` is enough: Clientes knows the name. `null`: of nobody, as the application says. */
+const ownerOf = (value) => (text(value?.id) || text(value?.name) ? { id: text(value.id) || null, name: cut(value.name, LONG.client) } : null);
+/** Why it cannot be known for sure whose a row is. It stays in Inicio, and Clientes says that something may be missing. */
+const strayOf = (value) => (value == null || text(value.id) ? null : typeof value !== "object" || Array.isArray(value) ? ` is ${typeof value === "string" ? "string" : kindOf(value)}` : `.id is ${kindOf(value.id)}`);
 
 /**
  * Every row of an application, however many: how many of them are drawn, `fitting` says. Only the installed home endpoint
  * can receive its own optional, reversible completion. `wrong` says which items could not be a row and why: nobody would
  * find out otherwise. Of two with the same `id` the first one is the row, because a button could not tell them apart.
- * @returns {object[] & { wrong: string[] }}
+ * `stray` says the same of the rows that do not say well of which client they are.
+ * @returns {object[] & { wrong: string[], stray: string[] }}
  */
 export function applicationRows(value, app) {
   const source = "app:" + app.id;
   if (value?.schema_version !== "oiksys-work.v1" || !Array.isArray(value.items)) invalid(source);
-  const seen = new Set(), wrong = [];
-  const good = value.items.filter((item, i) => { const fault = faultOf(item, seen); if (fault) wrong.push(`items[${i}]${fault}`); else seen.add(item.id); return !fault; });
+  const seen = new Set(), wrong = [], stray = [];
+  const good = value.items.filter((item, i) => {
+    const fault = faultOf(item, seen), lost = fault ? null : strayOf(item.client);
+    if (fault) wrong.push(`items[${i}]${fault}`); else seen.add(item.id);
+    if (lost) stray.push(`items[${i}].client${lost}`);
+    return !fault;
+  });
   return Object.assign(good.map(item => {
-    const action = item.completion, label = cut(action?.label, LONG.label), past = cut(action?.past, LONG.past), client = clientOf(item.client);
+    const action = item.completion, label = cut(action?.label, LONG.label), past = cut(action?.past, LONG.past);
     const completion = app.home && label && past && Number.isSafeInteger(item.revision) && item.revision >= 0
       ? { endpoint: app.home, label, past } : null;
     return row(source, item.id, "decision", { title: cut(item.title, LONG.title), label: app.label, icon: app.icon, body: cut(item.text, LONG.text),
-      client: client && { ...client, name: cut(client.name, LONG.client) }, context: cut(item.context, LONG.context), due: day(item.due),
+      client: ownerOf(item.client), context: cut(item.context, LONG.context), due: day(item.due),
       ...(completion && { completion, revision: item.revision }),
       href: app.href + "?item=" + encodeURIComponent(item.id), actions: completion ? ["done", "open"] : ["open"] });
-  }), { wrong });
+  }), { wrong, stray });
 }
 
 // How many rows of applications Inicio draws at once. The rest is counted, found by the search and said beside each client.
