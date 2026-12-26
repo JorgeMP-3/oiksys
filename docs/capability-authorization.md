@@ -11,7 +11,7 @@ It covers this server only. A module checks again by itself, with the [permissio
 3. **The second factor.** With an OikSys sign-in, whoever administers and did not prove it gets 403 everywhere. A session that comes only from Plane, or from the emergency link, carries no proof, and is only refused where it says so below.
 4. **Writes** also need the portal's `Origin` and the token of that same session in `X-CSRF-Token` (403).
 5. **Guests** get 403 in all of `/api/` unless «Los clientes pueden entrar» is on.
-6. **The session of an automatic check** (`src/identity/sonda.mjs`) only reaches the addresses it was created for.
+6. **The session of an automatic check** (`src/identity/probe.mjs`) only reaches the addresses it was created for.
 
 Without a session there are only the sign-in, the reports of the content policy, the reads with a personal key, the upload to Webs with its own key, and the doors for other services. Each one is below.
 
@@ -20,11 +20,11 @@ Without a session there are only the sign-in, the reports of the content policy,
 | Check | What it asks | Where |
 |---|---|---|
 | **Administrator** | A role that administers, or being an owner. Never a guest | `can_manage_roles`, `src/roles.mjs` |
-| **Administrator, again** | The same inside the transaction that writes, with the session, the team and the sign-in as they are at that moment. Whoever loses any of them while the request is on its way writes nothing | `currentActor`, `src/acceso.mjs` |
+| **Administrator, again** | The same inside the transaction that writes, with the session, the team and the sign-in as they are at that moment. Whoever loses any of them while the request is on its way writes nothing | `currentActor`, `src/access.mjs` |
 | **Team** | A person of the team, not a guest | `is_guest === false` in the route |
 | **Own data** | Team, and the answer is made only from the person of the session. No parameter names another person | the route |
 | **Section** | The role sees that section of the menu, as set in Administración. If that cannot be read, as the installation says | `canSee`, `src/roles.mjs` |
-| **Tool** | The tool is published for that person, and Administración lets them use it. A guest, never | `puedeUsar`, `src/herramientas.mjs` |
+| **Tool** | The tool is published for that person, and Administración lets them use it. A guest, never | `mayUse`, `src/tools.mjs` |
 | **Service** | The connection comes from the internal proxy, with the key of a service that has the scope of that door. From anywhere else the door does not exist (404) | `authenticatedService`, `src/permisos.mjs` |
 
 If a permission on a client, an application or a tool cannot be read, the answer is 503, never a yes.
@@ -41,7 +41,7 @@ All need **administrator**, and every write **administrator, again**.
 |---|---|---|
 | `GET /api/admin/access`, `PUT /api/admin/access` | | scope, `access` |
 | `GET /api/admin/config`, `PUT /api/admin/config` | | scope, `bff-oauth` |
-| `GET /api/admin/permisos`, `PUT /api/admin/permisos` | Nobody gives themselves a permission, neither their own nor through their role. An owner may, and the role «admin» may change its own template | scope, `permissions`, `permissions-tools` |
+| `GET /api/admin/permisos`, `PUT /api/admin/permisos` | Owners can change their own grants. Others cannot edit their own exceptions or role template, except that `admin` can widen its own template to every client. See [access decisions](plan.md#access-decisions) | scope, `permissions`, `permissions-tools` |
 | `GET /api/admin/client-registry`, `POST /api/admin/client-registry`, `PATCH /api/admin/client-registry/{id}`, `GET /api/admin/client-registry/{id}/plane-links` | | scope, `clients`, `bff-oauth` |
 | `GET /api/admin/roles`, `PUT /api/admin/roles` | Only an owner changes the role of an owner | scope, `bff-oauth` |
 | `GET /api/admin/membership`, `PUT /api/admin/membership` | An owner cannot become a guest | scope, `membership` |
@@ -102,7 +102,7 @@ The event `oiksys.cliente.cambiado` is not a door: it leaves through the last on
 
 ## Outside the catalogue
 
-They serve the portal's own pages, so they are not offered to tools or agents.
+They serve the portal's own pages, so they are not offered to tools or agents. The Webs visibility rule below applies to the portal list. Anyone who has a published preview address can open it.
 
 | Route | Check | Proved in |
 |---|---|---|
@@ -133,7 +133,7 @@ They serve the portal's own pages, so they are not offered to tools or agents.
 
 ## What these checks do not cover
 
-- **A permission can also be asked with the identifier of a Plane project,** and not only with the client's `cl_…`. A project that belongs to a client answers as that client; one that belongs to nobody is accepted only for a person who has every client. It opens no client to anybody who did not have it. `tests/capability-scope.test.mjs` keeps it marked as a finding.
+- **Permissions can accept Plane project UUIDs** outside `clientes`. Under the [registry contract](contracts/oiksys-client-registry-v1.md#bridge-of-permissions), an unlinked UUID matches itself or a wildcard. See `tests/capability-scope.test.mjs` and the [migration plan](plan.md#upkeep).
 - **The sections that come from Plane are not checked client by client.** The portal checks the section, and Plane decides what each person sees.
 - **A write in Webs checks the person when it begins, not again when it is saved.** Whoever is signed out while their request is on its way can still finish that one.
 - **What Webs publishes is public** to whoever has the address. Linking it to a client hides it from the list, not from the address.

@@ -277,7 +277,7 @@ If no answer comes, it says that it does not know whether it was saved, and offe
 | «Visto» | `/api/work/v1/<notifications or reception>/<id>/seen` | `{ seen }`. `seen: false` takes it back | New |
 | «Visto», of an agent | `/api/agentes/v2/notices/<id>/read` | `{}` | With its application |
 | «Editar», only a to-do whose `can` has `edit` | `/api/work/v1/todos/<id>/edit` | `{ revision, title, due, client_id, assignee_id }`. The last three may be `null`, and what is not sent stays. Whoever wrote it, has it or gave it last may do it | New |
-| «Borrar», with `delete` in `can` | `/api/work/v1/todos/<id>/delete` | `{ revision }`. Nothing of it is kept: «Deshacer» creates another one like it, with its own `request_id` | New |
+| «Borrar», with `delete` in `can` | `/api/work/v1/todos/<id>/delete` | `{ revision }`. Nothing of it is kept: «Deshacer» creates another one like it, with its own `request_id`. Only whoever wrote it has it, or whoever sent it once the account of the first is closed | New |
 | «Más tarde», «Traer ahora» | `/api/work/v1/<source>/<id>/later` | `{ until }`, a day after today, or `null` | New |
 | «Clasificar» | `/api/work/v1/reception/<id>/classify` | `{ client_id }`. `null` takes it back, for whoever has just classified it | New |
 | «Pedir cambios» | `/api/work/v1/pieces/<id>/changes` | `{ text, approval }`, `text` up to 2,000 characters | New |

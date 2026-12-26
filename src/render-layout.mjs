@@ -122,7 +122,7 @@ export const clientsPage = (o) => workDocument({ ...o, current: "clients", title
   action: { id: "new-client", label: T.clients.new }, main: `<div class="ok-app-root" data-ok-clients></div>` });
 /**
  * A tool of the team inside the frame: the build leaves the name of the tool and its box to be filled when somebody opens
- * it (toolInFrame, src/herramientas.mjs). `data-ok-frame` tells the box to pass on the look (public/herramientas/caja.js).
+ * it (toolInFrame, src/tools.mjs). `data-ok-frame` tells the box to pass on the look (public/herramientas/caja.js).
  */
 export const toolPage = (o) => workDocument({ ...o, current: "tool:[[tool]]", title: "[[title]]", script: "/_frame/v1/tool.js", main: "<!--ok:box-->" }).replace("<html ", '<html data-ok-frame="next" ');
 /** Todo: everything this person may open. The server writes the list (src/frame-person.mjs), so it needs no reads. */

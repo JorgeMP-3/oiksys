@@ -26,12 +26,12 @@ import { IDENTITY_ISSUER, createIdentitySigner, verifyIdentity } from "./src/ide
 import { PLANE_ISSUER } from "./src/plane-oidc-link.mjs";
 import { ISSUER as MCP_ISSUER, PUBLIC_ORIGIN, CALLBACK as MCP_CALLBACK } from "./src/oauth-client.mjs";
 import { portalHost } from "./src/server.mjs";
-import { colectorCsp } from "./src/csp-informes.mjs";
+import { cspCollector } from "./src/csp-reports.mjs";
 import { loadConfig } from "./src/config.mjs";
 import { VISTA_HOST, VISTA_CSP } from "./src/webs.mjs";
 import { versionValue } from "./src/webs-store.mjs";
 import { CSP } from "./src/serve.mjs";
-import { connectCorreoFramePage, connectPlaneFramePage } from "./src/render-frame-connect.mjs";
+import { connectMailFramePage, connectPlaneFramePage } from "./src/render-frame-connect.mjs";
 import { mobileGuidePage } from "./src/render-frame-sheets.mjs";
 import { profilePage } from "./src/render-frame.mjs";
 import { installationScript } from "./src/installation.mjs";
@@ -54,12 +54,12 @@ const { token, claims } = signer.issue({ user, authorization_version: "a".repeat
 let verified = false;
 try { verified = Boolean(verifyIdentity(token, { publicKey, kid: "k1", audiences: ["equipo"], now: startedAt })); } catch { verified = false; }
 // The CSP report collector keeps reports only from the installation's own pages and its login.
-const csp = colectorCsp(() => 0), csps = {};
+const csp = cspCollector(() => 0), csps = {};
 for (const page of ["https://oiksys.example/", "https://id.oiksys.example/x", "https://acme.example/", "https://login.example/x"]) {
   const body = Buffer.from(JSON.stringify({ "csp-report": { "effective-directive": "script-src", "blocked-uri": "inline", "document-uri": page } }));
   const req = Readable.from([body]);
   req.headers = { "content-type": "application/csp-report", "content-length": String(body.length) };
-  try { await csp.recibir(req, null); csps[page] = csp.leer().recientes[0].documento; } catch { csps[page] = null; }
+  try { await csp.receive(req, null); csps[page] = csp.read().recientes[0].documento; } catch { csps[page] = null; }
 }
 const SITE = JSON.parse(await readFile("deploy/example/site.json", "utf8"));
 const hostsIn = text => [...new Set(text.match(/[a-z0-9.-]+[.](?:app|example)(?![a-z0-9-])/g) ?? [])].sort();
@@ -74,7 +74,7 @@ console.log(JSON.stringify({
   vistaHost: VISTA_HOST, vistaFramedBy: VISTA_CSP.match(/frame-ancestors ([^;]+)$/)?.[1], shellFrames: CSP.match(/frame-src ([^;]+);/)?.[1],
   preview: versionValue({ id: "v", web_id: "w", label: "v1", source: "{}", slug: "demo" }).preview_url,
   // Hosts named in the guides: the connector of Plane, the one of the mail and the installation itself.
-  texts: [connectPlaneFramePage, connectCorreoFramePage, mobileGuidePage].map(page => hostsIn(page({ site: SITE, lockup: "" }))),
+  texts: [connectPlaneFramePage, connectMailFramePage, mobileGuidePage].map(page => hostsIn(page({ site: SITE, lockup: "" }))),
   webs: [...new Set((installationScript(await readFile("public/_frame/v1/webs-model.js", "utf8")) + await readFile("public/_frame/v1/es-webs.js", "utf8")).match(/https:[/][/][a-z0-9.-]+/g))].map(u => u.slice(8)),
   profile: hrefs(profilePage({ site: SITE, lockup: "" })), csps,
 }));

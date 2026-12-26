@@ -14,17 +14,28 @@ import { isCode, oldIssue, pieces, review, spanishName, spanishText } from "../t
 
 // Words that the dictionary only has in Spanish and are right in the code. Each one with its reason.
 const ALLOWED = {
-  api: "the usual acronym",
+  api: "the usual acronym", nano: "the unit, a billionth",
   nexo: "the prefix of technical names that other pieces depend on (`nexo-…`)",
   cai: "an invented person", dora: "an invented person", luis: "an invented person",
 };
 
 // What is still to be translated. A folder leaves the list when it is done, and the last test says when that happens.
 const PENDING = [
-  "deploy/", "devkit/", "example/", "mcp/", "modulos/", "public/", "src/",
-  // Open in other branches: the proposal of the interface and the corner of the brand.
+  "devkit/", "example/", "mcp/",
+  // Shared byte for byte with the copies that «Anuncios» and the CRM keep, whose tests compare them: all change at once.
+  "modulos/eventos/",
+  // Other branches are changing these or importing them. They follow when those are in.
+  "deploy/example/server.mjs", "modulos/equipo/", "public/_frame/", "public/inicio-anuncios.js",
+  "src/auth-oidc/emergencia.mjs", "src/auth-oidc/identity-map.mjs", "src/auth-oidc/puerta-altas.mjs", "src/clientes.mjs", "src/config.mjs",
+  "src/eventos-salida.mjs", "src/installation.mjs", "src/invitaciones.mjs", "src/migraciones/", "src/my-clients.mjs",
+  "src/permisos.mjs", "src/server.mjs", "src/session-store.mjs",
   "test-support/frame-muestra/", "test-support/herramientas.mjs", "tests/frame-incidencias.test.mjs",
 ];
+// Files whose name is an address: pages, tools and installed modules ask for them by it. Their content is looked at.
+const SERVED = new Set([
+  "modulos/equipo/web/marca.js", "public/_shell/v1/marca.js", "public/dinero.js", "public/inicio-anuncios.js",
+  ...["caja.css", "caja.js", "dialogo.js", "guarda.js", "rele.js"].map((name) => `public/herramientas/${name}`),
+]);
 // Not ours, or made by a program.
 const SKIPPED = /(^|\/)(node_modules|dist|test-results|vendor|\.[^/]+)(\/|$)/;
 
@@ -41,7 +52,8 @@ const files = (await readdir(root, { recursive: true, withFileTypes: true }))
   .filter((entry) => entry.isFile() && isCode(entry.name))
   .map((entry) => path.relative(root, path.join(entry.parentPath, entry.name)).replaceAll(path.sep, "/"))
   .filter((file) => !SKIPPED.test(file)).sort();
-const read = async (file) => review(file, await readFile(path.join(root, file), "utf8"), allowed);
+const read = async (file) => review(file, await readFile(path.join(root, file), "utf8"), allowed)
+  .filter((found) => !(SERVED.has(file) && found.includes(" file in Spanish ")));
 const isPending = (file) => PENDING.some((start) => file.startsWith(start));
 
 test("the code that is not on the pending list is in English and points at no issue of the previous repository", async () => {

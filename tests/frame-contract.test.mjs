@@ -142,7 +142,7 @@ test('WhatsApp binding: OIDC person, populated binding, guest and no session', a
   assert.ok(enrolled);
   assert.equal(await store.confirm(ANA, OWNER, enrolled.binding_id, enrolled.version, async () => true), true);
   const server = createBffServer({ key: randomBytes(32), secret: 'synthetic-' + 's'.repeat(40), ownerIds: [OWNER], matrix,
-    workspace: 'demo', dist: f.dist, websDir: join(f.dist, 'webs'), oidc: { entrada: false, client: { issuer } }, whatsappBinding: { key: bindingKey } }, { db });
+    workspace: 'demo', dist: f.dist, websDir: join(f.dist, 'webs'), oidc: { signIn: false, client: { issuer } }, whatsappBinding: { key: bindingKey } }, { db });
   server.listen(0, '127.0.0.1'); await once(server, 'listening');
   t.after(async () => { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); });
   const origin = `http://127.0.0.1:${server.address().port}`;

@@ -168,15 +168,15 @@ function notice(key, failed = false) {
 }
 function ask() {
   if (inFlight || !port) return;
-  const reading = !revision || conflict, propia = { metodo: reading ? "GET" : "PUT", ruta: "/list" };
+  const reading = !revision || conflict, own = { metodo: reading ? "GET" : "PUT", ruta: "/list" };
   if (!reading) {
-    propia.cuerpo = snapshot();
-    sent = written(propia.cuerpo.rows);
+    own.cuerpo = snapshot();
+    sent = written(own.cuerpo.rows);
     notice("saving");
   }
   pending = false;
   inFlight = String(++serial);
-  port.postMessage({ v: 1, id: inFlight, propia });
+  port.postMessage({ v: 1, id: inFlight, propia: own });
 }
 function receive({ data }) {
   if (data?.v !== 1) return;
