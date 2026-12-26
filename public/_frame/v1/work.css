@@ -328,7 +328,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 :root:has(.ok-own-note.is-late) { scroll-padding-top: 9.5rem; }
 @media (max-width: 59.99rem) { :root:has(> .ok-work) { scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); } }
 :root:has(.ok-work :is(.ok-done, .ok-pending)) { scroll-padding-bottom: calc(8.5rem + env(safe-area-inset-bottom)); }
-:root:has(.ok-done-needs) { scroll-padding-bottom: calc(12rem + env(safe-area-inset-bottom)); }
+:root:has(.ok-done-why[aria-expanded="true"]) { scroll-padding-bottom: calc(12rem + env(safe-area-inset-bottom)); }
 .ok-stage, .ok-split[data-side] > :is(.ok-list-area, .ok-panel) { scroll-padding-block: 0.5rem; }
 .ok-work :is(.ok-stage, .ok-list-area):has(.ok-own-note.is-late) { scroll-padding-top: 3.25rem; }
 .ok-stage:has(.ok-done), .ok-split[data-side]:has(.ok-done) > :is(.ok-list-area, .ok-panel) { scroll-padding-bottom: 5rem; }
@@ -646,15 +646,18 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-done-place { position: fixed; z-index: 30; inset: auto 0 var(--ok-bar-h); }
 .ok-done { --ink: #0b0b0f; --paper: #ffffff; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.25rem 1rem; padding: 0.5rem 0.5rem 0.5rem 1rem; background: var(--ink); color: var(--paper); font-size: var(--ok-t-small); }
 [data-ok-mode="dark"] .ok-done { --ink: #262932; box-shadow: 0 -1px 0 var(--ok-line-strong); }
-.ok-done > p:first-child { display: flex; gap: 0.5rem; min-width: 0; }
-.ok-done > p:first-child span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: rgb(255 255 255 / 0.76); }
+.ok-done > p:first-child { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.ok-done > p:first-child > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: rgb(255 255 255 / 0.76); }
 .ok-done b { font-weight: var(--ok-strong); }
 .ok-done > div { display: flex; align-items: center; }
 .ok-done button { display: grid; place-items: center; min-height: 2.75rem; padding: 0 0.75rem; border: 0; background: none; color: inherit; font: var(--ok-strong) var(--ok-t-small) / 1 var(--ok-font); cursor: pointer; }
 @media (hover: hover) { .ok-done button:hover { background: rgb(255 255 255 / 0.12); } }
 .ok-work .ok-done button:focus-visible { outline-color: currentColor; outline-offset: -3px; }
 .ok-done-needs, .ok-done-problem { grid-column: 1 / -1; margin-right: 0.5rem; padding: 0.5rem 0 0.375rem; border-top: 1px solid rgb(255 255 255 / 0.2); color: rgb(255 255 255 / 0.86); }
-.ok-done-needs b { text-decoration: underline dotted #ff7ad1; text-decoration-thickness: 2px; text-underline-offset: 0.3em; }
+/* What is missing is said when its dotted word is pressed, and the notice is one line until then. */
+.ok-done:not(:has(.ok-done-why[aria-expanded="true"])) > .ok-done-needs { display: none; }
+.ok-done .ok-done-why { flex: none; margin: -0.5rem -0.5rem -0.5rem -1rem; padding: 0 0.5rem 0 1rem; }
+.ok-done .ok-needs { --ok-pencil: #ff7ad1; }
 @media (max-width: 44.99rem) { .ok-work[data-ok-open]:not([data-ok-current="clients"]) .ok-done-place { bottom: calc(4rem + env(safe-area-inset-bottom)); } }
 @media (min-width: 60rem) {
   .ok-done-place { left: 14rem; }

@@ -47,6 +47,7 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     await page.getByText("Llamar al rotulista").first().waitFor();
     await keyboard(page);
     // What is said of it ends where the text of the page does.
+    await page.locator(".ok-done-why").click();
     const said = await page.locator(".ok-done-needs").boundingBox();
     assert.equal(Math.round(said.x + said.width), PAGE.width - 16);
     assert.deepEqual(await page.evaluate(() => { const { documentElement: root } = document; return [root.hasAttribute("data-ok-keyboard"), root.style.length]; }), [false, 0]);

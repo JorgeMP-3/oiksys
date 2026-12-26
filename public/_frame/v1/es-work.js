@@ -100,7 +100,7 @@ export default catalogue({
   actions: {
     done: "Hecho", later: "Más tarde", seen: "Visto", approve: "Aprobar", review: "Revisar", changes: "Pedir cambios", classify: "Clasificar", assign: "Asignar", edit: "Editar", delete: "Borrar", see: "Ver", open: "Abrir", openClient: "Abrir el cliente",
     back: "Traer ahora", openPlane: "Abrir en Plane", check: "Comprobar",
-    did: { done: "Hecho", later: "Aplazado", seen: "Visto", approve: "Aprobada", changes: "Cambios pedidos", classify: "Clasificada", assign: "Ahora es tuya", edit: "Cambiado", delete: "Borrado", back: "De vuelta en tu lista", reopened: "Reabierto", notReopened: "Sin reabrir", saved: "Guardado", unsaved: "Pendiente sin guardar", checked: "Sí se guardó", left: "Ya no está en tu lista",
+    did: { done: "Hecho", later: "Aplazado", seen: "Visto", approve: "Aprobada", changes: "Cambios pedidos", classify: "Clasificada", assign: "Ahora es tuya", edit: "Cambiado", delete: "Borrado", back: "De vuelta en tu lista", reopened: "Reabierto", notReopened: "Sin reabrir", saved: "Guardado", unsaved: "Pendiente sin guardar", unapprove: "De vuelta en revisión", checked: "Sí se guardó", left: "Ya no está en tu lista",
       given: (name) => `Se lo has pasado a ${name}`, classifiedIn: (name) => `Clasificada en ${name}`, free: (client) => (client ? `Sin nadie: se ve en ${client}` : "Sin nadie: solo lo ves tú"), until: (day) => `Aplazado hasta ${day}` },
   },
   problems: {
@@ -111,7 +111,7 @@ export default catalogue({
   },
   // What a button needs that does not exist yet. The proposal says it when the button is pressed.
   needs: {
-    title: "Aún no existe",
+    title: "Aún no existe", ask: (name) => `${name}: qué necesita`,
     websChanges: "Webs aún no guarda las peticiones de cambios. Solo las aprobaciones y los descartes.",
     version: "Necesita que el servidor guarde qué versión es y junte con cada pieza lo que llega después. Hoy solo conoce la última.",
     undo: "Necesita que el servidor deje retirar una aprobación mientras nadie haya recogido la pieza. Hoy no se puede.",

@@ -219,7 +219,8 @@ export function createHome({ sources, later, finished, outcome, send, address, m
       const { source, key } = last.row, back = { ...last.row, revision: result.body?.revision ?? last.row.revision };
       set({ sources: { ...state.sources, [source]: { ...state.sources[source], rows: [...state.sources[source].rows.filter((row) => row.key !== key), back] } } });
     }
-    set({ done: null, focus: { key: last.row.key, at: Date.now() } });
+    // Taking back an approval is what does not exist yet: it says so, as in Piezas.
+    set({ done: last.action === "approve" ? { key: last.row.key, action: "unapprove", title: last.row.title, needs: needsOf("unapprove", last.row), undo: null } : null, focus: { key: last.row.key, at: Date.now() } });
     if (last.action === "done" && state.finished) readFinished();
   }
   /** After an answer that never came: it reads again, and says whether it was saved. */
