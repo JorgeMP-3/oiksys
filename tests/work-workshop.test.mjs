@@ -20,6 +20,7 @@ test("workshop home, client scope, concurrent changes and a guest with no menu",
     assert.deepEqual(data.blocks.map(block => block.id), ["todos", "tool:cortes"]);
     assert.equal(data.person.id, person.session.user.id);
     assert.equal(person.session.views, undefined);
+    assert.equal(data.guides, undefined, "its search offers no sheet nor guide: they are not there");
     assert.doesNotMatch(html, /\bPlane\b|connect_plane|\/next\/bandeja\//);
     await person.checkLinks({ html, data });
   }
