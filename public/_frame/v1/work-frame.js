@@ -188,9 +188,9 @@ function uncover() {
 }
 
 // What is only on this page and would go with it: what somebody has written in a form, until it is saved or left, and what
-// is shown once ([data-ok-once]). A form that keeps in the tab what is written in it says so ([data-ok-kept]).
+// is shown once ([data-ok-once]). A form or a field that keeps in the tab what is written in it says so ([data-ok-kept]).
 let wrote = null, waits;
-document.addEventListener("input", ({ target }) => { const form = target.closest("form:not([data-ok-kept])"); if (form && target.type !== "search") wrote = { form, sent: false }; });
+document.addEventListener("input", ({ target }) => { const form = target.closest("form"); if (form && !target.closest("[data-ok-kept]") && target.type !== "search") wrote = { form, sent: false }; });
 document.addEventListener("submit", ({ target }) => { if (target === wrote?.form) wrote.sent = true; }, true);
 // Sent and without a problem beside it, it has been saved: a form of a panel stays there with what it says.
 const unsaved = ({ form, sent }) => form.isConnected && [...form.elements].some(({ value }) => value) && !(sent && !$(".ok-problem, [aria-invalid=true]", form.closest("dialog, .ok-panel") ?? form));
