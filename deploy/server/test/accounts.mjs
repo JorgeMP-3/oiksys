@@ -18,7 +18,10 @@ async function invitation(email) {
   // A restore or release switch recreates the private network.
   const mailbox = execFileSync("docker", ["inspect", "-f", "{{range.NetworkSettings.Networks}}{{.IPAddress}}{{end}}",
     "oiksys-mailbox-1"], { encoding: "utf8" }).trim();
-  const api = async path => (await fetch("http://" + mailbox + ":8025/api/v1/" + path)).json();
+  // Synchronous operator commands can stop and restart Mailpit at the same
+  // address before Node has processed the close of a pooled connection.
+  const api = async path => (await fetch("http://" + mailbox + ":8025/api/v1/" + path,
+    { headers: { connection: "close" } })).json();
   for (let attempt = 0; attempt < 20; attempt++) {
     const { messages } = await api("messages");
     const latest = messages.find(message => message.To.some(person => person.Address === email));
@@ -258,13 +261,16 @@ async function recover(admin, guest, id) {
     };
     assert.ok(status());
     const sent = await invitation(settings.FIRST_ADMIN);
+    step = "restart during pending recovery";
     cli("stop");
     cli("start");
     assert.ok(status());
     reset(settings.FIRST_ADMIN);
     assert.ok(!status());
+    step = "read the replacement invitation after restart";
     assert.ok(sent !== await invitation(settings.FIRST_ADMIN));
   } else reset(settings.FIRST_ADMIN);
+  step = "check sessions after operator recovery";
   assert.equal((await session(admin)).status, 401);
   assert.equal((await session(guest)).status, 200);
   await admin.goto(origin + "/auth/oidc/login");
@@ -399,7 +405,7 @@ try {
   await check();
   assert.equal(external.size, 0, "A page requested an external resource");
 } catch (error) {
-  console.error("Failed at", step, error.name, error.stack?.match(/accounts.mjs:\d+/g)?.join(", "));
+  console.error("Failed at", step, error.name, error.cause?.code ?? "", error.stack?.match(/accounts.mjs:\d+/g)?.join(", "));
   for (const page of pages) {
     console.error(new URL(page.url()).pathname, await page.title());
     if (new URL(page.url()).pathname === "/equipo/")
