@@ -95,6 +95,21 @@ test("a file settled by hand counts also when nobody else has changed it, or whe
   assert.equal(git("diff", "--name-only", "piece-a~2", "piece-a~1"), "a/one.js\nboth.txt", "each file in the commit that touches it");
 });
 
+test("a file that a piece left out whole, and that the proposal changes again, is said", (t) => {
+  const at = repository(t), { git, tool, cut, show } = at;
+  // The piece leaves out what the proposal did to a file of its own.
+  const once = propose(at, { "a/old.txt": "new\n" });
+  cut(once);
+  git("checkout", "-q", "piece-a");
+  git("checkout", "-q", "integration", "--", "a/old.txt");
+  git("commit", "-q", "--amend", "--no-edit");
+  assert.deepEqual(cut(once).clashes, []);
+  const again = propose(at, { "a/old.txt": "newer\n" }), said = tool.cut(again);
+  assert.deepEqual(said.clashes.map(({ piece, path, content }) => [piece, path, content]), [["a", "a/old.txt", undefined]]);
+  cut(again);
+  assert.equal(show("piece-a", "a/old.txt"), "old\n", "it is said, and it stays out");
+});
+
 test("a piece that asks for a file, or for a name, of a later one stops the cut", (t) => {
   const at = repository(t), { git, commit, cut } = at;
   git("checkout", "-q", "piece-a");

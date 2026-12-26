@@ -205,6 +205,13 @@ export function splitter(cwd, manifest) {
       });
       made.push({ piece: step.piece, tip, was: step.tip, on });
     }
+    // A file that the proposal had already changed, that these pieces left as the base has it, and that it changes again.
+    const ids = chain.map(({ piece }) => piece.id), was = chain.length ? files(chain.at(-1).from) : now.proposal;
+    for (const [path, next] of now.proposal) {
+      if (next === was.get(path) || !was.has(path) || next === now.base.get(path) || before.get(path) !== now.base.get(path)) continue;
+      const whose = ownerOf(path)?.find((id) => ids.includes(id));
+      if (whose && !(resolved && ids.some((id) => existsSync(join(resolved, id, path)))) && !clashes.some((one) => one.path === path)) clashes.push({ piece: whose, path, why: "the proposal has changed it again, and none of these pieces has any of it" });
+    }
     const asks = made.flatMap(({ piece, tip: made, on }) => missing(made, on, now.proposal).map((what) => `${piece.id}: ${what}, and it is not there`));
     return { made, clashes, unowned: [...unowned], asks, from, under };
   }

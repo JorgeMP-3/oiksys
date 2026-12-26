@@ -15,7 +15,6 @@
         "example/src/App.spec.tsx",
         "public/_frame/v1/tray-model.js",
         "public/es.js",
-        "src/render-frame-sheets.mjs",
         "src/sections.mjs",
         "test-support/fixtures/oiksys-ads-movil.json",
         "test-support/frame-sample/index.html",
@@ -47,14 +46,14 @@
         "docs/contracts/README.md",
         "deploy/server/test/site.py",
         "deploy/workshop/roles.json",
-        "public/_frame/v1/{all,clients-model,entry,new-interface,org,pre,session,shell,tool,views,work-dates}.js",
-        "public/{format-approvals,format-candidates}.js",
+        "public/_frame/v1/{all,clients-model,entry,new-interface,org,pre,session,shell,together,tool,views,work-dates}.js",
+        "public/{agent-notices,format-approvals,format-candidates}.js",
         "public/_frame/v1/{entry,frame}.css",
         "public/herramientas/dialogo.js",
         "example/src/Clients.tsx",
         "src/{frame-libraries,tools}.mjs",
         "test-support/{demo-session,frame-page,previous-look,work-browser,work-pages,written-pages}.mjs",
-        "tests/{clients-reads,clients-state,events-home-ui,frame-carried-over,frame-clients-browser,frame-new-interface,frame-phone-ui,frame-preload,frame-profile-stored,frame-profile-writes,frame-session,frame-stand-in,previous-look,service-worker-ui,team-action-dialog,tools-ui,undefined-names,without-plane,work-clients,work-journeys}.test.mjs"
+        "tests/{clients-reads,clients-state,events-home-ui,frame-carried-over,frame-clients-browser,frame-new-interface,frame-phone-ui,frame-preload,frame-profile-stored,frame-profile-writes,frame-session,frame-stand-in,previous-look,service-worker-ui,team-action-dialog,together,tools-ui,undefined-names,without-plane,work-clients,work-journeys}.test.mjs"
       ]
     },
     {
@@ -63,9 +62,9 @@
       "own": [
         "public/_frame/v1/{es-help,help,help-model,help-state,help-view}.js",
         "public/_frame/v1/help.css",
-        "src/{render-help,frame-entry}.mjs",
+        "src/{render-help,render-architecture,render-frame-sheets,frame-entry}.mjs",
         "deploy/example/news-preview.mjs",
-        "tests/{bff-oauth,frame-dev-news,frame-first-day,help-news,help-problems,help-state}.test.mjs",
+        "tests/{architecture,bff-oauth,frame-dev-news,frame-first-day,help-news,help-problems,help-state}.test.mjs",
         "tests/work-help.test.mjs"
       ]
     },
@@ -205,7 +204,7 @@
   "shared": {
     "deploy/demo.mjs": "0 4",
     "deploy/example/README.md": "0 1 9 12",
-    "deploy/example/app-pages.mjs": "0 4",
+    "deploy/example/app-pages.mjs": "0 1 4",
     "deploy/example/app-pages.es.mjs": "0 4",
     "deploy/example/directory.mjs": "0 12",
     "deploy/example/roles.json": "0 1 5",
@@ -219,7 +218,7 @@
     "docs/contracts/oiksys-access-v1.md": "0 1 3",
     "docs/contracts/oiksys-caja-v1.md": "0 4",
     "docs/contracts/oiksys-busqueda-v1.md": "1 2",
-    "docs/contracts/oiksys-frame-v1.md": "0 1 10 3 4 5 6 7 13",
+    "docs/contracts/oiksys-frame-v1.md": "0 1 10 3 4 5 6 7 13 8",
     "docs/contracts/oiksys-views-v1.md": "0 6",
     "docs/contracts/oiksys-work-v1.md": "0 1 9 11 5 12",
     "public/planner-model.js": "names 6",
@@ -246,7 +245,7 @@
     "public/_frame/v1/work.css": "0 1 9 3 4 5 6 12",
     "src/build.mjs": "0 1 10 3 4 5 6 7 13",
     "src/frame-asset-versions.mjs": "0 4 5",
-    "src/frame-pages.mjs": "0 13",
+    "src/frame-pages.mjs": "0 13 8",
     "src/frame-person.mjs": "0 1 4",
     "src/installation-roles.mjs": "0 10 11",
     "src/installation.mjs": "0 10",
@@ -263,7 +262,7 @@
     "test-support/work-server.mjs": "0 9 10",
     "tests/bff-oidc.test.mjs": "0 5",
     "tests/english.test.mjs": "0 9",
-    "tests/example-company.test.mjs": "0 6 12",
+    "tests/example-company.test.mjs": "0 6 12 8",
     "tests/frame-clients.test.mjs": "0 1 3 5 6 7",
     "tests/frame-contract.test.mjs": "0 4",
     "tests/frame-dev-modules.test.mjs": "0 3",
@@ -276,6 +275,7 @@
     "tests/frame-pieces-model.test.mjs": "names 0 5",
     "tests/work-frame.test.mjs": "0 1",
     "tests/work-rows.test.mjs": "1 7",
+    "tests/work-silences.test.mjs": "0 3 4 6",
     "tests/frame-role.test.mjs": "0 3",
     "tests/frame-search.test.mjs": "0 1 2",
     "tests/frame-semantics.test.mjs": "0 1 3 4 5 6",
