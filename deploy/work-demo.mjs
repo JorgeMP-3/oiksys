@@ -133,8 +133,10 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
     const find = (source, id) => source === "ads" ? { id } : rows(source).find(one => (source === "pieces" ? uuid(one.n) : one.id) === id);
     // Whoever wrote it, has it or gave it last may correct it; and anybody who sees it, while it is nobody's.
     const manages = one => !one.who || [one.who, one.creator, one.changedBy].includes(me);
+    // Only whoever wrote it deletes it, or decides whether it is of a client or private (oiksys-work.v1, what the portal keeps).
+    const wrote = one => [undefined, me].includes(one.creator ?? one.who);
     const shown = one => ({ id: one.id, title: one.title, note: one.text ?? "", due: due(one.due), client: client(one.client),
-      assignee: one.who ? { id: one.who, name: people.get(one.who) } : null, done: Boolean(one.done), revision: one.revision, can: ["done", "assign", ...(manages(one) ? ["edit", "delete"] : [])] });
+      assignee: one.who ? { id: one.who, name: people.get(one.who) } : null, done: Boolean(one.done), revision: one.revision, can: ["done", "assign", ...(manages(one) ? ["edit"] : []), ...(wrote(one) ? ["delete"] : [])] });
     const approval = one => ({ project_id: projectOf(one.client) ?? uuid(1), work_item_id: uuid(100 + one.n),
       execution_id: uuid(one.n), expected_review_version: one.revision - 1, expected_issue_revision: "2026-12-01T00:00:00Z", artifact_sha256: "a".repeat(64) });
     const current = (one, value) => Object.entries(approval(one)).every(([key, expected]) => value?.[key] === expected);
@@ -303,8 +305,9 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
             || (next.assignee_id !== null && !people.has(next.assignee_id))) return invalid();
           if (next.client_id !== null && !directory.has(next.client_id)) return missing();
           if (body.assignee_id != null && !canReceive(next.client_id)) return error(403, "recipient_unavailable");
+          if ((next.client_id ?? null) !== (one.client ?? null) && !(one.client && next.client_id) && !wrote(one)) return forbidden();
         } else if (action === "delete") {
-          if (!manages(one)) return forbidden();
+          if (!wrote(one)) return forbidden();
         } else if (action === "done" ? typeof body.done !== "boolean" : body.person_id !== null && !people.has(body.person_id)) return invalid();
         if (action === "assign" && !canReceive(one.client)) return error(403, "recipient_unavailable");
         if (context.conflict) {
@@ -315,9 +318,9 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
           return conflict(one);
         }
         if (action === "done") Object.assign(one, { done: body.done, doneBy: me, doneAt: now().toISOString() });
-        else if (action === "edit") Object.assign(one, { title: next.title.trim(), due: next.due, client: next.client_id, giver: next.assignee_id === (one.who ?? null) ? one.giver : me, who: next.assignee_id });
+        else if (action === "edit") Object.assign(one, { creator: one.creator ?? one.who, title: next.title.trim(), due: next.due, client: next.client_id, giver: next.assignee_id === (one.who ?? null) ? one.giver : me, who: next.assignee_id });
         else if (action === "delete") world.todos.splice(world.todos.indexOf(one), 1);
-        else Object.assign(one, { who: body.person_id, giver: me });
+        else Object.assign(one, { creator: one.creator ?? one.who, who: body.person_id, giver: me });
       } else if (source === "reception" && action === "classify") {
         // `null` takes it back, for whoever has just classified it.
         if (body?.client_id === null) {

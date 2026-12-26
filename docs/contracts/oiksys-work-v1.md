@@ -290,8 +290,8 @@ If no answer comes, it says that it does not know whether it was saved, and offe
 | «Visto» | `/api/work/v1/<notifications or reception>/<id>/seen` | `{ seen }`. `seen: false` takes it back | New |
 | «Visto», of the news of a to-do | `/api/work/v1/todo-notices/<id>/seen` | `{ seen }`. `seen: false` takes it back | Without Plane |
 | «Visto», of an agent | `/api/agentes/v2/notices/<id>/read` | `{}` | With its application |
-| «Editar», only a to-do whose `can` has `edit` | `/api/work/v1/todos/<id>/edit` | `{ revision }` and **only what this person has changed** of `title`, `due`, `client_id` and `assignee_id`. The last three may be `null`, and what is not sent stays: sending them all would take the to-do from somebody who has lost access for a while. Whoever wrote it, has it or gave it last may do it | New |
-| «Borrar», with `delete` in `can` | `/api/work/v1/todos/<id>/delete` | `{ revision }`. Nothing of it is kept: «Deshacer» creates another one like it, with its own `request_id` | New |
+| «Editar», only a to-do whose `can` has `edit` | `/api/work/v1/todos/<id>/edit` | `{ revision }` and **only what this person has changed** of `title`, `due`, `client_id` and `assignee_id`. The last three may be `null`, and what is not sent stays: sending them all would take the to-do from somebody who has lost access for a while. Whoever wrote it, has it or gave it last may do it. Only whoever wrote it gives a private one a client, or takes the client away: 403 for the others, and the page does not offer it | New |
+| «Borrar», with `delete` in `can`: only whoever wrote it | `/api/work/v1/todos/<id>/delete` | `{ revision }`. Nothing of it is kept: «Deshacer» creates another one like it, with its own `request_id` | New |
 | «Más tarde», «Traer ahora» | `/api/work/v1/<source>/<id>/later` | `{ until }`, a day after today, or `null` | New |
 | «Clasificar» | `/api/work/v1/reception/<id>/classify` | `{ client_id }`. `null` takes it back, for whoever has just classified it | New |
 | «Pedir cambios» | `/api/work/v1/pieces/<id>/changes` | `{ text, approval }`, `text` up to 2,000 characters | New |

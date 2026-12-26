@@ -16,6 +16,9 @@ export function editTodo(row, { people, clients, save }) {
   // As in «Nuevo pendiente»: whoever does not see the client may not have it, and the one who was chosen stays, said.
   const sees = (one) => !form.client || (one.client_ids ? one.client_ids.includes(form.client) : form.client === (own?.id ?? ""));
   const chosenOf = () => all.find((one) => one.id === form.person), unable = () => { const one = chosenOf(); return one && !sees(one) ? w.unable(one.name) : ""; };
+  // Who wrote it, and may therefore delete it, decides alone whether it is of a client or of nobody else (oiksys-work.v1,
+  // what the portal keeps). For the others the client only changes for another one.
+  const wrote = row.actions.includes("delete"), closed = !wrote && !own;
   // `still`: nothing else can be written, because it is being saved or because it is no longer theirs to change.
   let problem = "", still = false, refused = false;
   const change = (name) => (event) => { form[name] = event.target.value; problem = ""; box.draw(); };
@@ -37,13 +40,13 @@ export function editTodo(row, { people, clients, save }) {
     problem = problemText(why);
     box.draw();
   };
-  const choose = (name, nobody, list, bad = false) => html`<span class="ok-select"><select ?disabled=${still} @change=${change(name)} aria-invalid=${bad ? "true" : nothing} aria-describedby=${bad ? "ok-edit-problem" : nothing}><option value="" .selected=${!form[name]}>${nobody}</option>${list.map((one) => html`<option value=${one.id} .selected=${one.id === form[name]}>${one.name}</option>`)}</select></span>`;
+  const choose = (name, nobody, list, { bad = false, off = false } = {}) => html`<span class="ok-select"><select ?disabled=${still || off} @change=${change(name)} aria-invalid=${bad ? "true" : nothing} aria-describedby=${bad ? "ok-edit-problem" : nothing}>${nobody ? html`<option value="" .selected=${!form[name]}>${nobody}</option>` : nothing}${list.map((one) => html`<option value=${one.id} .selected=${one.id === form[name]}>${one.name}</option>`)}</select></span>`;
   const box = ask({ title: w.edit, body: (close) => { const wrong = unable() || problem; return html`<form class="ok-fill" novalidate @submit=${(event) => send(event, close)}>
       <label><span>${w.title}</span><input type="text" maxlength="200" autocomplete="off" enterkeyhint="done" ?readonly=${still} .value=${form.title} @input=${change("title")} aria-invalid=${problem === w.missing ? "true" : nothing} aria-describedby=${wrong ? "ok-edit-problem" : nothing}></label>
-      <label><span>${w.client}</span>${choose("client", w.none, places)}</label>
+      <label><span>${w.client}</span>${choose("client", wrote || !own ? w.none : "", places, { off: closed })}</label>
       <div class="ok-fill-pair">
         <label><span>${w.due}</span>${dayField(form.due, change("due"), still)}</label>
-        <label><span>${w.who}</span>${choose("person", T.home.nobody, all.filter((one) => sees(one) || one.id === form.person), Boolean(unable()))}</label>
+        <label><span>${w.who}</span>${choose("person", T.home.nobody, all.filter((one) => sees(one) || one.id === form.person), { bad: Boolean(unable()) })}</label>
       </div>
       ${wrong ? problemLine(wrong, nothing, "ok-edit-problem") : nothing}
       ${askEnd(close, refused ? nothing : button({ label: w.keep, type: "submit", variant: "primary", needs: "todos", disabled: still }))}

@@ -73,6 +73,13 @@ test("what one person gives, the other finishes on their phone, and it comes bac
         await plain(page);
       });
       await open("carpentry", async ({ page }) => {
+        // Whoever wrote it decides alone that a private one is of a client: the form does not offer what the server refuses.
+        await one(page).locator(".ok-row-main").click();
+        await page.getByRole("button", { name: "Más acciones" }).click();
+        assert.equal(await page.getByRole(wide ? "menuitem" : "button", { name: "Borrar" }).count(), 0);
+        await page.getByRole(wide ? "menuitem" : "button", { name: "Editar" }).click();
+        assert.equal(await page.getByRole("dialog").getByLabel("Cliente").isDisabled(), true);
+        await page.reload();
         const done = sent(page, "/done");
         await one(page).getByRole("button", { name: "Hecho" }).click();
         assert.equal((await done).status(), 200);
