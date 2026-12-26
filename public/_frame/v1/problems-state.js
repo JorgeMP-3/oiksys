@@ -54,7 +54,15 @@ export function createProblems({ read, send, drafts, show, me, from = { page: nu
     set({ list: page ? { ...state.list, items: joined(items, page.items), next: page.next, counts: page.counts, pages: pages + 1, part: false } : { ...state.list, part: true } });
   });
   /** One as it is now, also in the list, without reading all of it again. */
-  const put = (item) => ({ item: { ...item, is: "ready" }, list: { ...state.list, items: state.list.items.map((one) => (one.id === item.id ? { ...one, ...item } : one)) } });
+  const put = (item) => ({ item: { ...item, is: "ready" }, list: { ...state.list, items: state.list.items.map((one) => (one.id === item.id ? { ...one, ...item } : one)), counts: counted(state.list.items.find(({ id }) => id === item.id)?.state ?? item.state, item.state) } });
+  /** How many there are after one leaves `was` for `is`. `null`: it was not there, or it is not there any more. */
+  function counted(was, is) {
+    const { counts } = state.list;
+    return counts && was !== is ? { ...counts, ...(was ? { [was]: counts[was] - 1 } : {}), ...(is ? { [is]: counts[is] + 1 } : {}) } : counts;
+  }
+  /** What has just been told or deleted is seen at once: the page never says that it is done above a list that says otherwise. */
+  const added = (item) => (state.list.kind !== "ready" || state.list.items.some(({ id }) => id === item.id) ? state.list : { ...state.list, items: [item, ...state.list.items], counts: counted(null, item.state) });
+  const without = ({ id }) => { const one = state.list.items.find((item) => item.id === id); return one ? { ...state.list, items: state.list.items.filter((item) => item !== one), counts: counted(one.state, null) } : state.list; };
 
   // ── The open one ──
   const replyKey = (id) => "problem:" + id;
@@ -120,7 +128,7 @@ export function createProblems({ read, send, drafts, show, me, from = { page: nu
     set({ busy: "delete", problem: null, done: null });
     const answer = await send(`${API}/${item.id}/delete`, { revision: item.revision }).catch(() => null), { kind, who } = whyNot(answer), gone = answer?.status === 200 || kind === "gone";
     if (gone) keep(replyKey(item.id), null);
-    set({ busy: null, ...(gone ? { done: { key: item.id, action: "delete", title: item.title } } : { problem: { kind, who }, ...(answer?.body?.item ? put(answer.body.item) : {}) }) });
+    set({ busy: null, ...(gone ? { done: { key: item.id, action: "delete", title: item.title }, list: without(item) } : { problem: { kind, who }, ...(answer?.body?.item ? put(answer.body.item) : {}) }) });
     if (gone) show(null);
     await load({ quiet: true });
     return gone;
@@ -140,7 +148,7 @@ export function createProblems({ read, send, drafts, show, me, from = { page: nu
     const answer = await send(API, { request_id: form.id, kind: form.kind, title, text: written(form.text), page: about.page, device: about.device, picture: sent(form.picture) }).catch(() => null), { kind } = whyNot(answer), item = answer?.body?.item;
     if (answer && [200, 201].includes(answer.status)) {
       keep("tell:" + form.kind, null);
-      set({ form: null, done: { key: item.id, action: "tell", title: item.title } });
+      set({ form: null, done: { key: item.id, action: "tell", title: item.title }, list: added(item) });
       await load({ quiet: true });
       return show(null);
     }

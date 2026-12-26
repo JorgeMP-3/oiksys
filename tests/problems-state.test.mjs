@@ -56,6 +56,18 @@ test("somebody tells it, who administers answers and solves it, and they see it"
   assert.deepEqual([noa.page.state().item.state, noa.page.state().done.action], ["open", "reopen"]);
 });
 
+test("what has just been done is in the list at that moment, before it is read again", async () => {
+  const { open } = company(), noa = open("noa"), seen = [];
+  await noa.page.load();
+  noa.page.subscribe(() => { const { done, list } = noa.page.state(); if (done && !seen.some(([action]) => action === done.action)) seen.push([done.action, list.items.map(({ title }) => title), noa.page.count(), list.counts.solved]); });
+  const id = await tells(noa, "El segundo");
+  await noa.page.open(id);
+  await noa.page.say("solved");
+  await noa.page.say("open");
+  await noa.page.remove();
+  assert.deepEqual(seen, [["tell", ["El segundo"], 1, 0], ["solve", ["El segundo"], 0, 1], ["reopen", ["El segundo"], 1, 0], ["delete", [], 0, 0]]);
+});
+
 test("what is taken off is not sent", async () => {
   const { open } = company(), noa = open("noa", { from: { page: "Clientes", device: "Safari" } });
   noa.page.tell();

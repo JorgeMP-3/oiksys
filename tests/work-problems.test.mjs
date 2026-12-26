@@ -52,7 +52,9 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
         await row(vet).getByText("lo da por resuelto").waitFor();
         await go(vet, PROBLEMS);
         assert.match(await vet.locator(".ok-list-area").innerText(), /Te han contestado\s+1/);
+        const read = vet.waitForResponse("**/seen");
         await row(vet).locator(".ok-row-main").click();
+        await read;
         await vet.locator(".ok-said[data-fresh]").getByText("Ya se puede.").waitFor();
         assert.ok(await fits(vet));
         await vet.goto(clinic.address + "/next/?ver=llegado");
