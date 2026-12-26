@@ -5,9 +5,9 @@
 [data-ok-mode="dark"] :is(.rq-strip, .rq-guide) { background: #262932; }
 .rq-strip > p { flex: 1; min-width: 0; margin: 0; overflow: hidden; color: rgb(255 255 255 / 0.76); text-overflow: ellipsis; white-space: nowrap; }
 .rq-strip > p b { color: #fff; font-weight: 600; }
-.rq-strip :is(button, a) { display: flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0 0.75rem; border: 0; background: none; color: #fff; font: 600 var(--ok-t-small) / 1.2 var(--ok-font); text-decoration: none; white-space: nowrap; cursor: pointer; }
+.rq-strip :is(button, a) { display: flex; align-items: center; justify-content: center; min-height: min(2.75rem, 44px); padding: 0 0.75rem; border: 0; background: none; color: #fff; font: 600 var(--ok-t-small) / 1.2 var(--ok-font); text-decoration: none; white-space: nowrap; cursor: pointer; }
 .rq-strip [data-rq-next] { display: flex; flex: none; align-items: center; }
-.rq-strip .rq-next { min-height: 2rem; border-radius: var(--ok-r-ctl); background: #fff; color: #0b0b0f; }
+.rq-strip .rq-next { min-height: min(2rem, 36px); border-radius: var(--ok-r-ctl); background: #fff; color: #0b0b0f; }
 .rq-strip .rq-busy { padding: 0 0.5rem; color: rgb(255 255 255 / 0.76); white-space: nowrap; }
 @media (hover: hover) { .rq-strip [data-rq-open]:hover { background: rgb(255 255 255 / 0.14); } }
 .rq-strip :focus-visible, .rq-guide :focus-visible { outline: 2px solid #fff; outline-offset: -3px; }

@@ -26,7 +26,7 @@ export default {
   row: {
     answer: "Contestar", approve: "Revisar", close: "Ver la respuesta", open: "Abrir", asks: (area) => `Pide ${area}`,
     preparing: (agent, acted) => `La prepara el ${theAgent(agent, acted)}`, has: (name) => `La tiene ${name}`, review: (name) => `Falta que ${name} la apruebe`,
-    mineReview: { real: "Tu agente ha preparado la respuesta", acted: "Tu agente (simulado) ha preparado la respuesta", sample: "Una respuesta de ejemplo, por aprobar" }, mineAnswer: (name) => `La espera ${name}`, minePreparing: (acted) => `${yours(acted)} la está preparando`, mineTurned: "Ya ha vuelto dos veces: contéstala tú", mineClose: "Ya tienes respuesta",
+    mineReview: { real: "Tu agente ha preparado la respuesta", acted: "Tu agente (simulado) ha preparado la respuesta", sample: "Una respuesta de ejemplo" }, mineAnswer: (name) => `La espera ${name}`, minePreparing: (acted) => `${yours(acted)} la está preparando`, mineTurned: "Ya ha vuelto dos veces: contéstala tú", mineClose: "Ya tienes respuesta",
     answered: (name) => `Respondida, falta que ${name} la cierre`, changed: (name) => `La cambia ${name}`, due: (day, late) => (late ? `era para ${day}` : `para ${day}`),
   },
   holds: {
