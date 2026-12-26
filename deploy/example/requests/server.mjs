@@ -173,8 +173,8 @@ export function createExtension(config, { desk: plugged = null, other = null } =
     /** What the agents are doing, for the guide: it says nothing of any request. */
     const standing = async () => {
       if (!desk) return null;
-      const { agent, code, agents: all } = await desk.page({ area: Object.hasOwn(agents, config.change.from) ? config.change.from : null, clients: [] });
-      return { acted: desk.acted === true, set: Boolean(desk.set), agents: all, asker: { state: agent?.state ?? null, code } };
+      const { agent, code, agents: all } = await desk.page({ area: Object.hasOwn(agents, config.change.from) ? config.change.from : null, clients: [run.client] });
+      return { acted: desk.acted === true, set: Boolean(desk.set), agents: all, asker: { state: agent?.state ?? null, code, request_id: agent?.request_id ?? null } };
     };
 
     /** What only a demonstration has: an agent that is off or has nothing left for today, and starting again. */

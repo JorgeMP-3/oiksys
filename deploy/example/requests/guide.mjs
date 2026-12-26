@@ -40,14 +40,14 @@ export function storyGuide({ config: { areas, people, change, guide, order }, te
     // Where no agent is going to prepare it, whoever is responsible answers by hand. A real one takes some seconds to notice.
     const { state } = desk?.agents.find(one => one.area === change.to) ?? {}, fresh = Boolean(row) && Date.now() - Date.parse(row.updated_at ?? row.created_at) < NOTICE;
     const byHand = Boolean(row) && row.state === "open" && !(state === "busy" || (state === "ready" && fresh));
-    // A real agent tells its person the answer and closes what it asked. That step is over when its person has been there.
+    // A real agent closes what it asked and then tells its person the answer. That step is over when it has said it and its person has been there.
     const tells = Boolean(row?.requester.agent) && (row.state === "closed" ? row.closed_by?.agent
       : row.state === "answered" && desk?.acted === false && (desk.asker.state === "busy" || (desk.asker.state === "ready" && fresh)));
-    const done = { ask: Boolean(row), draft: Boolean(row) && row.state !== "open", decide: decided, close: row?.state === "closed" && (!tells || reached.has(row.id)),
+    const done = { ask: Boolean(row), draft: Boolean(row) && row.state !== "open", decide: decided, close: row?.state === "closed" && (!tells || (reached.has(row.id) && desk?.asker.request_id !== row.id)),
       told: decided && !board.notified(row.id, team.ids[who.told]), apart: visited.has(who.apart) };
     const now = ORDER.find(id => !done[id] && !(id === "draft" && byHand)) ?? null;
     return { row, done, now, byHand, tells, why, same: decided && Boolean(row.confirms), asks: row ? row.requester.agent : can,
-      working: now === "draft" || (now === "ask" && busy) || (now === "close" && row.state !== "closed" && tells && reached.has(row.id)) };
+      working: now === "draft" || (now === "ask" && busy) || (now === "close" && tells && reached.has(row.id)) };
   }
 
   return {

@@ -219,7 +219,8 @@ it. When that agent is off, has nothing left for the day or its account is at it
 limit, `agent` is `null`, the text says why and by hand is the only way. A step
 with `working` has an agent on it, so there is nothing to press. When a real agent
 tells its person the answer and closes the request, `close` carries its `agent`
-too, and it is done once that person has opened Peticiones after the decision.
+too, and it is done once that agent has finished and its person has opened
+Peticiones after the decision.
 
 `acted` says who answers for the agents: `true`, the stand-ins of
 [`acted.mjs`](../../deploy/example/requests/acted.mjs), which compare words and
