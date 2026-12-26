@@ -113,6 +113,8 @@ The command refuses to overwrite an installation. It rebuilds the portal image f
 
 ## Update and return
 
+**Before you update, look at [the keys of Webs](#keys-of-webs-when-plane-is-connected)** if this portal has Plane connected and something publishes in Webs by itself. Some of those keys stop until a person does something.
+
 Use a maintenance window. Keep the old checkout available. Make a backup, check out the next reviewed commit and run the new release's command.
 
 ```sh
@@ -129,6 +131,28 @@ The image builds before the outage. A startup failure after the switch triggers 
 Rollback retains data and additive database migrations. Changes to pinned infrastructure images need a separate migration plan. For an incompatible data change, restore the pre-update archive on an empty server and account for work since the backup.
 
 If a migration differs from the recorded database history, setup names the changed SQL file and stops. Restore the original file in the release and put the intended change in a new migration. Leave the database fingerprints intact.
+
+### Keys of Webs, when Plane is connected
+
+This applies once, on the update that brings database migration 36. Without Plane or without Webs there is nothing to do.
+
+From then on a key publishes only while the person who made it may publish, and what Plane says of that person is kept from the last time they used the portal with Plane connected. The update starts with nothing kept. **Until that person connects Plane, their key answers 401** in two cases: they publish because they administer the workspace in Plane, or the web belongs to a Plane project. **Signing in without connecting Plane does not bring it back.** The keys of an owner go on, and so do those of whoever publishes by their role or by name, for a web without a project.
+
+1. **Before.** Ask the portal's database who made each key in use, and whether its web belongs to a project. Tell those people the day and the hour. Stop what publishes by itself, or expect it to fail until step 2.
+
+   ```sql
+   SELECT w.slug AS web, COALESCE(NULLIF(i.name, ''), k.maker) AS made_by, w.project_id IS NOT NULL AS in_a_project
+   FROM webs w
+   CROSS JOIN LATERAL (SELECT COALESCE((SELECT a.actor_id FROM webs_admin_audit a
+     WHERE a.web_id = w.id AND a.action = 'publish_token_rotated' ORDER BY a.id DESC LIMIT 1), w.created_by) AS maker) k
+   LEFT JOIN identities i ON i.user_id = k.maker
+   WHERE w.publish_token_hash <> '' ORDER BY made_by, web;
+   ```
+
+2. **After.** Each of them signs in and presses «Conectar con Plane». Then publish once with each key: the same one has to work.
+3. **If somebody cannot,** an owner, or somebody else who may publish, opens that web, «Gestionar clave de publicación», and generates another. The earlier one stops, so put the new one where the publication runs.
+
+The answer to a refused upload says which of these it is: `token_waits_for_plane` is step 2 and `token_without_permission` is step 3, with a sentence in Spanish.
 
 ## Rehearse without public DNS or outgoing mail
 

@@ -31,7 +31,7 @@ const ROUTER_LINES = {
     "const requestedTool = path.match(/^\\/api\\/herramientas\\/v1\\/([^/]+)$/)?.[1];": "Guard of the relay by tool and session: extracted by bffRoutes.",
     "const section = path.match(/^\\/api\\/sections\\/(results|studio|paid|today|inbox|notifications|notices|plan|planner)$/)?.[1];": "Shell with a session and access by role; pending OpenAPI representation.",
     "if (clean.startsWith(\"/internal/\")) return res.writeHead(404).end(\"No encontrado\");": "Perimeter guard; it declares no capability.",
-    "if (!res.headersSent && req.url.startsWith(\"/api/webs\")) json(res,status,{error:{code:error instanceof OAuthError ? error.code : \"webs_unavailable\"}});": "Webs uses a session or its own credential; pending OpenAPI representation.",
+    "if (!res.headersSent && req.url.startsWith(\"/api/webs\")) json(res,status,{error:websError(error instanceof OAuthError ? error.code : \"webs_unavailable\")});": "Webs uses a session or its own credential; pending OpenAPI representation.",
     "if (path === \"/api/capacidades/v1\" && !config.capabilities) return json(res, 404, { error: { code: \"not_found\" } });": "Discovery for the shell with a session and permissions: extracted by bffRoutes.",
     "if (path === \"/api/capacidades/v1\") {": "Discovery for the shell with a session and permissions: extracted by bffRoutes.",
     "const match = path.match(/^\\/internal\\/capacidades\\/v1\\/personas\\/([0-9A-Fa-f-]{36})$/);": "Discovery for a service: extracted by bffRoutes."
