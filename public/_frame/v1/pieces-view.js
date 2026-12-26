@@ -50,8 +50,8 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
     const choose = (name, value, options, change) => (compact ? html`<label><span>${name}</span><span class="ok-select">${list(name, value, options, change)}</span></label>` : html`<label class="pz-choose" ?data-on=${value !== options[0][0]}><span class="ok-sr">${name}</span>${list(name, value, options, change)}${icon("down")}</label>`);
     const whose = [["0", P.everybody], ["1", P.me], ...everyone];
     return html`<div class="pz-filters" role="group" aria-label=${P.filters}>
-      ${!sees.studio ? nothing : html`${compact ? nothing : html`<button class="pz-mine" type="button" aria-pressed=${String(mine)} @click=${() => pieces.filter({ who: mine ? "0" : "1" })}>${P.mine}</button>`}
-      ${choose(P.who, own.who, whose, (who) => pieces.filter({ who }))}`}
+      ${compact ? nothing : html`<button class="pz-mine" type="button" aria-pressed=${String(mine)} @click=${() => pieces.filter({ who: mine ? "0" : "1" })}>${P.mine}</button>`}
+      ${sees.studio || compact || person ? choose(P.who, own.who, whose, (who) => pieces.filter({ who })) : nothing}
       ${choose(P.client, own.project_id, [["", P.clients], ...all.map((one) => [one.id, one.name || one.identifier])], (project_id) => pieces.filter({ project_id }))}
       ${compact ? choose(P.facts.step, state.step, [["", P.anyStep], ...pieces.groups().map(({ key }) => [key, P.steps[key]])], (step) => pieces.go({ step }))
         : html`<button class="pz-mine pz-others" type="button" aria-haspopup="dialog" aria-label=${P.others.open} ?data-on=${extra > 0} @click=${() => moreFilters()}>${FUNNEL}${extra ? html`<b>${extra}</b>` : nothing}</button>`}
@@ -211,7 +211,8 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
       ${row.body ? html`<p class="ok-panel-text">${row.body}</p>` : nothing}
       ${facts([[t.facts.client, row.client.name], [P.facts.step, [P.steps[row.step], row.said].filter(Boolean).join(". ")], [t.facts.due, row.due ? (row.late ? t.late(longDay(row.due)) : longDay(row.due)) : row.dated && row.step !== "review" ? P.undated : "", row.late],
         [row.step === "review" && row.author ? t.facts.author : t.facts.who, row.step === "review" && row.author ? row.author : names(row.people) || (row.assigned ? P.unassigned : "")], [P.facts.reviewers, names(row.reviewers)],
-        [t.facts.since, row.step === "review" && row.since && longMoment(row.since)], [P.facts.approved, row.approvedAt && [longMoment(row.approvedAt), row.approvedBy].filter(Boolean).join(", ")], [P.facts.kind, row.kind && P.kinds[row.kind]], [t.facts.format, !row.preview && row.format]])}
+        [t.facts.since, row.step === "review" && row.since && longMoment(row.since)], [P.facts.approved, row.approvedAt && [longMoment(row.approvedAt), row.approvedBy].filter(Boolean).join(", ")], [P.facts.kind, row.kind && P.kinds[row.kind]], [t.facts.format, !row.preview && row.format],
+        [P.facts.delivery, row.delivery && row.delivery !== row.href && html`<a class="pz-link" href=${row.delivery} target="_blank" rel="noopener">${P.seeDelivery}${icon("out")}</a>`]])}
     </article>`;
   }
 

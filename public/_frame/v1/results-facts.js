@@ -57,6 +57,11 @@ export function segmentsOf(report, source) {
   const sources = report?.sources ?? [], own = source === null ? null : sources.find((one) => sourceKey(one) === source);
   return own?.tables ?? (report?.totals?.length ? report.totals : sources[0]?.tables) ?? [];
 }
+/** The units the CRM has and could not be read this time: without them, what is missing would look like what is not there. */
+export function unreadOf(report, source) {
+  const seen = segmentsOf(report, source);
+  return seen.filter((segment) => segment && !segment.table && !seen.some((other) => other?.table && other.unit === segment.unit)).map((segment) => segment.unit);
+}
 export const totalOf = (segment) => segment?.table?.total?.total ?? {};
 const diffOf = ({ current, previous }) => (hasReading(current) && hasReading(previous) ? current - previous : null);
 
@@ -133,12 +138,29 @@ const text = (value) => (typeof value === "string" && value.trim() ? value.trim(
 /** Whose a row is: by its project, and with an answer that does not say its ID, by its short name. */
 export const isOf = (item, client) => (item.project?.id ? item.project.id === client.project : text(item.project?.identifier) ? item.project.identifier === client.identifier : item.project?.name === client.name);
 
+/**
+ * What is said of one client, or of all (`client` null). Whoever has only one client has no «Todos» to go to: what comes
+ * for a project that is not in their list is said there, and nothing is kept silent.
+ */
+export const rowsFor = (rows, client, clients) => rows.filter(({ item }) => !client || isOf(item, client) || (clients.length < 2 && !clients.some((one) => isOf(item, one))));
+/** The projects with figures of the ads that are not in the list of clients, as one more row each: without a page to open. */
+export function othersOf(items, clients) {
+  const all = new Map();
+  for (const item of items) if (item.project && !clients.some((client) => isOf(item, client))) {
+    const { id = null, identifier = null, name = null } = item.project, key = id ?? identifier ?? name;
+    if (key && !all.has(key)) all.set(key, { id: null, project: id, identifier, page: null, name: name || identifier || key });
+  }
+  return [...all.values()].sort((a, b) => a.name.localeCompare(b.name, "es", { sensitivity: "base" }));
+}
+
 /** The figures of the ads of one client in both periods: one group for each currency and platform, never added. */
 export function adsOf(client, now, before) {
   const key = (item) => `${item.currency ?? ""}|${item.source ?? ""}`, old = before.filter((item) => isOf(item, client));
   return now.filter((item) => isOf(item, client)).map((item) => {
     const past = old.find((one) => key(one) === key(item)), pair = (name) => ({ current: decimal(item[name]), previous: decimal(past?.[name]) });
-    return { currency: item.currency ?? "EUR", spend: pair("spend"), leads: pair("leads"), cpl: pair("cpl") };
+    // Not every answer has these two: without them there is no place that says «sin lectura».
+    const more = ["impressions", "ctr"].filter((name) => decimal(item[name]) !== null || decimal(past?.[name]) !== null);
+    return { currency: item.currency ?? "EUR", spend: pair("spend"), leads: pair("leads"), cpl: pair("cpl"), ...Object.fromEntries(more.map((name) => [name, pair(name)])) };
   }).sort((a, b) => (b.spend.current ?? 0) - (a.spend.current ?? 0));
 }
 /** The same five seconds for whoever sees the ads and not the report. */
@@ -146,6 +168,15 @@ export function adsVerdictOf({ leads, cpl }) {
   const many = metricDelta(leads).tone, cost = metricDelta(cpl, "lower-good").tone, parts = [["lead", diffOf(leads)]];
   if (many === "missing") return { kind: "unknown", parts: [] };
   return { kind: cost === "missing" || cost === "neutral" || many === "neutral" || many === cost ? many : many === "good" ? "dearer" : "cheaper", parts };
+}
+
+/**
+ * What the page says of a client before any figure: by its CRM and, for whoever does not see it or when there is none, by its
+ * ads. `waiting` only while one of the two is really on its way: what nobody is reading never comes.
+ */
+export function saidOf({ answer, segments, ads }) {
+  const said = segments.length ? verdictOf(segments) : answer?.kind !== "loading" && ads.kind === "ready" ? adsVerdictOf(ads.groups[0]) : null;
+  return { said, waiting: !said && (answer?.kind === "loading" || ads.kind === "loading") };
 }
 
 /** What is wrong now: ads that ask for a look and offers that ended with ads running. A list that did not come is `null`. */

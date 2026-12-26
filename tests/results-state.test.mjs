@@ -46,3 +46,85 @@ test("trying again keeps the figures on screen", async () => {
   await settle();
   assert.equal(results.state().wrong.kind, "ready");
 });
+
+// The page of whoever has some of its parts, with a server that answers each address as the test says.
+const project = (i) => ({ id: `00000000-0000-4000-8000-00000000000${i}`, name: `Client ${i}` }), stat = (i) => ({ project: project(i), currency: "EUR", source: "meta", spend: "10", leads: 2, cpl: "5" });
+const refusal = (status, code, more) => Object.assign(new Error(code), { status, code, ...more });
+async function visit({ may = { report: true, ads: true }, projects = [1, 2], who = {}, query = "", last = null, paid = () => nothing, results = () => ({ report: null }) } = {}) {
+  let at = query;
+  const asked = [], page = createResults({ today: () => "2026-12-25", may, link: (href) => href, memory: { get: () => last, set() {} },
+    address: { search: () => at, push: (next) => { at = next; }, replace: (next) => { at = next; } },
+    session: async () => ({ plane_connected: true, user: { plane_role: 20, projects: projects.map(project) }, ...who }),
+    read: async (url) => {
+      const { pathname, searchParams } = new URL(url, "http://local.invalid");
+      if (pathname === "/api/bff/v1/my-clients") throw refusal(503, "down");
+      asked.push([pathname.split("/").at(-1), searchParams]);
+      return pathname.endsWith("/paid") ? paid(searchParams) : results(searchParams);
+    } });
+  page.start();
+  for (let i = 0; i < 6; i++) await settle();
+  return { page, asked, address: () => at, wait: async () => { for (let i = 0; i < 6; i++) await settle(); } };
+}
+const dates = (q) => q.has("from"), before = (q) => q.get("to") < "2026-11-25" && dates(q);
+
+test("an account without its link to Plane is told how to connect it, in any of the reads", async () => {
+  const link = () => { throw refusal(409, "plane_link_required", { connect: "/auth/plane/connect" }); };
+  for (const own of [{ paid: link }, { results: link }, { may: { report: true, ads: false }, results: link }]) {
+    const { page } = await visit(own);
+    assert.deepEqual([page.state().kind, page.state().connect], ["connect", "/auth/plane/connect"]);
+  }
+  assert.equal((await visit({ results: () => { throw refusal(409, "plane_link_required"); } })).page.state().kind, "ask");
+});
+
+test("without the list of clients, what the ads say is still seen, and the address waits for it", async () => {
+  const ads = { report: false, ads: true }, paid = () => ({ ...nothing, stats: { items: [stat(3)] }, alerts: { items: [{ project: project(3), ad: { name: "One" }, verdict: "mal" }] } });
+  const { page, address } = await visit({ may: ads, projects: [], who: { user: { plane_role: null, projects: [] } }, query: "?cliente=00000000-0000-4000-8000-000000000003", paid });
+  assert.deepEqual([page.state().kind, page.state().lacks, page.state().wrong.rows.length], ["ready", "down", 1]);
+  assert.deepEqual(page.others().map(({ name }) => name), ["Client 3"]);
+  assert.match(address(), /000003$/);
+  assert.equal((await visit({ may: ads, projects: [] })).page.state().lacks, "none");
+  const { page: closed } = await visit({ may: { report: true, ads: false }, projects: [] });
+  assert.equal(closed.state().kind, "none");
+});
+
+test("the period before that does not answer is not «nothing before»", async () => {
+  const { page } = await visit({ paid: (q) => { if (before(q)) throw refusal(503, "down"); return dates(q) ? { ...nothing, stats: { items: [stat(1)] } } : nothing; } });
+  const { kind, lost, groups: [first] } = page.ads(page.client());
+  assert.deepEqual([kind, lost, first.leads], ["ready", true, { current: 2, previous: null }]);
+  const { page: whole } = await visit({ paid: (q) => (dates(q) && !before(q) ? { ...nothing, stats: { items: [stat(1)] } } : nothing) });
+  assert.equal(whole.ads(whole.client()).lost, false);
+});
+
+test("many alerts do not hide the figures, and a page that fails keeps the ones before it", async () => {
+  const alert = { project: project(1), ad: { name: "One" }, verdict: "mal" };
+  const { page, asked } = await visit({ paid: (q) => {
+    if (q.has("cursor_alerts")) throw refusal(503, "down");
+    return { ...nothing, stats: { items: [] }, alerts: { items: [alert] }, next_cursor: { alerts: "next" } };
+  } });
+  assert.deepEqual([page.state().wrong.kind, page.state().wrong.rows.length, page.state().wrong.more], ["ready", 1, true]);
+  assert.equal(page.ads(page.client()).kind, "empty", "there are more alerts, not more figures");
+  assert.equal(asked.filter(([, q]) => q.has("cursor_alerts") && dates(q)).length, 0);
+  const { page: later } = await visit({ paid: (q) => (q.has("cursor_alerts") ? { ...nothing, alerts: { state: "unavailable" } } : { ...nothing, alerts: { items: [alert] }, next_cursor: { alerts: "next" } }) });
+  assert.deepEqual([later.state().wrong.rows.length, later.state().wrong.lost, later.state().wrong.more], [1, [], true]);
+});
+
+test("whoever has one of the two parts is not left waiting for the other", async () => {
+  const { page } = await visit({ may: { report: true, ads: false } });
+  assert.deepEqual([page.ads(page.client()).kind, page.report().kind], ["absent", "ready"]);
+});
+
+test("a link to «Todos los clientes» opens for whoever cannot see it the client they would see without it", async () => {
+  for (const own of [{ may: { report: true, ads: false } }, { projects: [1] }]) {
+    const { page, address } = await visit({ ...own, query: "?cliente=todos" });
+    assert.deepEqual([page.state().kind, page.client()?.name], ["ready", "Client 1"]);
+    assert.doesNotMatch(address(), /todos/);
+  }
+  assert.equal((await visit({ query: "?cliente=todos" })).page.state().place.client, "todos");
+});
+
+test("losing the ads with the page open leaves the report, or says that the page is not theirs", async () => {
+  const paid = () => { throw refusal(403, "forbidden"); };
+  const { page } = await visit({ paid, last: { client: "todos", key: "last_30_days" } });
+  assert.deepEqual([page.state().kind, page.client()?.name, page.ads(page.client()).kind], ["ready", "Client 1", "absent"]);
+  assert.equal((await visit({ paid, may: { report: false, ads: true } })).page.state().kind, "denied");
+});

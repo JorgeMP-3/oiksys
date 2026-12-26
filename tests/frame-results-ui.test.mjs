@@ -1,0 +1,156 @@
+// What Resultados, Plan and Piezas give back of the pages before them, in a browser: for whoever has only one of the
+// permissions, with answers that come cut or do not come, and from the old addresses.
+import assert from "node:assert/strict";
+import { after, before, describe, test } from "node:test";
+import { startExample } from "../deploy/example/server.mjs";
+import { BEA } from "../test-support/tools.mjs";
+import { browsers, openOn } from "../test-support/work-browser.mjs";
+
+const RESULTS = "/next/resultados/", PLAN = "/next/planificador/", PIECES = "/next/estudio/", ready = ".ok-work";
+let demo;
+before(async () => { demo = await startExample({ port: 0, signIn: true, person: BEA }); });
+after(() => demo?.close());
+/** The page as the server writes it for somebody with only these reads. */
+const only = (page, reads) => page.route(/\/next\/(resultados|estudio)\//, async (route) => {
+  if (route.request().resourceType() !== "document") return route.continue();
+  const answer = await route.fetch(), body = (await answer.text()).replace(/("id":"(?:studio|results)"[^{}]*?"reads":)\[[^\]]*\]/g, `$1${JSON.stringify(reads)}`);
+  await route.fulfill({ response: answer, body });
+});
+const answer = (page, path, change) => page.route((url) => url.pathname === path, async (route) => {
+  const url = new URL(route.request().url()), own = await change(url, async () => (await route.fetch()).json());
+  await route.fulfill(own.status ? own : { json: own });
+});
+const text = (page, of = ".ok-work") => page.locator(of).innerText();
+const fits = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+
+for (const { name, launch, context, wide } of browsers()) describe(name, { skip: launch ? false : "the engine is not installed" }, () => {
+  let browser;
+  before(async () => { browser = await launch(); });
+  after(() => browser?.close());
+  const open = (title, path, use) => test(title, (t) => openOn(t, { browser, context, origin: demo.address, path, ready }, use));
+
+  open("Plan narrows by product, says the sum of each client and leads to the alerts", PLAN, async ({ page, origin }) => {
+    await page.locator(".ok-plan-row").first().waitFor();
+    if (wide) assert.match(await page.locator(".ok-plan-sum").first().innerText(), /€.*leads/);
+    assert.match(await text(page, ".ok-list-foot"), /siguen? \d+ de \d+/);
+    await page.getByRole("button", { name: "Filtrar", exact: true }).click();
+    assert.match(await page.locator("select[name=show] option[value=alerts]").innerText(), /Con alertas \(\d+\)/);
+    await page.locator("select[name=product]").selectOption({ label: "Surna, Mirador" });
+    await page.getByText("Aplicar filtros").click();
+    await page.getByText("Quitar filtros").waitFor();
+    for (const row of await page.locator(".ok-plan-row b").allInnerTexts()) assert.match(row, /Mirador/);
+    await page.locator(".ok-plan-row .ok-row-main").first().click();
+    assert.match(await text(page, ".ok-panel"), /Producto\s+Surna, Mirador/);
+    assert.equal(await fits(page), 0);
+    await page.goto(origin + PLAN + "?brand=Nortelia&show=alerts");
+    await page.getByText("Quitar filtros").waitFor();
+    assert.match(await text(page, ".ok-plan-selected"), /Nortelia · Con alertas/);
+  });
+
+  open("whoever has only the ads is told what is wrong and how each client goes, and never waits for the report", PLAN, async ({ page, origin }) => {
+    await only(page, ["paid"]);
+    await page.goto(origin + RESULTS + "?cliente=todos");
+    await page.locator("[data-block=now] li").first().waitFor();
+    assert.match(await text(page, "[data-block=now]"), /Cendal/);
+    await page.locator("[data-block=ads] a").first().click();
+    await page.locator(".ok-rs-verdict").waitFor();
+    assert.match(await text(page, ".ok-rs-says"), /Según los anuncios/);
+    assert.equal(await page.locator(".ok-block-wait, [data-block=crm]").count(), 0);
+    assert.equal(await fits(page), 0);
+  });
+
+  open("whoever has only the report and no CRM reads why, without a wait that never ends", PLAN, async ({ page, origin }) => {
+    await only(page, ["results"]);
+    await answer(page, "/api/sections/results", () => ({ schema_version: "nexo-resultados.v1", report: null }));
+    await page.goto(origin + RESULTS + "?cliente=todos");
+    await page.getByText("No hay informe de este cliente").waitFor();
+    assert.equal(await page.locator(".ok-block-wait, [data-block=ads]").count(), 0);
+    assert.doesNotMatch(page.url(), /todos/);
+  });
+
+  open("without the list of clients the ads are still read, and trying again brings it", PLAN, async ({ page, origin }) => {
+    let down = true;
+    await answer(page, "/auth/session", async (_, own) => { const value = await own(); return down ? { ...value, plane_connected: true, user: { ...value.user, plane_role: null, projects: [] } } : { ...value, plane_connected: true }; });
+    await page.goto(origin + RESULTS);
+    await page.getByText("No se han podido cargar tus clientes").waitFor();
+    await page.locator("[data-block=now] li").first().waitFor();
+    await page.locator("[data-block=ads] li").first().waitFor();
+    assert.equal(await page.locator("[data-block=ads] li a").count(), 0, "no client to open");
+    down = false;
+    await page.locator(".ok-problem button").first().click();
+    await page.locator("[data-block=crm]").waitFor();
+  });
+
+  open("the period before that does not answer, a unit that could not be read and a long list are said", PLAN, async ({ page, origin }) => {
+    let periods = [];
+    await answer(page, "/api/sections/paid", async (url, own) => {
+      const value = await own(), from = url.searchParams.get("from");
+      if (from) { periods = [...new Set([...periods, from])].sort(); if (periods.length > 1 && from === periods[0]) return { status: 503, json: { error: { code: "request_failed" } } }; }
+      return from ? value : { ...value, alerts: { items: Array.from({ length: 12 }, (_, i) => ({ ...value.alerts.items[0], ad: { name: `Anuncio ${i + 1}` } })) } };
+    });
+    await answer(page, "/api/sections/results", async (_, own) => { const value = await own(); for (const segment of value.report?.totals ?? []) if (segment.unit === "opportunity") { delete segment.table; segment.status = "unavailable"; } return value; });
+    await page.goto(origin + RESULTS + "?cliente=todos");
+    await page.locator(".ok-rs-wrong > li").first().waitFor();
+    assert.equal(await page.locator(".ok-rs-wrong > li:visible").count(), 6);
+    await page.getByRole("button", { name: /Ver \d+ más/ }).click();
+    assert.ok(await page.locator(".ok-rs-wrong > li:visible").count() >= 12);
+    await page.locator("[data-block=ads] li a").first().click();
+    await page.getByText("No se ha podido leer del CRM: oportunidades.").waitFor();
+    await page.getByText("Las cifras de antes no responden ahora").waitFor();
+    assert.doesNotMatch(await text(page, "[data-block=ads]"), /sin periodo anterior/);
+    await page.locator(".ok-rs-rest summary").first().click();
+    assert.match(await text(page, ".ok-rs-rest"), /Por marca[\s\S]*Por producto/);
+    assert.equal(await fits(page), 0);
+  });
+
+  open("on paper both units come out, with their tables open and the name of the client, whatever is seen on screen", PLAN, async ({ page, origin }) => {
+    await page.goto(origin + RESULTS);
+    await page.locator("[data-block=when] svg").first().waitFor();
+    const seen = (of) => page.locator(of).evaluateAll((all) => all.filter((one) => one.checkVisibility()).map((one) => one.innerText?.trim() ?? "drawing"));
+    assert.deepEqual([(await seen(".ok-rs-chart")).length, await seen(".ok-rs-unit")], [1, []]);
+    const client = (await page.title()).split(" · ")[0];
+    await page.emulateMedia({ media: "print" });
+    assert.deepEqual([(await seen(".ok-rs-chart")).length, await seen(".ok-rs-unit")], [2, ["Leads", "Oportunidades"]]);
+    assert.equal((await seen("[data-block=crm] dt")).length, 2);
+    assert.match(await text(page, "#ok-client-title"), new RegExp(client));
+    assert.deepEqual([(await seen(".ok-rs-seg")).length, (await seen(".ok-rs-daily")).length], [0, 0]);
+    // A sheet is as wide as a tablet, and lying down as a small computer: nothing keeps a scroll of its own, or only one page comes out.
+    const cut = () => page.evaluate(() => [...document.querySelectorAll(".ok-frame, .ok-page, .ok-stage, .ok-split, .ok-panel")].filter((one) => one.scrollHeight > one.clientHeight + 1 && getComputedStyle(one).overflowY !== "visible").map((one) => one.className));
+    if (wide) {
+      for (const [width, height] of [[794, 1123], [1123, 794]]) { await page.setViewportSize({ width, height }); assert.deepEqual(await cut(), [], `${width}`); }
+      if (name.startsWith("chromium")) assert.ok((await page.pdf({ format: "A4" })).toString("latin1").match(/\/Type\s*\/Page\b/g).length > 1, "more than one page");
+      await page.goto(origin + PLAN);
+      await page.setViewportSize({ width: 794, height: 1123 });
+      await page.emulateMedia({ media: "screen" });
+      await page.locator(".ok-row-main").first().click();
+      await page.locator(".ok-panel").waitFor();
+      await page.emulateMedia({ media: "print" });
+      assert.deepEqual(await cut(), [], "Plan");
+      await page.goto(origin + RESULTS);
+      await page.locator("[data-block=when] svg").first().waitFor();
+    }
+    const ids = await page.evaluate(() => [...document.querySelectorAll("[id]")].map((one) => one.id));
+    assert.equal(new Set(ids).size, ids.length, "no name is twice in the page");
+  });
+
+  open("an account without its link to Plane is told so in Resultados, with the button to connect", PLAN, async ({ page, origin }) => {
+    for (const path of ["results", "paid"]) await answer(page, "/api/sections/" + path, () => ({ status: 409, json: { error: { code: "plane_link_required", connect: "/auth/plane/connect" } } }));
+    await page.goto(origin + RESULTS);
+    await page.getByText("Falta conectar tu cuenta de Plane").waitFor();
+    assert.match(await page.getByRole("link", { name: "Conectar" }).getAttribute("href"), /^\/auth\/plane\/connect/);
+  });
+
+  open("whoever has only the ads finds in Piezas what is ready, theirs, and what was delivered", PLAN, async ({ page, origin }) => {
+    await only(page, ["paid"]);
+    await page.goto(origin + PIECES);
+    await page.locator(".ok-row-main").first().waitFor();
+    if (wide) {
+      await page.getByRole("button", { name: "Mías", exact: true }).click();
+      assert.match(page.url(), /mias=1/);
+      await page.getByRole("button", { name: "Mías", exact: true }).click();
+    }
+    await page.locator(".ok-row-main").first().click();
+    assert.match(await page.getByRole("link", { name: "Ver los archivos en Plane" }).getAttribute("href"), /\/demo\//);
+    assert.equal(await fits(page), 0);
+  });
+});

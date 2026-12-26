@@ -111,10 +111,10 @@ test("the addresses the contract lets a module link are pages of the portal, and
   assert.deepEqual([piecesPlace("?mias=1").filters.who, piecesPlace("?vista=rendimiento").view, piecesPlace("?vista=equipo").view], ["1", "performance", "team"]);
   const steps = COLUMNS.map((step) => new URLSearchParams(piecesAddress("", { step })).get("paso"));
   says(row(PAGES.studio, "?persona"), ["mias=1", "proyecto=", "tipo=design", "video", "desde", "hasta", ...steps.map((step, i) => (i ? step : `paso=${step}`)), "vista=equipo", "rendimiento"]);
-  const plan = planState(`${PAGES.plan}?vista=accounts&month=2026-01&proyecto=${P2}&show=undecided#campaign-${P1}`);
-  assert.deepEqual(plan, { month: "2026-01", view: "accounts", open: P1, filters: { project: P2, show: "undecided" } });
-  assert.equal(planAddress(PAGES.plan, plan, "2026-02"), `${PAGES.plan}?month=2026-01&vista=accounts&proyecto=${P2}&show=undecided#campaign-${P1}`);
-  says(row(PAGES.plan, "?vista"), ["month=", "proyecto=", "#campaign-", ...AREAS, ...SHOWS.filter((show) => show !== "all").map((show, i) => (i ? show : `show=${show}`))]);
+  const plan = planState(`${PAGES.plan}?vista=accounts&month=2026-01&proyecto=${P2}&show=undecided&type=vo&brand=Surna&model=Salina#campaign-${P1}`);
+  assert.deepEqual(plan, { month: "2026-01", view: "accounts", open: P1, filters: { project: P2, show: "undecided", type: "vo", brand: "Surna", model: "Salina" } });
+  assert.equal(planAddress(PAGES.plan, plan, "2026-02"), `${PAGES.plan}?month=2026-01&vista=accounts&proyecto=${P2}&show=undecided&type=vo&brand=Surna&model=Salina#campaign-${P1}`);
+  says(row(PAGES.plan, "?vista"), ["month=", "proyecto=", "type=vn", "vo", "brand", "model", "#campaign-", ...AREAS, ...SHOWS.filter((show) => show !== "all").map((show, i) => (i ? show : `show=${show}`))]);
   const results = resultsPlace("?cliente=todos&desde=2026-01-02&hasta=2026-01-03&antes_desde=2025-01-02&antes_hasta=2025-01-03&dato=leads&fuente=web&por=models&serie=week", "2026-02-01");
   assert.deepEqual(resultsPlace(queryOf(results), "2026-02-01"), results);
   assert.deepEqual([results.client, results.by, results.series, resultsPlace("?periodo=last_7_days", "2026-02-01").dates], ["todos", "models", "week", { from: "2026-01-25", to: "2026-01-31" }]);
