@@ -477,7 +477,7 @@ If the owner says yes. Rewritten on 2026-12-26 against the code of the proposal 
 | 11 | **6 · Resultados and Plan** | Open Resultados and find the figures, not a form | 0 | Own 23, +2,045 −762. Shared 14 | The previous Resultados and Plan. **Resumen, when 5 and 6 are both in** |
 | 12 | **7 · Webs and the guest's page** | Upload, compare and decide a website in the new frame. A guest meets the same product | 0 | Own 17, +1,165 −387. Shared 13 | The previous Webs and guest's page |
 | 13 | **13 · Tu empresa** | Change the name, the logo and the menu of each role | 3, S5 | Own 15, +1,321. Shared 15 | – |
-| Last | **8 · Cleaning** | – (less code) | All | Only takes away | Bandeja, Aplicaciones, Galería and «Cómo se conecta», which no menu offers by then, and the code nobody loads |
+| Last | **8 · Cleaning** | – (less code) | All | Only takes away | Bandeja, Aplicaciones, Galería and «Cómo se conecta», which no menu offers by then, and the code nobody loads. Since piece 1, that includes the scripts of the previous Guías and Incidencias (`guides`, `issues`), and the one test of them that is skipped |
 
 **0, 1, 10, 9, 2, 3 and 4 serve every company.** So do 11 and 13, once they have a server. 5 and 6 are only for companies with Plane. In 12, appointments (the clinic) and the list of cuts (the workshop) are examples of applications that are installed, not parts of OikSys. If the first company to use it is the agency, 5 can go after 9.
 

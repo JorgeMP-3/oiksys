@@ -282,6 +282,7 @@
     "tests/pressed-answers.test.mjs": "1 6",
     "tests/standalone-application.test.mjs": "0 3",
     "tests/webs-ui.test.mjs": "0 7",
+    "tests/windows.test.mjs": "0 1 9 3",
     "tests/work-bars.test.mjs": "0 5 6",
     "tests/work-home.test.mjs": "0 9 5",
     "tests/work-phone.test.mjs": "0 1 9 2 3 5 13",
