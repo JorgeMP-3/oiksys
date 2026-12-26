@@ -99,6 +99,25 @@ export function listFigures(matched, settled) {
 }
 
 /**
+ * What the list adds up to, with the sums of Inicio: one total for each currency, never of two together, with how many clients
+ * are in it; the one with most clients first. `failed` is how many did not answer. When the figures of one currency are counted
+ * in different ways nothing is added, and `apart` says so. Null with only one client: its row already says it.
+ * @returns {{ rows: object[], failed: number, apart: boolean } | null}
+ */
+export function totalsOf(matched, settled) {
+  const read = settled.flatMap((answer, i) => (answer.status === "fulfilled" && answer.value?.groups?.length ? [[matched[i].client, answer.value.groups]] : []));
+  if (read.length < 2) return null;
+  const kindOf = (group) => [group.currency, group.definition_id, group.data_origin].join("|"), kinds = new Map(read.flatMap(([, groups]) => groups.map((group) => [kindOf(group), group.currency])));
+  const failed = settled.filter((answer) => answer.status === "rejected" && ![403, 404].includes(answer.reason?.status)).length;
+  if (new Set(kinds.values()).size < kinds.size) return { rows: [], failed, apart: true };
+  const rows = [...kinds.keys()].map((kind) => {
+    const { spend, leads, cpl, currency, change, clients } = summarizePaidMedia(read.map(([client]) => client), new Map(read.map(([client, groups]) => [client.id, { groups: groups.filter((group) => kindOf(group) === kind) }])));
+    return { spend, leads, cpl, currency, change, clients };
+  });
+  return { rows: rows.sort((a, b) => b.clients - a.clients || b.spend - a.spend), failed, apart: false };
+}
+
+/**
  * Whether Anuncios denied every client read one by one (each answer a 403): then the person has no access to Anuncios
  * for this list, as when the batch read leaves every client out (`ads_denied` of batchAnswers), and not «no ads».
  * One 404 or one other answer is enough to say nothing: those clients are read, or simply not there.

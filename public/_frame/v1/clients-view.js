@@ -94,6 +94,23 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
       </a>
     </li>`;
   }
+  /**
+   * What the figures of the adverts add up to: each one with its change, in the columns of the list. On a phone it is as high as a
+   * client, and the change of the leads goes under them. While they are read it has its place, so that the names do not move.
+   */
+  const totalRow = ({ spend, leads, cpl, currency, change = {}, clients: n }, { failed = 0, named = false } = {}) => {
+    const moved = changeOf(change.leads), cell = (name, value, more, by, about = "") => html`<span class="ok-client-n ${about}"><i>${t.cols[name]} </i><b>${value}</b>${more}<small>${by}</small></span>`;
+    return html`<div class="ok-client-total" ?data-waits=${!n} aria-hidden=${n ? nothing : "true"}><p><b>${t.total(named && currency)}</b> <small>${n ? t.totalOf(n, failed) : "\u00a0"}</small></p>${!n ? cell("spend", "\u00a0", nothing, "\u00a0") : html`
+      ${cell("spend", money(spend, currency), nothing, change.spend == null ? nothing : html`<span class="ok-change">${delta(change.spend)}</span>`)}
+      ${cell("leads", count(leads), html`<em aria-hidden="true"> ${t.units.leads}</em>`, moved, "is-leads")}
+      ${cell("cpl", valueOf(amount(cpl, currency)), html`<em aria-hidden="true"> ${t.units.cpl}</em>`, changeOf(change.cpl, true))}
+      <span class="ok-client-n is-change"><i>${t.cols.change} </i>${moved}</span>`}</div>`;
+  };
+  function totals({ kind, totals: all }, { filter, list: { clients: every } }) {
+    if (filter) return nothing;
+    if (kind === "loading") return every.filter((one) => !one.directoryOnly).length > 1 ? totalRow({}) : nothing;
+    return !all ? nothing : all.apart ? html`<p class="ok-list-note">${t.totalApart}</p>` : all.rows.map((row) => totalRow(row, { failed: all.failed, named: all.rows.length > 1 }));
+  }
   const note = (said, way = nothing) => html`<p class="ok-own-note" role="status"><span>${said}</span>${way}</p>`;
   function list() {
     const state = clients.state(), { list: all, figures: known } = state, shown = clients.shown(), others = all.clients.filter((one) => known.of.get(one.id)?.figures?.otherGroups), own = blocks.find((block) => block.id === "ads"), columns = Boolean(own) && ["ready", "loading"].includes(known.kind);
@@ -108,6 +125,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
       ${clients.workMore() ? note(t.workMore, html`<a href=${PAGES.home}>${t.workWhere}</a>`) : nothing}
       ${clients.workWrong() ? html`<p class="ok-problem is-list" role="status"><span>${t.workWrong}</span></p>` : nothing}
       ${columns && shown.length ? html`<div class="ok-client-head" aria-hidden="true">${["client", "spend", "leads", "cpl", "change"].map((id) => html`<span>${t.cols[id]}</span>`)}</div>` : nothing}
+      ${columns ? totals(known, state) : nothing}
       <ul class="ok-rows">${repeat(shown, (one) => one.id, (one) => clientRow(one, one.id === state.chosen.id, columns ? known : null))}</ul>
       ${shown.length ? nothing : all.clients.length ? html`<p class="ok-list-note" role="status">${t.noMatch}</p>` : empty(manages ? t.emptyNew : t.empty)}
       ${columns && shown.length ? html`<div class="ok-list-foot"><span>${t.figures}</span>${own.simulated ? simulated(own.label) : nothing}</div>` : nothing}

@@ -58,7 +58,7 @@ export function createClients({ reads, blocks, send, address, figures = false, d
   const BESIDE = [...(figures ? ["figures"] : []), ...(reads.later ? ["later"] : []), ...WORK], due = new Set(), hidden = () => state.chosen.kind !== "list";
   async function readOne(id) {
     const still = last("beside " + id);
-    if (id === "figures") return reads.figures(state.list.clients.filter((one) => !one.directoryOnly)).then((of) => still() && set({ figures: { kind: of.size ? "ready" : "absent", of } }), (error) => still() && set({ figures: { kind: error?.status === 403 ? "absent" : "down", of: new Map() } }));
+    if (id === "figures") return reads.figures(state.list.clients.filter((one) => !one.directoryOnly)).then(({ of, totals }) => still() && set({ figures: { kind: of.size ? "ready" : "absent", of, totals } }), (error) => still() && set({ figures: { kind: error?.status === 403 ? "absent" : "down", of: new Map() } }));
     if (id === "later") return reads.later().then((later) => still() && set({ later }), () => {});
     const answer = await reads.work[id]().then((rows) => { const { wrong, stray, missing, partial, more, next } = about(rows); return { kind: "ready", rows, wrong: wrong.length + stray.length, short: missing.length + partial.length > 0, more: more.length > 0 || Boolean(next) }; }, (error) => ([403, 404].includes(error?.status) ? { kind: "absent", rows: [] } : { kind: "down", rows: strict ? [] : state.work[id].rows }));
     if (still()) set({ work: { ...state.work, [id]: answer } });

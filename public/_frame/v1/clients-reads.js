@@ -1,7 +1,7 @@
 // OikSys frame v1 · what Clientes asks each application for, and the shape in which it is drawn. Every read is one that
 // exists today, and each owner checks its own permission. What the answers mean is in clients-model.js. No DOM here.
 import { batchAnswers, batchMissing } from "./inicio-model.js";
-import { ADS_SHOWN, adsBlockOf, adsDatesOf, adsOf, attentionOf, clientWebsOf, commonPeriodOf, crmBlockOf, crmCostsOf, currentMonth, everyDenied, listFigures, merge, monthName, myClientsOf, membershipNotice, periodOf, planBlockOf, publishedWebOf, studioBlockOf } from "./clients-model.js";
+import { ADS_SHOWN, adsBlockOf, adsDatesOf, adsOf, attentionOf, clientWebsOf, commonPeriodOf, crmBlockOf, crmCostsOf, currentMonth, everyDenied, listFigures, merge, monthName, myClientsOf, membershipNotice, periodOf, planBlockOf, publishedWebOf, studioBlockOf, totalsOf } from "./clients-model.js";
 import { receptionRows, todoRows } from "./home-model.js";
 import T from "./es-work.js";
 
@@ -20,18 +20,19 @@ export function clientReads({ read, link, blocks = [], work = { sources: {} }, s
   let inAds = null;
   /** Nothing is asked of Anuncios about a client that the list has said it does not have. */
   const known = (client) => { if (inAds && !inAds.some((one) => [one?.oiksys_id, one?.id].includes(client.id))) throw failed(404, "not_in_ads"); };
-  // The figures of every client in one read; an Anuncios without it (404 or 405) gets one read per client.
+  // The figures of every client in one read, and what they add up to; an Anuncios without it (404 or 405) gets one read per client.
+  const listed = (matched, settled) => ({ of: listFigures(matched, settled), totals: totalsOf(matched, settled) });
   async function figures(clients) {
     const all = (await read(`${ADS}/clients`))?.clients, matched = adsOf(clients, all), open = matched.map((entry) => entry.client);
     inAds = Array.isArray(all) ? all : null;
-    if (!matched.length) return new Map();
+    if (!matched.length) return { of: new Map(), totals: null };
     try {
       const answer = batchAnswers(open, await read(`${ADS}/clients/totals?period=${ADS_PERIOD}`));
-      return listFigures(matched.filter((entry) => answer.open.includes(entry.client)), answer.settled);
+      return listed(matched.filter((entry) => answer.open.includes(entry.client)), answer.settled);
     } catch (error) { if (!batchMissing(error)) throw error; }
     const settled = await Promise.allSettled(open.map((client) => read(`${ADS}/clients/${encodeURIComponent(client.id)}/totals?period=${ADS_PERIOD}`)));
     if (everyDenied(settled)) throw failed(403, "ads_denied");
-    return listFigures(matched, settled);
+    return listed(matched, settled);
   }
   async function plan(client) {
     const month = currentMonth(), pages = [];

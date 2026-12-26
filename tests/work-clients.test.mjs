@@ -193,6 +193,37 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.doesNotMatch(page.url(), /buscar/);
     });
 
+    open("above the names is what the adverts add up to, no higher than a client, one currency at a time", "/next/clientes/", async ({ page }) => {
+      const total = page.locator(".ok-client-total:not([data-waits])"), list = page.url().split("?")[0], text = async (one) => (await one.innerText()).replace(/\s+/g, " ");
+      await total.waitFor();
+      for (const part of ["Total", "Anuncios de 3 clientes", "10.171 €", "+4,9 %", "746", "+3,9 %", "13,63 €", "+0,9 %"]) assert.ok((await text(total)).includes(part), `${part} in ${await text(total)}`);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+      const high = async (one) => (await one.boundingBox()).height;
+      await client(page, "Hotel Cala Surna").locator(".is-work").waitFor();
+      assert.ok(await high(total) <= await high(client(page, "Hotel Cala Surna")) + 1, `${await high(total)} and ${await high(client(page, "Hotel Cala Surna"))}`);
+      await page.getByLabel("Filtrar clientes").fill("cal");
+      assert.equal(await total.count(), 0, "what is filtered is not all of them");
+      await page.getByLabel("Filtrar clientes").fill("");
+      await total.waitFor();
+      if (wide) { await client(page, "Hotel Cala Surna").getByRole("link").click(); await total.waitFor({ state: "hidden" }); }
+      try {
+        await page.goto(list + "?anuncios=moneda");
+        await page.getByText("Total en USD").waitFor();
+        assert.deepEqual((await total.locator("p").allInnerTexts()).map((one) => one.replace(/\s+/g, " ").trim()), ["Total en EUR Anuncios de 2 clientes", "Total en USD Anuncios de 2 clientes"]);
+      } finally { await page.goto(list + "?anuncios=ok"); }
+    });
+
+    open("the names of the clients do not move when their figures come", "/next/clientes/", async ({ page }) => {
+      let arrive; const held = new Promise((done) => { arrive = done; });
+      await page.route("**/api/anuncios/v1/clients/totals?*", async (route) => { await held; await route.continue(); });
+      await page.reload();
+      await client(page, "Academia Trazal").locator(".is-work").waitFor();
+      const top = async () => (await client(page, "Academia Trazal").boundingBox()).y, before = await top();
+      arrive();
+      await page.locator(".ok-client-total:not([data-waits])").waitFor();
+      assert.ok(Math.abs(await top() - before) <= 1, `${before} and ${await top()}`);
+    });
+
     open("the list says which clients have figures that it leaves out, and that Anuncios does not answer, with the way to ask again", "/next/clientes/", async ({ page }) => {
       let down = false;
       await page.route("**/api/anuncios/v1/clients/totals?*", async (route) => {
@@ -201,7 +232,7 @@ for (const { name, wide, launch, context } of browsers()) {
         own.totals.groups.push({ ...own.totals.groups[0], currency: "USD", current: { spend: "1.00", leads: 1 }, previous: null });
         return route.fulfill({ response: answer, json: body });
       });
-      const other = page.getByText(/ tiene también cifras en otra moneda, o contadas de otra forma, que no salen en esta lista\. Están en su ficha\.$/);
+      const other = page.getByText(/ tiene también cifras en otra moneda, o contadas de otra forma, que no salen junto a su nombre\. Están en su ficha\.$/);
       await page.reload();
       await other.waitFor();
       down = true;

@@ -370,6 +370,11 @@ and which clients also have figures in another currency or counted in another wa
 with more than four clients, and with any number while the address has `buscar`. On the page of a client, a list of Piezas or of
 Recepción with another page ends in «Y más en…», and one that could not be read says it in its place.
 
+**What the adverts add up to is the first row**, with more than one client and nothing filtered: spend, leads and cost per lead of the
+last 30 days, each with its change, and of how many clients, with how many did not answer. It is what the adverts count, and not what
+enters the CRM. Each currency has its own total and two are never added; when one currency is counted in different ways there is no
+total and the page says so.
+
 **A client has one identifier**, that of the registry (`cl_` and 26 characters), in the list, in the rows of Inicio and in each block.
 It can be read and copied in «Más acciones», «Copiar referencia»: it tells two clients of the same name apart.
 After creating or renaming, the list gives the new name on its next read. The `409` of the registry gives the version and not who
