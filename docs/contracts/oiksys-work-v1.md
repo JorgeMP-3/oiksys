@@ -229,7 +229,7 @@ If no answer comes, it says that it does not know whether it was saved, and offe
 | «Hecho», «Reabrir» | `/api/work/v1/todos/<id>/done` | `{ revision, done }`. `done: false` takes it back |
 | «Asignar» | `/api/work/v1/todos/<id>/assign` | `{ revision, person_id }`. `null` leaves it with nobody |
 | «Editar» | `/api/work/v1/todos/<id>/edit` | `{ revision }` and **only what this person has changed** of `title`, `due`, `client_id` and `assignee_id`: sending them all would take the to-do from somebody who has lost access for a while. What somebody else has changed since the question was opened stays, and what the two have changed is said before it is sent. Only whoever wrote it gives a private one a client, or takes the client away |
-| «Borrar» | `/api/work/v1/todos/<id>/delete` | `{ revision }`. Nothing of it is kept: «Deshacer» creates another one like it |
+| «Borrar» | `/api/work/v1/todos/<id>/delete` | `{ revision }`. Nothing of it is kept: «Deshacer» creates another one like it, and puts it off until the day that this one had |
 | «Visto», of a notice of a to-do | `/api/work/v1/todo-notices/<id>/seen` | `{ seen }`. `seen: false` takes it back |
 
 «Más tarde» offers tomorrow, next Monday, a week from today and any other day. It is only of this person: the row does not change
@@ -246,7 +246,7 @@ The permission is checked **again** on each request, whatever the page had:
 | `403` | «Ya no tienes permiso para esto». It is read again; if that fails too, the row is not kept on screen |
 | `403` with `recipient_unavailable` | «Esa persona no puede recibir tareas de este cliente. Elige a otra» |
 | `404` | It is read again. If it is no longer in the list, «Esto ya no está pendiente» |
-| `409` | «Alguien lo ha cambiado antes», with the name if `error.by` has it, and the row as it is now |
+| `409` | «Alguien lo ha cambiado antes», with the name if `error.by` has it, and the row as it is now. The same when it is «Deshacer», which is not offered again |
 | `502`, `503` | With `result_unknown`, «No se sabe si se ha guardado». With any other code, «No se ha guardado» |
 
 An approval is the exception, because its route is the one of today: `approval_unavailable` is also what the portal answers when

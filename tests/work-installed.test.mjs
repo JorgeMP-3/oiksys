@@ -162,6 +162,45 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     }));
   });
 
+  for (const where of ["Inicio", "Clientes"]) test(`what is written after an answer that was lost is saved, in ${where}`, (t) => open(t, "admin", async ({ page, api }) => {
+    const title = `Elegir el tirador ${where} ${name}`, first = title + " de haya", then = title + " de nogal", { id } = (await api("/api/bff/v1/my-clients")).body.clients.find((one) => one.name === CLIENT), { people } = (await api("/api/work/v1/people")).body;
+    await api(LIST, "POST", { title, client_id: id, due: null, assignee_id: people.find((one) => one.name === "Mateo Lino").id });
+    if (where === "Inicio") await page.reload();
+    else await page.goto(new URL(`/next/clientes/?cliente=${id}`, page.url()).href);
+    if (where === "Inicio") await row(page, title).locator(".ok-row-main").press("Enter");
+    await (where === "Inicio" ? page.locator(".ok-panel") : page.locator('[data-block="todos"] li', { hasText: title })).getByRole("button", { name: "Más acciones" }).click();
+    await option(page, "Editar").click();
+    const box = page.getByRole("dialog"), field = box.getByLabel("Qué hay que hacer"), save = box.getByRole("button", { name: "Guardar" });
+    // It is saved, and nobody hears it.
+    await page.route("**/edit", async (route) => { await route.fetch(); await route.abort(); }, { times: 1 });
+    await field.fill(first);
+    await save.click();
+    await box.getByText("No se sabe si se ha guardado.").waitFor();
+    await field.fill(then);
+    await press(page, save, "/edit");
+    await box.waitFor({ state: "detached" });
+    assert.equal((await api(`${LIST}?client=${id}`)).body.items.filter((one) => one.title === then).length, 1);
+  }));
+
+  test("«Deshacer» of what was given and is already finished reads what there is now", async (t) => {
+    const title = "Comprobar el tirador " + name;
+    await open(t, "carpentry", ({ api: other }) => open(t, "admin", async ({ page }) => {
+      const { id } = await write(page, title, { "Quién lo hace": "Mateo Lino" }), given = page.locator(".ok-done");
+      await row(page, title).locator(".ok-row-main").press("Enter");
+      // Given, and corrected by who gave it: that is what can be taken back.
+      await page.getByRole("button", { name: "Más acciones" }).click();
+      await option(page, "Editar").click();
+      await page.getByRole("dialog").locator('input[type="date"]').fill("2030-01-15");
+      await press(page, page.getByRole("dialog").getByRole("button", { name: "Guardar" }), "/edit");
+      const { revision } = (await other(LIST)).body.items.find((one) => one.id === id);
+      assert.equal((await other(`${LIST}/${id}/done`, "POST", { revision, done: true })).status, 200);
+      await press(page, given.getByRole("button", { name: "Deshacer" }), "/edit", 409);
+      await given.getByText(/lo ha cambiado antes/).waitFor();
+      await row(page, title).waitFor({ state: "detached" });
+      assert.equal(await given.getByRole("button", { name: "Deshacer" }).count(), 0);
+    }));
+  });
+
   test("a correction that is refused keeps what was written, and is not offered again", (t) => open(t, "admin", async ({ page }) => {
     const title = "Lijar el canto " + name;
     await write(page, title);

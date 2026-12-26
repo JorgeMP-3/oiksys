@@ -4,7 +4,7 @@
 // is half written lives in this browser until it is sent.
 import T from "./es-work.js";
 import { about, countOf, DECIDES, isAbsent, listsOf, flat, mineToo, nextTo, placed, placeOf, addressOf, localDay, todoRows } from "./home-model.js";
-import { copyOf, fieldsOf, onTheWay, overNow, perform, todoMaker, undoOf, LEAVES, TOGETHER } from "./work-actions.js";
+import { copyOf, fieldsOf, onTheWay, overNow, perform, todoMaker, undoOf, wayOut, LEAVES, TOGETHER } from "./work-actions.js";
 
 /**
  * @param {object} o
@@ -188,12 +188,15 @@ export function createHome({ sources, later, finished, outcome, send, address, m
 
   /** Does an action on a row. The row stays, waiting, until the server says yes; if it says no, it stays with the reason. */
   async function act(action, key, input = {}) {
+    if (!find(key) || state.busy.has(key)) return false;
+    // Nobody knows whether the last one was saved: it is looked at before anything else is sent. If it was, what has been
+    // written in a to-do since then goes on its way; there may be nothing left of it.
+    const before = state.problems.get(key), unsure = before?.kind === "unknown";
+    if (unsure) await check(key);
     const row = find(key);
-    if (!row || state.busy.has(key)) return false;
-    // Nobody knows whether the last one was saved: it is looked at before anything else is sent.
-    if (state.problems.get(key)?.kind === "unknown") { await check(key); return false; }
+    if (unsure && (action !== "edit" || !row || state.problems.has(key))) return false;
     if (action === "edit") {
-      const { change, both, same } = overNow(row, input);
+      const { change, both, same } = overNow(row, input, before?.action === "edit" && ["unknown", "notSaved"].includes(before.kind) ? before.input : null);
       if (both.length) set({ problems: with_(state.problems, key, { kind: "changed", who: "", action, input }) }); else if (same) set({ problems: with_(state.problems, key, null) });
       if (both.length || same) return same;
       input = change;
@@ -247,18 +250,22 @@ export function createHome({ sources, later, finished, outcome, send, address, m
   }
   /** Takes back the last thing done. The row returns when the server says so. */
   async function undo() {
-    const last = state.done?.undo;
+    const said = state.done, last = said?.undo;
     if (!last) return;
     // Taken: the second of two presses finds nothing to take back.
-    set({ done: { ...state.done, undo: null } });
+    set({ done: { ...said, undo: null } });
+    // It is offered again only if it can still go well. If somebody was first, what there is now is read.
+    const not = (problem) => { const again = wayOut(problem), source = sourceOf(last.row.key); set({ done: { ...said, undo: again ? last : null, problem } }); return again || !source ? undefined : load(source); };
+    const until = last.until > localDay(now()) ? last.until : null;
     if (last.action === "delete") {
       const made = await make(copyOf(last.row)), [again] = made?.ok ? todoRows({ schema_version: "oiksys-work.v1", items: [made.item] }) : [];
-      if (!again) return set({ done: { ...state.done, undo: last, problem: made?.problem ?? { kind: "busy" } } });
-      const row = placed(again, me);
-      return set({ done: null, focus: { key: row.key, at: Date.now() }, ...withRow("todos", row) });
+      if (!again) return not(made?.problem ?? { kind: "busy" });
+      // It is another one for the server, which has to be told again until when it waits.
+      const row = placed(again, me), waits = until && (await perform(send, "later", row, { until })).ok;
+      return set({ done: until && !waits ? { key: row.key, action: "back", title: row.title, undo: null } : null, focus: { key: row.key, at: Date.now() }, ...withRow("todos", row), ...(waits ? putOff(row.key, until) : {}) });
     }
-    const until = last.until > localDay(now()) ? last.until : null, [action, input] = undoOf(last.action, last.row, last.input, until), result = await perform(send, action, last.row, input);
-    if (!result.ok) return set({ done: { ...state.done, undo: last, problem: result.problem } });
+    const [action, input] = undoOf(last.action, last.row, last.input, until), result = await perform(send, action, last.row, input);
+    if (!result.ok) return not(result.problem);
     set({ ...(last.action === "later" ? putOff(last.row.key, until) : withRow(sourceOf(last.row.key), { ...last.row, revision: result.body?.revision ?? last.row.revision })), done: null, focus: { key: last.row.key, at: Date.now() } });
     if (last.action === "done" && state.finished) readFinished();
   }

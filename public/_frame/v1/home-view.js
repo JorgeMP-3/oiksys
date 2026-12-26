@@ -138,15 +138,13 @@ export function mountHome(place, { home, data, read, notes = [], seen: older = f
   const askApprove = (row) => ask({ title: t.confirm.title(row.name), text: t.confirm.text, body: (shut) => askEnd(shut, button({ label: t.confirm.action, variant: "primary", click: () => { shut(); home.act("approve", row.key); } })) });
   // Who may be given something of this client: whoever sees it. The server says it person by person, and checks it again.
   const able = (client) => (ui.people ?? []).filter((person) => !client || person.client_ids.includes(client));
-  // Pressed again when nobody knew whether it was saved, it has been looked at, and it was.
-  const checked = (key) => { const { done } = home.state(); return done?.key === key && done.action === "checked"; };
   function panel(row, view) {
     const state = home.state(), busy = state.busy.has(row.key), problem = state.problems.get(row.key), has = (id) => row.actions.includes(id), later = Boolean(row.until);
     const main = later ? "back" : ["done", "approve", "seen"].find(has), page = clientPageOf(row.client?.id, PAGES.clients), clientOf = (one) => { const href = clientPageOf(one?.id, PAGES.clients); return href ? html`<a href=${href}>${one.name}</a>` : one?.name; }, close = () => home.go({ view, open: null }), said = row.source === "reception" || row.kind === "notice";
     const rest = [
       ...(!later && has("openPlane") && row.href ? [{ id: "plane", label: a.openPlane, icon: "out", href: row.href, out: true }] : []),
       ...(has("assign") ? able(row.client?.id).filter((person) => !row.people.some((one) => one.id === person.id)).map((person) => ({ id: "to-" + person.id, label: a.assignTo(person.name), icon: "profile", run: () => home.act("assign", row.key, { person: person.id, people: [person], name: person.name }) })) : []),
-      ...(has("edit") ? [{ id: "edit", label: a.edit, icon: "edit", run: () => editTodo(row, { people: ui.people, clients: ui.clients, latest: () => home.find(row.key), save: async (change) => (await home.act("edit", row.key, change) || checked(row.key) ? null : home.state().problems.get(row.key) ?? { kind: "gone" }) }) }] : []),
+      ...(has("edit") ? [{ id: "edit", label: a.edit, icon: "edit", run: () => editTodo(row, { people: ui.people, clients: ui.clients, latest: () => home.find(row.key), save: async (change) => (await home.act("edit", row.key, change) ? null : home.state().problems.get(row.key) ?? { kind: "gone" }) }) }] : []),
       ...(has("delete") ? [{ id: "delete", label: a.delete, icon: "trash", run: () => home.act("delete", row.key) }] : []),
     ];
     const own = [

@@ -634,6 +634,55 @@ test("while nobody knows whether it was saved, pressing again looks and does not
   assert.deepEqual([sent.length, home.find("todos:d1")], [2, null]);
 });
 
+test("a to-do that was put off and deleted comes back with its day, and it is said when it could not have it", async () => {
+  const made = { status: 201, body: { item: { id: "d8", title: "Uno", due: null, revision: 1, can: ["done", "delete"] } } }, ok = { status: 200, body: { revision: 1 } }, later = async () => new Map([["todos:d1", MONDAY]]);
+  for (const [answer, waits, says] of [[ok, [["d8", MONDAY]], undefined], [undefined, [], "back"]]) {
+    const { home, sent } = await workshop({ later, answers: [ok, made, answer] });
+    await home.act("delete", "todos:d1");
+    await home.undo();
+    assert.deepEqual([home.lists().later.map((row) => [row.id, row.until]), home.state().done?.action, sent.at(-1)], [waits, says, ["/api/work/v1/todos/d8/later", { until: MONDAY }]]);
+    assert.equal(mine(home).includes("d8"), !waits.length);
+  }
+});
+
+test("«Deshacer» goes when somebody was first, and what there is now is read", async () => {
+  let list = items("Uno", "Dos");
+  const { home } = await workshop({ sources: { todos: async () => list }, answers: [{ status: 200, body: { revision: 2 } }, failure(409, "changed")] });
+  await home.act("assign", "todos:d1", { person: OTHER.id, people: [OTHER], name: OTHER.name });
+  assert.equal(others(home).length, 1);
+  // Mateo has finished it.
+  list = list.slice(1);
+  await home.undo();
+  assert.deepEqual([others(home), mine(home), home.state().done.problem.kind, home.state().done.undo], [[], ["d2"], "changed", null]);
+});
+
+test("what is written after an answer that was lost is saved too, and nobody else is named", async () => {
+  const was = { title: "Uno", due: null, client: null, person: null }, asked = { title: "Uno, medido", due: null, client: null, at: null, person: null, people: [], was }, ok = { status: 200, body: { revision: 3 } };
+  let list = items("Uno", "Dos"), later = new Map();
+  const { home, sent } = await workshop({ sources: { todos: async () => list }, later: async () => later, answers: [undefined, ok, undefined, ok] });
+  assert.equal(await home.act("edit", "todos:d1", asked), false);
+  list = [{ ...list[0], title: asked.title, revision: 2 }, list[1]];
+  // The same again: it was saved, and there is nothing to send.
+  assert.deepEqual([await home.act("edit", "todos:d1", { ...asked, title: "Uno, lijado" }), home.find("todos:d1").title, sent.length], [true, "Uno, lijado", 2]);
+  assert.deepEqual(sent[1][1], { revision: 2, title: "Uno, lijado" });
+  // What was lost was another thing: the correction goes all the same.
+  await home.act("later", "todos:d2", { until: MONDAY });
+  later = new Map([["todos:d2", MONDAY]]);
+  assert.equal(await home.act("edit", "todos:d2", { ...asked, title: "Dos, bien", was: { ...was, title: "Dos" } }), true);
+  assert.deepEqual([sent[3][1], home.lists().later.map((row) => row.title)], [{ revision: 1, title: "Dos, bien" }, ["Dos, bien"]]);
+});
+
+test("a correction whose answer was lost is not sent again if it was saved", async () => {
+  const asked = { title: "Uno, medido", due: null, client: null, at: null, person: null, people: [], was: { title: "Uno", due: null, client: null, person: null } };
+  let list = items("Uno");
+  const { home, sent } = await workshop({ sources: { todos: async () => list } });
+  await home.act("edit", "todos:d1", asked);
+  assert.deepEqual([await home.act("edit", "todos:d1", asked), home.state().problems.get("todos:d1").kind], [false, "notSaved"]);
+  await home.act("edit", "todos:d1", asked);
+  list = [{ ...list[0], title: asked.title, revision: 2 }];
+  assert.deepEqual([await home.act("edit", "todos:d1", asked), home.state().problems.size, home.state().done.action, sent.length], [true, 0, "checked", 2]);
+});
+
 test("who may not write a to-do has no form, whatever the address says", async () => {
   assert.equal((await workshop({ search: "?nuevo=1" })).home.state().form, true);
   const { home } = await workshop({ search: "?nuevo=1", writes: false });

@@ -3,7 +3,7 @@
 // filter and the period live in the address, so Back, a refresh and a copied link lead to the same place.
 import { blockFailure, chosenOf, clientOf, clientPeriodOf, clientsAddress, listFailure, listFilterOf, matching } from "./clients-model.js";
 import { about, byClient, isAbsent, listsOf } from "./home-model.js";
-import { copyOf, onTheWay, overNow, perform, problemOf, todoMaker, undoOf, TOGETHER } from "./work-actions.js";
+import { copyOf, onTheWay, overNow, perform, problemOf, todoMaker, undoOf, wayOut, TOGETHER } from "./work-actions.js";
 
 const REGISTRY = "/api/admin/client-registry";
 const today = () => new Intl.DateTimeFormat("sv-SE").format(new Date());
@@ -291,6 +291,8 @@ export function createClients({ reads, blocks, send, address, figures = false, d
       if (over.same) return null;
       change = over.change;
     }
+    // The day until which it waits: the server does not keep it for what is deleted.
+    const until = state.later.get(key);
     set({ busy: new Set([...state.busy, key]), done: null });
     const result = await perform(send, action, row, change), busy = new Set(state.busy);
     busy.delete(key);
@@ -302,16 +304,28 @@ export function createClients({ reads, blocks, send, address, figures = false, d
       return result.problem;
     }
     const given = change.person && change.person !== row.people[0]?.id;
-    set({ done: { of: one.id, action: given ? "given" : action, title: change.title ?? row.title, to: change.name, free: action === "edit" && !change.person ? change.at?.name ?? "" : null, did: action, input: change, at: change.at?.id, todo: { ...row, revision: result.body?.revision ?? row.revision }, client: one } });
+    set({ done: { of: one.id, action: given ? "given" : action, title: change.title ?? row.title, to: change.name, free: action === "edit" && !change.person ? change.at?.name ?? "" : null, did: action, input: change, until, at: change.at?.id, todo: { ...row, revision: result.body?.revision ?? row.revision }, client: one } });
     await again(one);
     return null;
   }
   async function unfinish() {
-    const { todo, client: one, did = "done", input: before } = state.done, [action, input] = undoOf(did, todo, before);
-    set({ done: { ...state.done, todo: null } });
+    const said = state.done, { todo, client: one, did = "done", input: before, until } = said, [action, input] = undoOf(did, todo, before);
+    set({ done: { ...said, todo: null } });
     const result = did === "delete" ? await make(copyOf(todo)) ?? { ok: false, problem: { kind: "busy" } } : await perform(send, action, todo, input);
-    if (!result.ok) { set({ done: { ...state.done, todo, problem: result.problem } }); return refused(result.problem); }
-    set({ done: null });
+    if (!result.ok) {
+      // It is offered again only if it can still go well. If somebody was first, what there is now is read.
+      const more = wayOut(result.problem);
+      set({ done: { ...said, todo: more ? todo : null, problem: result.problem } });
+      await refused(result.problem);
+      if (!more && client()?.id === one.id) await again(one);
+      return;
+    }
+    // What was deleted is another one for the server, which has to be told again until when it waits.
+    const row = { source: "todos", id: result.item?.id }, waits = did === "delete" && until > today();
+    if (waits) {
+      const { ok } = await perform(send, "later", row, { until });
+      set({ done: ok ? null : { of: one.id, action: "back", title: todo.title }, ...(ok ? { later: new Map([...state.later, [`todos:${row.id}`, until]]) } : {}) });
+    } else set({ done: null });
     await again(one);
   }
   /** @returns {Promise<{ kind: string } | null>} the problem, or null when it was saved; `twice`: this very one is on its way */

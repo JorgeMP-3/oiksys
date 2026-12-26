@@ -23,12 +23,12 @@ export function editTodo(row, { people, clients, latest, save }) {
   // what the portal keeps). For the others the client only changes for another one.
   const wrote = row.actions.includes("delete");
   // `still`: nothing else can be written, because it is being saved or because it is no longer theirs to change.
-  let problem = "", still = false, refused = false;
+  let problem = "", still = false, refused = false, lost = null;
   const change = (name) => (event) => { form[name] = event.target.value; problem = ""; box.draw(); };
   const written = () => { const chosen = chosenOf(), client = form.client || null; return { title: form.title.trim(), due: form.due || null, client, at: places.find((one) => one.id === client) ?? null, person: chosen?.id ?? null, people: chosen ? [chosen] : [], name: chosen?.name, was: fieldsOf(row) }; };
   /** Puts what this person has changed over how it is now, and says what the two have changed, as it is now. */
   const follow = () => {
-    const now = latest() ?? row, { change, both } = overNow(now, written()), said = { title: now.title, due: namedDay(now.due), client: now.client?.name, person: now.people[0]?.name };
+    const now = latest() ?? row, { change, both } = overNow(now, written(), lost), said = { title: now.title, due: namedDay(now.due), client: now.client?.name, person: now.people[0]?.name };
     row = now;
     fill(change);
     return both.map((field) => w.now[field](said[field]));
@@ -47,6 +47,7 @@ export function editTodo(row, { people, clients, latest, save }) {
     box.draw();
     const before = row.revision, why = await save(asked);
     if (!why) return close();
+    if (why.kind === "unknown") lost = asked;
     // After a no it is not offered again; what was written stays, to be copied.
     refused = still = why.kind === "denied";
     // Whoever was first has not lost anything, and neither has this person: each one sees what the other has put.

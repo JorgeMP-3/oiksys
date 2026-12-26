@@ -400,6 +400,23 @@ test("on the page of a client a correction keeps what somebody else has changed 
   assert.equal(sent.length, 1, "what the two have changed is said before it is sent");
 });
 
+test("taking back what somebody has changed since reads it again, and what was put off comes back with its day", async () => {
+  const row = { id: "d1", key: "todos:d1", source: "todos", title: "Medir", due: null, client: { id: ID(1), name: "Uno" }, revision: 1, people: [], actions: ["edit", "delete"] }, ok = { status: 200, body: { revision: 2 } }, made = { status: 201, body: { item: { id: "d8" } } }, days = async () => new Map([["todos:d1", "2099-01-04"]]);
+  let rows = [row];
+  const open = async (answers) => { const own = setup({ search: "?cliente=" + ID(1), blocks: ["todos"], block: { todos: async () => ({ kind: "ready", rows }) }, later: days, answers }); await own.clients.start(); await tick(); return own; };
+  const { clients } = await open([ok, { status: 409, body: {} }]);
+  await clients.edit(row, { title: "Medir dos veces", due: null, client: ID(1), person: null });
+  rows = [{ ...row, title: "Medir tres veces", revision: 3 }];
+  await clients.undo();
+  assert.deepEqual([clients.todo("todos:d1").title, clients.state().done.problem.kind, clients.state().done.todo], ["Medir tres veces", "changed", null]);
+  for (const [answer, until, says] of [[ok, "2099-01-04", undefined], [undefined, undefined, "back"]]) {
+    const { clients, sent } = await open([ok, made, answer]);
+    await clients.remove(row);
+    await clients.undo();
+    assert.deepEqual([sent.at(-1).slice(1), clients.withLater({ key: "todos:d8" }).until, clients.state().done?.action], [["/api/work/v1/todos/d8/later", { until: "2099-01-04" }], until, says]);
+  }
+});
+
 test("a to-do that nobody knows whether it was saved is looked at before it is sent again", async () => {
   const row = { id: "d1", key: "todos:d1", source: "todos", title: "Medir", revision: 1, people: [] };
   let rows = [row];

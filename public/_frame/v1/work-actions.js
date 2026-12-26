@@ -31,10 +31,11 @@ export const fieldsOf = (row) => ({ title: row.title, due: row.due ?? null, clie
 /**
  * A correction of a to-do over how it is now: somebody may have changed it while the question was open, and `input.was` is
  * how it was then. What this person has not touched is as it is now. `both`: what the two have changed, each one to
- * something else, which is not saved before saying it. `same`: there is nothing left to change.
+ * something else, which is not saved before saying it. `same`: there is nothing left to change. `lost`: what this person
+ * sent before and nobody answered: if it is what there is now, it is theirs, and nobody was first.
  */
-export function overNow(row, input) {
-  const now = fieldsOf(row), was = input.was ?? now, mine = Object.keys(FIELDS).filter((key) => input[key] !== was[key]), has = (key) => mine.includes(key);
+export function overNow(row, input, lost = null) {
+  const now = fieldsOf(row), was = Object.fromEntries(Object.entries(input.was ?? now).map(([key, value]) => [key, lost && now[key] === lost[key] ? now[key] : value])), mine = Object.keys(FIELDS).filter((key) => input[key] !== was[key]), has = (key) => mine.includes(key);
   const change = { ...input, was: now, title: has("title") ? input.title : now.title, due: has("due") ? input.due : now.due,
     ...(has("client") ? {} : { client: now.client, at: row.client ?? null }), ...(has("person") ? {} : { person: now.person, people: row.people, name: row.people[0]?.name }) };
   return { change, both: mine.filter((key) => now[key] !== was[key] && now[key] !== input[key]), same: Object.keys(FIELDS).every((key) => change[key] === now[key]) };
@@ -133,7 +134,7 @@ export function todoMaker(send, kept = { get: () => null, set() {} }, { uuid = (
 }
 
 /** What the problem offers next: trying again, reading again, or nothing. */
-export const wayOut = (problem) => ({ down: "retry", notSaved: "retry", unknown: "check" }[problem.kind] ?? null);
+export const wayOut = (problem) => ({ down: "retry", notSaved: "retry", unknown: "check", busy: "retry" }[problem.kind] ?? null);
 export const problemText = (problem) => (problem.kind === "changed" ? T.problems.changed(problem.who) : T.problems[problem.kind] ?? T.problems.down);
 
 /** A write of the browser: the session's token, JSON both ways, and an answer that is not JSON is an empty one. */
