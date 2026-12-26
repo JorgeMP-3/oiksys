@@ -109,6 +109,8 @@ export function taskRows(value, { link, plane = null }) {
   return Object.assign(rows, about({ missing: named("unavailable"), partial: [...named("partial"), ...(unsaid ? ["tasks"] : [])], more: value.more === true ? [{ id: "tasks", href: plane }] : [] }));
 }
 
+/** Which piece an address or a row is about: what is reviewed or, before there is something to review, the work itself. */
+export const pieceKeyOf = (item) => item.approval?.execution_id ?? [item.work_item?.id ?? text(item.work_item?.name), item.what].filter(Boolean).join(".");
 /**
  * The pieces that wait for a review, from GET /api/sections/studio (`to_review`), for whoever approves
  * (`capabilities.format_approvals`): for the rest it is not a decision of theirs. Which ones can be decided here, the

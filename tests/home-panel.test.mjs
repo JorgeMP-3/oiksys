@@ -32,7 +32,7 @@ test("Mi organización: by person, how many open, how many late and how many to 
     { id: BEA, name: "Bea", open: 3, late: 1, review: 0, href: `${PAGE}?persona=${BEA}` },
     { id: ANA, name: "Ana", open: 2, late: 1, review: 1, href: `${PAGE}?persona=${ANA}` },
     { id: CAI, name: "Cai", open: 0, late: 0, review: 2, href: `${PAGE}?persona=${CAI}` }]);
-  assert.deepEqual(block.unassigned, { open: 2, late: 1 });
+  assert.deepEqual(block.unassigned, { open: 2, late: 1, review: 0 });
   // Being late wins over the number of open ones.
   const order = orgBlock(orgFold(null, answer([piece("a", "2026-11-01", who(ANA, "Ana")), ...["b", "c", "d"].map((id) => piece(id, "2026-12-01", who(BEA, "Bea")))], [])), { today: TODAY });
   assert.deepEqual(order.people.map((p) => [p.name, p.open, p.late]), [["Ana", 1, 1], ["Bea", 3, 0]]);
@@ -94,6 +94,8 @@ test("Mi organización: a list that does not arrive is unknown, never zero; empt
   assert.deepEqual(half.people.map((p) => [p.open, p.late, p.review]), [[null, null, 1]]);
   // With no pieces in the list that arrived, but with the other missing: it is not «empty».
   assert.equal(orgBlock(orgFold(null, answer([], { state: "unavailable" })), { today: TODAY }).kind, "ready");
+  // What nobody has follows the same rule: a list that did not arrive is not zero.
+  assert.deepEqual(orgBlock(orgFold(null, answer([piece("1", null)], { state: "unavailable" })), { today: TODAY }).unassigned, { open: 1, late: 0, review: null });
   // An empty list with more pages is not «empty» either.
   assert.equal(orgBlock(orgFold(null, answer([], [], { pending: "p2" })), { today: TODAY }).kind, "ready");
   assert.match(dayOf(new Date("2026-11-17T12:00:00Z")), /^2026-11-1[678]$/);
@@ -205,8 +207,8 @@ test("Accesos rápidos: the first entries of the menu of the view, without Inici
 
 test("Inicio: the texts are only in es.js and the mounts use the models", async () => {
   const read = (path) => readFile(new URL("../" + path, import.meta.url), "utf8");
-  const [home, frame, org, pieces] = await Promise.all(["public/_frame/v1/inicio.js", "public/_frame/v1/frame.js", "public/_frame/v1/org.js", "public/_frame/v1/pieces.js"].map(read));
-  for (const text of [ES.inicio.org.title, ES.inicio.quick.title, ES.inicio.notices.title, ES.inicio.work.groups.late]) for (const source of [home, frame, org, pieces]) assert.ok(!source.includes(`"${text}"`), text);
+  const [home, frame, org] = await Promise.all(["public/_frame/v1/inicio.js", "public/_frame/v1/frame.js", "public/_frame/v1/org.js"].map(read));
+  for (const text of [ES.inicio.org.title, ES.inicio.quick.title, ES.inicio.notices.title, ES.inicio.work.groups.late]) for (const source of [home, frame, org]) assert.ok(!source.includes(`"${text}"`), text);
   // No more reads than the limit, and whoever receives 403 stays without the block.
   assert.match(org, /timeout = orgNext\(reads, Math\.round\(performance\.now\(\) - started\)\);\n        if \(\(state && !query\) \|\| timeout == null\) break;/);
   // With no shortcuts, the whole block stays hidden; each shortcut carries its icon and its name.
@@ -218,10 +220,15 @@ test("Inicio: the texts are only in es.js and the mounts use the models", async 
   assert.match(org, /if \(error\.status === 403\) return refused\(\);\n      need = planeLinkNeeded\(error\);\n    \}\n    if \(mine !== run\) return;\n    host\.setAttribute\("aria-busy", "false"\);\n    if \(need\) return host\.replaceChildren\(planeLinkLine\(need\)\);\n    const block = orgBlock/);
   // A figure that is a minimum says so: «+» in view and «o más» for the screen reader.
   assert.match(org, /value != null && more && el\("span", \{ class: "ok-sr", text: " " \+ o\.orMore \}\)/);
-  assert.match(pieces, /team && mountOrg\(/, "Piezas has it since Inicio is one list");
+  assert.match(frame, /if \(shows\("org\.work"\)\) mountOrg\(/);
   // The editor of «Mi vista» ticks the shortcuts in the list of the menu, and only if the view shows that block.
   const views = await read("public/_frame/v1/views.js");
   assert.match(views, /row\.title, !written && key === "menu" && row\.quick && d\.inicio\.includes\("quick\.access"\) && el\("span", \{ class: "ok-hint", text: e\.quick \}\)/);
   assert.match(ES.views.editor.menuHint, /Se ven las seis primeras, y las cuatro primeras en la barra del teléfono/);
   assert.ok(!views.includes(`"${ES.views.editor.quick}"`));
+});
+
+test("Mi organización: a review that nobody has is said below, so the people and the total add up", () => {
+  const block = orgBlock(orgFold(null, { schema_version: "nexo-estudio.v1", pending: [], to_review: [{ work_item: { id: "a" }, reviewers: [{ id: "1", display_name: "Ana" }] }, { work_item: { id: "b" }, reviewers: [] }] }), { today: "2026-12-25" });
+  assert.deepEqual([block.totals.review, block.people.reduce((sum, one) => sum + one.review, 0), block.unassigned.review], [2, 1, 1]);
 });

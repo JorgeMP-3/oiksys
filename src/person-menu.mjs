@@ -6,7 +6,7 @@ import PAGES from "../public/_frame/v1/pages.js";
 import T from "../public/_frame/v1/es.js";
 import W from "../public/_frame/v1/es-work.js";
 import H from "../public/_frame/v1/es-help.js";
-import about, { tasksBlock } from "./person-menu.es.mjs";
+import about, { partsOf, tasksBlock } from "./person-menu.es.mjs";
 
 // A slow directory or a broken view must not hold up the rest of the page. Both start together and share a deadline.
 export async function preferences(tools, order, ms = 1000) {
@@ -30,6 +30,9 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
     id, label, href, icon, out, about: about[id] ?? description ?? "",
   });
   const plane = INSTALLATION.plane, linked = Boolean(plane && connected);
+  // Piezas shows the approved ones of Paid Media too, also to who only has that. A place in the menu does not grant its other reads.
+  const paid = matrix.sections.some(section => section.id === "paid" && section.status === "ready") && see("paid");
+  const studio = see("studio");
   for (const section of matrix.sections) {
     const { id, status, description, icon } = section;
     if (status === "soon") continue;
@@ -42,9 +45,14 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
       const app = href.split("/")[1], own = [...INSTALLED.values()].find(one => (one.path ?? one.id) === app);
       if (!MODULE_PAGES.includes(app)) continue;
       if (own ? !granted.has(own.id) : CLIENT_MODULES.includes(app) ? !readable.has(app) : !see(id)) continue;
-    } else if (!see(id)) continue;
+    } else if (!see(id) && !(paid && id === "studio")) continue;
     const item = entry(id, sectionName(matrix, section), href, icon, description);
     if (module && section.health) item.health = section.health;
+    if (id === "studio") {
+      item.reads = [id, "paid"].filter(key => key === "paid" ? paid : studio);
+      // Whoever has one of its parts reads what that part is, not what the whole page does.
+      if (item.reads.length === 1) item.about = partsOf[id][item.reads[0]] ?? item.about;
+    }
     (module && id !== "administration" ? applications : pages).push(item);
     if (id !== "administration") daily.push(item);
   }
@@ -80,19 +88,19 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   const local = !plane && home;
   // Their agents and Recepción do not need the account of Plane: where one is not installed it answers 404, and nothing is
   // said about it. Without Recepción, the intake of Plane, which checks its own permission (home-model.js).
-  const sources = [["tasks", linked && home], ["pieces", linked && index.has("studio") && approve], ["reception", plane && home], ["signals", linked && index.has("paid")],
+  const sources = [["tasks", linked && home], ["pieces", linked && index.has("studio") && studio && approve], ["reception", plane && home], ["signals", linked && index.has("paid")],
     ["notifications", linked && home], ["agents", plane && home], ["clients", events && home], ["todos", local]].filter(([, on]) => on).map(([id]) => id);
   const can = [], notes = [], blocks = [];
   // The day is OikSys's own: also without Plane, and without this person's account in it.
   if (home) can.push("later");
   if (local) can.push("todos", "done", "outcome");
-  if (linked && index.has("studio") && approve) can.push("approve");
+  if (linked && index.has("studio") && studio && approve) can.push("approve");
   if (plane && !linked) notes.push("connect_plane");
   if (!user.role) notes.push("choose_role");
   if (user.can_manage_roles === true) can.push("clients");
   if (gallery) can.push("tools");
   for (const id of ["ads", "crm", "studio", "plan", "webs"]) {
-    if (!index.has(id) || (!linked && ["studio", "plan"].includes(id))) continue;
+    if (!index.has(id) || (id === "studio" && !studio) || (!linked && ["studio", "plan"].includes(id))) continue;
     const { label, href } = index.get(id);
     blocks.push({ id, label, href });
   }

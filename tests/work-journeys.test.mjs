@@ -43,17 +43,17 @@ for (const { name, wide, launch, context } of browsers()) {
       for (const text of names) assert.ok(said.includes(text.split("\n")[0]), `${text} is not in the list: ${said}`);
     });
 
-    open("Mi organización is in Piezas: who has what, and each name opens their pieces", "/next/estudio/?rol=admin", "[data-ok-view=team]", async ({ page }) => {
-      await page.getByRole("link", { name: "Mi organización" }).click();
+    open("«Equipo» in Piezas: who has what, and each name opens their pieces", "/next/estudio/?rol=admin", "[data-ok-view=team]", async ({ page }) => {
+      await page.locator("[data-ok-view=team]").click();
       await page.waitForURL(/\?vista=equipo$/);
-      const table = page.locator("[data-ok-org] table");
-      await table.waitFor();
-      assert.equal(await page.locator("[data-ok-board], .ok-board").filter({ visible: true }).count(), 0);
+      const person = page.locator(".pz-person").getByRole("link").first();
+      await person.waitFor();
+      assert.equal(await page.locator(".pz-path").filter({ visible: true }).count(), 0);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
-      const person = table.getByRole("link").first(), who = await person.innerText();
+      const who = await person.locator("b").innerText();
       await person.click();
-      await page.waitForURL(/\?persona=/);
-      await page.getByText(who).filter({ visible: true }).first().waitFor();
+      await page.waitForURL(/\?(persona=|mias=1)/);
+      await page.locator(".ok-row", { hasText: who }).first().waitFor();
     });
 
     open("a client says which figures are invented, and leads to its own plan", "/next/clientes/?rol=admin", ".ok-client", async ({ page }) => {

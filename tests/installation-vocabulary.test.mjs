@@ -66,6 +66,8 @@ test("all directory phrases in both genders, preserving the original default and
   assert.equal(f["work.clients.did.archive"], "Archivada");
   assert.equal(f["frame.search.groups.clientes"], "Comunidades");
   assert.equal(f["frame.local.noClientsNamed"], "Aparecen aquí cuando te dan acceso a una comunidad. Si falta alguna, pídeselo a {who}.");
+  assert.equal(f["pieces.noClient"], "Sin comunidad");
+  assert.equal(f["pieces.clients"], "Todas las comunidades");
   assert.equal(f["menu.clients"], "Tus comunidades y el trabajo de cada una.");
   assert.equal(f.userInput, "Cliente Nuevo · Comunidades · {marca}");
   const lines = ["| Key | Masculine | Feminine |", "|---|---|---|"];

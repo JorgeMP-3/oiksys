@@ -2,6 +2,7 @@
 // their owners give them today. It is only for the examples. Everything is kept in memory and shared by whoever opens the
 // example. Dates are counted from today.
 import { approvalRequest } from "../src/format-approvals.mjs";
+import { morePieces } from "./example/pieces-data.mjs";
 
 const ZONE = "Europe/Madrid", DAY_MS = 86400_000;
 const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -36,6 +37,7 @@ const START = {
       { n: 4, name: "Carrusel Dunas de invierno", format: "1080 × 1350", client: client(0), author: "luis", due: 5, state: "doing" },
       { n: 5, name: "Vídeo de la terraza al amanecer", format: "1080 × 1920", client: client(0), author: "marta", due: -3, state: "doing" },
       { n: 6, name: "Historia de monturas infantiles", format: "1080 × 1920", client: client(1), author: "luis", due: 9, state: "todo" },
+      ...morePieces(client),
       // Approved and with no advert yet: Paid Media has to publish them.
       { n: 17, name: "Banner de salida tardía el domingo", format: "1200 × 628", client: client(0), author: "marta", approvedAgo: 22, state: "approved" },
       { n: 18, name: "Vídeo de cita para una revisión visual", format: "1080 × 1920", client: client(1), author: "marta", approvedAgo: 47, state: "approved" },
@@ -96,10 +98,10 @@ export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], 
     const inside = (instant) => { const on = instant.slice(0, 10); return on >= (query.get("from") ?? day(-30)) && on <= (query.get("to") ?? on); };
     const pieceOf = one => ({ work_item: { id: `p${one.n}`, name: one.name, href: link("browse", `p${one.n}`) },
       project: { id: projectOf(one.client), name: client(one.client)?.name }, client: client(one.client),
-      format: one.format, kind: kindOf(one), due_date: day(one.due), assignees: [person(one.author)] });
+      format: one.format, kind: kindOf(one), due_date: day(one.due), assignees: one.author ? [person(one.author)] : [] });
     const approvedAt = one => one.approvedAt ?? ago(one.approvedAgo);
     const ready = () => pieces().filter(one => one.state === "approved" && inside(approvedAt(one)))
-      .map(one => ({ ...pieceOf(one), approved_at: approvedAt(one), formats: [one.format.replaceAll(" × ", "x")], linked_ads: 0 }));
+      .map(one => ({ ...pieceOf(one), approved_at: approvedAt(one), formats: [one.format.replaceAll(" × ", "x")], delivery: { href: link("browse", `p${one.n}-entrega`) }, linked_ads: 0 }));
     // The figures of Anuncios for each client whose project this person is in, in thirty days: the same ones as in its page.
     const measured = (rowsOf) => clients.flatMap(({ id }, i) => (!directory.has(id) || !inPlane({ client: id }) || !FIGURES[i] || (query.has("project_id") && projectOf(id) !== query.get("project_id")) ? []
       : rowsOf(i).map(row => ({ client: client(id), project: { id: projectOf(id), name: client(id).name }, currency: "EUR", period: { from: day(-30), to: day(-1) }, ...row }))));
@@ -124,9 +126,9 @@ export function workDemo({ company, clients, me: first = PEOPLE[company][0][0], 
         const own = pieces(), [olga, luis] = ["olga", "luis"].map(key => ids[key] ?? key);
         return [200, { schema_version: "nexo-estudio.v1", next_cursor: {},
           performance: measured(i => (ADVERTS[i] ?? []).map(([name, verdict, spend, cpl]) => ({ creative: { name }, verdict: VERDICT[verdict], metrics: { spend, leads: Math.round(spend / cpl), cpl } }))),
-          pending: own.filter(one => PHASE[one.state]).map(one => ({ ...pieceOf(one), phase: PHASE[one.state] })),
+          pending: own.filter(one => PHASE[one.state]).map(one => ({ ...pieceOf(one), phase: one.phase ?? PHASE[one.state] })),
           to_review: own.filter(one => one.state === "review" && inside(ago(one.ago))).map(one => ({
-            ...pieceOf(one), what: "format", note: one.note, author: person(one.author), reviewers: [person(one.author === olga ? luis : olga)], since: ago(one.ago), ...(approve ? { approval: approval(one) } : {}),
+            ...pieceOf(one), what: one.what ?? "format", note: one.note, author: person(one.author), reviewers: [person(one.author === olga ? luis : olga)], since: ago(one.ago), ...(approve && !one.what ? { approval: approval(one) } : {}),
           })) }];
       }
       if (route === "notifications") {

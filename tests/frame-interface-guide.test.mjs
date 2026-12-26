@@ -14,7 +14,7 @@ import { WRITTEN_GUIDES } from "../src/guides.mjs";
 import { personMenu } from "../src/person-menu.mjs";
 import PAGES from "../public/_frame/v1/pages.js";
 import H from "../public/_frame/v1/es-help.js";
-import { opening } from "../public/_frame/v1/pieces-model.js";
+import { placeOf } from "../public/_frame/v1/pieces-model.js";
 import T from "../public/_frame/v1/es.js";
 import W from "../public/_frame/v1/es-work.js";
 
@@ -84,8 +84,8 @@ test("the table «Antes → Ahora» has every entry of the menu of the frame, wi
   // The blocks of the Inicio of before, each in the page that has it now.
   const now = Object.fromEntries([...html.matchAll(/<tr><td>Inicio › ([^<]+)<\/td><td><a class="ok-link" href="([^"]+)">([^<]+)<\/a>([^<]*)<\/td>/g)].map((m) => [m[1], [m[2], m[3] + m[4]]]));
   assert.deepEqual(now, { "Avisos": ["/next/", "Inicio › «Te toca»"], "Accesos rápidos": ["/next/todo/", "Menú completo: lo primero, en tu menú"], "Te toca hoy": ["/next/", "Inicio › «Te toca»"], "Notificaciones": ["/next/", "Inicio › «Avisos»"],
-    "Mi organización": ["/next/estudio/?vista=equipo", "Piezas › «Mi organización»"], "Tus clientes": ["/next/clientes/", "Clientes"], "Por clasificar": ["/next/", "Inicio › «Te toca»"] });
-  assert.equal(opening("?vista=equipo").view, "team", "the address of that view is the one Piezas reads");
+    "Mi organización": ["/next/estudio/?vista=equipo", "Piezas › «Equipo»"], "Tus clientes": ["/next/clientes/", "Clientes"], "Por clasificar": ["/next/", "Inicio › «Te toca»"] });
+  assert.equal(placeOf("?vista=equipo").view, "team", "the address of that view is the one Piezas reads");
   // A section «en preparación» is not in the menu, so it is not in the guide.
   assert.ok(matrix.sections.some((s) => s.status === "soon"));
   for (const soon of matrix.sections.filter((s) => s.status === "soon")) assert.equal(row(soon.id), undefined, soon.id);

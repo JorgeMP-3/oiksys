@@ -304,7 +304,6 @@
 .ok .ok-card .ok-figure { font-size: var(--ok-t-figure-sm); }
 /* A heading inside a card names the card: one step under a section's heading on the ground. */
 .ok .ok-card .ok-h2 { font-size: var(--ok-t-title); }
-.ok .ok-block > .ok-track { margin-bottom: var(--ok-sp-2); }
 .ok .ok-metric dt { order: -1; }
 .ok a.ok-metric { color: inherit; text-decoration: none; }
 .ok a.ok-metric:hover { background: var(--ok-surface-2); }
@@ -550,23 +549,9 @@
 .ok .ok-block .ok-item:last-child { border-bottom: 0; }
 .ok .ok-block .ok-item p { margin-top: var(--ok-sp-1); }
 .ok .ok-block .ok-piece-kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); gap: var(--ok-sp-3); margin: var(--ok-sp-2) 0 0; padding-top: 0; border-top: 0; }
-/* Studio pieces: the path of a piece reads as one row of columns of equal width on a laptop (from 1248 px of
-   window: about 930 px of sheet), as many as the page shows (three without Paid Media's). Below that, the usual
-   grid stacks them in the same order. A column grows with its cards and scrolls with the page. Only the flow: the
-   second view keeps the usual grid. A badge that says «late» wraps inside its narrow column. */
-@media screen and (min-width: 78rem) {
-  .ok .ok-grid[data-ok-dept="studio"]:has(> [data-ok-block="todo"]) { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
-}
-.ok .ok-grid[data-ok-dept="studio"] .ok-badge { white-space: normal; }
 .ok .ok-check { display: inline-flex; align-items: center; gap: var(--ok-sp-2); min-height: var(--ok-h-sm); margin-top: var(--ok-sp-2); color: var(--ok-fg); font-size: var(--ok-t-small); font-weight: 500; cursor: pointer; }
 .ok .ok-check .ok-hint { display: block; font-weight: 400; }
 .ok .ok-check input { flex: none; width: 1.125rem; height: 1.125rem; margin: 0; accent-color: var(--ok-action); color-scheme: var(--ok-scheme); }
-.ok .ok-approval-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--ok-sp-2) var(--ok-sp-3); margin-top: var(--ok-sp-3); }
-.ok .ok-approval-actions > p { margin: 0 auto 0 0; }
-.ok .ok-dialog.ok-approval { padding: var(--ok-sp-5); }
-.ok .ok-approval h2 { margin: 0 0 var(--ok-sp-2); font: 600 var(--ok-t-title) / 1.2 var(--ok-font-head); }
-.ok .ok-approval p { margin: 0 0 var(--ok-sp-3); color: var(--ok-fg-2); }
-.ok .ok-approval ul { max-height: 40dvh; margin: 0; padding-left: 1.125rem; overflow-y: auto; }
 .ok .ok-feed { margin: 0; padding: 0; list-style: none; font-size: var(--ok-t-small); }
 .ok .ok-feed li { display: grid; grid-template-columns: 2.75rem minmax(0, 1fr); gap: 0.625rem; padding: 0.625rem 0; border-bottom: 1px solid var(--ok-line); color: var(--ok-fg-2); }
 .ok .ok-feed time { color: var(--ok-fg-3); font: 500 var(--ok-t-caption) / 1.6 var(--ok-font-num); }
@@ -803,7 +788,7 @@
   .ok .ok-rail, .ok .ok-scrim, .ok .ok-top, .ok .ok-skip, .ok .ok-search-box, .ok .ok-skel, .ok .ok-dialog,
   .ok .ok-btn, .ok button:not(.ok-video-poster), .ok form, .ok form.ok-form, .ok .ok-filters, .ok .ok-chips, .ok .ok-seg, .ok .ok-select,
   .ok .ok-input, .ok .ok-check, .ok .ok-field:has(> .ok-seg, > .ok-select, > .ok-input),
-  .ok .ok-approval-actions, .ok .ok-standin-actions, .ok .ok-section:has(> .ok-card.ok-form .ok-seg), .ok .ok-new { display: none; }
+  .ok .ok-standin-actions, .ok .ok-section:has(> .ok-card.ok-form .ok-seg), .ok .ok-new { display: none; }
   /* Clients: the way back to the list and the «Abrir …» line of each block lead nowhere on paper. */
   .ok [data-ok-client-period] { display: none; }
   .ok [data-ok-clients-crumb], .ok [data-ok-client-open] { display: none; }
@@ -865,7 +850,7 @@
      so the reading of a metric stays with its chart and a folded table with its label. */
   .ok .ok-report-unit { display: block; }
   .ok .ok-report-unit > * + * { margin-top: var(--ok-sp-3); }
-  /* Estudio and Paid Media: a block's list can be longer than a sheet. In a grid, a card that cannot be split was
+  /* Paid Media: a block's list can be longer than a sheet. In a grid, a card that cannot be split was
      pushed whole to the next page (a real PDF left the first page with only the heading) and the odd block kept
      half the width with the other half blank. On paper the blocks follow one another at full width, as the
      boards do, and a block breaks between its pieces. */

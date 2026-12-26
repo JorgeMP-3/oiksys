@@ -1,9 +1,9 @@
-// OikSys frame v1 · Paid Media and Studio lists from GET /api/sections/<section>.
+// OikSys frame v1 · Paid Media lists from GET /api/sections/<section>.
 // A missing list is unavailable. A missing figure stays unknown.
 import { displayDate } from "../../display-dates.js";
 import { metricValue } from "../../display-numbers.js";
 
-// Map each block to its response field. The Studio board (pieces-model.js) uses the same list and row rules.
+// Map each block to its response field.
 export const BLOCKS = {
   paid: { ready: "ready_to_publish", stats: "stats", alerts: "alerts", offer_alerts: "offer_alerts" },
 };

@@ -192,7 +192,7 @@ test("the example agency answers rows that can be drawn, and the workshop has no
   const clients = ["Uno", "Dos", "Tres", "Cuatro"].map((name, i) => ({ id: "cl_" + String(i).padStart(26, "0"), name })), ask = (company, path) => workDemo({ company, clients }).answer("GET", new URL(path, "http://localhost"));
   const [, plan] = ask("agency", "/api/sections/plan"), [, pieces] = ask("agency", "/api/sections/studio"), [, talks] = ask("agency", "/api/reception/v1/summary");
   assert.equal(taskRows(plan, { link }).length, 5);
-  assert.ok(pieceRows(pieces, { link, approves: true }).every((row) => row.actions.includes("approve")));
+  assert.deepEqual(pieceRows(pieces, { link, approves: true }).filter((row) => !row.actions.includes("approve")).map((row) => row.name), ["Propuesta de campaña de primavera"], "a proposal only opens");
   assert.ok(receptionRows(talks).every((row) => row.href));
   for (const path of ["/api/sections/plan", "/api/agentes/v2/notices", "/api/sections/notices"]) assert.equal(ask("workshop", path)[0], 404);
 });
