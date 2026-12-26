@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { adsOf, advertsOf, FIGURES, reportOf } from "../deploy/example/results-data.mjs";
+import * as facts from "../public/_frame/v1/results-facts.js";
 import R from "../public/_frame/v1/es-results.js";
 import { adsVerdictOf, beforeOf, causesOf, datesOf, partedOf, periodOf, placeOf, queryOf, segmentsOf, todayIs, totalOf, verdictOf, whyOf } from "../public/_frame/v1/results-facts.js";
 
@@ -62,4 +63,37 @@ test("the adverts of a client add up to its spend and its leads, to the cent and
     if (own.some((one) => one.leads === null)) assert.ok(known < all.leads, dates);
     else assert.equal(known, all.leads, dates);
   }
+});
+
+test("a unit of the CRM that could not be read is named, and is not taken for one that does not exist", () => {
+  const read = { unit: "lead", table: { total: { total: { current: 3, previous: 2 } } } }, unread = { unit: "opportunity", status: "unavailable" };
+  assert.deepEqual(facts.unreadOf({ totals: [read, unread], sources: [] }, null), ["opportunity"]);
+  assert.deepEqual(facts.unreadOf({ totals: [read], sources: [] }, null), []);
+  assert.deepEqual(facts.unreadOf(null, null), []);
+  assert.match(R.missing.unread(["opportunity"]), /oportunidades/);
+});
+
+test("the page waits only for what is being read: without one of the two parts it says what the other has", () => {
+  const group = { leads: { current: 4, previous: 2 }, cpl: { current: 1, previous: 1 } }, loading = { kind: "loading", groups: [] };
+  const says = (answer, ads) => { const { said, waiting } = facts.saidOf({ answer, segments: [], ads }); return [said?.kind ?? null, waiting]; };
+  assert.deepEqual(says({ kind: "ready", report: null }, { kind: "absent", groups: [] }), [null, false], "only the report, and there is none");
+  assert.deepEqual(says(null, { kind: "empty", groups: [] }), [null, false], "only the ads, and there are none");
+  assert.deepEqual(says(null, loading), [null, true]);
+  assert.deepEqual(says({ kind: "loading" }, { kind: "ready", groups: [group] }), [null, true]);
+  assert.deepEqual(says({ kind: "down" }, { kind: "ready", groups: [group] }), ["good", false]);
+});
+
+test("whoever has one client still sees what comes for a project that is not in their list", () => {
+  const [one, two] = [{ project: "p", identifier: "UNO", name: "Uno" }, { project: "q", identifier: "DOS", name: "Dos" }], own = { item: { project: { id: "p" } } }, other = { item: { project: { id: "z", name: "Otra" } } };
+  assert.deepEqual(facts.rowsFor([own, other], one, [one]), [own, other]);
+  assert.deepEqual(facts.rowsFor([own, other], one, [one, two]), [own], "with more than one, it is in «Todos los clientes»");
+  assert.deepEqual(facts.rowsFor([own, other], null, [one, two]), [own, other]);
+  assert.deepEqual(facts.othersOf([own.item, other.item, other.item], [one, two]).map(({ id, name }) => [id, name]), [[null, "Otra"]]);
+});
+
+test("impressions and CTR are said when the answer brings them, and only then", () => {
+  const client = { project: "p" }, row = { project: { id: "p" }, currency: "EUR", source: "meta", spend: "10", leads: 2, cpl: "5" };
+  const [full] = facts.adsOf(client, [{ ...row, impressions: 1200, ctr: "1.5" }], [row]), [bare] = facts.adsOf(client, [{ ...row, impressions: null }], [row]);
+  assert.deepEqual([full.impressions, full.ctr], [{ current: 1200, previous: null }, { current: 1.5, previous: null }]);
+  assert.deepEqual([bare.impressions, bare.ctr], [undefined, undefined]);
 });

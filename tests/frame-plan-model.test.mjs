@@ -127,6 +127,9 @@ test("a campaign of last month that goes on but still has adverts with its offer
 
 test("a project without a name is said by its short one, and does not break the list", () => {
   const nameless = state([]);
-  nameless.value.projects = [{ project: { id: "p", name: null, identifier: "CLI" } }, { project: { id: "q", name: "Another" } }];
-  assert.deepEqual(byClient(nameless).map(({ project }) => project.id), ["q", "p"]);
+  const projects = [{ project: { id: "p", name: null, identifier: "CLI" } }, { project: { id: "q", name: "Another" } }];
+  for (const list of [projects, projects.toReversed()]) {
+    nameless.value.projects = list;
+    assert.deepEqual(byClient(nameless).map(({ project }) => project.id), ["q", "p"]);
+  }
 });
