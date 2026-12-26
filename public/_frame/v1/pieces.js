@@ -44,7 +44,7 @@ pieces.subscribe(show);
 const draw = mountPieces(document.querySelector("[data-ok-pieces]"), { pieces, sees, link, projects: () => projects, alone: () => alone,
   // Where to link the account: what the server says in its answer, or the session. Only an address of this site.
   connect: (own) => { const way = planeLinkNeeded({ status: 409, code: "plane_link_required", connect: own })?.connect ?? connect; return way && connectHref(way); },
-  who: () => { if (!asked) { asked = true; readAdministrators().then((names) => { who = namedSentence("{who}", names.filter((name) => name !== data.person?.name), P.admins); if (who) draw(); }); } return who ?? P.who; } });
+  who: () => { if (!asked) { asked = true; readAdministrators().then((names) => { who = namedSentence("{who}", names.filter((name) => name !== data.person?.name), P.admins); if (who) draw(); }); } return who ?? P.whoRuns; } });
 addEventListener("popstate", pieces.moved);
 returned(pieces.fresh);
 pieces.start();

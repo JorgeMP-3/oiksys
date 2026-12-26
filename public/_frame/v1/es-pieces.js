@@ -27,7 +27,7 @@ export default catalogue({
   span: { flow: (dates) => `En revisión y por publicar solo salen las ${dates ? `de estas fechas: ${dates}` : "de los últimos 30 días"}.`, review: (dates) => `Solo salen las enviadas a revisión ${dates ? `en estas fechas: ${dates}` : "en los últimos 30 días"}.`, approved: (dates) => `Solo salen las aprobadas ${dates ? `en estas fechas: ${dates}` : "en los últimos 30 días"}.`, dates: (from, to) => `${/^\d/.test(from) ? "del" : "de"} ${from} ${/^\d/.test(to) ? "al" : "a"} ${to}`, change: "Cambiar fechas" },
   partial: "Hay más en revisión sin cargar: alguna de estas puede estar ya allí.", kindNote: "El tipo no filtra las que están por publicar.",
   down: { studio: ["No se han podido leer las piezas", "Lo que haya en Plane sigue ahí."], step: (step) => `No se ha podido leer «${step}».`, more: "No se han podido cargar más." },
-  denied: ["No tienes acceso a las piezas", "Pídeselo a {who}."], who: "quien administra", admins: { and: ", ", or: " o ", orBeforeO: " u ", more: " u otra persona que administra" },
+  denied: ["No tienes acceso a las piezas", "Pídeselo a {who}."], whoRuns: "quien administra", admins: { and: ", ", or: " o ", orBeforeO: " u ", more: " u otra persona que administra" },
   link: ["Tu cuenta no está conectada con Plane", "Las piezas se guardan allí. Conéctala una vez y vuelves aquí."], linkAsk: ["Tu cuenta no está conectada con Plane", "Las piezas se guardan allí. Pídeselo a {who}."], connect: "Conectar",
   noProjects: ["Aún no estás en ningún proyecto de Plane", "Cuando alguien te añada a uno, sus piezas saldrán aquí."],
   // Approving several, seeing each one.

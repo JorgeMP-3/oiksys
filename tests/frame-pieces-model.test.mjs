@@ -192,6 +192,10 @@ test("only what the server can approve offers it: whole, not blocked, and with i
   assert.equal(offers({ approval: half }), false);
 });
 
+test("the filter of whose pieces and who administers have each their words", () => {
+  assert.deepEqual([P.who, P.whoRuns], ["De quién", "quien administra"]);
+});
+
 test("a client is said by its name, also when the session has not brought its projects", () => {
   const piece = { ...pending(1, "briefing"), project: { id: uuid(900), identifier: "PRU", name: "Luna" } }, own = groupsOf({ pending: whole([piece]), review: emptyList(), approved: null }, { today: context.today, link, projects: [], words: P });
   assert.deepEqual(own.flatMap((group) => group.rows.map((row) => [row.client.name, row.said])), [["Luna", "En briefing"]]);

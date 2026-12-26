@@ -132,7 +132,7 @@ for (const { name, wide, launch, context } of browsers()) {
     open("how the pieces went keeps its filters and says all its figures", PAGE + "?vista=rendimiento", async ({ page }) => {
       const all = await page.locator(".pz-person").count();
       await choose(page, "Cliente", "Óptica Nortelia");
-      await page.waitForFunction((n) => document.querySelectorAll(".pz-person").length < n, all);
+      await page.waitForFunction((n) => { const now = document.querySelectorAll(".pz-person").length; return now > 0 && now < n; }, all);
       assert.match(page.url(), /vista=rendimiento.*proyecto=/);
       const first = page.locator(".pz-person").first();
       for (const id of ["spend", "impressions", "ctr", "leads", "cpl", "verdict"]) assert.ok(await first.locator(`.is-${id}`).isVisible(), id);
