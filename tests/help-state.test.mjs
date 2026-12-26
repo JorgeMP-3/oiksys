@@ -5,10 +5,10 @@ import { createHelp } from "../public/_frame/v1/help-state.js";
 import { guidesFor, hasOf, matching, meantBy, placeOf } from "../public/_frame/v1/help-model.js";
 import T from "../public/_frame/v1/es-help.js";
 
-function page({ write, issues = [] } = {}) {
-  const sent = [], kept = new Map(), place = { search: "" };
+function page({ write, issues = [], kept = new Map(), from = "id" } = {}) {
+  const sent = [], place = { search: "" };
   let made = 0;
-  const help = createHelp({ offered: ["guides", "problems"], uuid: () => `id-${++made}`,
+  const help = createHelp({ offered: ["guides", "problems"], uuid: () => `${from}-${++made}`,
     read: async (url) => (url.endsWith("/me") ? { grants: issues, createRepos: ["a/b"], admin: false } : { items: issues, nextOffset: null }),
     send: async (url, body) => { sent.push([url, body]); return write(); },
     address: { search: () => place.search, push: (query) => { place.search = query; }, replace: (query) => { place.search = query; } },
@@ -70,6 +70,32 @@ test("the answer of one that was closed does not touch the one that is being wri
   assert.deepEqual([help.state().form.title, help.state().form.problem], ["El tercero", "failed"]);
 });
 
+test("the form that was open with something written is there when the page is loaded again, and no other is", async () => {
+  const kept = new Map(), refuse = () => ({ status: 503, body: null }), again = (from) => { const { help, sent } = page({ write: refuse, kept, from }); help.resume("Clientes"); return { help, sent }; };
+  const { help } = page({ write: refuse, kept });
+  help.tell({ page: "Clientes" });
+  assert.equal(again("empty").help.state().form, null, "with nothing written there is nothing to go on with");
+  help.write({ title: "No guarda" });
+  help.write({ withPage: false });
+  // Before anything is read: it is what they were writing, whether the module answers or not.
+  const next = again("next"), { title, page: name, withPage, id, sending } = next.help.state().form;
+  assert.deepEqual([title, name, withPage, id, sending], ["No guarda", "Clientes", false, "id-1", false]);
+  await next.help.submit("");
+  assert.equal(next.sent[0][1].requestId, "id-1", "sent again, it is the same one");
+  // Closed, it waits to be asked for.
+  next.help.closeForm();
+  const closed = again("closed").help;
+  assert.equal(closed.state().form, null);
+  closed.tell();
+  assert.equal(closed.state().form.title, "No guarda");
+  assert.equal(again("opened").help.state().form.title, "No guarda", "opened again without writing in it");
+  closed.moved();
+  assert.equal(again("moved").help.state().form, null, "the way back closes it");
+  closed.tell({ kind: "tool" });
+  closed.write({ title: "Avisarme" });
+  assert.deepEqual([again("tool").help.state().form.kind, again("tool").help.state().form.title], ["tool", "Avisarme"]);
+});
+
 test("asking for a tool keeps its own draft and says what it is", async () => {
   const { help, sent } = page({ write: () => ({ status: 201, body: { repo: "a/b", number: 4 } }) });
   await help.load();
@@ -97,6 +123,26 @@ test("the answers use the words of each company, and nobody reads about what the
   assert.match(clinic, /Pacientes/);
   assert.doesNotMatch(clinic, /\{[a-z]+\}|\b(?:clientes?|piezas?|proyectos?|plane|leads?|gasto|concesionarios?)\b/i);
   assert.match(said(["approve", "keys", "connect_plane"]), /Aprobar una pieza.*Plane/);
+});
+
+test("each one is told how they get a permission, and nobody is sent to ask themselves", () => {
+  const about = { guides: [{ id: "x", group: "first", title: "", about: "", steps: [] }], tools: {}, issues: true };
+  const has = hasOf({ can: ["own_permissions", "clients", "connect_plane"], blocks: ["plane"], catalogue: [{ items: [{ id: "administration" }] }] }, about);
+  const last = (names, id) => guidesFor(about, has, { clients: "Clientes", all: "Menú completo", ...names }).flatMap((group) => group.items).find((one) => one.id === id).steps.at(-1), all = (names) => guidesFor(about, has, names).flatMap((group) => group.items.flatMap((one) => one.steps)).join(" ");
+  // An owner gives it to themselves, alone or not. Alone, no step sends them to anybody.
+  for (const who of [null, "Mateo Lino"]) assert.match(last({ own: true, who }, "falta"), /Dátelo en Administración, en «Permisos»\.$/);
+  assert.doesNotMatch(all({ own: true, who: null }), /\{who\}|\{give\}|null|[Pp]ídeselo|díselo/);
+  assert.match(all({ own: true, who: "Mateo Lino" }), /díselo también a Mateo Lino\./);
+  // Whoever administers without being an owner, and everybody else, ask somebody.
+  for (const who of ["otra persona que administra", "quien administra"]) assert.match(last({ own: false, who }, "falta"), new RegExp(`Pídeselo a ${who}\\.$`));
+  // That nobody has given it to them is not known: the company may not have it.
+  assert.match(last({ own: true, who: null }, "falta"), /puede que no tengas permiso/);
+  assert.match(last({ own: true, who: null }, "alta"), /no da permiso a nadie/);
+});
+
+test("that each part of a client says which application it comes from is told where there is one", () => {
+  const ids = (data) => { const about = { guides: [], tools: {} }; return guidesFor(about, hasOf(data, about)).flatMap((group) => group.items.map((one) => one.id)); };
+  assert.deepEqual([{}, { blocks: [] }, { blocks: ["plane"] }].map((data) => ids(data).includes("cliente")), [false, false, true]);
 });
 
 test("the first day and where each thing is now are told with the menu of today, where there was one before", () => {

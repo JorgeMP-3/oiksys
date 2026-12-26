@@ -32,7 +32,7 @@ export function createHelp({ read, send, address, drafts, offered, projects = {}
     set({ ...place, problem: null, ...(before && !place.open ? { focus: { key: before, at: Date.now() } } : {}) });
     openItem();
   }
-  const moved = () => { set({ ...placeOf(address.search(), offered), form: null, problem: null }); openItem(); };
+  const moved = () => { closeForm(); set({ ...placeOf(address.search(), offered), problem: null }); openItem(); };
 
   // ── The problems ──
   // One reading of the list at a time: «Ver más» and the page that reads again by itself would undo each other.
@@ -85,15 +85,26 @@ export function createHelp({ read, send, address, drafts, offered, projects = {}
   // The same request id goes with each try until it arrives, so that trying again never makes a second one. What is
   // written while one is on its way, after closing it, is another one: no answer of the first touches it.
   const going = new Set();
+  const keptOf = (kind) => JSON.parse(drafts.get(kind ?? "problem") ?? "null");
+  /** What is written, until it arrives, and whether its form is open. */
+  const keep = ({ kind, title, body, repo, id, page, withPage }, open) => drafts.set(kind ?? "problem", title || body ? JSON.stringify({ title, body, repo, id, ...(page ? { withPage } : {}), open }) : null);
   function tell({ title = "", page = null, kind = null } = {}) {
-    const kept = JSON.parse(drafts.get(kind ?? "problem") ?? "null");
-    set({ form: { title, body: "", repo: state.me?.createRepos[0] ?? null, kind, page: kind ? null : page, withPage: Boolean(page) && !kind, id: uuid(), ...(title ? {} : kept), problem: null, said: null, sending: false }, done: null });
+    const { open, ...kept } = (!title && keptOf(kind)) || {}, form = { title, body: "", repo: state.me?.createRepos[0] ?? null, kind, page: kind ? null : page, withPage: Boolean(page) && !kind, id: uuid(), ...kept, problem: null, said: null, sending: false };
+    if (kept.id) keep(form, true);
+    set({ form, done: null });
+  }
+  /** The page has been loaded again with the form open and something written in it: it goes on where it was. */
+  const resume = (page) => { const kind = [null, "tool"].find((one) => keptOf(one)?.open); if (kind !== undefined) tell({ page, kind }); };
+  function closeForm() {
+    const { form } = state;
+    if (form && keptOf(form.kind)?.id === form.id) keep(form, false);
+    if (form) set({ form: null });
   }
   function write(change) {
     if (state.form.sending) return;
     const form = { ...state.form, ...change, problem: null, said: null };
     if (going.has(form.id)) form.id = uuid();
-    drafts.set(form.kind ?? "problem", form.title || form.body ? JSON.stringify({ title: form.title, body: form.body, repo: form.repo, id: form.id }) : null);
+    keep(form, true);
     set({ form });
   }
   async function submit(line, named = (title) => title) {
@@ -111,7 +122,7 @@ export function createHelp({ read, send, address, drafts, offered, projects = {}
       // The permission may have changed while it was being written: the button goes with it.
       return problem === "denied" ? load({ quiet: true }) : undefined;
     }
-    if (JSON.parse(drafts.get(key) ?? "null")?.id === form.id) drafts.set(key, null);
+    if (keptOf(form.kind)?.id === form.id) drafts.set(key, null);
     const which = answer.body?.number ? `${nameOf(answer.body.repo)} #${answer.body.number} · ${title}` : title;
     set({ ...(state.form?.id === form.id ? { form: null } : {}), done: { action: "tell", title: which } });
     await load({ quiet: true });
@@ -132,8 +143,8 @@ export function createHelp({ read, send, address, drafts, offered, projects = {}
   const grant = (id, item, allow) => { const user = userOf(id); return act(allow ? "grant" : "revoke", "admin/grant", { id, revision: user.revision, repo: item.repo, number: item.number, allow }, `${nameOf(item.repo)} #${item.number}`); };
 
   return {
-    state: () => state, subscribe(tell) { listeners.add(tell); return () => listeners.delete(tell); }, go, moved, load, more, loadAdmin, loadTeam, openItem, tell, write, submit, userOf, grant, nameOf,
-    closeForm: () => set({ form: null }), dismiss: () => set({ done: null }), forgive: () => set({ problem: null }),
+    state: () => state, subscribe(tell) { listeners.add(tell); return () => listeners.delete(tell); }, go, moved, load, more, loadAdmin, loadTeam, openItem, tell, resume, write, submit, userOf, grant, nameOf,
+    closeForm, dismiss: () => set({ done: null }), forgive: () => set({ problem: null }),
     share: (id, item, name) => { const user = userOf(id); return act("share", "admin/grant", { id, revision: user.revision, repo: item.repo, number: item.number, allow: true }, name); },
     add: (person) => act("added", "admin/user", { id: person.id, label: person.display_name || person.id, active: false, createRepos: [], revision: 0 }, person.display_name || person.id),
     allow: (id, change) => { const user = userOf(id); return act("person", "admin/user", { id, label: user.label, revision: user.revision, ...change }, user.label); },

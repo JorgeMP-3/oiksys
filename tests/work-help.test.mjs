@@ -37,8 +37,14 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.getByText("Di qué ha pasado, con una frase.").waitFor();
       assert.deepEqual(writes, []);
       await page.getByLabel("Qué ha pasado").fill("No guarda los cambios");
-      // Half written, it is still there after loading the page again.
+      // Half written, it goes on where it was after loading the page again. Closed, it waits to be opened.
       await page.reload();
+      await page.getByLabel("Qué ha pasado").waitFor();
+      assert.equal(await page.getByLabel("Qué ha pasado").inputValue(), "No guarda los cambios");
+      await page.getByRole("button", { name: "Cancelar" }).click();
+      await page.reload();
+      await page.locator("[data-ok-action]").waitFor();
+      assert.equal(await page.getByLabel("Qué ha pasado").count(), 0);
       await page.locator("[data-ok-action]").click();
       assert.equal(await page.getByLabel("Qué ha pasado").inputValue(), "No guarda los cambios");
       await page.getByRole("button", { name: "Enviar" }).click();

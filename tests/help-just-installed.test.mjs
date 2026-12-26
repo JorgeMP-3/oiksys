@@ -1,0 +1,70 @@
+// Ayuda in a company that has just been installed, with the installer's own roles: no application, no news, no
+// Incidencias, and an owner who is the only one that administers. What it says is true for each person there, and what
+// it opens is there.
+import assert from "node:assert/strict";
+import { after, before, describe, test } from "node:test";
+import { justInstalled } from "../test-support/just-installed.mjs";
+import { browsers, openOn } from "../test-support/work-browser.mjs";
+
+const HELP = "/next/guias/", company = await (await justInstalled({ after }))();
+after(company.close);
+
+for (const { name, launch, context } of browsers()) {
+  describe(name, { skip: launch ? false : "the engine is not installed" }, () => {
+    let browser;
+    before(async () => { browser = await launch(); });
+    after(() => browser?.close());
+    const open = (title, who, use) => test(title, { timeout: 120_000 }, (t) => openOn(t, { browser, context, origin: company.address, path: `/__entrar?quien=${who}`, ready: "main" }, async (tools) => {
+      const { page, origin } = tools, go = async (path) => { await page.goto(origin + path); await page.locator(".ok-help-end").waitFor(); };
+      /** Every answer, as it is read when it is open, by its title. */
+      const answers = async () => {
+        const said = {};
+        for (const href of await page.locator(".ok-row-main").evaluateAll((all) => all.map((one) => one.getAttribute("href")))) {
+          await page.locator(`.ok-row-main[href="${href}"]`).click();
+          await page.locator(".ok-panel-title").waitFor();
+          said[await page.locator(".ok-panel-title").innerText()] = (await page.locator(".ok-panel").innerText()).replace(/\s+/g, " ");
+          await page.goBack();
+          await page.locator(".ok-panel").waitFor({ state: "detached" });
+        }
+        return said;
+      };
+      await use({ ...tools, go, answers });
+    }));
+
+    open("the owner is told where to give a permission, and is not sent to ask anybody nor to what is not there", "dueno", async ({ page, go, answers }) => {
+      await go(HELP);
+      const said = await answers(), all = Object.values(said).join(" ");
+      assert.deepEqual(Object.keys(said).filter((title) => /problema|menú|Plane|primer día|interfaz nueva|junto|Pedir/i.test(title)), [], "nothing of what this company does not have");
+      assert.match(said["Falta algo que deberías ver"], /puede que no tengas permiso para verlo\. Dátelo en Administración, en «Permisos»\./);
+      assert.doesNotMatch(all + await page.locator("main").innerText(), /quien administra|[Pp]ídeselo|Pregúntaselo|\{|null|undefined/);
+      // Each one opens what it says, and what it names is there.
+      const follow = async (title, link) => { await go(HELP); await page.locator(".ok-row-main", { hasText: title }).click(); await page.locator(".ok-panel").getByRole("link", { name: link }).click(); };
+      await follow("Añadir una ficha en Clientes", "Abrir Clientes");
+      await page.getByRole("button", { name: "Nuevo cliente" }).waitFor();
+      await follow("Dejar entrar a otra persona", "Abrir Administración");
+      await page.getByRole("button", { name: "Invitar", exact: true }).waitFor();
+      await page.getByLabel("Rol de la invitación").waitFor();
+      await page.getByRole("link", { name: "Permisos", exact: true }).or(page.getByRole("button", { name: "Permisos", exact: true })).or(page.getByRole("tab", { name: "Permisos", exact: true })).first().waitFor();
+    });
+
+    open("whoever does not administer is told whom to ask, by name", "empleado", async ({ page, go, answers }) => {
+      await go(HELP);
+      await page.locator(".ok-help-end").getByText("Pregúntaselo a Lucía Roble.").waitFor();
+      const said = await answers();
+      assert.match(said["Falta algo que deberías ver"], /Pídeselo a Lucía Roble\./);
+      assert.deepEqual(Object.keys(said).filter((title) => /Añadir una ficha|Dejar entrar/.test(title)), []);
+      assert.doesNotMatch(Object.values(said).join(" "), /Dátelo/);
+    });
+
+    open("the addresses of before open Ayuda and say what this company does not have yet, and the menu has only Ayuda", "dueno", async ({ page, go }) => {
+      for (const [address, text] of [["/next/incidencias/", "Todavía no se pueden contar problemas desde aquí."], ["/next/noticias/", "Todavía no hay novedades publicadas."]]) {
+        await go(address);
+        assert.equal(new URL(page.url()).pathname, HELP);
+        await page.getByRole("status").getByText(text).waitFor();
+        await page.locator(".ok-row", { hasText: "Encontrar algo deprisa" }).waitFor();
+      }
+      const menu = await page.locator(".ok-side a, .ok-tabbar a").evaluateAll((all) => [...new Set(all.map((one) => one.getAttribute("href")))]);
+      assert.deepEqual([menu.includes(HELP), menu.filter((href) => /noticias|incidencias/.test(href))], [true, []]);
+    });
+  });
+}
