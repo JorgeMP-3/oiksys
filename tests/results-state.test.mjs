@@ -50,14 +50,14 @@ test("trying again keeps the figures on screen", async () => {
 // The page of whoever has some of its parts, with a server that answers each address as the test says.
 const project = (i) => ({ id: `00000000-0000-4000-8000-00000000000${i}`, name: `Client ${i}` }), stat = (i) => ({ project: project(i), currency: "EUR", source: "meta", spend: "10", leads: 2, cpl: "5" });
 const refusal = (status, code, more) => Object.assign(new Error(code), { status, code, ...more });
-async function visit({ may = { report: true, ads: true }, projects = [1, 2], who = {}, query = "", last = null, paid = () => nothing, results = () => ({ report: null }) } = {}) {
+async function visit({ may = { report: true, ads: true }, projects = [1, 2], registry = null, who = {}, query = "", last = null, paid = () => nothing, results = () => ({ report: null }) } = {}) {
   let at = query;
   const asked = [], page = createResults({ today: () => "2026-12-25", may, link: (href) => href, memory: { get: () => last, set() {} },
     address: { search: () => at, push: (next) => { at = next; }, replace: (next) => { at = next; } },
     session: async () => ({ plane_connected: true, user: { plane_role: 20, projects: projects.map(project) }, ...who }),
     read: async (url) => {
       const { pathname, searchParams } = new URL(url, "http://local.invalid");
-      if (pathname === "/api/bff/v1/my-clients") throw refusal(503, "down");
+      if (pathname === "/api/bff/v1/my-clients") { if (!registry) throw refusal(503, "down"); return { schema_version: "oiksys.bff-my-clients.v1", clients: registry }; }
       asked.push([pathname.split("/").at(-1), searchParams]);
       return pathname.endsWith("/paid") ? paid(searchParams) : results(searchParams);
     } });
@@ -85,6 +85,13 @@ test("without the list of clients, what the ads say is still seen, and the addre
   assert.equal((await visit({ may: ads, projects: [] })).page.state().lacks, "none");
   const { page: closed } = await visit({ may: { report: true, ads: false }, projects: [] });
   assert.equal(closed.state().kind, "none");
+});
+
+test("whoever has clients and is in the project of none is not told that they have none", async () => {
+  const registry = [{ id: "cl_00000000000000000000000001", name: "Client 1", plane_project_id: null }];
+  assert.equal((await visit({ may: { report: false, ads: true }, projects: [], registry })).page.state().lacks, "apart");
+  assert.equal((await visit({ may: { report: true, ads: false }, projects: [], registry })).page.state().kind, "apart");
+  assert.equal((await visit({ projects: [], registry: [] })).page.state().lacks, "none");
 });
 
 test("the period before that does not answer is not «nothing before»", async () => {

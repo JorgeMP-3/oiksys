@@ -141,7 +141,8 @@ export function createResults({ read, session, link, may, address, memory, today
     const clients = clientsOf(Array.isArray(who.user?.projects) ? who.user.projects : [], registry);
     if (["connect", "ask", "denied"].includes(state.kind)) return;
     if (!clients.length && who.plane_connected === false) return set({ kind: who.plane_connectable === true ? "connect" : "ask" });
-    const lacks = clients.length ? null : who.plane_connected === true && who.user?.plane_role == null ? "down" : "none";
+    // `apart`: they have clients, given in the portal, and are in the project of none: what is read here is of the projects.
+    const lacks = clients.length ? null : who.plane_connected === true && who.user?.plane_role == null ? "down" : registry.length ? "apart" : "none";
     set({ clients, lacks });
     if (lacks && !sees()) return set({ kind: lacks });
     arrive();

@@ -206,10 +206,11 @@ export function mountResults(place, { results, spot, ads: application }) {
       </div><p class="ok-sr" role="status">${said ? `${client.name}. ${R.goes[said.kind] ?? ""} ${R.says[said.kind](said.parts)}` : ""}</p>`;
   }
   /** Every client together: what is wrong first, and then the same table as Clientes. */
+  const mine = () => linkButton({ label: R.mine, href: PAGES.clients });
   function allBody() {
     const { clients, lacks } = results.state(), all = [...clients, ...results.others()], { kind } = results.ads({});
     const list = !all.length ? kind === "loading" ? waiting : kind === "empty" ? quiet(R.ads.none) : problemLine(R.ads.down, again) : null;
-    return html`<div class="ok-blocks">${lacks ? html`<div class="ok-block-of ok-rs-lacks">${lacks === "down" ? problemLine(R.empty.down[0] + ".", html`<button type="button" @click=${results.start}>${T.retry}</button>`) : quiet(`${R.empty.none[0]}. ${R.empty.none[1]}`)}</div>` : nothing}${under(() => html`${wrongBlock(null)}${block("ads", R.ads.name, list ?? html`${lacking(all.some((client) => results.ads(client).lost))}${adsTable(all)}${results.more() && !results.cut() ? quiet(R.ads.more) : nothing}`)}`)}</div>`;
+    return html`<div class="ok-blocks">${lacks ? html`<div class="ok-block-of ok-rs-lacks">${lacks === "down" ? problemLine(R.empty.down[0] + ".", html`<button type="button" @click=${results.start}>${T.retry}</button>`) : html`${quiet(`${R.empty[lacks][0]}. ${R.empty[lacks][1]}`)}${lacks === "apart" ? mine() : nothing}`}</div>` : nothing}${under(() => html`${wrongBlock(null)}${lacks && !all.length && kind === "empty" ? nothing : block("ads", R.ads.name, list ?? html`${lacking(all.some((client) => results.ads(client).lost))}${adsTable(all)}${results.more() && !results.cut() ? quiet(R.ads.more) : nothing}`)}`)}</div>`;
   }
   function page() {
     const client = results.client(), { place: { dates } } = results.state(), before = results.before(), name = client?.name ?? R.all, fiche = client?.page ? clientPageOf(client.page, PAGES.clients) : null;
@@ -253,7 +254,7 @@ export function mountResults(place, { results, spot, ads: application }) {
   // ── The page ──────────────────────────────────────────────────────────────
   function draw() {
     const state = results.state(), ready = state.kind === "ready", side = ready && many() && !phone.matches;
-    const way = { connect: () => linkButton({ label: R.connect, href: connectHref(state.connect ?? "/auth/plane/connect"), variant: "primary" }), down: () => button({ label: T.retry, click: results.start }), unknown: () => button({ label: R.change, click: () => results.go({ client: state.clients[0].id }) }) }[state.kind];
+    const way = { connect: () => linkButton({ label: R.connect, href: connectHref(state.connect ?? "/auth/plane/connect"), variant: "primary" }), down: () => button({ label: T.retry, click: results.start }), apart: mine, unknown: () => button({ label: R.change, click: () => results.go({ client: state.clients[0].id }) }) }[state.kind];
     render(html`<div class="ok-split is-results" ?data-side=${side}>${state.kind === "loading" ? html`<section class="ok-list-area" aria-busy="true">${loading()}</section>` : !ready ? html`<section class="ok-list-area">${empty(R.empty[state.kind], way?.() ?? nothing)}</section>` : html`${side ? list() : nothing}${page()}`}
       ${doneLine({ done: ui.done, name: R.share.copied, dismiss: () => { ui.done = null; draw(); } })}</div>`, place);
     render(ready && phone.matches ? periodButton() : nothing, spot);

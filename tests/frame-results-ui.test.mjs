@@ -108,6 +108,19 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     assert.equal(await fits(page), 0);
   });
 
+  open("whoever has a client and is in no project is told so, and led to it", PLAN, async ({ page, origin }) => {
+    await page.goto(origin + "/next/?rol=sin");
+    await page.locator(".ok-band").waitFor();
+    await page.goto(origin + RESULTS + "?cliente=todos");
+    await page.getByText("No estás en el proyecto de ningún cliente").waitFor();
+    assert.doesNotMatch(await text(page, ".ok-panel"), /Todavía no ves|Sin anuncios|Hotel/);
+    assert.equal(await fits(page), 0);
+    await page.getByRole("link", { name: "Ver tus clientes" }).click();
+    await page.locator(".ok-client").filter({ hasText: "Hotel Cala Surna" }).waitFor();
+    await page.goto(origin + "/next/?rol=accounts");
+    await page.locator(".ok-band").waitFor();
+  });
+
   open("a second page of figures that fails is said, and trying again brings it", PLAN, async ({ page, origin }) => {
     await only(page, ["paid"]);
     let down = true, project;
