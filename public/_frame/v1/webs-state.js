@@ -16,7 +16,20 @@ export function createWebs({ read, send, session, ingest, address, together = TO
   const current = () => state.webs.find((w) => w.slug === state.place.web);
   const chosen = (web = current()) => web?.versions?.find((v) => v.label === state.place.version) ?? web?.versions?.[0];
   const href = (where) => addressOf(address.search(), where);
-  let generation = 0, page = 0, asked = 0;
+  let generation = 0, page = 0, asked = 0, clock = 0;
+
+  // Two reads can be on their way at once, and the one that comes last may be the older. `began` is when it was asked for and
+  // `at`, when something was last known. Of what a person may do, only what both say.
+  const may = (web, caps, began) => {
+    web.caps = web.at > began ? Object.fromEntries(Object.entries(caps).map(([key, can]) => [key, can && web.caps[key] === true])) : caps;
+    web.at = ++clock;
+  };
+  /** False when they say different states of a version: what is on screen stays, and it has to be asked for again. */
+  const told = (version, value, began) => {
+    if (version.at > began && version.state !== value.state) return false;
+    Object.assign(version, value, { at: ++clock });
+    return true;
+  };
 
   async function versions(web) {
     try {
@@ -83,14 +96,15 @@ export function createWebs({ read, send, session, ingest, address, together = TO
   const atMost = (ms, work) => { let timer; return Promise.race([work, new Promise((done) => { timer = setTimeout(done, ms); })]).finally(() => clearTimeout(timer)); };
 
   async function detail(web, version, ticket = page) {
+    const began = clock;
     const fresh = () => ticket === page && web === current() && web.versions?.includes(version);
     try {
       const answer = await read(api(web, version));
       if (!fresh()) return;
       if (answer.capabilities?.can_read !== true) throw Object.assign(new Error(), { status: 403 });
       if (!versionOf(answer.version) || answer.version.label !== version.label || !Array.isArray(answer.decisions)) throw new Error("invalid_version");
-      Object.assign(version, answer.version, { decisions: answer.decisions, failed: false });
-      if (chosen() === version) web.caps = allowed(answer.capabilities);
+      if (chosen() === version) may(web, allowed(answer.capabilities), began);
+      if (!told(version, { ...answer.version, decisions: answer.decisions, failed: false }, began)) return detail(web, version, ticket);
     } catch (error) {
       if (!fresh()) return;
       if (unavailable(error)) state.webs = state.webs.filter((one) => one !== web);
@@ -108,17 +122,23 @@ export function createWebs({ read, send, session, ingest, address, together = TO
   }
   /** Somebody may have uploaded a version since they were read. Until it is known which is the last one, nothing is decided or uploaded. */
   async function again(web) {
-    const check = web.checking = {}, answer = await versions(web);
+    const check = web.checking = {}, began = clock, answer = await versions(web);
     if (web.checking !== check || !state.webs.includes(web)) return;
     const shown = web === current() && chosen();
+    let sure = true;
     if (!answer) state.webs = state.webs.filter((one) => one !== web);
     else {
       // The one on screen goes on being the same, with the decisions that were read of it.
       const known = new Map(web.versions?.map((version) => [version.label, version]));
-      Object.assign(web, answer, { checking: null, versions: answer.versions?.map((version) => Object.assign(known.get(version.label) ?? {}, version)) });
+      may(web, answer.caps, began);
+      Object.assign(web, { checking: null, versions: answer.versions?.map((version) => {
+        const one = known.get(version.label) ?? {};
+        if (!told(one, version, began)) sure = false;
+        return one;
+      }) });
     }
     draw();
-    if (web === current() && chosen() !== shown) details(web);
+    if (web === current() && (chosen() !== shown || !sure)) details(web);
   }
 
   /** `fresh`: the versions of the open web have just been read. */
@@ -151,7 +171,7 @@ export function createWebs({ read, send, session, ingest, address, together = TO
     const of = (url) => read(url).then((body) => allowed(body.capabilities), () => allowed());
     const [all, own] = await Promise.all([of(api()), web && of(api(web))]);
     state.caps = all;
-    if (web) web.caps = own;
+    if (web) Object.assign(web, { caps: own, at: ++clock });
     draw();
   }
   // An absent or unreadable success is uncertain. `web`: whose permission is read again if it is refused (null, that of all). A check reads again, never repeats a write.
@@ -176,7 +196,7 @@ export function createWebs({ read, send, session, ingest, address, together = TO
     }
     if (value.version?.label !== version.label || value.version.state !== action || !value.decision) return "unknown";
     if (web === current() && chosen() === version) ++page;
-    Object.assign(version, value.version, { decisions: [...(version.decisions ?? []), value.decision] });
+    Object.assign(version, value.version, { decisions: [...(version.decisions ?? []), value.decision], at: ++clock });
     if (web === current() && chosen() === version) done(action, web.name + " · " + version.label);
     else draw();
   }
