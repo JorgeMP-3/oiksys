@@ -115,7 +115,8 @@ test("every script of the frame asks through session.js", async () => {
   assert.deepEqual(found, []);
 });
 
-test("in a browser, every page: nothing of the person stays, and the way back leads to the same place", { skip: !browserModule && "needs the pinned browser", timeout: 200_000 }, async (t) => {
+// It opens every page, one after another: on this machine, with others trying theirs, from 170 to 200 seconds.
+test("in a browser, every page: nothing of the person stays, and the way back leads to the same place", { skip: !browserModule && "needs the pinned browser", timeout: 400_000 }, async (t) => {
   const { chromium } = await import(browserModule), { startExample } = await import("../deploy/example/server.mjs");
   const example = await startExample({ port: 0 }), base = example.address, browser = await chromium.launch({ headless: true });
   t.after(async () => { await browser.close(); await example.close(); });
