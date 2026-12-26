@@ -3,6 +3,9 @@ export const tasksBlock = "Pendientes";
 
 import { catalogue } from "../public/_frame/v1/client-words.js";
 
+/** What a page of several parts is for whoever has only that one. */
+export const partsOf = { studio: { paid: "Las piezas listas para publicar." }, results: { results: "Las cifras del CRM.", paid: "Cifras, alertas y ofertas de los anuncios." } };
+
 export default catalogue({
   home: "Tus tareas y avisos.",
   clients: "Tus clientes y sus pendientes.",

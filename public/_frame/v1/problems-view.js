@@ -5,6 +5,7 @@ import { repeat } from "./lib/directives/repeat.js";
 import W from "./es-work.js";
 import T from "./es-help.js";
 import { GROUPS, LIMITS, placeIn } from "./problems-model.js";
+import { together } from "./together.js";
 import { longMoment, shortMoment } from "./work-dates.js";
 import { ask, askEnd, button, empty, kept, loading, menu, problemLine } from "./work-controls.js";
 
@@ -22,7 +23,7 @@ export function problemViews({ problems, me, administers, reach, ui, module }) {
   const why = (kind, by) => (kind === "changed" ? t.why.changed(by) : t.why[kind] ?? t.why.failed);
 
   // ── The list ──
-  const context = ({ author, last, kind }) => [author.id === me ? null : author.name || t.someone, kind === "tool" ? t.tool : null, last.text ? (last.by.id === author.id ? last.text : `${named(last.by)}: ${last.text}`) : last.did ? t.did[last.did](named(last.by)) : null];
+  const context = ({ author, last, kind }) => [author.id === me ? null : author.name || t.someone, kind === "tool" ? t.tool : null, last.text ? together(last.by.id === author.id ? last.text : `${named(last.by)}: ${last.text}`) : last.did ? t.did[last.did](named(last.by)) : null];
   function list({ older }) {
     const { kind, items, next, part } = problems.state().list;
     if (kind === "loading") return loading();
@@ -52,7 +53,7 @@ export function problemViews({ problems, me, administers, reach, ui, module }) {
     const { picture } = one, fresh = i >= item.messages.length - (item.fresh ?? item.unread) && one.by.id !== me;
     return html`<li class="ok-said" ?data-mine=${one.by.id === me} ?data-fresh=${fresh}>
       <p class="ok-said-by"><b>${named(one.by)}</b><time datetime=${one.at} title=${longMoment(one.at)}>${shortMoment(one.at)}</time>${fresh ? html`<span class="ok-said-new">${t.fresh}</span>` : nothing}</p>
-      ${one.text ? html`<p class="ok-said-text">${one.text}</p>` : nothing}
+      ${one.text ? html`<p class="ok-said-text">${together(one.text)}</p>` : nothing}
       ${picture?.src ? html`<a class="ok-said-picture" href=${picture.src} target="_blank" rel="noopener"><img src=${picture.src} width=${picture.width} height=${picture.height} loading="lazy" alt=${t.pictureOf(named(one.by))}></a>` : picture?.removed ? html`<p class="ok-quiet">${t.pictureGone}</p>` : nothing}
       ${one.did ? html`<p class="ok-quiet">${t.did[one.did](named(one.by))}</p>` : nothing}</li>`;
   }

@@ -18,13 +18,14 @@ export function forms(webs, data) {
   const close = () => { dialog?.close(); dialog = null; };
   addEventListener("pagehide", close);
 
+  /** `box.way`: what else can be done about what went wrong, without closing. */
   function form({ title, content, save, confirm, busy = W.saving, needs, check = webs.start, closed }) {
     const box = { error: null, saving: false, redraw: () => question.draw(), close, active: () => dialog === question };
     const submit = async (event) => {
       event.preventDefault();
       if (box.saving || box.blocked) return;
       box.saving = true;
-      box.error = box.problem = null;
+      box.error = box.problem = box.way = null;
       const fields = new FormData(event.currentTarget);
       box.redraw();
       const error = await save(box, Object.fromEntries(fields));
@@ -40,7 +41,7 @@ export function forms(webs, data) {
       <form class="ok-fill ok-web-form" novalidate @submit=${submit}>
         ${content(box)}
         ${needs ? note(html`<b>${T.needs.title}.</b> ${T.needs[needs]}`) : nothing}
-        ${box.error ? problemLine(box.error, box.problem === "unknown" ? button({ label: T.actions.check, click: () => { cancel(); check(); } }) : nothing) : nothing}
+        ${box.error ? problemLine(box.error, box.way ?? (box.problem === "unknown" ? button({ label: T.actions.check, click: () => { cancel(); check(); } }) : nothing)) : nothing}
         ${askEnd(cancel, button({ label: box.saving ? busy : box.problem === "down" ? T.retry : typeof confirm === "function" ? confirm() : confirm, type: "submit", variant: "primary", needs, disabled: box.saving || box.blocked }))}
       </form>` });
     dialog = question;
@@ -49,6 +50,22 @@ export function forms(webs, data) {
   function decide(web, version, action) {
     const t = W.decide, key = "webs/" + web.slug + "/" + version.label + "/" + action;
     let expected = version.state, text = drafts.get(key) ?? "", other;
+    /** Somebody decided before. What it is now is only said once it has been read: until then, it can be looked at again. */
+    function before(box) {
+      const gone = webs.current() !== web, unread = gone || version.failed === true;
+      box.way = version.failed && !gone ? button({ label: T.actions.check, click: () => look(box) }) : null;
+      box.blocked = unread || action === version.state;
+      if (unread) return t.unread;
+      expected = version.state;
+      other = version.decisions?.at(-1);
+      return action === expected ? t.same : t.changed(W.states[expected]);
+    }
+    async function look(box) {
+      await webs.detail(web, version);
+      if (!box.active()) return;
+      box.error = before(box);
+      box.redraw();
+    }
     form({ title: t.title[action](W.comparison(web.name, version.label)), confirm: W.acts[action], needs: action === "cambios" ? "websChanges" : null,
       content: () => html`${quote(other)}<label><span>${t.label[action]}</span>
         <textarea data-ok-kept autofocus required rows="4" name="comment" maxlength=${COMMENT_MAX} .value=${text}
@@ -59,12 +76,7 @@ export function forms(webs, data) {
         const problem = box.problem = await webs.decide(web, version, action, text, expected);
         if (!problem) { drafts.set(key, ""); return; }
         box.blocked = ["denied", "gone", "unknown"].includes(problem);
-        if (problem === "changed") {
-          expected = version.state;
-          other = version.decisions?.at(-1);
-          box.blocked = action === expected || version.failed || webs.current() !== web;
-          return action === expected ? t.same : t.changed(W.states[expected]);
-        }
+        if (problem === "changed") return before(box);
         return problemText(problem);
       } });
   }

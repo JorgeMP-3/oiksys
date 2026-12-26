@@ -43,7 +43,7 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
   const clientsName = data.catalogue?.flatMap((own) => own.items).find((item) => item.id === "clients")?.label ?? "";
   // Who administers does not ask for it: they are told where it is changed.
   const desk = data.catalogue?.flatMap((own) => own.items).find((item) => item.id === "administration") ?? null;
-  const places = ({ can, clients }) => placesOf({ catalogue: data.catalogue, sections: about.sections, view: can, of: clients.items?.length ?? 0 });
+  const places = ({ can, clients }) => placesOf({ catalogue: data.catalogue, partial: data.partial, sections: about.sections, view: can, of: clients.items?.length ?? 0 });
   function canNow(state) {
     const { clients } = state;
     if (clients.kind === "loading") return "";
@@ -82,8 +82,10 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
   const storedNow = (state) => (state.profile.kind === "ready" ? (chosen(state).length ? T.stored.some(chosen(state).length) : T.stored.nothing) : state.profile.kind === "down" ? T.unread : "");
 
   // ── What is open ──────────────────────────────────────────────────────────
+  // Over its title, the group it is in: the page is already named in the way back and beside it.
+  const GROUP = { menu: "look", puesto: "can", permisos: "can", puestos: "can", plane: "can", asistente: "connected", claves: "connected", guardado: "more" };
   const panel = ({ sign, title, does }, body) =>
-    detailPanel({ section: "profile", kind: T.title, sign, title, actions: does, body, close: () => go(null) });
+    detailPanel({ section: "profile", kind: T.groups[GROUP[profile.state().open]], sign, title, actions: does, body, close: () => go(null) });
   const block = (title, body, id = title) => html`<section class="ok-block-of" aria-label=${id}><header><h3>${title}</h3></header>${body}</section>`;
   const wrong = (state, actions, texts, way = nothing) => (state.problem && actions.includes(state.problem.action) ? problemLine(texts[state.problem.kind] ?? texts.failed ?? texts.down, way) : nothing);
   const waits = html`<div class="ok-block-wait" aria-hidden="true"><i></i><i></i></div>`;
@@ -145,13 +147,16 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
   const names = (all, unnamed = 0) => { const said = [...all, ...(unnamed ? [c.unnamed(unnamed)] : [])]; return said.length <= 8 ? html`<p>${T.list(said)}.</p>` : html`<p>${said.slice(0, 6).join(", ")}…</p><details class="ok-more-of"><summary>${c.moreClients(said.length)}</summary><p>${T.list(said)}.</p></details>`; };
   function canPart(state) {
     const { can, clients } = state, { open, tools, missing } = places(state);
+    // One that does not answer says so in its place; of several, one notice with one button.
+    const down = [["clients", clients], ["can", can], ["tools", can.tools]].filter(([, one]) => one?.kind === "down").map(([id]) => c.parts[id]), several = down.length > 1;
     const line = (one) => html`<li><span><b>${one.href ? html`<a href=${one.href} target=${one.out ? "_blank" : nothing} rel=${one.out ? "noopener" : nothing}>${one.label}</a>` : one.label}</b>${one.text ?? one.about ? html`<small>${one.text ?? one.about}</small>` : nothing}
       ${one.clients ? html`<details class="ok-more-of"><summary>${c.which}</summary><p>${T.list([...one.clients.names, ...(one.clients.unnamed ? [c.unnamed(one.clients.unnamed)] : [])])}.</p></details>` : nothing}</span></li>`;
     return panel({ sign: "task", title: c.title }, html`
       <p class="ok-panel-text"><b>${c.ask}</b> ${desk ? html`${c.askYou} <a href=${desk.href}>${desk.label}</a>.` : asked(c.askWho)}</p>
-      ${block(clients.kind === "ready" && clients.items.length ? html`${clientsName} <span class="ok-quiet">${clients.items.length}</span>` : clientsName, clients.kind === "loading" ? waits : clients.kind === "down" ? problemLine(T.unreadLong, retry(profile.readCan)) : clients.items.length ? names(clients.items.map((one) => one.name)) : quiet(c.noClients), clientsName)}
-      ${!open.length && can.kind !== "down" ? nothing : block(c.open, html`${can.kind === "down" ? problemLine(c.down, retry(profile.readCan)) : nothing}<ul class="ok-todos is-places">${open.map(line)}</ul>`)}
-      ${tools.length ? block(c.tools, html`<ul class="ok-todos is-places">${tools.map(line)}</ul>`) : can.tools?.kind === "down" ? block(c.tools, problemLine(c.toolsDown, retry(profile.readCan))) : nothing}
+      ${several ? problemLine(c.silent(down), retry(profile.readCan)) : nothing}
+      ${several && clients.kind === "down" ? nothing : block(clients.kind === "ready" && clients.items.length ? html`${clientsName} <span class="ok-quiet">${clients.items.length}</span>` : clientsName, clients.kind === "loading" ? waits : clients.kind === "down" ? problemLine(T.unreadLong, retry(profile.readCan)) : clients.items.length ? names(clients.items.map((one) => one.name)) : quiet(c.noClients), clientsName)}
+      ${!open.length && (several || can.kind !== "down") ? nothing : block(c.open, html`${can.kind === "down" && !several ? problemLine(c.down, retry(profile.readCan)) : nothing}<ul class="ok-todos is-places">${open.map(line)}</ul>`)}
+      ${tools.length ? block(c.tools, html`<ul class="ok-todos is-places">${tools.map(line)}</ul>`) : can.tools?.kind === "down" && !several ? block(c.tools, problemLine(c.toolsDown, retry(profile.readCan))) : nothing}
       ${missing.length ? block(c.not, html`<p>${T.list(missing)}.</p>`) : nothing}`);
   }
 

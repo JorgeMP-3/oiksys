@@ -43,6 +43,7 @@ export default catalogue({
     missing: (names) => `No se ${/^(los|las|tus) | y /.test(names) ? "han" : "ha"} podido leer ${names}. Puede faltar algo en la lista.`,
     partial: (names) => `Solo se ha podido leer una parte de ${names}. Puede faltar algo en la lista.`,
     moreIn: { tasks: ["Hay más tareas que no salen aquí.", "Abrir Plane"], offers: ["Hay más ofertas que no salen aquí.", "Abrir Resultados"], pieces: ["Hay más piezas que no salen aquí.", "Abrir Piezas"], problems: ["Hay más problemas que no salen aquí.", "Abrir Ayuda"] },
+    moreOfAll: (names) => `Hay más ${names} que no salen aquí.`, moreNames: { tasks: "tareas", offers: "ofertas", pieces: "piezas", problems: "problemas" },
     offline: (hour) => `Sin conexión. Lista de las ${hour}.`,
     missingNames: { tasks: "tus tareas", todos: "los pendientes", pieces: "las piezas por revisar", reception: "Recepción", ads: "Anuncios", offers: "las ofertas", ready: "las piezas listas para publicar", notifications: "los avisos de Plane", agents: "los avisos de tus agentes", clients: "los avisos de tus clientes", problems: "los problemas que se cuentan en Ayuda" },
     left: (n) => (n === null ? "" : n === 0 ? "No queda nada." : n === 1 ? "Queda una." : `Quedan ${n}.`),

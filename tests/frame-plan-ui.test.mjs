@@ -105,16 +105,25 @@ for (const { name, launch, context, wide } of browsers()) {
       assert.equal(new URL(page.url()).searchParams.has("month"), false);
     });
 
+    open("«Actualizar» says that it has read again, where it was pressed", async ({ page }) => {
+      await page.locator(".ok-plan-row, .ok-row").first().waitFor();
+      const foot = page.locator(".ok-list-foot");
+      assert.match(await foot.innerText(), /Leído de Plane a las \d\d?:\d\d\./);
+      await foot.getByRole("button", { name: "Actualizar" }).click();
+      await foot.getByText(/Actualizado a las \d\d?:\d\d\./).waitFor();
+      await page.waitForFunction(() => { const own = document.activeElement, { top, bottom } = own.getBoundingClientRect(); return own.textContent.trim() === "Actualizar" && top > 0 && bottom < innerHeight; });
+    });
+
     open("the two reviews are told apart without opening Plane, and a state with a name is not «Sin estado»", async ({ page, origin }) => {
       await page.route("**/api/sections/planner?*", async (route) => {
         const value = await (await route.fetch()).json(), one = (name) => value.current.find((row) => row.work_item.name === name);
         one("Suite Mirador").phase = "proposal_review";
-        Object.assign(one("Desayunos de equipo"), { phase: null, state: { name: "Rodaje en marcha", group: "started" } });
+        Object.assign(one("Carrusel Dunas de invierno"), { phase: null, state: { name: "Rodaje en marcha", group: "started" } });
         await route.fulfill({ json: value });
       });
       await page.goto(origin + path);
       const rowOf = (name) => page.locator(".ok-plan-row", { hasText: name }).first();
-      for (const [name, said] of [["Escapada Salina", "Revisión final"], ["Suite Mirador", "Propuesta en revisión"], ["Desayunos de equipo", "Rodaje en marcha"]]) {
+      for (const [name, said] of [["Escapada Salina", "Revisión final"], ["Suite Mirador", "Propuesta en revisión"], ["Carrusel Dunas de invierno", "Rodaje en marcha"]]) {
         await rowOf(name).waitFor();
         if (wide) assert.ok((await rowOf(name).innerText()).includes(said), name);
         await rowOf(name).locator(".ok-row-main").click();

@@ -11,6 +11,7 @@ import { needsOf, problemText, wayOut } from "./work-actions.js";
 import { editTodo } from "./todo-edit.js";
 import { datedDay, longDay, longMoment, namedDay, shortDay, shortMoment } from "./work-dates.js";
 import { ask, askEnd, button, closeButton, dayField, doneLine, empty, enter, facts, focusRow, icon, kept, label, linkButton, loading, menu, onNarrow, plain, problemLine, heights, reach, settling, walk } from "./work-controls.js";
+import { together } from "./together.js";
 
 const t = T.home, a = T.actions, NEW = "new-todo";
 const SOURCE_ICON = { tasks: "task", todos: "task", pieces: "piece", reception: "chat", ads: "ads", offers: "signal", notifications: "notice", agents: "agent", clients: "clients", ready: "piece", problems: "issues" };
@@ -71,7 +72,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [], seen: ol
     return html`<li class="ok-row" data-key=${row.key} ?data-open=${open} ?data-busy=${busy} ?data-new=${row.unread}>
       <span class="ok-row-source" title=${row.label ?? t.sources[row.source]}>${icon(row.icon ?? SOURCE_ICON[row.source] ?? "apps")}</span>
       <a class="ok-row-main" href=${addressOf(location.search, { view, open: row.key }) || location.pathname} aria-current=${open ? "true" : nothing} @click=${(event) => { if (plain(event)) { event.preventDefault(); home.go({ view, open: open ? null : row.key }); } }}>
-        <b>${row.title}</b>
+        <b>${together(row.title)}</b>
         <span class="ok-row-context">${/* «Con retraso» already says why. */ row.urgent && !late ? html`<span data-warn>${t.urgent}</span> ` : nothing}${row.source === "pieces" ? sheet().markOf(row) : nothing}${row.context ? html`<span>${row.context}</span>` : nothing}${row.shared ? html`<span class="ok-row-whose">${t.team}</span>` : nothing}${when ? html`<span class="ok-row-when-in" ?data-late=${late}>${when}</span>` : nothing}</span>
       </a>
       ${when ? html`<span class="ok-row-when" ?data-late=${late} aria-hidden="true">${when}</span>` : nothing}
@@ -118,7 +119,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [], seen: ol
     return html`<section class="ok-list-area" aria-label=${t.views[view]} aria-busy=${String(waiting)} @keydown=${walk}>
       ${gone}${own}
       ${!navigator.onLine && state.read ? html`<p class="ok-problem is-list" role="status"><span>${t.offline(shortMoment(state.read))}</span></p>` : again.length ? listProblem([missing.length && t.missing(named(missing)), partial.length && t.partial(named(partial))].filter(Boolean).join(" "), () => again.forEach((id) => home.load(id))) : nothing}
-      ${wrong.map(([source, { wrong: n }]) => above(t.wrong)({ source, n }))}${more.map(above(t.over))}${mine ? further.map(({ id, href }) => html`<p class="ok-own-note" role="status"><span>${t.moreIn[id][0]}</span>${href ? html`<a href=${href} target=${/^https?:/.test(href) ? "_blank" : nothing} rel=${/^https?:/.test(href) ? "noopener" : nothing}>${t.moreIn[id][1]}</a>` : nothing}</p>`) : nothing}
+      ${wrong.map(([source, { wrong: n }]) => above(t.wrong)({ source, n }))}${more.map(above(t.over))}${mine && further.length ? html`<p class="ok-own-note" role="status"><span>${further.length > 1 ? t.moreOfAll(new Intl.ListFormat("es").format(further.map(({ id }) => t.moreNames[id]))) : t.moreIn[further[0].id][0]}</span>${further.map(({ id, href }) => (href ? html`<a href=${href} target=${/^https?:/.test(href) ? "_blank" : nothing} rel=${/^https?:/.test(href) ? "noopener" : nothing}>${t.moreIn[id][1]}</a>` : nothing))}</p>` : nothing}
       ${today?.rows.length && before * ROW > innerHeight ? html`<p class="ok-own-note"><span>${t.today(today.all)}</span><a href="#ok-g-today" @click=${(event) => { event.preventDefault(); focusRow(today.rows[0].key); }}>${t.seeToday}</a></p>` : nothing}
       ${mine ? held : nothing}
       ${mine ? repeat(groups, ({ id }) => id, (one) => group(one.id, t.groups[one.id], one.all, drawn(one), one.id === "late")) : none ? nothing : drawn(groups[0])}
@@ -178,7 +179,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [], seen: ol
     const alone = own.every((one) => one === nothing) ? rest.shift() : null;
     return html`<article class="ok-panel" aria-labelledby="ok-panel-title" @keydown=${(event) => { if (event.key === "Escape" && !event.defaultPrevented) close(); }}>
       <header class="ok-panel-top"><p class="ok-panel-kind">${icon(row.icon ?? SOURCE_ICON[row.source] ?? "apps")}${piece ? sheet().kindOf(row) : row.label ?? t.sources[row.source]}</p>${closeButton(close)}</header>
-      <h2 class="ok-panel-title" id="ok-panel-title" tabindex="-1">${row.title}</h2>
+      <h2 class="ok-panel-title" id="ok-panel-title" tabindex="-1">${together(row.title)}</h2>
       ${piece ? html`${sheet().newerOf(newer, () => { seen.front = null; draw(); })}${sheet().newsOf(row)}` : nothing}
       <div class="ok-panel-do">
         ${own}
@@ -188,16 +189,16 @@ export function mountHome(place, { home, data, read, sheet, notes = [], seen: ol
       ${problem ? problemOfRow(row, problem) : nothing}
       ${row.blocked && problem?.kind !== row.blocked ? html`<p class="ok-note">${t.notMine[row.blocked] ?? t.notMine.author}</p>` : nothing}
       ${ui.writing && (has("changes") || home.draftOf(row.key)) ? changes(row) : nothing}
-      ${/* What was asked to change goes before the picture: it is what there is to do. */ piece && row.kind === "work" && row.body ? html`<blockquote class="ok-said-text">${row.body}</blockquote>` : nothing}
+      ${/* What was asked to change goes before the picture: it is what there is to do. */ piece && row.kind === "work" && row.body ? html`<blockquote class="ok-said-text">${together(row.body)}</blockquote>` : nothing}
       ${preview(row)}
-      ${piece && row.kind !== "work" && row.body ? html`<p class="ok-panel-text">${row.body}</p>` : nothing}
+      ${piece && row.kind !== "work" && row.body ? html`<p class="ok-panel-text">${together(row.body)}</p>` : nothing}
       ${facts([
-        [t.facts.client, owner?.name && clientOf(owner)], [t.facts.due, row.due && (row.urgency === "late" ? t.late(dueAt(row)) : dueAt(row)), row.urgency === "late"],
+        [t.facts.client, owner?.name && (row.proposed ? t.proposed(owner.name) : clientOf(owner))], [t.facts.due, row.due && (row.urgency === "late" ? t.late(dueAt(row)) : dueAt(row)), row.urgency === "late"],
         [t.facts.who, names(row.people) || (row.shared ? t.theTeam : row.kind === "work" ? t.nobody : "")], [t.facts.author, row.author], [row.kind === "signal" ? t.facts.from_ : t.facts.since, row.since && (longDay(row.since) || longMoment(row.since))],
         [t.facts.from, row.sender], [t.facts.channel, row.source === "reception" && row.channel], [t.facts.received, said ? longMoment(row.at) : ""], [t.facts.code, row.code],
       ])}
-      ${!row.body || piece ? nothing : said ? html`<blockquote class="ok-said-text">${row.body}</blockquote>` : html`<p class="ok-panel-text">${row.body}</p>`}
-      ${row.ads?.length ? html`<ul class="ok-panel-list">${row.ads.map((ad) => html`<li><b>${ad.name}</b>${ad.about || ad.client || ad.since ? html`<small>${[ad.client && row.client?.id !== ad.client.id ? clientOf(ad.client) : "", ad.about, ad.since && t.sinceDay(longDay(ad.since) || longMoment(ad.since))].filter(Boolean).map((part) => html`<span>${part}</span>`)}</small>` : nothing}</li>`)}</ul>` : nothing}
+      ${!row.body || piece ? nothing : said ? html`<blockquote class="ok-said-text">${together(row.body)}</blockquote>` : html`<p class="ok-panel-text">${together(row.body)}</p>`}
+      ${row.ads?.length ? html`<ul class="ok-panel-list">${row.ads.map((ad) => html`<li><b>${together(ad.name)}</b>${ad.about || ad.client || ad.since ? html`<small>${[ad.client && row.client?.id !== ad.client.id ? clientOf(ad.client) : "", ad.about, ad.since && t.sinceDay(longDay(ad.since) || longMoment(ad.since))].filter(Boolean).map((part) => html`<span>${part}</span>`)}</small>` : nothing}</li>`)}</ul>` : nothing}
       ${has("classify") ? classify() : nothing}
     </article>`;
   }

@@ -6,7 +6,7 @@ import PAGES from "../public/_frame/v1/pages.js";
 import T from "../public/_frame/v1/es.js";
 import W from "../public/_frame/v1/es-work.js";
 import H from "../public/_frame/v1/es-help.js";
-import about from "./person-menu.es.mjs";
+import about, { partsOf } from "./person-menu.es.mjs";
 
 // A slow directory or a broken view must not hold up the rest of the page. Both start together and share a deadline.
 export async function preferences(tools, order, ms = 1000) {
@@ -47,7 +47,11 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
       if (own ? !granted.has(own.id) : CLIENT_MODULES.includes(app) ? !readable.has(app) : !see(id)) continue;
     } else if (!see(id) && !(paid && ["studio", "results"].includes(id))) continue;
     const item = entry(id, sectionName(matrix, section), href, icon, description);
-    if (["studio", "results"].includes(id)) item.reads = [id, "paid"].filter(key => key === "paid" ? paid : see(key));
+    if (["studio", "results"].includes(id)) {
+      item.reads = [id, "paid"].filter(key => key === "paid" ? paid : see(key));
+      // Whoever has one of its parts reads what that part is, not what the whole page does.
+      if (item.reads.length === 1) item.about = partsOf[id][item.reads[0]] ?? item.about;
+    }
     if (module && section.health) item.health = section.health;
     (module && id !== "administration" ? applications : pages).push(item);
     if (id !== "administration") daily.push(item);

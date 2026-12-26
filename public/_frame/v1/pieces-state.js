@@ -34,6 +34,8 @@ export function createPieces({ reads, sees, send, group, address, me = null, dra
   const with_ = (map, key, value) => { const copy = new Map(map); value == null ? copy.delete(key) : copy.set(key, value); return copy; };
   const rows = () => groups.flatMap((one) => one.rows), find = (key) => rows().find((row) => row.key === key) ?? null;
   const waiting = () => (groups.find((one) => one.key === "review")?.rows ?? []), approvable = () => waiting().filter((row) => row.actions.includes("approve"));
+  // Nobody knows whether the last one was saved: it is looked at (`check`) before anything else is sent of that piece.
+  const unsure = (key) => state.problems.get(key)?.kind === "unknown", onlyUnsure = () => new Map([...state.problems].filter(([key]) => unsure(key)));
   /** The open piece as the person has it in front: a version that arrives meanwhile does not change under their eyes. */
   let opened = null, read = 0, readFor = null;
   function shown() {
@@ -181,7 +183,7 @@ export function createPieces({ reads, sees, send, group, address, me = null, dra
   function go(place, { replace = false } = {}) {
     const before = state, next = theirs({ view: before.view, step: before.step, filters: before.filters, sheet: before.sheet, open: null, ...place }), query = addressOf(address.search(), next);
     if (query !== address.search()) address[replace ? "replace" : "push"](query);
-    set({ ...next, problems: before.sheet && !next.sheet ? new Map() : before.problems, marked: next.sheet ? before.marked : new Set(),
+    set({ ...next, problems: before.sheet && !next.sheet ? onlyUnsure() : before.problems, marked: next.sheet ? before.marked : new Set(),
       // Whoever closes a piece goes back to its row.
       ...(before.open && !next.open ? { focus: { key: before.open, at: Date.now() } } : {}) });
     settle(before);
@@ -210,6 +212,7 @@ export function createPieces({ reads, sees, send, group, address, me = null, dra
     const own = state.open === key ? shown() : null, row = own?.row ?? find(key);
     // Only the version that is seen is decided: with a newer one, it has to be opened first.
     if (!row || own?.newer || state.busy.has(key)) return false;
+    if (unsure(key)) { await check(key); return false; }
     set({ busy: new Set([...state.busy, key]), problems: with_(state.problems, key, null), done: null });
     const result = await perform(send, action, row, input, { uuid }), busy = new Set(state.busy);
     busy.delete(key);
@@ -232,21 +235,21 @@ export function createPieces({ reads, sees, send, group, address, me = null, dra
   }
   /** Approves what is marked, in one request. The answer says it piece by piece: the ones that fail stay, with the reason. */
   async function approveMarked() {
-    const chosen = approvable().filter((row) => state.marked.has(row.key)).slice(0, MOST), keys = chosen.map((row) => row.key);
+    const chosen = approvable().filter((row) => state.marked.has(row.key) && !unsure(row.key)).slice(0, MOST), keys = chosen.map((row) => row.key);
     if (!chosen.length || keys.some((key) => state.busy.has(key))) return;
-    set({ busy: new Set([...state.busy, ...keys]), problems: new Map(), done: null });
+    set({ busy: new Set([...state.busy, ...keys]), problems: onlyUnsure(), done: null });
     const request = uuid(), answer = await send(APPROVE, { request_id: request, items: chosen.map((row) => row.approval) }).catch(() => null), all = answer?.body?.results;
     // The rule that reads an answer is the one of a single piece (work-actions.js): each one gets its own part of it.
     const own = (row) => { const results = Array.isArray(all) && all.length === chosen.length ? all.filter((one) => one?.execution_id === row.id) : []; return { ...answer, body: answer.status === 200 ? { ...answer.body, results } : answer.body }; };
     const results = await Promise.all(chosen.map((row) => perform(async () => { if (!answer) throw new Error("no_answer"); return own(row); }, "approve", row, {}, { uuid: () => request })));
     const yes = keys.filter((_, i) => results[i].ok), no = new Map(keys.map((key, i) => [key, results[i].problem && { ...results[i].problem, action: "approve" }]).filter(([, problem]) => problem));
     chosen.forEach((row) => refuse(row, no.get(row.key)));
-    set({ flow: { ...state.flow }, busy: new Set([...state.busy].filter((key) => !keys.includes(key))), problems: no, marked: new Set(), done: yes.length ? { action: "approve", many: yes.length, left: no.size, title: chosen.find((row) => row.key === yes[0]).title, ...undoable(chosen, all) } : null });
+    set({ flow: { ...state.flow }, busy: new Set([...state.busy].filter((key) => !keys.includes(key))), problems: new Map([...state.problems, ...no]), marked: new Set(), done: yes.length ? { action: "approve", many: yes.length, left: no.size, title: chosen.find((row) => row.key === yes[0]).title, ...undoable(chosen, all) } : null });
     if (yes.length) drop(yes);
     if (yes.length && !no.size) go({ sheet: false }, { replace: true });
     if (yes.length) readFlow({ quiet: true });
   }
-  const mark = (key) => { if (!find(key)?.actions.includes("approve")) return; const marked = new Set(state.marked); if (!marked.delete(key) && marked.size < MOST) marked.add(key); set({ marked, problems: with_(state.problems, key, null) }); };
+  const mark = (key) => { if (!find(key)?.actions.includes("approve") || unsure(key)) return; const marked = new Set(state.marked); if (!marked.delete(key) && marked.size < MOST) marked.add(key); set({ marked, problems: with_(state.problems, key, null) }); };
   /** Which approvals the server lets take back. It is not promised when it does not say until when. */
   const undoable = (some, results) => { const undo = some.map((row) => row.id).filter((id) => (results ?? []).some((one) => one?.execution_id === id && one.undo_until)); return undo.length ? { undo, needs: "undo" } : {}; };
   async function undo(ids = state.done?.undo ?? [], title = state.done?.title) {
@@ -262,7 +265,7 @@ export function createPieces({ reads, sees, send, group, address, me = null, dra
   /** The ones of «Aprobar varias»: what may be approved, and what the last answer said no to, with its reason. */
   const forSheet = () => waiting().filter((row) => row.actions.includes("approve") || state.problems.has(row.key));
   // What has something new is not marked with the rest: it has to be looked at.
-  const calm = () => approvable().filter((row) => !row.news.length);
+  const calm = () => approvable().filter((row) => !row.news.length && !unsure(row.key));
   const markAll = () => { const all = calm().slice(0, MOST); set({ marked: state.marked.size >= all.length ? new Set() : new Set(all.map((row) => row.key)) }); };
   function draft(key, value) { drafts.set(key, value || null); set({ drafts: { ...state.drafts, [key]: value } }); }
 
