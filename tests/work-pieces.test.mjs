@@ -194,7 +194,7 @@ for (const { name, wide, launch, context } of browsers()) {
       // Whoever made one is told so, and it is not offered again.
       const { items: [{ execution_id: id }] } = await (async () => { await page.unrouteAll(); await page.route("**/format-approvals", async (route) => { const { request_id, items } = route.request().postDataJSON(); await route.fulfill({ json: { schema_version: "nexo-format-approvals.v1", request_id, results: items.map((one) => ({ execution_id: one.execution_id, status: "rejected", error: { code: "author_cannot_approve" } })) } }); }); const sent = page.waitForRequest("**/format-approvals"); await page.locator(".pz-card input:enabled").first().check(); await page.getByRole("button", { name: "Aprobar 1 pieza" }).click(); return (await sent).postDataJSON(); })();
       const card = page.locator(`.pz-card[data-key="${id}"], .pz-card:has(.ok-problem)`).first();
-      await card.getByText("La has hecho tú").waitFor();
+      await card.getByText("Es tuya: la tiene que aprobar otra persona.").waitFor();
       assert.equal(await card.locator("input").isDisabled(), true);
     });
 

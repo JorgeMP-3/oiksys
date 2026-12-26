@@ -122,14 +122,14 @@ export function mountPieces(place, { pieces, sees, projects, alone, connect, who
   }
   // The filters stay where they were also when nothing could be read with them: they may be the reason.
   const tools = (state, before = nothing) => html`<div class="pz-tools">${before}${filters(state)}</div>
-      ${active({ ...state, step: "" }) ? html`<p class="pz-clear"><button type="button" @click=${() => pieces.go({ filters: { ...EVERY } })}>${P.clear}</button></p>` : nothing}`;
+      ${active({ ...state, step: "" }) && pieces.astray() !== "filtered" ? html`<p class="pz-clear"><button type="button" @click=${() => pieces.go({ filters: { ...EVERY } })}>${P.clear}</button></p>` : nothing}`;
   /** The open piece that is in none of the lists: what is known of it, and what can be done. */
   function astray(state) {
     const why = pieces.astray(), way = (label_, click) => html`<button type="button" @click=${click}>${label_}</button>`;
     if (!why) return nothing;
-    return html`<p class="ok-problem is-list" role="status"><span>${P.astray[why]}</span>${why === "looking" ? nothing : html`<span>
+    return html`<p class="ok-problem is-list" role="status"><span>${P.astray[why]}</span>${why === "looking" ? nothing : html`
       ${why === "filtered" ? way(P.clear, () => pieces.go({ filters: { ...EVERY }, step: "", open: state.open }, { replace: true })) : why === "unread" ? way(P.astray.again, pieces.search) : nothing}
-      ${way(T.close, () => pieces.go({ open: null }, { replace: true }))}</span>`}</p>`;
+      ${way(T.close, () => pieces.go({ open: null }, { replace: true }))}`}</p>`;
   }
   /** Which days the reviews and the approvals are of: without saying it, one of last month looks lost. */
   function span(state, groups) {
