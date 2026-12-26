@@ -9,6 +9,7 @@
 //   notice    somebody said something; «Visto» takes it off this person's list and nobody else's
 import { displayDate } from "../../display-dates.js";
 import { planeLink, readableReason, urgencyOf, URGENCY } from "./work-model.js";
+import { CLIENT_ID } from "./client-id.js";
 import T from "./es-work.js";
 
 const t = T.home;
@@ -195,6 +196,7 @@ export function incomingReader({ read, link }) {
 // The adverts that go badly are one row without an identifier. This one changes when one more does, so what was put off is
 // never the news of today.
 const signOf = (names) => "alerts-" + [...names.sort().join("|")].reduce((sum, letter) => (sum * 31 + letter.codePointAt(0)) >>> 0, 7).toString(36);
+const PROJECT = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 /**
  * What asks for a look, from GET /api/sections/paid: offers that ended with ads running, ads that go badly and pieces that
  * can already be published. Nobody marks a signal: it goes when its cause ends, or it can wait. Like a decision, it is for today.
@@ -203,18 +205,20 @@ const signOf = (names) => "alerts-" + [...names.sort().join("|")].reduce((sum, l
 export function signalRows(value, { results, pieces, link = () => null }) {
   if (value?.schema_version !== "nexo-paid.v1") invalid("paid");
   const parts = { offers: partOf(value.offer_alerts), ads: partOf(value.alerts), ready: partOf(value.ready_to_publish) }, missing = Object.keys(parts).filter((id) => !parts[id]), next = value.next_cursor ?? {};
+  // Without a client in the address, Resultados opens the last one this person looked at, which may be another.
+  const resultsOf = (client) => results && `${results}?cliente=${CLIENT_ID.test(client?.id ?? "") || PROJECT.test(client?.id ?? "") ? client.id : "todos"}`;
   const offers = list(parts.offers).filter((item) => text(item?.work_item?.name) && item.active_ads > 0).map((item) => {
     const client = clientOf(item.client ?? item.project), name = text(item.work_item.name);
     return row("offers", text(item.work_item.id) || name, "signal", { waits: true, plane: link(item.work_item.href ?? item.href), title: item.state === "vencida" ? t.expired(name) : t.undatedOffer(name), client, context: [client?.name, t.running(item.active_ads)].filter(Boolean).join(" · "),
-      ads: list(item.ads).map((ad) => ({ name: text(ad?.name) })).filter((ad) => ad.name), since: instant(item.since) ?? day(item.since), people: peopleOf(item.assignees), href: results, actions: ["see", ...(text(item.work_item.id) ? ["later"] : [])] });
+      ads: list(item.ads).map((ad) => ({ name: text(ad?.name) })).filter((ad) => ad.name), since: instant(item.since) ?? day(item.since), people: peopleOf(item.assignees), href: resultsOf(client), actions: ["see", ...(text(item.work_item.id) ? ["later"] : [])] });
   });
   const alerts = list(parts.ads).filter((item) => text(item?.ad?.name));
   const clients = [...new Map(alerts.map((item) => clientOf(item.client)).filter(Boolean).map((one) => [one.id ?? one.name, one])).values()];
   const ads = alerts.length ? [row("ads", signOf(alerts.map((item) => item.ad.name)), "signal", { waits: true, title: t.ads(alerts.length, Boolean(next.alerts)), short: Boolean(next.alerts), client: clients.length === 1 ? clients[0] : null, context: clients.map((one) => one.name).join(" · "),
-    ads: alerts.map((item) => ({ name: text(item.ad.name), about: text(item.value), client: clientOf(item.client), since: instant(item.since) ?? day(item.since) })), href: results, actions: ["see", "later"] })] : [];
+    ads: alerts.map((item) => ({ name: text(item.ad.name), about: text(item.value), client: clientOf(item.client), since: instant(item.since) ?? day(item.since) })), href: resultsOf(clients.length === 1 ? clients[0] : null), actions: ["see", "later"] })] : [];
   const ready = list(parts.ready).filter((item) => text(item?.work_item?.name)).map((item) => ({ name: text(item.work_item.name), client: clientOf(item.client ?? item.project) }));
   return Object.assign([...offers, ...ads, ...(ready.length ? [row("ready", "pieces", "signal", { waits: true, title: t.ready(ready.length, Boolean(next.ready_to_publish)), short: Boolean(next.ready_to_publish), context: [...new Set(ready.map((one) => one.client?.name).filter(Boolean))].join(" · ") || t.readyAbout, ads: ready, href: pieces, actions: ["see"] })] : [])],
-    about({ missing, more: next.offer_alerts ? [{ id: "offers", href: results }] : [] }));
+    about({ missing, more: next.offer_alerts ? [{ id: "offers", href: resultsOf() }] : [] }));
 }
 
 /** What the applications say about the person's clients, from GET /api/inicio/avisos: seven days, one line per client and matter. It has no identifier, so it only opens. */

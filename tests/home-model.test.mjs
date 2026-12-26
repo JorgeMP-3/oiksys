@@ -197,6 +197,14 @@ test("what the plan brings from the offers and from the conversations is a row t
   assert.equal(taskRows(plan([from("hoy", { title: "" })]), { link })[0].title, "Revisa en Plane");
 });
 
+test("what is wrong with the adverts of a client opens that client in Resultados, and what is of several opens them all", () => {
+  const project = "11111111-1111-4111-8111-111111111111", ad = (name, id) => ({ ad: { name }, client: id && { id, name: "Uno" } });
+  const at = (own) => paid(own).map((one) => one.href);
+  assert.deepEqual(at({ offer_alerts: [{ ...offer, project: { id: project, name: "Uno" } }, { ...offer, client: { id: "cl_b", name: "Dos" } }, offer] }), ["/r?cliente=" + project, "/r?cliente=cl_b", "/r?cliente=todos"]);
+  assert.deepEqual([[ad("a", "cl_a"), ad("b", "cl_a")], [ad("a", "cl_a"), ad("b", "cl_b")], [ad("a")], [ad("a", "x&y")]].flatMap((alerts) => at({ alerts })), ["/r?cliente=cl_a", "/r?cliente=todos", "/r?cliente=todos", "/r?cliente=todos"]);
+  assert.deepEqual(paid({ offer_alerts: [offer], next_cursor: { offer_alerts: "c" } }).more, [{ id: "offers", href: "/r?cliente=todos" }]);
+});
+
 test("a date with its hour is read in the zone of the plan, against its own day", () => {
   const read = (date, more) => { const [row] = taskRows(plan([from("hoy", { id: "a", date, reason: "Vence 2026-12-25T10:00:00Z" })], more), { link }), [group] = listsOf([row], new Map(), { now: new Date("2026-12-26T11:00:00Z") }).mine; return [row.due, row.hour, group.id]; };
   assert.deepEqual(read("2026-12-25T10:00:00Z", { day: "2026-12-26" }), ["2026-12-25", "11:00", "late"]);
@@ -221,7 +229,7 @@ test("a list comes alone or as items, and with another page its count is «at le
   const whole = ["Oferta ha caducado y sus anuncios siguen", "Un anuncio necesita que lo mires", "2 piezas listas para publicar"];
   assert.deepEqual([titles(paid(lists)), titles(paid(Object.fromEntries(Object.entries(lists).map(([key, items]) => [key, { items }]))))], [whole, whole]);
   const short = paid({ ...lists, next_cursor: { alerts: "c", ready_to_publish: "c", offer_alerts: "c" } });
-  assert.deepEqual([titles(short), short.more], [[whole[0], "Al menos un anuncio necesita que lo mires", "Al menos 2 piezas listas para publicar"], [{ id: "offers", href: "/r" }]]);
+  assert.deepEqual([titles(short), short.more], [[whole[0], "Al menos un anuncio necesita que lo mires", "Al menos 2 piezas listas para publicar"], [{ id: "offers", href: "/r?cliente=todos" }]]);
   const several = paid({ alerts: [ad, { ad: { name: "Cero" }, client: { id: "cl_2", name: "Dos" } }], next_cursor: { alerts: "c" } });
   assert.equal(byClient(listsOf(several, new Map(), { now }), [{ id: "cl_1", name: "Uno" }]).get("cl_1")[0].title, "Al menos un anuncio necesita que lo mires");
 });
