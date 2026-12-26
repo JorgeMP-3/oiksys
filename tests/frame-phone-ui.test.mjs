@@ -71,7 +71,8 @@ test("the frame on a 360 px phone: no sideways scroll, room for the finger and t
     // Administración has four views, a panel and a form: each is measured as a page of its own.
     if (path.startsWith("/equipo/")) for (const [label, address] of [["roles", "?ver=puestos&abre=studio"], ["record", "?ver=registro"], ["settings", "?ver=ajustes"], ["a setting", "?ver=ajustes&abre=admins"], ["a person", null]]) {
       await page.goto(new URL("/equipo/" + (address ?? ""), page.url()).href); await page.locator(".ok-list-area:not([aria-busy])").waitFor({ state: "attached" });
-      if (!address) { await page.locator(".adm-row a").nth(2).click(); await page.locator(".ok-panel").waitFor(); }
+      if (!address) await page.locator(".adm-row a").nth(2).click();
+      if (!address || address.includes("abre=")) await page.locator(".ok-panel").waitFor();
       await page.waitForTimeout(400);
       const seen = await page.evaluate(measure, FINGER);
       t.diagnostic(`${path} «${label}»: ${seen.scroll}/${seen.client}; small: ${seen.small.length}`);

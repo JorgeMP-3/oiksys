@@ -221,7 +221,7 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
   }, SIDE);
 
   for (const [where, path] of [["Inicio", "/next/"], ["Piezas", "/next/estudio/"]]) open(`on its side, changes are asked for in one line (${where})`, path, ".ok-row", async ({ page }) => {
-    await page.locator(".ok-row-main", { hasText: "Carrusel Brisa Line 239 €" }).first().click();
+    await page.locator(".ok-row-main", { hasText: "Carrusel Escapada Salina 239 €" }).first().click();
     await page.locator(".ok-panel-do").getByRole("button", { name: "Pedir cambios" }).click();
     const own = page.locator(".ok-writes-in"), field = own.locator("textarea");
     for (const [low, top] of [[62, 0], [62, 150], [126, 0]]) {

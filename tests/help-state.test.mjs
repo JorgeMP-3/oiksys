@@ -68,6 +68,7 @@ test("the first day and where each thing is now are told with the menu of today,
   const names = { who: "Ana", clients: "Clientes", all: "Menú completo", mine: "Te toca", arrived: "Avisos" };
   const ids = (guides) => guidesFor({ guides, tools: {} }, hasOf({}, { guides }), names).flatMap((group) => group.items.map((one) => one.id));
   assert.ok(["primer-dia", "interfaz"].every((id) => ids([{ id: "x", group: "first", title: "", about: "", steps: [] }]).includes(id) && !ids([]).includes(id)));
+  assert.equal(Object.keys(T.answers)[0], "primer-dia", "who arrives finds it first");
   assert.doesNotMatch(T.answers["primer-dia"].flat(2).join(" "), /Bandeja|Estudio|Paid Media|Incidencias|\brol\b/);
 });
 
