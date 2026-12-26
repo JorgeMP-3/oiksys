@@ -54,7 +54,7 @@ test("a piece of a client opens in Inicio only when Inicio has it, and where it 
     asked.length = 0;
     return { keys: (await own.block("studio").read({ id: "cl_a", plane: "p1" })).review.items.map((one) => [one.key, one.href]), asked };
   };
-  const inicio = (...items) => async () => pieceRows({ schema_version: "nexo-estudio.v1", to_review: items }, { link: (href) => href, approves: true }), home = inicio(piece("e1")), one = [["pieces:e1", "/demo/e1"], [null, "/demo/e2"]], none = [[null, "/demo/e1"], [null, "/demo/e2"]];
+  const homeOf = (...items) => async () => pieceRows({ schema_version: "nexo-estudio.v1", to_review: items }, { link: (href) => href, approves: true }), home = homeOf(piece("e1")), one = [["pieces:e1", "/demo/e1"], [null, "/demo/e2"]], none = [[null, "/demo/e1"], [null, "/demo/e2"]];
   assert.deepEqual(await ask(home), { keys: one, asked: [PROJECT, "pieces"] }, "a client opened by its address");
   assert.deepEqual(await ask(home, (own) => own.work.pieces()), { keys: one, asked: [PROJECT] }, "the list has asked already");
   assert.deepEqual((await ask(home, async (own) => { await own.work.pieces(); await own.clients(); })).asked, [PROJECT, "pieces"], "and what it knew ends when it is read again");
@@ -62,6 +62,6 @@ test("a piece of a client opens in Inicio only when Inicio has it, and where it 
   assert.deepEqual(await ask(null), { keys: none, asked: [PROJECT] }, "who does not review");
   // Of two pieces with one execution, Inicio opens one by that name. The other one must not lead to it, where it would be approved by mistake.
   const other = { ...piece("e1"), work_item: { name: "another", href: "/demo/another" } };
-  assert.deepEqual((await ask(inicio(other, piece("e1")))).keys, none, "Inicio opens the other one by that name");
-  assert.deepEqual((await ask(inicio(piece("e1"), other))).keys, one);
+  assert.deepEqual((await ask(homeOf(other, piece("e1")))).keys, none, "Inicio opens the other one by that name");
+  assert.deepEqual((await ask(homeOf(piece("e1"), other))).keys, one);
 });
