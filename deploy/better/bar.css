@@ -10,7 +10,7 @@
 /* The room of a finger, over a button that is drawn smaller. */
 .bt-sides button::before, .bt-open::before { content: ""; position: absolute; inset: -0.5rem 0; }
 .bt-sides button[aria-pressed="true"] { background: #fff; color: #0b0b0f; font-weight: 650; }
-.bt-open { position: relative; display: flex; align-items: center; gap: 0.5rem; height: 1.875rem; padding: 0 0.5rem; border: 0; background: none; }
+.bt-open { position: relative; display: flex; white-space: nowrap; align-items: center; gap: 0.5rem; height: 1.875rem; padding: 0 0.5rem; border: 0; background: none; }
 .bt-open b { display: grid; place-items: center; min-width: 1.375rem; height: 1.375rem; padding: 0 0.25rem; background: #0047ff; font-weight: 650; }
 .bt-bar :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
