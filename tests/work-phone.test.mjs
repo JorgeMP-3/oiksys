@@ -387,6 +387,25 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     assert.equal(stays.size, 2, "with something to press at the foot, and without it");
   }, NARROW);
 
+  // The notice of what has just been done reaches the edge: under it there is no piece of the list, and it is beside the bar.
+  for (const [what, viewport] of [["standing up", { width: 390, height: 844 }], ["on its side", { width: 844, height: 390 }], ["on its side, a small one", NARROW]])
+    open(`${what}, nothing is seen under what has just been done`, "/next/?nuevo=1", ".ok-new", async ({ page }) => {
+      const insets = viewport.width < viewport.height ? { bottom: 34 } : { left: 47, right: 47, bottom: 21 };
+      if (name.startsWith("chromium")) await (await page.context().newCDPSession(page)).send("Emulation.setSafeAreaInsetsOverride", { insets });
+      const { own, save } = form(page);
+      await own.getByLabel("Qué hay que hacer").fill("Llamar al rotulista");
+      await save.click();
+      await page.waitForSelector(".ok-done");
+      const { under, left, bar, words, camera } = await page.evaluate(() => {
+        const place = document.querySelector(".ok-done"), box = place.getBoundingClientRect(), side = document.querySelector(".ok-bar").getBoundingClientRect(), beside = side.height > side.width;
+        const at = document.elementFromPoint(innerWidth - 60, innerHeight - 2);
+        return { under: at?.closest(".ok-done, .ok-bar") ? "" : at?.className, left: box.left, bar: beside ? side.right : 0, words: place.querySelector("b").getBoundingClientRect().left, camera: innerWidth - place.querySelector("div:last-of-type").getBoundingClientRect().right };
+      });
+      assert.equal(under, "");
+      assert.ok(left >= bar, `it begins at ${left}, and the bar ends at ${bar}`);
+      assert.ok(words >= bar + 8 && (!name.startsWith("chromium") || camera >= (insets.right ?? 0)), JSON.stringify({ words, bar, camera }));
+    }, viewport);
+
   open("the sentence of the strip is read whole, also with letters twice as big", "/next/", ".ok-row", async ({ page }) => {
     for (const [width, letters] of [[320, "100%"], [390, "100%"], [390, "200%"], [320, "200%"]]) {
       await page.setViewportSize({ width, height: 664 });
