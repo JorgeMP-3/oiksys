@@ -139,6 +139,14 @@ test("what does not fit in Inicio is what can wait: today is drawn before what i
   assert.ok(Number.isInteger(MOST) && MOST > 0);
 });
 
+test("an item that cannot be a row says which one it is and why, without what it says, and the rest are there", () => {
+  const good = { id: "ok", title: "Bien" }, rows = sentBy(VISITS, [good, null, { id: 7, title: "Luna" }, { id: "a", title: " " }, { id: "ok", title: "Tobi" }, { id: "\ud800", title: "Kira" }, { title: "Nube" }, { id: "b", title: { es: "Sol" } }, { id: "c", title: "Ada", due: "2026-02-30" }]);
+  assert.deepEqual(rows.map((one) => [one.id, one.title, one.due]), [["ok", "Bien", null], ["c", "Ada", null]]);
+  assert.deepEqual(rows.wrong, ["items[1] is null", "items[2].id is number", "items[3].title is blank", "items[4].id is repeated", "items[5].id is not well-formed text", "items[6].id is undefined", "items[7].title is object"]);
+  assert.doesNotMatch(rows.wrong.join(), /Luna|Tobi|Kira|Nube|Sol/);
+  assert.deepEqual(sentBy(VISITS, [good]).wrong, []);
+});
+
 test("a text of an application that is too long is cut, and fills no screen", () => {
   const app = VISITS, schema_version = "oiksys-work.v1";
   const long = "🐕".repeat(3000), [one] = applicationRows({ schema_version, items: [{ id: "a", title: long, context: long, text: long, client: { id: "cl_a", name: long }, completion: { label: long, past: long }, revision: 0 }] }, app);

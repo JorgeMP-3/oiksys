@@ -4,6 +4,7 @@ import { readFile, readdir } from "node:fs/promises";
 import { test } from "node:test";
 import { createHome } from "../public/_frame/v1/home-state.js";
 import { applicationRows, flat, todoRows } from "../public/_frame/v1/home-model.js";
+import { homeReads } from "../public/_frame/v1/home-reads.js";
 import { perform, TOGETHER } from "../public/_frame/v1/work-actions.js";
 
 const items = (...titles) => todoRows({ schema_version: "oiksys-work.v1", items: titles.map((title, i) => ({ id: "d" + (i + 1), title, due: null, revision: 1, can: ["done", "assign"] })) });
@@ -56,6 +57,24 @@ test("an application is believed only when it says that it did what it was asked
   await home.undo();
   assert.deepEqual([home.state().done, rows()], [null, ["v1"]]);
   assert.deepEqual(sent.at(-1), [app.home, { id: "v1", revision: 1, done: false }]);
+});
+
+test("what an application sends badly is counted, also when it is read again, and the search finds what is not drawn", async () => {
+  const app = { id: "visits", href: "/visits/", home: "/api/visits/v1/home", label: "Visitas", icon: "calendar" }, sent = Array.from({ length: 3000 }, (_, i) => ({ id: "v" + i, title: "Visita " + i }));
+  const answers = [[...sent, { id: 7, title: "Luna" }], [...sent, { id: 7, title: "Luna" }, null], sent], warned = [], { warn } = console;
+  console.warn = (line) => warned.push(line);
+  try {
+    for (const can of [[], ["later"]]) {
+      let turn = 0;
+      const { sources } = homeReads({ data: { can, sources: ["app:visits"], catalogue: [{ id: "applications", items: [app] }] }, read: async () => ({ schema_version: "oiksys-work.v1", items: answers[turn++] }), pages: {} });
+      const { home } = await setup({ sources: { todos: async () => [], ...sources } }), wrong = () => home.state().sources["app:visits"].wrong, seen = [wrong()];
+      await home.fresh(); seen.push(wrong());
+      await home.load("app:visits"); seen.push(wrong());
+      assert.deepEqual(seen, [1, 2, 0]);
+      assert.equal(home.found().find((one) => one.title === "Visita 2999").url, "?abre=app%3Avisits%3Av2999");
+    }
+  } finally { console.warn = warn; }
+  assert.deepEqual(warned.slice(0, 2), ["oiksys-work.v1: 1 items of /api/visits/v1/home are not shown. items[3000].id is number", "oiksys-work.v1: 2 items of /api/visits/v1/home are not shown. items[3000].id is number; items[3001] is null"]);
 });
 
 test("what an application has finished loses its name when its rows are read again, and may still be taken back", async () => {

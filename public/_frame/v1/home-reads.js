@@ -22,9 +22,14 @@ export function homeReads({ data, read, pages }) {
     clients: async () => clientRows(await read("/api/inicio/avisos")),
     todos: async () => todoRows(await read("/api/work/v1/todos")),
   };
-  for (const app of data.catalogue?.find((group) => group.id === "applications")?.items ?? []) if (app.home) READS["app:" + app.id] = async () => applicationRows(await read(app.home), app);
+  for (const app of data.catalogue?.find((group) => group.id === "applications")?.items ?? []) if (app.home) READS["app:" + app.id] = async () => {
+    const rows = applicationRows(await read(app.home), app), { wrong } = rows;
+    // The page tells the person that something is missing, and here whoever programs it finds what.
+    if (wrong.length) console.warn(`oiksys-work.v1: ${wrong.length} items of ${app.home} are not shown. ${wrong.slice(0, 20).join("; ")}${wrong.length > 20 ? "…" : ""}`);
+    return rows;
+  };
   // Where nothing can be put off, no row offers it.
-  const now = (rows) => Object.assign(rows.map((row) => ({ ...row, actions: row.actions.filter((one) => one !== "later") })), { next: rows.next, all: rows.all });
+  const now = (rows) => Object.assign(rows.map((row) => ({ ...row, actions: row.actions.filter((one) => one !== "later") })), { next: rows.next, all: rows.all, wrong: rows.wrong });
   return { sources: Object.fromEntries((data.sources ?? []).filter((id) => Object.hasOwn(READS, id)).map((id) => [id, may("later") ? READS[id] : async (from) => now(await READS[id](from))])),
     later: may("later") ? async () => laterOf(await read("/api/work/v1/later")) : undefined };
 }

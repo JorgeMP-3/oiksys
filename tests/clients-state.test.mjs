@@ -381,9 +381,12 @@ test("the list says what waits for this person from every source, and that somet
   assert.deepEqual([said()[0], clients.workDown()], [[["mine", "t1"]], true], "what was read stays, and it says that something is missing");
   await clients.fresh(true);
   assert.deepEqual([said()[0], clients.workDown()], [[], true], "after more than a minute nothing stays that could not be read again");
-  answer = async () => [row("tasks", "t2", 1)];
+  answer = async () => Object.assign([row("tasks", "t2", 1)], { wrong: ["items[1].id is number"] });
   await clients.readWork();
-  assert.deepEqual([said()[0], clients.workDown()], [[["mine", "t2"]], false]);
+  assert.deepEqual([said()[0], clients.workDown(), clients.workWrong()], [[["mine", "t2"]], false, true], "what came badly may be of any of them");
+  answer = async () => [row("tasks", "t2", 1)];
+  await clients.fresh();
+  assert.equal(clients.workWrong(), false);
 });
 
 test("what waits for the list to be back does not keep what it said, whatever the source answers then", async () => {

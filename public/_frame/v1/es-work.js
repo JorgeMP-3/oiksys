@@ -34,6 +34,7 @@ export default catalogue({
       later: ["No has aplazado nada", "Con «Más tarde», algo sale de tu lista y vuelve el día que elijas."],
     },
     moreOf: (n, app) => `Hay ${n} más en ${app}`, over: (n, app) => `En ${app} hay ${n} más que no ${n === 1 ? "cabe" : "caben"} aquí.`, openApp: (app) => `Abrir ${app}`,
+    wrong: (n, app) => (n === 1 ? `Una cosa de ${app} ha llegado mal y no sale aquí.` : `${n} cosas de ${app} han llegado mal y no salen aquí.`),
     today: (n) => `Para hoy hay ${n}, después de lo que va con retraso.`, seeToday: "Ir a lo de hoy",
     missing: (names) => `No se ${/^(los|las|tus) | y /.test(names) ? "han" : "ha"} podido leer ${names}. Puede faltar algo en la lista.`,
     offline: (hour) => `Sin conexión. Lista de las ${hour}.`,
@@ -62,7 +63,7 @@ export default catalogue({
   clients: {
     new: "Nuevo cliente", rename: "Cambiar nombre", archive: "Archivar", kind: "Cliente", list: "Todos los clientes", untitled: "Pieza sin nombre",
     filter: "Filtrar clientes", noMatch: "Ningún cliente se llama así.", backOn: (day) => `vuelve ${day}`,
-    places: { mine: "Te toca", others: "Espera a otra persona", arrived: "Aviso", later: "Más tarde" }, andMore: (n) => `y ${n} más`, workDown: "No se ha podido leer todo lo que te toca. Puede faltar algo junto a cada nombre.",
+    places: { mine: "Te toca", others: "Espera a otra persona", arrived: "Aviso", later: "Más tarde" }, andMore: (n) => `y ${n} más`, workDown: "No se ha podido leer todo lo que te toca. Puede faltar algo junto a cada nombre.", workWrong: "Algo de lo que te toca ha llegado mal y no sale aquí. Puede faltar junto a cualquier nombre.",
     archived: { show: agree("Ver archivados", "Ver archivadas"), name: agree("Archivados", "Archivadas"), none: "No hay nada archivado.", back: "Recuperar", down: agree("No se han podido leer los archivados.", "No se han podido leer las archivadas.") },
     cols: { client: "Cliente", spend: "Gasto", leads: "Leads", cpl: "Coste por lead", change: "Leads, frente a antes" }, better: "mejor", worse: "peor",
     figures: "Anuncios, últimos 30 días.", simulated: "Cifras simuladas", simulatedAbout: (app) => `En el ejemplo, ${app} no está instalada: estas cifras son inventadas.`,

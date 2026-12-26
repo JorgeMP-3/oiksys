@@ -102,6 +102,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages }) {
       ${all.missing ? html`<p class="ok-list-note">${t.missing[all.missing]}</p>` : nothing}
       ${known.kind === "down" ? html`<p class="ok-list-note">${t.figuresDown}</p>` : nothing}
       ${clients.workDown() ? html`<p class="ok-problem is-list" role="alert"><span>${t.workDown}</span><button type="button" @click=${clients.readWork}>${T.retry}</button></p>` : nothing}
+      ${clients.workWrong() ? html`<p class="ok-problem is-list" role="status"><span>${t.workWrong}</span></p>` : nothing}
       ${columns && shown.length ? html`<div class="ok-client-head" aria-hidden="true">${["client", "spend", "leads", "cpl", "change"].map((id) => html`<span>${t.cols[id]}</span>`)}</div>` : nothing}
       <ul class="ok-rows">${repeat(shown, (one) => one.id, (one) => clientRow(one, one.id === state.chosen.id, columns ? known : null))}</ul>
       ${shown.length ? nothing : all.clients.length ? html`<p class="ok-list-note" role="status">${t.noMatch}</p>` : empty(manages ? t.emptyNew : t.empty)}

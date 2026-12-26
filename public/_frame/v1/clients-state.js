@@ -60,7 +60,7 @@ export function createClients({ reads, blocks, send, address, figures = false, d
     const still = last("beside " + id);
     if (id === "figures") return reads.figures(state.list.clients.filter((one) => !one.directoryOnly)).then((of) => still() && set({ figures: { kind: of.size ? "ready" : "absent", of } }), (error) => still() && set({ figures: { kind: error?.status === 403 ? "absent" : "down", of: new Map() } }));
     if (id === "later") return reads.later().then((later) => still() && set({ later }), () => {});
-    const answer = await reads.work[id]().then((rows) => ({ kind: "ready", rows }), (error) => ([403, 404].includes(error?.status) ? { kind: "absent", rows: [] } : { kind: "down", rows: strict ? [] : state.work[id].rows }));
+    const answer = await reads.work[id]().then((rows) => ({ kind: "ready", rows, wrong: rows.wrong?.length ?? 0 }), (error) => ([403, 404].includes(error?.status) ? { kind: "absent", rows: [] } : { kind: "down", rows: strict ? [] : state.work[id].rows }));
     if (still()) set({ work: { ...state.work, [id]: answer } });
   }
   /** After a long while away, what has to wait for the list to be back does not keep what it said: it may be of nobody here any more. */
@@ -327,6 +327,8 @@ export function createClients({ reads, blocks, send, address, figures = false, d
     workOf: (id) => (state.together ? beside.get(id) ?? [] : []),
     /** Whether something of that could not be read: what is missing is not said to be nothing. */
     workDown: () => WORK.some((id) => state.work[id].kind === "down"), readWork: () => readBeside(WORK.filter((id) => state.work[id].kind === "down")),
+    /** Whether something came that cannot be a row. Nobody knows of which client it was, and reading it again would not help. */
+    workWrong: () => WORK.some((id) => state.work[id].wrong > 0),
     back,
     href: (id) => query({ cliente: id }) || "?",
     // For another person: the client and its period, and not what this one was filtering.

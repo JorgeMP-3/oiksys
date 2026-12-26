@@ -107,6 +107,10 @@ inside the application. No HTML or arbitrary link is accepted from a row.
   then each group in its order, and what one application does not need is for the others. What does not fit is said above the
   list, «En Citas hay 40 más que no caben aquí», and at the end of its group, with a link that opens the application. A row that
   is open is always there.
+  **An item that cannot be a row is said too:** one without a string `id` or a title, or with the `id` of another one before it, because
+  a button could not tell them apart. Above the list, «2 cosas de Citas han llegado mal y no salen aquí», with the link;
+  Clientes says that something may be missing. For whoever programs it, the console of the browser says which items and why, and
+  nothing of what they say: `items[3].id is number`, `items[7].id is repeated`.
   What is longer than this is cut with «…»: 200 characters for `title`, for the name of the client and for `past`, 120 for
   `context`, 60 for `label` and 2,000 for `text`.
   An item can also supply `completion: {label, past}` and a non-negative integer `revision`.
@@ -319,7 +323,8 @@ It did not. The permission is checked **again** on each request, whatever `can` 
 
 **The list says what Inicio says.** Each client carries the first thing Inicio has for this person about it, of any source, in
 the order of Inicio, and how many more there are: what is theirs to do, what waits for another person, what has arrived and,
-last, what they put off. A client with nothing says nothing. A source that fails is said once above the list, with «Reintentar».
+last, what they put off. A client with nothing says nothing. A source that fails is said once above the list, with «Reintentar», and so is one that sent
+something that [cannot be a row](#installed-applications): nobody knows of which client it was.
 Both pages read through `home-reads.js`, so a new source is in the two. Clientes asks for it two sources at a time, so that the
 next page does not wait for them, and not while a client is open: then the list has only the names. What it said is still
 there when the client is closed, while it is read again. After more than a minute away it is not: it starts empty.

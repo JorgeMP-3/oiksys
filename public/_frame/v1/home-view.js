@@ -90,7 +90,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
     const waiting = of("loading").length > 0, down = of("down"), none = !flat(lists, view).length, mine = view === "mine", late = home.late();
     const rows = (items) => html`<ul class="ok-rows">${repeat(items, (row) => row.key, (row) => rowOf(row, view, row.key === open))}</ul>`;
     // What applications send and does not fit is said above the list, where it is seen without going down, and where it is missing.
-    const { groups, more } = fitting(mine ? lists.mine : [{ id: view, rows: flat(lists, view) }], { keep: [open, state.focus?.key] });
+    const { groups, more } = fitting(mine ? lists.mine : [{ id: view, rows: flat(lists, view) }], { keep: [open, state.focus?.key] }), wrong = sources.filter(([, source]) => source.wrong);
     const inApp = ({ source, n }, said) => { const app = appOf(source); return app ? said(n, app) : nothing; };
     const above = (said) => (one) => inApp(one, (n, app) => html`<p class="ok-own-note" role="status"><span>${said(n, app.label)}</span><a href=${app.href}>${t.openApp(app.label)}</a></p>`);
     const drawn = ({ rows: items, more: left }) => html`${rows(items)}${left.map((one) => inApp(one, (n, app) => html`<a class="ok-older" href=${app.href}>${t.moreOf(n, app.label)}</a>`))}`;
@@ -105,10 +105,10 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
       ${late ? html`<p class="ok-own-note is-late" role="status"><span>${t.held[view](late)}</span><button type="button" @click=${home.show}>${a.see}</button></p>` : nothing}
       ${gone}${own}
       ${!navigator.onLine && state.read ? html`<p class="ok-problem is-list" role="status"><span>${t.offline(shortMoment(state.read))}</span></p>` : down.length ? html`<p class="ok-problem is-list" role="alert"><span>${t.missing(new Intl.ListFormat("es").format(down.map(missingName)))}</span><button type="button" @click=${() => down.forEach((id) => home.load(id))}>${T.retry}</button></p>` : nothing}
-      ${more.map(above(t.over))}
+      ${wrong.map(([source, { wrong: n }]) => above(t.wrong)({ source, n }))}${more.map(above(t.over))}
       ${today?.rows.length && before * ROW > innerHeight ? html`<p class="ok-own-note"><span>${t.today(today.all)}</span><a href="#ok-g-today" @click=${(event) => { event.preventDefault(); focusRow(today.rows[0].key); }}>${t.seeToday}</a></p>` : nothing}
       ${mine ? repeat(groups, ({ id }) => id, (one) => group(one.id, t.groups[one.id], one.all, drawn(one), one.id === "late")) : none ? nothing : drawn(groups[0])}
-      ${!none ? nothing : waiting ? loading() : down.length ? nothing : empty(t.empty[view])}
+      ${!none ? nothing : waiting ? loading() : down.length || wrong.length ? nothing : empty(t.empty[view])}
       ${/* Where nothing sends rows yet, the page has their clients and not only a sentence. */ mine && !sources.length && ui.clients?.length
         ? group("clients", t.clients, ui.clients.length, html`<ul class="ok-rows">${ui.clients.map((one) => html`<li class="ok-client"><a class="ok-row-main" href=${clientPageOf(one.id, PAGES.clients)}><b>${one.name}</b></a></li>`)}</ul>`) : nothing}
       ${view !== "arrived" || !lists.seen.length ? nothing : ui.older ? group("seen", t.seen, lists.seen.length, rows(lists.seen)) : html`<button class="ok-older" type="button" @click=${() => set({ older: true })}>${t.seen} <span>${lists.seen.length}</span></button>`}

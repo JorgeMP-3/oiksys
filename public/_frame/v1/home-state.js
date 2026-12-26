@@ -78,7 +78,7 @@ export function createHome({ sources, later, finished, outcome, send, address, m
   async function load(id, more = false, first = false) {
     const before = more ? state.sources[id].rows : [], from = more ? state.sources[id].next : null;
     set({ sources: { ...state.sources, [id]: { ...state.sources[id], kind: state.sources[id].rows.length ? "ready" : "loading" } } });
-    const answer = await sources[id](from).then((found) => ({ kind: "ready", rows: [...before, ...found.filter((row) => !before.some((one) => one.key === row.key))], next: found.next ?? null, all: found.all ?? null, pages: more ? (state.sources[id].pages ?? 1) + 1 : 1 }), (error) => (more ? { ...state.sources[id], failed: true } : failed(error, state.sources[id].rows)));
+    const answer = await sources[id](from).then((found) => ({ kind: "ready", rows: [...before, ...found.filter((row) => !before.some((one) => one.key === row.key))], next: found.next ?? null, all: found.all ?? null, wrong: found.wrong?.length ?? 0, pages: more ? (state.sources[id].pages ?? 1) + 1 : 1 }), (error) => (more ? { ...state.sources[id], failed: true } : failed(error, state.sources[id].rows)));
     set({ sources: { ...state.sources, [id]: first && pushes(answer) ? { kind: "held", rows: [], held: answer } : answer }, ...(answer.kind === "ready" ? { read: now() } : {}) });
     stillThere();
   }
@@ -123,8 +123,8 @@ export function createHome({ sources, later, finished, outcome, send, address, m
     const [known, , , ...found] = await Promise.all([later ? later().catch(() => null) : null, state.finished && readFinished(), leftAgain(), ...ids.map(async (id) => {
       try {
         // As many pages as there are on screen.
-        const all = { kind: "ready", rows: [], next: null, all: null, pages: 0 };
-        do { const some = await sources[id](all.next ?? undefined); Object.assign(all, { rows: [...all.rows, ...some.filter((row) => !all.rows.some((one) => one.key === row.key))], next: some.next ?? null, all: some.all ?? null, pages: all.pages + 1 }); } while (all.next && all.pages < (before[id].pages ?? 1));
+        const all = { kind: "ready", rows: [], next: null, all: null, wrong: 0, pages: 0 };
+        do { const some = await sources[id](all.next ?? undefined); Object.assign(all, { rows: [...all.rows, ...some.filter((row) => !all.rows.some((one) => one.key === row.key))], next: some.next ?? null, all: some.all ?? null, wrong: some.wrong?.length ?? 0, pages: all.pages + 1 }); } while (all.next && all.pages < (before[id].pages ?? 1));
         return all;
       } catch (error) { return failed(error, strict ? [] : before[id].rows); }
     })]);

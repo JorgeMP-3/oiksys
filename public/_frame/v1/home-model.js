@@ -208,15 +208,29 @@ export function todoRows(value) {
 
 const LONG = { title: 200, context: 120, client: 200, text: 2000, label: 60, past: 200 };
 const cut = (value, most) => { const whole = text(value); return whole.length > most ? Array.from(whole).slice(0, most - 1).join("").trimEnd() + "…" : whole; };
+const kindOf = (value) => (value === null ? "null" : Array.isArray(value) ? "array" : typeof value === "string" ? "blank" : typeof value);
+/** Why an item cannot be a row, for whoever programs the application: which field and what it is, and never what it says. */
+function faultOf(item, seen) {
+  if (item === null || typeof item !== "object" || Array.isArray(item)) return ` is ${kindOf(item)}`;
+  if (!text(item.id)) return `.id is ${kindOf(item.id)}`;
+  // Half of a character cannot go in an address.
+  if (item.id.isWellFormed?.() === false) return ".id is not well-formed text";
+  if (seen.has(item.id)) return ".id is repeated";
+  return text(item.title) ? null : `.title is ${kindOf(item.title)}`;
+}
 
 /**
  * Every row of an application, however many: how many of them are drawn, `fitting` says. Only the installed home endpoint
- * can receive its own optional, reversible completion.
+ * can receive its own optional, reversible completion. `wrong` says which items could not be a row and why: nobody would
+ * find out otherwise. Of two with the same `id` the first one is the row, because a button could not tell them apart.
+ * @returns {object[] & { wrong: string[] }}
  */
 export function applicationRows(value, app) {
   const source = "app:" + app.id;
   if (value?.schema_version !== "oiksys-work.v1" || !Array.isArray(value.items)) invalid(source);
-  return value.items.filter(item => text(item?.id) && text(item.title)).map(item => {
+  const seen = new Set(), wrong = [];
+  const good = value.items.filter((item, i) => { const fault = faultOf(item, seen); if (fault) wrong.push(`items[${i}]${fault}`); else seen.add(item.id); return !fault; });
+  return Object.assign(good.map(item => {
     const action = item.completion, label = cut(action?.label, LONG.label), past = cut(action?.past, LONG.past), client = clientOf(item.client);
     const completion = app.home && label && past && Number.isSafeInteger(item.revision) && item.revision >= 0
       ? { endpoint: app.home, label, past } : null;
@@ -224,7 +238,7 @@ export function applicationRows(value, app) {
       client: client && { ...client, name: cut(client.name, LONG.client) }, context: cut(item.context, LONG.context), due: day(item.due),
       ...(completion && { completion, revision: item.revision }),
       href: app.href + "?item=" + encodeURIComponent(item.id), actions: completion ? ["done", "open"] : ["open"] });
-  });
+  }), { wrong });
 }
 
 // How many rows of applications Inicio draws at once. The rest is counted, found by the search and said beside each client.
