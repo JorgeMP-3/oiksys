@@ -14,7 +14,7 @@ for (const { name, launch, context } of browsers()) describe(name, { skip: launc
   after(() => browser?.close());
   const open = (title, path, ready, use) => test(title, (t) => openOn(t, { browser, context, origin: demo.address, path, ready }, use));
 
-  open("what does not arrive when sharing a problem, or taking somebody away, is said in its row", "/next/guias/?rol=admin&ver=problemas", ".ok-row", async ({ page }) => {
+  open("what does not arrive when sharing a problem, or taking somebody away, is said in its row", "/next/guias/?rol=admin&ver=problemas&tipo=incidencias", ".ok-row", async ({ page }) => {
     await page.route(/\/admin\/(grant|pending)$/, (route) => route.abort());
     for (const what of ["Compartir", "Quitar"]) {
       const row = page.locator(".ok-row", { has: page.getByRole("button", { name: what, exact: true }) }).first();
