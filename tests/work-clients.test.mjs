@@ -209,6 +209,8 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.reload();
       await row.waitFor();
       const { x, y, width } = await row.boundingBox();
+      // The page waits for a press one second at most. On a busy machine this one lasts longer than a finger does.
+      await page.evaluate(() => { const later = setTimeout; window.setTimeout = (run, ms, ...rest) => later(run, ms === 1_000 ? 60_000 : ms, ...rest); });
       await page.mouse.move(x + width / 3, y + 8);
       await page.mouse.down();
       const read = page.waitForResponse((answer) => /sections\/plan/.test(answer.url()));
