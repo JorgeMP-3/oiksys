@@ -8,7 +8,7 @@ import T from "./es-work.js";
 import P from "./es-pieces.js";
 import { count, money } from "../../inicio-anuncios.js";
 import { metricValue } from "../../display-numbers.js";
-import { COLUMNS, performanceRows } from "./pieces-model.js";
+import { COLUMNS, onePeriod, performanceRows } from "./pieces-model.js";
 import { askApprove, kindOf, markOf, moment, newerOf, newsOf } from "./piece-sheet.js";
 import { needsOf, problemText, wayOut } from "./work-actions.js";
 import { longDay, longMoment, shortDay, shortMoment } from "./work-dates.js";
@@ -22,12 +22,13 @@ const approvedOn = (iso) => { const when = shortMoment(iso); return P.approved(/
 const forDay = (day) => { const when = shortDay(day); return `Para ${/^(hoy|mañana|ayer)$/.test(when) ? when : `el ${when}`}`; };
 /** When a piece is for, or since when it waits: what matters of each step. */
 const whenOf = (row) => (row.step === "review" ? (row.since ? P.waits(moment(row.since)) : "") : row.step === "approved" ? (row.approvedAt ? approvedOn(row.approvedAt) : "") : row.late ? P.late(shortDay(row.due)) : row.due ? forDay(row.due) : row.dated ? P.undated : "");
+const narrow = () => matchMedia("(max-width: 44.99rem)").matches;
 const known = (value) => (value == null ? html`<span aria-hidden="true">—</span><span class="ok-sr">${P.performance.unknown}</span>` : value);
 
-/** @param {{ pieces: object, sees: { studio: boolean, paid: boolean }, projects: () => object[] | null, connect: () => string | null, link: Function }} o */
-export function mountPieces(place, { pieces, sees, projects, connect, link }) {
+/** @param {{ pieces: object, sees: { studio: boolean, paid: boolean }, projects: () => object[] | null, alone: () => boolean, connect: (asked?: string | null) => string | null, who: () => string, link: Function }} o  `alone`: the account is in no project of Plane; `connect`: where to link it, with the address the server gave; `who`: who administers */
+export function mountPieces(place, { pieces, sees, projects, alone, connect, who: administers, link }) {
   // What is only of this screen: which steps are unfolded, and what is being written or chosen.
-  const ui = { whole: new Set(), writing: false, dates: null, wrong: false }, seen = { open: null, focus: null, sheet: false, scroll: 0 };
+  const ui = { whole: new Set(), writing: false, dates: null, wrong: false, lost: new Set() }, seen = { open: null, focus: null, sheet: false, scroll: 0 };
   let others = null;
   const set = (change) => { Object.assign(ui, change); draw(); };
   const open = (key, more = {}) => (event) => { if (plain(event)) { event.preventDefault(); pieces.go({ open: key, ...more }); } };
@@ -40,11 +41,16 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
   const active = ({ filters: f, step }) => [f.who !== "0", f.project_id, f.kind !== "all", f.from, step].filter(Boolean).length;
   function path(groups, step) {
     const of = new Map(groups.map((group) => [group.key, group]));
-    return html`<div class="pz-path" role="group" aria-label=${P.path}>${COLUMNS.filter((id) => of.has(id)).map((id) => { const { count: own } = of.get(id), some = own && own.bound !== "inView";
-      return html`<button type="button" aria-pressed=${String(step === id)} @click=${() => pieces.go({ step: step === id ? "" : id })}><span>${P.steps[id]}</span>${some ? html`<b>${own.n}${own.bound === "atLeast" ? html`<i aria-hidden="true">+</i>` : nothing}</b>` : nothing}</button>`; })}</div>`;
+    return html`<div class="pz-path" role="group" aria-label=${P.path}>${COLUMNS.filter((id) => of.has(id)).map((id) => { const { count: own } = of.get(id), some = own && own.bound !== "inView" && (own.n || own.bound === "exact");
+      return html`<button type="button" aria-pressed=${String(step === id)} @click=${() => pieces.go({ step: step === id ? "" : id })}><span>${P.steps[id]}</span>${some ? html`<b>${own.n}${own.bound === "atLeast" ? html`<i aria-hidden="true">+</i><i class="ok-sr"> ${P.team.orMore}</i>` : nothing}</b>` : nothing}</button>`; })}</div>`;
+  }
+  /** The clients of the session, or the ones of the pieces while it has not brought them. The one of the address is always there. */
+  function clients(state) {
+    const own = projects(), all = own?.length ? own.map((one) => [one.id, one.name || one.identifier]) : [...state.clients].sort((x, y) => x[1].localeCompare(y[1], "es")), { project_id: chosen } = state.filters;
+    return !chosen || all.some(([id]) => id.toLowerCase() === chosen) ? all : [...all, [chosen, state.clients.get(chosen) ?? P.linkedClient]];
   }
   function filters(state, compact = false) {
-    const { filters: own, people } = state, mine = own.who === "1", all = projects() ?? [], extra = (own.kind !== "all" ? 1 : 0) + (own.from ? 1 : 0), person = !["0", "1"].includes(own.who);
+    const { filters: own, people } = state, mine = own.who === "1", all = clients(state), extra = (own.kind !== "all" ? 1 : 0) + (own.from ? 1 : 0), person = !["0", "1"].includes(own.who);
     const everyone = [...people].filter(([id]) => id !== pieces.me).sort((x, y) => x[1].localeCompare(y[1], "es"));
     if (person && !people.has(own.who)) everyone.push([own.who, P.someone]);
     const list = (name, value, options, change) => html`<select aria-label=${name} @change=${(event) => change(event.target.value)}>${options.map(([id, text]) => html`<option value=${id} .selected=${id === value}>${text}</option>`)}</select>`;
@@ -53,8 +59,8 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
     return html`<div class="pz-filters" role="group" aria-label=${P.filters}>
       ${compact ? nothing : html`<button class="pz-mine" type="button" aria-pressed=${String(mine)} @click=${() => pieces.filter({ who: mine ? "0" : "1" })}>${P.mine}</button>`}
       ${sees.studio || compact || person ? choose(P.who, own.who, whose, (who) => pieces.filter({ who })) : nothing}
-      ${choose(P.client, own.project_id, [["", P.clients], ...all.map((one) => [one.id, one.name || one.identifier])], (project_id) => pieces.filter({ project_id }))}
-      ${compact ? choose(P.facts.step, state.step, [["", P.anyStep], ...pieces.groups().map(({ key }) => [key, P.steps[key]])], (step) => pieces.go({ step }))
+      ${choose(P.client, own.project_id, [["", P.clients], ...all], (project_id) => pieces.filter({ project_id }))}
+      ${compact ? state.view !== "flow" ? nothing : choose(P.facts.step, state.step, [["", P.anyStep], ...pieces.groups().map(({ key }) => [key, P.steps[key]])], (step) => pieces.go({ step }))
         : html`<button class="pz-mine pz-others" type="button" aria-haspopup="dialog" aria-label=${P.others.open} ?data-on=${extra > 0} @click=${() => moreFilters()}>${FUNNEL}${extra ? html`<b>${extra}</b>` : nothing}</button>`}
     </div>`;
   }
@@ -65,7 +71,7 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
       return html`<form class="ok-fill" @submit=${(event) => { event.preventDefault(); close(); }}>
         ${compact ? filters(pieces.state(), true) : nothing}
         ${sees.studio ? html`<fieldset><legend>${o.kind}</legend><div class="pz-kinds">${["all", "design", "video"].map((id) => html`<button type="button" aria-pressed=${String(own.kind === id)} @click=${() => pieces.filter({ kind: id })}>${P.kinds[id] ?? o.all}</button>`)}</div></fieldset>` : nothing}
-        <label><span>${o.period[0]} <small>${o.period[1]}</small></span><span class="ok-select"><select @change=${(event) => { set({ dates: null, wrong: false }); pieces.choosePeriod(event.target.value); }}>${Object.entries(o.periods).sort(([x], [y]) => (x === "own") - (y === "own") || x - y).map(([id, text]) => html`<option value=${id} .selected=${id === period}>${text}</option>`)}</select></span></label>
+        <label><span>${o.period[0]} ${pieces.state().view === "flow" ? html`<small>${o.period[1]}</small>` : nothing}</span><span class="ok-select"><select @change=${(event) => { set({ dates: null, wrong: false }); pieces.choosePeriod(event.target.value); }}>${Object.entries(o.periods).sort(([x], [y]) => (x === "own") - (y === "own") || x - y).map(([id, text]) => html`<option value=${id} .selected=${id === period}>${text}</option>`)}</select></span></label>
         ${period === "own" ? html`<div class="ok-fill-pair">${["from", "to"].map((name) => html`<label><span>${o[name]}</span><input type="date" .value=${ui.dates?.[name] ?? own[name]} @change=${day(name)} aria-invalid=${ui.wrong ? "true" : nothing} aria-describedby=${ui.wrong ? "pz-dates" : nothing}></label>`)}</div>` : nothing}
         ${ui.wrong ? problemLine(o.days, nothing, "pz-dates") : nothing}
         <div class="ok-fill-end">${compact && active(pieces.state()) ? clear() : nothing}${button({ label: o.done, type: "submit", variant: "primary" })}</div>
@@ -75,7 +81,9 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
   }
 
   // ── The list ──────────────────────────────────────────────────────────────
-  const thumb = (row) => html`<span class="pz-thumb" aria-hidden="true">${row.preview ? html`<img src=${row.preview.src} alt="" loading="lazy" decoding="async">` : icon(row.kind === "video" ? "studio" : "piece")}</span>`;
+  // A picture whose address no longer answers leaves its place to the drawing of its kind, and the panel says it.
+  const shows = (row) => Boolean(row.preview) && !ui.lost.has(row.preview.src), lost = (row) => () => set({ lost: new Set([...ui.lost, row.preview.src]) });
+  const thumb = (row) => html`<span class="pz-thumb" aria-hidden="true">${shows(row) ? html`<img src=${row.preview.src} alt="" loading="lazy" decoding="async" @error=${lost(row)}>` : icon(row.kind === "video" ? "studio" : "piece")}</span>`;
   const alert = (row) => [P.asked, P.phases.needs_information, P.phases.needs_attention].includes(row.said);
   function rowOf(row, chosen) {
     const state = pieces.state(), busy = state.busy.has(row.key), problem = state.problems.get(row.key), when = whenOf(row), who = names(row.people) || (row.assigned ? P.unassigned : "");
@@ -84,7 +92,7 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
       <a class="ok-row-main" href=${pieces.href({ open: row.key })} aria-current=${chosen ? "true" : nothing} @click=${open(chosen ? null : row.key)}>
         <b>${together(row.title)}</b>
         <span class="ok-row-context"><span>${row.client.name}</span>${who ? html`<span>${who}</span>` : nothing}</span>
-        <span class="pz-when">${row.news.length ? markOf(row) : row.said ? html`<span ?data-warn=${alert(row)}>${row.said}</span>` : nothing}${when ? html`<span ?data-late=${row.late}>${when}</span>` : nothing}</span>
+        <span class="pz-when">${row.news.length ? markOf(row) : row.said ? html`<span ?data-warn=${alert(row)}>${row.said}</span>` : nothing}${row.late && row.step === "review" ? html`<span data-late>${P.late(shortDay(row.due))}</span>` : nothing}${when ? html`<span ?data-late=${row.late && row.step !== "review"}>${when}</span>` : nothing}</span>
       </a>
       <span class="ok-row-do">${row.actions.includes("approve") ? button({ label: a.review, click: () => pieces.go({ open: row.key }) }) : row.step === "approved" && row.href ? linkButton({ label: a.open, href: row.href, out: true }) : nothing}</span>
       ${problem && !chosen ? problemOf(row, problem) : nothing}
@@ -97,7 +105,7 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
   function groupOf(group, state) {
     const { key, rows } = group, whole = state.step === key || ui.whole.has(key), shown = whole ? rows : rows.slice(0, FIRST), rest = rows.length - shown.length, { more } = state;
     const failed = more?.step === key && more.failed, notes = [group.count?.bound === "inView" && P.partial, key === "approved" && state.filters.kind !== "all" && P.kindNote].filter(Boolean);
-    return html`<section aria-labelledby="ok-g-${key}"><h2 class="ok-group" id="ok-g-${key}">${P.steps[key]} ${group.count ? html`<span>${P.count[group.count.bound](group.count.n)}</span>` : nothing}</h2>
+    return html`<section aria-labelledby="ok-g-${key}"><h2 class="ok-group" id="ok-g-${key}">${P.steps[key]} ${group.count ? html`<span>${group.count.bound === "atLeast" && !group.count.n ? P.count.none : P.count[group.count.bound](group.count.n)}</span>` : nothing}</h2>
       ${notes.map((note) => html`<p class="ok-list-note">${note}</p>`)}
       ${group.state === "down" ? html`<p class="ok-problem is-list" role="alert"><span>${P.down.step(P.steps[key])}</span><button type="button" @click=${pieces.retry}>${T.retry}</button></p>`
         : rows.length ? html`<ul class="ok-rows">${repeat(shown, (row) => row.key, (row) => rowOf(row, row.key === state.open))}</ul>` : nothing}
@@ -107,38 +115,58 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
     </section>`;
   }
   const clear = () => button({ label: P.clear, click: () => pieces.go({ filters: { ...EVERY }, step: "" }) });
-  function stopped(kind) {
-    if (kind === "link") return empty(connect() ? P.link : P.linkAsk, connect() ? linkButton({ label: P.connect, href: connect(), variant: "primary" }) : nothing);
-    return empty(kind === "denied" ? P.denied : P.down.studio, kind === "denied" ? nothing : button({ label: T.retry, click: pieces.retry }));
+  const named = ([title, text]) => [title, text.replace("{who}", () => administers())];
+  function stopped({ kind, connect: asked }) {
+    const way = kind === "link" ? connect(asked) : null;
+    if (kind === "link") return empty(way ? P.link : named(P.linkAsk), way ? linkButton({ label: P.connect, href: way, variant: "primary" }) : nothing);
+    return empty(kind === "denied" ? named(P.denied) : P.down.studio, kind === "denied" ? nothing : button({ label: T.retry, click: pieces.retry }));
+  }
+  // The filters stay where they were also when nothing could be read with them: they may be the reason.
+  const tools = (state, before = nothing) => html`<div class="pz-tools">${before}${filters(state)}</div>
+      ${active({ ...state, step: "" }) && pieces.astray() !== "filtered" ? html`<p class="pz-clear"><button type="button" @click=${() => pieces.go({ filters: { ...EVERY } })}>${P.clear}</button></p>` : nothing}`;
+  /** The open piece that is in none of the lists: what is known of it, and what can be done. */
+  function astray(state) {
+    const why = pieces.astray(), way = (label_, click) => html`<button type="button" @click=${click}>${label_}</button>`;
+    if (!why) return nothing;
+    return html`<p class="ok-problem is-list" role="status"><span>${P.astray[why]}</span>${why === "looking" ? nothing : html`
+      ${why === "filtered" ? way(P.clear, () => pieces.go({ filters: { ...EVERY }, step: "", open: state.open }, { replace: true })) : why === "unread" ? way(P.astray.again, pieces.search) : nothing}
+      ${way(T.close, () => pieces.go({ open: null }, { replace: true }))}`}</p>`;
+  }
+  /** Which days the reviews and the approvals are of: without saying it, one of last month looks lost. */
+  function span(state, groups) {
+    const { from, to } = state.filters, about = state.step || (groups.length === 1 ? groups[0].key : groups.some(({ key }) => key === "approved") ? "flow" : "review");
+    return P.span[about] ? html`<p class="ok-list-note pz-span">${P.span[about](from ? P.span.dates(shortDay(from), shortDay(to)) : "")} <button type="button" @click=${() => moreFilters(narrow())}>${P.span.change}</button></p>` : nothing;
   }
   function flow(state) {
     const { flow: own, step } = state, groups = pieces.groups(), chosen = own.chosen, some = groups.some((group) => group.rows.length || group.state === "down" || group.more), shown = groups.filter((group) => (step ? group.key === step : group.rows.length || group.state === "down" || group.more));
     if (own.kind === "loading") return html`<section class="ok-list-area" aria-label=${P.title} aria-busy="true"><div class="pz-tools" aria-hidden="true"></div>${loading()}</section>`;
-    if (own.kind !== "ready") return html`<section class="ok-list-area" aria-label=${P.title}>${stopped(own.kind)}</section>`;
+    if (own.kind !== "ready") return html`<section class="ok-list-area" aria-label=${P.title}>${own.kind === "down" && chosen ? tools(state) : nothing}${stopped(own)}</section>`;
     const nothingIn = step && shown[0] && !shown[0].rows.length && shown[0].state !== "down" && !shown[0].more;
     return html`<section class="ok-list-area" aria-label=${P.title} aria-busy=${String(Boolean(own.waiting))} ?data-waiting=${own.waiting} @keydown=${walk}>
-      ${state.gone ? html`<p class="ok-problem is-list" role="status"><span>${P.gone}</span><button type="button" @click=${() => pieces.go({ open: null }, { replace: true })}>${T.close}</button></p>` : nothing}
-      <div class="pz-tools">${sees.studio ? path(groups, step) : nothing}${filters(state)}</div>
-      ${chosen ? html`<p class="pz-clear"><button type="button" @click=${() => pieces.go({ filters: { ...EVERY } })}>${P.clear}</button></p>` : nothing}
-      ${!some ? empty(chosen ? P.empty.filtered : projects()?.length === 0 ? P.noProjects : P.empty.flow) : nothingIn ? empty(P.empty.step(step), chosen ? nothing : button({ label: P.whole, click: () => pieces.go({ step: "" }) })) : repeat(shown, (group) => group.key, (group) => groupOf(group, state))}
-      ${sees.studio ? html`<div class="ok-list-foot">${groups.some((group) => group.rows.some((row) => row.preview)) ? because("preview", P.thumbs, T.needs.preview) : nothing}
+      ${astray(state)}
+      ${tools(state, sees.studio ? path(groups, step) : nothing)}
+      ${!some ? empty(chosen ? P.empty.filtered : alone() ? P.noProjects : sees.studio ? P.empty.flow : P.empty.approved) : nothingIn ? empty(P.empty.step(step), chosen ? nothing : button({ label: P.whole, click: () => pieces.go({ step: "" }) })) : repeat(shown, (group) => group.key, (group) => groupOf(group, state))}
+      ${span(state, groups)}
+      ${sees.studio ? html`<div class="ok-list-foot">${groups.some((group) => group.rows.some((row) => shows(row))) ? because("preview", P.thumbs, T.needs.preview) : nothing}
         <a href=${pieces.href({ view: "performance", step: "", open: null })} @click=${open(null, { view: "performance", step: "" })}>${P.performance.name}</a></div>` : nothing}
     </section>`;
   }
 
   // ── Approving several, seeing each one ────────────────────────────────────
   function sheet(state) {
-    const s = P.sheet, rows = pieces.approvable(), { marked, busy } = state, working = rows.some((row) => busy.has(row.key)), skipped = pieces.waiting().length - rows.length, all = marked.size > 0 && marked.size >= Math.min(pieces.calm().length, pieces.most);
+    const s = P.sheet, rows = pieces.forSheet(), able = pieces.approvable().length, calm = pieces.calm().length, { marked, busy, more } = state, own = pieces.groups().find((group) => group.key === "review"), working = rows.some((row) => busy.has(row.key)), skipped = pieces.waiting().length - rows.length, all = marked.size > 0 && marked.size >= Math.min(calm, pieces.most);
     const back = () => pieces.go({ sheet: false });
     return html`<section class="ok-list-area pz-sheet" aria-labelledby="pz-sheet-title" @keydown=${(event) => { if (event.key === "Escape" && !event.defaultPrevented && !state.open) back(); }}>
-      <header class="pz-sheet-top"><h2 class="ok-panel-title" id="pz-sheet-title" tabindex="-1">${P.many}</h2><p>${s.text}${rows.length > pieces.most ? ` ${s.limit}` : nothing}</p>
-        ${rows.length ? html`<button class="ok-older" type="button" ?disabled=${working} @click=${pieces.markAll}>${all ? s.none : pieces.calm().length < rows.length ? s.calm : s.all}</button>` : nothing}</header>
-      ${!rows.length ? empty(P.empty.sheet, button({ label: P.back, click: back })) : html`<ul class="pz-cards">${repeat(rows, (row) => row.key, (row) => { const on = marked.has(row.key), problem = state.problems.get(row.key), waits = busy.has(row.key);
+      <header class="pz-sheet-top"><h2 class="ok-panel-title" id="pz-sheet-title" tabindex="-1">${P.many}</h2><p>${s.text}${able > pieces.most ? ` ${s.limit}` : nothing}</p>
+        ${calm ? html`<button class="ok-older" type="button" ?disabled=${working} @click=${pieces.markAll}>${all ? s.none : calm < able ? s.calm : s.all}</button>` : nothing}</header>
+      ${own?.state === "down" ? empty([P.down.step(P.steps.review), ""], button({ label: T.retry, click: pieces.retry })) : !rows.length ? empty(own?.more ? P.empty.sheetSoFar : P.empty.sheet, button({ label: P.back, click: back })) : html`<ul class="pz-cards">${repeat(rows, (row) => row.key, (row) => { const on = marked.has(row.key), problem = state.problems.get(row.key), waits = busy.has(row.key), may = row.actions.includes("approve");
         return html`<li class="pz-card" data-key=${row.key} ?data-on=${on} ?data-busy=${waits} ?data-open=${state.open === row.key}>
-          <label><span class="pz-shot">${row.preview ? html`<img src=${row.preview.src} width=${row.preview.width ?? nothing} height=${row.preview.height ?? nothing} alt=${row.title}>` : icon("piece")}</span>
-            <span class="pz-pick"><input type="checkbox" .checked=${on} ?disabled=${waits || (!on && marked.size >= pieces.most)} aria-label="${s.pick}: ${row.title}" @change=${() => pieces.mark(row.key)}><span aria-hidden="true">${s.pick}</span></span></label>
+          <label><span class="pz-shot">${shows(row) ? html`<img @error=${lost(row)} src=${row.preview.src} width=${row.preview.width ?? nothing} height=${row.preview.height ?? nothing} alt=${row.title}>` : icon("piece")}</span>
+            <span class="pz-pick"><input type="checkbox" .checked=${on} ?disabled=${waits || !may || (!on && marked.size >= pieces.most)} aria-label="${s.pick}: ${row.title}" @change=${() => pieces.mark(row.key)}><span aria-hidden="true">${s.pick}</span></span></label>
           <div><a class="ok-row-main" href=${pieces.href({ open: row.key })} @click=${open(row.key)}><b>${together(row.title)}</b><span class="ok-row-context"><span>${row.client.name}</span>${row.format ? html`<span>${together(row.format)}</span>` : nothing}</span></a></div>
           ${newsOf(row)}${problem ? problemOf(row, problem) : nothing}</li>`; })}</ul>`}
+      ${own?.more ? html`<button class="ok-older" type="button" ?disabled=${Boolean(more?.loading)} @click=${() => pieces.more("review")}>${P.next}</button>` : nothing}
+      ${more?.step === "review" && more.failed ? html`<p class="ok-problem is-list" role="alert"><span>${P.down.more}</span></p>` : nothing}
       ${skipped > 0 && rows.length ? html`<p class="ok-list-note">${s.skipped(skipped)}</p>` : nothing}
       ${rows.length ? html`<div class="pz-bar">${button({ label: T.cancel, click: back })}${button({ label: marked.size ? s.approve(marked.size) : s.nothing, variant: "primary", disabled: working || !marked.size, click: pieces.approveMarked })}</div>` : nothing}
     </section>`;
@@ -146,11 +174,11 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
 
   // ── The team, and how the pieces went ─────────────────────────────────────
   function team({ team: own, flow: read }) {
-    const lost = !["loading", "ready"].includes(read.kind), m = P.team, area = (body) => html`<section class="ok-list-area" aria-label=${P.views.team} aria-busy=${String(own.kind === "loading" && !lost)} @keydown=${walk}>${body}</section>`;
-    // The first read is the one of the list: without it there is no team either, for the same reason.
-    if (lost) return area(stopped(read.kind));
+    const failed = own.kind !== "ready" && !["loading", "ready"].includes(read.kind) && !(read.kind === "down" && read.chosen), m = P.team, area = (body) => html`<section class="ok-list-area" aria-label=${P.views.team} aria-busy=${String(own.kind === "loading" && !failed)} @keydown=${walk}>${body}</section>`;
+    // The first read is the one of the list: without it there is no team either, for the same reason, unless it was one of its filters.
+    if (failed) return area(stopped(read));
     if (own.kind === "loading") return area(loading());
-    if (own.kind !== "ready") return area(own.kind === "empty" ? empty(P.empty.team) : empty(own.denied ? P.denied : m.down, own.denied ? nothing : button({ label: T.retry, click: pieces.retryTeam })));
+    if (own.kind !== "ready") return area(own.kind === "empty" ? empty(P.empty.team) : empty(own.denied ? named(P.denied) : m.down, own.denied ? nothing : button({ label: T.retry, click: pieces.retryTeam })));
     const figure = (id, n, less) => html`<span class="pz-n is-${id}" ?data-late=${id === "late" && n > 0} ?data-none=${!n} ?data-null=${n == null}><em>${known(n == null ? null : count(n))}${n != null && less ? html`<i aria-hidden="true">+</i><i class="ok-sr"> ${m.orMore}</i>` : nothing}</em><i> ${n == null ? m.cols[id] : m.said[id](n).replace(/^\S+ /, "")}</i></span>`;
     const line = (one, partial = {}) => html`<b>${one.name}</b>${figure("open", one.open, partial.open)}${figure("late", one.late, partial.open)}${figure("review", one.review, partial.review)}`;
     const notes = [...["open", "review"].filter((id) => own.missing[id]).map((id) => m.missing[id]), ...(own.partial.open || own.partial.review ? [m.partial] : [])];
@@ -161,13 +189,15 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
         ${own.unassigned ? html`<li class="pz-person"><div class="ok-row-main">${line({ name: m.unassigned, ...own.unassigned, review: own.unassigned.review || null })}</div></li>` : nothing}</ul>
       <div class="ok-list-foot"><span>${[["open", own.totals.open], ["late", own.totals.late], ["review", own.totals.review]].filter(([, n]) => n != null).map(([id, n]) => m.said[id](n)).join(", ")}</span></div>`);
   }
-  function performance({ performance: own }) {
-    const f = P.performance, cols = ["spend", "leads", "cpl", "ctr"], rows = own.items ? performanceRows(own.items, { link, words: P }) : [], period = rows[0]?.period;
-    const value = (row, id) => (row[id] == null ? null : id === "ctr" ? metricValue(id, row[id]) : id === "leads" ? count(row[id]) : money(row[id], row.currency));
-    const inside = (row) => html`<b>${together(row.title)}${row.href ? icon("out") : nothing}</b><span class="pz-n is-client">${row.client}</span>${cols.map((id) => html`<span class="pz-n is-${id}"><i>${f.cols[id]} </i><em>${known(value(row, id))}</em></span>`)}<span class="pz-n is-verdict" data-verdict=${row.verdict}>${f.verdicts[row.verdict]}</span>`;
+  function performance(state) {
+    const { performance: own } = state;
+    const f = P.performance, cols = ["spend", "impressions", "ctr", "leads", "cpl"], rows = own.items ? performanceRows(own.items, { link, words: P }) : [], period = onePeriod(rows), days = ({ from, to }) => f.period(shortDay(from), shortDay(to)), chosen = active({ ...state, step: "" }) > 0;
+    const value = (row, id) => (row[id] == null ? null : id === "ctr" ? metricValue(id, row[id]) : ["leads", "impressions"].includes(id) ? count(row[id]) : money(row[id], row.currency));
+    const inside = (row) => html`<b>${together(row.title)}${row.href ? icon("out") : nothing}</b><span class="pz-n is-client">${[row.client, row.advert, !period && row.period && days(row.period)].filter(Boolean).join(". ")}</span>${cols.map((id) => html`<span class="pz-n is-${id}"><i>${f.cols[id]} </i><em>${known(value(row, id))}</em></span>`)}<span class="pz-n is-verdict" data-verdict=${row.verdict}>${f.verdicts[row.verdict]}</span>`;
     return html`<section class="ok-list-area" aria-labelledby="pz-how" aria-busy=${String(own.kind === "loading")} @keydown=${walk}>
-      <header class="pz-sheet-top"><h2 class="ok-panel-title" id="pz-how" tabindex="-1">${f.name}</h2><p>${f.about}${period?.from ? `. ${f.period(shortDay(period.from), shortDay(period.to))}` : ""}.</p></header>
-      ${own.kind === "loading" ? loading() : own.kind !== "ready" ? stopped(own.kind) : !rows.length ? empty(P.empty.performance) : html`
+      <header class="pz-sheet-top"><h2 class="ok-panel-title" id="pz-how" tabindex="-1">${f.name}</h2><p>${f.about}${period ? `. ${days(period)}` : ""}.</p></header>
+      ${["denied", "link"].includes(own.kind) ? nothing : tools(state)}
+      ${own.kind === "loading" ? loading() : own.kind !== "ready" ? stopped(own) : !rows.length ? empty(chosen ? P.empty.performanceFiltered : P.empty.performance) : html`
         <div class="pz-head is-performance" aria-hidden="true">${["name", "client", ...cols, "verdict"].map((id) => html`<span>${id === "client" ? P.client : f.cols[id]}</span>`)}</div>
         <ul class="ok-rows">${repeat(rows, (row) => row.key, (row) => html`<li class="pz-person is-performance">${row.href ? html`<a class="ok-row-main" href=${row.href} target="_blank" rel="noopener">${inside(row)}</a>` : html`<div class="ok-row-main">${inside(row)}</div>`}</li>`)}</ul>
         ${own.cursor ? html`<button class="ok-older" type="button" @click=${pieces.morePerformance}>${P.next}</button>` : nothing}
@@ -204,41 +234,43 @@ export function mountPieces(place, { pieces, sees, projects, connect, link }) {
         ${row.undo ? button({ label: P.undo, needs: "undo", disabled: state.busy.has(row.undo.id), click: () => pieces.undo([row.undo.id], row.title) }) : nothing}
       </div>` : nothing}
       ${problem ? problemOf(row, problem) : nothing}
-      ${row.blocked ? html`<p class="ok-note">${t.notMine[row.blocked] ?? t.notMine.author}</p>` : nothing}
+      ${row.blocked && row.blocked !== problem?.kind ? html`<p class="ok-note">${t.notMine[row.blocked] ?? t.notMine.author}</p>` : nothing}
       ${row.undo ? html`<p class="ok-fill-note">${P.until(moment(row.undo.until))}</p>` : nothing}
       ${ui.writing && has("changes") ? changes(row) : nothing}
       ${row.asked ? html`<blockquote class="ok-said-text">${row.asked.text}<footer>${[row.asked.by, row.asked.at && longMoment(row.asked.at)].filter(Boolean).join(", ")}</footer></blockquote>` : nothing}
-      ${row.preview ? html`<figure class="ok-shot"><img src=${row.preview.src} width=${row.preview.width ?? nothing} height=${row.preview.height ?? nothing} ?data-wide=${row.preview.width > row.preview.height} alt=${row.title}><figcaption><span>${together(row.format)}</span><details><summary>${label("preview", t.preview)}</summary><p>${T.needs.preview}</p></details></figcaption></figure>` : nothing}
+      ${row.preview && !shows(row) ? html`<p class="ok-note">${P.noImage}</p>` : row.preview ? html`<figure class="ok-shot"><img @error=${lost(row)} src=${row.preview.src} width=${row.preview.width ?? nothing} height=${row.preview.height ?? nothing} ?data-wide=${row.preview.width > row.preview.height} alt=${row.title}><figcaption><span>${together(row.format)}</span><details><summary>${label("preview", t.preview)}</summary><p>${T.needs.preview}</p></details></figcaption></figure>` : nothing}
       ${row.body ? html`<p class="ok-panel-text">${row.body}</p>` : nothing}
       ${facts([[t.facts.client, row.client.name], [P.facts.step, [P.steps[row.step], row.said].filter(Boolean).join(". ")], [t.facts.due, row.due ? (row.late ? t.late(longDay(row.due)) : longDay(row.due)) : row.dated && row.step !== "review" ? P.undated : "", row.late],
         [row.step === "review" && row.author ? t.facts.author : t.facts.who, row.step === "review" && row.author ? row.author : names(row.people) || (row.assigned ? P.unassigned : "")], [P.facts.reviewers, names(row.reviewers)],
-        [t.facts.since, row.step === "review" && row.since && longMoment(row.since)], [P.facts.approved, row.approvedAt && [longMoment(row.approvedAt), row.approvedBy].filter(Boolean).join(", ")], [P.facts.kind, row.kind && P.kinds[row.kind]], [t.facts.format, !row.preview && row.format],
+        [t.facts.since, row.step === "review" && row.since && longMoment(row.since)], [P.facts.approved, row.approvedAt && [longMoment(row.approvedAt), row.approvedBy].filter(Boolean).join(", ")], [P.facts.kind, row.kind && P.kinds[row.kind]], [t.facts.format, !shows(row) && row.format],
         [P.facts.delivery, row.delivery && row.delivery !== row.href && html`<a class="pz-link" href=${row.delivery} target="_blank" rel="noopener">${P.seeDelivery}${icon("out")}</a>`]])}
     </article>`;
   }
 
   // ── The page ──────────────────────────────────────────────────────────────
   function draw() {
-    const state = pieces.state(), { view, focus, done } = state, { row, newer } = view === "flow" ? pieces.shown() : { row: null }, waiting = state.flow.kind === "loading" || state.flow.waiting;
-    const gone = view === "flow" && state.open && !row && !waiting && state.flow.kind === "ready", key = row?.key ?? null, opened = key !== seen.open, turned = state.sheet !== seen.sheet;
+    const state = pieces.state(), { view, focus, done } = state, { row, newer } = view === "flow" ? pieces.shown() : { row: null }, sheet_ = state.sheet && state.flow.kind === "ready";
+    const key = row?.key ?? null, opened = key !== seen.open, turned = sheet_ !== seen.sheet;
     if (opened) ui.writing = Boolean(row && pieces.draftOf(row.key));
     const asked = done && done.many;
-    if (tabs) render(view === "flow" && !state.sheet && state.flow.kind === "ready"
-      ? button({ label: P.filter(active(state)), popup: "dialog", click: () => moreFilters(true) }) : nothing, trigger);
+    if (tabs) render(view !== "team" && !state.sheet && (view === "performance" ? !["denied", "link"].includes(state.performance.kind) : state.flow.kind === "ready" || (state.flow.kind === "down" && state.flow.chosen))
+      ? button({ label: P.filter(active(view === "flow" ? state : { ...state, step: "" })), popup: "dialog", click: () => moreFilters(true) }) : nothing, trigger);
     render(html`<div class="ok-split is-pieces" ?data-side=${Boolean(key)}>
-      ${view === "team" ? team(state) : view === "performance" ? performance(state) : state.sheet && state.flow.kind === "ready" ? sheet(state) : flow({ ...state, gone })}
+      ${view === "team" ? team(state) : view === "performance" ? performance(state) : sheet_ ? sheet(state) : flow(state)}
       ${keyed(key, row ? panel(row, newer) : nothing)}
-      ${doneLine({ done: asked ? { ...done, title: [P.sheet.did(done.many), done.left ? P.sheet.failed(done.left) : ""].filter(Boolean).join(". ") } : done, name: done && (asked && done.many > 1 ? P.manyDone : done.action === "undo" ? P.undone : a.did[done.action]), undo: done?.undo?.length && !done.undo.some((id) => state.busy.has(id)) ? () => pieces.undo() : undefined, dismiss: pieces.dismiss, left: t.left(pieces.approvable().length) })}
+      ${doneLine({ done: asked ? { ...done, title: [P.sheet.did(done.many), done.left ? P.sheet.failed(done.left) : ""].filter(Boolean).join(". ") } : done, name: done && (asked && done.many > 1 ? P.manyDone : done.action === "undo" ? P.undone : a.did[done.action]), undo: done?.undo?.length && !done.undo.some((id) => state.busy.has(id)) ? () => pieces.undo() : undefined, dismiss: pieces.dismiss, left: pieces.left() == null ? "" : t.left(pieces.left()) })}
     </div>`, place);
     others?.draw();
     // The focus: to what has just opened; when it closes, or something is done, to a row, or to the title when none is left.
-    if (opened && key) { place.querySelector(".ok-panel-title[id='ok-panel-title']")?.focus({ preventScroll: true }); if (matchMedia("(max-width: 44.99rem)").matches) scrollTo(0, 0); }
-    else if (turned && state.sheet && !key) { place.querySelector("#pz-sheet-title")?.focus({ preventScroll: true }); scrollTo(0, 0); }
+    if (opened && key) { place.querySelector(".ok-panel-title[id='ok-panel-title']")?.focus({ preventScroll: true }); if (narrow()) scrollTo(0, 0); }
+    else if (turned && sheet_ && !key) { place.querySelector("#pz-sheet-title")?.focus({ preventScroll: true }); scrollTo(0, 0); }
     if (focus !== seen.focus && focus && !key) focusRow(focus.key);
-    Object.assign(seen, { open: key, focus, sheet: state.sheet && state.flow.kind === "ready" });
+    Object.assign(seen, { open: key, focus, sheet: sheet_ });
   }
   pieces.subscribe(draw);
   onNarrow(draw);
+  // On paper, all that has been read.
+  addEventListener("beforeprint", () => set({ whole: new Set(COLUMNS) }));
   draw();
   return draw;
 }

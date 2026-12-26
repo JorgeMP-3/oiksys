@@ -18,7 +18,7 @@ This is for a page that the proxy serves directly: a module. **A [tool](oiksys-c
 | `/_frame/v1/tokens.css` | The values of the look, `--ok-*`, for every theme and mode, and the fonts |
 | `/_frame/v1/frame.css` | The base and the components |
 | `/_frame/v1/mount.js` | A module script that puts the menu around the content of the page: at the side with a bar on top or, on a phone, a bar on top and another below |
-| `/_frame/v1/frame.json` | What `mount.js` reads, written for the person of the session and never cached: `version` (1), `theme`, `issues`, `rail`, `top`, `bar`, `current`, `search` and `catalogue`. `?current=<entry>` or `?path=<path>` says which entry is open. Without a session it answers 401, and 403 to a guest |
+| `/_frame/v1/frame.json` | What `mount.js` reads, written for the person of the session and never cached: `version` (1), `theme`, `issues`, `rail`, `top`, `bar`, `current`, `search`, `guides` (only where there are any, as in `oiksys-work-v1.md`) and `catalogue`. `?current=<entry>` or `?path=<path>` says which entry is open. Without a session it answers 401, and 403 to a guest |
 | `/_frame/v1/fonts/` | Archivo and JetBrains Mono (SIL OFL), with their version in the file name |
 | `/_frame/v1/session.js` | A module, only if the page makes requests with the session of the person: [`ask`](#the-end-of-the-session) |
 
@@ -208,7 +208,7 @@ These can be linked and shared. Nothing in an address gives access: the page ask
 |---|---|
 | `/next/clientes/?cliente=<cl_…>` | The page of a client. The same answer if it does not exist and if the person may not see it. `periodo`: `last_7_days`, `last_30_days`, `month`, `last_month` or `last_90_days` |
 | `/next/clientes/?buscar=<text>` | The list, filtered, 80 characters at most |
-| `/next/estudio/?persona=<uuid>` | The pieces of a person, by their identifier in Plane. `mias=1`: those of who opens it. Also `proyecto=<uuid>`, `tipo=design` or `video`, `desde` and `hasta` (`YYYY-MM-DD`), `paso=hacer`, `curso`, `revision` or `publicar`, and `vista=equipo` or `rendimiento` |
+| `/next/estudio/?persona=<uuid>` | The pieces of a person, by their identifier in Plane. `mias=1`: those of who opens it. Also `proyecto=<uuid>`, `tipo=design` or `video`, `desde` and `hasta` (`YYYY-MM-DD`), `paso=hacer`, `curso`, `revision` or `publicar`, `vista=equipo` or `rendimiento`, and `aprobar=1`. A view, a step or an approval that this person has not opens their list. Half a period, or one of more than 180 days, is left out |
 | `/next/planificador/?vista=accounts` | What one area has to do, instead of the month: `accounts`, `studio` or `paid`. Also `month=YYYY-MM`, `proyecto=<uuid>`, `show=late`, `tight`, `pending`, `live`, `alerts` or `undecided`, `type=vn` or `vo`, `brand` and `model` by their names in Plane, and `#campaign-<uuid>` |
 | `/next/resultados/?cliente=<cl_…>` | The results of a client, or of `todos`, which any page may link: whoever does not read the ads, or has one client, gets their own. Also `periodo`, as in Clientes, or `desde` and `hasta`; `antes_desde` and `antes_hasta`, `dato`, `fuente`, `por=channels` or `models`, and `serie=day` or `week` |
 | `/next/bandeja/?ver=todo` | Everything that waits, by section: `#ha-entrado`, `#en-mis-piezas`, `#avisos` |

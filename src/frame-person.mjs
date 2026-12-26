@@ -45,7 +45,7 @@ export function writeFrame(html, { person, menu, foot, search = false, data = {}
     name: esc(person.name), role: esc(person.role), initials: esc(initialsOf(person.name)),
   };
   const fill = text => text.replace(/<!--ok:([a-z]+)-->/g, (mark, name) => marks[name] ?? mark);
-  if (module) return { ...html, rail: fill(html.rail), top: fill(html.top), bar: fill(html.bar), current, search, catalogue };
+  if (module) return { ...html, rail: fill(html.rail), top: fill(html.top), bar: fill(html.bar), current, search, guides: data.guides, catalogue };
   const make = data.can?.includes("tools") ? PAGES.guias + "?abrir=crear" : null;
   marks.catalogue = catalogue.filter((group) => group.items.length || (group.id === "tools" && make)).map(groupOf(make)).join("");
   // Data, not a script: the browser never runs this type, and «<» cannot close it.
