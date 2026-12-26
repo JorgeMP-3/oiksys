@@ -69,7 +69,7 @@ A **turn** is one start of the program, from beginning to end.
 | `request_id` | The request that started it, in `open` and `answered`. What an errand asks for is in its `ask` steps |
 | `errand_id` | In `answered`, the errand that request came from, to show the two together. `null` if it is not known |
 | `state` | `waiting`, `working`, `done` or `failed` |
-| `steps` | Each action as it ends, in order. `search` and `pending` say how many they found in `count`: a `search` for one request by its id says 1. In the others it is `null`. `returned` marks an `answer` that gives an answer back instead of preparing one. `ok: false` carries the server's `code`. The words are the page's |
+| `steps` | Each action as it ends, in order. `search` and `pending` say how many they found in `count`: a `search` for one request by its id says 1. In the others it is `null`. `request_id` is the one that the action was about, also the saved answer that a `search` by its id opened: when an errand ends without asking anybody, the page puts those in front of the person, to open them. `returned` marks an `answer` that gives an answer back instead of preparing one. `ok: false` carries the server's `code`. The words are the page's |
 | `answer` | The last thing the agent says to its person. `null` until it ends |
 | `code` | Why it failed: `daily_limit`, nothing was left when its turn came; `timeout`, four minutes; `stopped`, the agent was closed halfway; `account_limit`, the account of the program had no room; `failed`, the program broke |
 | `usage` | Tokens, and seconds of work. `null` when the program did not get to say it, which is not zero |

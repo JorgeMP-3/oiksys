@@ -30,3 +30,27 @@ export function related(text, rows, say) {
     return { row, score: named * 2 + said, enough: named >= 2 || (named && named * 2 >= own.size) || (named && said >= 1) };
   }).filter(one => one.enough).sort((a, b) => b.score - a.score).map(one => one.row);
 }
+
+// Asking for what is saved in one's own words, in a hurry and on a phone. Showing it is only information, so whatever is near
+// is shown (`near`). Asking another area reaches somebody, so that takes the very subject, or the very question (`names`).
+const EMPTY = new Set("el la los las lo un una de del a al en me que cual es son tiene lleva hoy ahora dime necesito quiero saber hola buenas por favor porfa gracias".split(" "));
+const phrase = text => (String(text ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().match(/[a-z0-9]+/g) ?? []).filter(word => !EMPTY.has(word)).join(" ");
+/** Whether a text is one of these, written by anybody: the same words in the same order, whatever the signs and the courtesy. With one more, or one less, it is not. */
+export const names = (text, titles) => phrase(text) !== "" && titles.some(title => phrase(title) === phrase(text));
+
+/** One letter wrong, missing, too many, or in the place of the next one. */
+function slip(one, other) {
+  let i = 0;
+  while (i < one.length && one[i] === other[i]) i++;
+  const [a, b] = [one.slice(i), other.slice(i)];
+  return a.slice(1) === b.slice(1) || a === b.slice(1) || a.slice(1) === b || (a.slice(2) === b.slice(2) && a[0] === b[1] && a[1] === b[0]);
+}
+const close = (one, other) => one === other || (Math.min(one.length, other.length) >= 4 && (one.slice(0, 4) === other.slice(0, 4) || (one.length >= 5 && slip(one, other))));
+/** The rows that share any word with a text, best first. What the title has counts twice. `say`: the title and the rest of a row. */
+export function near(text, rows, say) {
+  const asked = [...wordsOf(text)];
+  return rows.map(row => {
+    const [title, rest] = say(row).map(part => [...wordsOf(part)]), has = (words, word) => words.some(other => close(word, other));
+    return { row, score: asked.reduce((sum, word) => sum + (has(title, word) ? 2 : has(rest, word) ? 1 : 0), 0) };
+  }).filter(one => one.score).sort((a, b) => b.score - a.score).map(one => one.row);
+}

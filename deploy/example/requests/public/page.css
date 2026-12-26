@@ -108,7 +108,7 @@
 .rq-write-end .ok-btn { flex: none; }
 .ok-work .rq-write-end .ok-btn { min-height: 2.75rem; padding-inline: 1.25rem; }
 .rq-offer { display: grid; gap: 0.375rem; color: var(--ok-fg-3); font-size: var(--ok-t-small); }
-.rq-offer button { min-height: 2.75rem; padding: 0.625rem 0.875rem; border: 1px solid var(--ok-line); background: none; color: var(--ok-link); font: 500 var(--ok-t-body) / 1.4 var(--ok-font); text-align: left; cursor: pointer; }
+.rq-offer :is(button, a) { box-sizing: border-box; min-height: 2.75rem; padding: 0.625rem 0.875rem; border: 1px solid var(--ok-line); background: none; color: var(--ok-link); font: 500 var(--ok-t-body) / 1.4 var(--ok-font); text-align: left; text-decoration: none; cursor: pointer; }
 .rq-turns { display: grid; margin: 0; padding: 0; list-style: none; }
 .rq-turns > li { display: grid; gap: 0.625rem; padding: 1.25rem 0; border-top: 1px solid var(--ok-line); }
 .rq-turns > li:focus { outline: none; }

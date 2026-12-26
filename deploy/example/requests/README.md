@@ -16,7 +16,9 @@ the next step of the story and changes person without a password, so **never ope
 on a public address**.
 
 The agents are acted: [`acted.mjs`](acted.mjs) takes the same five steps with the same
-permissions, without a model. With two real ones, see
+permissions, without a model. It asks another area only what is, word by word, the
+subject or the question of a saved answer, or the errand that the page offers. For
+anything else it shows what is near and asks nobody. With two real ones, see
 [the agents](../requests-agents/README.md#with-the-page).
 
 | File | What it is |

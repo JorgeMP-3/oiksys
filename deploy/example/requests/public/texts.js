@@ -93,7 +93,7 @@ export default {
     real: "Lo lee un modelo de verdad. Aquí todo es inventado: no escribas nada real.",
     acted: "Tu agente está simulado: compara palabras y da los mismos pasos que uno de verdad. No hay un modelo detrás, y lo que escribas no sale de aquí.",
     actedShort: "Está simulado. Lo que escribas no sale de aquí.",
-    none: ["No tienes un agente aquí", "Lo tiene quien responde por cada área. Tú puedes hacer lo mismo con «Nueva petición»."], offer: "Por ejemplo:",
+    none: ["No tienes un agente aquí", "Lo tiene quien responde por cada área. Tú puedes hacer lo mismo con «Nueva petición»."], offer: "Por ejemplo:", openIt: "Abrir:",
     states: { ready: "Disponible", busy: "Trabajando", off: "Apagado", spent: "Tope de hoy alcanzado", account_limit: "Sin uso en su cuenta" },
     back: { today: (hour) => `Vuelve a las ${hour}.`, tomorrow: (hour) => `Vuelve mañana a las ${hour}.`, unknown: "Vuelve por sí solo cuando pueda." },
     accountAbout: (back) => `La cuenta con la que trabaja ha llegado a su límite de uso. ${back} Puedes escribirle: si todavía no puede, no te gasta un encargo.`,
@@ -111,15 +111,14 @@ export default {
   // What an acted agent says. It only copies what is written and says what it has done.
   acted: {
     askedFor: (text, area) => `Lo guardado dice: «${text}» Pero nadie ha confirmado que hoy siga valiendo. Se lo he preguntado a ${area}. Te aviso cuando contesten.`,
-    alreadyAsked: (text, area) => `Lo guardado dice: «${text}» Ya le he preguntado a ${area} si hoy sigue valiendo, y todavía no han contestado. Te aviso cuando contesten.`,
+    alreadyAsked: (text, area) => `Lo guardado dice: «${text}» Ya se le ha preguntado a ${area} si hoy sigue valiendo, y todavía no han contestado.`,
     confirmed: (name, text) => `${name} lo ha confirmado hoy: «${text}»`, ours: (text) => `Lo respondió tu propia área: «${text}» Compruébalo con quien la lleva.`,
-    several: (subjects) => `Hay más de una respuesta guardada con esas palabras: ${named(subjects, "y")}. Escríbeme el asunto de la que buscas.`,
-    near: (subjects) => `No he encontrado eso. Estoy simulado: comparo palabras y no entiendo la pregunta. Lo más parecido que hay guardado: ${named(subjects, "y")}. Si es eso lo que buscas, escríbeme su asunto. Si no, pregúntalo con «Nueva petición».`,
+    near: (rows, doubt) => `Lo más parecido que hay guardado:\n${rows.map(([subject, text]) => `· ${subject}: «${text}»`).join("\n")}\n\nNo le he preguntado a nadie: estoy simulado, comparo palabras y no sé si es lo que buscas. Ábrelo para ver de dónde sale${doubt ? " y preguntar si sigue valiendo" : ""}. Si no es, pregúntalo con «Nueva petición».`,
     nothingFound: (subjects) => `No he encontrado nada guardado con esas palabras. Estoy simulado: comparo palabras y no entiendo la pregunta. Prueba con el asunto de algo guardado, como ${named(subjects, "o")}. Si no está, pregúntalo con «Nueva petición».`,
     nothingSaved: "Todavía no hay nada guardado. Pregúntalo con «Nueva petición»: así eliges tú a quién le llega.",
     stillHolds: (name, text) => `${name} confirma que sigue valiendo: «${text}»`,
     answered: (name, text, source, changed) => `${changed ? "Ha cambiado. " : ""}${name} ha contestado: «${text}» Sale de: ${source}.`,
-    prepared: "He preparado una respuesta con lo que tiene escrito tu área. Falta que la apruebes.", nothingWritten: "No he encontrado nada escrito sobre esto. Contéstala tú.", gone: "Ya no hacía falta.",
+    prepared: "He preparado una respuesta con lo que tiene escrito tu área. Falta que la apruebes.", nothingWritten: "No sé si hay algo escrito sobre esto: estoy simulado y solo comparo palabras. Contéstala tú.", gone: "Ya no hacía falta.",
     notMine: (name) => `Yo no lo hago: desde aquí solo puedo preparar una respuesta. Lo decide ${name}.`, notMineSource: "Lo que puede hacer un agente en Peticiones", savedSource: (subject) => `Respuesta guardada: ${subject}`,
   },
 

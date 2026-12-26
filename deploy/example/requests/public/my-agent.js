@@ -33,17 +33,25 @@ function write(open) {
   draw();
   if (open) reach(field());
 }
+const to = (place) => (event) => { event.preventDefault(); go(place); };
+/** The saved answers that it has opened and left to its person: from there they see where each comes from, and can ask whether it still holds. */
+function left(turn) {
+  if (turn.kind !== "errand" || turn.state !== "done" || turn.steps.some((step) => step.action === "ask")) return [];
+  const ids = turn.steps.filter((step) => step.action === "search" && step.ok).map((step) => step.request_id);
+  return (state.board?.items ?? []).filter((row) => ids.includes(row.id)).sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+}
 const running = (turn) => ["waiting", "working"].includes(turn.state);
-function steps(turn) {
-  return turn.steps.length ? html`<ul class="rq-steps">${turn.steps.map((step) => {
+function steps(turn, shown) {
+  return turn.steps.length ? html`<ul class="rq-steps">${turn.steps.filter((step) => step.action !== "search" || !shown.some(({ id }) => id === step.request_id)).map((step) => {
     const words = !step.ok ? t.steps.failed : step.action === "answer" && step.returned ? t.steps.returned : typeof t.steps[step.action] === "function" ? t.steps[step.action](step.count) : t.steps[step.action] ?? t.steps.other;
-    return html`<li ?data-failed=${!step.ok}>${icon(step.ok ? "check" : "close")}<span>${words}${step.request_id && step.ok ? html` <a href=${hrefOf({ view: "open", open: step.request_id })} @click=${(event) => { event.preventDefault(); go({ view: "open", open: step.request_id }); }}>${t.see}</a>` : nothing}</span></li>`;
+    return html`<li ?data-failed=${!step.ok}>${icon(step.ok ? "check" : "close")}<span>${words}${step.request_id && step.ok ? html` <a href=${hrefOf({ view: "open", open: step.request_id })} @click=${to({ view: "open", open: step.request_id })}>${t.see}</a>` : nothing}</span></li>`;
   })}</ul>` : nothing;
 }
 /** While it works, what it does. Once it has said something that goes first, and how it got there, under it. */
-const outcome = (turn) => html`${turn.answer ? html`<div class="rq-answer">${quote(turn.answer)}</div>` : nothing}
+const outcome = (turn, rows = left(turn)) => html`${turn.answer ? html`<div class="rq-answer">${quote(turn.answer)}</div>` : nothing}
+  ${rows.length ? html`<div class="rq-offer"><p>${t.openIt}</p>${rows.map((row) => { const place = { view: ["open", "waiting"].includes(row.state) ? "open" : "saved", open: row.id }; return html`<a href=${hrefOf(place)} @click=${to(place)}>${together(row.subject)}</a>`; })}</div>` : nothing}
   ${turn.state === "failed" ? problemLine(t.failed[turn.code] ?? t.failed.failed) : nothing}
-  ${steps(turn)}
+  ${steps(turn, rows)}
   ${running(turn) ? html`<p class="rq-running" role="status">${t[turn.state]}…</p>` : nothing}`;
 
 export function agentView() {

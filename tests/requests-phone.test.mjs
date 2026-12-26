@@ -7,7 +7,7 @@ import { actedDesk } from "../deploy/example/requests/acted.mjs";
 import { startRequests } from "../deploy/example/requests/start.mjs";
 import { browsers, keyboard, openOn } from "../test-support/work-browser.mjs";
 
-const { change, order } = JSON.parse(await readFile(new URL("../deploy/example/requests/agency.json", import.meta.url)));
+const { agents, change, order } = JSON.parse(await readFile(new URL("../deploy/example/requests/agency.json", import.meta.url)));
 const PAGE = { width: 402, height: 718 }, SEEN = 419, ADDRESS = 42;
 let demo;
 before(async () => { demo = await startRequests({ port: 0, desk: (o) => actedDesk({ ...o, pace: 20 }) }); });
@@ -375,10 +375,23 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
   open("what the agent says is in front when it ends, and what it says later too", "/requests/?rol=video&ver=agente", ".rq-write", async ({ page, api }) => {
     const root = "/api/requests/v1/", foot = async () => (await page.locator(".ok-bar, [data-ok-menu-bar]").first().boundingBox().catch(() => null))?.y ?? PAGE.height - 64;
     const first = async (what) => { const box = await page.locator(".rq-turns > li:first-child .rq-answer").first().boundingBox(), end = await foot(); assert.ok(box.y > 0 && box.y + 120 < end, `${what} begins well inside: ${JSON.stringify(box)} of ${end}`); };
-    await page.locator(".rq-write textarea").fill("Esta tarde mando a imprenta los carteles de la escapada Salina, con 239 € en grande. ¿Los dejo así o hay que cambiar algo antes?");
-    await page.locator(".rq-write").getByRole("button", { name: "Enviar" }).click();
-    await page.locator(".rq-answer").waitFor();
+    const write = async (text) => { await page.locator(".rq-write textarea").fill(text); await page.locator(".rq-write").getByRole("button", { name: "Enviar" }).click(); };
+    // In doubt it asks nobody: what is near is there, and one press away, with the way to ask whether it still holds.
+    await write("a cuanto sale salina");
+    const shown = page.locator(".rq-turns > li:first-child .rq-offer a").first();
+    await shown.waitFor();
     assert.equal(await page.locator(".rq-write").count(), 0, "the form leaves its place");
+    await first("what is near");
+    assert.match(await page.locator(".rq-answer").innerText(), /239.€/);
+    assert.equal(await shown.innerText(), change.subject);
+    assert.ok((await shown.boundingBox()).height >= 44, "a finger can press it");
+    await shown.click();
+    await page.getByRole("button", { name: "Preguntar si sigue valiendo" }).waitFor();
+    assert.equal(await page.locator(".ok-panel-title").innerText(), change.subject);
+    await page.goBack();
+    await page.locator(".rq-agent-top").getByRole("button", { name: "Escribirle" }).click();
+    await write(agents.errands.change);
+    await page.locator(".rq-turns > li:first-child .rq-answer", { hasText: "Se lo he preguntado" }).waitFor();
     await first("what it says");
     const { items } = (await api(root + "board")).body, { id } = items.find((one) => !one.sample && one.previous_id === change.id);
     await page.goto(demo.address + "/requests/?rol=paid");

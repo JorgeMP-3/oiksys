@@ -4,15 +4,11 @@
 // (docs/contracts/oiksys-requests-my-agent-v1.md, ../requests-agents/desk.mjs), with `acted: true` besides.
 import { randomUUID } from "node:crypto";
 import { Rejection } from "./board.mjs";
-import { about, theOne } from "./public/find.js";
-import { related } from "./public/words.js";
+import { names, near, related } from "./public/words.js";
 import T from "./public/texts.js";
 
 const t = T.acted, LIMIT = { errands: 10, starts: 20 };
 const saved = row => [row.subject, row.text + " " + row.answer.text];
-const says = row => ({ title: row.subject, question: row.text, answer: row.answer.text + "\n" + row.answer.source }), sheetSays = guide => ({ title: guide.source, answer: guide.text });
-/** The one that shares the most, and the best of the ones that share another word: of «qué barniz lleva la balda», one about the varnish and one about the shelf. */
-const near = ([first, ...others]) => [first, others.find(one => one.shares.some(word => !first.shares.includes(word)))].filter(Boolean);
 const madrid = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid" });
 
 /**
@@ -20,14 +16,15 @@ const madrid = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid" });
  *   perform: one of the five actions, as the agent of whoever is responsible for an area. It rejects like the route does.
  */
 export function actedDesk({ config, team, perform, pace = 2600 }) {
-  const { areas, order } = config;
+  const { areas, change, order } = config;
   let world;
   const keyOf = area => areas[area].lead, now = () => new Date().toISOString();
   const withAgent = Object.keys(areas).filter(id => areas[id].agent_id);
-  const fresh = () => Object.fromEntries(withAgent.map(id => [id, { mode: "on", turns: [], starts: 0, errands: 0, asked: new Map(), line: Promise.resolve() }]));
+  const fresh = () => Object.fromEntries(withAgent.map(id => [id, { mode: "on", turns: [], starts: 0, errands: 0, line: Promise.resolve() }]));
   const later = ms => new Promise(done => setTimeout(done, ms).unref());
-  // `errands`: the one each request comes from. `under`: the actions on their way to the requests.
-  const errands = new Map(), under = new Set();
+  // `errands`: the one each request comes from. `doubts`: the last request about each saved answer, whoever made it.
+  // `under`: the actions on their way to the requests.
+  const errands = new Map(), doubts = new Map(), under = new Set();
   const live = turn => ["waiting", "working"].includes(turn.state);
   /** A turn ends once: what it was doing does not change how somebody else has ended it. */
   const end = (turn, how) => { if (live(turn)) Object.assign(turn, how, { ended_at: now() }); };
@@ -70,15 +67,18 @@ export function actedDesk({ config, team, perform, pace = 2600 }) {
   function prepare(item, guides, answers, area) {
     if (item.kind === "assignment") return item.text === order?.text ? { text: order.reply, source: order.source }
       : { text: t.notMine(team.lead(area).name), source: t.notMineSource };
-    const cited = item.reference ?? item.cites, others = answers.filter(row => ![item.id, cited?.id].includes(row.id));
-    // Without a saved answer to look beside, only what fits all that is asked: nobody checks which varnish it is with a measure.
-    const words = [item.subject, item.text].join("\n"), more = words + " " + cited?.answer.source;
-    const [sheet, old] = cited ? [related(more, guides, guide => [guide.source, guide.text])[0], related(more, others, saved)[0]] : [theOne(about(words, guides, sheetSays)), theOne(about(words, others, says))];
+    // Written by hand and pointing to none, it is about one only if it is that very subject or question.
+    const cited = item.reference ?? item.cites ?? answers.find(row => row.id !== item.id && (names(item.subject, [row.subject, row.text]) || names(item.text, [row.subject, row.text])));
+    if (!cited) return null;
+    const about = [item.subject, item.text, cited.answer.source].join(" ");
+    const [sheet] = related(about, guides, guide => [guide.source, guide.text]);
     if (sheet) return { text: sheet.text, source: sheet.source };
+    const [old] = related(about, answers.filter(row => ![item.id, cited.id].includes(row.id)), saved);
     return old ? { text: old.answer.text, source: t.savedSource(old.subject) } : null;
   }
   function asked(item) {
     const area = item.to;
+    if (item.reference) doubts.set(item.reference.id, item.id);
     if (!world[area] || item.state !== "open" || item.needs_human) return;
     if (world[area].mode !== "on" || world[area].turns.some(turn => live(turn) && turn.kind === "open" && turn.request_id === item.id)) return;
     start(area, { kind: "open", request_id: item.id, clients: new Set([item.client_id]) }, async ({ step, act }) => {
@@ -116,29 +116,31 @@ export function actedDesk({ config, team, perform, pace = 2600 }) {
     one.errands++;
     return start(area, { kind: "errand", text }, async ({ step, record, act }) => {
       const { items, clients } = await act({ action: "search" }), nameOf = row => clients.find(({ id }) => id === row.client_id)?.name;
-      const found = about(text, items, row => ({ ...says(row), client: nameOf(row) })), old = theOne(found), same = found.filter(one => one.fits && one.score === found[0].score);
-      step("search", { count: old ? 1 : found[0]?.fits ? same.length : 0 });
+      // The errand that the page offers is about the case, whatever its words. Any other one, only if it is the very subject or question.
+      const asks = names(text, [config.agents.errands.change]) ? change.subject : text, same = items.filter(row => names(asks, [row.subject, row.text]));
+      const old = same.length === 1 ? same[0] : null, seen = (same.length ? same : near(text, items, row => [row.subject, `${row.text} ${row.answer.text} ${row.answer.source} ${nameOf(row)}`])).slice(0, 2);
+      step("search", { count: seen.length });
       await later(pace);
       if (!old) {
-        // It gives no answer that it is not sure of. It says why, and the words that it would find.
-        const [say, rows] = found[0]?.fits ? [t.several, same.slice(0, 3)] : found[0]?.score ? [t.near, near(found)] : [t.nothingFound, items.filter(row => row.state !== "open").slice(0, 2).map(row => ({ row }))];
-        for (const { row } of rows) record.clients.add(row.client_id);
-        return rows.length ? say(rows.map(({ row }) => row.subject)) : t.nothingSaved;
+        // In doubt it asks nobody. It shows what is near, for its person to open it and decide.
+        const some = seen.length ? seen : items.slice(0, 2);
+        for (const row of some) record.clients.add(row.client_id);
+        for (const { id } of seen) { await act({ action: "search", id }); step("search", { count: 1, request_id: id }); }
+        return seen.length ? t.near(seen.map(row => [row.subject, row.answer.text]), seen.some(row => row.to !== area && !row.answer.holds_today)) : some.length ? t.nothingFound(some.map(row => row.subject)) : t.nothingSaved;
       }
       record.clients.add(old.client_id);
       const place = areas[old.to].name;
       if (old.answer.holds_today) return t.confirmed((old.answer.confirmed_by ?? old.answer.author).name, old.answer.text);
       if (old.to === area) return t.ours(old.answer.text);
-      // Asked with other words while the first question waits, it is still the same one.
-      const waits = one.asked.has(old.id) && (await act({ action: "search", id: one.asked.get(old.id) })).item;
-      if (["open", "waiting"].includes(waits?.state)) {
-        step("pending", { request_id: waits.id });
+      // While somebody waits for the same answer, by hand or through an agent, it is not asked again.
+      const doubt = doubts.has(old.id) ? (await act({ action: "search", id: doubts.get(old.id) })).item : null;
+      if (["open", "waiting"].includes(doubt?.state)) {
+        step("pending", { request_id: doubt.id });
         return t.alreadyAsked(old.answer.text, place);
       }
       const { item } = await act({ action: "ask", client_id: old.client_id, to: old.to, kind: "question", subject: old.subject,
         text, previous_id: old.id, due: madrid.format(new Date()) });
       errands.set(item.id, record.id);
-      one.asked.set(old.id, item.id);
       step("ask", { request_id: item.id });
       asked(item);
       return t.askedFor(old.answer.text, place);
@@ -204,6 +206,7 @@ export function actedDesk({ config, team, perform, pace = 2600 }) {
       }
       world = fresh();
       errands.clear();
+      doubts.clear();
     },
   };
 }
