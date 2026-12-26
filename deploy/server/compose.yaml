@@ -136,6 +136,8 @@ services:
     environment:
       PORTAL: ${PORTAL}
       LOGIN: ${LOGIN}
+      PORTAL_SITE: ${PORTAL}
+      LOGIN_SITE: ${LOGIN}
       TLS: ${TLS}
       REVISION: ${REVISION}
       XDG_CONFIG_HOME: /tmp
