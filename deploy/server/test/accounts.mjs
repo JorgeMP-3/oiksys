@@ -278,6 +278,15 @@ async function signOut(admin) {
   console.log("Sign-in required credentials again in the same browser");
 }
 
+async function restartDelivery(...addresses) {
+  step = "check unopened links after restarting delivery";
+  const links = await Promise.all(addresses.map(invitation));
+  execFileSync("docker", ["restart", "oiksys-invitations-1"], { stdio: "pipe" });
+  cli("start");
+  for (const [index, address] of addresses.entries())
+    assert.ok(links[index] === await invitation(address), "A restart sent a replacement invitation");
+}
+
 async function recover(admin, guest, id) {
   step = "operator recovery";
   const reset = email => cli("recover", email);
@@ -326,6 +335,7 @@ async function recover(admin, guest, id) {
     console.log("The disabled owner returned after restart");
   }
   reset("luz@workshop.test");
+  await restartDelivery("luz@workshop.test");
   assert.equal((await session(guest)).status, 401);
   const returning = await enroll("luz@workshop.test");
   assert.deepEqual(await session(returning), { status: 200, owner: false, role: "client", guest: true });
@@ -340,9 +350,7 @@ async function recover(admin, guest, id) {
 
 async function check() {
   await checkPasswordPolicy();
-  step = "check the original invitation after restarting delivery";
-  execFileSync("docker", ["restart", "oiksys-invitations-1"], { stdio: "pipe" });
-  cli("start");
+  await restartDelivery(settings.FIRST_ADMIN);
   const admin = await enroll(settings.FIRST_ADMIN);
   assert.deepEqual(await session(admin), { status: 200, owner: true, role: "admin", guest: false });
   step = "load accounts";
@@ -377,6 +385,7 @@ async function check() {
   await admin.evaluate(() => document.fonts.ready);
   await admin.screenshot({ path: pictures + "/owner.png" });
   console.log("Owner invited a team member and a guest directly");
+  await restartDelivery("sol@workshop.test", "luz@workshop.test");
   const employee = await enroll("sol@workshop.test");
   assert.deepEqual(await session(employee), { status: 200, owner: false, role: "member", guest: false });
   await employee.screenshot({ path: pictures + "/employee.png" });
