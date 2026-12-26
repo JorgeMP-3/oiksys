@@ -183,6 +183,33 @@ test("own login checks the directory, owner MFA, current classification and per-
   await db.run("DELETE FROM role_assignments WHERE user_id=$1", [worker]);
   assert.deepEqual(await clients(admin), [one.id]);
   assert.deepEqual(await clients(employee), [two.id]);
+  // Same browser sessions, one company. A menu change cannot widen either
+  // person's client grants. The connector checks the same two clients below.
+  const api = "/api/company/v1";
+  await db.run("INSERT INTO role_assignments VALUES ($1,'carpentry',$2,0)", [worker, owner]);
+  const before = await (await get(api, admin)).json();
+  assert.equal(before.company.name, SITE.installation.name);
+  assert.equal((await get(api, employee)).status, 403);
+  assert.equal((await get("/next/empresa/", employee)).status, 403);
+  const old = await (await get("/next/", employee)).text();
+  const company = { ...before.company, name: "Example North", noun: { singular: "obra", plural: "obras", gender: "f" },
+    roles: { ...before.company.roles, carpentry: { label: "Example desk", menu: ["home", "clients"] } } };
+  const save = await fetch(base + api, { method: "PUT",
+    headers: { origin: INSTALLATION.origin, cookie: admin, "content-type": "application/json", "x-csrf-token": who.csrf_token },
+    body: JSON.stringify({ company, revision: before.revision, request_id: "example" }) });
+  assert.equal(save.status, 200);
+  const fresh = await (await get("/next/", employee)).text();
+  assert.doesNotMatch(old, /Example North/);
+  assert.match(fresh, /Example North/);
+  const denied = await get("/next/empresa/", employee);
+  assert.equal(denied.status, 403);
+  assert.match(await denied.text(), /Example North/);
+  assert.match(fresh, /Example desk/);
+  assert.match(fresh, /Obras/);
+  assert.doesNotMatch(fresh, /href="\/equipo\/"/);
+  assert.deepEqual(await clients(admin), [one.id]);
+  assert.deepEqual(await clients(employee), [two.id]);
+  await db.run("DELETE FROM role_assignments WHERE user_id=$1", [worker]);
   const permissions = await (await get("/api/bff/v1/my-permissions", employee)).json();
   const directory = permissions.apps.find(app => app.id === "clientes");
   assert.deepEqual(directory.actions.editar, { all: false, clients: [] });

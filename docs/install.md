@@ -194,3 +194,23 @@ The last command needs the repository's test dependencies and Chromium installed
 **Use `--recovery` only on a disposable lab host.** It removes the owner link in the test database, stops the services, backs up, restores into an empty directory, upgrades, rolls back and tries a broken release. At each step it checks another administrator, a guest and a disabled employee. It interrupts recovery after delivery, stops and starts the server, checks the pending request and signs in with a replacement link. It then disables the owner in the database and recovers again after restart. A test process checks the first outgoing event after restore with the cursor from before the backup. The original data and private archive stay under `/var/lib/oiksys-test-*` until you dispose of that host. Omit the flag for the account checks alone.
 
 For a quick check without starting services, run `python3 deploy/server/test/site.py` after installing the repository's Node.js dependencies. It generates an isolated installation, checks file permissions and builds the standalone pages.
+
+## Company presentation
+
+The installer seeds the name, logo, theme, vocabulary and roles from the site folder.
+The [company API](contracts/oiksys-company-v1.md) lets a signed-in team administrator
+save a complete presentation and go back to any of the previous 19 versions.
+Open **Tu empresa** from **Administración → Ajustes**. Save the changes and
+open the next page as a team member to check the menu, name and vocabulary.
+The company page can restore a version as a new save. The portal reads the result on each new page. Older interfaces still use their build.
+The choice of visible applications is independent of installing their services and granting access.
+
+Keep the site folder and PostgreSQL together in the normal backup. After a restore, check
+`GET /api/company/v1` as an administrator and open the returned logo URL. A release rollback
+preserves the history. Do not copy uploaded images into a release directory.
+
+
+On a fresh, isolated lab with the first invitation unused, run
+`sudo node deploy/server/test/accounts.mjs --company --recovery`. This is a separate
+rehearsal. It edits the name, logo, accent and vocabulary in Chromium, then checks the
+saved version and image after a restart, physical restore, update, rollback and rejected update.

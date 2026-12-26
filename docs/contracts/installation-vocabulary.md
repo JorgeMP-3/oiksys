@@ -13,7 +13,11 @@
 Omit `clientNoun` for the original cliente/clientes wording. Both forms are required, in lower case,
 up to 40 characters each, with single spaces or hyphens between words. Gender is `m` or `f`.
 Invalid settings stop the build and server. Use the same installation for both and rebuild and
-restart when it changes.
+restart when changing these installation files. Once the administrator saves
+[company settings](oiksys-company-v1.md), the saved noun takes precedence, including
+an explicit reset to the original wording. Changes through the page need no rebuild or restart.
+Each new document keys its module graph with the current vocabulary. The server serves
+previous versions of that vocabulary while their revisions are retained.
 
 The Spanish string catalogues of the frame, the server menu and local administration use
 `public/_frame/v1/client-words.js`. Write ordinary text such as `"Nuevo cliente"` and

@@ -88,7 +88,7 @@ function readIdentity(identity) {
 // session without deleting its row yet (a removal in the map of the own login) counts on the next request.
 // `capabilities(userId)`, if given, returns the current capability reading only the BFF's database: withdrawing
 // the administration counts on the next request, without waiting for the 15 s assertion to expire.
-export function createIdentityHandler({ sessions, signer, authenticate, isInternalRequest, revalidate, secondFactor, secondFactorHolder, capabilities, membership, membershipMode, clientsPanel = '0', panelClients, applicationAllowed, b2, personalTokenActive, now = Date.now }) {
+export function createIdentityHandler({ sessions, signer, authenticate, isInternalRequest, revalidate, secondFactor, secondFactorHolder, capabilities, membership, membershipMode, clientsPanel = '0', panelClients, applicationAllowed, b2, hiddenPage, personalTokenActive, now = Date.now }) {
   // `secondFactor(session, userId, hermes)`: false when that person must not enter Agentes from that session without the
   // second factor. Asked on every assertion of the agente audience, fresh or cached; without it, Agentes stays
   // closed. `hermes`: Hermes's panel (/agentes/hermes/), where the proof is required whatever the grant says right now.
@@ -236,6 +236,10 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
           && !target.pathname.startsWith('/api/')
           && (req.headers['sec-fetch-mode'] === 'navigate' || /(?:^|,)\s*text\/html\s*(?:;|,|$)/i.test(req.headers.accept ?? '')))
           forbiddenLocation = `/_shell/sin-acceso/${module}/`;
+        if (forbiddenLocation && await hiddenPage?.(target.pathname)) {
+          res.writeHead(302, { location: '/next/todo/', 'cache-control': 'no-store' }).end();
+          return true;
+        }
         if (!['GET', 'HEAD', 'OPTIONS'].includes(method)
           && (req.headers.origin !== IDENTITY_ISSUER || !equalSecret(req.headers['x-csrf-token'], local.csrf)
             || (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin'))) fail(403, 'csrf_failed');

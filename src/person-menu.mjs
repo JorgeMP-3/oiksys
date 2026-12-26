@@ -21,14 +21,20 @@ export async function preferences(tools, order, ms = 1000) {
   } finally { clearTimeout(timer); }
 }
 
+const entry = (id, label, href, icon = id, description, out = false) => ({
+  id, label, href, icon, out, about: about[id] ?? description ?? "",
+});
+
+// The everyday frame and the sample in the company editor share these links.
+export function menuFoot() {
+  return [entry("all", W.frame.all, PAGES.all ?? "/next/todo/"), entry("help", W.frame.help, PAGES.guias)];
+}
+
 // OikSys owns the pages. A module comes from its installed path and the shared catalogue, never from a saved view.
 export function personMenu({ matrix, user, see, readable, applications: granted = new Set(), connected, workspace, search, approve, events, gallery, tools, order, partial = [] }) {
   if (user?.is_guest !== false || user.role === "client") return null;
   const role = matrix.roles.find(r => r.id === user.role);
   const pages = [], applications = [], published = [], daily = [], stable = new Map();
-  const entry = (id, label, href, icon = id, description, out = false) => ({
-    id, label, href, icon, out, about: about[id] ?? description ?? "",
-  });
   // Piezas and Resultados both show part of Paid Media. A place in the menu does not grant their other reads.
   const paid = matrix.sections.some(section => section.id === "paid" && section.status === "ready") && see("paid");
   const studio = see("studio");
@@ -75,7 +81,7 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   const place = new Map(menu.map((item, i) => [item.id, i])), last = ["company", "administration", "perfil"];
   const rank = ({ id }) => place.get(id) ?? menu.length + 1 + last.indexOf(id);
   for (const list of [pages, applications, published]) list.sort((a, b) => rank(a) - rank(b));
-  const foot = [entry("all", W.frame.all, PAGES.all ?? "/next/todo/"), entry("help", W.frame.help, PAGES.guias)];
+  const foot = menuFoot();
   const admin = pages.find(item => item.id === "administration");
   if (admin) foot.push(admin);
 

@@ -1,5 +1,6 @@
 // Texts that the server and the build write, in Spanish.
 export default {
+  companySample: { person: "Persona de ejemplo", rows: ["Revisar el encargo de un cliente", "Preparar la reunión del equipo"] },
   viewBlocks: {
     notices: "Avisos",
     quick: "Accesos rápidos",

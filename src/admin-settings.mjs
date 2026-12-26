@@ -46,7 +46,7 @@ export class SettingsStore {
     this.db = db; this.settings = descriptor(matrix); this.now = now;
   }
   async values(handle = this.db) {
-    const rows = await handle.query("SELECT key, value FROM settings");
+    const rows = await handle.query("SELECT key, value FROM settings WHERE key NOT LIKE 'company.%'");
     const stored = new Map(rows.map(row => [row.key, JSON.parse(row.value)]));
     // Removing one role cannot restore administrator defaults that the company already withdrew.
     return Object.fromEntries(this.settings.map(s => {

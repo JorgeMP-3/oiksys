@@ -233,6 +233,10 @@ export function companyDemo({ kind, site, matrix, server, base, transport, accou
       if (!["GET", "HEAD"].includes(req.method) && path !== "/api/bff/v1/csp-informes") return json(res, 503, { error: { code: "preview" } });
       if (req.headers["sec-fetch-dest"] === "iframe" && !url.searchParams.has("vista")) { url.searchParams.set("vista", preview.asked); return res.writeHead(302, { location: path + url.search, "cache-control": "no-store" }).end(); }
       req.headers.cookie = transport.cookieOf(await tokenOf(preview.person));
+      // The example has consumed its own draft. The portal only recognizes
+      // private drafts created in the current administrator session.
+      url.searchParams.delete("vista");
+      req.url = path + url.search;
     }
     if (Object.hasOwn(FILES, path)) delete req.headers["if-none-match"];
     return scope.run({ preview, company: preview?.company ?? versions[0].company }, () => {

@@ -39,6 +39,7 @@ All need **administrator**, and every write **administrator, again**.
 
 | Operation | What it adds | Proved in |
 |---|---|---|
+| `GET /api/company/v1`, `PUT /api/company/v1`, `POST /api/company/v1/back`, `POST /api/company/v1/preview` | Team administrators only, checked again under the settings lock | `bff-oidc`, `company-store` |
 | `GET /api/admin/access`, `PUT /api/admin/access` | | scope, `access` |
 | `GET /api/admin/config`, `PUT /api/admin/config` | | scope, `bff-oauth` |
 | `GET /api/admin/permisos`, `PUT /api/admin/permisos` | Owners can change their own grants. Others cannot edit their own exceptions or role template, except that `admin` can widen its own template to every client. See [access decisions](plan.md#access-decisions) | scope, `permissions`, `permissions-tools` |
