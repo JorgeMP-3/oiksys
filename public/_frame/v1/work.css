@@ -24,6 +24,8 @@
 [data-ok-mode="dark"] .ok-work { --ok-list-ground: var(--ok-bg); }
 .ok-work :where(h1, h2, h3, p, ul, dl, dd, figure, blockquote, fieldset) { margin: 0; padding: 0; border: 0; }
 .ok-work :where(ul) { list-style: none; }
+/* A link that nobody has dressed: without this, it is the blue of the browser. */
+:where(.ok-work a) { color: var(--ok-link); }
 .ok-work .ok-ic { width: 1.125rem; height: 1.125rem; stroke-width: 1.6; }
 .ok-work :where(a, button, summary, input, select, textarea, [tabindex]):focus-visible { outline: 2px solid var(--ok-focus); outline-offset: 1px; }
 .ok-work .ok-band-title:focus-visible, .ok-work .ok-panel-title:focus-visible, .ok-work .ok-stage:focus-visible { outline: none; }
@@ -493,7 +495,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-todos li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.25rem 0.75rem; min-height: 3.25rem; padding: 0.375rem 0; border-bottom: 1px solid var(--ok-line); }
 .ok-todos li[data-busy] { opacity: 0.55; }
 .ok-todos li > .ok-problem { grid-column: 1 / -1; }
-.ok-todo-do { display: flex; align-items: center; gap: 0.25rem; }
+.ok-todo-do, .ok-pair { display: flex; align-items: center; gap: 0.25rem; }
 .ok-read { grid-column: 1 / -1; min-width: 0; }
 .ok-read > summary { position: relative; display: grid; align-content: center; min-height: 2.75rem; padding-right: 1.5rem; list-style: none; cursor: pointer; }
 .ok-read > summary::-webkit-details-marker { display: none; }
@@ -518,7 +520,10 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
   .ok-client-top { position: sticky; z-index: 5; top: var(--ok-head); margin-inline: calc(var(--ok-gutter) * -1); padding-inline: var(--ok-gutter); background: var(--ok-surface); }
   .ok-block-of > header > a { margin-block: -0.8125rem; padding: 0.8125rem 0 0.8125rem 1rem; }
   .ok-problem :is(button, a:not(.ok-btn)) { min-height: 2.75rem; min-width: 2.75rem; margin-block: -0.5rem; }
-  .ok-block-of li a { display: flex; align-items: center; min-height: 2.75rem; }
+  .ok-block-of li a:not(.ok-row-main, .ok-btn, .is-places a, small a) { display: flex; align-items: center; min-height: 2.75rem; }
+  /* Inside a sentence, the room is around the words and moves no line. */
+  .ok-block-of li small a { display: inline-flex; align-items: center; min-height: 2.75rem; margin-block: calc((1lh - 2.75rem) / 2); vertical-align: top; }
+  .ok-todos li { padding-block: 0.5rem; }
   .ok-work[data-ok-open][data-ok-current="clients"] .ok-bar { display: block; }
 }
 @media (min-width: 45rem) {

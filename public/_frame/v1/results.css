@@ -74,6 +74,7 @@
 /* Choosing between two or three things in the same place. */
 .ok-rs-seg { display: inline-flex; border: 1px solid var(--ok-line); border-radius: var(--ok-r-ctl); background: transparent; }
 .ok-block-of > header > .ok-rs-seg { margin-left: auto; }
+.ok-block-of > header:has(> .ok-rs-seg) { row-gap: 0.5rem; }
 @media (max-width: 44.99rem) { .ok-block-of > header > .ok-rs-seg { margin-left: 0; } }
 .ok-work .ok-rs-seg button { min-height: 2.75rem; padding: 0 0.75rem; border: 0; background: none; color: var(--ok-fg-3); font: 500 var(--ok-t-small) / 1 var(--ok-font); cursor: pointer; }
 .ok-work .ok-rs-seg button:hover { color: var(--ok-fg); }
