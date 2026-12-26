@@ -258,7 +258,9 @@ export function companyDemo({ kind, site, matrix, server, base, transport, accou
       res.writeHead = (status, headers = {}) => { kept = { status, headers: { ...headers } }; return res; };
       res.end = (bytes) => {
         if (!kept) return end(bytes);
-        const { status, headers } = kept, html = /^text\/html/.test(headers["content-type"] ?? ""), policy = headers["content-security-policy"];
+        // Once only: whoever fails after having answered ends it again (listenDemo), and its headers have already gone.
+        const { status, headers } = kept; kept = null;
+        const html = /^text\/html/.test(headers["content-type"] ?? ""), policy = headers["content-security-policy"];
         const own = status === 200 && Object.hasOwn(FILES, path);
         // The address of a script says which words it was written with, and then it is kept as the rest are.
         if (own) { bytes = FILES[path](String(bytes)); delete headers.etag; if (!path.endsWith(".js") || url.search !== `?v=${url.searchParams.get("v")}${spoken()}`) headers["cache-control"] = "no-store"; }

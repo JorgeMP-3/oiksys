@@ -4,7 +4,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { crc32, deflateSync } from "node:zlib";
 import { account } from "../test-support/work-pages.mjs";
-import { cleanPng } from "../deploy/example/company-data.mjs";
+import { cleanPng, companyDemo } from "../deploy/example/company-data.mjs";
+import { listenDemo } from "../deploy/demo.mjs";
 import { startExample } from "../deploy/example/server.mjs";
 
 const API = "/api/company/v1";
@@ -24,6 +25,21 @@ test("only the pixels of a logo stay", () => {
   for (const [name, bytes] of Object.entries({ svg: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>'), empty: Buffer.alloc(0), cut: cut.subarray(0, 50), changed: wrong,
     huge: png({ width: 30_000, height: 30_000, pixels: Buffer.alloc(10) }), "less than it says": png({ pixels: Buffer.alloc(3) }), "more than it says": png({ pixels: Buffer.alloc(5_000_000) }) }))
     assert.throws(() => cleanPng(bytes), { status: 422 }, name);
+});
+
+test("a server that fails after having answered does not answer twice", async (t) => {
+  const company = companyDemo({ kind: "workshop", site: { installation: { name: "Veta" } }, matrix: { roles: [] }, accounts: {}, transport: {} }), said = [];
+  t.mock.method(console, "error", (...words) => { said.push(words.at(-1).message); });
+  const { address, close } = await listenDemo(company.around(async (req, res) => { res.writeHead(200, { "content-type": "text/plain" }).end("first"); throw new Error("late"); }), 0, "127.0.0.1", []);
+  t.after(close);
+  // Nobody would catch the second one: it would end the process, and the suite with it.
+  const lost = [], note = (error) => lost.push(error.code);
+  process.on("unhandledRejection", note);
+  t.after(() => process.off("unhandledRejection", note));
+  const answer = await fetch(address + "/demo/restart", { method: "POST" });
+  assert.deepEqual([answer.status, await answer.text()], [200, "first"]);
+  await new Promise((done) => { setTimeout(done, 20); });
+  assert.deepEqual([said, lost], [["late"], []]);
 });
 
 test("what who administers saves changes for everybody, and goes back", { timeout: 120_000 }, async (t) => {
