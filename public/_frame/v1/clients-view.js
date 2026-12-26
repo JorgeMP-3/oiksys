@@ -97,7 +97,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
           <span class="ok-client-n is-leads"><i>${t.cols.leads} </i>${count(shown.leads)}<em aria-hidden="true"> leads</em></span>
           <span class="ok-client-n is-cpl"><i>${t.cols.cpl} </i>${valueOf(amount(shown.cpl, shown.currency))}</span>
           <span class="ok-client-n is-change"><i>${t.cols.change} </i>${changeOf(shown.change.leads)}</span>`}
-        ${!next ? nothing : html`<span class="ok-client-next is-work"><i>${t.places[next.place]}: </i><span>${next.title}</span>${next.until ? html`<small>${t.backOn(namedDay(next.until))}</small>` : next.due ? html`<small ?data-late=${next.late}>${shortDay(next.due)}</small>` : nothing}${rest.length ? html`<small>${t.andMore(rest.length)}</small>` : nothing}</span>`}
+        ${!next ? nothing : html`<span class="ok-client-next is-work"><i>${t.places[next.place]}: </i><span>${together(next.title)}</span>${next.until ? html`<small>${t.backOn(namedDay(next.until))}</small>` : next.due ? html`<small ?data-late=${next.late}>${shortDay(next.due)}</small>` : nothing}${rest.length ? html`<small>${t.andMore(rest.length)}</small>` : nothing}</span>`}
       </a>
     </li>`;
   }
@@ -198,7 +198,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
    * The blocks come out together, so that none pushes another: the ones that take longer than `TOGETHER` hold their place.
    * One that has nothing of this person's, or that needs a client in Plane that is not there, is not shown.
    */
-  function together(one) {
+  function allBlocks(one) {
     ui.whole ||= !blocks.some((block) => !block.id.startsWith("tool:") && fits(block, one) && (clients.answer(block.id)?.kind ?? "loading") === "loading");
     if (!ui.whole) return loading();
     const shown = blocks.filter((block) => fits(block, one) && !["omit", "link"].includes(clients.answer(block.id)?.kind)), alone = aloneOf(shown.map(({ id }) => id));
@@ -232,7 +232,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
         ${closeButton(close)}
       </header>
       ${apps && has("ads", "crm") ? html`<p class="ok-period"><label><span class="ok-sr">${t.choose}</span><span class="ok-select"><select @change=${(event) => clients.choosePeriod(event.target.value)}>${CLIENT_PERIODS.map((key) => html`<option value=${key} .selected=${key === state.period.key}>${t.periods[key]}</option>`)}</select></span></label></p>` : nothing}
-      ${together(one)}
+      ${allBlocks(one)}
       ${one.directoryOnly && has("ads", "crm", "studio", "plan", "webs") ? quiet(t.directoryOnly) : has("studio", "plan", "webs") && !one.plane ? !data.notes?.includes("connect_plane") ? quiet(t.noPlane) : ui.connect === null ? quiet(t.linkAsk) : html`<p class="ok-quiet">${t.link}${ui.connect ? html` <a href=${ui.connect}>${t.connect}</a>` : nothing}</p>` : nothing}
     </article>`;
   }
