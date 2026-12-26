@@ -145,7 +145,10 @@ services:
       - ${STATE}/site/public/brand:/brand:ro
       - ../../public/_frame/v1/fonts:/fonts:ro
       - ${STATE}/release/source.tar.gz:/source/oiksys-${REVISION}.tar.gz:ro
-    networks: [edge, front, login]
+    networks:
+      edge: {}
+      front: {aliases: [router]}
+      login: {}
     # The edge network is IPv4. Docker's IPv6-to-IPv4 proxy would collapse
     # every IPv6 source into one sign-in counter.
     ports: ["0.0.0.0:80:80", "0.0.0.0:443:443"]

@@ -1,0 +1,48 @@
+{
+	admin off
+	persist_config off
+	auto_https off
+}
+
+# One gateway per application. Its front address is the application's peer
+# as seen by the portal. The application itself only joins its private network.
+(upstream) {
+	header_up -*
+	transport http {
+		dial_timeout {$TIMEOUT}
+		response_header_timeout {$TIMEOUT}
+		read_timeout {$TIMEOUT}
+	}
+}
+
+:8080 {
+	route {
+		@health expression `{http.request.orig_method} == 'GET' && {http.request.orig_uri} == '{$HEALTH}'`
+		reverse_proxy @health {$APP}:8080 {
+			import upstream
+		}
+		@verified header_regexp X-Oiksys-Identity .+
+		reverse_proxy @verified {$APP}:8080 {
+			import upstream
+			header_up X-Oiksys-Identity {http.request.header.X-Oiksys-Identity}
+			header_up Content-Type {http.request.header.Content-Type}
+			header_up Accept {http.request.header.Accept}
+		}
+		respond 403
+	}
+}
+
+:8081 {
+	@lookup {
+		method GET
+		path /internal/identity/v1/me /internal/permisos/v1/*
+	}
+	handle @lookup {
+		reverse_proxy router:8081 {
+			header_up -*
+			header_up X-Oiksys-Identity {http.request.header.X-Oiksys-Identity}
+			header_up Authorization {http.request.header.Authorization}
+		}
+	}
+	respond 404
+}
