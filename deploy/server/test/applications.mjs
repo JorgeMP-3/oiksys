@@ -19,7 +19,13 @@ const request = (page, path, options = {}) => page.evaluate(async ({ path, optio
   const response = await fetch(path, { headers, method: options.method, body: JSON.stringify(options.body) });
   if (response.headers.has("x-oiksys-identity")) throw Error("Exposed identity");
   return { status: response.status, data: response.ok ? await response.json().catch(() => null) : null };
-}, { path, options });
+}, { path, options }).catch(error => {
+  // Classify failures without logging request or response content.
+  const reason = ["Exposed identity", "Failed to fetch", "Execution context was destroyed", "Target page",
+    "Failed to parse URL"].find(message => error.message.includes(message));
+  console.error("Application request failed", path, reason ?? error.name);
+  throw error;
+});
 
 function isolation() {
   const inspect = template => docker("inspect", "-f", template, server);
