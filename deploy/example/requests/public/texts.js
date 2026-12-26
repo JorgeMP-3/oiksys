@@ -114,7 +114,7 @@ export default {
     alreadyAsked: (text, area) => `Lo guardado dice: «${text}» Ya le he preguntado a ${area} si hoy sigue valiendo, y todavía no han contestado. Te aviso cuando contesten.`,
     confirmed: (name, text) => `${name} lo ha confirmado hoy: «${text}»`, ours: (text) => `Lo respondió tu propia área: «${text}» Compruébalo con quien la lleva.`,
     several: (subjects) => `Hay más de una respuesta guardada con esas palabras: ${named(subjects, "y")}. Escríbeme el asunto de la que buscas.`,
-    near: (subjects) => `No he encontrado eso. Estoy simulado: comparo palabras y no entiendo la pregunta. Lo más parecido que hay guardado: ${named(subjects, "y")}. Si es lo que buscas, escríbeme ese asunto. Si no, pregúntalo con «Nueva petición».`,
+    near: (subjects) => `No he encontrado eso. Estoy simulado: comparo palabras y no entiendo la pregunta. Lo más parecido que hay guardado: ${named(subjects, "y")}. Si es eso lo que buscas, escríbeme su asunto. Si no, pregúntalo con «Nueva petición».`,
     nothingFound: (subjects) => `No he encontrado nada guardado con esas palabras. Estoy simulado: comparo palabras y no entiendo la pregunta. Prueba con el asunto de algo guardado, como ${named(subjects, "o")}. Si no está, pregúntalo con «Nueva petición».`,
     nothingSaved: "Todavía no hay nada guardado. Pregúntalo con «Nueva petición»: así eliges tú a quién le llega.",
     stillHolds: (name, text) => `${name} confirma que sigue valiendo: «${text}»`,

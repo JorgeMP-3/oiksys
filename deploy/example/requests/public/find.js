@@ -134,7 +134,7 @@ function index({ title, question, answer, client }) {
 /**
  * The rows that share something with a text, best first.
  * @param {string} text  @param {object[]} rows  @param {(row: object) => { title: string, question?: string, answer: string, client?: string }} say
- * @returns {{ row: object, score: number, fits: boolean }[]}
+ * @returns {{ row: object, score: number, fits: boolean, shares: string[] }[]}  shares: the words of the text that it has, without the ones of the name of its client
  */
 export function about(text, rows, say) {
   const all = rows.map((row) => ({ row, own: index(say(row)) })), known = all.flatMap(({ own }) => [...own.head, ...own.rest, ...own.said, ...own.client]);
@@ -143,15 +143,16 @@ export function about(text, rows, say) {
     const at = (one) => (own.head.some((other) => same(one, other)) ? 3 : own.rest.some((other) => same(one, other)) ? 2 : own.said.some((other) => same(one, other)) ? 1 : 0);
     const theirs = (one) => own.client.some((other) => same(one, other)), there = (one) => (one.count ? own.counted.some((other) => same(one, other)) : one.asked ? own.has.has(one.asked) : at(one) > 0 || theirs(one));
     const shared = asks.filter((one) => at(one)), missing = asks.filter((one) => !one.number && !at(one) && !there(one)), things = shared.filter((one) => !one.asked && !one.number);
-    // The name of the client says little: every row of theirs could have it.
-    const score = shared.reduce((sum, one) => sum + (theirs(one) ? 1 : at(one) * (one.asked ? 2 : 1)) + (must.some((other) => same(one, other)) ? 1 : 0), 0);
+    // The name of the client says little, because every row of theirs could have it, and alone it says nothing.
+    const said = (one) => [...own.head, ...own.rest, ...own.said].some((other) => other.stem === one.stem);
+    const score = shared.every(theirs) ? 0 : shared.reduce((sum, one) => sum + (theirs(one) ? 1 : at(one) * (one.asked ? 2 : 1)) + (must.some((other) => same(one, other)) ? 1 : 0) + (said(one) ? 0.5 : 0), 0);
     // Only «de la ventana» is not enough to speak about the shelf of the window, unless they say «la de la ventana».
     const named = things.some((one) => !theirs(one) && (at(one) !== 2 || one.that)) || shared.some((one) => one.number || (one.asked && things.every(theirs))), asked = [...shared, ...must].some((one) => one.asked && there(one));
     const enough = !missing.length || (asked && things.length && missing.length <= 2) || (shared.length >= 3 && missing.length < shared.length);
-    return { row, score, fits: shared.length > 0 && named && Boolean(enough) && must.every(there), theirs: asks.some(theirs) };
+    return { row, score, fits: shared.length > 0 && named && Boolean(enough) && must.every(there), shares: shared.filter((one) => !theirs(one)).map((one) => one.word), theirs: asks.some(theirs) };
   });
   const some = found.some((one) => one.score);
-  return found.filter((one) => one.score || (!some && one.theirs)).sort((a, b) => b.score - a.score || b.fits - a.fits).map(({ row, score, fits }) => ({ row, score, fits }));
+  return found.filter((one) => one.score || (!some && one.theirs)).sort((a, b) => b.score - a.score || b.fits - a.fits).map(({ theirs, ...one }) => one);
 }
 /** The one a question is about, or null: if another one shares more or the same, it is not known which. */
 export function theOne([first, second]) {

@@ -11,6 +11,8 @@ import T from "./public/texts.js";
 const t = T.acted, LIMIT = { errands: 10, starts: 20 };
 const saved = row => [row.subject, row.text + " " + row.answer.text];
 const says = row => ({ title: row.subject, question: row.text, answer: row.answer.text + "\n" + row.answer.source }), sheetSays = guide => ({ title: guide.source, answer: guide.text });
+/** The one that shares the most, and the best of the ones that share another word: of «qué barniz lleva la balda», one about the varnish and one about the shelf. */
+const near = ([first, ...others]) => [first, others.find(one => one.shares.some(word => !first.shares.includes(word)))].filter(Boolean);
 const madrid = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid" });
 
 /**
@@ -119,7 +121,7 @@ export function actedDesk({ config, team, perform, pace = 2600 }) {
       await later(pace);
       if (!old) {
         // It gives no answer that it is not sure of. It says why, and the words that it would find.
-        const [say, rows] = found[0]?.fits ? [t.several, same.slice(0, 3)] : found.length ? [t.near, found.slice(0, 2)] : [t.nothingFound, items.filter(row => row.state !== "open").slice(0, 2).map(row => ({ row }))];
+        const [say, rows] = found[0]?.fits ? [t.several, same.slice(0, 3)] : found[0]?.score ? [t.near, near(found)] : [t.nothingFound, items.filter(row => row.state !== "open").slice(0, 2).map(row => ({ row }))];
         for (const { row } of rows) record.clients.add(row.client_id);
         return rows.length ? say(rows.map(({ row }) => row.subject)) : t.nothingSaved;
       }
