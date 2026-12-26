@@ -201,6 +201,9 @@ test("own login checks the directory, owner MFA, current classification and per-
   const fresh = await (await get("/next/", employee)).text();
   assert.doesNotMatch(old, /Example North/);
   assert.match(fresh, /Example North/);
+  const denied = await get("/next/empresa/", employee);
+  assert.equal(denied.status, 403);
+  assert.match(await denied.text(), /Example North/);
   assert.match(fresh, /Example desk/);
   assert.match(fresh, /Obras/);
   assert.doesNotMatch(fresh, /href="\/equipo\/"/);

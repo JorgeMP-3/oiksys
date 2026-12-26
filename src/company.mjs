@@ -1,9 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { CompanyStore, initialCompany } from "./company-store.mjs";
 import { sectionName } from "../public/_frame/v1/menu-model.js";
+import { originalCopy } from "../public/_frame/v1/client-words.js";
+import { CLIENT_NOUN } from "./installation.mjs";
 import { INSTALLED } from "./modules.mjs";
 import T from "../public/_frame/v1/es.js";
 
+const original = originalCopy(CLIENT_NOUN);
 const sources = { studio: ["pieces"], results: ["signals"] };
 
 // The editor shows role templates, never a particular person's exceptions,
@@ -15,10 +18,10 @@ async function catalogue(tx, matrix, access, published, permissions) {
   const grants = tools.length ? await tx.query("SELECT role, herramienta FROM permisos_herramientas_rol WHERE permitido") : [];
   const sections = matrix.sections.filter(s => s.status !== "soon" && !["administration", "paid", "clients"].includes(s.id));
   const entries = sections.map(section => ({
-    id: section.id, label: sectionName(matrix, section), icon: section.icon ?? "apps", about: section.description ?? "",
+    id: section.id, label: original(sectionName(matrix, section)), icon: section.icon ?? "apps", about: original(section.description ?? ""),
     application: section.id !== "home", brings: sources[section.id] ?? [],
   }));
-  entries.push({ id: "clients", label: T.frame.entries.clients, icon: "clients", about: "", application: false, brings: [] });
+  entries.push({ id: "clients", label: original(T.frame.entries.clients), icon: "clients", about: "", application: false, brings: [] });
   for (const tool of tools) entries.push({ id: "tool:" + tool.nombre, label: tool.titulo, icon: "tool",
     application: true, about: tool.descripcion, brings: [] });
   const people = matrix.roles.filter(r => r.id !== "client").map(({ id: role, label }) => {

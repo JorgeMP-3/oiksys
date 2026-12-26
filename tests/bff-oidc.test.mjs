@@ -2450,7 +2450,7 @@ test("live company pages use a complete saved version across assets, preview and
   const { build } = await import("../src/build.mjs"), { PNG } = await import("pngjs");
   const dist = join(await tempDir(t, "company-"), "portal");
   await build(dist);
-  const f = await fixture(t, { configExtra: { dist } });
+  const f = await fixture(t, { configExtra: { dist, views: true } });
   await f.map.linkPlaneUser(ISSUER, SUB, OWNER, ADMIN);
   await f.db.run("INSERT INTO identities VALUES ($1,'Example',false)", [OWNER]);
   const cookie = f.sessionCookie(await (await f.login()).callback());
@@ -2472,6 +2472,9 @@ test("live company pages use a complete saved version across assets, preview and
   const sample = await preview.text();
   assert.match(sample, /Example &amp; Co/);
   assert.match(sample, /Example role/);
+  assert.match(sample, /Obras/);
+  assert.match(sample, /data-ok-theme="oiksys" data-ok-mode="light"/);
+  assert.match(await (await get(path + "&modo=dark")).text(), /data-ok-mode="dark"/);
   assert.doesNotMatch(sample, /<script|__Host|href="\/auth|Persona Sintética/);
   assert.equal((await f.request(path)).status, 403);
   assert.equal((await send("POST", path, {})).status, 503);
@@ -2492,7 +2495,26 @@ test("live company pages use a complete saved version across assets, preview and
   assert.match(home, /Obras/);
   assert.doesNotMatch(home, /href="\/next\/estudio\//);
   assert.equal((await get("/next/estudio/")).headers.get("location"), "/next/todo/");
+  const missing = await f.request("/no-such-page/", { headers: { cookie, accept: "text/html" } });
+  assert.equal(missing.status, 404);
+  assert.match(await missing.text(), /Example &amp; Co/);
+  for (const page of ["access", "permisos"]) {
+    const { roles } = await (await get("/api/admin/" + page)).json();
+    assert.equal(roles.find(r => r.id === "admin").label, "Example role");
+  }
+  const { settings } = await (await get("/api/admin/config")).json();
+  assert.equal(settings.find(s => s.key === "administran.roles").options.find(r => r.value === "admin").label, "Example role");
+  const roleFrame = await (await get("/_frame/v1/frame.json")).json();
+  assert.doesNotMatch(roleFrame.rail, /href="\/next\/resultados\/"/);
+  const own = await send("POST", "/api/views/v1", { name: "Mine", menu: ["home", "results", "clients"] });
+  assert.equal(own.status, 201);
+  const { view } = await own.json();
+  assert.equal((await send("PUT", "/api/views/v1/active", { view_id: view.id })).status, 200);
   const frame = await (await get("/_frame/v1/frame.json")).json();
+  assert.match(frame.rail, /href="\/next\/resultados\/"[\s\S]*href="\/next\/clientes\/"/);
+  assert.match(await (await get("/next/")).text(), /href="\/next\/resultados\/"[\s\S]*href="\/next\/clientes\/"/);
+  const order = frame.catalogue.flatMap(group => group.items.map(item => item.id));
+  assert.ok(order.indexOf("results") < order.indexOf("clients"));
   assert.match(frame.rail, /Example &amp; Co/);
   assert.match(frame.rail, /Example role/);
   assert.match(await (await get("/next/perfil/")).text(), /Example role/);

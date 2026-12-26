@@ -92,20 +92,15 @@ export function companyPages({ store, dist, matrix }) {
         `<link rel="stylesheet" href="/_frame/v1/company-brand.css?v=${brandVersion}&c=${id}">${link}</head>`);
     }
 
-    function page(page) {
+    function page(page, translate = word) {
       if (!page) return null;
       const { data, person } = page, role = company.roles[person.roleId];
-      const label = item => item.id.startsWith("tool:") ? item : { ...item, label: word(item.label), about: word(item.about ?? "") };
+      const label = item => item.id.startsWith("tool:") ? item : { ...item, label: translate(item.label), about: translate(item.about ?? "") };
       const visible = items => items.filter(item => !off.has(item.id)).map(label);
       data.catalogue = data.catalogue.map(group => ({ ...group, items: visible(group.items) }));
-      const available = new Map(data.catalogue.flatMap(group => group.items.map(item => [item.id, item])));
       if (role) person.role = role.label;
-      if (role && !same(role.menu, first.roles[person.roleId]?.menu)) {
-        const daily = id => ["home", "clients"].includes(id) || id.startsWith("tool:")
-          || matrix.sections.some(s => s.id === id && id !== "administration");
-        const order = role.menu ?? [...available.keys()].filter(daily);
-        page.menu = order.map(id => available.get(id)).filter(Boolean);
-      } else page.menu = visible(page.menu);
+      // personMenu already applied the user's active view or the role default.
+      page.menu = visible(page.menu);
       const stays = id => !off.has(id.replace(/^app:/, ""));
       data.blocks = data.blocks.filter(block => stays(block.id)).map(label);
       data.sources = data.sources.filter(source => stays(source) && !(source === "pieces" && off.has("studio"))
@@ -115,6 +110,15 @@ export function companyPages({ store, dist, matrix }) {
       return page;
     }
     return { template, page, company, matrix: { ...matrix, roles },
+      admin(body) {
+        // Keep the access matrix, cached descriptors and all role IDs intact.
+        const renamed = role => ({ ...role, label: company.roles[role.id ?? role.value]?.label ?? role.label });
+        if (body.settings) return { ...body, settings: body.settings.map(setting => ({
+          ...setting, label: word(setting.label), help: word(setting.help),
+          ...(setting.type === "roles" && { options: setting.options.map(renamed) }),
+        })) };
+        return { ...body, roles: body.roles.map(renamed) };
+      },
       frame(text) {
         const frame = JSON.parse(template(text, "/_frame/v1/frame.json"));
         if (link) frame.rail = link + frame.rail;
@@ -140,7 +144,7 @@ export function companyPages({ store, dist, matrix }) {
 
   // A draft is a static frame with sample rows, never a request as another
   // person. No executable page scripts, session data or navigable links.
-  function preview(html, draft, role) {
+  function preview(html, draft, role, mode) {
     const { company, bytes, people, entries } = draft;
     const model = people.find(person => person.role === role);
     if (!model) return null;
@@ -148,12 +152,14 @@ export function companyPages({ store, dist, matrix }) {
     const menu = (company.roles[role].menu ?? model.may).map(id => items.find(entry => entry.id === id)).filter(Boolean);
     const show = presentation(company);
     const sample = show.page({ person: { roleId: role, name: T.companySample.person }, menu, foot: [],
-      data: { catalogue: [{ id: "pages", items }], blocks: [], sources: [], can: [] } });
+      data: { catalogue: [{ id: "pages", items }], blocks: [], sources: [], can: [] } }, text => clientText(text, company.noun));
     const src = bytes ? "data:image/png;base64," + bytes.toString("base64") : company.logo?.src;
     const logo = src ? `<img class="ok-company-logo" src="${escape(src)}" alt="" data-on="${company.logo.on}">` : "";
     const rows = T.companySample.rows.map(row => `<li class="ok-item">${escape(clientText(row, company.noun))}</li>`).join("");
-    const template = show.template(html, "/next/index.html").replace(/<script\b[^>]*>[\s\S]*?<\/script>|<link rel="modulepreload"[^>]*>|<!--ok:data-->/g, "")
-      .replace("<html ", '<html data-ok-theme="oiksys" data-ok-mode="light" ')
+    const themed = show.template(html, "/next/index.html");
+    const theme = themed.includes('data-ok-theme-default="company"') ? "company" : "oiksys";
+    const template = themed.replace(/<script\b[^>]*>[\s\S]*?<\/script>|<link rel="modulepreload"[^>]*>|<!--ok:data-->/g, "")
+      .replace("<html ", `<html data-ok-theme="${theme}" data-ok-mode="${mode === "dark" ? "dark" : "light"}" `)
       .replace('<div class="ok-app-root" data-ok-home></div>', () => `${logo}<ul class="ok-list">${rows}</ul>`);
     // Replace sample contents after the build's name offsets have been used.
     return writeFrame(template, sample).replace(/<a\b[^>]*>/g, "<a>");

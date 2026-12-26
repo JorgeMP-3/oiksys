@@ -37,7 +37,9 @@ Receipts expire with their revision. A stale revision can never overwrite the ne
 `versions` are what it can go back to, the newest first: `{ id, name, parts, changed, until, by }`. `parts` is what would
 change on going back to it now, `changed`, what was changed after it, at `until`, and `name`, the name of the company then. `by` names the person who ended that version. The current
 change is `last: { at, by, parts }` or null for the installation. Dates are UTC ISO strings.
-`entries` describes the presentation catalogue. `people` contains one model per team role, with the role
+`entries` describes the presentation catalogue. OikSys supplies `label` and `about` with its base
+word «cliente», so the editor can apply the draft noun once. Published tools keep their own copy.
+`people` contains one model per team role, with the role
 label as its name and the role template as `may`. It never lists individuals, projects or exceptions.
 Individual access and service availability still determine each real page.
 
@@ -63,7 +65,8 @@ Individual access and service availability still determine each real page.
   page offers the nearest one that does. The mark of OikSys does not take it.
 - **`noun`**: `null` for «cliente», or the three fields of the installation vocabulary (lowercase singular and plural up to 40 characters, gender `m` or `f`).
 - **`roles`**: `label`, up to 40 characters and not repeated, and `menu`, entries in order with Inicio first. `null` is the
-  order OikSys brings. An entry the person may not open is left out when their page is written.
+  order OikSys brings. An active personal view takes precedence over that role's menu, in the frame and Todo.
+  An entry the person may not open is left out when their page is written.
 - **`off`**: applications nobody sees: not in a menu, in Todo, in Inicio or in the page of a client. Their address leads to
   Todo. Nothing of theirs is deleted.
 
@@ -83,6 +86,8 @@ One person sends it and everybody loads it, so it is never served as it came:
 The company editor embeds `/next/?vista=<draft>.<role>` in the company page. Drafts are held only in
 the serving process, for the creating administrator session, for five minutes from the last use or until displaced
 by 32 newer drafts. The frame shows Home with sample rows, the chosen role menu and draft branding.
+With the original colour it keeps the installation theme. The editor can append `&modo=dark` to
+match a dark browser. The preview defaults to light and cannot read browser preferences.
 It has no scripts, live links or forms, uses only the editor's session, and sends no cookie.
 Draft uploads appear as sanitized image data inside this private response. A restart discards drafts. A preview is never a version.
 
