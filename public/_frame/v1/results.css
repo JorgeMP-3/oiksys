@@ -91,6 +91,8 @@
 .ok-work .ok-rs-units + .ok-block-of { border-top: 0; }
 
 .ok-work .is-results .ok-rs-lacks { grid-column: 1 / -1; }
+/* Nothing is written here: what is said to be wrong is a read that did not come, and it is said as in the lists. */
+.ok-work .is-results .ok-problem { border-color: var(--ok-line-strong); background: var(--ok-surface-2); }
 .ok-rs-rest .ok-change { white-space: nowrap; }
 
 /* Where the change comes from. */
