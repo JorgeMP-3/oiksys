@@ -32,6 +32,7 @@ import { SITE } from "../../src/installation.mjs";
 import { withNews } from "./news-preview.mjs";
 import { adminRoutes, adminServices, agencyAdmin, anchorOf, JOINED } from "./admin-data.mjs";
 import { answerHelp, helpDesk } from "./help-data.mjs";
+import { problemsRoute } from "../problems-demo.mjs";
 import { adsOf, advertsOf, crmOf, FIGURES, paidOf, reportOf, windowOf } from "./results-data.mjs";
 import { currentMonth, shiftMonth } from "../../public/planner-model.js";
 import { previousPeriod } from "../../public/results-model.js";
@@ -176,7 +177,7 @@ const ADMINS = { ok: ["Olga Ejemplo", "Luis Pardo", "León Gil"], uno: ["Olga Ej
 // Incidencias (/api/issues/*, the module `issues`, which is not here): help-data.mjs. ?incidencias=ok|vacio|admin|403|503|401|falla.
 let issuesMode = "ok";
 const answerKeys = keyDesk(() => createPersonalTokens(f.server.db));
-const issues = helpDesk("agency", Object.fromEntries(["ana", "luis", "marta"].map((key) => [key, { id: ids[key], name: directoryNames[ids[key]] }])));
+const issues = helpDesk(Object.fromEntries(["ana", "luis", "marta"].map((key) => [key, { id: ids[key], name: directoryNames[ids[key]] }])));
 
 let newsMode = "vacio", viewsMode = "no", publishedMode = "ok", keysMode = "ok";
 // What the server was started with (startExample).
@@ -196,7 +197,13 @@ function withoutFixtures(path, body) {
     herramientas_roles: kept(body.herramientas_roles), herramientas_personas: kept(body.herramientas_personas) } : body;
 }
 
-let transport, work, admin, webs;
+// What the team has told OikSys itself. Incidencias, which the agency has as well, has what was told before.
+const TOLD = [
+  { who: ids.ana, hours: 2, title: "No encuentro cómo cambiar la fecha de una pieza", text: "La abro y la fecha sale, pero no la puedo tocar.", page: "Piezas", device: "Chrome 141 en Windows, 1440 × 900" },
+  { who: ids.marta, hours: 28, title: "El informe del mes sale sin el nombre del cliente", text: "Al imprimirlo.", page: "Resultados", device: "Safari 26 en Mac, 1440 × 813", answers: [{ who: OWNER, hours: 26, text: "¿Te pasa con todos o solo con uno?" }] },
+  { who: ids.ana, hours: 75, title: "Un botón que junte los avisos de la semana", kind: "tool", text: "Los lunes los copio a mano en un documento.", page: "Inicio", device: "Chrome 141 en Windows, 1440 × 900", answers: [{ who: OWNER, hours: 73, text: "Está en Inicio: «Más tarde» los deja para el lunes, todos juntos.", did: "solved" }] },
+];
+let transport, work, admin, webs, problems;
 function configure(page) {
   if (searchMode === "no") page.search = false;
   const { data } = page;
@@ -320,7 +327,7 @@ async function answer(req, res) {
   if (url.pathname === "/auth/metodos") return res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify({ plane: true, propio: entryMode !== "plane", unico: entryMode === "unico" }));
   if (await webs.answer(req, res, url)) return;
   if (await transport.enter(req, res, url, options, PEOPLE)) return;
-  if (await admin(req, res, url)) return;
+  if (await admin(req, res, url) || await problems(req, res, url)) return;
   if (await work(req, res, url)) return url.pathname === "/demo/restart" && res.statusCode === 200 ? webs.restart() : undefined;
   // The page of a module is behind the sign-in, as the proxy serves it.
   if (/^\/__modulo(-v1)?\/$/.test(url.pathname) && !(await fetch(f.base + "/auth/session", { headers: { cookie: transport.upstreamCookie(req.headers.cookie) } })).ok)
@@ -412,7 +419,7 @@ export async function startExample({ port = 4393, host = "127.0.0.1", dist = nul
     permission: (person, _name, id, tx) => publishedMode === "ok" && (examples.has(id)
       || f.server.permisosStore.mayUseTool(person, id, tx)),
     projects: personProjects,
-    renderFrame: companyFrame("agency", page => company.configure(page)), services: adminServices,
+    renderFrame: companyFrame("agency", page => company.configure(page)), services: { ...adminServices, problems: true },
     catalogue: packagedCatalogue });
   Object.assign(options, { signIn, person });
   started = Date.now();
@@ -429,7 +436,8 @@ export async function startExample({ port = 4393, host = "127.0.0.1", dist = nul
     session: person => f.signIn(person, { ttl: DEMO_SESSION_MS }), configure,
     links: (text, origin) => withOwnAddresses(webs.page(text, origin), origin) });
   work = workRoutes({ company: "agency", server: f.server, base: f.base, transport, clients, ids, owner: OWNER,
-    configure: company.configure, mode: sourceMode, extra: clientBlocks(clients), projects: personProjects });
+    configure: company.configure, mode: sourceMode, extra: clientBlocks(clients), projects: personProjects, restart: () => problems.restart() });
+  problems = problemsRoute({ transport, base: f.base, db: f.server.db, rival: [OWNER, ids.luis], first: TOLD });
   return listenDemo(company.around(answer), port, host, closers);
 }
 

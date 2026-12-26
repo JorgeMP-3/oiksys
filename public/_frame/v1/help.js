@@ -1,15 +1,22 @@
 // OikSys frame v1 · Ayuda (/next/guias/): the answers, the problems of the person and the news. What it remembers is in
-// help-state.js, what each thing means in help-model.js, and help-view.js draws it.
-import { band, data, drafts, read, send, startFrame, PAGES, T as W } from "./work-frame.js";
+// help-state.js, what each thing means in help-model.js, and help-view.js draws it. The problems are of OikSys itself
+// (problems-state.js, docs/contracts/oiksys-problems-v1.md), and Incidencias, where it is installed, is one step inside. With
+// a server that does not keep them, they are the ones of Incidencias, and without either there are none.
+import { band, data, drafts, LAST, read, send, startFrame, PAGES, T as W } from "./work-frame.js";
 import { namedSentence, readAdministrators } from "./admins-model.js";
 import { createHelp } from "./help-state.js";
-import { addressOf, guidesFor, hasOf, meantBy, VIEWS } from "./help-model.js";
+import { addressOf, guidesFor, hasOf, meantBy, placeOfPage, VIEWS } from "./help-model.js";
 import { mountHelp } from "./help-view.js";
+import { createProblems } from "./problems-state.js";
+import { deviceOf, UUID } from "./problems-model.js";
+import { readPicture } from "./problems-picture.js";
 import T from "./es-help.js";
 
 startFrame();
 const place = document.querySelector("[data-ok-help]"), about = JSON.parse(place.dataset.okHelp), news = JSON.parse(place.dataset.okNewsList);
-const offered = Object.keys(VIEWS).filter((id) => id !== "news" || news.length);
+const keeps = (data.can ?? []).includes("problems");
+const offered = Object.keys(VIEWS).filter((id) => (id === "news" ? news.length : id !== "problems" || keeps || about.issues));
+for (const view of document.querySelectorAll("[data-ok-view]")) if (!offered.includes(view.dataset.okView)) view.remove();
 const address = { search: () => location.search, push: (query) => history.pushState(null, "", location.pathname + query), replace: (query) => history.replaceState(null, "", location.pathname + query) };
 // What follows the «#» in the addresses of before (a guide, a problem, the form) becomes part of this address.
 const meant = meantBy(location.hash);
@@ -21,31 +28,45 @@ const clients = data.catalogue?.flatMap((group) => group.items).find((item) => i
 const named = (who) => guidesFor(about, hasOf(data, about), { who, clients, all: W.frame.all, mine: W.home.views.mine, arrived: W.home.views.arrived });
 let who = T.problems.anyone, guides = named(who);
 
-// The page a person comes from, to say it with the problem: its name, never what was open in it.
-const from = (() => { try { const { origin, pathname } = new URL(document.referrer); return origin === location.origin && pathname !== location.pathname ? (data.catalogue ?? []).flatMap((group) => group.items).find((item) => item.href.split("?")[0] === pathname)?.label ?? null : null; } catch { return null; } })();
-const tell = (title, kind) => help.tell({ title, kind, page: from });
+// The last page this person was in before asking for help, to say it with the problem: its name, never what was open in it.
+const from = placeOfPage(drafts.get(LAST), (data.catalogue ?? []).flatMap((group) => group.items));
+const device = () => deviceOf({ agent: navigator.userAgent, touch: navigator.maxTouchPoints, width: innerWidth, height: innerHeight, installed: matchMedia("(display-mode: standalone)").matches }, T.device);
+const problems = keeps ? createProblems({ read, send, drafts, me: data.person?.id, from: { page: from, device: device() }, draw: readPicture, show: (id) => help.go({ ver: VIEWS.problems, abrir: id, buscar: null, tipo: null }) }) : null;
+const tell = (title, kind) => (problems ? problems.tell({ title, kind: kind ?? "problem" }) : help.tell({ title, kind, page: from }));
 
 // «#admin»: to what waits to be shared, and without any, to who may tell and read them.
 const toAdmin = (meant) => meant?.at === "admin" && (document.getElementById("ok-g-share") ?? document.getElementById("ok-g-people"))?.scrollIntoView();
 const top = band({ onAction: () => tell(), onView: (view) => help.go({ ver: VIEWS[view], abrir: null, tipo: null, buscar: null }), onBack: () => help.go({ abrir: null }) });
 const show = () => {
   const { view, open } = help.state();
-  top.view(view, { problems: help.count() });
+  top.view(view, { problems: problems ? problems.count() : help.count() });
   top.open(Boolean(open));
-  top.offer(help.mayTell());
+  top.offer(offered.includes("problems") && (problems ?? help).mayTell());
+  // What only the examples do has the dots, there too.
+  document.querySelector("[data-ok-action] > span").classList.toggle("ok-needs", problems?.state().list.trial === true);
 };
-if (!about.issues) document.querySelector("[data-ok-action] > span").classList.add("ok-needs");
 help.subscribe(show);
+problems?.subscribe(show);
 show();
+// One of them has an address of its own, as those of Incidencias have.
+let opened = null;
+const follow = () => { const { view, open } = help.state(), id = view === "problems" && UUID.test(open ?? "") ? open : null; if (id !== opened) { opened = id; problems.open(id); } };
+if (problems) { help.subscribe(follow); follow(); }
 addEventListener("popstate", help.moved);
 addEventListener("hashchange", () => { const again = meantBy(location.hash); if (!again) return; help.go({ ver: again.ver, abrir: again.abrir }, { replace: true }); if (again.form) tell("", again.kind); toAdmin(again); });
-const view = mountHelp(place, { help, about, news, data, guides: () => guides, who: () => who, tell, pages: PAGES });
-await help.load();
+const view = mountHelp(place, { help, problems, about, news, data, guides: () => guides, who: () => who, tell, pages: PAGES });
+// With OikSys keeping them, the form does not wait for Incidencias.
+if (problems) { problems.load(); if (meant?.form) tell("", meant.kind); }
+if (about.issues) await help.load();
 toAdmin(meant);
-if (meant?.form && help.state().me?.createRepos.length) tell("", meant.kind);
+if (!problems && meant?.form && help.state().me?.createRepos.length) tell("", meant.kind);
 // Who else administers, by name: until it is known, the sentence without names.
 readAdministrators().then((names) => { const said = namedSentence("{who}", names.filter((name) => name !== data.person?.name), WORDS); if (said) { who = said; guides = named(who); view.draw(); } });
-// A problem somebody has just shared, or solved, shows without loading the page.
-const again = () => document.hidden || help.state().form || help.state().busy || help.load({ quiet: true });
+// What somebody has just told, answered or solved shows without loading the page.
+const again = () => {
+  if (document.hidden) return;
+  if (problems && !problems.state().busy && !problems.state().form?.sending && !problems.state().reply?.sending) { problems.load({ quiet: true }); if (opened) problems.open(opened); }
+  if (about.issues && !help.state().form && !help.state().busy) help.load({ quiet: true });
+};
 document.addEventListener("visibilitychange", again);
 setInterval(again, 30_000);

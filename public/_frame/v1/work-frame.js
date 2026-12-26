@@ -61,6 +61,8 @@ export const csrf = async () => (await session()).csrf_token;
 const write = sender(csrf);
 export const send = async (...asked) => { const answer = await write(...asked); return answer.status === 401 && await ended() ? closed : answer; };
 
+/** The last page of this person that was not asking for help: Ayuda says its name with a problem (help.js). */
+export const LAST = "last";
 const DRAFTS = "ok:draft:", MINE = `${DRAFTS}${data.person?.id ?? ""}:`;
 /** What is half written, in this tab until it is sent: of this person only, and gone when they sign out. */
 export const drafts = {
@@ -323,6 +325,7 @@ function health(root) {
 // A module brings the same menu and search catalogue after its document, through the bridge.
 export function startFrame({ root = document, source = data, signal, own } = {}) {
   openSession(over);
+  if (!PREVIEW && ![PAGES.guias, PAGES.all].includes(location.pathname)) drafts.set(LAST, location.pathname);
   person(root, signal);
   search(root, source, signal, own);
   if (root === document) { guard(signal); returned(renew); keyboard(signal); }

@@ -1,6 +1,6 @@
 // OikSys frame v1 · what waits for this person: one read per source, each with its own permission, and the server says in
 // the page which ones there are. Inicio lists them and Clientes says them beside each client, so the two say the same.
-import { about, agentRows, applicationRows, clientRows, incomingReader, laterOf, notificationRows, ownPieceRows, pieceRows, planeLink, signalRows, taskRows, todoRows } from "./home-model.js";
+import { about, agentRows, applicationRows, clientRows, incomingReader, laterOf, notificationRows, ownPieceRows, pieceRows, planeLink, problemRows, signalRows, taskRows, todoRows } from "./home-model.js";
 import { readAgentNotices } from "../../agent-notices.js";
 
 /**
@@ -22,6 +22,7 @@ export function homeReads({ data, read, pages }) {
     notifications: async () => notificationRows(await read("/api/sections/notifications"), { link }),
     agents: async () => agentRows(await readAgentNotices()),
     clients: async () => clientRows(await read("/api/inicio/avisos")),
+    problems: async () => problemRows(await read("/api/problems/v1/home"), { page: pages.guias }),
     todos: async () => todoRows(await read("/api/work/v1/todos")),
   };
   for (const app of data.catalogue?.find((group) => group.id === "applications")?.items ?? []) if (app.home) READS["app:" + app.id] = async () => {

@@ -13,7 +13,7 @@ import { datedDay, longDay, longMoment, namedDay, shortDay, shortMoment } from "
 import { ask, askEnd, button, closeButton, dayField, doneLine, empty, enter, facts, focusRow, icon, kept, label, linkButton, loading, menu, onNarrow, plain, problemLine, heights, reach, settling, walk } from "./work-controls.js";
 
 const t = T.home, a = T.actions, NEW = "new-todo";
-const SOURCE_ICON = { tasks: "task", todos: "task", pieces: "piece", reception: "chat", ads: "ads", offers: "signal", notifications: "notice", agents: "agent", clients: "clients", ready: "piece" };
+const SOURCE_ICON = { tasks: "task", todos: "task", pieces: "piece", reception: "chat", ads: "ads", offers: "signal", notifications: "notice", agents: "agent", clients: "clients", ready: "piece", problems: "issues" };
 // The first of these a row admits is its button in the list; the panel has them all.
 const FIRST = ["done", "review", "classify", "seen", "see", "back", "open", "openPlane"];
 // The height of a row, at least (work.css, .ok-row).

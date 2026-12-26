@@ -22,7 +22,7 @@ export async function preferences(tools, order, ms = 1000) {
 }
 
 // OikSys owns the pages. A module comes from its installed path and the shared catalogue, never from a saved view.
-export function personMenu({ matrix, user, see, readable, applications: granted = new Set(), connected, workspace, search, approve, events, gallery, tools, order, partial = [] }) {
+export function personMenu({ matrix, user, see, readable, applications: granted = new Set(), connected, workspace, search, approve, events, gallery, problems = false, tools, order, partial = [] }) {
   if (user?.is_guest !== false || user.role === "client") return null;
   const role = matrix.roles.find(r => r.id === user.role);
   const pages = [], applications = [], published = [], daily = [], stable = new Map();
@@ -56,9 +56,10 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   pages.push(clients);
   daily.push(clients);
   const home = see("home");
-  // Guías, Noticias and Incidencias are one page, Ayuda, that every company has. Telling a problem has its own line.
+  // Guías, Noticias and Incidencias are one page, Ayuda, that every company has. Telling a problem has its own line, where
+  // something answers it: this server (`problems`, docs/contracts/oiksys-problems-v1.md) or the module Incidencias.
   pages.push(entry("guias", W.frame.help, PAGES.guias, "help"));
-  if (SITE.issuesEnabled) pages.push(entry("incidencias", H.tell, `${PAGES.guias}?ver=problemas#crear`, "issues"));
+  if (problems || SITE.issuesEnabled) pages.push(entry("incidencias", H.tell, `${PAGES.guias}?ver=problemas#crear`, "issues"));
   if (user.can_manage_roles === true) pages.push(entry("company", W.titles.company, PAGES.company));
   pages.push(entry("perfil", W.frame.profile, PAGES.perfil, "profile"));
   if (linked && workspace) applications.push(entry("plane", T.frame.entries.plane, plane + "/" + encodeURIComponent(workspace) + "/", "plane", "", true));
@@ -91,6 +92,10 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
     if (home) sources.push("notifications");
   } else if (plane) notes.push("connect_plane");
   if (events && home) sources.push("clients");
+  if (problems) {
+    if (home) sources.push("problems");
+    can.push("problems");
+  }
   if (!user.role) notes.push("choose_role");
   if (user.can_manage_roles === true) can.push("clients");
   if (gallery) can.push("tools");

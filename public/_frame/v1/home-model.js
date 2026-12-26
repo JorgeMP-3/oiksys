@@ -10,6 +10,7 @@
 import { displayDate } from "../../display-dates.js";
 import { planeLink, readableReason, urgencyOf, URGENCY } from "./work-model.js";
 import { CLIENT_ID } from "./client-id.js";
+import { placeOfProblem } from "./problems-model.js";
 import T from "./es-work.js";
 
 const t = T.home;
@@ -247,6 +248,19 @@ export function agentRows(notices) {
 }
 
 /** The to-do list of OikSys, for a company without a task manager: GET /api/work/v1/todos (oiksys-work.v1). */
+const TOLD = ["told", "answered", "solved", "reopened"];
+/**
+ * What people tell to whoever administers, and what they are answered (oiksys-problems.v1). The first waits for this person
+ * until somebody answers; the rest is news, and goes when they have read it.
+ */
+export function problemRows(value, { page }) {
+  if (value?.schema_version !== "oiksys-problems.v1" || !Array.isArray(value.items)) invalid("problems");
+  return Object.assign(value.items.filter((item) => text(item?.id) && text(item.title) && TOLD.includes(item.what)).map((item) => {
+    const asks = item.what === "told", who = text(item.from?.name) || t.someone;
+    return row("problems", item.id, asks ? "decision" : "notice", { title: text(item.title), context: t.told[item.what](who), body: text(item.text), at: instant(item.at), last: item.last, trial: value.trial === true, icon: item.kind === "tool" ? "tool" : undefined,
+      ...(asks ? { waits: true, since: instant(item.at) } : { unread: true }), href: placeOfProblem(page, item.id), actions: [...(asks || !item.last ? [] : ["seen"]), "later", "open"] });
+  }), about({ more: value.more > 0 ? [{ id: "problems", href: `${page}?ver=problemas` }] : [] }));
+}
 export function todoRows(value) {
   if (value?.schema_version !== "oiksys-work.v1" || !Array.isArray(value.items)) invalid("todos");
   return value.items.filter((item) => text(item?.id) && text(item.title) && !item.done).map((item) => {

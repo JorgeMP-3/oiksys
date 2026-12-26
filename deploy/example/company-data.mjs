@@ -26,9 +26,9 @@ const SOURCES = { studio: ["pieces"], results: ["signals"] };
  * fits, without any of its other parts (texts, profiles, dates). The page has already drawn what the person chose, whatever
  * it was, as a PNG: an SVG, which can carry scripts, never gets here.
  */
-export function cleanPng(bytes) {
-  const bad = () => { throw refused(422, "logo_invalid"); };
-  if (bytes.length > LOGO.bytes || bytes.length < 57 || bytes.readUInt32BE(0) !== 0x89504e47 || bytes.readUInt32BE(4) !== 0x0d0a1a0a) bad();
+export function cleanPng(bytes, limit = LOGO, code = "logo_invalid") {
+  const bad = () => { throw refused(422, code); };
+  if (bytes.length > limit.bytes || bytes.length < 57 || bytes.readUInt32BE(0) !== 0x89504e47 || bytes.readUInt32BE(4) !== 0x0d0a1a0a) bad();
   const kept = [bytes.subarray(0, 8)], picture = [];
   let head = null, at = 8, ended = false;
   while (at + 12 <= bytes.length && !ended) {
@@ -41,7 +41,7 @@ export function cleanPng(bytes) {
     at = end;
   }
   const channels = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[head?.kind];
-  if (!ended || !channels || head.depth !== 8 || head.woven || !head.width || !head.height || head.width > LOGO.width || head.height > LOGO.height) bad();
+  if (!ended || !channels || head.depth !== 8 || head.woven || !head.width || !head.height || head.width > limit.width || head.height > limit.height) bad();
   const size = (head.width * channels + 1) * head.height;
   try { if (inflateSync(Buffer.concat(picture), { maxOutputLength: size }).length !== size) bad(); } catch { bad(); }
   return { png: Buffer.concat(kept), width: head.width, height: head.height };

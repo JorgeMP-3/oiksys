@@ -17,7 +17,7 @@ export function workPage(company, page) {
     if (home) {
       data.sources = [...new Set([...data.sources, "todos", "reception", "agents"])];
       data.can.push("todos");
-      const order = ["tasks", "todos", "pieces", "reception", "signals", "notifications", "agents"];
+      const order = ["tasks", "todos", "pieces", "reception", "signals", "problems", "notifications", "agents"];
       data.sources.sort((a, b) => order.indexOf(a) - order.indexOf(b));
     }
     for (const block of data.blocks) block.simulated = ["ads", "crm"].includes(block.id);
@@ -73,7 +73,7 @@ export function together(read) {
 }
 
 /** Return true when this request was answered here. Everything else goes through the normal demo transport. */
-export function workRoutes({ company, server, base, transport, clients, ids, owner, fixtures, extra, projects, configure = page => page, mode = () => null }) {
+export function workRoutes({ company, server, base, transport, clients, ids, owner, fixtures, extra, projects, configure = page => page, mode = () => null, restart = () => {} }) {
   const demo = workDemo({ company, clients, ids, fixtures });
   const people = Object.values(ids);
   // Both the picker and a later write use the same directory as the recipient's own page.
@@ -123,6 +123,7 @@ export function workRoutes({ company, server, base, transport, clients, ids, own
       await restoreClients(server, clients, owner);
       demo.restart();
       extra?.restart?.();
+      restart();
       return json(200, {});
     }
     if (simulate) {

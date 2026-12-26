@@ -4,10 +4,11 @@ import assert from "node:assert/strict";
 import { createHelp } from "../public/_frame/v1/help-state.js";
 import { guidesFor, hasOf, meantBy } from "../public/_frame/v1/help-model.js";
 import T from "../public/_frame/v1/es-help.js";
+import W from "../public/_frame/v1/es-work.js";
 
-function page({ write, installed = true, issues = [] } = {}) {
+function page({ write, issues = [] } = {}) {
   const sent = [], kept = new Map(), place = { search: "" };
-  const help = createHelp({ offered: ["guides", "problems"], installed, uuid: () => "one",
+  const help = createHelp({ offered: ["guides", "problems"], uuid: () => "one",
     read: async (url) => (url.endsWith("/me") ? { grants: issues, createRepos: ["a/b"], admin: false } : { items: issues, nextOffset: null }),
     send: async (url, body) => { sent.push([url, body]); return write(); },
     address: { search: () => place.search, push: (query) => { place.search = query; }, replace: (query) => { place.search = query; } },
@@ -45,14 +46,10 @@ test("asking for a tool keeps its own draft and says what it is", async () => {
   assert.equal(help.state().form.title, "Un problema");
 });
 
-test("a company without the module of the problems is told what is missing, without naming it", async () => {
-  const { help } = page({ installed: false, write: () => ({ status: 201, body: { repo: "a/b", number: 5 } }) });
-  await help.load();
-  help.tell();
-  help.write({ title: "Algo" });
-  await help.submit("");
-  assert.equal(help.state().done.needs, "problems");
-  assert.doesNotMatch(T.needs.problems, /Incidencias|GitHub/);
+test("where nobody keeps the problems, no answer sends a person to tell one", () => {
+  const has = (data, about) => hasOf(data, about).has("problems");
+  assert.deepEqual([has({}, {}), has({ can: ["problems"] }, {}), has({}, { issues: true })], [false, true, true], "OikSys itself, or the module Incidencias");
+  assert.doesNotMatch(W.needs.problems, /Incidencias|GitHub/, "what is missing is said without naming a module they do not have");
 });
 
 test("the answers use the words of each company, and nobody reads about what they do not have", () => {

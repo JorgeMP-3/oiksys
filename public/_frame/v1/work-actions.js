@@ -30,7 +30,8 @@ const NEEDS = {
   done: { tasks: "plane", todos: "todos" }, assign: { tasks: "plane", todos: "todos" }, seen: { notifications: "plane", agents: "agents", reception: "reception" },
   edit: { any: "todos" }, delete: { any: "todos" }, later: { any: "later" }, back: { any: "later" }, changes: { any: "plane" }, classify: { any: "reception" }, unapprove: { any: "undo" },
 };
-export const needsOf = (action, row) => NEEDS[action]?.[row?.source] ?? NEEDS[action]?.any ?? null;
+// What only the examples do says so in its answer (`trial`): with a server that keeps it, there is nothing to say.
+export const needsOf = (action, row) => (action === "seen" && row?.trial ? row.source : null) ?? NEEDS[action]?.[row?.source] ?? NEEDS[action]?.any ?? null;
 
 /** The request of each action: where, and what. `input` is what the person chose or wrote. */
 const REQUESTS = {
@@ -41,8 +42,9 @@ const REQUESTS = {
   // Only a to-do of OikSys: its words, its client, its day and whose it is, in one go.
   edit: (row, { title, due, client, person }) => [`${own(row)}/edit`, versioned(row, { title, due, client_id: client, assignee_id: person })],
   delete: (row) => [`${own(row)}/delete`, versioned(row, {})],
-  // The module of the agents has its own route for this, and it cannot be taken back.
-  seen: (row, { undo = false } = {}) => (row.source === "agents" ? [`/api/agentes/v2/notices/${encodeURIComponent(row.id)}/read`, {}] : [`${own(row)}/seen`, { seen: !undo }]),
+  // The module of the agents and the problems have their own route for this, and it cannot be taken back. Of a problem, up to
+  // the message that was seen: one that has come since is still new.
+  seen: (row, { undo = false } = {}) => (row.source === "problems" ? [`/api/problems/v1/${encodeURIComponent(row.id)}/seen`, { last: row.last }] : row.source === "agents" ? [`/api/agentes/v2/notices/${encodeURIComponent(row.id)}/read`, {}] : [`${own(row)}/seen`, { seen: !undo }]),
   later: (row, { until }) => [`${own(row)}/later`, { until }],
   back: (row) => [`${own(row)}/later`, { until: null }],
   classify: (row, { client }) => [`${own(row)}/classify`, { client_id: client }],
@@ -54,7 +56,7 @@ const REQUESTS = {
 // Which of them take the row off the list, and which can be taken back afterwards.
 export const LEAVES = new Set(["done", "seen", "later", "back", "classify", "changes", "approve", "delete"]);
 // An approval, only when the server says until when: it may have gone out already.
-export const undoable = (action, row, body) => ["done", "later", "edit", "delete"].includes(action) || action === "classify" || (action === "approve" && Boolean(body?.results?.[0]?.undo_until)) || (action === "seen" && row.source !== "agents") || (action === "assign" && row.people.length < 2);
+export const undoable = (action, row, body) => ["done", "later", "edit", "delete"].includes(action) || action === "classify" || (action === "approve" && Boolean(body?.results?.[0]?.undo_until)) || (action === "seen" && !["agents", "problems"].includes(row.source)) || (action === "assign" && row.people.length < 2);
 /** The action that takes back another one, as [action, input]. */
 export const undoOf = (action, row) => (action === "later" ? ["back", {}] : action === "approve" ? ["unapprove", {}] : action === "assign" ? ["assign", { person: row.people[0]?.id ?? null }] : action === "edit" ? ["edit", { title: row.title, due: row.due, client: row.client?.id ?? null, person: row.people[0]?.id ?? null }] : action === "classify" ? ["classify", { client: null }] : [action, { undo: true }]);
 

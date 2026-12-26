@@ -35,6 +35,27 @@
 .ok-help-pair { display: flex; gap: 0.5rem; }
 
 .ok-said-when::first-letter { text-transform: uppercase; }
+
+/* One problem: what each person said, the first above and what is new marked. */
+.ok-said-list { display: grid; max-width: 38rem; margin: 0; padding: 0; border-top: 1px solid var(--ok-line); list-style: none; }
+.ok-said { display: grid; justify-items: start; gap: 0.5rem; padding: 0.875rem 0; border-bottom: 1px solid var(--ok-line); }
+.ok-said[data-fresh] { padding-left: 0.875rem; border-left: 3px solid var(--ok-accent); }
+.ok-said-by { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.5rem; color: var(--ok-fg-3); font-size: var(--ok-t-small); }
+.ok-said-by b { color: var(--ok-fg); font-weight: var(--ok-strong); }
+.ok-said-new { color: var(--ok-link); font-weight: 500; }
+.ok-said .ok-said-text { padding: 0; border: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.ok-said-picture { display: block; max-width: 100%; }
+.ok-said-picture img, .ok-picture img { display: block; width: auto; max-width: 100%; height: auto; max-height: 22rem; border: 1px solid var(--ok-line); }
+.ok-said-from { max-width: 38rem; }
+.ok-answer { max-width: 38rem; }
+
+/* A picture on its way: what is seen is what is sent. */
+.ok-picture { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.ok-picture img { max-height: 9rem; }
+.ok-fill .ok-picture .ok-picture-add { display: inline-flex; position: relative; cursor: pointer; }
+.ok-picture-add:focus-within { outline: 2px solid var(--ok-focus, var(--ok-accent)); outline-offset: 2px; }
+.ok-work .ok-fill .ok-also { align-items: flex-start; padding-block: 0.75rem; }
+.ok-also small { display: block; margin-top: 0.125rem; color: var(--ok-fg-3); font-size: var(--ok-t-small); }
 .ok-work .ok-panel .ok-fill :is(input:not([type="checkbox"]), select) { background: var(--ok-surface); }
 
 @media (max-width: 44.99rem) {

@@ -16,7 +16,7 @@ test("workshop home, client scope, concurrent changes and a guest with no menu",
     const nav = /<nav class="ok-menu"[^>]*>(.*?)<\/nav>/s.exec(html)[1];
     assert.deepEqual([...nav.matchAll(/<span>([^<]+)<\/span>/g)].map(m => m[1]), ["Inicio", "Clientes", "Lista de cortes"]);
     assert.equal(data.can.includes("clients"), person === manager);
-    assert.deepEqual(data.sources, ["todos"]);
+    assert.deepEqual(data.sources, ["problems", "todos"]);
     assert.deepEqual(data.blocks.map(block => block.id), ["todos", "tool:cortes"]);
     assert.equal(data.person.id, person.session.user.id);
     assert.equal(person.session.views, undefined);
