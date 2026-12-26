@@ -237,7 +237,7 @@
   ],
   "shared": {
     "public/_frame/v1/pieces-model.js": "0 5",
-    "tests/work-journeys.test.mjs": "0 5",
+    "tests/work-journeys.test.mjs": "0 5 2",
     "public/format-approvals.js": "0 5",
     "tests/planner-model.test.mjs": "names 6",
     "src/render-frame-menu.mjs": "0 1 9 6",
