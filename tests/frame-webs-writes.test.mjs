@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createWebs } from "../public/_frame/v1/webs-state.js";
-import { addressOf, placeOf, grouped, stateOf, newWebProblem, newWebBody, slugOf, uploadQuery, uploadProblem, nextLabel, matching, rulesChanged } from "../public/_frame/v1/webs-model.js";
+import { addressOf, placeOf, grouped, stateOf, newWebProblem, newWebBody, slugOf, uploadQuery, uploadProblem, nextLabel, matching, problemOf, rulesChanged } from "../public/_frame/v1/webs-model.js";
 import { packSite, MAX_UPLOAD } from "../public/_frame/v1/webs-pack.js";
 import { parseArchive } from "../src/webs-archive.mjs";
 
@@ -112,6 +112,8 @@ test("slugs, sources, version labels and admin changes keep the Webs contract", 
   const fields = { files: [{}], source: "commit", label: "v1", ref: "A".repeat(40) };
   assert.equal(uploadProblem(fields, [v1]), "exists");
   assert.equal(uploadProblem({ ...fields, ref: "a" }, []), "ref");
+  // The page has asked by then whether the session is open: this 401 is of Webs alone, and it can be tried again.
+  assert.equal(problemOf(401).kind, "down");
   assert.equal(uploadQuery(fields).get("source_ref"), "a".repeat(40));
   assert.equal(uploadQuery({ ...fields, source: "upload", note: " Una\nfrase " }).get("source_ref"), "Una frase");
   assert.deepEqual(rulesChanged({ permissions: { read: { all_internal: true } } }, { permissions: { read: { roles: ["studio"] } } }).changes,

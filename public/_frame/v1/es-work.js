@@ -106,7 +106,7 @@ export default catalogue({
   problems: {
     denied: "Ya no tienes permiso para esto.", recipient: "Esa persona no puede recibir tareas de este cliente. Elige a otra.", gone: "Ya no se puede. Quizá alguien lo ha resuelto.",
     changed: (who) => `${who || "Alguien"} lo ha cambiado antes. Esto es lo que hay ahora.`,
-    busy: "Se está guardando el anterior. Prueba otra vez.", down: "No se ha guardado.", notSaved: "No se guardó.", unknown: "No se sabe si se ha guardado.", session: "Tu sesión ha terminado. Vuelve a entrar.",
+    busy: "Se está guardando el anterior. Prueba otra vez.", down: "No se ha guardado.", notSaved: "No se guardó.", unknown: "No se sabe si se ha guardado.",
     taken: "Ya no se puede deshacer: ha pasado el rato o la pieza ya ha salido.", author: "Es tuya: la tiene que aprobar otra persona.", annotations: "Tiene anotaciones sin resolver.",
   },
   // What a button needs that does not exist yet. The proposal says it when the button is pressed.

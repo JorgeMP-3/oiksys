@@ -293,7 +293,7 @@ It did not. The permission is checked **again** on each request, whatever `can` 
 
 | Status | Body | What the page says |
 |---|---|---|
-| `401` | | The session has ended |
+| `401` | | The page asks `/auth/session` first. If the session has ended, the sign-in takes its place. If it is still open, the 401 is of that application alone: «No se ha guardado», and never that the session has ended |
 | `403` | `{ "error": { "code": "forbidden" } }` | «Ya no tienes permiso para esto». What was written stays, to be copied |
 | `403` | `{ "error": { "code": "recipient_unavailable" } }` | «Esa persona no puede recibir tareas de este cliente. Elige a otra.» |
 | `404` | `not_found` | It is read again. If it is no longer in the list, «Esto ya no está pendiente». Also what the person may not know that exists |

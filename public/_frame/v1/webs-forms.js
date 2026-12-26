@@ -31,7 +31,7 @@ export function forms(webs, data) {
       if (!box.active()) return;
       box.saving = false;
       if (!error) return close();
-      if (["denied", "gone", "unknown", "session"].includes(box.problem)) box.blocked = true;
+      if (["denied", "gone", "unknown"].includes(box.problem)) box.blocked = true;
       box.error = error;
       box.redraw();
       document.querySelector(".ok-ask[open] .ok-problem")?.scrollIntoView({ block: "nearest" });
@@ -58,7 +58,7 @@ export function forms(webs, data) {
         if (!text.trim()) return t.missing[action];
         const problem = box.problem = await webs.decide(web, version, action, text, expected);
         if (!problem) { drafts.set(key, ""); return; }
-        box.blocked = ["denied", "gone", "unknown", "session"].includes(problem);
+        box.blocked = ["denied", "gone", "unknown"].includes(problem);
         if (problem === "changed") {
           expected = version.state;
           other = version.decisions?.at(-1);

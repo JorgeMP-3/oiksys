@@ -32,7 +32,7 @@ test("a row leaves when the server says yes, and comes back with its new version
 });
 
 test("each no is said beside its row, which stays; it is sent once", async () => {
-  for (const [answer, kind] of [[{ status: 403, body: {} }, "denied"], [{ status: 404, body: {} }, "gone"], [{ status: 403, body: { error: { code: "recipient_unavailable" } } }, "recipient"], [{ status: 503, body: { error: { code: "unavailable" } } }, "down"], [{ status: 503, body: { error: { code: "result_unknown" } } }, "unknown"], [undefined, "unknown"], [{ status: 401, body: {} }, "session"]]) {
+  for (const [answer, kind] of [[{ status: 403, body: {} }, "denied"], [{ status: 404, body: {} }, "gone"], [{ status: 403, body: { error: { code: "recipient_unavailable" } } }, "recipient"], [{ status: 503, body: { error: { code: "unavailable" } } }, "down"], [{ status: 503, body: { error: { code: "result_unknown" } } }, "unknown"], [undefined, "unknown"], [{ status: 401, body: {} }, "down"]]) {
     const { home, sent, rows } = await setup({ answers: [answer] });
     await home.act("done", "todos:d1");
     assert.deepEqual([home.state().problems.get("todos:d1").kind, rows(), sent.length], [kind, ["d1", "d2"], 1]);
