@@ -4,7 +4,7 @@ import { keyed } from "./lib/directives/keyed.js";
 import { ask, askEnd, because, button, closeButton, empty, facts, focusRow, icon, label, linkButton, loading, plain, walk } from "./work-controls.js";
 import { alerts, count, currentMonth, decision, monthLabel, monthName, NO_BRAND, shiftMonth, shortDate } from "../../planner-model.js";
 import { formatMoney } from "../../dinero.js";
-import { before, byClient, byStanding, byTask, carriedOf, choicesOf, countsOf, figuresOf, find, nameOf, narrowed, SHOWS, standing, STEPS, steps, tasksOf } from "./plan-model.js";
+import { before, byClient, byStanding, byTask, calledInPlane, carriedOf, choicesOf, countsOf, figuresOf, find, nameOf, narrowed, SHOWS, standing, STEPS, steps, tasksOf } from "./plan-model.js";
 import { connectHref } from "./plane-link.js";
 import T from "./es-work.js";
 import t from "./es-plan.js";
@@ -24,6 +24,7 @@ function stepText(row, { id, state }, full = false) {
     if (day && state === "available") return t.state.until(day);
   }
   if (state === "running") return (full ? t.state.running : t.state.runningShort)(row.ads.active);
+  if (id === "piece" && state === "unknown") return calledInPlane(row) ?? t.state.group[row.state?.group] ?? t.state.piece.unknown;
   return t.state[id][state] ?? t.state[id].unknown;
 }
 
@@ -32,6 +33,7 @@ function chain(row) {
   const areas = { offer: "accounts", legal: "accounts", piece: "studio", ads: "paid" }, offer = row.offer;
   const details = {
     offer: [offer?.monthly_payment != null && t.offer.monthly(formatMoney(offer.monthly_payment)), offer?.down_payment != null && t.offer.down(formatMoney(offer.down_payment)), offer?.doubt_fields && t.offer.doubts(offer.doubt_fields)].filter(Boolean).join(" · "),
+    piece: steps(row)[2].state !== "unknown" && calledInPlane(row) && t.state.inPlane(calledInPlane(row)),
     ads: row.ads?.linked > 0 && t.linked(row.ads.linked),
   };
   return html`<ol class="ok-plan-steps" aria-label=${t.chain}>${steps(row).map((step) => html`<li data-mark=${step.mark}>

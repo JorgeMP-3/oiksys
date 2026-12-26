@@ -48,7 +48,7 @@ const CAMPAIGNS = [
   { n: 130, at: 0, client: 1, name: "Monturas infantiles", until: 21, from: 117, order: "clone", ...LIVE, ads: [2, 0], due: -18, result: [146.6, 11] },
   // The next one
   { n: 141, at: 1, client: 0, product: ["Surna", "Mirador"], name: "Suite Mirador", from: 125, order: "clone", phase: "briefing", due: 14, who: ["marta"], ads: [0, 0] },
-  { n: 142, at: 1, client: 0, name: "Bonos de spa para dos", missing: true, group: "backlog", phase: null, due: null, who: [], ads: [0, 0] },
+  { n: 142, at: 1, client: 0, name: "Bonos de spa para dos", missing: true, group: "backlog", phase: null, called: "Por concretar", due: null, who: [], ads: [0, 0] },
   { n: 143, at: 1, client: 2, product: ["Calamiga", "Desayunos"], name: "Desayunos de equipo", until: null, order: "modify_price", phase: "briefing", due: 17, who: ["luis"], ads: [0, 0] },
 ];
 const idOf = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -83,7 +83,7 @@ export function planAnswer({ query, mode, projects, visible, names = {}, ids = {
   };
   const row = (one) => {
     const { project, client } = of(one), own = shift(present, one.at), result = resultOf(one), until = one.until === undefined ? lastDay(own) : one.until === null ? null : plus(today, one.until);
-    return { work_item: { ...reference(one), name: one.name }, project_id: project.id, client: { id: client.id, name: client.name }, state: { name: one.phase ?? "", group: one.group ?? "started" }, phase: one.phase ?? null,
+    return { work_item: { ...reference(one), name: one.name }, project_id: project.id, client: { id: client.id, name: client.name }, state: { name: one.called ?? one.phase ?? "", group: one.group ?? "started" }, phase: one.phase ?? null,
       piece_type: one.video ? "video" : null, order_type: one.order ?? null, vn_vo: null,
       vehicle: one.product ? { brand: one.product[0], model: one.product[1], trim: null } : null,
       offer: !one.missing ? { state: "available", offer_type: null, revision: 1, monthly_payment: null, down_payment: null, doubt_fields: one.doubts ?? 0,

@@ -34,6 +34,10 @@ test("agency sessions, registry, work, restricted previews and browser-specific 
     assert.equal(data.can.includes("clients"), ["management", "admin", "administration"].includes(role));
     assert.equal(data.can.includes("approve"), a.session.capabilities.format_approvals);
     assert.equal(data.catalogue.flatMap(group => group.items).some(item => item.id === "administration"), data.can.includes("clients"));
+    // Nobody of the agency has a tool yet: the whole menu says so, who gives them and how one is made, as the gallery did.
+    const whole = await (await a.request("/next/todo/")).text();
+    assert.match(whole, /Herramientas del equipo<\/h2>\s*<p class="ok-all-note">Todavía no tienes ninguna\.[^<]*<\/p>/, role);
+    assert.match(whole, /href="\/next\/guias\/\?abrir=crear">.*?Crear una herramienta/, role);
     const clients = (await a.json(list)).clients.map(client => client.id);
     assert.equal(clients.length, count[role], role);
     await a.checkLinks({ html, data });
@@ -44,6 +48,12 @@ test("agency sessions, registry, work, restricted previews and browser-specific 
   await checkGuest(guest);
   await guest.json(tasks, undefined, 403);
   const { admin, paid, agile } = accounts;
+  // Without the link, what is missing are the lists of Plane: the way into Plane stays, and Recepción and the agents answer.
+  await admin.request("/next/?vinculo=falta");
+  const { data: apart } = await admin.page();
+  assert.ok(apart.catalogue.flatMap(group => group.items).some(item => item.id === "plane"));
+  assert.deepEqual([apart.sources.includes("reception"), apart.sources.includes("tasks"), apart.notes.includes("connect_plane")], [true, false, true]);
+  await admin.request("/next/?vinculo=ok");
   const feed = await admin.json("/api/sections/paid");
   assert.ok(feed.ready_to_publish.items.length && feed.stats.items.length && feed.alerts.items.length && feed.offer_alerts.items.length);
   const plans = await admin.json("/api/sections/planner");

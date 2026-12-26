@@ -202,11 +202,9 @@ function configure(page) {
   const { data } = page;
   const offered = (item) => !FIXTURES.some(name => item.id === "tool:" + name);
   for (const group of data.catalogue) group.items = group.items.filter(offered);
-  data.catalogue = data.catalogue.filter(group => group.items.length);
   page.menu = page.menu.filter(offered);
   if (linkMode !== "ok") {
     data.notes.push("connect_plane");
-    for (const group of data.catalogue) group.items = group.items.filter(item => item.id !== "plane");
     data.sources = data.sources.filter(source => !["tasks", "pieces", "signals", "notifications"].includes(source));
     data.blocks = data.blocks.filter(block => !["studio", "plan"].includes(block.id));
   }

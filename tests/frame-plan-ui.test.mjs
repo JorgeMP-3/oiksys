@@ -114,6 +114,25 @@ for (const { name, launch, context, wide } of browsers()) {
       await page.waitForFunction(() => { const own = document.activeElement, { top, bottom } = own.getBoundingClientRect(); return own.textContent.trim() === "Actualizar" && top > 0 && bottom < innerHeight; });
     });
 
+    open("the two reviews are told apart without opening Plane, and a state with a name is not «Sin estado»", async ({ page, origin }) => {
+      await page.route("**/api/sections/planner?*", async (route) => {
+        const value = await (await route.fetch()).json(), one = (name) => value.current.find((row) => row.work_item.name === name);
+        one("Suite Mirador").phase = "proposal_review";
+        Object.assign(one("Desayunos de equipo"), { phase: null, state: { name: "Rodaje en marcha", group: "started" } });
+        await route.fulfill({ json: value });
+      });
+      await page.goto(origin + path);
+      const rowOf = (name) => page.locator(".ok-plan-row", { hasText: name }).first();
+      for (const [name, said] of [["Escapada Salina", "Revisión final"], ["Suite Mirador", "Propuesta en revisión"], ["Desayunos de equipo", "Rodaje en marcha"]]) {
+        await rowOf(name).waitFor();
+        if (wide) assert.ok((await rowOf(name).innerText()).includes(said), name);
+        await rowOf(name).locator(".ok-row-main").click();
+        await page.locator(".ok-plan-steps").getByText(said, { exact: true }).waitFor();
+        if (wide) await page.keyboard.press("Escape"); else await page.locator("[data-ok-back]").click();
+        await page.locator(".ok-panel").waitFor({ state: "detached" });
+      }
+    });
+
     if (wide) open("a read without the proposed fields never invents them, and a failed refresh replaces all data", async ({ page, origin }) => {
       await page.route("**/api/sections/planner?*", async (route) => {
         const value = await (await route.fetch()).json();
