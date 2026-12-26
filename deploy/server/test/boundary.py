@@ -40,11 +40,11 @@ def docker(*args):
 
 bindings = set()
 for container in docker("ps", "--filter", "label=com.docker.compose.project=oiksys", "-q").split():
-    ports = json.loads(docker("inspect", "-f", "{{json .HostConfig.PortBindings}}", container))
+    ports = json.loads(docker("inspect", "-f", "{{json .NetworkSettings.Ports}}", container))
     for port, targets in (ports or {}).items():
-        for target in targets:
-            bindings.add((port, target["HostPort"]))
-assert bindings == {("80/tcp", "80"), ("443/tcp", "443")}, bindings
+        for target in targets or []:
+            bindings.add((port, target["HostIp"], target["HostPort"]))
+assert bindings == {("80/tcp", "0.0.0.0", "80"), ("443/tcp", "0.0.0.0", "443")}, bindings
 notices = ["LICENSE", "devkit/LICENSE", "THIRD_PARTY_NOTICES.md", "licenses/node-LICENSE.txt",
            "licenses/postgres-LICENSE.txt", "public/_frame/v1/fonts/archivo-LICENSE.txt",
            "public/_frame/v1/fonts/jetbrains-mono-LICENSE.txt"]

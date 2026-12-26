@@ -127,6 +127,11 @@ class Installation(unittest.TestCase):
         hashes = {hashlib.sha256((guide.parent / file).read_bytes()).digest() for file in captures}
         self.assertEqual(len(captures), len(hashes))
 
+    def test_publish_only_ipv4_to_preserve_client_addresses_for_sign_in(self):
+        manifest = (SERVER / "compose.yaml").read_text()
+        ports = re.findall(r"^    ports: (.+)$", manifest, re.M)
+        self.assertEqual([json.loads(line) for line in ports], [["0.0.0.0:80:80", "0.0.0.0:443:443"]])
+
     def test_bad_addresses_leave_no_partial_installation(self):
         for portal in [self.args.login, "portal.workshop.example", "portal.workshop.test/foo", "https://test"]:
             self.args.portal = portal
