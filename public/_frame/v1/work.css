@@ -256,6 +256,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-none-do { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
 .ok-wait { padding-top: 2.25rem; }
 .ok-wait > span { display: grid; align-content: center; gap: 0.5rem; height: 4.25rem; padding: 0 var(--ok-gutter) 0 calc(var(--ok-gutter) + 1.875rem); border-bottom: 1px solid var(--ok-hair); }
+.ok-panel .ok-wait > span { padding: 0; }
 .ok-wait i { height: 0.625rem; width: 45%; background: var(--ok-surface-2); }
 .ok-wait i + i { width: 24%; }
 
@@ -263,7 +264,6 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-problem { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.875rem; padding: 0.5rem 0.75rem; border-left: 3px solid var(--ok-bad); background: var(--ok-bad-soft); color: var(--ok-fg); font-size: var(--ok-t-small); }
 .ok-problem button { min-height: 1.75rem; padding: 0; border: 0; background: none; color: var(--ok-fg); font: var(--ok-strong) var(--ok-t-small) / 1 var(--ok-font); text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
 .ok-problem.is-list { margin: 0.75rem var(--ok-gutter) 0; border-color: var(--ok-line-strong); background: var(--ok-surface-2); }
-.ok-panel .ok-wait > span { padding: 0; }
 .ok-note { padding: 0.5rem 0.75rem; border-left: 3px solid var(--ok-line-strong); background: var(--ok-surface-2); color: var(--ok-fg-2); font-size: var(--ok-t-small); }
 
 /* ── The open item ──────────────────────────────────────────────────────── */
@@ -534,6 +534,12 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-all li b { display: block; font-size: 1rem; font-weight: 500; line-height: 1.3; }
 .ok-all li small { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--ok-fg-3); font-size: var(--ok-t-small); line-height: 1.35; }
 .ok-all .ok-none { padding-inline: 0; }
+/* In one column it is a list like the others: its lines from side to side, and the sign in the middle of its row. */
+@media (max-width: 44.99rem) {
+  .ok-all :is(.ok-group, li) { margin-inline: calc(-1 * var(--ok-gutter)); padding-inline: var(--ok-gutter); }
+  .ok-all li > a { align-items: center; min-height: 4.25rem; }
+  .ok-all li small { margin-top: 0.1875rem; }
+}
 @media (min-width: 60rem) {
   .ok-all-filter { max-width: 20rem; }
   .ok-all ul { grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); column-gap: 2rem; }
@@ -541,12 +547,6 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
   .ok-all li > a:hover b { color: var(--ok-link); }
 }
 
-/* In one column it is a list like the others: its lines from side to side, and the sign in the middle of its row. */
-@media (max-width: 44.99rem) {
-  .ok-all :is(.ok-group, li) { margin-inline: calc(-1 * var(--ok-gutter)); padding-inline: var(--ok-gutter); }
-  .ok-all li > a { align-items: center; min-height: 4.25rem; }
-  .ok-all li small { margin-top: 0.1875rem; }
-}
 /* ── A page that has not changed yet ────────────────────────────────────── */
 .ok-stage.is-old { padding-inline: var(--ok-gutter); }
 .ok-work .ok-stage.is-old > .ok-sheet { width: 100%; max-width: none; margin: 0; padding: 1rem 0 4rem; border: 0; background: none; box-shadow: none; }
