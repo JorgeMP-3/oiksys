@@ -54,7 +54,7 @@
         "example/src/Clients.tsx",
         "src/{frame-libraries,tools}.mjs",
         "test-support/{demo-session,frame-page,previous-look,work-browser,work-pages,written-pages}.mjs",
-        "tests/{clients-reads,clients-state,events-home-ui,frame-carried-over,frame-clients-browser,frame-new-interface,frame-phone-ui,frame-preload,frame-profile-stored,frame-profile-writes,frame-session,frame-stand-in,previous-look,service-worker-ui,team-action-dialog,tools-ui,undefined-names,without-plane,work-clients,work-frame,work-journeys}.test.mjs"
+        "tests/{clients-reads,clients-state,events-home-ui,frame-carried-over,frame-clients-browser,frame-new-interface,frame-phone-ui,frame-preload,frame-profile-stored,frame-profile-writes,frame-session,frame-stand-in,previous-look,service-worker-ui,team-action-dialog,tools-ui,undefined-names,without-plane,work-clients,work-journeys}.test.mjs"
       ]
     },
     {
@@ -274,6 +274,7 @@
     "tests/frame-interface-guide.test.mjs": "0 1",
     "tests/frame-pages.test.mjs": "0 1 13",
     "tests/frame-pieces-model.test.mjs": "names 0 5",
+    "tests/work-frame.test.mjs": "0 1",
     "tests/work-rows.test.mjs": "1 7",
     "tests/frame-role.test.mjs": "0 3",
     "tests/frame-search.test.mjs": "0 1 2",
