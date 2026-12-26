@@ -42,6 +42,45 @@ export class Invitations {
   async audit(tx, actor, id, action) {
     await tx.run("INSERT INTO invitation_audit (at, actor, invitation_id, action) VALUES ($1,$2,$3,$4)", [this.now(), actor, id, action]);
   }
+  async suspensionTarget(tx, userId) {
+    // After retirar + crear the account has a new portal ID. Resolve the
+    // gateway's original invitation from the stored link in this issuer.
+    const [row] = await tx.query(`SELECT v.*, u.status AS person_status FROM oiksys_users u
+      LEFT JOIN oiksys_identities i ON i.user_id=u.id AND i.issuer=$2
+      JOIN invitations v ON v.user_id=u.id OR v.subject=i.subject
+      WHERE u.id=$1 ORDER BY (v.user_id=u.id) DESC LIMIT 1 FOR UPDATE OF u, v`, [userId, this.issuer]);
+    if (row && this.roles.owners.has(row.user_id)) throw new InvitationError(403, "forbidden");
+    return row;
+  }
+  // Keep the local disable independent of IAM. Discard any queued resend.
+  // Without a confirmed subject, cancel by request ID even if delivery timed out.
+  async suspend(tx, userId, actor) {
+    await tx.run("DELETE FROM pending_recoveries WHERE user_id=$1", [userId]);
+    const row = await this.suspensionTarget(tx, userId);
+    if (!row || row.state === "cancelled") return;
+    if (!row.subject) {
+      await tx.run(`UPDATE invitations SET state='cancel_pending', actor=$2, attempts=0,
+        updated=$3, next_attempt=$3 WHERE id=$1`, [row.id, actor, this.now()]);
+      await this.audit(tx, actor, row.id, "cancel_requested");
+    } else {
+      await tx.run(`UPDATE invitations SET suspension_pending=true, updated=$2, next_attempt=$2,
+        state=CASE WHEN state='resend_pending' THEN 'sent' ELSE state END WHERE id=$1`, [row.id, this.now()]);
+    }
+    return row.id;
+  }
+  async finishSuspension(tx, row) {
+    const result = await this.puerta.orden("suspend", { solicitud: row.id });
+    if (result?.ok !== true) throw new PuertaError(503, "iam_invalid_response");
+    await tx.run("UPDATE invitations SET suspension_pending=false, expires_at=NULL WHERE id=$1", [row.id]);
+  }
+  async beforeActivation(tx, userId) {
+    const row = await this.suspensionTarget(tx, userId);
+    if (row?.person_status !== "disabled") return;
+    if (!row.subject || row.state === "cancelled" || row.state === "cancel_pending")
+      throw new InvitationError(409, "invalid_state");
+    // Include people disabled by a previous release, before there was a queue.
+    await this.finishSuspension(tx, row);
+  }
   async recordEnrollmentPolicy(tx, { id, actor, user_id }) {
     const role = await this.roles.effective({ id: user_id, is_guest: false }, tx);
     const required = this.roles.mfa
@@ -103,6 +142,7 @@ export class Invitations {
       check(await authorized(tx), 403, "forbidden");
       const [row] = await tx.query("SELECT * FROM invitations WHERE id=$1 FOR UPDATE", [id]);
       check(row && ["pending", "sent", "resend_pending", "cancel_pending", "rejected"].includes(row.state), 409, "invalid_state");
+      check(!this.roles.owners.has(row.user_id) && row.user_id !== actor.id, 403, "forbidden");
       if (row.state === "cancel_pending") return;
       await tx.run("UPDATE invitations SET state='cancel_pending', attempts=0, next_attempt=$2, updated=$2, actor=$3 WHERE id=$1", [id, this.now(), actor.id]);
       await this.audit(tx, actor.id, id, "cancel_requested");
@@ -117,6 +157,9 @@ export class Invitations {
       check(await authorized(tx), 403, "forbidden");
       const [row] = await tx.query("SELECT * FROM invitations WHERE id=$1 FOR UPDATE", [id]);
       check(row && ["sent", "resend_pending"].includes(row.state) && row.subject, 409, "invalid_state");
+      check(!this.roles.owners.has(row.user_id), 403, "forbidden");
+      check(!row.suspension_pending && (await tx.query("SELECT 1 FROM oiksys_users WHERE id=$1 AND status='active'", [row.user_id])).length,
+        409, "invalid_state");
       // A concurrent resend may already have finished while this request waited for the lock.
       if (row.state === "resend_pending" || observed?.state !== "sent" || row.operation_id !== observed.operation_id) return;
       await tx.run("UPDATE invitations SET state='resend_pending', operation_id=$4, attempts=0, next_attempt=$2, updated=$2, actor=$3 WHERE id=$1", [id, this.now(), actor.id, randomUUID()]);
@@ -134,6 +177,7 @@ export class Invitations {
       check(await authorized(tx), 403, "forbidden");
       const [row] = await tx.query("SELECT * FROM invitations WHERE id=$1 FOR UPDATE", [id]);
       check(row && row.state === "rejected" && row.attempts >= MAX_ATTEMPTS && row.failure_reason !== "rejected", 409, "invalid_state");
+      check(!this.roles.owners.has(row.user_id), 403, "forbidden");
       const [last] = await tx.query(`SELECT action FROM invitation_audit WHERE invitation_id=$1
         AND action IN ('created','resend_requested','cancel_requested') ORDER BY id DESC LIMIT 1`, [id]);
       const state = { created: "pending", resend_requested: "resend_pending", cancel_requested: "cancel_pending" }[last?.action];
@@ -151,8 +195,17 @@ export class Invitations {
       // Serialize with role/settings changes, including the call: no older retry can re-add MFA exemption after promotion.
       await tx.query("SELECT pg_advisory_xact_lock(hashtext('bff.ajustes'))");
       const [row] = await tx.query("SELECT * FROM invitations WHERE id=$1 FOR UPDATE", [id]);
-      if (!row || !["pending", "resend_pending", "cancel_pending"].includes(row.state)) return;
+      if (!row || this.roles.owners.has(row.user_id)) return;
       if (due && row.next_attempt > this.now()) return;
+      if (row.suspension_pending) {
+        try { await this.finishSuspension(tx, row); }
+        catch (error) {
+          if (!(error instanceof PuertaError)) throw error;
+          await tx.run("UPDATE invitations SET next_attempt=$2 WHERE id=$1", [row.id, this.now() + 30000]);
+          return;
+        }
+      }
+      if (!["pending", "resend_pending", "cancel_pending"].includes(row.state)) return;
       let result;
       try {
         if (row.state === "cancel_pending") result = await this.puerta.orden("anular", { solicitud: row.id });
@@ -202,7 +255,7 @@ export class Invitations {
     if (this.draining) return;
     this.draining = true;
     try {
-      const rows = await this.db.query("SELECT id FROM invitations WHERE state IN ('pending','resend_pending','cancel_pending') AND next_attempt <= $1 ORDER BY next_attempt LIMIT 10", [this.now()]);
+      const rows = await this.db.query("SELECT id FROM invitations WHERE (suspension_pending OR state IN ('pending','resend_pending','cancel_pending')) AND next_attempt <= $1 ORDER BY next_attempt LIMIT 10", [this.now()]);
       for (const row of rows) await this.process(row.id, { due: true });
     } finally { this.draining = false; }
   }
