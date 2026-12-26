@@ -49,7 +49,7 @@ test("the agency can have a busy day without changing who can see or act on each
   for (const user of [admin, management, studioUser, await account(demo.address, "accounts")]) {
     const { items, unread } = await user.json(notices);
     assert.ok(items.every(item => item.actor.id !== user.session.user.id));
-    assert.equal(unread.total, items.filter(item => !item.read).length);
+    assert.equal(unread.total, items.filter(item => !item.read && item.kind !== "mention").length, "the total does not count the mentions (nexo-sections-v1.md)");
     assert.equal(unread.mentions, items.filter(item => !item.read && item.kind === "mention").length);
   }
   await studioUser.json("/api/work/v1/notifications/n1/seen", { seen: true }, 404);

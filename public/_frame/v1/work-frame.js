@@ -223,12 +223,13 @@ async function renew() {
 
 /** The band of the page: the number beside the title, the numbers of the views, the main action and the way back. */
 export function band({ onAction, onView, onBack } = {}) {
-  const views = $$("[data-ok-view]"), action = $("[data-ok-action]"), back = $("[data-ok-back]"), plain = (event) => !(event.metaKey || event.ctrlKey || event.shiftKey || event.button);
+  const views = $$("[data-ok-view]"), action = $("[data-ok-action]"), back = $("[data-ok-back]"), number = $("[data-ok-count]"), plain = (event) => !(event.metaKey || event.ctrlKey || event.shiftKey || event.button);
   for (const view of views) view.addEventListener("click", (event) => { if (plain(event) && onView) { event.preventDefault(); onView(view.dataset.okView); } });
   action?.addEventListener("click", () => onAction?.(action.dataset.okAction));
   back?.addEventListener("click", (event) => { if (plain(event) && onBack) { event.preventDefault(); onBack(); } });
   return {
-    count: (n) => { $("[data-ok-count]").textContent = n == null ? "" : n; },
+    // The page may have been emptied meanwhile, because the session ended: what is still being read finds no band.
+    count: (n) => { number.textContent = n == null ? "" : n; },
     view: (id, counts = {}) => { for (const view of views) { view.dataset.okView === id ? view.setAttribute("aria-current", "true") : view.removeAttribute("aria-current"); $("[data-ok-view-count]", view).textContent = counts[view.dataset.okView] || ""; } },
     offer: (on) => { if (action) action.hidden = !on; },
     /** A page is open over the list: where there is no room for both, the band shows the way back (work.css). */

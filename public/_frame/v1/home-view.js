@@ -23,15 +23,15 @@ const names = (people) => people.map((person) => person.name).join(", ");
 
 /**
  * @param {Element} place
- * @param {{ home: object, data: object, read: (url: string) => Promise<any>, sheet: () => typeof import("./piece-sheet.js") | null, notes?: { id: string, href?: string }[] }} o  sheet: what is drawn of a piece before it is approved; it is there once there are pieces
+ * @param {{ home: object, data: object, read: (url: string) => Promise<any>, sheet: () => typeof import("./piece-sheet.js") | null, notes?: { id: string, href?: string }[], seen?: boolean }} o  seen: with what was already seen in sight; sheet: what is drawn of a piece before it is approved; it is there once there are pieces
  */
-export function mountHome(place, { home, data, read, sheet, notes = [] }) {
+export function mountHome(place, { home, data, read, sheet, notes = [], seen: older = false }) {
   const left = settling(place), at = heights();
   const appOf = id => data.catalogue?.flatMap(group => group.items).find(item => "app:" + item.id === id);
   const missingName = id => t.missingNames[id === "signals" ? "ads" : id] ?? appOf(id)?.label;
   const named = (ids) => new Intl.ListFormat("es").format([...new Set(ids.map(missingName))]);
   // What is only of this screen: who there is to assign to, and what is half chosen in the open item.
-  const ui = { people: null, clients: null, tried: false, older: false, writing: false, client: "", saving: false, problem: "", closed: new Set() }, seen = { open: null, focus: null, front: null, together: false, rows: 0 };
+  const ui = { people: null, clients: null, tried: false, older, writing: false, client: "", saving: false, problem: "", closed: new Set() }, seen = { open: null, focus: null, front: null, together: false, rows: 0 };
   const set = (change) => { Object.assign(ui, change); draw(); };
 
   // Who there is to assign to, and which clients. Each one that has not been read, null, is asked for again; with
@@ -92,7 +92,8 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
     const state = home.state(), lists = home.lists(), sources = Object.entries(state.sources), of = (kind) => sources.filter(([, source]) => source.kind === kind).map(([id]) => id);
     const { missing, partial, more: further, again } = home.lacks(), none = !flat(lists, view).length, mine = view === "mine", late = home.late();
     // Where nothing sends rows yet, the page has their clients and not only a sentence. Until they have been read there is nothing to say of them.
-    const instead = mine && !sources.length, unread = instead && !ui.clients, waiting = of("loading").length > 0 || (unread && !ui.tried);
+    // Their agents only bring notices, and what is not installed or not theirs brings nothing.
+    const instead = mine && !sources.some(([id, source]) => id !== "agents" && source.kind !== "absent"), unread = instead && !ui.clients, waiting = of("loading").length > 0 || (unread && !ui.tried);
     const rows = (items) => html`<ul class="ok-rows">${repeat(items, (row) => row.key, (row) => rowOf(row, view, row.key === open))}</ul>`;
     // What applications send and does not fit is said above the list, where it is seen without going down, and where it is missing.
     const { groups, more } = fitting(mine ? lists.mine : [{ id: view, rows: flat(lists, view) }], { keep: [open, state.focus?.key] }), wrong = sources.filter(([, source]) => source.wrong);
@@ -125,9 +126,9 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
       ${instead && ui.clients?.length
         ? group("clients", t.clients, ui.clients.length, html`<ul class="ok-rows">${ui.clients.map((one) => html`<li class="ok-client"><a class="ok-row-main" href=${clientPageOf(one.id, PAGES.clients)}><b>${one.name}</b></a></li>`)}</ul>`) : nothing}
       ${view !== "arrived" || !lists.seen.length ? nothing : ui.older ? group("seen", t.seen, lists.seen.length, rows(lists.seen)) : html`<button class="ok-older" type="button" @click=${() => set({ older: true })}>${t.seen} <span>${lists.seen.length}</span></button>`}
-      ${mine ? sources.map(([id, source]) => (!source.next ? nothing : source.failed ? listProblem(t.olderDown, () => home.load(id, true)) : html`<button class="ok-older" type="button" @click=${() => home.load(id, true)}>${t.older}</button>`)) : nothing}
+      ${mine ? sources.map(([id, source]) => (!source.next ? nothing : source.failed ? listProblem(t.olderDown, () => home.load(id, true)) : html`<button class="ok-older" type="button" @click=${() => home.load(id, true)}>${t.older(source.beyond)}</button>`)) : nothing}
       ${mine && home.finished ? finished(state) : nothing}
-      ${view === "arrived" ? sources.map(([, { all }]) => (all ? html`<a class="ok-older" href=${all} target="_blank" rel="noopener">${t.allInPlane}</a>` : nothing)) : nothing}
+      ${view === "arrived" ? sources.map(([, { all, beyond }]) => (all ? html`<a class="ok-older" href=${all} target="_blank" rel="noopener">${t.allInPlane(beyond)}</a>` : nothing)) : nothing}
       ${mine ? nothing : held}
     </section>`;
   }
@@ -193,7 +194,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [] }) {
       ${facts([
         [t.facts.client, owner?.name && clientOf(owner)], [t.facts.due, row.due && (row.urgency === "late" ? t.late(dueAt(row)) : dueAt(row)), row.urgency === "late"],
         [t.facts.who, names(row.people) || (row.shared ? t.theTeam : row.kind === "work" ? t.nobody : "")], [t.facts.author, row.author], [row.kind === "signal" ? t.facts.from_ : t.facts.since, row.since && (longDay(row.since) || longMoment(row.since))],
-        [t.facts.from, row.sender], [t.facts.channel, row.source === "reception" && row.channel], [t.facts.received, said ? longMoment(row.at) : ""],
+        [t.facts.from, row.sender], [t.facts.channel, row.source === "reception" && row.channel], [t.facts.received, said ? longMoment(row.at) : ""], [t.facts.code, row.code],
       ])}
       ${!row.body || piece ? nothing : said ? html`<blockquote class="ok-said-text">${row.body}</blockquote>` : html`<p class="ok-panel-text">${row.body}</p>`}
       ${row.ads?.length ? html`<ul class="ok-panel-list">${row.ads.map((ad) => html`<li><b>${ad.name}</b>${ad.about || ad.client || ad.since ? html`<small>${[ad.client && row.client?.id !== ad.client.id ? clientOf(ad.client) : "", ad.about, ad.since && t.sinceDay(longDay(ad.since) || longMoment(ad.since))].filter(Boolean).map((part) => html`<span>${part}</span>`)}</small>` : nothing}</li>`)}</ul>` : nothing}

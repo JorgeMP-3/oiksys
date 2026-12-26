@@ -34,6 +34,20 @@
 .ok .ok-prose.ok-help-text h4 { font-size: inherit; }
 .ok-help-pair { display: flex; gap: 0.5rem; }
 
+/* «Cómo se conecta»: each part, what it connects with and what it keeps. */
+.ok-net-all { display: grid; gap: 1.5rem; }
+.ok-net { display: grid; margin: 0; padding: 0; list-style: none; }
+.ok-net > li { display: grid; gap: 0.375rem; max-width: 38rem; padding: 0.875rem 0; border-top: 1px solid var(--ok-hair); scroll-margin-top: 1rem; }
+.ok-net > li:first-child { border-top: 0; padding-top: 0; }
+.ok-net > li:target > b { color: var(--ok-link); }
+.ok-net b { font-weight: var(--ok-strong); }
+.ok-net small { color: var(--ok-fg-3); font-size: var(--ok-t-small); }
+.ok-net p { margin: 0; }
+.ok-net ul { display: grid; margin: 0; padding: 0; list-style: none; }
+.ok .ok-help-text .ok-net { margin: 0; padding: 0; list-style: none; }
+.ok-net :is(ul a, .ok-net-sheet) { display: flex; align-items: center; min-height: 2.75rem; color: var(--ok-link); text-decoration: none; }
+.ok-net :is(ul a, .ok-net-sheet):hover { text-decoration: underline; text-underline-offset: 0.2em; }
+
 .ok-said-when::first-letter { text-transform: uppercase; }
 
 /* One problem: what each person said, the first above and what is new marked. */
@@ -65,4 +79,5 @@
 @media (min-width: 60rem) {
   .ok-steps li, .ok .ok-prose.ok-help-text { font-size: var(--ok-t-body); line-height: 1.55; }
   .ok-parts button { min-height: 2.25rem; }
+  .ok-net :is(ul a, .ok-net-sheet) { min-height: 2rem; }
 }

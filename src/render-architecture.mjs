@@ -3,8 +3,11 @@
 import { esc, renderMarkdown } from "./render.mjs";
 import { assertPublicArchitecture } from "./architecture.mjs";
 
+// On the phone each row is a card: data-label gives the name of its column and the roles keep the table.
+const tableOf = (columns, rows) => `<div><table role="table"><thead><tr role="row">${columns.map(c=>`<th scope="col" role="columnheader">${esc(c)}</th>`).join("")}</tr></thead><tbody>${rows.map(row=>`<tr role="row">${row.map((c,i)=>i ? `<td role="cell" data-ok-label="${esc(columns[i])}">${esc(c)}</td>` : `<th scope="row" role="rowheader">${esc(c)}</th>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+
 // The normative text is C's document; implementation references belong in the repository.
-export function architectureText(source) {
+export function architectureText(source, { table = tableOf } = {}) {
   const text = source.split("\nReferencias de implementación:")[0];
   assertPublicArchitecture(text);
   return text.trim().split(/\n\s*\n/).map(block => {
@@ -13,8 +16,7 @@ export function architectureText(source) {
     const [heading, separator, ...rows] = block.split("\n");
     const columns = cells(heading);
     if (!cells(separator).every(c => /^:?-+:?$/.test(c)) || rows.some(row => cells(row).length !== columns.length)) throw new Error("Invalid ownership table");
-    // On the phone each row is a card: data-label gives the name of its column and the roles keep the table.
-    return `<div><table role="table"><thead><tr role="row">${columns.map(c=>`<th scope="col" role="columnheader">${esc(c)}</th>`).join("")}</tr></thead><tbody>${rows.map(row=>`<tr role="row">${cells(row).map((c,i)=>i ? `<td role="cell" data-ok-label="${esc(columns[i])}">${esc(c)}</td>` : `<th scope="row" role="rowheader">${esc(c)}</th>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+    return table(columns, rows.map(cells));
   }).join("\n");
 }
 

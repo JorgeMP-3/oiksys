@@ -5,7 +5,7 @@
 import { band, data, drafts, LAST, read, send, startFrame, PAGES, T as W } from "./work-frame.js";
 import { namedSentence, readAdministrators } from "./admins-model.js";
 import { createHelp } from "./help-state.js";
-import { addressOf, guidesFor, hasOf, meantBy, placeOfPage, VIEWS } from "./help-model.js";
+import { addressOf, guidesFor, hasOf, MAP, meantBy, placeOfPage, VIEWS } from "./help-model.js";
 import { mountHelp } from "./help-view.js";
 import { createProblems } from "./problems-state.js";
 import { deviceOf, UUID } from "./problems-model.js";
@@ -13,7 +13,7 @@ import { readPicture } from "./problems-picture.js";
 import T from "./es-help.js";
 
 startFrame();
-const place = document.querySelector("[data-ok-help]"), about = JSON.parse(place.dataset.okHelp), news = JSON.parse(place.dataset.okNewsList);
+const place = document.querySelector("[data-ok-help]"), about = { ...JSON.parse(place.dataset.okHelp), kit: place.dataset.okKit ?? null }, news = JSON.parse(place.dataset.okNewsList);
 const keeps = (data.can ?? []).includes("problems");
 const offered = Object.keys(VIEWS).filter((id) => (id === "news" ? news.length : id !== "problems" || keeps || about.issues));
 for (const view of document.querySelectorAll("[data-ok-view]")) if (!offered.includes(view.dataset.okView)) view.remove();
@@ -21,7 +21,7 @@ const address = { search: () => location.search, push: (query) => history.pushSt
 // What follows the «#» in the addresses of before (a guide, a problem, the form) becomes part of this address.
 // Who may tell and read them is of Incidencias, one step inside when OikSys keeps its own.
 const placed = ({ ver, abrir, at }) => ({ ver, abrir, ...(at === "admin" && keeps && about.issues ? { tipo: "incidencias" } : {}) });
-const meant = meantBy(location.hash);
+const meant = meantBy(location.hash, location.search);
 if (meant) address.replace(addressOf(location.search, placed(meant)));
 
 const help = createHelp({ read, send, address, drafts, offered, projects: about.projects });
@@ -55,12 +55,14 @@ let opened = null;
 const follow = () => { const { view, open } = help.state(), id = view === "problems" && UUID.test(open ?? "") ? open : null; if (id !== opened) { opened = id; problems.open(id); } };
 if (problems) { help.subscribe(follow); follow(); }
 addEventListener("popstate", help.moved);
-addEventListener("hashchange", () => { const again = meantBy(location.hash); if (!again) return; help.go(placed(again), { replace: true }); if (again.form) tell("", again.kind); toAdmin(again); });
+addEventListener("hashchange", () => { const again = meantBy(location.hash, location.search); if (!again) return; help.go(placed(again), { replace: true }); if (again.form) tell("", again.kind); toAdmin(again); });
 const view = mountHelp(place, { help, problems, about, news, data, guides: () => guides, who: () => who, reach: () => reach, tell, pages: PAGES });
 // With OikSys keeping them, the form does not wait for Incidencias.
 if (problems) { problems.load(); if (meant?.form) tell("", meant.kind); }
 if (about.issues) await help.load();
 toAdmin(meant);
+// A link to one place of the map, which was not there yet when the browser looked for it.
+if (help.state().open === MAP && location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
 if (!problems && meant?.form && help.state().me?.createRepos.length) tell("", meant.kind);
 // Who else administers, by name: until it is known, the sentence without names.
 readAdministrators().then((names) => {

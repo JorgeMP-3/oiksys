@@ -3,7 +3,7 @@
 // The view and the open row live in the address, so Back, a refresh and a copied link all lead to the same place; what
 // is half written lives in this browser until it is sent.
 import T from "./es-work.js";
-import { about, countOf, DECIDES, listsOf, flat, mineToo, nextTo, placeOf, addressOf, todoRows } from "./home-model.js";
+import { about, countOf, DECIDES, isAbsent, listsOf, flat, mineToo, nextTo, placeOf, addressOf, todoRows } from "./home-model.js";
 import { copyOf, onTheWay, perform, needsOf, todoMaker, undoable, undoOf, LEAVES, TOGETHER } from "./work-actions.js";
 
 /**
@@ -82,15 +82,19 @@ export function createHome({ sources, later, finished, outcome, send, address, m
     set({ sources: { ...state.sources, [own]: { ...before, rows: change ? before.rows.map((row) => (row.key === key ? { ...row, ...change } : row)) : before.rows.filter((row) => row.key !== key) } } });
   };
 
-  // 403 and 404: this person or this company does not have that source, and nothing is said about it. A 401 that
+  // `isAbsent`: this person or this company does not have that source, and nothing is said about it. A 401 that
   // arrives here is of that module alone (`read` in work-frame.js has seen that the session is open): it is missing.
-  const failed = (error, rows) => ([403, 404].includes(error?.status) ? { kind: "absent", rows: [] } : { kind: "down", rows });
+  const failed = (error, rows) => (isAbsent(error) ? { kind: "absent", rows: [] } : { kind: "down", rows });
   // What a source answered: its rows, and what there is to say of them. Whoever made a piece may not approve it: what the
   // server said once is not offered again by an answer that comes later.
   const refused = new Set(), known = (rows) => rows.map((row) => (refused.has(row.key) ? mineToo(row) : row));
   // As many pages as there are on screen: a row of the second one is not gone because the first one is read again.
   const whole = async (id, pages = state.sources[id].pages ?? 1) => { let all = { rows: [], next: null, pages: 0 }; do all = { ...answered(await sources[id](all.next ?? undefined), all.rows), pages: all.pages + 1 }; while (all.next && all.pages < pages); return all; };
-  const answered = (found, before = []) => { const { stray: _, wrong, ...rest } = about(found); return { kind: "ready", rows: [...before, ...known(found.filter((row) => !before.some((one) => one.key === row.key)))], ...rest, wrong: wrong.length }; };
+  // `beyond`: how many wait there and have not come, when the source says how many there are in all.
+  const answered = (found, before = []) => {
+    const { stray: _, wrong, total, ...rest } = about(found), rows = [...before, ...known(found.filter((row) => !before.some((one) => one.key === row.key)))];
+    return { kind: "ready", rows, ...rest, wrong: wrong.length, beyond: total === null ? 0 : Math.max(0, total - rows.filter((row) => row.kind !== "notice" || row.unread).length) };
+  };
   /** Reads a source; with `more`, what comes after what is already here («Ver más antiguas»). When that fails, what was here stays and `failed` says it. */
   async function load(id, more = false, first = false) {
     const before = more ? state.sources[id].rows : [], from = more ? state.sources[id].next : null;
@@ -313,6 +317,8 @@ export function createHome({ sources, later, finished, outcome, send, address, m
     /** How many things are left in this view: of «Te toca», what its number says and what came badly and cannot be drawn. Null when there may be more that is not here. */
     left: () => (lacks().again.length || (state.view === "mine" && told().some(isShort)) ? null : state.view === "mine" ? countOf(lists) + Object.values(state.sources).reduce((sum, { wrong = 0 }) => sum + wrong, 0) : flat(lists, state.view).length),
     lacks,
+    /** How many more wait in each view and have not come: conversations in «Te toca», what is unread in Plane in «Avisos». */
+    beyond: () => Object.entries(state.sources).reduce((all, [id, { beyond = 0 }]) => { all[id === "reception" ? "mine" : "arrived"] += beyond; return all; }, { mine: 0, arrived: 0 }),
     /** How many rows of this view came late and wait to be seen, and showing them, with the focus in the first one. */
     late: () => (held().length ? flat(withHeld(), state.view).length - flat(lists, state.view).length : 0),
     show: () => { const seen = new Set(flat(lists, state.view).map((row) => row.key)), first = flat(withHeld(), state.view).find((row) => !seen.has(row.key)); set({ ...letIn(), ...(first ? { focus: { key: first.key, at: Date.now() } } : {}) }); },

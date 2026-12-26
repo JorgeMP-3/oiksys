@@ -12,6 +12,8 @@ export default catalogue({
   webs: "Sitios y publicaciones.",
   administration: "Personas y permisos.",
   plane: "Proyectos del equipo.",
+  correo: "Tu correo en Claude y ChatGPT, con tus reglas.",
+  vault: "Las contraseñas del equipo.",
   guias: "Guías y novedades.",
   incidencias: "Cuenta qué ha fallado.",
   company: "Marca, palabras y puestos.",

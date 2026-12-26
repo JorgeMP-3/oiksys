@@ -24,6 +24,13 @@ export const FRAME_OWN = Object.freeze(["clients", "tools", "tray", "all", "comp
 //   /tu-proyecto/  the page of a guest, which they now get at any address.
 export const ALIASES = Object.freeze({ "/shell/": "home", "/bienvenida/": "guias", "/movil/": "home", "/tu-proyecto/": "home" });
 
+// The pages of the frame that end with this design: key of pages.js → [page that does its work, its query]. The rest of
+// the address asked for is passed on, and the browser keeps what follows `#`: the new page reads it there (fromTray in
+// home-model.js, meantBy in help-model.js).
+export const RETIRED = Object.freeze({
+  tray: ["home", ""], tools: ["all", ""], aplicaciones: ["guias", "?tipo=aplicaciones"], conexiones: ["guias", "?abrir=conexiones"],
+});
+
 /** Usual path → key of pages.js, only for the pages that have a path of their own. */
 export const CANONICAL_PATHS = Object.freeze(Object.fromEntries(Object.entries(CANONICAL)
   .filter(([, address]) => !address.includes("#")).map(([key, address]) => [address, key])));

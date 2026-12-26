@@ -92,7 +92,7 @@ export function pagesOf(menu, pages, t, groups = {}, guides = null) {
   // The views of Ayuda with an address of their own, for who has them, and the list of everything they may open.
   const listed = new Map((menu?.catalogue ?? []).flatMap((group) => group.items.map((item) => [item.id, item]))), help = listed.get("guias");
   if (help) for (const [id, title, view, also] of t.views ?? []) if (listed.has(id)) add(title, `${help.href}?ver=${view}`, help.label, also);
-  if (listed.size) { add(t.all, pages?.all, "", t.also?.all); add(t.connections, pages?.conexiones, help?.label); }
+  if (listed.size) { add(t.all, pages?.all, "", t.also?.all); if (help && pages?.conexiones) add(t.connections, `${help.href}?abrir=conexiones`, help.label); }
   for (const item of menu?.top ?? []) add(item.label, item.href);
   for (const area of menu?.areas ?? []) for (const item of area.items) add(item.label, item.href, groups[area.id] ?? "");
   for (const item of menu?.tools ?? []) add(item.label, item.href, groups.tools ?? "");

@@ -194,7 +194,7 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
           client: client(one.client), project: { name: client(one.client)?.name } }));
         const unread = items.filter(item => !item.read);
         return [200, { schema_version: "nexo-notificaciones.v1", workspace_slug: "demo", href: "/demo/notifications/",
-          unread: { total: unread.length, mentions: unread.filter(item => item.kind === "mention").length }, items }];
+          unread: { total: unread.filter(item => item.kind !== "mention").length, mentions: unread.filter(item => item.kind === "mention").length }, items }];
       }
       if (route === "reception") {
         const asked = query.get("client");
