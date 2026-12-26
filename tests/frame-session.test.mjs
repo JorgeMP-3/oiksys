@@ -3,8 +3,10 @@
 // takes no answer that comes late and offers to sign in and come back to the same place. A 503 can be tried again. The
 // 401 of a module alone does not end anything.
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { readdir, readFile } from "node:fs/promises";
-import test from "node:test";
+import { createServer, request } from "node:http";
+import test, { after, before, describe } from "node:test";
 import { ask, openSession } from "../public/_frame/v1/session.js";
 import PAGES from "../public/_frame/v1/pages.js";
 import ES from "../public/_frame/v1/es.js";
@@ -111,42 +113,73 @@ test("every script of the frame asks through session.js", async () => {
   assert.deepEqual(found, []);
 });
 
-test("in a browser, every page: nothing of the person stays, and the way back leads to the same place", { skip: !browserModule && "needs the pinned browser", timeout: 200_000 }, async (t) => {
-  const { chromium } = await import(browserModule), { startExample } = await import("../deploy/example/server.mjs");
-  const example = await startExample({ port: 0 }), base = example.address, browser = await chromium.launch({ headless: true });
-  t.after(async () => { await browser.close(); await example.close(); });
-  // `over`: the portal no longer knows the person. `fails`: what one address answers. `held`: reads that wait.
-  const now = { over: false, fails: null, held: null };
-  async function visit(viewport) {
-    Object.assign(now, { over: false, fails: null, held: null });
-    const context = await browser.newContext({ viewport, locale: "es-ES", timezoneId: "Europe/Madrid", ...(viewport.width < 600 ? { hasTouch: true, isMobile: true } : {}) }), page = await context.newPage(), errors = [];
-    page.setDefaultTimeout(15_000);
-    page.on("pageerror", (error) => errors.push(`${page.url()}: ${error.message}`));
-    await context.route((url) => /^\/(api\/|auth\/session|roles\.json)/.test(url.pathname), async (route) => {
-      const { pathname } = new URL(route.request().url()), wait = now.held;
-      if (now.fails?.[0].test(pathname)) return route.fulfill({ status: now.fails[1], json: { error: { code: "x" } } });
-      if (now.over && !wait) return route.fulfill({ status: 401, json: { error: { code: "authentication_required" } } });
-      // It leaves with the session still open and comes back when the test says so.
-      if (wait && /^\/api\/(sections|bff|anuncios)/.test(pathname) && !/buscar/.test(pathname)) { const response = await route.fetch(); await wait; return route.fulfill({ response }).catch(() => {}); }
-      if (now.over) return route.fulfill({ status: 401, json: { error: { code: "authentication_required" } } });
-      return route.fallback();
+// Each step is a test of its own, with its own person, tab and limit, and AT_ONCE of them run together over one server and
+// one browser. The walk of every page, the longest, goes in as many parts.
+const AT_ONCE = 4;
+describe("in a browser, every page: nothing of the person stays, and the way back leads to the same place", { skip: !browserModule && "needs the pinned browser", concurrency: AT_ONCE }, () => {
+  let example, browser;
+  before(async () => {
+    const { chromium } = await import(browserModule), { startExample } = await import("../deploy/example/server.mjs");
+    example = await startExample({ port: 0 });
+    browser = await chromium.launch({ headless: true });
+  });
+  // Whatever happens to the browser, the server is closed: one that listens keeps Node running, and the whole suite with it.
+  after(async () => { try { await browser?.close(); } finally { await example?.close(); } });
+  const step = (name, run) => test(name, { timeout: 120_000 }, run);
+  async function visit(t, viewport) {
+    // `over`: the portal no longer knows the person. `fails`: what one address answers.
+    const now = { over: false, fails: null };
+    // The visit goes through a door of its own, which answers instead of the portal when the step says so. The `route` of
+    // Playwright would do it too, but it turns the cache of the browser off, and every page would ask for its forty files.
+    const door = createServer((req, res) => {
+      const { pathname } = new URL(req.url, "http://localhost");
+      const say = (status, code) => res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify({ error: { code } }));
+      if (/^\/(api\/|auth\/session|roles\.json)/.test(pathname)) {
+        if (now.fails?.[0].test(pathname)) return say(now.fails[1], "x");
+        if (now.over) return say(401, "authentication_required");
+      }
+      const { connection, ...headers } = req.headers;
+      const asked = request(example.address + req.url, { method: req.method, headers }, (answer) => { res.writeHead(answer.statusCode, answer.headers); answer.pipe(res); });
+      asked.on("error", () => res.destroy());
+      req.pipe(asked);
     });
-    await page.goto(base + "/__entrar?quien=dueno");
+    await once(door.listen(0, "127.0.0.1"), "listening");
+    t.after(() => { door.closeAllConnections(); door.close(); });
+    const base = `http://localhost:${door.address().port}`;
+    const context = await browser.newContext({ viewport, locale: "es-ES", timezoneId: "Europe/Madrid", ...(viewport.width < 600 ? { hasTouch: true, isMobile: true } : {}) });
+    t.after(() => context.close());
+    const page = await context.newPage(), errors = [];
+    page.setDefaultTimeout(30_000);
+    page.on("pageerror", (error) => errors.push(`${page.url()}: ${error.message}`));
+    // Chromium drops what it is asking for when the machine gains or loses a network, as when a container starts, and a
+    // page that lacks one of its scripts has no menu. Only then is it opened again.
+    const DROPPED = "net::ERR_NETWORK_CHANGED";
+    let dropped = false;
+    page.on("requestfailed", (one) => { dropped ||= one.failure()?.errorText === DROPPED; });
+    await context.request.get(base + "/__entrar?quien=dueno");
     // A page is there when its menu is and nothing in sight is still being read.
     const waiting = () => (document.querySelector("[data-ok-menu] a") ? [...document.querySelectorAll("[aria-busy=true]")].find((node) => node.getClientRects().length)?.outerHTML.slice(0, 200) ?? "" : "no menu");
-    const open = async (path) => {
-      await page.goto(base + path);
-      const until = Date.now() + 15_000;
-      let left;
-      while ((left = await page.evaluate(waiting)) && Date.now() < until) await page.waitForTimeout(50);
-      assert.equal(left, "", path);
+    const open = async (path, missing = waiting) => {
+      const until = Date.now() + 30_000;
+      let lacks;
+      do {
+        dropped = false;
+        await page.goto(base + path).catch((error) => { if (!error.message.includes(DROPPED)) throw error; dropped = true; });
+        while ((lacks = await page.evaluate(missing)) && !dropped && Date.now() < until) await page.waitForTimeout(50);
+      } while (lacks && dropped && Date.now() < until);
+      assert.equal(lacks, "", path);
     };
     const lines = () => page.evaluate(() => document.body.innerText.split("\n").map((line) => line.trim()).filter((line) => line && line !== "Saltar al contenido"));
     // The search box is in every page: it is how a page that is already open asks for something. A read of the page that
     // was still to be made may meet the 401 before it, and then the box is gone: `ended` says whether it ended well.
-    const search = async () => { const open = page.locator("[data-ok-search-open]"); if (await open.isVisible()) await open.click(); await page.locator("[data-ok-search-input]").fill("sur", { timeout: 3_000 }).catch(() => {}); };
+    const again = page.getByRole("link", { name: F.again, exact: true });
+    const search = async () => {
+      const open = page.locator("[data-ok-search-open]"), until = Date.now() + 30_000;
+      if (await open.isVisible()) await open.click();
+      const typed = () => page.locator("[data-ok-search-input]").fill("sur", { timeout: 1_000 }).then(() => true, () => false);
+      while (!await typed() && !await again.isVisible() && Date.now() < until);
+    };
     const ended = async (path) => {
-      const again = page.getByRole("link", { name: F.again, exact: true });
       await again.waitFor();
       assert.deepEqual([await lines(), await again.getAttribute("href"), await again.evaluate((node) => node === document.activeElement)], [LEFT, path, true], path);
       assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("[data-ok-menu] *, [data-ok-menu-foot] *, #ok-main iframe, #ok-main input, [data-ok-search], dialog")].length), 0, path);
@@ -154,15 +187,16 @@ test("in a browser, every page: nothing of the person stays, and the way back le
       assert.ok(button[0] !== "rgba(0, 0, 0, 0)" && /^"OK Archivo"/.test(body[1]), `${path}: the notice has lost its look`);
       return again;
     };
-    return { context, page, errors, open, search, ended };
+    return { now, base, context, page, errors, open, search, ended };
   }
   // What is left to read, in the look of the page: the company, beside its mark, and the notice.
   const LEFT = ["Empresa Ejemplo", F.noSession, F.again];
   const WIDE = { width: 1280, height: 900 }, PHONE = { width: 390, height: 844 };
 
-  await t.test("every page of the frame, a client, Administración, a tool and the two kinds of module", async () => {
-    const { context, page, errors, open, search, ended } = await visit(WIDE);
-    for (const path of [...new Set(Object.values(PAGES)), "/next/clientes/?cliente=cl_sur", "/equipo/", "/m/muestra/", "/__modulo/", "/__modulo-v1/"]) {
+  const EVERY = [...new Set(Object.values(PAGES)), "/next/clientes/?cliente=cl_sur", "/equipo/", "/m/muestra/", "/__modulo/", "/__modulo-v1/"];
+  for (let part = 0; part < AT_ONCE; part++) step(`every page of the frame, a client, Administración, a tool and the two kinds of module: part ${part + 1} of ${AT_ONCE}`, async (t) => {
+    const { now, base, page, errors, open, search, ended } = await visit(t, WIDE);
+    for (const path of EVERY.filter((_, n) => n % AT_ONCE === part)) {
       now.over = false;
       await open(path);
       // Where the page says it is: a page may put its own query in the address (the month of the plan).
@@ -172,11 +206,10 @@ test("in a browser, every page: nothing of the person stays, and the way back le
       await ended(here);
     }
     assert.deepEqual(errors, []);
-    await context.close();
   });
 
-  await t.test("what was typed in the search and every dialog, open or closed, leave the document", async () => {
-    const { context, page, errors, open, ended } = await visit(WIDE);
+  step("what was typed in the search and every dialog, open or closed, leave the document", async (t) => {
+    const { now, page, errors, open, ended } = await visit(t, WIDE);
     for (const path of ["/next/", "/__modulo/", "/__modulo-v1/"]) {
       now.over = false;
       await open(path);
@@ -198,11 +231,10 @@ test("in a browser, every page: nothing of the person stays, and the way back le
       await ended(path);
     }
     assert.deepEqual(errors, []);
-    await context.close();
   });
 
-  for (const size of [WIDE, PHONE]) await t.test(`Inicio at ${size.width}: «Más antiguos» with a 503 can be tried again, and with a 401 the messages go`, async () => {
-    const { context, page, errors, open, ended } = await visit(size), more = page.locator("[data-ok-inbox-more]"), rows = page.locator("[data-ok-inbox] .ok-item");
+  for (const size of [WIDE, PHONE]) step(`Inicio at ${size.width}: «Más antiguos» with a 503 can be tried again, and with a 401 the messages go`, async (t) => {
+    const { now, page, errors, open, ended } = await visit(t, size), more = page.locator("[data-ok-inbox-more]"), rows = page.locator("[data-ok-inbox] .ok-item");
     await open("/next/");
     const first = await rows.count(), button = page.getByRole("button", { name: "Más antiguos", exact: true });
     assert.ok(first > 0, "there are messages");
@@ -219,36 +251,53 @@ test("in a browser, every page: nothing of the person stays, and the way back le
     await button.click();
     await ended("/next/");
     assert.deepEqual(errors, []);
-    await context.close();
   });
 
-  await t.test("the 401 of a module alone: its block says that it is not answering and the page goes on", async () => {
-    const { context, page, open } = await visit(WIDE);
+  step("the 401 of a module alone: its block says that it is not answering and the page goes on", async (t) => {
+    const { now, page, open } = await visit(t, WIDE);
     now.fails = [/^\/api\/anuncios\//, 401];
     await open("/next/clientes/?cliente=cl_sur");
     assert.equal(await page.getByText(F.noSession).count(), 0);
     assert.ok(await page.locator("[data-ok-menu] a").count() > 5);
     assert.ok((await page.locator("#ok-main").innerText()).includes(ES.clients.ads.down));
-    await context.close();
   });
 
-  await t.test("answers that come after the end paint nothing", async () => {
-    const { context, page, search, ended } = await visit(WIDE);
+  step("answers that come after the end paint nothing", async (t) => {
+    const { now, context, page, open, search, ended } = await visit(t, WIDE);
     let release;
-    now.held = new Promise((resolve) => { release = resolve; });
-    await page.goto(base + "/next/");
-    await page.locator("[data-ok-search-input]").waitFor();
+    const end = new Promise((resolve) => { release = resolve; });
+    // The reads leave with the session still open and come back when the test says so. Here it is `route` that holds them:
+    // a browser keeps six connections with a site, and held in the door they would leave none for the search.
+    await context.route((url) => /^\/api\/(sections|bff|anuncios)/.test(url.pathname) && !/buscar/.test(url.pathname), async (route) => {
+      try { const response = await route.fetch(); await end; await route.fulfill({ response }); } catch { /* the page is gone, or gave it up */ }
+    });
+    // What the page gets, seen from inside it: a read that was given up has no status.
+    await context.addInitScript(() => {
+      const real = window.fetch;
+      window.reads = [];
+      window.fetch = (url, options) => {
+        const read = { path: new URL(url, location.href).pathname, done: false }, answer = real(url, options);
+        window.reads.push(read);
+        answer.then(async (response) => { await response.clone().text(); read.status = response.status; }).catch(() => {}).finally(() => { read.done = true; });
+        return answer;
+      };
+    });
+    await open("/next/", () => (!document.querySelector("[data-ok-search-input]")?.getClientRects().length ? "no search" : window.reads.some(({ path }) => path === "/api/sections/studio") ? "" : "the pieces are not asked for"));
     now.fails = [/\/buscar$/, 401];
     await search();
     await ended("/next/");
+    // The pieces of the team are the read that this page waits for longest: 65 s.
+    const pieces = () => page.evaluate(() => window.reads.filter(({ path }) => path === "/api/sections/studio").map(({ done, status }) => [done, status]));
+    assert.deepEqual(await pieces(), [[false, undefined]], "the pieces are still on their way when the session ends");
     release();
+    await page.waitForFunction(() => window.reads.every(({ done }) => done));
+    assert.deepEqual(await pieces(), [[true, 200]], "the pieces reached the page after the end");
     await page.waitForTimeout(600);
     await ended("/next/");
-    await context.close();
   });
 
-  await t.test("signing in again comes back to the same client", async () => {
-    const { context, page, open, search, ended } = await visit(WIDE), place = "/next/clientes/?cliente=cl_sur";
+  step("signing in again comes back to the same client", async (t) => {
+    const { now, base, context, page, open, search, ended } = await visit(t, WIDE), place = "/next/clientes/?cliente=cl_sur";
     await open(place);
     now.over = true;
     await search();
@@ -267,6 +316,5 @@ test("in a browser, every page: nothing of the person stays, and the way back le
     // Kept for one return only.
     await open("/next/clientes/");
     assert.equal(page.url(), base + "/next/clientes/");
-    await context.close();
   });
 });
