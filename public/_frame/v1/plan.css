@@ -1,7 +1,8 @@
 /* Plan uses the frame's list and panel. Only a wide list has room for the four steps in columns. */
 .ok-plan-tools, .ok-plan-month, .ok-plan-selected, .ok-plan-risks { display: flex; align-items: center; }
 .ok-plan-tools, .ok-plan-selected { flex-wrap: wrap; gap: 0.5rem; padding: 0.75rem var(--ok-gutter); border-bottom: 1px solid var(--ok-hair); }
-.ok-plan-month { margin-left: -0.5rem; }
+/* The arrow starts where the title of the page does: around it there is the room of a finger. */
+.ok-plan-month { margin-left: calc((1rem - var(--ok-h)) / 2 - 0.3125rem); }
 .ok-plan-month strong { min-width: 8.5rem; text-align: center; font-size: 1rem; font-weight: var(--ok-strong); }
 .ok-plan-filter { margin-left: auto; }
 .ok-plan-selected { padding-block: 0.25rem; justify-content: space-between; font-size: var(--ok-t-small); overflow-wrap: anywhere; }
@@ -20,8 +21,8 @@
 .ok-row.ok-plan-row { grid-template-columns: minmax(0, 1fr); min-height: 3.5rem; }
 .ok-plan-row .ok-row-main { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.75rem; font-size: var(--ok-t-small); }
 .ok-plan-name { min-width: 0; overflow-wrap: anywhere; }
-.ok-plan-name small { display: flex; flex-wrap: wrap; gap: 0 0.5rem; margin-top: 0.125rem; color: var(--ok-fg-3); font-size: var(--ok-t-small); line-height: 1.4; }
-.ok-plan-name small > span + span::before { content: "·"; margin-right: 0.5rem; }
+.ok-plan-name small { display: flex; flex-wrap: wrap; gap: 0 var(--ok-dot); margin-top: 0.125rem; color: var(--ok-fg-3); font-size: var(--ok-t-small); line-height: 1.4; }
+.ok-plan-name small > span + span::before { content: "·"; margin-right: var(--ok-dot); }
 .ok-plan-date { text-align: right; color: var(--risk, var(--ok-fg-2)); font-variant-numeric: tabular-nums; }
 .ok-plan-date small { display: block; font-size: var(--ok-t-caption); color: var(--risk, var(--ok-fg-3)); }
 .ok-plan-step { color: var(--ok-fg-3); }

@@ -154,7 +154,7 @@ export function mountPlan(place, { plan, plane, piecesHref }) {
       [t.facts.next(monthName(next)), reference(choice.link, t.next[choice.id])],
     ];
     return html`<article class="ok-panel" aria-labelledby="ok-plan-title">
-      <header class="ok-panel-top"><span class="ok-panel-kind">${clientName(project)} · ${monthLabel(list === "current" ? value.month : value.previous_month)}</span>${back}</header>
+      <header class="ok-panel-top"><span class="ok-panel-kind"><span>${clientName(project)} · ${monthLabel(list === "current" ? value.month : value.previous_month)}</span></span>${back}</header>
       <h2 class="ok-panel-title" id="ok-plan-title" tabindex="-1">${row.work_item.name}</h2>
       <div class="ok-plan-why" data-risk=${id}><strong>${t.standing[id]}</strong> ${reason}
         ${item.alerts.map((text) => html`<p data-late>${text}</p>`)}
