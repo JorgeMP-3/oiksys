@@ -373,6 +373,10 @@ and which clients also have figures in another currency or counted in another wa
 with more than four clients, and with any number while the address has `buscar`. On the page of a client, a list of Piezas or of
 Recepción with another page ends in «Y más en…», and one that could not be read says it in its place.
 
+**Without access it says whom to ask, by name:** when the list itself or Anuncios answers 403, and when there is no client yet.
+The names are the ones of [`oiksys.bff-administrators.v1`](oiksys-bff-administrators-v1.md), without the person who is looking;
+until they come, and without them, «quien administra». A role without the block of Anuncios is told nothing.
+
 **What the adverts add up to is the first row**, with more than one client and nothing filtered: spend, leads and cost per lead of the
 last 30 days, each with its change, and of how many clients, with how many did not answer. It is what the adverts count, and not what
 enters the CRM. Each currency has its own total and two are never added; when one currency is counted in different ways there is no

@@ -70,14 +70,20 @@ const formProblem = (problem) => (problem.kind === "repeated" ? t.form[problem.a
 
 /**
  * @param {Element} place
- * @param {{ clients: object, blocks: object[], data: object, costs: Function, manages: boolean, connect?: () => Promise<string | null> }} o  connect: where this
- *   person connects their account with Plane, or null when only who administers can
+ * @param {{ clients: object, blocks: object[], data: object, costs: Function, manages: boolean, connect?: () => Promise<string | null>, administrators?: () => Promise<string | null> }} o
+ *   connect: where this person connects their account with Plane, or null when only who administers can. administrators: their names, in words
  */
-export function mountClients(place, { clients, blocks, data, costs, manages, connect = async () => null }) {
+export function mountClients(place, { clients, blocks, data, costs, manages, connect = async () => null, administrators = async () => null }) {
   // What is only of this screen: the to-do being written for the open client, and the question that is open.
-  const ui = { text: "", problem: null, filter: false, connect: undefined }, seen = { open: null, focus: null, problem: null, rows: 0 }, left = settling(place), at = heights(), me = data.person?.id;
+  const ui = { text: "", problem: null, filter: false, connect: undefined, who: "" }, seen = { open: null, focus: null, problem: null, rows: 0 }, left = settling(place), at = heights(), me = data.person?.id;
   let question = null;
   const has = (...ids) => blocks.some((block) => ids.includes(block.id));
+
+  // Whom to ask for access. The names are read once, and only when there is something to ask for. Without them, «quien administra».
+  function named(sentence) {
+    if (!ui.who) { ui.who = t.anyone; administrators().then((names) => { if (names) { ui.who = names; draw(); } }); }
+    return sentence.replace("{who}", () => ui.who);
+  }
 
   // ── The list ──────────────────────────────────────────────────────────────
   function clientRow(one, open, known) {
@@ -115,11 +121,12 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
   function list() {
     const state = clients.state(), { list: all, figures: known } = state, shown = clients.shown(), others = all.clients.filter((one) => known.of.get(one.id)?.figures?.otherGroups), own = blocks.find((block) => block.id === "ads"), columns = Boolean(own) && ["ready", "loading"].includes(known.kind);
     if (all.kind === "loading") return html`<section class="ok-list-area" aria-busy="true">${loading()}</section>`;
-    if (all.kind !== "ready") return html`<section class="ok-list-area">${empty(all.kind === "denied" ? t.denied : t.down, html`${kept(clients.draftOf())}${all.kind === "denied" ? nothing : button({ label: T.retry, click: clients.start })}`)}</section>`;
+    if (all.kind !== "ready") return html`<section class="ok-list-area">${empty(all.kind === "denied" ? t.denied.map(named) : t.down, html`${kept(clients.draftOf())}${all.kind === "denied" ? nothing : button({ label: T.retry, click: clients.start })}`)}</section>`;
     return html`<section class="ok-list-area" aria-label=${T.titles.clients} ?data-figures=${columns} @keydown=${walk}>
       ${/* With few clients too when something is filtered: what was looked for can be read and taken away. */ (ui.filter ||= all.clients.length > 4 || Boolean(state.filter)) ? html`<p class="ok-filter"><label><span class="ok-sr">${t.filter}</span><input type="search" .value=${state.filter} maxlength=${FILTER_MAX} placeholder=${t.filter} autocomplete="off" spellcheck="false" @input=${(event) => clients.filter(event.target.value)}></label></p>` : nothing}
       ${all.missing ? note(t.missing[all.missing], all.missing === "link" && ui.connect ? html`<a href=${ui.connect}>${t.connect}</a>` : nothing) : nothing}
       ${known.kind === "down" ? html`<p class="ok-problem is-list" role="alert"><span>${t.figuresDown}</span><button type="button" @click=${clients.readFigures}>${T.retry}</button></p>` : nothing}
+      ${known.kind === "denied" && all.clients.length ? note(named(t.adsDenied)) : nothing}
       ${others.length ? note(t.otherGroups(new Intl.ListFormat("es").format(others.map((one) => one.name)), others.length)) : nothing}
       ${clients.workDown() ? html`<p class="ok-problem is-list" role="alert"><span>${t.workDown}</span><button type="button" @click=${clients.readWork}>${T.retry}</button></p>` : nothing}
       ${clients.workMore() ? note(t.workMore, html`<a href=${PAGES.home}>${t.workWhere}</a>`) : nothing}
@@ -127,7 +134,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
       ${columns && shown.length ? html`<div class="ok-client-head" aria-hidden="true">${["client", "spend", "leads", "cpl", "change"].map((id) => html`<span>${t.cols[id]}</span>`)}</div>` : nothing}
       ${columns ? totals(known, state) : nothing}
       <ul class="ok-rows">${repeat(shown, (one) => one.id, (one) => clientRow(one, one.id === state.chosen.id, columns ? known : null))}</ul>
-      ${shown.length ? nothing : all.clients.length ? html`<p class="ok-list-note" role="status">${t.noMatch}</p>` : empty(manages ? t.emptyNew : t.empty)}
+      ${shown.length ? nothing : all.clients.length ? html`<p class="ok-list-note" role="status">${t.noMatch}</p>` : empty(manages ? t.emptyNew : t.empty.map(named))}
       ${columns && shown.length ? html`<div class="ok-list-foot"><span>${t.figures}</span>${own.simulated ? simulated(own.label) : nothing}</div>` : nothing}
       ${manages ? archived(state) : nothing}
     </section>`;
