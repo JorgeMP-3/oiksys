@@ -13,6 +13,7 @@ import { needsOf, problemText, TOGETHER } from "./work-actions.js";
 import { namedDay, shortDay, shortMoment } from "./work-dates.js";
 import { editTodo } from "./todo-edit.js";
 import { ask, askEnd, because, button, closeButton, doneLine, empty, enter, focusRow, icon, kept, loading, menu, onNarrow, plain, problemLine, heights, settling, walk } from "./work-controls.js";
+import { together } from "./together.js";
 
 const t = T.clients, a = T.actions;
 const today = () => new Intl.DateTimeFormat("sv-SE").format(new Date());
@@ -39,7 +40,7 @@ const ads = ({ groups }) => groups.map(({ figures: own, missing }) => html`${gro
 function attention({ verdicts, ads: adverts, extra }) {
   const others = verdicts.filter(({ id }) => t.attention.others[id]).map(({ id, count: many }) => t.attention.others[id](count(many)));
   const said = (group) => t.attention.figures(money(group.spend, group.currency), group.cpl === null ? "—" : money(group.cpl, group.currency));
-  return html`${!adverts.length ? quiet(t.attention.none) : html`<ul class="ok-todos">${adverts.map((one) => html`<li><span><b>${one.name ?? t.attention.unnamed}</b>
+  return html`${!adverts.length ? quiet(t.attention.none) : html`<ul class="ok-todos">${adverts.map((one) => html`<li><span><b>${together(one.name) ?? t.attention.unnamed}</b>
       <small><span ?data-late=${one.verdict === "bad"}>${t.attention.verdicts[one.verdict]}</span>${one.doubt ? html`<span>${t.attention.doubt}</span>` : nothing}${one.figures.filter((group) => group.spend !== null).map((group) => html`<span>${said(group)}</span>`)}</small></span></li>`)}</ul>`}
     ${extra > 0 ? quiet(t.attention.more(extra)) : nothing}${others.length ? quiet(t.attention.rest(others.join(", "))) : nothing}`;
 }
@@ -61,8 +62,8 @@ const BLOCKS = {
   studio: (answer, { opens, retry }) => html`<div class="ok-pieces">${pieces(t.studio.review, answer.review, opens, retry)}${pieces(t.studio.pending, answer.pending, opens, retry)}</div>`,
   // What was said is read here too: each conversation opens in its place.
   reception: (answer) => html`<ul class="ok-todos">${answer.rows.map((row) => {
-    const head = html`<b>${row.title}</b><small>${row.sender ? html`<span>${row.sender}</span>` : nothing}<span>${shortMoment(row.at)}</span>${typeof row.answered === "boolean" ? html`<span>${t.reception[row.answered ? "answered" : "open"]}</span>` : nothing}</small>`;
-    return html`<li>${row.body ? html`<details class="ok-read"><summary>${head}</summary><blockquote class="ok-said-text">${row.body}</blockquote></details>` : html`<span>${head}</span>`}</li>`;
+    const head = html`<b>${together(row.title)}</b><small>${row.sender ? html`<span>${row.sender}</span>` : nothing}<span>${shortMoment(row.at)}</span>${typeof row.answered === "boolean" ? html`<span>${t.reception[row.answered ? "answered" : "open"]}</span>` : nothing}</small>`;
+    return html`<li>${row.body ? html`<details class="ok-read"><summary>${head}</summary><blockquote class="ok-said-text">${together(row.body)}</blockquote></details>` : html`<span>${head}</span>`}</li>`;
   })}${answer.more ? html`<li class="ok-quiet">${t.reception.more}</li>` : nothing}</ul>`,
   webs: (answer, { href }) => html`<ul class="ok-links">${answer.webs.map((web) => html`<li><a href="${href}?web=${encodeURIComponent(web.slug)}">${web.name}</a></li>`)}</ul>`,
 };
@@ -96,7 +97,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
           <span class="ok-client-n is-leads"><i>${t.cols.leads} </i>${count(shown.leads)}<em aria-hidden="true"> leads</em></span>
           <span class="ok-client-n is-cpl"><i>${t.cols.cpl} </i>${valueOf(amount(shown.cpl, shown.currency))}</span>
           <span class="ok-client-n is-change"><i>${t.cols.change} </i>${changeOf(shown.change.leads)}</span>`}
-        ${!next ? nothing : html`<span class="ok-client-next is-work"><i>${t.places[next.place]}: </i><span>${next.title}</span>${next.until ? html`<small>${t.backOn(namedDay(next.until))}</small>` : next.due ? html`<small ?data-late=${next.late}>${shortDay(next.due)}</small>` : nothing}${rest.length ? html`<small>${t.andMore(rest.length)}</small>` : nothing}</span>`}
+        ${!next ? nothing : html`<span class="ok-client-next is-work"><i>${t.places[next.place]}: </i><span>${together(next.title)}</span>${next.until ? html`<small>${t.backOn(namedDay(next.until))}</small>` : next.due ? html`<small ?data-late=${next.late}>${shortDay(next.due)}</small>` : nothing}${rest.length ? html`<small>${t.andMore(rest.length)}</small>` : nothing}</span>`}
       </a>
     </li>`;
   }
@@ -122,15 +123,17 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
     const state = clients.state(), { list: all, figures: known } = state, shown = clients.shown(), others = all.clients.filter((one) => known.of.get(one.id)?.figures?.otherGroups), own = blocks.find((block) => block.id === "ads"), columns = Boolean(own) && ["ready", "loading"].includes(known.kind);
     if (all.kind === "loading") return html`<section class="ok-list-area" aria-busy="true">${loading()}</section>`;
     if (all.kind !== "ready") return html`<section class="ok-list-area">${empty(all.kind === "denied" ? t.denied.map(named) : t.down, html`${kept(clients.draftOf())}${all.kind === "denied" ? nothing : button({ label: T.retry, click: clients.start })}`)}</section>`;
+    // Everything that could not be read is one notice, with one button that asks for all of it.
+    const lacks = [all.missing === "down" && t.missing.down, known.kind === "down" && t.figuresDown, clients.workDown() && t.workDown].filter(Boolean);
+    const again = () => (all.missing === "down" ? clients.fresh() : Promise.all([known.kind === "down" && clients.readFigures(), clients.workDown() && clients.readWork()]));
     return html`<section class="ok-list-area" aria-label=${T.titles.clients} ?data-figures=${columns} @keydown=${walk}>
       ${/* With few clients too when something is filtered: what was looked for can be read and taken away. */ (ui.filter ||= all.clients.length > 4 || Boolean(state.filter)) ? html`<p class="ok-filter"><label><span class="ok-sr">${t.filter}</span><input type="search" .value=${state.filter} maxlength=${FILTER_MAX} placeholder=${t.filter} autocomplete="off" spellcheck="false" @input=${(event) => clients.filter(event.target.value)}></label></p>` : nothing}
-      ${all.missing ? note(t.missing[all.missing], all.missing === "link" && ui.connect ? html`<a href=${ui.connect}>${t.connect}</a>` : nothing) : nothing}
-      ${known.kind === "down" ? html`<p class="ok-problem is-list" role="alert"><span>${t.figuresDown}</span><button type="button" @click=${clients.readFigures}>${T.retry}</button></p>` : nothing}
+      ${lacks.length ? html`<p class="ok-problem is-list" role="alert"><span>${lacks.join(" ")}</span><button type="button" @click=${again}>${T.retry}</button></p>` : nothing}
+      ${/* What has come badly is not read again, and what was not read already says that something may be missing. */ !clients.workDown() && clients.workWrong() ? html`<p class="ok-problem is-list" role="status"><span>${t.workWrong}</span></p>` : nothing}
+      ${all.missing === "link" ? note(t.missing.link, ui.connect ? html`<a href=${ui.connect}>${t.connect}</a>` : nothing) : nothing}
       ${known.kind === "denied" && all.clients.length ? note(named(t.adsDenied)) : nothing}
       ${others.length ? note(t.otherGroups(new Intl.ListFormat("es").format(others.map((one) => one.name)), others.length)) : nothing}
-      ${clients.workDown() ? html`<p class="ok-problem is-list" role="alert"><span>${t.workDown}</span><button type="button" @click=${clients.readWork}>${T.retry}</button></p>` : nothing}
       ${clients.workMore() ? note(t.workMore, html`<a href=${PAGES.home}>${t.workWhere}</a>`) : nothing}
-      ${clients.workWrong() ? html`<p class="ok-problem is-list" role="status"><span>${t.workWrong}</span></p>` : nothing}
       ${columns && shown.length ? html`<div class="ok-client-head" aria-hidden="true">${["client", "spend", "leads", "cpl", "change"].map((id) => html`<span>${t.cols[id]}</span>`)}</div>` : nothing}
       ${columns ? totals(known, state) : nothing}
       <ul class="ok-rows">${repeat(shown, (one) => one.id, (one) => clientRow(one, one.id === state.chosen.id, columns ? known : null))}</ul>
@@ -177,12 +180,12 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
     return html`${answer.kind === "empty" ? quiet(t.todos.empty) : html`<ul class="ok-todos">${repeat(answer.rows.map(clients.back), (row) => row.key, (row) => {
       const why = state.problems.get(row.key) ?? (ui.why?.key === row.key ? ui.why : null), items = more(row), busy = state.busy.has(row.key), who = row.people[0];
       return html`<li data-key=${row.key} ?data-busy=${busy}>
-        <span><b>${row.title}</b><small><span>${!who ? t.todos.nobody : who.id === me ? t.todos.mine : who.name}</span>${row.until ? html`<span>${t.backOn(namedDay(row.until))}</span>` : row.due ? html`<span ?data-late=${row.due < today()}>${shortDay(row.due)}</span>` : nothing}</small></span>
+        <span><b>${together(row.title)}</b><small><span>${!who ? t.todos.nobody : who.id === me ? t.todos.mine : who.name}</span>${row.until ? html`<span>${t.backOn(namedDay(row.until))}</span>` : row.due ? html`<span ?data-late=${row.due < today()}>${shortDay(row.due)}</span>` : nothing}</small></span>
         <span class="ok-todo-do">${items.length ? menu({ title: row.title, items, trigger: { label: T.more, about: row.title, icon: "dots", only: true, variant: "quiet", disabled: busy } }) : nothing}${row.actions.includes("done") ? button({ label: a.done, about: row.title, needs: needsOf("done", row), disabled: busy, click: () => clients.finish(row) }) : nothing}</span>
         ${why ? problemLine(problemText(why), why.kind === "unknown" ? html`<button type="button" @click=${() => clients.finish(row)}>${a.check}</button>` : nothing) : nothing}
       </li>`;
     })}</ul>`}
-    <form class="ok-add" @submit=${add}>
+    <form class="ok-add" data-ok-kept @submit=${add}>
       <label><span class="ok-sr">${t.todos.add}</span><input type="text" maxlength="200" enterkeyhint="done" placeholder=${t.todos.add} .value=${ui.text} @input=${(event) => { Object.assign(ui, { text: event.target.value, problem: null }); clients.draft(ui.text); draw(); }}></label>
       ${ui.text.trim() ? button({ label: t.todos.save, type: "submit", needs: "todos" }) : nothing}
     </form>
@@ -195,7 +198,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
    * The blocks come out together, so that none pushes another: the ones that take longer than `TOGETHER` hold their place.
    * One that has nothing of this person's, or that needs a client in Plane that is not there, is not shown.
    */
-  function together(one) {
+  function allBlocks(one) {
     ui.whole ||= !blocks.some((block) => !block.id.startsWith("tool:") && fits(block, one) && (clients.answer(block.id)?.kind ?? "loading") === "loading");
     if (!ui.whole) return loading();
     const shown = blocks.filter((block) => fits(block, one) && !["omit", "link"].includes(clients.answer(block.id)?.kind)), alone = aloneOf(shown.map(({ id }) => id));
@@ -229,7 +232,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
         ${closeButton(close)}
       </header>
       ${apps && has("ads", "crm") ? html`<p class="ok-period"><label><span class="ok-sr">${t.choose}</span><span class="ok-select"><select @change=${(event) => clients.choosePeriod(event.target.value)}>${CLIENT_PERIODS.map((key) => html`<option value=${key} .selected=${key === state.period.key}>${t.periods[key]}</option>`)}</select></span></label></p>` : nothing}
-      ${together(one)}
+      ${allBlocks(one)}
       ${one.directoryOnly && has("ads", "crm", "studio", "plan", "webs") ? quiet(t.directoryOnly) : has("studio", "plan", "webs") && !one.plane ? !data.notes?.includes("connect_plane") ? quiet(t.noPlane) : ui.connect === null ? quiet(t.linkAsk) : html`<p class="ok-quiet">${t.link}${ui.connect ? html` <a href=${ui.connect}>${t.connect}</a>` : nothing}</p>` : nothing}
     </article>`;
   }

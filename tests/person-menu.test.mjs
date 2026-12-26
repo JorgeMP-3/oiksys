@@ -58,8 +58,43 @@ test("Paid Media alone gives both destinations, only the paid feed and no creati
   const entries = new Map(page.data.catalogue.flatMap(group => group.items.map(item => [item.id, item])));
   for (const id of ["studio", "results"]) assert.deepEqual(entries.get(id).reads, ["paid"]);
   for (const id of ["paid", "tray", "tools", "conexiones", "aplicaciones"]) assert.ok(!entries.has(id));
+  assert.equal(page.data.guides, true, "this company has the sheets and the written guides");
   assert.ok(!page.data.sources.includes("pieces") && !page.data.can.includes("approve"));
   assert.ok(!page.data.blocks.some(block => block.id === "studio"));
+});
+
+test("Recepción and the agents are asked for without the account of Plane, and with it, everything of Inicio", () => {
+  const sources = (more, sees = () => true) => personMenu({ matrix: MATRIX, user: { id: ANA, is_guest: false, role: "admin" }, see: sees, readable: new Set(), workspace: "demo", events: true, tools: [], ...more }).data;
+  assert.deepEqual(sources({ connected: true }).sources, ["tasks", "pieces", "reception", "signals", "notifications", "agents", "clients"]);
+  const without = sources({ connected: false });
+  assert.deepEqual([without.sources, without.notes], [["reception", "agents", "clients"], ["connect_plane"]]);
+  assert.deepEqual(sources({ connected: true }, id => id !== "home").sources, ["pieces", "signals"], "whoever does not have Inicio has none of its lists");
+});
+
+test("Plane, the mail and the passwords are in Menú completo for everybody of the team, also before connecting an account", () => {
+  const page = connected => personMenu({ matrix: MATRIX, user: { id: ANA, is_guest: false, role: null }, see: () => false, readable: new Set(), connected, workspace: "demo", tools: [] }).data;
+  for (const connected of [true, false]) {
+    const outside = page(connected).catalogue.find(group => group.id === "applications").items.filter(item => item.out);
+    assert.deepEqual(outside.map(item => item.id), ["plane", "correo", "vault"]);
+    assert.ok(outside.every(item => item.href.startsWith("https://") && item.about && ICONS[item.icon]), "each with its address, its words and its drawing");
+  }
+  assert.equal(page(true).guides, true);
+});
+
+test("Menú completo says which module does not answer, and the pages that hang from Ayuda leave it marked", () => {
+  const person = { name: "Ana", role: "Admin" }, foot = [{ id: "all", label: "Menú completo", href: "/next/menu/", icon: "all" }, { id: "help", label: "Ayuda", href: "/next/guias/", icon: "help" }];
+  const items = [{ id: "crm", label: "CRM", href: "/crm/", icon: "crm", health: "crm" }, { id: "boards", label: "Tableros", href: "/tableros/", icon: "boards" }];
+  const page = current => writeFrame(`<body data-ok-current="${current}"><nav><!--ok:menu--></nav><footer><!--ok:foot--></footer><main><!--ok:catalogue--></main></body>`, { person, menu: [], foot, data: { catalogue: [{ id: "applications", items }] } });
+  const main = page("all").split("<main>")[1];
+  assert.match(main, /href="\/crm\/" data-ok-health="crm"/);
+  assert.equal(main.match(/data-ok-health/g).length, 1);
+  // The tools that are not there: none given yet, or a read that did not arrive. Where there are none for anybody, nothing.
+  const tools = (data) => writeFrame("<main><!--ok:catalogue--></main>", { person, menu: [], foot, data: { catalogue: [{ id: "tools", items: data.items ?? [] }], ...data } });
+  assert.match(tools({ can: ["tools"] }), /Todavía no tienes ninguna\. Quien administra da el permiso/);
+  for (const can of [["tools"], []]) assert.match(tools({ can, partial: ["tools"] }), /no se han podido leer ahora\. <a href="\/next\/menu\/">Reintentar<\/a>/);
+  assert.doesNotMatch(tools({ can: ["tools"], items: [{ id: "tool:x", label: "X", href: "/m/x/", icon: "tool" }] }), /ok-all-note/);
+  assert.doesNotMatch(tools({}), /<section/);
+  for (const current of ["guias", "aplicaciones", "conexiones", "help"]) assert.match(page(current).split("<main>")[0], /href="\/next\/guias\/"[^>]*aria-current="page"/, current);
 });
 
 test("whoever kept Resumen in their menu finds Resultados in its place, once, and only with the permission", () => {
@@ -69,6 +104,14 @@ test("whoever kept Resumen in their menu finds Resultados in its place, once, an
   assert.deepEqual(menuOf(["home", "paid"], ["home", "results"]), ["home"]);
 });
 
+test("whoever has one of the parts of a page reads what that part is for", () => {
+  const said = (sees) => Object.fromEntries(personMenu({ matrix: MATRIX, user: { id: ANA, is_guest: false, role: "paid" }, see: id => sees.includes(id), readable: new Set(), connected: true, workspace: "demo", tools: [] }).data.catalogue[0].items.map(({ id, about }) => [id, about]));
+  const ads = said(["paid"]), all = said(["paid", "studio", "results"]);
+  assert.deepEqual([ads.studio, ads.results], ["Las piezas listas para publicar.", "Cifras, alertas y ofertas de los anuncios."]);
+  assert.deepEqual([all.studio, all.results], ["Revisa, aprueba y publica.", "Cifras, alertas y ofertas."]);
+  assert.equal(said(["results"]).results, "Las cifras del CRM.");
+});
+
 test("Todo lists first what a person uses, and last the administration and their account", () => {
   const page = personMenu({ matrix: MATRIX, user: { id: ANA, is_guest: false, role: "admin", can_manage_roles: true }, see: () => true, readable: new Set(["anuncios", "crm"]), connected: true, workspace: "demo", gallery: true, tools: [], order: ["home", "clients", "studio"] });
   const [pages] = page.data.catalogue;
@@ -76,9 +119,14 @@ test("Todo lists first what a person uses, and last the administration and their
   assert.deepEqual(pages.items.slice(-2).map(item => item.id), ["administration", "perfil"]);
 });
 
-test("«Tu empresa» is offered to whoever administers, and only where the server keeps what a company changes", () => {
-  const has = (company, can_manage_roles) => personMenu({ matrix: MATRIX, user: { id: ANA, is_guest: false, role: "admin", can_manage_roles }, see: () => true, readable: new Set(), workspace: null, tools: [], company }).data.catalogue[0].items.some(item => item.id === "company");
-  assert.deepEqual([has(undefined, true), has(false, true), has(true, false), has(true, true)], [false, false, false, true]);
+test("«Tu empresa» is offered to whoever administers, and telling a problem to all where the server keeps them", () => {
+  const page = (can_manage_roles, problems) => personMenu({ matrix: MATRIX, user: { id: ANA, is_guest: false, role: "admin", can_manage_roles }, see: () => true, readable: new Set(), workspace: null, tools: [], problems }).data;
+  const has = (data, id) => data.catalogue[0].items.some(item => item.id === id);
+  assert.deepEqual([has(page(false), "company"), has(page(true), "company")], [false, true]);
+  for (const [problems, told] of [[undefined, false], [true, true]]) {
+    const data = page(false, problems);
+    assert.deepEqual([data.sources.includes("problems"), data.can.includes("problems")], [told, told]);
+  }
 });
 
 for (const panel of ["0", "sombra", "1"]) test("the page follows the module's identity scope with client panel " + panel, async t => {

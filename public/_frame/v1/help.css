@@ -1,8 +1,10 @@
 /* OikSys frame v1 · Ayuda: what the lists and the open item of work.css do not have. */
-.ok-work .is-only button { padding: 0; border: 0; background: none; color: var(--ok-link); font: 500 var(--ok-t-small) / 1 var(--ok-font); cursor: pointer; }
+.ok-work :is(.is-only button, .ok-film figcaption a) { padding: 0; border: 0; background: none; color: var(--ok-link); font: 500 var(--ok-t-small) / 1 var(--ok-font); cursor: pointer; }
 .ok-row.is-plain { min-height: 0; }
 .ok-row.is-plain > .ok-older { grid-column: 1 / -1; justify-self: start; margin-inline: 0; margin-block: 0; }
 .ok-row.is-plain:hover { background: none; }
+/* It opens nothing where the rest could be read: it is all here. */
+.ok-row.is-plain .ok-row-context > span { overflow: visible; white-space: normal; }
 .ok-help-end { display: grid; gap: 1rem; padding: 1.5rem var(--ok-gutter) 0; color: var(--ok-fg-3); font-size: var(--ok-t-small); }
 .ok-help-end > p b { color: var(--ok-fg); font-weight: 500; }
 .ok-help-end > a { display: flex; align-items: center; gap: 0.75rem; min-height: 3.5rem; border-top: 1px solid var(--ok-hair); color: var(--ok-fg-2); text-decoration: none; }
@@ -21,7 +23,8 @@
 .ok-film figcaption { color: var(--ok-fg-3); font-size: var(--ok-t-small); }
 .ok-parts { display: grid; margin: 0; padding: 0; list-style: none; }
 .ok-parts button { display: flex; gap: 0.75rem; width: 100%; min-height: 2.75rem; align-items: center; padding: 0; border: 0; border-bottom: 1px solid var(--ok-line); background: none; color: var(--ok-fg); font: 400 var(--ok-t-body) / 1.3 var(--ok-font); text-align: left; cursor: pointer; }
-.ok-parts button:hover { color: var(--ok-link); }
+.ok-parts button:is(:hover, [aria-current]) { color: var(--ok-link); }
+.ok-parts button[aria-current] { font-weight: 500; }
 .ok-parts span { width: 2.25rem; color: var(--ok-fg-3); font-variant-numeric: tabular-nums; }
 
 .is-help .ok-quiet > * + *::before { content: "·"; margin: 0 0.375rem; color: var(--ok-fg-3); font-weight: 400; }
@@ -31,14 +34,65 @@
 .ok .ok-prose.ok-help-text h4 { font-size: inherit; }
 .ok-help-pair { display: flex; gap: 0.5rem; }
 
+/* «Cómo se conecta»: each part, what it connects with and what it keeps. */
+.ok-net-all { display: grid; gap: 0.5rem; }
+.ok-net-all > .ok-panel-text { margin-bottom: 0.5rem; }
+.ok-net-all .ok-block-of > header > h3 { font-size: 1.125rem; }
+.ok-net { display: grid; margin: 0; padding: 0; list-style: none; }
+.ok-net > li { display: grid; gap: 0.25rem; max-width: 38rem; padding: 1rem 0; border-top: 1px solid var(--ok-hair); scroll-margin-top: 1rem; }
+.ok-net > li:first-child { border-top: 0; padding-top: 0; }
+.ok-net > li:last-child { padding-bottom: 0; }
+.ok-net > li:target > .ok-net-name > b { color: var(--ok-link); }
+.ok-net b { font-weight: var(--ok-strong); }
+.ok-net small { color: var(--ok-fg-3); font-size: var(--ok-t-small); }
+.ok-net p { margin: 0; }
+.ok-net-name { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+/* What it connects with: the place is the link, and what goes between them is said after it. */
+.ok-net ul { display: grid; margin: 0.25rem 0 0; padding: 0; list-style: none; }
+.ok-net ul li { display: flex; align-items: baseline; gap: 0.5rem; padding-block: 0.6875rem; }
+.ok-net ul i { flex: none; color: var(--ok-fg-3); font-style: normal; }
+.ok-net .ok-about { margin-top: 0.25rem; }
+.ok-net .ok-about > :last-child { border-bottom: 0; }
+.ok .ok-help-text .ok-net { margin: 0; padding: 0; list-style: none; }
+.ok-net :is(ul a, .ok-net-sheet) { margin-block: -0.75rem; padding-block: 0.75rem; color: var(--ok-link); text-decoration: none; }
+.ok-net-sheet { flex: none; font-size: var(--ok-t-small); font-weight: 500; }
+.ok-net :is(ul a, .ok-net-sheet):hover { text-decoration: underline; text-underline-offset: 0.2em; }
+
 .ok-said-when::first-letter { text-transform: uppercase; }
+
+/* One problem: what each person said, the first above and what is new marked. */
+.ok-said-list { display: grid; max-width: 38rem; margin: 0; padding: 0; border-top: 1px solid var(--ok-line); list-style: none; }
+.ok-said { display: grid; justify-items: start; gap: 0.5rem; padding: 0.875rem 0; border-bottom: 1px solid var(--ok-line); }
+.ok-said[data-fresh] { padding-left: 0.875rem; border-left: 3px solid var(--ok-accent); }
+.ok-said-by { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.5rem; color: var(--ok-fg-3); font-size: var(--ok-t-small); }
+.ok-said-by b { color: var(--ok-fg); font-weight: var(--ok-strong); }
+.ok-said-new { color: var(--ok-link); font-weight: 500; }
+.ok-said .ok-said-text { padding: 0; border: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.ok-said-picture { display: block; max-width: 100%; }
+.ok-said-picture img, .ok-picture img { display: block; width: auto; max-width: 100%; height: auto; max-height: 22rem; border: 1px solid var(--ok-line); }
+.ok-said-from { max-width: 38rem; }
+.ok-answer { max-width: 38rem; }
+
+/* A picture on its way: what is seen is what is sent. */
+.ok-picture { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.ok-picture img { max-height: 9rem; }
+.ok-fill .ok-picture .ok-picture-add { display: inline-flex; position: relative; cursor: pointer; }
+.ok-picture-add:focus-within { outline: 2px solid var(--ok-focus, var(--ok-accent)); outline-offset: 2px; }
+.ok-work .ok-fill .ok-also { align-items: flex-start; padding-block: 0.75rem; }
+.ok-also small { display: block; margin-top: 0.125rem; color: var(--ok-fg-3); font-size: var(--ok-t-small); }
 .ok-work .ok-panel .ok-fill :is(input:not([type="checkbox"]), select) { background: var(--ok-surface); }
 
 @media (max-width: 44.99rem) {
   /* The three views fit without moving them sideways. */
   .ok-work[data-ok-current="help"] .ok-views { gap: 1.25rem; }
+  /* One with nothing to do in a bar has no bar: what has just been done goes to the edge, and what it covers can be brought out. */
+  .ok-work[data-ok-open]:has(.ok-panel.is-help:not([data-do])) .ok-done-place { bottom: env(safe-area-inset-bottom); }
+  .ok-split:has(.ok-done) > .ok-panel.is-help { padding-bottom: 8.5rem; }
 }
 @media (min-width: 60rem) {
   .ok-steps li, .ok .ok-prose.ok-help-text { font-size: var(--ok-t-body); line-height: 1.55; }
   .ok-parts button { min-height: 2.25rem; }
+  .ok-net-all .ok-block-of > header > h3 { font-size: 1rem; }
+  .ok-net ul li { padding-block: 0.25rem; }
+  .ok-net :is(ul a, .ok-net-sheet) { margin-block: 0; padding-block: 0; }
 }

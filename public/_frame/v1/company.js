@@ -30,10 +30,10 @@ const company = createCompany({ read, send, drafts, saved: redraw, address: { se
 
 const top = band({ onView: company.go, onAction: company.save, onBack: () => company.looking(false) });
 const action = document.querySelector("[data-ok-action]"), name = action.querySelector("span");
-// What it does needs something that does not exist yet, like the other buttons of the proposal.
-name.className = "ok-needs";
 function show() {
-  const { kind, view, looking, saving } = company.state();
+  const { kind, view, looking, saving, server } = company.state();
+  // In the example nothing is kept, and it is marked as what does not exist yet. In an installation it is.
+  name.classList.toggle("ok-needs", server?.trial === true);
   top.view(view);
   top.offer(kind === "ready");
   top.open(looking);

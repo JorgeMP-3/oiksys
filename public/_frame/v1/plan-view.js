@@ -4,11 +4,12 @@ import { keyed } from "./lib/directives/keyed.js";
 import { ask, askEnd, because, button, closeButton, empty, facts, focusRow, icon, label, linkButton, loading, plain, walk } from "./work-controls.js";
 import { alerts, count, currentMonth, decision, monthLabel, monthName, NO_BRAND, shiftMonth, shortDate } from "../../planner-model.js";
 import { formatMoney } from "../../dinero.js";
-import { before, byClient, byStanding, byTask, carriedOf, choicesOf, countsOf, figuresOf, find, nameOf, narrowed, SHOWS, standing, STEPS, steps, tasksOf } from "./plan-model.js";
+import { before, byClient, byStanding, byTask, calledInPlane, carriedOf, choicesOf, countsOf, figuresOf, find, nameOf, narrowed, SHOWS, standing, STEPS, steps, tasksOf } from "./plan-model.js";
 import { connectHref } from "./plane-link.js";
 import { simulated } from "./work-actions.js";
 import T from "./es-work.js";
 import t from "./es-plan.js";
+import { together } from "./together.js";
 
 const phone = matchMedia("(max-width: 44.99rem)");
 const monthText = (month) => monthLabel(month) + " " + month.slice(0, 4);
@@ -24,6 +25,7 @@ function stepText(row, { id, state }, full = false) {
     if (day && state === "available") return t.state.until(day);
   }
   if (state === "running") return (full ? t.state.running : t.state.runningShort)(row.ads.active);
+  if (id === "piece" && state === "unknown") return calledInPlane(row) ?? t.state.group[row.state?.group] ?? t.state.piece.unknown;
   return t.state[id][state] ?? t.state[id].unknown;
 }
 
@@ -32,6 +34,7 @@ function chain(row) {
   const areas = { offer: "accounts", legal: "accounts", piece: "studio", ads: "paid" }, offer = row.offer;
   const details = {
     offer: [offer?.monthly_payment != null && t.offer.monthly(formatMoney(offer.monthly_payment)), offer?.down_payment != null && t.offer.down(formatMoney(offer.down_payment)), offer?.doubt_fields && t.offer.doubts(offer.doubt_fields)].filter(Boolean).join(" · "),
+    piece: steps(row)[2].state !== "unknown" && calledInPlane(row) && t.state.inPlane(calledInPlane(row)),
     ads: row.ads?.linked > 0 && t.linked(row.ads.linked),
   };
   return html`<ol class="ok-plan-steps" aria-label=${t.chain}>${steps(row).map((step) => html`<li data-mark=${step.mark}>
@@ -53,7 +56,7 @@ function results(value, row, list, prior) {
 }
 
 export function mountPlan(place, { plan, plane, piecesHref }) {
-  let clientHref = () => null, seen = null;
+  let clientHref = () => null, seen = null, waits = false;
   const close = () => plan.go({ open: null });
   const click = (change) => (event) => { if (plain(event)) { event.preventDefault(); plan.go(change); } };
   const clientName = (project) => {
@@ -113,7 +116,7 @@ export function mountPlan(place, { plan, plane, piecesHref }) {
     const next = previous ? t.next[decision(row, value.month).id] : null, said = hint === next ? nothing : html`<span class="ok-plan-hint" ?data-late=${Boolean(warning) || (state.view !== "month" && status === "late")}>${hint}</span>`;
     return html`<li class="ok-row ok-plan-row" data-key=${key} ?data-open=${open === key} data-risk=${warning ? "late" : status}>
       <a class="ok-row-main" href=${plan.href(change)} aria-current=${open === key ? "true" : nothing} @click=${click(change)}>
-        <span class="ok-plan-name"><b>${row.work_item.name}</b>
+        <span class="ok-plan-name"><b>${together(row.work_item.name)}</b>
           ${context || said !== nothing ? html`<small>${context ? html`<span>${context}</span>` : nothing}${said}</small>` : nothing}</span>
         ${chain.map((step) => html`<span class="ok-plan-step" data-mark=${step.mark}><span class="ok-sr">${t.steps[step.id]} </span>${stepText(row, step)}</span>`)}
         <span class="ok-plan-date" ?data-said=${hint === next}>${!previous && "due_date" in row ? html`<span class="ok-sr">${t.cols.out} </span>${due(row)}` : nothing}
@@ -166,7 +169,7 @@ export function mountPlan(place, { plan, plane, piecesHref }) {
     ];
     return html`<article class="ok-panel" aria-labelledby="ok-plan-title">
       <header class="ok-panel-top"><span class="ok-panel-kind"><span>${clientName(project)} · ${monthLabel(list === "current" ? value.month : value.previous_month)}</span></span>${back}</header>
-      <h2 class="ok-panel-title" id="ok-plan-title" tabindex="-1">${row.work_item.name}</h2>
+      <h2 class="ok-panel-title" id="ok-plan-title" tabindex="-1">${together(row.work_item.name)}</h2>
       <div class="ok-plan-why" data-risk=${id}><strong>${t.standing[id]}</strong> ${reason}
         ${item.alerts.map((text) => html`<p data-late>${text}</p>`)}
         ${first && list === "current" ? html`<p>${t.views[first.area]} · ${t.tasks[first.id]}</p>` : nothing}</div>
@@ -182,7 +185,7 @@ export function mountPlan(place, { plan, plane, piecesHref }) {
   }
 
   function content(state) {
-    const { kind, value, partial, at, connect } = state;
+    const { kind, value, partial, at, asked, connect } = state;
     if (kind === "loading") return loading();
     if (!value) {
       const action = kind === "link" ? connect ? linkButton({ href: connectHref(connect), label: t.connect }) : t.askLink
@@ -197,8 +200,8 @@ export function mountPlan(place, { plan, plane, piecesHref }) {
         ${said ? html`<span>${said}${sum.without && !sum.mixed && value.periods?.current !== null ? t.without(sum.without) : nothing}</span>` : nothing}
         ${carried?.of ? html`<span>${t.carried(monthName(value.previous_month), carried)}</span>` : nothing}
         ${value.current.some((row) => "due_date" in row) ? undatedYet(t.dates) : nothing}
-        <span role="status">${t.read(new Date(at).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", second: "2-digit" }))}</span>
-        ${button({ label: t.refresh, variant: "quiet", click: plan.load })}
+        <span role="status">${t[asked ? "readAgain" : "read"](new Date(at).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }))}</span>
+        ${button({ label: t.refresh, variant: "quiet", click: plan.refresh })}
       </footer>`;
   }
 
@@ -218,6 +221,12 @@ export function mountPlan(place, { plan, plane, piecesHref }) {
         else place.querySelector("[aria-current=true]")?.scrollIntoView({ block: "nearest" });
       } else if (seen && state.value) focusRow(seen);
       seen = open;
+    }
+    // Whoever asked for it again was at the end of the list, that is where it says when it was read.
+    if (state.asked && state.kind === "loading") waits = true;
+    else if (waits) {
+      waits = false;
+      if (state.asked && state.value) { const again = place.querySelector(".ok-list-foot > .ok-btn"); again?.scrollIntoView({ block: "center" }); again?.focus({ preventScroll: true }); }
     }
   }
   document.addEventListener("keydown", (event) => {

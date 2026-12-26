@@ -2,7 +2,7 @@
 // tables kept by the BFF (also that of the access by role×section). With no addresses or subject of the
 // login: who, when, what and about whom.
 export const AUDIT_LIMIT = 50, AUDIT_MAX = 200;
-const CURSOR = /^(\d{1,16}):(acceso|adopted_resend|ajuste|cliente|identidad|invitacion|membresia|mfa|permiso|rol):(\d{1,19})$/;
+const CURSOR = /^(\d{1,16}):(acceso|adopted_resend|ajuste|cliente|identidad|invitacion|membresia|mfa|permiso|problema|rol):(\d{1,19})$/;
 
 // `?limit=N&before=<cursor>`; anything else is a 400.
 export function auditQuery(search) {
@@ -38,6 +38,8 @@ export async function auditLog(db, { limit, before }) {
         NULL, NULL, NULL, NULL, NULL, NULL, NULL FROM adopted_resend_audit
       UNION ALL SELECT at, 'mfa', id, actor, user_id, CASE WHEN required THEN 'mfa_required' ELSE 'mfa_by_role' END,
         NULL, NULL, NULL, NULL, NULL, NULL, NULL FROM mfa_people_audit
+      UNION ALL SELECT deleted_at, 'problema', id, actor, author, 'problem_deleted', NULL, NULL, NULL, NULL, NULL, NULL, NULL
+        FROM problem_deletions
       UNION ALL SELECT changed_at, 'membresia', id, actor_id, user_id, 'membership_changed', NULL, previous_type, new_type,
         NULL, NULL, NULL, NULL FROM local_membership_audit
     ) e ${where} ORDER BY at DESC, kind DESC, id DESC LIMIT $1`, before ? [limit + 1, ...before] : [limit + 1]);

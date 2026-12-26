@@ -165,7 +165,7 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
         return [200, work({ people: recipients })];
       }
       if (path === "/api/work/v1/later") return [200, work({ items: [...later.values()].filter(item =>
-        item.until > today() && may(item.source) && find(item.source, item.id)) })];
+        item.until > today() && may(item.source) && (item.source === "problems" || find(item.source, item.id))) })];
       // What this person has finished in the last two weeks, the latest first.
       if (path === "/api/work/v1/done") {
         const since = new Date(now().getTime() - 14 * 86_400_000).toISOString();
@@ -202,7 +202,7 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
           client: client(one.client), project: { name: client(one.client)?.name } }));
         const unread = items.filter(item => !item.read);
         return [200, { schema_version: "nexo-notificaciones.v1", workspace_slug: "demo", href: "/demo/notifications/",
-          unread: { total: unread.length, mentions: unread.filter(item => item.kind === "mention").length }, items }];
+          unread: { total: unread.filter(item => item.kind !== "mention").length, mentions: unread.filter(item => item.kind === "mention").length }, items }];
       }
       if (route === "reception") {
         const asked = query.get("client");
@@ -274,6 +274,13 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
     if (!agent && !match) return null;
     const [, source, id, action] = agent ? ["", "agents", agent[1], "read"] : match;
     const signal = action === "later" && of(source) === "signals";
+    // The problems people tell are answered apart (problems-demo.mjs): here they are only put off.
+    if (source === "problems" && action === "later" && may(source)) {
+      if (body?.until === null) later.delete(source + ":" + id);
+      else if (validDay(body?.until) && body.until > today()) later.set(source + ":" + id, { source, id, until: body.until });
+      else return invalid();
+      return [200, { id }];
+    }
     if (!sources.includes(of(source)) || !(signal || Object.hasOwn(lists, source) && source !== "offers")) return missing();
     if (!may(source)) return forbidden();
     // Giving a task away removes it from my list. A second tab submitting my very same revision still gets

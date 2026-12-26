@@ -4,10 +4,10 @@ import { fold } from "./search-model.js";
 import T from "./es-help.js";
 
 export const VIEWS = { guides: null, problems: "problemas", news: "novedades" };
-/** Where the page is: the view, the open item and the kind (`?tipo=`, kept from the pages Ayuda takes in). */
+/** Where the page is: the view, the open item and the kind (`?tipo=`, kept from the pages Ayuda takes in). `without`: the view asked for, when there is nothing of it here. */
 export function placeOf(search, offered = Object.keys(VIEWS)) {
-  const query = new URLSearchParams(search), view = Object.keys(VIEWS).find((id) => VIEWS[id] === query.get("ver"));
-  return { view: view && offered.includes(view) ? view : "guides", open: query.get("abrir"), kind: query.get("tipo"), filter: (query.get("buscar") ?? "").slice(0, 80) };
+  const query = new URLSearchParams(search), asked = Object.keys(VIEWS).find((id) => VIEWS[id] === query.get("ver")), is = !asked || offered.includes(asked);
+  return { view: is ? asked ?? "guides" : "guides", without: is ? null : asked, open: query.get("abrir"), kind: query.get("tipo"), filter: (query.get("buscar") ?? "").slice(0, 80) };
 }
 export function addressOf(search, change) {
   const query = new URLSearchParams(search);
@@ -16,15 +16,21 @@ export function addressOf(search, change) {
 }
 
 // Two guides of before that were only a recording of the previous interface: the answer that took their place.
-const NOW = { nexo: "sitios", incidencias: "problema", interfaz: "sitios" };
-/** What a fragment of the earlier pages meant: a guide of the search box, one problem, the form, or who may tell them. */
-export function meantBy(hash) {
+const NOW = { nexo: "sitios", incidencias: "problema", interfaz: "sitios", "app-issues": "problema" };
+/** «Cómo se conecta», as an open item of Ayuda. */
+export const MAP = "conexiones";
+/** What a fragment of the earlier pages meant: a guide of the search box, an application, the map, one problem, the form, or who may tell them. */
+export function meantBy(hash, search = "") {
+  // Inside the map a fragment is one of its places (`#app-crm`, `#que-vive-donde`).
+  if (new URLSearchParams(search).get("abrir") === MAP) return null;
   const text = decodeURIComponent(String(hash).replace(/^#/, "")), guide = /^v-([a-z0-9-]+)$/.exec(text)?.[1], problem = /^ver=([\w.-]+\/[\w.-]+\/[1-9][0-9]*)$/.exec(text)?.[1];
   if (guide) return { ver: null, abrir: NOW[guide] ?? guide };
+  if (/^app-[a-z0-9-]+$/.test(text)) return { ver: null, abrir: NOW[text] ?? text };
+  if (text === MAP) return { ver: null, abrir: MAP };
   if (problem) return { ver: VIEWS.problems, abrir: problem };
   if (text === "crear") return { ver: VIEWS.problems, abrir: null, form: true };
   if (text === "pedir") return { ver: VIEWS.guides, abrir: null, form: true, kind: "tool" };
-  if (text === "admin") return { ver: VIEWS.problems, abrir: null };
+  if (text === "admin") return { ver: VIEWS.problems, abrir: null, at: "admin" };
   return null;
 }
 
@@ -33,24 +39,33 @@ export function hasOf(data, about) {
   const items = (data.catalogue ?? []).flatMap((group) => group.items), can = data.can ?? [];
   // `clients` is the page, which everybody of the team may have, and also the permission to register one.
   return new Set([...can.map((id) => (id === "clients" ? "registry" : id)), ...(data.notes ?? []), ...items.map((item) => item.id), ...(items.some((item) => item.id.startsWith("tool:")) ? ["tool"] : []),
-    ...(data.search !== false ? ["search"] : []), ...(about.keys ? ["keys"] : []), ...(about.guides?.length ? ["guides"] : []), ...(about.problems ? ["problems"] : [])]);
+    ...(data.search !== false ? ["search"] : []), ...(about.keys ? ["keys"] : []), ...(about.guides?.length ? ["guides"] : []), ...(about.issues ? ["problems"] : [])]);
 }
-/** The answers and the guides of this person, in groups. Each one: { id, group, title, about, steps, points, open, href, video, old } */
+/** The name of the page somebody was in, from its path: of an application, whatever was open in it. `null` if it is not in their menu. */
+export const placeOfPage = (path, items) => items.filter(({ href }) => { const own = href.split("?")[0]; return path === own || (own !== "/next/" && own.endsWith("/") && path?.startsWith(own)); }).sort((a, b) => b.href.length - a.href.length)[0]?.label ?? null;
+// The kit is wherever the installation says, in a tab of its own; without it, the answer has no button.
+const openOf = (open, say, { kit }) => (open?.[1] === "kit" ? (kit ? [say(open[0]), kit, true] : null) : open ? [say(open[0]), open[1]] : null);
+/** The answers and the guides of this person, in groups. Each one: { id, group, title, about, steps, points, open: [name, page of pages.js or address, whether it leaves], href, video, old } */
 export function guidesFor(about, has, names = {}) {
   const say = (text) => text.replace(/\{(who|clients|all|mine|arrived)\}/g, (mark, name) => names[name] ?? mark);
   const own = Object.entries(T.answers).filter(([, answer]) => !answer[4]?.when || has.has(answer[4].when))
-    .map(([id, [group, title, text, steps, more = {}]]) => ({ id, group, title: say(title), about: say(text), steps: steps.map(say), points: more.points === true, open: more.open ? [say(more.open[0]), more.open[1]] : null, ...(["iphone", "android"].includes(id) && about.phone ? { href: about.phone } : {}) }));
+    .map(([id, [group, title, text, steps, more = {}]]) => ({ id, group, title: say(title), about: say(text), steps: steps.map(say), points: more.points === true, open: openOf(more.open, say, about), ...(["iphone", "android"].includes(id) && about.phone ? { href: about.phone } : {}) }));
   const groups = { ...T.groups, ...about.tools };
   return [...Object.keys(T.groups), ...Object.keys(about.tools).filter((id) => id !== "nexo" && id !== "incidencias")]
     .map((id) => ({ id, name: groups[id], items: [...own, ...about.guides].filter((guide) => guide.group === id) })).filter((group) => group.items.length);
 }
 const OWN = Object.keys(T.groups);
+/** Those whose words, as `said` tells them, have all the ones asked for, whatever the accents and the case. */
+export function having(items, text, said) {
+  const words = fold(text).split(/\s+/).filter(Boolean);
+  return items.filter((item) => { const own = fold(said(item)); return words.every((word) => own.includes(word)); });
+}
 /** What is left with the words asked and the kind of the address. «nexo» was the kind of the guides of OikSys itself. */
 export function matching(groups, text, kind) {
-  const words = fold(text).split(/\s+/).filter(Boolean), kept = (id) => !kind || id === kind || (kind === "nexo" && OWN.includes(id));
-  return groups.filter((group) => kept(group.id)).map((group) => ({ ...group, items: group.items.filter((guide) => { const said = fold([group.name, guide.title, guide.about, ...guide.steps].join(" ")); return words.every((word) => said.includes(word)); }) })).filter((group) => group.items.length);
+  const kept = (id) => !kind || id === kind || (kind === "nexo" && OWN.includes(id));
+  return groups.filter((group) => kept(group.id)).map((group) => ({ ...group, items: having(group.items, text, (guide) => [group.name, guide.title, guide.about, ...guide.steps].join(" ")) })).filter((group) => group.items.length);
 }
-export const kindName = (kind, groups, news) => (kind === "nexo" ? "OikSys" : groups.find((group) => group.id === kind)?.name ?? (kind === "house" ? T.news.house : news.find((item) => item.app === kind)?.name) ?? null);
+export const kindName = (kind, groups, news) => (kind === "nexo" && groups.length ? "OikSys" : groups.find((group) => group.id === kind)?.name ?? (kind === "house" && news.some((item) => !item.app) ? T.news.house : news.find((item) => item.app === kind)?.name) ?? null);
 
 /** The news by month, newest first: [{ key, name, items }]. */
 export function byMonth(news, kind) {
@@ -62,6 +77,9 @@ export function byMonth(news, kind) {
   }
   return months;
 }
+
+/** Where a problem goes in the list. The module also says «moved» and «unavailable»: neither is solved. */
+export const groupOf = (state) => (state === "open" || state === "closed" ? state : "other");
 
 export const keyOf = ({ repo, number }) => `${repo}/${number}`;
 export function problemAt(key) {

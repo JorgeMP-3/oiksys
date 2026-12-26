@@ -42,6 +42,10 @@ is of the team, and nothing otherwise. A page shows its box only then.
 
 ## What the box adds by itself
 
+The pages of this person are found in the browser, by the start of a word of their name (`search-model.js`). A page is also
+found by the name it had before («Estudio» for Piezas, «Bandeja» for Inicio), and the views of Ayuda by theirs. The result
+always shows the name of today, and a page that the person does not have is not found by any name.
+
 Pieces and people are not sources of this read. The box takes them from the lists the person already reads, once, with the
 first search (`search-more.js`): the pieces of `GET /api/sections/studio`, when the menu has Piezas, and the people of
 `GET /api/work/v1/people`. A person leads to their pieces or, without Piezas, to their record in Administración; whoever has

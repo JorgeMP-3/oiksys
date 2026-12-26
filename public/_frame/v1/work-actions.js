@@ -9,17 +9,10 @@ import T from "./es-work.js";
 // nobody waits longer: what comes later says that it is there, or takes the place that it had.
 export const TOGETHER = 2000;
 
-/**
- * Two questions cross, and the first may be answered the last. `last(what)`: whether nobody has asked for it again since.
- * `track(work)`: the same work, noted while it lasts. `ended()`: when all that was on its way has its answer.
- */
-export function onTheWay() {
-  const going = new Set(), turns = new Map();
-  return {
-    last(what) { const mine = (turns.get(what) ?? 0) + 1; turns.set(what, mine); return () => turns.get(what) === mine; },
-    track: (work) => (...asked) => { const doing = work(...asked); going.add(doing); const over = () => { going.delete(doing); }; doing.then(over, over); return doing; },
-    ended: () => Promise.allSettled([...going]),
-  };
+/** Two questions cross, and the first may be answered the last. Of each one: whether nobody has asked for it again since. */
+export function lastAsked() {
+  const turns = new Map();
+  return (what) => { const mine = (turns.get(what) ?? 0) + 1; turns.set(what, mine); return () => turns.get(what) === mine; };
 }
 
 const own = (row) => `/api/work/v1/${row.source}/${encodeURIComponent(row.id)}`;
@@ -27,7 +20,7 @@ const versioned = (row, body) => ({ revision: row.revision ?? null, ...body });
 
 // What each action needs that OikSys does not have today, by the source of the row (es-work.js → needs). None: it works.
 const NEEDS = {
-  done: { tasks: "plane", todos: "todos" }, assign: { tasks: "plane", todos: "todos" }, seen: { notifications: "plane", agents: "agents", reception: "reception" },
+  done: { tasks: "plane", todos: "todos" }, assign: { tasks: "plane", todos: "todos" }, seen: { notifications: "plane", agents: "agents", reception: "reception", problems: "problems" },
   edit: { any: "todos" }, delete: { any: "todos" }, later: { any: "later" }, back: { any: "later" }, changes: { any: "plane" }, classify: { any: "reception" }, unapprove: { any: "undo" },
 };
 // What this server only plays at doing, by those same names. An example writes the list in its page (oiksys-work.v1): there
@@ -52,8 +45,9 @@ const REQUESTS = {
   // had it may be out of sight for a while: correcting a word must not take it from them.
   edit: (row, { was = fieldsOf(row), ...now }) => [`${own(row)}/edit`, versioned(row, Object.fromEntries(Object.entries(FIELDS).filter(([key]) => now[key] !== was[key]).map(([key, name]) => [name, now[key]])))],
   delete: (row) => [`${own(row)}/delete`, versioned(row, {})],
-  // The module of the agents has its own route for this, and it cannot be taken back.
-  seen: (row, { undo = false } = {}) => (row.source === "agents" ? [`/api/agentes/v2/notices/${encodeURIComponent(row.id)}/read`, {}] : [`${own(row)}/seen`, { seen: !undo }]),
+  // The module of the agents and the problems have their own route for this, and it cannot be taken back. Of a problem, up to
+  // the message that was seen: one that has come since is still new.
+  seen: (row, { undo = false } = {}) => (row.source === "problems" ? [`/api/problems/v1/${encodeURIComponent(row.id)}/seen`, { last: row.last }] : row.source === "agents" ? [`/api/agentes/v2/notices/${encodeURIComponent(row.id)}/read`, {}] : [`${own(row)}/seen`, { seen: !undo }]),
   later: (row, { until }) => [`${own(row)}/later`, { until }],
   back: (row) => [`${own(row)}/later`, { until: null }],
   classify: (row, { client }) => [`${own(row)}/classify`, { client_id: client }],
@@ -65,7 +59,7 @@ const REQUESTS = {
 // Which of them take the row off the list, and which can be taken back afterwards.
 export const LEAVES = new Set(["done", "seen", "later", "back", "classify", "changes", "approve", "delete"]);
 // An approval, only when the server says until when: it may have gone out already.
-export const undoable = (action, row, body) => ["done", "later", "edit", "delete"].includes(action) || action === "classify" || (action === "approve" && Boolean(body?.results?.[0]?.undo_until)) || (action === "seen" && row.source !== "agents") || (action === "assign" && row.people.length < 2);
+export const undoable = (action, row, body) => ["done", "later", "edit", "delete"].includes(action) || action === "classify" || (action === "approve" && Boolean(body?.results?.[0]?.undo_until)) || (action === "seen" && !["agents", "problems"].includes(row.source)) || (action === "assign" && row.people.length < 2);
 /** The action that takes back another one, as [action, input]. `input`: what that one was done with. */
 export const undoOf = (action, row, input = {}) => (action === "later" ? ["back", {}] : action === "approve" ? ["unapprove", {}] : action === "assign" ? ["assign", { person: row.people[0]?.id ?? null }] : action === "edit" ? ["edit", { ...fieldsOf(row), was: input }] : action === "classify" ? ["classify", { client: null }] : [action, { undo: true }]);
 
@@ -85,6 +79,11 @@ export function problemOf(status, body) {
   if (code === "result_unknown") return { kind: "unknown" };
   return { kind: "down" };
 }
+/**
+ * An approval goes to Plane by way of the portal, and `approval_unavailable` is what the portal says when Plane did not
+ * answer it, also after it was approved. The same with an answer that nobody signed, the one of a proxy. It may be saved.
+ */
+const unsure = (action, { status, body }) => action === "approve" && status >= 500 && [undefined, "approval_unavailable"].includes(body?.error?.code);
 const APPROVAL = { author_cannot_approve: "author", unresolved_annotations: "annotations", not_found: "gone", insufficient_scope: "denied", approval_unavailable: "down", source_unavailable: "down" };
 /** The answer of an approval says it piece by piece: a 200 can still be a no. Any other code: the piece has changed. */
 function approvalProblem(body, request) {
@@ -107,7 +106,7 @@ export async function perform(send, action, row, input = {}, { uuid = () => cryp
   const request = action === "approve" ? uuid() : undefined, [url, body] = REQUESTS[action](row, { ...input, request });
   let answer;
   try { answer = await send(url, body); } catch { return { ok: false, problem: { kind: "unknown" } }; }
-  const problem = answer.status >= 200 && answer.status < 300 ? (action === "approve" ? approvalProblem(answer.body, request) : row.completion ? completionProblem(answer.body, body.done) : null) : action === "unapprove" && answer.status === 409 ? { kind: "taken" } : problemOf(answer.status, answer.body);
+  const problem = answer.status >= 200 && answer.status < 300 ? (action === "approve" ? approvalProblem(answer.body, request) : row.completion ? completionProblem(answer.body, body.done) : null) : unsure(action, answer) ? { kind: "unknown" } : action === "unapprove" && answer.status === 409 ? { kind: "taken" } : problemOf(answer.status, answer.body);
   return problem ? { ok: false, problem } : { ok: true, body: answer.body };
 }
 

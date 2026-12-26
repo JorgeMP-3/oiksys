@@ -1,4 +1,4 @@
-// The written guide «La interfaz nueva» (/next/guias/interfaz/): a native page of the new frame, whose table
+// The written guide «La interfaz nueva» (/next/guias/interfaz/), that Ayuda answers now by itself. Its table
 // «Antes → Ahora» follows the menu of the frame. An entry of the menu that is not in the guide fails here.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -32,13 +32,14 @@ function menuEntries(issues) {
 test("the guide asks for a session and is not in pages.js", async (t) => {
   assert.equal(INTERFACE_GUIDE, "/next/guias/interfaz/");
   assert.ok(!Object.values(PAGES).includes(INTERFACE_GUIDE), "it is not an entry of the menu nor in the table of the change");
-  assert.deepEqual(frameRoute("/next/guias/interfaz", { live: true }), { location: INTERFACE_GUIDE });
+  // It teaches the menu of before: its address leads to the answer of Ayuda, with the menu of today (tests/help-news.test.mjs).
+  assert.deepEqual(frameRoute("/next/guias/interfaz", { live: true }), { location: PAGES.guias + "?abrir=interfaz" });
   const on = await bff(t, { buildPages: true });
   const cookie = await on.signIn(ANA);
   const noSession = await on.request(INTERFACE_GUIDE, undefined, { redirect: "manual" });
   assert.deepEqual([noSession.status, noSession.headers.get("location")], [302, "/next/?next=%2Fnext%2Fguias%2Finterfaz%2F"]);
-  const served = await on.request(INTERFACE_GUIDE, cookie), html = await served.text();
-  assert.equal(served.status, 200);
+  assert.equal((await on.request(INTERFACE_GUIDE, cookie)).headers.get("location"), PAGES.guias + "?abrir=interfaz");
+  const html = interfaceGuidePage({ site, lockup: "", matrix }).replaceAll("{marca}", installation(site).name);
   // A native page of the frame: its rail in the markup, Guías as the menu entry, page.js, no v1 stylesheet.
   assert.match(html, /<body class="ok ok-work" data-ok-issues="[01]" data-ok-current="guias">\n<div class="ok-frame">/);
   assert.match(html, /<title>La interfaz nueva · OikSys<\/title>/);

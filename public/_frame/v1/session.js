@@ -34,13 +34,18 @@ function end(session) {
   session.clear();
 }
 
+/** Whether something this page has sent to be saved has no answer yet. */
+export const sending = () => sessionHere().sending > 0;
+
 /** `fetch` for this site with the person's session: the same arguments and the same answer, while the session lasts. */
 export async function ask(url, options = {}) {
   const session = sessionHere(), over = () => session.state === "over";
   // What was asked before the end never arrives: neither the answer nor its failure, which would paint «Reintentar».
   const whileOpen = (promise) => promise.then((value) => (over() ? never : value), (error) => { if (over()) return never; throw error; });
   if (over()) return never;
-  const response = await whileOpen(fetch(url, { credentials: "same-origin", cache: "no-store", ...options }));
+  const asked = fetch(url, { credentials: "same-origin", cache: "no-store", ...options });
+  if ((options.method ?? "GET") !== "GET") { const arrived = () => { session.sending--; }; session.sending = (session.sending ?? 0) + 1; asked.then(arrived, arrived); }
+  const response = await whileOpen(asked);
   // A request that was taken back is nobody's any more, whatever it says.
   if (session.state === "open" && response?.status === 401 && !options.signal?.aborted) {
     // A module may say 401 of its own, and so may a list of the portal that Plane has refused. Only this address says that

@@ -296,6 +296,12 @@ export default catalogue({
       "guia-webs": "Administrar Webs", "guia-movil": "{marca} en el móvil",
       "conectar-plane": "Conectar el MCP de {marca}", "conectar-correo": "Conectar Correo para agentes", "conectar-clickup": "Consultar datos de ClickUp" },
     profile: "Mi perfil",
+    all: "Menú completo",
+    connections: "Cómo se conecta",
+    // What a page is also found by: the names it had before (by the id of its entry in the menu).
+    also: { home: "Bandeja", plan: "Planificador", studio: "Estudio", results: "Paid Media", guias: "Guías", all: "Aplicaciones Herramientas Galería" },
+    // The views of Ayuda: [the entry that whoever has it needs, name, its `ver`, the name it had before].
+    views: [["guias", "Novedades", "novedades", "Noticias"], ["incidencias", "Problemas", "problemas", "Incidencias"]],
     sheet: "Ficha de la aplicación",
     guide: "Guía",
     video: "Vídeo",
@@ -376,6 +382,7 @@ export default catalogue({
     pageTitle: "Cómo se conecta todo · {marca}",
     title: "Cómo se conecta todo",
     where: "Qué vive dónde",
+    kinds: { sync: "sincronización" },
     map: "Mapa de {marca}",
     caption: "En escritorio, las flechas numeradas se explican en la leyenda; las líneas discontinuas son accesos web. En móvil, las conexiones aparecen bajo cada caja, como enlaces de texto. Pulsa una caja para ver su ficha. Plane organiza los proyectos del equipo; los módulos conservan sus propios datos y despliegue.",
     tools: "Las herramientas y sus conexiones",

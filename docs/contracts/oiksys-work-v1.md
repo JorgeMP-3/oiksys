@@ -82,11 +82,12 @@ and `data.partial` names what is missing. A page with something missing is not a
 |---|---|---|
 | `plane`, `workspace` | Where links to Plane may lead, or `null`. A link to anywhere else is not shown | All |
 | `sources` | Which reads of Inicio exist for this person. The page asks for no other | Inicio |
-| `can` | What this person may do that does not depend on a row: `approve` (the session's `format_approvals`), `later` (without it no row offers «Más tarde»), `done` (reading what they have finished), `todos` (creating a to-do), `clients` (the registry: create, rename, archive), `tools` (creating a tool) | All |
+| `can` | What this person may do that does not depend on a row: `approve` (the session's `format_approvals`), `later` (without it no row offers «Más tarde»), `done` (reading what they have finished), `todos` (creating a to-do), `clients` (the registry: create, rename, archive), `tools` (creating a tool), `problems` (telling one and following it in Ayuda, [`oiksys-problems.v1`](oiksys-problems-v1.md)) | All |
 | `blocks` | The blocks of a client's page, in order: `todos`, `ads`, `crm`, `studio`, `plan`, `webs` or `tool:<name>`. `href` is `null` if there is nowhere to open it. `simulated`: its figures are invented and the page says so | Clientes |
 | `notes` | Lines above the list of Inicio: `connect_plane` (the account has no link with Plane), `choose_role` (it can propose its role) | Inicio |
 | `simulated` | **Only an example writes it**: the needs of `es-work.js` (`todos`, `later`, `figures`…) that its server invents. The page puts dots under those buttons and says so. A real installation leaves it out, so none has them, and what depends on one of those needs alone (asking for changes on a web, a last day for a person) is not there | All |
-| `partial` | Only when something of this page did not arrive in time: `tools`, `order`. Coming back to the tab does not compare it with a page that lacks something else | All |
+| `guides` | `true` where the build wrote the sheets of the applications and the guides: with Plane, the mail and the passwords. Ayuda is in every company, and does not say it. Without it the search box offers none of them | All |
+| `partial` | Only when something of this page did not arrive in time: `tools`, `order`. Coming back to the tab does not compare it with a page that lacks something else. Todo says it of the tools, with «Reintentar» | All |
 | `catalogue` | **The whole list, not the six of the menu**, in three groups: `pages`, `applications` and `tools`. Todo and the search box use it | All |
 
 The id is `ok-data` and the type, `application/json`: the browser never runs it.
@@ -185,10 +186,14 @@ A document of the build has marks (`<!--ok:menu-->`, `foot`, `tabs`, `name`, `ro
   there, because the browser tells it or because somebody comes back to it, empties itself at once, its title included,
   without waiting for the server. Where the browser keeps nothing, it shows nothing until `/auth/session` answers.
   A page inside another one, the preview of «Tu empresa», writes nothing there: who is signed in is still who looks.
-- **Coming back to the tab** reads again what the page gives to `returned(tell)`, and the document. Until a minute out of
-  sight, what was there stays and is put right. After more, `<body data-ok-covered>` hides all but the frame until `tell(true)`
-  ends; what cannot be read then does not come back, and the page offers to try again. `tell` returns its promise. The page of
-  a guest does the same.
+- **Coming back to the tab** reads again what the page gives to `returned(tell)`, and the document: what was there stays and is
+  put right. After more than a minute out of sight the frame loads the page again instead, and goes back to where it was
+  scrolled; no page has anything to do for it. What was only chosen or marked, and not in the address, has to be chosen again.
+- **What is half written** is not lost by that. With something written in a `<form>`, or something shown only once
+  (`data-ok-once`, as a new password), everything else is hidden and only that stays (`data-ok-apart`), with «Dejarlo sin
+  guardar». When it is saved or left, the page loads. A search box and a form with `data-ok-kept`, which keeps its own draft,
+  do not count. A write that is on its way ends first. The page of a guest, which is one block, covers itself and reads the
+  session and that block again.
 - **An entry whose module does not answer** has `data-ok-health` with its address, and gets «No disponible» beside its name.
 - **«Ver como» and Mi vista** change the written menu in its place: the entries of the role, or the page asked again to the
   server. The person, the session and the permissions stay the same.
@@ -210,10 +215,11 @@ Common optional fields: `client` (`{ id, name }`, the one of the registry, or `n
 | `tasks` | `GET /api/sections/plan` (`nexo-plan.v1`): [every item](#the-plan-and-what-is-not-whole), under the name of its section | Yes | `id`, `revision`, `can` (`done`, `assign`), `client`, `assignees: [{ id, display_name }]` |
 | `pieces` | `GET /api/sections/studio` (`nexo-estudio.v1`), `to_review` | Yes | `can` (`approve`, `changes`), `blocked` (`author` or `annotations`, why it cannot be approved), `client`, `format`, `note`, `author`, `since`, `preview: { src, width, height }` |
 | `signals` | `GET /api/sections/paid` (`nexo-paid.v1`) | Yes | Optional `client` in each piece ready to publish. Optional `since` in an offer or an advert and `assignees` in an offer: since when, and who takes care of it. A row of offers is `offers:<id>`; the adverts that go badly are one row, `ads:<sign>`, made by the page from their names: with one more it is another row. Each one opens Resultados on its client, and on all of them when it is of several; the pieces that can be published open Piezas on that step |
-| `notifications` | `GET /api/sections/notifications` (`nexo-notificaciones.v1`) | Yes | `id`, `can` (`seen`), `client`, `text` |
-| `reception` | `GET /api/reception/v1/summary`; when its first page answers 403 or 404, `GET /api/sections/inbox` (`nexo-recepcion.v1`), which Plane authorizes. Its rows only open in Plane | With its application; the intake, yes | `text`, and `client` (`{ id, name }`): without it, the name of `client_name` counts only when one client alone is called so. The older ones are asked for with `?cursor=` and its `next_cursor`. With `?client=<id>`, every conversation of that client, also the ones already seen |
-| `agents` | `GET /api/agentes/v2/notices` | With its application | Nothing |
+| `notifications` | `GET /api/sections/notifications` (`nexo-notificaciones.v1`) | Yes | `id`, `can` (`seen`), `client`, `text`. `unread`, `{ total, mentions }`, apart from each other: how many wait besides those that came. One of a kind the page does not know says that there is a change |
+| `reception` | `GET /api/reception/v1/summary`; when its first page answers 403 or 404, `GET /api/sections/inbox` (`nexo-recepcion.v1`), which Plane authorizes. Its rows only open in Plane | With its application; the intake, yes. Both, also without the link with Plane | `href`, only `/reception/#<rcp_…>`: «Abrir» goes to the conversation. `forwarded`: who sent it on. `pending_total`: how many wait, with those that did not come. `text`, and `client` (`{ id, name }`): without it, the name of `client_name` counts only when one client alone is called so, and without `seen` in `can` it is a proposal: the row says «Propuesta» and asks to classify it. The older ones are asked for with `?cursor=` and its `next_cursor`. With `?client=<id>`, every conversation of that client, also the ones already seen |
+| `agents` | `GET /api/agentes/v2/notices` | With its application, also without the link with Plane | Nothing |
 | `clients` | `GET /api/inicio/avisos` | With its application | Nothing |
+| `problems` | `GET /api/problems/v1/home` ([`oiksys-problems.v1`](oiksys-problems-v1.md#in-inicio)) | **New** | All of it. `told` waits in «Te toca»; `answered`, `solved` and `reopened` are news. Not in Clientes: they are of no client |
 | `todos` | `GET /api/work/v1/todos` | **New** | Below |
 
 ### The plan, and what is not whole
@@ -301,8 +307,7 @@ link to it. The page asks when `can` has `outcome`. The examples answer it for e
 moment out. It asks for the same permission as the list the row was in. What still waits, does not exist or this person may
 not see gives the same 404, and the page only says that it no longer waits. It is asked again each time somebody comes back
 to the tab, like the lists.
-After more than a minute away, what was still on its way ends before anything is read again: an answer of before never puts
-back what this person has lost. Of two answers to the same question, only the one asked for last counts. The line that says
+Of two answers to the same question, only the one asked for last counts. The line that says
 what was just done follows the same rule: without a yes, neither its title nor taking it back stays. Something given away,
 deleted or finished in an application keeps «Deshacer» without its name, because nobody can tell whose it is now: the server
 or the application decides.
@@ -333,6 +338,7 @@ If no answer comes, it says that it does not know whether it was saved, and offe
 | «Asignar» | `/api/work/v1/<tasks or todos>/<id>/assign` | `{ revision, person_id }`. `null` leaves it with nobody. Whoever gave it may take it back with the new version | New |
 | «Visto» | `/api/work/v1/<notifications or reception>/<id>/seen` | `{ seen }`. `seen: false` takes it back | New |
 | «Visto», of the news of a to-do | `/api/work/v1/todo-notices/<id>/seen` | `{ seen }`. `seen: false` takes it back | Without Plane |
+| «Visto», of a problem | `/api/problems/v1/<id>/seen` | `{ last }`, the message that was seen. It is not taken back | New |
 | «Visto», of an agent | `/api/agentes/v2/notices/<id>/read` | `{}` | With its application |
 | «Editar», only a to-do whose `can` has `edit` | `/api/work/v1/todos/<id>/edit` | `{ revision }` and **only what this person has changed** of `title`, `due`, `client_id` and `assignee_id`. The last three may be `null`, and what is not sent stays: sending them all would take the to-do from somebody who has lost access for a while. Whoever wrote it, has it or gave it last may do it. Only whoever wrote it gives a private one a client, or takes the client away: 403 for the others, and the page does not offer it | New |
 | «Borrar», with `delete` in `can` | `/api/work/v1/todos/<id>/delete` | `{ revision }`. Nothing of it is kept: «Deshacer» creates another one like it, with its own `request_id`. Only whoever wrote it has it, or whoever sent it once the account of the first is closed | New |
@@ -362,6 +368,10 @@ It did not. The permission is checked **again** on each request, whatever `can` 
 | `422` | `invalid_request` | It was not saved |
 | `502`, `503` | `result_unknown` if it may have been saved; any other code if it was not | «No se sabe si se ha guardado», or «No se ha guardado» |
 
+An approval is the exception, because its route is the one of today: `approval_unavailable` is also what the portal answers when
+Plane has approved and its answer was lost. With it, or with a `5xx` without a code, the page says «No se sabe si se ha
+guardado» and offers to read again. It is never sent twice by itself.
+
 ## 4. Clientes
 
 | What | Read or write | Exists |
@@ -380,7 +390,7 @@ last, what they put off. A client with nothing says nothing. A source that fails
 with a link to Inicio; and so is one that sent something that [cannot be a row](#installed-applications), or that does not say of which client it is: it may be of any of them.
 Both pages read through `home-reads.js`, so a new source is in the two. Clientes asks for it two sources at a time, so that the
 next page does not wait for them, and not while a client is open: then the list has only the names. What it said is still
-there when the client is closed, while it is read again. After more than a minute away it is not: it starts empty.
+there when the client is closed, while it is read again.
 **Still to be built:** one read of the server, «what waits for this person, by client», in place of one for each source. It
 gives for each client the first thing, its place and how many more, with the permissions and the order of Inicio.
 
@@ -417,7 +427,7 @@ what depends on it is not offered.
 | Resultados, `/next/resultados/` | `GET /api/sections/results` and `GET /api/sections/paid` | |
 | Webs, `/next/webs/` | [`nexo-webs.v1`](nexo-webs-v1.md) | The decision `cambios`, `actor_name` in each decision, and `vista` in `data`: where the preview is served |
 | Mi perfil, `/next/perfil/` | The session, the [views](oiksys-views-v1.md), the permissions and the keys of the person | The order of the menu where the installation has one application only. The keys of the examples live in memory |
-| Ayuda, `/next/guias/` | The module of issues, only with it installed | |
+| Ayuda, `/next/guias/` | The module of issues, only with it installed | [`oiksys-problems.v1`](oiksys-problems-v1.md): telling a problem in any company, and the answer |
 | «Tu empresa», `/next/empresa/` | [`oiksys-company.v1`](oiksys-company-v1.md) | All of it |
 
 - **A count is true.** A list that is not read to its end says «al menos N», and what cannot be counted has no figure.
@@ -434,8 +444,8 @@ the adapter only answers what the portal does not have.
 
 | | Agency | Workshop |
 |---|---|---|
-| `sources` | `tasks`, `todos` (empty until somebody notes something; the tasks are those of Plane), `pieces`, `reception`, `signals`, `notifications`, `agents` | `todos` |
-| `can` | By role: `approve` for who approves, `clients` for who administers, `todos`, `later` and `done` for all | `todos`, `later`, `done`, `outcome`; `clients` for the manager |
+| `sources` | `tasks`, `todos` (empty until somebody notes something; the tasks are those of Plane), `pieces`, `reception`, `signals`, `problems`, `notifications`, `agents` | `todos`, `problems` |
+| `can` | By role: `approve` for who approves, `clients` for who administers, `todos`, `later`, `done` and `problems` for all | `later`, `todos`, `done`, `outcome`, `problems`; `clients` for the manager |
 | `blocks` | `ads` and `crm` (simulated), `studio`, `plan`, `webs`, each only for a role that may read it, `todos` and `reception` | `todos`, `tool:cortes` |
 | `menu` | [The table of the plan](../interface-plan.md#what-each-role-sees) | Inicio, Clientes, Lista de cortes |
 

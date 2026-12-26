@@ -136,8 +136,16 @@ test("Webs in the real frame: create, upload, compare, handle a conflict, audit 
   const draft = "Comentario UI <script>throw 1</script>";
   await form.locator("textarea").fill(draft);
   await f.server.websStore.decide(site, "v1", { state: "aprobada", expected_state: "propuesta", comment: "Otra revisión sintética" }, owner);
+  // While what they decided cannot be read, it is not said how it is now, and it can be looked at again from there.
+  const api = "**/api/webs/demo/versions/v1", down = (route) => route.fulfill({ status: 503, json: { error: { code: "unavailable" } } });
+  await page.route(api, down);
   await button(form, "Descartar").click();
-  await form.getByText("Alguien ha decidido antes", { exact: false }).waitFor();
+  await form.getByText("Alguien ha decidido antes y no se ha podido leer qué.", { exact: false }).waitFor();
+  assert.doesNotMatch(await form.innerText(), /ahora está/);
+  assert.equal(await button(form, "Descartar").isDisabled(), true);
+  await page.unroute(api, down);
+  await button(form, "Comprobar").click();
+  await form.getByText("ahora está «Aprobada»", { exact: false }).waitFor();
   assert.equal(await form.locator("textarea").inputValue(), draft);
   await button(form, "Descartar").click();
   await ui.locator(".ok-said-text").filter({ hasText: draft }).waitFor();
@@ -152,6 +160,44 @@ test("Webs in the real frame: create, upload, compare, handle a conflict, audit 
     assert.equal(request.headers.origin, PUBLIC_ORIGIN);
   }
   assert.deepEqual(JSON.parse(f.writes.findLast(r => r.path.endsWith("/decisions")).body), { state: "descartada", expected_state: "aprobada", comment: draft });
+});
+
+test("Webs: a version that somebody uploads while the list is open is the one offered on opening the web", { skip: !browserModule }, async t => {
+  const f = await fixture(t), studio = await f.pageFor(), { page, errors } = await f.pageFor(), form = dialog(studio.page), theirs = panel(studio.page), ui = panel(page);
+  const upload = async (label) => {
+    if (label === "v1") await button(theirs, "Subir versión").click();
+    else await more(studio.page, "Subir versión");
+    await form.getByLabel("Elegir archivo").setInputFiles({ name: "site.tar.gz", mimeType: "application/gzip", buffer: f.archive });
+    await button(form, "Subir").click();
+    await theirs.locator(".ok-web-summary b").filter({ hasText: label }).waitFor();
+  };
+  await button(studio.page, "Nueva web").click();
+  await form.getByLabel("Nombre de la web").fill("Web sintética");
+  await form.getByLabel("Dirección", { exact: true }).fill("demo");
+  await button(form, "Crear web").click();
+  await button(form, "Ya la he guardado").click();
+  await upload("v1");
+  await page.reload();
+  const row = page.locator('[data-key="demo"] .ok-row-main');
+  await row.waitFor();
+  for (const label of ["v2", "v3"]) {
+    await upload(label);
+    // While it is not known which is the last one, neither button can be pressed.
+    const held = Promise.withResolvers(), hold = async (route) => { await held.promise; await route.fallback(); };
+    await page.route("**/api/webs/demo", hold);
+    await row.click();
+    await ui.locator(".ok-web-summary b").waitFor();
+    for (const name of ["Aprobar", "Descartar"]) assert.equal(await button(ui, name).isDisabled(), true, name);
+    held.resolve();
+    await ui.locator(".ok-web-summary b").filter({ hasText: label }).waitFor();
+    await page.unroute("**/api/webs/demo", hold);
+    await button(ui, "Aprobar").click();
+    await dialog(page).getByText(label).first().waitFor();
+    await button(dialog(page), "Cancelar").click();
+    await button(ui, "Cerrar").click();
+    await ui.waitFor({ state: "detached" });
+  }
+  assert.deepEqual([errors, studio.errors], [[], []]);
 });
 
 test("Webs permissions, admin conflicts, keys and an expired session", { skip: !browserModule }, async t => {

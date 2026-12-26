@@ -74,6 +74,7 @@
 /* Choosing between two or three things in the same place. */
 .ok-rs-seg { display: inline-flex; border: 1px solid var(--ok-line); border-radius: var(--ok-r-ctl); background: transparent; }
 .ok-block-of > header > .ok-rs-seg { margin-left: auto; }
+.ok-block-of > header:has(> .ok-rs-seg) { row-gap: 0.875rem; }
 @media (max-width: 44.99rem) { .ok-block-of > header > .ok-rs-seg { margin-left: 0; } }
 .ok-work .ok-rs-seg button { min-height: 2.75rem; padding: 0 0.75rem; border: 0; background: none; color: var(--ok-fg-3); font: 500 var(--ok-t-small) / 1 var(--ok-font); cursor: pointer; }
 .ok-work .ok-rs-seg button:hover { color: var(--ok-fg); }
@@ -90,6 +91,8 @@
 .ok-work .ok-rs-units + .ok-block-of { border-top: 0; }
 
 .ok-work .is-results .ok-rs-lacks { grid-column: 1 / -1; }
+/* Nothing is written here: what is said to be wrong is a read that did not come, and it is said as in the lists. */
+.ok-work .is-results .ok-problem { border-color: var(--ok-line-strong); background: var(--ok-surface-2); }
 .ok-rs-rest .ok-change { white-space: nowrap; }
 
 /* Where the change comes from. */
@@ -136,6 +139,8 @@
 
 /* Every client together: the table of Clientes, inside the panel. */
 .is-results .ok-panel .ok-list-area { --ok-gutter: 0rem; padding-bottom: 0; }
+/* A project without a page says all its figures here, on the phone too. */
+.ok-rs-outside .ok-client-n.is-cpl { display: block; }
 
 /* Grey shapes only when it takes long: an answer that comes at once does not blink. */
 .is-results .ok-block-wait { animation: ok-rs-late 0s 0.4s both; }
@@ -145,7 +150,7 @@
 @container ok-client (min-width: 44rem) {
   .ok-work .is-results .ok-block-of { grid-column: auto; }
   .ok-work .ok-rs-units ~ [data-block="when"] { border-top: 0; }
-  .ok-work .is-results :is([data-block="now"], [data-block="rest"], .ok-rs-units), .ok-work .is-results .ok-blocks[data-wide] [data-block="crm"], .ok-work .is-results .ok-block-of[data-block="ads"]:first-child, .ok-work .is-results [data-block="now"] + [data-block="ads"] { grid-column: 1 / -1; }
+  .ok-work .is-results :is([data-block="now"], [data-block="rest"], .ok-rs-units), .ok-work .is-results .ok-blocks[data-wide] [data-block="crm"], .ok-work .is-results .ok-block-of[data-block="ads"]:first-child, .ok-work .is-results [data-block="now"] + [data-block="ads"], .ok-work .is-results [data-block="outside"] { grid-column: 1 / -1; }
 }
 @media (min-width: 60rem) and (pointer: fine) {
   .ok-work .ok-rs-seg button { min-height: 1.75rem; padding: 0 0.625rem; }

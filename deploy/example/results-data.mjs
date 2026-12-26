@@ -145,15 +145,15 @@ const day = (ago) => iso(midnight() - ago * DAY);
 export const ALERTS = ADVERTS.filter((one) => one.says).map(({ client, name, verdict, says, since }) => ({ client, ad: name, verdict, value: says, since }));
 export const OFFERS = [{ client: 0, id: "o1", name: "Oferta de la habitación Albor", ended: expiredDays, ads: ADVERTS.filter((one) => one.campaign === 124).map((one) => one.name) }];
 /**
- * GET /api/sections/paid for the clients this person sees.
+ * GET /api/sections/paid for the clients this person sees: like Plane, only what is in a project of theirs.
  * @param {{ id: string, name: string, plane_project_id: string | null, index: number }[]} clients
  */
 export function paidOf(clients, figures, query) {
-  const from = query.get("from") ?? day(30), to = query.get("to") ?? day(1), own = clients.filter((client) => !query.has("project_id") || client.plane_project_id === query.get("project_id"));
+  const from = query.get("from") ?? day(30), to = query.get("to") ?? day(1), own = clients.filter((client) => client.plane_project_id && (!query.has("project_id") || client.plane_project_id === query.get("project_id")));
   const of = (at) => own.find((client) => client.index === at), project = ({ plane_project_id: id, name }) => ({ id, name }), client = ({ id, name }) => ({ id, name });
   const link = (key) => `/demo/browse/${encodeURIComponent(key)}/`;
   return { schema_version: "nexo-paid.v1", workspace_slug: "demo", platforms: ["meta"], generated_at: new Date().toISOString(), next_cursor: {}, ready_to_publish: { items: [] },
-    stats: { items: own.filter((one) => one.plane_project_id && figures[one.index]).map((one) => {
+    stats: { items: own.filter((one) => figures[one.index]).map((one) => {
       const { spend, leads } = adsOf(one.index, figures[one.index], from, to);
       return { project: project(one), client: client(one), period: { from, to }, currency: "EUR", source: "meta", spend: spend.toFixed(2), leads, cpl: leads ? String(spend / leads) : null };
     }) },

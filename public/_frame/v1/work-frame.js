@@ -3,7 +3,7 @@
 // are already in the document (src/frame-person.mjs); nothing here draws them again.
 import PAGES from "./pages.js";
 import { read as get } from "./dom.js";
-import { ask, keepPlace, openSession } from "./session.js";
+import { ask, keepPlace, openSession, sending } from "./session.js";
 import { signedOut } from "./session-model.js";
 import { sender, simulates } from "./work-actions.js";
 import T from "./es-work.js";
@@ -63,6 +63,8 @@ export const csrf = async () => (await session()).csrf_token;
 const write = sender(csrf);
 export const send = async (...asked) => { const answer = await write(...asked); return answer.status === 401 && await ended() ? closed : answer; };
 
+/** The last page of this person that was not asking for help: Ayuda says its name with a problem (help.js). */
+export const LAST = "last";
 const DRAFTS = "ok:draft:", MINE = `${DRAFTS}${data.person?.id ?? ""}:`;
 /** What is half written, in this tab until it is sent: of this person only, and gone when they sign out. */
 export const drafts = {
@@ -117,7 +119,7 @@ function search(root, source, signal, own) {
   if (/Mac|iPhone|iPad/.test(navigator.platform)) $("[data-ok-search-keys]", box).textContent = "⌘K";
   const open = () => { box.setAttribute("data-open", ""); input.focus(); };
   $("[data-ok-search-open]", box).addEventListener("click", open);
-  const start = (event) => import("./search.js").then((module) => module.startSearch(box, { from: event.relatedTarget, own, catalogue: source.catalogue ?? [], sheets: (source.catalogue ?? []).some((group) => group.items.some((item) => item.id === "guias")), menu: Promise.resolve({ catalogue: source.catalogue ?? [] }), groups: T.all.groups }), () => input.addEventListener("focus", start, { once: true }));
+  const start = (event) => import("./search.js").then((module) => module.startSearch(box, { from: event.relatedTarget, own, catalogue: source.catalogue ?? [], sheets: source.guides === true, menu: Promise.resolve({ catalogue: source.catalogue ?? [] }), groups: T.all.groups }), () => input.addEventListener("focus", start, { once: true }));
   input.addEventListener("focus", start, { once: true });
   addEventListener("keydown", (event) => {
     if (event.defaultPrevented || event.altKey || (typing(event.target) && event.target !== input)) return;
@@ -131,7 +133,7 @@ function search(root, source, signal, own) {
  * emptied at once: the browser tells them, and each one looks before it is seen, without waiting for the server.
  *
  * Whoever comes back to their own tab sees what they had in front, and what has been taken from them leaves when it is
- * read again. After more than `AWAY` out of sight, nothing is seen until that has been read.
+ * read again. After more than `AWAY` out of sight, nothing of before is seen and the page is loaded again (`reopen`).
  */
 const AWAY = 60_000;
 export function guard(signal) {
@@ -150,9 +152,10 @@ export function guard(signal) {
   for (const [on, what] of [[globalThis, "focus"], [document, "visibilitychange"]]) on.addEventListener(what, () => {
     clearTimeout(timer);
     // Covered while nobody looks, there is no first image to be late for. A phone stops the clock: it is seen on coming back.
-    if (document.hidden) { since ||= Date.now(); timer = setTimeout(cover, AWAY); return; }
+    if (document.hidden) { since ||= Date.now(); timer = setTimeout(cover, AWAY, true); return; }
     if (known && whose() !== own) return again();
-    if (!known || (since && Date.now() - since > AWAY)) cover();
+    const long = since > 0 && Date.now() - since > AWAY;
+    if (!known || long) cover(long);
     since = 0;
     look();
   }, { signal });
@@ -166,13 +169,14 @@ const untitle = () => { named = document.title; hold(); titles.observe($("title"
 /** Nothing of this page is seen again, its title included: the server is asked for the page that goes here now. */
 function blank() { turn++; document.body.hidden = true; untitle(); location.reload(); }
 
-let covered = null, turn = 0;
+let covered = null, turn = 0, whole = false;
 /** What the page had read is not seen; its frame is. What was being written stays where it was, and so does the focus. */
-function cover() {
+function cover(long = false) {
+  if (covered) covered.long ||= long;
   if (covered || !$(".ok-stage")) return;
   const note = Object.assign(document.createElement("p"), { className: "ok-covered", textContent: T.loading });
   note.setAttribute("role", "status");
-  covered = { note, focus: document.activeElement };
+  covered = { note, long, focus: document.activeElement, dialogs: $$("dialog[open]") };
   untitle();
   document.body.setAttribute("data-ok-covered", "");
   (document.querySelector("dialog[open]") ?? document.body).append(note);
@@ -186,25 +190,79 @@ function uncover() {
   if (document.title === "OikSys") document.title = named;
   if (focus?.isConnected && document.activeElement === document.body) focus.focus({ preventScroll: true });
 }
+
+// What is only on this page and would go with it: what somebody has written in a form, until it is saved or left, and what
+// is shown once ([data-ok-once]). A form or a field that keeps in the tab what is written in it says so ([data-ok-kept]).
+let wrote = null, waits;
+document.addEventListener("input", ({ target }) => { const form = target.closest("form"); if (form && !target.closest("[data-ok-kept]") && target.type !== "search") wrote = { form, sent: false }; });
+document.addEventListener("submit", ({ target }) => { if (target === wrote?.form) wrote.sent = true; }, true);
+// Sent and without a problem beside it, it has been saved: a form of a panel stays there with what it says.
+const unsaved = ({ form, sent }) => form.isConnected && [...form.elements].some(({ value }) => value) && !(sent && !$(".ok-problem, [aria-invalid=true]", form.closest("dialog, .ok-panel") ?? form));
+// And the question that saving it has opened.
+const held = () => [...new Set([...$$("[data-ok-once]"), ...(wrote && unsaved(wrote) ? [wrote.form] : [])].map((one) => one.closest("dialog") ?? one).concat($$("dialog[open]").filter((one) => !covered.dialogs.includes(one))))];
+/**
+ * Back after more than a minute: the page is asked for again, whichever it is. So a new page needs nothing for it, each
+ * part is there as soon as it has been read, and one that does not answer says it alone. What is held stays by itself on
+ * the page, with nothing else of before, until it is saved or left; what is on its way to be saved arrives first.
+ */
+function reopen() {
+  clearTimeout(waits);
+  const { note, leave } = covered, own = leave ? [] : held(), alone = own.length > 0;
+  if (!alone && !sending()) { spot(); return location.reload(); }
+  for (const one of $$("[data-ok-apart]")) if (!own.includes(one)) one.removeAttribute("data-ok-apart");
+  for (const one of own) one.setAttribute("data-ok-apart", "");
+  if (covered.alone !== alone) {
+    covered.alone = alone;
+    note.classList.toggle("is-apart", alone);
+    note.textContent = alone ? T.frame.apart : T.loading;
+    if (alone) note.append(Object.assign(document.createElement("button"), { type: "button", textContent: T.frame.leave, onclick: () => { covered.leave = true; reopen(); } }));
+  }
+  if (!note.isConnected) document.body.append(note);
+  waits = setTimeout(reopen, 500);
+}
+// Where each part was scrolled to: the page on a phone, and on a computer its work, or the list and what is open beside
+// it. Each one comes back there as soon as it is long enough, unless a finger is first.
+const SPOT = "ok:spot", parts = () => [document.scrollingElement, $(".ok-stage"), $(".ok-split > .ok-list-area"), $(".ok-split > .ok-panel")];
+function spot() { try { sessionStorage.setItem(SPOT, JSON.stringify([location.href, parts().map((one) => one?.scrollTop ?? 0)])); } catch { /* private mode */ } }
+function land() {
+  let at, left;
+  try { [at, left] = JSON.parse(sessionStorage.getItem(SPOT)) ?? []; sessionStorage.removeItem(SPOT); } catch { /* private mode */ }
+  if (at !== location.href || !left?.some(Boolean)) return;
+  const over = new AbortController(), put = () => {
+    parts().forEach((one, i) => { if (left[i] && one && one.scrollHeight - one.clientHeight >= left[i]) { one.scrollTop = left[i]; left[i] = 0; } });
+    if (!left.some(Boolean)) over.abort();
+  };
+  const drawn = new MutationObserver(put), grown = new ResizeObserver(put);
+  over.signal.addEventListener("abort", () => { drawn.disconnect(); grown.disconnect(); });
+  for (const first of ["wheel", "touchstart", "keydown", "pointerdown"]) addEventListener(first, () => over.abort(), { passive: true, signal: over.signal });
+  drawn.observe(document.body, { childList: true, subtree: true });
+  grown.observe(document.body);
+  // A picture that comes makes its part longer, and nothing else tells it.
+  addEventListener("load", put, { capture: true, signal: over.signal });
+}
+
 const returns = new Set();
 /** Somebody is back: whether it is still theirs, and then what they may see now. Of two at once, the last one counts. */
 async function look() {
   const mine = ++turn;
+  clearTimeout(waits);
   try {
     if (await (covered ? theirs() : ended()) || mine !== turn) return;
-    await Promise.all([...returns].map((tell) => tell(Boolean(covered))));
+    if (whole && covered?.long) return reopen();
+    await Promise.all([...returns].map((tell) => tell()));
     if (covered && mine === turn) uncover();
   } catch {
     if (!covered || mine !== turn) return;
     const retry = Object.assign(document.createElement("button"), { type: "button", textContent: T.retry });
     retry.addEventListener("click", () => { covered.note.textContent = T.loading; look(); });
+    covered.alone = null;
     covered.note.replaceChildren(T.frame.unread, retry);
   }
 }
 /**
  * What a page reads again when somebody comes back to it, so that what was taken from them leaves without waiting for them
- * to do anything. It says when it has ended; `sure`, that nothing may stay that could not be read again.
- * @param {(sure: boolean) => Promise<unknown> | void} tell
+ * to do anything. It says when it has ended. After more than a minute nobody is told: the page is loaded again.
+ * @param {() => Promise<unknown> | void} tell
  */
 export const returned = (tell) => { returns.add(tell); };
 
@@ -223,13 +281,13 @@ async function renew() {
 
 /** The band of the page: the number beside the title, the numbers of the views, the main action and the way back. */
 export function band({ onAction, onView, onBack } = {}) {
-  const views = $$("[data-ok-view]"), action = $("[data-ok-action]"), back = $("[data-ok-back]"), plain = (event) => !(event.metaKey || event.ctrlKey || event.shiftKey || event.button);
+  const views = $$("[data-ok-view]"), action = $("[data-ok-action]"), back = $("[data-ok-back]"), number = $("[data-ok-count]"), plain = (event) => !(event.metaKey || event.ctrlKey || event.shiftKey || event.button);
   for (const view of views) view.addEventListener("click", (event) => { if (plain(event) && onView) { event.preventDefault(); onView(view.dataset.okView); } });
   action?.addEventListener("click", () => onAction?.(action.dataset.okAction));
   back?.addEventListener("click", (event) => { if (plain(event) && onBack) { event.preventDefault(); onBack(); } });
   return {
     // An answer may come when the session has ended and the page has left.
-    count: (n) => { const place = $("[data-ok-count]"); if (place) place.textContent = n == null ? "" : n; },
+    count: (n) => { if (number) number.textContent = n == null ? "" : n; },
     view: (id, counts = {}) => { for (const view of views) { view.dataset.okView === id ? view.setAttribute("aria-current", "true") : view.removeAttribute("aria-current"); $("[data-ok-view-count]", view).textContent = counts[view.dataset.okView] || ""; } },
     offer: (on) => { if (action) action.hidden = !on; },
     /** A page is open over the list: where there is no room for both, the band shows the way back (work.css). */
@@ -326,8 +384,12 @@ function health(root) {
 // A module brings the same menu and search catalogue after its document, through the bridge.
 export function startFrame({ root = document, source = data, signal, own } = {}) {
   openSession(over);
+  if (!PREVIEW && ![PAGES.guias, PAGES.all].includes(location.pathname)) drafts.set(LAST, location.pathname);
   person(root, signal);
   search(root, source, signal, own);
+  // A tool in its box keeps its own work: there only the frame is read again.
+  whole = root === document && !document.documentElement.hasAttribute("data-ok-frame");
+  if (whole) land();
   if (root === document) { guard(signal); returned(renew); keyboard(signal); }
   menuConnection(root, signal);
   health(root);

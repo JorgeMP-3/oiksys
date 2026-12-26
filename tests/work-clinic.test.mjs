@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { copyFile } from "node:fs/promises";
+import { copyFile, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { account } from "../test-support/work-pages.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
@@ -255,4 +255,31 @@ test("Inicio says above the list what does not fit and what came badly, and lead
   assert.deepEqual([await page.locator(".ok-row").count(), await page.locator(".ok-none").count()], [0, 0]);
   await open(items, "/next/clientes/", ".ok-client");
   assert.match(await page.locator(".ok-problem.is-list").innerText(), /^Algo de lo que te toca ha llegado mal/);
+});
+
+test("the installed company draft keeps the clinic theme and translates the catalogue once", async t => {
+  const { build } = await import("../src/build.mjs"), { companyService } = await import("../src/company.mjs");
+  const { companyPages } = await import("../src/company-pages.mjs"), { testDb } = await import("../test-support/pg.mjs");
+  const { AccessStore } = await import("../src/access.mjs"), { PermissionsStore } = await import("../src/permissions.mjs");
+  const { MATRIX: matrix } = await import("../src/installation-roles.mjs");
+  const dist = join(await tempDir(t, "company-clinic-"), "portal"), db = await testDb(t);
+  await build(dist);
+  const service = companyService({ db, matrix, access: new AccessStore(db, matrix),
+    permissions: new PermissionsStore(db, matrix), now: Date.now });
+  const session = { id: "owner", user: { is_guest: false, can_manage_roles: true } };
+  const { company, entries } = await service.answer("get", null, session, () => true);
+  assert.equal(company.noun.singular, "paciente");
+  const clients = entries.find(item => item.id === "clients");
+  assert.equal(clients.label, "Clientes");
+  assert.equal(clients.icon, "paw");
+  const { glyph } = await import("../src/frame-person.mjs");
+  const pages = companyPages({ store: service.store, dist, matrix });
+  const html = await readFile(join(dist, "next/index.html"), "utf8");
+  for (const [noun, expected] of [[company.noun, "Pacientes"], [null, "Clientes"],
+    [{ singular: "obra", plural: "obras", gender: "f" }, "Obras"]]) {
+    const { id } = await service.answer("preview", { company: { ...company, name: "Example North", noun } }, session, () => true);
+    const sample = pages.preview(html, service.preview(id, session), "admin", "dark");
+    assert.match(sample, /data-ok-theme="company" data-ok-mode="dark"/);
+    assert.ok(sample.includes(glyph("paw") + "<span>" + expected + "</span>"));
+  }
 });

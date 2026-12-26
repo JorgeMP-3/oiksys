@@ -293,7 +293,7 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
 
   for (const [what, [path, ready, press]] of Object.entries(DIALOGS)) open(`on its side, each field of ${what} is in one line with its button`, path, ready, async ({ page }) => {
     await press(page);
-    const { own, save } = form(page), fields = own.locator("input:not([type=checkbox], [type=radio]), select, textarea");
+    const { own, save } = form(page), fields = own.locator("input:not([type=checkbox], [type=radio], [type=file]), select, textarea");
     await own.waitFor();
     for (const low of STRIPS) for (const field of await fields.all()) {
       await field.focus();

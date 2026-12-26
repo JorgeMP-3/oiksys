@@ -461,8 +461,52 @@ async function check() {
   await recover(admin, guest, id);
 }
 
+// Separate rehearsal on a fresh lab. It exercises the proposed interface
+// with real cookies, an installed site and the ordinary maintenance commands.
+async function companyRehearsal() {
+  const page = await enroll(settings.FIRST_ADMIN);
+  step = "edit the installed company";
+  await page.goto(origin + "/next/empresa/");
+  await page.locator("#ok-name").fill("Example & Studio");
+  await page.locator('input[type="file"]').setInputFiles("deploy/server/test/workshop.svg");
+  await page.locator('.ok-grounds img[src^="data:"]').first().waitFor();
+  await page.locator('[name="colour"]').last().check();
+  await page.locator(".ok-hex").fill("#124357");
+  await page.locator('[data-ok-view="words"]').click();
+  await page.locator(".ok-chip").nth(4).click();
+  const saved = page.waitForResponse(r => r.url() === origin + "/api/company/v1" && r.request().method() === "PUT");
+  await page.locator('[data-ok-action="save-company"]').click();
+  const response = await saved;
+  assert.equal(response.status(), 200);
+  const { company, revision } = await response.json();
+  assert.equal(revision, 2);
+  assert.equal(company.name, "Example & Studio");
+  assert.equal(company.noun.singular, "obra");
+  assert.equal(company.colour, "#124357");
+  assert.match(company.logo.src, /\.png$/);
+  const checkVersion = async label => {
+    step = "check installed company " + label;
+    await page.goto(origin + "/next/clientes/");
+    await page.locator(".ok-brand-company").first().waitFor();
+    assert.equal(await page.locator(".ok-brand-company").first().textContent(), company.name);
+    assert.match(await page.title(), /Obras/i);
+    const result = await page.evaluate(async () => {
+      const current = await (await fetch("/api/company/v1")).json();
+      const image = new Image();
+      image.src = current.company.logo.src;
+      await image.decode();
+      return [current.revision, current.company, image.naturalWidth];
+    });
+    assert.deepEqual(result, [revision, company, company.logo.width]);
+    console.log("Company and logo verified", label);
+  };
+  await checkVersion("saved");
+  if (process.argv.includes("--recovery")) await rehearse(checkVersion);
+}
+
 try {
-  await check();
+  if (process.argv.includes("--company")) await companyRehearsal();
+  else await check();
   assert.equal(external.size, 0, "A page requested an external resource");
 } catch (error) {
   console.error("Failed at", step, error.name, error.cause?.code ?? "", error.stack?.match(/(?:accounts|applications).mjs:\d+/g)?.join(", "));

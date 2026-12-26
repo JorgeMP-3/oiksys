@@ -20,6 +20,9 @@ import { writeFrame } from "./frame-person.mjs";
 import { personMenu, preferences } from "./person-menu.mjs";
 import { FRAME_ROOT, frameRoute, usualLocation } from "./frame-entry.mjs";
 import { RoleStore, UUID } from "./roles.mjs";
+import { companyPages, companyCss } from "./company-pages.mjs";
+import { companyService } from "./company.mjs";
+import { CompanyError } from "./company-store.mjs";
 import { SettingsStore } from "./admin-settings.mjs";
 import { Invitations, InvitationError } from "./invitations.mjs";
 import { AdoptedResends, AdoptedResendError } from "./adopted-resends.mjs";
@@ -43,6 +46,8 @@ import { wanted as wantedPlaneLinks, diff as diffPlaneLinks, apply as applyPlane
 import { auditLog, auditQuery } from "./audit-log.mjs";
 import { emergencyPerson, redeem } from "./auth-oidc/emergency.mjs";
 import { ClientRegistry, RegistryError, registryService } from "./clients.mjs";
+import { problemStore, problemError } from "./problems.mjs";
+import { API as PROBLEMS, LIMITS as PROBLEM_LIMITS } from "../public/_frame/v1/problems-model.js";
 import { AccessStore, currentActor, currentPerson } from "./access.mjs";
 import { ViewsStore, forgetPerson } from "./views.mjs";
 import { PermissionsStore, authenticatedService, createPermissionsService } from "./permissions.mjs";
@@ -178,6 +183,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   });
   const db = instrumentDb(injected ?? connect(config.database));
   const membership = new Membership(db, SERVICES.plane ? config.membershipMode ?? '0' : '1', undefined, config.ownerIds);
+  const problems = problemStore(db, now);
   const membershipReady = membership.prepare().then(() => true, () => false);
   const store = new SessionStore({ db, key: config.key, now });
   const personalTokens = createPersonalTokens(db, now);
@@ -236,6 +242,8 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   // directory mounted read-only; publishing or going back does not deploy it again. The permission for each tool is
   // PermissionsStore.mayUseTool(personId, toolId).
   const publishedTools = config.tools ? new PublishedTools({ dir: config.tools.dir, b2: config.tools.b2, db, now }) : null;
+  const company = companyService({ db, matrix: config.matrix, access: sectionAccess, published: publishedTools, permissions, now });
+  const branding = companyPages({ store: company.store, dist: config.dist, matrix: config.matrix });
   const toolPermission = toolPermissionOverride ?? (typeof permissions.mayUseTool === "function"
     ? (id, name) => permissions.mayUseTool(id, name) : async () => false);
   // The published tools this person can use now (level and panel permission); a tool probe session sees only its tool.
@@ -647,6 +655,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   }
   const identityHandler = config.identity?.signer?.modules?.length ? createIdentityHandler({ sessions: store, signer: config.identity.signer,
     authenticate: authenticated, isInternalRequest: config.identity.isInternalRequest, revalidate: stillAnchored,
+    hiddenPage: async path => branding.hidden(await company.store.current(), path),
     secondFactor: agentsSecondFactor, secondFactorHolder: agentsFactorHolder,
     b2: config.tools?.b2 && publishedTools ? { resolve: async name => (await publishedTools.active(name))?.manifest,
       allowed: (user, tool) => mayUse(user, tool, toolPermission),
@@ -734,7 +743,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   const planeConnected = session => SERVICES.plane && session.tokens.provider !== OIDC && session.tokens.provider !== "emergency";
   // Same signals as /auth/session. AccessStore.forRole has a legacy fallback to the installation seed.
   // Never apply that fallback to a personal document after an administrator may have closed a section.
-  async function pageFor({ user, plane_connected, capabilities, search, views: useViews }) {
+  async function pageFor({ user, plane_connected, capabilities, search, views: useViews }, matrix = config.matrix) {
     if (user?.is_guest !== false || user.role === "client") return null;
     const levels = user.role ? (await sectionAccess.matrix())[user.role] ?? {} : null;
     // Match the scope in identity.v1. In shadow mode the built-in modules still receive only the Plane project list. An
@@ -750,13 +759,17 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     const own = await preferences(
       () => publishedTools ? usableTools(user, { tokens: {} }, true) : [],
       () => useViews ? views.menuOrder(user) : undefined);
-    return personMenu({ matrix: config.matrix, user, see: id => id === "webs" ? webAccess : roles.canSee(user, id, levels), readable, applications,
+    return personMenu({ matrix, user, see: id => id === "webs" ? webAccess : roles.canSee(user, id, levels), readable, applications,
       connected: plane_connected, workspace: config.workspace, search, approve: capabilities.format_approvals,
-      events: config.events, gallery: Boolean(publishedTools), company: config.company === true, ...own });
+      events: config.events, gallery: Boolean(publishedTools), problems: true, ...own });
   }
-  const pageOf = session => pageFor({ user: session.user, plane_connected: planeConnected(session),
+  const pageOf = (session, show) => pageFor({ user: session.user, plane_connected: planeConnected(session),
     views: config.views, search: config.search,
-    capabilities: { format_approvals: config.formatApprovalsEnabled && session.tokens.scope === APPROVAL_SCOPE } });
+    capabilities: { format_approvals: config.formatApprovalsEnabled && session.tokens.scope === APPROVAL_SCOPE } }, show?.matrix);
+  async function adminRead(res, { status, body }) {
+    const show = status === 200 && await branding.current();
+    return json(res, status, show ? show.admin(body) : body);
+  }
   async function staticFile(req, res, path, team = false, session = null) {
     const root = await realpath(config.dist);
     let file = resolve(root, "." + path);
@@ -773,11 +786,33 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       const found = assets.get(file), asset = found && team ? { ...found, cache: found.cache.endsWith("no-cache") ? "private, no-cache" : "private, max-age=3600, must-revalidate" } : found;
       // A restart can change the set of installed modules since the static build.
       const dynamicRoles = path === "/roles.json" && CONFIGURED.length;
-      const data = dynamicRoles ? Buffer.from(publicRoles(config.matrix)) : asset?.data ?? await readFile(file);
+      let data = dynamicRoles ? Buffer.from(publicRoles(config.matrix)) : asset?.data ?? await readFile(file);
+      const builtPath = "/" + posix.relative(root, file);
+      const id = new URL(req.url, PUBLIC_ORIGIN).searchParams.get("c");
+      if (id && builtPath.endsWith(".js")) {
+        // The build's public defaults stay available at sign-in. Only team
+        // sessions receive the live role names for profile suggestions.
+        if (builtPath === "/profile-model.js" && session?.user?.is_guest !== false)
+          return staticResponse(req, res, data, MIME[".js"]);
+        const revised = await branding.asset(builtPath, data, id);
+        if (revised) return staticResponse(req, res, revised, MIME[".js"]);
+        if (id.length === 16 && (builtPath === "/profile-model.js" || builtPath.startsWith("/_frame/v1/"))) return res.writeHead(404).end();
+      }
+      const show = (builtPath.endsWith(".html") || builtPath === "/roles.json" || builtPath === "/manifest.webmanifest")
+        && await branding.current();
+      if (show) {
+        if (session && branding.hidden(show.company, path))
+          return res.writeHead(302, { location: "/next/todo/", "cache-control": "no-store" }).end();
+        if (builtPath === "/roles.json") {
+          const viewer = await authenticated(req, res);
+          if (viewer.user.is_guest === false) data = Buffer.from(publicRoles(show.matrix));
+        } else if (builtPath === "/manifest.webmanifest") data = Buffer.from(show.manifest(data.toString()));
+        else data = Buffer.from(show.template(data.toString(), builtPath));
+      }
       if (session && extname(file) === ".html" && data.includes("<!--ok:menu-->")) {
         if (data.includes("<!--ok:box-->")) return errorPage(req, res, 404); // half a page: the server fills it in
         if (session.tokens.provider === "sonda") return res.writeHead(403).end();
-        const page = await pageOf(session);
+        const original = await pageOf(session, show), page = show ? show.page(original) : original;
         if (!page || !await store.active(session.id)) return res.writeHead(403).end();
         // Always a fresh, complete document, including on a conditional, Range or HEAD request.
         const html = Buffer.from(renderFrame(data.toString("utf8"), page));
@@ -798,8 +833,10 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   // Use the public error pages for navigations. Keep the status and the private, uncached response.
   async function errorPage(req, res, status) {
     const navigation = ["GET", "HEAD"].includes(req.method) && (req.headers["sec-fetch-mode"] === "navigate" || /\btext\/html\b/.test(req.headers.accept ?? ""));
-    const page = navigation || status === 403 ? await readFile(join(config.dist, status + ".html")).catch(() => null) : null;
+    let page = navigation || status === 403 ? await readFile(join(config.dist, status + ".html")).catch(() => null) : null;
     if (!page) return res.writeHead(status).end(status === 404 ? "No encontrado" : undefined);
+    const show = await branding.current();
+    if (show) page = Buffer.from(show.template(page.toString(), "/" + status + ".html"));
     res.writeHead(status, { "content-type": "text/html; charset=utf-8", "content-length": page.length, "cache-control": "private, no-store" });
     res.end(req.method === "HEAD" ? undefined : page);
   }
@@ -831,8 +868,11 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     if (isPage) {
       res.setHeader("Content-Security-Policy", toolPageCsp(CSP, PUBLIC_ORIGIN, name));
       const own = boxConfig(active.manifest, await currentBoxCatalogue(), { actionsEnabled });
-      const page = await pageOf(session), built = page && await readFile(join(config.dist, "_frame/v1/tool.html"), "utf8").catch(() => null);
-      const html = Buffer.from(built ? renderFrame(toolInFrame(built, active.manifest, own), page) : toolPage(active.manifest, own));
+      const show = await branding.current();
+      const page = await pageOf(session, show), built = page && await readFile(join(config.dist, "_frame/v1/tool.html"), "utf8").catch(() => null);
+      if (branding.hidden(show?.company, url.pathname)) return res.writeHead(302, { location: "/next/todo/" }).end();
+      const template = show && built ? show.template(built, "/_frame/v1/tool.html") : built;
+      const html = Buffer.from(template ? renderFrame(toolInFrame(template, active.manifest, own), show ? show.page(page) : page) : toolPage(active.manifest, own));
       res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-length": html.length, ...(built ? { "cache-control": "private, no-store" } : {}) });
       return res.end(req.method === "HEAD" ? undefined : html);
     }
@@ -906,6 +946,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     if (VISTA_HOST && host === VISTA_HOST) return webs.serve(req,res);
     if (!portalHost(host)) return res.writeHead(404).end();
     portalHeaders(res);
+    let problemRoute = false;
     try {
       if (!req.url.startsWith("/") || req.url.startsWith("//") || req.url.length > 8192) throw new OAuthError(400, "invalid_url");
       const url = new URL(req.url, PUBLIC_ORIGIN);
@@ -917,6 +958,45 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         return json(res, 404, { error: { code: 'not_found' } });
       if (path.startsWith('/api/kit/v1/')) return await kitRead(req, res, url);
       if ((path === "/api/views/v1" || path.startsWith("/api/views/v1/")) && !config.views) throw new OAuthError(404, "not_found");
+      if (path === "/brand/company/colours.css" && ["GET", "HEAD"].includes(req.method)) {
+        const hex = url.searchParams.get("c");
+        if (!/^[a-f0-9]{6}$/.test(hex ?? "")) return res.writeHead(404).end();
+        res.writeHead(200, { "content-type": MIME[".css"], "cache-control": "private, no-store" });
+        return res.end(req.method === "HEAD" ? undefined : companyCss("#" + hex));
+      }
+      if (!["GET", "HEAD"].includes(req.method)) {
+        let referring;
+        try { if (req.headers.referer) referring = new URL(req.headers.referer); } catch { /* No referring page. */ }
+        if (url.searchParams.has("vista") || (referring?.pathname === "/next/" && referring.searchParams.has("vista")))
+          return json(res, 503, { error: { code: "preview" } });
+      }
+      const previewLogo = path === "/brand/company/preview.png";
+      if ((path === "/next/" || previewLogo) && url.searchParams.has("vista")) {
+        const [id, role] = url.searchParams.get("vista").split(".");
+        const session = await pageSession(req, res);
+        res.removeHeader("set-cookie");
+        const draft = session && company.preview(id, session);
+        if (!draft) return res.writeHead(403).end();
+        // Without a role, what somebody sees before signing in.
+        const built = file => readFile(join(config.dist, file), "utf8"), mode = url.searchParams.get("modo");
+        const body = previewLogo ? draft.bytes
+          : role === undefined ? branding.previewEntry(await built("next/entrada/index.html"), draft, mode)
+          : branding.preview(await built("next/index.html"), draft, role, mode);
+        if (!body || !await store.active(session.id)) return res.writeHead(403).end();
+        // Both resources inherit private, no-store and nosniff from portalHeaders.
+        res.writeHead(200, { "content-type": MIME[previewLogo ? ".png" : ".html"],
+          "content-security-policy": previewLogo ? "default-src 'none'; sandbox" :
+            "default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox allow-same-origin" });
+        return res.end(req.method === "HEAD" ? undefined : body);
+      }
+      const png = /^\/brand\/company\/([0-9a-f]{64})\.png$/.exec(path);
+      if (png && ["GET", "HEAD"].includes(req.method)) {
+        const image = await company.store.image(png[1]);
+        if (!image) return res.writeHead(404).end();
+        res.writeHead(200, { "content-type": "image/png", "x-content-type-options": "nosniff",
+          "content-security-policy": "default-src 'none'; sandbox", "cache-control": "private, max-age=86400, immutable" });
+        return res.end(req.method === "HEAD" ? undefined : image);
+      }
       const probeCookie = cookies(req).get(COOKIE);
       if (probeCookie) {
         const probeSession = await store.get(probeCookie);
@@ -1172,6 +1252,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       }
       if (/^\/api\/herramientas\/v1\/[^/]+\/acciones\//.test(path) && !actionsEnabled) return json(res, 404, { error: { code: 'not_found' } });
       if (path.startsWith("/api/") || path === "/auth/session" || path === "/auth/logout") {
+        problemRoute = path === PROBLEMS || path.startsWith(PROBLEMS + "/");
         const session = await authenticated(req, res);
         let identity = session.user;
         if (!["GET", "HEAD"].includes(req.method)) {
@@ -1188,6 +1269,18 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
             issuer: config.oidc?.client?.issuer }, req.method, url, () => requestBody(req).catch(() => null));
           return json(res, result.status, result.body);
         }
+        if (problemRoute) {
+          if (identity.is_guest !== false) throw new OAuthError(403, "forbidden");
+          const body = req.method === "POST" ? await requestBody(req, PROBLEM_LIMITS.body) : null;
+          const result = await problems.perform(req.method, path.slice(PROBLEMS.length), url.searchParams, body, identity,
+            tx => currentPerson(tx, roles, identity, session.id, now(), () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now }))));
+          if (result.image) {
+            res.writeHead(200, { "content-type": "image/png", "content-security-policy": "default-src 'none'; sandbox" });
+            return res.end(req.method === "HEAD" ? undefined : result.image);
+          }
+          if (result.retry) res.setHeader("Retry-After", String(result.retry));
+          return json(res, result.status, result.body);
+        }
         // Clients switched off from the panel (clientes.pueden_entrar): the guest keeps their session to see the
         // notice and sign out, but /auth/session does not bring their projects and the rest of /api/ gives 403. Plane
         // does not change.
@@ -1199,6 +1292,22 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         // Access by section of the role (oiksys.access.v1): that of the database; without it, the seed of
         // the installation matrix.
         const levels = await sectionAccess.forRole(identity.role), see = section => roles.canSee(identity, section, levels);
+        if (path === "/api/company/v1" || path === "/api/company/v1/back" || path === "/api/company/v1/preview") {
+          if (identity.is_guest !== false || identity.can_manage_roles !== true) throw new OAuthError(403, "forbidden");
+          const action = path.endsWith("/back") ? "back" : path.endsWith("/preview") ? "preview" : req.method.toLowerCase();
+          if (req.method !== ({ get: "GET", put: "PUT", preview: "POST", back: "POST" })[action])
+            throw new OAuthError(405, "method_not_allowed");
+          const authorized = tx => currentActor(tx, roles, identity, session.id, now(),
+            () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now })));
+          try {
+            const body = action === "get" ? null : await requestBody(req, 600_000);
+            return json(res, 200, await company.answer(action, body, session, authorized));
+          } catch (error) {
+            if (error instanceof CompanyError) return json(res, error.status, { error: error.error });
+            if (error instanceof OAuthError && error.status === 413) return json(res, 413, { error: { code: "too_large" } });
+            throw error;
+          }
+        }
         const personalRoute = path === '/api/bff/v1/personal-tokens' || path.startsWith('/api/bff/v1/personal-tokens/');
         const adminTokens = path === '/api/admin/personal-tokens' || path.startsWith('/api/admin/personal-tokens/');
         if (personalRoute || adminTokens) {
@@ -1664,7 +1773,8 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           if (!["GET", "PUT"].includes(req.method)) throw new OAuthError(405, "method_not_allowed");
           const authorized = tx => currentActor(tx, roles, identity, session.id, now(),
             () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now })));
-          const result = req.method === "GET" ? await settings.read(identity) : await settings.update(identity, await requestBody(req), authorized);
+          if (req.method === "GET") return await adminRead(res, await settings.read(identity));
+          const result = await settings.update(identity, await requestBody(req), authorized);
           return json(res, result.status, result.body);
         }
         // Notices of Eventos in Inicio: only the clients this person may read, checked now. Off, 404.
@@ -1688,7 +1798,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         if (path === "/api/admin/access") {
           if (!["GET", "PUT"].includes(req.method)) throw new OAuthError(405, "method_not_allowed");
           if (url.search) throw new OAuthError(400, "invalid_request");
-          if (req.method === "GET") { const result = await sectionAccess.read(identity); return json(res, result.status, result.body); }
+          if (req.method === "GET") return await adminRead(res, await sectionAccess.read(identity));
           const body = await requestBody(req);
           const result = await sectionAccess.update(identity, body, tx => currentActor(tx, roles, identity, session.id, now(),
             () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now }))));
@@ -1698,7 +1808,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         if (path === "/api/admin/permisos") {
           if (!["GET", "PUT"].includes(req.method)) throw new OAuthError(405, "method_not_allowed");
           if (url.search) throw new OAuthError(400, "invalid_request");
-          if (req.method === "GET") { const result = await permissions.read(identity, publishedTools); return json(res, result.status, result.body); }
+          if (req.method === "GET") return await adminRead(res, await permissions.read(identity, publishedTools));
           const body = await requestBody(req, 65536);
           const result = await permissions.update(identity, body, tx => currentActor(tx, roles, identity, session.id, now(),
             () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now }))), publishedTools);
@@ -1814,11 +1924,13 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       if (clean === "/_frame/v1/frame.json") {
         const session = live && await pageSession(req, res);
         if (!session) return res.writeHead(401).end();
-        const page = session.tokens.provider !== "sonda" && await pageOf(session);
+        const show = await branding.current();
+        const page = session.tokens.provider !== "sonda" && await pageOf(session, show);
         if (!page) return res.writeHead(403).end();
-        const template = JSON.parse(await readFile(join(config.dist, "_frame/v1/frame.json"), "utf8"));
+        const text = await readFile(join(config.dist, "_frame/v1/frame.json"), "utf8");
+        const template = show ? show.frame(text) : JSON.parse(text);
         if (!await store.active(session.id)) return res.writeHead(401).end();
-        const frame = renderFrame(template, page, { current: url.searchParams.get("current"), path: url.searchParams.get("path") });
+        const frame = renderFrame(template, show ? show.page(page) : page, { current: url.searchParams.get("current"), path: url.searchParams.get("path") });
         const body = Buffer.from(JSON.stringify(frame));
         res.writeHead(200, { "content-type": MIME[".json"], "content-length": body.length, "cache-control": "private, no-store" });
         return res.end(req.method === "HEAD" ? undefined : body);
@@ -1866,10 +1978,12 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       }
       // Choosing the HTML before painting avoids loading internal menus and readers for the guest.
       if (portalPage) {
+        if (clean === "/next/empresa/" || clean === "/next/empresa/index.html") {
+          if (session.user.is_guest !== false || session.user.can_manage_roles !== true) return await errorPage(req, res, 403);
+          res.setHeader("Content-Security-Policy", CSP.replace(/frame-src [^;]+/, "frame-src 'self'"));
+        }
         if ((clean === "/equipo" || clean.startsWith("/equipo/")) && !session.user.can_manage_roles)
           return await errorPage(req, res, 403);
-        // «Tu empresa» needs a server that keeps what a company changes (oiksys-company.v1). This one does not yet.
-        if (config.company !== true && frame?.file === PAGES.company + "index.html") return await errorPage(req, res, 404);
         if (/^\/(?:next\/)?webs(?:\/index\.html|\/)?$/.test(clean)) {
           if (!VISTA_HOST) return await errorPage(req, res, 404);
           if (session.user.is_guest || !roles.canSee(session.user, "webs")) return await errorPage(req, res, 403);
@@ -1880,9 +1994,16 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         if (session.user.is_guest) return await staticFile(req, res, Object.hasOwn(IDENTITY_MODULES, deniedModule ?? "") ? `/next/invitado/sin-acceso/${deniedModule}/` : "/next/invitado/");
         return await staticFile(req, res, clean, TEAM_DATA.test(clean), session);
       }
+      if (clean === "/profile-model.js" && url.searchParams.has("c"))
+        return await staticFile(req, res, clean, true, await pageSession(req, res));
       return await staticFile(req, res, clean, TEAM_DATA.test(clean));
     } catch (error) {
       const status = error instanceof OAuthError && [400, 401, 403, 404, 405, 409, 413, 415, 429, 503].includes(error.status) ? error.status : 503;
+      if (problemRoute && !res.headersSent) {
+        const [code, reason] = ({ 401: [401, "authentication_required"], 403: [403, "forbidden"],
+          400: [422, "invalid_request"], 415: [422, "invalid_request"], 413: [413, "too_large"] })[status] ?? [503, "unavailable"];
+        return json(res, code, problemError(code, reason).body);
+      }
       // Never log the URL/query, cookies, Basic, bearer, bodies or messages of the issuer.
       if (!res.headersSent && req.url.startsWith("/api/webs")) json(res,status,{error:websError(error instanceof OAuthError ? error.code : "webs_unavailable")});
       else if (!res.headersSent && error instanceof OAuthError && NAMED_REASONS[error.code] === status) json(res, status, { error: { code: error.code } });
@@ -1901,6 +2022,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   // earlier expires after 30 days too.
   const timer = setTimer(() => { flushRevocations().catch(() => {}); invitations?.drain().catch(() => {}); adoptedResends?.drain().catch(() => {}); if (mfa?.gateway) mfa.drain().catch(() => {});
     events.prune().catch(() => {}); teamActions?.recoverPending().catch(() => {}); homeTimes.tick(); if (consentStore) { consentStore.expireUnassigned().catch(() => {}); consentStore.scrubTerminals().catch(() => {}); } }, 30_000).unref();
+  server.once("listening", () => { problems.prune().catch(() => {}); });
   server.on("close", () => { clearTimer(timer); homeTimes.close(); if (!injected) db.close().catch(() => {}); });
   return Object.assign(server, { db, pageFor, membershipReady, sessionStore: store, roleStore: roles, websStore: webs.store, permisosStore: permissions, flushRevocations });
 }

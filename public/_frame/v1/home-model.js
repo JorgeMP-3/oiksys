@@ -10,6 +10,7 @@
 import { displayDate } from "../../display-dates.js";
 import { planeLink, readableReason, urgencyOf, URGENCY } from "./work-model.js";
 import { CLIENT_ID } from "./client-id.js";
+import { placeOfProblem } from "./problems-model.js";
 import T from "./es-work.js";
 
 const t = T.home;
@@ -43,9 +44,16 @@ const partOf = (part) => {
  * - `next`, the address of the older ones, and `all`, where all of them are;
  * - `wrong` and `stray`, the items that came badly (`applicationRows`);
  * - `missing`, the parts that could not be read, and `partial`, the ones read by halves: names of `missingNames`;
- * - `more`, what there is besides and where: `{ id, href }`.
+ * - `more`, what there is besides and where: `{ id, href }`;
+ * - `total`, how many wait there in all, also the ones that have not come. Null when it does not say it.
  */
-export const about = ({ next = null, all = null, wrong = [], stray = [], missing = [], partial = [], more = [] }) => ({ next, all, wrong, stray, missing, partial, more });
+export const about = ({ next = null, all = null, wrong = [], stray = [], missing = [], partial = [], more = [], total = null }) => ({ next, all, wrong, stray, missing, partial, more, total });
+const count = (value) => (Number.isSafeInteger(value) && value >= 0 ? value : null);
+/**
+ * Whether a source says that it is not here, or not of this person: nothing is said about it. Without their account of
+ * Plane, a line above the list of Inicio already says it, and how to connect it.
+ */
+export const isAbsent = (error) => [403, 404].includes(error?.status) || (error?.status === 409 && error.code === "plane_link_required");
 const invalid = (source) => { throw Object.assign(new Error(`${source}_invalid`), { status: 502 }); };
 
 /** What the address says: the view and the open row. Anything it does not know is «Te toca» with nothing open. */
@@ -59,6 +67,14 @@ export function addressOf(search, { view, open = null, form = false }) {
   for (const [name, value] of [["ver", VIEW_IN_ADDRESS[view]], ["abre", open], ["nuevo", form ? "1" : ""]]) value ? params.set(name, value) : params.delete(name);
   const query = params.toString();
   return query ? "?" + query : "";
+}
+
+// Where each section of the previous Bandeja is now. Its address leads to Inicio with what it had behind it.
+const OF_TRAY = { "#ha-entrado": "mine", "#en-mis-piezas": "arrived", "#avisos": "arrived" };
+/** The view an address of Bandeja asks for, and whether it is with what was already seen (`?ver=todo`). Null for any other address. */
+export function fromTray(search, hash = "") {
+  const view = Object.hasOwn(OF_TRAY, hash) ? OF_TRAY[hash] : new URLSearchParams(search).get("ver") === "todo" ? "arrived" : null;
+  return view && { view, seen: view === "arrived" };
 }
 
 const base = { client: null, context: "", due: null, at: null, href: null, out: false, body: "", facts: [], people: [], revision: null, actions: [], unread: false, urgent: false, shared: false };
@@ -158,15 +174,23 @@ export function outcomeOf(value) {
   return ["approve", "changes", "done", "classify"].includes(one?.action) && text(one.title) ? { action: one.action, title: text(one.title), by: text(one.by?.name) ?? "", by_id: one.by?.id ?? null, at: instant(one.at) } : null;
 }
 
-/** Conversations of GET /api/reception/v1/summary: without a client, somebody has to say whose they are; with one, they have arrived. */
+// The address of a conversation in its application: any other one is not a link.
+const CONVERSATION = /^\/reception\/#rcp_[0-9a-hjkmnp-tv-z]{26}$/;
+// Who writes, and whether somebody of the team passed it on.
+const writes = (sender, item) => [text(sender), item?.forwarded === true ? t.forwarded : ""].filter(Boolean).join(" · ");
+/**
+ * Conversations of GET /api/reception/v1/summary: without a client, somebody has to say whose they are; with one, they
+ * have arrived. The name alone (`client_name`) is what Recepción proposes, and it still waits for somebody to say yes.
+ */
 export function receptionRows(value) {
   if (value?.schema_version !== "oiksys.reception.summary.v1" || !Array.isArray(value.items)) invalid("reception");
   return Object.assign(value.items.filter((item) => text(item?.id)).map((item) => {
     const channel = t.channels[item.channel] ?? t.sources.reception, can = canOf(item), client = item.unassigned ? null : clientOf(item.client) ?? clientOf({ name: item.client_name });
-    const own = { title: text(item.title) || channel, client, body: text(item.text), at: instant(item.last_message_at), channel, sender: text(item.sender_display), answered: item.answered ?? null, href: null };
-    return client ? row("reception", item.id, "notice", { ...own, context: `${client.name} · ${channel}`, unread: true, actions: [...(can.has("seen") ? ["seen"] : []), "later"] })
-      : row("reception", item.id, "decision", { ...own, context: [t.noClient, own.sender].filter(Boolean).join(" · "), waits: true, actions: [...(can.has("classify") ? ["classify"] : []), "later"] });
-  }), { next: text(value.next_cursor) || null });
+    const arrived = client && (clientOf(item.client) || can.has("seen")), href = CONVERSATION.test(item.href ?? "") ? item.href : null, open = href ? ["open"] : [];
+    const own = { title: text(item.title) || channel, client, body: text(item.text), at: instant(item.last_message_at), channel, sender: writes(item.sender_display, item), answered: item.answered ?? null, href };
+    return arrived ? row("reception", item.id, "notice", { ...own, context: `${client.name} · ${channel}`, unread: true, actions: [...(can.has("seen") ? ["seen"] : []), "later", ...open] })
+      : row("reception", item.id, "decision", { ...own, proposed: Boolean(client), context: [client ? t.proposed(client.name) : t.noClient, own.sender].filter(Boolean).join(" · "), waits: true, actions: [...(can.has("classify") ? ["classify"] : []), "later", ...open] });
+  }), { next: text(value.next_cursor) || null, total: count(value.pending_total) });
 }
 
 /**
@@ -176,10 +200,10 @@ export function receptionRows(value) {
 export function inboxRows(value, { link }) {
   if (value?.schema_version !== "nexo-recepcion.v1" || !Array.isArray(value.items)) invalid("inbox");
   return Object.assign(value.items.map((item) => {
-    const channel = t.channels[item?.channel] ?? t.sources.reception, place = item?.unassigned === false ? clientOf(item.project) : null, sender = text(item?.sender), href = link(item?.href);
+    const channel = t.channels[item?.channel] ?? t.sources.reception, place = item?.unassigned === false ? clientOf(item.project) : null, sender = writes(item?.sender, item), href = link(item?.href);
     return row("reception", nameless(text(item?.id) || href, text(item?.received_at)), "decision", { title: text(item?.title) || channel, client: place && { id: null, name: place.name }, context: [place?.name ?? t.noClient, sender].filter(Boolean).join(" · "), body: text(item?.summary),
       at: instant(item?.last_message_at) ?? instant(item?.received_at), channel, sender, waits: true, href, out: true, actions: ["openPlane"] });
-  }), { next: text(value.next_cursor?.items) || null });
+  }), { next: text(value.next_cursor?.items) || null, total: count(value.total) });
 }
 /**
  * Recepción first. When its first page says that it is not there (403 or 404), Plane, that checks its own permission; the
@@ -230,14 +254,20 @@ export function clientRows(value) {
   });
 }
 
-/** The notifications of Plane, from GET /api/sections/notifications. The ones already read are kept apart (listsOf). */
+/**
+ * The notifications of Plane, from GET /api/sections/notifications. The ones already read are kept apart (listsOf). It
+ * gives the latest ones, and says how many have not been read in all.
+ */
 export function notificationRows(value, { link }) {
   if (value?.schema_version !== "nexo-notificaciones.v1" || !Array.isArray(value.items)) invalid("notifications");
-  return Object.assign(value.items.filter((item) => text(item?.work_item?.name)).map((item) => {
-    const who = text(item.actor?.display_name) || t.someone, client = clientOf(item.client ?? item.project), own = Boolean(text(item.id)), can = canOf(item);
-    return row("notifications", text(item.id) || nameless(item.created_at, item.work_item.href, item.kind), "notice", { title: `${who} ${t.changes[item.kind] ?? t.changes.other} ${text(item.work_item.name)}${item.kind === "state" && text(item.value) ? t.toState(text(item.value)) : ""}`,
-      client, context: client?.name ?? "", at: instant(item.created_at), body: text(item.text), unread: !item.read, href: link(item.work_item.href), out: true, actions: [...(own && !item.read && can.has("seen") ? ["seen"] : []), ...(own && !item.read ? ["later"] : []), "openPlane"] });
-  }), { all: link(value.href) });
+  const { total, mentions } = value.unread ?? {}, unread = [count(total), count(mentions)].filter((n) => n !== null);
+  // What it changed to, when it says it: a state or a priority.
+  const to = ({ kind, value: now }) => (kind === "state" && text(now) ? t.toState(text(now)) : kind === "priority" && Object.hasOwn(t.priorities, now ?? "") ? t.toPriority(t.priorities[now]) : "");
+  return Object.assign(value.items.filter((item) => item && typeof item === "object").map((item) => {
+    const work = item.work_item ?? {}, name = text(work.name) || text(work.key) || t.aPiece, who = text(item.actor?.display_name) || t.someone, client = clientOf(item.client ?? item.project), own = Boolean(text(item.id)), can = canOf(item);
+    return row("notifications", text(item.id) || nameless(item.created_at, work.href, item.kind), "notice", { title: `${who} ${t.changes[item.kind] ?? t.changes.other} ${name}${to(item)}`, code: text(work.key),
+      client, context: client?.name ?? "", at: instant(item.created_at), body: text(item.text), unread: !item.read, href: link(work.href), out: true, actions: [...(own && !item.read && can.has("seen") ? ["seen"] : []), ...(own && !item.read ? ["later"] : []), "openPlane"] });
+  }), { all: link(value.href), total: unread.length ? unread.reduce((sum, n) => sum + n) : null });
 }
 
 /** The notices of the agents: the list /agent-notices.js has already checked. */
@@ -247,6 +277,19 @@ export function agentRows(notices) {
 }
 
 /** The to-do list of OikSys, for a company without a task manager: GET /api/work/v1/todos (oiksys-work.v1). */
+const TOLD = ["told", "answered", "solved", "reopened"];
+/**
+ * What people tell to whoever administers, and what they are answered (oiksys-problems.v1). The first waits for this person
+ * until somebody answers; the rest is news, and goes when they have read it.
+ */
+export function problemRows(value, { page }) {
+  if (value?.schema_version !== "oiksys-problems.v1" || !Array.isArray(value.items)) invalid("problems");
+  return Object.assign(value.items.filter((item) => text(item?.id) && text(item.title) && TOLD.includes(item.what)).map((item) => {
+    const asks = item.what === "told", who = text(item.from?.name) || t.someone;
+    return row("problems", item.id, asks ? "decision" : "notice", { title: text(item.title), context: t.told[item.what](who), body: text(item.text), at: instant(item.at), last: item.last, trial: value.trial === true, icon: item.kind === "tool" ? "tool" : undefined,
+      ...(asks ? { waits: true, since: instant(item.at) } : { unread: true }), href: placeOfProblem(page, item.id), actions: [...(asks || !item.last ? [] : ["seen"]), "later", "open"] });
+  }), about({ more: value.more > 0 ? [{ id: "problems", href: `${page}?ver=problemas` }] : [] }));
+}
 export function todoRows(value) {
   if (value?.schema_version !== "oiksys-work.v1" || !Array.isArray(value.items)) invalid("todos");
   return value.items.filter((item) => !item?.done).map(todoOf).filter(Boolean);

@@ -31,7 +31,7 @@ import { frameLibraries } from "./frame-libraries.mjs";
 import { allPage, clientsPage, homePage, toolPage } from "./render-layout.mjs";
 import { adminPage } from "./render-admin.mjs";
 import { profilePage } from "./render-profile.mjs";
-import { helpPage } from "./render-help.mjs";
+import { connectionsText, helpPage } from "./render-help.mjs";
 import { piecesPage } from "./render-pieces.mjs";
 import { planPage } from "./render-plan.mjs";
 import { companyPage } from "./render-company.mjs";
@@ -84,6 +84,21 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
     readContent("content/webs.json"),
   ]);
   const site = JSON.parse(contentText(JSON.stringify(SITE)));
+  // Keep the exact insertion points of the company name. A company called
+  // "Plan" must never rename a section, a script identifier or a URL.
+  const slots = {}, marker = "__OK_COMPANY_NAME__";
+  function named(path, source) {
+    const pieces = source.split(marker);
+    if (pieces.length === 1) return source;
+    let offset = 0;
+    slots["/" + path] = pieces.slice(0, -1).map(part => {
+      const start = offset + part.length;
+      offset = start + SITE.installation.name.length;
+      return start;
+    });
+    return pieces.join(SITE.installation.name);
+  }
+  site.installation.name = marker;
   const guides = guidesWithVideos(allGuides, (video) => existsSync(join(installationPublic, "guias/video", `${video}.mp4`)));
   // The OikSys mark of the frame: inlined so its pieces follow light and dark (oiksys-frame.v1).
   const [mark, wordmark, frameMark] = await Promise.all(["oiksys-mark-small.svg", "oiksys-wordmark.svg", "oiksys-mark.svg"].map(async (file) => (await readFile(join(root, "public/_frame/v1/brand", file), "utf8")).trim()));
@@ -126,6 +141,7 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
       continue;
     }
     // The installation's addresses too, from the same site.json.
+    if (file === "_frame/v1/es.js") source = source.replaceAll("{company}", marker);
     const own = file.endsWith(".js") ? installationScript(source) : source;
     if (/\{(?:marca|MARCA|company|COMPANY)\}/.test(own)) await writeFile(join(outDir, file), withNames(own));
     else if (file === "profile-model.js" || own !== source) await writeFile(join(outDir, file), own);
@@ -133,8 +149,8 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
   if (!SERVICES.plane) {
     // The company's own name for the icon of a phone, and Inicio as the page it opens.
     const path = join(outDir, "manifest.webmanifest"), manifest = JSON.parse(await readFile(path, "utf8"));
-    await writeFile(path, JSON.stringify({ ...manifest, start_url: "./next/", short_name: site.installation.name,
-      description: site.installation.name }));
+    await writeFile(path, JSON.stringify({ ...manifest, start_url: "./next/", short_name: SITE.installation.name,
+      description: SITE.installation.name }));
   }
   await writeFile(join(outDir, "roles.json"), publicRoles(BASE_MATRIX));
   await mkdir(join(outDir, "guias"), { recursive: true });
@@ -156,7 +172,7 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
     "next/invitado/index.html": guestPage({ ...common, guides }),
     "next/clientes/index.html": clientsPage(common),
     "next/herramientas/index.html": toolsPage(common),
-    "next/guias/index.html": helpPage({ ...common, news, apps: complete ? [...apps, websApp] : [], guides: complete ? guides : null }),
+    "next/guias/index.html": helpPage({ ...common, news, apps: complete ? [...apps, websApp] : [], guides: complete ? guides : null, connections: complete ? connectionsText({ model: architecture, text: architectureSource }) : "" }),
     "next/perfil/index.html": profilePage({ ...common, matrix, plugins, local: !SERVICES.plane, guides: complete }),
     ...(complete || matrix.sections.some((section) => section.id === "webs") ? { "next/webs/index.html": websPage(common) } : {}),
     ...(SERVICES.plane ? {
@@ -204,7 +220,7 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
   const frameDir = join(outDir, "_frame/v1");
   await writeFile(join(frameDir, "icons.js"), `export default ${JSON.stringify(ICONS)};\nexport const APP_ICONS = ${JSON.stringify(APP_ICONS)};\n`);
   // What a module's page needs to put the frame around itself (mount.js), with the visible name in place.
-  await writeFile(join(frameDir, "frame.json"), withNames(JSON.stringify(frameManifest(common))));
+  await writeFile(join(frameDir, "frame.json"), named("_frame/v1/frame.json", withNames(JSON.stringify(frameManifest(common)))));
   for (const [name, bytes] of await frameLibraries()) {
     await mkdir(dirname(join(frameDir, name)), { recursive: true });
     await writeFile(join(frameDir, name), bytes);
@@ -234,16 +250,23 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
   assertCspSafeCss(mapping, "src/frame-first-paint.css");
   await writeFile(join(shellDir, "shell.css"), (await readFile(join(shellDir, "shell.css"), "utf8")) + "\n" + bridge + firstPaintCss(await readFile(join(frameDir, "tokens.css"), "utf8"), mapping));
   await writeFile(join(shellDir, "pre.js"), (await readFile(join(shellDir, "pre.js"), "utf8")) + firstPaintPre(await readFile(join(frameDir, "pre.js"), "utf8")));
+  const strings = join(frameDir, "es.js");
+  // Resolve the marker before hashing. Imports are versioned afterwards, so
+  // use a dedicated constant instead of character offsets in JavaScript.
+  const copy = await readFile(strings, "utf8");
+  await writeFile(strings, `const INSTALLATION_NAME = ${JSON.stringify(SITE.installation.name)};\n` +
+    copy.replaceAll(marker, '" + INSTALLATION_NAME + "'));
   const versions = Object.fromEntries(await versionFrameAssets(outDir, VERSIONED));
   for (const path of VERSIONED) versions[path] ??= await hashOf(join(outDir, path));
   for (const [path, html] of Object.entries(pages)) {
     const file = join(outDir, path);
     await mkdir(dirname(file), { recursive: true });
     // A frame page names every module its entry script will import, with the address the import itself carries.
-    const document = await withPreloads(versionAssets(withNames(html), versions), outDir);
+    const document = named(path, await withPreloads(versionAssets(withNames(html.replaceAll("{company}", marker)), versions), outDir));
     assertCspSafeHtml(document, path);
     await writeFile(file, document);
   }
+  await writeFile(join(frameDir, "company-slots.json"), JSON.stringify(slots));
   return { outDir, pages: Object.keys(pages), example: Boolean(news.example) };
 }
 

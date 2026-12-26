@@ -8,7 +8,7 @@ import { daysAgo } from "../calendar.mjs";
 import { DEMO_SESSION_MS, demoTransport, listenDemo, respond } from "../demo.mjs";
 import { companyDemo, companyFrame } from "../example/company-data.mjs";
 import { workRoutes } from "../work-routes.mjs";
-import { helpDesk } from "../example/help-data.mjs";
+import { seedProblems } from "../problem-fixtures.mjs";
 import { localDesks } from "../example/local-desks.mjs";
 import { menuDesk } from "../example/profile-data.mjs";
 import { build } from "../../src/build.mjs";
@@ -31,6 +31,12 @@ const people = {
   invitado: { id: GUEST, name: "Clara Prado", membership: "client" },
   pendiente: { id: BEA, name: "Bruno Olmo" },
 };
+
+// What the team has told so far. The clinic starts with nothing, as a company that has just been installed.
+const TOLD = [
+  { who: ANA, hours: 5, title: "La lista de cortes no me deja poner 82,25 cm", text: "Con un decimal, sí. Con dos, me pide que lo corrija.", page: "Lista de cortes", device: "Safari 26 en iPhone, 390 × 844" },
+  { who: ANA, hours: 100, title: "No veo el Hostal Las Balconadas", text: "En Clientes solo me sale la librería.", page: "Clientes", device: "Chrome 141 en Windows, 1440 × 900", answers: [{ who: OWNER, hours: 98, text: "Es a propósito: ese lo llevo yo.", did: "solved" }] },
+];
 
 async function directory(db) {
   const identities = new IdentityMap({ db, now: daysAgo(40) });
@@ -87,7 +93,7 @@ export async function startWorkshop({ port = 4394, host = "127.0.0.1", dist: bui
     key: randomBytes(32), dist, ownerIds: [OWNER], matrix: MATRIX, membershipMode: "1", clientsPanel: "1",
     // The local directory accepts an invitation, without delivering mail to the example address.
     accountsGateway: { send: async order => order === "invitar" ? { subject: randomUUID() } : { ok: true } },
-    search: true, company: true, tools: { dir, b2: true }, oidc: { signIn: true, client: { issuer } },
+    search: true, tools: { dir, b2: true }, oidc: { signIn: true, client: { issuer } },
   }, { db, renderFrame: companyFrame("workshop", page => company.configure(page)), fetchImpl: async () => { throw new Error("Unexpected external request"); } });
   if (!await server.membershipReady) throw new Error("Could not start the membership directory");
   server.listen(0, "127.0.0.1");
@@ -101,13 +107,14 @@ export async function startWorkshop({ port = 4394, host = "127.0.0.1", dist: bui
   };
   const transport = demoTransport("oiksys-workshop", session);
   await workshopAdmin(server);
-  const problems = helpDesk("workshop", { lucia: people.dueno, mateo: people.empleado });
-  const desks = localDesks({ transport, base, menus, problems });
+  const desks = localDesks({ transport, base, menus });
   const roles = { admin: people.dueno, carpentry: people.empleado, client: people.invitado, pendiente: people.pendiente };
   const lists = cutLists();
   t.after(() => lists.restart());
   const company = companyDemo({ kind: "workshop", site: SITE, matrix: MATRIX, server, base, transport, accounts: roles, session, configure: menus.configure });
-  const work = await workRoutes({ company: "workshop", server, base, transport, clients, extra: lists, configure: company.configure, owner: OWNER, ids: { lucia: OWNER, mateo: ANA } });
+  const restart = () => seedProblems(server.db, TOLD);
+  await restart();
+  const work = await workRoutes({ company: "workshop", server, base, transport, clients, extra: lists, configure: company.configure, owner: OWNER, ids: { lucia: OWNER, mateo: ANA }, restart });
   return listenDemo(company.around(async (req, res) => {
     const url = new URL(req.url, "http://localhost");
     if (await transport.enter(req, res, url, { roles, signIn: true, plane: false, person: people.dueno }, people)) return;

@@ -32,6 +32,7 @@ import { SITE } from "../../src/installation.mjs";
 import { withNews } from "./news-preview.mjs";
 import { adminRoutes, adminServices, agencyAdmin, anchorOf, JOINED } from "./admin-data.mjs";
 import { answerHelp, helpDesk } from "./help-data.mjs";
+import { seedProblems } from "../problem-fixtures.mjs";
 import { adsOf, advertsOf, crmOf, FIGURES, paidOf, reportOf, windowOf } from "./results-data.mjs";
 import { currentMonth, shiftMonth } from "../../public/planner-model.js";
 import { previousPeriod } from "../../public/results-model.js";
@@ -176,7 +177,7 @@ const ADMINS = { ok: ["Olga Ejemplo", "Luis Pardo", "León Gil"], uno: ["Olga Ej
 // Incidencias (/api/issues/*, the module `issues`, which is not here): help-data.mjs. ?incidencias=ok|vacio|admin|403|503|401|falla.
 let issuesMode = "ok";
 const answerKeys = keyDesk(() => createPersonalTokens(f.server.db));
-const issues = helpDesk("agency", Object.fromEntries(["ana", "luis", "marta"].map((key) => [key, { id: ids[key], name: directoryNames[ids[key]] }])));
+const issues = helpDesk(Object.fromEntries(["ana", "luis", "marta"].map((key) => [key, { id: ids[key], name: directoryNames[ids[key]] }])));
 
 let newsMode = "vacio", viewsMode = "no", publishedMode = "ok", keysMode = "ok";
 // What the server was started with (startExample).
@@ -196,17 +197,21 @@ function withoutFixtures(path, body) {
     herramientas_roles: kept(body.herramientas_roles), herramientas_personas: kept(body.herramientas_personas) } : body;
 }
 
+// What the team has told OikSys itself. Incidencias, which the agency has as well, has what was told before.
+const TOLD = [
+  { who: ids.ana, hours: 2, title: "No encuentro cómo cambiar la fecha de una pieza", text: "La abro y la fecha sale, pero no la puedo tocar.", page: "Piezas", device: "Chrome 141 en Windows, 1440 × 900" },
+  { who: ids.marta, hours: 28, title: "El informe del mes sale sin el nombre del cliente", text: "Al imprimirlo.", page: "Resultados", device: "Safari 26 en Mac, 1440 × 813", answers: [{ who: OWNER, hours: 26, text: "¿Te pasa con todos o solo con uno?" }] },
+  { who: ids.ana, hours: 75, title: "Un botón que junte los avisos de la semana", kind: "tool", text: "Los lunes los copio a mano en un documento.", page: "Inicio", device: "Chrome 141 en Windows, 1440 × 900", answers: [{ who: OWNER, hours: 73, text: "Está en Inicio: «Más tarde» los deja para el lunes, todos juntos.", did: "solved" }] },
+];
 let transport, work, admin, webs;
 function configure(page) {
   if (searchMode === "no") page.search = false;
   const { data } = page;
   const offered = (item) => !FIXTURES.some(name => item.id === "tool:" + name);
   for (const group of data.catalogue) group.items = group.items.filter(offered);
-  data.catalogue = data.catalogue.filter(group => group.items.length);
   page.menu = page.menu.filter(offered);
   if (linkMode !== "ok") {
     data.notes.push("connect_plane");
-    for (const group of data.catalogue) group.items = group.items.filter(item => item.id !== "plane");
     data.sources = data.sources.filter(source => !["tasks", "pieces", "signals", "notifications"].includes(source));
     data.blocks = data.blocks.filter(block => !["studio", "plan"].includes(block.id));
   }
@@ -412,7 +417,7 @@ export async function startExample({ port = 4393, host = "127.0.0.1", dist = nul
     permission: (person, _name, id, tx) => publishedMode === "ok" && (examples.has(id)
       || f.server.permisosStore.mayUseTool(person, id, tx)),
     projects: personProjects,
-    renderFrame: companyFrame("agency", page => company.configure(page)), services: { ...adminServices, company: true },
+    renderFrame: companyFrame("agency", page => company.configure(page)), services: adminServices,
     catalogue: packagedCatalogue });
   Object.assign(options, { signIn, person });
   started = Date.now();
@@ -428,8 +433,10 @@ export async function startExample({ port = 4393, host = "127.0.0.1", dist = nul
   const company = companyDemo({ kind: "agency", site: SITE, matrix: MATRIX, server: f.server, base: f.base, transport, accounts,
     session: person => f.signIn(person, { ttl: DEMO_SESSION_MS }), configure,
     links: (text, origin) => withOwnAddresses(webs.page(text, origin), origin) });
+  const restart = () => seedProblems(f.server.db, TOLD);
+  await restart();
   work = await workRoutes({ company: "agency", server: f.server, base: f.base, transport, clients, ids, owner: OWNER,
-    configure: company.configure, mode: sourceMode, extra: clientBlocks(clients), projects: personProjects });
+    configure: company.configure, mode: sourceMode, extra: clientBlocks(clients), projects: personProjects, restart });
   return listenDemo(company.around(answer), port, host, closers);
 }
 

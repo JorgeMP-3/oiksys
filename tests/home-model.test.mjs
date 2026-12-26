@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { placeOf as piecesPlace } from "../public/_frame/v1/pieces-model.js";
-import { addressOf, agentRows, applicationRows, byClient, inboxRows, incomingReader, fitting, flat, laterDays, laterOf, countOf, listsOf, MOST, nextTo, notificationRows, outcomeOf, ownPieceRows, pieceRows, placed, placeOf, receptionRows, sentRows, signalRows, taskRows, todoNoticeRows, todoRows } from "../public/_frame/v1/home-model.js";
+import { addressOf, agentRows, applicationRows, byClient, inboxRows, incomingReader, fitting, flat, laterDays, laterOf, countOf, listsOf, MOST, nextTo, notificationRows, outcomeOf, ownPieceRows, pieceRows, placed, placeOf, receptionRows, sentRows, signalRows, taskRows, todoNoticeRows, todoRows, fromTray } from "../public/_frame/v1/home-model.js";
 import { workDemo } from "../deploy/work-demo.mjs";
 
 const link = (href) => (typeof href === "string" ? "https://plane.example" + href : null), now = new Date("2026-12-25T11:00:00Z");
@@ -36,6 +36,43 @@ test("a conversation and a to-do have only the buttons the server gives", () => 
   const talk = (own) => receptionRows({ schema_version: "oiksys.reception.summary.v1", items: [{ id: "r1", title: "Hola", ...own }] })[0].actions, task = (own) => todoRows({ schema_version: "oiksys-work.v1", items: [{ id: "d1", title: "Lijar", ...own }] })[0].actions;
   assert.deepEqual([talk({}), talk({ can: ["classify"] }), talk({ client_name: "Uno" }), talk({ client_name: "Uno", can: ["seen"] })], [["later"], ["classify", "later"], ["later"], ["seen", "later"]]);
   assert.deepEqual([task({ can: ["done", "assign"] }), task({ revision: 1, can: ["done", "assign"] })], [["later"], ["done", "later", "assign"]]);
+});
+
+test("a conversation opens in Recepción, says who passed it on, and a client that is only proposed still waits for somebody", () => {
+  const id = "rcp_" + "a1".repeat(13), read = (...items) => receptionRows({ schema_version: "oiksys.reception.summary.v1", pending_total: 40, next_cursor: "c", items: items.map((own, i) => ({ id: "r" + i, channel: "mail", title: "Oferta", unassigned: true, ...own })) });
+  const [one] = read({ href: "/reception/#" + id, sender_display: "Ventas", forwarded: true });
+  assert.deepEqual([one.href, one.actions, one.context, one.channel], ["/reception/#" + id, ["later", "open"], "Sin cliente · Ventas · Reenviado por el equipo", "Correo"], "as Recepción answers today, without `can`");
+  assert.deepEqual(read({ href: "/reception/#" + id, can: ["classify"] })[0].actions, ["classify", "later", "open"]);
+  for (const href of ["https://evil.example/reception/#" + id, "/reception/", "/reception/#rcp_1", null, 7]) assert.deepEqual([read({ href })[0].href, read({ href })[0].actions], [null, ["later"]], String(href));
+  const place = (own) => { const [row] = read({ client_name: "Óptica Norte", unassigned: false, ...own }); return [row.kind, row.waits ?? false, row.client.name, row.context]; };
+  const proposed = (own) => read({ client_name: "Óptica Norte", unassigned: false, ...own })[0].proposed ?? false;
+  assert.deepEqual([proposed({}), proposed({ can: ["seen"] }), proposed({ client: { id: "cl_1", name: "Óptica Norte" } }), proposed({ unassigned: true })], [true, false, false, false], "its page says it as the list does");
+  assert.deepEqual(place({ sender_display: "Ventas" }), ["decision", true, "Óptica Norte", "Propuesta: Óptica Norte · Ventas"]);
+  assert.deepEqual([place({ can: ["seen"] }), place({ client: { id: "cl_1", name: "Óptica Norte" } })], [["notice", false, "Óptica Norte", "Óptica Norte · Correo"], ["notice", false, "Óptica Norte", "Óptica Norte · Correo"]]);
+  assert.deepEqual([read({}).total, receptionRows({ schema_version: "oiksys.reception.summary.v1", items: [] }).total, receptionRows({ schema_version: "oiksys.reception.summary.v1", pending_total: "3", items: [] }).total], [40, null, null], "an unknown figure is not zero");
+  const [intake] = inboxRows({ schema_version: "nexo-recepcion.v1", total: 3, items: [{ id: "i", channel: "whatsapp", sender: "Perfil", forwarded: true, unassigned: true }] }, { link });
+  assert.equal(intake.context, "Sin cliente · Perfil · Reenviado por el equipo");
+});
+
+test("a notification of Plane says what has changed, also the ones without a name, and how many there are in all", () => {
+  const read = (items, more) => notificationRows({ schema_version: "nexo-notificaciones.v1", href: "/demo/notifications/", items: items.map((own, i) => ({ id: "n" + i, actor: { display_name: "Ana" }, work_item: { key: "DEMO-" + i, name: "Carrusel", href: "/demo/" + i }, ...own })), ...more }, { link });
+  const said = (kind, value) => read([{ kind, value }])[0].title;
+  // The kinds of nexo-sections-v1.md: each one has its words, and only what is not known is «ha cambiado».
+  const kinds = ["mention", "comment", "state", "priority", "assignees", "dates", "created", "name", "description", "labels", "parent", "cycle", "module", "attachment", "link", "estimate"];
+  assert.equal(new Set(kinds.map((kind) => said(kind))).size, kinds.length);
+  assert.ok(kinds.every((kind) => said(kind) !== said("other")));
+  assert.deepEqual([said("state", "En revisión"), said("priority", "urgent"), said("priority", "raro"), said("priority", "constructor"), said("unknown")],
+    ["Ana ha movido Carrusel a «En revisión»", "Ana ha cambiado la prioridad de Carrusel a urgente", "Ana ha cambiado la prioridad de Carrusel", "Ana ha cambiado la prioridad de Carrusel", "Ana ha cambiado Carrusel"]);
+  const [one, keyed, bare] = read([{ kind: "dates" }, { kind: "dates", work_item: { key: "DEMO-7", href: "/demo/7" } }, { kind: "dates", work_item: {} }]);
+  assert.deepEqual([one.code, keyed.title, keyed.href, bare.title, bare.href], ["DEMO-0", "Ana ha cambiado las fechas de DEMO-7", "https://plane.example/demo/7", "Ana ha cambiado las fechas de una pieza", null]);
+  assert.deepEqual([read([], { unread: { total: 30, mentions: 4 } }).total, read([], { unread: { mentions: 4 } }).total, read([]).total], [34, 4, null]);
+});
+
+test("an address of Bandeja leads to the view where each of its sections is now", () => {
+  assert.deepEqual([["", ""], ["?ver=llegado", ""], ["?ver=otro", "#otra"], ["", "#constructor"]].map((one) => fromTray(...one)), [null, null, null, null], "any other address is not one of them");
+  assert.deepEqual([fromTray("?ver=todo"), fromTray("?ver=todo", "#ha-entrado"), fromTray("?ver=todo", "#en-mis-piezas"), fromTray("?ver=todo", "#avisos")],
+    [{ view: "arrived", seen: true }, { view: "mine", seen: false }, { view: "arrived", seen: true }, { view: "arrived", seen: true }]);
+  assert.equal(addressOf("?ver=todo&x=1", fromTray("?ver=todo", "#ha-entrado")), "?x=1");
 });
 
 test("without Recepción, what waits to be classified comes from Plane, with its older pages; an outage is not covered", async () => {
@@ -184,7 +221,7 @@ test("the list of Clientes gets what Inicio has about each one: any source, in i
     ...todoRows({ schema_version: "oiksys-work.v1", items: [{ id: "d1", title: "Medir", due: "2026-12-29", client: { id: "cl_1", name: "Uno" } }, { id: "d2", title: "Llamar", due: "2026-12-26", client: { id: "cl_1", name: "Uno" } }] }),
     // Plane names the project, and Recepción only the name: it counts when it can only be of one.
     ...pieceRows({ schema_version: "nexo-estudio.v1", to_review: [{ work_item: { id: "w", name: "Carrusel" }, project: { id: "p2", name: "Otro nombre" }, approval: { execution_id: "e1" }, can: ["approve"] }] }, { ...open, approves: true }),
-    ...receptionRows({ schema_version: "oiksys.reception.summary.v1", items: ["Tres", "Igual"].map((name) => ({ id: "r" + name, title: "Hola", client_name: name, unassigned: false })) }),
+    ...receptionRows({ schema_version: "oiksys.reception.summary.v1", items: ["Tres", "Igual"].map((name) => ({ id: "r" + name, title: "Hola", client_name: name, unassigned: false, can: ["seen"] })) }),
     ...signalRows({ schema_version: "nexo-paid.v1", alerts: { items: ["cl_1", "cl_2", "cl_2"].map((id, i) => ({ ad: { name: "ad" + i }, client: { id, name: id } })) } }, { results: "/r/", pieces: "/p/" }),
   ];
   const said = byClient(listsOf(rows, new Map([["todos:d2", "2027-01-04"]]), { now }), clients), of = (id) => (said.get(id) ?? []).map((one) => [one.place, one.title]);

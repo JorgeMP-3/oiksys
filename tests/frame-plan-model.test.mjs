@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { before, byClient, byStanding, byTask, carriedOf, choicesOf, countsOf, figuresOf, find, lacks, planAddress, planState, standing, steps, tasksOf, waiting } from "../public/_frame/v1/plan-model.js";
+import T from "../public/_frame/v1/es-plan.js";
+import { before, byClient, byStanding, byTask, calledInPlane, carriedOf, choicesOf, countsOf, figuresOf, find, lacks, planAddress, planState, standing, steps, tasksOf, waiting } from "../public/_frame/v1/plan-model.js";
 
 const today = "2026-10-30", offer = { state: "available", expired: false, legal_status: "generado" };
 const row = (extra = {}) => ({ work_item: { id: "a", name: "Course" }, project_id: "p", offer, phase: "production", ads: { linked: 0, active: 0 }, ...extra });
@@ -26,7 +27,7 @@ test("offer and legal states stay independent, including missing and undated off
 });
 
 test("only production establishes approval and only zero linked ads calls for publishing", () => {
-  for (const phase of ["proposal_review", "final_review"]) assert.deepEqual(tasksOf(row({ phase })), [task("studio", "review")]);
+  for (const phase of ["proposal_review", "final_review"]) assert.deepEqual(tasksOf(row({ phase })), [task("studio", phase)]);
   for (const phase of ["briefing", "producing", "ready_for_design", "needs_information", "needs_attention"]) assert.deepEqual(tasksOf(row({ phase })), [task("studio", phase)]);
   assert.deepEqual(tasksOf(row()), [task("paid", "publish")]);
   const completed = row({ phase: null, state: { group: "completed", name: "Aprobada" } });
@@ -40,6 +41,30 @@ test("only production establishes approval and only zero linked ads calls for pu
     if (ads?.linked) assert.deepEqual(tasksOf({ ...completed, ads }), []);
   }
   assert.deepEqual(tasksOf(row({ offer: { ...offer, expired: true }, ads: { linked: 1, active: 1 } })), [task("accounts", "offer-expired"), task("paid", "expired")]);
+});
+
+test("who reviews tells the two reviews apart, in the step and in what there is to do, and both are being made", () => {
+  const said = ["proposal_review", "final_review"].map((phase) => { const one = row({ phase }), { state, mark } = steps(one)[2]; return [T.state.piece[state], T.tasks[tasksOf(one)[0].id], mark]; });
+  assert.deepEqual(said, [["Propuesta en revisión", "Aprobar la propuesta", "now"], ["Revisión final", "Aprobar la pieza", "now"]]);
+  // Each one is a group of its own in the list of an area.
+  const groups = byTask(state([row({ phase: "proposal_review" }), row({ work_item: { id: "b", name: "Other" }, phase: "final_review" })]), "studio");
+  assert.deepEqual(groups.map((group) => group.id), ["final_review", "proposal_review"]);
+});
+
+test("a state with a name in Plane is said by it when there is no phase, or one that is not known here", () => {
+  const called = (extra) => { const one = row(extra); return [steps(one)[2].state, calledInPlane(one)]; };
+  assert.deepEqual(called({ phase: null, state: { name: "Por concretar", group: "backlog" } }), ["unknown", "Por concretar"]);
+  assert.deepEqual(called({ phase: "another", state: { name: "Rodaje", group: "started" } }), ["unknown", "Rodaje"]);
+  assert.deepEqual(called({ phase: null, state: { name: " ", group: "started" } }), ["unknown", null]);
+  // Finished stays finished: the name goes beside it and approves nothing.
+  assert.deepEqual(called({ phase: null, state: { name: "Aprobada", group: "completed" } }), ["completed", "Aprobada"]);
+  for (const phase of ["production", "final_review", "briefing"]) assert.deepEqual(called({ phase, state: { name: "En diseño", group: "started" } })[1], null);
+  // Every state and every task that can come out has its words.
+  for (const phase of ["production", "proposal_review", "final_review", "briefing", "needs_information", "ready_for_design", "producing", "needs_attention", "another", null]) for (const group of ["started", "completed", "cancelled"]) {
+    const one = row({ phase, state: { group } });
+    assert.ok(T.state.piece[steps(one)[2].state], `${phase} ${group}`);
+    for (const { id } of tasksOf(one)) assert.ok(T.tasks[id], id);
+  }
 });
 
 test("the day of publication, the end of the offer and a running or paused advert have different consequences", () => {

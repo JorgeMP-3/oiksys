@@ -18,7 +18,7 @@ This is for a page that the proxy serves directly: a module. **A [tool](oiksys-c
 | `/_frame/v1/tokens.css` | The values of the look, `--ok-*`, for every theme and mode, and the fonts |
 | `/_frame/v1/frame.css` | The base and the components |
 | `/_frame/v1/mount.js` | A module script that puts the menu around the content of the page: at the side with a bar on top or, on a phone, a bar on top and another below |
-| `/_frame/v1/frame.json` | What `mount.js` reads, written for the person of the session and never cached: `version` (1), `theme`, `issues`, `rail`, `top`, `bar`, `current`, `search` and `catalogue`. `?current=<entry>` or `?path=<path>` says which entry is open. Without a session it answers 401, and 403 to a guest |
+| `/_frame/v1/frame.json` | What `mount.js` reads, written for the person of the session and never cached: `version` (1), `theme`, `issues`, `rail`, `top`, `bar`, `current`, `search`, `guides` (only where there are any, as in `oiksys-work-v1.md`) and `catalogue`. `?current=<entry>` or `?path=<path>` says which entry is open. Without a session it answers 401, and 403 to a guest |
 | `/_frame/v1/fonts/` | Archivo and JetBrains Mono (SIL OFL), with their version in the file name |
 | `/_frame/v1/session.js` | A module, only if the page makes requests with the session of the person: [`ask`](#the-end-of-the-session) |
 
@@ -190,7 +190,7 @@ The pages of the portal live under `/next/`.
 | Address | Without a session | With a session |
 |---|---|---|
 | `/next/` | The entry page | Inicio |
-| `/next/<page>/` | 302 to the entry page, which comes back here after signing in, without what followed the address. Only `?ver=todo` of Bandeja is kept | The page, or 404 if this installation does not have it. Webs answers 403 to who does not have the section. The news and the issues answer 302 to their part of Ayuda |
+| `/next/<page>/` | 302 to the entry page, which comes back here after signing in, without what followed the address. Only `?ver=todo` of Bandeja is kept | The page, or 404 if this installation does not have it. Webs answers 403 to who does not have the section. The news, the issues and the two written guides about the interface (`/next/guias/interfaz/` and `/next/guias/primer-dia/`) answer 302 to their part of Ayuda |
 | Any other under `/next/` | 404 | 404 |
 
 A session that turns out to have ended while the page is asked for counts as none.
@@ -208,18 +208,28 @@ These can be linked and shared. Nothing in an address gives access: the page ask
 |---|---|
 | `/next/clientes/?cliente=<cl_…>` | The page of a client. The same answer if it does not exist and if the person may not see it. `periodo`: `last_7_days`, `last_30_days`, `month`, `last_month` or `last_90_days` |
 | `/next/clientes/?buscar=<text>` | The list, filtered, 80 characters at most |
-| `/next/estudio/?persona=<uuid>` | The pieces of a person, by their identifier in Plane. `mias=1`: those of who opens it. Also `proyecto=<uuid>`, `tipo=design` or `video`, `desde` and `hasta` (`YYYY-MM-DD`), `paso=hacer`, `curso`, `revision` or `publicar`, and `vista=equipo` or `rendimiento` |
+| `/next/estudio/?persona=<uuid>` | The pieces of a person, by their identifier in Plane. `mias=1`: those of who opens it. Also `proyecto=<uuid>`, `tipo=design` or `video`, `desde` and `hasta` (`YYYY-MM-DD`), `paso=hacer`, `curso`, `revision` or `publicar`, `vista=equipo` or `rendimiento`, and `aprobar=1`. A view, a step or an approval that this person has not opens their list. Half a period, or one of more than 180 days, is left out |
 | `/next/planificador/?vista=accounts` | What one area has to do, instead of the month: `accounts`, `studio` or `paid`. Also `month=YYYY-MM`, `proyecto=<uuid>`, `show=late`, `tight`, `pending`, `live`, `alerts` or `undecided`, `type=vn` or `vo`, `brand` and `model` by their names in Plane, and `#campaign-<uuid>` |
-| `/next/resultados/?cliente=<cl_…>` | The results of a client, or of `todos`, which any page may link: whoever does not read the ads, or has one client, gets their own. Also `periodo`, as in Clientes, or `desde` and `hasta`; `antes_desde` and `antes_hasta`, `dato`, `fuente`, `por=channels` or `models`, and `serie=day` or `week` |
+| `/next/resultados/?cliente=<cl_…>` | The results of a client, or of `todos`, which any page may link: whoever does not read the ads, or has one client, gets their own, and with one client the ads of the projects that are not in their list go under it. Also `periodo`, as in Clientes, or `desde` and `hasta`; `antes_desde` and `antes_hasta`, `dato`, `fuente`, `por=channels` or `models`, and `serie=day` or `week` |
 | `/next/bandeja/?ver=todo` | Everything that waits, by section: `#ha-entrado`, `#en-mis-piezas`, `#avisos` |
-| `/next/webs/?web=<slug>` | The last version of a web. Also `version=<label>` and, to compare it, `con=<label>`. `?webs=admin`: its administration |
+| `/next/webs/?web=<slug>` | The last version of a web, asked for each time it is opened: until it is known, nothing is decided or uploaded there. Also `version=<label>` and, to compare it, `con=<label>`. `?webs=admin`: its administration |
 | `/next/incidencias/#ver=<owner>/<repository>/<number>` | An issue. `#crear`: the form. `#admin`: its administration |
 | `/next/noticias/?tipo=<application>` | The news of that application |
 | `/next/guias/?tipo=<application>` | The guides of that application |
-| `/next/conexiones/#app-<application>` | Its place in the map |
+| `/next/guias/?abrir=conexiones#app-<application>` | Its place in the map. `#component-<part>`: another part. `#que-vive-donde`: who owns what |
 | `/next/perfil/?ver=<part>` | A part of Mi perfil: `menu`, `puesto`, `permisos`, `plane`, `claves`, `asistente`, `puestos` or `guardado`. The older `#mi-vista` leads to `menu` |
 
 A filter that is not one of these is ignored.
+
+**Four pages end with the proposed design,** and what linked them goes on working, with what follows `?` and `#`. Until then each one
+still opens. The table is `RETIRED`, in [`src/frame-pages.mjs`](../../src/frame-pages.mjs).
+
+| Address | Where it leads |
+|---|---|
+| `/next/bandeja/` | Inicio. `#ha-entrado`: «Te toca». `#en-mis-piezas` and `#avisos`: «Ha llegado». `?ver=todo`: the same, with what was already seen |
+| `/next/aplicaciones/` | The applications in Ayuda. `#app-<application>`: that one |
+| `/next/herramientas/` | «Menú completo» |
+| `/next/conexiones/` | The map in Ayuda, at the same places |
 
 ## What the server says
 

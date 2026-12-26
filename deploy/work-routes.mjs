@@ -20,7 +20,7 @@ export function workPage(company, page) {
     if (home) {
       data.sources = [...new Set([...data.sources, "todos", "reception", "agents"])];
       data.can.push("todos");
-      const order = ["tasks", "todos", "pieces", "reception", "signals", "notifications", "agents"];
+      const order = ["tasks", "todos", "pieces", "reception", "signals", "problems", "notifications", "agents"];
       data.sources.sort((a, b) => order.indexOf(a) - order.indexOf(b));
     }
     for (const block of data.blocks) block.simulated = ["ads", "crm"].includes(block.id);
@@ -75,7 +75,7 @@ export function together(read) {
 }
 
 /** Return true when this request was answered here. Everything else goes through the normal demo transport. */
-export async function workRoutes({ company, server, base, transport, clients, ids, owner, fixtures, extra, projects, configure = page => page, mode = () => null }) {
+export async function workRoutes({ company, server, base, transport, clients, ids, owner, fixtures, extra, projects, configure = page => page, mode = () => null, restart = () => {} }) {
   const demo = workDemo({ company, clients, ids, fixtures });
   const people = Object.values(ids);
   // A company without Plane keeps its to-dos in the portal, as an installation does: here only their beginning is invented.
@@ -142,6 +142,7 @@ export async function workRoutes({ company, server, base, transport, clients, id
       demo.restart();
       await seed();
       extra?.restart?.();
+      await restart();
       return json(200, {});
     }
     if (simulate) {

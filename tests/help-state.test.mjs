@@ -4,10 +4,11 @@ import assert from "node:assert/strict";
 import { createHelp } from "../public/_frame/v1/help-state.js";
 import { guidesFor, hasOf, meantBy } from "../public/_frame/v1/help-model.js";
 import T from "../public/_frame/v1/es-help.js";
+import W from "../public/_frame/v1/es-work.js";
 
-function page({ write, installed = true, issues = [] } = {}) {
+function page({ write, issues = [] } = {}) {
   const sent = [], kept = new Map(), place = { search: "" };
-  const help = createHelp({ offered: ["guides", "problems"], installed, uuid: () => "one",
+  const help = createHelp({ offered: ["guides", "problems"], uuid: () => "one",
     read: async (url) => (url.endsWith("/me") ? { grants: issues, createRepos: ["a/b"], admin: false } : { items: issues, nextOffset: null }),
     send: async (url, body) => { sent.push([url, body]); return write(); },
     address: { search: () => place.search, push: (query) => { place.search = query; }, replace: (query) => { place.search = query; } },
@@ -45,14 +46,10 @@ test("asking for a tool keeps its own draft and says what it is", async () => {
   assert.equal(help.state().form.title, "Un problema");
 });
 
-test("a company without the module of the problems is told what is missing, without naming it", async () => {
-  const { help } = page({ installed: false, write: () => ({ status: 201, body: { repo: "a/b", number: 5 } }) });
-  await help.load();
-  help.tell();
-  help.write({ title: "Algo" });
-  await help.submit("");
-  assert.equal(help.state().done.needs, "problems");
-  assert.doesNotMatch(T.needs.problems, /Incidencias|GitHub/);
+test("where nobody keeps the problems, no answer sends a person to tell one", () => {
+  const has = (data, about) => hasOf(data, about).has("problems");
+  assert.deepEqual([has({}, {}), has({ can: ["problems"] }, {}), has({}, { issues: true })], [false, true, true], "OikSys itself, or the module Incidencias");
+  assert.doesNotMatch(W.needs.problems, /Incidencias|GitHub/, "what is missing is said without naming a module they do not have");
 });
 
 test("the answers use the words of each company, and nobody reads about what they do not have", () => {
@@ -66,9 +63,10 @@ test("the answers use the words of each company, and nobody reads about what the
 
 test("only whoever registers clients reads how it is done, and only a company with problems reads how to tell one", () => {
   const names = { who: "Ana", clients: "Clientes", all: "Menú", mine: "Te toca", arrived: "Avisos" }, page = { items: [{ id: "clients", label: "Clientes" }] };
-  const ids = (can, problems) => guidesFor({ guides: [], tools: {} }, hasOf({ catalogue: [page], can }, { problems }), names).flatMap((group) => group.items.map((one) => one.id));
-  assert.deepEqual([ids([], false).includes("alta"), ids(["clients"], false).includes("alta")], [false, true]);
-  assert.deepEqual([ids([], false).includes("problema"), ids([], true).includes("problema")], [false, true]);
+  const ids = (can, issues = false) => guidesFor({ guides: [], tools: {} }, hasOf({ catalogue: [page], can }, { issues }), names).flatMap((group) => group.items.map((one) => one.id));
+  assert.deepEqual([ids([]).includes("alta"), ids(["clients"]).includes("alta")], [false, true]);
+  // OikSys keeps them, or the module Incidencias does.
+  assert.deepEqual([ids([]), ids(["problems"]), ids([], true)].map((all) => all.includes("problema")), [false, true, true]);
 });
 
 test("the first day and where each thing is now are told with the menu of today, where there was one before", () => {
@@ -81,6 +79,20 @@ test("the first day and where each thing is now are told with the menu of today,
 
 test("the addresses of before open what they opened, and #pedir asks for a tool", () => {
   assert.deepEqual([meantBy("#crear").form, meantBy("#pedir").kind, meantBy("#v-nexo")?.ver ?? null], [true, "tool", null]);
+});
+
+test("the applications and «Cómo se conecta» open here at the addresses of their pages, and inside the map a fragment is a place of it", () => {
+  assert.deepEqual([meantBy("#app-crm"), meantBy("#app-issues"), meantBy("#conexiones")].map((meant) => meant?.abrir), ["app-crm", "problema", "conexiones"]);
+  assert.equal(meantBy("#app-crm", "?abrir=conexiones"), null);
+  assert.equal(meantBy("#que-vive-donde", "?abrir=conexiones"), null);
+});
+
+test("who makes tools has the kit at hand where the installation says where it is, and no button to nowhere", () => {
+  const make = (kit, has = ["tools"]) => guidesFor({ guides: [], tools: {}, kit }, new Set(has)).flatMap((group) => group.items).find((one) => one.id === "crear");
+  assert.deepEqual(make("https://kit.example/")?.open, ["Abrir el kit", "https://kit.example/", true]);
+  assert.equal(make(null).open, null);
+  assert.match(make(null).steps.join(" "), /nadie ve más de lo que ya podía ver/);
+  assert.equal(make("https://kit.example/", []), undefined, "and whoever cannot make them is not told");
 });
 
 test("what could not be shared or taken away says so beside the one that was pressed", async () => {

@@ -22,6 +22,13 @@ test("what they may open and what they do not have are never the same place", ()
   assert.deepEqual([missing, tools.length], [["CRM"], 1]);
 });
 
+test("the tools are those of the menu, also when it has none, and the ones read since only when it lacks them", () => {
+  const view = { kind: "ready", rows: [], tools: { kind: "ready", items: [{ title: "Cortes", description: "", path: "/m/cuts/" }] } }, catalogue = [{ id: "tools", items: [] }];
+  assert.deepEqual(placesOf({ catalogue, view }).tools, []);
+  assert.deepEqual(placesOf({ catalogue, view, partial: ["order"] }).tools, []);
+  assert.deepEqual(placesOf({ catalogue, view, partial: ["tools"] }).tools.map((one) => one.label), ["Cortes"]);
+});
+
 test("what a page shows with another permission is not lacking, and a permission without a page is not called as one", () => {
   const catalogue = (...reads) => [{ id: "pages", items: [{ id: "results", label: "Resultados", href: "/next/resultados/", reads }] }], sections = [["results", "Resultados"], ["paid", "Alertas de los anuncios"]];
   assert.deepEqual(placesOf({ catalogue: catalogue("results", "paid"), sections }).missing, []);

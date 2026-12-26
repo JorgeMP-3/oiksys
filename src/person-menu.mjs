@@ -1,12 +1,12 @@
 // The order is a preference, never a permission. Only entries in this request's catalogue can be drawn.
-import { INSTALLATION, SITE } from "./installation.mjs";
+import { INSTALLATION, SERVICES, SITE } from "./installation.mjs";
 import { CLIENT_MODULES, INSTALLED, MODULE_PAGES } from "./modules.mjs";
 import { sectionName } from "../public/_frame/v1/menu-model.js";
 import PAGES from "../public/_frame/v1/pages.js";
 import T from "../public/_frame/v1/es.js";
 import W from "../public/_frame/v1/es-work.js";
 import H from "../public/_frame/v1/es-help.js";
-import about, { tasksBlock } from "./person-menu.es.mjs";
+import about, { partsOf, tasksBlock } from "./person-menu.es.mjs";
 
 // A slow directory or a broken view must not hold up the rest of the page. Both start together and share a deadline.
 export async function preferences(tools, order, ms = 1000) {
@@ -21,14 +21,20 @@ export async function preferences(tools, order, ms = 1000) {
   } finally { clearTimeout(timer); }
 }
 
+const entry = (id, label, href, icon = id, description, out = false) => ({
+  id, label, href, icon, out, about: about[id] ?? description ?? "",
+});
+
+// The everyday frame and the sample in the company editor share these links.
+export function menuFoot() {
+  return [entry("all", W.frame.all, PAGES.all ?? "/next/todo/"), entry("help", W.frame.help, PAGES.guias)];
+}
+
 // OikSys owns the pages. A module comes from its installed path and the shared catalogue, never from a saved view.
-export function personMenu({ matrix, user, see, readable, applications: granted = new Set(), connected, workspace, search, approve, events, gallery, company = false, tools, order, partial = [] }) {
+export function personMenu({ matrix, user, see, readable, applications: granted = new Set(), connected, workspace, search, approve, events, gallery, problems = false, tools, order, partial = [] }) {
   if (user?.is_guest !== false || user.role === "client") return null;
   const role = matrix.roles.find(r => r.id === user.role);
   const pages = [], applications = [], published = [], daily = [], stable = new Map();
-  const entry = (id, label, href, icon = id, description, out = false) => ({
-    id, label, href, icon, out, about: about[id] ?? description ?? "",
-  });
   // Piezas and Resultados both show part of Paid Media. A place in the menu does not grant their other reads.
   const paid = matrix.sections.some(section => section.id === "paid" && section.status === "ready") && see("paid");
   const studio = see("studio");
@@ -47,7 +53,11 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
       if (own ? !granted.has(own.id) : CLIENT_MODULES.includes(app) ? !readable.has(app) : !see(id)) continue;
     } else if (!see(id) && !(paid && ["studio", "results"].includes(id))) continue;
     const item = entry(id, sectionName(matrix, section), href, icon, description);
-    if (["studio", "results"].includes(id)) item.reads = [id, "paid"].filter(key => key === "paid" ? paid : see(key));
+    if (["studio", "results"].includes(id)) {
+      item.reads = [id, "paid"].filter(key => key === "paid" ? paid : see(key));
+      // Whoever has one of its parts reads what that part is, not what the whole page does.
+      if (item.reads.length === 1) item.about = partsOf[id][item.reads[0]] ?? item.about;
+    }
     if (module && section.health) item.health = section.health;
     (module && id !== "administration" ? applications : pages).push(item);
     if (id !== "administration") daily.push(item);
@@ -56,12 +66,15 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   pages.push(clients);
   daily.push(clients);
   const home = see("home");
-  // Guías, Noticias and Incidencias are one page, Ayuda, that every company has. Telling a problem has its own line.
+  // Guías, Noticias and Incidencias are one page, Ayuda, that every company has. Telling a problem has its own line, where
+  // something answers it: this server (`problems`, docs/contracts/oiksys-problems-v1.md) or the module Incidencias.
   pages.push(entry("guias", W.frame.help, PAGES.guias, "help"));
-  if (SITE.issuesEnabled) pages.push(entry("incidencias", H.tell, `${PAGES.guias}?ver=problemas#crear`, "issues"));
-  if (company && user.can_manage_roles === true) pages.push(entry("company", W.titles.company, PAGES.company));
+  if (problems || SITE.issuesEnabled) pages.push(entry("incidencias", H.tell, `${PAGES.guias}?ver=problemas#crear`, "issues"));
+  if (user.can_manage_roles === true) pages.push(entry("company", W.titles.company, PAGES.company));
   pages.push(entry("perfil", W.frame.profile, PAGES.perfil, "profile"));
-  if (linked && workspace) applications.push(entry("plane", T.frame.entries.plane, plane + "/" + encodeURIComponent(workspace) + "/", "plane", "", true));
+  // Other applications, each with its own account: also for whoever has not connected theirs of Plane here.
+  if (plane && workspace) applications.push(entry("plane", T.frame.entries.plane, plane + "/" + encodeURIComponent(workspace) + "/", "plane", "", true));
+  for (const [id, icon] of [["correo", "mail"], ["vault", "vault"]]) if (SERVICES[id]) applications.push(entry(id, T.search.pages["app-" + id], INSTALLATION[id] + "/", icon, "", true));
   for (const tool of tools) {
     const item = entry("tool:" + tool.nombre, tool.titulo, tool.ruta, "tool", tool.descripcion);
     published.push(item);
@@ -76,29 +89,19 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   const place = new Map(menu.map((item, i) => [item.id, i])), last = ["company", "administration", "perfil"];
   const rank = ({ id }) => place.get(id) ?? menu.length + 1 + last.indexOf(id);
   for (const list of [pages, applications, published]) list.sort((a, b) => rank(a) - rank(b));
-  const foot = [entry("all", W.frame.all, PAGES.all ?? "/next/todo/"), entry("help", W.frame.help, PAGES.guias)];
+  const foot = menuFoot();
   const admin = pages.find(item => item.id === "administration");
   if (admin) foot.push(admin);
 
-  const sources = [], can = [], notes = [], blocks = [];
-  if (home) {
-    can.push("later");
-    // The to-dos of OikSys are for a company without a task manager of its own (oiksys-work-storage-v1.md).
-    if (!plane) {
-      sources.push("todos");
-      can.push("todos", "done", "outcome");
-    }
-  }
-  if (linked) {
-    if (home) sources.push("tasks");
-    if (index.has("studio") && studio) sources.push("pieces");
-    if (index.has("studio") && studio && approve) can.push("approve");
-    // Recepción when it is installed; if not, the intake of Plane, which checks its own permission (home-model.js).
-    if (home) sources.push("reception");
-    if (paid) sources.push("signals");
-    if (home) sources.push("notifications");
-  } else if (plane) notes.push("connect_plane");
-  if (events && home) sources.push("clients");
+  // The to-dos of OikSys are for a company without a task manager of its own (oiksys-work-storage-v1.md). Their agents and
+  // Recepción do not need the account of Plane: where one is not installed it answers 404, and nothing is said about it.
+  // Without Recepción, the intake of Plane, which checks its own permission (home-model.js).
+  const sources = [["todos", !plane && home], ["tasks", linked && home], ["pieces", linked && index.has("studio") && studio], ["reception", plane && home], ["signals", linked && paid],
+    ["notifications", linked && home], ["agents", plane && home], ["clients", events && home], ["problems", problems && home]].filter(([, on]) => on).map(([id]) => id);
+  const can = home ? ["later", ...(plane ? [] : ["todos", "done", "outcome"])] : [], notes = [], blocks = [];
+  if (linked && index.has("studio") && studio && approve) can.push("approve");
+  if (problems) can.push("problems");
+  if (plane && !linked) notes.push("connect_plane");
   if (!user.role) notes.push("choose_role");
   if (user.can_manage_roles === true) can.push("clients");
   if (gallery) can.push("tools");
@@ -123,5 +126,5 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   const name = user.display_name ?? "";
   return { person: { name, role: role?.label ?? "", roleId: role?.id ?? null }, menu, foot, search: search === true,
     data: { schema_version: "oiksys-page.v1", person: { id: user.id, name }, plane, workspace: plane ? workspace : null,
-      sources, can, notes, blocks, catalogue: [{ id: "pages", items: pages }, { id: "applications", items: applications }, { id: "tools", items: published }], ...(partial.length ? { partial } : {}) } };
+      sources, can, notes, blocks, ...(SERVICES.plane && SERVICES.correo && SERVICES.vault ? { guides: true } : {}), catalogue: [{ id: "pages", items: pages }, { id: "applications", items: applications }, { id: "tools", items: published }], ...(partial.length ? { partial } : {}) } };
 }

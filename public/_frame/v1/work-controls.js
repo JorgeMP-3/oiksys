@@ -9,6 +9,7 @@ import "./lib/dropdown-menu.js";
 import ICONS from "./work-icons.js";
 import T from "./es-work.js";
 import { problemText, simulated } from "./work-actions.js";
+import { together } from "./together.js";
 
 /** An icon of the frame. Its shapes are the repository's own markup, never data. */
 export const icon = (name) => html`<svg class="ok-ic" viewBox="0 0 24 24" aria-hidden="true">${unsafeSVG(ICONS[name] ?? ICONS.apps)}</svg>`;
@@ -36,17 +37,23 @@ export const enter = (place) => document.addEventListener("keydown", (event) => 
   const first = place.querySelector(".ok-list-area .ok-row-main");
   if (first) { event.preventDefault(); first.focus(); }
 });
-const SETTLE = 500;
+const TWICE = 500, SEEN = 250, FINGER = 40;
 /**
- * When a row leaves, the next one comes up under the finger: for half a second, a press there does nothing, so the second
- * of two quick ones does not reach a row that nobody chose.
+ * When a row leaves, the next one comes up under the finger, and a press there may not be for it. Two of them do nothing:
+ * the second of two quick ones in the same place, and any in the list before anybody has seen that it moved. From then on
+ * they are for what is under them, however long the server took to answer the first.
  * @param {Element} place
  * @returns {(on?: boolean) => void}  to be called when a row leaves; with false, when the list is another one
  */
 export function settling(place) {
-  let until = 0;
-  place.addEventListener("click", (event) => { if (event.timeStamp < until && event.detail && event.target.closest(".ok-rows, .ok-todos")) { event.preventDefault(); event.stopPropagation(); } }, { capture: true });
-  return (on = true) => { until = on ? performance.now() + SETTLE : 0; };
+  let moved = -Infinity, last = null;
+  place.addEventListener("click", (event) => {
+    // The keyboard goes to what has the focus, which does not change place by itself.
+    if (!event.detail) return;
+    const { timeStamp: at, clientX: x, clientY: y } = event, again = last && moved > last.at && at - last.at < TWICE && Math.hypot(x - last.x, y - last.y) < FINGER;
+    if ((again || at - moved < SEEN) && event.target.closest(".ok-rows, .ok-todos")) { event.preventDefault(); event.stopPropagation(); } else last = { at, x, y };
+  }, { capture: true });
+  return (on = true) => { moved = on ? performance.now() : -Infinity; };
 }
 /**
  * To a field that has just appeared: the focus and the sight, because its button may be far from it, as in the bar of a
@@ -120,7 +127,7 @@ export function detailRow({ key, sign, title, href, open, toggle, context, when,
   return html`<li class="ok-row" data-key=${key} ?data-open=${open} ?data-busy=${busy}>
     <span class="ok-row-source">${icon(sign)}</span>
     <a class="ok-row-main" href=${href} aria-current=${open ? "true" : nothing} @click=${follow}>
-      <b>${title}</b>${context || when ? html`<span class="ok-row-context">${context ? html`<span ?data-late=${late}>${context}</span>` : nothing}${when ? html`<span class="ok-row-when-in">${when}</span>` : nothing}</span>` : nothing}
+      <b>${together(title)}</b>${context || when ? html`<span class="ok-row-context">${context ? html`<span ?data-late=${late}>${context}</span>` : nothing}${when ? html`<span class="ok-row-when-in">${when}</span>` : nothing}</span>` : nothing}
     </a>
     ${when ? html`<span class="ok-row-when" aria-hidden="true">${when}</span>` : nothing}
     <span class="ok-row-do">${does}</span>${problem}
@@ -135,7 +142,7 @@ export function detailPanel({ section, kind, sign, title, actions = nothing, bod
   }
   return html`<article class="ok-panel is-${section}" ?data-do=${actions !== nothing} aria-labelledby=${id} @keydown=${escape}>
     <header class="ok-panel-top"><p class="ok-panel-kind">${icon(sign)}${kind}</p>${closeButton(close)}</header>
-    <h2 class="ok-panel-title" id=${id} tabindex="-1">${title}</h2>
+    <h2 class="ok-panel-title" id=${id} tabindex="-1">${together(title)}</h2>
     ${actions === nothing ? nothing : html`<div class="ok-panel-do">${actions}</div>`}
     ${body}
   </article>`;
@@ -220,7 +227,7 @@ export const doneLine = ({ done, name, undo, dismiss, left = "" }) => {
   const back = simulated(done?.needs) && done.needs === "undo" && done.action === "approve", why = simulated(done?.needs) && !back;
   const tell = ({ currentTarget: word }) => word.setAttribute("aria-expanded", String(word.getAttribute("aria-expanded") !== "true"));
   return html`<div role="status" class="ok-done-place">${done ? keyed(`${done.key ?? ""} ${done.action ?? ""} ${done.title ?? ""}`, html`<div class="ok-done">
-  <p>${why ? html`<button type="button" class="ok-done-why" aria-expanded="false" aria-label=${T.needs.ask(name)} @click=${tell}><b>${label(done.needs, name)}</b></button>` : html`<b>${name}</b>`}${done.title && done.free == null ? html`<span>${done.title}</span>` : nothing}</p>
+  <p>${why ? html`<button type="button" class="ok-done-why" aria-expanded="false" aria-label=${T.needs.ask(name)} @click=${tell}><b>${label(done.needs, name)}</b></button>` : html`<b>${name}</b>`}${done.title && done.free == null ? html`<span>${together(done.title)}</span>` : nothing}</p>
   ${done.problem ? html`<p class="ok-done-problem">${problemText(done.problem)}</p>` : nothing}
   <div>${undo ? html`<button type="button" @click=${undo}>${label(back ? "undo" : null, T.undo)}</button>` : nothing}<button type="button" class="ok-done-close" aria-label=${T.close} @click=${dismiss}>${icon("close")}</button></div>
   ${why ? html`<p class="ok-done-needs">${T.needs[done.needs]}</p>` : nothing}

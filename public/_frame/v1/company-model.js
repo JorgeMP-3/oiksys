@@ -98,17 +98,41 @@ export function changedParts(a, b) {
   return ["name", "logo", "colour", "noun"].filter((part) => !same(part === "logo" ? a.logo?.id ?? null : a[part], part === "logo" ? b.logo?.id ?? null : b[part]))
     .concat(Object.keys(a.roles).some((id) => !same(a.roles[id], b.roles[id])) ? ["roles"] : [], same([...a.off].sort(), [...b.off].sort()) ? [] : ["applications"]);
 }
-/** The first thing that is not right, as { part, problem, role? }, or null. */
-export function problemOf(company) {
-  const name = nameProblem(company.name), noun = nounProblem(company.noun), colour = company.colour == null ? null : colourOf(company.colour).problem;
+/**
+ * What this person changed, from `base` to `draft`, put over what the company is `now`. A role that came or went in between
+ * is as it is now. `both`: what the two changed, each to something else, as { part, role?, field? }.
+ */
+export function carryOver(base, draft, now) {
+  const both = [], id = (logo) => logo?.id ?? null, value = (one, part) => JSON.stringify(part === "logo" ? id(one) : one);
+  const merged = (part, a, mine, theirs, where = {}) => {
+    if (value(mine, part) === value(a, part)) return theirs;
+    if (value(theirs, part) !== value(a, part) && value(theirs, part) !== value(mine, part)) both.push({ part, ...where });
+    return mine;
+  };
+  const company = { ...now, ...Object.fromEntries(["name", "logo", "colour", "noun"].map((part) => [part, merged(part, base[part], draft[part], now[part])])) };
+  company.roles = Object.fromEntries(Object.entries(now.roles).map(([role, theirs]) => {
+    const a = base.roles[role], mine = draft.roles[role];
+    return [role, a && mine ? { ...theirs, ...Object.fromEntries(["label", "menu"].map((field) => [field, merged("roles", a[field], mine[field], theirs[field], { role, field })])) } : theirs];
+  }));
+  const put = draft.off.filter((app) => !base.off.includes(app)), taken = base.off.filter((app) => !draft.off.includes(app));
+  company.off = [...new Set([...now.off, ...put])].filter((app) => !taken.includes(app));
+  return { company, both };
+}
+/**
+ * The first thing that is not right, as { part, problem, role? }, or null. What an installation brought from before
+ * these rules, and nobody has touched since it was `saved`, does not stop anybody from changing the rest.
+ */
+export function problemOf(company, saved = null) {
+  const touched = (part) => !saved || JSON.stringify(company[part]) !== JSON.stringify(saved[part]);
+  const name = touched("name") && nameProblem(company.name), noun = touched("noun") && nounProblem(company.noun), colour = company.colour != null && touched("colour") && colourOf(company.colour).problem;
   if (name) return { part: "name", problem: name };
   if (colour) return { part: "colour", problem: colour };
   if (noun) return { part: "noun", problem: noun };
-  const seen = new Set();
-  for (const [role, { label }] of Object.entries(company.roles)) {
-    const key = label.toLocaleLowerCase("es"), problem = nameProblem(label, ROLE_MAX) ?? (seen.has(key) ? "repeated" : null);
+  const roles = Object.entries(company.roles).map(([role, { label }]) => ({ role, label, key: label.toLocaleLowerCase("es"), renamed: !saved || saved.roles[role]?.label !== label }));
+  for (const [i, { role, label, key, renamed }] of roles.entries()) {
+    if (!renamed) continue;
+    const problem = nameProblem(label, ROLE_MAX) ?? (roles.some((other, j) => other.key === key && (j < i || (j > i && !other.renamed))) ? "repeated" : null);
     if (problem) return { part: "roles", role, problem };
-    seen.add(key);
   }
   return null;
 }

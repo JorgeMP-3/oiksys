@@ -236,67 +236,26 @@ test("a link to something already resolved says who decided it, and what the ser
 
 test("what is said of something already resolved is asked again on coming back, and without a yes it names nobody and nothing", async () => {
   const known = { action: "done", title: "Lijar", by: "Mateo", by_id: "other", at: "2026-12-24T10:00:00Z" }, no = (status) => Object.assign(new Error(), { status });
-  const said = async (sure, then, asked = async () => known) => {
+  const said = async (then, asked = async () => known) => {
     let answer = asked;
     const { home } = await setup({ search: "?abre=todos:d7", outcome: (key) => answer(key) });
     assert.equal(home.state().gone.outcome?.title, asked === then ? undefined : "Lijar");
     answer = then;
-    await home.fresh(sure);
+    await home.fresh();
     return home.state().gone;
   };
   const kept = { who: "", outcome: { ...known, mine: false } }, unnamed = { who: "" };
-  for (const sure of [false, true]) {
-    assert.deepEqual(await said(sure, async () => known), kept, "it may still be seen");
-    for (const lost of [async () => null, async () => { throw no(403); }, async () => { throw no(404); }]) assert.deepEqual(await said(sure, lost), unnamed, "it may not be seen any more");
-    assert.deepEqual(await said(sure, async () => { throw no(503); }), sure ? unnamed : kept, "nobody answers");
-  }
-  // The answer that was on its way when they left counts for nothing, whether it comes in before the second one or after.
-  for (const sure of [false, true]) for (const order of [[0, 1], [1, 0]]) {
+  assert.deepEqual(await said(async () => known), kept, "it may still be seen");
+  for (const lost of [async () => null, async () => { throw no(403); }, async () => { throw no(404); }]) assert.deepEqual(await said(lost), unnamed, "it may not be seen any more");
+  assert.deepEqual(await said(async () => { throw no(503); }), kept, "nobody answers");
+  for (const order of [[0, 1], [1, 0]]) {
     const waits = [], { home } = await setup({ search: "?abre=todos:d7", outcome: () => new Promise((done) => { waits.push(done); }) });
-    const reading = home.fresh(sure);
+    const reading = home.fresh();
     await turn();
     for (const one of order) { waits[one](one ? null : known); await turn(); }
     await reading;
-    assert.deepEqual(home.state().gone, unnamed, `${sure} ${order}`);
+    assert.deepEqual(home.state().gone, unnamed, `${order}`);
   }
-});
-
-test("after more than a minute away, what was still on its way does not bring back what was taken from them", async () => {
-  // «Ver más antiguas» and a button that nobody had answered yet: the phone cuts them, or they are answered on coming back.
-  for (const ends of ["answered", "cut"]) {
-    let taken = false, wait;
-    const later = () => new Promise((done, fail) => { wait = () => (ends === "cut" ? fail(new TypeError("cut")) : done(Object.assign(items("Uno", "Dos", "Tres").slice(2), { next: null }))); });
-    const { home, rows } = await setup({ sources: { todos: async (from) => (taken ? [] : from ? later() : Object.assign(items("Uno", "Dos"), { next: "2" })) } });
-    home.load("todos", true);
-    await turn();
-    taken = true;
-    const reading = home.fresh(true);
-    await turn();
-    wait();
-    await reading;
-    await turn();
-    assert.deepEqual(rows(), [], `older ones, ${ends}`);
-  }
-  let taken = false, answer;
-  const { home, rows } = await setup({ sources: { todos: async () => (taken ? [] : items("Uno", "Dos")) }, send: () => new Promise((_, fail) => { answer = fail; }) });
-  home.act("done", "todos:d1");
-  taken = true;
-  const reading = home.fresh(true);
-  await turn();
-  answer(new TypeError("cut"));
-  await reading;
-  assert.deepEqual(rows(), [], "a button");
-});
-
-test("the first read counts for nothing when it was still on its way more than a minute ago", async () => {
-  const waits = [], { home, starting } = await setup({ waiting: true, sources: { todos: () => new Promise((done) => { waits.push(done); }) } });
-  const reading = home.fresh(true);
-  await turn();
-  waits[0](items("Uno"));
-  await turn();
-  waits[1]([]);
-  await Promise.all([starting, reading]);
-  assert.deepEqual([waits.length, home.state().sources.todos.rows, home.state().together], [2, [], true]);
 });
 
 test("on coming back at once, what was just done is named and taken back only by whoever may still see it", async () => {
@@ -327,19 +286,6 @@ test("on coming back at once, what was just done is named and taken back only by
   await home.act("later", "todos:d1", { until: "2026-12-26" });
   await home.fresh();
   assert.deepEqual([home.state().done.title, Boolean(home.state().done.undo)], ["Uno", true]);
-});
-
-test("after more than a minute away what was just done is not named any more, and what was not saved still is", async () => {
-  const { home } = await setup({ answers: [{ status: 200, body: { revision: 2 } }] });
-  await home.act("done", "todos:d1");
-  await home.fresh();
-  assert.equal(home.state().done.title, "Uno");
-  await home.fresh(true);
-  assert.equal(home.state().done, null);
-  home.draft("todo", "Barnizar");
-  await home.create({ title: "Barnizar", client_id: null, due: null, assignee_id: ME.id }, "todo");
-  await home.fresh(true);
-  assert.deepEqual([home.state().done.action, home.state().done.title], ["unsaved", "Barnizar"]);
 });
 
 test("a piece that another person has resolved leaves, and one that may not be approved any more has no button", async () => {
@@ -584,6 +530,19 @@ test("a page that does not come is said and can be asked again, and what was her
   assert.deepEqual(own()[0], ["r1", "r2"]);
   await home.fresh();
   assert.deepEqual(own()[0], ["r1", "r2"]);
+});
+
+test("how many wait besides what has come is counted, and what is not of this person is not missing", async () => {
+  const page = (ids, next, total) => Object.assign(talks(ids, next), { total }), notices = Object.assign([{ key: "notifications:n1", source: "notifications", id: "n1", kind: "notice", title: "Uno", unread: true, actions: [] }, { key: "notifications:n2", source: "notifications", id: "n2", kind: "notice", title: "Dos", unread: false, actions: [] }], { total: 12 });
+  const { home } = await setup({ sources: { reception: async (from) => (from ? page(["r3"], null, 3) : page(["r1", "r2"], "c2", 40)), notifications: async () => notices } });
+  assert.deepEqual(home.beyond(), { mine: 38, arrived: 11 });
+  await home.load("reception", true);
+  assert.equal(home.beyond().mine, 0, "with the last page, none is left");
+  const { home: unknown } = await setup({ sources: { reception: async () => talks(["r1"], "c2") } });
+  assert.equal(unknown.beyond().mine, 0, "how many there are is not made up");
+  // Reception is not installed and their account of Plane is not connected: the line above the list says it.
+  const needs = (code) => async () => { throw Object.assign(new Error("http_409"), { status: 409, code }); }, lacks = async (code) => (await setup({ sources: { reception: needs(code) } })).home.lacks().missing;
+  assert.deepEqual([await lacks("plane_link_required"), await lacks("conflict")], [[], ["reception"]]);
 });
 
 test("what could not be read, by halves or whole, is named, and nothing is said to be finished or gone", async () => {

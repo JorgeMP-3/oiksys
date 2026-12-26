@@ -14,6 +14,7 @@ import { ALL, beforeOf, causesOf, doubtful, gapOf, isOf, partedOf, PERIODS, rows
 import { connectHref } from "./plane-link.js";
 import { bar, chart, nameOf } from "./results-chart.js";
 import { ask, askEnd, button, doneLine, empty, icon, linkButton, loading, menu, onNarrow, plain, problemLine, walk } from "./work-controls.js";
+import { together } from "./together.js";
 
 const phone = matchMedia("(max-width: 45rem)"), FEW = 6;
 const percent = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 2 });
@@ -63,9 +64,9 @@ export function mountResults(place, { results, spot, ads: application }) {
   const adsChange = (comparison, lost, sentiment) => (lost ? nothing : changeOf(comparison, sentiment));
   /** What a row says of a client beside its name: its leads of the ads, how they have changed and what asks for a look. */
   function said(client) {
-    const { groups: [first], lost } = client ? results.ads(client) : { groups: [] }, wrong = wrongOfClient(client).length;
+    const { groups: [first] } = client ? results.ads(client) : { groups: [] }, wrong = wrongOfClient(client).length;
     return html`${first && hasReading(first.leads.current) ? html`<span class="ok-client-n">${count(first.leads.current)} leads</span>` : nothing}${wrong ? html`<span class="ok-client-n ok-rs-look">${R.toLook(wrong)}</span>` : nothing}
-      ${first ? html`<span class="ok-client-n is-change">${adsChange(first.leads, lost)}</span>` : nothing}`;
+      ${first ? html`<span class="ok-client-n is-change">${adsChange(first.leads, first.lost)}</span>` : nothing}`;
   }
   const options = () => [...(results.state().wrong.kind === "absent" ? [] : [null]), ...matching(results.state().clients, ui.filter)];
   const filter = (again) => (results.state().clients.length > 4 ? html`<p class="ok-filter"><label><span class="ok-sr">${R.filter}</span><input type="search" .value=${ui.filter} maxlength=${FILTER_MAX} placeholder=${R.filter} autocomplete="off" spellcheck="false" @input=${(event) => { ui.filter = event.target.value; again(); }}></label></p>` : nothing);
@@ -86,28 +87,66 @@ export function mountResults(place, { results, spot, ads: application }) {
   function wrongRow(row, seen, whose) {
     const what = row.offer ? [{ ended: R.now.ended(row.until && dayOf(row.until)), undated: R.now.undated, unknown: R.now.validity }[row.offer]] : [row.value ?? R.unknown, ...(row.since ? [R.now.since(dayOf(row.since))] : [])];
     const running = row.offer && R.now.running(row.running);
-    return html`<li class=${seen ? nothing : "ok-rs-paper"}><span><b>${row.name ?? (row.offer ? R.now.offer : R.now.ad)}</b><small>${whose ? html`<span>${whose.id ? html`<a href=${results.href({ client: whose.id, source: null })} @click=${(event) => { if (plain(event)) { event.preventDefault(); open(whose.id); } }}>${whose.name}</a>` : whose.name}</span>` : nothing}${row.offer ? nothing : html`<span ?data-late=${row.verdict === "mal"}>${R.now.verdicts[row.verdict] ?? R.now.verdicts.sin_datos}</span>`}${what.map((text) => html`<span>${text}</span>`)}</small>
+    return html`<li class=${seen ? nothing : "ok-rs-paper"}><span><b>${together(row.name) ?? (row.offer ? R.now.offer : R.now.ad)}</b><small>${whose ? html`<span>${whose.id ? html`<a href=${results.href({ client: whose.id, source: null })} @click=${(event) => { if (plain(event)) { event.preventDefault(); open(whose.id); } }}>${whose.name}</a>` : whose.name}</span>` : nothing}${row.offer ? nothing : html`<span ?data-late=${row.verdict === "mal"}>${R.now.verdicts[row.verdict] ?? R.now.verdicts.sin_datos}</span>`}${what.map((text) => html`<span>${together(text)}</span>`)}</small>
       ${!row.offer ? nothing : row.ads.length ? html`<details><summary>${running}${icon("down")}</summary><ul>${row.ads.map((ad) => html`<li>${ad.href ? html`<a href=${ad.href} target="_blank" rel="noopener">${ad.name ?? R.now.ad}</a>` : ad.name ?? R.now.ad}</li>`)}</ul></details>` : html`<small>${running}</small>`}</span>
       ${row.href ? linkButton({ label: T.actions.openPlane, href: row.href, out: true }) : nothing}</li>`;
   }
-  function wrongBlock(client) {
+  /** Two reads or more that did not answer are one notice, with one button, and not one in the place of each. */
+  function silent(client) {
+    // With a page of figures that failed, those of all are there in part, and the table says what it lacks.
+    const { wrong } = results.state(), adsNow = client ? results.ads(client).kind : results.cut() ? "ready" : results.ads({}).kind;
+    const downs = [client && results.may.report && results.report().kind === "down" && "report", wrong.kind === "down" && "now", adsNow === "down" && "ads"].filter(Boolean);
+    return downs.length > 1 ? downs : [];
+  }
+  const silence = (downs) => (downs.length ? problemLine(R.silent(downs.map((id) => R.silence[id])), html`<button type="button" @click=${results.retry}>${T.retry}</button>`) : nothing);
+  function wrongBlock(client, silent = []) {
     const { wrong, clients } = results.state(), own = wrongOfClient(client);
-    if (wrong.kind === "absent" || (wrong.kind === "ready" && !own.length && !wrong.lost.length && !wrong.more && !wrong.late)) return nothing;
+    if (silent.includes("now") || wrong.kind === "absent" || (wrong.kind === "ready" && !own.length && !wrong.lost.length && !wrong.more && !wrong.late)) return nothing;
     if (wrong.kind !== "ready") return block("now", R.now.name, wrong.kind === "loading" ? waiting : problemLine(R.now.down, html`<button type="button" @click=${results.retry}>${T.retry}</button>`));
     const few = ui.wrong || own.length <= FEW + 1 ? own.length : FEW;
     return block("now", R.now.name, html`${own.length ? html`<ul class="ok-todos ok-rs-wrong">${own.map((row, i) => wrongRow(row, i < few, client && isOf(row.item, client) ? null : clients.find((one) => isOf(row.item, one)) ?? (row.item.project?.name || row.item.project?.identifier ? { name: row.item.project.name || row.item.project.identifier } : null)))}</ul>` : wrong.lost.length < 2 ? quiet(R.now.none) : nothing}
-      ${wrong.lost.map((part) => quiet(R.now.part[part]))}${few < own.length ? html`<button class="ok-older" type="button" @click=${() => { ui.wrong = true; draw(); place.querySelectorAll(".ok-rs-wrong > li")[FEW]?.querySelector("a, summary")?.focus(); }}>${R.cause.rest(own.length - few)}</button>` : nothing}${wrong.more ? quiet(R.now.more) : nothing}`, own.length ? html`<span>${own.length}</span>` : nothing);
+      ${wrong.lost.map((part) => quiet(R.now.part[part]))}${few < own.length ? html`<button class="ok-older" type="button" @click=${() => { ui.wrong = true; draw(); place.querySelectorAll(".ok-rs-wrong > li")[FEW]?.querySelector("a, summary")?.focus(); }}>${R.cause.rest(own.length - few)}</button>` : nothing}${wrong.cut ? (wrong.again ? nothing : problemLine(R.now.cut, html`<button type="button" @click=${results.retry}>${T.retry}</button>`)) : wrong.more ? quiet(R.now.more) : nothing}`, own.length ? html`<span>${own.length}</span>` : nothing);
   }
 
   // ── The ads ───────────────────────────────────────────────────────────────
-  function adsBlock(client) {
-    const { kind, groups, lost } = results.ads(client), again = html`<button type="button" @click=${results.retry}>${T.retry}</button>`;
-    if (kind === "absent" || kind === "denied") return nothing;
+  /** For whoever has one client and so no «Todos»: the projects with figures that are not in their list. */
+  const outside = () => (results.state().clients.length === 1 && results.may.ads ? results.others() : []);
+  const again = html`<button type="button" @click=${results.retry}>${T.retry}</button>`;
+  /** What is missing of the figures that are on screen, once for all of them. */
+  const lacking = (lost) => (results.cut() ? problemLine(R.ads.cut, again) : lost ? problemLine(R.ads.lost, again) : nothing);
+  /**
+   * The table of Clientes, inside the panel. A client leads to its page, where the rest of its figures is; a project that is
+   * not in the list has no page, so its row says all of them, one line for each currency or way of counting.
+   */
+  function adsTable(list) {
+    const cols = T.clients.cols;
+    const cells = ({ spend, leads, cpl, currency, lost }) => html`<span class="ok-client-n"><i>${cols.spend} </i>${known(hasReading(spend.current) ? money(spend.current, currency) : null)}</span><span class="ok-client-n is-leads"><i>${cols.leads} </i>${known(hasReading(leads.current) ? count(leads.current) : null)}<em aria-hidden="true"> leads</em></span>
+      <span class="ok-client-n is-cpl"><i>${cols.cpl} </i>${known(hasReading(cpl.current) ? money(cpl.current, currency) : null)}<em aria-hidden="true"> ${T.clients.units.cpl}</em></span><span class="ok-client-n is-change"><i>${cols.change} </i>${adsChange(leads, lost)}</span>`;
+    const rest = ({ impressions, ctr }) => [impressions && [R.ads.impressions, impressions, count], ctr && [R.ads.ctr, ctr, (n) => `${percent.format(n)} %`]].filter(Boolean).map(([name, { current }, write]) => `${name} ${hasReading(current) ? write(current) : "—"}`).join(" · ");
+    const without = { loading: "\u00a0", empty: T.clients.noFigures };
+    const line = (client) => {
+      const { kind, groups } = results.ads(client);
+      return (groups.length ? (client.id ? groups.slice(0, 1) : groups) : [null]).map((group) => {
+        const body = html`<b>${client.name}</b>${group ? cells(group) : html`<span class="ok-client-next">${without[kind] ?? R.unknown}</span>`}`;
+        return client.id ? html`<li class="ok-client"><a class="ok-row-main" href=${results.href({ client: client.id })} @click=${(event) => { if (plain(event)) { event.preventDefault(); open(client.id); } }}>${body}</a></li>`
+          : html`<li class="ok-client ok-rs-outside"><span class="ok-row-main">${body}${group && rest(group) ? html`<span class="ok-client-next">${rest(group)}</span>` : nothing}</span></li>`;
+      });
+    };
+    return html`<div class="ok-list-area" @keydown=${walk}><div class="ok-client-head" aria-hidden="true">${["client", "spend", "leads", "cpl", "change"].map((id) => html`<span>${cols[id]}</span>`)}</div>
+      <ul class="ok-rows">${list.map(line)}</ul></div>`;
+  }
+  function outsideBlock() {
+    const list = outside();
+    return list.length ? block("outside", R.ads.outside[0], adsTable(list), html`<span>${R.ads.outside[1]}</span>`) : nothing;
+  }
+  function adsBlock(client, silent = []) {
+    const { kind, groups } = results.ads(client), whole = [client, ...outside()].every((one) => !results.ads(one).lost);
+    if (silent.includes("ads") || kind === "absent" || kind === "denied") return nothing;
     const href = application && `${application.href}${client.page ? `?cliente=${encodeURIComponent(client.page)}` : ""}`;
-    const body = kind === "loading" ? waiting : kind === "empty" ? quiet(R.ads.none) : kind !== "ready" ? problemLine(R.ads.down, again)
-      : html`${lost ? problemLine(R.ads.lost, again) : nothing}${groups.map((group) => html`${groups.length > 1 ? html`<h4>${R.ads.of(group.currency)}</h4>` : nothing}${figures([{ name: R.ads.leads, comparison: group.leads, write: count, lost },
-        { name: R.ads.spend, comparison: group.spend, write: (n) => money(n, group.currency), sentiment: "neutral", lost }, { name: R.ads.cpl, comparison: group.cpl, write: (n) => money(n, group.currency), sentiment: "lower-good", lost },
-        ...(group.impressions ? [{ name: R.ads.impressions, comparison: group.impressions, write: count, sentiment: "neutral", lost }] : []), ...(group.ctr ? [{ name: R.ads.ctr, comparison: group.ctr, write: (n) => `${percent.format(n)} %`, lost }] : [])])}`)}`;
+    const body = kind === "loading" ? waiting : kind === "more" ? quiet(R.ads.more) : !["ready", "empty"].includes(kind) ? problemLine(R.ads.down, again)
+      : html`${lacking(!whole)}${kind === "empty" ? quiet(R.ads.none) : nothing}${groups.map((group) => html`${groups.length > 1 ? html`<h4>${R.ads.of(group.currency)}</h4>` : nothing}${figures([{ name: R.ads.leads, comparison: group.leads, write: count, lost: group.lost },
+        { name: R.ads.spend, comparison: group.spend, write: (n) => money(n, group.currency), sentiment: "neutral", lost: group.lost }, { name: R.ads.cpl, comparison: group.cpl, write: (n) => money(n, group.currency), sentiment: "lower-good", lost: group.lost },
+        ...(group.impressions ? [{ name: R.ads.impressions, comparison: group.impressions, write: count, sentiment: "neutral", lost: group.lost }] : []), ...(group.ctr ? [{ name: R.ads.ctr, comparison: group.ctr, write: (n) => `${percent.format(n)} %`, lost: group.lost }] : [])])}`)}`;
     return block("ads", R.ads.name, body, html`<span>${R.ads.about}</span>${href ? html`<a href=${href} aria-label="${T.actions.open} ${R.ads.name}">${T.actions.open}</a>` : nothing}`);
   }
 
@@ -160,32 +199,27 @@ export function mountResults(place, { results, spot, ads: application }) {
   function clientBody(client) {
     const { place: seen, wrong } = results.state(), may = results.may, answer = may.report ? results.report() : null, report = answer?.report;
     const segments = answer?.kind === "ready" ? segmentsOf(report, seen.source).filter((segment) => segment?.table) : [], segment = segments.find((one) => one.unit === seen.unit) ?? segments[0];
-    const source = seen.source === null ? null : report?.sources?.find((one) => sourceKey(one) === seen.source), own = results.ads(client), wide = wrong.kind === "absent";
+    const source = seen.source === null ? null : report?.sources?.find((one) => sourceKey(one) === seen.source), own = results.ads(client), wide = wrong.kind === "absent", downs = silent(client);
     const { said, waiting: soon } = saidOf({ answer, segments, ads: own }), unread = answer?.kind === "ready" ? unreadOf(report, seen.source) : [];
     const why = segments.length && ["good", "bad", "mixed"].includes(said.kind) ? whyOf(segments[0], R.rows) : null, lost = segments.length ? missing(segments) : null;
-    const none = !answer || answer.kind === "loading" ? null : answer.kind !== "ready" ? answer.kind : segments.length || unread.length ? null : "none";
+    const none = !answer || answer.kind === "loading" || downs.includes("report") ? null : answer.kind !== "ready" ? answer.kind : segments.length || unread.length ? null : "none";
     return html`<div class="ok-rs-says">${said ? says(said) : soon ? waiting : nothing}${why ? html`<p>${R.why(why)}</p>` : said && !segments.length ? html`<p>${R.byAds}</p>` : nothing}${lost ? html`<p class="ok-note">${lost}</p>` : nothing}${unread.length ? html`<p class="ok-note">${R.missing.unread(unread)}</p>` : nothing}
-        ${none ? html`<p class="ok-note"><b>${R.report[none][0]}.</b> ${R.report[none][1]}${none === "down" ? html` <button type="button" @click=${results.retry}>${T.retry}</button>` : nothing}</p>` : nothing}</div>
-      <div class="ok-blocks" ?data-wide=${wide}>${under(() => html`${wrongBlock(client)}
+        ${none ? html`<p class="ok-note"><b>${R.report[none][0]}.</b> ${R.report[none][1]}${none === "down" ? html` <button type="button" @click=${results.retry}>${T.retry}</button>` : nothing}</p>` : nothing}${silence(downs)}</div>
+      <div class="ok-blocks" ?data-wide=${wide}>${under(() => html`${wrongBlock(client, downs)}
         ${answer?.kind === "loading" ? block("crm", R.crm.name, waiting) : segments.length ? block("crm", R.crm.name, figures(segments.map((one) => ({ name: R.unit(one.unit), comparison: totalOf(one), write: reading, sure: !doubtful(one) }))),
           source ? html`<span>${R.rest.only(source.name ?? source.provider ?? R.rest.unnamed)}</span><button class="ok-rs-link" type="button" @click=${() => results.go({ source: null }, { quiet: true })}>${R.rest.everything}</button>` : html`<span>${R.crm.about}</span>`) : nothing}
-        ${adsBlock(client)}
+        ${adsBlock(client, downs)}${outsideBlock()}
         ${segment ? html`${segments.length > 1 ? html`<div class="ok-rs-units">${choices({ name: R.units, list: segments.map((one) => [one.unit, R.unit(one.unit)]), chosen: segment.unit, choose: (unit) => results.go({ unit: unit === segments[0].unit ? null : unit }, { quiet: true }) })}${unitName(segment)}</div>` : nothing}
           ${unitBlocks(answer, segment, segments)}
           ${segments.filter((one) => one !== segment).map((one) => html`<div class="ok-rs-paper">${unitName(one)}${unitBlocks(answer, one, segments, `-${one.unit}`)}</div>`)}` : nothing}`)}
       </div><p class="ok-sr" role="status">${said ? `${client.name}. ${R.goes[said.kind] ?? ""} ${R.says[said.kind](said.parts)}` : ""}</p>`;
   }
   /** Every client together: what is wrong first, and then the same table as Clientes. */
+  const mine = () => linkButton({ label: R.mine, href: PAGES.clients });
   function allBody() {
-    const { clients, lacks } = results.state(), cols = T.clients.cols, all = [...clients, ...results.others()], first = all[0] && results.ads(all[0]);
-    const cells = ({ spend, leads, cpl, currency }, lost) => html`<span class="ok-client-n"><i>${cols.spend} </i>${known(hasReading(spend.current) ? money(spend.current, currency) : null)}</span><span class="ok-client-n is-leads"><i>${cols.leads} </i>${known(hasReading(leads.current) ? count(leads.current) : null)}<em aria-hidden="true"> leads</em></span>
-      <span class="ok-client-n is-cpl"><i>${cols.cpl} </i>${known(hasReading(cpl.current) ? money(cpl.current, currency) : null)}</span><span class="ok-client-n is-change"><i>${cols.change} </i>${adsChange(leads, lost)}</span>`;
-    const line = (client) => { const { kind, groups: [first], lost } = results.ads(client), body = html`<b>${client.name}</b>${first ? cells(first, lost) : html`<span class="ok-client-next">${kind === "loading" ? "\u00a0" : kind === "empty" ? T.clients.noFigures : R.ads.down}</span>`}`;
-      return html`<li class="ok-client">${client.id ? html`<a class="ok-row-main" href=${results.href({ client: client.id })} @click=${(event) => { if (plain(event)) { event.preventDefault(); open(client.id); } }}>${body}</a>` : html`<span class="ok-row-main">${body}</span>`}</li>`; };
-    const again = html`<button type="button" @click=${results.retry}>${T.retry}</button>`, kind = results.ads({}).kind;
+    const { clients, lacks } = results.state(), all = [...clients, ...results.others()], { kind } = results.ads({}), downs = silent(null);
     const list = !all.length ? kind === "loading" ? waiting : kind === "empty" ? quiet(R.ads.none) : problemLine(R.ads.down, again) : null;
-    return html`<div class="ok-blocks">${lacks ? html`<div class="ok-block-of ok-rs-lacks">${lacks === "down" ? problemLine(R.empty.down[0] + ".", html`<button type="button" @click=${results.start}>${T.retry}</button>`) : quiet(`${R.empty.none[0]}. ${R.empty.none[1]}`)}</div>` : nothing}${under(() => html`${wrongBlock(null)}${block("ads", R.ads.name, list ?? html`${first?.lost ? problemLine(R.ads.lost, again) : nothing}<div class="ok-list-area" @keydown=${walk}><div class="ok-client-head" aria-hidden="true">${["client", "spend", "leads", "cpl", "change"].map((id) => html`<span>${cols[id]}</span>`)}</div>
-      <ul class="ok-rows">${all.map(line)}</ul></div>${results.more() ? quiet(R.ads.more) : nothing}`)}`)}</div>`;
+    return html`<div class="ok-blocks">${lacks ? html`<div class="ok-block-of ok-rs-lacks">${lacks === "down" ? problemLine(R.empty.down[0] + ".", html`<button type="button" @click=${results.start}>${T.retry}</button>`) : html`${quiet(`${R.empty[lacks][0]}. ${R.empty[lacks][1]}`)}${lacks === "apart" ? mine() : nothing}`}</div>` : nothing}${downs.length ? html`<div class="ok-block-of ok-rs-lacks">${silence(downs)}</div>` : nothing}${under(() => html`${wrongBlock(null, downs)}${!all.length && (downs.includes("ads") || (lacks && kind === "empty")) ? nothing : block("ads", R.ads.name, list ?? html`${kind === "down" && !results.cut() ? (downs.length ? nothing : problemLine(R.ads.down, again)) : lacking(all.some((client) => results.ads(client).lost))}${adsTable(all)}${results.more() && !results.cut() ? quiet(R.ads.more) : nothing}`)}`)}</div>`;
   }
   function page() {
     const client = results.client(), { place: { dates } } = results.state(), before = results.before(), name = client?.name ?? R.all, fiche = client?.page ? clientPageOf(client.page, PAGES.clients) : null;
@@ -229,7 +263,7 @@ export function mountResults(place, { results, spot, ads: application }) {
   // ── The page ──────────────────────────────────────────────────────────────
   function draw() {
     const state = results.state(), ready = state.kind === "ready", side = ready && many() && !phone.matches;
-    const way = { connect: () => linkButton({ label: R.connect, href: connectHref(state.connect ?? "/auth/plane/connect"), variant: "primary" }), down: () => button({ label: T.retry, click: results.start }), unknown: () => button({ label: R.change, click: () => results.go({ client: state.clients[0].id }) }) }[state.kind];
+    const way = { connect: () => linkButton({ label: R.connect, href: connectHref(state.connect ?? "/auth/plane/connect"), variant: "primary" }), down: () => button({ label: T.retry, click: results.start }), apart: mine, unknown: () => button({ label: R.change, click: () => results.go({ client: state.clients[0].id }) }) }[state.kind];
     render(html`<div class="ok-split is-results" ?data-side=${side}>${state.kind === "loading" ? html`<section class="ok-list-area" aria-busy="true">${loading()}</section>` : !ready ? html`<section class="ok-list-area">${empty(R.empty[state.kind], way?.() ?? nothing)}</section>` : html`${side ? list() : nothing}${page()}`}
       ${doneLine({ done: ui.done, name: R.share.copied, dismiss: () => { ui.done = null; draw(); } })}</div>`, place);
     render(ready && phone.matches ? periodButton() : nothing, spot);
