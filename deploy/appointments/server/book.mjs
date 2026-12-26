@@ -1,0 +1,74 @@
+// What is kept of each appointment and what the portal shows of them. Who may see or change one is asked before (index.mjs).
+import t from "./es.mjs";
+
+const DAY = /^20\d\d-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/, TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, CLIENT = /^cl_[A-Za-z0-9]{1,60}$/;
+export const addDays = (day, n) => new Date(Date.parse(day + "T12:00:00Z") + n * 86400_000).toISOString().slice(0, 10);
+const real = day => DAY.test(day) && addDays(day, 0) === day;
+/** Today where the company is: the installer sets TZ to its zone. */
+export const localDay = (now = new Date()) => [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
+const short = day => new Date(day + "T12:00:00Z").toLocaleDateString("es-ES", { timeZone: "UTC", day: "numeric", month: "short" });
+
+/** What somebody asked for is not right (422), is no longer there (404) or has changed meanwhile (409). */
+export class Refused extends Error {
+  constructor(status, code) { super(code); this.status = status; this.code = code; }
+}
+
+export function book(db, { retention, day = localDay, now = Date.now }) {
+  db.exec(`PRAGMA journal_mode = WAL;
+    CREATE TABLE IF NOT EXISTS visits (id TEXT PRIMARY KEY, client TEXT NOT NULL, date TEXT NOT NULL, time TEXT NOT NULL,
+      reason TEXT NOT NULL, made_by TEXT NOT NULL, made_at INTEGER NOT NULL, arrived_by TEXT, revision INTEGER NOT NULL DEFAULT 0);
+    CREATE INDEX IF NOT EXISTS visits_by_day ON visits (date, time)`);
+  const one = db.prepare("SELECT * FROM visits WHERE id = ?");
+  const between = db.prepare("SELECT * FROM visits WHERE date >= ? AND date <= ? ORDER BY date, time, id");
+  const ofClient = db.prepare("SELECT * FROM visits WHERE client = ? ORDER BY date, time, id");
+  const work = (items) => ({ schema_version: "oiksys-work.v1", items });
+  const known = (id, revision) => {
+    const visit = one.get(String(id));
+    if (!visit) throw new Refused(404, "not_found");
+    if (visit.revision !== revision) throw new Refused(409, "version_conflict");
+    return visit;
+  };
+  const mayUndo = (visit, person) => !visit.arrived_by || visit.arrived_by === person;
+  return {
+    find: (id) => one.get(String(id)) ?? null,
+    forget: () => db.prepare("DELETE FROM visits WHERE date < ?").run(addDays(day(), -retention)).changes,
+    /** `reads`: the clients whose appointments this person sees; `can`: the ones they change, by action. */
+    list({ from, days = 7, reads, can, person }) {
+      if (!real(from) || !Number.isInteger(days) || days < 1 || days > 31) throw new Refused(422, "invalid_request");
+      const today = day();
+      return { today, from, days, items: between.all(from, addDays(from, days - 1)).filter(({ client }) => reads.has(client)).map((visit) => ({
+        id: visit.id, client: visit.client, date: visit.date, time: visit.time, reason: visit.reason, revision: visit.revision, arrived: Boolean(visit.arrived_by),
+        can: [...(can.arrive.has(visit.client) && visit.date === today && mayUndo(visit, person) ? ["llegada"] : []), ...(can.edit.has(visit.client) ? ["editar"] : [])] })) };
+    },
+    /** The browser names each new one, so asking twice for the same makes one. */
+    make({ id, client, date, time, reason }, person) {
+      const text = typeof reason === "string" ? reason.trim() : "";
+      if (!UUID.test(id ?? "") || !CLIENT.test(client ?? "") || !real(date ?? "") || !TIME.test(time ?? "") || !text || text.length > 120) throw new Refused(422, "invalid_request");
+      const before = one.get(id);
+      if (before && (before.made_by !== person || before.client !== client || before.date !== date || before.time !== time || before.reason !== text)) throw new Refused(409, "version_conflict");
+      if (!before) db.prepare("INSERT INTO visits (id, client, date, time, reason, made_by, made_at) VALUES (?, ?, ?, ?, ?, ?, ?)").run(id, client, date, time, text, person, now());
+      return { id };
+    },
+    cancel({ id, revision }) { known(id, revision); db.prepare("DELETE FROM visits WHERE id = ?").run(id); return {}; },
+    arrive({ id, revision, done }, person) {
+      if (typeof done !== "boolean" || !Number.isSafeInteger(revision)) throw new Refused(422, "invalid_request");
+      const visit = known(id, revision);
+      if (visit.date !== day()) throw new Refused(404, "not_found");
+      if (Boolean(visit.arrived_by) === done) throw new Refused(409, "version_conflict");
+      if (!mayUndo(visit, person)) throw new Refused(403, "forbidden");
+      db.prepare("UPDATE visits SET arrived_by = ?, revision = revision + 1 WHERE id = ?").run(done ? person : null, id);
+      return { revision: visit.revision + 1, done };
+    },
+    /** The rows of Inicio: who is still to come today. The portal puts the name of each client. */
+    home: ({ reads, can }) => work(between.all(day(), day()).filter((visit) => reads.has(visit.client) && !visit.arrived_by).map((visit) => ({
+      id: visit.id, title: t.row(visit.time, visit.reason), due: visit.date, client: { id: visit.client },
+      ...(can.arrive.has(visit.client) && { completion: { label: t.arrived, past: t.registered }, revision: visit.revision }) }))),
+    /** The block of a client's page: the last one they came to and the next one. */
+    record(client) {
+      const today = day(), visits = ofClient.all(client), came = (visit) => visit.date < today || Boolean(visit.arrived_by);
+      const said = (label, visit) => (visit ? [{ label, text: t.visit(short(visit.date), visit.time, visit.reason) }] : []);
+      return { ...work([...said(t.last, visits.findLast(came)), ...said(t.coming, visits.find((visit) => !came(visit)))]), client_id: client };
+    },
+  };
+}

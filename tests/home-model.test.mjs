@@ -1,7 +1,7 @@
 // The rows of Inicio, from what each source answers: which button each one may have, and in which list it is.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addressOf, agentRows, byClient, countOf, flat, inboxRows, incomingReader, listsOf, nextTo, notificationRows, pieceRows, placeOf, receptionRows, signalRows, taskRows } from "../public/_frame/v1/home-model.js";
+import { addressOf, agentRows, applicationRows, byClient, countOf, flat, inboxRows, incomingReader, listsOf, nextTo, notificationRows, pieceRows, placeOf, receptionRows, signalRows, taskRows } from "../public/_frame/v1/home-model.js";
 import { homeReads } from "../public/_frame/v1/home-reads.js";
 import PAGES from "../public/_frame/v1/pages.js";
 import { approvalsOf } from "../public/format-candidates.js";
@@ -224,4 +224,22 @@ test("a list comes alone or as items, and with another page its count is «at le
 test("Inicio reads the first page of the pieces, and says that there are more to whoever approves them", async () => {
   const read = async (can, more) => (await homeReads({ data: { can, sources: ["pieces"] }, pages: { studio: "/p/" }, read: async () => ({ ...studio(), ...more }) }).sources.pieces()).more, next = { next_cursor: { to_review: "c" } };
   assert.deepEqual([await read(["approve"]), await read(["approve"], next), await read([], next)], [[], [{ id: "pieces", href: "/p/" }], []]);
+});
+
+// The rows of the applications of the installation (oiksys-work.v1, «Installed applications»).
+const VISITS = { id: "visits", label: "Citas", icon: "apps", href: "/visits/", home: "/api/visits/v1/home" }, sentBy = (...items) => applicationRows({ schema_version: "oiksys-work.v1", items }, VISITS);
+test("a row of an application opens in it, goes with its day and is beside its client with the identifier alone", () => {
+  const rows = sentBy({ id: "a/b", title: "09:15 · Clase", due: "2026-12-25", client: { id: "cl_1" }, href: "https://evil.example/", completion: { label: "Ha llegado", past: "Apuntado" }, revision: 0 }, { id: "c", title: "Taller", due: "2026-02-30", client: "cl_1" });
+  assert.deepEqual(rows.map(({ key, label, href, actions, client, due }) => [key, label, href, actions, client, due]), [["app:visits:a/b", "Citas", "/visits/?item=a%2Fb", ["open"], { id: "cl_1", name: "" }, "2026-12-25"], ["app:visits:c", "Citas", "/visits/?item=c", ["open"], null, null]], "what is done, is done in the application");
+  assert.deepEqual(listsOf(rows, { now }).mine.map((group) => [group.id, group.rows.map((one) => one.title)]), [["today", ["09:15 · Clase"]], ["undated", ["Taller"]]]);
+  assert.deepEqual(byClient(listsOf(rows, { now }), [{ id: "cl_1", name: "Uno" }]).get("cl_1").map((one) => one.title), ["09:15 · Clase"]);
+  const long = "🐕".repeat(3000), [one] = sentBy({ id: "a", title: long, context: long, text: long, client: { id: "cl_a", name: long } });
+  assert.deepEqual([one.title, one.context, one.body, one.client.name].map((text) => Array.from(text).length), [200, 120, 2000, 200], "a text that is too long fills no screen");
+});
+
+test("an answer with something that cannot be a row is not believed by halves", () => {
+  const good = { id: "ok", title: "Bien" };
+  for (const bad of [null, "x", {}, { title: "Sin nombre" }, { id: 7, title: "Luna" }, { id: "a", title: " " }, { id: "ok", title: "Otra" }]) assert.throws(() => sentBy(good, bad), { status: 502 }, JSON.stringify(bad));
+  for (const value of [null, {}, { schema_version: "oiksys-work.v1" }, { schema_version: "oiksys-work.v2", items: [] }]) assert.throws(() => applicationRows(value, VISITS), { status: 502 });
+  assert.deepEqual(sentBy(), []);
 });

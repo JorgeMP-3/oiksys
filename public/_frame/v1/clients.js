@@ -16,7 +16,7 @@ const address = { search: () => location.search, push: (query) => history.pushSt
 // The notices of the agents are of no client.
 const work = homeReads({ data, read, pages: PAGES });
 delete work.sources.agents;
-const reads = clientReads({ read, work, link: (href) => planeLink(href, { plane: data.plane, workspace: data.workspace }), session: { installed: { plane: Boolean(data.plane) }, plane_connected: !(data.notes ?? []).includes("connect_plane") } });
+const reads = clientReads({ read, blocks, work, link: (href) => planeLink(href, { plane: data.plane, workspace: data.workspace }), session: { installed: { plane: Boolean(data.plane) }, plane_connected: !(data.notes ?? []).includes("connect_plane") } });
 const clients = createClients({ reads, blocks, send, address, manages, figures: has("ads") });
 
 const top = band({ onAction: () => clients.ask("create"), onBack: () => clients.open(null) });

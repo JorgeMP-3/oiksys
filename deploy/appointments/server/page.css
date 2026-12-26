@@ -1,0 +1,22 @@
+/* Citas: a week of appointments. Colours, type and controls are those of the frame. */
+.cit-week { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ok-sp-2); margin-bottom: var(--ok-sp-4); }
+.cit-week h2 { margin: 0; font: 600 var(--ok-t-lead) / 1.3 var(--ok-font); }
+.cit-week .is-primary { margin-left: auto; }
+.cit-day { margin: 0 0 var(--ok-sp-5); }
+.cit-day > h3 { margin: 0; padding: 0 0 var(--ok-sp-2); border-bottom: 1px solid var(--ok-line); font: 600 var(--ok-t-small) / 1.4 var(--ok-font); color: var(--ok-fg-2); }
+.cit-day > ol { margin: 0; padding: 0; list-style: none; }
+.cit-day li { display: grid; grid-template-columns: 3.25rem minmax(0, 1fr) auto; gap: var(--ok-sp-1) var(--ok-sp-3); align-items: center; padding: var(--ok-sp-3) 0; border-bottom: 1px solid var(--ok-line); }
+.cit-day li[aria-current] { box-shadow: inset 3px 0 var(--ok-accent); padding-left: var(--ok-sp-3); }
+.cit-day time { font-family: var(--ok-font-num); font-variant-numeric: tabular-nums; }
+.cit-day p { margin: 0; overflow-wrap: anywhere; }
+.cit-day small { display: block; color: var(--ok-fg-2); font-size: var(--ok-t-small); }
+.cit-do { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--ok-sp-2); }
+.cit-quiet { margin: 0; padding: var(--ok-sp-3) 0; color: var(--ok-fg-3); }
+.cit .ok-dialog-h > .ok-h2:last-child { margin-left: 0; }
+.cit dialog .ok-field + .ok-field, .cit dialog .ok-form-row + .ok-field, .cit dialog .ok-field + .ok-form-row { margin-top: var(--ok-sp-4); }
+.cit dialog :is(input, select) { width: 100%; }
+/* On a phone what is done goes under its appointment: the name keeps the whole line. */
+@media (max-width: 37.5rem) {
+  .cit-day li { grid-template-columns: 3.25rem minmax(0, 1fr); }
+  .cit-do { grid-column: 2; justify-content: flex-start; }
+}

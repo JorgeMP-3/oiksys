@@ -81,12 +81,47 @@ and `data.partial` names what is missing. A page with something missing is not a
 | `plane`, `workspace` | Where links to Plane may lead, or `null`. A link to anywhere else is not shown | All |
 | `sources` | Which reads of Inicio exist for this person. The page asks for no other | Inicio |
 | `can` | What this person may do that does not depend on a row: `approve` (the session's `format_approvals`), `clients` (the registry: create, rename, archive), `tools` (creating a tool), `own_permissions` (giving themselves a permission: only an owner, [`oiksys-permisos-v1`](oiksys-permisos-v1.md)) | All |
-| `blocks` | The blocks of a client's page, in order: `ads`, `crm`, `studio`, `plan`, `webs`. `href` is where it is opened whole | Clientes |
+| `blocks` | The blocks of a client's page, in order: `ads`, `crm`, `studio`, `plan`, `webs`, and one `app:<nombre>` for each [installed application](#installed-applications) that gives one. `href` is where it is opened whole. `endpoint`, only in those of an application, is where it is read | Clientes |
 | `notes` | Lines above the list of Inicio: `connect_plane` (the account has no link with Plane), `choose_role` (it can propose its role) | Inicio |
 | `partial` | Only when something of this page did not arrive in time: `tools`, `order`. Coming back to the tab does not compare it with a page that lacks something else. Menú completo says it of the tools, with «Reintentar» | All |
 | `catalogue` | **The whole list, not the six of the menu**, in three groups: `pages`, `applications` and `tools`. Menú completo and the search box use it | All |
 
 The id is `ok-data` and the type, `application/json`: the browser never runs it.
+
+### Installed applications
+
+An application of the [installation](oiksys-modulo-v1.md#installation-applications) with a page can give two optional reads,
+each independent of the other, to whoever has its `leer` grant now: its rows in Inicio, also when its permissions are not by client, and
+a block on the page of a client, only when they are. Without the grant, the page or the address there is nothing, and nothing is
+said. Both are read with the session of the person, through the portal's origin. **The application checks each action and each client
+again.** Nothing it sends is taken for HTML, nor for a link.
+
+- **`interfaz.inicio`** becomes `home` on the entry of the application in the catalogue, and `app:<nombre>` in `sources`. A GET returns
+
+  ```json
+  { "schema_version": "oiksys-work.v1",
+    "items": [{ "id": "…", "title": "17:30 · Clase de piano", "due": "2026-12-28", "client": { "id": "cl_…" }, "context": "", "text": "" }] }
+  ```
+
+  Each item needs an `id` and a `title`, in text and not empty, and no other item may have that `id`. The rest is optional. `due` is `YYYY-MM-DD` or `null`:
+  the day says in which group it goes, and without one it is «Sin fecha». The row opens the page of the application with `?item=<id>`. An answer with
+  something else is not believed by halves: Inicio says that the application could not be read. A text that is too long is cut with «…»: 200 characters in
+  `title` and in the name, 120 in `context` and 2,000 in `text`.
+- **The name of the client** may be missing. An application of the [standalone server](oiksys-modulo-v1.md#package-for-the-standalone-server)
+  only learns identifiers. Inicio then writes it, also first in the line under the title, from the clients
+  [this person sees](oiksys-bff-my-clients-v1.md). Of any other, or while that list cannot be read, the row is there without a name.
+- **A row leaves Inicio when the application stops sending it,** and only then. Inicio keeps nothing of it, and asks again each time
+  somebody comes back to the tab. An item may already carry `revision` and `completion: { label, past }`, to be finished in Inicio.
+  This version reads neither: it is finished in the application.
+- **`interfaz.cliente`** becomes `endpoint` on a block `app:<nombre>`. A GET with `?client=<cl_…>` returns
+  `{ "schema_version": "oiksys-work.v1", "client_id": "cl_…", "items": [{ "label": "Próxima cita", "text": "28 dic · 17:30 · Clase de piano" }] }`.
+  With another client than the one asked for it is an error. Without items, or with a 403 or a 404, there is no block. Its link opens the page of the
+  application with the same `?client=`.
+- **Whoever opens its page without permission gets a page.** The menu has the application for anybody with one of its permissions, also without
+  `leer`. It sends whoever may not read to [«Sin acceso»](oiksys-shell-v1.md#sin-acceso), `/_shell/sin-acceso/<nombre>/`, with a 302. Any other
+  request gets the 403 in JSON.
+
+[Citas](../../deploy/appointments) does all of it.
 
 The link with Plane comes from the same session signal as `/auth/session`. If Plane is down, a linked account
 keeps its sources. Each failed read reports an error. Project membership remains unknown during the outage.
@@ -139,6 +174,7 @@ about it. Any other failure is named above the list.
 | `notifications` | `GET /api/sections/notifications` (`nexo-notificaciones.v1`). `unread`, `{ total, mentions }`, apart from each other: how many wait besides those that came. One of a kind the page does not know says that there is a change | Who has Inicio and a link with Plane | Open in Plane |
 | `agents` | `GET /api/agentes/v2/notices` | Who has Inicio, in a company with Plane, also without the link | «Visto», and open |
 | `clients` | `GET /api/inicio/avisos` | Who has Inicio, with the events of the applications on | Open |
+| `app:<nombre>` | The address an application gives in its manifest: [installed applications](#installed-applications) | Who has Inicio and the `leer` grant of that application now | Open |
 
 The older conversations are asked for with `cursor` (or `cursor_items` in the intake) and the `next_cursor` of the answer.
 These fields are used when they come, and nothing is said without them: `client` (`{ id, name }`, the one of the registry), `text`,
@@ -210,7 +246,7 @@ guardado» and offers to read again. It is never sent twice by itself.
 | What waits for this person, beside each client | The same `sources` as Inicio |
 | The version of a client, and how many there are when the list comes empty, only with `clients` in `can` | `GET /api/admin/client-registry` |
 | «Nuevo cliente», «Cambiar nombre», «Archivar» | `POST` and `PATCH` of `/api/admin/client-registry` |
-| The figures and each block | Anuncios, CRM, `/api/sections/studio`, `/api/sections/planner`, `/api/webs`. A client opened without the list also reads the `pieces` of Inicio: a piece opens there only when Inicio has it, and in Plane when it does not |
+| The figures and each block | Anuncios, CRM, `/api/sections/studio`, `/api/sections/planner`, `/api/webs`, and the `endpoint` of each installed application, also of a client that is only in the registry. A client opened without the list also reads the `pieces` of Inicio: a piece opens there only when Inicio has it, and in Plane when it does not |
 
 **Invented figures say so.** Anuncios marks each group of its figures with `data_origin`, and the answer of the CRM may carry the
 same field. With `synthetic`, the list and the block say «Datos de ejemplo». Without the field nothing is said.

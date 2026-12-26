@@ -34,7 +34,7 @@ class Installation(unittest.TestCase):
                                       RELEASE=self.state / "release")
         self.args = SimpleNamespace(lab=True, name="Taller Azul", owner="owner@workshop.test", owner_name="Olmo Ejemplo",
                                     portal="portal.workshop.test", login="id.workshop.test",
-                                    logo=SERVER / "test/workshop.svg")
+                                    logo=SERVER / "test/workshop.svg", time_zone="Atlantic/Canary")
         confirmation = patch("builtins.input", return_value=self.args.owner)
         self.confirm = confirmation.start()
         self.addCleanup(confirmation.stop)
@@ -181,6 +181,13 @@ class Installation(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "Cannot read the logo"):
             self.setup(self.args)
         self.assertFalse(self.state.exists())
+
+    def test_unknown_time_zone_leaves_no_state(self):
+        for wrong in ("Canarias", ""):
+            self.args.time_zone = wrong
+            with self.assertRaisesRegex(ValueError, f"Unknown time zone {wrong}.*Atlantic/Canary"):
+                self.setup(self.args)
+            self.assertFalse(self.state.exists())
 
     @patch("socket.create_connection", side_effect=ConnectionRefusedError)
     def test_missing_public_certificate_fails_setup(self, _connect):
@@ -689,6 +696,19 @@ class Installation(unittest.TestCase):
         self.ops["cold"].check_applications(state)
         self.assertIn("import application reserve reservas /api/reservas/salud 2\n",
                       (state / "routes/routes.caddy").read_text())
+        started = module.read(state / module.OVERLAY)["services"]
+        self.assertEqual([started["app-" + name]["environment"]["TZ"] for name in ("cuts", "reserve")], ["Atlantic/Canary"] * 2)
+        # A zone somebody wrote badly afterwards is refused before any service stops.
+        file, written = self.site / "site.json", (self.site / "site.json").read_text()
+        file.write_text(written.replace("Atlantic/Canary", "Canarias"))
+        for step in (lambda: module.configure(state, "test"),
+                     lambda: module.prepare(state, "test", SimpleNamespace(action="remove-app", id="cuts"))):
+            with self.assertRaisesRegex(ValueError, "Unknown time zone Canarias"):
+                step()
+        # Installations made before the zone was asked for.
+        file.write_text(written.replace('"timeZone": "Atlantic/Canary", ', ""))
+        self.assertEqual(module.time_zone(self.site), "Europe/Madrid")
+        file.write_text(written)
         services = module.read(keys / "services")
         self.assertEqual(set(services), {"cuts", "reserve"})
         self.assertNotEqual(services["cuts"]["token_sha256"], services["reserve"]["token_sha256"])
@@ -729,7 +749,8 @@ class Installation(unittest.TestCase):
         self.assertEqual(len(values), len(set(values)))
         self.assertTrue(all(len(value) >= 32 for value in values))
         site = json.loads((self.site / "site.json").read_text())
-        self.assertEqual(set(site["installation"]), {"origin", "login", "name", "logo", "theme", "secondFactor"})
+        self.assertEqual(set(site["installation"]), {"origin", "login", "name", "logo", "theme", "timeZone", "secondFactor"})
+        self.assertEqual(site["installation"]["timeZone"], "Atlantic/Canary")
         self.assertIs(site["installation"]["secondFactor"], False)
         self.assertFalse({"mcpUrl", "correoUrl", "vaultUrl", "workspaceSlug"}.intersection(site))
         revision = "a" * 40
