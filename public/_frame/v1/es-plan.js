@@ -15,7 +15,9 @@ export default catalogue({
   state: {
     offer: { available: "Lista", undated: "Sin fecha de fin", missing: "Falta la ficha" }, until: (day) => `Hasta el ${day}`, expired: (day) => (day ? `Caducó el ${day}` : "Caducada"),
     legal: { generado: "Generados", aportado: "Aportados", descuadre: "No cuadran", faltan_datos: "Faltan datos", sin_plantilla: "Sin plantilla", condicion_no_cumplida: "No cumple la condición", waiting: "Esperan la oferta", unknown: "Sin dato" },
-    piece: { approved: "Aprobada", completed: "Terminada", review: "En revisión", producing: "En curso", ready_for_design: "Lista para diseñar", briefing: "En briefing", needs_information: "Falta información", needs_attention: "Necesita atención", cancelled: "Cancelada", unknown: "Sin estado" },
+    piece: { approved: "Aprobada", completed: "Terminada", proposal_review: "Propuesta en revisión", final_review: "Revisión final", producing: "En curso", ready_for_design: "Lista para diseñar", briefing: "En briefing", needs_information: "Falta información", needs_attention: "Necesita atención", cancelled: "Cancelada", unknown: "Sin estado" },
+    // Of a piece without a phase and whose state in Plane has no name: the kind of state it is.
+    group: { backlog: "Pendiente", unstarted: "Sin empezar", started: "En marcha", triage: "Por clasificar" }, inPlane: (name) => `En Plane: ${name}`,
     ads: { missing: "Sin publicar", paused: "Anuncios parados", unknown: "Sin dato" }, running: (n) => plural(n, "anuncio en marcha", "anuncios en marcha"), runningShort: (n) => plural(n, "anuncio", "anuncios"),
   },
   standing: { late: "Con retraso", tight: "Va justa", preparing: "En preparación", live: "En marcha", paused: "Parada", finished: "Terminada", cancelled: "Cancelada", unknown: "Publicación sin confirmar" },
@@ -26,7 +28,7 @@ export default catalogue({
   fresh: "Nueva", noFigures: "Sin cifras", hidden: "Sin referencia",
   noCycle: (month) => `Aún no tiene ciclo de ${month} en Plane.`, noCycles: (names, month) => `Sin ciclo de ${month} en Plane: ${names}.`, none: (month) => `Sin campañas en ${month}.`,
   tasks: { "offer-missing": "Poner la oferta", "offer-expired": "Renovar la oferta", "offer-undated": "Poner fecha de fin a la oferta", legal: "Cerrar los textos legales",
-    review: "Aprobar la pieza", needs_attention: "Mirar qué la frena", needs_information: "Pedir lo que falta", producing: "Terminar la pieza", ready_for_design: "Diseñar la pieza", briefing: "Cerrar el briefing", completed: "Confirmar la aprobación", unknown: "Comprobar el estado de la pieza",
+    proposal_review: "Aprobar la propuesta", final_review: "Aprobar la pieza", needs_attention: "Mirar qué la frena", needs_information: "Pedir lo que falta", producing: "Terminar la pieza", ready_for_design: "Diseñar la pieza", briefing: "Cerrar el briefing", completed: "Confirmar la aprobación", unknown: "Comprobar el estado de la pieza",
     publish: "Publicar los anuncios", expired: "Parar los anuncios: la oferta ha caducado", blocked: "Esperan la revisión de Cuentas", waiting: "Esperan la oferta de Cuentas" },
   why: { due: (day) => `Tenía que salir el ${day}.`, soon: (day) => `Salida prevista para el ${day}.`, offer: "La oferta ha caducado y la campaña no ha salido.", ends: (day) => `La oferta vence el ${day} y la campaña aún no ha salido.` },
   offer: { monthly: (amount) => `${amount} al mes`, down: (amount) => `entrada de ${amount}`, doubts: (n) => `${plural(n, "dato", "datos")} de la ficha en duda` },

@@ -15,6 +15,8 @@ const daysTo = (day, today) => (day && today ? Math.round((Date.parse(day + "T12
 
 // ── The chain of one campaign ──
 const LEGAL = { generado: "done", aportado: "done", descuadre: "bad", faltan_datos: "stop", sin_plantilla: "stop", condicion_no_cumplida: "stop" };
+// The phases of Plane the page has words for. Who reviews has to tell the two reviews apart. Any other one is not known here.
+const REVIEWS = ["proposal_review", "final_review"], PHASES = [...REVIEWS, "briefing", "needs_information", "ready_for_design", "producing", "needs_attention"];
 /**
  * The four steps, each with what the read says (`state`) and how it is drawn (`mark`): "done" only where it is
  * established, "stop" where somebody has something to do, "bad" where it is wrong already, "now" while it is being made
@@ -24,19 +26,23 @@ export function steps(row) {
   const active = row.ads?.active ?? 0, has = row.offer?.state === "available", group = row.state?.group;
   const offer = !has ? "missing" : row.offer.expired === true ? "expired" : row.offer.expired === false ? "available" : "undated";
   const legal = !has ? "waiting" : row.offer.legal_status ?? "unknown";
-  const piece = group === "cancelled" ? "cancelled" : row.phase === "production" ? "approved" : row.phase === "proposal_review" || row.phase === "final_review" ? "review"
-    : row.phase ? row.phase : group === "completed" ? "completed" : "unknown";
+  const piece = group === "cancelled" ? "cancelled" : row.phase === "production" ? "approved" : PHASES.includes(row.phase) ? row.phase : group === "completed" ? "completed" : "unknown";
   const ads = active > 0 ? "running" : row.ads?.linked === 0 ? "missing" : row.ads?.linked > 0 && row.ads.active === 0 ? "paused" : "unknown";
   const made = piece === "approved" || piece === "completed";
   return [
     { id: "offer", state: offer, mark: offer === "available" ? "done" : offer === "expired" && active ? "bad" : "stop" },
     { id: "legal", state: legal, mark: LEGAL[legal] ?? "" },
-    { id: "piece", state: piece, mark: made ? "done" : piece === "review" || piece === "producing" ? "now" : ["needs_information", "needs_attention"].includes(piece) ? "stop" : "" },
+    { id: "piece", state: piece, mark: made ? "done" : REVIEWS.includes(piece) || piece === "producing" ? "now" : ["needs_information", "needs_attention"].includes(piece) ? "stop" : "" },
     { id: "ads", state: ads, mark: ads === "running" ? "done" : ads === "missing" && made && offer === "available" ? "stop" : "" },
   ];
 }
 // What is not known, what waits for another step and what was stopped on purpose is not something it lacks.
 const NOT_LACKING = { legal: ["unknown", "waiting"], ads: ["unknown", "paused"] };
+/**
+ * What Plane calls the state of a piece without a phase, or null. What is finished or cancelled says so here, with that
+ * name beside it: a state named «Aprobada» does not prove an approval.
+ */
+export const calledInPlane = (row) => (row.phase === "production" || PHASES.includes(row.phase) ? null : row.state?.name?.trim() || null);
 /** What it lacks to go out, in the order of the chain. */
 export const lacks = (row) => steps(row).filter(({ id, state, mark }) => mark !== "done" && !NOT_LACKING[id]?.includes(state)).map(({ id }) => id);
 
@@ -70,7 +76,7 @@ export function tasksOf(row) {
   if (offer === "expired" && ads === "running") add("paid", "expired");
   return out;
 }
-const TASKS = ["offer-expired", "offer-missing", "offer-undated", "legal", "review", "needs_attention", "needs_information", "producing", "ready_for_design", "briefing", "completed", "unknown", "expired", "publish", "blocked", "waiting"];
+const TASKS = ["offer-expired", "offer-missing", "offer-undated", "legal", "final_review", "proposal_review", "needs_attention", "needs_information", "producing", "ready_for_design", "briefing", "completed", "unknown", "expired", "publish", "blocked", "waiting"];
 
 // ── The month ──
 function passes(row, list, { value, filters }) {
