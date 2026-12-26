@@ -45,6 +45,8 @@ test("a conversation opens in Recepción, says who passed it on, and a client th
   assert.deepEqual(read({ href: "/reception/#" + id, can: ["classify"] })[0].actions, ["classify", "later", "open"]);
   for (const href of ["https://evil.example/reception/#" + id, "/reception/", "/reception/#rcp_1", null, 7]) assert.deepEqual([read({ href })[0].href, read({ href })[0].actions], [null, ["later"]], String(href));
   const place = (own) => { const [row] = read({ client_name: "Óptica Norte", unassigned: false, ...own }); return [row.kind, row.waits ?? false, row.client.name, row.context]; };
+  const proposed = (own) => read({ client_name: "Óptica Norte", unassigned: false, ...own })[0].proposed ?? false;
+  assert.deepEqual([proposed({}), proposed({ can: ["seen"] }), proposed({ client: { id: "cl_1", name: "Óptica Norte" } }), proposed({ unassigned: true })], [true, false, false, false], "its page says it as the list does");
   assert.deepEqual(place({ sender_display: "Ventas" }), ["decision", true, "Óptica Norte", "Propuesta: Óptica Norte · Ventas"]);
   assert.deepEqual([place({ can: ["seen"] }), place({ client: { id: "cl_1", name: "Óptica Norte" } })], [["notice", false, "Óptica Norte", "Óptica Norte · Correo"], ["notice", false, "Óptica Norte", "Óptica Norte · Correo"]]);
   assert.deepEqual([read({}).total, receptionRows({ schema_version: "oiksys.reception.summary.v1", items: [] }).total, receptionRows({ schema_version: "oiksys.reception.summary.v1", pending_total: "3", items: [] }).total], [40, null, null], "an unknown figure is not zero");

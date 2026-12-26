@@ -43,7 +43,7 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
   const clientsName = data.catalogue?.flatMap((own) => own.items).find((item) => item.id === "clients")?.label ?? "";
   // Who administers does not ask for it: they are told where it is changed.
   const desk = data.catalogue?.flatMap((own) => own.items).find((item) => item.id === "administration") ?? null;
-  const places = ({ can, clients }) => placesOf({ catalogue: data.catalogue, sections: about.sections, view: can, of: clients.items?.length ?? 0 });
+  const places = ({ can, clients }) => placesOf({ catalogue: data.catalogue, partial: data.partial, sections: about.sections, view: can, of: clients.items?.length ?? 0 });
   function canNow(state) {
     const { clients } = state;
     if (clients.kind === "loading") return "";

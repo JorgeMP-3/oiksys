@@ -32,7 +32,7 @@ export default catalogue({
   noProjects: ["Aún no estás en ningún proyecto de Plane", "Cuando alguien te añada a uno, sus piezas saldrán aquí."],
   // Approving several, seeing each one.
   sheet: { text: "Marca las que están bien. Quien prepara los anuncios las verá como listas para publicar, con tu nombre.", pick: "Está bien", all: "Marcar todas", calm: "Marcar las que siguen igual", none: "Desmarcar todas",
-    approve: (n) => `Aprobar ${plural(n, "pieza", "piezas")}`, nothing: "Marca alguna pieza", limit: "Hasta 20 de una vez.", skipped: (n) => `${plural(n, "pieza en revisión no sale", "piezas en revisión no salen")} aquí: las tuyas las aprueba otra persona y las propuestas se deciden en Plane.`,
+    approve: (n) => `Aprobar ${plural(n, "pieza", "piezas")}`, nothing: "Marca alguna pieza", unsure: (n) => `No se sabe si se ha guardado lo de ${plural(n, "pieza", "piezas")}. Compruébalo antes de volver a marcar.`, limit: "Hasta 20 de una vez.", skipped: (n) => `${plural(n, "pieza en revisión no sale", "piezas en revisión no salen")} aquí: las tuyas las aprueba otra persona y las propuestas se deciden en Plane.`,
     did: (n) => plural(n, "pieza", "piezas"), failed: (n) => `${plural(n, "no se ha aprobado", "no se han aprobado")}: el motivo está en cada una.` },
   // The version in front, what nobody has answered, and what has arrived after it.
   version: (n) => `versión ${n}`, newer: (n) => `Ha llegado la versión ${n}. Lo que ves es la anterior.`, seeNewer: (n) => `Ver la versión ${n}`,

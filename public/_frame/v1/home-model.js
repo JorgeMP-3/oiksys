@@ -188,7 +188,7 @@ export function receptionRows(value) {
     const arrived = client && (clientOf(item.client) || can.has("seen")), href = CONVERSATION.test(item.href ?? "") ? item.href : null, open = href ? ["open"] : [];
     const own = { title: text(item.title) || channel, client, body: text(item.text), at: instant(item.last_message_at), channel, sender: writes(item.sender_display, item), answered: item.answered ?? null, href };
     return arrived ? row("reception", item.id, "notice", { ...own, context: `${client.name} · ${channel}`, unread: true, actions: [...(can.has("seen") ? ["seen"] : []), "later", ...open] })
-      : row("reception", item.id, "decision", { ...own, context: [client ? t.proposed(client.name) : t.noClient, own.sender].filter(Boolean).join(" · "), waits: true, actions: [...(can.has("classify") ? ["classify"] : []), "later", ...open] });
+      : row("reception", item.id, "decision", { ...own, proposed: Boolean(client), context: [client ? t.proposed(client.name) : t.noClient, own.sender].filter(Boolean).join(" · "), waits: true, actions: [...(can.has("classify") ? ["classify"] : []), "later", ...open] });
   }), { next: text(value.next_cursor) || null, total: count(value.pending_total) });
 }
 

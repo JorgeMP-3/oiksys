@@ -25,12 +25,26 @@ function page({ search = "", down = [], fail = null, more = {}, pages, local = t
     if (how === "lost") throw new Error("no answer");
     return { status: 200, body: url === "/api/admin/invitations" ? { user_id: "33333333-3333-4333-8333-333333333333" } : {} };
   };
-  let query = search;
-  const address = { search: () => query, hash: () => "", push: (next) => (query = next), replace: (next) => (query = next) };
-  return { server, admin: createAdmin({ read, send, address, kept, me: { id: ME, owner: true, role: "admin" }, where: { local, issuer: "", installed: ["crm"], uuid, pages } }), query: () => query };
+  let query = search, hash = "";
+  const address = { search: () => query, hash: () => hash, push: (next) => (query = next), replace: (next) => { query = next; hash = ""; } };
+  return { server, admin: createAdmin({ read, send, address, kept, me: { id: ME, owner: true, role: "admin" }, where: { local, issuer: "", installed: ["crm"], uuid, pages } }), query: () => query, paste: (tab) => { [query, hash] = ["", tab]; } };
 }
 const ana = (admin) => admin.state().people.find((one) => one.id === ANA);
 const give = (admin, clients) => { admin.pick(null, { target: ana(admin), give: true }); admin.pick("crm"); admin.change({ clients }); };
+
+test("a kept link to a tab of the page before opens it also with the page already open", async () => {
+  const { admin, query, paste } = page();
+  await admin.start();
+  for (const [tab, view, open] of [["#registro", "record", null], ["#jev", "settings", "jev"], ["#acceso", "roles", null], ["#personas", "people", null]]) {
+    paste(tab);
+    admin.turned();
+    assert.deepEqual([admin.state().view, admin.state().open, query().includes("#")], [view, open, false], tab);
+  }
+  admin.go({ view: "roles", open: null });
+  paste("#other");
+  admin.turned();
+  assert.equal(admin.state().view, "roles", "what is not one of them moves nothing");
+});
 
 test("the pages have the name of the menu, whoever looks", async () => {
   const matrix = { roles: [{ id: "admin", label: "Administrador" }], sections: [], menuLabels: { Planificador: "Plan", Estudio: "Piezas" } };

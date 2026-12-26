@@ -54,6 +54,13 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.doesNotMatch(page.url(), /aprobar/);
     });
 
+    open("approving several is offered where the ones in review are seen, and not beside another step", PAGE + "?paso=publicar", async ({ page }) => {
+      await page.locator(".ok-row-main").first().waitFor();
+      assert.equal(await page.getByRole("button", { name: "Aprobar varias" }).count(), 0);
+      await page.goto(new URL(PAGE + "?paso=revision", page.url()).href);
+      await page.getByRole("button", { name: "Aprobar varias" }).waitFor();
+    });
+
     open("changes are asked for saying what fails, and what is written survives a refresh", PAGE, async ({ page }) => {
       await row(page, "Vídeo de gafas de sol Cendal").locator("a").first().click();
       await page.locator(".ok-panel").getByRole("button", { name: "Pedir cambios" }).click();
@@ -226,7 +233,11 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.getByRole("button", { name: "Marcar las que siguen igual" }).click();
       await page.getByRole("button", { name: "Aprobar 2 piezas" }).click();
       await page.getByText("No se sabe si se ha guardado.").first().waitFor();
-      await page.getByRole("button", { name: "Comprobar" }).first().click();
+      // Said at the top, where they are marked, and none of the two can be marked or sent again.
+      await page.locator(".pz-sheet-top").getByText("No se sabe si se ha guardado lo de 2 piezas.").waitFor();
+      assert.equal(await page.locator(".pz-card:has(.ok-problem) input:enabled").count(), 0);
+      assert.equal(await page.getByRole("button", { name: "Aprobar 2 piezas" }).count(), 0);
+      await page.locator(".pz-sheet-top").getByRole("button", { name: "Comprobar" }).click();
       await page.getByText("No se ha guardado.").first().waitFor();
       assert.deepEqual([await page.getByText("No se sabe si se ha guardado.").count(), writes.filter((path) => path.includes("approvals")).length], [0, 1]);
       // Whoever made one is told so, and it is not offered again.

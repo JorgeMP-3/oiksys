@@ -248,6 +248,9 @@ for (const { name, wide, launch, context } of browsers()) {
       const panel = page.locator(".ok-panel");
       assert.match(await panel.innerText(), /Correo[\s\S]*Reenviado por el equipo|Reenviado por el equipo[\s\S]*Correo/);
       assert.equal(await panel.getByRole("link", { name: "Abrir" }).getAttribute("href"), "/reception/#" + id);
+      Object.assign(talk, { unassigned: false, can: undefined, client_name: "Hotel Cala Surna" });
+      await page.reload();
+      await panel.getByText("Propuesta: Hotel Cala Surna").waitFor();
     });
 
     open("without the account of Plane, Recepción is there all the same, and whom to ask is said by name", "agency", "/next/", async ({ page }) => {

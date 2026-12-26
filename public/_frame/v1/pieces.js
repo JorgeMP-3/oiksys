@@ -33,10 +33,11 @@ const top = band({ onView: (view) => pieces.go({ view, step: "", sheet: false })
 // Who only picks up what is approved has one list, and no views to choose.
 if (!sees.studio) document.querySelector(".ok-views")?.remove();
 const show = () => {
-  const { view, sheet, open, flow } = pieces.state(), groups = pieces.groups(), exact = flow.kind === "ready" && groups.every((group) => group.count?.bound === "exact"), row = open && pieces.find(open);
+  const { view, step, sheet, open, flow } = pieces.state(), groups = pieces.groups(), exact = flow.kind === "ready" && groups.every((group) => group.count?.bound === "exact"), row = open && pieces.find(open);
   top.view(view, { flow: exact ? groups.reduce((sum, group) => sum + group.rows.length, 0) : "" });
   if (!sees.studio) top.count(exact ? groups[0]?.rows.length : null);
-  top.offer(view === "flow" && !sheet && pieces.approvable().length > 1);
+  // Only where the ones it approves are seen: beside another step it would open pieces that are not in front.
+  top.offer(view === "flow" && ["", "review"].includes(step) && !sheet && pieces.approvable().length > 1);
   top.open(view === "flow" && Boolean(open || sheet));
   document.title = `${row ? `${row.title} · ` : ""}${P.title} · OikSys`;
 };
