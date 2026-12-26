@@ -10,7 +10,7 @@ const first = (names, max) => (names.length > max ? `${names.slice(0, max).join(
 export default catalogue({
   title: "Administración", invite: "Invitar", views: { people: "Personas", roles: "Puestos", record: "Registro", settings: "Ajustes" }, list, first,
   denied: ["Esta página es de quien administra", "Tu cuenta no administra el portal. Pídeselo a quien lo hace."], down: ["No se ha podido cargar Administración", "Suele volver en unos minutos."],
-  missing: (names) => `No responde ${list(names)}. Lo demás está al día.`,
+  missing: (names) => `No ${names.length > 1 || /^(los|las) /.test(names[0]) ? "responden" : "responde"} ${first(names, 4)}. Lo demás está al día.`,
   sources: { access: "el acceso a las páginas", config: "los ajustes", clients: "la lista de clientes", accounts: "el estado de las cuentas", factor: "el segundo factor", invites: "las invitaciones", membership: "quién es del equipo", guests: "las personas de clientes", whatsapp: "WhatsApp", adopted: "los correos de entrada", departures: "los accesos por cerrar en Plane", tokens: "los accesos temporales" },
   needFactor: "Las invitaciones solo las ve quien ha entrado con segundo factor.", onlyPlane: "Aquí se entra solo con Plane: las altas y las bajas se hacen allí.",
   inPlane: (names) => `En Plane, pero no aquí: ${list(names)}.`, planeUnread: "Plane no responde: no se sabe quién está allí y no aquí.",
