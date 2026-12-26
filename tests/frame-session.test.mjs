@@ -123,7 +123,8 @@ describe("in a browser, every page: nothing of the person stays, and the way bac
     example = await startExample({ port: 0 });
     browser = await chromium.launch({ headless: true });
   });
-  after(async () => { await browser?.close(); await example?.close(); });
+  // Whatever happens to the browser, the server is closed: one that listens keeps Node running, and the whole suite with it.
+  after(async () => { try { await browser?.close(); } finally { await example?.close(); } });
   const step = (name, run) => test(name, { timeout: 120_000 }, run);
   async function visit(t, viewport) {
     // `over`: the portal no longer knows the person. `fails`: what one address answers.
@@ -143,9 +144,11 @@ describe("in a browser, every page: nothing of the person stays, and the way bac
       req.pipe(asked);
     });
     await once(door.listen(0, "127.0.0.1"), "listening");
+    t.after(() => { door.closeAllConnections(); door.close(); });
     const base = `http://localhost:${door.address().port}`;
-    const context = await browser.newContext({ viewport, locale: "es-ES", timezoneId: "Europe/Madrid", ...(viewport.width < 600 ? { hasTouch: true, isMobile: true } : {}) }), page = await context.newPage(), errors = [];
-    t.after(async () => { await context.close(); door.closeAllConnections(); door.close(); });
+    const context = await browser.newContext({ viewport, locale: "es-ES", timezoneId: "Europe/Madrid", ...(viewport.width < 600 ? { hasTouch: true, isMobile: true } : {}) });
+    t.after(() => context.close());
+    const page = await context.newPage(), errors = [];
     page.setDefaultTimeout(30_000);
     page.on("pageerror", (error) => errors.push(`${page.url()}: ${error.message}`));
     // Chromium drops what it is asking for when the machine gains or loses a network, as when a container starts, and a
@@ -260,20 +263,35 @@ describe("in a browser, every page: nothing of the person stays, and the way bac
   });
 
   step("answers that come after the end paint nothing", async (t) => {
-    const { now, context, page, open, search, ended } = await visit(t, WIDE), late = [];
+    const { now, context, page, open, search, ended } = await visit(t, WIDE);
     let release;
     const end = new Promise((resolve) => { release = resolve; });
     // The reads leave with the session still open and come back when the test says so. Here it is `route` that holds them:
     // a browser keeps six connections with a site, and held in the door they would leave none for the search.
-    await context.route((url) => /^\/api\/(sections|bff|anuncios)/.test(url.pathname) && !/buscar/.test(url.pathname), (route) => {
-      late.push(route.fetch().then(async (response) => { await end; await route.fulfill({ response }); return response.status(); }).catch(() => 0));
+    await context.route((url) => /^\/api\/(sections|bff|anuncios)/.test(url.pathname) && !/buscar/.test(url.pathname), async (route) => {
+      try { const response = await route.fetch(); await end; await route.fulfill({ response }); } catch { /* the page is gone, or gave it up */ }
     });
-    await open("/next/", () => (document.querySelector("[data-ok-search-input]")?.getClientRects().length ? "" : "no search"));
+    // What the page gets, seen from inside it: a read that was given up has no status.
+    await context.addInitScript(() => {
+      const real = window.fetch;
+      window.reads = [];
+      window.fetch = (url, options) => {
+        const read = { path: new URL(url, location.href).pathname, done: false }, answer = real(url, options);
+        window.reads.push(read);
+        answer.then(async (response) => { await response.clone().text(); read.status = response.status; }).catch(() => {}).finally(() => { read.done = true; });
+        return answer;
+      };
+    });
+    await open("/next/", () => (!document.querySelector("[data-ok-search-input]")?.getClientRects().length ? "no search" : window.reads.some(({ path }) => path === "/api/sections/studio") ? "" : "the pieces are not asked for"));
     now.fails = [/\/buscar$/, 401];
     await search();
     await ended("/next/");
+    // The pieces of the team are the read that this page waits for longest: 65 s.
+    const pieces = () => page.evaluate(() => window.reads.filter(({ path }) => path === "/api/sections/studio").map(({ done, status }) => [done, status]));
+    assert.deepEqual(await pieces(), [[false, undefined]], "the pieces are still on their way when the session ends");
     release();
-    assert.ok((await Promise.all(late)).includes(200), "some answer came after the end");
+    await page.waitForFunction(() => window.reads.every(({ done }) => done));
+    assert.deepEqual(await pieces(), [[true, 200]], "the pieces reached the page after the end");
     await page.waitForTimeout(600);
     await ended("/next/");
   });
