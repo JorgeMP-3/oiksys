@@ -27,7 +27,7 @@ const START = {
     tasks: [
       { id: "t1", title: "Decidir con Cuentas si se para el vídeo de Cendal", client: client(1), due: -2, who: "olga", text: "Cada lead cuesta el doble que hace un mes. La otra opción es cambiarle el principio." },
       { id: "t2", title: "Subir a Meta el banner que ya está aprobado", client: client(0), due: 0, who: "olga", text: "Es «Banner de salida tardía el domingo». Está en Piezas, por publicar." },
-      { id: "t3", title: "Entregar el carrusel de desayunos de equipo", client: client(2), due: 1, who: "olga", text: "Son cuatro tarjetas. La última explica cómo pedir pan sin gluten." },
+      { id: "t3", title: "Entregar el carrusel de desayunos de equipo", client: client(2), due: 1, who: "olga", urgent: true, text: "Son cuatro tarjetas. La última explica cómo pedir pan sin gluten." },
       { id: "t4", title: "Preparar el informe de matrículas del mes", client: client(3), due: 2, who: "olga", text: "La academia quiere comparar las matrículas de dibujo y de pintura antes de la reunión." },
       { id: "t5", title: "Presentar la campaña de primavera", client: client(2), due: 12, who: "olga", text: "La propuesta está en revisión en Piezas. Falta cerrar la hora con el cliente." },
       ...busyTasks(),
@@ -182,7 +182,7 @@ export function workDemo({ company, clients, fixtures, me: first, now = () => ne
       if (route === "tasks") return [200, { schema_version: "nexo-plan.v1", timezone: ZONE, day: today(), state: "available", more: false,
         sources: { hoy: { state: "available" } }, items: rows("tasks").filter(one => !one.done).map(one => ({
           id: one.id, revision: one.revision, can: ["done", "assign"], title: one.title, reason: one.text, date: due(one.due),
-          client: client(one.client), assignees: [person(one.who)], href: link("browse", one.id), urgent: false, scope: "own", source: { section: "hoy" },
+          client: client(one.client), assignees: [person(one.who)], href: link("browse", one.id), urgent: Boolean(one.urgent), scope: "own", source: { section: "hoy" },
         })) }];
       if (route === "pieces") {
         return [200, studioAnswer({ rows: rows("pieces"), query, me, approve, at })];

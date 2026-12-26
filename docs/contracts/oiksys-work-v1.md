@@ -218,6 +218,9 @@ Common optional fields: `client` (`{ id, name }`, the one of the registry, or `n
 - **Every item of the plan is a row.** Those of `hoy` are tasks. Those of `paid` and `recepcion` say «Ofertas» and «Recepción»: they
   open in Plane, and with an `id` they can wait. One that `signals` or `reception` also has, with the same link, is said once,
   there. Of two with the same `id` only the first one has buttons, and one without a title says «Revisa en Plane».
+- **What cannot wait says so, and what is not only theirs.** With `urgent: true`, «Urgente» over the client, but not in «Con
+  retraso», which already says why. With `scope: "shared"`, «Del equipo» behind the client; any other `scope` says nothing,
+  because the list is of this person. Both go with the row also when `signals` or `reception` says it.
 - **A date may have its hour.** `date` is a day or an instant. The instant is read in `timezone`, and what is late is counted
   from `day`: the zone and the day of the plan, not of the browser. In `recepcion` it is when it arrived, and nothing is late.
 - **A list comes alone or as `{ items }`,** in `signals` and in `pieces`. One with `state: "unavailable"`, or that is not there,
@@ -369,6 +372,10 @@ because the account has no link with Plane, with «Conectar con Plane» for whoe
 and which clients also have figures in another currency or counted in another way, which are on their page. The filter is there
 with more than four clients, and with any number while the address has `buscar`. On the page of a client, a list of Piezas or of
 Recepción with another page ends in «Y más en…», and one that could not be read says it in its place.
+
+**Without access it says whom to ask, by name:** when the list itself or Anuncios answers 403, and when there is no client yet.
+The names are the ones of [`oiksys.bff-administrators.v1`](oiksys-bff-administrators-v1.md), without the person who is looking;
+until they come, and without them, «quien administra». A role without the block of Anuncios is told nothing.
 
 **What the adverts add up to is the first row**, with more than one client and nothing filtered: spend, leads and cost per lead of the
 last 30 days, each with its change, and of how many clients, with how many did not answer. It is what the adverts count, and not what

@@ -217,8 +217,21 @@
 .ok-row[data-new] .ok-row-main b { font-weight: var(--ok-strong); }
 .ok-row-context { display: flex; gap: var(--ok-dot); min-width: 0; color: var(--ok-fg-3); font-size: var(--ok-t-small); line-height: 1.35; }
 .ok-row-context > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ok-row-when-in { flex: none; }
-.ok-row-context > span + .ok-row-when-in::before { content: "·"; margin-right: var(--ok-dot); color: var(--ok-fg-3); }
+.ok-row-when-in, .ok-row-whose { flex: none; }
+.ok-row-context > span:not([data-warn]) + :is(.ok-row-when-in, .ok-row-whose)::before { content: var(--ok-sep, "·"); margin-right: var(--ok-dot); color: var(--ok-fg-3); }
+/* Why a row cannot wait, before whose it is. It is said whole: when both do not fit in the line, whose it is goes to the next one. */
+.ok-work [data-warn] { color: var(--ok-warn); font-weight: 500; }
+.ok-row-context:has(> [data-warn]) { flex-wrap: wrap; row-gap: 0; }
+.ok-row-context > [data-warn] { flex: none; margin-right: calc(0.625rem - var(--ok-dot)); }
+.ok-row-context > [data-warn] + span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Where it takes more than one line it is running text: the dot goes with the word before it, and no line begins with one. */
+.ok-row-context:has(> [data-warn] ~ .ok-row-whose) { --ok-sep: "\00a0·"; display: block; }
+.ok-row-context:has(> [data-warn] ~ .ok-row-whose) > span { white-space: normal; }
+@media (max-width: 59.99rem) {
+  .ok-row-context:has(> [data-warn]) { --ok-sep: "\00a0·"; display: block; }
+  .ok-row-context > [data-warn]:first-child { display: block; margin: 0 0 0.125rem; white-space: normal; overflow-wrap: anywhere; }
+  .ok-row-context > [data-warn]:first-child + span { white-space: normal; overflow-wrap: anywhere; }
+}
 .ok-row-when { display: none; font-variant-numeric: tabular-nums; }
 @container ok-list (max-width: 16rem) {
   .ok-row-main b { -webkit-line-clamp: none; }
@@ -370,6 +383,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
   [data-ok-home] .ok-row-context > span:not(.ok-row-when-in) { white-space: normal; overflow-wrap: anywhere; }
   .ok-row-do > :last-child { min-width: 5.5rem; }
   .ok-row-when-in { display: none; }
+  .ok-row-context:has(> .ok-row-whose) { --ok-sep: "\00a0·"; display: block; }
   .ok-row-when { display: block; color: var(--ok-fg-3); font-size: var(--ok-t-small); text-align: right; white-space: nowrap; }
   .ok-row-do { grid-column: 4; justify-content: flex-end; }
 }

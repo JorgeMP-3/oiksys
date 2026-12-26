@@ -145,6 +145,50 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.deepEqual([await line.count(), await page.locator(".ok-row", { hasText: "Pregunta uno" }).count()], [0, 1]);
     });
 
+    // Only with tasks: the mark does not come with the pieces.
+    open("what cannot wait says it over its client, and not in what is already late", "agency", "/next/", async ({ page }) => {
+      const on = (days) => new Date(Date.now() + days * 864e5).toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" }), client = { id: "cl_00000000000000000000000001", name: "Hotel Cala Surna" };
+      await nothingBut(page, { plan: () => ({ day: on(0), timezone: "Europe/Madrid", items: [["a", "Tarde", -2], ["b", "Hoy mismo", 0], ["c", "Tranquila", 0]].map(([id, title, days]) => ({ id, title, date: on(days), client, href: "/demo/browse/" + id, urgent: id !== "c", source: { section: "hoy" } })) }) });
+      await page.reload();
+      await page.waitForSelector(row("tasks:c"));
+      const said = (id) => page.locator(`${row("tasks:" + id)} .ok-row-context`).evaluate((one) => [...one.children].filter((part) => !part.matches(".ok-row-when-in")).map((part) => part.textContent));
+      assert.deepEqual([await said("a"), await said("b"), await said("c")], [["Hotel Cala Surna"], ["Urgente", "Hotel Cala Surna"], ["Hotel Cala Surna"]]);
+      const [mark, whose] = await page.locator(`${row("tasks:b")} .ok-row-context`).evaluate((one) => [...one.children].map((part) => ({ top: part.getBoundingClientRect().top, color: getComputedStyle(part).color })));
+      assert.notEqual(mark.color, whose.color);
+      assert.equal(mark.top < whose.top, !wide, "on a phone it has its own line");
+    }, { data: { sources: ["tasks"] } });
+
+    open("a task that is not only of this person says whose it is behind its client, whole", "agency", "/next/", async ({ page }) => {
+      const client = { id: "cl_00000000000000000000000001", name: "Escuela de danza contemporánea Salto de Hilo y de la Rueda" }, people = [{ id: "u2", display_name: "Marta Gil" }];
+      await nothingBut(page, { plan: () => ({ items: [["a", "shared", client], ["b", "personal", client, people], ["c", "shared", null], ["d", "shared", client, people], ["e", "shared", client, people, true]].map(([id, scope, of, assignees, urgent]) => ({ id, title: "Tarea " + id, scope, urgent, client: of, assignees, href: "/demo/browse/" + id, source: { section: "hoy" } })) }) });
+      await page.reload();
+      await page.waitForSelector(row("tasks:e"));
+      const said = (id) => page.locator(`${row("tasks:" + id)} .ok-row-context`).evaluate((one) => [...one.children].map((part) => part.textContent));
+      assert.deepEqual([await said("a"), await said("b"), await said("c"), await said("d")], [[client.name, "Del equipo"], [client.name], ["Del equipo"], [client.name, "Del equipo"]]);
+      assert.ok(await page.locator(`${row("tasks:a")} .ok-row-context`).evaluate((one) => { const [, whose] = one.children, { right } = whose.getBoundingClientRect(); return whose.scrollWidth <= whose.clientWidth && right <= one.closest(".ok-row-main").getBoundingClientRect().right + 1; }), "a long client leaves it its room");
+      assert.deepEqual(await page.locator(".ok-row-whose").evaluateAll((all) => all.filter((one) => one.previousElementSibling && one.getClientRects()[0].left < one.parentElement.getBoundingClientRect().left + 8).length), 0, "no line begins with its dot");
+      assert.match(await page.locator(`${row("tasks:e")} .ok-row-main`).ariaSnapshot(), /Tarea e Urgente Escuela de danza .* Rueda\s?· ?Del equipo/, "each word apart, also when it is read aloud");
+      const who = async (id) => { await page.locator(`${row("tasks:" + id)} .ok-row-main`).click(); const fact = page.locator(".ok-panel .ok-about > div", { hasText: "Lleva" }); await page.waitForFunction((title) => document.querySelector("#ok-panel-title")?.textContent === title, "Tarea " + id); const said = await fact.locator("dd").textContent(); if (!wide) { await page.goBack(); await page.waitForSelector(".ok-panel", { state: "detached" }); } return said; };
+      assert.deepEqual([await who("a"), await who("d")], ["El equipo", "Marta Gil"]);
+    });
+
+    open("the line of what comes late moves nothing and covers no notice", "agency", "/next/", async ({ page }) => {
+      await page.removeLocatorHandler(page.locator(".is-late button")); // Here nobody asks to see them.
+      let arrive; const slow = new Promise((done) => { arrive = done; });
+      await nothingBut(page, { plan: () => ({ items: [{ title: "Subir el banner", href: "/demo/browse/1", source: { section: "hoy" } }], more: true }), paid: () => 503 });
+      await page.route("**/api/work/v1/todos", async (route) => { await slow; await route.fulfill({ json: { schema_version: "oiksys-work.v1", items: [{ id: "d1", title: "Llamar a la imprenta" }] } }); });
+      await page.reload();
+      await page.waitForSelector(".ok-row");
+      const first = () => page.locator(".ok-row").first().boundingBox(), before = await first();
+      arrive();
+      await page.waitForSelector(".is-late");
+      assert.equal((await first()).y, before.y);
+      // Each notice, where its text begins and in its button or its link: what is seen there is the notice itself.
+      assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll(".ok-list-area > :is(.ok-problem, .ok-own-note):not(.is-late)")].map((one) => [one.innerText.slice(0, 24),
+        ...[one.querySelector("span"), one.querySelector("button, a")].map((part) => { const { left, top, height } = part.getBoundingClientRect(); return one.contains(document.elementFromPoint(left + 8, top + height / 2)); })])),
+      [["No se ha podido leer Anu", true, true], ["Hay más tareas que no sa", true, true]]);
+    });
+
     open("whoever made a piece is not offered to approve it again, once the server has said so", "agency", "/next/", async ({ page, writes }) => {
       await page.route("**/api/sections/studio/format-approvals", (route) => route.fulfill({ json: { schema_version: "nexo-format-approvals.v1", request_id: route.request().postDataJSON().request_id, results: [{ status: "error", error: { code: "author_cannot_approve" } }] } }));
       await page.locator(`${row(PIECE)} .ok-row-main`).click();

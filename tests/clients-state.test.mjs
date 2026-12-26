@@ -4,13 +4,13 @@ import { test } from "node:test";
 import { createClients } from "../public/_frame/v1/clients-state.js";
 
 const ID = (n) => "cl_" + String(n).padStart(26, "0"), tick = () => new Promise((done) => setTimeout(done));
-function setup({ search = "", blocks = ["ads", "studio"], block = {}, registry = [{ id: ID(1), name: "Uno", state: "active", version: 3 }], answers = [], send, read, work = {}, later } = {}) {
+function setup({ search = "", blocks = ["ads", "studio"], block = {}, registry = [{ id: ID(1), name: "Uno", state: "active", version: 3 }], answers = [], send, read, work = {}, later, figures } = {}) {
   let query = search, list = [{ id: ID(1), name: "Uno", plane: "p1" }, { id: ID(2), name: "Dos", plane: null }];
   const asked = [], sent = [], history = [], kept = new Map();
   const BLOCKS = { ads: { periodic: true, read: async (one, period) => { asked.push(["ads", one.id, period.key]); return block.ads ? block.ads(one, period) : { kind: "ready" }; } }, studio: { plane: true, bff: true, read: async (one) => { asked.push(["studio", one.id]); return { kind: "empty" }; } }, todos: { read: async () => block.todos() } };
-  const clients = createClients({ blocks: blocks.map((id) => ({ id })),
+  const clients = createClients({ blocks: blocks.map((id) => ({ id })), figures: Boolean(figures),
     drafts: { get: (key) => kept.get(key) ?? null, set: (key, value) => (value ? kept.set(key, value) : kept.delete(key)) },
-    reads: { clients: read ?? (async () => { if (!Array.isArray(list)) throw list; return { clients: list, missing: null }; }), figures: async () => ({ of: new Map(), totals: null }), work, later, registry: async () => (typeof registry === "function" ? registry() : registry), block: (id) => BLOCKS[id] ?? null },
+    reads: { clients: read ?? (async () => { if (!Array.isArray(list)) throw list; return { clients: list, missing: null }; }), figures: figures ?? (async () => ({ of: new Map(), totals: null })), work, later, registry: async () => (typeof registry === "function" ? registry() : registry), block: (id) => BLOCKS[id] ?? null },
     send: send ?? (async (url, body, method = "POST") => { sent.push([method, url, body]); const answer = answers.shift(); if (!answer) throw new Error("lost"); return answer; }),
     address: { search: () => query, push: (next) => { query = next === "?" ? "" : next; history.push(query); }, replace: (next) => { query = next; } } });
   return { clients, asked, sent, history, query: () => query, list: (next) => { list = next; } };
@@ -152,6 +152,16 @@ test("whoever loses a client while it is open is left with nothing of it", async
   list([{ id: ID(2), name: "Dos", plane: null }]);
   assert.equal((await clients.add("Medir", "me")).kind, "denied");
   assert.deepEqual([clients.client(), clients.state().list.clients.map((one) => one.name)], [null, ["Dos"]]);
+});
+
+test("without access to the adverts the list says so, which is not that they do not answer", async () => {
+  for (const [status, kind] of [[403, "denied"], [503, "down"]]) {
+    const { clients } = setup({ figures: async () => { throw Object.assign(new Error(), { status }); } });
+    await clients.start();
+    await tick();
+    assert.equal(clients.state().figures.kind, kind);
+    assert.equal(clients.state().list.kind, "ready");
+  }
 });
 
 test("a no that cannot be checked leaves nothing of the client on screen, and what was written can still be copied", async () => {

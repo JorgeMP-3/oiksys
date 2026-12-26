@@ -6,6 +6,7 @@ import { clientReads } from "./clients-reads.js";
 import { homeReads } from "./home-reads.js";
 import { planeLink } from "./work-model.js";
 import { connectHref } from "./plane-link.js";
+import { namedSentence, readAdministrators } from "./admins-model.js";
 import { mountClients } from "./clients-view.js";
 
 startFrame();
@@ -32,5 +33,7 @@ addEventListener("popstate", clients.moved);
 returned(clients.fresh);
 clients.start();
 mountClients(document.querySelector("[data-ok-clients]"), { clients, data, blocks, costs: reads.costs, manages: may("clients"),
+  // Nobody asks themselves.
+  administrators: async () => namedSentence("{who}", (await readAdministrators()).filter((name) => name !== data.person?.name), T.clients.admins),
   // Whether they can connect their account by themselves, only the session knows.
   connect: async () => ((await session()).plane_connectable === true ? connectHref("/auth/plane/connect") : null) });

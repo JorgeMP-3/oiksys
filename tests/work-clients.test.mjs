@@ -31,11 +31,29 @@ for (const { name, wide, launch, context } of browsers()) {
 
     open("the list has the figures of each client, and says that they are invented", "/next/clientes/", async ({ page }) => {
       assert.equal(await page.locator(".ok-client").count(), 5);
-      await page.waitForSelector(".ok-client-n");
+      await page.waitForSelector(".ok-client .ok-client-n"); // The total holds its place before there are figures.
       assert.match(await client(page, "Hotel Cala Surna").innerText(), /318/);
       assert.match(await client(page, "Academia Trazal").innerText(), /Sin anuncios/, "what is not known is not a zero");
       await page.getByText("Cifras simuladas").click();
       await page.locator(".ok-simulated p", { hasText: "inventadas" }).waitFor();
+    });
+
+    open("whoever has no access is told whom to ask, by name", "/next/clientes/?rol=paid", async ({ page }) => {
+      const me = await page.evaluate(() => JSON.parse(document.querySelector("#ok-data").textContent).person.name), names = [me, "Berta Prueba", "Olga Prueba"];
+      let status = 200, clients = { status: 403, json: {} };
+      await page.route("**/api/bff/v1/administrators", (route) => route.fulfill({ status, json: { schema_version: "oiksys.bff-administrators.v1", administrators: names.map((name) => ({ name })) } }));
+      await page.route("**/api/anuncios/v1/clients", (route) => route.fulfill({ status: 403, json: {} }));
+      const said = async (sentence) => { await page.reload(); await page.getByText(sentence, { exact: true }).waitFor(); };
+      // Nobody is told to ask themselves.
+      await said("No tienes acceso a Anuncios, así que la lista va sin sus cifras. Si lo necesitas, pídeselo a Berta Prueba u Olga Prueba.");
+      assert.ok(await page.locator(".ok-client").count() > 0);
+      assert.equal(await page.locator(".ok-client-head, .ok-client-total").count(), 0, "no columns without figures");
+      await page.route("**/api/bff/v1/my-clients", (route) => route.fulfill(clients));
+      await said("Tu cuenta no tiene acceso a los clientes. Si lo necesitas, pídeselo a Berta Prueba u Olga Prueba.");
+      clients = { json: { schema_version: "oiksys.bff-my-clients.v1", plane_membership_known: true, clients: [] } };
+      await said("Aparecen aquí cuando alguien te da acceso. Si falta alguno, pídeselo a Berta Prueba u Olga Prueba.");
+      status = 503;
+      await said("Aparecen aquí cuando alguien te da acceso. Si falta alguno, pídeselo a quien administra.");
     });
 
     open("a client opens beside the list and going back finds everything as it was", "/next/clientes/", async ({ page, focused }) => {

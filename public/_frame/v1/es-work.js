@@ -19,7 +19,7 @@ export default catalogue({
     groups: { late: "Con retraso", today: "Hoy", week: "Esta semana", later: "Más adelante", undated: "Sin fecha", others: "Espera a otra persona" }, byYou: "Hecha por ti", askedBack: "Cambios pedidos",
     sources: { tasks: "Tarea", todos: "Pendiente", pieces: "Pieza", reception: "Recepción", ads: "Anuncios", offers: "Ofertas", notifications: "Plane", agents: "Agente", clients: "Cliente", ready: "Piezas" },
     facts: { client: "Cliente", due: "Para", who: "Lleva", from: "Escribe", channel: "Canal", format: "Formato", author: "Autoría", since: "Espera desde", from_: "Desde", received: "Llegó", spent: "Gastado", ads: "Anuncios" },
-    nobody: "Nadie", late: (day) => `${day}, con retraso`, noClient: "Sin cliente", you: "Tú",
+    nobody: "Nadie", urgent: "Urgente", team: "Del equipo", theTeam: "El equipo", late: (day) => `${day}, con retraso`, noClient: "Sin cliente", you: "Tú",
     review: (name) => `${name} espera tu revisión`, untitled: "Revisa en Plane",
     expired: (name) => `${name} ha caducado y sus anuncios siguen`, undatedOffer: (name) => `${name} tiene anuncios y no tiene fecha de fin`,
     // With `more`, the list has another page and nobody has counted it.
@@ -74,8 +74,10 @@ export default catalogue({
     figures: "Anuncios, últimos 30 días.", simulated: "Cifras simuladas", simulatedAbout: (app) => `En el ejemplo, ${app} no está instalada: estas cifras son inventadas.`,
     figuresDown: "Anuncios no responde: la lista va sin cifras.", otherGroups: (names, n) => phrase`${n > 3 ? phrase`${n} clientes` : names} ${n > 1 ? "tienen" : "tiene"} también cifras en otra moneda, o contadas de otra forma, que no salen junto a su nombre. Están en ${n > 1 ? "sus fichas" : "su ficha"}.`, total: (currency) => (currency ? `Total en ${currency}` : "Total"), totalOf: (n, failed) => (n === 1 ? phrase`Anuncios de un cliente` : phrase`Anuncios de ${n} clientes`) + (failed ? `, ${failed === 1 ? "falta" : "faltan"} ${failed}` : ""),
     totalApart: "No hay un total: las cifras no se cuentan igual en todos los clientes.", units: { leads: "leads", cpl: "por lead" }, noFigures: "Sin anuncios", figuresFailed: "Anuncios no responde", missing: { link: "Sin tu cuenta de Plane puede faltar algún cliente.", down: "Plane no responde: puede faltar algún cliente." },
-    empty: ["Todavía no ves ningún cliente", "Aparecen aquí cuando alguien te da acceso."], emptyNew: ["Todavía no hay clientes", "Para empezar, pulsa «Nuevo cliente»."],
-    denied: ["Esta página es del equipo", "Tu cuenta no tiene acceso a los clientes. Pídeselo a quien administra."], down: ["No se han podido cargar los clientes", "Suele volver en unos minutos."],
+    empty: ["Todavía no ves ningún cliente", agree("Aparecen aquí cuando alguien te da acceso. Si falta alguno, pídeselo a {who}.", "Aparecen aquí cuando alguien te da acceso. Si falta alguna, pídeselo a {who}.")], emptyNew: ["Todavía no hay clientes", "Para empezar, pulsa «Nuevo cliente»."],
+    denied: ["Esta página es del equipo", "Tu cuenta no tiene acceso a los clientes. Si lo necesitas, pídeselo a {who}."], adsDenied: "No tienes acceso a Anuncios, así que la lista va sin sus cifras. Si lo necesitas, pídeselo a {who}.", down: ["No se han podido cargar los clientes", "Suele volver en unos minutos."],
+    // {who}: the names of who administers, joined with `admins`, or `anyone` while they are not known.
+    anyone: "quien administra", admins: { and: ", ", or: " o ", orBeforeO: " u ", more: " u otra persona que administra" },
     unknown: ["No encontramos ese cliente", agree("Puede estar archivado, o no estar entre los que puedes ver.", "Puede estar archivada, o no estar entre las que puedes ver.")], choose: "Periodo",
     periods: { last_7_days: "Últimos 7 días", last_30_days: "Últimos 30 días", month: "Este mes", last_month: "Mes pasado", last_90_days: "Últimos 90 días" },
     noPlane: "No tiene un proyecto de Plane en el que estés: aquí no salen sus piezas ni su plan.", link: "Para ver sus piezas y su plan, conecta tu cuenta de Plane.", linkAsk: "Para ver sus piezas y su plan, tu cuenta tiene que estar conectada con Plane. Pídeselo a quien administra.", connect: "Conectar con Plane", reference: "Copiar referencia",
