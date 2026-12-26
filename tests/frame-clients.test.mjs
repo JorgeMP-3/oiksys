@@ -159,6 +159,9 @@ test("each block: what a failure of its owner does, and what it shows for each a
   assert.equal(studioBlockOf({ schema_version: "nexo-estudio.v1", pending: [], to_review: [] }, link, "x").kind, "empty");
   assert.equal(studioBlockOf({ schema_version: "nexo-estudio.v1", pending: { state: "unavailable" }, to_review: { state: "unavailable" } }, link, "x").kind, "down");
   assert.equal(studioBlockOf({ schema_version: "nexo-paid.v1" }, link, "x").kind, "down");
+  // One list that did not come, or that has another page, is not «nothing pending».
+  const half = studioBlockOf({ schema_version: "nexo-estudio.v1", pending: [], to_review: { state: "unavailable" } }, link, "x"), later = studioBlockOf({ schema_version: "nexo-estudio.v1", pending: [], to_review: [], next_cursor: { pending: "c" } }, link, "x");
+  assert.deepEqual([half.kind, half.review, half.pending.items, later.kind], ["ready", null, [], "ready"]);
   assert.equal(studioBlockOf({ schema_version: "nexo-estudio.v1", pending: [{ work_item: {} }], to_review: [] }, link, "Sin nombre").pending.items[0].name, "Sin nombre");
 });
 

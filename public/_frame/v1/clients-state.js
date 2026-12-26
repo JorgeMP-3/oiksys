@@ -324,7 +324,7 @@ export function createClients({ reads, blocks, send, address, figures = false, d
     undo: track(() => (state.done?.todo ? unfinish() : undo())),
     state: () => state, shown: () => matching(state.list.clients, state.filter),
     answer: (id) => { const one = client(); return one ? answers.get(keyOf(one, id)) ?? null : null; },
-    retry: (id) => readBlock(client(), id),
+    retry: (id) => readBlock(client(), id), readFigures: () => readBeside(["figures"]),
     /** What Inicio has for this person about a client, in its order. */
     workOf: (id) => (state.together ? beside.get(id) ?? [] : []),
     /** Whether something of that could not be read: what is missing is not said to be nothing. */

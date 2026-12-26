@@ -218,7 +218,8 @@ export function studioBlockOf(value, link, untitled) {
   };
   const pending = list("pending"), review = list("to_review");
   if (!pending && !review) return { kind: "down" };
-  return { kind: (pending?.items.length || review?.items.length) ? "ready" : "empty", pending, review };
+  // With a list that could not be read, or with another page, nobody knows that there is nothing: `null` is said, and not left out.
+  return { kind: [pending, review].every((part) => part && !part.items.length && !part.more) ? "empty" : "ready", pending, review };
 }
 
 /**

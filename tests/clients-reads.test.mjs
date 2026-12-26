@@ -12,7 +12,7 @@ function reads(answer) {
     if (url === "/api/bff/v1/my-clients") return { clients: [] };
     return answer(url);
   } });
-  return { asked, clients: () => own.clients().catch(() => null), figures: own.figures, ads: (id) => own.block("ads").read({ id }, period), attention: (id) => own.block("attention").read({ id }, period) };
+  return { asked, clients: () => own.clients().catch(() => null), figures: own.figures, ads: (id) => own.block("ads").read({ id }, period), attention: (id) => own.block("attention").read({ id }, period), reception: (id) => own.block("reception").read({ id }) };
 }
 
 test("what the list has said that Anuncios does not have is not asked for, and an open client asks only for its own", async () => {
@@ -28,4 +28,9 @@ test("what the list has said that Anuncios does not have is not asked for, and a
   for (const id of ["cl_a", "cl_b"]) await assert.rejects(ads(id), { status: 503 }, "the ones it has are asked for, with either of their names");
   await clients();
   await assert.rejects(ads("cl_none"), { status: 503 }, "after reading the clients again, what was known of before does not count");
+});
+
+test("the conversations of a client say that there are more", async () => {
+  const read = (next_cursor, items = [{ id: "r1", title: "Hola", client_name: "Uno" }]) => reads(() => ({ schema_version: "oiksys.reception.summary.v1", items, next_cursor })).reception("cl_a");
+  assert.deepEqual([(await read(null)).more, (await read("c")).more, (await read(null, [])).kind, (await read("c", [])).kind], [false, true, "empty", "ready"]);
 });

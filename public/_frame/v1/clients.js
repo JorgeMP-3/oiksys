@@ -1,10 +1,11 @@
 // OikSys frame v1 · Clientes: the list of the person's clients and, with ?cliente=<cl_…>, one of them beside it. What it
 // reads is in clients-reads.js, what it remembers in clients-state.js, and clients-view.js draws it.
-import { data, read, send, drafts, band, returned, startFrame, PAGES, T } from "./work-frame.js";
+import { data, session, read, send, drafts, band, returned, startFrame, PAGES, T } from "./work-frame.js";
 import { createClients } from "./clients-state.js";
 import { clientReads } from "./clients-reads.js";
 import { homeReads } from "./home-reads.js";
 import { planeLink } from "./work-model.js";
+import { connectHref } from "./plane-link.js";
 import { mountClients } from "./clients-view.js";
 
 startFrame();
@@ -30,4 +31,6 @@ top.offer(may("clients"));
 addEventListener("popstate", clients.moved);
 returned(clients.fresh);
 clients.start();
-mountClients(document.querySelector("[data-ok-clients]"), { clients, data, blocks, costs: reads.costs, manages: may("clients") });
+mountClients(document.querySelector("[data-ok-clients]"), { clients, data, blocks, costs: reads.costs, manages: may("clients"),
+  // Whether they can connect their account by themselves, only the session knows.
+  connect: async () => ((await session()).plane_connectable === true ? connectHref("/auth/plane/connect") : null) });

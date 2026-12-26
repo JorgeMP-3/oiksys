@@ -360,7 +360,14 @@ there when the client is closed, while it is read again. After more than a minut
 **Still to be built:** one read of the server, «what waits for this person, by client», in place of one for each source. It
 gives for each client the first thing, its place and how many more, with the permissions and the order of Inicio.
 
+**What the list leaves out is said above it:** that Anuncios did not answer, with «Reintentar»; that some client may be missing
+because the account has no link with Plane, with «Conectar con Plane» for whoever can do it (`plane_connectable` in the session);
+and which clients also have figures in another currency or counted in another way, which are on their page. The filter is there
+with more than four clients, and with any number while the address has `buscar`. On the page of a client, a list of Piezas or of
+Recepción with another page ends in «Y más en…», and one that could not be read says it in its place.
+
 **A client has one identifier**, that of the registry (`cl_` and 26 characters), in the list, in the rows of Inicio and in each block.
+It can be read and copied in «Más acciones», «Copiar referencia»: it tells two clients of the same name apart.
 After creating or renaming, the list gives the new name on its next read. The `409` of the registry gives the version and not who
 changed it, so the page says «Alguien».
 

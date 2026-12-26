@@ -188,7 +188,9 @@ for (const { name, wide, launch, context } of browsers()) {
       // A menu on a computer and a panel on a phone.
       const choices = page.locator('.ok-menu-list [role="menuitem"], .ok-choices-list button');
       await choices.filter({ visible: true }).first().waitFor();
-      assert.deepEqual(await choices.filter({ visible: true }).allInnerTexts(), ["Copiar enlace"]);
+      // The reference tells two clients of the same name apart: it is read here, and copied.
+      const own = new URL(page.url()).searchParams.get("cliente");
+      assert.deepEqual((await choices.filter({ visible: true }).allInnerTexts()).map((one) => one.replace(/\s+/g, " ").trim()), ["Copiar enlace", `Copiar referencia ${own}`]);
     });
   });
 }
