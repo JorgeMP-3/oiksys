@@ -37,17 +37,23 @@ export const enter = (place) => document.addEventListener("keydown", (event) => 
   const first = place.querySelector(".ok-list-area .ok-row-main");
   if (first) { event.preventDefault(); first.focus(); }
 });
-const SETTLE = 500;
+const TWICE = 500, SEEN = 250, FINGER = 40;
 /**
- * When a row leaves, the next one comes up under the finger: for half a second, a press there does nothing, so the second
- * of two quick ones does not reach a row that nobody chose.
+ * When a row leaves, the next one comes up under the finger, and a press there may not be for it. Two of them do nothing:
+ * the second of two quick ones in the same place, and any in the list before anybody has seen that it moved. From then on
+ * they are for what is under them, however long the server took to answer the first.
  * @param {Element} place
  * @returns {(on?: boolean) => void}  to be called when a row leaves; with false, when the list is another one
  */
 export function settling(place) {
-  let until = 0;
-  place.addEventListener("click", (event) => { if (event.timeStamp < until && event.detail && event.target.closest(".ok-rows, .ok-todos")) { event.preventDefault(); event.stopPropagation(); } }, { capture: true });
-  return (on = true) => { until = on ? performance.now() + SETTLE : 0; };
+  let moved = -Infinity, last = null;
+  place.addEventListener("click", (event) => {
+    // The keyboard goes to what has the focus, which does not change place by itself.
+    if (!event.detail) return;
+    const { timeStamp: at, clientX: x, clientY: y } = event, again = last && moved > last.at && at - last.at < TWICE && Math.hypot(x - last.x, y - last.y) < FINGER;
+    if ((again || at - moved < SEEN) && event.target.closest(".ok-rows, .ok-todos")) { event.preventDefault(); event.stopPropagation(); } else last = { at, x, y };
+  }, { capture: true });
+  return (on = true) => { moved = on ? performance.now() : -Infinity; };
 }
 /**
  * To a field that has just appeared: the focus and the sight, because its button may be far from it, as in the bar of a

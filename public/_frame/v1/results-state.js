@@ -2,7 +2,7 @@
 // ads answered about it. No screen here: whoever draws it subscribes. What is open lives in the address, so Back, a
 // refresh and a copied link lead to the same figures; and in this browser stays only which one it was, for the next visit.
 import { TOGETHER } from "./work-actions.js";
-import { ALL, DEFAULT, adsOf, beforeOf, clientOf, clientsOf, datesOf, isOf, othersOf, periodOf, placeOf, queryOf, wrongOf } from "./results-facts.js";
+import { ALL, DEFAULT, adsOf, beforeOf, clientOf, clientsOf, datesOf, othersOf, periodOf, placeOf, queryOf, wrongOf } from "./results-facts.js";
 import { blockOf } from "./dept-model.js";
 import { myClientsOf } from "./clients-model.js";
 import { planeLinkNeeded } from "./plane-link.js";
@@ -153,11 +153,11 @@ export function createResults({ read, session, link, may, address, memory, today
     const { place } = state, now = answers.get(adsKey(place.dates)), before = answers.get(adsKey(place.before ?? beforeOf(place.dates)));
     if (!now || now.kind !== "ready") return { kind: now?.kind ?? "loading", groups: [] };
     if (before?.kind === "loading" || !before) return { kind: "loading", groups: [] };
-    const groups = adsOf(client, now.items, before.items ?? []), untold = before.kind === "ready" && before.more && !before.items.some((item) => isOf(item, client));
-    // What this client lacks is on its way again.
-    if ((!groups.length && now.cut && now.again) || (untold && before.again)) return { kind: "loading", groups: [] };
-    // `lost`: the period before did not come, which is not the same as having nothing before.
-    return { kind: groups.length ? "ready" : now.cut ? "down" : now.more ? "more" : "empty", groups, lost: before.kind !== "ready" || untold };
+    // `lost`: its period before did not come, which is not the same as having nothing before. A currency can lack it and another not.
+    const groups = adsOf(client, now.items, before.items ?? []).map((group) => ({ ...group, lost: before.kind !== "ready" || Boolean(before.more && group.alone) }));
+    // What this client lacks is on its way again: what it has stays, and it is not said meanwhile that it did not come.
+    if (groups.length ? before.again && groups.every((group) => group.lost) : now.cut && now.again) return { kind: "loading", groups: [] };
+    return { kind: groups.length ? "ready" : now.cut ? "down" : now.more ? "more" : "empty", groups, lost: !before.again && groups.some((group) => group.lost) };
   };
   return {
     start, go, ads, may,

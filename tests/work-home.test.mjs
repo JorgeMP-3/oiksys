@@ -347,6 +347,15 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.waitForSelector(row("tasks:t2"), { state: "detached" });
     });
 
+    open("once it can be seen that a row has left, a press on another one opens it, also when the server was slow", "agency", "/next/", async ({ page }) => {
+      await page.route("**/tasks/t1/done", async (route) => { await new Promise((done) => setTimeout(done, 700)); await route.continue(); });
+      await page.locator(row("tasks:t1")).getByRole("button", { name: "Hecho" }).click();
+      await page.waitForSelector(row("tasks:t1"), { state: "detached" });
+      await page.waitForTimeout(280);
+      await page.locator(`${row("tasks:t2")} .ok-row-main`).click();
+      await page.locator(".ok-panel").waitFor();
+    });
+
     open("a link to something already resolved opens the list as always, with one line that says it", "agency", "/next/?abre=tasks:t99", async ({ page }) => {
       const line = page.getByText("Esto ya no está pendiente.");
       await line.waitFor();

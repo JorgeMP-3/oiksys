@@ -36,6 +36,7 @@
 
 /* «Cómo se conecta»: each part, what it connects with and what it keeps. */
 .ok-net-all { display: grid; gap: 0.5rem; }
+.ok-net-all > .ok-panel-text { margin-bottom: 0.5rem; }
 .ok-net-all .ok-block-of > header > h3 { font-size: 1.125rem; }
 .ok-net { display: grid; margin: 0; padding: 0; list-style: none; }
 .ok-net > li { display: grid; gap: 0.25rem; max-width: 38rem; padding: 1rem 0; border-top: 1px solid var(--ok-hair); scroll-margin-top: 1rem; }
