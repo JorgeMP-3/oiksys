@@ -175,6 +175,14 @@ for (const [file, { near, apart, nothing, asks }] of Object.entries(COMPANIES)) 
     assert.equal(await prepared(as(asker, false)({ action: "answer", id: back, feedback: "¿Y en el otro sitio?" }).item), null);
   });
 
+  await t.test("what an agent has left to its person is not begun again when somebody opens it", async () => {
+    assert.equal(await draft(apart[0]), null);
+    const [{ id }] = waiting(), turns = async () => (await desk.page({ area: change.to, clients: own })).turns.filter((turn) => turn.request_id === id).length;
+    for (const who of [lead(), as(asker, false)]) desk.asked(who({ action: "search", id }).item);
+    await wait(10);
+    assert.equal(await turns(), 1);
+  });
+
   await t.test("the sheet goes on being the draft once it is what is saved, and not when a person has decided something else after it", async () => {
     const decided = (text, source) => () => { const { item } = as(asker, false)({ action: "ask", client_id: change.client, to: change.to, kind: "question", subject: change.subject, text: change.followUp, previous_id: change.id }); lead()({ action: "answer", id: item.id, text, source, replaces: change.id }); };
     assert.equal(await draft(change.subject, { first: decided(change.current, change.source) }), change.current);

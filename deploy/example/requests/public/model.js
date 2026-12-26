@@ -50,8 +50,10 @@ export function doing(row, mine, now = Date.now()) {
   const agent = mine?.agents.find((one) => one.area === row.to);
   if (!agent) return null;
   if (["off", "spent", "account_limit"].includes(agent.state)) return agent.state;
-  // The ones that were already there wake nobody up. A new one takes it some seconds to notice.
-  return agent.request_id === row.id || (!row.sample && row.agent_rounds <= row.rounds.length && now - Date.parse(row.updated_at ?? row.created_at) < JUST) ? "preparing" : null;
+  // The ones that were already there wake nobody up. A new one takes it some seconds to notice. Once it has ended without a
+  // draft it is no longer on it: only its person knows, because what it has done is theirs to read.
+  const since = row.updated_at ?? row.created_at, left = mine.turns?.some((turn) => turn.kind === "open" && turn.request_id === row.id && turn.state === "done" && turn.created_at >= since);
+  return agent.request_id === row.id || (!left && !row.sample && row.agent_rounds <= row.rounds.length && now - Date.parse(since) < JUST) ? "preparing" : null;
 }
 
 const DAY = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid" }), HOUR = new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", hour: "2-digit", minute: "2-digit" });

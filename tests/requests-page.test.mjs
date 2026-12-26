@@ -33,6 +33,9 @@ test("a person knows who has it, also when the agent is off, has nothing left or
   assert.equal(doing(row("b", { created_at: new Date(now - 5000).toISOString() }), desk("ready"), now), "preparing");
   assert.equal(doing(row("b", { created_at: new Date(now - 5000).toISOString(), sample: true }), desk("ready"), now), null);
   assert.equal(doing(row("b", { needs_human: true }), desk("ready"), now), "human");
+  // Its agent has looked at it and has no draft: whoever is responsible is not told to wait for it. What comes back begins again.
+  const seen = (state, more = {}) => doing(row("b", { created_at: new Date(now - 9000).toISOString(), ...more }), { ...desk("ready"), turns: [{ kind: "open", request_id: "b", state, created_at: new Date(now - 8000).toISOString() }] }, now);
+  assert.deepEqual([seen("done"), seen("failed"), seen("done", { updated_at: new Date(now - 1000).toISOString() })], [null, "preparing", "preparing"]);
   assert.equal(ballWords(one, all, desk("off")), "El agente de Paid media está apagado. La petición espera, y Marta puede contestarla a mano.");
   assert.equal(ballWords(one, all, null), "La tiene Marta, de Paid media.");
   assert.equal(ballWords(one, all, desk("busy", "a")), "El agente de Paid media está preparando la respuesta.");

@@ -77,7 +77,9 @@ export function actedDesk({ config, team, perform, pace = 2600 }) {
     const area = item.to;
     if (item.reference) doubts.set(item.reference.id, item.id);
     if (!world[area] || item.state !== "open" || item.needs_human) return;
-    if (world[area].mode !== "on" || world[area].turns.some(turn => live(turn) && turn.kind === "open" && turn.request_id === item.id)) return;
+    // This is also called when somebody only opens it. What it is on, or has already looked at and left to its person, is not begun again.
+    const taken = turn => live(turn) || (turn.state === "done" && turn.created_at >= (item.updated_at ?? item.created_at));
+    if (world[area].mode !== "on" || world[area].turns.some(turn => turn.kind === "open" && turn.request_id === item.id && taken(turn))) return;
     start(area, { kind: "open", request_id: item.id, clients: new Set([item.client_id]) }, async ({ step, act }) => {
       const { items, guides } = await act({ action: "pending" });
       step("pending", { count: items.length });
