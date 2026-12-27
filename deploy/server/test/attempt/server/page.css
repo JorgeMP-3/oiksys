@@ -18,3 +18,7 @@ h2 { margin-top: var(--ok-sp-6); font-size: var(--ok-t-h2); }
 .marca.gris { background: var(--ok-surface-2); color: var(--ok-fg-2); }
 .fila.roja { border-color: var(--ok-bad); border-width: 2px; }
 pre.mande { background: var(--ok-surface-2); padding: var(--ok-sp-3); border-radius: var(--ok-r-card); overflow-x: auto; font-size: var(--ok-t-small); }
+.intro { color: var(--ok-fg-2); }
+.fila button { font: inherit; font-weight: 600; cursor: pointer; padding: var(--ok-sp-2) var(--ok-sp-3); border: 1px solid var(--ok-line); border-radius: var(--ok-r-pill); background: var(--ok-surface-2); color: var(--ok-fg); }
+.aviso + form { display: grid; gap: var(--ok-sp-2); max-width: 20rem; margin: var(--ok-sp-2) 0; }
+.aviso + form input, .aviso + form button { font: inherit; padding: var(--ok-sp-2); border: 1px solid var(--ok-line); border-radius: var(--ok-r-card); }

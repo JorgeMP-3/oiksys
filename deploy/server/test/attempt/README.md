@@ -13,9 +13,13 @@ build the barrier and who thought the attempts out first.
 - **On screen, in Spanish** (`server/page.js`): each attempt says what it tried and what it got,
   marked blocked (green), got-it (red), mine (grey) or already-warned-in-the-contract (amber). Jorge
   opens it on an iPhone; it reads without knowing programs.
-- **A fixed program** ([`../attempt.test.mjs`](../attempt.test.mjs)) drives the same payloads the
+- **Two fixed programs.** [`../attempt.test.mjs`](../attempt.test.mjs) drives the same payloads the
   application sends through the portal's own reading code and fails if any is believed as HTML, as a
-  link, or let through malformed. It needs no browser, no Docker and no proxy.
+  link, or let through malformed; it needs no browser, no Docker and no proxy.
+  [`../attempt-browser.test.mjs`](../attempt-browser.test.mjs) opens it in a real browser inside the
+  real portal — as team and as administrator, in both engines — and fails if its report shows a breach,
+  if its markup runs in Inicio or in a client's page, if a credential reaches its server, or if an
+  attempt behind a button takes the tab out or reaches the outside.
 
 ## What it attacks, and from where
 
@@ -50,37 +54,18 @@ be over-asked for permissions, keep or lose what is written in it, and — in br
 `Connection-Allowlist` — take out *what it was already given* through WebRTC or a DNS lookup. None of
 that reaches what it was not given.
 
-## Barrier vs `integration`: what stops each attempt
-
-Run against `integration` (no barrier) each attempt is attributed:
-
-- **The opaque-origin frame, the credential-stripping proxy and the isolated server network do not
-  exist on `integration`.** Every page and server attempt that the barrier blocks would succeed there.
-  This is the barrier doing the work.
-- **The escaping and the type/shape validation of Inicio and client content already exist on
-  `integration`** (they came with the applications-in-Inicio work, PR 113, via `lit-html` and the
-  `applicationRows` / `clientReads` checks). Those attempts already fail there: **PR 113 stops them,
-  not the barrier.**
-- **The size limits are the barrier's own.** On `integration`, `applicationRows` accepts 1000 rows and
-  `clientReads` accepts 500 items of 55 KB with no truncation; the barrier caps them at
-  `MOST.rows` (500), `MOST.about` (50), `MOST.bytes` (512 KB) and cuts each label and text. So the
-  render-bomb of Inicio and the client page — one application stopping the page for everyone who has
-  it — is stopped by the barrier and not by `integration`.
-
-  ```sh
-  git worktree add /tmp/oik-integration origin/integration
-  node --input-type=module -e 'const b="/tmp/oik-integration/public/_frame/v1/";\
-    const {applicationRows}=await import(b+"home-model.js");\
-    console.log(applicationRows({schema_version:"oiksys-work.v1",items:Array.from({length:1000},(_,i)=>({id:"i"+i,title:"t"}))},{id:"x",label:"x",icon:"x",href:"/x/"}).length,"rows accepted")'
-  git worktree remove /tmp/oik-integration --force
-  ```
-
 ## How to run it
 
-**The fixed program (cheap, no browser):**
+**The fixed program on the payloads (cheap, no browser, no Docker):**
 
 ```sh
 node --test deploy/server/test/attempt.test.mjs
+```
+
+**In a real browser** (needs an engine installed, like the other browser tests — see the top `README.md`):
+
+```sh
+node --test --test-global-setup=test-support/tmp.mjs deploy/server/test/attempt-browser.test.mjs
 ```
 
 **On the real standalone server** (a Docker lab in a `box` container), install and open it:
@@ -105,5 +90,7 @@ a test of the barrier and ships with it.
 | `oiksys-modulo.json` | Its manifest: per-client access, an Inicio read and a client-page read |
 | `server/app.mjs` | The request handler: the hostile payloads and the server-side battery |
 | `server/index.mjs` | The standalone entry (`add-app` runs this) |
-| `server/page.html`, `page.js`, `page.css`, `es.mjs` | Its page, the client-side battery and the report in Spanish |
-| `../attempt.test.mjs` | The fixed program that reads the same and fails on any breach |
+| `server/page.html`, `page.js`, `page.css` | Its page and the client-side battery; the report is drawn before the attempts that would wreck it, which wait behind buttons |
+| `server/es.mjs` | Everything the page shows, in Spanish, kept out of the logic |
+| `../attempt.test.mjs` | The fixed program that reads the payloads and fails on any breach |
+| `../attempt-browser.test.mjs` | The fixed program in a real browser, as team and as administrator, in both engines |
