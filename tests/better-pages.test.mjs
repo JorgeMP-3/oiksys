@@ -78,6 +78,9 @@ for (const { name, launch, context } of browsers()) {
       const again = async (next) => { items = next; await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); };
       await choose.waitFor({ state: "attached" });
       await choose.selectOption({ label: "Uno (2)" });
+      await page.locator('[data-ok-view="arrived"]').click();
+      await page.locator('[data-ok-view="mine"]').click();
+      assert.deepEqual([await choose.locator("option:checked").innerText(), await titles.count()], ["Uno (2)", 2], "looking at the notices does not take the choice away");
       await again(own("Uno", 2));
       await page.waitForFunction(() => document.querySelectorAll(".ok-whose option").length === 2);
       assert.deepEqual(await choose.locator("option").allInnerTexts(), ["Todos los clientes", "Uno (2)"], "it says that a client is chosen, and how to see all of them");

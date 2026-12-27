@@ -20,7 +20,8 @@ Sign out for the entry screen and logo.
 
 Reception and management have the separate `llegada` grant for recording today's arrivals.
 «Ha llegado» removes a visit from Inicio for everyone. Only the person who recorded an arrival
-can undo it. Resetting the example clears all arrivals.
+can undo it. Resetting the example clears all arrivals. With the change `said` of the [sample](../better/README.md), the
+visit stays in Inicio as something that has already happened, with what the patient comes for.
 
 - `site.json`, `public/brand/` and `theme.css` supply the identity and
   [vocabulary](../../docs/contracts/installation-vocabulary.md).

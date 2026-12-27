@@ -74,7 +74,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [], seen: ol
   function rowOf(row, view, open) {
     const state = home.state(), busy = state.busy.has(row.key), problem = state.problems.get(row.key), late = row.urgency === "late";
     const when = view === "later" ? shortDay(row.until) : row.due ? shortDay(row.due) : row.at ? shortMoment(row.at) : "";
-    return html`<li class="ok-row" data-key=${row.key} ?data-open=${open} ?data-busy=${busy} ?data-new=${row.unread}>
+    return html`<li class="ok-row" data-key=${row.key} ?data-open=${open} ?data-busy=${busy} ?data-new=${row.unread} ?data-app=${row.source.startsWith("app:")}>
       <span class="ok-row-source" title=${row.label ?? t.sources[row.source]}>${icon(row.icon ?? SOURCE_ICON[row.source] ?? "apps")}</span>
       <a class="ok-row-main" href=${addressOf(location.search, { view, open: row.key }) || location.pathname} aria-current=${open ? "true" : nothing} @click=${(event) => { if (plain(event)) { event.preventDefault(); home.go({ view, open: open ? null : row.key }); } }}>
         <b>${together(row.title)}</b>
@@ -94,7 +94,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [], seen: ol
     const when = view === "later" ? shortDay(row.until) : row.due ? (group === "today" ? row.hour : [shortDay(row.due), row.hour].filter(Boolean).join(", ")) : row.at ? shortMoment(row.at) : "";
     const does = view === "later" || row.completion || (view === "arrived" && row.actions.includes("seen"));
     const picture = row.source === "pieces" && row.preview?.src && ui.lost !== row.key;
-    return html`<li class="ok-row is-glance" data-key=${row.key} ?data-open=${open} ?data-busy=${busy} ?data-new=${row.unread}>
+    return html`<li class="ok-row is-glance" data-key=${row.key} ?data-open=${open} ?data-busy=${busy} ?data-new=${row.unread} ?data-app=${row.source.startsWith("app:")}>
       ${ticks ? html`<button type="button" class="ok-tick" ?data-needs=${Boolean(needsOf("done", row))} ?disabled=${busy} aria-label="${a.done}: ${row.title}" title=${a.done} @click=${() => home.act("done", row.key)}>${icon("check")}</button>`
         : html`<span class="ok-row-source" ?data-picture=${picture} title=${row.label ?? t.sources[row.source]}>${picture ? html`<img src=${row.preview.src} alt="" loading="lazy" decoding="async" @error=${() => { ui.lost = row.key; draw(); }}>` : icon(row.icon ?? SOURCE_ICON[row.source] ?? "apps")}</span>`}
       <a class="ok-row-main" href=${addressOf(location.search, { view, open: row.key }) || location.pathname} aria-current=${open ? "true" : nothing} @click=${(event) => { if (plain(event)) { event.preventDefault(); home.go({ view, open: open ? null : row.key }); } }}>
@@ -130,7 +130,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [], seen: ol
     const known = ui.clients ?? [], whole = better("filter") ? home.lists(true).mine : [], whose = mine ? clientsIn(whole, known) : [], asked = ui.only && (whose.find(({ id }) => id === ui.only) ?? whose.find(({ name }) => name === ui.only));
     const chosen = asked && onlyOf(lists.mine, asked.id, known), only = chosen?.length ? asked : null, theirs = only && new Set(onlyOf(whole, only.id, known).flatMap((group) => group.rows.map((row) => row.key)));
     // The last thing of theirs is done: the list is whole again, and what comes later of that client does not choose by itself.
-    if (ui.only && !only && !home.waits()) ui.only = "";
+    if (mine && ui.only && !only && !home.waits()) ui.only = "";
     const total = only ? countOf({ mine: chosen }) : null, shared = only ? chosen.find(({ id }) => id === "shared")?.rows.length ?? 0 : 0;
     counted?.(total);
     // What applications send and does not fit is said above the list, where it is seen without going down, and where it is missing.
