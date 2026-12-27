@@ -1,15 +1,26 @@
 // OikSys frame v1 · the page of an installed application: the frame of every page and, in the place of its content, the
 // application, in a frame of the browser with an origin of its own (docs/application-barrier.md). Somebody unknown wrote
-// what is in there. Nothing it says is believed: it can move inside its own addresses, ask for the page of a client and
-// say that something is wrong, which is then asked of the portal.
-import { ended, startFrame } from "./work-frame.js";
+// what is in there. Nothing it says is believed: it can move inside its own addresses, ask for the page of a client, leave
+// a note for itself and say that something is wrong, which is then asked of the portal.
+import { data as given, ended, startFrame } from "./work-frame.js";
 import T from "./es-work.js";
 
 const place = document.querySelector("[data-ok-application]");
 const { okApplication: path, okDoor: door, okSandbox: sandbox, okTitle: title } = place.dataset;
-const LONGEST = 2000, CLIENT = /^\/next\/clientes\/\?cliente=cl_[0-9a-hjkmnp-tv-z]{26}$/;
+const LONGEST = 2000, NOTES = 25_000, CLIENT = /^\/next\/clientes\/(?:\?cliente=cl_[0-9a-hjkmnp-tv-z]{26})?$/;
 const here = () => location.pathname + location.search + location.hash;
-const look = () => ({ theme: document.documentElement.dataset.okTheme, mode: document.documentElement.dataset.okMode });
+// The look goes in the name of the frame, which its first script reads before anything is painted (oiksys-frame.v1, «The bridge»).
+function look() {
+  const { okTheme: theme, okMode: mode } = document.documentElement.dataset, right = /^[a-z]{1,32}$/.test(theme ?? "") && /^(light|dark)$/.test(mode ?? "");
+  return { theme, mode, name: right ? `ok:frame=next;theme=${theme};mode=${mode}` : "" };
+}
+// What the application notes for itself, while this tab is open: of each person, and of nobody else who signs in here.
+const NOTED = `ok:app:${path}:${given.person?.id}`;
+const noted = () => { try { return JSON.parse(sessionStorage.getItem(NOTED)) ?? {}; } catch { return {}; } };
+function keep(notes) {
+  const text = notes && typeof notes === "object" ? JSON.stringify(notes) : "";
+  if (given.person?.id && text.length > 1 && text.length <= NOTES) try { sessionStorage.setItem(NOTED, text); } catch { /* private mode */ }
+}
 
 /** An address of this application, as the browser would write it, or null. */
 function own(at) {
@@ -24,9 +35,8 @@ let page = null, next = null;
 
 function open() {
   frame = document.createElement("iframe");
-  const { theme, mode } = look();
-  // The look goes in its name, which its first script reads before anything is painted (oiksys-frame.v1, «The bridge»).
-  if (/^[a-z]{1,32}$/.test(theme ?? "") && /^(light|dark)$/.test(mode ?? "")) frame.name = `ok:frame=next;theme=${theme};mode=${mode}`;
+  const kept = { at: here(), state: history.state?.state ?? null, notes: noted() };
+  frame.name = `${look().name};kept=${encodeURIComponent(JSON.stringify(kept))}`;
   Object.assign(frame, { title, referrerPolicy: "no-referrer", src: door + here() });
   frame.setAttribute("sandbox", sandbox);
   // A document that is not a page of the application, or that does not link its script, says nothing.
@@ -39,32 +49,37 @@ function open() {
 function write(how, at, state = null) {
   try { history[how]({ application: path, at, page, state }, "", at); } catch { /* it stays where it was */ }
 }
-const go = (at, step) => { next = { at, step }; frame.contentWindow.location.replace(door + at); };
+const go = (at) => { next = { at }; frame.contentWindow.location.replace(door + at); };
 function arrived(at, by) {
-  const step = next?.step && at !== here();
+  // The same place, opened again, has what was kept with it.
+  const step = next && at !== here(), state = at === here() ? history.state?.state ?? null : null;
   page = by;
   next = null;
-  write(step ? "pushState" : "replaceState", at);
+  write(step ? "pushState" : "replaceState", at, state);
 }
+let asking = null;
 
 addEventListener("message", ({ source, data }) => {
   if (!frame || source !== frame.contentWindow || typeof data?.oiksys !== "string") return;
   const at = own(data.at), { oiksys: what, state = null } = data;
   if (what === "look" || what === "down") return wrong(what);
+  // However many times it says it, the portal is asked once and then left alone for a while.
+  if (what === "ended") return void (asking ??= ended().finally(() => setTimeout(() => { asking = null; }, 5000)));
+  if (what === "keep") return data.page === page ? keep(data.notes) : undefined;
   if (what === "open" && typeof data.at === "string" && CLIENT.test(data.at)) return location.assign(data.at);
   if (!at) return;
   if (what === "here") { arrived(at, String(data.page)); frame.contentWindow.postMessage({ oiksys: "look", ...look() }, "*"); }
   else if (data.page !== page) return;
-  else if (what === "go") go(at, true);
-  else if (what === "push" || (what === "stay" && (at !== here() || state !== null))) write(what === "push" ? "pushState" : "replaceState", at, state);
+  else if (what === "go") go(at);
+  else if (what === "push" || (what === "stay" && (at !== here() || state !== (history.state?.state ?? null)))) write(what === "push" ? "pushState" : "replaceState", at, state);
 });
 
 addEventListener("popstate", ({ state }) => {
   const at = own(here());
   if (!frame || !at) return;
-  // The same document moves by itself, as with its own history. Another one is loaded.
+  // The same document moves by itself, as with its own history. Another one is opened, with what was kept with its place.
   if (state?.application === path && state.page && state.page === page) frame.contentWindow.postMessage({ oiksys: "show", at, state: state.state }, "*");
-  else go(at, false);
+  else open();
 });
 
 document.addEventListener("oiksys:theme", () => frame?.contentWindow.postMessage({ oiksys: "look", ...look() }, "*"));

@@ -44,7 +44,7 @@
 (behind-door) {
 	header {
 		defer
-		Content-Security-Policy "default-src 'none'; script-src https://{$PORTAL}{args[0]}/ https://{$PORTAL}/_shell/v1/ 'unsafe-inline' 'unsafe-eval' blob:; style-src https://{$PORTAL}{args[0]}/ https://{$PORTAL}/_shell/v1/ https://{$PORTAL}/styles.css https://{$PORTAL}/nexo-ui.css 'unsafe-inline'; img-src https://{$PORTAL}{args[0]}/ data: blob:; font-src https://{$PORTAL}{args[0]}/ https://{$PORTAL}/brand/ https://{$PORTAL}/_frame/v1/fonts/ data:; media-src https://{$PORTAL}{args[0]}/ data: blob:; connect-src https://{$PORTAL}{args[0]}/; worker-src blob:; frame-src 'none'; object-src 'none'; form-action https://{$PORTAL}{args[0]}/; base-uri https://{$PORTAL}{args[0]}/; frame-ancestors https://{$PORTAL}; sandbox allow-scripts allow-forms allow-downloads"
+		Content-Security-Policy "default-src 'none'; script-src https://{$PORTAL}{args[0]}/ https://{$PORTAL}/_shell/v1/ 'unsafe-inline' 'unsafe-eval' blob:; style-src https://{$PORTAL}{args[0]}/ https://{$PORTAL}/_shell/v1/ https://{$PORTAL}/styles.css https://{$PORTAL}/_frame/v1/tokens.css https://{$PORTAL}/_frame/v1/frame.css 'unsafe-inline'; img-src https://{$PORTAL}{args[0]}/ data: blob:; font-src https://{$PORTAL}{args[0]}/ https://{$PORTAL}/brand/ https://{$PORTAL}/_frame/v1/fonts/ data:; media-src https://{$PORTAL}{args[0]}/ data: blob:; connect-src https://{$PORTAL}{args[0]}/; worker-src blob:; frame-src 'none'; object-src 'none'; form-action https://{$PORTAL}{args[0]}/; base-uri https://{$PORTAL}{args[0]}/; frame-ancestors https://{$PORTAL}; sandbox allow-scripts allow-forms allow-downloads"
 		Access-Control-Allow-Origin null
 		Cache-Control "private, no-store"
 		X-Content-Type-Options nosniff

@@ -36,7 +36,7 @@ export const SANDBOX = "allow-scripts allow-forms allow-downloads";
 export function doorPolicy(at) {
   const origin = new URL(at).origin, shell = `${origin}/_shell/v1/`;
   return ["default-src 'none'", `script-src ${at} ${shell} 'unsafe-inline' 'unsafe-eval' blob:`,
-    `style-src ${at} ${shell} ${origin}/styles.css ${origin}/nexo-ui.css 'unsafe-inline'`, `img-src ${at} data: blob:`,
+    `style-src ${at} ${shell} ${origin}/styles.css ${origin}/_frame/v1/tokens.css ${origin}/_frame/v1/frame.css 'unsafe-inline'`, `img-src ${at} data: blob:`,
     `font-src ${at} ${origin}/brand/ ${origin}/_frame/v1/fonts/ data:`, `media-src ${at} data: blob:`, `connect-src ${at}`,
     "worker-src blob:", "frame-src 'none'", "object-src 'none'", `form-action ${at}`, `base-uri ${at}`,
     `frame-ancestors ${origin}`, `sandbox ${SANDBOX}`].join("; ");

@@ -1,9 +1,9 @@
-// Citas in the browser: a week, a new appointment or another time for one, who has arrived. The names of the clients come from the portal, for the
-// ones this person sees there; the server of this application only keeps their identifiers.
-import { ask } from "/_frame/v1/session.js";
-import t from "/citas/es.mjs";
+// Citas in the browser: a week, a new appointment or another time for one, who has arrived. It runs in its frame inside the
+// portal («An application in its frame», docs/contracts/oiksys-shell-v1.md), so all its addresses are relative. The names of
+// the clients come from the portal, for the ones this person sees there: its server only keeps their identifiers.
+import t from "./es.mjs";
 
-const API = "/api/citas/v1/", host = document.querySelector(".cit"), params = new URLSearchParams(location.search);
+const API = "../api/citas/v1/", host = document.querySelector(".cit"), params = new URLSearchParams(location.search);
 // What was sent and nobody knows yet whether it was saved: its name, its day, its time and, when it was moved, from which one. For whoever
 // leaves this page meanwhile, or is signed out, and comes back to it in this tab.
 const ASKED = "citas:asked";
@@ -32,7 +32,7 @@ const outcome = ({ date, time, revision }, saved = false) => (found) => {
   return !saved && found.revision === revision ? t.unmoved(when(found)) : changed(found);
 };
 const LATE = 10_000, AGAIN = 1000, EVERY = 60_000;
-let names = new Map(), week = null, from = params.get("fecha"), item = params.get("item"), csrf = null, reload = null, saving = false, said = "", spoke = null, turn = 0;
+let names = new Map(), week = null, from = params.get("fecha"), item = params.get("item"), reload = null, saving = false, said = "", spoke = null, turn = 0;
 
 function el(tag, attributes = {}, ...children) {
   const node = document.createElement(tag);
@@ -46,19 +46,14 @@ function el(tag, attributes = {}, ...children) {
 }
 const button = (text, click, look = "", more = {}) => el("button", { type: "button", class: ("ok-btn " + look).trim(), onclick: click, ...more }, text);
 async function read(path) {
-  const response = await ask(path);
+  const response = await fetch(API + path);
   if (!response.ok) throw Object.assign(Error(), { status: response.status });
   return response.json();
 }
-/** What came of saving, by its status; 0, it never left. `null`: no answer came, or not one of Citas, and nobody knows whether it was saved. */
+/** What came of saving, by its status. `null`: no answer came, or not one of Citas, and nobody knows whether it was saved. */
 async function save(path, body) {
-  const kept = csrf !== null;
-  try { csrf ??= (await read("/auth/session")).csrf_token; } catch { return 0; }
   try {
-    const { status } = await ask(API + path, { method: "POST", headers: { "content-type": "application/json", "x-csrf-token": csrf }, body: JSON.stringify(body), signal: AbortSignal.timeout(LATE) });
-    if ([401, 403].includes(status)) csrf = null;
-    // Whoever has signed in again in another tab has another token.
-    if (status === 403 && kept) return save(path, body);
+    const { status } = await fetch(API + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(LATE) });
     return status < 500 ? status : null;
   } catch { return null; }
 }
@@ -180,23 +175,19 @@ function draw(note = "", id = item) {
     ...(shown.length ? [] : [el("p", { class: "cit-quiet" }, t.none)]), foot ? line : null);
 }
 
-/** Nobody can have appointments yet: what is missing, and what this person can do about it. */
-async function drawWaiting(waiting) {
-  // Whoever administers registers the clients, but only an owner gives themselves a permission.
-  const says = t.waiting[waiting], { user } = await read("/auth/session"), can = (waiting === "company" ? user.can_manage_roles : user.is_owner) === true;
-  const to = (names) => says.others(names.length ? new Intl.ListFormat("es", { type: "disjunction" }).format(names.length > 3 ? [...names.slice(0, 3), t.another] : names) : t.anyone);
-  const about = el("p", {}, can ? says.own : to([]));
-  head(el("div", { class: "ok-state" }, el("b", {}, says.title), about, can ? el("a", { class: "ok-btn is-primary", href: says.href }, says.go) : null));
-  // The names are only a help: without them, the sentence is already there. Nobody asks themselves.
-  if (!can) read("/api/bff/v1/administrators").then(({ administrators }) => { about.textContent = to(administrators.map(({ name }) => name).filter((name) => name !== user.display_name)); }).catch(() => {});
+/** Nobody can have appointments yet: what is missing. */
+function drawWaiting(waiting) {
+  // The portal does not tell an application who administers: it says the same to everybody.
+  const { title, about, go, href } = t.waiting[waiting];
+  head(el("div", { class: "ok-state" }, el("b", {}, title), el("p", {}, about), go ? el("a", { class: "ok-btn is-primary", href }, go) : null));
 }
 
 /** The week that is asked for and the names of the clients. Without a day it is the one of today or, from the page of a client, the one of their next appointment. */
 async function readWeek(looked = item) {
-  const query = new URLSearchParams({ ...(looked && { item: looked }), ...(from ? { desde: from } : !looked && params.has("client") && { client: params.get("client") }) }), [list, mine] = await Promise.all([read(API + "lista?" + query), read("/api/bff/v1/my-clients")]);
+  const query = new URLSearchParams({ ...(looked && { item: looked }), ...(from ? { desde: from } : !looked && params.has("client") && { client: params.get("client") }) }), list = await read("lista?" + query);
   // The week of what was asked for: the first answer says the day of today, or that of the appointment.
-  const start = monday(list.from), whole = start === list.from ? list : await read(API + "lista?desde=" + start);
-  return { start, whole, found: list.item, mine: new Map(mine.clients.map(({ id, name }) => [id, name])) };
+  const start = monday(list.from), whole = start === list.from ? list : await read("lista?desde=" + start);
+  return { start, whole, found: list.item, mine: new Map(Object.entries(whole.names)) };
 }
 /** Brings into sight the appointment and what is said of it, or only this if it is not there: whoever asked was perhaps at the end of the week. */
 function show() { for (const one of ["li[aria-current]", ".ok-alert:not([data-foot])"]) host.querySelector(one)?.scrollIntoView({ block: "nearest" }); }
@@ -209,7 +200,7 @@ async function load(note = "", unread = t.unread) {
     if (mine !== turn) return;
     item ??= answer.found;
     names = answer.mine; week = answer.whole; from = answer.start; reload = null;
-    if (week.waiting) await drawWaiting(week.waiting);
+    if (week.waiting) drawWaiting(week.waiting);
     else {
       const found = week.items.find((visit) => visit.id === item);
       draw(note || (item && !found ? t.unknown : ""));
@@ -266,8 +257,6 @@ async function refresh() {
   if (row) [...host.querySelectorAll("li[data-id]")].find((one) => one.dataset.id === row.dataset.id)?.querySelectorAll("a, button")[which]?.focus({ preventScroll: true });
 }
 host.append(el("p", { class: "ok-loading", role: "status" }, t.loading));
-// The frame can come once the week is drawn (oiksys-frame-v1: the host is then its sheet), and the page goes back to its beginning.
-if (!host.classList.contains("ok-sheet")) new MutationObserver((_, watch) => { watch.disconnect(); show(); }).observe(host, { attributeFilter: ["class"] });
 const before = remembered();
 if (before) { item = before.id; from = monday(before.date); }
 load(before ? (found) => { const out = outcome(before)(found); return aside(out.text ?? out, out.look); } : "", before ? t.unsureUnread : t.unread);

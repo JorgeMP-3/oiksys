@@ -1,8 +1,9 @@
 // The page of an installed application, seen inside the portal (docs/contracts/oiksys-shell-v1.md, «An application in its
 // frame»). It is the one script its author links, before their own. Its document has an origin of its own and no other
-// address than its door (docs/application-barrier.md), so by itself the address of the browser would not follow it and
-// going back would not find it after a reload. This tells the page around it, which keeps that history and does it. It
-// gives the application nothing: whatever is said here is only a request, and the portal looks at it as such.
+// address than its door (docs/application-barrier.md), so by itself the address of the browser would not follow it, going
+// back would not find it after a reload, and there would be nowhere to keep a note while the tab is open. This tells the
+// page around it, which keeps those things and does them. It gives the application nothing: whatever is said here is only
+// a request, and the portal looks at it as such.
 (() => {
   const [, door] = /^(\/_app\/[\w-]{80})\//.exec(location.pathname) ?? [], around = globalThis.parent, portal = location.origin;
   if (!door || around === globalThis) return;
@@ -10,6 +11,35 @@
   const placeOf = ({ pathname, search, hash }) => pathname.slice(door.length) + search + hash;
   const mine = (url) => url.origin === portal && url.pathname.startsWith(door + "/") && !url.pathname.startsWith(door + "/api/");
   const own = Object.fromEntries(["pushState", "replaceState"].map((name) => [name, history[name].bind(history)]));
+
+  // What the portal kept of this application comes in the name of the frame, which is there before any other script.
+  const [, look = "", given] = /^(ok:[^;]*(?:;(?:theme|mode)=[a-z]+)*)?(?:;kept=(.*))?$/s.exec(globalThis.name) ?? [];
+  const kept = (() => { try { return JSON.parse(decodeURIComponent(given)) ?? {}; } catch { return {}; } })();
+  const notes = new Map(Object.entries(kept.notes ?? {})), LONGEST = 20_000;
+  let seen = look;
+  const label = () => { globalThis.name = `${seen};kept=${encodeURIComponent(JSON.stringify({ notes: Object.fromEntries(notes) }))}`; };
+  if (kept.state != null && kept.at === placeOf(location)) own.replaceState(kept.state, "");
+  label();
+  function note(change) {
+    const before = new Map(notes);
+    change();
+    if (JSON.stringify([...notes]).length > LONGEST) {
+      notes.clear();
+      for (const [key, value] of before) notes.set(key, value);
+      throw new DOMException("There is no room for more", "QuotaExceededError");
+    }
+    label();
+    tell("keep", { notes: Object.fromEntries(notes) });
+  }
+  // The browser refuses it to a document with an origin of its own. This one is of the application, of whoever has it open
+  // and of this tab, and lasts as long as the tab.
+  Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: Object.freeze({
+    get length() { return notes.size; }, key: (n) => [...notes.keys()][n] ?? null, getItem: (key) => notes.get(String(key)) ?? null,
+    setItem: (key, value) => note(() => notes.set(String(key), String(value))), removeItem: (key) => note(() => notes.delete(String(key))), clear: () => note(() => notes.clear()),
+  }) });
+  // A 401 can be of the session. Only the portal knows, and it is told to look.
+  const ask = globalThis.fetch;
+  globalThis.fetch = async (...asked) => { const answer = await ask(...asked); if (answer.status === 401) tell("ended"); return answer; };
 
   // A place of the application is a place in the history of the page around it, and only there: that is what survives a
   // reload in every browser.
@@ -21,7 +51,7 @@
 
   addEventListener("message", ({ source, origin, data }) => {
     if (source !== around || origin !== portal) return;
-    if (data?.oiksys === "look") globalThis.oiksysTheme?.set({ theme: data.theme, mode: data.mode });
+    if (data?.oiksys === "look") { globalThis.oiksysTheme?.set({ theme: data.theme, mode: data.mode }); seen = data.name; label(); }
     if (data?.oiksys !== "show" || typeof data.at !== "string" || data.at === placeOf(location)) return;
     const before = location.href, to = new URL(door + data.at, portal);
     if (!mine(to)) return;

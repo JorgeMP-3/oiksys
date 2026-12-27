@@ -83,7 +83,7 @@ test("inside the box, the pre.js that is served takes the look from the name of 
   const { pre, framePre } = await served(t);
   const [, fallback] = framePre.match(/okThemeDefault \|\|= "([a-z]+)";/), themes = JSON.parse(framePre.match(/const THEMES = (\[[^\]]*\]);/)[1]);
   // The themes the name may say are the frame's own list.
-  assert.ok(pre.includes(`boxed = /^ok:frame=next;theme=(${themes.join("|")});mode=(light|dark)$/.exec(String(globalThis.name));`));
+  assert.ok(pre.includes(`boxed = /^ok:frame=next;theme=(${themes.join("|")});mode=(light|dark)(?:;kept=|$)/.exec(String(globalThis.name));`));
   for (const theme of themes) for (const mode of ["light", "dark"]) {
     const tool = documentWith(pre, { name: `ok:frame=next;theme=${theme};mode=${mode}` });
     // The look, and not the mark: data-ok-frame means «the rail is coming», and no rail comes inside a box.
