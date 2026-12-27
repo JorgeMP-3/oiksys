@@ -16,6 +16,15 @@ docker run --rm --network none \
         respond \"seen:{header.X-Authentik-CSRF}|{header.X-Authentik-Username}|{header.X-Authentik-Groups}|{header.X-Authentik-CSRF-Other}\"
     }" >> /tmp/Caddyfile
     caddy start --config /tmp/Caddyfile >/dev/null 2>/tmp/start.log || { cat /tmp/start.log; exit 1; }
+    # Internal certificates are issued asynchronously after Caddy starts.
+    for url in https://id.school.test/api/v3/root/config/ https://portal.school.test/auth/session; do
+        tries=0
+        until wget --no-check-certificate -qO- "$url" >/dev/null 2>&1; do
+            tries=$((tries+1))
+            test "$tries" -lt 10 || { cat /tmp/start.log; exit 1; }
+            sleep 1
+        done
+    done
     check() {
         actual=$(wget -qO- --no-check-certificate \
             --header="X-authentik-CSRF: sample" --header="X-Authentik-Username: example" \
