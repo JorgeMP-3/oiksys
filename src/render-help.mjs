@@ -2,7 +2,9 @@
 // document the guides and the news of the installation; what depends on the person is decided by help.js in the browser
 // with what the server wrote of them (src/frame-person.mjs), and the problems are read from their module.
 import H from "../public/_frame/v1/es-help.js";
+import { NOW } from "../public/_frame/v1/help-model.js";
 import F from "../public/_frame/v1/es.js";
+import W from "../public/_frame/v1/es-work.js";
 import PAGES from "../public/_frame/v1/pages.js";
 import { workDocument } from "./render-layout.mjs";
 import { framed } from "./render-frame.mjs";
@@ -14,11 +16,13 @@ import { INSTALLATION, SERVICES } from "./installation.mjs";
 const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 /** The guides of content/guides.json that teach something: with a recording, with steps or with a page of their own. */
-export const guidesOf = ({ guides = [] } = {}) => guides.filter((g) => g.video || g.script?.length || g.guide).map((g) => ({
-  id: g.id, group: g.tool, title: g.title, about: g.text.replace(/\.$/, ""), steps: (g.script ?? []).map((step) => step.replace(/ Lo tienes en [^.]+, Guías\.$/, "")),
-  ...(g.guide ? { href: framed(g.guide) } : {}), ...(g.old_interface ? { old: true } : {}),
+export const guidesOf = ({ guides = [] } = {}) => guides.filter((g) => (g.video || g.script?.length || g.guide) && !Object.hasOwn(NOW, g.id)).map((g) => ({
+  id: g.id, group: g.tool, title: g.title, about: g.text.replace(/\.$/, ""), steps: H.retold[g.id]?.map((step) => step.replace("{mine}", W.home.views.mine).replace("{arrived}", W.home.views.arrived)) ?? (g.script ?? []).map((step) => step.replace(/ Lo tienes en [^.]+, Guías\.$/, "")),
+  ...(g.guide ? { href: framed(g.guide) } : {}), ...(g.old_interface || H.retold[g.id] ? { old: true } : {}),
   ...(g.video ? { video: { src: `/guias/video/${g.video}`, seconds: Math.round(g.duration), chapters: g.chapters ?? [], burned: g.captions_burned === true } } : {}),
 }));
+/** The titles the search box finds (public/_frame/v1/search.js): the same guides, each one at `#v-<id>`. `video`: with a recording. */
+export const guideTitles = (guides) => Object.fromEntries(guidesOf(guides).map(({ id, title, video }) => [id, { title, video: Boolean(video) }]));
 // The long guides that have a page of their own (content of src/render-frame-connect.mjs and src/render-frame-sheets.mjs).
 // Those of the first day and of the interface are answers of es-help.js, and `whole` leads from each one to its page.
 const written = () => [["webs", "guia-webs", "Administrar Webs", "Permisos, decisiones, claves y versiones"], ["conectores", "conectar", "Conectar Claude o ChatGPT", "Con Plane, con tu correo y con ClickUp"]]
@@ -73,7 +77,7 @@ export function helpPage({ site, lockup, guides = null, news = { items: [] }, ap
     id: "app-" + app.id, group: "aplicaciones", title: app.name, about: app.tagline.replace(/\.$/, ""), steps: app.steps, href: PAGES["app-" + app.id],
   }));
   const about = { guides: guides ? [...guidesOf(guides), ...written(), ...sheets] : [], tools: guides ? { ...guides.tools, aplicaciones: F.apps.title } : {}, projects: site.issueProjects ?? {}, issues: site.issuesEnabled === true,
-    keys: SERVICES.plane, connections: Boolean(connections), whole: guides ? { "primer-dia": FIRST_DAY_GUIDE, interfaz: INTERFACE_GUIDE, iphone: PAGES["guia-movil"], android: PAGES["guia-movil"] } : {}, team: INSTALLATION.name };
+    tokens: SERVICES.plane, connections: Boolean(connections), whole: guides ? { "primer-dia": FIRST_DAY_GUIDE, interfaz: INTERFACE_GUIDE, iphone: PAGES["guia-movil"], android: PAGES["guia-movil"] } : {}, team: INSTALLATION.name };
   // Without Incidencias there is nowhere to keep a problem: neither its view nor its button is offered.
   const kit = kitOf(site), views = [["guides", "?"], ...(about.issues ? [["problems", "?ver=problemas"]] : []), ...(items.length ? [["news", "?ver=novedades"]] : [])];
   return workDocument({ site, lockup, current: "help", title: H.title, script: "/_frame/v1/help.js", styles: ["/_frame/v1/help.css"],

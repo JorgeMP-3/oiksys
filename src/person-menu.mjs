@@ -1,5 +1,5 @@
 // The order is a preference, never a permission. Only entries in this request's catalogue can be drawn.
-import { INSTALLATION, SERVICES, SITE } from "./installation.mjs";
+import { INSTALLATION, NEWS, SERVICES, SITE } from "./installation.mjs";
 import { CLIENT_MODULES, INSTALLED, MODULE_PAGES } from "./modules.mjs";
 import { sectionName } from "../public/_frame/v1/menu-model.js";
 import PAGES from "../public/_frame/v1/pages.js";
@@ -54,7 +54,7 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   const home = see("home");
   if (SERVICES.plane && home) pages.push(entry("tray", T.frame.entries.tray, PAGES.tray));
   // Guías, Noticias and Incidencias are one page, Ayuda, that every company has. Telling a problem has its own line.
-  pages.push(entry("guias", W.frame.help, PAGES.guias, "help"));
+  pages.push({ ...entry("guias", W.frame.help, PAGES.guias, "help"), ...(NEWS ? {} : { about: about.onlyGuides }) });
   if (SITE.issuesEnabled) pages.push(entry("incidencias", H.tell, `${PAGES.guias}?ver=problemas#crear`, "issues"));
   pages.push(entry("perfil", W.frame.profile, PAGES.perfil, "profile"));
   // Other applications, each with its own account: also for whoever has not connected theirs of Plane here.
@@ -97,5 +97,5 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   const name = user.display_name ?? "";
   return { person: { name, role: role?.label ?? "" }, menu, foot, search: search === true,
     data: { schema_version: "oiksys-page.v1", person: { id: user.id, name }, plane, workspace: plane ? workspace : null,
-      sources, can, notes, blocks, ...(SERVICES.plane && SERVICES.correo && SERVICES.vault ? { guides: true } : {}), catalogue: [{ id: "pages", items: pages }, { id: "applications", items: applications }, { id: "tools", items: published }], ...(partial.length ? { partial } : {}) } };
+      sources, can, notes, blocks, ...(SERVICES.plane && SERVICES.correo && SERVICES.vault ? { guides: true } : {}), ...(NEWS ? { news: true } : {}), catalogue: [{ id: "pages", items: pages }, { id: "applications", items: applications }, { id: "tools", items: published }], ...(partial.length ? { partial } : {}) } };
 }

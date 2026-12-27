@@ -25,7 +25,7 @@ test("one line is enough, and what was written stays when it does not arrive", a
   assert.deepEqual([help.state().form.problem, sent.length], ["missing", 0]);
   help.write({ title: "No guarda" });
   await help.submit("");
-  assert.deepEqual([help.state().form.problem, help.state().form.title, kept.size], ["failed", "No guarda", 1]);
+  assert.deepEqual([help.state().form.problem, help.state().form.title, kept.size], ["unknown", "No guarda", 1], "of a failure nobody knows whether it arrived");
   answer = { status: 201, body: { repo: "a/b", number: 3 } };
   await help.submit("");
   // The same id goes with each try, so that trying again never makes a second one.
@@ -67,7 +67,114 @@ test("the answer of one that was closed does not touch the one that is being wri
   assert.equal(help.state().form.title, "El tercero");
   waits.shift()({ status: 502, body: null });
   await second;
-  assert.deepEqual([help.state().form.title, help.state().form.problem], ["El tercero", "failed"]);
+  assert.deepEqual([help.state().form.title, help.state().form.problem], ["El tercero", "unknown"]);
+});
+
+/** The module: one problem of each id. The same again says which one it made; with another text, that the id is taken. */
+function requests() {
+  const made = [], known = new Map();
+  let now = "made";
+  const take = (body) => {
+    const text = JSON.stringify([body.repo, body.title, body.body]), before = known.get(body.requestId);
+    if (before && before.text !== text) return { status: 409, body: { error: "Ese identificador pertenece a otra solicitud." } };
+    if (before) return before.number ? { status: 200, body: { repo: body.repo, number: before.number } } : { status: 409, body: { error: "Envío pendiente o incierto. Consulta al administrador antes de repetirlo." } };
+    if (now === "unsure") return known.set(body.requestId, { text }), { status: 502, body: { error: "No se pudo confirmar la creación. Consulta al administrador antes de repetirla." } };
+    made.push(body.title);
+    known.set(body.requestId, { text, number: made.length });
+    return { status: 201, body: { repo: body.repo, number: made.length } };
+  };
+  // «lost» arrives and its answer does not; «away», nothing arrives; «moved», it is made and their permissions change on the way.
+  const answer = (body) => { if (now === "away") throw new Error("offline"); const own = take(body), how = now; if (how === "lost") throw new Error("lost"); if (how === "moved") { now = "made"; return { status: 409, body: { error: "Tus permisos han cambiado. Recarga la página." } }; } return own; };
+  return { made, answer, is: (what) => { now = what; } };
+}
+function withModule(kept = new Map(), module = requests(), from = "id") {
+  const one = page({ write: () => module.answer(one.sent.at(-1)[1]), kept, from });
+  return { ...one, module };
+}
+
+test("one that arrived without an answer is said to have arrived, and what was changed after it goes only if they send it too", async () => {
+  for (const reload of [false, true]) {
+    let { help, module, kept, sent } = withModule();
+    await help.load();
+    help.tell();
+    help.write({ title: "Primero" });
+    module.is("lost");
+    await help.submit("");
+    assert.equal(help.state().form.problem, "unknown");
+    if (reload) { ({ help, sent } = withModule(kept, module, "later")); help.resume(); await help.load(); }
+    module.is("made");
+    help.write({ title: "Primero, corregido" });
+    await help.submit("");
+    const { form, done } = help.state();
+    assert.deepEqual([form.problem, form.before, form.title, done.title, module.made], ["arrived", { repo: "a/b", number: 1, name: "b #1 · Primero" }, "Primero, corregido", "b #1 · Primero", ["Primero"]]);
+    assert.equal(JSON.parse(kept.get("problem")).title, "Primero, corregido", "and it is kept");
+    // It has been said: now it is another one, with its own id.
+    await help.submit("");
+    assert.deepEqual([help.state().form, module.made, kept.size, new Set(sent.map(([, body]) => body.requestId)).size], [null, ["Primero", "Primero, corregido"], 0, 2]);
+  }
+});
+
+test("sent again it is one, with the text as it is now when the first never arrived", async () => {
+  for (const [first, title, made] of [["lost", "Primero", ["Primero"]], ["away", "Primero", ["Primero"]], ["away", "Corregido", ["Corregido"]], ["moved", "Primero", ["Primero"]]]) {
+    const { help, module } = withModule();
+    await help.load();
+    help.tell();
+    help.write({ title: "Primero" });
+    module.is(first);
+    await help.submit("");
+    if (first !== "moved") {
+      module.is("made");
+      help.write({ title });
+      await help.submit("");
+    }
+    assert.deepEqual([help.state().form, module.made, help.state().done.title], [null, made, `b #1 · ${title}`], `${first} ${title}`);
+  }
+});
+
+test("when not even the module knows whether it arrived, it says so, and only who writes sends another", async () => {
+  const { help, module, kept } = withModule();
+  await help.load();
+  help.tell();
+  help.write({ title: "Primero" });
+  module.is("unsure");
+  for (const title of ["Primero", "Primero", "Corregido"]) {
+    help.write({ title });
+    await help.submit("");
+    assert.deepEqual([help.state().form.problem, help.state().form.title, module.made], ["unsure", title, []]);
+    module.is("made");
+  }
+  await help.submit("", undefined, true);
+  assert.deepEqual([help.state().form, module.made, kept.size], [null, ["Corregido"], 0]);
+});
+
+test("a refusal does say that it has not been sent", async () => {
+  let answer = { status: 429, body: { error: "Has alcanzado el límite de creación por hora." } };
+  const { help } = page({ write: () => answer });
+  await help.load();
+  help.tell();
+  help.write({ title: "Algo" });
+  await help.submit("");
+  assert.deepEqual([help.state().form.problem, help.state().form.said], ["failed", answer.body.error]);
+});
+
+test("what was left half written comes back whatever they were looking for", async () => {
+  const { help, kept } = page({ write: () => ({ status: 503, body: null }) });
+  await help.load();
+  help.tell();
+  help.write({ title: "No guarda", body: "Al cerrar" });
+  help.closeForm();
+  help.tell({ title: "exportar" });
+  assert.deepEqual([help.state().form.title, help.state().form.body], ["No guarda", "Al cerrar"]);
+  // Asking for a tool meanwhile closes it, and takes nothing of it.
+  help.tell({ kind: "tool" });
+  help.write({ title: "Avisarme" });
+  assert.deepEqual([JSON.parse(kept.get("problem")).open, JSON.parse(kept.get("problem")).title, JSON.parse(kept.get("tool")).open], [false, "No guarda", true]);
+  help.closeForm();
+  help.tell();
+  help.write({ title: "", body: "" });
+  help.closeForm();
+  help.tell({ title: "exportar" });
+  assert.equal(help.state().form.title, "exportar", "with nothing half written, the words of the search begin it");
 });
 
 test("the form that was open with something written is there when the page is loaded again, and no other is", async () => {
@@ -117,7 +224,7 @@ test("a company without the module of the problems is offered none: no answer se
 });
 
 test("the answers use the words of each company, and nobody reads about what they do not have", () => {
-  const names = { who: "Ana", clients: "Pacientes", all: "Menú", mine: "Te toca", arrived: "Avisos" };
+  const names = { who: "Ana", clients: "Pacientes", all: "Menú", me: "tu nombre", mine: "Te toca", arrived: "Avisos" };
   const said = (has) => guidesFor({ guides: [], tools: {} }, new Set(has), names).flatMap((group) => group.items.flatMap((one) => [one.title, one.about, ...one.steps, one.open?.[0]])).join(" ");
   const clinic = said(["problems", "search", "clients", "administration", "tools", "tool"]);
   assert.match(clinic, /Pacientes/);
@@ -168,6 +275,12 @@ test("the kind of the guides of Incidencias opens the answer that took their pla
   assert.deepEqual(matching(groups, "Incidéncias", null).flatMap((group) => group.items.map((one) => one.id)), ["problema"]);
 });
 
+test("the words anybody looks for lead to the answer there is", () => {
+  const found = (issues, text) => { const about = { guides: [], tools: {}, issues, invitations: true }; return matching(guidesFor(about, hasOf({ catalogue: [{ items: [{ id: "administration" }] }] }, about), { clients: "Clientes", all: "«Menú»" }), text, null).flatMap((group) => group.items.map((one) => one.id)); };
+  for (const [text, first] of [["invitar", "persona"], ["no veo un cliente", "falta"], ["modo oscuro", "aspecto"], ["menú completo", "sitios"], ["movil", "iphone"], ["teléfono", "iphone"], ["salir", "sitios"], ["cerrar sesión", "sitios"]]) assert.equal(found(false, text)[0], first, text);
+  for (const text of ["error", "fallo"]) assert.deepEqual([found(true, text), found(false, text)], [["problema"], []], text);
+});
+
 test("nobody is sent to put their menu in order, or to add a client, where they cannot", () => {
   const page = { items: [{ id: "clients" }] }, ids = (data, about = {}) => { const all = { guides: [], tools: {}, ...about }; return guidesFor(all, hasOf({ catalogue: [page], ...data }, all)).flatMap((group) => group.items.map((one) => one.id)); };
   assert.deepEqual(["menu", "alta"].map((id) => ids({}).includes(id)), [false, false]);
@@ -178,12 +291,29 @@ test("the applications and «Cómo se conecta» open here at the addresses of th
   assert.deepEqual([meantBy("#app-crm"), meantBy("#app-issues"), meantBy("#conexiones")].map((meant) => meant?.abrir), ["app-crm", "problema", "conexiones"]);
   assert.equal(meantBy("#app-crm", "?abrir=conexiones"), null);
   assert.equal(meantBy("#que-vive-donde", "?abrir=conexiones"), null);
+  // An address cut in the middle of a letter opens the page all the same.
+  for (const hash of ["#%", "#v-%E0%A4%A", "#ver=a/b/1%"]) assert.equal(meantBy(hash), null);
+});
+
+test("a step is said only to whoever has what it names", () => {
+  const steps = (id, about = {}, data = {}) => { const all = { guides: [{ id: "x", group: "first", title: "", about: "", steps: [] }], tools: {}, ...about }; return guidesFor(all, hasOf({ catalogue: [{ items: [{ id: "administration" }] }], ...data }, all), { who: "Ana", clients: "Clientes", all: "Menú completo", me: "tu nombre", mine: "Te toca", arrived: "Avisos" }).flatMap((group) => group.items).find((one) => one.id === id)?.steps.join(" "); };
+  // Without applications there is nothing of them in a client, without news nobody is told where they are, and only agents leave «Visto».
+  for (const [id, data, words] of [["sitios", { blocks: ["crm"] }, /venga de la aplicación/], ["interfaz", { news: true }, /noticias/], ["inicio", { sources: ["agents"] }, /«Visto»/]]) assert.deepEqual([words.test(steps(id, {}, data)), words.test(steps(id))], [true, false], id);
+  // To try a tool with real data the session has to say so, and not only that Mi perfil has a place for it.
+  assert.deepEqual([steps("clave", { tokens: true }), steps("clave")], [undefined, undefined]);
+  assert.match(steps("clave", { tokens: true, keys: true }), /«Volver a identificarme»/);
+  // Nobody is told to invite where Administración does not; and until it is known, neither thing is said.
+  assert.match(steps("persona", { invitations: true }), /invítala/);
+  assert.deepEqual([steps("rol", { invitations: true }), steps("persona", { noInvitations: true }), steps("persona"), steps("rol")], Array(4).fill(undefined));
+  assert.doesNotMatch(steps("rol", { noInvitations: true }), /inv[ií]ta/);
+  assert.deepEqual([/Ctrl K/.test(steps("buscar", { wide: true })), /Ctrl K/.test(steps("buscar"))], [true, false]);
 });
 
 test("who makes tools has the kit at hand where the installation says where it is, and no button to nowhere", () => {
-  const make = (kit, has = ["tools"]) => guidesFor({ guides: [], tools: {}, kit }, new Set(has)).flatMap((group) => group.items).find((one) => one.id === "crear");
+  const make = (kit, can = ["tools"]) => guidesFor({ guides: [], tools: {}, kit }, hasOf({ can }, { kit })).flatMap((group) => group.items).find((one) => one.id === "crear");
   assert.deepEqual(make("https://kit.example/")?.open, ["Abrir el kit", "https://kit.example/", true]);
   assert.equal(make(null).open, null);
+  assert.match(make(null).steps[0], /en la carpeta «devkit»/, "and it says where the kit is");
   assert.match(make(null).steps.join(" "), /nadie ve más de lo que ya podía ver/);
   assert.equal(make("https://kit.example/", []), undefined, "and whoever cannot make them is not told");
 });

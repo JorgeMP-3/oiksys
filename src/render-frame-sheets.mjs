@@ -94,7 +94,7 @@ ${items(steps, "ol")}
     lede: "Queda como una app más, con su icono. Al abrirla tienes {marca} entero, con el mismo menú y el mismo Inicio que en el ordenador. Se instala en un minuto y no pasa por ninguna tienda.",
     action: `<a class="ok-btn is-primary" href="/movil/">Abrir {marca} en el móvil</a>`,
     body: `<div class="ok-section ok-grid is-pairs">
-${phone("iphone", "iPhone", [`Abre <b>Safari</b> y entra en <b>${esc(INSTALLATION.host)}</b> con tu cuenta.`, "Pulsa el botón <b>Compartir</b> (el cuadrado con la flecha hacia arriba), abajo en el centro.", "Baja y elige <b>Añadir a pantalla de inicio</b>.", "Deja el nombre «{marca}» y pulsa <b>Añadir</b>."])}
+${phone("iphone", "iPhone", [`Abre <b>Safari</b> y entra en <b>${esc(INSTALLATION.host)}</b> con tu cuenta.`, "Pulsa el botón <b>Compartir</b> (el cuadrado con la flecha hacia arriba). Si no está a la vista, sale al pulsar los tres puntos, junto a la dirección.", "Baja por la lista y elige <b>Añadir a pantalla de inicio</b>.", "Deja el nombre «{marca}» y pulsa <b>Añadir</b>."])}
 ${phone("android", "Android", [`Abre <b>Chrome</b> y entra en <b>${esc(INSTALLATION.host)}</b> con tu cuenta.`, "Pulsa el menú <b>⋮</b>, arriba a la derecha.", "Elige <b>Instalar aplicación</b> (o <b>Añadir a pantalla de inicio</b>, según la versión).", "Confirma con <b>Instalar</b>."])}
 </div>
 ${card("guarda", "Lo que guarda en tu móvil", items(["Solo el diseño de la app: estilos, scripts e iconos, para que abra rápido.", "Tus avisos y los datos de tus clientes se piden cada vez y no se guardan.", "Al pulsar <b>Salir</b>, se borra también lo guardado."]))}` });

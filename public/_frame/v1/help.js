@@ -20,7 +20,10 @@ const WORDS = { and: ", ", or: " o ", orBeforeO: " u ", more: " u otra persona q
 const clients = data.catalogue?.flatMap((group) => group.items).find((item) => item.id === "clients")?.label ?? "";
 // An owner gives themselves a permission. Whoever administers asks somebody else who does; if nobody else does, nobody.
 const own = data.can?.includes("own_permissions") === true, administers = data.catalogue?.some((group) => group.items.some((item) => item.id === "administration"));
-const named = (who) => guidesFor(about, hasOf(data, about), { who, own, clients, all: W.frame.all, mine: W.home.views.mine, arrived: W.home.views.arrived });
+// What is on this screen: a phone has the initials of the person and «Menú», where a computer has their name and «Menú completo».
+const wide = matchMedia("(min-width: 60rem)");
+const named = (who) => guidesFor(about, hasOf(data, about), { who, own, clients, all: about.wide ? W.frame.all : `«${W.frame.allShort}»`, me: about.wide ? T.me.name : T.me.initials, mine: W.home.views.mine, arrived: W.home.views.arrived });
+about.wide = wide.matches;
 let who = own ? null : administers ? W.clients.another : T.problems.anyone, guides = named(who);
 
 // The page a person comes from, to say it with the problem: its name, never what was open in it.
@@ -41,8 +44,11 @@ show();
 addEventListener("popstate", help.moved);
 addEventListener("hashchange", () => { const again = meantBy(location.hash, location.search); if (!again) return; help.go({ ver: again.ver, abrir: again.abrir }, { replace: true }); if (again.form) tell("", again.kind); toAdmin(again); });
 const view = mountHelp(place, { help, about, news, data, guides: () => guides, who: () => who, tell, pages: PAGES });
-// Whether they may put their menu in order (oiksys-views.v1), only the session says: until then nobody is sent to do it.
-session().then((own) => { if (own.views === true) { about.views = true; guides = named(who); view.draw(); } }).catch(() => { /* It is one answer less. */ });
+const learn = (what) => { Object.assign(about, what); guides = named(who); view.draw(); };
+wide.addEventListener("change", () => learn({ wide: wide.matches }));
+// Only the session says whether they may put their menu in order (oiksys-views.v1), create a token for their tools, where
+// Mi perfil has a place for it, and invite somebody. Until then, or if it cannot be read, nobody is sent to do it.
+session().then((own) => learn({ views: own.views === true, keys: about.tokens && own.capabilities?.personal_tokens === true, invitations: own.capabilities?.invitations === true, noInvitations: own.capabilities?.invitations !== true })).catch(() => { /* A few answers less. */ });
 // Loaded again while a problem was being written: the form is there with it, before anything is read.
 if (about.issues && performance.getEntriesByType("navigation")[0]?.type === "reload") help.resume(from);
 if (about.issues) returned(help.fresh);

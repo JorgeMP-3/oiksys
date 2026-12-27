@@ -55,6 +55,18 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.locator(".ok-panel", { hasText: "Resuelto" }).getByText("no hay forma de descargar la tabla").waitFor();
     });
 
+    open("what is sent carries the token of the session, and when the session has ended nothing of it stays nor is asked for again", "/next/guias/", async ({ page }) => {
+      const token = await page.evaluate(async () => (await (await fetch("/auth/session")).json()).csrf_token), sent = [];
+      await page.route("**/api/issues/create", (route) => { sent.push(route.request().headers()["x-csrf-token"]); return route.fulfill({ status: 401, json: { error: "authentication_required" } }); });
+      await page.locator("[data-ok-action]").click();
+      await page.getByLabel("Qué ha pasado").fill("No guarda los cambios");
+      await page.route("**/auth/session", (route) => route.fulfill({ status: 401, json: { error: "authentication_required" } }));
+      await page.getByRole("button", { name: "Enviar" }).click();
+      // The way in, with what they were at to come back to.
+      await page.waitForURL((url) => url.pathname === "/");
+      assert.deepEqual([Boolean(token), sent, (await page.locator("body").innerText()).includes("No guarda los cambios")], [true, [token], false]);
+    });
+
     open("the form of a problem stays as it is when the menu changes, and the page of now says what was told", "/next/guias/", async ({ page, writes }) => {
       const loads = [], field = page.getByLabel("Qué ha pasado"), own = (url) => url.pathname === "/next/guias/", back = () => page.evaluate(() => dispatchEvent(new Event("focus")));
       const write = async (text) => { await page.locator("[data-ok-action]").click(); await field.fill(text); };
@@ -208,9 +220,9 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       await page.locator("[data-ok-action]").click();
       const box = page.locator("dialog[open]");
       await box.getByLabel("Qué ha pasado").fill("No se guarda");
-      await page.route("**/api/issues/create", (route) => route.fulfill({ status: 502, json: { error: "GitHub no ha respondido. Vuelve a intentarlo en unos minutos." } }), { times: 1 });
+      await page.route("**/api/issues/create", (route) => route.fulfill({ status: 429, json: { error: "Has alcanzado el límite de creación por hora." } }), { times: 1 });
       await box.getByRole("button", { name: "Enviar" }).click();
-      await box.getByText("No se ha enviado. Lo que has escrito sigue aquí. GitHub no ha respondido. Vuelve a intentarlo en unos minutos.").waitFor();
+      await box.getByText("No se ha enviado. Lo que has escrito sigue aquí. Has alcanzado el límite de creación por hora.").waitFor();
       await box.getByRole("button", { name: "Enviar" }).click();
       await page.locator(".ok-done").getByText(/^(OIKSYS|Plane) #\d+ · No se guarda$/).waitFor();
     });
@@ -232,6 +244,126 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       await page.getByRole("button", { name: "Enviar" }).click();
       await page.locator(".ok-done", { hasText: "No guarda los cambios" }).waitFor();
       await list(page).getByText("Falta el botón de exportar en Resultados").waitFor();
+    });
+
+    open("one whose answer was lost is said to have arrived when they send it corrected, and it can be seen", "admin", async ({ page, go }) => {
+      await go("/next/guias/?ver=problemas");
+      await page.locator("[data-ok-action]").click();
+      const box = page.locator("dialog[open]"), field = box.getByLabel("Qué ha pasado"), send = box.getByRole("button", { name: "Enviar", exact: true });
+      await field.fill("No guarda");
+      await page.route("**/api/issues/create", async (route) => { await route.fetch(); return route.abort(); }, { times: 1 });
+      await send.click();
+      await box.getByText("No se sabe si ha llegado. Puedes enviarlo otra vez: no saldrá dos veces.").waitFor();
+      await field.fill("No guarda los cambios de un cliente");
+      await send.click();
+      const said = box.getByRole("alert");
+      await said.getByText(/^Lo que enviaste antes sí llegó: OIKSYS #\d+ · No guarda\. Lo que has escrito ahora no se ha enviado\.$|^Lo que enviaste antes sí llegó: Plane #\d+ · No guarda\. Lo que has escrito ahora no se ha enviado\.$/).waitFor();
+      assert.deepEqual([await field.inputValue(), await box.getByRole("button", { name: "Enviar como otro" }).count(), await send.count()], ["No guarda los cambios de un cliente", 1, 0]);
+      const number = /#(\d+)/.exec(await said.innerText())[1];
+      await said.getByRole("button", { name: "Verlo" }).click();
+      await panel(page).getByText(new RegExp(`#${number}$`)).first().waitFor();
+      assert.equal(await box.count(), 0);
+      // What was written waits, and goes as another one.
+      await go("/next/guias/?ver=problemas");
+      await page.locator("[data-ok-action]").click();
+      assert.equal(await field.inputValue(), "No guarda los cambios de un cliente");
+      await send.click();
+      await page.locator(".ok-done", { hasText: "No guarda los cambios de un cliente" }).waitFor();
+    });
+
+    open("when nobody knows whether it arrived, it says whom to ask, and another goes only if they want", "falla", async ({ page, go }) => {
+      await go("/next/guias/?ver=problemas");
+      await page.locator("[data-ok-action]").click();
+      const box = page.locator("dialog[open]"), field = box.getByLabel("Qué ha pasado"), send = box.getByRole("button", { name: "Enviar", exact: true }), said = box.getByText(/^No se sabe si ha llegado lo que enviaste\. Pregúntaselo a .+ antes de enviar otro\.$/);
+      await field.fill("No guarda");
+      await send.click();
+      await said.waitFor();
+      await field.fill("No guarda los cambios");
+      assert.equal(await said.count(), 0);
+      await send.click();
+      await said.waitFor();
+      assert.equal(await box.getByText(/No se ha enviado|identificador/).count(), 0);
+      await page.context().request.get(demo.address + "/next/?incidencias=ok");
+      await box.getByRole("button", { name: "Enviar como otro" }).click();
+      await page.locator(".ok-done", { hasText: "No guarda los cambios" }).waitFor();
+    });
+
+    open("what was half written comes back from a search that finds nothing", "ok", async ({ page, go }) => {
+      await go("/next/guias/");
+      await page.locator("[data-ok-action]").click();
+      const box = page.locator("dialog[open]"), field = box.getByLabel("Qué ha pasado");
+      await field.fill("No guarda los cambios");
+      await box.getByRole("button", { name: "Cancelar" }).click();
+      await page.getByLabel("Buscar en la ayuda").fill("zzz");
+      await list(page).getByRole("button", { name: "Contar un problema" }).click();
+      assert.equal(await field.inputValue(), "No guarda los cambios");
+    });
+
+    open("saving the permissions of a person puts back nothing that somebody else took away", "admin", async ({ page, go }) => {
+      const elsewhere = async (change) => {
+        const own = (await (await page.context().request.get(demo.address + "/api/issues/admin")).json()).users.find((one) => one.id === "p-ana"), { grants, ...user } = own;
+        assert.equal((await page.context().request.post(demo.address + "/api/issues/admin/user", { data: { ...user, ...change } })).status(), 200);
+        return own;
+      };
+      await go("/next/guias/?ver=problemas&abrir=persona-p-ana");
+      const enters = panel(page).getByLabel("Puede entrar en Problemas"), other = panel(page).getByLabel("OIKSYS", { exact: true }), save = panel(page).getByRole("button", { name: "Guardar permisos" });
+      const before = await elsewhere({ active: false }), first = await other.isChecked();
+      assert.equal(await enters.isChecked(), true);
+      await other.setChecked(!first);
+      await save.click();
+      await panel(page).getByText("Alguien ha cambiado estos permisos antes. Revisa cómo han quedado y guarda otra vez.").waitFor();
+      assert.deepEqual([await enters.isChecked(), await other.isChecked()], [false, !first]);
+      await save.click();
+      await page.locator(".ok-done", { hasText: "Permisos guardados" }).waitFor();
+      assert.deepEqual([await enters.isChecked(), await other.isChecked()], [false, !first]);
+      const after = await elsewhere({ active: before.active, createRepos: before.createRepos });
+      assert.deepEqual([after.active, after.createRepos.length], [false, before.createRepos.length + (first ? -1 : 1)]);
+    });
+
+    open("the problem that was open goes when it is not theirs to read, whatever the rest answers", "ok", async ({ page, change, go }) => {
+      const back = () => page.evaluate(() => { const set = (hidden) => { Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden }); document.dispatchEvent(new Event("visibilitychange")); }; set(true); set(false); });
+      const seen = () => page.evaluate(() => /El tablero no guarda|Al mover una columna/.test(document.title + document.body.textContent));
+      for (const [me, rest] of [[(body) => ({ ...body, grants: body.grants.filter((one) => one.number !== 12) }), 503], [403, null]]) {
+        await go("/next/guias/?ver=problemas&abrir=empresa-ejemplo/plane/12");
+        await panel(page).getByText("Al mover una columna").waitFor();
+        change("/api/issues/me", me);
+        change("/api/issues/issues", rest);
+        await back();
+        await panel(page).getByText("No encontramos ese problema").waitFor();
+        assert.equal(await seen(), false);
+        change("/api/issues/me", null);
+        change("/api/issues/issues", null);
+      }
+    });
+
+    open("choosing whom to add goes with the administration", "admin", async ({ page, change, go }) => {
+      await go("/next/guias/?ver=problemas");
+      await list(page).getByRole("button", { name: "Añadir a alguien" }).click();
+      const box = page.locator("dialog[open]");
+      await box.locator(".ok-choices-list button").first().waitFor();
+      change("/api/issues/me", (body) => ({ ...body, admin: false, grants: [], createRepos: [] }));
+      await page.evaluate(() => { for (const hidden of [true, false]) { Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden }); document.dispatchEvent(new Event("visibilitychange")); } });
+      await list(page).getByText("Todavía no hay ninguno que puedas leer").waitFor();
+      assert.equal(await box.count(), 0);
+    });
+
+    open("what somebody left half written waits for them, and goes when another person comes in", "ok", async ({ page, go }) => {
+      const kept = () => page.evaluate(() => Object.values(sessionStorage).filter((one) => one.includes("No guarda los cambios")).length), enter = (role, path = "/next/") => page.goto(`${demo.address}${path}?rol=${role}`);
+      const write = async () => { await go("/next/guias/"); await page.locator("[data-ok-action]").click(); await page.getByLabel("Qué ha pasado").fill("No guarda los cambios"); };
+      for (const [other, there] of [["studio", "/next/"], ["studio", "/next/perfil/"], ["client", "/next/"]]) {
+        await enter("admin");
+        await write();
+        await enter("admin");
+        await go("/next/guias/");
+        assert.equal(await kept(), 1, "they come back to it");
+        await enter(other, there);
+        await page.waitForFunction(() => !Object.values(sessionStorage).some((one) => one.includes("No guarda los cambios")));
+      }
+    });
+
+    open("an address cut in the middle of a letter opens the page all the same", "ok", async ({ page, go }) => {
+      await go("/next/guias/#%");
+      await row(page, "Instalarlo en un iPhone").waitFor();
     });
 
     open("a recording that does not load says so, and marks the part that is being played", "ok", async ({ page, go }) => {
@@ -312,6 +444,62 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       await news.fill("nada de esto");
       await list(page).getByText("Ninguna novedad con esas palabras").waitFor();
       await go("/next/guias/?noticias=vacio");
+    });
+
+    open("the row of one whose title is not known says once which one it is", "admin", async ({ page, change, go }) => {
+      const shared = (own) => own.activity.find((one) => one.action === "issue.created");
+      change("/api/issues/admin", (body) => ({ ...body, activity: [{ ...shared(body), number: 31 }, ...body.activity] }));
+      await go("/next/guias/?ver=problemas");
+      const own = list(page).locator("section[aria-labelledby=ok-g-share] .ok-row", { hasText: "#31" });
+      assert.equal((await own.locator(".ok-row-main").innerText()).split("#31").length - 1, 1);
+    });
+
+    if (!wide) open("what opens starts at its beginning, wherever the list was, and going back returns to each place", "studio", async ({ page, go }) => {
+      const at = () => page.evaluate(() => scrollY), top = (id) => page.evaluate((own) => document.querySelector(own).getBoundingClientRect().top, id), still = async (is) => page.waitForFunction((y) => Math.abs(scrollY - y) < 2, is);
+      await go("/next/guias/");
+      const link = list(page).getByRole("link", { name: /^Cómo se conecta cada aplicación/ });
+      await link.scrollIntoViewIfNeeded();
+      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+      await page.waitForTimeout(100);
+      const before = await at();
+      assert.ok(before > 300);
+      await link.click();
+      await panel(page).getByRole("heading", { name: "Cómo se conecta cada aplicación" }).waitFor();
+      assert.deepEqual([await at(), await top(".ok-panel-title") > 0], [0, true]);
+      // One place of the map leads to another, and back.
+      await page.locator("#app-crm").scrollIntoViewIfNeeded();
+      const other = page.locator("#app-crm > ul a").first();
+      await other.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(100);
+      const from = await at();
+      await other.click();
+      await page.waitForFunction((y) => scrollY !== y, from);
+      await page.goBack();
+      await still(from);
+      await page.locator("[data-ok-back]").click();
+      await still(before);
+    });
+
+    if (!wide) open("what has just been done is at the foot of a phone, or over the buttons there are, and leaves with the next thing", "admin", async ({ page, go }) => {
+      const done = page.locator(".ok-done"), box = async (place) => { const { y, height } = await place.boundingBox(); return { top: Math.round(y), bottom: Math.round(y + height) }; }, foot = await page.evaluate(() => innerHeight);
+      await go("/next/guias/?ver=problemas&abrir=persona-p-ana");
+      await panel(page).getByRole("button", { name: "Guardar permisos" }).click();
+      await done.getByText("Permisos guardados").waitFor();
+      assert.equal((await box(done)).bottom, foot, "nothing of the page is seen under it");
+      // The last field can be brought out from under it.
+      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+      assert.ok((await box(panel(page).getByRole("button", { name: "Dar a leer" }))).bottom <= (await box(done)).top);
+      await page.locator("[data-ok-back]").click();
+      await list(page).locator("section[aria-labelledby=ok-g-people] .ok-row-main").first().click();
+      await panel(page).waitFor();
+      assert.equal(await done.count(), 0, "it does not cover what opens next");
+      await go("/next/guias/?ver=problemas");
+      await list(page).locator("section[aria-labelledby=ok-g-share] .ok-row-main").first().click();
+      await panel(page).locator(".ok-panel-do").getByRole("button").first().click();
+      await done.getByText("Compartido").waitFor();
+      const buttons = panel(page).locator(".ok-panel-do");
+      if (await buttons.count()) assert.ok((await box(done)).bottom <= (await box(buttons)).top + 1);
+      else assert.equal((await box(done)).bottom, foot);
     });
 
     if (!wide) open("the three views fit on a phone, also when there are more problems to read", "ok", async ({ page, change, go }) => {

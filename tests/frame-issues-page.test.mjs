@@ -79,7 +79,7 @@ const CSRF = "csrf-de-la-sesion", session = { user: { id: "1", role: "paid", dis
 const ME = { id: "1", label: "Ana Nueva", admin: false, createRepos: [PLANE, PORTAL], grants: [{ repo: PLANE, number: 12 }, { repo: PORTAL, number: 7 }] };
 const ITEMS = [{ repo: PLANE, number: 12, title: "El tablero <b>no</b> guarda", state: "open" }, { repo: PORTAL, number: 7, title: "Falta exportar", state: "closed" }];
 
-test("Incidencias in a page: the list, sending with CSRF, each failure, the ended session and the double send", { skip: "the page of before; the one of the proposal is tested in help-state" }, async (t) => {
+test("Incidencias in a page: the list, sending with CSRF, each failure, the ended session and the double send", { skip: "the page of before, that nobody is given: Ayuda has its place. The token and the session that ends are proved in work-help, and each failure and the double send in help-state" }, async (t) => {
   const dist = await tempDir(t, "frame-issues-dist-");
   await build(dist);
   assert.ok((await readFile(join(dist, "next/incidencias/index.html"), "utf8")).includes("data-ok-ix"), "the built page brings the place of the script");
