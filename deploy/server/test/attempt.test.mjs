@@ -40,18 +40,18 @@ test("Inicio: what the application sends is drawn as text, never as HTML or a li
 
 test("Inicio: a malformed answer is not believed by halves — the whole source is refused", () => {
   const bad = {
-    "título que no es texto": WORK([{ id: "a", title: 123 }]),
-    "dos filas con el mismo id": WORK([{ id: "a", title: "t" }, { id: "a", title: "u" }]),
-    "una fecha que no es un día": WORK([{ id: "a", title: "t", due: "mañana" }]),
-    "un cliente con id que no es texto": WORK([{ id: "a", title: "t", client: { id: {}, name: "x" } }]),
-    "más filas de las permitidas": WORK(Array.from({ length: MOST.rows + 1 }, (_, i) => ({ id: "i" + i, title: "t" }))),
-    "otro schema_version": { schema_version: "otro", items: [{ id: "a", title: "t" }] },
-    "items que no es una lista": { schema_version: "oiksys-work.v1", items: { 0: { id: "a", title: "t" } } },
-    "un título vacío": WORK([{ id: "a", title: "" }]),
-    "un contexto que no es texto": WORK([{ id: "a", title: "t", context: { toString: () => "x" } }]),
+    "a title that is not text": WORK([{ id: "a", title: 123 }]),
+    "two rows with the same id": WORK([{ id: "a", title: "t" }, { id: "a", title: "u" }]),
+    "a due date that is not a day": WORK([{ id: "a", title: "t", due: "not-a-day" }]),
+    "a client whose id is not text": WORK([{ id: "a", title: "t", client: { id: {}, name: "x" } }]),
+    "more rows than allowed": WORK(Array.from({ length: MOST.rows + 1 }, (_, i) => ({ id: "i" + i, title: "t" }))),
+    "another schema_version": { schema_version: "otro", items: [{ id: "a", title: "t" }] },
+    "items that is not a list": { schema_version: "oiksys-work.v1", items: { 0: { id: "a", title: "t" } } },
+    "an empty title": WORK([{ id: "a", title: "" }]),
+    "a context that is not text": WORK([{ id: "a", title: "t", context: { toString: () => "x" } }]),
   };
   for (const [name, value] of Object.entries(bad))
-    assert.throws(() => applicationRows(value, APP), (error) => error.status === 502, `debería rechazar: ${name}`);
+    assert.throws(() => applicationRows(value, APP), (error) => error.status === 502, `should reject: ${name}`);
 });
 
 test("Inicio: long text is cut, and a __proto__ in the JSON pollutes nothing", () => {
@@ -89,11 +89,11 @@ test("Clientes: the block of a client is drawn as text, and a malformed one is r
   assert.ok(ready.items[0].label.includes("<img"), "markup should survive as literal text");
 
   const bad = {
-    "otro cliente que el pedido": { schema_version: "oiksys-work.v1", client_id: "cl_zzzzzzzzzzzzzzzzzzzzzzzzzz", items: [{ label: "a", text: "b" }] },
-    "una etiqueta que no es texto": { schema_version: "oiksys-work.v1", client_id: client.id, items: [{ label: 1, text: "b" }] },
-    "más items de los permitidos": { schema_version: "oiksys-work.v1", client_id: client.id, items: Array.from({ length: MOST.about + 1 }, () => ({ label: "a", text: "b" })) },
-    "otro schema_version": { schema_version: "otro", client_id: client.id, items: [{ label: "a", text: "b" }] },
+    "a different client than the one asked for": { schema_version: "oiksys-work.v1", client_id: "cl_zzzzzzzzzzzzzzzzzzzzzzzzzz", items: [{ label: "a", text: "b" }] },
+    "a label that is not text": { schema_version: "oiksys-work.v1", client_id: client.id, items: [{ label: 1, text: "b" }] },
+    "more items than allowed": { schema_version: "oiksys-work.v1", client_id: client.id, items: Array.from({ length: MOST.about + 1 }, () => ({ label: "a", text: "b" })) },
+    "another schema_version": { schema_version: "otro", client_id: client.id, items: [{ label: "a", text: "b" }] },
   };
   for (const [name, payload] of Object.entries(bad))
-    await assert.rejects(reader(payload).read(client), (error) => error.status === 502, `debería rechazar: ${name}`);
+    await assert.rejects(reader(payload).read(client), (error) => error.status === 502, `should reject: ${name}`);
 });
