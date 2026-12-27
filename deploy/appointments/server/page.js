@@ -4,6 +4,11 @@ import { ask } from "/_frame/v1/session.js";
 import t from "/citas/es.mjs";
 
 const API = "/api/citas/v1/", host = document.querySelector(".cit"), params = new URLSearchParams(location.search);
+// What was sent and nobody knows yet whether it was saved: only its name and its day, for whoever leaves this page meanwhile,
+// or is signed out, and comes back to it in this tab.
+const ASKED = "citas:asked";
+const remember = (visit) => { try { visit ? sessionStorage.setItem(ASKED, JSON.stringify({ id: visit.id, date: visit.date })) : sessionStorage.removeItem(ASKED); } catch { /* private mode: the week still shows it */ } };
+const remembered = () => { try { const { id, date } = JSON.parse(sessionStorage.getItem(ASKED)); return /^\d{4}-\d\d-\d\d$/.test(date) && id ? { id, date } : null; } catch { return null; } };
 const DAY_MS = 86400_000, at = (day) => new Date(day + "T12:00:00Z"), move = (day, n) => new Date(+at(day) + n * DAY_MS).toISOString().slice(0, 10);
 const say = (day, options) => { const text = at(day).toLocaleDateString("es-ES", { timeZone: "UTC", ...options }); return text[0].toUpperCase() + text.slice(1); };
 const monday = (day) => move(day, -((at(day).getUTCDay() + 6) % 7));
@@ -48,8 +53,10 @@ function dialog(title, body, foot) {
   return box;
 }
 
+/** With whom this person can note an appointment: they change that client's, and read its name. */
+const offered = () => week.editable.filter((id) => names.has(id)).sort((a, b) => names.get(a).localeCompare(names.get(b), "es"));
 function form() {
-  const allowed = week.editable.filter((id) => names.has(id)).sort((a, b) => names.get(a).localeCompare(names.get(b), "es"));
+  const allowed = offered();
   const id = crypto.randomUUID(), wrong = el("p", { class: "ok-field-error", role: "alert", hidden: true });
   const field = (label, control) => el("label", { class: "ok-field" }, el("span", { class: "ok-field-label" }, label), control);
   const who = el("select", { required: true, name: "client" }, el("option", { value: "" }, t.form.pick), ...allowed.map((one) => el("option", { value: one }, names.get(one))));
@@ -70,12 +77,12 @@ function form() {
     wrong.hidden = !problem; wrong.textContent = problem;
   };
   const known = (visit, note, unread) => { asked = null; box.close(); from = monday(visit.date); item = visit.id; return load(note, unread); };
-  const search = () => known(asked, (there) => (there ? t.kept : t.missing), t.unsureUnread);
+  const search = () => known(asked, whether, t.unsureUnread);
   async function submit(event) {
     event.preventDefault();
     if (sending) return;
     const visit = asked ?? { id, client: who.value, date: day.value, time: time.value, reason: reason.value };
-    sending = true; look();
+    sending = true; look(); remember(visit);
     let status = await save("lista", visit);
     if (status === null) { asked = visit; await new Promise((resolve) => setTimeout(resolve, AGAIN)); status = await save("lista", visit); }
     sending = false;
@@ -84,6 +91,7 @@ function form() {
     if (status === 409) return known(visit, t.kept, t.keptUnread);
     if (status === 410) return known(visit, t.gone, t.gone);
     if (!box.open) return asked ? search() : load(t.failed);
+    if (!asked) remember(null);
     look(asked ? t.unsure : t.refused[status] ?? t.failed);
   }
   const box = dialog(t.make, el("form", { id: "cit-new", class: "ok-dialog-b", onsubmit: submit }, fields, wrong), el("div", { class: "ok-dialog-f" }, leave, send));
@@ -113,7 +121,7 @@ function draw(note = "") {
   const shown = days.filter((day) => on(day).length || day === week.today), go = (day) => () => { from = day; item = null; load(); };
   const title = `${at(from).getUTCDate()} – ${say(days[6], { day: "numeric", month: "long" }).toLowerCase()}`;
   head(el("div", { class: "cit-week" }, button("‹", go(move(from, -7)), "is-icon is-quiet", { "aria-label": t.previous }), el("h2", { "aria-live": "polite" }, title), button("›", go(move(from, 7)), "is-icon is-quiet", { "aria-label": t.next }),
-      days.includes(week.today) ? null : button(t.today, go(monday(week.today)), "is-sm"), week.editable.length ? button(t.make, form, "is-primary") : null),
+      days.includes(week.today) ? null : button(t.today, go(monday(week.today)), "is-sm"), offered().length ? button(t.make, form, "is-primary") : null),
     el("p", { class: "ok-alert " + (note === t.kept ? "is-good" : "is-warn"), role: "status", hidden: !note }, note),
     ...shown.map((day) => el("section", { class: "cit-day" }, el("h3", {}, (day === week.today ? t.today + " · " : "") + say(day, { weekday: "long", day: "numeric", month: "long" })),
       on(day).length ? el("ol", {}, ...on(day).map(row)) : el("p", { class: "cit-quiet" }, t.noneToday))),
@@ -132,6 +140,7 @@ async function drawWaiting(waiting) {
   if (!can) read("/api/bff/v1/administrators").then(({ administrators }) => { about.textContent = to(administrators.map(({ name }) => name).filter((name) => name !== user.display_name)); }).catch(() => {});
 }
 
+const whether = (there) => (there ? t.kept : t.missing);
 /** `note`: what is said above the week, or a function that says it knowing whether `item` is there. `unread`: what is said if it cannot be read. */
 async function load(note = "", unread = t.unread) {
   host.setAttribute("aria-busy", "true");
@@ -147,6 +156,7 @@ async function load(note = "", unread = t.unread) {
       const there = week.items.some((visit) => visit.id === item);
       draw((typeof note === "function" ? note(there) : note) || (item && !there ? t.unknown : ""));
       if (!there) item = null;
+      remember(null);
     }
   } catch {
     // Asked again, it still says what this person was waiting to know.
@@ -156,5 +166,7 @@ async function load(note = "", unread = t.unread) {
   host.removeAttribute("aria-busy");
 }
 host.append(el("p", { class: "ok-loading", role: "status" }, t.loading));
-load();
+const before = remembered();
+if (before) { item = before.id; from = monday(before.date); }
+load(before ? whether : "", before ? t.unsureUnread : t.unread);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && !document.querySelector("dialog[open]") && !host.hasAttribute("aria-busy")) (reload ?? load)(); });

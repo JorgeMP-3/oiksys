@@ -244,6 +244,9 @@ test("today is the day of the company, and a row says it as its group does", () 
   const said = (timeZone, all = rows) => { const lists = listsOf(all, { now: late, timeZone }), [group] = lists.mine, [row] = group.rows, beside = byClient(lists, [one]).get("cl_1")[0]; return [group.id, shortDay(row.due, row.today), shortDay(beside.due, beside.today), longDay(row.due, row.today)]; };
   assert.deepEqual(said("Europe/Madrid"), ["today", "hoy", "hoy", "hoy, lunes 28 de diciembre"]);
   assert.deepEqual(said("America/Los_Angeles").slice(0, 3), ["later", "mañana", "mañana"]);
+  // And the other way: a quarter past seven in the evening of Bogota, read in Tokyo, where that day is already over.
+  const evening = (timeZone) => { const [group] = listsOf([{ ...rows[0], due: "2026-12-26" }], { now: new Date("2026-12-27T00:15:00Z"), timeZone }).mine; return [group.id, shortDay(group.rows[0].due, group.rows[0].today)]; };
+  assert.deepEqual([evening("America/Bogota"), evening("Asia/Tokyo")], [["today", "hoy"], ["late", "ayer"]]);
   assert.deepEqual(said("America/Los_Angeles", [{ ...rows[0], today: "2026-12-28" }]).slice(0, 3), ["today", "hoy", "hoy"], "a source that says its own day keeps it");
 });
 

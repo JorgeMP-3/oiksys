@@ -78,6 +78,20 @@ for (const { name, launch, context } of browsers()) {
       assert.deepEqual(kept(company), ["09:00", "10:00"]);
     });
 
+    open("whoever leaves the page without knowing reads it when they come back, once", async ({ page, company, origin, ...more }) => {
+      await writing({ page, ...more });
+      await losing(page, unheard);
+      await save(page);
+      await box(page).getByText(/no se sabe si la cita se ha guardado/).waitFor();
+      await page.goto(origin + "/next/");
+      await page.goto(origin + "/citas/");
+      await note(page).getByText("La cita está guardada. Ya ves cómo ha quedado.").waitFor();
+      assert.deepEqual([kept(company), await page.locator(".cit-day li[aria-current]").count()], [["09:00"], 1]);
+      await page.reload();
+      await week(page).waitFor();
+      assert.equal(await note(page).isVisible(), false);
+    });
+
     open("what never arrived is said not to be there, also when the list cannot be read at first", async ({ page, company, ...more }) => {
       await writing({ page, ...more });
       await losing(page, async (route) => { await route.abort(); return true; });
@@ -139,6 +153,15 @@ for (const { name, launch, context } of browsers()) {
       await waits.getByText("No tienes ningún cliente en activo").waitFor();
       assert.match(await said(waits), /pídeselos a Lucía Roble\.$/);
       assert.doesNotMatch(await page.locator("body").innerText(), /Ajedrez/);
+    });
+
+    open("a client whose appointments this person may write and not see is not offered to them", async ({ page, client, put, enter }) => {
+      const { id } = await client("Coral del Puerto");
+      await client("Ajedrez Norte");
+      await put([{ ...all("leer"), clients: [id] }, all("editar"), all("leer", "clientes")]);
+      await enter("empleado", "/citas/");
+      await page.getByRole("button", { name: "Nueva cita" }).click();
+      assert.deepEqual(await page.getByLabel("Quién viene").locator("option").allTextContents(), ["Elige a alguien", "Coral del Puerto"]);
     });
 
     open("today is the day of the company in Inicio and in Clientes, wherever the phone is", async ({ page, client, put, enter, company }) => {

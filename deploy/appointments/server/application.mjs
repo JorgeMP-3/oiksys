@@ -72,11 +72,12 @@ export function appointments({ app, issuer, jwk, authorization, visits, base = "
         if (!reads.has(ask.get("client"))) throw new Refused(404, "not_found");
         return [200, visits.record(ask.get("client"))];
       }
+      // Whoever may note the appointments of a client and not see them is not offered that client: saving would be refused.
       const can = await drawn(person);
       if (path === "inicio") return [200, visits.home({ reads, can })];
       if (path !== "lista") throw new Refused(405, "method_not_allowed");
       const item = ask.has("item") ? visits.find(ask.get("item")) : null, seen = item && reads.has(item.client) ? item : null;
-      return [200, { ...visits.list({ from: seen?.date ?? ask.get("desde") ?? localDay(), days: Number(ask.get("dias") ?? 7), reads, can, person }), item: seen?.id ?? null, editable: [...can.edit], waiting }];
+      return [200, { ...visits.list({ from: seen?.date ?? ask.get("desde") ?? localDay(), days: Number(ask.get("dias") ?? 7), reads, can, person }), item: seen?.id ?? null, editable: [...can.edit].filter((id) => reads.has(id)), waiting }];
     }
     if (req.method !== "POST" || path === "cliente") throw new Refused(405, "method_not_allowed");
     const body = await bodyOf(req);
