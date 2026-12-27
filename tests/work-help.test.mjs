@@ -435,6 +435,62 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       await go("/next/guias/?noticias=vacio");
     });
 
+    open("the row of one whose title is not known says once which one it is", "admin", async ({ page, change, go }) => {
+      const shared = (own) => own.activity.find((one) => one.action === "issue.created");
+      change("/api/issues/admin", (body) => ({ ...body, activity: [{ ...shared(body), number: 31 }, ...body.activity] }));
+      await go("/next/guias/?ver=problemas");
+      const own = list(page).locator("section[aria-labelledby=ok-g-share] .ok-row", { hasText: "#31" });
+      assert.equal((await own.locator(".ok-row-main").innerText()).split("#31").length - 1, 1);
+    });
+
+    if (!wide) open("what opens starts at its beginning, wherever the list was, and going back returns to each place", "studio", async ({ page, go }) => {
+      const at = () => page.evaluate(() => scrollY), top = (id) => page.evaluate((own) => document.querySelector(own).getBoundingClientRect().top, id), still = async (is) => page.waitForFunction((y) => Math.abs(scrollY - y) < 2, is);
+      await go("/next/guias/");
+      const link = list(page).getByRole("link", { name: /^Cómo se conecta cada aplicación/ });
+      await link.scrollIntoViewIfNeeded();
+      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+      await page.waitForTimeout(100);
+      const before = await at();
+      assert.ok(before > 300);
+      await link.click();
+      await panel(page).getByRole("heading", { name: "Cómo se conecta cada aplicación" }).waitFor();
+      assert.deepEqual([await at(), await top(".ok-panel-title") > 0], [0, true]);
+      // One place of the map leads to another, and back.
+      await page.locator("#app-crm").scrollIntoViewIfNeeded();
+      const other = page.locator("#app-crm > ul a").first();
+      await other.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(100);
+      const from = await at();
+      await other.click();
+      await page.waitForFunction((y) => scrollY !== y, from);
+      await page.goBack();
+      await still(from);
+      await page.locator("[data-ok-back]").click();
+      await still(before);
+    });
+
+    if (!wide) open("what has just been done is at the foot of a phone, or over the buttons there are, and leaves with the next thing", "admin", async ({ page, go }) => {
+      const done = page.locator(".ok-done"), box = async (place) => { const { y, height } = await place.boundingBox(); return { top: Math.round(y), bottom: Math.round(y + height) }; }, foot = await page.evaluate(() => innerHeight);
+      await go("/next/guias/?ver=problemas&abrir=persona-p-ana");
+      await panel(page).getByRole("button", { name: "Guardar permisos" }).click();
+      await done.getByText("Permisos guardados").waitFor();
+      assert.equal((await box(done)).bottom, foot, "nothing of the page is seen under it");
+      // The last field can be brought out from under it.
+      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+      assert.ok((await box(panel(page).getByRole("button", { name: "Dar a leer" }))).bottom <= (await box(done)).top);
+      await page.locator("[data-ok-back]").click();
+      await list(page).locator("section[aria-labelledby=ok-g-people] .ok-row-main").first().click();
+      await panel(page).waitFor();
+      assert.equal(await done.count(), 0, "it does not cover what opens next");
+      await go("/next/guias/?ver=problemas");
+      await list(page).locator("section[aria-labelledby=ok-g-share] .ok-row-main").first().click();
+      await panel(page).locator(".ok-panel-do").getByRole("button").first().click();
+      await done.getByText("Compartido").waitFor();
+      const buttons = panel(page).locator(".ok-panel-do");
+      if (await buttons.count()) assert.ok((await box(done)).bottom <= (await box(buttons)).top + 1);
+      else assert.equal((await box(done)).bottom, foot);
+    });
+
     if (!wide) open("the three views fit on a phone, also when there are more problems to read", "ok", async ({ page, change, go }) => {
       change("/api/issues/issues", (body) => ({ items: Array.from({ length: 20 }, (_, i) => ({ ...body.items[0], number: 100 + i, state: "open" })), nextOffset: 20 }));
       await go("/next/guias/?ver=problemas");

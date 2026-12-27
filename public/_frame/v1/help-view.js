@@ -9,7 +9,7 @@ import { blocks, accessOf, authorIn, canRead, inbox, nameOf } from "./issues-mod
 import { addressOf, byMonth, groupOf, having, keyOf, kindName, MAP, matching, problemAt, VIEWS } from "./help-model.js";
 import { problemText } from "./work-actions.js";
 import { longDay, longMoment, shortDay, shortMoment } from "./work-dates.js";
-import { ask, askEnd, button, detailPanel, detailRow, doneLine, empty, focusRow, icon, linkButton, loading, onNarrow, problemLine, walk } from "./work-controls.js";
+import { ask, askEnd, button, detailPanel, detailRow, doneLine, empty, focusRow, heights, icon, linkButton, loading, onNarrow, problemLine, walk } from "./work-controls.js";
 
 const p = T.problems, a = T.admin, f = T.form;
 const quiet = (text) => html`<p class="ok-quiet">${text}</p>`;
@@ -17,7 +17,7 @@ const text = (one) => (one.type === "code" ? html`<pre><code>${one.text}</code><
 
 /** @param {Element} place  @param {{ help: object, about: object, news: object[], data: object, guides: () => object[], who: () => string | null, tell: (title?: string) => void, pages: object }} o */
 export function mountHelp(place, { help, about, news, data, guides, who, tell, pages }) {
-  const seen = { open: null, focus: null, problem: null }, ui = { grant: null, film: null, who: "", map: null };
+  const seen = { open: null, focus: null, problem: null }, ui = { grant: null, film: null, who: "", map: null }, height = heights();
   let question = null, adding = null;
   const go = (change, how) => help.go(change, how), nowhere = { abrir: null };
   const at = (change) => addressOf(location.search, change) || location.pathname;
@@ -68,7 +68,7 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
     return html`
       ${me.createRepos.length ? nothing : html`<p class="ok-list-note">${access(p.readOnly)}</p>`}
       ${list.part ? html`<p class="ok-list-note is-only" role="status">${p.part} ${again(() => help.load())}</p>` : nothing}
-      ${waiting.length ? group("share", a.share, waiting.length, repeat(waiting, keyOf, (item) => row({ key: keyOf(item), sign: "later", title: titleOf(item) ?? ref(item), context: [nameOf(item.actor, admin, team ?? []), ref(item)], when: shortMoment(item.at),
+      ${waiting.length ? group("share", a.share, waiting.length, repeat(waiting, keyOf, (item) => row({ key: keyOf(item), sign: "later", title: titleOf(item) ?? ref(item), context: [nameOf(item.actor, admin, team ?? []), titleOf(item) ? ref(item) : null], when: shortMoment(item.at),
         problem: wrong("share", (one) => keyOf(one) === keyOf(item)), does: button({ label: a.shareShort, disabled: busy === "share", click: () => help.share(item.actor, item, nameOf(item.actor, admin, team ?? [])) }) })), a.shareAbout) : nothing}
       ${Object.keys(p.groups).map((state) => { const items = by(state); return items.length ? group(state, p.groups[state], some(items.length), repeat(items, keyOf, problem)) : nothing; })}
       ${list.unread ? empty(p.down, button({ label: W.retry, click: () => help.load() })) : list.items.length || waiting.length ? nothing : empty(!me.admin ? p.noneShared : admin?.activity.some((entry) => entry.action === "issue.created") ? p.noneLeft : p.noneAdmin)}
@@ -131,7 +131,7 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
   function problemPage(key) {
     const { item, admin, team, busy, problem, list } = help.state(), known = { ...list.items.find((one) => keyOf(one) === key), ...(item?.key === key && item.kind === "ready" ? item : {}) }, own = problemAt(key);
     if (!own || item?.kind === "gone") return missing(p.unknown);
-    if (item?.kind === "down") return panel({ kind: ref(own), sign: "issues", title: known.title ?? ref(own) }, problemLine(p.unread, html`<button type="button" @click=${help.openItem}>${W.retry}</button>`));
+    if (item?.kind === "down") return panel({ kind: known.title ? ref(own) : T.views.problems, sign: "issues", title: known.title ?? ref(own) }, problemLine(p.unread, html`<button type="button" @click=${help.openItem}>${W.retry}</button>`));
     const author = authorIn(admin, known), shareWith = author && !author.grants.some((one) => keyOf(one) === key) ? author : null;
     const does = shareWith ? button({ label: a.shareWith(author.label), variant: "primary", disabled: busy === "share", click: () => help.share(author.id, own, author.label) }) : nothing;
     const said = known.text === undefined ? null : blocks(known.text), mine = known.authorId && known.authorId === data.person?.id;
@@ -205,7 +205,7 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
     const read = async () => { await help.loadTeam(); box.draw(); };
     const box = adding = ask({ title: a.addTitle, closed: () => { adding = null; }, body: (close) => {
       const { team } = help.state(), left = team?.filter((one) => !help.userOf(one.id));
-      return !team ? problemLine(a.teamDown, again(read)) : !left.length ? quiet(a.teamAll) : html`<ul class="ok-choices-list">${left.map((one) => html`<li><button type="button" @click=${async () => { close(); if (await help.add(one)) go({ abrir: `persona-${one.id}` }); }}>${one.display_name || one.id}</button></li>`)}</ul>`;
+      return !team ? problemLine(a.teamDown, again(read)) : !left.length ? quiet(a.teamAll) : html`<ul class="ok-choices-list">${left.map((one) => html`<li><button type="button" @click=${async () => { close(); if (await help.add(one)) go({ abrir: `persona-${one.id}` }, { told: true }); }}>${one.display_name || one.id}</button></li>`)}</ul>`;
     } });
     if (!help.state().team) read();
   }
@@ -222,8 +222,11 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
       ${keyed(key, open ? opened(state) : nothing)}
       ${doneLine({ done, name: done && p.did[done.action], undo: null, more: done?.action === "tell" ? p.sent : "", dismiss: help.dismiss })}
     </div>`, place);
+    // On a phone what opens starts at its beginning, and the list comes back where it was. Inside the map there are links
+    // to its own places, and going back from one of them is the browser's to do.
+    if (opens) { open ? height.opened() : height.closed(); history.scrollRestoration = open === MAP ? "auto" : "manual"; }
     if (opens && open) place.querySelector(".ok-panel-title")?.focus({ preventScroll: true });
-    if (focus && focus !== seen.focus && !open) focusRow(focus.key);
+    if (focus && focus !== seen.focus && !open) focusRow(focus.key, opens);
     Object.assign(seen, { open, focus });
     if (state.form) {
       if (question) question.draw();

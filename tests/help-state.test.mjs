@@ -275,6 +275,12 @@ test("the kind of the guides of Incidencias opens the answer that took their pla
   assert.deepEqual(matching(groups, "Incidéncias", null).flatMap((group) => group.items.map((one) => one.id)), ["problema"]);
 });
 
+test("the words anybody looks for lead to the answer there is", () => {
+  const found = (issues, text) => { const about = { guides: [], tools: {}, issues }; return matching(guidesFor(about, hasOf({ catalogue: [{ items: [{ id: "administration" }] }] }, about)), text, null).flatMap((group) => group.items.map((one) => one.id)); };
+  for (const [text, first] of [["invitar", "persona"], ["movil", "iphone"], ["teléfono", "iphone"], ["salir", "sitios"], ["cerrar sesión", "sitios"]]) assert.equal(found(false, text)[0], first, text);
+  for (const text of ["error", "fallo"]) assert.deepEqual([found(true, text), found(false, text)], [["problema"], []], text);
+});
+
 test("nobody is sent to put their menu in order, or to add a client, where they cannot", () => {
   const page = { items: [{ id: "clients" }] }, ids = (data, about = {}) => { const all = { guides: [], tools: {}, ...about }; return guidesFor(all, hasOf({ catalogue: [page], ...data }, all)).flatMap((group) => group.items.map((one) => one.id)); };
   assert.deepEqual(["menu", "alta"].map((id) => ids({}).includes(id)), [false, false]);

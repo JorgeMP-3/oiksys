@@ -25,16 +25,17 @@ export function createHelp({ read, send, address, drafts, offered, projects = {}
   const nameOf = (repo) => project(repo, projects);
 
   // ── Where the page is ──
-  function go(change, { replace = false } = {}) {
+  /** `told`: it leads to what has just been done, and what the page says of it stays. */
+  function go(change, { replace = false, told = false } = {}) {
     const before = state.open, query = addressOf(address.search(), change);
     if (query !== address.search()) address[replace ? "replace" : "push"](query);
-    const place = placeOf(query, offered);
-    set({ ...place, ...leaving(place), ...(before && !place.open ? { focus: { key: before, at: Date.now() } } : {}) });
+    const place = placeOf(query, offered), onward = place.view !== state.view || (place.open && place.open !== before);
+    set({ ...place, ...leaving(place), ...(onward && !told ? { done: null } : {}), ...(before && !place.open ? { focus: { key: before, at: Date.now() } } : {}) });
     openItem();
   }
   /** What is said beside what is open, and the boxes changed there, leave with it. */
   const leaving = ({ open }) => ({ problem: null, ...(open === state.open ? {} : { picked: null }) });
-  const moved = () => { const place = placeOf(address.search(), offered); closeForm(); set({ ...place, ...leaving(place) }); openItem(); };
+  const moved = () => { const place = placeOf(address.search(), offered); closeForm(); set({ ...place, ...leaving(place), done: null }); openItem(); };
 
   // ── The problems ──
   // One reading of the list at a time: «Ver más» and the page that reads again by itself would undo each other.
@@ -174,7 +175,7 @@ export function createHelp({ read, send, address, drafts, offered, projects = {}
     if (kept?.id === id) store(kind, arrived(kept) ? null : { ...kept, ...next });
     set({ ...(mine ? { form: arrived(mine) ? null : { ...mine, ...next, sending: false, said: null, ...(mine.sending || mine.problem ? { problem: "arrived", before: { repo, number, name } } : {}) } } : {}), done: { action: "tell", title: name } });
     await load({ quiet: true });
-    if (!state.form && state.view !== "problems") go({ ver: "problemas", abrir: null, buscar: null, tipo: null });
+    if (!state.form && state.view !== "problems") go({ ver: "problemas", abrir: null, buscar: null, tipo: null }, { told: true });
   }
 
   // ── What who administers does ──

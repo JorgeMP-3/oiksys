@@ -113,6 +113,29 @@ test("what was told says which one it is", async () => {
   assert.equal(help.state().done.title, "portal #12 · No guarda");
 });
 
+test("what was said of the last thing goes with the next one, and stays where it leads", async () => {
+  const { help } = page({ items: [problem(1), problem(2)], admin: administration(), write: () => ({ status: 201, body: { repo: REPO, number: 1 } }) });
+  await help.load();
+  const told = async (view) => { help.go({ ver: view, abrir: null }); help.tell(); help.write({ title: "No guarda" }); await help.submit(""); return help.state().done?.action; }, said = () => help.state().done?.action ?? null;
+  assert.equal(await told(null), "tell", "it leads to the problems, and says it there");
+  assert.equal(help.state().view, "problems");
+  help.go({ abrir: `${REPO}/1` });
+  assert.equal(said(), null, "another one is open: it would be over it");
+  await told("problemas");
+  help.go({ buscar: "x" }, { replace: true });
+  assert.equal(said(), "tell", "looking for something is not leaving it");
+  help.go({ ver: null });
+  assert.equal(said(), null, "another view");
+  await told("problemas");
+  help.moved();
+  assert.equal(said(), null, "going back");
+  await help.share("ana", problem(1), "Ana");
+  help.go({ abrir: "persona-ana" }, { told: true });
+  assert.equal(said(), "share", "it leads there");
+  help.go({ abrir: null });
+  assert.equal(said(), "share", "closing it opens nothing");
+});
+
 test("who loses the permission while writing stops having the button", async () => {
   const { help, module } = page({ write: () => ({ status: 403, body: { error: "Sin permiso." } }) });
   await help.load();

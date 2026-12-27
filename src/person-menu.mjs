@@ -54,7 +54,7 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   const home = see("home");
   if (SERVICES.plane && home) pages.push(entry("tray", T.frame.entries.tray, PAGES.tray));
   // Guías, Noticias and Incidencias are one page, Ayuda, that every company has. Telling a problem has its own line.
-  pages.push(entry("guias", W.frame.help, PAGES.guias, "help"));
+  pages.push({ ...entry("guias", W.frame.help, PAGES.guias, "help"), ...(NEWS ? {} : { about: about.onlyGuides }) });
   if (SITE.issuesEnabled) pages.push(entry("incidencias", H.tell, `${PAGES.guias}?ver=problemas#crear`, "issues"));
   pages.push(entry("perfil", W.frame.profile, PAGES.perfil, "profile"));
   // Other applications, each with its own account: also for whoever has not connected theirs of Plane here.

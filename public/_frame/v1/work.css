@@ -704,7 +704,13 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 /* Who gets it: on a phone, under what has been done and its button. */
 .ok-done-more { grid-column: 1 / -1; padding: 0 0.5rem 0.375rem 0; color: rgb(255 255 255 / 0.86); }
 .ok-done-problem { grid-column: 1 / -1; margin-right: 0.5rem; padding: 0.5rem 0 0.375rem; border-top: 1px solid rgb(255 255 255 / 0.2); color: rgb(255 255 255 / 0.86); }
-@media (max-width: 44.99rem) { .ok-work[data-ok-open]:not([data-ok-current="clients"]) .ok-done-place { bottom: calc(4rem + env(safe-area-inset-bottom)); } }
+/* With something open the menu leaves the foot of a phone: it goes there, or over the buttons of what is open. */
+@media (max-width: 44.99rem) {
+  .ok-work[data-ok-open]:not([data-ok-current="clients"]) .ok-done-place { bottom: 0; }
+  .ok-work[data-ok-open]:not([data-ok-current="clients"]) .ok-done { padding-bottom: calc(0.5rem + env(safe-area-inset-bottom)); }
+  .ok-work[data-ok-open]:not([data-ok-current="clients"]) .ok-panel[data-do] ~ .ok-done-place { bottom: calc(4rem + env(safe-area-inset-bottom)); }
+  .ok-work[data-ok-open]:not([data-ok-current="clients"]) .ok-panel[data-do] ~ .ok-done-place > .ok-done { padding-bottom: 0.5rem; }
+}
 @media (min-width: 60rem) {
   .ok-done-place { left: 14rem; }
   .ok-done { padding-left: var(--ok-gutter); grid-template-columns: auto minmax(0, 1fr) auto; }

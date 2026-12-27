@@ -2,7 +2,7 @@
 // problems they tell. `{who}` is who administers, by name; `{give}`, how this person gets a permission; `{clients}`, what
 // this company calls its clients in the menu; `{all}`, `{mine}` and `{arrived}`, the names that the frame and Inicio give
 // to those places (es-work.js). An answer with `when` is only for whoever has that (help-model.js), so nobody reads about
-// something they, or their company, do not have.
+// something they, or their company, do not have. `also`: other words people look for it with, which it does not say.
 const many = (n, one, more) => `${n} ${n === 1 ? one : more}`;
 
 export default {
@@ -20,12 +20,12 @@ export default {
   // [group, title, what it is for, steps, { when, open: [label, page or address] }]
   answers: {
     "primer-dia": ["first", "Tu primer día", "Entrar, moverse y a quién pedir ayuda", ["Entra con tu correo de trabajo. La primera vez te llega un mensaje para crear tu contraseña.", "Empieza por Inicio: en «{mine}» está lo que espera por ti.", "Tu menú tiene lo que más usa tu puesto. Lo demás está en {all}.", "Si falta algo, mira en Mi perfil qué puedes ver. {give}", "Si algo falla, díselo también a {who}."], { points: true, when: "guides", open: ["Abrir Inicio", "home"] }],
-    sitios: ["first", "Qué hay en cada sitio", "Inicio, {clients}, {all} y tu nombre", ["En Inicio está lo que te toca hacer y lo que ha llegado.", "En {clients}, todo lo de cada ficha junto, venga de la aplicación que venga.", "En {all}, lo demás que puedes abrir, aunque no esté en tu menú.", "En tu nombre, el aspecto, tu perfil y la salida."], { points: true }],
+    sitios: ["first", "Qué hay en cada sitio", "Inicio, {clients}, {all} y tu nombre", ["En Inicio está lo que te toca hacer y lo que ha llegado.", "En {clients}, todo lo de cada ficha junto, venga de la aplicación que venga.", "En {all}, lo demás que puedes abrir, aunque no esté en tu menú.", "En tu nombre, el aspecto, tu perfil y la salida."], { points: true, also: "salir cerrar sesión" }],
     buscar: ["first", "Encontrar algo deprisa", "Una página, una ficha o una herramienta", ["Pulsa la lupa, arriba. En el ordenador también vale Ctrl K, o ⌘ K en un Mac.", "Escribe parte del nombre.", "Elige el resultado."], { when: "search" }],
     falta: ["first", "Falta algo que deberías ver", "Una ficha, una aplicación o un botón", ["Abre {all}: ahí está todo lo que puedes abrir.", "Si tampoco sale ahí, puede que no tengas permiso para verlo. {give}"], { open: ["Abrir {all}", "all"] }],
-    problema: ["first", "Contar un problema y seguirlo", "Cuando algo no funciona o no se entiende", ["Pulsa «Contar un problema», arriba. En el móvil es el botón «+».", "Di qué ha pasado. Con una frase basta.", "Lo recibe quien administra. Cuando lo comparta contigo, sigue en «Problemas» en qué queda."], { when: "problems", also: "incidencias" }],
-    iphone: ["first", "Instalarlo en un iPhone", "Con su icono, como otra aplicación", ["Abre esta página en Safari.", "Pulsa Compartir, el cuadrado con la flecha hacia arriba.", "Elige «Añadir a pantalla de inicio».", "Pulsa «Añadir»."]],
-    android: ["first", "Instalarlo en un Android", "Con su icono, como otra aplicación", ["Abre esta página en Chrome.", "Pulsa el menú de los tres puntos, arriba a la derecha.", "Elige «Instalar aplicación» o «Añadir a pantalla de inicio».", "Confírmalo."]],
+    problema: ["first", "Contar un problema y seguirlo", "Cuando algo no funciona o no se entiende", ["Pulsa «Contar un problema», arriba. En el móvil es el botón «+».", "Di qué ha pasado. Con una frase basta.", "Lo recibe quien administra. Cuando lo comparta contigo, sigue en «Problemas» en qué queda."], { when: "problems", also: "incidencias error fallo avisar" }],
+    iphone: ["first", "Instalarlo en un iPhone", "Con su icono, como otra aplicación", ["Abre esta página en Safari.", "Pulsa Compartir, el cuadrado con la flecha hacia arriba.", "Elige «Añadir a pantalla de inicio».", "Pulsa «Añadir»."], { also: "móvil teléfono" }],
+    android: ["first", "Instalarlo en un Android", "Con su icono, como otra aplicación", ["Abre esta página en Chrome.", "Pulsa el menú de los tres puntos, arriba a la derecha.", "Elige «Instalar aplicación» o «Añadir a pantalla de inicio».", "Confírmalo."], { also: "móvil teléfono" }],
     interfaz: ["first", "La interfaz nueva", "Dónde está ahora cada cosa", ["Bandeja está en Inicio, en «{mine}» y «{arrived}».", "Las guías y las noticias están aquí, en Ayuda.", "Las aplicaciones que no salen en tu menú están en {all}."], { points: true, when: "guides", open: ["Abrir {all}", "all"] }],
     inicio: ["work", "Qué sale en Inicio y cuándo se va", "«{mine}» y «{arrived}»", ["«{mine}» es lo que espera por ti: trabajo, decisiones y lo que va mal.", "Sigue ahí hasta que está resuelto.", "«{arrived}» es lo que te cuentan otras personas y las aplicaciones.", "Algunos se van con «Visto»; los demás, cuando los lees donde llegaron."], { points: true, open: ["Abrir Inicio", "home"] }],
     aprobar: ["work", "Aprobar una pieza", "Viéndola antes", ["En Inicio, abre la pieza que espera tu revisión.", "Mírala y pulsa «Aprobar».", "Confírmalo. Se guarda tu nombre.", "Si la has hecho tú, la aprueba otra persona."], { when: "approve", open: ["Abrir Inicio", "home"] }],
@@ -38,7 +38,7 @@ export default {
     "cuenta-plane": ["account", "Conectar tu cuenta de Plane", "Para ver tus tareas y tus avisos", ["Abre Inicio.", "En el aviso de arriba, pulsa «Conectar» y entra con tu cuenta.", "Si no sale ese botón, pídeselo a {who}."], { when: "connect_plane", open: ["Abrir Inicio", "home"] }],
     clave: ["account", "Probar una herramienta con tus datos", "Con un token de 8 horas", ["Abre Mi perfil y baja hasta «Datos reales para herramientas».", "Pulsa «Crear token de 8 horas» y cópialo: no se vuelve a enseñar.", "Puedes revocarlo antes de que caduque."], { when: "keys", open: ["Abrir Mi perfil", "perfil"] }],
     alta: ["admin", "Añadir una ficha en {clients}", "Y decir quién la ve", ["Abre {clients} y pulsa el botón de arriba a la derecha.", "Escribe el nombre y guarda.", "En Administración, en «Permisos», di quién puede verla: añadirla no da permiso a nadie."], { when: "can:clients", open: ["Abrir {clients}", "clients"] }],
-    persona: ["admin", "Dejar entrar a otra persona", "O cambiar lo que puede ver", ["Abre Administración.", "Busca a la persona, o invítala.", "Elige su rol: de él sale casi todo lo que puede ver. Lo demás, en «Permisos»."], { when: "administration", open: ["Abrir Administración", "/equipo/"] }],
+    persona: ["admin", "Dejar entrar a otra persona", "O cambiar lo que puede ver", ["Abre Administración.", "Busca a la persona, o invítala.", "Elige su rol: de él sale casi todo lo que puede ver. Lo demás, en «Permisos»."], { when: "administration", also: "invitar añadir alta usuario", open: ["Abrir Administración", "/equipo/"] }],
   },
 
   problems: {
