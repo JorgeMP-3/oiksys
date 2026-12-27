@@ -91,10 +91,15 @@ export function createHelp({ read, send, address, drafts, offered, projects = {}
   });
   /** Whoever was told that what somebody else had changed could not be read has it in front from now on. */
   const nowRead = ({ problem, done } = state) => ({ ...(problem?.unread ? { problem: { ...problem, unread: false } } : {}), ...(done?.problem?.unread ? { done: { ...done, problem: { ...done.problem, unread: false } } } : {}) });
+  // Several of these may be on their way at once: one that was asked for before what is on screen puts nothing over it.
+  let reads = 0, shown = 0, last;
   /** Whether it has been read. */
-  async function loadAdmin(sure = false) {
+  const loadAdmin = (sure) => (last = readAdmin(++reads, sure));
+  async function readAdmin(mine, sure) {
     const admin = await read(API + "admin").catch((error) => (error?.status === 403 ? false : null));
     if (admin === false) return may({ ...state.me, admin: false });
+    if (mine < shown) return last;
+    if (admin) shown = mine;
     set({ adminDown: !admin, ...(admin || sure === true ? { admin } : {}), ...(admin ? nowRead() : {}) });
     if (admin && !state.team) await loadTeam();
     return Boolean(admin);
@@ -199,6 +204,8 @@ export function createHelp({ read, send, address, drafts, offered, projects = {}
     // Somebody else had changed it: what there is now is read first, and then it is said to look at it. If it cannot be read, that is said.
     const unread = answer?.status === 409 && !await loadAdmin();
     const here = where() === from, problem = ok ? null : { action, of: body, ...(answer ? wentWrong(answer) : { kind: "unknown" }), ...(unread ? { unread } : {}) };
+    // What was being read before the yes does not have it.
+    if (ok) shown = reads + 1;
     // Another one pressed meanwhile is still waiting for its own. Whoever does not administer any more is told no names.
     set({ ...(turn === turns ? { busy: null, problem: null } : {}), ...(ok ? yes() : {}),
       ...(!state.me?.admin ? {} : problem && here ? { problem } : { done: { action, title: here ? title : whole, ...(problem ? { problem } : {}) } }) });
@@ -220,7 +227,8 @@ export function createHelp({ read, send, address, drafts, offered, projects = {}
   }
   function allow(id) {
     const { label, revision } = userOf(id), { picked } = state, now = { active: ticked(id), createRepos: state.admin.repositories.filter((repo) => ticked(id, repo)) };
-    return act("person", "admin/user", { id, label, revision, ...now }, label, { yes: () => ({ admin: state.admin && { ...state.admin, users: state.admin.users.map((user) => (user.id === id ? { ...user, ...now } : user)) }, ...(state.picked === picked ? { picked: null } : {}) }) });
+    // It is known of the revision it was sent over. What has been read since then has it already, and whatever came after it.
+    return act("person", "admin/user", { id, label, revision, ...now }, label, { yes: () => ({ admin: state.admin && { ...state.admin, users: state.admin.users.map((user) => (user.id === id && user.revision === revision ? { ...user, ...now } : user)) }, ...(state.picked === picked ? { picked: null } : {}) }) });
   }
   const grant = (id, item, allow) => { const user = userOf(id); return act(allow ? "grant" : "revoke", "admin/grant", { id, revision: user.revision, repo: item.repo, number: item.number, allow }, refOf(item), { whole: `${user.label} · ${refOf(item)}` }); };
 
