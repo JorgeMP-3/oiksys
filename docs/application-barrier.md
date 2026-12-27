@@ -32,7 +32,8 @@ in that frame: at the top of a tab it leads back to the page of the portal, and 
 - a limit to how much it can ask the portal: 100 questions a second, and 300 at once. With more it is told to wait.
 
 **Of what the browser asks, its server gets the address, the content and three headers:** the pass, `Content-Type` and `Accept`.
-Safari sends the cookie of the portal with a style that its page links. It goes to its own door, and the proxy takes it out.
+WebKit, the engine of Safari, sends the cookie of the portal with a style that its page links. It goes to its own door, and the
+proxy takes it out.
 
 **Of what it answers, the browser gets the content and little more.** The proxy names the headers that go on and writes the
 rest itself, so a cookie, an order to clear the data of the browser, a policy of its own or a redirect to another place never
