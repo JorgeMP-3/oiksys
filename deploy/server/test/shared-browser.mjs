@@ -40,9 +40,11 @@ export async function sharedBrowser(tools) {
 
   // What each page of the enrolment has to say, and whose account it names.
   async function first(page, email, again = false) {
+    // The page before may be this same one, without the notice.
+    if (again) await page.getByText(AGAIN).waitFor();
     await page.getByText("Cuenta: " + email).waitFor();
     await page.getByText(copy.start).waitFor();
-    assert.equal(await page.getByText(AGAIN).count(), again ? 1 : 0);
+    if (!again) assert.equal(await page.getByText(AGAIN).count(), 0);
     assert.equal(await passwords(page).count(), 0);
   }
   async function choose(page, email) {
@@ -250,7 +252,7 @@ export async function sharedBrowser(tools) {
   assert.equal((await session(two)).role, "admin");
   await press(recovery);
   await choose(recovery, luz);
-  await closed(recovery);
+  await closed(recovery, true);
   await type(recovery, password[luz]);
   await first(recovery, luz, true);
   await press(recovery);
@@ -262,7 +264,6 @@ export async function sharedBrowser(tools) {
   changed(luz);
   await signIn(recovery, luz, password[luz], await seedOf(recovery));
   assert.equal((await session(recovery)).guest, true);
-  await signOut(recovery);
 
   step("a link sent before the enrolment had a single page still opens it");
   const key = new URL(await invitation(nube)).searchParams.get("invitation");
