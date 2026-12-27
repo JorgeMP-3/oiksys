@@ -1105,7 +1105,13 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         if (flow.expires <= now() || await store.flowCancelled(flow.state)) throw new OAuthError(400, "login_cancelled");
         // With no link there is no session and nobody is added: an administrator gives it, never the address
         // (oiksys.identity.v1). The sign-in page explains it.
-        if (!person) return res.writeHead(303, { location: "/?aviso=sin-vinculo" }).end();
+        if (!person) {
+          // Their session in the accounts service would answer every later sign-in of this browser, whoever it is, and
+          // they have no way to sign out. End it. If the service does not answer, the next attempt tries again.
+          if (!SERVICES.plane && config.accountsGateway)
+            await config.accountsGateway.send("logout", { subject: claims.subject, sid: claims.sid ?? null }).catch(() => null);
+          return res.writeHead(303, { location: "/?aviso=sin-vinculo" }).end();
+        }
         const mode = await membership.current();
         const [directoryPerson] = mode === '1' ? [] : await db.query("SELECT is_guest FROM identities WHERE user_id=$1", [person.id]);
         const guest = mode === '1' ? await membership.resolve(person.id, null, db, false, mode) : directoryPerson ? Boolean(directoryPerson.is_guest) : null;

@@ -267,6 +267,34 @@ test("going on with an invitation closes the portal of whoever was here, and onl
   assert.equal(await server.sessionStore.get(emergency.split("=")[1]), null);
 });
 
+test("an account that lost its access does not keep the browser for itself", async t => {
+  const db = await testDb(t), config = await configFor(t), map = new IdentityMap({ db }), sid = "a".repeat(64), orders = [];
+  await map.firstOwner(issuer, "initial", owner);
+  let claims, answer = async () => ({ ok: true });
+  config.oidc.client = { issuer, authorizationUrl: ({ state }) => "/callback?" + new URLSearchParams({ state }), exchange: async () => claims };
+  config.accountsGateway = { send: (...order) => { orders.push(order); return answer(); } };
+  const server = createBffServer(config, { db, fetchImpl: async () => { throw new Error("external request"); } });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => { server.closeAllConnections(); return new Promise(resolve => server.close(resolve)); });
+  const get = (path, cookie = "") => fetch("http://127.0.0.1:" + server.address().port + path, { redirect: "manual", headers: { cookie } });
+  async function login(subject) {
+    claims = { issuer, subject, name: "Lucía", mfa: true, sid };
+    const start = await get("/auth/oidc/login");
+    const state = new URL(start.headers.get("location"), "http://example.test").searchParams.get("state");
+    return get("/auth/oidc/callback?" + new URLSearchParams({ state, code: "example" }), start.headers.get("set-cookie").split(";")[0]);
+  }
+  assert.equal((await login("initial")).headers.get("location"), "/");
+  assert.deepEqual(orders, []);
+  for (const reply of [answer, async () => { throw new Error("iam_unavailable"); }]) {
+    answer = reply;
+    const refused = await login("stranger");
+    assert.deepEqual([refused.status, refused.headers.get("location")], [303, "/?aviso=sin-vinculo"]);
+    assert.ok(!refused.headers.getSetCookie().some(value => value.startsWith("__Host-nexo=")));
+    assert.deepEqual(orders.splice(0), [["logout", { subject: "stranger", sid }]]);
+  }
+});
+
 test("a guest invitation is never a team account, even before delivery or after a first sign-in", async t => {
   const db = await testDb(t), config = await configFor(t), map = new IdentityMap({ db });
   await map.firstOwner(issuer, "initial", owner);

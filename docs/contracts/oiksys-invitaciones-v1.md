@@ -140,7 +140,7 @@ What an installation puts between the portal and its accounts service. `OIKSYS_B
 | `reenviar` | `{"subject", "solicitud"}` | `{"ok": true, "expires_at"?}` |
 | `anular` | `{"solicitud"}`, that of the invitation | `{"ok": true}` |
 | `grupo-mfa` | `{"subject", "opcional"}`. `opcional: false` requires the second factor. With `true` the portal no longer needs it; the gateway may still ask everybody for it | `{"ok": true}` |
-| `logout` | `{"subject", "sid"}`. Only without Plane, each time somebody signs out. `sid` is the one of their sign-in, or `null` if the portal does not have it | `{"ok": true}` |
+| `logout` | `{"subject", "sid"}`. Only without Plane, each time somebody signs out, and when an account that is nobody's tries to come in. `sid` is the one of their sign-in, or `null` if the portal does not have it | `{"ok": true}` |
 | `suspend` | `{"solicitud"}`, the original invitation ID. Without Plane, sign out all sessions and invalidate any unfinished enrolment, including an open browser flow. Preserve completed credentials | `{"ok": true}` |
 
 - `subject` is the account, the `sub` of its sign-ins. `expires_at` is in milliseconds.
@@ -151,7 +151,8 @@ What an installation puts between the portal and its accounts service. `OIKSYS_B
   Any other error is a refusal, and is not repeated.
 - `logout` ends that session of the accounts service, or all those of the person when `sid` is `null`. **The portal does
   not say that somebody has signed out until the gateway confirms it:** any other answer is 503 `iam_unavailable`, and the
-  person can press again.
+  person can press again. Whoever is refused for having no link reads the same whether the gateway answers or not: ending
+  that session lets somebody else sign in from the same browser.
 - The portal commits the local disable and queues `suspend` together. It retries until confirmed, including before
   reactivation. Repeating `suspend` clears current sessions and enrolment again. It sends no mail.
 

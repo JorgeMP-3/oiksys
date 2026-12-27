@@ -267,8 +267,23 @@ export async function sharedBrowser(tools) {
   await signIn(recovery, luz, password[luz], await seedOf(recovery));
   assert.equal((await session(recovery)).guest, true);
 
-  step("a link sent before the enrolment had a single page still opens it");
+  step("somebody without access any more leaves the browser free for the others");
+  database(`DELETE FROM oiksys_identities WHERE subject='${database(`SELECT uuid FROM authentik_core_user WHERE email='${luz}'`, "authentik")}'`);
+  await recovery.goto(login + "/if/flow/company-login/");
+  await recovery.getByText(copy.whoseSession.replace("{email}", luz)).first().waitFor();
+  await leave(recovery);
+  await recovery.locator("[data-ok-login]:visible").click();
+  await recovery.waitForURL(url => url.origin === origin && url.searchParams.get("aviso") === "sin-vinculo");
+  await recovery.locator("[data-ok-login]:visible").click();
+  await form(recovery);
+  assert.deepEqual([portals(), signedIn()], [0, ""]);
+  await signIn(recovery, mar, password[mar], seeds[mar]);
+  assert.equal((await session(recovery)).role, "admin");
+
+  step("a link sent before the enrolment had a single page still opens it, with somebody signed in too");
   const key = new URL(await invitation(nube)).searchParams.get("invitation_token");
   await recovery.goto(login + "/if/flow/company-start/?" + new URLSearchParams({ next: "/if/flow/company-activate/?flow_token=" + key }));
   await first(recovery, nube);
+  await press(recovery);
+  await choose(recovery, nube);
 }

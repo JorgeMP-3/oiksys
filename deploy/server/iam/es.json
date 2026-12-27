@@ -12,7 +12,7 @@
   "start": "Vas a crear tu contraseña y a configurar una aplicación de códigos de verificación. Ten a mano el móvil. Si continúas, se cerrará la sesión que haya abierta en este navegador, también en el portal.",
   "again": "Hay que empezar de nuevo. En este navegador se ha abierto otra invitación o la página de entrada, y lo último que has escrito no se ha guardado. Si ya añadiste esta cuenta a tu aplicación de códigos, bórrala allí: la clave será nueva.",
   "alreadySignedIn": "Ya hay una sesión abierta en este navegador. Vuelve al portal para continuar. Para entrar con otra cuenta, pulsa «Salir» en el portal.",
-  "whoseSession": "En este navegador está abierta la cuenta de {email}. Si no es la tuya, abre el portal y pulsa «Salir» antes de entrar.",
+  "whoseSession": "En este navegador está abierta la cuenta de {email}. Si no es la tuya, vuelve al portal y pulsa «Salir». Si ese botón no aparece, pulsa antes «Entrar».",
   "signInAgain": "Hay que entrar otra vez. Mientras tanto, en este navegador se ha abierto una invitación u otra página de entrada. Pulsa «Volver al portal» y entra de nuevo.",
   "backToPortal": "Volver al portal",
   "password": "Contraseña nueva (12 caracteres como mínimo)",
