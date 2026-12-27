@@ -18,7 +18,7 @@ export default {
   connections: ["Cómo se conecta cada aplicación", "Qué hay detrás de cada una y qué vive dónde"],
   me: { name: "tu nombre", initials: "tus iniciales" },
   steps: "Pasos", open: "Abrir", whole: "Guía completa", video: "Vídeo", chapters: "Partes del vídeo", old: "Se grabó con la interfaz anterior.", oldNow: "Dónde está ahora cada cosa", videoDown: "El vídeo no se ha podido cargar.", captions: "Español",
-  unknown: ["Esa guía ya no está", "Búscala por otra palabra en la lista."],
+  unknown: ["Esa guía ya no está", "Búscala por otra palabra en la lista."], unasked: ["No se ha podido comprobar si tienes esa guía", "Vuelve a intentarlo, o búscala por otra palabra en la lista."],
   groups: { first: "Lo primero", work: "Tu trabajo", account: "Tu cuenta", admin: "Si administras" },
 
   // [group, title, what it is for, steps, { when, open: [label, page or address] }]
@@ -68,7 +68,8 @@ export default {
     title: "Qué ha pasado", titleHint: "No me deja guardar los cambios", body: "Más detalle, si ayuda", bodyHint: "Qué hacías y qué esperabas que pasara", where: "Dónde", page: (name) => `Decir que estaba en ${name}`, pageLine: (name) => `Página: ${name}`,
     send: "Enviar", missing: "Di qué ha pasado, con una frase.", failed: "No se ha enviado. Lo que has escrito sigue aquí.", unknown: "No se sabe si ha llegado. Puedes enviarlo otra vez: no saldrá dos veces.", denied: "Ya no tienes permiso para contar problemas.",
     unsure: { own: "No se sabe si ha llegado lo que enviaste. Búscalo en GitHub antes de enviar otro.", ask: "No se sabe si ha llegado lo que enviaste. Pregúntaselo a {who} antes de enviar otro." },
-    arrived: (which) => `Lo que enviaste antes sí llegó: ${which}. Lo que has escrito ahora no se ha enviado.`, see: "Verlo", another: "Enviar como otro",
+    // All that is said of the one that did arrive goes together, before the one that has not been sent.
+    arrived: (which, then) => [`Lo que enviaste antes sí llegó: ${which}.`, then, "Lo que has escrito ahora no se ha enviado."].filter(Boolean).join(" "), see: "Verlo", another: "Enviar como otro",
   },
   admin: {
     share: "Por compartir", shareAbout: "Quien lo contó aún no puede leerlo aquí.", shareWith: (name) => `Compartir con ${name}`, shareShort: "Compartir",
@@ -78,7 +79,8 @@ export default {
     pending: "Sin cuenta enlazada", pendingAbout: "Tenían acceso antes. Añádelas otra vez y quítalas de aquí.", pendingWhy: { "sin-entrada-plane": "Nunca entró con Plane", "sin-vinculo-oiksys": "Su cuenta de Plane no es de nadie de aquí", colision: "Su cuenta choca con la de otra persona" }, pendingOther: "Sin enlazar", could: (list) => `Contaba en ${list}`, didRead: (list) => `leía ${list}`, drop: "Quitar",
     activity: "Actividad", sending: (going, who, where) => (going ? `${who} está enviando un problema de ${where}. Si tarda, búscalo en GitHub antes de repetirlo.` : `No se sabe si llegó el problema de ${where} que envió ${who}. Búscalo en GitHub antes de repetirlo.`),
     actions: { "issue.create.requested": (who) => `${who} empezó a contar un problema`, "issue.created": (who) => `${who} contó un problema`, "issue.grant": (who, to) => `${who} lo compartió con ${to}`, "issue.revoke": (who, to) => `${who} dejó de compartirlo con ${to}`, "user.permissions": (who, to) => `${who} cambió los permisos de ${to}`, "pending.dropped": (who, to) => `${who} quitó el permiso antiguo de ${to}` },
-    person: "Permisos", active: "Puede entrar en Problemas", repos: "Puede contar problemas de", save: "Guardar permisos", changed: "Alguien ha cambiado estos permisos antes. Revisa cómo han quedado y guarda otra vez.", readsTitle: "Lo que puede leer", noReads: "Nada todavía.", revoke: "Quitar", revokeOne: (name) => `Quitar ${name}`,
+    asked: { share: "Compartir", grant: "Dar a leer", revoke: "Dejar de dar a leer", person: "Permisos", added: "Añadir a alguien", drop: "Quitar de la lista" },
+    person: "Permisos", active: "Puede entrar en Problemas", repos: "Puede contar problemas de", save: "Guardar permisos", changed: "Alguien ha cambiado estos permisos antes. Revisa cómo han quedado y guarda otra vez.", unread: "Alguien ha cambiado los permisos antes, y no se ha podido leer cómo han quedado.", readsTitle: "Lo que puede leer", noReads: "Nada todavía.", revoke: "Quitar", revokeOne: (name) => `Quitar ${name}`,
     grant: "Dar a leer otro", grantProject: "Dónde", grantNumber: "Número", grantCheck: "Comprobar", grantSave: "Dar a leer", grantMissing: "Escribe el número del problema.",
   },
   news: { house: "Aviso", filter: "Buscar en las novedades", noMatch: ["Ninguna novedad con esas palabras", "Prueba con otra, o con el nombre de la aplicación."], none: "Todavía no hay novedades publicadas. Saldrán aquí en cuanto las haya.", months: ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"], unknown: ["Esa novedad ya no está", "Mira las últimas en la lista."] },
