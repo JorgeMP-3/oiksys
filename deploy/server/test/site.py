@@ -254,6 +254,26 @@ class Installation(unittest.TestCase):
                 self.setup(self.args)
             self.assertFalse(self.state.exists())
 
+    def test_the_installer_and_the_portal_admit_the_same_words(self):
+        words = [[*forms, gender] for gender in ("m", "f", "", "M") for forms in (
+            ("alumno", "alumnos"), ("niña", "niñas"), ("persona usuaria", "personas usuarias"), ("socio-tutor", "socios-tutores"),
+            ("a" * 40, "b"), ("a" * 41, "b"), ("a", "b" * 41), ("Alumno", "alumnos"), ("alumno", "ALUMNOS"), ("", "a"), ("a", ""),
+            (" a", "b"), ("a ", "b"), ("a  b", "c"), ("a- b", "c"), ("a--b", "c"), ("-a", "b"), ("a_b", "c"), ("a.b", "c"), ("a1", "b"),
+            ("a\n", "b"), ("a\tb", "c"), ("a\u00a0b", "c"), ("<b>", "c"), ("ª", "b"), ("n\u0303", "b"), ("学", "b"))]
+        portal = subprocess.run(["node", "--input-type=module", "-e",
+                                 "import { clientNoun } from './src/installation.mjs';"
+                                 "console.log(JSON.stringify(JSON.parse(process.argv[1]).map(([singular, plural, gender]) => {"
+                                 "try { return clientNoun({ singular, plural, gender }); } catch { return null; } })))", json.dumps(words)],
+                                cwd=REPO, check=True, text=True, capture_output=True)
+
+        def admitted(value):
+            try:
+                return self.ops["client_noun"](value)
+            except SystemExit:
+                return None
+
+        self.assertEqual([admitted(value) for value in words], json.loads(portal.stdout))
+
     @patch("os.chown")
     def test_the_company_chooses_the_word_for_its_clients_when_it_is_installed(self, _chown):
         self.args.client_noun = ["persona usuaria", "personas usuarias", "f"]

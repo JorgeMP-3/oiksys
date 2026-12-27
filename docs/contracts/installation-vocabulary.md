@@ -18,8 +18,10 @@ Invalid settings stop the build and server.
 `client-noun.json`, beside them. The server puts that one in the menu and in everything else it writes, whatever
 `site.json` says by then, so a portal never says two words. After a change and a restart, everything goes on with the
 noun before, and the server says in its log that the portal has to be built again. On an installation made with
-`deploy/server/oiksys` nothing does it yet: `install` does not ask for the noun, `start` keeps the portal that is built
-and `update` does not take the version that is already there.
+`deploy/server/oiksys`, `install --client-noun` chooses it and
+[`company --client-noun`](../install.md#change-the-name-the-logo-or-the-word-for-clients) changes it and builds the
+portal again. Both refuse what the portal would refuse. `start` keeps the portal that is built, so a noun written by hand
+in `site.json` waits for the next `update` or `company`.
 
 The Spanish string catalogues of the frame and the server menu use
 `public/_frame/v1/client-words.js`. Write ordinary text such as `"Nuevo cliente"` and
