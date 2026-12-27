@@ -47,6 +47,9 @@ for (const { name, launch, context } of browsers()) {
       await none.getByRole("button", { name: "Reintentar" }).click();
       await none.getByText("Hay un cliente y no lo ves").waitFor();
       await added.getByText(/No tienes permiso para verlo\. Dátelo en Administración/).waitFor();
+      // Its cross stays beside what has been done, at the end, and not under the sentence.
+      const [line, done, cross] = await Promise.all([added, added.getByText("Cliente creado"), added.getByRole("button", { name: "Cerrar" })].map((one) => one.boundingBox())), middle = done.y + done.height / 2;
+      assert.ok(cross.y < middle && cross.y + cross.height > middle && line.x + line.width - cross.x - cross.width < 40, `the cross is at ${JSON.stringify(cross)}, in ${JSON.stringify(line)}`);
       assert.deepEqual(writes, ["/api/admin/client-registry"], "it is registered once");
     });
 

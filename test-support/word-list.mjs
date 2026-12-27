@@ -12,7 +12,7 @@ import { MATRIX } from "../src/installation-roles.mjs";
 
 // What /_shell/v1/marca.js gives the page of a module, and only to a company with a word of its own.
 if (CLIENT_NOUN) globalThis.oiksysWords = { clientText, phrase, agree, invited };
-const { default: administration } = await import("../modulos/equipo/web/es.js"), { TABS } = await import("../modulos/equipo/web/admin-model.js");
+const { default: appointments } = await import("../deploy/appointments/server/es.mjs"), { default: administration } = await import("../modulos/equipo/web/es.js"), { TABS } = await import("../modulos/equipo/web/admin-model.js");
 
 const phrases = {};
 function collect(path, item) {
@@ -22,12 +22,13 @@ function collect(path, item) {
       if (sample) collect(path, item(sample));
       else for (const n of [1, 2]) collect(path + "." + n, item(n, 5));
     }
-  } else if (typeof item === "string") phrases[path] = item;
+  // An address is not a phrase, and never has the word.
+  } else if (typeof item === "string") { if (!item.startsWith("/")) phrases[path] = item; }
   else if (item && typeof item === "object") {
     for (const [key, value] of Object.entries(item)) collect(path ? path + "." + key : key, value);
   }
 }
-collect("", { frame, work, help, menu: menu(CLIENT_NOUN), webs, administration, tabs: TABS.map((tab) => tab.label),
+collect("", { frame, work, help, menu: menu(CLIENT_NOUN), webs, administration, appointments, tabs: TABS.map((tab) => tab.label),
   settings: Object.fromEntries(descriptor(MATRIX).map(({ key, label, help: why }) => [key.replaceAll(".", "_"), { label, help: why }])) });
 phrases.userInput = frame.clients.clientTitle("Cliente Nuevo");
 console.log(JSON.stringify(phrases));

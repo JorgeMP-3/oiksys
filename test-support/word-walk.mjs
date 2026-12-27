@@ -10,6 +10,7 @@
 // With OIKSYS_WALK_BUILT the portal is the one already built there: `other` are the texts with the word that site.json has
 // now, when the portal was built with another.
 import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { chromium, webkit } from "playwright-core";
 import { CLIENT_NOUN, builtNoun } from "../src/installation.mjs";
 import { disagrees, standsAlone } from "./agreement.mjs";
@@ -20,6 +21,8 @@ const PEOPLE = { agency: ["admin", "paid", "client", "sin"], workshop: ["admin",
 // A person of the example has that name; and in «registro del cliente (DCR)» it is what ChatGPT calls itself, not somebody.
 // And what the company writes: its walks call it «El Cliente Azul», at «portal.cliente.example».
 const OWN = /Cliente invitado|registro del cliente, elige el automático \(DCR\)|clientes? azul|[\w.@/:-]*cliente\.example/gi;
+// Who makes a tool writes its texts too: the one of `example/` is in the menu of the agency where it has been built (`pnpm start`).
+const TOOL = JSON.parse(await readFile(new URL("../example/oiksys-modulo.json", import.meta.url), "utf8")).descripcion.replace(/\.$/, "");
 const [company] = process.argv.slice(2), closers = [], t = { after: (fn) => closers.push(fn) }, built = process.env.OIKSYS_WALK_BUILT;
 
 async function start() {
@@ -111,7 +114,7 @@ async function walk(browser, origin, role) {
   const fits = async (page, where) => {
     for (const [width, height] of [[390, 844], [1440, 900]]) {
       await page.setViewportSize({ width, height });
-      if (width === 1440 || await page.waitForFunction(() => innerWidth === 390, null, { timeout: 2_000 })) for (const what of await page.evaluate(tight, [`${noun.plural}|${noun.singular}`, LONG])) narrow.push({ role, where: `${where} at ${width}`, text: what });
+      if (width === 1440 || await page.waitForFunction(() => innerWidth === 390, null, { timeout: 20_000 })) for (const what of await page.evaluate(tight, [`${noun.plural}|${noun.singular}`, LONG])) narrow.push({ role, where: `${where} at ${width}`, text: what });
     }
   };
   /** What waits behind a button: its menu, each dialog of it, and the one of the page. Nothing of what is asked there is sent. */
@@ -192,7 +195,7 @@ try {
   const list = (which, from = all) => { const found = new Map(); for (const { role, where, text } of from) if (which(text)) found.set(text, [...(found.get(text) ?? []), `${role} ${where}`]); return [...found].map(([text, where]) => ({ text, where: [...new Set(where)].slice(0, 4) })); };
   console.log(JSON.stringify({ engines: phone ? 2 : 1, onPhone: walks.map((one) => one.worded.length), pages: Object.fromEntries(asked.map((role, i) => [role, walks[i].pages])), dialogs: [...new Set(walks.flatMap((one) => [...one.opened]))],
     said: unique((text) => word.test(text) && !link(text)), own: unique((text) => WRITTEN.test(text)), late: walks.flatMap((one) => one.late),
-    left: list((text) => !link(text) && /\bclientes?\b/i.test(text.replace(OWN, ""))), odd: list((text) => !link(text) && wrong(text)), changed: list((text) => changed.test(text)),
+    left: list((text) => !link(text) && /\bclientes?\b/i.test(text.replace(OWN, "").replace(TOOL, ""))), odd: list((text) => !link(text) && wrong(text)), changed: list((text) => changed.test(text)),
     narrow: list(() => true, walks.flatMap((one) => one.narrow)), alone: noun.gender === "f" ? list((text) => !link(text) && standsAlone(text)) : [],
     other: CLIENT_NOUN.singular === noun.singular ? [] : list((text) => now.test(text)) }, null, process.env.PRETTY ? 1 : 0));
 } finally { await browser.close(); await phone?.close(); await running.close(); for (const close of closers) await close(); }

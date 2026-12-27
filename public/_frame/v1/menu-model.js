@@ -42,6 +42,12 @@ export const TOP = ["home", "plan"];
 export const AREAS = [{ id: "studio", entries: ["studio", "webs"] }, { id: "paid", entries: ["paid", "ads", "boards", "results", "crm"] }];
 export const FOOT = ["administration"];
 
+/** A name of the bar of the phone in its two lines, broken at the space nearest to its middle; one word is one line. */
+export function halves(name) {
+  const cuts = [...name.matchAll(/ +/g)].map(({ index }) => index), far = (at) => Math.abs(name.length - 2 * at), cut = cuts.sort((a, b) => far(a) - far(b))[0];
+  return cut ? [name.slice(0, cut), name.slice(cut).trim()] : [name];
+}
+
 // Aliases belong to the installation and follow the original label, so renaming it takes effect immediately.
 export const sectionName = (matrix, section) => Object.hasOwn(matrix?.menuLabels ?? {}, section.label)
   ? matrix.menuLabels[section.label] : section.label;
