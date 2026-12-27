@@ -22,7 +22,7 @@ import { copyOf, onTheWay, perform, needsOf, todoMaker, undoable, undoOf, LEAVES
 export function createHome({ sources, later, finished, outcome, send, address, me, writes = true, drafts = { get: () => null, set() {} }, now = () => new Date() }) {
   const { last, track, ended } = onTheWay();
   const listeners = new Set(), make = todoMaker(send, drafts), place = () => { const asked = placeOf(address.search()); return { ...asked, form: asked.form && writes }; };
-  let state = { ...place(), sources: Object.fromEntries(Object.keys(sources).map((id) => [id, { kind: "loading", rows: [] }])), later: new Map(), together: false,
+  let state = { ...place(), sources: Object.fromEntries(Object.keys(sources).map((id) => [id, { kind: "loading", rows: [] }])), later: new Map(), laterKnown: !later, together: false,
     busy: new Set(), problems: new Map(), finished: null, done: null, gone: null, focus: null, drafts: {}, read: null };
   let lists = listsOf([], state.later, { now: now(), first: better("first") });
   const set = (change) => {
@@ -121,9 +121,17 @@ export function createHome({ sources, later, finished, outcome, send, address, m
     // What could not be read, or came badly, may still be waiting, and the list already says that something is missing.
     if (!kinds.includes("down") && !cameBadly(key)) leave(key, { gone }, !partly(key));
   }
+  // What an application says of its rows once something of them has been done there. Of two reads on their way, the first was
+  // asked for before the second thing was done, and it would take it back on screen: only the last one counts.
+  async function askAgain(id) {
+    const still = last("again " + id), answer = await whole(id).catch((error) => failed(error, state.sources[id].rows));
+    if (!still()) return;
+    set({ sources: { ...state.sources, [id]: answer }, ...(answer.kind === "ready" ? { read: now() } : {}) });
+    stillThere();
+  }
   async function start() {
     const show = () => state.together || set({ together: true }), limit = setTimeout(show, TOGETHER);
-    await Promise.all([...Object.keys(sources).map((id) => load(id, false, true)), later?.().then((known) => set({ later: known }), () => {})]);
+    await Promise.all([...Object.keys(sources).map((id) => load(id, false, true)), later?.().then((known) => set({ later: known, laterKnown: true }), () => set({ laterKnown: true }))]);
     clearTimeout(limit);
     show();
   }
@@ -213,8 +221,9 @@ export function createHome({ sources, later, finished, outcome, send, address, m
     else if (action === "edit" && !given) put(key, { title: input.title, due: input.due, client: input.at ?? null, context: input.at?.name ?? "", people: input.people, revision: result.body?.revision ?? row.revision });
     // What has been seen stays, among the ones already read.
     else if (action === "seen") put(key, { unread: false, actions: row.actions.filter((one) => !["seen", "later"].includes(one)) });
-    // What an application goes on sending once it is done stays, as it says it now (said).
-    else if (row.completion && better("said")) { put(key, { title: row.completion.past, completion: null, actions: ["open"] }); await load(row.source); }
+    // What an application goes on sending once it is done stays, as it says it now (said). Until it answers, nobody knows
+    // whether it is still waiting (`asked`).
+    else if (row.completion && better("said")) { put(key, { title: row.completion.past, completion: null, actions: ["open"], asked: true }); await askAgain(row.source); }
     else put(key, null);
     if (action === "done" && state.finished) readFinished();
     if (wasOpen && leaves) { go({ open: null }, { replace: true }); set({ focus: { key: focus, at: Date.now() } }); }
@@ -236,7 +245,10 @@ export function createHome({ sources, later, finished, outcome, send, address, m
     // A piece that waits again has another approval: it is read, and also when nobody knows whether it was taken back.
     if (last.action === "approve") await load(last.row.source);
     if (!result.ok) return set({ done: { ...state.done, undo: result.problem.kind === "taken" ? null : last, problem: result.problem } });
-    if (last.row.completion) await load(last.row.source);
+    // One that stayed says at once what it said before, without its button until the application answers (said).
+    const stayed = last.row.completion && better("said") && find(last.row.key);
+    if (stayed) put(last.row.key, { title: last.row.title, completion: null, actions: ["open"], asked: true });
+    else if (last.row.completion) await load(last.row.source);
     else if (last.action === "later") set({ later: with_(state.later, last.row.key, last.until) });
     else if (last.action !== "approve") {
       const { source, key } = last.row, back = { ...last.row, revision: result.body?.revision ?? last.row.revision };
@@ -245,6 +257,7 @@ export function createHome({ sources, later, finished, outcome, send, address, m
     // Taking back an approval is what does not exist yet: it says so, as in Piezas.
     set({ done: last.action === "approve" ? { key: last.row.key, action: "unapprove", title: last.row.title, needs: needsOf("unapprove", last.row), undo: null } : null, focus: { key: last.row.key, at: Date.now() } });
     if (last.action === "done" && state.finished) readFinished();
+    if (stayed) await askAgain(last.row.source);
   }
   /** After an answer that never came: it reads again, and says whether it was saved. */
   async function check(key) {
@@ -312,19 +325,23 @@ export function createHome({ sources, later, finished, outcome, send, address, m
 
   return {
     start: track(start), load: track(load), fresh, go, act: track(act), undo: track(undo), check: track(check), finished: finished && track(readFinished), reopen: track(reopen), create: track(create), draft, draftOf, find,
-    state: () => state, lists: () => lists,
+    state: () => state,
+    /** The rows of each view; with `all`, also what came late and waits to be seen. */
+    lists: (all = false) => (all && held().length ? withHeld() : lists),
+    /** Whether something has not answered yet: what is on screen is then a part. */
+    waits: () => !state.laterKnown || Object.values(state.sources).some((source) => source.kind === "loading"),
     subscribe(tell) { listeners.add(tell); return () => listeners.delete(tell); },
     /** The address changed under the page (Back, Forward). */
     moved: () => { set({ ...place(), ...letIn(), done: null, gone: null }); stillThere(); },
     dismiss: () => set({ done: null, gone: null }),
     /** How many things are left in this view: of «Te toca», what its number says and what came badly and cannot be drawn. Null when there may be more that is not here. */
-    left: () => (lacks().again.length || (state.view === "mine" && told().some(isShort)) ? null : state.view === "mine" ? countOf(lists) + Object.values(state.sources).reduce((sum, { wrong = 0 }) => sum + wrong, 0) : flat(lists, state.view).length),
+    left: () => (lacks().again.length || (state.view === "mine" && (told().some(isShort) || rows().some((row) => row.asked))) ? null : state.view === "mine" ? countOf(lists) + Object.values(state.sources).reduce((sum, { wrong = 0 }) => sum + wrong, 0) : flat(lists, state.view).length),
     lacks,
     /** How many more wait in each view and have not come: conversations in «Te toca», what is unread in Plane in «Avisos». */
     beyond: () => Object.entries(state.sources).reduce((all, [id, { beyond = 0 }]) => { all[id === "reception" ? "mine" : "arrived"] += beyond; return all; }, { mine: 0, arrived: 0 }),
     /** How many rows of this view came late and wait to be seen, and showing them, with the focus in the first one. */
     late: () => (held().length ? flat(withHeld(), state.view).length - flat(lists, state.view).length : 0),
-    show: (reach = true) => { if (!reach) return set(letIn()); const seen = new Set(flat(lists, state.view).map((row) => row.key)), first = flat(withHeld(), state.view).find((row) => !seen.has(row.key)); set({ ...letIn(), ...(first ? { focus: { key: first.key, at: Date.now() } } : {}) }); },
+    show: (reach = true, of = () => true) => { if (!reach) return set(letIn()); const seen = new Set(flat(lists, state.view).map((row) => row.key)), first = flat(withHeld(), state.view).find((row) => !seen.has(row.key) && of(row)); set({ ...letIn(), ...(first ? { focus: { key: first.key, at: Date.now() } } : {}) }); },
     /** Puts the focus on the first row of «Te toca» that is one of these, also when it is one that came late. */
     point: (is) => { const first = state.view === "mine" && !state.open && !state.form && flat(withHeld(), "mine").find(is); if (first) set({ ...letIn(), focus: { key: first.key, at: Date.now() } }); },
     /** The network is back: what could not be read is asked for again. */

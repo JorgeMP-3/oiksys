@@ -120,13 +120,15 @@ export function mountHome(place, { home, data, read, sheet, notes = [], seen: ol
   const listProblem = (said, retry) => html`<p class="ok-problem is-list" role="alert"><span>${said}</span><button type="button" @click=${retry}>${T.retry}</button></p>`;
   function list(view, open) {
     const state = home.state(), lists = home.lists(), sources = Object.entries(state.sources), of = (kind) => sources.filter(([, source]) => source.kind === kind).map(([id]) => id);
-    const { missing, partial, more: further, again } = home.lacks(), none = !flat(lists, view).length, mine = view === "mine", late = home.late();
+    const { missing, partial, more: further, again } = home.lacks(), none = !flat(lists, view).length, mine = view === "mine";
     // Where nothing sends rows yet, the page has their clients and not only a sentence. Until they have been read there is nothing to say of them.
     // Their agents only bring notices, and what is not installed or not theirs brings nothing.
     const instead = mine && !sources.some(([id, source]) => id !== "agents" && source.kind !== "absent"), unread = instead && !ui.clients, waiting = of("loading").length > 0 || (unread && !ui.tried);
     const rows = (items, group) => html`<ul class="ok-rows">${repeat(items, (row) => row.key, (row) => (glances() ? glance : rowOf)(row, view, row.key === open, group))}</ul>`;
     // Of one client alone, when somebody asks for it. The last thing of that client done, the list is whole again.
-    const chosen = mine && ui.only && onlyOf(lists.mine, ui.only), only = chosen?.length ? ui.only : "", whose = mine && better("filter") ? clientsIn(lists.mine) : [];
+    // Which ones there are, also of what came late: whoever chooses one asks for all that is theirs.
+    const known = ui.clients ?? [], whole = better("filter") ? home.lists(true).mine : [], whose = mine ? clientsIn(whole, known) : [], asked = ui.only && (whose.find(({ id }) => id === ui.only) ?? whose.find(({ name }) => name === ui.only));
+    const chosen = asked && onlyOf(lists.mine, asked.id, known), only = chosen?.length ? asked : null, theirs = only && new Set(onlyOf(whole, only.id, known).flatMap((group) => group.rows.map((row) => row.key)));
     counted?.(only ? countOf({ mine: chosen }) : null);
     // What applications send and does not fit is said above the list, where it is seen without going down, and where it is missing.
     const { groups, more } = fitting(only ? chosen : mine ? lists.mine : [{ id: view, rows: flat(lists, view) }], { keep: [open, state.focus?.key] }), wrong = sources.filter(([, source]) => source.wrong);
@@ -137,10 +139,14 @@ export function mountHome(place, { home, data, read, sheet, notes = [], seen: ol
     const today = groups.find(({ id }) => id === "today"), before = groups.find(({ id }) => ["late", "first"].includes(id))?.rows.length ?? 0;
     const group = (id, name, count, content, late = false, beside = nothing) => html`<section aria-labelledby="ok-g-${id}"><h2 class="ok-group" id="ok-g-${id}" ?data-late=${late}>${name} <span>${count}</span></h2>${beside}${content}</section>`;
     // Whose, in the line of the first group: it takes no room of its own.
-    const choose = whose.length < 2 || (!only && countOf(lists) <= MANY) ? nothing : html`<label class="ok-whose" ?data-on=${Boolean(only)}><span aria-hidden="true">${only || B.filter.all}</span><select aria-label=${B.filter.label} @change=${(event) => set({ only: event.target.value })}><option value="" .selected=${!only}>${B.filter.all}</option>${whose.map(({ name, n }) => html`<option value=${name} .selected=${name === only}>${name}${n ? ` (${n})` : ""}</option>`)}</select></label>`;
+    const choose = whose.length < 2 || (!only && countOf(lists) <= MANY) ? nothing : html`<label class="ok-whose" ?data-on=${Boolean(only)}><span aria-hidden="true">${only?.name ?? B.filter.all}</span><select aria-label=${B.filter.label} @change=${(event) => { ui.only = event.target.value; home.show(false); }}><option value="" .selected=${!only}>${B.filter.all}</option>${whose.map(({ id, name, n }) => html`<option value=${id} .selected=${id === only?.id}>${name}${n ? ` (${n})` : ""}</option>`)}</select></label>`;
+    // While something has not answered, what goes first is not known yet, nor how many there are of one client: it says so in that place.
+    const beside = !only && home.waits() && (better("first") || choose !== nothing) ? html`<p class="ok-whose is-reading" role="status"><span>${B.reading}</span></p>` : choose;
+    // Of one client, only what is theirs is said to have come: it is at the foot, because its name is in the line of the group.
+    const late = only ? theirs.size - chosen.reduce((sum, group) => sum + group.rows.length, 0) : home.late(), foot = !mine || Boolean(only);
     // It moves no row. In «Te toca» it lies over the name of a group, so it goes after the notices; the other views have no
     // groups, and there it would cover the first row: it is at the end, and stays in sight at the foot.
-    const held = late ? html`<p class="ok-own-note is-late" ?data-foot=${!mine} role="status"><span>${t.held[view](late)}</span><button type="button" @click=${home.show}>${a.see}</button></p>` : nothing;
+    const held = late ? html`<p class="ok-own-note is-late" ?data-foot=${foot} role="status"><span>${t.held[view](late)}</span><button type="button" @click=${() => home.show(true, (row) => !only || theirs.has(row.key))}>${a.see}</button></p>` : nothing;
     // What this person can put right about their own account: one line above the list, with where it is done.
     const gone = state.gone ? html`<p class="ok-own-note" role="status"><span>${state.gone.unsure ? t.unsure : state.gone.badly ? t.badly : state.gone.doubt ? t.doubt : state.gone.outcome ? t.resolved(state.gone.outcome, longMoment(state.gone.outcome.at)) : t.gone(state.gone.who)}${kept(state.gone.text)}</span><button type="button" class="ok-note-close" aria-label=${T.close} @click=${home.dismiss}>${icon("close")}</button></p>` : nothing;
     const own = mine ? notes.filter(({ id }) => !ui.closed.has(id)).map(({ id, href, what, close }) => {
@@ -155,8 +161,8 @@ export function mountHome(place, { home, data, read, sheet, notes = [], seen: ol
       ${!navigator.onLine && state.read ? html`<p class="ok-problem is-list" role="status"><span>${t.offline(shortMoment(state.read))}</span></p>` : again.length ? listProblem([missing.length && t.missing(named(missing)), partial.length && t.partial(named(partial))].filter(Boolean).join(" "), () => again.forEach((id) => home.load(id))) : nothing}
       ${wrong.map(([source, { wrong: n }]) => above(t.wrong)({ source, n }))}${more.map(above(t.over))}${mine && further.length ? html`<p class="ok-own-note" role="status"><span>${further.length > 1 ? t.moreOfAll(new Intl.ListFormat("es").format(further.map(({ id }) => t.moreNames[id]))) : t.moreIn[further[0].id][0]}</span>${further.map(({ id, href }) => (href ? html`<a href=${href} target=${/^https?:/.test(href) ? "_blank" : nothing} rel=${/^https?:/.test(href) ? "noopener" : nothing}>${t.moreIn[id][1]}</a>` : nothing))}</p>` : nothing}
       ${today?.rows.length && before * ROW > innerHeight ? html`<p class="ok-own-note"><span>${t.today(today.all)}</span><a href="#ok-g-today" @click=${(event) => { event.preventDefault(); focusRow(today.rows[0].key); }}>${t.seeToday}</a></p>` : nothing}
-      ${mine ? held : nothing}
-      ${mine ? repeat(groups, ({ id }) => id, (one, i) => group(one.id, t.groups[one.id] ?? B.groups[one.id], one.all, drawn(one), one.id === "late" || (one.id === "first" && one.rows.some((row) => row.urgency === "late")), i ? nothing : choose)) : none ? nothing : drawn(groups[0])}
+      ${foot ? nothing : held}
+      ${mine ? repeat(groups, ({ id }) => id, (one, i) => group(one.id, t.groups[one.id] ?? B.groups[one.id], one.all, drawn(one), one.id === "late" || (one.id === "first" && one.rows.some((row) => row.urgency === "late")), i ? nothing : beside)) : none ? nothing : drawn(groups[0])}
       ${!none ? nothing : waiting ? loading() : again.length || wrong.length || (mine && (further.length || sources.some(([, source]) => source.next))) ? nothing : unread ? listProblem(t.noClients, () => readLists()) : empty(t.empty[view])}
       ${instead && ui.clients?.length
         ? group("clients", t.clients, ui.clients.length, html`<ul class="ok-rows">${ui.clients.map((one) => html`<li class="ok-client"><a class="ok-row-main" href=${clientPageOf(one.id, PAGES.clients)}><b>${one.name}</b></a></li>`)}</ul>`) : nothing}
@@ -164,7 +170,7 @@ export function mountHome(place, { home, data, read, sheet, notes = [], seen: ol
       ${mine ? sources.map(([id, source]) => (!source.next ? nothing : source.failed ? listProblem(t.olderDown, () => home.load(id, true)) : html`<button class="ok-older" type="button" @click=${() => home.load(id, true)}>${t.older(source.beyond)}</button>`)) : nothing}
       ${mine && home.finished ? finished(state) : nothing}
       ${view === "arrived" ? sources.map(([, { all, beyond }]) => (all ? html`<a class="ok-older" href=${all} target="_blank" rel="noopener">${t.allInPlane(beyond)}</a>` : nothing)) : nothing}
-      ${mine ? nothing : held}
+      ${foot ? held : nothing}
     </section>`;
   }
 

@@ -399,17 +399,30 @@ export function firstOf(groups) {
   return [{ id: "first", rows: top }, ...rest].filter((group) => group.rows.length);
 }
 
-/** Whose a row is, by name: a client, or those of the ads or the pieces it adds up. */
-const namesOf = (row) => [...new Set((row.client ? [row.client] : (row.ads ?? []).map((ad) => ad.client)).map((one) => one?.name).filter(Boolean))];
-/** The clients there is something of in these groups, by name, each with how many rows name it, counted as countOf does. */
-export function clientsIn(groups) {
-  const many = new Map();
-  for (const { id, rows } of groups) for (const row of rows) for (const name of namesOf(row)) many.set(name, (many.get(name) ?? 0) + (id === "others" ? 0 : 1));
-  return [...many].map(([name, n]) => ({ name, n })).sort((a, b) => a.name.localeCompare(b.name, "es"));
+/** Whose a row is: a client, or those of the ads or the pieces it adds up. */
+const ownersIn = (row) => (row.client ? [row.client] : (row.ads ?? []).map((ad) => ad.client)).filter((one) => one?.id || one?.name);
+/**
+ * Two clients may have the same name (oiksys-client-registry-v1), so what tells them apart is their identifier. A row that
+ * comes with the name alone is of the only client that has it; when several do, nobody knows whose it is and it goes by itself.
+ */
+function tellApart(groups, known) {
+  const names = new Map(), ids = new Map(), registered = ({ id }) => CLIENT_ID.test(id ?? "");
+  for (const one of [...groups.flatMap(({ rows }) => rows.flatMap(ownersIn)), ...known]) if (registered(one) && one.name) names.set(one.id, one.name);
+  for (const [id, name] of names) ids.set(name, ids.has(name) ? null : id);
+  return { names, idsOf: (row) => new Set(ownersIn(row).map((one) => (registered(one) ? one.id : ids.get(one.name) ?? one.name)).filter(Boolean)) };
+}
+/**
+ * The clients there is something of in these groups, each with how many rows are of it, counted as countOf does.
+ * @param {{ id: string, name: string }[]} [known]  the clients of this person, for the row that brings only the identifier or only the name
+ */
+export function clientsIn(groups, known = []) {
+  const many = new Map(), { names, idsOf } = tellApart(groups, known);
+  for (const { id, rows } of groups) for (const row of rows) for (const own of idsOf(row)) many.set(own, (many.get(own) ?? 0) + (id === "others" ? 0 : 1));
+  return [...many].map(([id, n]) => ({ id, name: names.get(id) ?? id, n })).filter(({ name }) => !CLIENT_ID.test(name)).sort((a, b) => a.name.localeCompare(b.name, "es") || (a.id < b.id ? -1 : 1));
 }
 /** The groups with only what is of one client. A row that adds up several is not theirs alone: it goes apart, at the end. */
-export function onlyOf(groups, name) {
-  const own = groups.map((group) => ({ ...group, rows: group.rows.filter((row) => namesOf(row).includes(name)) })), alone = (row) => namesOf(row).length === 1;
+export function onlyOf(groups, id, known = []) {
+  const { idsOf } = tellApart(groups, known), own = groups.map((group) => ({ ...group, rows: group.rows.filter((row) => idsOf(row).has(id)) })), alone = (row) => idsOf(row).size === 1;
   return [...own.map((group) => ({ ...group, rows: group.rows.filter(alone) })), { id: "shared", rows: own.flatMap((group) => group.rows.filter((row) => !alone(row))) }].filter((group) => group.rows.length);
 }
 

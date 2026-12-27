@@ -78,7 +78,7 @@ const formProblem = (problem) => (problem.kind === "repeated" ? t.form[problem.a
  */
 export function mountClients(place, { clients, blocks, data, costs, manages, connect = async () => null, administrators = async () => null }) {
   // What is only of this screen: the to-do being written for the open client, and the question that is open.
-  const ui = { text: "", problem: null, filter: false, connect: undefined, who: "" }, seen = { open: null, focus: null, problem: null, rows: 0 }, left = settling(place), at = heights(), me = data.person?.id;
+  const ui = { text: "", problem: null, filter: false, connect: undefined, who: "" }, seen = { open: null, focus: null, problem: null, rows: 0, own: 0 }, left = settling(place), at = heights(), me = data.person?.id;
   let question = null;
   const has = (...ids) => blocks.some((block) => ids.includes(block.id));
 
@@ -181,10 +181,13 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
     };
     // What this person has to do about this client in the other applications, as Inicio says it: beside it, «Nada pendiente» was not true.
     const own = better("client") ? clients.workOf(clients.client().id).filter(({ key }) => !key.startsWith("todos:")) : [];
+    // One line says how whole that is: a part is not said to be all, nor that there is nothing while something has not answered.
+    const known = better("client") ? clients.workIs() : "all";
     const FEW = 5, open = ui.work === clients.client().id || own.length <= FEW + 1, few = open ? own : own.slice(0, FEW);
-    return html`${!own.length ? nothing : html`<ul class="ok-todos is-own">${repeat(few, (row) => row.key, (row) => html`<li data-key=${row.key}><span><b><a href=${PAGES.home + addressOf("", { view: { arrived: "arrived", later: "later" }[row.place] ?? "mine", open: row.key })}>${together(row.title)}</a></b><small><span>${row.place === "mine" ? T.home.sources[row.key.split(":")[0]] ?? B.client.yours : B.client[row.place]}</span>${row.until ? html`<span>${t.backOn(namedDay(row.until))}</span>` : row.due ? html`<span ?data-late=${row.late}>${shortDay(row.due)}</span>` : nothing}</small></span>${icon("forward")}</li>`)}</ul>${open ? nothing : html`<button class="ok-older" type="button" @click=${() => { ui.work = clients.client().id; draw(); }}>${B.client.more(own.length - FEW)}</button>`}`}
-    ${better("client") && clients.workDown() ? quiet(B.client.unread) : nothing}
-    ${answer.kind === "empty" ? (own.length ? nothing : quiet(better("client") ? B.client.none : t.todos.empty)) : html`<ul class="ok-todos">${repeat(answer.rows.map(clients.back), (row) => row.key, (row) => {
+    return html`${!own.length ? nothing : html`<ul class="ok-todos is-own">${repeat(few, (row) => row.key, (row) => html`<li data-key=${row.key}><span><b><a href=${PAGES.home + addressOf("", { view: { arrived: "arrived", later: "later" }[row.place] ?? "mine", open: row.key })}>${together(row.title)}</a></b><small><span>${row.place === "mine" ? T.home.sources[row.key.split(":")[0]] ?? B.client.yours : B.client[row.place]}</span>${row.until ? html`<span>${t.backOn(namedDay(row.until))}</span>` : row.due ? html`<span ?data-late=${row.late}>${shortDay(row.due)}</span>` : nothing}</small></span>${icon("forward")}</li>`)}</ul>${open ? nothing : html`<button class="ok-older" type="button" @click=${() => { ui.work = clients.client().id; draw(); }}>${B.client.rest(own.length - FEW)}</button>`}`}
+    ${known === "reading" ? html`<div class="ok-block-wait" aria-hidden="true"><i></i><i></i></div>` : nothing}
+    ${known === "all" ? nothing : html`<p class="ok-quiet" role="status">${B.client[known]}${known === "more" ? html` <a href=${PAGES.home}>${B.client.where}</a>` : nothing}</p>`}
+    ${answer.kind === "empty" ? (own.length || known !== "all" ? nothing : quiet(better("client") ? B.client.none : t.todos.empty)) : html`<ul class="ok-todos">${repeat(answer.rows.map(clients.back), (row) => row.key, (row) => {
       const why = state.problems.get(row.key) ?? (ui.why?.key === row.key ? ui.why : null), items = more(row), busy = state.busy.has(row.key), who = row.people[0];
       return html`<li data-key=${row.key} ?data-busy=${busy}>
         <span><b>${together(row.title)}</b><small><span>${!who ? t.todos.nobody : who.id === me ? t.todos.mine : who.name}</span>${row.until ? html`<span>${t.backOn(namedDay(row.until))}</span>` : row.due ? html`<span ?data-late=${row.due < today()}>${shortDay(row.due)}</span>` : nothing}</small></span>
@@ -207,7 +210,8 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
    * One that has nothing of this person's, or that needs a client in Plane that is not there, is not shown.
    */
   function allBlocks(one) {
-    ui.whole ||= !blocks.some((block) => !block.id.startsWith("tool:") && fits(block, one) && (clients.answer(block.id)?.kind ?? "loading") === "loading");
+    // What waits for this person goes first in the page: it comes out with the rest, and pushes nothing.
+    ui.whole ||= !(better("client") && has("todos") && clients.workIs() === "reading") && !blocks.some((block) => !block.id.startsWith("tool:") && fits(block, one) && (clients.answer(block.id)?.kind ?? "loading") === "loading");
     if (!ui.whole) return loading();
     const shown = blocks.filter((block) => fits(block, one) && !["omit", "link"].includes(clients.answer(block.id)?.kind)), alone = aloneOf(shown.map(({ id }) => id));
     if (!better("client")) return html`<div class="ok-blocks">${repeat(shown, (block) => block.id, (block) => blockOf(block, one, alone.has(block.id)))}</div>`;
@@ -231,7 +235,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
       : app ? html`<dl class="ok-about">${answer.items.map(item => html`<div><dt>${item.label}</dt><dd>${item.text}</dd></div>`)}</dl>`
       : id === "todos" ? todoList(answer) : kind === "why" ? quiet(t.crm.why[answer.status]) : kind === "empty" ? quiet(t[id].empty)
       : BLOCKS[id](answer, { retry: () => clients.retry(id), href: block.href, opens: data.sources?.includes("pieces"), costs: (own) => costs(own, clients.answer("ads")) });
-    return html`<section class="ok-block-of" data-block=${id} ?data-alone=${alone} aria-labelledby="ok-b-${id}" aria-busy=${kind === "loading" && !tool ? "true" : nothing}>
+    return html`<section class="ok-block-of" data-block=${id} ?data-alone=${alone} aria-labelledby="ok-b-${id}" aria-busy=${(kind === "loading" && !tool) || (id === "todos" && better("client") && clients.workIs() === "reading") ? "true" : nothing}>
       <header><h3 id="ok-b-${id}">${name}</h3>${ready && answer && "dates" in answer && !(part && answer.dates === clients.answer("ads")?.dates) ? html`<span>${answer.dates ?? t.noDates}</span>` : nothing}${block.simulated && ready ? simulated(block.label) : nothing}${href && !part ? html`<a href=${href} aria-label=${t.open(block.label)}>${a.open}</a>` : nothing}</header>
       ${said()}
     </section>`;
@@ -287,9 +291,10 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
       ${keyed(open, !side ? nothing : one ? page(one) : html`<article class="ok-panel">${empty(t.unknown, html`${kept(clients.draftOf())}${button({ label: t.list, click: () => clients.open(null) })}`)}</article>`)}
       ${doneLine({ done, name: done && (done.free != null ? a.did.free(done.free) : done.action === "given" ? a.did.given(done.to) : t.did[done.action] ?? a.did[done.action]), undo: (done?.undo || done?.todo) && clients.undo, dismiss: clients.dismiss })}
     </div>`, place);
-    const rows = clients.waiting() ?? 0;
-    if (opened) left(false); else if (rows < seen.rows) left();
-    seen.rows = rows;
+    const rows = clients.waiting() ?? 0, own = better("client") && open ? clients.workOf(open).length : 0;
+    // What comes late goes above the to-dos: a press that was for one of them is not for the one that has taken its place.
+    if (opened) left(false); else if (rows < seen.rows || own > seen.own) left();
+    Object.assign(seen, { rows, own });
     // The focus: to the client that has just opened, and back to its row when it closes.
     if (opened) open ? at.opened() : at.closed();
     if (opened && open) place.querySelector("#ok-client-title")?.focus({ preventScroll: true });

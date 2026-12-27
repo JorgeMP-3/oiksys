@@ -24,7 +24,7 @@ export function createClients({ reads, blocks, send, address, figures = false, d
   const place = () => { const search = address.search(); return { chosen: chosenOf(search), period: clientPeriodOf(search) }; };
   const WORK = Object.keys(reads.work ?? {}), unread = () => Object.fromEntries(WORK.map((id) => [id, { kind: "loading", rows: [] }]));
   let beside = new Map();
-  let state = { ...place(), filter: listFilterOf(address.search()), list: { kind: "loading", clients: [] }, figures: { kind: figures ? "loading" : "absent", of: new Map() }, work: unread(), together: false, later: new Map(), archived: null,
+  let state = { ...place(), filter: listFilterOf(address.search()), list: { kind: "loading", clients: [] }, figures: { kind: figures ? "loading" : "absent", of: new Map() }, work: unread(), together: false, later: new Map(), laterKnown: !reads.later, archived: null,
     busy: new Set(), problems: new Map(), form: null, done: null, focus: null };
   const set = (change) => {
     state = { ...state, ...change };
@@ -60,20 +60,22 @@ export function createClients({ reads, blocks, send, address, figures = false, d
   async function readOne(id) {
     const still = last("beside " + id);
     if (id === "figures") return reads.figures(state.list.clients.filter((one) => !one.directoryOnly)).then(({ of, totals }) => still() && set({ figures: { kind: of.size ? "ready" : "absent", of, totals } }), (error) => still() && set({ figures: { kind: error?.status === 403 ? "denied" : "down", of: new Map() } }));
-    if (id === "later") return reads.later().then((later) => still() && set({ later }), () => {});
+    if (id === "later") return reads.later().then((later) => still() && set({ later, laterKnown: true }), () => still() && set({ laterKnown: true }));
     const answer = await reads.work[id]().then((rows) => { const { wrong, stray, missing, partial, more, next } = about(rows); return { kind: "ready", rows, wrong: wrong.length + stray.length, short: missing.length + partial.length > 0, more: more.length > 0 || Boolean(next) }; }, (error) => (isAbsent(error) ? { kind: "absent", rows: [] } : { kind: "down", rows: strict ? [] : state.work[id].rows }));
     if (still()) set({ work: { ...state.work, [id]: answer } });
   }
   /** After a long while away, what has to wait for the list to be back does not keep what it said: it may be of nobody here any more. */
   function drop() {
     const has = (id) => due.has(id);
-    if (strict && due.size) set({ work: { ...state.work, ...Object.fromEntries(WORK.filter(has).map((id) => [id, { kind: "loading", rows: [] }])) }, ...(has("later") ? { later: new Map() } : {}), ...(has("figures") ? { figures: { kind: "loading", of: new Map() } } : {}), together: state.together && !WORK.every(has) });
+    if (strict && due.size) set({ work: { ...state.work, ...Object.fromEntries(WORK.filter(has).map((id) => [id, { kind: "loading", rows: [] }])) }, ...(has("later") ? { later: new Map(), laterKnown: false } : {}), ...(has("figures") ? { figures: { kind: "loading", of: new Map() } } : {}), together: state.together && !WORK.every(has) });
   }
+  // With a client open, what waits for this person is in its page, and the figures of the list are not: they are read last.
+  const following = () => { const all = [...due]; return (better("client") && state.chosen.kind !== "list" && all.find((id) => id !== "figures")) || all[0]; };
   async function readBeside(ids = BESIDE) {
     for (const id of ids) due.add(id);
     if (!due.size || hidden()) return drop();
     // All at once the first time: the lines do not come in one by one under the finger.
-    const show = () => state.together || set({ together: true }), limit = setTimeout(show, TOGETHER), next = async () => { for (const id of due) { if (hidden()) return drop(); due.delete(id); await readOne(id); } };
+    const show = () => state.together || set({ together: true }), limit = setTimeout(show, TOGETHER), next = async () => { for (let id = following(); id; id = following()) { if (hidden()) return drop(); due.delete(id); await readOne(id); } };
     await Promise.all([next(), next()]);
     clearTimeout(limit);
     // With a client open too, when nothing is left to read: the list is then whole when they come back to it.
@@ -334,6 +336,11 @@ export function createClients({ reads, blocks, send, address, figures = false, d
     workMore: () => WORK.some((id) => state.work[id].more),
     /** Whether something came that cannot be a row, or that does not say well whose it is. It may be of any client, and reading it again would not help. */
     workWrong: () => WORK.some((id) => state.work[id].wrong > 0),
+    /**
+     * How whole is what this page has of what waits for this person. `reading`: something has not answered yet, `unread`: it
+     * could not be read, or came badly, and `more`: there is more in Inicio. Only with `all` may it be said that there is nothing.
+     */
+    workIs: () => (!WORK.length ? "all" : !state.together || !state.laterKnown || WORK.some((id) => state.work[id].kind === "loading") ? "reading" : WORK.some((id) => unsure(id) || state.work[id].wrong > 0) ? "unread" : WORK.some((id) => state.work[id].more) ? "more" : "all"),
     back,
     href: (id) => query({ cliente: id }) || "?",
     // For another person: the client and its period, and not what this one was filtering.

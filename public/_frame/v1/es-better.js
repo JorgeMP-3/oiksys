@@ -3,8 +3,9 @@ import { clientText } from "./client-words.js";
 
 export default {
   client: {
-    name: "Lo que hay pendiente", jump: "Ir a una parte de la ficha", none: "Nada pendiente, ni tuyo ni del equipo.", unread: "No se ha podido leer todo lo que te toca. Puede faltar algo aquí.", yours: "Te toca", others: "Espera a otra persona", arrived: "Aviso", later: "Más tarde", more: (n) => `Ver ${n} más`,
+    name: "Lo que hay pendiente", jump: "Ir a una parte de la ficha", none: "Nada pendiente, ni tuyo ni del equipo.", reading: "Todavía se está leyendo lo que te toca. Puede faltar algo aquí.", unread: "No se ha podido leer todo lo que te toca. Puede faltar algo aquí.", more: clientText("Puede haber más de este cliente."), where: "Verlo en Inicio", yours: "Te toca", others: "Espera a otra persona", arrived: "Aviso", later: "Más tarde", rest: (n) => `Ver ${n} más`,
   },
+  reading: "Leyendo el resto…",
   groups: { first: "Lo primero", shared: clientText("Con otros clientes") },
   filter: { all: clientText("Todos los clientes"), label: clientText("Ver lo de un cliente") },
   said: { page: "Ver ficha" },

@@ -24,11 +24,24 @@ test("what is late and what is urgent are one group, in that order, and the piec
 test("of one client: what is theirs in its group, and what adds up several apart, at the end", () => {
   const hotel = { id: "cl_1", name: "Hotel" }, shop = { id: "cl_2", name: "Óptica" };
   const groups = [{ id: "late", rows: [one("a", { client: shop })] }, { id: "today", rows: [one("b", { client: hotel }), one("both", { ads: [{ client: hotel }, { client: shop }] }), one("twice", { ads: [{ client: hotel }, { client: hotel }] }), one("nobody")] }];
-  assert.deepEqual(clientsIn(groups), [{ name: "Hotel", n: 3 }, { name: "Óptica", n: 2 }]);
-  assert.deepEqual(names(onlyOf(groups, "Hotel")), [["today", "b twice"], ["shared", "both"]]);
-  assert.deepEqual(names(onlyOf(groups, "Óptica")), [["late", "a"], ["shared", "both"]]);
-  assert.deepEqual(onlyOf(groups, "Otro"), []);
-  assert.deepEqual(clientsIn([{ id: "others", rows: [one("c", { client: hotel })] }]), [{ name: "Hotel", n: 0 }], "what waits for another person is not counted, as in the tab");
+  assert.deepEqual(clientsIn(groups), [{ ...hotel, n: 3 }, { ...shop, n: 2 }]);
+  assert.deepEqual(names(onlyOf(groups, "cl_1")), [["today", "b twice"], ["shared", "both"]]);
+  assert.deepEqual(names(onlyOf(groups, "cl_2")), [["late", "a"], ["shared", "both"]]);
+  assert.deepEqual(onlyOf(groups, "cl_3"), []);
+  assert.deepEqual(clientsIn([{ id: "others", rows: [one("c", { client: hotel })] }]), [{ ...hotel, n: 0 }], "what waits for another person is not counted, as in the tab");
+});
+
+test("two clients with the same name are two, and what comes with the name alone is not given to either", () => {
+  const first = { id: "cl_1", name: "Hotel" }, second = { id: "cl_2", name: "Hotel" }, shop = { id: "cl_3", name: "Óptica" };
+  const groups = [{ id: "today", rows: [one("a", { client: first }), one("b", { client: second }), one("both", { ads: [{ client: first }, { client: second }] }), one("unsaid", { client: { id: null, name: "Hotel" } })] }];
+  assert.deepEqual(clientsIn(groups), [{ id: "Hotel", name: "Hotel", n: 1 }, { ...first, n: 2 }, { ...second, n: 2 }]);
+  assert.deepEqual(names(onlyOf(groups, "cl_1")), [["today", "a"], ["shared", "both"]], "what is of both is not of one alone");
+  assert.deepEqual(names(onlyOf(groups, "Hotel")), [["today", "unsaid"]]);
+  // One client alone with that name: the row that brings the name, the project of Plane or only the identifier is theirs.
+  const own = [{ id: "today", rows: [one("whole", { client: shop }), one("name", { client: { id: null, name: "Óptica" } }), one("project", { client: { id: "0f8e-uuid", name: "Óptica" } }), one("id", { client: { id: "cl_3", name: "" } })] }];
+  assert.deepEqual([clientsIn(own), names(onlyOf(own, "cl_3"))], [[{ ...shop, n: 4 }], [["today", "whole name project id"]]]);
+  const bare = [{ id: "today", rows: [one("id", { client: { id: "cl_3", name: "" } })] }];
+  assert.deepEqual([clientsIn(bare), clientsIn(bare, [shop])], [[], [{ ...shop, n: 1 }]], "an identifier is not said as a name: the list of clients says it");
 });
 
 test("with days missing, more is at least that much, and fewer is not known", () => {
