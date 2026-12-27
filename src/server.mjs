@@ -1868,9 +1868,10 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     } catch (error) {
       const status = error instanceof OAuthError && [400, 401, 403, 404, 405, 409, 413, 415, 429, 503].includes(error.status) ? error.status : 503;
       // Never log the URL/query, cookies, Basic, bearer, bodies or messages of the issuer.
-      // A sign-in that another tab replaced, or that waited longer than FLOW_TTL, ends on the sign-in page, which says to
-      // press «Entrar» again. Not over an open session: that address would show the home page of somebody else.
-      if (!res.headersSent && signInOpen && !SERVICES.plane && [400, 401].includes(status) && req.method === "GET"
+      // A sign-in that another tab replaced, that waited longer than FLOW_TTL or that the accounts service did not answer
+      // ends on the sign-in page, which says to press «Entrar» again. Not over an open session: that address would show
+      // the home page of somebody else.
+      if (!res.headersSent && signInOpen && !SERVICES.plane && [400, 401, 503].includes(status) && req.method === "GET"
           && req.url.split("?")[0] === "/auth/oidc/callback" && !await store.get(cookies(req).get(COOKIE)).catch(() => true))
         return res.writeHead(303, { location: "/?aviso=entrada-sin-acabar" }).end();
       if (!res.headersSent && req.url.startsWith("/api/webs")) json(res,status,{error:websError(error instanceof OAuthError ? error.code : "webs_unavailable")});

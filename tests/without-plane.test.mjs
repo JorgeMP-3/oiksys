@@ -13,6 +13,7 @@ const { build } = await import("../src/build.mjs");
 const { loadConfig } = await import("../src/config.mjs");
 const { INSTALLATION, SITE, SERVICES, installationAddresses } = await import("../src/installation.mjs");
 const { IdentityMap } = await import("../src/auth-oidc/identity-map.mjs");
+const { OidcError } = await import("../src/auth-oidc/client.mjs");
 const { issueForInstallation } = await import("../src/auth-oidc/emergency.mjs");
 const { APPS, APP_ACTIONS, parseServices, tokenHash } = await import("../src/permissions.mjs");
 const { ClientRegistry } = await import("../src/clients.mjs");
@@ -305,6 +306,12 @@ test("an account that lost its access does not keep the browser for itself", asy
     assert.ok(!refused.headers.getSetCookie().some(value => value.startsWith("__Host-nexo=")));
     assert.deepEqual(orders.splice(0), [["logout", { subject: "stranger", sid }]]);
   }
+
+  // When the accounts service does not answer the last request of a sign-in, the person can press «Entrar» again.
+  config.oidc.client.exchange = async () => { throw new OidcError(503); };
+  const unanswered = await login("initial");
+  assert.deepEqual([unanswered.status, unanswered.headers.get("location")], [303, "/?aviso=entrada-sin-acabar"]);
+  assert.ok(!unanswered.headers.getSetCookie().some(value => value.startsWith("__Host-nexo=")));
 });
 
 test("a guest invitation is never a team account, even before delivery or after a first sign-in", async t => {
