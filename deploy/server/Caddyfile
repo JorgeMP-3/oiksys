@@ -164,7 +164,7 @@
 		path /if/flow/company-start/
 		vars_regexp earlier {http.request.uri.query.next} ^/if/flow/company-activate/\?flow_token=(\w+)$
 	}
-	redir @earlier /if/flow/company-activate/?invitation={re.earlier.1}
+	redir @earlier /if/flow/company-activate/?invitation_token={re.earlier.1}
 	# «Volver al portal» and «¿No eres tú?» lead here.
 	redir /flows/-/cancel/ https://{$PORTAL}/
 	@flows path_regexp ^/(if/flow|api/v3/flows/executor)/(company-login|company-activate|company-authorize)/$

@@ -43,7 +43,7 @@ docker run --rm --network none \
 
     # Links sent before the enrolment had a single page, and the way out of its pages.
     goes() { wget -qS -O/dev/null "$login$1" 2>&1 | grep -qix " *location: $2" || { echo "$1 does not go to $2"; exit 1; }; }
-    goes "/if/flow/company-start/?next=/if/flow/company-activate/%3Fflow_token%3Dsample" "/if/flow/company-activate/?invitation=sample"
+    goes "/if/flow/company-start/?next=/if/flow/company-activate/%3Fflow_token%3Dsample" "/if/flow/company-activate/?invitation_token=sample"
     goes /flows/-/cancel/ https://school.music.ts.net:8471/
     for path in "/if/flow/company-start/" "/if/flow/company-start/?next=//elsewhere.example/?flow_token=sample"; do
         if wget -qO/dev/null "$login$path" 2>/dev/null; then echo "$path is open"; exit 1; fi

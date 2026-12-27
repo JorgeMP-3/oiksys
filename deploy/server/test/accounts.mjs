@@ -24,6 +24,8 @@ function mailboxOrigin() {
   return "http://" + mailbox + ":8025";
 }
 
+// Only the mail has them.
+const keys = new Set();
 async function invitation(email) {
   const inbox = mailboxOrigin();
   // Synchronous operator commands can stop and restart Mailpit at the same
@@ -36,9 +38,10 @@ async function invitation(email) {
     if (latest) {
       const { Text, HTML } = await api("message/" + latest.ID);
       const url = new URL(Text.match(/https:\/\/\S+/)[0]);
-      assert.ok(url.origin === login && url.pathname === "/if/flow/company-activate/" && url.searchParams.get("invitation"));
+      assert.ok(url.origin === login && url.pathname === "/if/flow/company-activate/" && url.searchParams.get("invitation_token"));
       assert.ok(HTML.includes("#0047ff") && HTML.includes(url.href));
       assert.ok(!/<img\b|\bsrc=|url\(/i.test(HTML));
+      keys.add(url.searchParams.get("invitation_token"));
       return url.href;
     }
     await wait(500);
@@ -221,7 +224,7 @@ const account = page => page.locator("[data-ok-who] > summary:visible").click();
 
 const cli = (...args) => execFileSync("deploy/server/oiksys", args, { stdio: "pipe", encoding: "utf8" });
 const database = (sql, name = "bff") => execFileSync("docker", ["exec", "oiksys-postgres-1", "psql", "-U", "postgres",
-  "-d", name, "-v", "ON_ERROR_STOP=1", "-tAc", sql], { stdio: "pipe", encoding: "utf8" }).trim();
+  "-d", name, "-v", "ON_ERROR_STOP=1", "-tAc", sql], { stdio: "pipe", encoding: "utf8", maxBuffer: 2 ** 28 }).trim();
 const order = (page, body) => page.evaluate(async body => {
   const { csrf_token } = await (await fetch("/auth/session")).json();
   return (await fetch("/api/admin/identities", { method: "POST", body: JSON.stringify(body),
@@ -534,6 +537,15 @@ async function check() {
 
 try {
   await check();
+  step = "look for the links in the records";
+  const records = database("SELECT string_agg(context::text, ' ') FROM authentik_events_event", "authentik")
+    + ["login", "invitations", "proxy", "portal"].map(name => {
+      const { stdout, stderr } = spawnSync("docker", ["logs", `oiksys-${name}-1`], { encoding: "utf8", maxBuffer: 2 ** 28 });
+      return stdout + stderr;
+    }).join(" ");
+  assert.ok(records.includes("company-activate") && keys.size > 0);
+  for (const key of keys) assert.ok(!records.includes(key), "A record keeps the link of an invitation");
+  console.log("No event or log keeps the link of an invitation");
   assert.equal(external.size, 0, "A page requested an external resource");
 } catch (error) {
   console.error("Failed at", step, error.name, error.cause?.code ?? "", error.stack?.match(/(?:accounts|applications|shared-browser).mjs:\d+/g)?.join(", "));

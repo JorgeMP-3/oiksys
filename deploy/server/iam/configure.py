@@ -86,16 +86,17 @@ from authentik.flows.models import FlowToken
 http = request.http_request
 plan = request.context["flow_plan"].context
 address = QueryDict(http.GET.get("query", ""))
-link = address.get("invitation")
+# Authentik hides this name in its record of events, as it does with everything called token.
+link = address.get("invitation_token")
 # The portal sends the browser back with the state of the plan. It never sees the link.
 if not link and address.get("state") and address["state"] == plan.get("state"):
-    link = plan["invitation"]
+    link = plan["invitation_token"]
 grant = FlowToken.objects.filter(key=link or "", flow__slug="company-activate", user__is_active=True).first()
 # Finishing deletes the link. The first sign-in ends it even if that last step was lost.
 if grant and grant.user.last_login and (
         grant.user.last_login.timestamp() > grant.user.attributes.get("grant", {}).get("recovery", 0)):
     grant = None
-mine = bool(grant) and plan.get("invitation") == link
+mine = bool(grant) and plan.get("invitation_token") == link
 if mine:
     plan["pending_user"] = grant.user
 """
@@ -121,8 +122,8 @@ OTHER = """
 if mine:
     return False
 typed = http.method == "POST" and {"password", "code"} & set(http.data)
-if "invitation" not in plan and not typed:
-    plan.update(invitation=link, pending_user=grant.user)
+if "invitation_token" not in plan and not typed:
+    plan.update(invitation_token=link, pending_user=grant.user)
     return False
 if http.method == "POST":
     http.session["company_again"] = str(grant.user.uuid)
@@ -143,7 +144,7 @@ from urllib.parse import urlencode
 from authentik.providers.oauth2.models import OAuth2Provider
 if mine and address.get("state"):
     plan["portal_closed"] = True
-    plan["redirect_stage_target"] = "/if/flow/company-activate/?" + urlencode(dict(invitation=link))
+    plan["redirect_stage_target"] = "/if/flow/company-activate/?" + urlencode(dict(invitation_token=link))
     return True
 if not mine or plan.get("portal_closed"):
     plan.pop("redirect_stage_target", None)
@@ -159,7 +160,7 @@ DONE = INSIDE + """
 if mine:
     grant.delete()
     plan["finished"] = True
-return mine or bool(plan.get("finished") and plan.get("invitation") == link)
+return mine or bool(plan.get("finished") and plan.get("invitation_token") == link)
 """
 # Prompts show HTML. An address cannot carry any, and it is escaped all the same.
 ACCOUNT = f"""

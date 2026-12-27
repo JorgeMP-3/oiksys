@@ -102,7 +102,7 @@ def issue(user, request_id, recovery=False):
     # spend the link on the first page and add to it whatever plan the browser already had.
     token = FlowToken.objects.create(identifier="invite-" + str(user.uuid), user=user, flow=flow, expires=expires,
                                      _plan=FlowToken.pickle(FlowPlan(flow.pk.hex)))
-    send(user.email, "https://" + os.environ["LOGIN"] + "/if/flow/company-activate/?invitation=" + token.key)
+    send(user.email, "https://" + os.environ["LOGIN"] + "/if/flow/company-activate/?invitation_token=" + token.key)
 
 
 @transaction.atomic

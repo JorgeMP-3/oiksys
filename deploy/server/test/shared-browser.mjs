@@ -266,7 +266,7 @@ export async function sharedBrowser(tools) {
   assert.equal((await session(recovery)).guest, true);
 
   step("a link sent before the enrolment had a single page still opens it");
-  const key = new URL(await invitation(nube)).searchParams.get("invitation");
+  const key = new URL(await invitation(nube)).searchParams.get("invitation_token");
   await recovery.goto(login + "/if/flow/company-start/?" + new URLSearchParams({ next: "/if/flow/company-activate/?flow_token=" + key }));
   await first(recovery, nube);
 }

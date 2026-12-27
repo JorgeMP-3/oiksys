@@ -172,9 +172,9 @@ The [standalone server](../install.md) brings its own gateway, for its Authentik
 
 - **It asks everybody for the second factor**, whatever the role or the person has. `grupo-mfa` is answered and changes
   nothing.
-- Its links last until the person finishes or 24 hours, whichever comes first, and are only in the mail. Until then the
-  same link goes back to the enrolment. Every step looks again at whether the link is still the last one, so the earlier
-  one stops working when another goes out.
+- Its links last until the person finishes or 24 hours, whichever comes first, and are only in the mail: no log or event
+  keeps them. Until then the same link goes back to the enrolment. Every step looks again at whether the link is still the
+  last one, so the earlier one stops working when another goes out.
 - In the [Tailscale lab](../tailnet-lab.md) the invitation and issuer use the HTTPS sign-in port.
   The return address uses the HTTPS portal port on the same host. Mail stays in the lab inbox.
 - The first owner is linked once, in an empty database. No account is linked by its address.
