@@ -95,6 +95,7 @@ test("all directory phrases in both genders, preserving the original default and
   assert.equal(f["menu.clients"], "Tus comunidades y el trabajo de cada una.");
   // What came after the first version of this list, and what is written outside the frame.
   assert.equal(f["administration.local.addClient"], "Añadir comunidad");
+  for (const status of [403, 404]) assert.equal(f[`appointments.refused.${status}`], "Ya no puedes apuntar citas de esa comunidad. Lo da quien administra, en Permisos.");
   // A person from outside who signs in is not one of the list: a work, or a community, does not come in.
   for (const [key, own, person] of [["tabs.2", "Clientes", "Personas invitadas"], ["settings.clientes_pueden_entrar.label", "Los clientes pueden entrar", "Las personas invitadas pueden entrar"]])
     assert.deepEqual([original[key], m[key], f[key]], [own, person, person]);

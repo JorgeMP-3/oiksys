@@ -118,10 +118,11 @@
 /* The bar of the phone. Its names grow with the letters as far as their column lets them, take a second line, and are cut only after it. */
 .ok-bar { position: fixed; z-index: 20; inset: auto 0 0; padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--ok-line); background: var(--ok-surface); }
 .ok-bar ul { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); height: var(--ok-bar-row); }
-.ok-bar a { position: relative; display: grid; align-content: center; justify-items: center; gap: 0.25rem; height: 100%; color: var(--ok-fg-3); font-size: min(var(--ok-t-caption), max(12px, 4.2vw)); font-weight: 500; line-height: 1.1; text-align: center; text-decoration: none; }
+.ok-bar a { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; justify-items: center; gap: 0.25rem; height: 100%; color: var(--ok-fg-3); font-size: min(var(--ok-t-caption), max(12px, 4.2vw)); font-weight: 500; line-height: 1.1; text-align: center; text-decoration: none; }
 .ok-bar ul:has(li:nth-child(5)) a { font-size: min(var(--ok-t-caption), max(12px, 3.6vw)); }
-/* A long word goes on in a second line and ends in «…», which Chromium can draw some pixels beyond the text: the room at the sides is for it. */
-.ok-bar a > span { display: -webkit-box; max-width: calc(100% + 0.8em); margin-inline: -0.4em; padding-inline: 0.4em; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; text-overflow: ellipsis; text-wrap: balance; overflow-wrap: anywhere; hyphens: auto; }
+/* Two lines at most, each in a box of its own (`halves`): no word is broken, and each line ends in «…» by itself. Safari puts no dots, or puts them where nothing is missing, when the lines of one text are counted. */
+.ok-bar a > span { max-width: 100%; }
+.ok-bar a > span > span { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: top; }
 .ok-bar .ok-ic { width: min(1.375rem, 28px); height: min(1.375rem, 28px); }
 .ok-bar a[aria-current] { color: var(--ok-accent); }
 .ok-bar a[aria-current]::before { content: ""; position: absolute; top: -1px; width: 2.25rem; height: 2px; background: var(--ok-accent); }
@@ -701,7 +702,8 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-done > p:first-child { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
 .ok-done > p:first-child > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: rgb(255 255 255 / 0.76); }
 .ok-done b { font-weight: var(--ok-strong); }
-.ok-done > div { display: flex; align-items: center; }
+/* Beside what has been done, whatever else is said under it. */
+.ok-done > div { display: flex; grid-column: 2; grid-row: 1; align-items: center; }
 .ok-done button { display: grid; place-items: center; min-height: 2.75rem; padding: 0 0.75rem; border: 0; background: none; color: inherit; font: var(--ok-strong) var(--ok-t-small) / 1 var(--ok-font); cursor: pointer; }
 @media (hover: hover) { .ok-done button:hover { background: rgb(255 255 255 / 0.12); } }
 .ok-work .ok-done button:focus-visible { outline-color: currentColor; outline-offset: -3px; }
