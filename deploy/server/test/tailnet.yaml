@@ -1,0 +1,13 @@
+# Tailscale Serve supplies HTTPS outside Docker. Replace both public bindings.
+services:
+  proxy:
+    ports: !override
+      - "127.0.0.1:${PORTAL_PORT}:8083"
+      - "127.0.0.1:${LOGIN_PORT}:8084"
+    environment:
+      PORTAL_SITE: http://${TAILNET_HOST}:8083
+      LOGIN_SITE: http://${TAILNET_HOST}:8084
+      PORTAL_PORT: ${PORTAL_PORT}
+      HSTS: -Strict-Transport-Security
+    volumes:
+      - ./test/portal.caddy:/etc/caddy/portal/lab.caddy:ro

@@ -32,5 +32,6 @@
     "owner": "Comprobando la cuenta del propietario.",
     "open": "Abriendo el portal y comprobando sus direcciones."
   },
+  "labUnavailable": "El laboratorio no responde en el puerto local de {name}. Revisa oiksys status y docker logs oiksys-proxy-1.",
   "httpsUnavailable": "No hay conexión HTTPS con {name}. Revisa el DNS, los puertos 80 y 443 y docker logs oiksys-proxy-1. Ejecuta oiksys stop y después oiksys start."
 }

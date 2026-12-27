@@ -331,7 +331,7 @@ Two machines take part, and they can be the same one. The **server** runs the in
 
 ### 1. Install
 
-On the server, from the root of the repository. `--lab` accepts only names ending in `.test`, asks for no mail relay and needs nothing in the public DNS. The invented company has its logo in the repository.
+On the server, from the root of the repository. `--lab` asks for no mail relay and needs nothing in the public DNS. It accepts two names ending in `.test`, as here, or the name of one machine in Tailscale with two ports. With that one the lab opens on a phone, and its steps are others: [Open a lab on a phone through Tailscale](tailnet-lab.md). The invented company has its logo in the repository.
 
 ```sh
 sudo deploy/server/oiksys install portal.workshop.test id.workshop.test \

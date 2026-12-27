@@ -12,7 +12,6 @@ import re
 import secrets
 import shutil
 import signal
-import socket
 import ssl
 import subprocess
 import sys
@@ -26,6 +25,7 @@ sys.path.insert(0, str(SERVER))
 sys.dont_write_bytecode = True
 import cold
 import applications
+from addresses import HOST, tailnet_ports
 from durable import flush_directory, flush_filesystem
 
 STATE = Path("/var/lib/oiksys")
@@ -38,7 +38,6 @@ LOCK = Path("/run/lock/oiksys.lock")
 QUIET = 30
 STARTED = time.monotonic()
 TEXT = json.loads((SERVER / "iam/es.json").read_text())
-HOST = r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}"
 
 
 def run(*args, **kwargs):
@@ -151,10 +150,10 @@ def preflight():
 def setup(args, initial_revision=None):
     if STATE.exists():
         sys.exit("Installation already exists. Use start to resume.")
-    if args.portal == args.login or not all(re.fullmatch(HOST, h) for h in (args.portal, args.login)):
-        sys.exit("Use two different lower-case DNS names.")
-    if args.lab and not all(h.endswith(".test") for h in (args.portal, args.login)):
-        sys.exit("The offline lab only accepts .test names.")
+    try:
+        ports = tailnet_ports(args.lab, args.portal, args.login)
+    except ValueError as error:
+        sys.exit(str(error))
     if not re.fullmatch(r"[a-z0-9._%+-]+@" + HOST, args.owner):
         sys.exit("Invalid first administrator address.")
     if not re.fullmatch(r"[^\W_][\w .·-]{0,59}", args.name) or "_" in args.name:
@@ -189,7 +188,7 @@ def setup(args, initial_revision=None):
     site = staging / "site"
     write_json(staging / "settings.json", dict(
         PORTAL=args.portal, LOGIN=args.login, LAB="1" if args.lab else "0",
-        TLS="tls internal" if args.lab else "", SMTP_HOST=host, SMTP_PORT=str(port),
+        TLS="tls internal" if args.lab and not ports else "", SMTP_HOST=host, SMTP_PORT=str(port),
         SMTP_USER=user, SMTP_FROM=sender, FIRST_ADMIN=args.owner, OWNER_NAME=args.owner_name.strip()))
     folder = staging / "secrets"
     folder.mkdir()
@@ -309,6 +308,11 @@ def compose(*args, initializing=False):
     files = ["-f", "compose.yaml"]
     if config["LAB"] == "1":
         files.extend(["-f", "test/lab.yaml"])
+        ports = tailnet_ports(True, config["PORTAL"], config["LOGIN"])
+        if ports:
+            config.update(TAILNET_HOST=config["PORTAL"].split(":")[0],
+                          PORTAL_PORT=ports["PORTAL"], LOGIN_PORT=ports["LOGIN"])
+            files.extend(["-f", "test/tailnet.yaml"])
     overlay = STATE / applications.OVERLAY
     if overlay.is_file():
         files.extend(["-f", str(overlay)])
@@ -319,8 +323,9 @@ class OperatorError(Exception):
     """A safe message for the operator. Never display raw service responses."""
 
 
-def check_https(config, timeout=90, route=None):
-    # Check what Caddy actually serves on the published port, including SNI and the trust chain.
+def check_site(config, timeout=90, route=None):
+    # Check Caddy locally. Only Tailscale Serve terminates TLS outside this host.
+    ports = tailnet_ports(config["LAB"] == "1", config["PORTAL"], config["LOGIN"])
     ca = STATE / "caddy/caddy/pki/authorities/local/root.crt" if config["LAB"] == "1" else None
     deadline = time.monotonic() + timeout
     checks = [("PORTAL", "/auth/metodos", 200), ("LOGIN", "/if/flow/company-login/", 200)]
@@ -329,16 +334,18 @@ def check_https(config, timeout=90, route=None):
     for service, path, status in checks:
         name = config[service]
         while True:
-            conn = HTTPConnection(name, 443, timeout=5)
+            port = int(ports[service]) if ports else 443
+            conn = HTTPConnection("127.0.0.1", port, timeout=5)
             try:
-                context = ssl.create_default_context(cafile=ca)
-                with socket.create_connection(("127.0.0.1", 443), timeout=5) as sock:
-                    conn.sock = context.wrap_socket(sock, server_hostname=name)
-                    if route:
-                        conn.sock.settimeout(route["timeout"] + 1)
-                    conn.request("GET", path)
-                    if conn.getresponse().status == status:
-                        break
+                conn.connect()
+                if not ports:
+                    context = ssl.create_default_context(cafile=ca)
+                    conn.sock = context.wrap_socket(conn.sock, server_hostname=name)
+                if route:
+                    conn.sock.settimeout(route["timeout"] + 1)
+                conn.request("GET", path, headers={"Host": name})
+                if conn.getresponse().status == status:
+                    break
             except (OSError, HTTPException):
                 pass
             finally:
@@ -347,7 +354,7 @@ def check_https(config, timeout=90, route=None):
                 if route:
                     raise OperatorError(f"Installed {route['id']}, but {path} did not return {status}. "
                                         "Check oiksys status or run remove-app with --keep-data.")
-                raise OperatorError(TEXT["httpsUnavailable"].format(name=name))
+                raise OperatorError(TEXT["labUnavailable" if ports else "httpsUnavailable"].format(name=name))
             time.sleep(2)
 
 
@@ -396,7 +403,7 @@ def start():
     flush_filesystem(STATE)
     say("open")
     serve("120", config["LAB"] == "1")
-    check_https(config)
+    check_site(config)
     marker.unlink(missing_ok=True)
     print("Portal https://" + config["PORTAL"] + " · " + revision())
     return routes
@@ -442,7 +449,7 @@ def change_application(args=None):
     shutil.rmtree(pending)
     if added:
         route = next(route for route in routes if route["id"] == added)
-        check_https(json.loads(SETTINGS.read_text()), max(15, route["timeout"] + 5), route)
+        check_site(json.loads(SETTINGS.read_text()), max(15, route["timeout"] + 5), route)
         print("Application ready:", added)
 
 
@@ -522,6 +529,10 @@ def switch(rollback):
             return sorted(re.findall(r"^\s*image: (.*@sha256:[a-f0-9]{64})$", manifest, re.M))
         if infrastructure(candidate) != infrastructure(RELEASE):
             sys.exit("Infrastructure versions differ. Use a migration plan.")
+        config = json.loads(SETTINGS.read_text())
+        if (tailnet_ports(config["LAB"] == "1", config["PORTAL"], config["LOGIN"])
+                and not (candidate / "deploy/server/test/tailnet.yaml").is_file()):
+            sys.exit("This release cannot serve a Tailscale lab.")
         # A failed Compose invocation or interruption must leave a durable recovery tree.
         old = STATE / "recovery"
         marker = STATE / "maintenance"
