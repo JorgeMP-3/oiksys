@@ -2,7 +2,7 @@
 // Read pending and to_review from GET /api/sections/studio and ready_to_publish from GET /api/sections/paid.
 import { displayDate } from "../../display-dates.js";
 import { blockOf } from "./dept-model.js";
-import { oldest, pieceKeyOf, versionOf } from "./home-model.js";
+import { pieceKeyOf, versionOf } from "./home-model.js";
 
 // The path of a piece, in order. «Published» is not here: no read says it today.
 export const COLUMNS = ["todo", "doing", "review", "approved"];
@@ -205,9 +205,9 @@ const decidable = (item) => item.what === "format" && !item.blocked && COMPARED.
  * The list of the page: a group for each step that this person may read, in GROUPS' order, with its rows. A row has the
  * shape of the ones of Inicio (home-model.js), so the same actions and the same panel serve it.
  * @param {object} lists  what addPage holds; `pending` and `review` are null for who may not see Estudio, `approved` for who may not see Paid Media
- * @param {{ today: string, link: Function, projects: object[], words: object, approves: boolean, longest?: boolean }} o  longest: in review, the one that has waited longest goes first, and not the ones this person decides
+ * @param {{ today: string, link: Function, projects: object[], words: object, approves: boolean }} o
  */
-export function groupsOf(lists, { today, link, projects = [], words, approves = false, longest = false, now = Date.now() }) {
+export function groupsOf(lists, { today, link, projects = [], words, approves = false, now = Date.now() }) {
   const none = emptyList(), says = (texts) => texts, labels = { untitled: words.untitled, noClient: words.noClient, ...words.kinds, phases: words.phases, openWork: null, what: words.what, review: null, unassigned: words.unassigned, noDue: words.undated, assigned: says, reviewers: says, due: says, late: says, since: says, approvedOn: says };
   const columns = flowOf({ pending: lists.pending ?? none, review: lists.review ?? none, approved: lists.approved }, { today, link, labels, projects }).filter(({ key }) => (key === "approved" ? lists.approved : lists.pending));
   const pending = new Map((lists.pending?.rows ?? []).map((item) => [item.work_item?.id, item]));
@@ -219,7 +219,7 @@ export function groupsOf(lists, { today, link, projects = [], words, approves = 
       due: card.due?.iso ?? null, late: Boolean(card.due?.late), dated: Boolean(card.due), since: item.since ?? null, approvedAt: item.approved_at ?? null, body: text(item.note), preview: item.preview?.src ? item.preview : null, approval: item.approval ?? null, blocked,
       work: item.work_item?.id ?? null, delivery: link(item.delivery?.href), ...versionOf(item), approvedBy: text(item.approved_by?.display_name), undo: item.execution_id && Date.parse(item.undo_until) > now ? { id: item.execution_id, until: item.undo_until } : null,
       actions: [...(decides ? ["approve"] : []), ...(decides && item.can?.includes("changes") ? ["changes"] : []), ...(card.href ? ["openPlane"] : [])] };
-  }).sort((x, y) => (longest && column.key === "review" ? oldest(x, y) : y.actions.includes("approve") - x.actions.includes("approve"))) }));
+  }).sort((x, y) => y.actions.includes("approve") - x.actions.includes("approve")) }));
 }
 /** The people a read names, to choose one: who has a piece and who reviews it. */
 export function peopleIn(lists, known = new Map()) {

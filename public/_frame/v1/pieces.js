@@ -9,7 +9,6 @@ import { planeLink } from "./work-model.js";
 import { sender } from "./work-actions.js";
 import { connectHref, planeLinkNeeded, planeProjectCount } from "./plane-link.js";
 import { namedSentence, readAdministrators } from "./admins-model.js";
-import { better } from "./better.js";
 import P from "./es-pieces.js";
 
 startFrame();
@@ -28,7 +27,7 @@ let projects = null, connect = null, alone = false, who = null, asked = false;
 const at = (query) => location.pathname + query;
 const address = { search: () => location.search, push: (query) => history.pushState(null, "", at(query)), replace: (query) => history.replaceState(null, "", at(query)) };
 const pieces = createPieces({ me: data.person?.id?.toLowerCase(), sees, send, address, drafts, reads: { studio: section("studio", ["nexo-estudio.v1", "nexo-estudio.v2"]), paid: section("paid", ["nexo-paid.v1"]) },
-  group: (lists, today) => groupsOf(lists, { today, link, projects: projects ?? [], words: P, approves: sees.approves, longest: better("first") }) });
+  group: (lists, today) => groupsOf(lists, { today, link, projects: projects ?? [], words: P, approves: sees.approves }) });
 
 const top = band({ onView: (view) => pieces.go({ view, step: "", sheet: false }), onAction: () => pieces.go({ sheet: true }), onBack: () => pieces.go(pieces.state().open ? { open: null } : { sheet: false }) });
 // Who only picks up what is approved has one list, and no views to choose.

@@ -22,16 +22,20 @@ const work = items => ({ schema_version: "oiksys-work.v1", items });
 // words. The door of the sample says in a header that it is on.
 const says = req => (req.headers["x-better"] ?? "").split(" ").includes("said");
 
-// Whoever has arrived is waiting: with «said», reception and who attends them still see it in Inicio, and since when.
+// With «said», an arrival is said and not only taken away: whoever attends them still reads in Inicio what they come for,
+// what the family was told and that there is a note, if it is theirs to read. Nothing is left to press but to take it back.
 function home({ today, items }, own) {
-  return work(items.filter(item => item.date === today && (own || !item.arrived)).map(item => (item.arrived ? {
-    id: item.id, title: t.waiting(item.name, item.arrivedAt, item.preparation), due: today, client: item.client,
-    context: `${t.at(item.time)} · ${item.vet.split(" ")[0]}`, text: [item.species, item.age, item.reason, item.vet].join(" · "),
-  } : {
-    id: item.id, title: t.arrival(item.name, item.time, item.preparation), due: today, client: item.client,
-    ...(item.canRecord && { completion: { label: own ? t.mark : t.arrived, past: t.registered(item.name) }, revision: item.revision }),
-    context: `${item.reason} · ${item.vet.split(" ")[0]}`, text: [item.species, item.age, item.reason, item.vet].join(" · "),
-  })));
+  return work(items.filter(item => item.date === today && (own || !item.arrived)).map(item => {
+    const vet = item.vet.split(" ")[0], about = [item.species, item.age, item.reason, item.vet].join(" · ");
+    return {
+      id: item.id, due: today, client: item.client,
+      title: item.arrived ? t.waiting(item.name, item.arrivedAt, item.preparation) : t.arrival(item.name, item.time, item.preparation),
+      ...(item.arrived && { done: true }),
+      ...(item.canRecord && { completion: item.arrived ? { label: t.undo, past: t.takenBack(item.name) } : { label: own ? t.mark : t.arrived, past: t.registered(item.name) }, revision: item.revision }),
+      context: [item.reason, own && item.note && t.hasNote, vet].filter(Boolean).join(" · "),
+      text: own ? [item.arrived && t.at(item.time), about, item.note && `${t.note}: ${item.note}`].filter(Boolean).join("\n") : about,
+    };
+  }));
 }
 
 // A visit of today is still to come until somebody says that the patient has arrived, as Inicio says it.

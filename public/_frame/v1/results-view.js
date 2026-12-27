@@ -10,7 +10,7 @@ import { FILTER_MAX, matching, periodOf as rangeOf } from "./clients-model.js";
 import { clientPageOf } from "./client-id.js";
 import PAGES from "./pages.js";
 import { reportRows } from "./report-model.js";
-import { ALL, apartOf, beforeOf, causesOf, doubtful, gapOf, sureOf, isOf, partedOf, PERIODS, rowsFor, saidOf, segmentsOf, sourceKey, totalOf, unreadOf, whyOf } from "./results-facts.js";
+import { ALL, apartOf, beforeOf, causesOf, doubtful, gapOf, sureOf, sureOfRow, isOf, partedOf, PERIODS, rowsFor, saidOf, segmentsOf, sourceKey, totalOf, unreadOf, whyOf } from "./results-facts.js";
 import { connectHref } from "./plane-link.js";
 import { bar, chart, nameOf } from "./results-chart.js";
 import { ask, askEnd, button, doneLine, empty, icon, linkButton, loading, menu, onNarrow, plain, problemLine, walk } from "./work-controls.js";
@@ -70,7 +70,8 @@ export function mountResults(place, { results, spot, ads: application }) {
   /** What a row says of a client beside its name: its leads of the ads, how they have changed and what asks for a look. */
   function said(client) {
     const { groups } = client ? results.ads(client) : { groups: [] }, [first] = groups, wrong = wrongOfClient(client).length;
-    if (each && groups.length > 1) return html`<span class="ok-client-n">${groups.filter((group) => hasReading(group.leads.current)).map((group) => `${platform(group)} ${count(group.leads.current)}`).join(", ")}</span>${wrong ? html`<span class="ok-client-n ok-rs-look">${R.toLook(wrong)}</span>` : nothing}`;
+    // One percentage alone would be of one of them, and nobody would know of which.
+    if (each && groups.length > 1) return html`<span class="ok-client-n ok-rs-each">${groups.filter((group) => hasReading(group.leads.current)).map((group, i) => html`${i ? ", " : ""}<span>${platform(group)} ${count(group.leads.current)}${group.uneven?.now ? ` (${F.only(dayOf(group.uneven.now.from), dayOf(group.uneven.now.to))})` : ""} ${adsChange(group.leads, group.lost || group.uneven)}</span>`)}${wrong ? html` · <span class="ok-rs-look">${R.toLook(wrong)}</span>` : nothing}</span>`;
     return html`${first && hasReading(first.leads.current) ? html`<span class="ok-client-n">${each ? F.leads(count(first.leads.current)) : `${count(first.leads.current)} leads`}${first.uneven?.now ? `, ${F.only(dayOf(first.uneven.now.from), dayOf(first.uneven.now.to))}` : ""}</span>` : nothing}${wrong ? html`<span class="ok-client-n ok-rs-look">${R.toLook(wrong)}</span>` : nothing}
       ${first ? html`<span class="ok-client-n is-change">${adsChange(first.leads, first.lost || first.uneven)}</span>` : nothing}`;
   }
@@ -184,7 +185,7 @@ export function mountResults(place, { results, spot, ads: application }) {
     const { series } = segment, sources = report.sources ?? [], sure = sureIn(segment), detail = reportRows(segment, R.rows);
     const named = (source) => source.name ?? source.provider ?? R.rest.unnamed, made = (source) => (source.name && source.provider && source.provider !== source.name ? html` <span class="ok-rs-was">${source.provider}</span>` : nothing);
     const only = (source) => html`${sources.length > 1 ? html`<button type="button" @click=${() => results.go({ source: sourceKey(source) }, { quiet: true })}>${named(source)}</button>` : named(source)}${made(source)}`;
-    const split = (name, first, rows) => (rows.length ? html`<h4>${name}</h4>${table([first, then, now, moved], rows.map((row) => [row.label, ...compared(row.comparison ?? {}, sure)]))}` : nothing);
+    const split = (name, first, rows) => (rows.length ? html`<h4>${name}</h4>${table([first, then, now, moved], rows.map((row) => [row.label, ...compared(row.comparison ?? {}, each ? sureOfRow(segment, row.comparison ?? {}) : sure)]))}` : nothing);
     const points = (list) => (list ?? []).map((point) => [nameOf(point), known(hasReading(point.metrics?.total) ? reading(point.metrics.total) : null)]);
     const { then, now, change: moved } = R.rest;
     return html`<details class="ok-block-of ok-rs-rest" data-block="rest"><summary><h3>${R.rest.name}</h3>${icon("down")}</summary>

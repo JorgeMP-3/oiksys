@@ -127,13 +127,16 @@ inside the application. No HTML or arbitrary link is accepted from a row.
   is the full, short confirmation shown next to Undo, without repeating the row title.
   It posts `{id, revision, done: true}` to **the very same installed home endpoint**.
   No URL is read from the item. On success the application returns `{revision, done}` with the
-  new version, and on the next read it omits the row or sends it again as it is now, without `completion`: a patient who has
-  arrived is still waiting. `done` is the one it was asked for and `revision` an integer: the page
-  looks at both before it says that it is done. A `200` with the opposite `done` is «No se ha guardado». One without them,
+  new version, and on the next read it omits the row or sends it again as it is now, with `done: true`.
+  In the answer, `done` is the one it was asked for and `revision` an integer: the page looks at both before it says that it is done. A `200` with the opposite `done` is «No se ha guardado». One without them,
   an empty body or a page of a proxy is «No se sabe si se ha guardado», and the person can check. In both the row stays.
   What went wrong is said with [the same answers as any other button](#3-what-a-button-asks-for). Undo posts `done: false` with that new version,
   then refreshes the source. The application checks both read and write scopes, version and
   permission to undo. Without the explicit action the row only offers to open the application.
+  **What has already happened is said with `done: true` in the item:** a patient who has arrived, for whoever is going to attend
+  them. It goes in a group of its own, «Ya registrado», after today's, and no number counts it, because there is nothing left to do.
+  Its title and its `context` still say what that person needs: what the patient comes for, and that there is a note to read.
+  A `completion` in such an item takes it back: its button posts `done: false`, and the Undo beside the confirmation, `done: true`.
 - `interfaz.cliente` becomes `endpoint` on a block with ID `app:<nombre>`. A GET with `?client=<cl_…>`
   returns `{schema_version: "oiksys-work.v1", client_id, items: [{label, text}]}`. Both fields are plain
   strings. A mismatched client is an error. Empty items, 403 or 404 omit the block. The link opens

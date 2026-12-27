@@ -13,8 +13,10 @@ import { CLIENT_ID } from "./client-id.js";
 import T from "./es-work.js";
 
 const t = T.home;
-// By how urgent each one is, and last what waits for another person.
-export const GROUPS = [...URGENCY, "others"];
+// By how urgent each one is, with what an application says that has already happened after today, and last what waits for another person.
+export const GROUPS = [...URGENCY.slice(0, 2), "passed", ...URGENCY.slice(2), "others"];
+// What there is nothing to do with here: it is seen, and no number counts it.
+const UNCOUNTED = new Set(["passed", "others"]);
 export const VIEWS = ["mine", "arrived", "later"];
 // Each view in the address: none is «Te toca».
 const VIEW_IN_ADDRESS = { mine: "", arrived: "llegado", later: "tarde" };
@@ -320,10 +322,10 @@ export function applicationRows(value, app) {
   });
   return Object.assign(good.map(item => {
     const action = item.completion, label = cut(action?.label, LONG.label), past = cut(action?.past, LONG.past);
-    const completion = app.home && label && past && Number.isSafeInteger(item.revision) && item.revision >= 0
-      ? { endpoint: app.home, label, past } : null;
+    const passed = item.done === true, completion = app.home && label && past && Number.isSafeInteger(item.revision) && item.revision >= 0
+      ? { endpoint: app.home, label, past, ...(passed && { undoes: true }) } : null;
     return row(source, item.id, "decision", { title: cut(item.title, LONG.title), label: app.label, icon: app.icon, body: cut(item.text, LONG.text),
-      client: ownerOf(item.client), context: cut(item.context, LONG.context), due: day(item.due),
+      client: ownerOf(item.client), context: cut(item.context, LONG.context), due: day(item.due), ...(passed && { passed }),
       ...(completion && { completion, revision: item.revision }),
       href: app.href + "?item=" + encodeURIComponent(item.id), actions: completion ? ["done", "open"] : ["open"] });
   }), { wrong, stray });
@@ -378,7 +380,7 @@ export function listsOf(all, later = new Map(), { now = new Date(), first = fals
   const held = new Set(waiting.map((one) => one.key)), rest = rows.filter((one) => !held.has(one.key));
   // Many rows and few different days: each day is looked at once.
   const days = new Map(), urgency = (due, from = today) => { const key = due + from; return days.get(key) ?? days.set(key, urgencyOf(due, { today: from })).get(key); };
-  const mine = rest.filter((one) => one.kind !== "notice").map((one) => ({ ...one, urgency: one.blocked === "author" ? "others" : one.due ? urgency(one.due, one.today ?? today) : one.waits ? "today" : "undated" }));
+  const mine = rest.filter((one) => one.kind !== "notice").map((one) => ({ ...one, urgency: one.passed ? "passed" : one.blocked === "author" ? "others" : one.due ? urgency(one.due, one.today ?? today) : one.waits ? "today" : "undated" }));
   const groups = GROUPS.map((id) => ({ id, rows: mine.filter((one) => one.urgency === id).sort((a, b) => (a.due ?? "9") < (b.due ?? "9") ? -1 : (a.due ?? "9") > (b.due ?? "9") ? 1 : 0) })).filter((group) => group.rows.length);
   return {
     mine: first ? firstOf(groups) : groups,
@@ -387,16 +389,13 @@ export function listsOf(all, later = new Map(), { now = new Date(), first = fals
   };
 }
 
-/** What waits longest goes first, and last what does not say since when. */
-export const oldest = (a, b) => (Date.parse(a.since) || Infinity) - (Date.parse(b.since) || Infinity) || 0;
 /**
  * One answer to what goes first: what is late and what somebody marked as urgent are one group at the top, in that order,
- * and not two marks in two places. Among the pieces of a group, the one that has waited longest. Nothing else moves.
+ * and not two marks in two places. Nothing else moves.
  */
 export function firstOf(groups) {
-  const cannot = (id) => (one) => id === "late" || (one.urgent && id !== "others"), top = groups.flatMap(({ id, rows }) => rows.filter(cannot(id)));
-  const rest = groups.map(({ id, rows }) => { const own = rows.filter((one) => !cannot(id)(one)), waits = (one) => one.source === "pieces" && one.waits, pieces = own.filter(waits).sort(oldest); return { id, rows: own.map((one) => (waits(one) ? pieces.shift() : one)) }; });
-  return [{ id: "first", rows: top }, ...rest].filter((group) => group.rows.length);
+  const cannot = (id) => (one) => id === "late" || (one.urgent && !UNCOUNTED.has(id)), top = groups.flatMap(({ id, rows }) => rows.filter(cannot(id)));
+  return [{ id: "first", rows: top }, ...groups.map(({ id, rows }) => ({ id, rows: rows.filter((one) => !cannot(id)(one)) }))].filter((group) => group.rows.length);
 }
 
 /** Whose a row is: a client, or those of the ads or the pieces it adds up. */
@@ -417,13 +416,14 @@ function tellApart(groups, known) {
  */
 export function clientsIn(groups, known = []) {
   const many = new Map(), { names, idsOf } = tellApart(groups, known);
-  for (const { id, rows } of groups) for (const row of rows) for (const own of idsOf(row)) many.set(own, (many.get(own) ?? 0) + (id === "others" ? 0 : 1));
+  for (const { id, rows } of groups) for (const row of rows) for (const own of idsOf(row)) many.set(own, (many.get(own) ?? 0) + (UNCOUNTED.has(id) ? 0 : 1));
   return [...many].map(([id, n]) => ({ id, name: names.get(id) ?? id, n })).filter(({ name }) => !CLIENT_ID.test(name)).sort((a, b) => a.name.localeCompare(b.name, "es") || (a.id < b.id ? -1 : 1));
 }
-/** The groups with only what is of one client. A row that adds up several is not theirs alone: it goes apart, at the end. */
+/** The groups with only what is of one client. A row that adds up several is not theirs alone: it goes apart, at the end, or after what is late and urgent when one of them is. */
 export function onlyOf(groups, id, known = []) {
   const { idsOf } = tellApart(groups, known), own = groups.map((group) => ({ ...group, rows: group.rows.filter((row) => idsOf(row).has(id)) })), alone = (row) => idsOf(row).size === 1;
-  return [...own.map((group) => ({ ...group, rows: group.rows.filter(alone) })), { id: "shared", rows: own.flatMap((group) => group.rows.filter((row) => !alone(row))) }].filter((group) => group.rows.length);
+  const shared = { id: "shared", rows: own.flatMap((group) => group.rows.filter((row) => !alone(row))) }, theirs = own.map((group) => ({ ...group, rows: group.rows.filter(alone) })), top = ({ id }) => id === "first" || id === "late";
+  return (shared.rows.some((row) => row.urgent || row.urgency === "late") ? [...theirs.filter(top), shared, ...theirs.filter((group) => !top(group))] : [...theirs, shared]).filter((group) => group.rows.length);
 }
 
 /**
@@ -432,7 +432,7 @@ export function onlyOf(groups, id, known = []) {
  * knows the name counts when it is of one client alone.
  * @param {ReturnType<typeof listsOf>} lists
  * @param {{ id: string, name: string, plane?: string | null }[]} clients  the ones of this person
- * @returns {Map<string, { key: string, title: string, due: string | null, late: boolean, until?: string, place: "mine" | "others" | "arrived" | "later" }[]>}
+ * @returns {Map<string, { key: string, title: string, due: string | null, late: boolean, until?: string, place: "mine" | "passed" | "others" | "arrived" | "later" }[]>}
  */
 export function byClient(lists, clients) {
   // Looked up and not searched: with thousands of rows and hundreds of clients, each row would go through all of them.
@@ -447,7 +447,7 @@ export function byClient(lists, clients) {
       out.get(id).push({ key: row.key, title: row.client ? row.title : t[row.source](each.filter((one) => one === id).length, row.short), due: row.due, late: row.urgency === "late", until: row.until, place });
     }
   };
-  for (const { id, rows } of lists.mine) for (const row of rows) say(row, id === "others" ? "others" : "mine");
+  for (const done of [false, true]) for (const { id, rows } of lists.mine) if ((id === "passed") === done) for (const row of rows) say(row, UNCOUNTED.has(id) ? id : "mine");
   for (const place of ["arrived", "later"]) for (const row of lists[place]) say(row, place);
   return out;
 }
@@ -455,7 +455,7 @@ export function byClient(lists, clients) {
 /** A conversation that somebody has to say whose it is: where the old address `/next/#por-clasificar` leads. */
 export const toClassify = (row) => row.kind === "decision" && (row.source === "reception" || row.from === "reception");
 /** How many things wait for this person. */
-export const countOf = (lists) => lists.mine.reduce((sum, group) => sum + (group.id === "others" ? 0 : group.rows.length), 0);
+export const countOf = (lists) => lists.mine.reduce((sum, group) => sum + (UNCOUNTED.has(group.id) ? 0 : group.rows.length), 0);
 /** The rows of a view one after the other, as the arrows walk them. */
 export const flat = (lists, view) => (view === "mine" ? lists.mine.flatMap((group) => group.rows) : lists[view]);
 

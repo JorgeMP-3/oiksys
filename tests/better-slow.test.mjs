@@ -80,7 +80,7 @@ test("in Inicio, of one client alone, only what is theirs is counted and said to
 const arrive = async (url, body) => ({ status: 200, body: { revision: body.revision + 1, done: body.done } });
 test("who has arrived is not taken back by a read that was asked for before, and how many are left waits for the application", async () => {
   const app = { id: "visits", label: "Citas", icon: "calendar", home: "/api/citas/home", href: "/citas/" }, visit = (id, title) => ({ id, title, revision: 0, completion: { label: "Ha llegado", past: `${title} ha llegado` } });
-  const here = (id, title) => ({ id, title: `${title} ha llegado, 09:05`, revision: 1 }), rows = (...items) => applicationRows({ schema_version: "oiksys-work.v1", items }, app), reads = [];
+  const here = (id, title) => ({ id, title: `${title} ha llegado, 09:05`, revision: 1, done: true }), rows = (...items) => applicationRows({ schema_version: "oiksys-work.v1", items }, app), reads = [];
   const home = createHome({ sources: { "app:visits": () => { const one = later(); reads.push(one); return one.read; } }, send: arrive, address: address() }), titles = () => home.lists().mine.flatMap((group) => group.rows.map((one) => one.title)), [luna, tobi] = ["app:visits:v1", "app:visits:v2"];
   const started = home.start();
   reads[0].answer(rows(visit("v1", "Luna"), visit("v2", "Tobi")));
@@ -96,7 +96,21 @@ test("who has arrived is not taken back by a read that was asked for before, and
   await tick();
   reads[1].answer(rows(here("v1", "Luna"), visit("v2", "Tobi")));
   await Promise.all([first, second]);
-  assert.deepEqual([titles(), home.left()], [["Luna ha llegado, 09:05", "Tobi ha llegado, 09:05"], 2]);
+  assert.deepEqual([titles(), home.left()], [["Luna ha llegado, 09:05", "Tobi ha llegado, 09:05"], 0], "both are still seen, and there is nothing left to do with them");
+  assert.deepEqual(home.lists().mine.map(({ id }) => id), ["passed"]);
+});
+
+test("what an application says that has happened is taken back from its row, and that is taken back too", async () => {
+  const app = { id: "visits", label: "Citas", icon: "calendar", home: "/api/citas/home", href: "/citas/" }, sent = []; let here = true, revision = 1;
+  const read = () => applicationRows({ schema_version: "oiksys-work.v1", items: [{ id: "v1", title: here ? "Luna ha llegado, 09:05" : "Luna llega a las 09:15", revision, ...(here && { done: true }), completion: here ? { label: "Deshacer", past: "Luna: llegada deshecha" } : { label: "Marcar llegada", past: "Luna ha llegado" } }] }, app);
+  const home = createHome({ sources: { "app:visits": async () => read() }, address: address(), send: async (url, body) => { sent.push([url, body.revision, body.done]); here = body.done; return { status: 200, body: { revision: ++revision, done: here } }; } }), now = () => [home.lists().mine.map(({ id }) => id).join(), home.find("app:visits:v1").title, home.left()];
+  await home.start();
+  assert.deepEqual(now(), ["passed", "Luna ha llegado, 09:05", 0]);
+  await home.act("done", "app:visits:v1");
+  assert.deepEqual([now(), home.state().done.past], [["undated", "Luna llega a las 09:15", 1], "Luna: llegada deshecha"]);
+  await home.undo();
+  assert.deepEqual([now(), home.state().done], [["passed", "Luna ha llegado, 09:05", 0], null]);
+  assert.deepEqual(sent, [["/api/citas/home", 1, false], ["/api/citas/home", 2, true]]);
 });
 
 test("taking back an arrival does not go on saying that they are here while the application answers", async () => {
@@ -107,7 +121,7 @@ test("taking back an arrival does not go on saying that they are here while the 
   await started;
   const arrived = home.act("done", "app:visits:v1");
   await tick();
-  reads[1].answer(rows({ id: "v1", title: "Luna ha llegado, 09:05", revision: 1 }));
+  reads[1].answer(rows({ id: "v1", title: "Luna ha llegado, 09:05", revision: 1, done: true }));
   await arrived;
   const back = home.undo();
   await tick();

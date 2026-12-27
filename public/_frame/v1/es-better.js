@@ -3,11 +3,11 @@ import { clientText } from "./client-words.js";
 
 export default {
   client: {
-    name: "Lo que hay pendiente", jump: "Ir a una parte de la ficha", none: "Nada pendiente, ni tuyo ni del equipo.", reading: "Todavía se está leyendo lo que te toca. Puede faltar algo aquí.", unread: "No se ha podido leer todo lo que te toca. Puede faltar algo aquí.", more: clientText("Puede haber más de este cliente."), where: "Verlo en Inicio", yours: "Te toca", others: "Espera a otra persona", arrived: "Aviso", later: "Más tarde", rest: (n) => `Ver ${n} más`,
+    name: "Lo que hay pendiente", jump: "Ir a una parte de la ficha", none: "Nada pendiente, ni tuyo ni del equipo.", reading: "Todavía se está leyendo lo que te toca. Puede faltar algo aquí.", unread: "No se ha podido leer todo lo que te toca. Puede faltar algo aquí.", more: clientText("Puede haber más de este cliente."), where: "Verlo en Inicio", yours: "Te toca", passed: "Ya registrado", others: "Espera a otra persona", arrived: "Aviso", later: "Más tarde", rest: (n) => `Ver ${n} más`,
   },
   reading: "Leyendo el resto…",
-  groups: { first: "Lo primero", shared: clientText("Con otros clientes") },
-  filter: { all: clientText("Todos los clientes"), label: clientText("Ver lo de un cliente") },
+  groups: { first: "Lo primero", passed: "Ya registrado", shared: clientText("Con otros clientes") },
+  filter: { all: clientText("Todos los clientes"), label: clientText("Ver lo de un cliente"), sum: (all, own, shared) => `Te tocan ${all}: ${own} solo ${clientText("de este cliente")} y ${shared} ${clientText("con otros clientes")}.` },
   said: { page: "Ver ficha" },
   who: { change: "cambiar quién lo lleva" },
   where: { apps: "Una aplicación", app: "Qué falla", oiksys: "OikSys", unsure: (name) => `${name}, o no lo sé`, line: (name) => `Aplicación: ${name}` },

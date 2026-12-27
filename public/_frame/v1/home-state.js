@@ -223,7 +223,7 @@ export function createHome({ sources, later, finished, outcome, send, address, m
     else if (action === "seen") put(key, { unread: false, actions: row.actions.filter((one) => !["seen", "later"].includes(one)) });
     // What an application goes on sending once it is done stays, as it says it now (said). Until it answers, nobody knows
     // whether it is still waiting (`asked`).
-    else if (row.completion && better("said")) { put(key, { title: row.completion.past, completion: null, actions: ["open"], asked: true }); await askAgain(row.source); }
+    else if (row.completion && better("said")) { put(key, { title: row.completion.past, completion: null, actions: ["open"], passed: !row.completion.undoes, asked: true }); await askAgain(row.source); }
     else put(key, null);
     if (action === "done" && state.finished) readFinished();
     if (wasOpen && leaves) { go({ open: null }, { replace: true }); set({ focus: { key: focus, at: Date.now() } }); }
@@ -247,7 +247,7 @@ export function createHome({ sources, later, finished, outcome, send, address, m
     if (!result.ok) return set({ done: { ...state.done, undo: result.problem.kind === "taken" ? null : last, problem: result.problem } });
     // One that stayed says at once what it said before, without its button until the application answers (said).
     const stayed = last.row.completion && better("said") && find(last.row.key);
-    if (stayed) put(last.row.key, { title: last.row.title, completion: null, actions: ["open"], asked: true });
+    if (stayed) put(last.row.key, { title: last.row.title, completion: null, actions: ["open"], passed: last.row.passed, asked: true });
     else if (last.row.completion) await load(last.row.source);
     else if (last.action === "later") set({ later: with_(state.later, last.row.key, last.until) });
     else if (last.action !== "approve") {

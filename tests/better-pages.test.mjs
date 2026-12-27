@@ -66,5 +66,45 @@ for (const { name, launch, context } of browsers()) {
       await choose.selectOption(two);
       assert.deepEqual([await page.locator(".ok-row b").allInnerTexts(), await page.locator('[data-ok-view="mine"] [data-ok-view-count]').innerText()], [["Pendiente 2", "Pendiente 3"], "2"]);
     });
+
+    open("whoever chose a client can go back to all of them when nothing of the others is left, and the choice ends with the last thing of theirs", "/next/", ".ok-row", async ({ page }) => {
+      const own = (name, n) => Array.from({ length: n }, (_, i) => ({ id: `${name}-${i}`, revision: 1, title: `${name} ${i}`, client: { id: "cl_" + name.toLowerCase().padStart(26, "0"), name }, due: null, can: ["done"] }));
+      let items = [...own("Uno", 2), ...own("Dos", 6)];
+      await page.route(/\/api\/(sections|reception|inicio|agentes)\//, (route) => route.fulfill({ status: 404, json: { error: { code: "not_found" } } }));
+      await page.route("**/api/work/v1/todos", (route) => route.fulfill({ json: { schema_version: "oiksys-work.v1", items } }));
+      await turnOn(page, "filter");
+      await page.reload();
+      const choose = page.locator(".ok-whose select"), titles = page.locator(".ok-row b"), count = page.locator('[data-ok-view="mine"] [data-ok-view-count]');
+      const again = async (next) => { items = next; await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); };
+      await choose.waitFor({ state: "attached" });
+      await choose.selectOption({ label: "Uno (2)" });
+      await again(own("Uno", 2));
+      await page.waitForFunction(() => document.querySelectorAll(".ok-whose option").length === 2);
+      assert.deepEqual(await choose.locator("option").allInnerTexts(), ["Todos los clientes", "Uno (2)"], "it says that a client is chosen, and how to see all of them");
+      await again(own("Dos", 6));
+      await titles.getByText("Dos 5").waitFor();
+      await again([...own("Uno", 2), ...own("Dos", 6)]);
+      await choose.waitFor({ state: "attached" });
+      assert.deepEqual([await choose.inputValue(), await titles.count(), await count.innerText()], ["", 8, "8"], "it does not come back by itself");
+    });
+
+    open("what has been classified is said with its client and its title, and nothing goes over it", "/next/", ".ok-row", async ({ page }) => {
+      await turnOn(page, "said");
+      await page.reload();
+      const row = page.locator(".ok-row", { has: page.getByRole("button", { name: /^Clasificar/ }) }).first(), title = await row.locator("b").innerText();
+      await row.getByRole("button", { name: /^Clasificar/ }).click();
+      await page.locator(".ok-pick").first().click();
+      await page.locator(".ok-panel-do").getByRole("button", { name: /^Clasificar/ }).click();
+      const done = page.locator(".ok-done");
+      await done.getByRole("link", { name: "Ver ficha" }).waitFor();
+      assert.ok((await done.innerText()).replaceAll("\u00a0", " ").includes(title.replaceAll("\u00a0", " ")));
+      for (const size of ["100%", "130%"]) {
+        await page.evaluate((size) => { document.documentElement.style.fontSize = size; }, size);
+        assert.deepEqual(await done.evaluate((one) => {
+          const parts = [...one.querySelectorAll("b, :scope > p:first-child > span, :scope > div > *")].map((part) => [part.textContent, part.getBoundingClientRect()]).filter(([, box]) => box.width);
+          return parts.flatMap(([name, a], i) => parts.slice(i + 1).filter(([, b]) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1).map(([other]) => `${name} × ${other}`));
+        }), [], size);
+      }
+    });
   });
 }

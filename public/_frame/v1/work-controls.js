@@ -228,8 +228,8 @@ export const problemLine = (text, way = nothing, id = nothing) => html`<p class=
 export const doneLine = ({ done, name, undo, dismiss, left = "", way = null }) => {
   const back = done?.needs === "undo" && done.action === "approve", why = done?.needs && !back;
   const tell = ({ currentTarget: word }) => word.setAttribute("aria-expanded", String(word.getAttribute("aria-expanded") !== "true"));
-  return html`<div role="status" class="ok-done-place">${done ? keyed(`${done.key ?? ""} ${done.action ?? ""} ${done.title ?? ""}`, html`<div class="ok-done">
-  <p>${why ? html`<button type="button" class="ok-done-why" aria-expanded="false" aria-label=${T.needs.ask(name)} @click=${tell}><b>${label(true, name)}</b></button>` : html`<b>${name}</b>`}${done.title && done.free == null && !way ? html`<span>${together(done.title)}</span>` : nothing}</p>
+  return html`<div role="status" class="ok-done-place">${done ? keyed(`${done.key ?? ""} ${done.action ?? ""} ${done.title ?? ""}`, html`<div class="ok-done ${way ? "has-way" : ""}">
+  <p>${why ? html`<button type="button" class="ok-done-why" aria-expanded="false" aria-label=${T.needs.ask(name)} @click=${tell}><b>${label(true, name)}</b></button>` : html`<b>${name}</b>`}${done.title && done.free == null ? html`<span>${together(done.title)}</span>` : nothing}</p>
   ${done.problem ? html`<p class="ok-done-problem">${problemText(done.problem)}</p>` : nothing}
   <div>${way ? html`<a class="ok-done-way" href=${way.href}>${way.label}</a>` : nothing}${undo ? html`<button type="button" @click=${undo}>${label(back, T.undo)}</button>` : nothing}<button type="button" class="ok-done-close" aria-label=${T.close} @click=${dismiss}>${icon("close")}</button></div>
   ${why ? html`<p class="ok-done-needs">${T.needs[done.needs]}</p>` : nothing}

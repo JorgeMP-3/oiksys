@@ -34,8 +34,9 @@ export const needsOf = (action, row) => NEEDS[action]?.[row?.source] ?? NEEDS[ac
 
 /** The request of each action: where, and what. `input` is what the person chose or wrote. */
 const REQUESTS = {
+  // An application may offer to take back what it says that has happened (`undoes`): then doing it is the no, and undoing it, the yes.
   done: (row, { undo = false } = {}) => row.completion
-    ? [row.completion.endpoint, versioned(row, { id: row.id, done: !undo })]
+    ? [row.completion.endpoint, versioned(row, { id: row.id, done: undo === Boolean(row.completion.undoes) })]
     : [`${own(row)}/done`, versioned(row, { done: !undo })],
   assign: (row, { person }) => [`${own(row)}/assign`, versioned(row, { person_id: person })],
   // Only a to-do of OikSys: its words, its client, its day and whose it is, in one go.

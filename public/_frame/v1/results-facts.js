@@ -104,6 +104,8 @@ export function doubtful(segment) {
 }
 /** The same, of a change that can be believed: «least» when days are missing, because what is missing can only make it greater. */
 export const sureOf = (segment) => !doubtful(segment) && (segment.status === "complete" || !diffOf(totalOf(segment)) || "least");
+/** The same, of a row of its table: with days missing, nothing is known of one that goes the other way than the whole. */
+export const sureOfRow = (segment, row) => { const sure = sureOf(segment); return sure === "least" && Math.sign(diffOf(row) ?? 0) !== Math.sign(diffOf(totalOf(segment))) ? false : sure; };
 const together = (tones) => { const all = new Set(tones.filter((tone) => tone !== "neutral")); return all.size > 1 ? "mixed" : [...all][0] ?? "neutral"; };
 /** Better, worse, the same, some of each, or not known: `parts` has how much each unit that can be compared has moved. */
 export function verdictOf(segments) {
