@@ -150,7 +150,7 @@ for (const { name, launch, context } of browsers().filter(({ name }) => ["chromi
       await ui.getByRole("button", { name: "Comprobar" }).and(page.locator(":enabled")).waitFor();
       assert.deepEqual(await said(), [0, true, true, true]);
       // In the list too, and whoever comes back into it, still with no network, reads the same.
-      await ui.getByRole("button", { name: "Cerrar" }).first().click();
+      await ui.locator(".ok-panel-close").getByRole("button").or(page.locator("[data-ok-back]")).filter({ visible: true }).click();
       await page.getByRole("heading", { name: /^Sin confirmar/ }).waitFor();
       assert.match(await row.innerText(), /Sin confirmar/);
       await row.locator(".ok-row-main").click();
