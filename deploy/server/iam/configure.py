@@ -185,6 +185,15 @@ if mine:
     plan["finished"] = True
 return mine or bool(plan.get("finished") and plan.get("invitation_token") == link)
 """
+# «¿No eres tú?» and «Volver al portal»: whoever leaves by them ends what was halfway in this browser. Opening this flow
+# has already replaced the plan.
+CANCEL = """
+from authentik.flows.models import FlowToken
+started = request.http_request.session.pop("company_started", None)
+if started:
+    FlowToken.objects.filter(key=started["key"], flow__slug="company-activate").delete()
+return True
+"""
 # Prompts show HTML. An address cannot carry any, and it is escaped all the same.
 ACCOUNT = f"""
 from django.utils.html import escape
@@ -283,7 +292,7 @@ def apply():
     account = prompt("account", "company_account", 0, text=ACCOUNT, expression=True)
     # A mail preview or a second look changes nothing. This page is where the person agrees to sign out here.
     start = stage(PromptStage, "start")
-    start.fields.set([account, prompt("info", "info", 1, text=START, expression=True)])
+    start.fields.set([account, prompt("explain", "info", 1, text=START, expression=True)])
     choose = stage(PromptStage, "choose")
     choose.fields.set([account, prompt("password", "password", 1, "password", TEXT["password"]),
                        prompt("password_repeat", "password_repeat", 2, "password", TEXT["repeat"])])
@@ -300,6 +309,8 @@ def apply():
         (start, policy("start", TAB + MINE), False), (stage(UserLogoutStage, "leave"), policy("leave", LEAVE), False),
         (portal, policy("portal", PORTAL_SESSION), False), (choose, mine, True), (totp, mine, True),
         (save, mine, True), (done, policy("done", DONE), True)])
+    cancel = stage(RedirectStage, "cancel", mode="static", target_static=PORTAL, keep_context=False)
+    stage_policy(flow("cancel", COMPANY, "stage_configuration", [cancel]), cancel, CANCEL, False)
     # Links used to have a first page in a flow of their own. The proxy takes them to this one.
     Flow.objects.filter(slug="company-start").delete()
     ExpressionPolicy.objects.filter(name="company-grant").delete()

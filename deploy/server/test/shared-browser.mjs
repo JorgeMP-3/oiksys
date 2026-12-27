@@ -84,15 +84,18 @@ export async function sharedBrowser(tools) {
     await page.getByText(copy.expired + (inside && " " + copy.whoseSession.replace("{email}", inside)), { exact: true }).waitFor();
     assert.deepEqual([await passwords(page).count(), await otp(page).count()], [0, 0]);
   }
-  // The owner sends it again from another computer.
-  async function resend({ id }) {
+  // What the page tells them to ask for: the owner sends it again from «Altas y bajas», on another computer.
+  async function resend(email) {
     const office = await newPage();
     await office.goto(origin + "/auth/oidc/login");
     await ownerSignsIn(office);
-    assert.equal(await office.evaluate(async id => {
-      const { csrf_token } = await (await fetch("/auth/session")).json();
-      return (await fetch(`/api/admin/invitations/${id}/resend`, { method: "POST", headers: { "x-csrf-token": csrf_token } })).status;
-    }, id), 202);
+    await office.goto(origin + "/equipo/#altas");
+    const row = office.locator(".adm-inv-list li").filter({ hasText: email });
+    assert.equal(await row.locator(".adm-state").innerText(), "Enviada");
+    await row.getByRole("button", { name: "Reenviar" }).click();
+    const sent = office.waitForResponse(r => r.url().endsWith("/resend") && r.request().method() === "POST");
+    await office.getByRole("dialog").getByRole("button", { name: "Reenviar" }).click();
+    assert.equal((await sent).status(), 202);
     await signOut(office);
     await office.context().close();
   }
@@ -126,7 +129,7 @@ export async function sharedBrowser(tools) {
 
   const sol = (await invite("Sol Taller", "sol@workshop.test", "member")).email;
   const luz = (await invite("Luz Visita", "luz@workshop.test", "client")).email;
-  const second = await invite("Mar Taller", "mar@workshop.test", "admin"), mar = second.email;
+  const mar = (await invite("Mar Taller", "mar@workshop.test", "admin")).email;
   const ugo = (await invite("Ugo Taller", "ugo@workshop.test", "admin")).email;
   const earlier = (await invite("Nube Taller", "nube@workshop.test", "member")).email;
   known = factors();
@@ -264,7 +267,7 @@ export async function sharedBrowser(tools) {
   assert.equal((await session(two)).guest, true);
   changed();
   step("the administrator finishes with another link");
-  await resend(second);
+  await resend(mar);
   known = factors();
   await follow(one, mar);
   await first(one, mar);
@@ -308,6 +311,20 @@ export async function sharedBrowser(tools) {
   await signIn(recovery, luz, password[luz], await seedOf(recovery));
   assert.equal((await session(recovery)).guest, true);
 
+  step("«¿No eres tú?» ends a recovery that was halfway");
+  cli("recover", luz);
+  known = factors();
+  await follow(recovery, luz);
+  await first(recovery, luz);
+  await press(recovery);
+  await choose(recovery, luz);
+  await type(recovery, secret());
+  await scan(recovery, luz);
+  await recovery.getByText("¿No eres tú?").click();
+  await recovery.waitForURL(url => url.origin === origin);
+  await follow(recovery, luz);
+  await dead(recovery);
+  changed();
   step("an enrolment left halfway ends by itself");
   cli("recover", luz);
   known = factors();
