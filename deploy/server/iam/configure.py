@@ -1,6 +1,7 @@
 """Apply a small, closed set of Authentik flows on the dedicated instance."""
 import json
 import os
+import re
 import time
 from pathlib import Path
 
@@ -287,7 +288,7 @@ def apply():
     brand.branding_title = COMPANY
     brand.branding_logo = brand.branding_favicon = "/static/brand/logo.svg"
     brand.branding_default_flow_background = ""
-    brand.branding_custom_css = Path("/app/theme.css").read_text().replace("{backToPortal}", TEXT["backToPortal"])
+    brand.branding_custom_css = re.sub(r"\{(\w+)\}", lambda name: TEXT[name[1]], Path("/app/theme.css").read_text())
     brand.attributes = {"settings": {"locale": "es", "theme": "light"}}
     brand.save()
     provider, _ = OAuth2Provider.objects.update_or_create(name=CLIENT, defaults=dict(

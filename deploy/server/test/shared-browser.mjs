@@ -57,9 +57,21 @@ export async function sharedBrowser(tools) {
     await passwords(page).nth(1).fill(value);
     await press(page);
   }
+  // What the theme puts in the place of Authentik's English, or beside it.
+  const ours = node => node.evaluate(element => getComputedStyle(element, "::before").content);
   async function scan(page, email) {
     await otp(page).waitFor();
     await page.getByText(email, { exact: true }).first().waitFor();
+    assert.equal(await ours(page.locator(".qr-container")), JSON.stringify(copy.samePhone));
+  }
+  // On the phone that has the authenticator app there is nothing to scan. The button gives the key.
+  async function copied(page) {
+    await page.evaluate(() => { navigator.clipboard.write = async ([item]) => { window.copied = await (await item.getType("text/plain")).text(); }; });
+    const button = page.locator(".qr-buttons button:visible").last();
+    assert.equal(await ours(button), JSON.stringify(copy.copyKey));
+    await button.click();
+    await page.waitForFunction(() => window.copied);
+    return page.evaluate(() => window.copied);
   }
   async function confirm(page) {
     await otp(page).fill(await nextCode(await seedOf(page)));
@@ -75,7 +87,7 @@ export async function sharedBrowser(tools) {
   // Authentik names this button in English. The theme puts ours.
   async function leave(page) {
     const button = page.locator('a.pf-c-button[href="/flows/-/cancel/"]:visible');
-    assert.equal(await button.evaluate(node => getComputedStyle(node, "::before").content), JSON.stringify(copy.backToPortal));
+    assert.equal(await ours(button), JSON.stringify(copy.backToPortal));
     await button.click();
     await page.waitForURL(url => url.origin === origin);
   }
@@ -291,6 +303,18 @@ export async function sharedBrowser(tools) {
   password[nube] = secret();
   await type(recovery, password[nube]);
   await scan(recovery, nube);
+  const phone = await copied(recovery);
+  assert.ok(phone === await seedOf(recovery), "The button copied something else");
+  // An answer that never came costs a reload, not the account that is already in the app.
+  await recovery.route("**/api/v3/flows/executor/**", route => route.fulfill({ status: 503 }), { times: 1 });
+  await otp(recovery).fill(await nextCode(phone));
+  await press(recovery);
+  const lost = recovery.locator("ak-stage-flow-error ak-empty-state > span");
+  await lost.waitFor({ state: "attached" });
+  assert.equal(await ours(lost), JSON.stringify(copy.reload));
+  await recovery.reload();
+  await scan(recovery, nube);
+  assert.ok(phone === await seedOf(recovery), "The page gave another key");
   await confirm(recovery);
   await form(recovery);
   changed(nube);
@@ -301,7 +325,8 @@ export async function sharedBrowser(tools) {
   await passwords(recovery).first().fill(password[nube]);
   await press(recovery);
   await recovery.locator("#validation-code-input").waitFor();
-  await recovery.locator("#validation-code-input").fill(await nextCode(await seedOf(recovery)));
+  assert.equal(await ours(recovery.locator("#validation-code-help")), JSON.stringify(copy.codeOnce));
+  await recovery.locator("#validation-code-input").fill(await nextCode(phone));
   await press(recovery);
   await recovery.waitForURL(url => url.origin === origin && url.searchParams.get("aviso") === "entrada-sin-acabar");
   await recovery.locator('[data-ok-notice="entrada-sin-acabar"]').waitFor();

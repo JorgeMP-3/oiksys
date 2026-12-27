@@ -6,7 +6,7 @@ reach the inbox can use the invitations. Use a network and a machine you trust, 
 you have the message and use a private browser window. Never enable Funnel.
 
 **Before opening the invitation**, have an authenticator app ready. If the QR code is on the same phone,
-use **Copy Secret** under the code and paste it into the app's manual setup. Keep the key private.
+press **Copiar la clave** under the code and paste it into the app's manual setup. Keep the key private.
 Ask the server operator to be available until the owner has signed in.
 
 1. On the computer run `tailscale serve status`. Choose three free ports and replace the example name below
@@ -42,6 +42,18 @@ Ask the server operator to be available until the owner has signed in.
    sudo tailscale serve --bg --https=8472 http://127.0.0.1:8472
    sudo tailscale serve --bg --https=8473 http://127.0.0.1:8473
    tailscale serve status
+   ```
+
+   The computer that runs Serve may not resolve its own Tailscale name, depending on its DNS. A check from there then
+   fails with `Could not resolve host` although the phone can open the addresses. Give `curl` the address of the
+   machine, and it still verifies the certificate. Each line has to end in 200.
+
+   ```sh
+   name=school.music.ts.net
+   for page in 8471/auth/metodos 8472/if/flow/company-login/ 8473/; do
+     curl -sS -o /dev/null -w "$page %{http_code}\n" \
+       --resolve "$name:${page%%/*}:$(tailscale ip -4)" "https://$name:$page"
+   done
    ```
 
    On the phone open the inbox at `https://school.music.ts.net:8473/` and tap **Activar mi cuenta** in the

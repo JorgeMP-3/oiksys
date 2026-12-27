@@ -44,6 +44,22 @@ body, .pf-c-login { background: #eceef2 !important; color: #0b0b0f; }
 /* Authentik has no Spanish for this button. Its text comes from es.json, and the proxy takes it to the portal. */
 a.pf-c-button[href="/flows/-/cancel/"] { font-size: 0; }
 a.pf-c-button[href="/flows/-/cancel/"]::before { content: "{backToPortal}"; font-size: 1rem; }
+/* When a request gets no answer the page can be loaded again, and the person goes on where they were. */
+:host(ak-stage-flow-error) ak-empty-state > span { font-size: 0; }
+:host(ak-stage-flow-error) ak-empty-state > span::before { content: "{reload}"; font-size: 1.25rem; }
+/* Whoever enrols on the phone that has the authenticator app cannot scan the QR code. Say so before it. */
+:host(ak-stage-authenticator-totp) .qr-container::before { content: "{samePhone}"; display: block; margin-bottom: 1rem; }
+.qr-buttons button { font-size: 0; }
+.qr-buttons button i { font-size: 1rem; }
+.qr-buttons button::before { font-size: 1rem; }
+.qr-buttons button:has(.fa-key)::before { content: "{copyKey}"; }
+.qr-buttons button:has(.fa-code)::before { content: "{copyAll}"; }
+label[for="totp-code-input"] { font-size: 0; }
+label[for="totp-code-input"]::before { content: "{code}"; font-size: 1rem; }
+/* The enrolment and the sign-in ask for a code one after the other, and the phone still shows the one just used. */
+#validation-code-help { font-size: 0; }
+#validation-code-help::before { content: "{codeOnce}"; font-size: 1rem; }
+#totp-code-input::placeholder, #validation-code-input::placeholder { color: transparent; }
 /* On a phone, whose account it is and why a page refuses have to be in sight without scrolling. */
 @media (max-width: 35rem) {
   .branding-logo { height: 4.5rem; object-fit: contain; }
