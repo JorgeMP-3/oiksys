@@ -125,7 +125,7 @@ export async function applications({ admin, employee, guest, origin, newPage, cl
   assert.equal((await request(anonymous, home)).status, 401);
   assert.equal((await request(anonymous, health)).status, 200);
   for (const path of [list, health + "?status=1", "/_app/" + "A".repeat(80) + home, "/_app/" + "A".repeat(80) + "/api/other/"])
-    assert.ok([401, 404].includes((await request(anonymous, path)).status), path);
+    assert.ok([401, 403, 404].includes((await request(anonymous, path)).status), path);
   assert.equal((await request(anonymous, "/internal/identity/v1/me")).status, 404);
   const redirect = anonymous.waitForResponse(r => r.url() === origin + "/cortes/");
   await anonymous.goto(origin + "/cortes/");

@@ -131,7 +131,7 @@ a server that is a peer of the module of `aud` gets an answer.
 
 | Field | Meaning |
 |---|---|
-| `clientes` | The active clients that the person may `leer` in the application of this module, sorted. In an application of the installation, also `nombre`, only of those the person sees [in Clientes](oiksys-bff-my-clients-v1.md): it changes, and it is not to be kept. Empty for a guest, and in a module that has no permission by client. In a [full module](oiksys-modulo-v1.md#full-modules-b2), those of its `clientes_de` |
+| `clientes` | The active clients that the person may `leer` in the application of this module, sorted. In an application of the installation, the ones of the moment it asks, which may have changed since the pass was made, and also `nombre`, only of those the person sees [in Clientes](oiksys-bff-my-clients-v1.md): it changes, and it is not to be kept. Empty for a guest, and in a module that has no permission by client. In a [full module](oiksys-modulo-v1.md#full-modules-b2), those of its `clientes_de` |
 | `clients` | **Deprecated.** The projects of Plane that the person sees. Empty in a full module, in an application of the installation, with a personal key and without Plane. Use `clientes` |
 | `capabilities.manage_people` | They administer. Never with a personal key, and never in an application of the installation: it is `false` there for everybody |
 | `capabilities.see_clients` | They administer, and the setting `personas.incluir_clientes` lets them see guests. The same two exceptions |

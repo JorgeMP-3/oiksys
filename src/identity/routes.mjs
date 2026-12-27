@@ -348,10 +348,11 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
         const value = JSON.parse(row.body);
         await checkApplication(claims.aud, claims.sub);
         if (INSTALLED.has(claims.aud) && CLIENT_MODULES.includes(claims.aud)) {
-          const live = new Set((await panelClients(claims.sub, claims.aud, [], false, false)).clientes);
+          // The ones of now: a pass is used again for some seconds, and a client may have been registered or taken away since.
+          const { clientes } = await panelClients(claims.sub, claims.aud, [], false, false);
           // Its page cannot ask the portal for them: the name of a client goes with it when this person sees it in Clientes.
           const names = await clientNames?.(claims.sub) ?? new Map();
-          value.clientes = value.clientes.filter(client => live.has(client.id)).map(client => ({ ...client, ...(names.has(client.id) ? { nombre: names.get(client.id) } : {}) }));
+          value.clientes = clientes.map(id => ({ id, nivel: 'read', ...(names.has(id) ? { nombre: names.get(id) } : {}) }));
         }
         if (claims.aud.startsWith('herramienta:')) {
           if (!b2 || !value._tool || claims.aud !== 'herramienta:' + value._tool.id) fail(503, 'identity_unavailable');

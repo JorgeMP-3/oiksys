@@ -65,8 +65,14 @@ test("two people and two clients: each door is of its person, and the applicatio
   assert.deepEqual(anaMe.clientes, [{ id: clients[0], nivel: "read", nombre: "Cliente 0" }, { id: clients[1], nivel: "read" }], "the name of a client only when this person sees it in Clientes");
   assert.deepEqual(beaMe.clientes, [{ id: clients[1], nivel: "read" }]);
   await company.grant(OWNER, "leer", "*");
-  const ownerMe = await company.me(await pass(await doorOf(owner)));
+  const ownerPass = await pass(await doorOf(owner)), ownerMe = await company.me(ownerPass);
   assert.deepEqual([ownerMe.capabilities, ownerMe.clients, ownerMe.user.email], [{ manage_people: false, see_clients: false }, [], null], "it is not told who administers");
+  // A client registered after the pass was made is there at once, and one that is not in the company any more is not.
+  const third = "cl_00000000000000000000000002", ownerSees = async () => (await company.me(ownerPass)).clientes.map(({ id }) => id);
+  await db.run("INSERT INTO oiksys_clients VALUES ($1,'Cliente 2','active',1,1,1)", [third]);
+  assert.deepEqual(await ownerSees(), [...clients, third]);
+  await db.run("DELETE FROM oiksys_clients WHERE id=$1", [third]);
+  assert.deepEqual(await ownerSees(), clients);
 
   // What does not come from its own frame, or with a cookie in place of a door, gets nothing.
   assert.equal((await verify(his + "/api/citas/v1/lista", fromPage)).status, 204);
