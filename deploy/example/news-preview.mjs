@@ -1,9 +1,8 @@
 // Invented news for the example company (?noticias=ok|muchas|vacio). An installation writes its own in news.json and
-// without them the build makes the empty page; this puts the <main> that newsPage() renders for these ones into the
-// page the BFF served. The rest of the document stays the build's.
+// without them Ayuda has no news.
 import { readFile } from "node:fs/promises";
 import { withNames } from "../../src/product-name.mjs";
-import { newsPage } from "../../src/render-frame.mjs";
+import { newsAttribute, newsBodies } from "../../src/render-help.mjs";
 
 const read = async (path) => JSON.parse(await readFile(new URL(path, import.meta.url), "utf8"));
 const item = (app, repo, tag, date, title, body) => ({ kind: app ? "novedad" : "aviso", app, repo: `empresa-ejemplo/${repo}`, tag, title, date, url: `https://github.com/empresa-ejemplo/${repo}/releases/tag/${tag}`, body });
@@ -30,13 +29,11 @@ const MANY = Array.from({ length: 40 }, (_, i) => {
 
 export const NEWS_MODES = { ok: SOME, muchas: MANY };
 
-/** The served /next/noticias/ with the news of `mode` in its <main>; an unknown mode (vacio) leaves the build's page. */
+/** The served Ayuda with the news of `mode` in place of the build's; an unknown mode (vacio) leaves them. */
 export async function withNews(html, mode) {
   const items = NEWS_MODES[mode];
   // A guest gets the guest's page at every address: it stays as the BFF answered.
-  if (!items || !html.includes('<main class="ok-sheet"')) return html;
-  const [site, apps] = await Promise.all([read("./site.json"), read("../../content/apps.json")]);
-  const main = (page) => { const start = page.indexOf('<main class="ok-sheet"'), end = page.indexOf("</main>", start); if (start < 0 || end < 0) throw new Error("news-preview: no <main> of the frame"); return [start, end]; };
-  const rendered = withNames(newsPage({ site, lockup: "", news: { items }, apps })), [from, to] = main(rendered), [start, end] = main(html);
-  return html.slice(0, start) + rendered.slice(from, to) + html.slice(end);
+  if (!items || !html.includes("data-ok-news-list=")) return html;
+  const apps = await read("../../content/apps.json");
+  return html.replace(/data-ok-news-list="[^"]*"/, () => withNames(newsAttribute(items, apps))).replace(/<template data-ok-news="[\s\S]*<\/template>/, () => withNames(newsBodies(items)));
 }

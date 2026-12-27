@@ -253,6 +253,8 @@ const ADMINS = { ok: ["Olga Ejemplo", "Luis Pardo", "León Gil"], uno: ["Olga Ej
 // Incidencias (/api/issues/*, the module `issues`, which is not here): the person signed in, with two incidences
 // shared, or who administers, as the module answers. ?incidencias=ok|vacio|admin|403|503|401|falla.
 let issuesMode = "ok", issueNumber = 40;
+// What each request made, by who sent it and its id. With «falla» GitHub does not confirm it, and nobody knows.
+const issueRequests = new Map();
 const ISSUE_REPOS = ["empresa-ejemplo/plane", "empresa-ejemplo/portal"];
 const ISSUES = [{ repo: ISSUE_REPOS[0], number: 12, title: "El tablero no guarda el orden de las columnas", state: "open",
   body: "Al mover una columna y recargar, vuelve a su sitio.\n\n## Pasos\n\n1. Abrir el tablero\n2. Mover «En curso»\n3. Recargar\n\n```\nPUT /columns 409\n```" }, { repo: ISSUE_REPOS[1], number: 7, title: "Falta el botón de exportar en Resultados", state: "closed",
@@ -265,12 +267,20 @@ function issues(path, query, data, person) {
   if (path === "issues") return [200, { items: ISSUES.map(({ body, ...item }) => item), nextOffset: null }];
   if (path === "issue") {
     const found = ISSUES.find((one) => one.repo === query.get("repo") && one.number === Number(query.get("number"))) ?? { repo: query.get("repo"), number: Number(query.get("number")), title: "Incidencia de ejemplo", state: "open", body: "Una incidencia inventada." };
-    return [200, { ...found, updatedAt: new Date(Date.now() - 3 * 3_600_000).toISOString(), body: found.body + "\n\n---\nCreada desde OikSys por Luis Pardo · 00000000-0000-4000-8000-000000000002." }];
+    return [200, { ...found, updatedAt: new Date(Date.now() - 3 * 3_600_000).toISOString(), body: found.body + "\n\n---\nCreada desde OikSys por Luis Pardo · 00000000-0000-4000-8000-0000000000ac." }];
   }
-  if (path === "create") return issuesMode === "falla" ? [502, { error: "GitHub no ha respondido. Vuelve a intentarlo en unos minutos." }] : [200, { repo: data.repo, number: ++issueNumber }];
+  if (path === "create") {
+    const key = `${person.id} ${data.requestId}`, text = JSON.stringify([data.repo, data.title.trim(), data.body]), before = issueRequests.get(key);
+    if (before && before.text !== text) return [409, { error: "Ese identificador pertenece a otra solicitud." }];
+    if (before) return before.number ? [200, { repo: data.repo, number: before.number }] : [409, { error: "Envío pendiente o incierto. Consulta al administrador antes de repetirlo." }];
+    const number = issuesMode === "falla" ? null : ++issueNumber;
+    issueRequests.set(key, { text, number });
+    return number ? [201, { repo: data.repo, number }] : [502, { error: "No se pudo confirmar la creación. Consulta al administrador antes de repetirla." }];
+  }
   if (path === "admin") return [200, { users: issueUsers, repositories: ISSUE_REPOS, pending: [{ email: "antigua@example.com", motivo: "sin-entrada-plane", active: true, createRepos: [ISSUE_REPOS[0]], grants: [] }],
     requests: [], activity: [{ at: new Date(Date.now() - 3_600_000).toISOString(), action: "issue.created", actor: "p-luis", repo: ISSUE_REPOS[0], number: 31 }, { at: new Date(Date.now() - 86_400_000).toISOString(), action: "issue.grant", actor: "p-ana", target: "p-ana", repo: ISSUE_REPOS[0], number: 12 }] }];
   const user = issueUsers.find((one) => one.id === data?.id);
+  if (path !== "admin/pending" && user && user.revision !== data.revision) return [409, { error: "Los permisos han cambiado. Recarga el panel." }];
   if (path === "admin/grant" && user) { user.grants = user.grants.filter((g) => g.repo !== data.repo || g.number !== data.number).concat(data.allow ? [{ repo: data.repo, number: data.number }] : []); user.revision++; return [200, { ok: true }]; }
   if (path === "admin/user") { if (user) Object.assign(user, { active: data.active, createRepos: data.createRepos, revision: user.revision + 1 }); else issueUsers.push({ id: data.id, label: data.label, active: false, createRepos: [], grants: [], revision: 1 }); return [200, { ok: true }]; }
   if (path === "admin/pending") return [200, { ok: true }];
@@ -514,7 +524,7 @@ async function answer(req, res) {
   if (url.pathname === "/webs.js" || /^\/api\/webs(\/|$)/.test(url.pathname)) return res.writeHead(upstream.status, headers).end(withOwnPreviews(await upstream.text(), demoOrigin(req)));
   // This address, as the browser wrote it: the proxy in front, if there is one, says whether it came by https.
   const mine = text => withOwnAddresses(text, demoOrigin(req));
-  if (url.pathname === "/next/noticias/" && upstream.status === 200) return res.writeHead(200, headers).end(mine(await withNews(await upstream.text(), newsMode)));
+  if (url.pathname === "/next/guias/" && upstream.status === 200) return res.writeHead(200, headers).end(mine(await withNews(await upstream.text(), newsMode)));
   if (url.pathname === "/api/bff/v1/my-clients" && upstream.ok && (linkMode !== "ok" || ["uno", "vacio", "sin-plane"].includes(myClientsMode))) {
     const value = await upstream.json();
     // As the portal does with an account that has no link (src/my-clients.mjs).

@@ -9,7 +9,7 @@ export default {
     offline: "Necesitas conexión para abrir esta página.",
     unread: "No se ha podido volver a leer esta pantalla.", back: (page) => `Volver a ${page}`, views: "Vistas", entryDown: "No disponible",
   },
-  titles: { home: "Inicio", clients: "Clientes", all: "Menú completo" },
+  titles: { home: "Inicio", clients: "Clientes", all: "Menú completo", help: "Ayuda" },
   retry: "Reintentar", close: "Cerrar", cancel: "Cancelar", undo: "Deshacer", leave: { lost: "Si cierras, pierdes lo que has escrito.", yes: "Cerrar de todos modos" }, loading: "Cargando…", more: "Más acciones",
   home: {
     views: { mine: "Te toca", arrived: "Avisos" },

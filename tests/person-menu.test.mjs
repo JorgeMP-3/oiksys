@@ -50,7 +50,7 @@ test("a page that is in no list of the menu is under «Menú», on a computer an
   const one = id => ({ id, label: id, href: `/${id}/`, icon: "home" }), page = { person: { name: "Ana", role: "" }, menu: [one("home"), one("clients")], foot: [one("all"), one("help")] };
   const marked = current => Array.from(writeFrame(`<body data-ok-current="${current}"><!--ok:menu--><!--ok:foot-->|<!--ok:tabs-->`, page).matchAll(/href="([^"]+)"[^>]* aria-current="page"/g), found => found[1]);
   assert.deepEqual([marked("clients"), marked("help"), marked("perfil")], [["/clients/", "/clients/"], ["/help/", "/all/"], ["/all/", "/all/"]]);
-  assert.deepEqual(marked("guias"), ["/help/", "/all/"], "Ayuda opens the guides, and they are under it");
+  for (const id of ["guias", "conexiones"]) assert.deepEqual(marked(id), ["/help/", "/all/"], "Ayuda opens it, and it is under it");
 });
 
 test("Recepción and the agents are asked for without the account of Plane, and with it, everything of Inicio", () => {
@@ -70,7 +70,7 @@ test("Plane, the mail and the passwords are in Menú completo for everybody of t
   }
 });
 
-test("Menú completo says which module does not answer, and why the tools are not there", () => {
+test("Menú completo says which module does not answer and why the tools are not there, and the pages that hang from Ayuda leave it marked", () => {
   const person = { name: "Ana", role: "Admin" }, foot = [{ id: "all", label: "Menú completo", href: "/next/todo/", icon: "all" }, { id: "help", label: "Ayuda", href: "/next/guias/", icon: "help" }];
   const items = [{ id: "crm", label: "CRM", href: "/crm/", icon: "crm", health: "crm" }, { id: "boards", label: "Tableros", href: "/tableros/", icon: "boards" }];
   const page = current => writeFrame(`<body data-ok-current="${current}"><nav><!--ok:menu--></nav><footer><!--ok:foot--></footer><main><!--ok:catalogue--></main></body>`, { person, menu: [], foot, data: { catalogue: [{ id: "applications", items }] } });
@@ -83,6 +83,7 @@ test("Menú completo says which module does not answer, and why the tools are no
   for (const can of [["tools"], []]) assert.match(tools({ can, partial: ["tools"] }), /no se han podido leer ahora\. <a href="\/next\/todo\/">Reintentar<\/a>/);
   assert.doesNotMatch(tools({ can: ["tools"], items: [{ id: "tool:x", label: "X", href: "/m/x/", icon: "tool" }] }), /ok-all-note/);
   assert.doesNotMatch(tools({}), /<section/);
+  for (const current of ["guias", "aplicaciones", "conexiones", "help"]) assert.match(page(current).split("<main>")[0], /href="\/next\/guias\/"[^>]*aria-current="page"/, current);
 });
 
 test("Todo lists first what a person uses, and last the administration and their account", () => {
@@ -90,6 +91,8 @@ test("Todo lists first what a person uses, and last the administration and their
   const [pages] = page.data.catalogue;
   assert.deepEqual(pages.items.slice(0, 3).map(item => item.id), ["home", "clients", "studio"]);
   assert.deepEqual(pages.items.slice(-2).map(item => item.id), ["administration", "perfil"]);
+  assert.equal(page.data.guides, true, "this company has the sheets and the written guides");
+  assert.equal(page.data.news, true, "and it has published news");
 });
 
 test("only an owner is said to be able to give themselves a permission", () => {

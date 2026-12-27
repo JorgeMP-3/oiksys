@@ -20,6 +20,14 @@ export function keepPlace() {
   try { if (search + hash) sessionStorage.setItem(PLACE, JSON.stringify({ path: pathname, rest: search + hash })); } catch { /* private mode: it comes back to the page alone */ }
 }
 
+// What is half written waits in this tab, by the person who writes it, and never outlives them.
+const DRAFTS = "ok:draft:";
+export const draftsOf = (id) => `${DRAFTS}${id}:`;
+/** Leaves nothing half written in this tab, but what is of `id`, if it is given. */
+export function forget(id = null) {
+  try { for (const key of Object.keys(sessionStorage)) if (key.startsWith(DRAFTS) && (id === null || !key.startsWith(draftsOf(id)))) sessionStorage.removeItem(key); } catch { /* private mode */ }
+}
+
 /** The person of this page is known. `clear` leaves the page without anything of theirs when the session ends. */
 export function openSession(clear) {
   Object.assign(sessionHere(), { state: "open", clear });

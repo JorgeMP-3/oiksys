@@ -5,7 +5,7 @@
 // modules of the role matrix of the installation in its order, plus Plane where there is one. A new module of the matrix is a new row.
 import T from "../public/_frame/v1/es.js";
 import PAGES from "../public/_frame/v1/pages.js";
-import { guideMenu } from "./render-frame-menu.mjs";
+import { guideMenu, inHelp, PROBLEMS } from "./render-frame-menu.mjs";
 import { sectionName, FOOT, HELP } from "../public/_frame/v1/menu-model.js";
 import { INTERFACE_GUIDE } from "./frame-entry.mjs";
 import { WRITTEN_GUIDES } from "./guides.mjs";
@@ -30,12 +30,12 @@ export function firstDayGuidePage({ site, lockup, matrix }) {
   const t = T.firstDay, f = T.frame;
   const mcpGuide = WRITTEN_GUIDES.find(([id]) => id === "mcp");
   if (!mcpGuide) throw new Error("first-day guide: Guías has no written guide «mcp»");
-  // Ayuda opens Guías: the rest of its pages are in «Menú completo».
-  const help = HELP.filter(([id]) => id !== "guias" && (id !== "incidencias" || site?.issuesEnabled)).map(([id]) => f.help[id]);
+  // Ayuda opens its guides: these are the other things it has.
+  const help = HELP.filter(([id]) => id !== "guias" && (id !== "incidencias" || site?.issuesEnabled)).map(([id]) => inHelp(id).label);
   // The names the texts mention are the menu's and the pages' own.
   const names = { ...guideMenu(matrix), helpList: listed(help),
     views: T.views.title, login: T.entry.login, permissions: T.permissions.title, role: T.role.title, agentPage: T.agent.title,
-    planeTitle: T.planeLink.title, planeConnect: T.planeLink.connect, issues: f.help.incidencias, mcpGuide: mcpGuide[1], interface: T.interfaceGuide.title };
+    planeTitle: T.planeLink.title, planeConnect: T.planeLink.connect, issues: PROBLEMS, mcpGuide: mcpGuide[1], interface: T.interfaceGuide.title };
   const fill = (text) => text.replace(/\{([a-zA-Z]+)\}/g, (mark, name) => names[name] ?? mark);
   const say = (text) => esc(fill(text));
   // A row that is true only for some sessions comes hidden: shell.js shows a [data-ok-if] row when the session has it.
@@ -56,7 +56,7 @@ ${section("menu", t.menuTitle, `${items(t.menu)}\n<p class="ok-meta">${say(t.men
 ${section("home", t.homeTitle, items(t.home))}
 ${section("apps", t.appsTitle, `<p class="ok-meta">${say(t.appsLede)}</p>\n<ul class="ok-list is-plain">\n${firstDayApps({ matrix, site }).map(app).join("\n")}\n</ul>\n<p>${say(t.planeLink)}</p>`)}
 ${section("denied", t.deniedTitle, `<p data-ok-admins-named="${esc(fill(t.deniedNamed))}">${say(t.denied)}</p>\n<p>${say(t.deniedMore)}</p>`)}
-${section("problem", t.problemTitle, `<p>${site?.issuesEnabled ? link(t.problem, PAGES.incidencias) : say(t.problemPlain)}</p>`)}
+${section("problem", t.problemTitle, `<p>${site?.issuesEnabled ? link(t.problem, inHelp("incidencias").href) : say(t.problemPlain)}</p>`)}
 ${section("agent", t.agentTitle, `<p>${link(t.agent, PAGES["conectar-plane"])}</p>`)}
 ${section("before", t.beforeTitle, `<p>${link(t.before, INTERFACE_GUIDE)}</p>`)}` });
 }

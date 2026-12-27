@@ -96,7 +96,7 @@ const TYPED = ':is(textarea, input:is(:not([type]), [type="text"], [type="search
  */
 export function ask({ title, text = "", body, giveBack = () => true, closed }) {
   const box = document.createElement("dialog"), id = `ok-ask-${++asked}`, close = () => box.close();
-  const typed = new Map(), written = () => [...typed].some(([field, before]) => field.isConnected && field.value !== before && !field.closest("[data-ok-kept]"));
+  const typed = new Map(), written = (kept = false) => [...typed].some(([field, before]) => field.isConnected && field.value !== before && (kept || !field.closest("[data-ok-kept]")));
   const outside = ({ target, clientX: x, clientY: y }) => { const { left, right, top, bottom } = box.getBoundingClientRect(); return target === box && (x < left || x > right || y < top || y > bottom); };
   // On a phone, what is written in takes the whole screen (work.css gives it its own ground): around it nothing dark is seen.
   const whole = () => box.classList.contains("ok-writes") && getComputedStyle(box).getPropertyValue("--ok-paper") !== "";
@@ -108,8 +108,8 @@ export function ask({ title, text = "", body, giveBack = () => true, closed }) {
   box.addEventListener("pointerdown", (event) => { started = outside(event); });
   box.addEventListener("click", (event) => { if (started && outside(event) && !whole() && !box.querySelector("[data-ok-once]")) leave(); });
   box.addEventListener("focusin", ({ target }) => { if (target.matches(TYPED) && target.type !== "search" && !typed.has(target)) typed.set(target, target.value); });
-  // Whether something is written here that is nowhere else: the page is not loaded again under it (work-frame.js).
-  box.addEventListener("input", () => { box.toggleAttribute("data-ok-written", written()); if (leaving) { leaving = false; draw(); } });
+  // Whether something is being written here, kept or not: the page is not loaded again under it (work-frame.js).
+  box.addEventListener("input", () => { box.toggleAttribute("data-ok-written", written(true)); if (leaving) { leaving = false; draw(); } });
   // A second Escape closes a dialog whatever is said to `cancel`: the key is stopped before.
   const stay = (event) => { if (!event.defaultPrevented && !event.isComposing && written()) { event.preventDefault(); leave(); } };
   box.addEventListener("keydown", (event) => event.key === "Escape" && stay(event));
@@ -132,6 +132,33 @@ export function ask({ title, text = "", body, giveBack = () => true, closed }) {
 }
 /** The cross of an open item, where there is room for it: on a phone the band has the way back. */
 export const closeButton = (click) => html`<span class="ok-panel-close">${button({ label: T.close, icon: "close", only: true, variant: "quiet", click })}</span>`;
+/** A line opening a detail panel. A real destination keeps the browser's link behavior. */
+export function detailRow({ key, sign, title, href, open, toggle, context, when, does = nothing, problem = nothing, busy = false, late = false }) {
+  const follow = (event) => { if (toggle && plain(event)) { event.preventDefault(); toggle(); } };
+  return html`<li class="ok-row" data-key=${key} ?data-open=${open} ?data-busy=${busy}>
+    <span class="ok-row-source">${icon(sign)}</span>
+    <a class="ok-row-main" href=${href} aria-current=${open ? "true" : nothing} @click=${follow}>
+      <b>${title}</b>${context || when ? html`<span class="ok-row-context">${context ? html`<span ?data-late=${late}>${context}</span>` : nothing}${when ? html`<span class="ok-row-when-in">${when}</span>` : nothing}</span>` : nothing}
+    </a>
+    ${when ? html`<span class="ok-row-when" aria-hidden="true">${when}</span>` : nothing}
+    <span class="ok-row-do">${does}</span>${problem}
+  </li>`;
+}
+
+/** Keep Escape available to the control being edited or played. */
+export function detailPanel({ section, kind, sign, title, actions = nothing, body, close }) {
+  const id = "ok-" + section + "-title";
+  function escape(event) {
+    if (event.key === "Escape" && !event.defaultPrevented && !event.target.closest("input, select, textarea, video")) close();
+  }
+  return html`<article class="ok-panel is-${section}" ?data-do=${actions !== nothing} aria-labelledby=${id} @keydown=${escape}>
+    <header class="ok-panel-top"><p class="ok-panel-kind">${icon(sign)}${kind}</p>${closeButton(close)}</header>
+    <h2 class="ok-panel-title" id=${id} tabindex="-1">${title}</h2>
+    ${actions === nothing ? nothing : html`<div class="ok-panel-do">${actions}</div>`}
+    ${body}
+  </article>`;
+}
+
 /** What is known of an open item, one line each: [name, value, late?]. What is not known has no line. */
 export function facts(items) {
   const known = items.filter(([, value]) => value);
@@ -195,8 +222,9 @@ export const empty = ([title, text], more = nothing) => html`<div class="ok-none
 export const problemLine = (text, way = nothing, id = nothing) => html`<p class="ok-problem" role="alert" id=${id}><span>${text}</span>${way}</p>`;
 
 /** What has just been done, with the way back. It stays until the person closes it or does something else. */
-export const doneLine = ({ done, name, problem, undo, dismiss, left = "" }) => html`<div role="status" class="ok-done-place">${done ? html`<div class="ok-done">
+export const doneLine = ({ done, name, problem, undo, dismiss, left = "", more = "" }) => html`<div role="status" class="ok-done-place">${done ? html`<div class="ok-done">
   <p><b>${name}</b>${done.title ? html`<span>${together(done.title)}</span>` : nothing}</p>
   ${done.problem ? html`<p class="ok-done-problem">${problem ?? problemText(done.problem)}</p>` : nothing}
   <div>${undo ? html`<button type="button" @click=${undo}>${T.undo}</button>` : nothing}<button type="button" class="ok-done-close" aria-label=${T.close} @click=${dismiss}>${icon("close")}</button></div>
+  ${more ? html`<p class="ok-done-more">${more}</p>` : nothing}
   ${left ? html`<span class="ok-sr">${left}</span>` : nothing}</div>` : nothing}</div>`;

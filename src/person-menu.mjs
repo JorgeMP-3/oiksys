@@ -1,10 +1,11 @@
 // The order is a preference, never a permission. Only entries in this request's catalogue can be drawn.
 import { INSTALLATION, NEWS, SERVICES, SITE } from "./installation.mjs";
 import { CLIENT_MODULES, INSTALLED, MODULE_PAGES } from "./modules.mjs";
-import { HELP, sectionName } from "../public/_frame/v1/menu-model.js";
+import { sectionName } from "../public/_frame/v1/menu-model.js";
 import PAGES from "../public/_frame/v1/pages.js";
 import T from "../public/_frame/v1/es.js";
 import W from "../public/_frame/v1/es-work.js";
+import H from "../public/_frame/v1/es-help.js";
 import about from "./person-menu.es.mjs";
 
 // A slow directory or a broken view must not hold up the rest of the page. Both start together and share a deadline.
@@ -28,7 +29,6 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   const entry = (id, label, href, icon = id, description, out = false) => ({
     id, label, href, icon, out, about: about[id] ?? description ?? "",
   });
-  const full = SERVICES.plane && SERVICES.correo && SERVICES.vault;
   const plane = INSTALLATION.plane, linked = Boolean(plane && connected);
   for (const section of matrix.sections) {
     const { id, status, description, icon } = section;
@@ -53,11 +53,9 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   daily.push(clients);
   const home = see("home");
   if (SERVICES.plane && home) pages.push(entry("tray", T.frame.entries.tray, PAGES.tray));
-  if (gallery) pages.push(entry("tools", T.frame.entries.tools, PAGES.tools));
-  for (const [id, , icon] of HELP) {
-    if (id === "incidencias" ? !SITE.issuesEnabled : id === "noticias" ? !NEWS : !full) continue;
-    pages.push(entry(id, T.frame.help[id], PAGES[id], icon));
-  }
+  // Guías, Noticias and Incidencias are one page, Ayuda, that every company has. Telling a problem has its own line.
+  pages.push({ ...entry("guias", W.frame.help, PAGES.guias, "help"), ...(NEWS ? {} : { about: about.onlyGuides }) });
+  if (SITE.issuesEnabled) pages.push(entry("incidencias", H.tell, `${PAGES.guias}?ver=problemas#crear`, "issues"));
   pages.push(entry("perfil", W.frame.profile, PAGES.perfil, "profile"));
   // Other applications, each with its own account: also for whoever has not connected theirs of Plane here.
   if (plane && workspace) applications.push(entry("plane", T.frame.entries.plane, plane + "/" + encodeURIComponent(workspace) + "/", "plane", "", true));
@@ -75,8 +73,7 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   const place = new Map(menu.map((item, i) => [item.id, i])), last = ["administration", "perfil"];
   const rank = ({ id }) => place.get(id) ?? menu.length + 1 + last.indexOf(id);
   for (const list of [pages, applications, published]) list.sort((a, b) => rank(a) - rank(b));
-  // Ayuda is the first of its pages that this company has; with none, it is not there.
-  const foot = [entry("all", W.frame.all, PAGES.all), entry("help", W.frame.help, full ? PAGES.guias : NEWS ? PAGES.noticias : SITE.issuesEnabled ? PAGES.incidencias : null)].filter(item => item.href);
+  const foot = [entry("all", W.frame.all, PAGES.all), entry("help", W.frame.help, PAGES.guias)];
   const admin = pages.find(item => item.id === "administration");
   if (admin) foot.push(admin);
 
@@ -100,5 +97,5 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   const name = user.display_name ?? "";
   return { person: { name, role: role?.label ?? "" }, menu, foot, search: search === true,
     data: { schema_version: "oiksys-page.v1", person: { id: user.id, name }, plane, workspace: plane ? workspace : null,
-      sources, can, notes, blocks, catalogue: [{ id: "pages", items: pages }, { id: "applications", items: applications }, { id: "tools", items: published }], ...(partial.length ? { partial } : {}) } };
+      sources, can, notes, blocks, ...(SERVICES.plane && SERVICES.correo && SERVICES.vault ? { guides: true } : {}), ...(NEWS ? { news: true } : {}), catalogue: [{ id: "pages", items: pages }, { id: "applications", items: applications }, { id: "tools", items: published }], ...(partial.length ? { partial } : {}) } };
 }
