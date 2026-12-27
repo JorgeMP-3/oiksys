@@ -220,7 +220,12 @@ const session = page => page.evaluate(async () => {
 });
 
 // The menu under the person's own name, in the side column of a wide screen and at the top of a phone.
-const account = page => page.locator("[data-ok-who] > summary:visible").click();
+// Both are in sight until the styles of the page arrive.
+async function account(page) {
+  await page.waitForFunction(() => Array.from(document.querySelectorAll("[data-ok-who] > summary"))
+    .filter(node => node.getClientRects().length).length === 1);
+  await page.locator("[data-ok-who] > summary:visible").click();
+}
 
 const cli = (...args) => execFileSync("deploy/server/oiksys", args, { stdio: "pipe", encoding: "utf8" });
 const database = (sql, name = "bff") => execFileSync("docker", ["exec", "oiksys-postgres-1", "psql", "-U", "postgres",

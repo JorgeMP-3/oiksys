@@ -24,6 +24,9 @@ x-iam: &iam
     AUTHENTIK_DISABLE_UPDATE_CHECK: "true"
     AUTHENTIK_DISABLE_STARTUP_ANALYTICS: "true"
     AUTHENTIK_AVATARS: initials
+    # It replaces each of its processes after 1000 requests and can lose the one being answered. Do it less often.
+    AUTHENTIK_WEB__MAX_REQUESTS: "10000"
+    AUTHENTIK_WEB__MAX_REQUESTS_JITTER: "1000"
     AUTHENTIK_LOG_LEVEL: error
   secrets: [iam, key]
   networks: [accounts]
