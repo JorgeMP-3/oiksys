@@ -431,6 +431,39 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       await panel(page).getByText(notice).waitFor();
     });
 
+    open("the page of a person says which of two savings was kept, and that the permissions could not be read", "admin", async ({ page, go }) => {
+      const save = panel(page).getByRole("button", { name: "Guardar permisos" }), other = panel(page).getByLabel("OIKSYS", { exact: true });
+      const pick = async (name) => { if (!wide) await page.locator("[data-ok-back]").click(); await page.locator(".ok-row", { has: page.locator("b", { hasText: new RegExp(`^${name}$`) }) }).locator(".ok-row-main").click(); await panel(page).locator(".ok-panel-title", { hasText: name }).waitFor(); };
+      await go("/next/guias/?ver=problemas&abrir=persona-p-ana");
+      await save.waitFor();
+      const before = await other.isChecked();
+      // The first is kept at once, and its yes arrives after the no of the second.
+      let letGo, arrived, times = 0;
+      const held = new Promise((done) => { letGo = done; }), kept = new Promise((done) => { arrived = done; });
+      await page.route("**/api/issues/admin/user", async (route) => { const first = !times++, response = await route.fetch(); if (first) { arrived(); await held; } await route.fulfill({ response }); });
+      await other.setChecked(!before);
+      await save.click();
+      await kept;
+      await pick("Luis Pardo");
+      await pick("Ana Nueva");
+      await save.click();
+      await panel(page).getByRole("alert").getByText("Alguien ha cambiado estos permisos antes.").waitFor();
+      letGo();
+      await page.locator(".ok-done", { hasText: "Guardado el cambio anterior" }).getByText("Ana Nueva").waitFor();
+      assert.equal(await panel(page).getByRole("alert").getByText("Alguien ha cambiado estos permisos antes.").count(), 1);
+      // As it was, for the rest. It cannot be read again, and the page of the person says it, also where it covers the list.
+      await page.route("**/api/issues/admin", (route) => route.fulfill({ status: 503, json: { error: "unavailable" } }));
+      await other.setChecked(before);
+      await save.click();
+      await page.locator(".ok-done", { hasText: "Permisos guardados" }).waitFor();
+      const unread = panel(page).getByText("No se ha podido leer quién puede contarlos y leerlos.");
+      await unread.waitFor();
+      assert.equal(await other.isChecked(), before);
+      await page.unroute("**/api/issues/admin");
+      await panel(page).getByRole("button", { name: "Reintentar" }).click();
+      await unread.waitFor({ state: "detached" });
+    });
+
     open("the problem that was open goes when it is not theirs to read, whatever the rest answers", "ok", async ({ page, change, go }) => {
       const back = () => page.evaluate(() => { const set = (hidden) => { Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden }); document.dispatchEvent(new Event("visibilitychange")); }; set(true); set(false); });
       const seen = () => page.evaluate(() => /El tablero no guarda|Al mover una columna/.test(document.title + document.body.textContent));

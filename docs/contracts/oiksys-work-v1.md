@@ -127,9 +127,12 @@ A document of the build has marks (`<!--ok:menu-->`, `foot`, `tabs`, `name`, `ro
   administers sees goes when they stop administering.
 - **The permissions of a person in the problems** are saved over the last revision that was read, with only what was changed in
   the page over what there is now. With a `409` the page reads them again, says so, and keeps what was changed.
-  When they cannot be read again, it says that instead, with a way to try once more. An answer is said beside what was pressed; if
-  the person is looking at something else when it comes, it says whose it is, and what they have in front does not wait for it.
-  Neither an answer nor a reading that comes late takes the place of what has been read after it.
+  When they cannot be read again, it says that instead, with a way to try once more; the page of the person says too that the
+  permissions could not be read. An answer is said beside what was pressed; if the person is looking at something else when it
+  comes, it says whose it is, and what they have in front does not wait for it. If something else of the same person was pressed
+  after it, it says that it is of the change before.
+  A saving that is accepted over a revision leaves the next one. Of each person the page keeps the greatest revision it knows,
+  from a reading or from a yes, whatever the order they come in and whichever fail.
 - **Coming back to the tab** reads again what the page gives to `returned(tell)`, and the document. Until a minute out of
   sight, what was there stays and is put right. After more, `<body data-ok-covered>` hides all but the frame until `tell(true)`
   ends; what cannot be read then does not come back, and the page offers to try again. `tell` returns its promise. The page of
