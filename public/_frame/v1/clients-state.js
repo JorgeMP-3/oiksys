@@ -3,7 +3,7 @@
 // filter and the period live in the address, so Back, a refresh and a copied link lead to the same place.
 import { blockFailure, chosenOf, clientOf, clientPeriodOf, clientsAddress, listFailure, listFilterOf, matching } from "./clients-model.js";
 import { about, activeIn, byClient, isAbsent, listsOf } from "./home-model.js";
-import { onTheWay, problemOf, TOGETHER } from "./work-actions.js";
+import { changeProblem, onTheWay, TOGETHER } from "./work-actions.js";
 
 const REGISTRY = "/api/admin/client-registry";
 
@@ -219,7 +219,7 @@ export function createClients({ reads, blocks, send, address, manages = false, f
     const answer = await send(`${REGISTRY}/${encodeURIComponent(id)}`, { version, ...change }, "PATCH").catch(() => null);
     const kept = (body) => { doubts.delete(id); return { body }; }, sent = doubts.get(id) ?? [];
     if (answer && answer.status >= 200 && answer.status < 300) return kept(answer.body);
-    const problem = answer?.status === 400 ? { kind: "invalid" } : answer ? problemOf(answer.status, answer.body) : { kind: "unknown" };
+    const problem = answer?.status === 400 ? { kind: "invalid" } : changeProblem(answer);
     if (problem.kind === "unknown") doubts.set(id, [...sent, { version, change }]);
     if (problem.kind !== "changed") return { problem };
     const now = await versionOf(id).catch(() => null), [what, value] = Object.entries(change)[0];
@@ -255,7 +255,7 @@ export function createClients({ reads, blocks, send, address, manages = false, f
   async function register(name) {
     const answer = await send(REGISTRY, { name }).catch(() => null);
     if (answer && answer.status >= 200 && answer.status < 300) return { body: answer.body };
-    return { problem: !answer ? { kind: "unknown" } : answer.status === 400 ? { kind: "invalid" } : problemOf(answer.status, answer.body) };
+    return { problem: answer?.status === 400 ? { kind: "invalid" } : changeProblem(answer) };
   }
   async function save() {
     const own = state.form, { kind, version, of: one } = own, name = state.form.name.trim(), before = state.form.problem;

@@ -34,17 +34,21 @@ export const LEAVES = new Set(["seen", "approve"]);
 
 /**
  * Why it was not done, from the status and the code of the answer. Whoever sends has already asked whether the session is
- * open (`send` in work-frame.js): a 401 that arrives here is of that application alone, and it was not saved. A failure that
- * nobody signed is of what is between, a proxy for one, and it may have been saved.
+ * open (`send` in work-frame.js): a 401 that arrives here is of that application alone, and it was not saved.
  */
 export function problemOf(status, body) {
   const code = body?.error?.code;
   if (status === 409) return { kind: "changed" };
   if (status === 404) return { kind: "gone" };
   if (status === 403) return { kind: "denied" };
-  if (code === "result_unknown" || (status >= 500 && typeof code !== "string")) return { kind: "unknown" };
+  if (code === "result_unknown") return { kind: "unknown" };
   return { kind: "down" };
 }
+/**
+ * The same of a change that the portal itself saves. It signs its failures with a code: one that nobody signed is of what is
+ * between, a proxy for one, and it may have been saved. `answer`: null when none came.
+ */
+export const changeProblem = (answer) => (!answer || (answer.status >= 500 && typeof answer.body?.error?.code !== "string") ? { kind: "unknown" } : problemOf(answer.status, answer.body));
 /**
  * An approval goes to Plane by way of the portal, and `approval_unavailable` is what the portal says when Plane did not
  * answer it, also after it was approved. The same with an answer that nobody signed, the one of a proxy. It may be saved.
@@ -66,7 +70,7 @@ export async function perform(send, action, row, { uuid = () => crypto.randomUUI
   const request = action === "approve" ? uuid() : undefined, [url, body] = REQUESTS[action](row, { request });
   let answer;
   try { answer = await send(url, body); } catch { return { ok: false, problem: { kind: "unknown" } }; }
-  const problem = answer.status >= 200 && answer.status < 300 ? (action === "approve" ? approvalProblem(answer.body, request) : null) : unsure(action, answer) ? { kind: "unknown" } : problemOf(answer.status, answer.body);
+  const problem = answer.status >= 200 && answer.status < 300 ? (action === "approve" ? approvalProblem(answer.body, request) : null) : unsure(action, answer) ? { kind: "unknown" } : changeProblem(answer);
   return problem ? { ok: false, problem } : { ok: true, body: answer.body };
 }
 

@@ -38,5 +38,12 @@ for (const { name, launch, context } of browsers(["computer"])) {
       await new Promise((done) => setTimeout(done, 100));
       assert.match(failed, /disposed|closed/, "the answer had gone with the page");
     });
+
+    test("a page whose browser has gone first is closed already", async () => {
+      const closers = [], apart = await launch();
+      await openOn({ after: (close) => closers.push(close) }, { browser: apart, context, origin: `http://127.0.0.1:${server.address().port}`, path: "/", ready: "main" }, () => {});
+      await apart.close();
+      for (const close of closers) await close();
+    });
   });
 }
