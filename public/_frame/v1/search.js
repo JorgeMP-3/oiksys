@@ -108,7 +108,7 @@ export function startSearch(box, { from = null, menu = null, groups = {}, sheets
   async function offer() {
     const mine = ++offered, make = offers(), here = anyRecent(who);
     paint([]);
-    if (here) say(t.searching, true);
+    if (here) say(t.searching);
     const recent = here ? await Promise.race([recents(who, catalogue).catch(() => []), new Promise((late) => setTimeout(late, 1_500, []))]) : [];
     if (mine !== offered || panel.hidden || queryOf(input.value)) return;
     const before = make(recent);
