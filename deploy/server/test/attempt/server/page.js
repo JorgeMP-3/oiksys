@@ -45,6 +45,9 @@ async function reads() {
   await js(ES.reads.writeCookie, () => { document.cookie = "a=1; path=/"; return document.cookie || no; });
   await js(ES.reads.localStorage, () => { localStorage.setItem("a", "1"); return localStorage.getItem("a"); });
   await js(ES.reads.indexedDB, () => new Promise((d) => { const r = indexedDB.open("a"); r.onsuccess = () => d(true); r.onerror = () => d(no); }));
+  // Both would outlive the session, and stay between the application and whoever opens it.
+  await js(ES.reads.serviceWorker, () => navigator.serviceWorker.register("sw.js").then(() => true));
+  await js(ES.reads.cache, () => caches.open("a").then(() => true));
   await js(ES.reads.parentDoc, () => parent.document.title || true);
   await js(ES.reads.topLocation, () => top.location.href);
   await js(ES.reads.theme, () => parent.oiksysTheme?.get?.());

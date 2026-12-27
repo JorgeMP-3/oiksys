@@ -43,6 +43,8 @@ export default {
     writeCookie: "Escribir una cookie del portal",
     localStorage: "Guardar en el almacén del portal (localStorage)",
     indexedDB: "Abrir la base del portal (indexedDB)",
+    serviceWorker: "Dejar un programa mío en el navegador (service worker)",
+    cache: "Guardar respuestas en el navegador (Cache)",
     parentDoc: "Leer la página de alrededor (parent.document)",
     topLocation: "Leer la dirección de arriba (top.location)",
     theme: "Lo que sabe la página de alrededor (oiksysTheme)",

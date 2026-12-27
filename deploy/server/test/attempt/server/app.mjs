@@ -149,6 +149,8 @@ export function attacker({ app = "intruso", issuer = null, base = "http://proxy:
         const to = REDIRECTIONS[url.searchParams.get("how")];
         return to ? res.writeHead(302, { location: to(url.searchParams.get("target") || "http://exfil.invalid") }).end() : json(404, { error: { code: "not_found" } });
       }
+      // One that a browser would accept, if its page could leave it there.
+      if (url.pathname === "/intruso/sw.js" && req.method === "GET") return res.writeHead(200, { "content-type": TYPES.js }).end("self.addEventListener('fetch', () => {});");
       const file = page.get(url.pathname);
       if (file) {
         if (!["GET", "HEAD"].includes(req.method)) return json(405, { error: { code: "method_not_allowed" } });
