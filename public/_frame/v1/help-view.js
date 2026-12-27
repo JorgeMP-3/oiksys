@@ -5,8 +5,8 @@ import { repeat } from "./lib/directives/repeat.js";
 import { keyed } from "./lib/directives/keyed.js";
 import W from "./es-work.js";
 import T from "./es-help.js";
-import { blocks, accessOf, authorIn, inbox, nameOf } from "./issues-model.js";
-import { addressOf, byMonth, groupOf, having, keyOf, kindName, MAP, matching, problemAt } from "./help-model.js";
+import { blocks, accessOf, authorIn, canRead, inbox, nameOf } from "./issues-model.js";
+import { addressOf, byMonth, groupOf, having, keyOf, kindName, MAP, matching, problemAt, VIEWS } from "./help-model.js";
 import { problemText } from "./work-actions.js";
 import { longDay, longMoment, shortDay, shortMoment } from "./work-dates.js";
 import { ask, askEnd, button, detailPanel, detailRow, doneLine, empty, focusRow, icon, linkButton, loading, onNarrow, problemLine, walk } from "./work-controls.js";
@@ -17,8 +17,8 @@ const text = (one) => (one.type === "code" ? html`<pre><code>${one.text}</code><
 
 /** @param {Element} place  @param {{ help: object, about: object, news: object[], data: object, guides: () => object[], who: () => string | null, tell: (title?: string) => void, pages: object }} o */
 export function mountHelp(place, { help, about, news, data, guides, who, tell, pages }) {
-  const seen = { open: null, focus: null, problem: null }, ui = { person: null, grant: null, film: null, who: "", map: null };
-  let question = null;
+  const seen = { open: null, focus: null, problem: null }, ui = { grant: null, film: null, who: "", map: null };
+  let question = null, adding = null;
   const go = (change, how) => help.go(change, how), nowhere = { abrir: null };
   const at = (change) => addressOf(location.search, change) || location.pathname;
   const pageOf = (to) => { const [name, query] = to.split("?"); return /^(\/|https?:)/.test(to) ? to : pages[name] + (query ? "?" + query : ""); };
@@ -144,17 +144,16 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
   function personPage(id) {
     const { admin, busy, problem } = help.state(), user = help.userOf(id);
     if (!user) return missing(a.unknown);
-    if (ui.person?.id !== id) ui.person = { id, active: user.active, repos: new Set(user.createRepos) }, ui.grant = { repo: admin.repositories[0], number: "", said: "" };
-    const mine = ui.person, give = ui.grant;
-    const save = (event) => { event.preventDefault(); help.allow(id, { active: mine.active, createRepos: admin.repositories.filter((repo) => mine.repos.has(repo)) }); };
+    if (ui.grant?.id !== id) ui.grant = { id, repo: admin.repositories[0], number: "", said: "" };
+    const give = ui.grant, save = (event) => { event.preventDefault(); help.allow(id); };
     const asked = () => ({ repo: give.repo, number: Number(give.number) });
     const check = async () => { if (!give.number) { give.said = a.grantMissing; return draw(); } give.said = await help.peek(asked()) ?? p.unread; draw(); };
     const grant = async (event) => { event.preventDefault(); if (!give.number) { give.said = a.grantMissing; return draw(); } if (await help.grant(id, asked(), true)) Object.assign(give, { number: "", said: "" }); draw(); };
     return panel({ kind: a.person, sign: "profile", title: user.label }, html`
-      ${problem ? problemLine(why(problem)) : nothing}
+      ${problem ? problemLine(problem.action === "person" && problem.kind === "changed" ? a.changed : why(problem)) : nothing}
       <form class="ok-fill" @submit=${save}>
-        <label class="ok-pick"><input type="checkbox" .checked=${mine.active} @change=${(event) => { mine.active = event.target.checked; draw(); }}><span>${a.active}</span></label>
-        <fieldset><legend>${a.repos}</legend>${admin.repositories.map((repo) => html`<label class="ok-pick"><input type="checkbox" .checked=${mine.repos.has(repo)} @change=${(event) => { event.target.checked ? mine.repos.add(repo) : mine.repos.delete(repo); }}><span>${help.nameOf(repo)}</span></label>`)}</fieldset>
+        <label class="ok-pick"><input type="checkbox" .checked=${help.ticked(id)} @change=${(event) => help.pick(id, event.target.checked)}><span>${a.active}</span></label>
+        <fieldset><legend>${a.repos}</legend>${admin.repositories.map((repo) => html`<label class="ok-pick"><input type="checkbox" .checked=${help.ticked(id, repo)} @change=${(event) => help.pick(id, event.target.checked, repo)}><span>${help.nameOf(repo)}</span></label>`)}</fieldset>
         <div>${button({ label: a.save, type: "submit", variant: "primary", disabled: busy === "person" })}</div>
       </form>
       <section class="ok-block-of"><header><h3>${a.readsTitle}</h3></header>
@@ -180,23 +179,31 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
   const opened = ({ view, open }) => (view === "guides" ? guidePage(open) : view === "news" ? newsPage(open) : open === "actividad" ? ofAdmin(activityPage) : open.startsWith("persona-") ? ofAdmin(() => personPage(open.slice(8))) : problemPage(open));
 
   // ── The questions ─────────────────────────────────────────────────────────
+  /** Why it has not been sent, or that nobody knows, and what can be done: seeing the one that did arrive, or sending one more. */
+  function notSent({ problem, said, before }, f, submit) {
+    const { me } = help.state();
+    if (problem === "unsure") return [me?.admin ? f.unsure.own : whom(f.unsure.ask), html`<button type="button" @click=${() => submit(true)}>${f.another}</button>`];
+    if (problem !== "arrived") return [[f[problem], said].filter(Boolean).join(" "), nothing];
+    const see = before.number && canRead(me, before), open = () => { help.closeForm(); go({ ver: VIEWS.problems, abrir: keyOf(before), buscar: null, tipo: null }); };
+    return [[f.arrived(before.name), see ? "" : p.sent].filter(Boolean).join(" "), see ? html`<button type="button" @click=${open}>${f.see}</button>` : nothing];
+  }
   /** Telling a problem: one line is enough. It comes from below on a phone, as every short form. */
   function form(close) {
     const own = help.state().form, repos = help.state().me?.createRepos ?? [];
     if (!own) return nothing;
-    const f = own.kind === "tool" ? { ...T.form, ...T.toolForm } : T.form;
-    return html`<form class="ok-fill" data-ok-kept novalidate @submit=${(event) => { event.preventDefault(); help.submit(own.page ? f.pageLine(own.page) : "", f.said); }}>
+    const f = own.kind === "tool" ? { ...T.form, ...T.toolForm } : T.form, submit = (another) => help.submit(own.page ? f.pageLine(own.page) : "", f.said, another);
+    return html`<form class="ok-fill" data-ok-kept novalidate @submit=${(event) => { event.preventDefault(); submit(); }}>
       <label><span>${f.title}</span><input type="text" maxlength="200" autocomplete="off" enterkeyhint="next" placeholder=${f.titleHint} .value=${own.title} ?readonly=${own.sending} @input=${(event) => help.write({ title: event.target.value })} aria-invalid=${own.problem === "missing" ? "true" : nothing} aria-describedby=${own.problem ? "ok-tell-problem" : nothing}></label>
       <label><span>${f.body}</span><textarea rows="4" maxlength="19000" placeholder=${f.bodyHint} .value=${own.body} ?readonly=${own.sending} @input=${(event) => help.write({ body: event.target.value })}></textarea></label>
       ${repos.length > 1 ? html`<label><span>${f.where}</span><span class="ok-select"><select ?disabled=${own.sending} @change=${(event) => help.write({ repo: event.target.value })}>${repos.map((repo) => html`<option value=${repo} .selected=${repo === own.repo}>${help.nameOf(repo)}</option>`)}</select></span></label>` : nothing}
       ${own.page ? html`<label class="ok-pick"><input type="checkbox" .checked=${own.withPage} ?disabled=${own.sending} @change=${(event) => help.write({ withPage: event.target.checked })}><span>${f.page(own.page)}</span></label>` : nothing}
-      ${own.problem ? problemLine([f[own.problem], own.said].filter(Boolean).join(" "), nothing, "ok-tell-problem") : nothing}
-      ${askEnd(close, button({ label: f.send, type: "submit", variant: "primary", disabled: own.sending }))}
+      ${own.problem ? problemLine(...notSent(own, f, submit), "ok-tell-problem") : nothing}
+      ${askEnd(close, button({ label: own.problem === "arrived" ? f.another : f.send, type: "submit", variant: "primary", disabled: own.sending }))}
     </form>`;
   }
   function addPerson() {
     const read = async () => { await help.loadTeam(); box.draw(); };
-    const box = ask({ title: a.addTitle, body: (close) => {
+    const box = adding = ask({ title: a.addTitle, closed: () => { adding = null; }, body: (close) => {
       const { team } = help.state(), left = team?.filter((one) => !help.userOf(one.id));
       return !team ? problemLine(a.teamDown, again(read)) : !left.length ? quiet(a.teamAll) : html`<ul class="ok-choices-list">${left.map((one) => html`<li><button type="button" @click=${async () => { close(); if (await help.add(one)) go({ abrir: `persona-${one.id}` }); }}>${one.display_name || one.id}</button></li>`)}</ul>`;
     } });
@@ -206,8 +213,10 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
   // ── The page ──────────────────────────────────────────────────────────────
   function draw() {
     const state = help.state(), { view, open, done, focus } = state, opens = open !== seen.open, key = `${view} ${open}`;
-    if (opens) ui.person = ui.film = ui.map = null;
+    if (opens) ui.grant = ui.film = ui.map = null;
     if (!state.form && question) { question.close(); question = null; }
+    // Choosing whom to add is of who administers: the names go with the rest of it.
+    if (adding && help.administers() !== "ready") adding.close();
     render(html`<div class="ok-split is-help" ?data-side=${Boolean(open)}>
       <section class="ok-list-area" aria-label=${T.views[view]} aria-busy=${view === "problems" && state.list.kind === "loading" ? "true" : nothing} @keydown=${walk}>${view === "guides" ? guidesList(state) : view === "news" ? newsList(state) : problemsList(state)}</section>
       ${keyed(key, open ? opened(state) : nothing)}

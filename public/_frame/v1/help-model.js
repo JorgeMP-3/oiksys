@@ -15,15 +15,18 @@ export function addressOf(search, change) {
   return query.toString() ? `?${query}` : "";
 }
 
-// Two guides of before that were only a recording of the previous interface: the answer that took their place.
-const NOW = { nexo: "sitios", incidencias: "problema", interfaz: "sitios", "app-issues": "problema" };
+// Two guides of before that were only a recording of the previous interface: the answer that took their place. Nobody
+// offers the recording any more, neither the list nor the search.
+export const NOW = { nexo: "sitios", incidencias: "problema", interfaz: "sitios", "app-issues": "problema" };
 /** «Cómo se conecta», as an open item of Ayuda. */
 export const MAP = "conexiones";
+/** What is written with «%» in a fragment. One that is not well written means nothing here, and does not stop the page. */
+const plain = (text) => { try { return decodeURIComponent(text); } catch { return ""; } };
 /** What a fragment, or a kind, of the earlier pages meant: a guide of the search box, an application, the map, one problem, the form, or who may tell them. */
 export function meantBy(hash, search = "") {
   // Inside the map a fragment is one of its places (`#app-crm`, `#que-vive-donde`).
   if (new URLSearchParams(search).get("abrir") === MAP) return null;
-  const text = decodeURIComponent(String(hash).replace(/^#/, "")), guide = /^v-([a-z0-9-]+)$/.exec(text)?.[1], problem = /^ver=([\w.-]+\/[\w.-]+\/[1-9][0-9]*)$/.exec(text)?.[1];
+  const text = plain(String(hash).replace(/^#/, "")), guide = /^v-([a-z0-9-]+)$/.exec(text)?.[1], problem = /^ver=([\w.-]+\/[\w.-]+\/[1-9][0-9]*)$/.exec(text)?.[1];
   if (guide) return { ver: null, abrir: NOW[guide] ?? guide };
   if (/^app-[a-z0-9-]+$/.test(text)) return { ver: null, abrir: NOW[text] ?? text };
   if (text === MAP) return { ver: null, abrir: MAP };
