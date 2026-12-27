@@ -1,44 +1,53 @@
 #!/bin/sh
-# Use the release proxy with two local echoes. No accounts, sessions or network access.
+# Use the release proxy with local echoes. No accounts, sessions or network access.
 set -eu
 cd "$(dirname "$0")/.."
 image=$(awk '/image: caddy:/ {print $2}' compose.yaml)
 docker run --rm --network none \
     --add-host login:127.0.0.1 --add-host portal:127.0.0.1 \
-    --add-host id.school.test:127.0.0.1 --add-host portal.school.test:127.0.0.1 \
-    -e LOGIN=id.school.test -e PORTAL=portal.school.test \
-    -e LOGIN_SITE=id.school.test -e PORTAL_SITE=portal.school.test \
-    -e TLS="tls internal" -e REVISION=test \
-    -v "$PWD/Caddyfile:/fixture:ro" "$image" sh -ec '
+    --add-host gateway-concert:127.0.0.1 --add-host school.music.ts.net:127.0.0.1 \
+    -e LOGIN=school.music.ts.net:8472 -e PORTAL=school.music.ts.net:8471 \
+    -e LOGIN_SITE=http://school.music.ts.net:8084 -e PORTAL_SITE=http://school.music.ts.net:8083 \
+    -e PORTAL_PORT=8471 -e HSTS=-Strict-Transport-Security -e REVISION=test \
+    -v "$PWD/Caddyfile:/fixture:ro" -v "$PWD/test/portal.caddy:/etc/caddy/portal/lab.caddy:ro" "$image" sh -ec '
     cp /fixture /tmp/Caddyfile
+    mkdir -p /etc/caddy/applications
+    echo "import application concert music /api/music/status 1 /concert/" > /etc/caddy/applications/concert.caddy
     echo "
     :8080, :9000 {
+        respond /internal/auth/v1/verify 200
+        respond /concert/ 503
+        header Set-Cookie __Host-nexo=sample
+        respond /_shell/no-disponible/concert/ \"unavailable:{header.Cookie}\"
         respond \"seen:{header.X-Authentik-CSRF}|{header.X-Authentik-Username}|{header.X-Authentik-Groups}|{header.X-Authentik-CSRF-Other}\"
     }" >> /tmp/Caddyfile
     caddy start --config /tmp/Caddyfile >/dev/null 2>/tmp/start.log || { cat /tmp/start.log; exit 1; }
-    # Internal certificates are issued asynchronously after Caddy starts.
-    for url in https://id.school.test/api/v3/root/config/ https://portal.school.test/auth/session; do
-        tries=0
-        until wget --no-check-certificate -qO- "$url" >/dev/null 2>&1; do
-            tries=$((tries+1))
-            test "$tries" -lt 10 || { cat /tmp/start.log; exit 1; }
-            sleep 1
-        done
-    done
     check() {
-        actual=$(wget -qO- --no-check-certificate \
+        actual=$(wget -qO- \
             --header="X-authentik-CSRF: sample" --header="X-Authentik-Username: example" \
             --header="X-Authentik-Groups: example" --header="X-Authentik-CSRF-Other: example" \
             "$@")
         test "$actual" = "seen:$expected|||" || { echo "Unexpected upstream headers for $*"; exit 1; }
     }
-    flow=https://id.school.test/api/v3/flows/executor/company-login/
+    login=http://school.music.ts.net:8084
+    portal=http://school.music.ts.net:8083
+    flow=$login/api/v3/flows/executor/company-login/
     expected=sample
     check --post-data=submit "$flow"
     expected=""
     check "$flow"
-    check --post-data=submit https://id.school.test/if/flow/company-start/
-    check --post-data=submit https://id.school.test/api/v3/core/users/me/
-    check --post-data=submit https://portal.school.test/auth/session
+    check --post-data=submit "$login/if/flow/company-start/"
+    check --post-data=submit "$login/api/v3/core/users/me/"
+    check --post-data=submit "$portal/auth/session"
     echo "Only a flow submission received the CSRF header. Neither service received identity headers."
+
+    # The unavailable page receives the already translated request. Its
+    # response still needs the lab prefix, exactly once.
+    wget -qS -O/tmp/body --header="Cookie: __Host-nexo=other; __Host-lab-8471-nexo=own" \
+        "$portal/concert/" 2>/tmp/headers
+    grep -q "unavailable:.*__Host-nexo=own" /tmp/body
+    if grep -q "other" /tmp/body; then exit 1; fi
+    test "$(grep -ic "set-cookie:" /tmp/headers)" = 1
+    grep -qi "set-cookie: __Host-lab-8471-nexo=sample" /tmp/headers
+    echo "Unavailable page received only the lab session and set only a port-specific cookie."
 '

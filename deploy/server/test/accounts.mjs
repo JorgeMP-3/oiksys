@@ -16,13 +16,18 @@ const origin = "https://" + settings.PORTAL, login = "https://" + settings.LOGIN
 const pictures = "test-results/install";
 await mkdir(pictures, { recursive: true });
 
-async function invitation(email) {
+function mailboxOrigin() {
   // A restore or release switch recreates the private network.
   const mailbox = execFileSync("docker", ["inspect", "-f", "{{range.NetworkSettings.Networks}}{{.IPAddress}}{{end}}",
     "oiksys-mailbox-1"], { encoding: "utf8" }).trim();
+  return "http://" + mailbox + ":8025";
+}
+
+async function invitation(email) {
+  const inbox = mailboxOrigin();
   // Synchronous operator commands can stop and restart Mailpit at the same
   // address before Node has processed the close of a pooled connection.
-  const api = async path => (await fetch("http://" + mailbox + ":8025/api/v1/" + path,
+  const api = async path => (await fetch(inbox + "/api/v1/" + path,
     { headers: { connection: "close" } })).json();
   for (let attempt = 0; attempt < 20; attempt++) {
     const { messages } = await api("messages");
@@ -59,7 +64,7 @@ let step = "start";
 const pages = [];
 const external = new Set();
 async function newPage() {
-  const context = await browser.newContext({ ignoreHTTPSErrors: true, locale: "es-ES",
+  const context = await browser.newContext({ ignoreHTTPSErrors: !new URL(origin).port, locale: "es-ES",
     ...(sharedBrowser ? devices["iPhone 13"] : { viewport: { width: 1440, height: 960 } }) });
   await context.route(/^https?:/, route => {
     const target = new URL(route.request().url()).origin;
@@ -94,7 +99,18 @@ async function enroll(email, page) {
     }
   });
   step = "open invitation";
-  await page.goto(await invitation(email));
+  const link = await invitation(email);
+  if (sharedBrowser) {
+    // Click the actual message in this same tab, without publishing the inbox.
+    const message = mailboxOrigin() + "/view/latest.html?query=to:" + email;
+    await page.route(message, route => route.continue(), { times: 1 });
+    await page.goto(message);
+    const button = page.getByRole("link", { name: copy.button });
+    assert.ok(await button.getAttribute("href") === link);
+    await button.click();
+  } else {
+    await page.goto(link);
+  }
   await submit(page);
   step = "choose password";
   const passwords = page.locator('input[type="password"]:visible');
@@ -118,6 +134,10 @@ async function enroll(email, page) {
   await submit(page);
   await signIn(page, email, password, seed);
   if (sharedBrowser && email === settings.FIRST_ADMIN) {
+    await signOut(page);
+    await signIn(page, email, password, seed);
+    assert.equal((await session(page)).owner, true);
+    console.log("The owner signed out and back in after ordinary activation");
     step = "reauthenticate the signed-in owner through the portal";
     await page.goto(origin + "/auth/oidc/login?reauth=1");
     await signIn(page, email, password, seed);
@@ -131,6 +151,12 @@ async function signIn(page, email, password, seed) {
   const username = loginField(page);
   const passwords = page.locator('input[type="password"]:visible');
   await username.waitFor();
+  const { port } = new URL(origin);
+  if (sharedBrowser && port) {
+    const names = (await page.context().cookies(origin)).map(cookie => cookie.name);
+    assert.ok(names.includes(`__Host-lab-${port}-nexo-flow`));
+    assert.ok(!names.includes("__Host-nexo-flow"));
+  }
   if (!sharedBrowser && email === settings.FIRST_ADMIN) {
     // The enrolment has finished. Capture only the empty login form.
     assert.ok(!(await username.inputValue()) && !(await passwords.first().inputValue()));
@@ -160,6 +186,11 @@ async function signIn(page, email, password, seed) {
   step = "return to portal";
   await page.waitForURL(url => url.origin === origin && !url.pathname.startsWith("/auth/"));
   await page.waitForTimeout(750);
+  if (sharedBrowser && port) {
+    const names = (await page.context().cookies(origin)).map(cookie => cookie.name);
+    assert.ok(names.includes(`__Host-lab-${port}-nexo`));
+    assert.ok(!names.includes("__Host-nexo"));
+  }
 }
 
 const session = page => page.evaluate(async () => {
@@ -382,7 +413,7 @@ async function checkSharedBrowser(admin, employee) {
   const owner = settings.FIRST_ADMIN;
   const original = factors();
   assert.equal(original[owner].devices.length, 1);
-  assert.equal(original[employee].devices, null);
+  assert.ok(original[employee].devices === null);
   const used = await invitation(owner);
   const portal = () => database("SELECT sha256(id::bytea) FROM sessions ORDER BY id");
   const sso = () => database(`SELECT u.email FROM authentik_core_authenticatedsession s

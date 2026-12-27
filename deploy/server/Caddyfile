@@ -80,6 +80,8 @@
 
 {$PORTAL_SITE} {
 	import public
+	# Caddy keeps the translated request when it runs the error handler.
+	@initial expression `{http.error.status_code} == null`
 	import /etc/caddy/portal/*.caddy
 	@private path /internal /internal/* /healthz* /__* /auth/login
 	handle @private {
@@ -111,6 +113,7 @@
 	handle_errors 502 503 504 {
 		@unavailable vars_regexp {http.vars.unavailable} ^[a-z][a-z0-9-]+$
 		handle @unavailable {
+			import /etc/caddy/portal/*.caddy
 			rewrite * /_shell/no-disponible/{http.vars.unavailable}/?
 			reverse_proxy portal:8080 {
 				header_up Host {$PORTAL}

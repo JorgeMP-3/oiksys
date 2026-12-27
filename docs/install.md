@@ -314,6 +314,4 @@ and two clients, a guest, immediate revocation, isolation, slow and failed respo
 recovery from a failed data migration, restart, backup and restore, portal upgrade, rollback and retirement.
 It moves the original installation and retains the private copy on the lab host.
 
-For the shared-browser rehearsal, install Playwright's WebKit browser for the test user and point both lab names at the server. On a fresh lab, run `sudo node deploy/server/test/accounts.mjs --shared-browser`. It uses the iPhone 13 profile and checks the account switch and the credentials in both databases. Run `sudo sh deploy/server/test/headers.sh` to check header forwarding in a separate container without network access.
-
 For a quick check without starting services, run `python3 deploy/server/test/site.py` after installing the repository's Node.js dependencies. It generates an isolated installation, checks file permissions and builds the standalone pages.
