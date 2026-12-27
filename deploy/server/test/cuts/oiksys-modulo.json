@@ -6,5 +6,5 @@
   "datos_propios": {"base": "SQLite", "que": "Número de cortes por cliente", "datos_personales": false, "retencion_dias": 30},
   "servidor": { "salud": "/api/cortes/salud", "protegida": "/api/cortes/v1/lista", "timeout_s": 2 },
   "acceso": { "por_cliente": true, "acciones": { "leer": "Leer", "editar": "Editar" } },
-  "interfaz": { "menu": true }
+  "interfaz": { "menu": true, "inicio": "/api/cortes/v1/inicio" }
 }

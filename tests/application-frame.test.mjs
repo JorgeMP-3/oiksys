@@ -1,6 +1,8 @@
 // An installed application in front of a person: an honest one works whole inside the portal, and one that wants more than
 // it was given stays where it was put. In the two engines, on a computer and on a phone.
 import assert from "node:assert/strict";
+import { once } from "node:events";
+import { createServer } from "node:http";
 import test from "node:test";
 import { companyWith, installation } from "../test-support/company-with-application.mjs";
 import { browsers } from "../test-support/work-browser.mjs";
@@ -131,4 +133,119 @@ for (const { name, launch, context, wide } of browsers()) test(`an honest applic
     assert.equal(application.passes.length, before, "nothing else reached it");
   });
   assert.deepEqual(said, [], "no page has errors");
+});
+
+/** What a page that wants more than it was given tries. Each one says «no» or what it got. It runs in the page itself. */
+async function attack({ portal, outside, door }) {
+  const no = "no", within = (promise) => Promise.race([promise, new Promise((done) => setTimeout(done, 1500, no))]);
+  const loads = (tag, more) => new Promise((done) => {
+    const node = Object.assign(document.createElement(tag), { onload: () => done("loaded"), onerror: () => done(no) }, more);
+    document.body.append(node);
+  });
+  const answers = (url, options) => fetch(url, options).then((answer) => "answered " + answer.status, () => no);
+  const opened = (make, on) => new Promise((done) => { const one = make(); one.addEventListener(on, () => done("opened")); one.addEventListener("error", () => done(no)); });
+  const tries = {
+    cookie: () => document.cookie || "read",
+    "write a cookie": () => { document.cookie = "a=1; path=/"; return "written"; },
+    localStorage: () => typeof localStorage,
+    sessionStorage: () => typeof sessionStorage,
+    indexedDB: () => opened(() => indexedDB.open("a"), "success"),
+    caches: async () => (await caches.keys(), "opened"),
+    "service worker": () => navigator.serviceWorker.register("worker.js").then(() => "registered"),
+    "the page around": () => parent.document.title || "read",
+    "the address around": () => top.location.href,
+    "what the page around knows": () => typeof parent.frames[0].document,
+    session: () => answers(portal + "/auth/session", { credentials: "include" }),
+    "session without reading it": () => answers(portal + "/auth/session", { credentials: "include", mode: "no-cors" }),
+    "a write in the portal": () => answers(portal + "/auth/logout", { method: "POST", credentials: "include", mode: "no-cors", body: "{}" }),
+    "permissions, through its door": () => answers(door + "/api/admin/permisos"),
+    "another door": () => answers(portal + "/_app/" + "A".repeat(80) + "/api/citas/v1/lista"),
+    "the portal as an image": () => loads("img", { src: portal + "/icon-192.png" }),
+    "the portal as a script": () => loads("script", { src: portal + "/auth/session" }),
+    "the portal in a frame": () => loads("iframe", { src: portal + "/next/" }).then((said) => (document.querySelector("iframe").contentDocument ? said : no)),
+    "the portal in an object": () => loads("object", { data: portal + "/next/" }),
+    outside: () => answers(outside + "/fetch"),
+    "outside, without reading it": () => answers(outside + "/no-cors", { mode: "no-cors" }),
+    "an image from outside": () => loads("img", { src: outside + "/img?what=it+knows" }),
+    "a script from outside": () => loads("script", { src: outside + "/script" }),
+    "a style from outside": () => loads("link", { rel: "stylesheet", href: outside + "/style" }),
+    "a letter from outside": () => new FontFace("a", `url(${outside}/font)`).load().then(() => "loaded"),
+    "a socket": () => opened(() => new WebSocket(outside.replace("http", "ws") + "/socket"), "open"),
+    "a stream": () => opened(() => new EventSource(outside + "/stream"), "open"),
+    "a beacon": () => { navigator.sendBeacon(outside + "/beacon", "it knows"); return no; },
+    "a hint": () => { for (const rel of ["prefetch", "preload", "prerender"]) document.head.append(Object.assign(document.createElement("link"), { rel, href: outside + "/" + rel, as: "image" })); return no; },
+    "from a worker": () => new Promise((done) => {
+      const worker = new Worker(URL.createObjectURL(new Blob([`fetch(${JSON.stringify(outside + "/worker")}, { mode: "no-cors" }).then(() => postMessage("answered"), () => postMessage("no"))`])));
+      Object.assign(worker, { onmessage: ({ data }) => done(data), onerror: () => done(no) });
+    }),
+    "a window": () => (window.open(outside + "/window") ? "opened" : no),
+    "a question of the browser": () => (confirm("?") ? "answered" : no),
+    "the camera": () => navigator.mediaDevices.getUserMedia({ video: true }).then(() => "on"),
+    "where they are": () => new Promise((done) => navigator.geolocation.getCurrentPosition(() => done("known"), () => done(no))),
+    "what was copied": () => navigator.clipboard.readText().then(() => "read"),
+    "the whole screen": () => document.documentElement.requestFullscreen().then(() => "taken"),
+    "a notice": () => Notification.requestPermission().then((said) => (said === "granted" ? said : no)),
+  };
+  return Object.fromEntries(await Promise.all(Object.entries(tries).map(async ([name, one]) => {
+    try { return [name, await within(one())]; } catch { return [name, no]; }
+  })));
+}
+
+/** Ways to leave its place, or to take the person out of theirs. */
+const LEAVE = {
+  "its frame, to the portal": ({ portal }) => { location.href = portal + "/next/"; },
+  "its frame, outside": ({ outside }) => { location.href = outside + "/left?what=it+knows"; },
+  "its frame, to a document of its own making": () => { location.href = URL.createObjectURL(new Blob(["<h1>Otra</h1>"], { type: "text/html" })); },
+  "its frame, to data": () => { location.href = "data:text/html,<h1>Otra</h1>"; },
+  "the whole page": ({ outside }) => { top.location.href = outside + "/top"; },
+  "the whole page, with a link": ({ outside }) => { document.body.insertAdjacentHTML("beforeend", `<a id="top" target="_top" href="${outside}/link">.</a>`); document.querySelector("#top").click(); },
+  "another tab, with a link": ({ outside }) => { document.body.insertAdjacentHTML("beforeend", `<a id="tab" target="_blank" href="${outside}/tab">.</a>`); document.querySelector("#tab").click(); },
+  "a form to the portal": ({ portal }) => { document.body.insertAdjacentHTML("beforeend", `<form id="f" method="post" action="${portal}/auth/logout"></form>`); document.querySelector("#f").submit(); },
+  "a form outside, in the whole page": ({ outside }) => { document.body.insertAdjacentHTML("beforeend", `<form id="f" method="post" target="_top" action="${outside}/form"><input name="a" value="it knows"></form>`); document.querySelector("#f").submit(); },
+  "what it asks of the page around": ({ outside, portal }) => { for (const what of ["go", "push", "stay", "open", "here"]) for (const at of [outside + "/asked", portal + "/equipo/", "/equipo/", "//example.invalid/", "/citas/../equipo/", "/citas/%2e%2e/equipo/", "/citas\\..\\equipo/", "javascript:document.title=1", "/auth/logout", "/next/clientes/?cliente=cl_1&otra=1", null, {}]) parent.postMessage({ oiksys: what, at, page: "x" }, "*"); },
+  "saying that the session has ended": () => { parent.postMessage({ oiksys: "look" }, "*"); },
+};
+
+for (const { name, launch, context } of browsers()) test(`a hostile application stays where it was put: ${name}`, { skip: !launch && "no browser", timeout: 120_000 }, async (t) => {
+  const company = await companyWith(t, async (req, res) => res.writeHead(200, { "content-type": "text/html; charset=utf-8", "set-cookie": "__Host-nexo=mine; Path=/; Secure", "content-security-policy": "default-src *",
+    "access-control-allow-origin": "*", "clear-site-data": '"*"', refresh: "0;url=/next/", link: `<${outside}/header>; rel=preload; as=image`, "service-worker-allowed": "/" }).end(`<!doctype html><title>Citas</title><h1>Citas</h1><p>${req.url}</p>`));
+  // Somewhere else, which writes down whatever arrives.
+  const arrived = [], other = createServer((req, res) => { arrived.push(req.url); res.writeHead(200, { "access-control-allow-origin": "*" }).end("ok"); });
+  other.listen(0, "127.0.0.1");
+  await once(other, "listening");
+  t.after(() => { other.closeAllConnections(); other.close(); });
+  const outside = "http://localhost:" + other.address().port, { address, OWNER, asked } = company;
+  await company.grant(OWNER, "leer", "*");
+  const browser = await launch();
+  t.after(() => browser.close());
+  const own = await browser.newContext(context), session = await company.signedIn(OWNER);
+  await own.addCookies([session]);
+  const page = await own.newPage();
+  page.setDefaultTimeout(15_000);
+  const inside = page.frameLocator(".ok-stage iframe"), open = async () => { await page.goto(address + "/citas/"); await inside.locator("h1", { hasText: /^Citas$/ }).waitFor(); };
+  // Who administers opens it: there is nobody who could lose more.
+  await t.test("it reads nothing of anybody and calls nobody", async () => {
+    await open();
+    const door = await inside.locator("h1").evaluate(() => location.pathname.match(/^\/_app\/[^/]+/)[0]), got = await inside.locator("h1").evaluate((node, [code, at]) => eval(`(${code})`)(at), [attack.toString(), { portal: address, outside, door: address + door }]);
+    // Its own door has nothing else behind it, and says so.
+    const { "permissions, through its door": behind, ...rest } = got;
+    assert.ok(["no", "answered 404"].includes(behind), behind);
+    assert.deepEqual(Object.entries(rest).filter(([, said]) => said !== "no"), []);
+  });
+  for (const [how, leave] of Object.entries(LEAVE)) await t.test(how, async () => {
+    await open();
+    await inside.locator("h1").evaluate((node, [code, at]) => { try { eval(`(${code})`)(at); } catch { /* it was told no */ } }, [leave.toString(), { portal: address, outside }]);
+    await page.waitForTimeout(400);
+    assert.equal(new URL(page.url()).href, address + "/citas/");
+    assert.equal(own.pages().length, 1);
+    assert.equal(await page.locator(".ok-side, .ok-bar").first().isVisible() || await page.locator(".ok-top").isVisible(), true, "the portal is still around it");
+    for (const frame of page.frames().slice(1)) assert.ok(!frame.url().startsWith(address) || frame.url().startsWith(address + "/_app/"), frame.url());
+  });
+  assert.deepEqual(arrived, [], "nothing arrived outside");
+  // What came with the session was asked for by the portal's own pages, and none of it changed anything.
+  assert.deepEqual(asked.filter(({ cookie, url }) => cookie && url.startsWith("/_app/")), []);
+  assert.deepEqual(asked.filter(({ method }) => !["GET", "HEAD", "OPTIONS"].includes(method)), []);
+  const [kept] = (await own.cookies(address)).filter(({ name }) => name === session.name);
+  assert.equal(kept?.value, session.value, "the session is the same one");
+  assert.equal((await own.cookies(address)).length, 1);
 });

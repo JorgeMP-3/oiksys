@@ -48,19 +48,21 @@ createServer(async ({ url, method, headers }, res) => {
     const me = await identity(token);
     if (url === "/api/cortes/slow") return;
     if (url === "/api/cortes/broken") return res.writeHead(500).end();
-    if (url === "/cortes/") return res.writeHead(200, { "content-type": "text/html" }).end(readFileSync("index.html"));
-    if (url !== "/api/cortes/v1/lista") return res.writeHead(404).end();
+    if (url === "/cortes/") return res.writeHead(200, { "content-type": "text/html", "set-cookie": "cuts=1", "x-cuts": "1" }).end(readFileSync("index.html"));
+    if (!["/api/cortes/v1/lista", "/api/cortes/v1/inicio"].includes(url)) return res.writeHead(404).end();
     const results = [];
     db.prepare("DELETE FROM cuts WHERE created < ?").run(Date.now() - 30 * 86400000);
-    for (const { id } of me.clientes) {
+    for (const { id, nombre } of me.clientes) {
       if (!await allowed(me.user.id, id, "leer")) continue;
       if (method === "POST") {
         if (!await allowed(me.user.id, id, "editar")) return res.writeHead(403).end();
         record.run(id, Date.now());
       }
-      results.push({ id, cuts: count.get(id).n });
+      results.push({ id, name: nombre, cuts: count.get(id).n });
     }
-    res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(results));
+    // What Inicio reads of it, with the names that the portal puts to each client.
+    const home = { schema_version: "oiksys-work.v1", items: results.map(({ id, cuts }) => ({ id, title: cuts + " cortes", client: { id } })) };
+    res.writeHead(200, { "content-type": "application/json", "x-cuts": "1" }).end(JSON.stringify(url.endsWith("inicio") ? home : results));
   } catch {
     res.writeHead(503).end();
   }

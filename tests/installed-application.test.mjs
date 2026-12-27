@@ -116,7 +116,8 @@ test("one folder adds and removes a real menu entry, scoped grants, health and a
   for (const id of clients) await db.run("INSERT INTO oiksys_clients VALUES ($1,'Cliente','active',1,1,1)", [id]);
   await db.run("UPDATE role_assignments SET role='studio' WHERE user_id=$1", [BEA]);
   const owner = await f.signIn(OWNER), ana = await f.signIn(ANA), bea = await f.signIn(BEA);
-  const verify = (cookie, path = manifest.servidor.protegida) => f.request("/internal/auth/v1/verify", cookie, {
+  // With the session, the portal reads the two lists the manifest declares. Its page asks through its door (application-barrier.test.mjs).
+  const verify = (cookie, path = manifest.interfaz.inicio) => f.request("/internal/auth/v1/verify", cookie, {
     headers: { "x-oiksys-module": "cita", "x-forwarded-uri": path, "x-forwarded-method": "GET" },
   });
   assert.equal((await verify()).status, 401);
@@ -153,13 +154,13 @@ test("one folder adds and removes a real menu entry, scoped grants, health and a
   assert.deepEqual(row.cells.map(cell => [cell.label, cell.scope]), [["Leer", "some"], ["Confirmar", "none"]]);
   assert.equal((await verify(owner)).status, 204);
   assert.equal((await verify(bea)).status, 403);
-  assert.equal((await verify(ana, "/api/cita/otro")).status, 403);
+  for (const [path, status] of [[manifest.servidor.protegida, 404], ["/citas/", 404], ["/api/cita/otro", 403]]) assert.equal((await verify(ana, path)).status, status, path);
   const allowed = await verify(ana);
   assert.equal(allowed.status, 204);
   let token = allowed.headers.get("x-oiksys-identity");
   assert.equal(signer.verify(token).aud, "cita");
   const me = () => f.request("/internal/identity/v1/me", null, { headers: { "x-oiksys-identity": token } });
-  assert.deepEqual((await (await me()).json()).clientes, [{ id: clients[0], nivel: "read" }]);
+  assert.deepEqual((await (await me()).json()).clientes, [{ id: clients[0], nivel: "read", nombre: "Cliente" }]);
   const browser = await chromium.launch();
   t.after(() => browser.close());
   for (const [cookie, visible] of [[owner, true], [ana, true], [bea, false]]) {

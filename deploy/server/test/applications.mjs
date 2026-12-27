@@ -1,7 +1,7 @@
 // One isolated --lab host. The owner, member and guest came through the normal invitation flow.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, statSync, statfsSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { setTimeout as wait } from "node:timers/promises";
@@ -9,7 +9,9 @@ import { rehearse } from "./recovery.mjs";
 
 const docker = (...args) => execFileSync("docker", args, { encoding: "utf8" }).trim();
 const server = "oiksys-app-cuts-1";
-const health = "/api/cortes/salud", list = "/api/cortes/v1/lista";
+// The portal reads one of its lists with the session. All the rest answers only to its page, through its door.
+const health = "/api/cortes/salud", home = "/api/cortes/v1/inicio", list = "/api/cortes/v1/lista";
+const data = "/run/oiksys/data/cuts";
 const packagePath = "deploy/server/test/cuts";
 const request = (page, path, options = {}) => page.evaluate(async ({ path, options }) => {
   const headers = { "X-Oiksys-Identity": "untrusted", "X-Oiksys-Module": "unknown", "X-Oiksys-Peer": "unknown",
@@ -40,9 +42,21 @@ async function afterMaintenance(read) {
 }
 const readAgain = (page, path) => afterMaintenance(() => request(page, path));
 
+/** Its page, inside the portal. */
+async function inside(page, title = "Cortes") {
+  await page.frameLocator(".ok-stage iframe").locator("h1", { hasText: new RegExp("^" + title + "$") }).waitFor();
+  return (await page.locator(".ok-stage iframe").elementHandle()).contentFrame();
+}
+/** What its page asks of its server. */
+const ask = (frame, options = {}) => frame.evaluate(async ([options, path]) => {
+  const response = await fetch(".." + path, { method: options.method, headers: { "X-Oiksys-Identity": "untrusted", "X-User": "unknown", "content-type": "application/json" },
+    body: options.body && JSON.stringify(options.body) });
+  return { status: response.status, data: response.ok ? await response.json().catch(() => null) : null, headers: [...response.headers.keys()] };
+}, [options, options.path ?? list]);
+
 async function isolation() {
   const inspect = template => docker("inspect", "-f", template, server);
-  assert.equal(inspect("{{.Config.User}}"), "1000:1000");
+  assert.match(inspect("{{.Config.User}}"), /^20001:20001$/);
   assert.equal(inspect("{{.HostConfig.ReadonlyRootfs}}"), "true");
   assert.equal(inspect("{{range $network, $_ := .NetworkSettings.Networks}}{{$network}}{{end}}"), "oiksys_app-cuts");
   assert.equal(docker("network", "inspect", "-f", "{{.Internal}}", "oiksys_app-cuts"), "true");
@@ -75,14 +89,20 @@ async function isolation() {
       await assert.rejects(fetch(process.argv[1], { signal: AbortSignal.timeout(2000) }));
     `, url);
   } finally { listener.close(); }
-  // Bound the write. Never exhaust a lab host's real database filesystem.
-  const data = "/var/lib/oiksys/applications/cuts/data";
-  assert.equal(statSync(data).dev, statSync("/var/lib/oiksys/postgres").dev);
-  docker("exec", server, "node", "-e",
-    "require('node:fs').writeFileSync('/data/probe', require('node:crypto').randomBytes(4 * 1024 * 1024), { flag: 'wx', flush: true })");
-  assert.equal(statSync(data + "/probe").size, 4 * 1024 * 1024);
-  docker("exec", server, "node", "-e", "require('node:fs').unlinkSync('/data/probe')");
-  console.log("The host listener was unreachable. A bounded application write used the PostgreSQL filesystem");
+  // It has a disk of its own, and takes all of it. The one of the database does not notice.
+  const free = () => { const disk = statfsSync("/var/lib/oiksys/postgres"); return disk.bavail * disk.bsize; };
+  assert.notEqual(statSync(data).dev, statSync("/var/lib/oiksys/postgres").dev);
+  const before = free();
+  docker("exec", server, "node", "-e", `
+    const { closeSync, openSync, unlinkSync, writeSync } = require("node:fs"), file = openSync("/data/probe", "wx");
+    let full = null;
+    for (let megabytes = 0; megabytes < 200 && !full; megabytes++) try { writeSync(file, Buffer.alloc(1024 * 1024, 7)); } catch (error) { full = error.code; }
+    closeSync(file);
+    unlinkSync("/data/probe");
+    if (full !== "ENOSPC") throw Error("It was not stopped: " + full);
+  `);
+  assert.ok(before - free() < 16 * 1024 * 1024, "The disk of the installation changed");
+  console.log("The host listener was unreachable. The application filled its own disk and nobody else's");
 }
 
 export async function applications({ admin, employee, guest, origin, newPage, cli, database, session, step }) {
@@ -97,15 +117,15 @@ export async function applications({ admin, employee, guest, origin, newPage, cl
   const park = () => Promise.all(people.map(reconnect));
   await park();
   const digest = cli("review-app", packagePath).match(/^SHA-256 ([0-9a-f]{64})$/m)[1];
-  cli("add-app", packagePath, "--digest", digest, "--roles", "admin", "member");
+  cli("add-app", packagePath, "--digest", digest, "--roles", "admin", "member", "--data", "64M");
   await isolation();
   step("check anonymous application routes");
   const anonymous = await newPage();
   await reconnect(anonymous);
-  assert.equal((await request(anonymous, list)).status, 401);
+  assert.equal((await request(anonymous, home)).status, 401);
   assert.equal((await request(anonymous, health)).status, 200);
-  assert.equal((await request(anonymous, health + "?status=1")).status, 401);
-  assert.equal((await request(anonymous, health, { method: "HEAD" })).status, 401);
+  for (const path of [list, health + "?status=1", "/_app/" + "A".repeat(80) + home, "/_app/" + "A".repeat(80) + "/api/other/"])
+    assert.ok([401, 404].includes((await request(anonymous, path)).status), path);
   assert.equal((await request(anonymous, "/internal/identity/v1/me")).status, 404);
   const redirect = anonymous.waitForResponse(r => r.url() === origin + "/cortes/");
   await anonymous.goto(origin + "/cortes/");
@@ -115,8 +135,11 @@ export async function applications({ admin, employee, guest, origin, newPage, cl
   await park();
   for (const [index, person] of people.entries()) {
     step("check access before grants for browser " + index);
-    assert.equal((await readAgain(person, list)).status, 403);
+    assert.equal((await readAgain(person, home)).status, 403);
+    await person.goto(origin + "/cortes/");
+    assert.equal(new URL(person.url()).pathname, "/_shell/sin-acceso/cuts/");
   }
+  await park();
   console.log("The application is isolated, only the health GET is public, and installation granted no access");
 
   step("grant access to two clients");
@@ -137,46 +160,58 @@ export async function applications({ admin, employee, guest, origin, newPage, cl
   const role = { kind: "rol", role: "admin", app: "cuts", action: "leer", clients: [first] };
   const person = { kind: "persona", user_id: user, app: "cuts", action: "leer", clients: [second] };
   await grant(role, { ...role, action: "editar" }, person);
-  const write = { method: "POST", write: true, body: {} };
-  assert.equal((await request(admin, list, { method: "POST" })).status, 403);
-  assert.equal((await request(employee, list, write)).status, 403);
-  assert.deepEqual(await request(admin, list, write), { status: 200, data: [{ id: first, cuts: 1 }] });
+  const write = { method: "POST", body: {} };
   async function verify(read = request) {
-    assert.deepEqual(await read(admin, list), { status: 200, data: [{ id: first, cuts: 1 }] });
-    assert.deepEqual(await read(employee, list), { status: 200, data: [{ id: second, cuts: 0 }] });
-    assert.equal((await read(guest, list)).status, 403);
+    assert.deepEqual(await read(admin, home), { status: 200, data: { schema_version: "oiksys-work.v1", items: [{ id: first, title: "1 cortes", client: { id: first } }] } });
+    assert.deepEqual(await read(employee, home), { status: 200, data: { schema_version: "oiksys-work.v1", items: [{ id: second, title: "0 cortes", client: { id: second } }] } });
+    assert.equal((await read(guest, home)).status, 403);
   }
+  step("write from its page");
+  await admin.goto(origin + "/cortes/");
+  const written = await ask(await inside(admin), write);
+  assert.deepEqual([written.status, written.data], [200, [{ id: first, name: "Pino", cuts: 1 }]]);
+  // Nothing its server says about itself reaches the browser.
+  assert.ok(!written.headers.some(name => /^x-|cookie|server|via/.test(name)), written.headers.join(" "));
+  await employee.goto(origin + "/cortes/");
+  assert.equal((await ask(await inside(employee), write)).status, 403);
+  const door = await (await inside(admin)).evaluate(() => location.pathname.match(/^\/_app\/[^/]+/)[0]);
+  await park();
+  // The session alone does not open what only its page may ask for, and its door does not work from another page.
+  for (const path of [list, door + list, door + "/api/admin/permisos"]) for (const options of [{}, { method: "POST", write: true, body: {} }])
+    assert.ok([403, 404].includes((await request(admin, path, options)).status), path);
   await verify();
   await grant({ ...person, clients: null });
-  assert.equal((await request(employee, list)).status, 403);
+  assert.equal((await request(employee, home)).status, 403);
   await grant(person);
   await verify();
   step("open the application from the menu");
   await employee.goto(origin + "/next/");
   await employee.locator('a[href="/cortes/"]:visible').first().click();
-  await employee.locator("h1").filter({ hasText: "Cortes" }).waitFor();
+  await inside(employee);
   console.log("Two sessions saw different clients, and revocation applied to the very next request");
 
   step("application failure");
-  assert.equal((await request(admin, "/api/cortes/broken")).status, 500);
-  const delayed = request(admin, "/api/cortes/slow");
+  await admin.goto(origin + "/cortes/");
+  const page = await inside(admin);
+  assert.equal((await ask(page, { path: "/api/cortes/broken" })).status, 500);
+  const delayed = ask(page, { path: "/api/cortes/slow" });
   assert.equal((await session(guest)).status, 200);
-  assert.ok([502, 504].includes((await delayed).status));
+  assert.equal((await delayed).status, 503);
+  await reconnect(admin);
   const unavailable = async () => {
     const response = await afterMaintenance(() => employee.goto(origin + "/cortes/"));
     assert.equal(response.status(), 200);
-    await employee.locator("h1").filter({ hasText: "Cortes" }).waitFor();
-    await employee.locator('a.ok-btn.is-primary[href="/cortes/"]').waitFor();
-    await employee.locator('a.ok-btn[href="/next/"]').waitFor();
-    assert.ok([502, 503, 504].includes((await readAgain(admin, list)).status));
-    assert.equal((await readAgain(guest, list)).status, 403);
-    assert.equal((await readAgain(anonymous, list)).status, 401);
+    await employee.locator(".ok-stage", { hasText: "Cortes no está disponible ahora" }).waitFor();
+    await employee.locator(".ok-stage button").waitFor();
+    assert.ok([502, 503, 504].includes((await readAgain(admin, home)).status));
+    assert.equal((await readAgain(guest, home)).status, 403);
+    assert.equal((await readAgain(anonymous, home)).status, 401);
     assert.equal((await session(guest)).status, 200);
   };
   docker("stop", server);
   await unavailable();
   const status = cli("status");
-  assert.match(status, /Application cuts uses [1-9]\d* KiB.*\n  exited, exit/);
+  assert.match(status, /Application cuts uses \d+ of the \d\d MiB for its data\..*\n  exited, exit/);
   const gateway = "oiksys-gateway-cuts-1";
   docker("stop", gateway);
   await unavailable();
@@ -200,7 +235,7 @@ export async function applications({ admin, employee, guest, origin, newPage, cl
     for (let retry = 0; retry < 20 && (await readAgain(admin, health)).status !== 200; retry++) await wait(250);
     await verify(readAgain);
     await afterMaintenance(() => employee.goto(origin + "/cortes/"));
-    await employee.locator("h1").filter({ hasText: "Cortes 2" }).waitFor();
+    await inside(employee, "Cortes 2");
     await park();
   };
   update("1.0.1");
@@ -214,7 +249,12 @@ export async function applications({ admin, employee, guest, origin, newPage, cl
     error.status === 1 && error.stderr.includes("Restored previous application and data: cuts"));
   await verifyUpdate();
   assert.match(cli("status"), /Application cuts uses .*Version 1\.0\.1\./);
-  console.log("Updated code preserved grants and data. A failed migration restored the previous code and database");
+  const room = () => { const disk = statfsSync(data); return disk.blocks * disk.bsize; }, small = room();
+  cli("grow-app", "cuts", "96M");
+  assert.ok(room() > small + 24 * 1024 * 1024);
+  assert.throws(() => cli("grow-app", "cuts", "64M"));
+  await verifyUpdate();
+  console.log("Updated code preserved grants and data. A failed migration restored the previous code and database, and more room kept them");
   await rehearse(async label => {
     step(label);
     await park();
@@ -226,7 +266,7 @@ export async function applications({ admin, employee, guest, origin, newPage, cl
   cli("remove-app", "cuts", "--keep-data");
   await park();
   await reconnect(anonymous);
-  for (const path of [list, health, "/cortes/"]) for (const page of [admin, guest, anonymous])
+  for (const path of [home, list, health, "/cortes/", door + "/cortes/"]) for (const page of [admin, guest, anonymous])
     assert.equal((await readAgain(page, path)).status, 404);
   assert.equal((await session(guest)).status, 200);
   for (const name of [server, "oiksys-gateway-cuts-1"]) assert.equal(docker("ps", "-aq", "--filter", "name=^/" + name + "$"), "");
@@ -236,8 +276,8 @@ export async function applications({ admin, employee, guest, origin, newPage, cl
   assert.equal(database("SELECT count(*) FROM permisos_audit WHERE app='cuts' AND actor_id='host'"), "3");
   for (const path of ["identity", "site/modules/cuts", "applications/cuts", "applications.json", "routes"])
     assert.ok(!existsSync("/var/lib/oiksys/" + path));
-  const retired = "/var/lib/oiksys/retired/";
-  assert.ok(readdirSync(retired).some(name => name.startsWith("cuts-") && existsSync(retired + name + "/cuts.db")));
+  assert.equal(readdirSync("/var/lib/oiksys/retired").filter(name => /^cuts-[0-9a-f]{16}\.img$/.test(name)).length, 1);
+  assert.ok(!readFileSync("/proc/mounts", "utf8").includes(data + " ") && !readdirSync("/etc/systemd/system").some(name => name.endsWith("data-cuts.mount")));
   await admin.goto(origin + "/next/");
   await admin.locator('a[href="/equipo/"]:visible').first().waitFor();
   assert.equal(await admin.locator('a[href="/cortes/"]').count(), 0);
