@@ -80,6 +80,8 @@
 		dial_timeout {args[1]}
 		response_header_timeout {args[1]}
 		read_timeout {args[1]}
+		# Ten megabytes for each answer if it is not said.
+		max_response_header 64KiB
 	}
 }
 

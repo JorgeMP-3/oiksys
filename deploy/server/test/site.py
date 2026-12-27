@@ -515,7 +515,14 @@ class Installation(unittest.TestCase):
         docker = patch("subprocess.check_output", side_effect=node)
         docker.start()
         self.addCleanup(docker.stop)
-        args = SimpleNamespace(action="add-app", directory=self.state.parent / "cuts", roles=["admin", "member"])
+        # Only the server mounts. Here the data of an application is a file with a line in it.
+        self.disks = MagicMock()
+        for name, double in {"require": None, "attach": self.disks.attach, "detach": self.disks.detach,
+                             "create": lambda path, *_: path.write_text("new")}.items():
+            disk = patch.object(module.storage, name, double or MagicMock())
+            disk.start()
+            self.addCleanup(disk.stop)
+        args = SimpleNamespace(action="add-app", directory=self.state.parent / "cuts", roles=["admin", "member"], data="1G")
         shutil.copytree(SERVER / "test/cuts", args.directory)
         args.digest = module.digest(module.manifest_bytes(args.directory), args.directory / "server")
         return module, args
@@ -588,7 +595,7 @@ class Installation(unittest.TestCase):
                     (state / "site/modules/cuts" / module.MANIFEST).write_bytes(b"")
                     if stage == "published":
                         (state / module.OVERLAY).write_text(json.dumps({"services": {"app-cuts": {}}}))
-                        (state / "applications/cuts/data/record").write_text("keep")
+                        (state / "applications/cuts/data.img").write_text("keep")
                 with patch("subprocess.run"), redirect_stdout(StringIO()) as output:
                     self.ops["repair"]()
                 self.assertIn("Cancelled installation of cuts", output.getvalue())
@@ -598,7 +605,7 @@ class Installation(unittest.TestCase):
                 self.assertFalse((state / "site/modules/cuts").exists())
                 self.assertEqual(module.installed(state), [])
                 self.assertEqual(module.policy(self.site), {})
-        self.assertEqual([p.read_text() for p in (state / "retired").glob("*/record")], ["keep"])
+        self.assertEqual([p.read_text() for p in (state / "retired").glob("cuts-*.img")], ["keep"])
 
     @patch("os.fchown")
     @patch("os.chown")
@@ -634,7 +641,7 @@ class Installation(unittest.TestCase):
         self.assertFalse(marker.exists())
         module.prepare(state, "test", args)
         module.apply(state, lambda *cmd: None)
-        data = state / "applications/cuts/data/record"
+        data = state / "applications/cuts/data.img"
         data.write_text("old")
         manifest = args.directory / module.MANIFEST
         manifest.write_text(json.dumps({**module.read(manifest), "version": "1.0.1"}))
@@ -651,7 +658,7 @@ class Installation(unittest.TestCase):
         def sync(path):
             if path == state and data.read_text() == "migrated":
                 self.assertEqual(marker.read_text(), "application-update")
-                self.assertTrue((state / ".application-change/original/data/record").is_file())
+                self.assertTrue((state / ".application-change/original/data.img").is_file())
                 raise OSError("write failed")
 
         with patch.object(module, "flush_filesystem", side_effect=sync), patch("subprocess.run", side_effect=probe), \
@@ -675,15 +682,44 @@ class Installation(unittest.TestCase):
 
     @patch("os.fchown")
     @patch("os.chown")
-    def test_status_survives_a_file_disappearing_during_du(self, *_):
+    def test_status_tells_the_room_and_only_the_words_of_an_application(self, *_):
         module, args = self.application_host()
         module.prepare(self.state, "test", args)
         module.apply(self.state, lambda *cmd: None)
-        results = [subprocess.CompletedProcess([], 1, "1234 partial"), subprocess.CompletedProcess([], 0, "running 0 false")]
-        with patch("subprocess.run", side_effect=results), redirect_stdout(StringIO()) as output:
-            module.status(self.state)
-        self.assertIn("Application cuts disk usage unavailable", output.getvalue())
-        self.assertIn("Free on the installation filesystem", output.getvalue())
+        said = "\x1b[2J\x1b]0;root\x07All is well\n" + "x" * 500
+        for used, line in (((12, 1008), "uses 12 of the 1008 MiB"), (None, "Run oiksys start")):
+            results = [subprocess.CompletedProcess([], 0, "exited 1 false"), subprocess.CompletedProcess([], 0, said)]
+            with patch.object(module.storage, "usage", return_value=used), patch("subprocess.run", side_effect=results), \
+                    redirect_stdout(StringIO()) as output:
+                module.status(self.state)
+            self.assertIn(line, output.getvalue())
+            self.assertIn("as the application tells it: [2J ]0;root All is well xxx", output.getvalue())
+            self.assertRegex(output.getvalue(), r"\A[ -~\n]+\Z")
+            self.assertLess(max(map(len, output.getvalue().splitlines())), 200)
+            self.assertIn("Free on the installation filesystem", output.getvalue())
+
+    @unittest.skipUnless(shutil.which("mkfs.ext4"), "no e2fsprogs")
+    def test_the_data_of_an_application_has_a_size_and_an_owner(self):
+        storage = self.ops["applications"].storage
+        for text in ("", "0M", "63M", "1.5G", "1T", "-1G", "1G;", "1g"):
+            with self.assertRaisesRegex(ValueError, "512M"):
+                storage.size(text)
+        self.assertEqual([storage.size("64M"), storage.size("2G")], [64 * 1024 ** 2, 2 * 1024 ** 3])
+        self.state.mkdir()
+        image = self.state / storage.IMAGE
+        with patch("shutil.disk_usage", return_value=SimpleNamespace(free=100 * 1024 ** 2)), \
+                self.assertRaisesRegex(ValueError, "100 MiB free"):
+            storage.create(image, storage.size("64M"), 20001)
+        self.assertFalse(image.exists())
+        storage.create(image, storage.size("64M"), 20001)
+        self.assertEqual([image.stat().st_size, image.stat().st_mode & 0o777], [64 * 1024 ** 2, 0o600])
+        self.assertGreaterEqual(image.stat().st_blocks * 512, 64 * 1024 ** 2)
+        root = subprocess.run(["debugfs", "-R", "stat <2>", image], check=True, text=True, capture_output=True).stdout
+        self.assertRegex(root, r"User: +20001 +Group: +20001")
+        with self.assertRaisesRegex(ValueError, "only be given more"):
+            storage.grow(image, storage.size("64M"))
+        storage.grow(image, storage.size("96M"))
+        self.assertEqual(image.stat().st_size, 96 * 1024 ** 2)
 
     def test_application_checks_before_touching_the_portal(self):
         module, args = self.application_host()
@@ -713,7 +749,7 @@ class Installation(unittest.TestCase):
         record = lambda *call: calls.append(call)
         module.prepare(state, "test", args)
         module.apply(state, record)
-        (current / "data/record").write_text("original")
+        (current / "data.img").write_text("original")
         before = installed.read_bytes()
         args.action, args.id = "update-app", "cuts"
         value = module.read(manifest)
@@ -735,8 +771,7 @@ class Installation(unittest.TestCase):
                 current.rename(pending / "original")
             if stage in ("swapped", "confirmed"):
                 (pending / "package").rename(current)
-                (current / "data").mkdir()
-                (current / "data/record").write_text("modified")
+                (current / "data.img").write_text("modified")
                 installed.write_bytes(manifest.read_bytes())
             confirmed = stage == "confirmed"
             self.setup.__globals__.update(compose=record)
@@ -744,7 +779,7 @@ class Installation(unittest.TestCase):
             with redirect_stdout(StringIO()):
                 self.ops["repair"]()
             self.assertEqual(installed.read_bytes(), manifest.read_bytes() if confirmed else before)
-            self.assertEqual((current / "data/record").read_text(), "modified" if confirmed else "original")
+            self.assertEqual((current / "data.img").read_text(), "modified" if confirmed else "original")
             self.assertFalse(pending.exists())
             self.assertFalse((state / "maintenance").exists())
         self.assertNotIn("revoke", str(calls))
@@ -780,17 +815,17 @@ class Installation(unittest.TestCase):
         module.apply(state, record)
         module.configure(state, "test")
         self.ops["cold"].check_applications(state)
-        self.assertIn("import application reserve reservas /api/reservas/salud 2\n",
+        self.assertIn("import application reserve reservas /api/reservas/salud 2 /_none\n",
                       (state / "routes/routes.caddy").read_text())
         services = module.read(keys / "services")
         self.assertEqual(set(services), {"cuts", "reserve"})
         self.assertNotEqual(services["cuts"]["token_sha256"], services["reserve"]["token_sha256"])
-        data = state / "applications/cuts/data"
+        data = state / "applications/cuts/data.img"
         data.rename(state / "saved")
         with self.assertRaises(ValueError):
             self.ops["cold"].check_applications(state)
         (state / "saved").rename(data)
-        (data / "example").write_text("one")
+        data.write_text("one")
         module.prepare(state, "test", SimpleNamespace(action="remove-app", id="cuts"))
         with patch("subprocess.run"), redirect_stdout(StringIO()):
             module.apply(state, record)
@@ -799,7 +834,7 @@ class Installation(unittest.TestCase):
         self.ops["cold"].check_applications(state)
         self.assertEqual(len([c for c in calls if "revoke" in c]), 1)
         self.assertEqual(module.read(keys / "services"), {"reserve": services["reserve"]})
-        self.assertEqual([p.read_text() for p in (state / "retired").glob("*/example")], ["one"])
+        self.assertEqual([p.read_text() for p in (state / "retired").glob("cuts-*.img")], ["one"])
         self.assertNotIn("cuts", (state / module.OVERLAY).read_text())
         withdrawn = (state / "caddy/withdrawn/cortes.caddy").read_text()
         self.assertIn("/api/cortes/* /cortes /cortes/*", withdrawn)

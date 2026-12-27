@@ -12,6 +12,8 @@
 		dial_timeout {$TIMEOUT}
 		response_header_timeout {$TIMEOUT}
 		read_timeout {$TIMEOUT}
+		# Ten megabytes for each answer if it is not said.
+		max_response_header 64KiB
 	}
 }
 

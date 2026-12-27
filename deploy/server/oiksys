@@ -343,8 +343,9 @@ def serve(timeout, mailbox):
     compose("up", "-d", "--wait", "--wait-timeout", timeout, "proxy", *(["mailbox"] if mailbox else []))
     for name in applications.installed(STATE):
         try:
+            applications.attach(STATE, name)
             compose("up", "-d", "--no-deps", "gateway-" + name, "app-" + name)
-        except subprocess.CalledProcessError:
+        except (subprocess.CalledProcessError, ValueError, OSError):
             print("Could not start application", name, file=sys.stderr)
 
 
@@ -444,6 +445,7 @@ def backup(target):
     marker.write_text("backup")
     try:
         compose("down")
+        applications.detach(STATE)
         check_database()
         try:
             cold.publish(STATE, target)
@@ -480,6 +482,7 @@ def restore(source):
         except BaseException:
             try:
                 compose("down")
+                applications.detach(STATE)
             finally:
                 STATE.rename(candidate)
             raise
@@ -635,6 +638,11 @@ def main():
         action.add_argument("directory", type=Path)
         action.add_argument("--digest", required=True, help="SHA-256 recorded by the reviewer")
     add.add_argument("--roles", required=True, nargs="+", help="eligible team roles, no grants")
+    add.add_argument("--data", default=applications.storage.DEFAULT, metavar="SIZE",
+                     help="room for its data, as 512M or 2G. It cannot take more")
+    grow = commands.add_parser("grow-app", help="give more room to the data of an application")
+    grow.add_argument("id")
+    grow.add_argument("size", help="the new total, as 2G")
     remove = commands.add_parser("remove-app", help="retire an application and revoke its grants")
     remove.add_argument("id")
     remove.add_argument("--keep-data", required=True, action="store_true",
@@ -686,9 +694,11 @@ def main():
         change_relay(args)
     elif args.action in ("add-app", "update-app", "remove-app"):
         if args.action != "remove-app":
-            print("Application pages share the portal origin and can act with the visitor's session.")
+            print(applications.NOTICE)
         detach()
         change_application(args)
+    elif args.action == "grow-app":
+        applications.grow(STATE, compose, args.id, args.size)
     elif args.action == "backup":
         backup(args.archive)
     elif args.action == "restore":
@@ -710,6 +720,7 @@ def main():
     else:
         if args.action == "stop":
             compose("stop")
+            applications.detach(STATE)
             return
         compose("ps", "--all")
         applications.status(STATE)

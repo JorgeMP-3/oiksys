@@ -6,14 +6,21 @@ services:
     pull_policy: never
     command: [sh, -c, "exec node --import /app/deploy/server/diagnose.mjs /server/index.mjs 3>&2 >/dev/null 2>&1"]
     working_dir: /server
-    user: "1000:1000"
+    # The overlay gives each one a user of its own.
+    user: "20000:20000"
     read_only: true
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
     tmpfs: ["/tmp:size=32m,mode=1777"]
     mem_limit: 256m
+    # No swap: it would slow down the others.
+    memswap_limit: 256m
+    # Half a processor at most, and behind everything else when there is not enough. The same if memory runs out.
     cpus: 0.5
+    cpu_shares: 128
+    oom_score_adj: 800
     pids_limit: 64
+    ulimits: {core: 0, nofile: 4096}
     logging: {driver: local, options: {max-size: "32k", max-file: "1", compress: "false"}}
 
   gateway:
@@ -27,7 +34,10 @@ services:
     cap_add: [NET_BIND_SERVICE]
     tmpfs: ["/config:size=1m", "/data:size=1m"]
     mem_limit: 64m
+    memswap_limit: 64m
     cpus: 0.5
+    cpu_shares: 256
+    oom_score_adj: 500
     pids_limit: 64
     logging: {driver: none}
     volumes:
