@@ -283,14 +283,15 @@ for (const { name, launch, context } of browsers()) {
       assert.deepEqual([await page.getByLabel("Hora").inputValue(), await week(page).count()], ["09:30", 1]);
     });
 
-    open("a client registered a moment ago can be given an appointment at once", async (tools) => {
-      const { page, client, enter } = tools;
-      await booked(tools);
-      await enter("empleado", "/citas/");
+    // In one session, one after another: the pass that Citas receives is still the one of before the client.
+    const mine = [{ ...all("leer"), role: "admin" }, { ...all("editar"), role: "admin" }, { ...all("leer", "clientes"), role: "admin" }];
+    open("a client registered a moment ago can be given an appointment at once", async ({ page, client, put, origin }) => {
+      await client("Coral del Puerto");
+      await put(mine);
+      await page.goto(origin + "/citas/");
       await page.getByText("Hoy no hay citas.").waitFor();
-      await enter("dueno", "/next/");
       await client("Ajedrez Norte");
-      await enter("empleado", "/citas/");
+      await page.reload();
       await page.getByRole("button", { name: "Nueva cita" }).click();
       await page.getByLabel("Quién viene").selectOption({ label: "Ajedrez Norte" });
       await page.getByLabel("Hora").fill("10:00");
@@ -300,7 +301,7 @@ for (const { name, launch, context } of browsers()) {
     });
 
     open("the first click after registering the first client opens the agenda", async ({ page, client, put, origin }) => {
-      await put([{ ...all("leer"), role: "admin" }, { ...all("editar"), role: "admin" }, { ...all("leer", "clientes"), role: "admin" }]);
+      await put(mine);
       await page.goto(origin + "/citas/");
       await page.getByText("Primero hace falta un cliente").waitFor();
       await page.getByRole("link", { name: "Ir a Clientes" }).click();
