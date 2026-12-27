@@ -154,7 +154,7 @@
 .ok-work .ok-done .ok-done-way { display: grid; place-items: center; min-height: 2.75rem; padding: 0 0.75rem; color: inherit; font: var(--ok-strong) var(--ok-t-small) / 1 var(--ok-font); text-decoration: none; white-space: nowrap; }
 @media (hover: hover) { .ok-work .ok-done .ok-done-way:hover { background: rgb(255 255 255 / 0.12); } }
 /* What an application says under the title is read whole: what a patient comes for, and that there is a note. */
-[data-ok-better~="said"] .ok-row[data-app] .ok-row-context { display: block; }
+[data-ok-better~="said"] .ok-row[data-app] .ok-row-context { --ok-sep: "\00a0·"; display: block; }
 [data-ok-better~="said"] .ok-row[data-app] .ok-row-context > span:first-child { white-space: normal; }
 [data-ok-better~="said"] .visit-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem; }
 /* On the phone what has happened is one more line of the visit, as «en ayunas»; the button stays where it was. */

@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { browsers, openOn } from "../test-support/work-browser.mjs";
 import { startExample } from "../deploy/example/server.mjs";
+import proposals from "../deploy/better/proposals.mjs";
 import { OWNER } from "../test-support/tools.mjs";
 
 let demo;
@@ -49,8 +50,7 @@ for (const { name, launch, context } of browsers()) {
       await line.getByText("Leyendo el resto…").waitFor();
       assert.equal(await choose.count(), 0);
       go();
-      await page.locator(".is-late").waitFor();
-      await page.locator(".is-late").getByRole("button").click();
+      // What comes now waits behind the line of what is new, which openOn presses.
       await choose.waitFor({ state: "attached" });
       assert.equal(await line.getByText("Leyendo el resto…").count(), 0);
     });
@@ -91,11 +91,25 @@ for (const { name, launch, context } of browsers()) {
       assert.deepEqual([await choose.inputValue(), await titles.count(), await count.innerText()], ["", 8, "8"], "it does not come back by itself");
     });
 
+    open("the change that the guide leaves half written opens its form, and there «Aprobar» is not", "/next/estudio/", ".ok-row", async ({ page }) => {
+      const [, path, , [key, text]] = proposals.find(({ id }) => id === "write").go;
+      await turnOn(page, "write");
+      // As the guide writes it (guide.js), for whoever is signed in here.
+      await page.evaluate(([own, text]) => sessionStorage.setItem(`ok:draft:${JSON.parse(document.getElementById("ok-data").textContent).person.id}:${own}`, text), [key.slice(key.indexOf(":") + 1), text]);
+      await page.goto(new URL(path, demo.address).href);
+      const panel = page.locator(".ok-panel");
+      await panel.locator("textarea").waitFor();
+      assert.deepEqual([await panel.locator("textarea").inputValue(), await panel.getByRole("button", { name: /^Aprobar/ }).count()], [text, 0]);
+    });
+
     open("what has been classified is said with its client and its title, and nothing goes over it", "/next/", ".ok-row", async ({ page }) => {
       await turnOn(page, "said");
       await page.reload();
-      const row = page.locator(".ok-row", { has: page.getByRole("button", { name: /^Clasificar/ }) }).first(), title = await row.locator("b").innerText();
-      await row.getByRole("button", { name: /^Clasificar/ }).click();
+      const row = page.locator(".ok-row", { has: page.getByRole("button", { name: /^Clasificar/ }) }).first(), classify = row.getByRole("button", { name: /^Clasificar/ });
+      // It may come after the rest, behind the line of what is new.
+      await classify.click({ trial: true });
+      const title = await row.locator("b").innerText();
+      await classify.click();
       await page.locator(".ok-pick").first().click();
       await page.locator(".ok-panel-do").getByRole("button", { name: /^Clasificar/ }).click();
       const done = page.locator(".ok-done");
@@ -108,6 +122,9 @@ for (const { name, launch, context } of browsers()) {
           return parts.flatMap(([name, a], i) => parts.slice(i + 1).filter(([, b]) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1).map(([other]) => `${name} × ${other}`));
         }), [], size);
       }
+      // The next browser asks the same company: the message goes back to where it was.
+      await done.getByRole("button", { name: "Deshacer" }).click();
+      await classify.waitFor();
     });
   });
 }

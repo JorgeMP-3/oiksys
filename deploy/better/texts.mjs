@@ -12,7 +12,7 @@ export default {
   guide: {
     title: "¿Qué entra en OikSys?", list: "Los cambios", see: "Imágenes de", before: "Antes", after: "Después", sizes: { phone: "iPhone", mac: "Ordenador" },
     about: (n) => `Son ${WORDS[n] ?? n} cambios y un grupo de arreglos pequeños. Toca cada uno, mira las imágenes y marca si entra. Al acabar, copia tu respuesta y pégala en el chat.`,
-    than: "Con las imágenes basta para contestar. «Probarlo» es para cuando dudes: arriba pasas de «Antes» a «Después», y con «‹ Guía» vuelves aquí.",
+    than: "Con las imágenes basta para contestar. «Probarlo» es para cuando dudes: arriba pasas de «Antes» a «Después», y con «‹\u00a0Guía» vuelves aquí.",
     fixes: (n) => n === 1 ? "Un arreglo pequeño" : `${WORDS[n] ? WORDS[n][0].toUpperCase() + WORDS[n].slice(1) : n} arreglos pequeños`, fixesAbout: "Se contestan todos juntos. Si alguno no te convence, quítale la marca y se queda fuera. Toca su nombre para verlo.", askAll: "¿Entran los marcados?", keep: (name) => `Va con los demás: ${name}`,
     left: "Lo que se ha quitado",
     whole: "Verla entera", allBefore: "Como es hoy", allAfter: "Con todos los cambios", others: "También en", workshop: "el taller", clinic: "la clínica",
