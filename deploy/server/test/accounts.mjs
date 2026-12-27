@@ -5,7 +5,7 @@ import { createHash, createHmac, randomBytes } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
 import { isDeepStrictEqual } from "node:util";
 import { setTimeout as wait } from "node:timers/promises";
-import { chromium } from "playwright-core";
+import { chromium, devices, webkit } from "playwright-core";
 import { firstClient } from "../../../test-support/first-client.mjs";
 import { rehearse } from "./recovery.mjs";
 import copy from "../iam/es.json" with { type: "json" };
@@ -51,7 +51,8 @@ function code(seed) {
   return String((mac.readUInt32BE(mac[19] & 15) & 0x7fffffff) % 1000000).padStart(6, "0");
 }
 
-const browser = await chromium.launch({ args: [
+const sharedBrowser = process.argv.includes("--shared-browser");
+const browser = sharedBrowser ? await webkit.launch() : await chromium.launch({ args: [
   "--host-resolver-rules=MAP " + settings.PORTAL + " 127.0.0.1, MAP " + settings.LOGIN + " 127.0.0.1",
 ] });
 let step = "start";
@@ -59,7 +60,7 @@ const pages = [];
 const external = new Set();
 async function newPage() {
   const context = await browser.newContext({ ignoreHTTPSErrors: true, locale: "es-ES",
-    viewport: { width: 1440, height: 960 } });
+    ...(sharedBrowser ? devices["iPhone 13"] : { viewport: { width: 1440, height: 960 } }) });
   await context.route(/^https?:/, route => {
     const target = new URL(route.request().url()).origin;
     if (target === origin || target === login) return route.continue();
@@ -81,8 +82,8 @@ async function newPage() {
 const submit = async page => page.locator('button[type="submit"]:visible').last().click();
 const loginField = page => page.locator('input[name="uidField"]:visible, input[name="uid_field"]:visible, input[autocomplete="username"]:visible').first();
 
-async function enroll(email) {
-  const page = await newPage();
+async function enroll(email, page) {
+  page ??= await newPage();
   const password = randomBytes(24).toString("base64url");
   let seed;
   page.on("response", async r => {
@@ -97,7 +98,7 @@ async function enroll(email) {
   await submit(page);
   step = "choose password";
   const passwords = page.locator('input[type="password"]:visible');
-  if (email === settings.FIRST_ADMIN) {
+  if (!sharedBrowser && email === settings.FIRST_ADMIN) {
     step = "reject a short password in Spanish without a reload";
     await passwords.first().fill(password.slice(0, 8));
     await passwords.nth(1).fill(password.slice(0, 8));
@@ -115,10 +116,22 @@ async function enroll(email) {
   assert.ok(seed);
   await otp.first().fill(code(seed));
   await submit(page);
+  await signIn(page, email, password, seed);
+  if (sharedBrowser && email === settings.FIRST_ADMIN) {
+    step = "reauthenticate the signed-in owner through the portal";
+    await page.goto(origin + "/auth/oidc/login?reauth=1");
+    await signIn(page, email, password, seed);
+    console.log("The signed-in owner confirmed the password and factor for the portal");
+  }
+  return page;
+}
+
+async function signIn(page, email, password, seed) {
   step = "sign in";
   const username = loginField(page);
+  const passwords = page.locator('input[type="password"]:visible');
   await username.waitFor();
-  if (email === settings.FIRST_ADMIN) {
+  if (!sharedBrowser && email === settings.FIRST_ADMIN) {
     // The enrolment has finished. Capture only the empty login form.
     assert.ok(!(await username.inputValue()) && !(await passwords.first().inputValue()));
     await page.evaluate(() => document.fonts.ready);
@@ -147,7 +160,6 @@ async function enroll(email) {
   step = "return to portal";
   await page.waitForURL(url => url.origin === origin && !url.pathname.startsWith("/auth/"));
   await page.waitForTimeout(750);
-  return page;
 }
 
 const session = page => page.evaluate(async () => {
@@ -160,8 +172,8 @@ const session = page => page.evaluate(async () => {
 const account = page => page.locator("[data-ok-who] > summary:visible").click();
 
 const cli = (...args) => execFileSync("deploy/server/oiksys", args, { stdio: "pipe", encoding: "utf8" });
-const database = sql => execFileSync("docker", ["exec", "oiksys-postgres-1", "psql", "-U", "postgres",
-  "-d", "bff", "-v", "ON_ERROR_STOP=1", "-tAc", sql], { stdio: "pipe", encoding: "utf8" }).trim();
+const database = (sql, name = "bff") => execFileSync("docker", ["exec", "oiksys-postgres-1", "psql", "-U", "postgres",
+  "-d", name, "-v", "ON_ERROR_STOP=1", "-tAc", sql], { stdio: "pipe", encoding: "utf8" }).trim();
 const order = (page, body) => page.evaluate(async body => {
   const { csrf_token } = await (await fetch("/auth/session")).json();
   return (await fetch("/api/admin/identities", { method: "POST", body: JSON.stringify(body),
@@ -283,7 +295,7 @@ async function signOut(admin) {
   await loginField(admin).waitFor();
   assert.equal(new URL(admin.url()).origin, login);
   assert.ok(!(await admin.locator('input[type="password"]:visible').first().inputValue()));
-  await admin.screenshot({ path: pictures + "/signed-out.png" });
+  if (!sharedBrowser) await admin.screenshot({ path: pictures + "/signed-out.png" });
   console.log("Sign-in required credentials again in the same browser");
 }
 
@@ -357,15 +369,79 @@ async function recover(admin, guest, id) {
   await signOut(again);
 }
 
+// Compare fingerprints in memory. Never print a password hash or a device key.
+function factors() {
+  return JSON.parse(database(`SELECT json_object_agg(u.email, json_build_object(
+      'password', sha256(u.password::bytea),
+      'devices', (SELECT json_agg(sha256(d.key::bytea) ORDER BY d.id)
+        FROM authentik_stages_authenticator_totp_totpdevice d WHERE d.user_id=u.id AND d.confirmed)))
+    FROM authentik_core_user u WHERE u.email <> ''`, "authentik"));
+}
+
+async function checkSharedBrowser(admin, employee) {
+  const owner = settings.FIRST_ADMIN;
+  const original = factors();
+  assert.equal(original[owner].devices.length, 1);
+  assert.equal(original[employee].devices, null);
+  const used = await invitation(owner);
+  const portal = () => database("SELECT sha256(id::bytea) FROM sessions ORDER BY id");
+  const sso = () => database(`SELECT u.email FROM authentik_core_authenticatedsession s
+    JOIN authentik_core_user u ON u.id=s.user_id ORDER BY u.email`, "authentik");
+  const previous = portal();
+  assert.ok(previous && !previous.includes("\n"));
+  assert.equal(sso(), owner);
+  for (const [label, url, message, follow] of [
+    ["previewing a new invitation", await invitation(employee), copy.start, false],
+    ["a used invitation", used, copy.expired, true],
+    ["direct sign-in", login + "/if/flow/company-login/", copy.alreadySignedIn, false],
+  ]) {
+    step = label + " with an active session";
+    await admin.goto(url);
+    if (follow) await submit(admin);
+    await admin.getByText(message).first().waitFor();
+    assert.equal(await admin.locator('input[type="password"]:visible').count(), 0);
+    assert.ok(isDeepStrictEqual(factors(), original));
+    await admin.goto(origin);
+    assert.equal((await session(admin)).owner, true);
+    assert.equal(sso(), owner);
+    assert.ok(portal() === previous);
+    console.log("Spanish guidance, owner still signed in and credentials unchanged for", label);
+  }
+  step = "activate the same invitation in the same window";
+  await enroll(employee, admin);
+  assert.deepEqual(await session(admin), { status: 200, owner: false, role: "member", guest: false });
+  assert.equal(sso(), employee);
+  const current = portal();
+  assert.ok(current && !current.includes("\n") && current !== previous);
+  console.log("Only the invitee is signed in, both previous sessions ended");
+  const after = factors();
+  assert.ok(isDeepStrictEqual(after[owner], original[owner]));
+  assert.ok(after[employee].password !== original[employee].password);
+  assert.equal(after[employee].devices.length, 1);
+  assert.ok(after[employee].devices[0] !== after[owner].devices[0]);
+  console.log("Only the invitee received a new password and a distinct confirmed device in Authentik");
+  await signOut(admin);
+  step = "used invitation after sign-out";
+  await admin.goto(used);
+  await submit(admin);
+  await admin.getByText(copy.expired).first().waitFor();
+  assert.ok(isDeepStrictEqual(factors(), after));
+  console.log("A used invitation explained how to proceed after sign-out");
+}
+
 async function check() {
-  await checkPasswordPolicy();
-  await restartDelivery(settings.FIRST_ADMIN);
+  if (!sharedBrowser) {
+    await checkPasswordPolicy();
+    await restartDelivery(settings.FIRST_ADMIN);
+  }
   const admin = await enroll(settings.FIRST_ADMIN);
   assert.deepEqual(await session(admin), { status: 200, owner: true, role: "admin", guest: false });
-  await firstClient(admin, { origin, name: "Nogal", step: label => { step = label; } });
-  console.log("The owner added the first client, read why it was not in sight, gave the permission and saw it");
+  if (!sharedBrowser) {
+    await firstClient(admin, { origin, name: "Nogal", step: label => { step = label; } });
+    console.log("The owner added the first client, read why it was not in sight, gave the permission and saw it");
+    await admin.locator('a[href="/equipo/"]:visible').first().click();
+  }
   step = "load accounts";
-  await admin.locator('a[href="/equipo/"]:visible').first().click();
   await admin.goto(origin + "/equipo/#altas");
   await admin.locator("[data-panel][data-local]").waitFor();
   await admin.locator(".adm-inv-form").waitFor();
@@ -389,6 +465,7 @@ async function check() {
     return saved;
   }
   const sol = await invite("Sol Taller", "sol@workshop.test", "member");
+  if (sharedBrowser) return checkSharedBrowser(admin, sol.email);
   await invite("Luz Visita", "luz@workshop.test", "client");
   step = "check guest classification before enrolment";
   const membership = admin.getByLabel("Clasificación de Luz Visita", { exact: true });

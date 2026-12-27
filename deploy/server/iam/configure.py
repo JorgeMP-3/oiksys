@@ -21,6 +21,7 @@ from authentik.stages.password.models import PasswordStage
 from authentik.stages.prompt.models import Prompt, PromptStage
 from authentik.stages.redirect.models import RedirectStage
 from authentik.stages.user_login.models import UserLoginStage
+from authentik.stages.user_logout.models import UserLogoutStage
 from authentik.stages.user_write.models import UserWriteStage
 
 TEXT = json.loads(Path("/app/es.json").read_text())
@@ -62,8 +63,13 @@ DENY_UNVERIFIED = """
 user = request.context.get("pending_user")
 return getattr(user, "backend", None) != "authentik.core.auth.InbuiltBackend"
 """
+# The portal can legitimately ask an authenticated user to sign in again.
+# Only a login opened directly lacks the provider's application context.
+DIRECT_LOGIN = """
+return request.http_request.user.is_authenticated and not request.context.get("application")
+"""
 # A consumed link can still have an open browser plan. Recheck it on every stage and submission.
-VALID = """
+VALID_GRANT = """
 from django.utils.timezone import now
 user = request.context.get("pending_user")
 current = ak_user_by(pk=user.pk) if user else None
@@ -76,6 +82,10 @@ return (grant.get("expires", 0) > now().timestamp()
         and grant.get("nonce") == request.context.get("grant")
         and bool(request.context.get("grant")))
 """
+VALID = """
+if request.http_request.user.is_authenticated:
+    return False
+""" + VALID_GRANT
 
 
 def stage(model, name, **values):
@@ -95,7 +105,12 @@ def flow(name, title, kind, stages, guard=None):
         return obj
     # The activation plan stored with a mailed link references these bindings
     # by ID. A restart during first installation must keep those references.
-    keep = []
+    # A valid invitation starts with a clean SSO session. Leave the old
+    # binding IDs intact for links issued before the update.
+    logout = stage(UserLogoutStage, "leave")
+    leave, _ = FlowStageBinding.objects.update_or_create(target=obj, stage=logout, order=5)
+    stage_policy(obj, logout, VALID_GRANT, False)
+    keep = [leave.pk]
     deny = stage(DenyStage, "expired", deny_message=TEXT["expired"])
     for order, item in enumerate(stages, 1):
         for step, negate in [(deny, True), (item, False)]:
@@ -108,6 +123,15 @@ def flow(name, title, kind, stages, guard=None):
             keep.append(binding.pk)
     bindings.exclude(pk__in=keep).delete()
     return obj
+
+
+def stage_policy(target, step, expression, failure):
+    rule, _ = ExpressionPolicy.objects.update_or_create(name=step.name, defaults=dict(expression=expression))
+    binding = FlowStageBinding.objects.get(target=target, stage=step)
+    binding.evaluate_on_plan = False
+    binding.re_evaluate_policies = True
+    binding.save()
+    PolicyBinding.objects.update_or_create(target=binding, policy=rule, order=0, defaults=dict(failure_result=failure))
 
 
 @transaction.atomic
@@ -124,14 +148,12 @@ def apply():
                    not_configured_action="deny", last_auth_threshold="seconds=0")
     session = stage(UserLoginStage, "session", remember_device="seconds=0", session_duration="hours=8")
     pause = stage(DenyStage, "pause", deny_message=TEXT["pause"])
-    login = flow("login", TEXT["signIn"].format(company=COMPANY), "authentication", [identify, pause, verify, session])
-    for step, expression, failure in [(identify, ALLOW_LOGIN, False), (pause, DENY_UNVERIFIED, True)]:
-        rule, _ = ExpressionPolicy.objects.update_or_create(name=step.name, defaults=dict(expression=expression))
-        binding = FlowStageBinding.objects.get(target=login, stage=step)
-        binding.evaluate_on_plan = False
-        binding.re_evaluate_policies = True
-        binding.save()
-        PolicyBinding.objects.create(target=binding, policy=rule, order=0, failure_result=failure)
+    signed_in = stage(DenyStage, "signed-in", deny_message=TEXT["alreadySignedIn"])
+    login = flow("login", TEXT["signIn"].format(company=COMPANY), "authentication",
+                 [signed_in, identify, pause, verify, session])
+    stage_policy(login, signed_in, DIRECT_LOGIN, True)
+    stage_policy(login, identify, ALLOW_LOGIN, False)
+    stage_policy(login, pause, DENY_UNVERIFIED, True)
     title = TEXT["activate"].format(company=COMPANY)
     # A mail preview should not consume the one-time token.
     start = stage(PromptStage, "start")

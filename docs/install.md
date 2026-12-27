@@ -37,6 +37,7 @@ If you later connect agents, check which consent page people will see. The [conn
 ## First account and invitations
 
 - Open the invitation in a private browser window. Press **Continuar**, choose a password of at least 12 characters, scan the QR code with the TOTP app and enter a code. Sign in with the invited address, password and a fresh code. The owner administers the portal. The Authentik console is private.
+- Opening an invitation leaves any previous session alone. Continuing with a valid link ends the previous Authentik session in that browser. Signing in with the invited account replaces the previous portal session. Use a private window to keep the two sessions separate.
 - Invitations expire in 24 hours. Unopened invitation and recovery links survive a restart of the delivery service. **Continuar** consumes the link. If you close the window before finishing, request a replacement. Before the owner's first sign-in, `sudo deploy/server/oiksys resend` sends a new link and invalidates the old one.
 - Open **Administración → Altas y bajas** at `/equipo/#altas`. Enter a name, address and the least privileged role needed. Press **Invitar**. The person receives their own single-use invitation. The same second factor is required for every role. Confirm delivery in the invitation list. You can resend or cancel an unfinished invitation.
 - Choose **Invitado** directly for a guest. **Clasificación de personas** changes an existing account between **Equipo** and **Invitada** on its next request.
@@ -312,5 +313,7 @@ It installs [the cuts test package](../deploy/server/test/cuts), opens it from t
 and two clients, a guest, immediate revocation, isolation, slow and failed responses, application update, automatic
 recovery from a failed data migration, restart, backup and restore, portal upgrade, rollback and retirement.
 It moves the original installation and retains the private copy on the lab host.
+
+For the shared-browser rehearsal, install Playwright's WebKit browser for the test user and point both lab names at the server. On a fresh lab, run `sudo node deploy/server/test/accounts.mjs --shared-browser`. It uses the iPhone 13 profile and checks the account switch and the credentials in both databases. Run `sudo sh deploy/server/test/headers.sh` to check header forwarding in a separate container without network access.
 
 For a quick check without starting services, run `python3 deploy/server/test/site.py` after installing the repository's Node.js dependencies. It generates an isolated installation, checks file permissions and builds the standalone pages.
