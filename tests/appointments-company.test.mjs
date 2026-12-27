@@ -1,0 +1,161 @@
+// Citas in a company just installed, with the real portal: what somebody reads when the answer to «Guardar cita» is lost, what
+// they read before the company has any client, and which day is today for a phone that is far away.
+import assert from "node:assert/strict";
+import { after, before, describe, test } from "node:test";
+import { companyWithAppointments, firstDay } from "../test-support/company-with-appointments.mjs";
+import { browsers, openOn } from "../test-support/work-browser.mjs";
+
+const start = await companyWithAppointments({ after }), TODAY = "2026-12-28", LIST = "**/api/citas/v1/lista";
+const said = async (place) => (await place.innerText()).replace(/\s+/g, " ").trim();
+const all = (action, app = "appointments") => ({ kind: "rol", role: "member", app, action, clients: "*" });
+
+for (const { name, launch, context } of browsers()) {
+  describe(name, { skip: launch ? false : "the engine is not installed" }, () => {
+    let browser;
+    before(async () => { browser = await launch(); });
+    after(() => browser?.close());
+    const open = (title, use, more = {}) => test(title, { timeout: 120_000 }, async (t) => {
+      const company = await start({ day: () => TODAY });
+      t.after(company.close);
+      await openOn(t, { browser, context: { ...context, ...more }, origin: company.address, path: "/__entrar?quien=dueno", ready: "[data-ok-home]" }, async (tools) => {
+        const { page, origin, api } = tools, enter = async (who, path) => { await page.goto(`${origin}/__entrar?quien=${who}`); await page.goto(origin + path); };
+        await use({ ...tools, company, enter, ...await firstDay(api) });
+      });
+    });
+
+    const week = (page) => page.locator(".cit-day li"), box = (page) => page.getByRole("dialog"), note = (page) => page.locator(".cit > .ok-alert");
+    /** The other person, with a client and everything they need in Citas, writing an appointment at nine. */
+    async function writing({ page, client, put, enter }) {
+      await client("Coral del Puerto");
+      await put([all("leer"), all("editar"), all("llegada"), all("leer", "clientes")]);
+      await enter("empleado", "/citas/");
+      await write(page, "09:00");
+    }
+    async function write(page, time) {
+      await page.getByRole("button", { name: "Nueva cita" }).click();
+      await page.getByLabel("Quién viene").selectOption({ label: "Coral del Puerto" });
+      await page.getByLabel("Día").fill(TODAY);
+      await page.getByLabel("Hora").fill(time);
+      await page.getByLabel("Para qué").fill("Primera clase");
+    }
+    /** From now on, `lost(route)` says what happens to each request that saves; undefined, nothing. */
+    const losing = (page, lost) => page.route(LIST, async (route) => { if (route.request().method() !== "POST" || await lost(route) === undefined) await route.fallback(); });
+    // The server does what it was asked, and nobody is told.
+    const unheard = async (route) => { await route.fetch(); await route.abort(); return true; };
+    const save = (page) => box(page).getByRole("button", { name: "Guardar cita" }).click();
+    const kept = (company) => company.visits.list({ from: TODAY, reads: { has: () => true }, can: { edit: new Set(), arrive: new Set() }, person: "" }).items.map(({ time }) => time);
+
+    open("an answer that is lost once is asked for again, and there is one appointment", async ({ page, company, ...more }) => {
+      await writing({ page, ...more });
+      let times = 0;
+      await losing(page, (route) => (++times === 1 ? unheard(route) : undefined));
+      await save(page);
+      await page.locator(".cit-day li[aria-current]").waitFor();
+      assert.match(await said(week(page)), /^09:00 Coral del Puerto Primera clase/);
+      assert.deepEqual([times, kept(company), await box(page).count(), await note(page).isVisible()], [2, ["09:00"], 0, false]);
+    });
+
+    open("while nobody knows whether it was saved nothing else can be written, and whoever closes reads how it is", async ({ page, company, focused, ...more }) => {
+      await writing({ page, ...more });
+      let down = true;
+      await losing(page, (route) => (down ? unheard(route) : undefined));
+      await save(page);
+      await box(page).getByText(/no se sabe si la cita se ha guardado/).waitFor();
+      assert.equal(await box(page).getByText("Prueba otra vez").count(), 0);
+      for (const label of ["Quién viene", "Día", "Hora", "Para qué"]) assert.equal(await page.getByLabel(label).isDisabled(), true, label);
+      assert.match(await focused(), /is-primary/, "the focus stays in the dialog");
+      // Asked again and lost again, it says the same.
+      await box(page).getByRole("button", { name: "Reintentar" }).click();
+      await box(page).getByRole("button", { name: "Guardando…" }).waitFor();
+      await box(page).getByText(/no se sabe si la cita se ha guardado/).waitFor();
+      await box(page).getByRole("button", { name: "Cerrar" }).click();
+      await note(page).getByText("La cita está guardada. Ya ves cómo ha quedado.").waitFor();
+      assert.match(await said(week(page)), /^09:00 Coral del Puerto Primera clase/);
+      down = false;
+      await write(page, "10:00");
+      await save(page);
+      await week(page).getByText("10:00").waitFor();
+      assert.deepEqual(kept(company), ["09:00", "10:00"]);
+    });
+
+    open("what never arrived is said not to be there, also when the list cannot be read at first", async ({ page, company, ...more }) => {
+      await writing({ page, ...more });
+      await losing(page, async (route) => { await route.abort(); return true; });
+      await save(page);
+      await box(page).getByText(/no se sabe si la cita se ha guardado/).waitFor();
+      let down = true;
+      await page.route("**/api/citas/v1/lista?*", (route) => (down ? route.abort() : route.fallback()));
+      await page.keyboard.press("Escape");
+      await page.getByText("No se sabe si se ha guardado y no se han podido leer las citas.").waitFor();
+      down = false;
+      await page.getByRole("button", { name: "Reintentar" }).click();
+      await note(page).getByText("Esa cita no está apuntada.").waitFor();
+      assert.deepEqual([kept(company), await week(page).count()], [[], 0]);
+    });
+
+    open("an appointment that somebody else cancelled meanwhile does not come back, and it is said", async ({ page, company, ...more }) => {
+      await writing({ page, ...more });
+      let times = 0;
+      await losing(page, async (route) => {
+        if (++times > 1) return undefined;
+        await unheard(route);
+        const { id } = route.request().postDataJSON();
+        company.visits.cancel({ id, revision: 0 });
+        return true;
+      });
+      await save(page);
+      await note(page).getByText("La cita se guardó y después alguien la anuló. Ya no está.").waitFor();
+      assert.deepEqual([times, kept(company), await week(page).count(), await box(page).count()], [2, [], 0, 0]);
+    });
+
+    open("whoever may see appointments before there is a client reads what is missing and what they can do; whoever may not reads nothing of it", async ({ page, client, put, enter, api, origin }) => {
+      const waits = page.locator(".cit .ok-state"), denied = async (who) => { await enter(who, "/citas/"); await page.waitForURL("**/_shell/sin-acceso/appointments/"); assert.doesNotMatch(await page.locator("main").innerText(), /client|agenda|citas de/i); };
+      const asks = async (path) => (await api("/api/citas/v1/" + path)).status;
+      await denied("empleado");
+      assert.deepEqual([await asks("lista"), await asks("inicio"), await asks("cliente?client=cl_1")], [403, 403, 403]);
+
+      await enter("dueno", "/next/");
+      await put([all("leer"), { ...all("leer"), role: "admin" }]);
+      await page.goto(origin + "/citas/");
+      await waits.waitFor();
+      assert.match(await said(waits), /^Primero hace falta un cliente .* no hay ninguno en activo\. Regístralo en Clientes y vuelve a Citas\. Ir a Clientes$/);
+      assert.equal(await waits.getByRole("link").getAttribute("href"), "/next/clientes/");
+      await enter("empleado", "/citas/");
+      await waits.getByText("Pide a Lucía Roble que lo registre").waitFor();
+      assert.equal(await waits.getByRole("link").count(), 0);
+      const { status, body } = await api("/api/citas/v1/inicio");
+      assert.deepEqual([status, body], [200, { schema_version: "oiksys-work.v1", items: [] }]);
+
+      // One that they see, and then none: what is said to whoever was given a list does not say whether there are others.
+      await enter("dueno", "/next/");
+      const { id, version } = await client("Coral del Puerto");
+      await client("Ajedrez Norte");
+      await put([{ ...all("leer"), clients: [id] }]);
+      await enter("empleado", "/citas/");
+      await page.getByText("Hoy no hay citas.").waitFor();
+      await enter("dueno", "/next/");
+      assert.equal((await api("/api/admin/client-registry/" + id, "PATCH", { version, state: "archived" })).status, 200);
+      await enter("empleado", "/citas/");
+      await waits.getByText("No tienes ningún cliente en activo").waitFor();
+      assert.match(await said(waits), /pídeselos a Lucía Roble\.$/);
+      assert.doesNotMatch(await page.locator("body").innerText(), /Ajedrez/);
+    });
+
+    open("today is the day of the company in Inicio and in Clientes, wherever the phone is", async ({ page, client, put, enter, company }) => {
+      const { id } = await client("Coral del Puerto");
+      await put([all("leer"), all("leer", "clientes")]);
+      company.visits.make({ id: "00000000-0000-4000-8000-000000000001", client: id, date: TODAY, time: "09:15", reason: "Primera clase" }, "11111111-1111-4111-8111-111111111111");
+      // In Madrid it is already the 28th; in Los Angeles, still the afternoon of the 27th.
+      await page.clock.setFixedTime(new Date("2026-12-27T23:30:00Z"));
+      await enter("empleado", "/next/");
+      const row = page.locator(".ok-row", { hasText: "Primera clase" });
+      await row.waitFor();
+      assert.equal(await row.locator(".ok-row-when").innerText(), "hoy");
+      assert.equal(await page.locator("#ok-g-today + ul", { has: row }).count(), 1);
+      await enter("empleado", "/next/clientes/");
+      const beside = page.locator(".ok-client-next", { hasText: "Primera clase" });
+      await beside.waitFor();
+      assert.equal(await beside.locator("small").innerText(), "hoy");
+    }, { timezoneId: "America/Los_Angeles" });
+  });
+}

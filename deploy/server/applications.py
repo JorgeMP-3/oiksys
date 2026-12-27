@@ -424,6 +424,8 @@ def identity(state, revision):
 
 def configure(state, revision):
     """Only trusted, validated route fields enter Caddy or Compose. No package supplies deployment code."""
+    # Also without applications: the portal takes its day from there, and does not start with a zone that does not exist.
+    zone = time_zone(state / "site")
     names = installed(state)
     if not names and not policy(state / "site"):
         (state / OVERLAY).unlink(missing_ok=True)
@@ -432,7 +434,6 @@ def configure(state, revision):
                 shutil.rmtree(folder)
         return []
     require_support(state / "release")
-    zone = time_zone(state / "site")
     routes = catalogue(state / "site", revision, names)
     keys = identity(state, revision)
     rules = state / "routes"

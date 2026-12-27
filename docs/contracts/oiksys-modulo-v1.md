@@ -197,7 +197,8 @@ The standalone server reserves the page path `/source/` for the release archive.
 - Use `http://proxy:8081/internal/identity/v1/me` with that pass. For
   [permission checks](oiksys-permisos-v1.md#questions-from-a-service) use `http://proxy:8081/internal/permisos/v1/`
   with the bearer credential in `/run/secrets/service`. It covers only this application. Check the exact action
-  and client on each request. Deny when identity or permissions cannot be verified.
+  and client on each request. Deny when identity or permissions cannot be verified. An empty `clientes` is not yet a
+  no: [how to tell it from having no permission](oiksys-work-v1.md#installed-applications).
 - **An application learns the identifier of a client, never its name.** Its rows in Inicio may go
   [without it](oiksys-work-v1.md#installed-applications), and its page can read the names of the clients that the visitor sees in
   [`/api/bff/v1/my-clients`](oiksys-bff-my-clients-v1.md). [Citas](../../deploy/appointments) does both.

@@ -10,20 +10,21 @@ import { onTheWay, perform, LEAVES, TOGETHER } from "./work-actions.js";
  * @param {Record<string, (from?: string) => Promise<object[] & { next?: string }>>} o.sources  one read per source, that gives rows; each fails alone
  * @param {(url: string, body: object, method?: string) => Promise<{ status: number, body: any }>} o.send
  * @param {{ search: () => string, push: (query: string) => void, replace: (query: string) => void }} o.address
+ * @param {string} [o.timeZone]  the company's: today is its day
  */
-export function createHome({ sources, send, address, now = () => new Date() }) {
+export function createHome({ sources, send, address, timeZone, now = () => new Date() }) {
   const { track, ended } = onTheWay();
   const listeners = new Set(), place = () => placeOf(address.search());
   let state = { ...place(), sources: Object.fromEntries(Object.keys(sources).map((id) => [id, { kind: "loading", rows: [] }])), together: false,
     busy: new Set(), problems: new Map(), done: null, gone: null, focus: null, read: null };
-  let lists = listsOf([], { now: now() });
+  let lists = listsOf([], { now: now(), timeZone });
   // The approval of the row that is open, as it was when they opened it. The lists are read again by themselves, and a
   // piece that changes meanwhile is not approved unseen: the server compares it and says no.
   let front = null;
   const inFront = () => { if (front?.key !== state.open) front = null; const approval = !front && state.open && find(state.open)?.approval; if (approval) front = { key: state.open, approval }; };
   const set = (change) => {
     state = { ...state, ...change };
-    if (change.sources) lists = listsOf(rows(), { now: now() });
+    if (change.sources) lists = listsOf(rows(), { now: now(), timeZone });
     inFront();
     for (const tell of listeners) tell();
   };
@@ -73,7 +74,7 @@ export function createHome({ sources, send, address, now = () => new Date() }) {
   // What a slow source brings once the list is on screen does not push the rows that somebody is about to press: it is
   // held, and the page says how many there are until they ask to see them.
   const held = () => Object.values(state.sources).flatMap((source) => source.held?.rows ?? []);
-  const withHeld = (more = []) => listsOf([...rows(), ...held(), ...more], { now: now() });
+  const withHeld = (more = []) => listsOf([...rows(), ...held(), ...more], { now: now(), timeZone });
   const pushes = (answer) => state.together && flat(lists, state.view).length > 0 && !answer.rows.some((row) => row.key === state.open) && flat(withHeld(answer.rows), state.view).length > flat(lists, state.view).length;
   const letIn = () => (held().length ? { sources: Object.fromEntries(Object.entries(state.sources).map(([id, source]) => [id, source.held ?? source])) } : {});
   /** What is open and is in no list any more, once everything has answered: the list as always, and one line that says it. */

@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { addressOf, agentRows, applicationRows, byClient, countOf, flat, inboxRows, incomingReader, listsOf, nextTo, notificationRows, pieceRows, placeOf, receptionRows, signalRows, taskRows } from "../public/_frame/v1/home-model.js";
 import { homeReads } from "../public/_frame/v1/home-reads.js";
 import PAGES from "../public/_frame/v1/pages.js";
+import { longDay, shortDay } from "../public/_frame/v1/work-dates.js";
 import { approvalsOf } from "../public/format-candidates.js";
 import { departmentPage } from "../src/render-frame.mjs";
 import { workDemo } from "../deploy/work-demo.mjs";
@@ -235,6 +236,15 @@ test("a row of an application opens in it, goes with its day and is beside its c
   assert.deepEqual(byClient(listsOf(rows, { now }), [{ id: "cl_1", name: "Uno" }]).get("cl_1").map((one) => one.title), ["09:15 · Clase"]);
   const long = "🐕".repeat(3000), [one] = sentBy({ id: "a", title: long, context: long, text: long, client: { id: "cl_a", name: long } });
   assert.deepEqual([one.title, one.context, one.body, one.client.name].map((text) => Array.from(text).length), [200, 120, 2000, 200], "a text that is too long fills no screen");
+});
+
+test("today is the day of the company, and a row says it as its group does", () => {
+  // In Madrid it is already the 28th. In Los Angeles, still the afternoon of the 27th.
+  const late = new Date("2026-12-27T23:30:00Z"), rows = sentBy({ id: "a", title: "Clase", due: "2026-12-28", client: { id: "cl_1" } }), one = { id: "cl_1", name: "Uno" };
+  const said = (timeZone, all = rows) => { const lists = listsOf(all, { now: late, timeZone }), [group] = lists.mine, [row] = group.rows, beside = byClient(lists, [one]).get("cl_1")[0]; return [group.id, shortDay(row.due, row.today), shortDay(beside.due, beside.today), longDay(row.due, row.today)]; };
+  assert.deepEqual(said("Europe/Madrid"), ["today", "hoy", "hoy", "hoy, lunes 28 de diciembre"]);
+  assert.deepEqual(said("America/Los_Angeles").slice(0, 3), ["later", "mañana", "mañana"]);
+  assert.deepEqual(said("America/Los_Angeles", [{ ...rows[0], today: "2026-12-28" }]).slice(0, 3), ["today", "hoy", "hoy"], "a source that says its own day keeps it");
 });
 
 test("an answer with something that cannot be a row is not believed by halves", () => {

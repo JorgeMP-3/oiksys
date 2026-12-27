@@ -1,7 +1,7 @@
 // A company the day it is installed: the roles and the settings the installer writes (deploy/server/oiksys), an owner, one
 // more person, a guest, and nothing else: no client, no permission, no application. The examples come with all of that, so
 // what only goes wrong on the first day is not seen in them. To look at it: `PORT=4395 node test-support/just-installed.mjs`.
-import { copyFile, mkdir, writeFile } from "node:fs/promises";
+import { copyFile, cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { tempDir } from "./tmp.mjs";
@@ -10,11 +10,17 @@ const ROLES = fileURLToPath(new URL("../deploy/server/roles.json", import.meta.u
 const LOGO = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><rect width="8" height="8"/></svg>';
 
 /** The folder of the installation, as the installer leaves it. The company is invented. */
-async function writeSite(dir) {
+async function writeSite(dir, { applications, timeZone }) {
   await mkdir(join(dir, "public/brand"), { recursive: true });
   await copyFile(ROLES, join(dir, "roles.json"));
+  // As `add-app` does, for the two roles of the team.
+  for (const name of applications) {
+    await cp(fileURLToPath(new URL(`../deploy/${name}/oiksys-modulo.json`, import.meta.url)), join(dir, "modules", name, "oiksys-modulo.json"));
+    const roles = JSON.parse(await readFile(join(dir, "roles.json"), "utf8"));
+    await writeFile(join(dir, "roles.json"), JSON.stringify({ ...roles, applications: { ...roles.applications, [name]: { roles: ["admin", "member"] } } }));
+  }
   const site = { title: "{company} {MARCA}", issuesEnabled: false, installation: { origin: "https://portal.example", login: "https://login.example",
-    name: "Gestoría Alameda", logo: "/brand/logo.svg", theme: "oiksys", secondFactor: false } };
+    name: "Gestoría Alameda", logo: "/brand/logo.svg", theme: "oiksys", secondFactor: false, timeZone } };
   for (const [file, text] of Object.entries({ "site.json": JSON.stringify(site), "news.json": '{"items":[]}', "theme.css": "", "public/brand/logo.svg": LOGO, "public/brand/favicon.svg": LOGO }))
     await writeFile(join(dir, file), text);
 }
@@ -23,10 +29,11 @@ async function writeSite(dir) {
  * Prepares the installation and gives what starts a company in it, as many as are asked for, each with its own database.
  * The portal reads its installation once, so nothing of it can be loaded in this process before.
  * @param {{ after: (fn: () => unknown) => void }} t
+ * @param {{ applications?: string[], timeZone?: string }} [o]  `applications`, the ones of `deploy/` it also has
  */
-export async function justInstalled(t) {
+export async function justInstalled(t, { applications = [], timeZone = "Europe/Madrid" } = {}) {
   const dir = await tempDir(t, "just-installed-"), dist = join(dir, "portal");
-  await writeSite(dir);
+  await writeSite(dir, { applications, timeZone });
   process.env.OIKSYS_INSTALLATION_DIR = dir;
   const { startWorkshop } = await import("../deploy/workshop/server.mjs"), { build } = await import("../src/build.mjs");
   await build(dist);

@@ -40,6 +40,23 @@ test("an appointment is written once, is seen only with its client and leaves In
   assert.throws(() => app.cancel({ id: id(3), revision: 0 }), refused(404));
 });
 
+test("an appointment that was cancelled does not come back when somebody asks for it again", () => {
+  let day = TODAY;
+  const app = visits(() => day), one = { id: id(1), client: "cl_a", date: TODAY, time: "09:15", reason: "Clase" };
+  app.make(one, ana);
+  app.cancel({ id: id(1), revision: 0 });
+  for (const again of [one, { ...one, time: "10:00" }]) assert.throws(() => app.make(again, ana), refused(410));
+  assert.equal(app.find(id(1)), null);
+  assert.deepEqual(app.make({ ...one, id: id(2) }, ana), { id: id(2) }, "another one at the same time is another one");
+  // What is kept of it goes with the rest of its day, and is not counted as an appointment.
+  day = addDays(TODAY, 30);
+  app.forget();
+  assert.throws(() => app.make(one, ana), refused(410));
+  day = addDays(TODAY, 31);
+  assert.equal(app.forget(), 1);
+  assert.deepEqual(app.make(one, ana), { id: id(1) });
+});
+
 test("what does not make sense is refused, and what is older than the declared time goes", () => {
   let day = TODAY;
   const app = visits(() => day), good = { id: id(1), client: "cl_a", date: TODAY, time: "09:15", reason: "Clase" };

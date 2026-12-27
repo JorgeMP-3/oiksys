@@ -9,7 +9,7 @@ const real = day => DAY.test(day) && addDays(day, 0) === day;
 export const localDay = (now = new Date()) => [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
 const short = day => new Date(day + "T12:00:00Z").toLocaleDateString("es-ES", { timeZone: "UTC", day: "numeric", month: "short" });
 
-/** What somebody asked for is not right (422), is no longer there (404) or has changed meanwhile (409). */
+/** What somebody asked for is not right (422), is no longer there (404), has changed meanwhile (409) or was cancelled (410). */
 export class Refused extends Error {
   constructor(status, code) { super(code); this.status = status; this.code = code; }
 }
@@ -18,8 +18,9 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
   db.exec(`PRAGMA journal_mode = WAL;
     CREATE TABLE IF NOT EXISTS visits (id TEXT PRIMARY KEY, client TEXT NOT NULL, date TEXT NOT NULL, time TEXT NOT NULL,
       reason TEXT NOT NULL, made_by TEXT NOT NULL, made_at INTEGER NOT NULL, arrived_by TEXT, revision INTEGER NOT NULL DEFAULT 0);
-    CREATE INDEX IF NOT EXISTS visits_by_day ON visits (date, time)`);
-  const one = db.prepare("SELECT * FROM visits WHERE id = ?");
+    CREATE INDEX IF NOT EXISTS visits_by_day ON visits (date, time);
+    CREATE TABLE IF NOT EXISTS cancelled (id TEXT PRIMARY KEY, date TEXT NOT NULL)`);
+  const one = db.prepare("SELECT * FROM visits WHERE id = ?"), wasCancelled = db.prepare("SELECT 1 FROM cancelled WHERE id = ?");
   const between = db.prepare("SELECT * FROM visits WHERE date >= ? AND date <= ? ORDER BY date, time, id");
   const ofClient = db.prepare("SELECT * FROM visits WHERE client = ? ORDER BY date, time, id");
   const work = (items) => ({ schema_version: "oiksys-work.v1", items });
@@ -32,7 +33,11 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
   const mayUndo = (visit, person) => !visit.arrived_by || visit.arrived_by === person;
   return {
     find: (id) => one.get(String(id)) ?? null,
-    forget: () => db.prepare("DELETE FROM visits WHERE date < ?").run(addDays(day(), -retention)).changes,
+    forget() {
+      const last = addDays(day(), -retention);
+      db.prepare("DELETE FROM cancelled WHERE date < ?").run(last);
+      return db.prepare("DELETE FROM visits WHERE date < ?").run(last).changes;
+    },
     /** `reads`: the clients whose appointments this person sees; `can`: the ones they change, by action. */
     list({ from, days = 7, reads, can, person }) {
       if (!real(from) || !Number.isInteger(days) || days < 1 || days > 31) throw new Refused(422, "invalid_request");
@@ -41,16 +46,27 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
         id: visit.id, client: visit.client, date: visit.date, time: visit.time, reason: visit.reason, revision: visit.revision, arrived: Boolean(visit.arrived_by),
         can: [...(can.arrive.has(visit.client) && visit.date === today && mayUndo(visit, person) ? ["llegada"] : []), ...(can.edit.has(visit.client) ? ["editar"] : [])] })) };
     },
-    /** The browser names each new one, so asking twice for the same makes one. */
+    /** The browser names each new one, so asking twice for the same makes one, and none once somebody has cancelled it. */
     make({ id, client, date, time, reason }, person) {
       const text = typeof reason === "string" ? reason.trim() : "";
       if (!UUID.test(id ?? "") || !CLIENT.test(client ?? "") || !real(date ?? "") || !TIME.test(time ?? "") || !text || text.length > 120) throw new Refused(422, "invalid_request");
+      if (wasCancelled.get(id)) throw new Refused(410, "cancelled");
       const before = one.get(id);
       if (before && (before.made_by !== person || before.client !== client || before.date !== date || before.time !== time || before.reason !== text)) throw new Refused(409, "version_conflict");
       if (!before) db.prepare("INSERT INTO visits (id, client, date, time, reason, made_by, made_at) VALUES (?, ?, ?, ?, ?, ?, ?)").run(id, client, date, time, text, person, now());
       return { id };
     },
-    cancel({ id, revision }) { known(id, revision); db.prepare("DELETE FROM visits WHERE id = ?").run(id); return {}; },
+    /** Its name stays, without the client or the reason: whoever noted it may still be asking again. */
+    cancel({ id, revision }) {
+      const { date } = known(id, revision);
+      db.exec("BEGIN IMMEDIATE");
+      try {
+        db.prepare("INSERT INTO cancelled (id, date) VALUES (?, ?)").run(id, date);
+        db.prepare("DELETE FROM visits WHERE id = ?").run(id);
+        db.exec("COMMIT");
+      } catch (error) { db.exec("ROLLBACK"); throw error; }
+      return {};
+    },
     arrive({ id, revision, done }, person) {
       if (typeof done !== "boolean" || !Number.isSafeInteger(revision)) throw new Refused(422, "invalid_request");
       const visit = known(id, revision);

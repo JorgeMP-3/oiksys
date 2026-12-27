@@ -28,7 +28,7 @@ sudo deploy/server/oiksys install portal.workshop.example id.workshop.example \
   --sender invitations@workshop.example --time-zone Atlantic/Canary
 ```
 
-`--time-zone` is where the company's day begins and ends. Its applications take today from there. Use the name of the zone in the [IANA database](https://www.iana.org/time-zones), such as `America/Mexico_City`. Without it the company gets `Europe/Madrid`. To change it later, edit `installation.timeZone` in `/var/lib/oiksys/site/site.json` and run `sudo deploy/server/oiksys stop` and then `start`. A name that does not exist stops the command, which says which one it is.
+`--time-zone` is where the company's day begins and ends. Inicio and its applications take today from there, wherever each person's phone is. Use the name of the zone in the [IANA database](https://www.iana.org/time-zones), such as `America/Mexico_City`. Without it the company gets `Europe/Madrid`. To change it later, edit `installation.timeZone` in `/var/lib/oiksys/site/site.json` and run `sudo deploy/server/oiksys stop` and then `start`. A name that does not exist stops the command, which says which one it is.
 
 `--owner-name` is how the lists of people name the owner. Without it they say **Propietario**. Port 587 is the default. Use `--smtp-port` to change it. Caddy obtains and renews public certificates automatically. The portal and accounts each own a separate database on the private PostgreSQL server. The first start applies hundreds of Authentik migrations. The installer checks both HTTPS names against the local proxy before reporting success. Open each address from outside the server too.
 
@@ -145,7 +145,8 @@ sudo deploy/server/oiksys status
 
 `--roles` says which roles may be given a permission in it. **At this point nobody can open it**, the owner included.
 Register at least one client, open **Administración → Permisos** and give, to a role or to a person, for all the clients or
-some of them, what each one needs.
+some of them, what each one needs. While the company has no client, whoever has the permission opens Citas and reads that
+one is missing, and who can register it.
 
 | What they do | What to give |
 |---|---|

@@ -663,6 +663,15 @@ class Installation(unittest.TestCase):
             self.assertFalse((state / "maintenance").exists())
         self.assertNotIn("revoke", str(calls))
 
+    def test_the_day_of_the_company_is_checked_without_applications_too(self):
+        # The portal takes it from there: with a zone that does not exist it would not start.
+        module, _args = self.application_host()
+        self.assertEqual(module.configure(self.state, "test"), [])
+        file = self.site / "site.json"
+        file.write_text(file.read_text().replace("Atlantic/Canary", "Canarias"))
+        with self.assertRaisesRegex(ValueError, "Unknown time zone Canarias"):
+            module.configure(self.state, "test")
+
     @patch("os.fchown")
     @patch("os.chown")
     def test_application_retry_and_retirement_leave_the_second_service_intact(self, *_):

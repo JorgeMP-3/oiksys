@@ -17,7 +17,7 @@ const t = T.home, a = T.actions;
 const SOURCE_ICON = { tasks: "task", pieces: "piece", reception: "chat", ads: "ads", offers: "signal", notifications: "notice", agents: "agent", clients: "clients", ready: "piece" };
 // The first of these a row admits is its button in the list; the panel has them all.
 const FIRST = ["review", "seen", "see", "open", "openPlane"];
-const dueAt = ({ due, hour }) => [longDay(due), hour].filter(Boolean).join(", ");
+const dueAt = ({ due, hour, today }) => [longDay(due, today), hour].filter(Boolean).join(", ");
 const names = (people) => people.map((person) => person.name).join(", ");
 
 /**
@@ -77,7 +77,7 @@ export function mountHome(place, { home, data, read, notes = [], administrators 
   }
   function rowOf(row, view, open) {
     const state = home.state(), busy = state.busy.has(row.key), problem = state.problems.get(row.key), late = row.urgency === "late";
-    const when = row.due ? shortDay(row.due) : row.at ? shortMoment(row.at) : "";
+    const when = row.due ? shortDay(row.due, row.today) : row.at ? shortMoment(row.at) : "";
     return html`<li class="ok-row" data-key=${row.key} ?data-open=${open} ?data-busy=${busy} ?data-new=${row.unread}>
       <span class="ok-row-source" title=${labelOf(row)}>${iconOf(row)}</span>
       <a class="ok-row-main" href=${addressOf(location.search, { view, open: row.key }) || location.pathname} aria-current=${open ? "true" : nothing} @click=${(event) => { if (plain(event)) { event.preventDefault(); home.go({ view, open: open ? null : row.key }); } }}>

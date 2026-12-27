@@ -14,9 +14,10 @@ const REGISTRY = "/api/admin/client-registry";
  * @param {(url: string, body: object, method?: string) => Promise<{ status: number, body: any }>} o.send
  * @param {{ search: () => string, push: (query: string) => void, replace: (query: string) => void }} o.address
  * @param {boolean} [o.manages]  whether this person registers the clients
+ * @param {string} [o.timeZone]  the company's: today is its day
  * @param {boolean} [o.figures]  whether the list has the figures of Anuncios. What waits for this person is in `reads.work`
  */
-export function createClients({ reads, blocks, send, address, manages = false, figures = false }) {
+export function createClients({ reads, blocks, send, address, manages = false, figures = false, timeZone }) {
   const { last, track, ended } = onTheWay();
   const listeners = new Set(), answers = new Map(), runs = new Map();
   const place = () => { const search = address.search(); return { chosen: chosenOf(search), period: clientPeriodOf(search) }; };
@@ -26,7 +27,7 @@ export function createClients({ reads, blocks, send, address, manages = false, f
     busy: new Set(), form: null, done: null, focus: null };
   const set = (change) => {
     state = { ...state, ...change };
-    if (change.work || change.list) beside = byClient(listsOf(Object.values(state.work).flatMap((source) => source.rows)), state.list.clients);
+    if (change.work || change.list) beside = byClient(listsOf(Object.values(state.work).flatMap((source) => source.rows), { timeZone }), state.list.clients);
     for (const tell of listeners) tell();
   };
   const query = (changes) => { const params = new URLSearchParams(address.search()); for (const [name, value] of Object.entries(changes)) value ? params.set(name, value) : params.delete(name); const text = params.toString(); return text ? "?" + text : ""; };

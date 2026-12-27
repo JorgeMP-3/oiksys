@@ -68,6 +68,7 @@ and `data.partial` names what is missing. A page with something missing is not a
   "person": { "id": "…", "name": "Olga Ejemplo" },
   "plane": "https://plane.example.test",
   "workspace": "demo",
+  "time_zone": "Europe/Madrid",
   "sources": ["tasks", "pieces", "reception", "signals", "notifications", "agents"],
   "can": ["approve", "clients"],
   "blocks": [{ "id": "ads", "label": "Anuncios", "href": "/anuncios/" }],
@@ -79,6 +80,7 @@ and `data.partial` names what is missing. A page with something missing is not a
 | Field | What it is | In which page |
 |---|---|---|
 | `plane`, `workspace` | Where links to Plane may lead, or `null`. A link to anywhere else is not shown | All |
+| `time_zone` | The one of the company, `installation.timeZone` of its [site.json](../../deploy/example/README.md#sitejson). **Today is the day it is there**, and not where the browser is: by it a row of Inicio with a day goes in its group and says «hoy» or «mañana», also beside its client in the list of Clientes. A source that says its own day, as the plan of Plane does, keeps it. The hour at which something arrived is the one of the browser | Inicio, Clientes |
 | `sources` | Which reads of Inicio exist for this person. The page asks for no other | Inicio |
 | `can` | What this person may do that does not depend on a row: `approve` (the session's `format_approvals`), `clients` (the registry: create, rename, archive), `tools` (creating a tool), `own_permissions` (giving themselves a permission: only an owner, [`oiksys-permisos-v1`](oiksys-permisos-v1.md)) | All |
 | `blocks` | The blocks of a client's page, in order: `ads`, `crm`, `studio`, `plan`, `webs`, and one `app:<nombre>` for each [installed application](#installed-applications) that gives one. `href` is where it is opened whole. `endpoint`, only in those of an application, is where it is read | Clientes |
@@ -104,7 +106,7 @@ again.** Nothing it sends is taken for HTML, nor for a link.
   ```
 
   Each item needs an `id` and a `title`, in text and not empty, and no other item may have that `id`. The rest is optional. `due` is `YYYY-MM-DD` or `null`:
-  the day says in which group it goes, and without one it is «Sin fecha». The row opens the page of the application with `?item=<id>`. An answer with
+  the day says in which group it goes, by [the day of the company](#data), and without one it is «Sin fecha». The row opens the page of the application with `?item=<id>`. An answer with
   something else is not believed by halves: Inicio says that the application could not be read. A text that is too long is cut with «…»: 200 characters in
   `title` and in the name, 120 in `context` and 2,000 in `text`.
 - **The name of the client** may be missing. An application of the [standalone server](oiksys-modulo-v1.md#package-for-the-standalone-server)
@@ -120,6 +122,17 @@ again.** Nothing it sends is taken for HTML, nor for a link.
 - **Whoever opens its page without permission gets a page.** The menu has the application for anybody with one of its permissions, also without
   `leer`. It sends whoever may not read to [«Sin acceso»](oiksys-shell-v1.md#sin-acceso), `/_shell/sin-acceso/<nombre>/`, with a 302. Any other
   request gets the 403 in JSON.
+- **Having no client is not having no permission.** `clientes` of [the pass](oiksys-identity-v1.md) only has the active clients of the person, so it is
+  also empty the first day of a company and when all of theirs have been archived. An application whose permissions are by client that receives it empty
+  asks [everything this person may do](oiksys-permisos-v1.md#questions-from-a-service):
+
+  | `permisos.<nombre>.leer` | What it means | What the application does |
+  |---|---|---|
+  | It is not there | No permission | «Sin acceso» and 403, as above. Nothing is said of the clients |
+  | `"*"` | The company has no active client | Its page says so, and what this person can do about it. The rows of Inicio are none, with a 200 |
+  | A list | None of the clients they were given is active | The same, and it does not say whether the company has others |
+
+  If it cannot ask, it answers as when any other permission cannot be read: 503, and no page.
 
 [Citas](../../deploy/appointments) does all of it.
 
