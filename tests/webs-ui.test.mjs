@@ -281,6 +281,87 @@ test("Webs: the late answer to a save of the permissions takes away neither the 
   assert.deepEqual(errors, []);
 });
 
+test("Webs: what is written in the permissions stays when a save cannot be compared, was saved without saying so, or fails after closing", { skip: !browserModule }, async t => {
+  const f = await fixture(t), { page, errors, ask } = await f.pageFor(), ui = panel(page), rules = page.getByRole("link", { name: "Permisos y espacio" });
+  const warning = ui.getByLabel("Avisar al superar"), why = ui.getByLabel("Por qué lo cambias"), save = button(ui, "Guardar permisos"), written = async () => [await warning.inputValue(), await why.inputValue()];
+  const somebody = async (gb, comment) => { const settings = await f.server.websStore.administration(owner); await f.server.websStore.configure({ expected_revision: settings.revision, permissions: settings.permissions, storage_warning_bytes: gb * 1e9, comment }, owner); };
+  let read, sent;
+  await page.route("**/api/webs/admin", (route) => (route.request().method() === "PUT" ? sent : read)?.(route) ?? route.fallback());
+  await rules.click();
+  await warning.waitFor();
+  // Somebody saved before, and what there is now cannot be read: only that is said, and it can be read again.
+  await somebody(3, "De otra persona");
+  await warning.fill("4");
+  await why.fill("Lo mío");
+  read = (route) => route.fulfill({ status: 503, json: {} });
+  await save.click();
+  await ui.getByText("no se ha podido leer cómo está ahora").waitFor();
+  assert.deepEqual(await written(), ["4", "Lo mío"]);
+  read = null;
+  await button(ui, "Reintentar").click();
+  await ui.getByText("Esto es lo que hay ahora").waitFor();
+  assert.deepEqual(await written(), ["3", "Lo mío"]);
+  // It is saved, and the answer is lost: checking finds it there, and what was written meanwhile goes on.
+  sent = async (route) => { await ask(route.request()); await route.abort(); };
+  await warning.fill("4");
+  await save.click();
+  await button(ui, "Comprobar").waitFor();
+  await why.fill("Lo siguiente");
+  await button(ui, "Comprobar").click();
+  await page.getByText("Permisos guardados").waitFor();
+  assert.deepEqual([await written(), await ui.getByText("Alguien lo ha cambiado antes").count()], [["4", "Lo siguiente"], 0]);
+  // Refused after closing: whoever comes back is told that it is of the one before, and nothing of the new one is touched.
+  const refused = Promise.withResolvers();
+  sent = async (route) => { await refused.promise; await route.fulfill({ status: 503, json: {} }); };
+  await save.click();
+  await page.keyboard.press("Escape");
+  await ui.waitFor({ state: "detached" });
+  await rules.click();
+  await warning.waitFor();
+  assert.deepEqual(await written(), ["4", ""]);
+  await why.fill("Otra cosa");
+  refused.resolve();
+  await ui.getByText("El cambio anterior no se ha guardado.").waitFor();
+  assert.deepEqual([await written(), await save.isDisabled()], [["4", "Otra cosa"], false]);
+  sent = null;
+  await save.click();
+  await page.getByText("Permisos guardados").waitFor();
+  assert.deepEqual((await f.server.websStore.administration(owner)).audit.slice(0, 3).map(({ comment }) => comment), ["Otra cosa", "Lo mío", "De otra persona"]);
+  assert.deepEqual(errors, []);
+});
+
+test("Webs: a web and a version whose dialog was closed before the answer came are in the list", { skip: !browserModule }, async t => {
+  const f = await fixture(t), { page, errors, ask } = await f.pageFor(), form = dialog(page), ui = panel(page), row = page.locator('[data-key="demo"]');
+  /** It is saved in the server, and its answer waits until the dialog has been closed. */
+  const late = async (url, act) => {
+    const saved = Promise.withResolvers(), closed = Promise.withResolvers();
+    await page.route(url, async (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      const response = await ask(route.request());
+      saved.resolve();
+      await closed.promise;
+      await route.fulfill(response);
+    });
+    await act();
+    await saved.promise;
+    await button(form, "Cancelar").click();
+    await form.waitFor({ state: "detached" });
+    closed.resolve();
+  };
+  await button(page, "Nueva web").click();
+  await form.getByLabel("Nombre de la web").fill("Web sintética");
+  await form.getByLabel("Dirección", { exact: true }).fill("demo");
+  await late("**/api/webs", () => button(form, "Crear web").click());
+  await row.getByText("Aún no hay ninguna versión").waitFor();
+  await row.locator(".ok-row-main").click();
+  await button(ui, "Subir versión").click();
+  await form.getByLabel("Elegir archivo").setInputFiles({ name: "site.tar.gz", mimeType: "application/gzip", buffer: f.archive });
+  await late("**/api/webs/demo/ingest?*", () => button(form, "Subir").click());
+  await ui.locator(".ok-web-summary b").filter({ hasText: "v1" }).waitFor();
+  await button(ui, "Aprobar").waitFor();
+  assert.deepEqual(errors, []);
+});
+
 test("Webs permissions, admin conflicts, keys and an expired session", { skip: !browserModule }, async t => {
   const f = await fixture(t);
   await f.server.websStore.create({ slug: "demo", name: "Sitio sintético", source: { type: "upload" } }, owner);

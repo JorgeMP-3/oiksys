@@ -2,6 +2,10 @@
 // permission that has gone takes its button with it. The writes and the versions are in tests/frame-webs-writes.test.mjs.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { websGuidePage } from "../src/render-frame-sheets.mjs";
+import W from "../public/_frame/v1/es-webs.js";
+import T from "../public/_frame/v1/es.js";
 import { createWebs } from "../public/_frame/v1/webs-state.js";
 import { grouped } from "../public/_frame/v1/webs-model.js";
 
@@ -304,4 +308,13 @@ test("the space and the permissions are read with the page, on coming into them 
   before.resolve();
   await turn();
   assert.deepEqual([webs.state.renewing, webs.state.admin.revision], [false, 2]);
+});
+
+test("Ayuda names what Webs has: each button and title it tells somebody to look for is one of its texts", async () => {
+  const said = new Set(), add = (value) => { if (typeof value === "string") said.add(value); else for (const one of Object.values(value ?? {})) add(one); };
+  for (const all of [W, T]) add(all);
+  const guide = websGuidePage({ site: { installation: {} }, lockup: "" }).split("<main")[1].replace(/<[^>]+>/g, " "), sheet = await readFile("content/webs.json", "utf8");
+  const named = [...new Set([guide, sheet].flatMap((text) => [...text.matchAll(/«([^»]+)»/g)].map(([, name]) => name)))];
+  assert.ok(named.length >= 6, named.join(", "));
+  assert.deepEqual(named.filter((name) => !said.has(name)), []);
 });

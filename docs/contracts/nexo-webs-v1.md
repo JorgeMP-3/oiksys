@@ -52,6 +52,10 @@ private and are not stored. Lists go from the newest to the oldest.
 - **A token made before this was kept waits in the same way** (migration 36), until whoever made it connects Plane. Then
   the same token publishes again. If they cannot, somebody who may publish makes another. It touches the tokens of who
   publishes because they administer the workspace in Plane, and those of a web with `project_id`; never those of an owner.
+- **What came after can be told without a clock.** The `id` of a `Decision` goes up with each one, and `revision` with each
+  change of the settings; versions, decisions and `audit` are only added to. A page with several requests on their way joins
+  the answers by them and never goes back, whatever order they come in. A list says the `state` of a version and not its
+  decisions: when it does not agree with what is known, the version is read again before anything is decided.
 - `storage_warning_bytes` only warns, with `storage: {used_bytes, warning_bytes, warning, retention: "keep_all"}`.
 
 ```text
