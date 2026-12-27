@@ -69,7 +69,7 @@ async function isolation() {
     import { lookup } from "node:dns/promises";
     import { readdirSync } from "node:fs";
     assert.deepEqual(readdirSync("/run/secrets"), ["service"]);
-    for (const host of ["postgres", "portal", "login", "invitations", "router"])
+    for (const host of ["postgres", "portal", "login", "invitations", "router", "example.com"])
       await assert.rejects(lookup(host));
     for (const path of ["/application/o/token/", "/internal/auth/v1/verify", "/auth/session"])
       assert.equal((await fetch("http://proxy:8081" + path)).status, 404);
