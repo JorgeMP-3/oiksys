@@ -408,6 +408,8 @@ test("Webs permissions, admin conflicts, keys and an expired session", { skip: !
   await page.locator("[data-ok-webs]").waitFor({ state: "detached" });
   assert.equal(await page.locator("[data-webs-secret]").count(), 0);
   assert.deepEqual(errors, []);
+  // With the permissions of the beginning, whoever does not administer has none of the buttons.
+  await f.server.websStore.configure({ expected_revision: after.revision, permissions, storage_warning_bytes: after.storage_warning_bytes, comment: "Los del principio" }, owner);
   const member = await f.pageFor(MEMBER, 15);
   await member.page.locator(".ok-row-main").first().click();
   for (const name of ["Nueva web", "Subir versión", "Más acciones", "Aprobar"]) assert.equal(await button(member.page, name).count(), 0);
