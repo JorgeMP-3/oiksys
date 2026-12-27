@@ -223,7 +223,8 @@ def prepare(state, revision, args):
         if len(set(args.roles)) != len(args.roles) or not set(args.roles) <= set(eligible):
             raise ValueError("Choose each role once from " + ", ".join(eligible) + ".")
     if adding or updating:
-        args.digest = args.digest or released_digest(state, revision, args.directory)
+        if args.digest is None:
+            args.digest = released_digest(state, revision, args.directory)
         content = manifest_bytes(args.directory)
         package = pending / "package"
         package.mkdir()

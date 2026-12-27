@@ -774,7 +774,11 @@ class Installation(unittest.TestCase):
     @patch("os.chown")
     def test_only_an_application_of_the_running_release_needs_no_digest(self, *_):
         module, args = self.application_host()
-        expected, args.digest = args.digest, None
+        expected, args.digest = args.digest, ""
+        # A variable that nobody filled is not the same as leaving the option out.
+        with self.assertRaisesRegex(ValueError, "Check with the reviewer"):
+            module.prepare(self.state, "test", args)
+        args.digest = None
         with self.assertRaisesRegex(ValueError, "does not come with the running release. Supply --digest"):
             module.prepare(self.state, "test", args)
         released = self.state / "release/deploy/cuts"
