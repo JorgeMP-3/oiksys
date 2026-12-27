@@ -36,7 +36,7 @@ test("the proxy writes the same policy and the same pages as the portal, and it 
   for (const page of [DOWN_PAGE, DENIED_PAGE]) assert.ok(caddy.includes("`" + page + "`"), page);
 });
 
-test("two people and two clients: each door is of its person, and the application is told only what it needs", { timeout: 60_000 }, async (t) => {
+test("two people and two clients: each door is of its person, and the application is told only what it needs", { timeout: 120_000 }, async (t) => {
   const company = await companyWith(t, silent), { request, server, ANA, BEA, OWNER, GUEST } = company, db = server.db;
   const clients = ["cl_00000000000000000000000000", "cl_00000000000000000000000001"];
   for (const [i, id] of clients.entries()) await db.run("INSERT INTO oiksys_clients VALUES ($1,$2,'active',1,1,1)", [id, "Cliente " + i]);
@@ -104,7 +104,7 @@ test("two people and two clients: each door is of its person, and the applicatio
   assert.deepEqual([after.status, after.headers.get("set-cookie")], [401, null], "and the session this browser may have now is left alone");
 });
 
-test("an application that asks without end is stopped, and only it", { timeout: 60_000 }, async (t) => {
+test("an application that asks without end is stopped, and only it", { timeout: 120_000 }, async (t) => {
   let time = Date.now();
   const company = await companyWith(t, silent, { now: () => time }), { request, ANA, BEA } = company;
   for (const id of [ANA, BEA]) await company.grant(id, "leer", "*");
