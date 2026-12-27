@@ -4,7 +4,7 @@
 import T from "./es.js";
 import ICONS from "./icons.js";
 import PAGES from "./pages.js";
-import { menuFor, readableApps } from "./menu-model.js";
+import { halves, menuFor, readableApps } from "./menu-model.js";
 import { menuWithView, toolPathsOf, toolsNeeded } from "./views-model.js";
 import { forget, keepPlace, openSession } from "./session.js";
 import { sessionProblem, signedOut } from "./session-model.js";
@@ -189,7 +189,8 @@ function writtenAs(menu, role) {
   $(".ok-menu:not(.is-foot)").replaceChildren(el("ul", {}, ...mine.slice(0, 6).map((item) => link(item))));
   // «Todo» is everybody's, and always the last of the bar.
   const bar = $(".ok-bar ul"), manages = $(`.ok-menu.is-foot a[href="${ownMenu.foot.find(({ id }) => id === "administration")?.href}"]`);
-  bar?.replaceChildren(...mine.slice(0, 4).map((item) => link(item)), bar.lastElementChild);
+  const inLines = (item) => { const own = link(item); own.querySelector("span").replaceChildren(...halves(item.label).flatMap((half) => [" ", el("span", { text: half })]).slice(1)); return own; };
+  bar?.replaceChildren(...mine.slice(0, 4).map(inLines), bar.lastElementChild);
   if (manages) manages.parentElement.hidden = !menu.foot.some(({ id }) => id === "administration");
 }
 function drawMenu(menu) {

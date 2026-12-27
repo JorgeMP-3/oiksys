@@ -1,4 +1,5 @@
 // Spanish interface text for agent permissions and their audit entries.
+import { agree, clientText, phrase } from "./words.js?v=asset-cache-1411";
 export default {
   classification: {
     owner: "Equipo · Propietario",
@@ -7,14 +8,14 @@ export default {
   },
   local: {
     team: "Personas",
-    permissions: "Elige qué clientes puede consultar cada persona y qué herramientas puede usar. Los permisos del rol se aplican salvo que definas una excepción.",
-    registry: "Registro de clientes",
-    clientName: "Nombre del cliente",
-    addClient: "Añadir cliente",
+    permissions: clientText("Elige qué clientes puede consultar cada persona y qué herramientas puede usar. Los permisos del rol se aplican salvo que definas una excepción."),
+    registry: clientText("Registro de clientes"),
+    clientName: clientText("Nombre del cliente"),
+    addClient: clientText("Añadir cliente"),
     clientAdded: name => "Se ha añadido " + name + ". Revisa quién tiene acceso.",
     clientInvalid: "Escribe un nombre de hasta 200 caracteres sin dirección de correo.",
     clientFailed: "No se pudo confirmar el alta. Revisa el registro antes de volver a intentarlo.",
-    registryHelp: "Quien tiene acceso a todos los clientes verá también los nuevos. Guarda los cambios de permisos antes de añadir uno.",
+    registryHelp: clientText(agree("Quien tiene acceso a todos los clientes verá también los nuevos. Guarda los cambios de permisos antes de añadir uno.", "Quien tiene acceso a todos los clientes verá también las nuevas. Guarda los cambios de permisos antes de añadir una.")),
     help: "Solo quien está en el equipo puede tener un rol. Las personas sin clasificar entran como invitadas.",
     clients: "Aquí decides si las personas invitadas pueden entrar.",
     fixed: "En Ajustes puedes elegir qué roles administran el portal.",
@@ -22,7 +23,7 @@ export default {
       ? `¿Dar de baja a ${name}? Se cerrarán sus sesiones.`
       : `¿Reactivar a ${name}? Podrá volver a entrar con su cuenta.`,
   },
-  directoryPermission: "Permite ver el nombre y la referencia del cliente. El acceso a sus aplicaciones y proyectos se decide por separado.",
+  directoryPermission: clientText("Permite ver el nombre y la referencia del cliente. El acceso a sus aplicaciones y proyectos se decide por separado."),
   connectorPermission: "Lo que su agente puede hacer por el MCP, además de lo que dé cada aplicación. Sin esto, su agente no hace nada.",
   agentPermissions: {
     mode: 'Por agente', agent: 'Agente', paused: ' · pausado', none: 'No hay agentes.',
@@ -44,12 +45,12 @@ export default {
     probe: { probe_created: "Se abrió una sesión de prueba de un módulo", probe_expired: "Caducó una sesión de prueba de un módulo",
       probe_revoked: "Se cerró una sesión de prueba de un módulo" },
     client: {
-      client_created: (who, client) => `${who} añadió el cliente ${client}`,
-      client_renamed: (who, client, before, after) => `${who} cambió el nombre de un cliente: ${before} → ${after}`,
-      client_archived: (who, client) => `${who} archivó el cliente ${client}`,
-      client_restored: (who, client) => `${who} recuperó el cliente ${client}`,
-      plane_linked: (who, client) => `${who} enlazó con Plane el cliente ${client}`,
-      plane_unlinked: (who, client) => `${who} quitó el enlace con Plane del cliente ${client}`,
+      client_created: (who, client) => phrase`${who} añadió el cliente ${client}`,
+      client_renamed: (who, client, before, after) => phrase`${who} cambió el nombre de un cliente: ${before} → ${after}`,
+      client_archived: (who, client) => phrase`${who} archivó el cliente ${client}`,
+      client_restored: (who, client) => phrase`${who} recuperó el cliente ${client}`,
+      plane_linked: (who, client) => phrase`${who} enlazó con Plane el cliente ${client}`,
+      plane_unlinked: (who, client) => phrase`${who} quitó el enlace con Plane del cliente ${client}`,
     },
   },
 };

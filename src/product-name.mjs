@@ -4,6 +4,7 @@ import { companyText } from "./installation.mjs";
 
 export const PRODUCT_NAME = "OikSys";
 
-/** The text with the names in place: {marca} as it is, {MARCA} in capitals. */
-export const withNames = (text) =>
-  companyText(text).replaceAll("{marca}", PRODUCT_NAME).replaceAll("{MARCA}", PRODUCT_NAME.toUpperCase());
+/** The text with the name of the product in place: {marca} as it is, {MARCA} in capitals. */
+export const withProduct = (text) => text.replaceAll("{marca}", PRODUCT_NAME).replaceAll("{MARCA}", PRODUCT_NAME.toUpperCase());
+/** And with that of the company. */
+export const withNames = (text) => withProduct(companyText(text));

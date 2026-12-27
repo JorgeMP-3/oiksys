@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { browsers, keyboard, openOn } from "../test-support/work-browser.mjs";
+import { inLines } from "../src/frame-person.mjs";
 import { startExample } from "../deploy/example/server.mjs";
 
 const PAGE = { width: 402, height: 718 }, SEEN = 419, ADDRESS = 42, DRAGGED = PAGE.height - SEEN;
@@ -108,12 +109,16 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     }
   }, viewport);
 
-  open("a long name in the bar stays inside it, no letter of it is left alone, and it is still said whole", "/next/", ".ok-row", async ({ page }) => {
-    const link = page.locator(".ok-bar a").nth(1), bar = await page.locator(".ok-bar").boundingBox(), high = () => link.locator("span").evaluate((node) => Math.round(node.getBoundingClientRect().height / parseFloat(getComputedStyle(node).lineHeight)));
-    for (const [name, lines] of [["Comercializadoras", 1], ["Comercializadoras de productos médicos", 2]]) {
-      await link.locator("span").evaluate((node, text) => { node.textContent = text; }, name);
-      assert.equal(await high(), lines, name);
-      for (const part of ["svg", "span"]) { const box = await link.locator(part).boundingBox(); assert.ok(box.y >= bar.y && box.y + box.height <= bar.y + bar.height, `${part} of «${name}» is in the bar`); }
+  open("a long name in the bar stays inside it, no word of it is broken, each line that does not fit ends in «…», and it is still said whole", "/next/", ".ok-row", async ({ page }) => {
+    const link = page.locator(".ok-bar a").nth(1), bar = await page.locator(".ok-bar").boundingBox(), one = await link.locator("> span").boundingBox();
+    for (const [name, lines, cut] of [["Clientes", 1, [false]], ["Comercializadoras", 1, [true]], ["Explotaciones agrarias", 2, [false, false]], ["Comercializadoras de productos médicos", 2, [true, true]]]) {
+      await link.locator("> span").evaluate((node, inside) => { node.innerHTML = inside; }, inLines(name));
+      const seen = await link.locator("> span > span").evaluateAll((all) => all.map((node) => { const { textOverflow, whiteSpace } = getComputedStyle(node), { top } = node.getBoundingClientRect(); return { top, cut: node.scrollWidth > node.clientWidth, dots: textOverflow === "ellipsis" && whiteSpace === "nowrap" }; }));
+      assert.equal(new Set(seen.map(({ top }) => top)).size, lines, `the lines of «${name}»`);
+      assert.deepEqual(seen.map(({ cut }) => cut), cut, `what is cut of «${name}»`);
+      assert.ok(seen.every(({ dots }) => dots), name);
+      assert.ok(Math.abs((await link.locator("> span").boundingBox()).height - lines * one.height) <= 1, `how high «${name}» is`);
+      for (const part of ["svg", "> span"]) { const box = await link.locator(part).boundingBox(); assert.ok(box.y >= bar.y && box.y + box.height <= bar.y + bar.height, `${part} of «${name}» is in the bar`); }
       assert.equal(await page.locator(".ok-bar").getByRole("link", { name, exact: true }).count(), 1);
     }
   });

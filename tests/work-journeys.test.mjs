@@ -21,8 +21,10 @@ for (const { name, wide, launch, context } of browsers()) {
       const found = new Map();
       for (const view of ["", "?ver=llegado"]) {
         await page.goto(`${origin}/next/${view}`);
-        await page.waitForSelector(".ok-row");
-        await page.waitForLoadState("networkidle");
+        // All of it has answered. What came when the list was already on screen, as on a busy machine, waits to be asked for.
+        await page.locator('.ok-list-area[aria-busy="false"] .ok-row').first().waitFor();
+        await page.locator(".is-late button").evaluateAll((all) => all.forEach((button) => button.click()));
+        await page.locator(".is-late").waitFor({ state: "detached" });
         for (const [text, href] of await page.locator("#ok-main a[href]").evaluateAll((links) => links.map((link) => [link.textContent.trim(), link.href]))) if (href.startsWith(origin)) found.set(href.split("#")[0], text);
       }
       const answers = await page.evaluate((links) => Promise.all(links.map(async (href) => [href, (await fetch(href)).status])), [...found.keys()]);

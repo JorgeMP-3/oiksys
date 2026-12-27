@@ -6,7 +6,7 @@ export const { roles: ROLES, departments: DEPARTMENTS } = PROFILE_OPTIONS;
 export const THEMES = { light: "Claro", dark: "Oscuro" };
 export const BACKGROUNDS = { neutral: "Gris neutro", warm: "Gris cálido", cool: "Gris frío" };
 export const APPLICATIONS = { plane: "Plane", analysis: "Analysis (retirado)", grapheus: "Grapheus", crm: "CRM", correo: "Correo", recepcion: "Recepción", mcp: "Conectores MCP", clickup: "ClickUp", vault: "Vaultwarden" };
-export const INTERESTS = { resultados: "Resultados e informes", creatividad: "Diseño y piezas", clientes: "Clientes y ventas", organizacion: "Organizar el trabajo", automatizacion: "IA y automatización", comunicacion: "Correo y WhatsApp" };
+export const INTERESTS = { resultados: "Resultados e informes", creatividad: "Diseño y piezas", clientes: "Clientes y ventas"/*installation.clientNoun*/, organizacion: "Organizar el trabajo", automatizacion: "IA y automatización", comunicacion: "Correo y WhatsApp" };
 export const BLOCKS = { today: "Hoy", alerts: "Alertas de los anuncios", grapheus: "Grapheus", pending: "Pendientes", review: "En revisión", ready: "Listas para publicar" };
 export function emptyProfile() { return { version: 1, status: "new", proposed_role: null, proposed_department: null, theme: "light", background: "neutral", apps: [], interests: [], block_order: null, dismissed: [] }; }
 export function validateProfile(value) {

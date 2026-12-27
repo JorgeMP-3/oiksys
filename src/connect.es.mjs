@@ -1,4 +1,6 @@
 // Texts of the guides to connect an assistant (render-frame-connect.mjs), in Spanish.
+import { clientText } from "../public/_frame/v1/client-words.js";
+
 export default {
   steps: {
     claude: (name, url, after) => `<ol>
@@ -135,7 +137,7 @@ codex mcp login plane</code></pre>
     bring: {
       title: soon => `Traer una campaña a Plane <span class="ok-badge">${soon}</span>`,
       text: `<div class="ok-prose">
-<p>Pídeselo a tu agente con el conector de Plane: «importa desde ClickUp la tarea <i>URL de la tarea</i>». La creará como pieza en el proyecto del cliente, con sus pasos, comentarios y adjuntos. Se avisará cuando esté disponible.</p>
+<p>Pídeselo a tu agente con el conector de Plane: «importa desde ClickUp la tarea <i>URL de la tarea</i>». La creará como pieza en el proyecto ${clientText("del cliente")}, con sus pasos, comentarios y adjuntos. Se avisará cuando esté disponible.</p>
 <p>Fuente: <a href="https://developer.clickup.com/docs/connect-an-ai-assistant-to-clickups-mcp-server-1" rel="noopener">ClickUp, «Connect an AI assistant to ClickUp's MCP server»</a>. Los nombres de los menús pueden variar un poco según la versión de cada aplicación.</p>
 </div>`,
     },

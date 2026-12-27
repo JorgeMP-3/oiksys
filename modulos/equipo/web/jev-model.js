@@ -1,5 +1,6 @@
 // Jev analysis (oiksys.jev-lectura.v1): what the tab paints, with no DOM. The switches are settings of the BFF
 // (group «jev» of oiksys.config.v1); the spending and the limits, the last state left by the producer of the host.
+import { phrase } from "./words.js?v=asset-cache-1411";
 export const JEV_URL = "/api/admin/jev";
 const NANO = 1e9;
 // At or above this fraction, the budget is «casi agotado».
@@ -44,12 +45,12 @@ export function jevNotices(state, currentSettings = null) {
   if (!state) return [];
   const out = [], { budgets, experiments } = jevRows(state), r = state.resultado;
   if (r?.estado === "budget_exhausted")
-    out.push({ level: "bad", text: `La última lectura salió sin presupuesto en ${r.agotadas} de ${r.clientes} clientes (budget_exhausted).` });
+    out.push({ level: "bad", text: phrase`La última lectura salió sin presupuesto en ${r.agotadas} de ${r.clientes} clientes (budget_exhausted).` });
   for (const row of [...budgets, ...experiments]) {
     if (row.level === "agotado") out.push({ level: "bad", text: `«${row.label}» está agotado: ${usd(row.spent)} de ${usd(row.limit)}.` });
     else if (row.level === "casi") out.push({ level: "warn", text: `«${row.label}» está casi agotado: quedan ${usd(row.remaining)}.` });
   }
-  if (r?.fallidas > 0) out.push({ level: "warn", text: `La última lectura falló en ${r.fallidas} de ${r.clientes} clientes.` });
+  if (r?.fallidas > 0) out.push({ level: "warn", text: phrase`La última lectura falló en ${r.fallidas} de ${r.clientes} clientes.` });
   const a = state.ajustes;
   if (a && a.origen !== "bff")
     out.push({ level: "warn", text: `La última pasada no pudo leer estos ajustes del panel y usó ${SOURCE[a.origen] ?? a.origen}.` });
