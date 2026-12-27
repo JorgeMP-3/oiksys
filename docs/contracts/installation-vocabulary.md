@@ -38,7 +38,7 @@ The rest of the texts of OikSys get the same word, each where it is written:
   “What lives where”) pass through `clientText` on the server or in the build.
 - **The pages of a module** take `clientText`, `phrase`, `agree` and `invited` from `globalThis.oiksysWords`, which
   `/_shell/v1/marca.js` gives only when the installation has a noun ([`oiksys-shell.v1`](oiksys-shell-v1.md)).
-  `modulos/equipo/web/words.js` is how Administración asks for them.
+  `modulos/equipo/web/words.js` is how Administración asks for them, and `deploy/appointments/server/es.mjs`, how Citas does.
 - **A script outside the frame** marks the whole text, `"Clientes y ventas"/*installation.clientNoun*/`, and the
   build writes it with the noun. It is for a constant with nothing put in; anything else uses the functions. A second
   text after the mark, `/*installation.clientNoun "Persona de fuera"*/`, is the one for a person who signs in.
@@ -49,14 +49,14 @@ addresses, the names and descriptions of `roles.json`, its news and its own page
 at `portal.cliente.example`, is read so with any noun. For that, the noun goes into a text of ours first, while it
 still says `{company}` and `{installation.origin}`, and the name and the addresses go in after it: never pass a text
 through `clientText` once they are in place. The noun is not put inside an address either. A role called “Cliente” may be the person who
-pays for the work in a company whose noun is “obra”. Independent applications supply their own wording. “Cliente” as a
+pays for the work in a company whose noun is “obra”. An application this repository does not include supplies its own wording. “Cliente” as a
 technical term (the registration of an OAuth client) is not the company's word and stays.
 
 Run `OIKSYS_WORDS_PREVIEW=/tmp/words.md node --test tests/installation-vocabulary.test.mjs`
 for a Markdown table of all affected phrases with “paciente” and “comunidad” side by side.
 The same file reads every text written with the noun, also the ones that are hardly ever seen, and fails where something
 beside it does not agree. `tests/work-words.test.mjs` opens every page, menu and dialog of three companies called “El
-Cliente Azul” as each of their people. It fails where “cliente” is still said, where something does not agree, where the
+Cliente Azul” as each of their people, in one of them with Citas. It fails where “cliente” is still said, where something does not agree, where the
 noun got into what the company wrote, and where a portal built with one noun and started with another says the second.
 
 ## Directory and application icons
