@@ -45,10 +45,10 @@ export function doorPolicy(at) {
 const esc = text => String(text).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 /** Its page of the build, with the application in it. The frame is made by application.js, which knows the look. */
 export const applicationInFrame = (html, app, door) => html.replaceAll("[[title]]", () => esc(app.label)).replaceAll("[[application]]", () => esc(app.id))
-  .replace("<!--ok:box-->", () => `<div class="ok-application" data-ok-application="${esc(app.path ?? app.id)}" data-ok-door="${DOORS}${door}" data-ok-sandbox="${SANDBOX}" data-ok-title="${esc(app.label)}"></div>`);
+  .replace("<!--ok:box-->", () => `<div class="ok-application" data-ok-application="${esc(app.path ?? app.id)}" data-ok-id="${esc(app.id)}" data-ok-door="${DOORS}${door}" data-ok-sandbox="${SANDBOX}" data-ok-title="${esc(app.label)}"></div>`);
 
-// What a frame is given in place of a page that did not come: the portal refuses it (`look`), or the application does not
-// answer (`down`, which the proxy writes). The page around it finds out by itself what has happened: an application can
-// say this too, so it is a question and not an order.
+// What a frame is given in place of a page that did not come: the portal refuses it (`look`), or the proxy writes that the
+// application does not answer (`down`) or refuses it itself (`denied`). The page around it finds out what has happened: an
+// application can say these things too, so they are a question, and what they lead to can hurt nobody.
 const inPlace = what => `<!doctype html><meta charset="utf-8"><title>OikSys</title><script>parent.postMessage({ oiksys: "${what}" }, "*")</script>`;
-export const REFUSED_PAGE = inPlace("look"), DOWN_PAGE = inPlace("down");
+export const REFUSED_PAGE = inPlace("look"), DOWN_PAGE = inPlace("down"), DENIED_PAGE = inPlace("denied");

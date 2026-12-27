@@ -12,7 +12,6 @@ OikSys gives a company one sign-in for people, applications and agents. Each ins
 | Now | Should the paper trial take priority over compatible applications? | Pause new industry pages, archive migrations and kit expansion during the comparison. Deferring kit expansion and idea G would change the 7 November priority. The owner must approve that change |
 | Before activation | Which reviewed revision goes into `main`, where the pilot runs, when to start it and who enters | Try the exact candidate. Use a dedicated host and three people in different roles for two weeks |
 | Before delegating administration | Who can change administrators' permissions? | Reserve this to the owner. Until then, grant administration only to people trusted with every client |
-| Before accepting outside applications | May their pages share the portal's address? | Require a separate origin for each outside application before admission |
 | After the demonstrations | Which interface, whether to try Peticiones with real users and which [ideas](#ideas-and-costs) to fund | Decide each separately. Prioritise restore checks and human approval before using client data |
 | After the comparison | Should we build the [first version](#test-the-product-proposal) for one recipient? | Proceed only if both companies benefit and existing software or a change of routine cannot do as well |
 | After the comparison | Which applications to support, when to expand the kit and whether to offer maintenance | Favour needs shared by several companies. First see whether a company can set up and use the portal in a day and whether anyone wants paid help |
@@ -41,7 +40,7 @@ Before activation, an operator who neither wrote nor reviewed these changes must
 
 The [permissions contract](contracts/oiksys-permisos-v1.md) lets the `admin` role edit its own template. An administrator can therefore grant themselves every client. Owner-only changes would require updating the contract, the portal and the checks for direct and role-based grants together.
 
-A [full application's page](one-file-per-module.md) runs on the portal's origin and can act with the visitor's session. Manifest permissions limit its server. Until separate origins are available, restrict installation to code trusted as much as the portal. Review each release and verify that the proxy strips cookies and authorisation headers before forwarding requests to modules.
+A [full application's page](one-file-per-module.md) runs in a frame with [an origin of its own](application-barrier.md), without the visitor's session, and its server in a network of its own. Nobody outside the team has tried to break it yet. The built-in modules are still served on the portal's origin: verify that the proxy strips cookies and authorisation headers before forwarding requests to them.
 
 ### Run the pilot
 

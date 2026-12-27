@@ -163,6 +163,9 @@ GET /internal/permisos/v1/personas/<user_id>
   it does not understand what it reads of one that it does know, it throws away the whole answer and denies. The connector
   does this for people and for agents.
 
+**An application of the installation gets no `role`:** it is told what this person may do in it, and not what they are in the company.
+It gets a 429 with more than 300 questions at once or 100 a second.
+
 `member_type` is `client` for a guest and `null` for somebody unknown, removed or not classified, both with empty
 `permisos`.
 

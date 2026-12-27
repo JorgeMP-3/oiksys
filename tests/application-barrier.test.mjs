@@ -8,7 +8,7 @@ const silent = async (req, res) => { res.writeHead(200, { "content-type": "text/
 const inFrame = { "sec-fetch-dest": "iframe", "sec-fetch-site": "same-origin", "sec-fetch-mode": "navigate" };
 const fromPage = { "sec-fetch-dest": "empty", "sec-fetch-site": "cross-site", "sec-fetch-mode": "cors", origin: "null" };
 await installation(test);
-const { doorPolicy, placeInside, throughDoor } = await import("../src/applications.mjs"), { SessionStore, safeNext } = await import("../src/session-store.mjs");
+const { DENIED_PAGE, DOWN_PAGE, doorPolicy, placeInside, throughDoor } = await import("../src/applications.mjs"), { SessionStore, safeNext } = await import("../src/session-store.mjs");
 
 test("a door opens one application for one session, is always the same and says nothing", () => {
   const key = randomBytes(32), store = new SessionStore({ db: null, key }), ids = ["a", "b"].map((digit) => digit.repeat(64));
@@ -30,9 +30,10 @@ test("signing in on the way to a place inside an application brings back to it, 
   assert.equal(placeInside("/next/"), null);
 });
 
-test("the proxy writes the same policy as the portal, and it has no address but its door", async () => {
+test("the proxy writes the same policy and the same pages as the portal, and it has no address but its door", async () => {
   const caddy = await readFile("deploy/server/Caddyfile", "utf8"), [, written] = /Content-Security-Policy "(default-src 'none'; script-src https:[^"]*)"/.exec(caddy);
   assert.equal(written.replaceAll("{$PORTAL}", "portal.example").replaceAll("{args[0]}", "/_app/x"), doorPolicy("https://portal.example/_app/x/"));
+  for (const page of [DOWN_PAGE, DENIED_PAGE]) assert.ok(caddy.includes("`" + page + "`"), page);
 });
 
 test("two people and two clients: each door is of its person, and the application is told only what it needs", { timeout: 60_000 }, async (t) => {

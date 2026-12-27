@@ -112,8 +112,7 @@ again.** Nothing it sends is taken for HTML, nor for a link.
   something else, such as a `due` that is not a day or a `client` without `id` and `name`, is not believed by halves: Inicio says that
   the application could not be read. A text that is too long is cut with «…»: 200 characters in
   `title` and in the name, 120 in `context` and 2,000 in `text`.
-- **The name of the client** may be missing. An application of the [standalone server](oiksys-modulo-v1.md#package-for-the-standalone-server)
-  only learns identifiers. Inicio then writes it, also first in the line under the title, from the clients
+- **The name of the client** may be missing, and it is better so: an application keeps the identifier. Inicio then writes it, also first in the line under the title, from the clients
   [this person sees](oiksys-bff-my-clients-v1.md). Of any other, or while that list cannot be read, the row is there without a name.
 - **A row leaves Inicio when the application stops sending it,** and only then. Inicio keeps nothing of it, and asks again each time
   somebody comes back to the tab. An item may already carry `revision` and `completion: { label, past }`, to be finished in Inicio.
@@ -123,8 +122,7 @@ again.** Nothing it sends is taken for HTML, nor for a link.
   With another client than the one asked for it is an error. Without items, or with a 403 or a 404, there is no block. Its link opens the page of the
   application with the same `?client=`, and there the application shows what the block says of that client.
 - **Whoever opens its page without permission gets a page.** The menu has the application for anybody with one of its permissions, also without
-  `leer`. It sends whoever may not read to [«Sin acceso»](oiksys-shell-v1.md#sin-acceso), `/_shell/sin-acceso/<nombre>/`, with a 302. Any other
-  request gets the 403 in JSON.
+  `leer`. The application answers 403 to whoever may not read, and the portal shows [«Sin acceso»](oiksys-shell-v1.md#sin-acceso) in its place.
 - **Having no client is not having no permission.** `clientes` of [the pass](oiksys-identity-v1.md) only has the active clients of the person, so it is
   also empty the first day of a company and when all of theirs have been archived. An application whose permissions are by client that receives it empty
   asks [everything this person may do](oiksys-permisos-v1.md#questions-from-a-service):

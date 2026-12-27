@@ -111,6 +111,16 @@
 				handle_response @down {
 					error "the application does not answer" 503
 				}
+				# Whoever may not read it gets the page of the portal that says so, and names who can give the permission.
+				@denied status 403
+				handle_response @denied {
+					@page-{args[0]} header Sec-Fetch-Dest iframe
+					error @page-{args[0]} "whoever asks may not read it" 403
+					copy_response_headers {
+						include Content-Encoding Content-Length Content-Type
+					}
+					copy_response
+				}
 				handle_response {
 					copy_response_headers {
 						include Accept-Ranges Content-Disposition Content-Encoding Content-Language Content-Length Content-Range Content-Type ETag Last-Modified Retry-After
@@ -198,13 +208,18 @@
 	handle /_app/* {
 		respond 404
 	}
-	handle_errors 502 503 504 {
-		# The page around the frame says that it does not answer, in the words of the portal.
+	handle_errors 403 502 503 504 {
+		# The page around the frame says it, in the words of the portal: that it does not answer, or that they have no access.
 		@behind vars_regexp {vars.door} ^/_app/
 		handle @behind {
 			import behind-door {vars.door}
 			@page header Sec-Fetch-Dest iframe
 			header @page Content-Type "text/html; charset=utf-8"
+			@denied {
+				header Sec-Fetch-Dest iframe
+				expression {err.status_code} == 403
+			}
+			respond @denied `<!doctype html><meta charset="utf-8"><title>OikSys</title><script>parent.postMessage({ oiksys: "denied" }, "*")</script>` 403
 			respond @page `<!doctype html><meta charset="utf-8"><title>OikSys</title><script>parent.postMessage({ oiksys: "down" }, "*")</script>` 503
 			respond 503
 		}

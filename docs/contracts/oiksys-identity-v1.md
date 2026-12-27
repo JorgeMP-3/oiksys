@@ -17,7 +17,7 @@ Before asking, it deletes every `X-Oiksys-*` header that comes from outside. The
 |---|---|
 | `X-Oiksys-Module` | The module that owns the address, from the table below. Never from the request |
 | `X-Forwarded-Method`, `X-Forwarded-Uri` | The real method and the original address |
-| `Cookie`, `Origin`, `X-CSRF-Token`, `Sec-Fetch-Mode`, `Sec-Fetch-Site`, `Accept` | As they came, with the cookie names below for the Tailscale lab |
+| `Cookie`, `Origin`, `X-CSRF-Token`, `Sec-Fetch-Dest`, `Sec-Fetch-Mode`, `Sec-Fetch-Site`, `Accept` | As they came, with the cookie names below for the Tailscale lab |
 
 Only in the [Tailscale lab](../tailnet-lab.md), the proxy adds `lab-<portal port>-` after `__Host-` on the
 portal's outgoing cookies, including sign-out. It ignores the ordinary portal session and flow cookies and
@@ -38,7 +38,24 @@ unchanged. The browser still sends cookies to other HTTPS ports on that host.
 - `/internal/*` is 404 on the public listener. The internal one, `http://proxy:8081`, passes it to the portal and writes
   the address of whoever calls in `X-Oiksys-Peer`, after deleting the one that came.
 
-On the [standalone server](../install.md#install-a-reviewed-application), each installed application has a private
+### An application of the installation
+
+Its page is in a frame [with an origin of its own](../application-barrier.md), where the browser sends no cookie. The original
+address says who it is: `/_app/<door>/<path>/…` or `/_app/<door>/api/<path>/…`. `<door>` is 80 characters of `A-Za-z0-9_-` that
+stand for one session and one application. Only the portal makes it and reads it, it is the same while the session lasts, and
+nobody else has to understand it.
+
+| The original address | `verify` lets in |
+|---|---|
+| Through a door | The application of the door, asked by its own frame: `Sec-Fetch-Dest` is there, and it is `iframe` or what a page loads. A write has `Origin: null`. No `X-CSRF-Token` is needed, because no other page can write there and read the door |
+| Without one, with the session | A `GET` of `interfaz.inicio` or `interfaz.cliente` of its [manifest](oiksys-modulo-v1.md#installation-applications). Anything else, 404 |
+
+- With 204, the proxy takes `/_app/<door>` away before it passes the request on.
+- A door that is opened at the top of a tab goes, with a 302, to the page of the portal at the same place.
+- More than 300 requests at once through a door, or 50 a second, get 429 `rate_limited`, and so do 300 and 100 of its server to `/me`.
+- In a frame, any other answer that is not a 204 is a small page that tells the one around it to look, with the same status.
+
+On the [standalone server](../install.md#install-an-application), each installed application has a private
 gateway named `proxy` on its own network. Its only internal requests are GETs for `/internal/identity/v1/me` and
 `/internal/permisos/v1/*`. The installation proxy writes the gateway's actual address as `X-Oiksys-Peer`.
 The portal identifies each application by its own gateway on the front network. The public proxy still sends
@@ -52,7 +69,7 @@ The portal identifies each application by its own gateway on the front network. 
 | 302 to the sign-in, with `next` | A page (`GET` or `HEAD` outside `/api/`) without a session |
 | 302 to the page that says they have no access | A browser asks for a page of a module that does not admit them. Not in `/agentes/`, which gives the 403 |
 | 400 `invalid_request` | An address or a method that is not understood |
-| 401 `authentication_required` | An address of `/api/`, or a change, without a session |
+| 401 `authentication_required` | An address of `/api/`, or a change, without a session. A door whose session has ended |
 | 403 `forbidden` | The module does not admit them, the address is not of that module, or a change comes without the right `Origin` and `X-CSRF-Token` |
 | 403 `second_factor_required` | Only in `/agentes/hermes/`: the person may administer agents and signed in without their second factor. A browser that asks for a page gets one that explains it |
 | 404 `not_found` | It does not come from the proxy. For a full module, also if it is not published or the person may not use it |
@@ -114,10 +131,10 @@ a server that is a peer of the module of `aud` gets an answer.
 
 | Field | Meaning |
 |---|---|
-| `clientes` | The active clients that the person may `leer` in the application of this module, sorted. Empty for a guest, and in a module that has no permission by client. In a [full module](oiksys-modulo-v1.md#full-modules-b2), those of its `clientes_de` |
+| `clientes` | The active clients that the person may `leer` in the application of this module, sorted. In an application of the installation, also `nombre`, only of those the person sees [in Clientes](oiksys-bff-my-clients-v1.md): it changes, and it is not to be kept. Empty for a guest, and in a module that has no permission by client. In a [full module](oiksys-modulo-v1.md#full-modules-b2), those of its `clientes_de` |
 | `clients` | **Deprecated.** The projects of Plane that the person sees. Empty in a full module, in an application of the installation, with a personal key and without Plane. Use `clientes` |
-| `capabilities.manage_people` | They administer. Never with a personal key |
-| `capabilities.see_clients` | They administer, and the setting `personas.incluir_clientes` lets them see guests. Never with a personal key |
+| `capabilities.manage_people` | They administer. Never with a personal key, and never in an application of the installation: it is `false` there for everybody |
+| `capabilities.see_clients` | They administer, and the setting `personas.incluir_clientes` lets them see guests. The same two exceptions |
 | `valid_until` | The `exp` of the pass |
 
 - `clientes` is absent if `OIKSYS_BFF_CLIENTES_PANEL` is not `1`, except in an application of the installation, in a full

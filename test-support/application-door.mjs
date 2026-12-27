@@ -1,7 +1,7 @@
 // What the proxy of the standalone server does with an installed application (deploy/server/Caddyfile, «application», and
 // Gatewayfile), for the tests of a page and the local examples, which have no proxy. The two are compared in
 // tests/application-barrier.test.mjs; the real one is tried by deploy/server/test/applications.mjs.
-import { DOWN_PAGE, doorPolicy, throughDoor } from "../src/applications.mjs";
+import { DENIED_PAGE, DOWN_PAGE, doorPolicy, throughDoor } from "../src/applications.mjs";
 
 // The only things of an answer that the browser gets from the application. All the others are the proxy's.
 export const KEPT = ["accept-ranges", "content-disposition", "content-encoding", "content-language", "content-length", "content-range", "content-type", "etag", "last-modified", "retry-after"];
@@ -40,7 +40,9 @@ export function applicationDoor({ id, path, health, lists = [] }, { portal, appl
     const answer = await fetch(application + asked, { method: req.method, redirect: "manual", ...(writes ? { body: Buffer.concat(chunks) } : {}),
       headers: { "accept-encoding": "identity", ...Object.fromEntries(["content-type", "accept"].flatMap((name) => (req.headers[name] ? [[name, req.headers[name]]] : []))), ...(pass ? { "x-oiksys-identity": pass } : {}) } }).catch(() => null);
     if (alive) { res.writeHead(answer?.status ?? 503, { "cache-control": "private, no-store" }).end(); return true; }
-    if (!answer || [502, 503, 504].includes(answer.status)) return req.headers["sec-fetch-dest"] === "iframe" ? send(503, { "content-type": "text/html; charset=utf-8" }, DOWN_PAGE) : send(503);
+    const framed = req.headers["sec-fetch-dest"] === "iframe", page = { "content-type": "text/html; charset=utf-8" };
+    if (!answer || [502, 503, 504].includes(answer.status)) return framed ? send(503, page, DOWN_PAGE) : send(503);
+    if (answer.status === 403 && framed) return send(403, page, DENIED_PAGE);
     const kept = Object.fromEntries(KEPT.flatMap((name) => (answer.headers.get(name) && name !== "content-encoding" && name !== "content-length" ? [[name, answer.headers.get(name)]] : [])));
     const to = answer.headers.get("location"), inside = to && own.test(to.replace("#", "?")) && !/\.\.|%2e|\\/i.test(to);
     return send(answer.status, { ...kept, ...(inside ? { location: at + to } : {}) }, [204, 304].includes(answer.status) ? undefined : Buffer.from(await answer.arrayBuffer()));

@@ -5,6 +5,9 @@ without packing them: changing the menu rebuilds no module. It is what the pages
 receive is that of the portal's frame ([`oiksys-frame.v1`](oiksys-frame-v1.md)), and a page that says nothing of its look
 is born with that of OikSys: blue, Archivo and JetBrains Mono, square corners, and light unless the device is in dark.
 
+**An [application of the installation](oiksys-modulo-v1.md#installation-applications) is not a module of this kind:** it runs
+[in its frame](#an-application-in-its-frame), and the menu stays outside, in the page of the portal around it.
+
 ## What the module puts
 
 Its page, under its own path (`/anuncios/…`) and on the portal's origin:
@@ -103,6 +106,65 @@ In `.ox-load`, the skeleton (`.ox-load-skel`, with `aria-hidden`) and the conten
 not change size when the data arrive. The skeleton uses the classes of the real rows: a test that counts rows looks for
 them inside their container.
 
+## An application in its frame
+
+The page at `/<path>/…` of an installed application is always the portal's, with the menu. The page of the application is in
+a frame inside it, with an origin of its own ([why, and what it does not stop](../application-barrier.md)). The browser
+sees the frame at `/_app/<door>/<path>/…`, and **the server of the application at `/<path>/…`, as its manifest says.**
+
+```html
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Citas</title>
+  <script src="/_shell/v1/pre.js"></script>
+  <script src="/_shell/v1/application.js"></script>
+  <link rel="stylesheet" href="/_frame/v1/tokens.css">
+  <link rel="stylesheet" href="/_frame/v1/frame.css">
+  <link rel="stylesheet" href="page.css">
+  <script type="module" src="page.js"></script>
+</head>
+<body class="ok"><main class="ok-sheet is-bare">…</main></body>
+```
+
+[Citas](../../deploy/appointments) is a whole one.
+
+**What its author does:**
+
+- **Links `application.js` in every page, before their own scripts.** It is what makes the address, going back, reloading,
+  the light and the dark work. `pre.js` goes before it. The look is `tokens.css` and `frame.css`
+  ([`oiksys-frame.v1`](oiksys-frame-v1.md)), or `styles.css` and `shell.css` of this page, or none.
+- **Writes relative addresses.** From `/citas/`, its API is `../api/citas/v1/lista` and its style, `page.css`. An address that
+  begins with `/` is of the portal, and only the files above are given. A redirect does begin with its own path:
+  `Location: /citas/nueva`, or `/api/citas/…`. Any other is taken away.
+- **Keeps things in its server.** There are no cookies, `localStorage`, IndexedDB or service worker. `sessionStorage` works, with its
+  methods, for what matters only while the tab is open: 20,000 characters in all, of each person.
+- **Asks who it is on every request, in its server,** with the [pass](oiksys-identity-v1.md). Its page needs no token to write.
+- **Answers 403 to whoever may not read its page:** the portal shows «Sin acceso» in its place, and whom to ask. In its API, a 403 or
+  a 404 is its own matter.
+
+**What works as in any page:** scripts and modules, `fetch`, forms, several pages, `history.pushState` and `replaceState` with their
+state, fragments, files to upload and to download, `<dialog>`, charts, workers made from a `blob:`. A link to another page of its
+own goes in the frame and changes the address above it. One to `/next/clientes/` or `/next/clientes/?cliente=<cl_…>` takes the person there.
+
+**What does not, because the browser refuses it:**
+
+| It does not | In its place |
+|---|---|
+| Open a window or another tab, print, `alert`, `confirm`, `prompt` | `<dialog>`; a file to download |
+| Load anything from another address, of the portal or of outside: a script, a letter, an image, a map, a frame | Inside the package, or through its own server |
+| Link to another site, or to another page of the portal | The address, written, for the person to copy |
+| Read `/auth/session`, or the clients of the portal | Its server asks [`/me`](oiksys-identity-v1.md#me), which gives the names too |
+| Use the camera, the place of the device, the clipboard to read, notifications, the whole screen | Nothing yet |
+| Have `%` or `//` in the path of its pages. Its parameters can have anything | A parameter |
+
+**When the session ends,** the frame goes and the sign-in comes, as in any page of the portal. `application.js` tells the page around it
+of each 401 that `fetch` receives, and the portal looks whether it was that. An application that asks in another way loads its page again.
+
+**What `application.js` and the page around it say to each other** is not a promise: only the file is.
+
 ## How the module appears in the menu
 
 Each module is a section of the installation's `roles.json` ([`oiksys.access.v1`](oiksys-access-v1.md)):
@@ -123,7 +185,8 @@ Each module is a section of the installation's `roles.json` ([`oiksys.access.v1`
 ## «No disponible»
 
 When a module does not answer, the installation's proxy serves `/_shell/no-disponible/<section>/` in its place, with the
-menu, a way to try again and one to Inicio. The rest of the portal goes on. In Caddy, inside the path of the module:
+menu, a way to try again and one to Inicio. An [application in its frame](#an-application-in-its-frame) does not use it: the page
+around it is there, and says so itself. The rest of the portal goes on. In Caddy, inside the path of the module:
 
 ```caddy
 handle_errors 502 503 504 {

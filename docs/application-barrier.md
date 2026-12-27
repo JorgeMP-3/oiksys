@@ -69,7 +69,7 @@ several ports, the page and the server are kept apart in the same way, because t
 - **A fault in the browser, in Docker or in the kernel** is outside this barrier. Keep the three up to date.
 
 What a person should do when one behaves badly: take away its permission, which counts on its next request, or
-[retire it](install.md#retire-an-application).
+[retire it](install.md#remove-an-application).
 
 ## What was ruled out
 

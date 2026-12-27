@@ -6,7 +6,7 @@ import { data as given, ended, startFrame } from "./work-frame.js";
 import T from "./es-work.js";
 
 const place = document.querySelector("[data-ok-application]");
-const { okApplication: path, okDoor: door, okSandbox: sandbox, okTitle: title } = place.dataset;
+const { okApplication: path, okId: id, okDoor: door, okSandbox: sandbox, okTitle: title } = place.dataset;
 const LONGEST = 2000, NOTES = 25_000, CLIENT = /^\/next\/clientes\/(?:\?cliente=cl_[0-9a-hjkmnp-tv-z]{26})?$/;
 const here = () => location.pathname + location.search + location.hash;
 // The look goes in the name of the frame, which its first script reads before anything is painted (oiksys-frame.v1, «The bridge»).
@@ -63,6 +63,7 @@ addEventListener("message", ({ source, data }) => {
   if (!frame || source !== frame.contentWindow || typeof data?.oiksys !== "string") return;
   const at = own(data.at), { oiksys: what, state = null } = data;
   if (what === "look" || what === "down") return wrong(what);
+  if (what === "denied") return location.replace(`/_shell/sin-acceso/${id}/`);
   // However many times it says it, the portal is asked once and then left alone for a while.
   if (what === "ended") return void (asking ??= ended().finally(() => setTimeout(() => { asking = null; }, 5000)));
   if (what === "keep") return data.page === page ? keep(data.notes) : undefined;

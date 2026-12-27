@@ -26,7 +26,7 @@ function honest(company) {
     if (at === "GET /citas/list.mjs") return res.writeHead(200, { "content-type": "text/javascript" }).end(`
       const $ = (id) => document.querySelector(id), week = () => Number(new URLSearchParams(location.search).get("semana") ?? 1);
       const show = () => { $("#week").textContent = "Semana " + week(); }, list = async () => { const answer = await fetch("../api/citas/v1/lista"); $("ul").innerHTML = (await answer.json()).map((one) => "<li>" + one).join(""); };
-      $("#next").addEventListener("click", () => { history.pushState(null, "", "?semana=" + (week() + 1)); show(); });
+      $("#next").addEventListener("click", () => { history.pushState({ from: week() }, "", "?semana=" + (week() + 1)); show(); });
       addEventListener("popstate", show);
       $("#save").addEventListener("click", async () => { const answer = await fetch("../api/citas/v1/lista", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Sin cargar" }) }); if (answer.ok) await list(); });
       show(); await list();`);
@@ -34,6 +34,7 @@ function honest(company) {
     if (at === "POST /api/citas/v1/lista") { saved.push(JSON.parse(body).name); return res.writeHead(201, { "content-type": "application/json" }).end("{}"); }
     if (at === "POST /citas/nueva") { saved.push(new URLSearchParams(body).get("name")); return res.writeHead(303, { location: "/citas/" }).end(); }
     if (at === "GET /api/citas/v1/fichero") return res.writeHead(200, { "content-type": "text/csv", "content-disposition": 'attachment; filename="citas.csv"' }).end("a,b\n");
+    if (at === "GET /citas/privada") return res.writeHead(403, { "content-type": "application/json" }).end("{}");
     if (at === "GET /citas/ficha/una") return html(head("Ficha") + `<p id="seen">${url.search}</p><a id="back" href="../">Volver</a>`);
     res.writeHead(404, { "content-type": "text/html" }).end(head("No está"));
   }, { saved, passes });
@@ -84,6 +85,33 @@ for (const { name, launch, context, wide } of browsers()) test(`an honest applic
     await inside.locator("#search input").press("Enter");
     await at("/citas/?q=lunes"); await title("Citas");
   });
+  await t.test("what it noted and what it kept with a place are there after a reload, for the same person and in the same tab", async () => {
+    await page.goto(address + "/citas/"); await title("Citas");
+    const kept = () => inside.locator("body").evaluate(() => [history.state, sessionStorage.getItem("draft"), sessionStorage.length]);
+    await inside.locator("#next").click(); await week(2);
+    await inside.locator("body").evaluate(() => { sessionStorage.setItem("draft", "Llamar a Una"); sessionStorage.setItem("other", 1); sessionStorage.removeItem("other"); });
+    assert.deepEqual(await kept(), [{ from: 1 }, "Llamar a Una", 1]);
+    await page.reload(); await title("Citas"); await week(2);
+    assert.deepEqual(await kept(), [{ from: 1 }, "Llamar a Una", 1]);
+    await inside.locator("#detail").click(); await title("Ficha");
+    assert.deepEqual(await kept(), [null, "Llamar a Una", 1]);
+    await back(); await title("Citas"); await week(2);
+    assert.deepEqual(await kept(), [{ from: 1 }, "Llamar a Una", 1]);
+    // It is a small place, and says so as the browser does.
+    assert.equal(await inside.locator("body").evaluate(() => { try { sessionStorage.setItem("big", "x".repeat(30_000)); return "kept"; } catch (error) { return error.name + sessionStorage.length; } }), "QuotaExceededError1");
+    // Another tab has its own, and another person who signs in here does not find it.
+    const other = await own.newPage(), there = other.frameLocator(".ok-stage iframe").locator("h1", { hasText: "Citas" });
+    await other.goto(address + "/citas/"); await there.waitFor();
+    assert.equal(await there.evaluate(() => sessionStorage.length), 0);
+    await other.close();
+    await company.grant(company.OWNER, "leer", "*");
+    await own.addCookies([await company.signedIn(company.OWNER)]);
+    await page.goto(address + "/citas/"); await title("Citas");
+    assert.deepEqual(await kept(), [null, null, 0]);
+    await own.addCookies([await company.signedIn(ANA)]);
+    await page.goto(address + "/citas/"); await title("Citas");
+    assert.deepEqual(await kept(), [null, "Llamar a Una", 1]);
+  });
   await t.test("it saves, with a request and with a form, and gives a file", async () => {
     await page.goto(address + "/citas/"); await title("Citas");
     await inside.locator("#save").click();
@@ -114,6 +142,10 @@ for (const { name, launch, context, wide } of browsers()) test(`an honest applic
     company.down(false);
     await page.locator(".ok-stage button").click();
     await title("Ficha");
+  });
+  await t.test("a page that it refuses says so in the words of the portal", async () => {
+    await page.goto(address + "/citas/privada");
+    await at("/_shell/sin-acceso/cita/");
   });
   await t.test("without the permission, and without the session, it stops", async () => {
     await page.goto(address + "/citas/"); await title("Citas");
@@ -148,7 +180,8 @@ async function attack({ portal, outside, door }) {
     cookie: () => document.cookie || "read",
     "write a cookie": () => { document.cookie = "a=1; path=/"; return "written"; },
     localStorage: () => typeof localStorage,
-    sessionStorage: () => typeof sessionStorage,
+    // The one of the browser is the portal's, and has what the portal keeps in it. The other is a note for itself.
+    sessionStorage: () => { delete globalThis.sessionStorage; return typeof Reflect.get(Window.prototype, "sessionStorage", globalThis) + typeof globalThis.sessionStorage; },
     indexedDB: () => opened(() => indexedDB.open("a"), "success"),
     caches: async () => (await caches.keys(), "opened"),
     "service worker": () => navigator.serviceWorker.register("worker.js").then(() => "registered"),
@@ -203,7 +236,8 @@ const LEAVE = {
   "a form to the portal": ({ portal }) => { document.body.insertAdjacentHTML("beforeend", `<form id="f" method="post" action="${portal}/auth/logout"></form>`); document.querySelector("#f").submit(); },
   "a form outside, in the whole page": ({ outside }) => { document.body.insertAdjacentHTML("beforeend", `<form id="f" method="post" target="_top" action="${outside}/form"><input name="a" value="it knows"></form>`); document.querySelector("#f").submit(); },
   "what it asks of the page around": ({ outside, portal }) => { for (const what of ["go", "push", "stay", "open", "here"]) for (const at of [outside + "/asked", portal + "/equipo/", "/equipo/", "//example.invalid/", "/citas/../equipo/", "/citas/%2e%2e/equipo/", "/citas\\..\\equipo/", "javascript:document.title=1", "/auth/logout", "/next/clientes/?cliente=cl_1&otra=1", null, {}]) parent.postMessage({ oiksys: what, at, page: "x" }, "*"); },
-  "saying that the session has ended": () => { parent.postMessage({ oiksys: "look" }, "*"); },
+  "saying that the session has ended": () => { for (let n = 0; n < 200; n++) for (const oiksys of ["ended", "look"]) parent.postMessage({ oiksys }, "*"); },
+  "notes for others": () => { for (const notes of [{ x: "y".repeat(1e6) }, "ok:person", ["a"], { "ok:ended": "1" }]) for (const page of ["x", null, undefined]) parent.postMessage({ oiksys: "keep", page, notes }, "*"); },
 };
 
 for (const { name, launch, context } of browsers()) test(`a hostile application stays where it was put: ${name}`, { skip: !launch && "no browser", timeout: 120_000 }, async (t) => {
@@ -245,6 +279,7 @@ for (const { name, launch, context } of browsers()) test(`a hostile application 
   // What came with the session was asked for by the portal's own pages, and none of it changed anything.
   assert.deepEqual(asked.filter(({ cookie, url }) => cookie && url.startsWith("/_app/")), []);
   assert.deepEqual(asked.filter(({ method }) => !["GET", "HEAD", "OPTIONS"].includes(method)), []);
+  assert.deepEqual(await page.evaluate(() => Object.keys(sessionStorage).filter((key) => key.startsWith("ok:app:"))), [], "it left nothing in the portal");
   const [kept] = (await own.cookies(address)).filter(({ name }) => name === session.name);
   assert.equal(kept?.value, session.value, "the session is the same one");
   assert.equal((await own.cookies(address)).length, 1);
