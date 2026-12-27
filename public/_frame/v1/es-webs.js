@@ -12,7 +12,7 @@ export default catalogue({
   unsure: { decision: (label) => `No se sabe si se ha guardado lo que decidiste de ${label}.`, upload: (label) => `No se sabe si se ha subido ${label}.`, web: (name) => `No se sabe si se ha creado «${name}».`,
     key: "No se sabe si ha cambiado la clave de publicación.", POST: "No se sabe si se ha generado. Genera otra: la anterior deja de valer.", DELETE: "No se sabe si se ha anulado. Puedes anularla otra vez." },
   groups: { unsure: "Sin confirmar", propuesta: "Esperan decisión", empty: "Sin versiones", aprobada: "Aprobadas", descartada: "Descartadas", unread: "Sin leer", late: "Han tardado en responder" },
-  mine: "Esperan tu decisión", noVersions: "Aún no hay ninguna versión", unread: "No se ha podido leer.",
+  mine: "Esperan tu decisión", held: (n) => (n === 1 ? "Hay 1 web más que espera tu decisión" : `Hay ${n} webs más que esperan tu decisión`), noVersions: "Aún no hay ninguna versión", unread: "No se ha podido leer.",
   empty: ["Todavía no ves ninguna web", "Aparecen aquí cuando alguien del equipo sube una."], emptyNew: ["Todavía no hay webs", "Crea la primera con «Nueva web» y sube una versión."],
   denied: ["No tienes acceso a Webs", "Pídeselo a quien administra."], down: ["No se han podido cargar las webs", "Webs no responde. El resto de OikSys sigue funcionando."],
   unknown: ["No encontramos esa web", agree("Puede ser de un cliente en el que no estás.", "Puede ser de un cliente en la que no estás.")], unknownVersion: "Esa versión no existe. Esta es la última.",

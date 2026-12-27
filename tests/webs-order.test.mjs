@@ -145,7 +145,7 @@ async function story(run, steps) {
     },
     "comes back": () => webs.fresh(), "comes back after long": () => webs.fresh(true),
     uploads: () => { const web = webs.current(); if (web?.caps.can_upload && web.versions && !web.checking) webs.upload(web, { label: `own${++named}`, source: "upload", note: "Lo mío" }, null); },
-    "makes a key": () => { const web = webs.current(); if (web?.caps.can_publish && !dice(3)) webs.key(web, one(["POST", "DELETE"])); },
+    "makes a key": () => { const web = webs.current(); if (web?.caps.can_publish) webs.key(web, one(["POST", "DELETE"])); },
     checks: () => {
       const web = webs.current(), version = web?.all?.find((one) => one.sent?.open), [upload] = web?.lost ?? [], [made] = webs.state.lost;
       if (version) webs.check(web, version); else if (upload) webs.checkUpload(web, upload.fields); else if (made) webs.checkNew(made);
@@ -154,6 +154,8 @@ async function story(run, steps) {
     creates: () => { if (!dice(4)) webs.create({ slug: `own${++named}`, name: `own${named}` }); },
     "somebody decides": () => { const version = one(site().versions), was = there.state(version); there.decide(version, was === "propuesta" ? one(DECIDED) : DECIDED.find((state) => state !== was), "Otra persona"); },
     "somebody uploads": () => there.upload(site()), "somebody saves": () => there.save(),
+    // Whoever is in a web learns it from the refusal, and the same answer may bring what was uploaded meanwhile.
+    "somebody uploads, and takes away «Subir»": () => { const web = webs.current(), own = web && there.sites.get(web.slug); if (own) { there.upload(own); own.caps.can_upload = false; acts["makes a key"](); } },
     "the rights change": () => { const { caps } = site(), key = one(["can_decide", "can_upload"]); caps[key] = !caps[key]; },
     "a web is closed": () => { if (!dice(6)) there.sites.get("slow").open = false; },
   };

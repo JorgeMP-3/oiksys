@@ -44,6 +44,15 @@ test("one web that takes long does not keep the others waiting, and takes its pl
   assert.deepEqual(slugs(webs), [["propuesta", ["quick", "slow", "third"]]], "and it goes with its own when the person does something");
 });
 
+test("whoever asks to see those that took long gets the ones that have been read, without opening any", async () => {
+  const slow = Promise.withResolvers(), third = Promise.withResolvers(), { webs } = setup({ held: { slow, third } });
+  await webs.start();
+  slow.resolve();
+  await turn();
+  webs.settle();
+  assert.deepEqual([slugs(webs), webs.current()], [[["propuesta", ["quick", "slow"]], ["late", ["third"]]], undefined]);
+});
+
 test("the web of the address is asked for first, and opens when it arrives", async () => {
   const third = Promise.withResolvers(), { webs, asked } = setup({ query: "?web=third", held: { third } });
   await webs.start();

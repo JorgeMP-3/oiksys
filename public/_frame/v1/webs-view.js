@@ -67,11 +67,14 @@ export function mountWebs(host, webs, data) {
     const { kind, caps, webs: all, filter } = state;
     if (kind === "loading") return html`<section class="ok-list-area" aria-busy="true">${loading()}</section>`;
     if (kind !== "ready") return html`<section class="ok-list-area">${kind === "down" ? newDoubts() : nothing}${empty(W[kind], kind === "down" ? retry : nothing)}</section>`;
-    const groups = grouped(matching(all, filter));
+    const shown = matching(all, filter), groups = grouped(shown);
+    // What waits for whoever decides is not left at the end because it took long. It says so over the first name of the list, as in Inicio, and moves no row.
+    const held = shown.filter((web) => web.late && web.caps.can_decide && stateOf(web) === "propuesta");
     return html`<section class="ok-list-area" aria-label=${W.list} @keydown=${walk}>
       ${newDoubts()}
       ${all.length > 4 || filter ? html`<p class="ok-filter"><input type="search" aria-label=${W.filter} placeholder=${W.filter} maxlength="120" spellcheck="false"
         .value=${filter} @input=${(e) => { state.filter = e.target.value; draw(); }}></p>` : nothing}
+      ${held.length ? html`<p class="ok-own-note is-late" role="status"><span>${W.held(held.length)}</span><button type="button" @click=${() => { webs.settle(); focusRow(held[0].slug); }}>${T.actions.see}</button></p>` : nothing}
       ${repeat(groups, (group) => group.id, ({ id, webs: items }) => html`
         <h2 class="ok-group">${id === "propuesta" && caps.can_decide ? W.mine : W.groups[id]}<span>${items.length}</span></h2>
         <ul class="ok-rows">${repeat(items, (web) => web.slug, row)}</ul>`)}

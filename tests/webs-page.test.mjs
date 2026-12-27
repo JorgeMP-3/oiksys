@@ -34,6 +34,55 @@ for (const { name, launch, context } of browsers().filter(({ name }) => ["chromi
       assert.equal(await page.locator(".is-webs .ok-row").count(), 4);
     });
 
+    open("webs that took long and wait for a decision are told over the list, move nothing, and «Ver» puts them first", "management", async ({ page, origin }) => {
+      const wait = Promise.withResolvers(), added = ["tarda-uno", "tarda-dos"];
+      await answer(page, "/api/webs", (body) => ({ ...body, webs: [...body.webs, ...added.map((slug) => ({ ...body.webs[0], id: slug, slug, name: `Página ${slug}` }))] }));
+      for (const slug of added) await page.route(`**/api/webs/${slug}`, async (route) => { await wait.promise; const own = await route.fetch({ url: origin + "/api/webs/escapada-salina" }); return route.fulfill({ response: own }); });
+      await page.goto(origin + "/next/webs/");
+      const heads = page.locator(".is-webs .ok-group"), rows = page.locator(".is-webs .ok-row"), note = page.locator(".ok-own-note.is-late"), keys = () => rows.evaluateAll((all) => all.map((one) => [one.dataset.key, Math.round(one.getBoundingClientRect().top)]));
+      await heads.filter({ hasText: "Han tardado en responder" }).waitFor();
+      const before = await keys();
+      assert.equal(await note.count(), 0, "nobody knows yet what they wait for");
+      wait.resolve();
+      await note.getByText("Hay 2 webs más que esperan tu decisión").waitFor();
+      assert.deepEqual(await keys(), before, "no row has moved");
+      await note.getByRole("button", { name: "Ver" }).click();
+      await note.waitFor({ state: "detached" });
+      assert.match(await heads.first().innerText(), /^Esperan tu decisión/);
+      assert.deepEqual((await page.locator(".is-webs .ok-rows").first().locator(".ok-row").evaluateAll((all) => all.map((one) => one.dataset.key))).filter((key) => added.includes(key)), added);
+      assert.deepEqual([await heads.filter({ hasText: "Han tardado" }).count(), await page.evaluate(() => document.activeElement.closest(".ok-row")?.dataset.key)], [0, "tarda-uno"]);
+    });
+
+    open("whoever goes back while a decision is being saved is told when it was not, and what they wrote waits for them", "management", async ({ page, origin }) => {
+      const ui = page.locator(".ok-panel"), box = page.locator("dialog[open]"), row = page.locator("[data-key=escapada-salina]"), text = "Falta el teléfono en la portada.";
+      const press = (where, name) => where.getByRole("button", { name, exact: true }).click();
+      let sent, answered;
+      await page.route("**/api/webs/escapada-salina/versions/v2/decisions", async (route) => { sent.resolve(); await answered.promise.then((status) => (status ? route.fulfill({ status, json: { error: { code: "webs_unavailable" } } }) : route.abort())); });
+      const leave = async (status) => {
+        sent = Promise.withResolvers(); answered = Promise.withResolvers();
+        await row.locator(".ok-row-main").click();
+        await press(ui, "Descartar");
+        const kept = await box.locator("textarea").inputValue();
+        await box.locator("textarea").fill(text);
+        await press(box, "Descartar");
+        await sent.promise;
+        await page.goBack();
+        await box.waitFor({ state: "detached" });
+        answered.resolve(status);
+        return kept;
+      };
+      await page.goto(origin + "/next/webs/");
+      assert.equal(await leave(503), "");
+      const done = page.locator(".ok-done");
+      await done.getByText("No se guardó").waitFor();
+      assert.match(await done.innerText(), /Escapada Salina · v2/);
+      // Cut, nobody knows: the list says that, and not that it was not saved.
+      assert.equal(await leave(0), text);
+      await page.getByRole("heading", { name: /^Sin confirmar/ }).waitFor();
+      assert.match(await row.innerText(), /Sin confirmar/);
+      assert.equal(await done.getByText("No se guardó").count(), 0);
+    });
+
     open("whose it is, who decided and what to do with a blank preview are said, also when the answers say less", "admin", async ({ page, origin }) => {
       await answer(page, "/auth/session", (body) => ({ ...body, user: { ...body.user, projects: [] } }));
       await answer(page, "/api/webs/citas/versions/v1", (body) => ({ ...body, decisions: body.decisions.map((one) => ({ ...one, actor_id: "00000000-0000-4000-8000-00003f2a91bc" })) }));

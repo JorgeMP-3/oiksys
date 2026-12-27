@@ -23,8 +23,9 @@ export function forms(webs, data) {
    * `box.way`: what else can be done about what went wrong, without closing. `box.waiting`: it cannot be sent until something is read.
    * `check`: looks what became of what was sent and got no answer: a problem, or nothing if it was saved, and then `saved(whether the form is still open)`.
    * `web`: the one it is about, named in `title`. If it can no longer be seen, `name` is the title, `box.gone` tells the content and what somebody wrote stays.
+   * `what`: what was being saved. Whoever left while it was on its way is told on the page if it was not.
    */
-  function form({ web, title, name = title, content, save, confirm, busy = W.saving, check, saved, closed }) {
+  function form({ web, title, name = title, content, save, confirm, busy = W.saving, check, saved, closed, what }) {
     const box = live = { error: null, saving: false, redraw: () => question.draw(), close, active: () => dialog === question };
     const submit = async (event) => {
       event.preventDefault();
@@ -34,7 +35,11 @@ export function forms(webs, data) {
       const fields = new FormData(event.currentTarget);
       box.redraw();
       const error = await save(box, Object.fromEntries(fields));
-      if (!box.active()) return;
+      if (!box.active()) {
+        // The page itself goes on saying what nobody knows (webs-view.js, `doubts`).
+        if (box.problem && box.problem !== "unknown") webs.done("notSaved", gone() ? name : what(), gone() ? null : web);
+        return;
+      }
       box.saving = false;
       if (!error) return close();
       if (["denied", "gone", check && "unknown"].includes(box.problem)) box.blocked = true;
@@ -87,7 +92,7 @@ export function forms(webs, data) {
       box.error = before(box);
       box.redraw();
     }
-    form({ web, title: t.title[action](W.comparison(web.name, version.label)), name: W.acts[action], confirm: W.acts[action],
+    form({ web, title: t.title[action](W.comparison(web.name, version.label)), name: W.acts[action], confirm: W.acts[action], what: () => W.comparison(web.name, version.label),
       check: () => webs.check(web, version, action), saved: () => drafts.set(key, ""),
       // Nothing is decided while it is not known which version is the last one and what has been decided of this one.
       content: (box) => { box.waiting = !box.saving && !box.blocked && !webs.settled(web, version); return html`${box.gone ? nothing : quote(other)}<label><span>${t.label[action]}</span>
@@ -123,7 +128,7 @@ export function forms(webs, data) {
     const doubted = new Set();
     const enter = (web) => { webs.state.filter = ""; webs.open({ web }); };
     // Until the clients come, «none» is not a choice.
-    form({ title: W.new, confirm: t.save, check: () => webs.checkNew(sent), saved: (open) => { if (open) enter(sent.slug); }, content: (box) => { const { projects } = webs.state; box.waiting = projects === undefined; return html`
+    form({ title: W.new, confirm: t.save, what: () => sent.name, check: () => webs.checkNew(sent), saved: (open) => { if (open) enter(sent.slug); }, content: (box) => { const { projects } = webs.state; box.waiting = projects === undefined; return html`
       <label><span>${t.name}</span><input autofocus name="name" maxlength=${NAME_MAX} autocomplete="off" @input=${(e) => { if (!manual) { slug = slugOf(e.target.value); box.redraw(); } }}></label>
       <label><span>${t.slug}</span><input name="slug" maxlength="63" .value=${slug} spellcheck="false" autocapitalize="off" @input=${(e) => { manual = true; slug = e.target.value; }}></label>
       ${note(t.slugHint)}
@@ -172,7 +177,7 @@ export function forms(webs, data) {
     }
     const picker = (folder, box) => html`<label class="ok-web-pick"><span class="ok-btn">${folder ? t.folder : t.file}</span>
       <input type="file" ?webkitdirectory=${folder} ?multiple=${folder} accept=${folder ? nothing : ".tar.gz,.tgz,.html"} ?disabled=${box.saving} @change=${(e) => prepare(e, box)}></label>`;
-    form({ web, title: t.title(web.name), name: W.acts.upload, confirm: t.save, busy: t.saving, check: () => webs.checkUpload(web, sent), saved,
+    form({ web, title: t.title(web.name), name: W.acts.upload, confirm: t.save, busy: t.saving, what: () => W.comparison(web.name, sent.label), check: () => webs.checkUpload(web, sent), saved,
       content: (box) => html`<fieldset><legend>${t.what}</legend><div class="ok-web-pickers">${picker(true, box)}${picker(false, box)}</div></fieldset>
         ${note(t.hint)}
         <div role="status">${preparing ? T.loading : packed ? html`${t.chosen(files[0].webkitRelativePath?.split("/")[0] || files[0].name, packed.files, formatBytes(packed.body.size))}
@@ -220,7 +225,7 @@ export function forms(webs, data) {
     if (!web.caps.can_publish) return;
     const t = W.key;
     let revoke = false;
-    form({ web, title: t.title, confirm: () => revoke ? t.revoke : t.make,
+    form({ web, title: t.title, confirm: () => revoke ? t.revoke : t.make, what: () => W.comparison(web.name, t.title),
       content: (box) => html`${box.gone ? nothing : html`<p>${t.about(web.name)}</p>`}<p>${revoke ? t.revokeAbout : t.makeAbout}</p>
         <label><span>${t.title}</span><span class="ok-select"><select name="mode" @change=${(e) => { revoke = e.target.value === "DELETE"; box.redraw(); }}>${option("POST", t.make)}${option("DELETE", t.revoke)}</select></span></label>`,
       save: async (box, fields) => {

@@ -299,10 +299,12 @@ export function createWebs({ read, send, session, ingest, address, together = TO
     draw();
     if (web) details(web);
   }
+  /** Those that came late and have been read go with their own. Only when the person does something: nothing moves under a finger. */
+  const settle = () => { for (const web of state.webs) web.late &&= web.reading; };
   function open(where, replace = false) {
     const query = href(where);
     if (query !== address.search()) address[replace ? "replace" : "push"](query);
-    for (const web of state.webs) web.late &&= web.reading;
+    settle();
     moved();
   }
   /** `web`: the one that `title` names. */
@@ -428,5 +430,5 @@ export function createWebs({ read, send, session, ingest, address, together = TO
     return answer;
   }
   return { state, start, fresh, readProjects, readAdmin, learnSettings, created, uploaded, current, chosen, detail, settled, lost, open, moved, href, draw, done, write, decide, check, upload, checkUpload, create, checkNew, key,
-    dismiss() { state.done = null; draw(); }, subscribe(fn) { listeners.add(fn); } };
+    dismiss() { state.done = null; draw(); }, settle() { settle(); draw(); }, subscribe(fn) { listeners.add(fn); } };
 }
