@@ -166,7 +166,8 @@ for (const { name, launch, context } of browsers()) {
       assert.equal((await api("/api/admin/client-registry/" + id, "PATCH", { version, state: "archived" })).status, 200);
       await enter("empleado", "/citas/");
       await waits.getByText("No tienes ningún cliente en activo").waitFor();
-      assert.match(await said(waits), /pídeselos a Lucía Roble\.$/);
+      // The names come a moment after the sentence, which is already there without them.
+      await waits.getByText(/pídeselos a Lucía Roble\.$/).waitFor();
       assert.doesNotMatch(await page.locator("body").innerText(), /Ajedrez/);
     });
 
