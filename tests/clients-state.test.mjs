@@ -9,7 +9,7 @@ function setup({ search = "", blocks = ["ads", "studio"], block = {}, registry =
   const asked = [], sent = [], history = [];
   const BLOCKS = { ads: { periodic: true, read: async (one, period) => { asked.push(["ads", one.id, period.key]); return block.ads ? block.ads(one, period) : { kind: "ready" }; } }, studio: { plane: true, bff: true, read: async (one) => { asked.push(["studio", one.id]); return { kind: "empty" }; } } };
   const clients = createClients({ blocks: blocks.map((id) => ({ id })), figures: Boolean(figures), manages, done,
-    reads: { clients: async () => { if (typeof list === "function") return { clients: await list(), missing: null }; if (!Array.isArray(list)) throw list; return { clients: list, missing: null }; }, figures: figures ?? (async () => ({ of: new Map(), totals: null })), work, registry: async () => { const now = typeof registry === "function" ? registry() : registry; if (now instanceof Error) throw now; return now; }, block: (id) => BLOCKS[id] ?? null },
+    reads: { clients: async () => { if (typeof list === "function") return { clients: await list(), missing: null }; if (!Array.isArray(list)) throw list; return { clients: list, missing: null }; }, figures: figures ?? (async () => ({ of: new Map(), totals: null })), work, registry: async () => { const now = typeof registry === "function" ? registry() : registry; if (now instanceof Error) throw now; return now; }, block: (id) => BLOCKS[id] ?? block[id] ?? null },
     send: send ?? (async (url, body, method = "POST") => { sent.push([method, url, body]); const answer = answers.shift(); if (!answer) throw new Error("lost"); return answer; }),
     address: { search: () => query, push: (next) => { query = next === "?" ? "" : next; history.push(query); }, replace: (next) => { query = next; } } });
   return { clients, asked, sent, history, query: () => query, list: (next) => { list = next; } };
@@ -42,6 +42,14 @@ test("a block of Plane is asked only for a client whose project the person is in
   await clients.start();
   await tick();
   assert.deepEqual(asked, [["ads", ID(2), "last_30_days"]]);
+});
+
+test("a client that is only in the registry has the blocks of the applications, and not the others", async () => {
+  const seen = [], { clients, asked, list } = setup({ search: "?cliente=" + ID(1), blocks: ["ads", "app:visits"], block: { "app:visits": { read: async (one) => { seen.push(one.id); return { kind: "omit" }; } } } });
+  list([{ id: ID(1), name: "Uno", plane: null, directoryOnly: true }]);
+  await clients.start();
+  await tick();
+  assert.deepEqual([asked, seen], [[], [ID(1)]]);
 });
 
 test("each block fails alone, and an answer that another one overtook is dropped", async () => {

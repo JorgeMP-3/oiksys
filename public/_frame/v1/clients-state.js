@@ -14,10 +14,11 @@ const REGISTRY = "/api/admin/client-registry";
  * @param {(url: string, body: object, method?: string) => Promise<{ status: number, body: any }>} o.send
  * @param {{ search: () => string, push: (query: string) => void, replace: (query: string) => void }} o.address
  * @param {boolean} [o.manages]  whether this person registers the clients
+ * @param {string} [o.timeZone]  the company's: today is its day
  * @param {boolean} [o.figures]  whether the list has the figures of Anuncios. What waits for this person is in `reads.work`
  * @param {object | null} [o.done]  what the page was saying of what had been done, when it was loaded again
  */
-export function createClients({ reads, blocks, send, address, manages = false, figures = false, done = null }) {
+export function createClients({ reads, blocks, send, address, manages = false, figures = false, timeZone, done = null }) {
   const { last, track, ended } = onTheWay();
   const listeners = new Set(), answers = new Map(), runs = new Map();
   const place = () => { const search = address.search(); return { chosen: chosenOf(search), period: clientPeriodOf(search) }; };
@@ -28,7 +29,7 @@ export function createClients({ reads, blocks, send, address, manages = false, f
     busy: new Set(), form: null, done: done && !manages ? { ...done, undo: null } : done, focus: null };
   const set = (change) => {
     state = { ...state, ...change };
-    if (change.work || change.list) beside = byClient(listsOf(Object.values(state.work).flatMap((source) => source.rows)), state.list.clients);
+    if (change.work || change.list) beside = byClient(listsOf(Object.values(state.work).flatMap((source) => source.rows), { timeZone }), state.list.clients);
     for (const tell of listeners) tell();
   };
   const query = (changes) => { const params = new URLSearchParams(address.search()); for (const [name, value] of Object.entries(changes)) value ? params.set(name, value) : params.delete(name); const text = params.toString(); return text ? "?" + text : ""; };
@@ -171,7 +172,7 @@ export function createClients({ reads, blocks, send, address, manages = false, f
   /** Reads a block again. What it said stays on screen meanwhile, and an answer that another one overtook is dropped. */
   async function readBlock(one, id) {
     const block = reads.block(id);
-    if (!block || (block.plane && !one.plane) || one.directoryOnly) return;
+    if (!block || (block.plane && !one.plane) || (one.directoryOnly && !id.startsWith("app:"))) return;
     const key = keyOf(one, id), run = (runs.get(key) ?? 0) + 1;
     runs.set(key, run);
     if (!answers.has(key) || answers.get(key).kind === "down") { answers.set(key, { kind: "loading" }); set({}); }

@@ -22,8 +22,9 @@ their clients, their permissions and, if they administer, everything in Administ
 
 Put the manifest below beside a self-contained `server/index.mjs` in a reviewed directory. The
 [package contract](contracts/oiksys-modulo-v1.md#package-for-the-standalone-server) describes its runtime, private
-storage and identity files. See the [small lab application](../deploy/server/test/cuts) for a working example
-with different names for its permissions and its paths. The reviewer runs `deploy/server/oiksys review-app ./cita`
+storage and identity files. See [Citas](../deploy/appointments), which also puts rows in Inicio and a block
+on the page of a client, or the [small lab application](../deploy/server/test/cuts), with different names for its
+permissions and its paths. The reviewer runs `deploy/server/oiksys review-app ./cita`
 and records the SHA-256 separately. Set `REVIEWED_SHA256` to that approved value when installing.
 
 ```sh

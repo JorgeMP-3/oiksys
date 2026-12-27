@@ -138,3 +138,7 @@ A person who opens the page of a module without permission is taken to `/_shell/
 from there to Inicio. It happens only when the browser is opening a page: `GET` or `HEAD` outside `/api/`, with
 `Sec-Fetch-Mode: navigate` or `Accept: text/html`. Any other request gets the 403 in JSON. A guest sees the page without
 the menu of the team. Without a session, the sign-in comes first and then returns to the page.
+
+It says who can give the permission, and never tells anybody to ask themselves. An owner gives it to themselves, so they read
+where: a link to «Permisos» in Administración. Whoever administers without being an owner reads the place and who can give it
+to them. Anybody else reads whom to ask.
