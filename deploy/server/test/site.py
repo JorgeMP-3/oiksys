@@ -375,7 +375,8 @@ class Installation(unittest.TestCase):
                     return change(*args, **options)
                 return changed
 
-            with patch.object(Path, "rename", cut(rename)), patch.object(shutil, "rmtree", cut(rmtree)):
+            with patch.object(Path, "rename", cut(rename)), patch.object(Path, "replace", cut(Path.replace)), \
+                    patch.object(shutil, "rmtree", cut(rmtree)):
                 self.ops["change_company"](args)
             if not kept.exists():
                 break
@@ -393,7 +394,7 @@ class Installation(unittest.TestCase):
             rmtree(self.state)
             shutil.copytree(whole, self.state, symlinks=True)
             step += 1
-        self.assertGreater(step, 4)
+        self.assertGreater(step, 5)
 
     def test_status_answers_without_the_log_of_the_accounts_and_keeps_it_when_they_fail(self):
         self.installation()
