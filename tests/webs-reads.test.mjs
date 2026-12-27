@@ -360,6 +360,16 @@ test("an answer from before cannot take away the version that has just been uplo
   assert.deepEqual([webs.chosen().label, webs.current().versions.map((one) => one.label), webs.current().checking], ["v3", ["v3", "v2", "v1"], null]);
 });
 
+test("a version that a list had already brought is not there twice when the upload answers", async () => {
+  const { webs, upload } = meanwhile({ query: "?web=quick" });
+  await webs.start();
+  await turn();
+  upload("v3");
+  await webs.fresh();
+  webs.uploaded(webs.current(), { label: "v3", state: "propuesta" });
+  assert.deepEqual(webs.current().versions.map((one) => one.label), ["v3", "v2", "v1"]);
+});
+
 // Somebody approves, goes out before the answer comes, and comes back in: the version is read again. If somebody else has
 // decided since, that is what there is.
 for (const later of [null, "descartada"]) test(`the late answer of a decision does not repeat it${later ? ", nor takes away the one that came after" : ""}`, async () => {

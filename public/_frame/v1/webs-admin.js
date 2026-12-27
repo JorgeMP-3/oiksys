@@ -11,8 +11,12 @@ import W from "./es-webs.js";
 
 const t = W.rules, actions = Object.keys(t.acts), url = "/api/webs/admin", GB = 1_000_000_000;
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
-export const storage = (s) => !s ? html`<p>${W.failedStorage}</p>` : html`<p class=${s.warning ? "ok-problem" : "ok-quiet"} role=${s.warning ? "alert" : nothing}>
-  ${(s.warning ? t.over : t.used)(formatBytes(s.used_bytes), formatBytes(s.warning_bytes))}</p>`;
+/** The space in use, with the warning of the same revision as the rest: the server reads it twice, and somebody may save between both. */
+export function storage(settings) {
+  if (!settings) return html`<p>${W.failedStorage}</p>`;
+  const used = settings.storage.used_bytes, warning = settings.storage_warning_bytes, over = used > warning;
+  return html`<p class=${over ? "ok-problem" : "ok-quiet"} role=${over ? "alert" : nothing}>${(over ? t.over : t.used)(formatBytes(used), formatBytes(warning))}</p>`;
+}
 
 /** The whole identifier of somebody whose name is not known, by hand: a hint of the pointer is not there on a phone. */
 export const identity = (id) => html`<details class="ok-web-id"><summary>${W.who.id}${icon("down")}</summary><code>${id}</code></details>`;
@@ -152,7 +156,7 @@ export function administration(webs) {
   function rules() {
     const known = state.admin ?? original;
     return html`<p>${t.about} <a href=${PAGES["guia-webs"]}>${W.guide}</a></p>
-      ${storage(state.admin?.storage)}
+      ${storage(state.admin)}
       ${earlier ? problemLine(earlier) : nothing}
       ${!roles ? T.loading : failed ? problemLine(W.noRoles, button({ label: T.retry, click: again })) : keyed(draft, html`
         ${unnamed ? problemLine(W.noPeople, button({ label: T.retry, click: again })) : nothing}

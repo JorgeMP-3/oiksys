@@ -124,8 +124,8 @@ test("slugs, sources, version labels and admin changes keep the Webs contract", 
 test("a folder packed in the browser is accepted by the real archive reader", async () => {
   const file = (name, data) => Object.assign(new File([data], name.split("/").at(-1)), { webkitRelativePath: "dist/" + name });
   const path = "art/" + "a".repeat(95) + ".svg";
-  const packed = await packSite([file("index.html", "demo"), file(path, "<svg/>"), file(".git/hidden.js", "hidden"), file("ignore.tmp", "other")]);
-  assert.equal(packed.left, 1);
+  const packed = await packSite([file("index.html", "demo"), file(path, "<svg/>"), file(".git/hidden.js", "hidden"), file("__MACOSX/index.html", "hidden"), file("ignore.tmp", "other")]);
+  assert.deepEqual([packed.files, packed.left], [2, 3], "every file of the folder is counted, also the hidden ones");
   const { files } = await parseArchive(Buffer.from(await packed.body.arrayBuffer()));
   assert.deepEqual([...files.keys()], ["index.html", path]);
   for (const [chosen, kind] of [[[file("page.html", "")], "index"], [[{ name: "dist.tgz", size: MAX_UPLOAD + 1 }], "big"], [[{ name: "dist.zip" }], "zip"]])

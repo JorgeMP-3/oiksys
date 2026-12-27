@@ -120,10 +120,13 @@ for (const { name, launch, context } of browsers().filter(({ name }) => ["chromi
 
     open("in the permissions, what is missing does not offer to throw away what was marked", "admin", async ({ page, origin }) => {
       let down = true;
+      // Somebody saves while the server reads the two halves of this answer.
+      await answer(page, "/api/webs/admin", (body) => ({ ...body, storage_warning_bytes: 5e9, storage: { ...body.storage, warning_bytes: 8e9 } }));
       await page.route("**/api/admin/people", (route) => (down ? route.fulfill({ status: 503, json: { error: { code: "unavailable" } } }) : route.continue()));
       await page.goto(origin + "/next/webs/?webs=admin");
       const form = page.locator(".ok-web-panel form"), names = page.locator(".ok-web-panel").getByText("No se han podido leer los nombres del equipo.");
       await names.waitFor();
+      assert.deepEqual([await form.getByLabel("Avisar al superar").inputValue(), await page.locator(".ok-web-panel").getByText("Avisa al pasar de 5 GB.").count()], ["5", 1], "the warning is one");
       const first = form.locator("tbody input[type=checkbox]").first(), was = await first.isChecked();
       await first.click();
       await form.getByRole("button", { name: "Guardar permisos" }).click();

@@ -5,11 +5,11 @@ export const MAX_UPLOAD = 25 * 1024 * 1024, MAX_EXPANDED = 100 * 1024 * 1024, MA
 export const WEB_FILES = /\.(?:html|css|m?js|json|txt|xml|svg|ico|png|jpe?g|gif|webp|avif|woff2?|ttf|otf|mp4|webm|mp3|ogg|vtt|pdf|wasm)$/i;
 const encoder = new TextEncoder(), fail = (kind, name) => { throw Object.assign(new Error(kind), { kind, name }); };
 
-/** The files that go, with their path inside the website, and how many are left out. */
+/** The files that go, with their path inside the website, and how many of the folder are left out: also the hidden ones and those that a Mac adds. */
 export function siteFiles(files) {
   const all = [...files].map((file) => ({ file, path: file.webkitRelativePath ? file.webkitRelativePath.split("/").slice(1).join("/") : file.name }));
-  const own = all.filter(({ path }) => path && !path.split("/").some((part) => part.startsWith(".") || part === "__MACOSX")), kept = own.filter(({ path }) => WEB_FILES.test(path));
-  return { files: kept, left: own.length - kept.length };
+  const kept = all.filter(({ path }) => WEB_FILES.test(path) && !path.split("/").some((part) => part.startsWith(".") || part === "__MACOSX"));
+  return { files: kept, left: all.length - kept.length };
 }
 /** A path that fits in the header of a tar: 100 bytes, or 155 before a bar and 100 after it. */
 function nameOf(path) {

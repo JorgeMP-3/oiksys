@@ -65,7 +65,7 @@ export function mountWebs(host, webs, data) {
       ${groups.length ? nothing : all.length ? html`<p class="ok-list-note" role="status">${W.noMatch}</p>` : empty(caps.can_add ? W.emptyNew : W.empty)}
       <footer class="ok-list-foot">
         ${caps.can_admin ? html`<a href=${webs.href({ admin: true })} @click=${select(() => open({ admin: true }))}>${W.admin}</a>` : nothing}
-        <a href=${guide}>${W.guide}</a>${caps.can_admin && state.admin !== undefined ? storage(state.admin?.storage) : nothing}
+        <a href=${guide}>${W.guide}</a>${caps.can_admin && state.admin !== undefined ? storage(state.admin) : nothing}
       </footer>
     </section>`;
   }
