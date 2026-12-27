@@ -36,7 +36,7 @@ export function appSheetPage({ site, lockup, app, model, guides }) {
     app.guide ? `<a class="ok-btn" href="${esc(framed(app.guide))}">${esc(t.aiGuide)}</a>` : "",
     video ? `<a class="ok-link" href="${PAGES.guias}#v-${esc(video.id)}">${esc(video.video ? a.video : a.script)}</a>` : ""].filter(Boolean);
   return frameDocument({ site, lockup, title: sheetTitle(app.name), current: "aplicaciones", script: "/_frame/v1/page.js", main: `<header class="ok-ph">
-<div class="ok-ph-main">${crumbs(PAGES.aplicaciones, a.title, esc(app.name))}
+<div class="ok-ph-main">${crumbs(PAGES.guias + "?tipo=aplicaciones", a.title, esc(app.name))}
 <div class="ok-app-head">${appIcon(app.id)}<div><h1 class="ok-h1">${esc(app.name)}</h1><p class="ok-lede">${esc(app.tagline)}</p>${host ? `<p class="ok-meta ok-num">${esc(host)}</p>` : ""}</div></div></div>
 ${actions.length ? `<div class="ok-app-actions">${actions.join("")}</div>\n` : ""}</header>
 <div class="ok-grid is-pairs">
@@ -45,7 +45,7 @@ ${card("uses", esc(t.uses), items(app.uses.map(esc)))}
 ${card("steps", esc(a.steps), items(app.steps.map(esc), "ol"))}
 ${card("connects", esc(a.connects), `${app.connects?.length ? items(app.connects.map(esc)) : ""}
 ${facts ? `<dl class="ok-facts"><dt>${esc(c.data)}</dt><dd>${facts.data_sources.map(esc).join(" · ")}</dd><dt>${esc(c.how)}</dt><dd>${facts.connections.map(esc).join(" · ")}</dd></dl>` : ""}
-<a class="ok-link" href="${PAGES.conexiones}${facts ? `#app-${esc(app.id)}` : ""}">${esc(t.map)}</a>`)}
+<a class="ok-link" href="${PAGES.guias}?abrir=conexiones${facts ? `#app-${esc(app.id)}` : ""}">${esc(t.map)}</a>`)}
 </div>` });
 }
 
@@ -94,7 +94,7 @@ ${items(steps, "ol")}
     lede: "Queda como una app más, con su icono. Al abrirla tienes {marca} entero, con el mismo menú y el mismo Inicio que en el ordenador. Se instala en un minuto y no pasa por ninguna tienda.",
     action: `<a class="ok-btn is-primary" href="/movil/">Abrir {marca} en el móvil</a>`,
     body: `<div class="ok-section ok-grid is-pairs">
-${phone("iphone", "iPhone", [`Abre <b>Safari</b> y entra en <b>${esc(INSTALLATION.host)}</b> con tu cuenta.`, "Pulsa el botón <b>Compartir</b> (el cuadrado con la flecha hacia arriba), abajo en el centro.", "Baja y elige <b>Añadir a pantalla de inicio</b>.", "Deja el nombre «{marca}» y pulsa <b>Añadir</b>."])}
+${phone("iphone", "iPhone", [`Abre <b>Safari</b> y entra en <b>${esc(INSTALLATION.host)}</b> con tu cuenta.`, "Pulsa el botón <b>Compartir</b> (el cuadrado con la flecha hacia arriba). Si no está a la vista, sale al pulsar los tres puntos, junto a la dirección.", "Baja por la lista y elige <b>Añadir a pantalla de inicio</b>.", "Deja el nombre «{marca}» y pulsa <b>Añadir</b>."])}
 ${phone("android", "Android", [`Abre <b>Chrome</b> y entra en <b>${esc(INSTALLATION.host)}</b> con tu cuenta.`, "Pulsa el menú <b>⋮</b>, arriba a la derecha.", "Elige <b>Instalar aplicación</b> (o <b>Añadir a pantalla de inicio</b>, según la versión).", "Confirma con <b>Instalar</b>."])}
 </div>
 ${card("guarda", "Lo que guarda en tu móvil", items(["Solo el diseño de la app: estilos, scripts e iconos, para que abra rápido.", "Tus avisos y los datos de tus clientes se piden cada vez y no se guardan.", "Al pulsar <b>Salir</b>, se borra también lo guardado."]))}` });

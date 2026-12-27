@@ -1,9 +1,18 @@
 // The phrases of the menu that both written guides share.
 import T from "../public/_frame/v1/es.js";
 import W from "../public/_frame/v1/es-work.js";
+import H from "../public/_frame/v1/es-help.js";
+import { VIEWS } from "../public/_frame/v1/help-model.js";
 import { FOOT, sectionName } from "../public/_frame/v1/menu-model.js";
+import PAGES from "../public/_frame/v1/pages.js";
 
 const list = names => new Intl.ListFormat("es", { type: "conjunction" }).format(names);
+
+// Ayuda has what was in five pages: in one of its views, in one of its groups or in one of its answers.
+const PART = { aplicaciones: { tipo: "aplicaciones" }, conexiones: { abrir: "conexiones" }, noticias: { ver: VIEWS.news }, incidencias: { ver: VIEWS.problems } }, NAME = { guias: H.views.guides, noticias: H.views.news, incidencias: H.views.problems };
+/** Where in Ayuda what one of those pages had is, and its name there. */
+export const inHelp = (id) => ({ label: NAME[id] ?? T.frame.help[id], href: PART[id] ? `${PAGES.guias}?${new URLSearchParams(PART[id])}` : PAGES[id] });
+export const PROBLEMS = `${W.frame.help}, en «${H.views.problems}»`;
 
 /** What the guides call the parts of the menu, by the names the menu itself shows. */
 export function guideMenu(matrix) {

@@ -224,6 +224,23 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.ok(await top() > y, "what arrived meanwhile is there afterwards");
     });
 
+    open("a press that does not end holds the page back for a moment, and no longer", "/next/clientes/", async ({ page }) => {
+      let arrive;
+      const slow = new Promise((done) => { arrive = done; }), row = client(page, "Panadería Calamiga").getByRole("link");
+      await page.route("**/api/**", async (route) => { if (!/my-clients|client-registry/.test(route.request().url())) await slow; await route.continue(); });
+      await page.reload();
+      await row.waitFor();
+      const { x, y } = await row.boundingBox();
+      await page.mouse.move(x + 20, y + 8);
+      await page.mouse.down();
+      arrive();
+      // What waits for each client makes the rows above it taller: it moves down with the finger still there.
+      const until = Date.now() + 20_000;
+      while ((await row.boundingBox()).y === y && Date.now() < until) await page.waitForTimeout(50);
+      assert.ok((await row.boundingBox()).y > y, "what arrived is seen without lifting it");
+      await page.mouse.up();
+    });
+
     open("a new name survives loading the page again, and can be taken back", "/next/clientes/", async ({ page }) => {
       await client(page, "Gimnasio Ritmara").getByRole("link").click();
       await page.getByRole("button", { name: "Más acciones" }).click();

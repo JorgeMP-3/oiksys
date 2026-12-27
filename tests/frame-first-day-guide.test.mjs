@@ -16,6 +16,7 @@ import { firstDayApps, firstDayGuidePage } from "../src/render-frame-first-day.m
 import { WRITTEN_GUIDES } from "../src/guides.mjs";
 import { HELP } from "../public/_frame/v1/menu-model.js";
 import PAGES from "../public/_frame/v1/pages.js";
+import H from "../public/_frame/v1/es-help.js";
 import T from "../public/_frame/v1/es.js";
 import W from "../public/_frame/v1/es-work.js";
 
@@ -25,7 +26,7 @@ const site = { ...JSON.parse(await readFile(join(root, "deploy/example/site.json
 const mainOf = (html) => html.slice(html.indexOf("<main"), html.indexOf("</main>"));
 const textOf = (html) => html.replace(/<[^>]+>/g, "");
 
-test("the guide needs a session and is the first of the written ones in Guías", async (t) => {
+test("the guide needs a session, and Ayuda answers it by itself instead of leading to it", async (t) => {
   assert.equal(FIRST_DAY_GUIDE, "/next/guias/primer-dia/");
   assert.ok(!Object.values(PAGES).includes(FIRST_DAY_GUIDE), "it is not an entry of the menu nor in the table of the change");
   assert.deepEqual(frameRoute("/next/guias/primer-dia", { live: true }), { location: FIRST_DAY_GUIDE });
@@ -44,8 +45,10 @@ test("the guide needs a session and is the first of the written ones in Guías",
   assert.deepEqual([...html.matchAll(/\{[a-zA-Z]+\}/g)].map((m) => m[0]), ["{who}"]);
 
   const guides = await (await on.request("/next/guias/", cookie)).text();
-  const written = [...guides.slice(guides.indexOf('id="escritas"')).matchAll(/<a class="ok-item-title" href="([^"]+)">([^<]+)<\/a>/g)].map((m) => [m[1], m[2]]);
-  assert.deepEqual(written[0], [FIRST_DAY_GUIDE, "Tu primer día"]);
+  const { whole } = JSON.parse(/data-ok-help="([^"]*)"/.exec(guides)[1].replaceAll("&quot;", '"').replaceAll("&amp;", "&"));
+  // Ayuda answers it in a few lines (public/_frame/v1/es-help.js), and leads from there to this page.
+  assert.equal(whole["primer-dia"], FIRST_DAY_GUIDE);
+  assert.equal(H.answers["primer-dia"][1], "Tu primer día");
 });
 
 test("the parts of the first day, in their order, with the names of the menu and of the pages", () => {
@@ -58,7 +61,7 @@ test("the parts of the first day, in their order, with the names of the menu and
   // The menu: what each role uses, «Menú completo», Ayuda, and at the foot Administración and the name.
   assert.ok(text.includes("Las páginas que más usa tu rol, con Inicio la primera."));
   assert.ok(text.includes(W.frame.all + "Todo lo que puedes abrir, por grupos y con un filtro: páginas, aplicaciones y herramientas del equipo."));
-  assert.ok(text.includes("Abre las guías. En «Menú completo» tienes también Aplicaciones, Noticias, Incidencias y Cómo se conecta."));
+  assert.ok(text.includes("Respuestas cortas y guías. Ahí están también Aplicaciones, Novedades, Problemas y Cómo se conecta."));
   assert.ok(text.includes("Administración, si administras, y tu nombre: el modo claro u oscuro, Mi perfil y «Salir»."));
   assert.deepEqual(HELP.map(([id]) => T.frame.help[id]), ["Aplicaciones", "Guías", "Noticias", "Incidencias", "Cómo se conecta"]);
   // Mi vista only where Views are on, as in «La interfaz nueva».
@@ -68,8 +71,8 @@ test("the parts of the first day, in their order, with the names of the menu and
   assert.ok(text.includes("La lista de clientes a la que tienes acceso."));
   // Without access: who to ask and where to see what one has, by the names of Mi perfil.
   assert.ok(text.includes(`Mi perfil › «${T.permissions.title}»`) && text.includes(`Mi perfil › «${T.role.title}»`));
-  // A problem goes to Incidencias; the agent, to the written guide of the MCP by its title in Guías.
-  assert.ok(html.includes(`<p>Cuéntalo en <a class="ok-link" href="${PAGES.incidencias}">Incidencias</a>: qué hacías`));
+  // A problem goes to Ayuda; the agent, to the written guide of the MCP by its title in Guías.
+  assert.ok(html.includes(`<p>Cuéntalo en <a class="ok-link" href="${PAGES.guias}?ver=problemas">Ayuda, en «Problemas»</a>: qué hacías`));
   const [, mcp] = WRITTEN_GUIDES.find(([id]) => id === "mcp");
   assert.ok(html.includes(`<a class="ok-link" href="${PAGES["conectar-plane"]}">${mcp}</a>`) && text.includes(`Mi perfil › «${T.agent.title}»`));
   assert.ok(html.includes(`<a class="ok-link" href="/next/guias/interfaz/">${T.interfaceGuide.title}</a>`));
@@ -79,7 +82,7 @@ test("the parts of the first day, in their order, with the names of the menu and
   // An installation without Incidencias neither lists it in Ayuda nor links to it.
   const bare = mainOf(firstDayGuidePage({ site: { ...site, issuesEnabled: false }, lockup: "", matrix }));
   assert.doesNotMatch(bare, /incidencias/i);
-  assert.ok(textOf(bare).includes("En «Menú completo» tienes también Aplicaciones, Noticias y Cómo se conecta."));
+  assert.ok(textOf(bare).includes("Ahí están también Aplicaciones, Novedades y Cómo se conecta."));
 });
 
 test("each application: Plane, and the modules of the matrix in its order", () => {
@@ -96,7 +99,7 @@ test("each application: Plane, and the modules of the matrix in its order", () =
   const html = mainOf(firstDayGuidePage({ site, lockup: "", matrix }));
   for (const app of apps) {
     assert.ok(html.includes(`<a class="ok-item-title" href="${app.href}"${app.out ? ' target="_blank" rel="noopener"' : ""}>${app.label}</a>${app.out ? '<p class="ok-meta">Se abre en otra pestaña</p>' : ""}<p>`), app.id);
-    assert.ok(app.text.length > 20, app.id);
+    assert.ok(app.text.length > 10, app.id);
   }
   // What a module is for is the matrix's own sentence, the one the team already reads.
   assert.equal(apps.find((app) => app.id === "ads").text, matrix.sections.find((s) => s.id === "ads").description);

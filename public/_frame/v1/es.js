@@ -139,7 +139,7 @@ export default {
       ["Esc", "Cierra lo que tengas abierto al lado de la lista."],
     ],
     missingTitle: "Si algo no está donde esperas",
-    missing: ["Dínoslo en ", "{issues}", ": cuéntanos qué buscabas y dónde lo encontrabas antes, y lo revisamos. Ahí también ves las incidencias que te han compartido."],
+    missing: ["Dínoslo en ", "{issues}", ": cuéntanos qué buscabas y dónde lo encontrabas antes, y lo revisamos. Ahí también ves los problemas que te han compartido."],
     missingPlain: "Díselo a quien administra {marca}: qué buscabas y dónde lo encontrabas antes.",
   },
   // The written guide «Tu primer día» (/next/guias/primer-dia/), for the office team. {name} marks are the menu's and
@@ -160,7 +160,7 @@ export default {
     menu: [
       ["Lo de cada día", "Las páginas que más usa tu rol, con {home} la primera."],
       ["{all}", "Todo lo que puedes abrir, por grupos y con un filtro: páginas, aplicaciones y herramientas del equipo."],
-      ["{help}", "Abre las guías. En «{all}» tienes también {helpList}."],
+      ["{help}", "Respuestas cortas y guías. Ahí están también {helpList}."],
       ["Al pie", "{foot}el modo claro u oscuro, {profile} y «{logout}»."],
     ],
     menuNote: "En tu menú solo sale lo que tu rol incluye: no es raro que otra persona vea alguna entrada más o menos que tú.",
@@ -303,6 +303,12 @@ export default {
       "guia-webs": "Administrar Webs", "guia-movil": "{marca} en el móvil",
       "conectar-plane": "Conectar el MCP de {marca}", "conectar-correo": "Conectar Correo para agentes", "conectar-clickup": "Consultar datos de ClickUp" },
     profile: "Mi perfil",
+    all: "Menú completo",
+    connections: "Cómo se conecta",
+    // What a page is also found by: the names it had before (by the id of its entry in the menu).
+    also: { guias: "Guías", all: "Aplicaciones Herramientas Galería" },
+    // The views of Ayuda: [what there has to be, an entry or news, name, its `ver`, the name it had before].
+    views: [["news", "Novedades", "novedades", "Noticias"], ["incidencias", "Problemas", "problemas", "Incidencias"]],
     sheet: "Ficha de la aplicación",
     guide: "Guía",
     video: "Vídeo",
@@ -383,6 +389,7 @@ export default {
     pageTitle: "Cómo se conecta todo · {marca}",
     title: "Cómo se conecta todo",
     where: "Qué vive dónde",
+    kinds: { sync: "sincronización" },
     map: "Mapa de {marca}",
     caption: "En escritorio, las flechas numeradas se explican en la leyenda; las líneas discontinuas son accesos web. En móvil, las conexiones aparecen bajo cada caja, como enlaces de texto. Pulsa una caja para ver su ficha. Plane organiza los proyectos del equipo; los módulos conservan sus propios datos y despliegue.",
     tools: "Las herramientas y sus conexiones",
