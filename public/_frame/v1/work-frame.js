@@ -46,7 +46,10 @@ addEventListener("click", (event) => {
   if (!link || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || (link.target && link.target !== "_self") || link.hasAttribute("download")) return;
   if (link.origin === location.origin && link.pathname + link.search !== location.pathname + location.search) left = performance.now();
 });
-export const read = (...asked) => get(...asked).catch(async (error) => {
+// What is on its way: whoever loads the page again after a question lets it arrive (`wait`).
+const going = new Set();
+const noted = (doing) => { const over = () => going.delete(doing); going.add(doing); doing.then(over, over); return doing; };
+export const read = (...asked) => noted(get(...asked)).catch(async (error) => {
   if (error.status === 401 && await ended()) return closed;
   const wait = left + LEAVING - performance.now();
   if (error.status || wait <= 0) throw error;
@@ -59,7 +62,7 @@ let asked;
 export const session = () => (asked ??= read("/auth/session").then(async (own) => (another(own) && await ended() ? closed : own)).catch((error) => { asked = null; throw error; }));
 export const csrf = async () => (await session()).csrf_token;
 const write = sender(csrf);
-export const send = async (...asked) => { const answer = await write(...asked); return answer.status === 401 && await ended() ? closed : answer; };
+export const send = async (...asked) => { const answer = await noted(write(...asked)); return answer.status === 401 && await ended() ? closed : answer; };
 
 // Who is signed in in this browser, as each page notes it: the others know at once, without asking anybody, also a page
 // that nobody is looking at. Empty when they have left, and `null` where the browser keeps nothing.
@@ -165,8 +168,10 @@ function uncover() {
   covered = null;
   note.remove();
   document.body.removeAttribute("data-ok-covered");
-  titles.disconnect();
-  if (document.title === "OikSys") document.title = named;
+  if (!waiting) {
+    titles.disconnect();
+    if (document.title === "OikSys") document.title = named;
+  }
   if (focus?.isConnected && document.activeElement === document.body) focus.focus({ preventScroll: true });
 }
 const returns = new Set();
@@ -194,6 +199,7 @@ export const returned = (tell) => { returns.add(tell); };
 // The menu, the catalogue and what the page may ask for are written by the server. When it would write them otherwise now,
 // because somebody has changed what this person may open, the page is loaded again: where it was is in its address. So it
 // is when this page is not for them any more. When the server does not answer, or fails, nobody knows, and it stays.
+// While something is being written in a question (`ask`, work-controls.js), it waits for that question to close.
 const written = (from) => from.querySelector("#ok-data")?.textContent;
 // With the server slow the page comes without the tools or the order of this person, and says so: only alike ones are compared.
 const without = (data) => (data ? String(JSON.parse(data).partial ?? "") : "");
@@ -203,9 +209,47 @@ async function renew() {
   const text = taken ? "" : await answer.text().catch(() => null), now = written(document);
   if (text === null) return;
   // The page of a guest has none of it.
-  const next = written(new DOMParser().parseFromString(text, "text/html"));
+  const page = new DOMParser().parseFromString(text, "text/html"), next = written(page), asked = $("dialog[open][data-ok-written]");
+  if (next === now || (next && without(next) !== without(now))) return;
+  if (next && asked) return wait(asked, page);
   // It does not end: nothing is to be seen again before it is loaded.
-  if (next !== now && (!next || without(next) === without(now))) { location.reload(); return closed; }
+  location.reload();
+  return closed;
+}
+const SAVED = 5_000;
+let waiting = false;
+/**
+ * The question stays as it is, with the keyboard where it was. Behind it, in place of everything this page had, goes what
+ * the server has just written for them: the menu they have now and nothing read. So no row, no name and nothing the search
+ * had found is left of what they may no longer see. Once it closes, the page is loaded again.
+ */
+function wait(asked, page) {
+  for (const own of [...document.body.children]) if (own !== asked) own.remove();
+  asked.before(...page.body.children);
+  if (waiting) return;
+  waiting = true;
+  if (!covered) untitle();
+  asked.addEventListener("close", async () => {
+    cover();
+    // What it has saved may still be reading the list, to open what is new in it (that goes in the address) or to say that
+    // it is not in it.
+    const from = location.href, limit = Date.now() + SAVED;
+    while (going.size && location.href === from && Date.now() < limit) await new Promise((done) => { setTimeout(done, 50); });
+    try { sessionStorage.setItem(SAID, JSON.stringify({ who: data.person?.id, page: location.pathname, what: saying() })); } catch { /* private mode: it is not said */ }
+    location.reload();
+  }, { once: true });
+}
+// What the page was saying of what had just been done is said by the one that takes its place: once, and to nobody else.
+const SAID = "ok:said";
+let saying = () => null;
+const before = (() => { try { const said = JSON.parse(sessionStorage.getItem(SAID)); sessionStorage.removeItem(SAID); return said; } catch { return null; } })();
+/**
+ * @param {() => unknown} say  what this page is saying now, as JSON can keep it
+ * @returns {any}  what it was saying when it was loaded again after a question, or null
+ */
+export function said(say) {
+  saying = say;
+  return before?.who === data.person?.id && before?.page === location.pathname ? before.what : null;
 }
 
 /** The band of the page: the number beside the title, the numbers of the views, the main action and the way back. */
