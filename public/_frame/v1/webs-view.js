@@ -6,14 +6,14 @@ import { repeat } from "./lib/directives/repeat.js";
 import { button, closeButton, doneLine, empty, focusRow, icon, loading, menu, onNarrow, plain, problemLine, walk } from "./work-controls.js";
 import { PAGES, T } from "./work-frame.js";
 import { longMoment, shortMoment } from "./work-dates.js";
-import { DECISIONS, formatBytes, grouped, matching, previewUrl, stateOf } from "./webs-model.js";
+import { DECISIONS, formatBytes, grouped, matching, previewUrl, stateOf, unsure } from "./webs-model.js";
 import { forms } from "./webs-forms.js";
 import { administration, identity, storage } from "./webs-admin.js";
 import W from "./es-webs.js";
 
 const t = W.view, guide = PAGES["guia-webs"];
 const moment = (when) => html`<time datetime=${when} title=${longMoment(when)}>${shortMoment(when)}</time>`;
-const stateName = (v) => html`<span class="ok-web-state" data-state=${v.state}>${W.states[v.state] ?? W.unknownState}</span>`;
+const stateName = (v) => (unsure(v) ? html`<span class="ok-web-state">${W.unsureState}</span>` : html`<span class="ok-web-state" data-state=${v.state}>${W.states[v.state] ?? W.unknownState}</span>`);
 const versionNote = (v) => v.source?.type === "upload" ? v.source.ref : [W.source[v.source?.type], v.source?.ref].filter(Boolean).join(" · ");
 const select = (run) => (event) => { if (plain(event)) { event.preventDefault(); run(); } };
 /** Whose it is. Whoever owns the company also sees those of clients they are not in, and the session does not name them. */
@@ -33,11 +33,23 @@ export function mountWebs(host, webs, data) {
   });
   const href = (web, version, compare) => ({ web: web.slug, version: version?.label, compare: compare?.label });
   const retry = button({ label: T.retry, click: webs.start });
+  /** What was sent and got no answer, until it is known: also once whoever sent it has closed its form. */
+  const looking = new Set();
+  function doubt(text, key, look) {
+    const run = async () => { looking.add(key); draw(); await look(); looking.delete(key); draw(); };
+    return problemLine(text, button({ label: T.actions.check, disabled: looking.has(key), click: run }));
+  }
+  const doubts = (web) => [
+    ...(web.all ?? []).filter((version) => version.sent?.open).map((version) => doubt(W.unsure.decision(version.label), version, () => ask.look.decision(web, version))),
+    ...(web.lost ?? []).map((one) => doubt(W.unsure.upload(one.label), one, () => ask.look.upload(web, one))),
+    web.keyLost ? problemLine(W.unsure.key, web.caps.can_publish ? button({ label: W.key.title, click: () => ask.key(web) }) : nothing) : nothing,
+  ];
+  const newDoubts = () => state.lost.map((one) => doubt(W.unsure.web(one.name), one, () => ask.look.web(one)));
 
   function row(web) {
     const status = stateOf(web), latest = web.versions?.[0], current = state.place.web === web.slug;
     const review = web.caps.can_decide && status === "propuesta", upload = web.caps.can_upload && ["empty", "descartada"].includes(status);
-    const where = href(web), context = [web.late && latest ? W.states[status] : "", project(web, state.projects), latest?.label].filter(Boolean).join(" · ");
+    const where = href(web), context = [status === "unsure" ? W.unsureState : web.late && latest ? W.states[status] : "", project(web, state.projects), latest?.label].filter(Boolean).join(" · ");
     return html`<li class="ok-row" data-key=${web.slug} ?data-open=${current} ?data-new=${review}>
       <span class="ok-row-source">${icon("webs")}</span>
       <a class="ok-row-main" href=${webs.href(where)} aria-current=${current ? "true" : nothing} @click=${select(() => open(where))}>
@@ -54,9 +66,10 @@ export function mountWebs(host, webs, data) {
   function list() {
     const { kind, caps, webs: all, filter } = state;
     if (kind === "loading") return html`<section class="ok-list-area" aria-busy="true">${loading()}</section>`;
-    if (kind !== "ready") return html`<section class="ok-list-area">${empty(W[kind], kind === "down" ? retry : nothing)}</section>`;
+    if (kind !== "ready") return html`<section class="ok-list-area">${kind === "down" ? newDoubts() : nothing}${empty(W[kind], kind === "down" ? retry : nothing)}</section>`;
     const groups = grouped(matching(all, filter));
     return html`<section class="ok-list-area" aria-label=${W.list} @keydown=${walk}>
+      ${newDoubts()}
       ${all.length > 4 || filter ? html`<p class="ok-filter"><input type="search" aria-label=${W.filter} placeholder=${W.filter} maxlength="120" spellcheck="false"
         .value=${filter} @input=${(e) => { state.filter = e.target.value; draw(); }}></p>` : nothing}
       ${repeat(groups, (group) => group.id, ({ id, webs: items }) => html`
@@ -158,6 +171,7 @@ export function mountWebs(host, webs, data) {
     return html`<article class="ok-panel ok-web-panel" ?data-do=${Boolean(web.versions && (web.caps.can_upload || (web.caps.can_decide && version)))} aria-labelledby="ok-web-title" aria-busy=${web.checking ? "true" : nothing}>
       <header class="ok-client-top"><h2 class="ok-panel-title" id="ok-web-title" tabindex="-1">${web.name}</h2>
         ${tools(web, version)}${closeButton(closePanel)}</header>
+      ${doubts(web)}
       ${web.reading || (web.checking && !web.versions) ? loading() : !web.versions ? problemLine(W.unread, retry) : html`
         <div class="ok-web-summary">
           ${meta ? html`<span class="ok-quiet">${meta}</span>` : nothing}
@@ -168,7 +182,7 @@ export function mountWebs(host, webs, data) {
         ${actions(web, version)}
         ${!version ? nothing : html`
           ${versionNote(version) ? html`<p class="ok-panel-text">${versionNote(version)}</p>` : nothing}
-          ${version.failed ? problemLine(W.getHistory, button({ label: T.retry, click: () => webs.detail(web, version) })) : nothing}
+          ${version.failed && !version.sent?.open ? problemLine(W.getHistory, button({ label: T.retry, click: () => webs.detail(web, version) })) : nothing}
           ${quote ? said(quote) : before ? said(before, previous.label) : nothing}
           ${viewer(web, version, compare)}
           ${history(web, version, compare)}

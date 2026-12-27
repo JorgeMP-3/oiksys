@@ -1,7 +1,7 @@
 // Webs with its answers in any order. Two people use it at once, and each read and each save reaches the server when it can,
 // and answers when it can, or never does. Whatever happens, what is on screen is never older than something that has
 // already arrived, no decision is offered over a version that is not the last one there was on coming in, and none is sent
-// before saying that there is a newer one.
+// before saying that there is a newer one. What was sent and got no answer is said until something read since tells what became of it.
 import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { createWebs } from "../public/_frame/v1/webs-state.js";
@@ -16,8 +16,8 @@ const failing = (status) => Object.assign(new Error("no"), { status });
 function server() {
   let clock = 0, last = 0;
   const sites = new Map(["quick", "slow"].map((slug) => [slug, { slug, versions: [], caps: { ...ALL }, open: true }])), settings = { revision: 1, audit: [], used: 10 };
-  const state = (version) => version.decisions.at(-1)?.to_state ?? "propuesta", value = (version) => ({ label: version.label, created_at: version.created_at, state: state(version) });
-  const upload = (site) => { const version = { label: `v${site.versions.length + 1}`, created_at: new Date(Date.UTC(2026, 11, 1) + 1000 * ++clock).toISOString(), decisions: [] }; site.versions.unshift(version); settings.used += 1; return version; };
+  const state = (version) => version.decisions.at(-1)?.to_state ?? "propuesta", value = (version) => ({ label: version.label, created_at: version.created_at, state: state(version), source: version.source });
+  const upload = (site, label = `v${site.versions.length + 1}`, ref = "Otra persona") => { const version = { label, source: { type: "upload", ref }, created_at: new Date(Date.UTC(2026, 11, 1) + 1000 * ++clock).toISOString(), decisions: [] }; site.versions.unshift(version); settings.used += 1; return version; };
   const decide = (version, to_state, comment) => { const decision = { id: ++last, from_state: state(version), to_state, comment }; version.decisions.push(decision); return decision; };
   const save = () => { settings.revision += 1; settings.audit.unshift({ id: settings.revision, action: "settings_changed" }); };
   const administration = () => ({ revision: settings.revision, permissions: {}, audit: settings.audit, storage: { used_bytes: settings.used } });
@@ -26,10 +26,11 @@ function server() {
   function answer(url, body, method) {
     const [, , , slug, , label] = url.split("?")[0].split("/"), site = sites.get(slug);
     if (slug === "admin") { if (method === "PUT") { if (body.expected_revision !== settings.revision) return { status: 409, body: {} }; save(); } return { status: 200, body: administration() }; }
-    if (!slug && method) { const site = { slug: `own${sites.size}`, versions: [], caps: { ...ALL }, open: true }; sites.set(site.slug, site); return { status: 201, body: { web: { id: site.slug, slug: site.slug, name: site.slug, project_id: null } } }; }
+    if (!slug && method) { const site = { slug: body.slug, versions: [], caps: { ...ALL }, open: true }; sites.set(site.slug, site); return { status: 201, body: { web: { id: site.slug, slug: site.slug, name: site.slug, project_id: null } } }; }
     if (!slug) return { status: 200, body: { webs: [...sites.values()].filter((one) => one.open).map(({ slug }) => ({ id: slug, slug, name: slug, project_id: null })), capabilities: ALL } };
     if (!site.open) return { status: 404, body: {} };
-    if (method === "gzip") return { status: 201, body: { version: value(upload(site)) } };
+    if (method === "gzip") { const query = new URLSearchParams(url.split("?")[1]); return { status: 201, body: { version: value(upload(site, query.get("label"), query.get("source_ref"))) } }; }
+    if (url.endsWith("/publish-token")) return site.caps.can_upload ? { status: 200, body: method === "POST" ? { publish_token: "invented" } : { revoked: true } } : { status: 403, body: {} };
     const version = site.versions.find((one) => one.label === label);
     if (!method) return { status: 200, body: label ? { version: value(version), decisions: version.decisions, capabilities: site.caps } : { versions: site.versions.map(value), capabilities: site.caps } };
     if (!site.caps.can_decide) return { status: 403, body: {} };
@@ -47,12 +48,14 @@ async function story(run, steps) {
   const there = server(), waiting = [], told = [], learnt = { labels: new Map(), counts: new Map(), caps: new Map(), settings: there.administration(), gone: new Set(), created: new Set() };
   /** Each decision that somebody confirms, by its comment: the versions there were then, and which one the page had said was the last. */
   let sentBefore = null;
+  /** What was sent and got no answer: which request it was, and how the page says it. */
+  const unheard = new Set(), asks = { last: 0 };
   const confirmed = new Map(), labelsOf = (slug) => there.sites.get(slug).versions.map((version) => version.label);
   const ask = (url, body, method) => {
     const { web, labels, last } = confirmed.get(body?.comment) ?? {};
     // It is said by `check`: what fails here is for the page an answer that did not come.
     if (web && (web.all[0].label !== last || labels.some((label) => !web.all.some((version) => version.label === label)))) sentBefore = body.comment;
-    return new Promise((come, fail) => waiting.push({ url, body, method, come, fail, answer: null }));
+    return new Promise((come, fail) => waiting.push({ url, body, method, come, fail, answer: null, n: ++asks.last }));
   };
   const read = async (url) => { const { status, body } = await ask(url); if (status !== 200) throw failing(status); return body; };
   const webs = createWebs({ read, send: (url, body, method = "POST") => ask(url, body, method), ingest: (url) => ask(url, null, "gzip"), session: async () => ({ user: { projects: [] } }), together: 1, address: { search: () => query, push: (next) => { query = next; }, replace: (next) => { query = next; } } });
@@ -66,6 +69,8 @@ async function story(run, steps) {
   }
   async function come(request, fails) {
     waiting.splice(waiting.indexOf(request), 1);
+    if (fails && request.method) lose(request);
+    else if (!fails && request.answer.status === 200) for (const one of unheard) if (one.tells(request)) unheard.delete(one);
     if (fails) request.method ? request.fail(new Error("offline")) : request.fail(failing(503));
     else {
       const { url, answer: { status, body }, at } = request, [, , , slug, , label] = url.split("?")[0].split("/"), key = `${slug}/${label}`;
@@ -75,7 +80,7 @@ async function story(run, steps) {
       if (status < 300 && slug === "admin") learnt.settings = laterSettings(learnt.settings, body);
       else if (status < 300 && slug && !learnt.gone.has(slug)) {
         const labels = learnt.labels.get(slug) ?? learnt.labels.set(slug, new Set()).get(slug);
-        for (const version of body.versions ?? [body.version]) labels.add(version.label);
+        for (const version of body.versions ?? [body.version].filter(Boolean)) labels.add(version.label);
         // How many decisions there were of each version when it answered.
         for (const [name, n] of request.counted) counts(`${slug}/${name}`, n);
         if (body.decisions) counts(key, body.decisions.length);
@@ -86,14 +91,26 @@ async function story(run, steps) {
     }
     await settle();
   }
-  // An upload and a decision only speak of their own version.
-  const serve = (request) => { reach(request); const slug = request.url.split("?")[0].split("/")[3], label = request.url.split("/")[5]?.split("?")[0] ?? (request.method && request.answer.body.version?.label), site = there.sites.get(slug); request.counted = (site?.versions ?? []).filter((version) => !label || version.label === label).map((version) => [version.label, version.decisions.length]); };
+  /** From now on the page says that nobody knows, until something that is asked for since tells it, or it is seen to be there. */
+  function lose({ url, body, method }) {
+    const [, , , slug, what, label] = url.split("?")[0].split("/"), web = webs.state.webs.find((one) => one.slug === slug), since = asks.last, read = (path) => (request) => !request.method && request.n > since && request.url === path;
+    if (slug === "admin" || slug && !web) return;
+    const add = (name, said, tells) => unheard.add({ name, slug, said, tells });
+    if (!slug) return add(`the new web ${body.slug}`, () => webs.state.lost.some((one) => one.slug === body.slug) || webs.state.webs.some((one) => one.slug === body.slug), read("/api/webs"));
+    if (what === "publish-token") return add("the key", () => web.keyLost, (request) => request.method && request.url === url);
+    if (method === "gzip") { const sent = new URLSearchParams(url.split("?")[1]).get("label"); return add(sent, () => web.lost.some((one) => one.label === sent) || web.all.some((one) => one.label === sent), read(`/api/webs/${slug}`)); }
+    const version = web.all.find((one) => one.label === label);
+    add(`what was decided of ${label}`, () => version.sent?.open || version.decisions?.some((one) => one.comment === body.comment), read(url.replace("/decisions", "")));
+  }
+  // An upload and a decision only speak of their own version, and a key of none.
+  const serve = (request) => { reach(request); const slug = request.url.split("?")[0].split("/")[3], label = request.url.split("/")[5]?.split("?")[0] ?? (request.method && request.answer.body.version?.label), site = there.sites.get(slug); request.counted = (request.url.endsWith("/publish-token") ? [] : site?.versions ?? []).filter((version) => !label || version.label === label).map((version) => [version.label, version.decisions.length]); };
 
   const offered = () => { const web = webs.current(), version = webs.chosen(); return web && version && web.caps.can_decide && webs.settled(web, version) ? { web, version } : null; };
   function check() {
     const where = `run ${run}, after ${told.join(" ")}`;
     assert.equal(sentBefore, null, `${where}: it is sent without saying that there was a newer version`);
     if (webs.state.kind === "ready") for (const slug of learnt.created) assert.ok(learnt.gone.has(slug) || webs.state.webs.some((web) => web.slug === slug), `${where}: ${slug} has just been created`);
+    for (const { name, slug, said } of unheard) assert.ok(webs.state.kind !== "ready" || learnt.gone.has(slug) || said(), `${where}: nobody knows what became of ${name}${slug ? " in " + slug : ""}, and it is not said`);
     for (const web of webs.state.webs) {
       const site = there.sites.get(web.slug);
       assert.ok(!learnt.gone.has(web.slug), `${where}: a web that was refused is still there`);
@@ -115,6 +132,7 @@ async function story(run, steps) {
     if (now && !webs.state.place.version) for (const label of entered) assert.ok(now.web.versions.some((version) => version.label === label), `${where}: ${label} was there on coming in, and ${now.version.label} is offered`);
   }
   const enter = (where) => { const from = webs.state.place; webs.open(where); if (where?.web && (where.web !== from.web || !where.version)) entered = there.sites.get(where.web).versions.map((version) => version.label); };
+  let named = 0;
   const site = () => one([...there.sites.values()].filter((one) => one.versions.length));
   const acts = {
     opens: () => enter({ web: one(["quick", "slow"]) }), closes: () => webs.open(), looks: () => { const slug = one(["quick", "slow"]); enter({ web: slug, version: one(there.sites.get(slug).versions).label }); }, admin: () => webs.open({ admin: true }),
@@ -126,9 +144,14 @@ async function story(run, steps) {
       webs.decide(now.web, now.version, now.version.state === "aprobada" ? "descartada" : "aprobada", comment, now.version.state);
     },
     "comes back": () => webs.fresh(), "comes back after long": () => webs.fresh(true),
-    uploads: () => { const web = webs.current(); if (web?.caps.can_upload && web.versions && !web.checking) webs.write(`/api/webs/${web.slug}/ingest`, null, "gzip", web).then(({ value }) => value && webs.uploaded(web, value.version)); },
+    uploads: () => { const web = webs.current(); if (web?.caps.can_upload && web.versions && !web.checking) webs.upload(web, { label: `own${++named}`, source: "upload", note: "Lo mío" }, null); },
+    "makes a key": () => { const web = webs.current(); if (web?.caps.can_publish && !dice(3)) webs.key(web, one(["POST", "DELETE"])); },
+    checks: () => {
+      const web = webs.current(), version = web?.all?.find((one) => one.sent?.open), [upload] = web?.lost ?? [], [made] = webs.state.lost;
+      if (version) webs.check(web, version); else if (upload) webs.checkUpload(web, upload.fields); else if (made) webs.checkNew(made);
+    },
     saves: () => { const { admin } = webs.state; if (admin) webs.write("/api/webs/admin", { expected_revision: admin.revision }, "PUT", null).then(({ value }) => value && webs.learnSettings(value)); },
-    creates: () => { if (!dice(4)) webs.write("/api/webs", {}, "POST", null).then(({ value }) => value && webs.created(value.web)); },
+    creates: () => { if (!dice(4)) webs.create({ slug: `own${++named}`, name: `own${named}` }); },
     "somebody decides": () => { const version = one(site().versions), was = there.state(version); there.decide(version, was === "propuesta" ? one(DECIDED) : DECIDED.find((state) => state !== was), "Otra persona"); },
     "somebody uploads": () => there.upload(site()), "somebody saves": () => there.save(),
     "the rights change": () => { const { caps } = site(), key = one(["can_decide", "can_upload"]); caps[key] = !caps[key]; },

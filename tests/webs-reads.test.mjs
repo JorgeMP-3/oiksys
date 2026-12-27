@@ -7,7 +7,7 @@ import { websGuidePage } from "../src/render-frame-sheets.mjs";
 import W from "../public/_frame/v1/es-webs.js";
 import T from "../public/_frame/v1/es.js";
 import { createWebs } from "../public/_frame/v1/webs-state.js";
-import { grouped } from "../public/_frame/v1/webs-model.js";
+import { grouped, stateOf, unsure } from "../public/_frame/v1/webs-model.js";
 
 const version = { label: "v1", state: "propuesta" }, ALL = { can_read: true, can_add: true, can_admin: true, can_decide: true, can_upload: true, can_publish: true };
 const names = ["quick", "slow", "third"].map((slug) => ({ id: slug, slug, name: slug, project_id: null }));
@@ -233,7 +233,7 @@ test("coming back reads which webs there are; after long, what cannot be read ag
 test("what became of a decision without an answer is said, and it is never somebody else's", async () => {
   for (const arrived of [true, false]) for (const next of ["check", "aprobada", "descartada"]) {
     const now = { state: "propuesta", decisions: [] }, version = () => ({ label: "v2", state: now.state });
-    let lost = true, down = false;
+    let lost = true, down = false, late;
     const act = (to_state, comment) => { now.decisions.push({ id: now.decisions.length + 1, from_state: now.state, to_state, comment }); now.state = to_state; };
     const read = async (path) => {
       if (down) throw failing(503);
@@ -242,7 +242,7 @@ test("what became of a decision without an answer is said, and it is never someb
     const send = async (_, { state, comment, expected_state: expected }) => {
       const mine = lost;
       lost = false;
-      if (mine && !arrived) return { status: 502, body: null };
+      if (mine && (!arrived || next !== "check")) { late = () => act(state, comment); return { status: 502, body: null }; }
       if (expected !== now.state) return { status: 409, body: { error: { code: "state_conflict" } } };
       act(state, comment);
       return mine ? { status: 502, body: null } : { status: 200, body: { version: version(), decision: now.decisions.at(-1) } };
@@ -259,9 +259,133 @@ test("what became of a decision without an answer is said, and it is never someb
       assert.deepEqual([await webs.check(web, said), webs.state.done?.action], arrived ? [undefined, "aprobada"] : ["notSaved", undefined]);
       continue;
     }
+    // Nothing else is decided until it is known, and what is saved after somebody looked is not somebody else's either.
+    assert.equal(await webs.decide(web, said, next, "Otra vez", "propuesta"), "denied");
+    assert.equal(await webs.check(web, said), "notSaved");
+    if (arrived) late();
     assert.equal(await webs.decide(web, said, next, "Otra vez", "propuesta"), undefined, `${arrived}, ${next}`);
     assert.deepEqual([webs.state.done.action, now.state, now.decisions.length], [next, next, arrived && next === "descartada" ? 2 : 1]);
   }
+});
+
+/** A server that saves, and whose answers may not come: `down`, no read answers; `held`, they wait with what there was; `lost`, no write does. */
+function unheard() {
+  const now = { down: false, lost: true, saves: true, webs: names.slice(0, 1), versions: [{ label: "v1", state: "propuesta", source: { type: "upload" }, decisions: [] }] };
+  const value = ({ decisions, ...version }) => structuredClone(version), find = (path) => now.versions.find(({ label }) => label === path.split("/")[5]);
+  const read = async (path) => { const { held } = now, body = said(path); await held?.promise; return body; };
+  const said = (path) => {
+    if (now.down === true || now.down === "decisions" && path.includes("/versions/")) throw failing(503);
+    if (path === "/api/webs") return { webs: structuredClone(now.webs), capabilities: ALL };
+    if (path === "/api/webs/admin") return { revision: 1, permissions: {}, storage: { used_bytes: 1, warning_bytes: 2 }, audit: [] };
+    return path.includes("/versions/") ? { version: value(find(path)), decisions: structuredClone(find(path).decisions), capabilities: ALL } : { versions: path === "/api/webs/quick" ? now.versions.map(value) : [], capabilities: ALL };
+  };
+  const answer = (body) => { if (now.lost) throw new Error("offline"); return { status: 200, body }; };
+  const send = async (path, body) => {
+    if (path.endsWith("/publish-token")) return answer(body ? { publish_token: "invented" } : { revoked: true });
+    const web = path === "/api/webs" && { id: body.slug, slug: body.slug, name: body.name, project_id: null };
+    if (web) { if (now.saves) now.webs.push(web); return answer({ web }); }
+    const version = find(path), decision = { id: version.decisions.length + 1, from_state: version.state, to_state: body.state, comment: body.comment };
+    if (now.saves) { version.decisions.push(decision); version.state = body.state; }
+    return answer({ version: value(version), decision });
+  };
+  const ingest = async (path) => {
+    const query = new URLSearchParams(path.split("?")[1]), version = { label: query.get("label"), state: "propuesta", source: { type: query.get("source_type"), ...(query.has("source_ref") ? { ref: query.get("source_ref") } : {}) }, decisions: [] };
+    if (now.saves) now.versions.unshift(version);
+    return answer({ version: value(version) });
+  };
+  let query = "?web=quick";
+  const webs = createWebs({ read, send, ingest, session: async () => ({ user: { projects: [] } }), together: 20, address: { search: () => query, push: (next) => { query = next; }, replace: (next) => { query = next; } } });
+  return { webs, now, opened: async () => { await webs.start(); await turn(); await turn(); } };
+}
+
+test("whoever closes without knowing whether their decision was saved goes on being told so until it can be read", async () => {
+  for (const saves of [true, false]) {
+    const { webs, now, opened } = unheard();
+    await opened();
+    const web = webs.current(), version = webs.chosen(), says = () => [stateOf(web), unsure(version), version.sent?.open === true, webs.settled(web, version)];
+    Object.assign(now, { saves, down: "decisions" });
+    assert.equal(await webs.decide(web, version, "aprobada", "Adelante", "propuesta"), "unknown");
+    assert.deepEqual(says(), ["unsure", true, true, false]);
+    now.down = true;
+    // Whatever they do, while nothing can be read it is not «Espera decisión», and nothing is offered.
+    for (const act of [() => webs.check(web, version), () => webs.detail(web, version), () => webs.fresh(), () => webs.open(), () => webs.open({ web: "quick" })]) {
+      await act();
+      await turn();
+      assert.deepEqual([version.sent?.open, unsure(version), webs.settled(web, version)], [true, true, false], String(act));
+    }
+    assert.equal(await webs.check(web, version), "unknown");
+    // The state alone is read: it is said, and still not whether it was theirs.
+    now.down = "decisions";
+    await webs.fresh();
+    await turn();
+    assert.deepEqual([version.state, unsure(version), version.sent.open, webs.settled(web, version)], [saves ? "aprobada" : "propuesta", false, true, false]);
+    now.down = false;
+    await webs.fresh();
+    await turn();
+    await turn();
+    assert.deepEqual([...says(), version.decisions.length], [saves ? "aprobada" : "propuesta", false, false, true, saves ? 1 : 0]);
+  }
+});
+
+test("a read that had been asked for before does not say that a decision or an upload was not saved", async () => {
+  const { webs, now, opened } = unheard(), fields = { label: "v2", source: "upload", note: "" };
+  await opened();
+  const web = webs.current(), version = webs.chosen(), held = now.held = Promise.withResolvers(), before = [webs.detail(web, version), webs.fresh()];
+  now.held = null;
+  assert.deepEqual([await webs.decide(web, version, "aprobada", "Adelante", "propuesta"), await webs.upload(web, fields, null)], ["unknown", "unknown"]);
+  // What is asked for from now on fails: only what was already on its way arrives.
+  now.down = true;
+  held.resolve();
+  await Promise.all(before);
+  await turn();
+  assert.deepEqual([version.sent.open, unsure(version), web.lost.length], [true, true, 1]);
+  now.down = false;
+  await webs.fresh();
+  await turn();
+  await turn();
+  assert.deepEqual([version.sent, version.state, web.lost, web.versions.map(({ label }) => label)], [undefined, "aprobada", [], ["v2", "v1"]]);
+});
+
+test("an upload, a new web and a key whose answer was lost are said until they can be read, and are never somebody else's", async () => {
+  for (const saves of [true, false]) {
+    const { webs, now, opened } = unheard(), fields = { label: "v2", source: "upload", note: "La portada" }, body = { slug: "casa", name: "Casa" };
+    await opened();
+    const web = webs.current(), labels = () => web.all.map(({ label }) => label);
+    now.saves = saves;
+    assert.deepEqual([await webs.upload(web, fields, null), (await webs.create(body)).problem], ["unknown", "unknown"]);
+    now.down = true;
+    await webs.fresh();
+    assert.deepEqual([await webs.checkUpload(web, fields), await webs.checkNew(body)], ["unknown", "unknown"]);
+    assert.deepEqual([web.lost.map(({ label }) => label), webs.state.lost.map(({ name }) => name)], [["v2"], ["Casa"]]);
+    now.down = false;
+    assert.deepEqual([await webs.checkUpload(web, fields), await webs.checkNew(body)], saves ? [undefined, undefined] : ["notSaved", "notSaved"]);
+    assert.deepEqual([web.lost, webs.state.lost, labels(), webs.state.webs.some(({ slug }) => slug === "casa")], [[], [], saves ? ["v2", "v1"] : ["v1"], saves]);
+    if (saves) continue;
+    // Another person was there first, with the same name for something else.
+    now.versions.unshift({ label: "v2", state: "propuesta", source: { type: "upload", ref: "Otra cosa" }, decisions: [] });
+    now.webs.push({ id: "x", slug: "casa", name: "La casa", project_id: null });
+    assert.deepEqual([await webs.checkUpload(web, fields), await webs.checkNew(body)], ["notSaved", "notSaved"]);
+  }
+  const { webs, now, opened } = unheard();
+  await opened();
+  const web = webs.current();
+  assert.equal((await webs.key(web, "POST")).problem, "unknown");
+  await webs.fresh();
+  assert.equal(web.keyLost, true, "no read says which key there is");
+  now.lost = false;
+  assert.deepEqual([(await webs.key(web, "DELETE")).problem, web.keyLost], [undefined, false]);
+});
+
+test("whoever uploaded a version reads on coming back that somebody discarded it, and why", async () => {
+  const { webs, now, opened } = unheard();
+  await opened();
+  const version = webs.chosen();
+  now.versions[0].decisions.push({ id: 1, from_state: "propuesta", to_state: "descartada", comment: "Falta el pie" });
+  now.versions[0].state = "descartada";
+  await webs.fresh();
+  await turn();
+  await turn();
+  assert.deepEqual([webs.chosen() === version, stateOf(webs.current()), version.decisions.at(-1).comment, version.doubt], [true, "descartada", "Falta el pie", 0]);
 });
 
 test("a first read that had begun before the web was opened does not say which is the last version", async () => {

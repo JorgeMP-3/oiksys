@@ -27,7 +27,8 @@ export function administration(webs) {
   // (`touched`): from then on the form is theirs until it is saved or closed, whatever is read meanwhile. `draft`: which form it is.
   let original = null, draft = 0, touched, permissions, warning, people, roles, ids, problem, check, unnamed, comment, extra, person, saving, failed;
   // How the save of a form that was closed ended, when it was not saved. `loads`: only the last names asked for are shown.
-  let earlier = "", loads = 0;
+  // `unsure`: nobody knows yet whether the last thing sent was saved.
+  let earlier = "", loads = 0, unsure = false;
   function reset(value) {
     original = value;
     draft++;
@@ -38,11 +39,12 @@ export function administration(webs) {
     check = null;
     saving = touched = false;
   }
-  /** Whoever closes it leaves what was not saved. */
+  /** Whoever closes it leaves what was not saved, and is still told when they come back if nobody knew whether it was. */
   function left() {
     if (!original) return;
     original = null;
-    earlier = "";
+    earlier = unsure ? t.earlierUnknown : "";
+    unsure = false;
   }
   async function load() {
     const mine = ++loads;
@@ -106,6 +108,7 @@ export function administration(webs) {
     if (!code) return saved(form, value);
     if (code === "changed") return compare(form, t.unread);
     saving = false;
+    unsure = code === "unknown";
     problem = problemText(code);
     if (code === "unknown") check = () => compare(form, problemText(code));
     draw();
@@ -124,6 +127,7 @@ export function administration(webs) {
     draw();
     const now = await webs.readAdmin(), { known, sent } = form;
     if (!original || form.draft !== draft) return;
+    unsure &&= !now;
     // It had been saved, and it was its answer that did not come.
     if (now?.audit.some((one) => one.action === "settings_changed" && one.comment === sent.comment && same(one.after_value, sent) && !known.audit.some(({ id }) => id === one.id))) return saved(form, now);
     saving = false;

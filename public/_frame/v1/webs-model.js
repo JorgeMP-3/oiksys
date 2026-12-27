@@ -54,10 +54,12 @@ export function laterSettings(known, said) {
 }
 
 /** The group of a web is the state of its last version; one that came late stays where it was (webs-state.js). */
-export const stateOf = (web) => (web.reading ? "reading" : !web.versions ? "unread" : !web.versions.length ? "empty" : STATES.includes(web.versions[0].state) ? web.versions[0].state : "unread");
+/** Something was decided of it, its answer was lost and its state has not been read since. */
+export const unsure = (version) => Boolean(version?.sent?.open && !version.sent.read);
+export const stateOf = (web) => (web.reading ? "reading" : !web.versions ? "unread" : !web.versions.length ? "empty" : unsure(web.versions[0]) ? "unsure" : STATES.includes(web.versions[0].state) ? web.versions[0].state : "unread");
 /** What waits for somebody goes first. */
 export function grouped(webs) {
-  return ["propuesta", "empty", "aprobada", "descartada", "unread", "late"].map((id) => ({ id, webs: webs.filter((web) => (web.late ? "late" : stateOf(web)) === id) })).filter((group) => group.webs.length);
+  return ["unsure", "propuesta", "empty", "aprobada", "descartada", "unread", "late"].map((id) => ({ id, webs: webs.filter((web) => (web.late ? "late" : stateOf(web)) === id) })).filter((group) => group.webs.length);
 }
 const plainText = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 export const matching = (webs, text) => { const wanted = plainText(text.trim()); return wanted ? webs.filter((web) => plainText(web.name).includes(wanted)) : webs; };

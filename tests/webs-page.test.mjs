@@ -118,6 +118,108 @@ for (const { name, launch, context } of browsers().filter(({ name }) => ["chromi
       assert.deepEqual([await box.count(), saved.map((one) => one.to_state)], [0, ["descartada", "aprobada"]]);
     });
 
+    open("while it cannot be read, a decision whose answer was lost is not «Espera decisión», also once its form is closed", "management", async ({ page, origin }) => {
+      const at = "/api/webs/escapada-salina/versions/v2", ui = page.locator(".ok-panel"), box = page.locator("dialog[open]"), row = page.locator("[data-key=escapada-salina]"), saved = [];
+      const press = (where, name) => where.getByRole("button", { name, exact: true }).click(), doubt = ui.getByText("No se sabe si se ha guardado lo que decidiste de v2.");
+      let down = false;
+      const states = (body) => ({ ...body, versions: body.versions.map((one) => (one.label === "v2" ? { ...one, state: saved.at(-1)?.to_state ?? one.state } : one)) });
+      await answer(page, at, (body) => ({ ...body, version: { ...body.version, state: saved.at(-1)?.to_state ?? body.version.state }, decisions: [...body.decisions, ...saved] }));
+      await answer(page, "/api/webs/escapada-salina", states);
+      // The server keeps it, and from then on there is no network.
+      await page.route("**/api/webs/**", async (route) => {
+        if (route.request().method() === "POST") {
+          const { state, comment, expected_state: before } = route.request().postDataJSON();
+          saved.push({ id: 1000, actor_id: "00000000-0000-4000-8000-000000000009", created_at: new Date().toISOString(), from_state: before, to_state: state, comment });
+          down = true;
+        }
+        return down ? route.abort() : route.fallback();
+      });
+      await page.goto(origin + "/next/webs/?web=escapada-salina");
+      await press(ui, "Aprobar");
+      await box.locator("textarea").fill("Se entiende a la primera.");
+      await press(box, "Aprobar");
+      await box.getByText("No se sabe si se ha guardado.").waitFor();
+      await press(box, "Comprobar");
+      await box.getByRole("button", { name: "Comprobar" }).and(page.locator(":enabled")).waitFor();
+      await box.getByText("No se sabe si se ha guardado.").waitFor();
+      await press(box, "Cancelar");
+      await doubt.waitFor();
+      const said = async () => [await ui.getByText("Espera decisión").count(), await ui.getByText("Sin confirmar").count() > 0, await ui.getByRole("button", { name: "Aprobar", exact: true }).isDisabled(), await ui.getByRole("button", { name: "Descartar", exact: true }).isDisabled()];
+      assert.deepEqual(await said(), [0, true, true, true]);
+      await press(ui, "Comprobar");
+      await ui.getByRole("button", { name: "Comprobar" }).and(page.locator(":enabled")).waitFor();
+      assert.deepEqual(await said(), [0, true, true, true]);
+      if (await row.isVisible()) assert.match(await row.innerText(), /Sin confirmar/);
+      down = false;
+      await press(ui, "Comprobar");
+      await page.locator(".ok-done").getByText("Aprobada").waitFor();
+      assert.deepEqual([await doubt.count(), await ui.getByText("Se entiende a la primera.").count() > 0, saved.length], [0, true, 1]);
+    });
+
+    open("an upload, a new web and a key whose answer was lost keep saying so on the page, and are looked for from there", "management", async ({ page, origin }) => {
+      const ui = page.locator(".ok-panel"), box = page.locator("dialog[open]"), press = (where, name) => where.getByRole("button", { name, exact: true }).click();
+      const lost = "No se sabe si se ha guardado.", added = [], made = [];
+      let down = false;
+      await answer(page, "/api/webs/escapada-salina", (body) => ({ ...body, versions: [...added, ...body.versions] }));
+      await answer(page, "/api/webs", (body) => ({ ...body, webs: [...body.webs, ...made] }));
+      await page.route("**/api/webs**", (route) => (down || route.request().method() !== "GET" ? (down = true, route.abort()) : route.fallback()));
+      await page.goto(origin + "/next/webs/?web=escapada-salina");
+      await press(ui, "Más acciones");
+      await page.getByRole(await page.getByRole("menuitem", { name: "Subir versión" }).count() ? "menuitem" : "button", { name: "Subir versión", exact: true }).last().click();
+      await box.locator("input[type=file]").last().setInputFiles({ name: "index.html", mimeType: "text/html", buffer: Buffer.from("<!doctype html><title>Hotel</title>") });
+      const label = await box.getByLabel("Nombre de la versión").inputValue(), looked = () => box.getByRole("button", { name: "Comprobar" }).and(page.locator(":enabled")).waitFor();
+      await box.getByLabel("Qué cambia").fill("Con los precios.");
+      await press(box, "Subir");
+      await box.getByText(lost).waitFor();
+      await press(box, "Comprobar");
+      await looked();
+      await box.getByText(lost).waitFor();
+      // It was not saved: the file and what they wrote are still there, and it can be sent again.
+      down = false;
+      await press(box, "Comprobar");
+      await box.getByText("No se guardó.").waitFor();
+      assert.deepEqual([await box.getByLabel("Qué cambia").inputValue(), await box.getByText("index.html · ").count()], ["Con los precios.", 1]);
+      await press(box, "Subir");
+      await box.getByText(lost).waitFor();
+      await press(box, "Comprobar");
+      await looked();
+      await press(box, "Cancelar");
+      await ui.getByText(`No se sabe si se ha subido ${label}.`).waitFor();
+      // It had arrived, and with network again it is there.
+      const first = (await (await page.request.get(origin + "/api/webs/escapada-salina")).json()).versions[0];
+      added.push({ ...first, label, state: "propuesta", source: { type: "upload", ref: "Con los precios." }, created_at: new Date().toISOString() });
+      down = false;
+      await press(ui, "Comprobar");
+      await page.locator(".ok-done").getByText("Versión subida").waitFor();
+      await ui.getByText(`Hay una más nueva: ${label}.`).or(ui.locator(".ok-web-summary", { hasText: label })).first().waitFor();
+
+      // The key: nothing says which one there is, and to make another does no harm.
+      await press(ui, "Más acciones");
+      await page.getByRole(await page.getByRole("menuitem", { name: "Clave de publicación" }).count() ? "menuitem" : "button", { name: "Clave de publicación", exact: true }).last().click();
+      await press(box, "Generar clave");
+      await box.getByText("No se sabe si se ha generado. Genera otra: la anterior deja de valer.").waitFor();
+      assert.equal(await box.getByRole("button", { name: "Generar clave" }).isDisabled(), false);
+      await press(box, "Cancelar");
+      await ui.getByText("No se sabe si ha cambiado la clave de publicación.").waitFor();
+      down = false;
+
+      await page.goto(origin + "/next/webs/");
+      await page.locator("[data-ok-action]").click();
+      await box.getByLabel("Nombre de la web").fill("Casa Nueva");
+      await press(box, "Crear web");
+      await box.getByText(lost).waitFor();
+      await press(box, "Comprobar");
+      await looked();
+      assert.equal(await box.getByLabel("Nombre de la web").inputValue(), "Casa Nueva");
+      await press(box, "Cancelar");
+      const doubt = page.getByText("No se sabe si se ha creado «Casa Nueva».");
+      await doubt.waitFor();
+      down = false;
+      await page.locator(".ok-problem", { has: doubt }).getByRole("button", { name: "Comprobar" }).click();
+      await page.locator(".ok-done").getByText("No se guardó").waitFor();
+      assert.equal(await doubt.count(), 0);
+    });
+
     open("in the permissions, what is missing does not offer to throw away what was marked", "admin", async ({ page, origin }) => {
       let down = true;
       // Somebody saves while the server reads the two halves of this answer.
@@ -138,6 +240,20 @@ for (const { name, launch, context } of browsers().filter(({ name }) => ["chromi
       await form.waitFor();
       assert.equal(await first.isChecked(), !was, "reading the names again keeps what was marked");
       assert.ok(await form.locator("select option").count() > 2);
+      // Its answer is lost and it cannot be read: whoever closes it is still told when they come back.
+      await page.route("**/api/webs/admin", (route) => route.abort());
+      await form.getByLabel("Por qué lo cambias").fill("Entra una persona nueva.");
+      await form.getByRole("button", { name: "Guardar permisos" }).click();
+      await form.getByText("No se sabe si se ha guardado.").waitFor();
+      await form.getByRole("button", { name: "Comprobar" }).click();
+      await form.getByRole("button", { name: "Comprobar" }).waitFor();
+      await form.getByText("No se sabe si se ha guardado.").waitFor();
+      await page.keyboard.press("Escape");
+      await page.locator(".ok-web-panel").waitFor({ state: "detached" });
+      await page.unroute("**/api/webs/admin");
+      await answer(page, "/api/webs/admin", (body) => body);
+      await page.getByRole("link", { name: "Permisos y espacio" }).click();
+      await page.locator(".ok-web-panel").getByText("No sabemos si el cambio anterior se ha guardado. Mira el historial de abajo.").waitFor();
     });
 
     open("a new web says when the clients could not be read", "studio", async ({ page, origin }) => {
