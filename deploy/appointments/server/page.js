@@ -14,6 +14,8 @@ const outcome = ({ date, time, moved }) => (found) => (!moved ? (found ? t.kept 
 const DAY_MS = 86400_000, at = (day) => new Date(day + "T12:00:00Z"), move = (day, n) => new Date(+at(day) + n * DAY_MS).toISOString().slice(0, 10);
 const say = (day, options) => { const text = at(day).toLocaleDateString("es-ES", { timeZone: "UTC", ...options }); return text[0].toUpperCase() + text.slice(1); };
 const monday = (day) => move(day, -((at(day).getUTCDay() + 6) % 7));
+// Somebody else was there before: the appointment is gone, or is not as it was on screen.
+const other = { 404: t.unknown, 409: t.changed };
 const LATE = 10_000, AGAIN = 1000, OLD = 60_000;
 let names = new Map(), week = null, from = params.get("fecha"), item = params.get("item"), csrf = null, reload = null, saving = false, said = "", turn = 0;
 
@@ -95,12 +97,12 @@ function form(visit = null) {
     saving = false;
     // Whoever closed meanwhile reads what came of it in the week.
     if (status === (visit ? 200 : 201)) return known(sent, box.open ? "" : t.kept, t.keptUnread);
-    if (visit && [404, 409].includes(status)) return known(sent, t.changed, t.unread);
+    if (visit && other[status]) return known(sent, other[status], t.unread);
     if (status === 409) return known(sent, t.kept, t.keptUnread);
     if (status === 410) return known(sent, t.gone, t.gone);
     if (!box.open) return asked ? search() : load(t.failed);
     if (!asked) remember(null);
-    look(asked ? t.unsure : t.refused[status] ?? t.failed);
+    look(asked ? (visit ? t.unsureMove : t.unsure) : t.refused[status] ?? t.failed);
   }
   const box = dialog(visit ? t.moving(names.get(visit.client) ?? t.hidden) : t.make, el("form", { id: "cit-new", class: "ok-dialog-b", onsubmit: submit }, fields, wrong), el("div", { class: "ok-dialog-f" }, leave, send));
   look();
@@ -112,7 +114,7 @@ async function change(path, body, node) {
   const status = await save(path, body);
   // One that has just been cancelled is not looked for: the week stays where it was.
   if (path === "anular" || item !== body.id) item = null;
-  await load(status === 200 ? "" : status === null ? t.lost : [404, 409].includes(status) ? t.changed : t.failed, status === 200 ? t.keptUnread : status === null ? t.unsureUnread : t.unread);
+  await load(status === 200 ? "" : status === null ? t.lost : other[status] ?? t.failed, status === 200 ? t.keptUnread : status === null ? t.unsureUnread : t.unread);
 }
 function cancel(visit, name, node) {
   const box = dialog(t.sure(visit.time, name), el("div", { class: "ok-dialog-b" }, t.sureAbout), el("div", { class: "ok-dialog-f" }, button(t.keep, () => box.close()),

@@ -24,9 +24,9 @@ if (own.length) {
   named?.remove();
   for (const other of document.querySelectorAll(".ok-standin-actions .is-primary:not([data-ok-own])")) other.classList.remove("is-primary");
 } else if (named?.dataset.okAdminsNamed) {
-  const { okAdminsNamed: sentence, okAdminsThere: there } = named.dataset, { user } = session;
+  const { okAdminsNamed: sentence, okAdminsThere: there } = named.dataset, me = session.user?.can_manage_roles === true ? session.user.display_name : null;
   Promise.all([import("./admins-model.js"), import("./es.js")])
-    .then(([{ nameAdministrators }, { default: T }]) => nameAdministrators(named, (user?.can_manage_roles === true && there) || sentence, T.admins, undefined, user?.display_name), () => {});
+    .then(([{ nameAdministrators }, { default: T }]) => nameAdministrators(named, (me !== null && there) || sentence, T.admins, undefined, me), () => {});
 }
 
 // A table written in the document («Cómo se conecta»): in its phone form its box is not a stop of the keyboard.

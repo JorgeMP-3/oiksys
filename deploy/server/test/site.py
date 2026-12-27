@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import tarfile
 import tempfile
+import time
 from types import SimpleNamespace
 import unittest
 from unittest.mock import mock_open, patch
@@ -359,6 +360,41 @@ class Installation(unittest.TestCase):
         with patch("sys.argv", ["oiksys", "restore", "copy.tar.gz"]):
             self.ops["main"]()
         self.assertEqual(calls, ["detach", Path("copy.tar.gz")])
+
+    def test_the_operator_reads_each_step_while_the_operation_goes_on(self):
+        self.setup.__globals__["QUIET"] = 0.3
+        read = []
+
+        class Terminal(StringIO):
+            buffer = SimpleNamespace(write=lambda text: read.append((time.monotonic(), text.decode())), flush=lambda: None)
+
+            def write(self, text):
+                read.append((time.monotonic(), text))
+        with tempfile.TemporaryFile() as output:
+            pid = os.fork()
+            if pid == 0:
+                os.dup2(output.fileno(), 1)
+                os.write(1, b"first\n")
+                time.sleep(1)
+                os.write(1, b"last\n")
+                os._exit(3)
+            with redirect_stderr(Terminal()), self.assertRaises(SystemExit) as ended:
+                self.ops["follow"](pid, output)
+        at = {text.strip(): when for when, text in read}
+        self.assertEqual((ended.exception.code, read[0][1], read[-1][1]), (3, "first\n", "last\n"))
+        self.assertGreater(at["last"] - at["first"], 0.5)
+        self.assertTrue(any("Sigue en marcha." in text for text in at), "it says so when what it runs writes nothing")
+
+    @patch("os.getuid", return_value=0)
+    def test_somebody_who_asks_meanwhile_reads_the_step(self, _getuid):
+        self.addCleanup(os.umask, os.umask(0o077))
+        with redirect_stdout(StringIO()) as said:
+            self.ops["say"]("accountsData")
+        step = self.ops["TEXT"]["steps"]["accountsData"]
+        self.assertRegex(said.getvalue(), r"^== \d+:\d\d · " + re.escape(step))
+        with patch("fcntl.flock", side_effect=BlockingIOError), patch("sys.argv", ["oiksys", "status"]), \
+                self.assertRaisesRegex(SystemExit, "Maintenance in progress.*\n" + re.escape(step)):
+            self.ops["main"]()
 
     def test_incomplete_restore_does_not_claim_the_server(self):
         source = self.state.parent / "empty.tgz"

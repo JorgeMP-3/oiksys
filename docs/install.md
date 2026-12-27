@@ -151,7 +151,7 @@ one is missing, and who can register it.
 | What they do | What to give |
 |---|---|
 | See the appointments in Citas, today's ones in Inicio, and the last and the next one on the page of the client | **Citas → Ver citas** and **Clientes → Leer** |
-| Note and cancel them | Also **Citas → Apuntar y anular citas** |
+| Note them, move them to another day or time and cancel them | Also **Citas → Apuntar y anular citas** |
 | Say that somebody has arrived, on the day of the appointment | Also **Citas → Decir que ha llegado** |
 
 Give the same clients in every row. Citas keeps the identifier of a client and never its name, which the portal adds for
@@ -159,8 +159,19 @@ whoever may read it. **Without «Clientes → Leer», an appointment says «Sin 
 
 Reload the page as one of them. **Citas** is in the menu. Note an appointment for today with **Nueva cita** and check whose it is
 there and in Inicio. Then sign in as somebody without the permission. Citas is not in their menu, Inicio says nothing of it and
-`/citas/` answers that they have no access. The time of an appointment cannot be changed: cancel it and note it again. Those of more than
-730 days ago are deleted. To take the application away, see [Remove an application](#remove-an-application).
+`/citas/` answers that they have no access. An owner without the permission reads there where they give it to themselves.
+Appointments of more than 730 days ago are deleted. To take the application away, see [Remove an application](#remove-an-application).
+
+**What Citas does not do**, to know it before a company counts on it:
+
+- **It does not say that two appointments clash.** It knows the client, the day and the time, and not who attends, where or for
+  how long. Two at the same time are saved without a warning.
+- **It does not repeat an appointment.** A weekly class is noted once for each week.
+- **It does not divide a client.** Whoever sees the appointments of a client sees all of them, with what each one is for, and
+  «Ha llegado» is also for all. For a part that not everybody may see, register another client.
+
+An installation that already has Citas gets the one of a new release in two steps, and its appointments stay: first
+[`update`](#update-and-return), and then `update-app appointments deploy/appointments`, as [below](#update-an-application).
 
 ### Recover from a full disk
 
@@ -228,7 +239,7 @@ Services restart after a host reboot unless deliberately stopped. Keep logs, inv
 - **Too many sign-in attempts**. The server allows ten password submissions per source IP in a 60-second interval, across all accounts and browsers. An eleventh attempt ends that login flow. Wait one minute and open the sign-in page again, or use another network. There is no account lock. A shared network shares this allowance. Connect clients directly to Caddy, since an extra proxy could make everyone appear to have the same address. While the services run, `status` reports submissions and addresses over the limit in active intervals, plus failed sign-in events and the number of times a source exceeded its allowance in the last 24 hours. Unknown addresses also use the allowance. Authentik does not create an event for every unknown address.
 - **Wrong mail relay or `iam_unavailable`**. Check `sudo docker logs oiksys-invitations-1`. For `SSLCertVerificationError`, correct the relay's hostname and certificate chain. To replace the relay or password, run the command below. It asks for the new password, restarts delivery and resumes an unfinished installation. If interrupted, run `sudo deploy/server/oiksys start`. The settings and password switch together. Repeating `smtp` with the intended values is safe. Confirm delivery in the recipient's inbox. If the first invitation had already been accepted by SMTP, use `resend` for a new one.
 - **Unavailable HTTPS**. Check `sudo docker logs oiksys-proxy-1`, both A records, the absence of AAAA records, TCP 80/443, the clock and outbound access to the certificate authority. Correct the cause, then run `sudo deploy/server/oiksys stop` followed by `sudo deploy/server/oiksys start` so Caddy retries without waiting for its own timer. For a failed image download, `start` alone retries.
-- **Connection lost during maintenance**. Backup, restore, update and rollback continue without the terminal. Reconnect and run `sudo deploy/server/oiksys status`. If busy, wait and check again. If interrupted, run `sudo deploy/server/oiksys start`. It restores the last confirmed release and rebuilds the portal if needed. Check the revision and the backup destination before retrying. Use a fresh path for a new copy.
+- **Connection lost during maintenance**. Backup, restore, update and rollback continue without the terminal. Reconnect and run `sudo deploy/server/oiksys status`. If busy, it says which step it is in: wait and check again. If interrupted, run `sudo deploy/server/oiksys start`. It restores the last confirmed release and rebuilds the portal if needed. Check the revision and the backup destination before retrying. Use a fresh path for a new copy.
 
 ```sh
 sudo deploy/server/oiksys smtp --smtp-host smtp.workshop.example \
@@ -329,7 +340,7 @@ sudo deploy/server/oiksys install portal.workshop.test id.workshop.test \
 sudo python3 deploy/server/test/boundary.py
 ```
 
-Type `owner@workshop.test` again when it asks for the owner's address. It is the only question. The first installation downloads the images and prepares the accounts database, which takes [several minutes](installation-rehearsal.md#resources). It ends with a line that starts with `Portal https://portal.workshop.test`. The second command checks the certificates, the public routes and the published ports.
+Type `owner@workshop.test` again when it asks for the owner's address. It is the only question. The first installation downloads the images and prepares the accounts database, which takes [several minutes](installation-rehearsal.md#resources). The terminal names each step when it begins and, when a step writes nothing for 30 seconds, says «Sigue en marcha». It ends with a line that starts with `Portal https://portal.workshop.test`. The second command checks the certificates, the public routes and the published ports.
 
 ### 2. Names
 

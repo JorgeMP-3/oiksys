@@ -271,7 +271,6 @@ def first_start(marker):
         staging = STATE / ".release"
         if staging.exists():
             shutil.rmtree(staging)
-        say("build")
         stage(staging, marker.read_text())
         staging.rename(RELEASE)
         flush_directory(STATE)
@@ -294,6 +293,7 @@ def first_start(marker):
 
 
 def build(destination=RELEASE):
+    say("build")
     with (destination / "source.tar.gz").open("rb") as source:
         run("docker", "build", "-t", "oiksys-local:" + revision(destination),
             "-f", "deploy/server/Dockerfile", "-", stdin=source)
@@ -369,7 +369,6 @@ def start():
     config = json.loads(SETTINGS.read_text())
     if subprocess.run(["docker", "image", "inspect", "oiksys-local:" + revision()],
                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
-        say("build")
         build()
     routes = applications.configure(STATE, revision())
     say("accounts")

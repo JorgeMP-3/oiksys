@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
+import { generateKeyPairSync, sign } from "node:crypto";
+import { once } from "node:events";
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
+import { appointments } from "../deploy/appointments/server/application.mjs";
 import { addDays, book, localDay, Refused } from "../deploy/appointments/server/book.mjs";
 import { homeReads } from "../public/_frame/v1/home-reads.js";
 import { tempDir } from "../test-support/tmp.mjs";
@@ -55,6 +59,62 @@ test("an appointment that was cancelled does not come back when somebody asks fo
   day = addDays(TODAY, 31);
   assert.equal(app.forget(), 1);
   assert.deepEqual(app.make(one, ana), { id: id(1) });
+});
+
+test("an appointment is moved once to another day or time, and never over what somebody else has done", () => {
+  const app = visits(), one = { id: id(1), client: "cl_a", date: TODAY, time: "09:15", reason: "Clase" }, to = { id: id(1), revision: 0, date: addDays(TODAY, 7), time: "17:00" };
+  app.make(one, ana);
+  assert.deepEqual([app.move(to), app.move(to)], [{ revision: 1 }, { revision: 1 }], "asked twice, as when the answer is lost");
+  assert.deepEqual(app.list({ from: to.date, reads: all, can, person: bea }).items.map(({ date, time, reason, revision }) => [date, time, reason, revision]), [[to.date, "17:00", "Clase", 1]]);
+  assert.deepEqual([app.home({ reads: all, can }).items, app.record("cl_a").items.map(({ text }) => text)], [[], ["4 ene · 17:00 · Clase"]]);
+  assert.throws(() => app.move({ ...to, time: "18:00" }), refused(409), "it was moved meanwhile");
+  for (const wrong of [{ date: "2026-02-30" }, { date: null }, { time: "24:00" }, { revision: "1" }, { revision: undefined }]) assert.throws(() => app.move({ ...to, revision: 1, ...wrong }), refused(422), JSON.stringify(wrong));
+  assert.throws(() => app.move({ ...to, id: id(2) }), refused(404));
+  app.move({ ...to, revision: 1, date: TODAY });
+  app.arrive({ id: id(1), revision: 2, done: true }, ana);
+  assert.throws(() => app.move({ ...to, revision: 3 }), refused(409), "whoever has arrived is not moved");
+  // Whoever asks again to note it as it was at first is told that it is there.
+  assert.throws(() => app.make(one, ana), refused(409));
+});
+
+test("from the page of a client the next appointment is opened, or the last one if there is none to come", () => {
+  const app = visits(), visit = (n, days) => app.make({ id: id(n), client: "cl_a", date: addDays(TODAY, days), time: "10:00", reason: "Clase" }, ana);
+  assert.equal(app.ofClient("cl_a"), null);
+  visit(1, -14); visit(2, -7);
+  assert.equal(app.ofClient("cl_a").id, id(2));
+  visit(3, 14); visit(4, 7);
+  assert.equal(app.ofClient("cl_a").id, id(4));
+});
+
+test("the appointments that version 1.0.0 wrote are there with the new one, and can be moved and cancelled", () => {
+  const db = new DatabaseSync(":memory:");
+  db.exec(`CREATE TABLE visits (id TEXT PRIMARY KEY, client TEXT NOT NULL, date TEXT NOT NULL, time TEXT NOT NULL,
+      reason TEXT NOT NULL, made_by TEXT NOT NULL, made_at INTEGER NOT NULL, arrived_by TEXT, revision INTEGER NOT NULL DEFAULT 0);
+    CREATE INDEX visits_by_day ON visits (date, time)`);
+  for (const [n, time, arrived, revision] of [[1, "09:15", ana, 1], [2, "10:15", null, 0], [3, "11:15", null, 2]])
+    db.prepare("INSERT INTO visits VALUES (?, 'cl_a', ?, ?, 'Clase', ?, 0, ?, ?)").run(id(n), TODAY, time, ana, arrived, revision);
+  const app = book(db, { retention: 30, day: () => TODAY }), now = () => app.list({ from: TODAY, reads: all, can, person: ana }).items.map(({ time, arrived, revision }) => [time, arrived, revision]);
+  assert.deepEqual(now(), [["09:15", true, 1], ["10:15", false, 0], ["11:15", false, 2]]);
+  app.move({ id: id(3), revision: 2, date: TODAY, time: "12:00" });
+  app.cancel({ id: id(2), revision: 0 });
+  assert.deepEqual(now(), [["09:15", true, 1], ["12:00", false, 3]]);
+});
+
+test("a portal that takes more than two seconds is waited for, and one that does not answer leaves nothing saved, before the gateway gives up", { timeout: 20_000 }, async (t) => {
+  const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 }), jwk = { ...publicKey.export({ format: "jwk" }), kid: "test" };
+  const encoded = (value) => Buffer.from(JSON.stringify(value)).toString("base64url"), now = Math.floor(Date.now() / 1000);
+  const text = [{ alg: "RS256", kid: "test", typ: "oiksys.identity.v1+jwt" }, { sub: ana, aud: "appointments", iss: "test", iat: now, nbf: now, exp: now + 15, member_type: "team", authorization_version: 1 }].map(encoded).join(".");
+  const pass = text + "." + sign("RSA-SHA256", Buffer.from(text), privateKey).toString("base64url");
+  const listen = async (answer) => { const server = createServer(answer); server.listen(0, "127.0.0.1"); await once(server, "listening"); t.after(() => { server.closeAllConnections(); server.close(); }); return "http://127.0.0.1:" + server.address().port; };
+  const answers = { "/identity/v1/me": { user: { id: ana, member_type: "team" }, authorization_version: 1 }, "/permisos/v1/clientes": { clientes: ["cl_a"] }, "/permisos/v1/comprobar": { permitido: true } };
+  /** One appointment, with a portal whose first answers take `late`; null, they never come. */
+  async function noting(late) {
+    const app = visits(), portal = await listen((req, res) => { const path = req.url.split("?")[0]; if (late !== null) setTimeout(() => res.end(JSON.stringify(answers[path])), path.endsWith("comprobar") ? 0 : late); });
+    const own = await listen(appointments({ app: "appointments", issuer: "test", jwk, authorization: "Bearer test", visits: app, base: portal + "/" })), began = Date.now();
+    const { status } = await fetch(own + "/api/citas/v1/lista", { method: "POST", headers: { "x-oiksys-identity": pass }, body: JSON.stringify({ id: id(1), client: "cl_a", date: TODAY, time: "09:15", reason: "Clase" }) });
+    return [status, Boolean(app.find(id(1))), Date.now() - began < 5000];
+  }
+  assert.deepEqual(await Promise.all([noting(0), noting(2300), noting(null)]), [[201, true, true], [201, true, true], [503, false, true]]);
 });
 
 test("what does not make sense is refused, and what is older than the declared time goes", () => {

@@ -1,6 +1,6 @@
 // OikSys frame v1 · Clients: the list of the person's clients and, with ?cliente=<cl_…>, one of them beside it. What it
 // reads is in clients-reads.js, what it remembers in clients-state.js, and clients-view.js draws it.
-import { data, session, read, send, band, returned, startFrame, PAGES, T } from "./work-frame.js";
+import { data, session, read, send, band, returned, said, startFrame, PAGES, T } from "./work-frame.js";
 import { createClients } from "./clients-state.js";
 import { clientReads } from "./clients-reads.js";
 import { homeReads } from "./home-reads.js";
@@ -17,7 +17,7 @@ const address = { search: () => location.search, push: (query) => history.pushSt
 const work = homeReads({ data, read, pages: PAGES });
 delete work.sources.agents;
 const reads = clientReads({ read, blocks, work, link: (href) => planeLink(href, { plane: data.plane, workspace: data.workspace }), session: { installed: { plane: Boolean(data.plane) }, plane_connected: !(data.notes ?? []).includes("connect_plane") } });
-const clients = createClients({ reads, blocks, send, address, manages, figures: has("ads"), timeZone: data.time_zone });
+const clients = createClients({ reads, blocks, send, address, manages, figures: has("ads"), timeZone: data.time_zone, done: said(() => clients.state().done) });
 
 const top = band({ onAction: () => clients.ask("create"), onBack: () => clients.open(null) });
 const show = () => {

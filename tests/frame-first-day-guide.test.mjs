@@ -135,6 +135,18 @@ test("«Sin acceso» names who administers when the BFF says so; if not, the usu
     for (let i = 0; i < 4; i++) await settled();
     assert.ok(node.textContent.includes(expected), node.textContent);
   }
+  // «Sin acceso» has another sentence for whoever administers and is not an owner: where it is, and who gives it, never themselves.
+  for (const [who, expected] of [[{ can_manage_roles: true, display_name: "Ana" }, "Está allí: te lo da Olga."], [{ display_name: "Ana" }, "Pídeselo a Ana u Olga."]]) {
+    const copy = await tempDir(t, "frame-first-day-guide-there-");
+    await copyScripts(dist, copy);
+    const page = fakePage({ session: { ...session, user: { ...session.user, ...who } } }), node = document.querySelector("[data-ok-admins-named]");
+    Object.assign(node.dataset, { okAdminsNamed: "Pídeselo a {who}.", okAdminsThere: "Está allí: te lo da {who}." });
+    await import(pathToFileURL(join(copy, "_frame/v1/page.js")).href);
+    for (let i = 0; i < 4; i++) await settled();
+    page.asked.find((request) => request.url === "/api/bff/v1/administrators").answer(200, { schema_version: "oiksys.bff-administrators.v1", administrators: [{ name: "Ana" }, { name: "Olga" }] });
+    for (let i = 0; i < 4; i++) await settled();
+    assert.equal(node.textContent, expected);
+  }
   // A page without that sentence asks nobody.
   const copy = await tempDir(t, "frame-first-day-guide-none-");
   await copyScripts(dist, copy);

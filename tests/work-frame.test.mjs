@@ -187,6 +187,56 @@ for (const { name, launch, context } of browsers(["computer"])) {
       assert.equal(await page.locator(".ok-side").getByRole("link", { name: "Clientes" }).count(), 0);
     });
 
+    // Somebody takes something from them while they write: with the menu, what the page and the search had read goes too.
+    open("what is being written stays when the menu changes, and nothing else of before does", "/next/clientes/", async ({ page, api }) => {
+      const client = "Taller en " + name, loads = [], back = () => page.evaluate(() => dispatchEvent(new Event("focus"))), field = page.getByLabel("Nombre del cliente"), own = (url) => url.pathname === "/next/clientes/";
+      const taken = async (route) => { const answer = await route.fetch(); await route.fulfill({ response: answer, body: (await answer.text()).replace(/<li>(?:(?!<\/li>).)*Piezas(?:(?!<\/li>).)*<\/li>/gs, "").replace('"can":[', '"can":["x",') }); };
+      const write = async (text) => { await page.locator(".ok-client").first().waitFor(); await page.getByRole("button", { name: "Nuevo cliente" }).click(); await field.fill(text); };
+      const gone = () => page.locator(".ok-side").getByRole("link", { name: "Piezas", includeHidden: true }).waitFor({ state: "detached" });
+      await page.locator(".ok-row-main", { hasText: "Panadería Calamiga" }).click();
+      await page.locator("#ok-client-title").waitFor();
+      await page.locator("[data-ok-search-input]").fill("nortelia");
+      await page.getByRole("option", { name: /Óptica Nortelia/ }).waitFor();
+      await write("Taller");
+      page.on("load", () => loads.push(page.url()));
+      await page.route(own, taken);
+      const before = await page.evaluate(() => document.body.textContent);
+      for (const word of ["Calamiga", "Nortelia", "Piezas"]) assert.match(before, new RegExp(word));
+      await back();
+      await gone();
+      assert.deepEqual([loads.length, await field.count()], [0, 1], "the page is not loaded again under what is being written");
+      assert.deepEqual([await field.inputValue(), await field.evaluate((one) => document.activeElement === one)], ["Taller", true]);
+      assert.doesNotMatch(await page.evaluate(() => document.title + document.body.textContent), /Calamiga|Nortelia/, "neither the rows, nor the open client, nor what the search had found");
+      assert.equal(await page.locator(".ok-side").getByRole("link", { name: "Clientes" }).count(), 1, "the menu they have now");
+      // It goes on being the same form, also when they come back once more.
+      await back();
+      await page.keyboard.type(" en " + name);
+      await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: "Crear cliente" }).click()]);
+      await page.waitForFunction((one) => document.querySelector("#ok-client-title")?.textContent === one, client);
+      await page.locator(".ok-done").getByText("Cliente creado").waitFor();
+      const { clients } = (await api("/api/admin/client-registry")).body, made = clients.filter((one) => one.name === client);
+      assert.equal(made.length, 1);
+      await api("/api/admin/client-registry/" + made[0].id, "PATCH", { version: made[0].version, state: "archived" });
+
+      // Whoever leaves it gets the page of now, and a page that is not theirs any more does not wait.
+      await page.unroute(own);
+      await page.goto(page.url().replace(/\?.*/, ""));
+      await write("Otro");
+      await page.route(own, taken);
+      // After more than a minute too, when nothing is seen until it has been read again.
+      await page.evaluate(() => { const now = Date.now, set = (hidden) => { Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden }); document.dispatchEvent(new Event("visibilitychange")); }; set(true); Date.now = () => now() + 61_000; set(false); Date.now = now; });
+      await gone();
+      await page.locator(".ok-covered").waitFor({ state: "detached" });
+      assert.deepEqual([await field.isVisible(), await field.inputValue(), await field.evaluate((one) => document.activeElement === one), await page.title()], [true, "Otro", true, "OikSys"]);
+      loads.length = 0;
+      await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: "Cancelar" }).click()]);
+      await write("Otro");
+      await page.unroute(own);
+      await page.route(own, (route) => route.fulfill({ status: 403, contentType: "text/html; charset=utf-8", body: "<!doctype html><title>OikSys</title><h1>No tienes permiso para entrar aquí</h1>" }));
+      await Promise.all([page.waitForEvent("load"), back()]);
+      assert.equal(await field.count(), 0);
+    });
+
     open("a page that is not for somebody any more is not seen again, and one that fails stays", "/next/clientes/", async ({ page }) => {
       const back = () => page.evaluate(() => dispatchEvent(new Event("focus"))), rows = page.locator(".ok-client"), loads = []; page.on("load", () => loads.push(page.url()));
       const own = (url) => url.pathname === "/next/clientes/";

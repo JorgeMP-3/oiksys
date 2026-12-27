@@ -170,6 +170,149 @@ for (const { name, launch, context } of browsers()) {
       assert.doesNotMatch(await page.locator("body").innerText(), /Ajedrez/);
     });
 
+    const NEXT = "2027-01-05", title = (page) => page.locator(".cit-week h2"), id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+    const comeBack = (page) => page.evaluate(() => { dispatchEvent(new Event("focus")); });
+    /** A client with these appointments, `[day, time]`, that somebody else noted, and the other person with everything in Citas. */
+    async function booked({ company, client, put }, ...times) {
+      const { id: one } = await client("Coral del Puerto");
+      await put([all("leer"), all("editar"), all("llegada"), all("leer", "clientes")]);
+      times.forEach(([date, time], n) => company.visits.make({ id: id(n + 1), client: one, date, time, reason: "Clase " + (n + 1) }, "11111111-1111-4111-8111-111111111111"));
+      return one;
+    }
+
+    open("an appointment is moved to another day, and whoever moves it knows whether it was saved", async (tools) => {
+      const { page, company, enter, origin } = tools, on = (day) => company.visits.list({ from: day, days: 1, reads: { has: () => true }, can: { edit: new Set(), arrive: new Set() }, person: "" }).items.map(({ time }) => time);
+      await booked(tools, [TODAY, "09:00"]);
+      await enter("empleado", "/citas/");
+      const moving = async (time, to, at) => {
+        await page.getByRole("button", { name: `Mover: Coral del Puerto, ${time}` }).click();
+        assert.equal(await box(page).getByRole("heading").innerText(), "Mover la cita de Coral del Puerto");
+        assert.deepEqual([await box(page).getByLabel("Hora").inputValue(), await box(page).locator("select, [name=reason]").count()], [time, 0]);
+        await box(page).getByLabel("Día").fill(to);
+        await box(page).getByLabel("Hora").fill(at);
+        await box(page).getByRole("button", { name: "Guardar cambio" }).click();
+      };
+      let times = 0, answer = (route) => (times === 1 ? unheard(route) : route.fallback());
+      await page.route("**/api/citas/v1/mover", (route) => { times += 1; return answer(route); });
+      // The first answer is lost: asked again, it was moved once, and its week is the one on screen.
+      await moving("09:00", NEXT, "17:30");
+      await page.locator(".cit-day li[aria-current]").waitFor();
+      assert.deepEqual([await title(page).innerText(), times, on(TODAY), on(NEXT)], ["4 – 10 de enero de 2027", 2, [], ["17:30"]]);
+      assert.match(await said(week(page)), /^17:30 Coral del Puerto Clase 1/);
+      assert.equal(await note(page).isVisible(), false);
+      // One that never arrives: whoever closes, or leaves the page, reads that it was not saved, and sees where it is.
+      answer = (route) => route.abort();
+      for (const leave of [() => page.keyboard.press("Escape"), async () => { await page.goto(origin + "/next/"); await page.goto(origin + "/citas/"); }]) {
+        await moving("17:30", TODAY, "12:00");
+        await box(page).getByText(/no se sabe si el cambio se ha guardado/).waitFor();
+        await leave();
+        await note(page).getByText("El cambio no se ha guardado. Ya ves cómo está la cita ahora.").waitFor();
+        assert.deepEqual([await title(page).innerText(), on(NEXT)], ["4 – 10 de enero de 2027", ["17:30"]]);
+      }
+      // Somebody else moved it before.
+      answer = (route) => route.fallback();
+      await page.getByRole("button", { name: /^Mover: / }).click();
+      company.visits.move({ id: id(1), revision: 1, date: NEXT, time: "18:00" });
+      await box(page).getByLabel("Hora").fill("19:00");
+      await box(page).getByRole("button", { name: "Guardar cambio" }).click();
+      await note(page).getByText("Otra persona ha cambiado esta cita. Ya ves cómo está ahora.").waitFor();
+      assert.match(await said(week(page)), /^18:00/);
+    });
+
+    open("whoever cancels one of another week stays in that week, and its name says both months", async (tools) => {
+      const { page, enter } = tools;
+      await booked(tools, [NEXT, "10:00"], [NEXT, "11:00"]);
+      await enter("empleado", "/citas/");
+      await page.getByText("Hoy no hay citas.").waitFor();
+      assert.equal(await title(page).innerText(), "28 de diciembre de 2026 – 3 de enero de 2027");
+      await page.getByRole("button", { name: "Semana siguiente" }).click();
+      await page.getByRole("button", { name: "Anular: Coral del Puerto, 10:00" }).click();
+      await box(page).getByRole("button", { name: "Anular", exact: true }).click();
+      await week(page).getByText("10:00").waitFor({ state: "detached" });
+      await week(page).getByText("11:00").waitFor();
+      assert.deepEqual([await title(page).innerText(), await week(page).count(), await note(page).isVisible()], ["4 – 10 de enero de 2027", 1, false]);
+    });
+
+    open("from the page of a client, «Abrir» goes to the week of their next appointment", async (tools) => {
+      const { page, enter } = tools, one = await booked(tools, [NEXT, "10:00"]);
+      await enter("empleado", "/next/clientes/?cliente=" + one);
+      await page.locator('a[href^="/citas/?"]').first().click();
+      await page.locator(".cit-day li[aria-current]").waitFor();
+      assert.deepEqual([await title(page).innerText(), await week(page).count()], ["4 – 10 de enero de 2027", 1]);
+    });
+
+    open("an open agenda is brought up to date when somebody comes back to it and every minute, and moves nothing if nothing has changed", async (tools) => {
+      const { page, company, enter } = tools;
+      await booked(tools, [TODAY, "16:00"], [TODAY, "18:00"]);
+      await page.clock.install();
+      await enter("empleado", "/citas/");
+      await week(page).first().waitFor();
+      await page.evaluate(() => { document.querySelector(".cit-day li").mark = true; });
+      await Promise.all([page.waitForResponse((response) => response.url().includes("/api/citas/v1/lista")), comeBack(page)]);
+      await page.waitForLoadState("networkidle");
+      assert.equal(await page.evaluate(() => document.querySelector(".cit-day li").mark === true), true, "nothing has changed");
+      // Somebody moves the first one while this person is on a button of the second.
+      const last = page.getByRole("button", { name: "Anular: Coral del Puerto, 18:00" });
+      await last.focus();
+      company.visits.move({ id: id(1), revision: 0, date: TODAY, time: "16:30" });
+      await comeBack(page);
+      await week(page).getByText("16:30").waitFor();
+      assert.deepEqual([await week(page).getByText("16:00").count(), await last.evaluate((node) => node === document.activeElement)], [0, true]);
+      // Without coming back to it, in a minute.
+      company.visits.cancel({ id: id(1), revision: 1 });
+      await page.clock.fastForward(61_000);
+      await week(page).getByText("16:30").waitFor({ state: "detached" });
+      // What cannot be read says that it may be old, and what was there stays.
+      await page.route("**/api/citas/v1/lista?*", (route) => route.abort());
+      await comeBack(page);
+      await note(page).getByText("No se han podido poner al día las citas. Puede haber cambiado algo.").waitFor();
+      assert.equal(await week(page).count(), 1);
+      await page.unroute("**/api/citas/v1/lista?*");
+      await comeBack(page);
+      await note(page).waitFor({ state: "hidden" });
+    });
+
+    open("what somebody is writing is not touched while others work", async (tools) => {
+      const { page, company, enter } = tools;
+      await booked(tools, [TODAY, "16:00"]);
+      await enter("empleado", "/citas/");
+      await write(page, "09:30");
+      company.visits.cancel({ id: id(1), revision: 0 });
+      await comeBack(page);
+      await page.waitForLoadState("networkidle");
+      assert.deepEqual([await page.getByLabel("Hora").inputValue(), await week(page).count()], ["09:30", 1]);
+    });
+
+    open("a client registered a moment ago can be given an appointment at once", async (tools) => {
+      const { page, client, enter } = tools;
+      await booked(tools);
+      await enter("empleado", "/citas/");
+      await page.getByText("Hoy no hay citas.").waitFor();
+      await enter("dueno", "/next/");
+      await client("Ajedrez Norte");
+      await enter("empleado", "/citas/");
+      await page.getByRole("button", { name: "Nueva cita" }).click();
+      await page.getByLabel("Quién viene").selectOption({ label: "Ajedrez Norte" });
+      await page.getByLabel("Hora").fill("10:00");
+      await page.getByLabel("Para qué").fill("Prueba");
+      await save(page);
+      await week(page).getByText("Ajedrez Norte").waitFor();
+    });
+
+    open("an owner without the permission reads where they give it to themselves, and anybody else, whom to ask", async ({ page, enter, origin }) => {
+      await page.goto(origin + "/citas/");
+      await page.waitForURL("**/_shell/sin-acceso/appointments/");
+      const main = page.locator("main"), go = main.getByRole("link", { name: "Abrir Permisos" });
+      await go.waitFor();
+      assert.match(await said(main), /No tienes permiso para entrar en Citas Dátelo en Administración, en «Permisos», por rol o por persona, y vuelve a entrar desde el menú\. Abrir Permisos Volver a Inicio$/);
+      assert.deepEqual([await go.getAttribute("href"), await main.locator(".is-primary:visible").count()], ["/equipo/#permisos", 1]);
+      await go.click();
+      await page.locator("[data-permisos]").getByLabel("Rol", { exact: true }).waitFor();
+      await enter("empleado", "/citas/");
+      await main.getByText("Pídeselo a Lucía Roble y vuelve a entrar desde el menú.").waitFor();
+      assert.deepEqual([await go.isVisible(), await main.locator("[data-ok-own]").first().isVisible()], [false, false]);
+    });
+
     open("a client whose appointments this person may write and not see is not offered to them", async ({ page, client, put, enter }) => {
       const { id } = await client("Coral del Puerto");
       await client("Ajedrez Norte");

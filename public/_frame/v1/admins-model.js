@@ -54,7 +54,7 @@ export async function readAdministrators(ask = askSite) {
 }
 
 /** Reads the names and, if there are any besides `but`, puts the sentence that names them in `node`, as text. Never fails. */
-export async function nameAdministrators(node, template, t, ask, but = "") {
+export async function nameAdministrators(node, template, t, ask, but = null) {
   const sentence = namedSentence(template, (await readAdministrators(ask)).filter((name) => name !== but), t);
   if (sentence) node.textContent = sentence;
 }

@@ -76,6 +76,7 @@ export function createHome({ sources, send, address, timeZone, now = () => new D
   const held = () => Object.values(state.sources).flatMap((source) => source.held?.rows ?? []);
   const withHeld = (more = []) => listsOf([...rows(), ...held(), ...more], { now: now(), timeZone });
   const pushes = (answer) => state.together && flat(lists, state.view).length > 0 && !answer.rows.some((row) => row.key === state.open) && flat(withHeld(answer.rows), state.view).length > flat(lists, state.view).length;
+  const waiting = () => flat(withHeld(), state.view).length - flat(lists, state.view).length;
   const letIn = () => (held().length ? { sources: Object.fromEntries(Object.entries(state.sources).map(([id, source]) => [id, source.held ?? source])) } : {});
   /** What is open and is in no list any more, once everything has answered: the list as always, and one line that says it. */
   function stillThere() {
@@ -203,7 +204,14 @@ export function createHome({ sources, send, address, timeZone, now = () => new D
     /** How many more wait in each view and have not come: conversations in «Te toca», what is unread in Plane in «Avisos». */
     beyond: () => Object.entries(state.sources).reduce((all, [id, { beyond = 0 }]) => { all[id === "reception" ? "mine" : "arrived"] += beyond; return all; }, { mine: 0, arrived: 0 }),
     /** How many rows of this view came late and wait to be seen, and showing them, with the focus in the first one. */
-    late: () => flat(withHeld(), state.view).length - flat(lists, state.view).length,
+    late: waiting,
+    /** How many of those are past their day: behind a line that only counts, nobody would hurry. They are looked at one by one: a
+     * row that is on screen can change its group when another source brings it too. */
+    overdue() {
+      if (state.view !== "mine") return 0;
+      const seen = new Set(flat(lists, "mine").map((row) => row.key)), past = withHeld().mine.find(({ id }) => id === "late")?.rows ?? [];
+      return Math.min(past.filter((row) => !seen.has(row.key)).length, waiting());
+    },
     show: () => { const seen = new Set(flat(lists, state.view).map((row) => row.key)), first = flat(withHeld(), state.view).find((row) => !seen.has(row.key)); set({ ...letIn(), ...(first ? { focus: { key: first.key, at: Date.now() } } : {}) }); },
     /** Puts the focus on the first row of «Te toca» that is one of these, also when it is one that came late. */
     point: (is) => { const first = state.view === "mine" && !state.open && flat(withHeld(), "mine").find(is); if (first) set({ ...letIn(), focus: { key: first.key, at: Date.now() } }); },

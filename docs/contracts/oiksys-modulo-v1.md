@@ -204,6 +204,9 @@ The standalone server reserves the page path `/source/` for the release archive.
   [`/api/bff/v1/my-clients`](oiksys-bff-my-clients-v1.md). [Citas](../../deploy/appointments) does both.
 - The exact health GET must answer 200 without a pass. Return no private data. The installer checks for 401 without
   a session on the protected address. `timeout_s` limits upstream connection, response header and idle read times.
+  The gateway opens a connection for each request and does not keep it, so that no request leaves through one that is
+  closing. What the application asks the portal to answer one request has to fit in `timeout_s` too: after that whoever asked
+  gets a 504, and does not know what was done.
   During `update-app`, answer the health GET directly on port 8080 with the gateway offline. Return 200 only
   when the server and its data are ready. The startup window is `max(15, timeout_s + 5)` seconds. A failed
   check discards the candidate and its private copy of the data. The installer flushes the new package and
