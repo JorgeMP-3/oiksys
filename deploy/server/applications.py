@@ -178,6 +178,20 @@ def review(directory):
     print("SHA-256", digest(content, directory / "server"))
 
 
+def released_digest(state, revision, directory):
+    """What comes with OikSys was reviewed with its commit, and the running release is that commit."""
+    bundled = state / "release/deploy" / directory.resolve().name
+    if not (bundled / MANIFEST).is_file():
+        raise ValueError("This application does not come with the running release. "
+                         "Supply --digest with the SHA-256 its reviewer recorded.")
+    expected = digest(manifest_bytes(bundled), bundled / "server")
+    if digest(manifest_bytes(directory), directory / "server") != expected:
+        raise ValueError(f"These files are not the ones of the running release, {revision}. Use the checkout of that "
+                         "commit. If this checkout is a newer release, run oiksys update first.")
+    print(f"Application of the running release {revision}. SHA-256 {expected}")
+    return expected
+
+
 def copy_server(source, target):
     for file in server_files(source):
         destination = target / file.relative_to(source)
@@ -209,6 +223,7 @@ def prepare(state, revision, args):
         if len(set(args.roles)) != len(args.roles) or not set(args.roles) <= set(eligible):
             raise ValueError("Choose each role once from " + ", ".join(eligible) + ".")
     if adding or updating:
+        args.digest = args.digest or released_digest(state, revision, args.directory)
         content = manifest_bytes(args.directory)
         package = pending / "package"
         package.mkdir()

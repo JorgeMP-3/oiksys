@@ -35,7 +35,7 @@ class Installation(unittest.TestCase):
                                       RELEASE=self.state / "release", LOCK=Path(work.name) / "lock")
         self.args = SimpleNamespace(lab=True, name="Taller Azul", owner="owner@workshop.test", owner_name="Olmo Ejemplo",
                                     portal="portal.workshop.test", login="id.workshop.test",
-                                    logo=SERVER / "test/workshop.svg", time_zone="Atlantic/Canary")
+                                    logo=SERVER / "test/workshop.svg", time_zone="Atlantic/Canary", client_noun=None)
         confirmation = patch("builtins.input", return_value=self.args.owner)
         self.confirm = confirmation.start()
         self.addCleanup(confirmation.stop)
@@ -150,9 +150,10 @@ class Installation(unittest.TestCase):
         self.assertEqual(len(calls), 2)
         self.assertTrue(calls[0] == calls[1])
         self.assertEqual(self.confirm.call_count, 1)
-        self.args.owner = "other@workshop.test"
-        with self.assertRaisesRegex(SystemExit, "oiksys start"):
-            self.ops["install"](self.args)
+        for other in (dict(owner="other@workshop.test"), dict(client_noun=["alumno", "alumnos", "m"])):
+            with patch.multiple(self.args, **other), self.assertRaisesRegex(SystemExit, "oiksys start"):
+                self.ops["install"](self.args)
+        self.assertEqual(len(calls), 2)
 
     def test_rehearsal_links_each_capture_under_one_name(self):
         guide = REPO / "docs/installation-rehearsal.md"
@@ -244,6 +245,172 @@ class Installation(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "Cannot read the logo"):
             self.setup(self.args)
         self.assertFalse(self.state.exists())
+
+    def test_a_word_for_the_clients_that_the_portal_would_refuse_leaves_no_state(self):
+        for wrong in (["Alumno", "alumnos", "m"], ["alumno", "", "m"], ["alumno", "alumnos", "x"], ["alumno ", "alumnos", "m"],
+                      ["alumno", "alumnos  mayores", "m"], ["alumno", "alumnos2", "m"], ["alumno", "a" * 41, "m"], ["<b>", "alumnos", "m"]):
+            self.args.client_noun = wrong
+            with self.subTest(wrong=wrong), self.assertRaisesRegex(SystemExit, "word for a client"):
+                self.setup(self.args)
+            self.assertFalse(self.state.exists())
+
+    @patch("os.chown")
+    def test_the_company_chooses_the_word_for_its_clients_when_it_is_installed(self, _chown):
+        self.args.client_noun = ["persona usuaria", "personas usuarias", "f"]
+        self.setup(self.args)
+        self.assertEqual(json.loads((self.site / "site.json").read_text())["installation"]["clientNoun"],
+                         {"singular": "persona usuaria", "plural": "personas usuarias", "gender": "f"})
+
+    def company(self, **changes):
+        """An open installation, and what the command does to it without Docker."""
+        self.installation()
+        calls = []
+
+        def write_pages(site, folder):
+            calls.append("pages")
+            (folder / "dist").mkdir()
+            shutil.copy(site / "site.json", folder / "dist")
+            (folder / "dist/client-noun.json").touch()
+
+        def start():
+            calls.append("start")
+            if not (self.state / "dist").exists():
+                (self.state / "dist").mkdir()
+                shutil.copy(self.site / "site.json", self.state / "dist")
+                (self.state / "dist/client-noun.json").touch()
+
+        start()
+        calls.clear()
+        self.setup.__globals__.update(write_pages=write_pages, start=start, detach=lambda: None,
+                                      compose=lambda *args: calls.append(args))
+        return SimpleNamespace(**{"name": None, "logo": None, "client_noun": None, **changes}), calls
+
+    def said(self):
+        """What the site and its pages say of the company. They always have to agree."""
+        site, pages = (json.loads((self.state / name / "site.json").read_text()) for name in ("site", "dist"))
+        self.assertEqual(site, pages)
+        logos = {(self.site / "public/brand" / name).read_text() for name in ("logo.svg", "favicon.svg")}
+        self.assertEqual(len(logos), 1)
+        return site["installation"]["name"], site["installation"].get("clientNoun", {}).get("plural"), *logos
+
+    CLOSED = ("rm", "-sf", "proxy", "portal", "invitations")
+
+    def test_a_company_changes_its_word_its_name_and_its_logo_and_keeps_the_rest(self):
+        logo = self.state.parent / "new.svg"
+        logo.write_text('<svg xmlns="http://www.w3.org/2000/svg"/>\n')
+        args, calls = self.company(client_noun=["alumno", "alumnos", "m"])
+        before = {path: path.read_bytes() for path in self.state.rglob("*") if path.is_file()}
+        modes = {path: path.stat().st_mode for path in [self.site, *self.site.rglob("*")]}
+        self.ops["change_company"](args)
+        # The pages are written while everybody is still working.
+        self.assertEqual(calls, ["pages", self.CLOSED, "start"])
+        self.assertEqual(self.said(), ("Taller Azul", "alumnos", self.args.logo.read_text().strip()))
+        self.ops["change_company"](SimpleNamespace(name="Escuela Añil", logo=logo, client_noun=None))
+        self.assertEqual(self.said(), ("Escuela Añil", "alumnos", logo.read_text().strip()))
+        after = {path: path.read_bytes() for path in self.state.rglob("*") if path.is_file()}
+        self.assertEqual({path.relative_to(self.state).as_posix() for path in after if after[path] != before.get(path)},
+                         {"site/site.json", "dist/site.json", "site/public/brand/logo.svg", "site/public/brand/favicon.svg"})
+        self.assertEqual(set(before), set(after))
+        self.assertEqual(modes, {path: path.stat().st_mode for path in [self.site, *self.site.rglob("*")]})
+
+    def test_a_change_that_cannot_be_written_closes_nothing(self):
+        args, calls = self.company(client_noun=["alumno", "alumnos", "m"])
+        before = self.said()
+
+        def broken(site, folder):
+            (folder / "dist").mkdir()
+            raise subprocess.CalledProcessError(1, ["docker", "run"])
+
+        written = self.setup.__globals__["write_pages"]
+
+        def older(site, folder):
+            written(site, folder)
+            calls.clear()
+            (folder / "dist/client-noun.json").unlink()
+
+        self.setup.__globals__["write_pages"] = older
+        with redirect_stderr(StringIO()), self.assertRaisesRegex(self.ops["OperatorError"], "antes oiksys update"):
+            self.ops["change_company"](args)
+        self.setup.__globals__["write_pages"] = broken
+        with redirect_stderr(StringIO()) as errors, self.assertRaises(subprocess.CalledProcessError):
+            self.ops["change_company"](args)
+        self.assertIn("Todo sigue como estaba.", errors.getvalue())
+        for wrong in (dict(name="A & B"), dict(client_noun=["Alumno", "alumnos", "m"]), dict(logo=self.site / "absent.svg"), {}):
+            with self.assertRaises(SystemExit):
+                self.ops["change_company"](SimpleNamespace(**{"name": None, "logo": None, "client_noun": None, **wrong}))
+        self.assertEqual((calls, self.said()), ([], before))
+        self.assertFalse((self.state / "maintenance").exists() or (self.state / ".company-change").exists())
+
+    def test_a_portal_that_does_not_open_with_the_change_goes_back(self):
+        args, calls = self.company(name="Escuela Añil")
+        before, start = self.said(), self.setup.__globals__["start"]
+
+        def fail():
+            start()
+            if self.said() != before:
+                raise self.ops["OperatorError"]("closed")
+
+        self.setup.__globals__["start"] = fail
+        with redirect_stderr(StringIO()) as errors, self.assertRaisesRegex(self.ops["OperatorError"], "closed"):
+            self.ops["change_company"](args)
+        self.assertIn("Vuelven el nombre", errors.getvalue())
+        self.assertEqual(calls, ["pages", self.CLOSED, "start", self.CLOSED, "start"])
+        self.assertEqual(self.said(), before)
+        self.assertFalse((self.state / "maintenance").exists() or (self.state / ".company-change").exists())
+
+    def test_start_goes_back_from_a_change_of_the_company_cut_at_any_point(self):
+        # A power cut runs no handler: every step that changes the disk is stopped before it and the state is what it was.
+        args, calls = self.company(name="Escuela Añil", client_noun=["alumno", "alumnos", "m"])
+        before, whole = self.said(), self.state.parent / "whole"
+        shutil.copytree(self.state, whole, symlinks=True)
+        rename, rmtree, kept, step = Path.rename, shutil.rmtree, self.state.parent / "cut", 0
+        while True:
+            left = [step]
+
+            def cut(change):
+                def changed(*args, **options):
+                    if not left[0] and not kept.exists():
+                        shutil.copytree(self.state, kept, symlinks=True)
+                    left[0] -= 1
+                    return change(*args, **options)
+                return changed
+
+            with patch.object(Path, "rename", cut(rename)), patch.object(shutil, "rmtree", cut(rmtree)):
+                self.ops["change_company"](args)
+            if not kept.exists():
+                break
+            self.assertNotEqual(self.said(), before)
+            rmtree(self.state)
+            kept.rename(self.state)
+            marked = (self.state / "maintenance").exists()
+            with self.subTest(step=step), redirect_stdout(StringIO()):
+                if marked:
+                    self.ops["repair"]()
+                    self.assertEqual(self.said(), before)
+                    self.assertFalse((self.state / ".company-change").exists())
+                self.said()
+                self.assertFalse((self.state / "maintenance").exists())
+            rmtree(self.state)
+            shutil.copytree(whole, self.state, symlinks=True)
+            step += 1
+        self.assertGreater(step, 4)
+
+    def test_status_answers_without_the_log_of_the_accounts_and_keeps_it_when_they_fail(self):
+        self.installation()
+        self.setup.__globals__["compose"] = self.ops["compose"]
+        answer, log = "Intentos de contraseña: 0.", '{"event": "Loaded config", "level": "debug"}\n'
+        said = subprocess.CompletedProcess([], 0, "### authentik shell\n229 objects imported.\n\n" + answer + "\n", log)
+        with patch("subprocess.run", return_value=said) as run, redirect_stdout(StringIO()) as output, \
+                redirect_stderr(StringIO()) as errors:
+            self.ops["sign_ins"]()
+        self.assertEqual((output.getvalue(), errors.getvalue()), (answer + "\n", ""))
+        self.assertIn("ak", run.call_args.args[0])
+        failure = subprocess.CalledProcessError(1, [], "### authentik shell\n", log + "no database\n")
+        with patch("subprocess.run", side_effect=failure), redirect_stdout(StringIO()) as output, \
+                redirect_stderr(StringIO()) as errors, self.assertRaises(subprocess.CalledProcessError):
+            self.ops["sign_ins"]()
+        self.assertEqual(output.getvalue(), "")
+        self.assertIn("no database", errors.getvalue())
 
     def test_unknown_time_zone_leaves_no_state(self):
         for wrong in ("Canarias", ""):
@@ -587,10 +754,6 @@ class Installation(unittest.TestCase):
                 redirect_stdout(StringIO()) as output:
             self.ops["main"]()
         self.assertIn(args.digest, output.getvalue())
-        with patch("sys.argv", ["oiksys", "add-app", str(args.directory), "--roles", "admin"]), \
-                redirect_stderr(StringIO()) as errors, self.assertRaises(SystemExit):
-            self.ops["main"]()
-        self.assertIn("--digest", errors.getvalue())
         copy = module.copy_server
 
         def changed(source, target):
@@ -606,6 +769,40 @@ class Installation(unittest.TestCase):
                 module.prepare(self.state, "test", args)
             file.write_bytes(before)
         self.assertEqual(module.installed(self.state), [])
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_only_an_application_of_the_running_release_needs_no_digest(self, *_):
+        module, args = self.application_host()
+        expected, args.digest = args.digest, None
+        with self.assertRaisesRegex(ValueError, "does not come with the running release. Supply --digest"):
+            module.prepare(self.state, "test", args)
+        released = self.state / "release/deploy/cuts"
+        shutil.copytree(args.directory, released)
+        page = args.directory / "server/index.html"
+        original = page.read_bytes()
+        page.write_bytes(original + b" ")
+        with self.assertRaisesRegex(ValueError, "not the ones of the running release, test"):
+            module.prepare(self.state, "test", args)
+        self.assertEqual(module.installed(self.state), [])
+        page.write_bytes(original)
+        with redirect_stdout(StringIO()) as output:
+            module.prepare(self.state, "test", args)
+        self.assertIn(f"running release test. SHA-256 {expected}", output.getvalue())
+        # What is installed is still checked against it after an interruption.
+        self.assertEqual(module.read(self.state / ".application-change/plan")["digest"], expected)
+        module.apply(self.state, lambda *cmd: None)
+        for folder in (released, args.directory):
+            manifest = folder / module.MANIFEST
+            manifest.write_text(json.dumps({**module.read(manifest), "version": "1.0.1"}))
+            args.action, args.id = "update-app", "cuts"
+            if folder == released:
+                args.digest = None
+                with self.assertRaisesRegex(ValueError, "not the ones of the running release"):
+                    module.prepare(self.state, "test", args)
+        with redirect_stdout(StringIO()):
+            module.prepare(self.state, "test", args)
+        self.assertEqual(module.read(self.state / ".application-change/site/modules/cuts" / module.MANIFEST)["version"], "1.0.1")
 
     @patch("os.fchown")
     @patch("os.chown")
