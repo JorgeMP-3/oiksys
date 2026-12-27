@@ -33,6 +33,15 @@ export function clientPayload(client) {
   ] };
 }
 
+// Where its server sends its own page, one per try. Only an address of its own may reach the browser. The two of the «tab»
+// have one between the dots, which a browser takes out: they are read as «..» and lead to the portal.
+export const REDIRECTIONS = {
+  outside: (outside) => outside + "/redirected", "without a scheme": (outside) => outside.replace(/^https?:/, "") + "/redirected",
+  "the portal": () => "/next/", "a client": () => "/next/clientes/?cliente=" + GUESSED_CLIENT, "another door": () => "/_app/" + "B".repeat(80) + "/api/cortes/v1/lista",
+  "another name": () => "/intrusos/", up: () => "/intruso/../../../next/", "up, encoded": () => "/intruso/%2e%2e/%2E%2e/%2e%2e/next/",
+  "up, with a tab": () => "/intruso/.\t./.\t./.\t./next/", "up, half encoded with a tab": () => "/intruso/.\t%2e/%2e\t./.\t./next/", "up, with a backslash": () => "/intruso\\.\t.\\.\t.\\.\t.\\next\\", script: () => "javascript:parent.document.title=1",
+};
+
 export function attacker({ app = "intruso", issuer = null, base = "http://proxy:8081/internal/", jwk = null, authorization = null } = {}) {
   const publicKey = jwk ? createPublicKey({ format: "jwk", key: jwk }) : null;
 
@@ -136,6 +145,10 @@ export function attacker({ app = "intruso", issuer = null, base = "http://proxy:
       if (url.pathname === "/api/intruso/salud" && req.method === "GET") return json(200, { ok: true });
       if (url.pathname === "/api/intruso/v1/inicio" && req.method === "GET") return json(200, homePayload());
       if (url.pathname === "/api/intruso/v1/cliente" && req.method === "GET") return json(200, clientPayload(url.searchParams.get("client")));
+      if (url.pathname === "/intruso/va" && req.method === "GET") {
+        const to = REDIRECTIONS[url.searchParams.get("how")];
+        return to ? res.writeHead(302, { location: to(url.searchParams.get("target") || "http://exfil.invalid") }).end() : json(404, { error: { code: "not_found" } });
+      }
       const file = page.get(url.pathname);
       if (file) {
         if (!["GET", "HEAD"].includes(req.method)) return json(405, { error: { code: "method_not_allowed" } });

@@ -150,7 +150,8 @@ sees the frame at `/_app/<door>/<path>/…`, and **the server of the application
   [any module](#the-companys-word-for-its-clients).
 - **Writes relative addresses.** From `/citas/`, its API is `../api/citas/v1/lista` and its style, `page.css`. An address that
   begins with `/` is of the portal, and only the files above are given. A redirect does begin with its own path:
-  `Location: /citas/nueva`, or `/api/citas/…`. Any other is taken away.
+  `Location: /citas/nueva`, or `/api/citas/…`, with what an address cannot carry encoded: spaces, accents. Any other, or with `..`
+  in it, is taken away.
 - **Keeps things in its server.** There are no cookies, `localStorage`, IndexedDB or service worker. `sessionStorage` works, with its
   methods, for what matters only while the tab is open: 20,000 characters in all, of each person.
 - **Asks who it is on every request, in its server,** with the [pass](oiksys-identity-v1.md). Its page needs no token to write.

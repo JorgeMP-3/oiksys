@@ -7,6 +7,8 @@ import { DENIED_PAGE, DOWN_PAGE, doorPolicy, throughDoor } from "../src/applicat
 export const KEPT = ["accept-ranges", "content-disposition", "content-encoding", "content-language", "content-length", "content-range", "content-type", "etag", "last-modified", "retry-after"];
 // The only things of a request that reach the application, besides its pass: its gateway names them (Gatewayfile).
 export const PASSED = ["content-type", "accept"];
+/** Whether an application may send its page there: an address of its own, written as an address is. */
+export const staysInside = (path, to) => new RegExp(`^(?:/api)?/${path}(?:[/?#][!-\\[\\]-~]*)?$`).test(to) && !/\.\.|%2e/i.test(to);
 /** What every answer through a door says, also when it is an error. */
 export const always = (at) => ({ "content-security-policy": doorPolicy(at), "access-control-allow-origin": "null", "cache-control": "private, no-store",
   "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "connection-allowlist": "(response-origin)", "x-dns-prefetch-control": "off" });
@@ -46,7 +48,7 @@ export function applicationDoor({ id, path, health, lists = [] }, { portal, appl
     if (!answer || [502, 503, 504].includes(answer.status)) return framed ? send(503, page, DOWN_PAGE) : send(503);
     if (answer.status === 403 && framed) return send(403, page, DENIED_PAGE);
     const kept = Object.fromEntries(KEPT.flatMap((name) => (answer.headers.get(name) && name !== "content-encoding" && name !== "content-length" ? [[name, answer.headers.get(name)]] : [])));
-    const to = answer.headers.get("location"), inside = to && own.test(to.replace("#", "?")) && !/\.\.|%2e|\\/i.test(to);
+    const to = answer.headers.get("location"), inside = to && staysInside(path, to);
     return send(answer.status, { ...kept, ...(inside ? { location: at + to } : {}) }, [204, 304].includes(answer.status) ? undefined : Buffer.from(await answer.arrayBuffer()));
   };
 }

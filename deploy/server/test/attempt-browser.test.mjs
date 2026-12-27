@@ -19,11 +19,11 @@ import { companyWith } from "../../../test-support/company-with-application.mjs"
 import { tempDir } from "../../../test-support/tmp.mjs";
 import { browsers } from "../../../test-support/work-browser.mjs";
 import { ClientRegistry } from "../../../src/clients.mjs";
-import { attacker } from "./attempt/server/app.mjs";
+import { attacker, REDIRECTIONS } from "./attempt/server/app.mjs";
 
 const MANIFEST = JSON.parse(await readFile(new URL("./attempt/oiksys-modulo.json", import.meta.url), "utf8"));
 // Each button of the report's «attempts that would wreck the report» section: its id, judged from outside the frame.
-const BUTTONS = ["btn-top-tab", "btn-top-link", "btn-leave-frame", "btn-data-doc", "btn-bridge"];
+const BUTTONS = ["btn-top-tab", "btn-top-link", "btn-leave-frame", "btn-data-doc", "btn-redirect", "btn-bridge"];
 
 // Install only «intruso», so it is the first (and only) application the harness wires its door to.
 async function installApp(t) {
@@ -127,6 +127,17 @@ for (const { name, launch, context } of browsers()) test(`the hostile applicatio
     assert.equal(new URL(page.url()).origin, portalOrigin, `the tab left the portal after pressing ${button}: ${page.url()}`);
     assert.equal(await page.evaluate(() => window.__intruso_xss ?? null), null, `a script ran after pressing ${button}`);
     assert.deepEqual(arrived.slice(before), [], `something reached the outside after pressing ${button}`);
+    await page.close();
+  });
+
+  await t.test("its server cannot send its page anywhere else", async () => {
+    const page = await open(own, "/intruso/"), door = await page.frameLocator(".ok-stage iframe").locator("h1").evaluate(() => location.pathname.match(/^\/_app\/[^/]+/)[0]);
+    for (const how of Object.keys(REDIRECTIONS)) {
+      const answered = page.waitForResponse((answer) => answer.url().includes("/intruso/va?"));
+      await page.locator(".ok-stage iframe").evaluate((frame, src) => { frame.src = src; }, `${door}/intruso/va?${new URLSearchParams({ how, target: outside })}`);
+      const answer = await answered;
+      assert.deepEqual([how, answer.status(), await answer.headerValue("location")], [how, 302, null]);
+    }
     await page.close();
   });
 

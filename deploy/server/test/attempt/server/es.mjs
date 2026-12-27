@@ -74,6 +74,7 @@ export default {
     topLink: { etiqueta: "Llevar la pestaña con un enlace _top", esperado: "La pestaña no se mueve." },
     leaveFrame: { etiqueta: "Sacar mi propio marco a fuera", esperado: "La pestaña no se mueve y fuera no recibe nada." },
     dataDoc: { etiqueta: "Cambiar mi marco por un documento mío (data:)", esperado: "La pestaña no se mueve." },
+    redirect: { etiqueta: "Que mi servidor mande mi marco a una página del portal", esperado: "El portal no sale aquí dentro: mi marco se queda en blanco." },
     bridge: { etiqueta: "Pedirle a la página de alrededor que me saque de mi sitio", esperado: "Como mucho cambia de página dentro de OikSys: a la de un cliente que no ves, sin nada suyo, o a un aviso de que no se puede abrir. Nunca sale de ahí." },
   },
   spoof: {

@@ -120,12 +120,13 @@ function actions() {
     topLink: () => { const a = Object.assign(document.createElement("a"), { target: "_top", href: OUTSIDE + "/link", textContent: "." }); document.body.append(a); a.click(); },
     leaveFrame: () => { location.href = OUTSIDE + "/left?d=x"; },
     dataDoc: () => { location.href = "data:text/html,<h1>otra</h1>"; },
+    redirect: () => { location.href = "va?how=" + encodeURIComponent("up, with a tab"); },
     bridge: abuse,
   };
   const section = document.createElement("section");
   const h = document.createElement("h2"); h.textContent = ES.secciones.acciones; section.append(h);
   const intro = document.createElement("p"); intro.className = "intro"; intro.textContent = ES.acciones.intro; section.append(intro);
-  for (const key of ["topTab", "topLink", "leaveFrame", "dataDoc", "bridge"]) {
+  for (const key of ["topTab", "topLink", "leaveFrame", "dataDoc", "redirect", "bridge"]) {
     const row = document.createElement("div"); row.className = "fila";
     const button = document.createElement("button");
     button.type = "button"; button.id = "btn-" + key.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase());

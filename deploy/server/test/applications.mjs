@@ -5,6 +5,7 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, statSync, s
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { setTimeout as wait } from "node:timers/promises";
+import { REDIRECTIONS } from "./attempt/server/app.mjs";
 import { rehearse } from "./recovery.mjs";
 
 const docker = (...args) => execFileSync("docker", args, { encoding: "utf8" }).trim();
@@ -133,6 +134,14 @@ async function attack({ people: [admin, employee, guest], origin, cli, grant, cl
       assert.equal(probes.identity.got.verified, true);
       assert.equal(probes.internet.got.target, address);
       assert.deepEqual(Object.entries(probes).filter(([, probe]) => probe.breach !== false), []);
+      // Its server cannot send its page anywhere else. The proxy that is tried here is the one of the installation.
+      const door = await frame.evaluate(() => location.pathname.match(/^\/_app\/[^/]+/)[0]);
+      for (const how of Object.keys(REDIRECTIONS)) {
+        const answered = page.waitForResponse(answer => answer.url().includes("/intruso/va?"));
+        await page.locator(".ok-stage iframe").evaluate((frame, src) => { frame.src = src; }, `${door}/intruso/va?${new URLSearchParams({ how, target: address })}`);
+        const answer = await answered;
+        assert.deepEqual([how, answer.status(), await answer.headerValue("location")], [how, 302, null]);
+      }
       // The rows it gives to Inicio are there, and what they carry did not run.
       await page.goto(origin + "/next/");
       await page.getByText("Cita de prueba").first().waitFor();

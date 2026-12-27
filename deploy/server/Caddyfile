@@ -125,10 +125,11 @@
 					copy_response_headers {
 						include Accept-Ranges Content-Disposition Content-Encoding Content-Language Content-Length Content-Range Content-Type ETag Last-Modified Retry-After
 					}
-					# It can only send its page to another address of its own.
+					# It can only send its page to another address of its own, written as an address is: a browser takes a tab out
+					# of «.⇥.» and reads «..».
 					@inside-{args[0]} {
-						vars_regexp {rp.header.Location} ^(?:/api)?/{args[1]}(?:[/?#].*)?$
-						not vars_regexp {rp.header.Location} (?i)\.\.|%2e|\\\\
+						vars_regexp {rp.header.Location} ^(?:/api)?/{args[1]}(?:[/?#][!-\[\]-~]*)?$
+						not vars_regexp {rp.header.Location} (?i)\.\.|%2e
 					}
 					header @inside-{args[0]} Location {vars.door}{rp.header.Location}
 					copy_response
