@@ -5,3 +5,4 @@ const given = globalThis.oiksysWords;
 export const clientText = given?.clientText ?? ((text) => text);
 export const phrase = given?.phrase ?? ((parts, ...values) => String.raw({ raw: parts }, ...values));
 export const agree = given?.agree ?? ((m) => m);
+export const invited = given?.invited ?? ((client) => client);

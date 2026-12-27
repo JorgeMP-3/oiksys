@@ -3,7 +3,7 @@ import ES from "./es.js?v=asset-cache-1411";
 // Use DOM nodes and textContent to respect the content security policy.
 import { BRAND } from "./marca.js?v=asset-cache-1411";
 import { keepRevealed, reveal } from "./tab-reveal.js?v=asset-cache-1411";
-import { agree, clientText, phrase } from "./words.js?v=asset-cache-1411";
+import { agree, clientText, invited, phrase } from "./words.js?v=asset-cache-1411";
 import { changes, message, parseConfig, putBody } from "./panel-model.js?v=asset-cache-1411";
 import { DEACTIVATIONS_URL, PLANE_HOME, blocksDeactivation, deactivationMessage, linkBody, loginConfirmText, loginOutcome, parseDeactivations, parseSubject, unlinkBody } from "./admin-model.js?v=asset-cache-1411";
 import { JEV_URL, CAPS_NOTE, jevNotices, jevFooter, jevRows, parseJev, noDataMessage, usd } from "./jev-model.js?v=asset-cache-1411";
@@ -459,8 +459,8 @@ let clientsGeneration = 0;
 async function clients(section, me, notice = "", pending = false) {
   const mine = ++clientsGeneration;
   const status = el("p", "adm-status", pending ? notice + " " + PENDING : notice); status.setAttribute("role", "status");
-  section.replaceChildren(el("h2", "ok-h2", clientText("Clientes")),
-    el("p", "adm-help", local ? ES.local.clients : phrase`Los clientes invitados en Plane, aparte del equipo. Aquí se decide si entran en ${BRAND}; sus proyectos se comparten en Plane.`), status);
+  section.replaceChildren(el("h2", "ok-h2", invited("Clientes", "Personas invitadas")),
+    el("p", "adm-help", local ? ES.local.clients : `${invited("Los clientes invitados", "Las personas invitadas")} en Plane, aparte del equipo. Aquí se decide si entran en ${BRAND}; sus proyectos se comparten en Plane.`), status);
   let check = null;
   if (pending) {
     check = el("button", "ok-btn is-sm", "Comprobar"); check.type = "button"; check.disabled = true;
@@ -500,10 +500,10 @@ async function clients(section, me, notice = "", pending = false) {
   try {
     if (list.status !== 200) throw new Error();
     rows = parseClients(list.body);
-  } catch { section.append(el("p", "adm-status", list.status === 403 ? message(403) : clientText("La lista de clientes no está disponible ahora."))); return; }
-  if (!rows.length) { section.append(el("p", "adm-help", clientText("Todavía no ha entrado ningún cliente."))); return; }
+  } catch { section.append(el("p", "adm-status", list.status === 403 ? message(403) : invited("La lista de clientes no está disponible ahora.", "La lista de personas invitadas no está disponible ahora."))); return; }
+  if (!rows.length) { section.append(el("p", "adm-help", invited("Todavía no ha entrado ningún cliente.", "Todavía no ha entrado ninguna persona invitada."))); return; }
   const table = el("table", "ok-table is-dense"), thead = el("thead"), head = el("tr"), body = el("tbody");
-  const th = el("th", undefined, clientText("Cliente")); th.scope = "col"; head.append(th); thead.append(head); table.append(thead, body);
+  const th = el("th", undefined, invited("Cliente", "Persona")); th.scope = "col"; head.append(th); thead.append(head); table.append(thead, body);
   for (const row of rows) { const tr = el("tr"), name = el("th", undefined, row.name); name.scope = "row"; tr.append(name); body.append(tr); }
   const wrap = el("div", "ok-table-wrap adm-table-wrap"); wrap.append(table); section.append(wrap);
 }
@@ -967,7 +967,7 @@ async function start() {
   tabs();
   const session = await call("/auth/session");
   if (session.status !== 200) {
-    for (const [node, title] of [[section, "Altas y bajas"], [clientSection, clientText("Clientes")], [jevBlock, "Análisis de anuncios"], [accessSection, "Roles y secciones"], [permissionsSection, "Permisos"], [auditSection, "Registro"]]) node.replaceChildren(el("h2", "ok-h2", title), el("p", "adm-status", roleMessage(session.status || 503)));
+    for (const [node, title] of [[section, "Altas y bajas"], [clientSection, invited("Clientes", "Personas invitadas")], [jevBlock, "Análisis de anuncios"], [accessSection, "Roles y secciones"], [permissionsSection, "Permisos"], [auditSection, "Registro"]]) node.replaceChildren(el("h2", "ok-h2", title), el("p", "adm-status", roleMessage(session.status || 503)));
     return;
   }
   // With no complete session (id, is_owner, role and CSRF), the list is seen but nothing can be touched.

@@ -1,7 +1,7 @@
 // Rules of the panel with no DOM: which owners there are, how oiksys.config.v1 is read and what is sent on
 // saving. Each owner keeps its settings; the panel only gathers them (docs/contracts/oiksys-config-v1.md).
 import { BRAND } from "./marca.js?v=asset-cache-1411";
-import { clientText } from "./words.js?v=asset-cache-1411";
+import { invited } from "./words.js?v=asset-cache-1411";
 export const SCHEMA = "oiksys.config.v1";
 export const OWNERS = [
   { id: "bff", title: "Acceso y personas", url: "/api/admin/config" },
@@ -46,7 +46,7 @@ export const ISSUES = {
   solo_oiksys: `Está en ${BRAND} y no en Plane`,
   baja_plane: "Desactivada en Plane",
 };
-export const PLANE_ROLES = { admin: "Administra el workspace", member: "Miembro", guest: `Invitado (${clientText("cliente")})`, unknown: "Rol desconocido" };
+export const PLANE_ROLES = { admin: "Administra el workspace", member: "Miembro", guest: invited("Invitado (cliente)", "Invitado"), unknown: "Rol desconocido" };
 
 export function parseOikSys(body) {
   if (body?.schema_version !== "oiksys.people.v1" || !Array.isArray(body.users)) throw new Error("schema");

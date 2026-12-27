@@ -28,6 +28,9 @@ export function clientText(text, noun = CLIENT_NOUN) {
 // template with a noun, and agree for a pronoun referring to it in another sentence.
 export const phrase = (parts, ...values) => parts.map((part, i) => clientText(part) + (i < values.length ? values[i] : "")).join("");
 export const agree = (m, f) => CLIENT_NOUN?.gender === "f" ? f : m;
+// «Cliente» is sometimes a person from outside who signs in, and the company's word is for what is in its list: a work
+// does not sign in. With a word of its own, a company reads there who that person is.
+export const invited = (client, person) => CLIENT_NOUN ? person : client;
 
 export function catalogue(value, noun = CLIENT_NOUN) {
   if (!noun) return value;

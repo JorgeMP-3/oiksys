@@ -74,10 +74,11 @@ A module **never writes the product's name by hand**. It writes a template with 
 ## The company's word for its clients
 
 A company may call them something else, “pacientes” or “obras” ([installation vocabulary](installation-vocabulary.md)).
-When it does, `marca.js` also gives `globalThis.oiksysWords`: `clientText(text)` puts the word
-in a text of the page, `phrase` does it in the literal parts of a template, and `agree(masculine, feminine)` chooses the
-form that agrees with it. Without a word of its own there is no `oiksysWords` and a module shows its texts as they are.
-Only the texts of the module go through them, never a name, a figure or an identifier.
+When it does, `marca.js` also gives `globalThis.oiksysWords`: `clientText(text)` puts the word in a text of the page,
+`phrase` does it in the literal parts of a template, `agree(masculine, feminine)` chooses the form that agrees with it,
+and `invited(client, person)`, the text for a person from outside who signs in. Without a word of its own there is no
+`oiksysWords`, and a module shows its texts as they are. Only the texts of the module go through them, never a name, a
+figure or an identifier.
 
 ## Variables and components
 

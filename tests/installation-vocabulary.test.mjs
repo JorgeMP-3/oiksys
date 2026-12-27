@@ -68,10 +68,11 @@ test("all directory phrases in both genders, preserving the original default and
   assert.equal(f["frame.local.noClientsNamed"], "Aparecen aquí cuando te dan acceso a una comunidad. Si falta alguna, pídeselo a {who}.");
   assert.equal(f["menu.clients"], "Tus comunidades y el trabajo de cada una.");
   // What came after the first version of this list, and what is written outside the frame.
-  assert.equal(f["tabs.2"], "Comunidades");
-  assert.equal(f["settings.clientes_pueden_entrar.label"], "Las comunidades pueden entrar");
-  assert.equal(m["settings.clientes_pueden_entrar.label"], "Los pacientes pueden entrar");
-  assert.equal(original["settings.clientes_pueden_entrar.label"], "Los clientes pueden entrar");
+  assert.equal(f["administration.local.addClient"], "Añadir comunidad");
+  // A person from outside who signs in is not one of the list: a work, or a community, does not come in.
+  for (const [key, own, person] of [["tabs.2", "Clientes", "Personas invitadas"], ["settings.clientes_pueden_entrar.label", "Los clientes pueden entrar", "Las personas invitadas pueden entrar"]])
+    assert.deepEqual([original[key], m[key], f[key]], [own, person, person]);
+  for (const one of [m, f]) assert.match(one["frame.guestPage.connect.first.1"], /^Has entrado con tu cuenta de invitado\./);
   assert.equal(f.userInput, "Cliente Nuevo · Comunidades · {marca}");
   const lines = ["| Key | Masculine | Feminine |", "|---|---|---|"];
   for (const [key, text] of Object.entries(original)) {

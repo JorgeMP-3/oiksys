@@ -1,7 +1,7 @@
 import { displayDate } from "./display-dates.js";
 const VISTA = "https://vista.oiksys.example"/*installation.vista*/; // Written by the build from content/site.json.
 
-const roles = { workspace_admin: "Administrador del workspace de Plane", admin: "Administrador de {MARCA}", management: "Gerencia / CEO", studio: "Estudio", paid: "Paid Media", accounts: "Cuentas", agile: "Agile Coach", administration: "Administración", client: "Cliente (sin invitados)"/*installation.clientNoun*/ };
+const roles = { workspace_admin: "Administrador del workspace de Plane", admin: "Administrador de {MARCA}", management: "Gerencia / CEO", studio: "Estudio", paid: "Paid Media", accounts: "Cuentas", agile: "Agile Coach", administration: "Administración", client: "Cliente (sin invitados)"/*installation.clientNoun "De fuera del equipo (sin invitados)"*/ };
 const actions = { read: "Leer", create: "Añadir webs", publish: "Publicar versiones", decide: "Aprobar o descartar" };
 const states = { propuesta: "Propuesta", aprobada: "Aprobada", descartada: "Descartada" };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

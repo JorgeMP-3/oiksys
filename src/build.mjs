@@ -29,7 +29,7 @@ import { frameLibraries } from "./frame-libraries.mjs";
 import { allPage, clientsPage, homePage, toolPage } from "./render-layout.mjs";
 import { localAdminPage } from "./render-local.mjs";
 import { connectionsText, guideTitles, helpPage } from "./render-help.mjs";
-import { catalogue, clientText } from "../public/_frame/v1/client-words.js";
+import { catalogue, clientText, invited } from "../public/_frame/v1/client-words.js";
 import { CLIENT_NOUN, COMPANY_THEME, INSTALLATION, SERVICES, INSTALLATION_DIR, SITE, installationFile, installationScript, installationText } from "./installation.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -120,8 +120,8 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
       () => `const PROFILE_OPTIONS = ${JSON.stringify(PROFILE_OPTIONS)};`);
     if (file === "_frame/v1/client-words.js") { await writeFile(join(outDir, file), words); continue; }
     // A script outside the frame marks its texts with the company's word, and the page of a module asks marca.js for it.
-    if (file.endsWith(".js")) source = source.replace(/("[^"\\]*")\/\*installation\.clientNoun\*\//g, (_, text) => JSON.stringify(clientText(JSON.parse(text))));
-    if (file === "_shell/v1/marca.js" && CLIENT_NOUN) source += `(() => {\n${words.replaceAll("export ", "")}window.oiksysWords = { clientText, phrase, agree };\n})();\n`;
+    if (file.endsWith(".js")) source = source.replace(/("[^"\\]*")\/\*installation\.clientNoun(?: ("[^"\\]*"))?\*\//g, (_, text, person) => (person ? invited(text, person) : JSON.stringify(clientText(JSON.parse(text)))));
+    if (file === "_shell/v1/marca.js" && CLIENT_NOUN) source += `(() => {\n${words.replaceAll("export ", "")}window.oiksysWords = { clientText, phrase, agree, invited };\n})();\n`;
     // The installation's addresses too, from the same site.json.
     const own = file.endsWith(".js") ? installationScript(source) : source;
     if (/\{(?:marca|MARCA|company|COMPANY)\}/.test(own)) await writeFile(join(outDir, file), withNames(own));

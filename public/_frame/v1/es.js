@@ -1,6 +1,6 @@
 // OikSys frame v1 · interface strings, Spanish. One place for the server-rendered pages and for the scripts.
 // {marca} is the visible product name; the build puts it in (src/marca.mjs).
-import { catalogue, agree, phrase } from "./client-words.js";
+import { catalogue, agree, invited, phrase } from "./client-words.js";
 
 export default catalogue({
   local: {
@@ -40,7 +40,7 @@ export default catalogue({
     closed: { title: "Acceso no activo",
       text: "Tu acceso a {marca} no está activo ahora. Si lo necesitas, pídeselo a tu contacto en {company}. Tu cuenta de Plane sigue igual." },
     // In a company without Plane there are no projects to show: the account, and whom to ask.
-    alone: { title: "Acceso de invitado", text: "Has entrado con tu cuenta de cliente. Aquí todavía no hay nada tuyo que abrir: para lo que necesites, escribe a tu contacto en {company}." },
+    alone: { title: "Acceso de invitado", text: `Has entrado con tu cuenta de ${invited("cliente", "invitado")}. Aquí todavía no hay nada tuyo que abrir: para lo que necesites, escribe a tu contacto en {company}.` },
     pending: { title: "Tu alta está pendiente", text: "Tu cuenta funciona, y falta que alguien de {company} confirme que eres del equipo. Cuando lo haga, entra otra vez con la misma cuenta: no tienes que pedirla de nuevo." },
     aloneClosed: { title: "Tu acceso no está activo", text: "Pide a quien administra que revise tu acceso." },
   },
@@ -127,7 +127,7 @@ export default catalogue({
       ["«{logout}», al pie de la barra", " › «{session}», y en tu nombre"],
     ],
     // The addresses of before that are no page of the menu (src/frame-pages.mjs: ALIASES): what each was, in words.
-    aliases: { "/shell/": "El Inicio de antes, con tu sesión abierta", "/bienvenida/": "La página de bienvenida, con sus vídeos", "/movil/": "La app instalada en el móvil", "/tu-proyecto/": "La página de un cliente invitado, abierta con una cuenta del equipo" },
+    aliases: { "/shell/": "El Inicio de antes, con tu sesión abierta", "/bienvenida/": "La página de bienvenida, con sus vídeos", "/movil/": "La app instalada en el móvil", "/tu-proyecto/": invited("La página de un cliente invitado, abierta con una cuenta del equipo", "La página de una persona invitada, abierta con una cuenta del equipo") },
     deniedTitle: "Si no puedes entrar en algo",
     denied: "Verás una página que te dice a quién pedírselo: los permisos los da quien administra {marca}. Lo que ya puedes ver y hacer está en {profile}, en «{permissions}».",
     mobileTitle: "En el móvil",
@@ -790,7 +790,7 @@ export default catalogue({
   // Read-only list of sections per role in the installation's access matrix.
   whoSees: {
     title: "Quién ve qué",
-    text: "Las secciones que tiene cada rol en el reparto de {marca}. Quien administra puede haber cambiado alguna después. Un cliente no está en la tabla: solo ve su propia página.",
+    text: `Las secciones que tiene cada rol en el reparto de {marca}. Quien administra puede haber cambiado alguna después. ${invited("Un cliente", "Una persona invitada")} no está en la tabla: solo ve su propia página.`,
     plane: "Dentro de cada sección, los proyectos los decide Plane.",
     open: "Ver los roles",
     role: "Rol",

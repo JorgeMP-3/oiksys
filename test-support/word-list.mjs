@@ -4,13 +4,13 @@ import frame from "../public/_frame/v1/es.js";
 import work from "../public/_frame/v1/es-work.js";
 import help from "../public/_frame/v1/es-help.js";
 import menu from "../src/person-menu.es.mjs";
-import { agree, clientText, phrase } from "../public/_frame/v1/client-words.js";
+import { agree, clientText, invited, phrase } from "../public/_frame/v1/client-words.js";
 import { CLIENT_NOUN } from "../src/installation.mjs";
 import { descriptor } from "../src/admin-settings.mjs";
 import { MATRIX } from "../src/installation-roles.mjs";
 
 // What /_shell/v1/marca.js gives the page of a module, and only to a company with a word of its own.
-if (CLIENT_NOUN) globalThis.oiksysWords = { clientText, phrase, agree };
+if (CLIENT_NOUN) globalThis.oiksysWords = { clientText, phrase, agree, invited };
 const { default: administration } = await import("../modulos/equipo/web/es.js"), { TABS } = await import("../modulos/equipo/web/admin-model.js");
 
 const phrases = {};

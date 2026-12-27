@@ -3,7 +3,7 @@ import ES from "./es.js?v=asset-cache-1411";
 // administrator's session. Roles use /api/admin/roles. Activation and deactivation use /api/admin/identities.
 import { BRAND } from "./marca.js?v=asset-cache-1411";
 import { LOGIN, PLANE } from "./installation.js?v=asset-cache-1411";
-import { clientText, phrase } from "./words.js?v=asset-cache-1411";
+import { clientText, invited, phrase } from "./words.js?v=asset-cache-1411";
 export const ROLES_URL = "/api/admin/roles", IDENTITIES_URL = "/api/admin/identities", MATRIX_URL = "/roles.json";
 export const CLIENTS_URL = "/api/admin/clients", CONFIG_URL = "/api/admin/config", AUDIT_URL = "/api/admin/audit", ACCESS_URL = "/api/admin/access";
 export const PERMISSIONS_URL = "/api/admin/permisos";
@@ -14,7 +14,7 @@ const uuid = value => typeof value === "string" && UUID.test(value);
 export const TABS = [
   { id: "personas", label: "Personas", selector: "[data-people]" },
   { id: "altas", label: "Altas y bajas", selector: "[data-accounts]" },
-  { id: "clientes", label: clientText("Clientes"), selector: "[data-clients]" },
+  { id: "clientes", label: invited("Clientes", "Personas invitadas"), selector: "[data-clients]" },
   { id: "adopcion", label: "Adopción", selector: "[data-adoption]" },
   { id: "ajustes", label: "Ajustes", selector: "[data-panel-blocks]" },
   { id: "jev", label: "Análisis de anuncios", selector: "[data-jev]" },
@@ -230,7 +230,7 @@ export const actor = (me, pending) => pending ? null : me;
 // does not close their OikSys session: the text does not promise a general cut.
 export const CUT_NOW = "Este ajuste se aplica en cuanto Plane confirma quién es cada persona; si Plane no responde, vale lo último que dijo."
   + ` «Dar de baja» en «Altas y bajas» cierra ya las sesiones del login de ${BRAND}, para quien se ofrezca.`
-  + clientText(" A los clientes este panel no les ofrece una baja individual ni cierra su sesión; su acceso a Plane se gestiona en Plane.");
+  + invited(" A los clientes", " A las personas invitadas") + " este panel no les ofrece una baja individual ni cierra su sesión; su acceso a Plane se gestiona en Plane.";
 export const PENDING = "Espera un momento y pulsa «Comprobar» antes de volver a operar.";
 
 // A failed refresh says nothing about a preceding write. Preserve the result already confirmed by the server.
@@ -259,7 +259,7 @@ export function parseClients(body) {
 // Saving the settings of clients: as in «Altas y bajas», only a 200 with its version states anything; 409 (another
 // change), 400, 401 and 403 are final; the rest leaves the tab read-only.
 export function configOutcome(status, body) {
-  if (status === 200 && Number.isInteger(body?.version)) return { message: clientText("Guardado. Vale desde la siguiente petición de cada cliente."), settled: true };
+  if (status === 200 && Number.isInteger(body?.version)) return { message: invited("Guardado. Vale desde la siguiente petición de cada cliente.", "Guardado. Vale desde la siguiente petición de cada persona invitada."), settled: true };
   if ([400, 401, 403, 409].includes(status)) return { message: { 400: "Algún valor no es válido. No se ha guardado nada.", 401: accountMessage(401),
     403: accountMessage(403), 409: "Alguien cambió estos ajustes mientras tanto. Los he vuelto a cargar: revísalos y guarda otra vez." }[status], settled: true };
   return { message: accountMessage(0), settled: false };
