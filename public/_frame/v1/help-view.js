@@ -114,11 +114,12 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
     const playing = ({ target }) => { const part = video.chapters.findLast(({ at }) => at <= target.currentTime) ?? null; if (part !== film.part) { film.part = part; draw(); } };
     const seek = (event, to) => { const own = event.target.closest(".ok-panel").querySelector("video"); if (own.readyState >= 1) own.currentTime = to; else own.addEventListener("loadedmetadata", () => { own.currentTime = to; }, { once: true }); own.play().catch(() => {}); };
     const does = html`${guide.open ? linkButton({ label: guide.open[0], href: pageOf(guide.open[1]), out: guide.open[2] === true, variant: "primary" }) : nothing}${guide.href ? linkButton({ label: T.whole, href: guide.href, variant: guide.open ? undefined : "primary" }) : nothing}${id === "problema" && help.state().me?.createRepos.length ? button({ label: T.tell, variant: "primary", click: () => tell() }) : nothing}${id === "pedir" && help.state().me?.createRepos.length ? button({ label: T.toolForm.open, variant: "primary", click: () => tell("", "tool") }) : nothing}`;
-    const list = guide.steps.map((step) => html`<li>${step}</li>`);
+    // Whoever may not tell a problem is told so, and not how: the button it begins with is not there.
+    const barred = TOLD.includes(id) && mayNot(), list = barred ? [] : guide.steps.map((step) => html`<li>${step}</li>`);
     return panel({ kind: own.name, sign: "guides", title: guide.title, does: guide.open || guide.href || TOLD.includes(id) ? does : nothing }, html`
       <p class="ok-panel-text">${guide.about}.</p>
-      ${TOLD.includes(id) && mayNot() ? quiet(access(p.mayNot)) : nothing}
-      ${!guide.steps.length ? nothing : guide.points ? html`<ul class="ok-steps is-points">${list}</ul>` : html`<ol class="ok-steps">${list}</ol>`}
+      ${barred ? quiet(access(p.mayNot)) : nothing}
+      ${!list.length ? nothing : guide.points ? html`<ul class="ok-steps is-points">${list}</ul>` : html`<ol class="ok-steps">${list}</ol>`}
       ${video ? html`<figure class="ok-film"><video controls playsinline preload="none" @error=${() => { film.down = true; draw(); }} @timeupdate=${playing} poster="${video.src}.webp" src="${video.src}.mp4" aria-label=${guide.title}><track kind="captions" srclang="es" label=${T.captions} src="${video.src}.vtt" ?default=${!video.burned}></video>
         ${film.down ? problemLine(T.videoDown, again((event) => { const own = event.target.closest(".ok-film").querySelector("video"); film.down = false; draw(); own.load(); own.play().catch(() => {}); })) : nothing}
         ${guide.old ? html`<figcaption>${T.old} ${inPage("interfaz", T.oldNow)}</figcaption>` : nothing}

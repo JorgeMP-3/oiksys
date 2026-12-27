@@ -55,6 +55,18 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.locator(".ok-panel", { hasText: "Resuelto" }).getByText("no hay forma de descargar la tabla").waitFor();
     });
 
+    open("what is sent carries the token of the session, and when the session has ended nothing of it stays nor is asked for again", "/next/guias/", async ({ page }) => {
+      const token = await page.evaluate(async () => (await (await fetch("/auth/session")).json()).csrf_token), sent = [];
+      await page.route("**/api/issues/create", (route) => { sent.push(route.request().headers()["x-csrf-token"]); return route.fulfill({ status: 401, json: { error: "authentication_required" } }); });
+      await page.locator("[data-ok-action]").click();
+      await page.getByLabel("Qué ha pasado").fill("No guarda los cambios");
+      await page.route("**/auth/session", (route) => route.fulfill({ status: 401, json: { error: "authentication_required" } }));
+      await page.getByRole("button", { name: "Enviar" }).click();
+      // The way in, with what they were at to come back to.
+      await page.waitForURL((url) => url.pathname === "/");
+      assert.deepEqual([Boolean(token), sent, (await page.locator("body").innerText()).includes("No guarda los cambios")], [true, [token], false]);
+    });
+
     open("the form of a problem stays as it is when the menu changes, and the page of now says what was told", "/next/guias/", async ({ page, writes }) => {
       const loads = [], field = page.getByLabel("Qué ha pasado"), own = (url) => url.pathname === "/next/guias/", back = () => page.evaluate(() => dispatchEvent(new Event("focus")));
       const write = async (text) => { await page.locator("[data-ok-action]").click(); await field.fill(text); };
@@ -336,16 +348,15 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
     });
 
     open("what somebody left half written waits for them, and goes when another person comes in", "ok", async ({ page, go }) => {
-      const kept = () => page.evaluate(() => Object.values(sessionStorage).filter((one) => one.includes("No guarda los cambios")).length), enter = (who) => page.goto(`${demo.address}/__entrar?quien=${who}`);
+      const kept = () => page.evaluate(() => Object.values(sessionStorage).filter((one) => one.includes("No guarda los cambios")).length), enter = (role, path = "/next/") => page.goto(`${demo.address}${path}?rol=${role}`);
       const write = async () => { await go("/next/guias/"); await page.locator("[data-ok-action]").click(); await page.getByLabel("Qué ha pasado").fill("No guarda los cambios"); };
-      for (const [other, there] of [["ana?rol=studio", "/next/"], ["ana?rol=studio", "/next/perfil/"], ["invitado", "/next/"]]) {
-        await enter("dueno");
+      for (const [other, there] of [["studio", "/next/"], ["studio", "/next/perfil/"], ["client", "/next/"]]) {
+        await enter("admin");
         await write();
-        await enter("dueno");
+        await enter("admin");
         await go("/next/guias/");
         assert.equal(await kept(), 1, "they come back to it");
-        await enter(other);
-        await page.goto(demo.address + there);
+        await enter(other, there);
         await page.waitForFunction(() => !Object.values(sessionStorage).some((one) => one.includes("No guarda los cambios")));
       }
     });

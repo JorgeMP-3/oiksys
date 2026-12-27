@@ -44,16 +44,19 @@ export function meantBy(hash, search = "") {
 export function hasOf(data, about) {
   const items = (data.catalogue ?? []).flatMap((group) => group.items), can = data.can ?? [];
   return new Set([...can, ...can.map((id) => "can:" + id), ...(data.notes ?? []), ...items.map((item) => item.id), ...(items.some((item) => item.id.startsWith("tool:")) ? ["tool"] : []),
-    ...(data.search !== false ? ["search"] : []), ...(about.keys ? ["keys"] : []), ...(about.views ? ["views"] : []), ...(about.guides?.length ? ["guides"] : []), ...(data.blocks?.length ? ["blocks"] : []), ...(about.issues ? ["problems"] : [])]);
+    ...(data.search !== false ? ["search"] : []), ...(about.guides?.length ? ["guides"] : []), ...(data.blocks?.length ? ["blocks"] : []), ...(about.issues ? ["problems"] : []), ...(about.kit ? ["kit"] : []), ...(data.news ? ["news"] : []),
+    ...(data.sources ?? []).map((id) => "from:" + id), ...["views", "keys", "invitations", "noInvitations", "wide"].filter((id) => about[id] === true)]);
 }
 // The kit is wherever the installation says, in a tab of its own; without it, the answer has no button.
 const openOf = (open, say, { kit }) => (open?.[1] === "kit" ? (kit ? [say(open[0]), kit, true] : null) : open ? [say(open[0]), open[1]] : null);
 /** `names.own`: this person gives themselves a permission. `names.who` null: there is nobody else to ask, and no step sends them to anybody.
  * The answers and the guides of this person, in groups. Each one: { id, group, title, about, steps, points, open: [name, page of pages.js or address, whether it leaves], href, video, old } */
 export function guidesFor(about, has, names = {}) {
-  const say = (text) => text.replace("{give}", T.give[names.own ? "own" : "ask"]).replace(/\{(who|clients|all|mine|arrived)\}/g, (mark, name) => names[name] ?? mark), useful = (step) => names.who !== null || !step.includes("{who}");
-  const own = Object.entries(T.answers).filter(([, answer]) => !answer[4]?.when || has.has(answer[4].when))
-    .map(([id, [group, title, text, steps, more = {}]]) => ({ id, group, title: say(title), about: say(text), steps: steps.filter(useful).map(say), also: more.also ?? "", points: more.points === true, open: openOf(more.open, say, about), ...(about.whole?.[id] ? { href: about.whole[id] } : {}) }));
+  const say = (text) => text.replace("{give}", T.give[names.own ? "own" : "ask"]).replace(/\{(who|clients|all|mine|arrived|me)\}/g, (mark, name) => names[name] ?? mark), holds = (need) => (need[0] === "!" ? !has.has(need.slice(1)) : has.has(need));
+  // A step may be for whoever has something: `[need, step]`. And with nobody to ask, none sends them to anybody.
+  const stepsOf = (steps) => steps.flatMap((step) => (typeof step === "string" ? [step] : holds(step[0]) ? [step[1]] : [])).filter((step) => names.who !== null || !step.includes("{who}"));
+  const own = Object.entries(T.answers).filter(([, answer]) => [answer[4]?.when ?? []].flat().every(holds))
+    .map(([id, [group, title, text, steps, more = {}]]) => ({ id, group, title: say(title), about: say(text), steps: stepsOf(steps).map(say), also: say(more.also ?? ""), points: more.points === true, open: openOf(more.open, say, about), ...(about.whole?.[id] ? { href: about.whole[id] } : {}) }));
   const groups = { ...T.groups, ...about.tools };
   return [...Object.keys(T.groups), ...Object.keys(about.tools).filter((id) => id !== "nexo" && id !== "incidencias")]
     .map((id) => ({ id, name: groups[id], items: [...own, ...about.guides].filter((guide) => guide.group === id) })).filter((group) => group.items.length);

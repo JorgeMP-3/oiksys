@@ -54,9 +54,10 @@ test("the guide asks for a session and is not in pages.js", async (t) => {
   assert.equal(whole.interfaz, INTERFACE_GUIDE);
   assert.equal(H.answers.interfaz[1], "La interfaz nueva");
   assert.deepEqual(written.filter((one) => one.href && !one.href.startsWith("/next/")), [], "no written guide leads to the earlier frame");
-  // A video recorded with the interface of before (content/guides.json, old_interface) says so. The two that only showed
-  // that interface are not here: an answer took the place of each (NOW, help-model.js).
-  assert.deepEqual(written.filter((one) => one.old).map((one) => one.id), ["webs-publicar", "webs-comparar", "webs-aprobar"]);
+  // A video recorded with the interface of before (content/guides.json, old_interface) says so, and so do the two whose
+  // steps are told again (es-help.js, `retold`). The two that only showed that interface are not here: an answer took the
+  // place of each (NOW, help-model.js).
+  assert.deepEqual(written.filter((one) => one.old).map((one) => one.id), ["plane-recepcion", "plane-notificaciones", "webs-publicar", "webs-comparar", "webs-aprobar"]);
 });
 
 test("the table «Antes → Ahora» has every entry of the menu of the frame, with its name and its address", () => {

@@ -7,8 +7,8 @@ import { CLIENT_NOUN } from "../src/installation.mjs";
 import { tempDir } from "./tmp.mjs";
 
 const PEOPLE = { agency: ["admin", "paid", "client", "sin"], workshop: ["admin", "carpentry", "client", "pendiente"], "new-company": ["admin", "member", "client", "pendiente"] };
-// A person of the example has that name.
-const OWN = /^Cliente invitado$/;
+// A person of the example has that name; and in «registro del cliente (DCR)» it is what ChatGPT calls itself, not somebody.
+const OWN = /Cliente invitado|registro del cliente, elige el automático \(DCR\)/g;
 const [company] = process.argv.slice(2), closers = [], t = { after: (fn) => closers.push(fn) };
 
 async function start() {
@@ -65,6 +65,6 @@ try {
   const masculine = new RegExp(`(?<!\\p{L})(?:el|del|al|los|un|unos|algún|ningún|algunos|este|estos|ese|esos|otro|otros|nuevo|nuevos|primer|muchos|cuántos|varios) ${noun}|\\b${noun} \\p{L}+(?:ad|id|iv|uev)os?(?!\\p{L})`, "iu");
   const list = (wrong) => { const found = new Map(); for (const { role, where, text } of all) if (wrong(text)) found.set(text, [...(found.get(text) ?? []), `${role} ${where}`]); return [...found].map(([text, where]) => ({ text, where: [...new Set(where)].slice(0, 4) })); };
   console.log(JSON.stringify({ pages: Object.fromEntries(asked.map((role, i) => [role, walks[i].pages])), said: new Set(all.filter(({ text }) => word.test(text)).map(({ text }) => text)).size,
-    left: list((text) => /\bclientes?\b/i.test(text) && !OWN.test(text)), odd: CLIENT_NOUN.gender === "f" ? list((text) => masculine.test(text)) : [] }, null, process.env.PRETTY ? 1 : 0));
+    left: list((text) => /\bclientes?\b/i.test(text.replace(OWN, ""))), odd: CLIENT_NOUN.gender === "f" ? list((text) => masculine.test(text)) : [] }, null, process.env.PRETTY ? 1 : 0));
 } finally { await browser.close(); await running.close(); for (const close of closers) await close(); }
 process.exit(0);

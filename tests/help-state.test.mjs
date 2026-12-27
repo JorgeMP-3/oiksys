@@ -224,7 +224,7 @@ test("a company without the module of the problems is offered none: no answer se
 });
 
 test("the answers use the words of each company, and nobody reads about what they do not have", () => {
-  const names = { who: "Ana", clients: "Pacientes", all: "Menú", mine: "Te toca", arrived: "Avisos" };
+  const names = { who: "Ana", clients: "Pacientes", all: "Menú", me: "tu nombre", mine: "Te toca", arrived: "Avisos" };
   const said = (has) => guidesFor({ guides: [], tools: {} }, new Set(has), names).flatMap((group) => group.items.flatMap((one) => [one.title, one.about, ...one.steps, one.open?.[0]])).join(" ");
   const clinic = said(["problems", "search", "clients", "administration", "tools", "tool"]);
   assert.match(clinic, /Pacientes/);
@@ -276,8 +276,8 @@ test("the kind of the guides of Incidencias opens the answer that took their pla
 });
 
 test("the words anybody looks for lead to the answer there is", () => {
-  const found = (issues, text) => { const about = { guides: [], tools: {}, issues }; return matching(guidesFor(about, hasOf({ catalogue: [{ items: [{ id: "administration" }] }] }, about)), text, null).flatMap((group) => group.items.map((one) => one.id)); };
-  for (const [text, first] of [["invitar", "persona"], ["movil", "iphone"], ["teléfono", "iphone"], ["salir", "sitios"], ["cerrar sesión", "sitios"]]) assert.equal(found(false, text)[0], first, text);
+  const found = (issues, text) => { const about = { guides: [], tools: {}, issues, invitations: true }; return matching(guidesFor(about, hasOf({ catalogue: [{ items: [{ id: "administration" }] }] }, about), { clients: "Clientes", all: "«Menú»" }), text, null).flatMap((group) => group.items.map((one) => one.id)); };
+  for (const [text, first] of [["invitar", "persona"], ["no veo un cliente", "falta"], ["modo oscuro", "aspecto"], ["menú completo", "sitios"], ["movil", "iphone"], ["teléfono", "iphone"], ["salir", "sitios"], ["cerrar sesión", "sitios"]]) assert.equal(found(false, text)[0], first, text);
   for (const text of ["error", "fallo"]) assert.deepEqual([found(true, text), found(false, text)], [["problema"], []], text);
 });
 
@@ -295,10 +295,25 @@ test("the applications and «Cómo se conecta» open here at the addresses of th
   for (const hash of ["#%", "#v-%E0%A4%A", "#ver=a/b/1%"]) assert.equal(meantBy(hash), null);
 });
 
+test("a step is said only to whoever has what it names", () => {
+  const steps = (id, about = {}, data = {}) => { const all = { guides: [{ id: "x", group: "first", title: "", about: "", steps: [] }], tools: {}, ...about }; return guidesFor(all, hasOf({ catalogue: [{ items: [{ id: "administration" }] }], ...data }, all), { who: "Ana", clients: "Clientes", all: "Menú completo", me: "tu nombre", mine: "Te toca", arrived: "Avisos" }).flatMap((group) => group.items).find((one) => one.id === id)?.steps.join(" "); };
+  // Without applications there is nothing of them in a client, without news nobody is told where they are, and only agents leave «Visto».
+  for (const [id, data, words] of [["sitios", { blocks: ["crm"] }, /venga de la aplicación/], ["interfaz", { news: true }, /noticias/], ["inicio", { sources: ["agents"] }, /«Visto»/]]) assert.deepEqual([words.test(steps(id, {}, data)), words.test(steps(id))], [true, false], id);
+  // To try a tool with real data the session has to say so, and not only that Mi perfil has a place for it.
+  assert.deepEqual([steps("clave", { tokens: true }), steps("clave")], [undefined, undefined]);
+  assert.match(steps("clave", { tokens: true, keys: true }), /«Volver a identificarme»/);
+  // Nobody is told to invite where Administración does not; and until it is known, neither thing is said.
+  assert.match(steps("persona", { invitations: true }), /invítala/);
+  assert.deepEqual([steps("rol", { invitations: true }), steps("persona", { noInvitations: true }), steps("persona"), steps("rol")], Array(4).fill(undefined));
+  assert.doesNotMatch(steps("rol", { noInvitations: true }), /inv[ií]ta/);
+  assert.deepEqual([/Ctrl K/.test(steps("buscar", { wide: true })), /Ctrl K/.test(steps("buscar"))], [true, false]);
+});
+
 test("who makes tools has the kit at hand where the installation says where it is, and no button to nowhere", () => {
-  const make = (kit, has = ["tools"]) => guidesFor({ guides: [], tools: {}, kit }, new Set(has)).flatMap((group) => group.items).find((one) => one.id === "crear");
+  const make = (kit, can = ["tools"]) => guidesFor({ guides: [], tools: {}, kit }, hasOf({ can }, { kit })).flatMap((group) => group.items).find((one) => one.id === "crear");
   assert.deepEqual(make("https://kit.example/")?.open, ["Abrir el kit", "https://kit.example/", true]);
   assert.equal(make(null).open, null);
+  assert.match(make(null).steps[0], /en la carpeta «devkit»/, "and it says where the kit is");
   assert.match(make(null).steps.join(" "), /nadie ve más de lo que ya podía ver/);
   assert.equal(make("https://kit.example/", []), undefined, "and whoever cannot make them is not told");
 });
