@@ -69,10 +69,11 @@ const tight = ([forms, long]) => {
     if (one.closest("table, [role=tablist], .ok-views, .ok-seg, select") || !one.checkVisibility()) continue;
     const { right } = one.getBoundingClientRect();
     for (let box = one; box && box !== document.body; box = box.parentElement) {
-      const { overflowX, textOverflow, webkitLineClamp, display } = getComputedStyle(box);
-      if (["contents", "inline"].includes(display) || overflowX === "visible" || box.clientWidth < 2) continue;
-      // By itself, or by what is around it.
-      if (box === one ? box.scrollWidth <= box.clientWidth + 1 : right <= box.getBoundingClientRect().right + 1) continue;
+      const { overflowX, textOverflow, webkitLineClamp, display, paddingRight } = getComputedStyle(box);
+      // What is only read aloud is in a box of one pixel.
+      if (["contents", "inline"].includes(display) || overflowX === "visible" || Math.min(box.clientWidth, box.clientHeight) < 2) continue;
+      // By itself, or by what is around it. What only goes into its own padding is seen.
+      if (box === one ? box.scrollWidth - parseFloat(paddingRight) <= box.clientWidth + 1 : right <= box.getBoundingClientRect().right + 1) continue;
       if (textOverflow !== "ellipsis" || webkitLineClamp !== "none") wrong.push(`${box.className || box.localName} cuts «${one.innerText.slice(0, 60)}»`);
       break;
     }
