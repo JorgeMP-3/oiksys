@@ -13,6 +13,7 @@ import { ALIASES, CANONICAL } from "../src/frame-pages.mjs";
 import { WRITTEN_GUIDES } from "../src/guides.mjs";
 import { personMenu } from "../src/person-menu.mjs";
 import PAGES from "../public/_frame/v1/pages.js";
+import H from "../public/_frame/v1/es-help.js";
 import { opening } from "../public/_frame/v1/pieces-model.js";
 import T from "../public/_frame/v1/es.js";
 import W from "../public/_frame/v1/es-work.js";
@@ -21,10 +22,11 @@ const root = new URL("..", import.meta.url).pathname;
 const matrix = JSON.parse(await readFile(join(root, "content/roles.json"), "utf8"));
 const site = { ...JSON.parse(await readFile(join(root, "deploy/example/site.json"), "utf8")), issuesEnabled: true };
 const mainOf = (html) => html.slice(html.indexOf("<main"), html.indexOf("</main>"));
-// Everything the server can write in «Menú completo» and at the foot of the menu, for somebody who sees it all.
-function menuEntries(issues, plane = true) {
+// Everything the server can write in «Menú completo» and at the foot of the menu, for somebody who sees it all. What leads to
+// Ayuda is apart: the guide says in which part of it each of the pages of before is.
+function menuEntries(plane = true) {
   const { data, foot } = personMenu({ matrix, user: { id: "1", is_guest: false, role: "admin", can_manage_roles: true }, see: () => true, readable: new Set(["anuncios", "crm", "tableros"]), connected: plane, workspace: "demo", tools: [] });
-  const own = new Set(["perfil"]), items = data.catalogue.flatMap((group) => group.items).filter((item) => !own.has(item.id) && (issues || item.id !== "incidencias"));
+  const own = new Set(["perfil", "guias", "incidencias"]), items = data.catalogue.flatMap((group) => group.items).filter((item) => !own.has(item.id));
   assert.ok(foot.some((item) => item.id === "administration"));
   // Plane opens at the workspace of each person, and the guide is the same for everybody.
   return items.map((item) => (item.id === "plane" ? { ...item, href: installation(site).plane } : item));
@@ -46,31 +48,28 @@ test("the guide asks for a session and is not in pages.js", async (t) => {
   assert.deepEqual([...html.matchAll(/<script[^>]*src="([^"?]+)/g)].map((m) => m[1]), ["/_frame/v1/pre.js", "/_frame/v1/page.js"]);
   assert.doesNotMatch(html, /data-oiksys-shell|\/styles\.css|\/_shell\/v1\/|\sstyle=|<style|\son[a-z]+=|\{[a-zA-Z]+\}/, "no bridge, no inline styles and no marker without a value");
 
-  // The first of the written guides of the frame's Guías, and only there.
+  // Ayuda answers it in a few lines, and leads from there to this page (tests/frame-first-day-guide.test.mjs says the same of its own).
   const guides = await (await on.request("/next/guias/", cookie)).text();
-  const written = [...guides.slice(guides.indexOf('id="escritas"')).matchAll(/<a class="ok-item-title" href="([^"]+)">([^<]+)<\/a>/g)].map((m) => [m[1], m[2]]);
-  // «Tu primer día» goes first (tests/frame-first-day-guide.test.mjs), this one right after it.
-  assert.deepEqual(written[1], [INTERFACE_GUIDE, "La interfaz nueva"]);
-  assert.deepEqual(written.filter(([href]) => !href.startsWith("/next/")), [], "no written guide leads to the earlier frame");
-  // A video recorded with the interface of before (content/guides.json, old_interface) says so under its text and
-  // leads to this guide: the tour of the app, Incidencias and the three of Webs. The others say nothing.
-  const note = `<p class="ok-meta">Grabado con la interfaz anterior. Dónde está ahora cada cosa: <a class="ok-link" href="${INTERFACE_GUIDE}">La interfaz nueva</a>.</p>`;
-  const cards = [...guides.matchAll(/<article class="ok-video[^"]*" id="v-([a-z-]+)"[\s\S]*?<\/article>/g)].map((m) => [m[1], m[0].includes(`</p>\n${note}\n`)]);
-  assert.deepEqual(cards.filter(([, noted]) => noted).map(([id]) => id), ["nexo", "incidencias", "webs-publicar", "webs-comparar", "webs-aprobar"]);
-  assert.equal(cards.length, JSON.parse(await readFile(join(root, "content/guides.json"), "utf8")).guides.length);
-  assert.equal(guides.split(note).length - 1, 5);
+  const { guides: written, whole } = JSON.parse(/data-ok-help="([^"]*)"/.exec(guides)[1].replaceAll("&quot;", '"').replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&#39;", "'").replaceAll("&amp;", "&"));
+  assert.equal(whole.interfaz, INTERFACE_GUIDE);
+  assert.equal(H.answers.interfaz[1], "La interfaz nueva");
+  assert.deepEqual(written.filter((one) => one.href && !one.href.startsWith("/next/")), [], "no written guide leads to the earlier frame");
+  // A video recorded with the interface of before (content/guides.json, old_interface) says so, and so do the two whose
+  // steps are told again (es-help.js, `retold`). The two that only showed that interface are not here: an answer took the
+  // place of each (NOW, help-model.js).
+  assert.deepEqual(written.filter((one) => one.old).map((one) => one.id), ["plane-recepcion", "plane-notificaciones", "webs-publicar", "webs-comparar", "webs-aprobar"]);
 });
 
 test("the table «Antes → Ahora» has every entry of the menu of the frame, with its name and its address", () => {
   const html = mainOf(interfaceGuidePage({ site, lockup: "", matrix }));
-  const entries = menuEntries(true);
-  assert.deepEqual(entries.map((item) => item.id).sort(), ["administration", "ads", "aplicaciones", "boards", "clients", "conexiones", "correo", "crm", "guias", "home", "incidencias", "noticias", "paid", "plan", "plane", "results", "studio", "tray", "vault", "webs"]);
+  const entries = menuEntries(), help = [["aplicaciones", "Aplicaciones", "/next/guias/?tipo=aplicaciones"], ["guias", "Guías", "/next/guias/"], ["noticias", "Novedades", "/next/guias/?ver=novedades"], ["incidencias", "Problemas", "/next/guias/?ver=problemas"], ["conexiones", "Cómo se conecta", "/next/guias/?abrir=conexiones"]];
+  assert.deepEqual(entries.map((item) => item.id).sort(), ["administration", "ads", "boards", "clients", "correo", "crm", "home", "paid", "plan", "plane", "results", "studio", "tray", "vault", "webs"]);
   // A row that opens outside (Plane, the mail, the passwords) opens beside, as the menu opens it, and says so.
   for (const item of entries) assert.ok(html.includes(`<a class="ok-link" href="${item.href}"${item.out ? ' target="_blank" rel="noopener"' : ""}>${item.label}</a>${item.out ? " (se abre en otra pestaña)" : ""}</td></tr>`), `missing in the guide: ${item.id} (${item.label})`);
   assert.deepEqual(entries.filter((item) => item.out).map((item) => item.id), ["plane", "correo", "vault"]);
   // Nothing else is a row of the menu, and each says where the v1 rail had it.
   const rows = interfaceRows({ matrix, site });
-  assert.deepEqual(rows.map((row) => row.id).sort(), entries.map((item) => item.id).sort());
+  assert.deepEqual(rows.map((row) => row.id).sort(), [...entries.map((item) => item.id), ...help.map(([id]) => id)].sort());
   const row = (id) => rows.find((r) => r.id === id);
   // Clientes and Bandeja are the frame's own: the guide says they did not exist before.
   assert.deepEqual(row("clients"), { id: "clients", before: ["No existía"], place: "Menú completo", label: "Clientes", href: "/next/clientes/" });
@@ -82,7 +81,7 @@ test("the table «Antes → Ahora» has every entry of the menu of the frame, wi
   assert.deepEqual(row("studio"), { id: "studio", before: ["Departamentos", "Estudio"], place: "Menú completo", label: "Piezas", href: "/next/estudio/" });
   assert.deepEqual(row("crm"), { id: "crm", before: ["General", "CRM"], place: "Menú completo", label: "CRM", href: "/crm/" });
   assert.deepEqual(row("administration"), { id: "administration", before: ["Departamentos", "Administración"], place: "Al pie del menú", label: "Administración", href: "/equipo/" });
-  assert.deepEqual(row("conexiones"), { id: "conexiones", before: ["Portal", "Cómo se conecta"], place: "Menú completo", label: "Cómo se conecta", href: "/next/conexiones/" });
+  for (const [id, label, href] of help) assert.deepEqual(row(id), { id, before: ["Portal", T.frame.help[id]], place: "Ayuda", label, href });
   assert.ok(html.includes("<tr><td>General › Planificador</td><td>Menú completo › <a"));
   // The blocks of the Inicio of before, each in the page that has it now.
   const now = Object.fromEntries([...html.matchAll(/<tr><td>Inicio › ([^<]+)<\/td><td><a class="ok-link" href="([^"]+)">([^<]+)<\/a>([^<]*)<\/td>/g)].map((m) => [m[1], [m[2], m[3] + m[4]]]));
@@ -169,7 +168,7 @@ test("the guide says what there is: sections, names of the menu and of Mi perfil
   assert.match(await readFile(join(root, "public/_frame/v1/work-controls.js"), "utf8"), /\{ ArrowDown: 1, j: 1, ArrowUp: -1, k: -1 \}/);
   assert.ok(text.includes("FlechasEn una lista, pasan de una fila a otra.") && text.includes("EscCierra lo que tengas abierto al lado de la lista."));
   // «Saltar al contenido» is the frame's own name for its first link.
-  assert.ok(text.includes(`Lo primero que encuentras es «${T.frame.skip}»`) && /<a class="ok-skip[^"]*" href="#ok-main" data-ok-skip>/.test(profile));
+  assert.ok(text.includes(`Lo primero que encuentras es «${T.frame.skip}»`) && /<a class="ok-skip[^"]*" href="#ok-main">/.test(await readFile(join(root, "src/render-layout.mjs"), "utf8")));
 
   // Without access: who gives it, as the page of «sin acceso» says, and where to see what one has.
   assert.ok(T.standIn.denied.text.startsWith("Los permisos los da quien administra {marca}.") && text.includes("los permisos los da quien administra {marca}."));
@@ -185,11 +184,11 @@ test("the guide says what there is: sections, names of the menu and of Mi perfil
   // Mi vista is named only in its own row, which is hidden until the session says Views are on.
   assert.doesNotMatch(always, /Mi vista|\bVistas?\b/, "pages that this delivery does not have");
   assert.doesNotMatch(text, /marco|puente|\.m?js|\.css|frame|shell|OikSys|Nexo/i, "no jargon, no files and no name written by hand");
-  assert.ok(html.includes(`<p>Dínoslo en <a class="ok-link" href="${PAGES.incidencias}">Incidencias</a>: cuéntanos`));
+  assert.ok(html.includes(`<p>Dínoslo en <a class="ok-link" href="${PAGES.guias}?ver=problemas">Ayuda, en «Problemas»</a>: cuéntanos`));
   // An installation without Incidencias: no row and no link to it.
   const bare = mainOf(interfaceGuidePage({ site: { ...site, issuesEnabled: false }, lockup: "", matrix }));
   assert.doesNotMatch(bare, /incidencias/i);
-  assert.deepEqual(interfaceRows({ matrix, site: { ...site, issuesEnabled: false } }).map((r) => r.id).sort(), menuEntries(false).map((item) => item.id).sort());
+  assert.deepEqual(interfaceRows({ matrix, site: { ...site, issuesEnabled: false } }).map((r) => r.id).sort(), [...menuEntries(false).map((item) => item.id), "aplicaciones", "guias", "noticias", "conexiones"].sort());
   // Without the address of Plane the menu has no Plane, and neither has the guide.
   assert.equal(interfaceRows({ matrix, site: { issuesEnabled: true } }).some((r) => r.id === "plane"), false);
 });
@@ -215,7 +214,8 @@ test("every «ahora» of the table exists: it is a page of the menu or of pages.
   // No address is shown as such to the reader: the table speaks of places, not of paths.
   assert.doesNotMatch(table.replace(/<[^>]+>/g, ""), /\/[a-z]+\//);
   // Every page of the menu that had a canonical address before is a row (the sheets, guides and connectors hang from those).
-  for (const key of ["noticias", "guias", "aplicaciones", "conexiones", "incidencias", "home"]) assert.ok(rows.some((row) => row.href === PAGES[key]) && Object.hasOwn(CANONICAL, key), key);
+  const now = Object.fromEntries(interfaceRows({ matrix, site }).map((row) => [row.id, row.href]));
+  for (const key of ["noticias", "guias", "aplicaciones", "conexiones", "incidencias", "home"]) assert.ok(rows.some((row) => row.href === now[key]) && Object.hasOwn(CANONICAL, key), key);
 });
 
 test("a new section comes out in the guide by itself", () => {

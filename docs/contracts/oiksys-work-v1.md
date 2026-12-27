@@ -83,6 +83,8 @@ and `data.partial` names what is missing. A page with something missing is not a
 | `can` | What this person may do that does not depend on a row: `approve` (the session's `format_approvals`), `clients` (the registry: create, rename, archive), `tools` (creating a tool), `own_permissions` (changing the exceptions of their own: only an owner, [`oiksys-permisos-v1`](oiksys-permisos-v1.md)) | All |
 | `blocks` | The blocks of a client's page, in order: `ads`, `crm`, `studio`, `plan`, `webs`. `href` is where it is opened whole | Clientes |
 | `notes` | Lines above the list of Inicio: `connect_plane` (the account has no link with Plane), `choose_role` (it can propose its role) | Inicio |
+| `guides` | `true` where the build wrote the sheets of the applications and the guides: with Plane, the mail and the passwords. Ayuda is in every company, and does not say it. Without it the search box offers none of them | All |
+| `news` | `true` where the installation has published news. Without it the search box does not offer that view | All |
 | `partial` | Only when something of this page did not arrive in time: `tools`, `order`. Coming back to the tab does not compare it with a page that lacks something else. Menú completo says it of the tools, with «Reintentar» | All |
 | `catalogue` | **The whole list, not the six of the menu**, in three groups: `pages`, `applications` and `tools`. Menú completo and the search box use it | All |
 
@@ -112,6 +114,21 @@ A document of the build has marks (`<!--ok:menu-->`, `foot`, `tabs`, `name`, `ro
   person there, signing out leaves it empty, and a session that ended by itself, `ended`. A page that sees another value
   there, because the browser tells it or because somebody comes back to it, empties itself at once, its title included,
   without waiting for the server. Where the browser keeps nothing, it shows nothing until `/auth/session` answers.
+- **A problem that is half written** is in `sessionStorage`, in `ok:draft:<person>:`, until it is sent, they sign out or
+  another person comes in, also after closing its form: asking for the form again, from anywhere, brings it back. When the page is
+  loaded again with the form open, the form is there with it, whatever answers.
+- **Sending a problem** is `POST /api/issues/create`, of the module `issues`, with a `requestId` of its own. The module makes one
+  problem of each: the same again answers which one it made, and with another text, or while it is not confirmed, `409`. The page
+  keeps the id until it knows, with what has gone with it, and after a `409` asks for that. Then it says that the one before
+  arrived, with its number. It says «No se ha enviado» only after a refusal; after a failure, or without an answer, that nobody
+  knows. One more goes only when whoever writes presses «Enviar como otro».
+- **What Ayuda has read of the problems** is there while `GET /api/issues/me` includes it. When it does not, it goes at once from
+  the list, from what is open and from the notices, whatever the other reads answer; with a `403`, all of it. What only who
+  administers sees goes when they stop administering.
+- **The permissions of a person in the problems** are saved over the last revision that was read, with only what was changed in
+  the page over what there is now. With a `409` the page reads them again, says so, and keeps what was changed.
+  When they cannot be read again, it says that instead, with a way to try once more. An answer is said beside what was pressed; if
+  the person is looking at something else when it comes, it says whose it is, and what they have in front does not wait for it.
 - **Coming back to the tab** reads again what the page gives to `returned(tell)`, and the document. Until a minute out of
   sight, what was there stays and is put right. After more, `<body data-ok-covered>` hides all but the frame until `tell(true)`
   ends; what cannot be read then does not come back, and the page offers to try again. `tell` returns its promise. The page of
@@ -120,7 +137,7 @@ A document of the build has marks (`<!--ok:menu-->`, `foot`, `tabs`, `name`, `ro
   in a question**. Then the question stays, with what is written and the keyboard where they were, and everything else gives way to
   the document of now with nothing read in it: no row, name or result of the search is left of what they may no longer see. The
   page is loaded when the question closes, and says what it was saying of what was done. The client it has just created is open
-  if the list with it comes within five seconds; if not, the page opens in the list. A page that is no longer for them does not wait.
+  if the list with it comes within five seconds; if not, what was open stays open. A page that is no longer for them does not wait.
 - **An entry whose module does not answer** has `data-ok-health` with its address, and gets «No disponible» beside its name.
 - **«Ver como» and Mi vista** change the written menu in its place: the entries of the role, or the page asked again to the
   server. The person, the session and the permissions stay the same.
@@ -279,8 +296,8 @@ stays, and «Reintentar» only reads.
 
 **What somebody is writing is theirs, and what the page has read is not.** No read that fails takes away what is written in
 «Nuevo cliente» or in «Cambiar nombre»: it goes when they close it, leave the page or sign out, or when the page is no longer for
-them. «Cambiar nombre» closes too, with what was written, when a list that has answered no longer has that client: its form is
-about it. With nothing written in it, a form of a client goes with the list. What was read goes when they may no longer see it,
+them. «Cambiar nombre» closes too, with what was written, when a list that has answered no longer has that client or answers
+`403`: its form is about it. With nothing written in it, a form of a client goes with the list. What was read goes when they may no longer see it,
 also inside the form. Coming back asks the registry again. If it says no, the name in a notice («Ya hay uno que se llama…») gives
 way to «Ya no tienes permiso para esto»; if it does not answer, that name goes after more than a minute out of sight.
 

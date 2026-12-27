@@ -31,13 +31,13 @@ ${id === "tools" ? note : ""}<ul>${items.map(({ label, href, icon, about = "", o
  *   phone); foot: Todo, Ayuda and, for who administers, Administración; data: what the scripts of the page read.
  */
 export function writeFrame(html, { person, menu, foot, search = false, data = {} }) {
-  // Ayuda opens Guías, and the written guides are under it.
-  const named = /data-ok-current="([^"]*)"/.exec(html)?.[1] ?? "", current = named === "guias" ? "help" : named, all = foot.find((item) => item.id === "all");
+  // The written guides, the sheets of the applications and their map are under Ayuda, which opens them.
+  const named = /data-ok-current="([^"]*)"/.exec(html)?.[1] ?? "", current = ["guias", "aplicaciones", "conexiones"].includes(named) ? "help" : named, all = foot.find((item) => item.id === "all");
   // A page that is in neither list of the menu is under «Menú», on a computer too.
   const side = menu.slice(0, IN_MENU), underAll = ![...side, ...foot].some((item) => item.id === current);
   // On the phone, a page that has no place of its own in the bar is under «Menú».
   const tabs = [...menu.slice(0, IN_TABS), ...(all ? [{ ...all, label: t.allShort }] : [])], tab = tabs.some((item) => item.id === current) ? current : "all";
-  const catalogue = data.catalogue ?? [], make = data.can?.includes("tools") ? PAGES.tools : null;
+  const catalogue = data.catalogue ?? [], make = data.can?.includes("tools") ? PAGES.guias + "?abrir=crear" : null;
   const late = data.partial?.includes("tools"), without = make && !catalogue.some((group) => group.id === "tools" && group.items.length);
   const note = late ? `${esc(T.all.toolsDown)} <a href="${esc(all?.href ?? "")}">${esc(T.all.toolsAgain)}</a>` : without ? esc(T.all.noTools) : "";
   const marks = {

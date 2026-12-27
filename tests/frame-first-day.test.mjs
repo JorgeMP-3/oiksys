@@ -12,10 +12,8 @@ import { tempDir } from "../test-support/tmp.mjs";
 import { all, copyScripts, fakePage, settled } from "../test-support/frame-page.mjs";
 import ES from "../public/_frame/v1/es.js";
 import { filtersChosen } from "../public/_frame/v1/dept-model.js";
-import { monthName, shiftMonth } from "../public/planner-model.js";
 
 const LINK = ES.planeLink, NEED = { error: { code: "plane_link_required", connect: "/auth/plane/connect" } };
-const PLANNER = JSON.parse(await readFile(new URL("./fixtures/planificador/noviembre.json", import.meta.url), "utf8"));
 const GLOBALS = ["document", "matchMedia", "addEventListener", "localStorage", "location", "fetch", "FormData"];
 
 test("filtersChosen: the filters as they start and the next page of a list are not chosen filters", () => {
@@ -150,30 +148,7 @@ test("First day in a page: what is seen and what is removed", async (t) => {
     assert.deepEqual(["ready", "stats", "alerts", "offer_alerts"].map(page.content), Array(4).fill(ES.dept.blockEmpty));
   });
 
-  // The Plan del mes as the build renders it, as far as plan.js reaches.
-  const planner = (page) => { page.host = document.querySelector("[data-ok-plan]"); page.part = (name) => page.host.querySelector(`[data-ok-plan-${name}]`); };
-  const P = ES.plan;
-
-  await t.test("Plan del mes with no Plane link: no months, no «Actualizar», no filters; only what is missing", async () => {
-    const page = await opened("plan.js", person(), planner);
-    await page.answer("/api/sections/planner", 409, NEED);
-    assert.equal(page.part("board").textContent, LINK.title + LINK.self + LINK.connect);
-    assert.deepEqual([page.part("nav").hidden, page.part("filters").hidden], [true, true]);
-  });
-
-  await t.test("Plan del mes empty: with the filters as they start, no figures at zero or «con estos filtros»; with a filter, both things", async () => {
-    const page = await opened("plan.js", person(), planner);
-    const month = new URLSearchParams(page.pending("/api/sections/planner").url.split("?")[1]).get("month");
-    await page.answer("/api/sections/planner", 200, { ...PLANNER, month, previous_month: shiftMonth(month, -1), current: [], previous: [], next_cursor: {} });
-    const [current, before] = [monthName(month), monthName(shiftMonth(month, -1))];
-    assert.equal(page.part("board").textContent, P.emptyAll(current, before) + P.emptyNote);
-    assert.deepEqual([page.part("kpis").hidden, page.part("filters").hidden, page.part("nav").hidden], [true, true, false]);
-    // Only VN: now a filter is chosen, and the figures say what it leaves.
-    all(page.part("type"), (node) => node.tagName === "BUTTON" && node.textContent === P.types.vn)[0].fire("click");
-    assert.equal(page.part("board").textContent, P.empty(current, before) + P.emptyNote);
-    assert.deepEqual([page.part("kpis").hidden, page.part("filters").hidden], [false, false]);
-  });
-
+  // Plan has the same two cases in frame-plan.test.mjs.
   // Resultados as the build renders it, as far as report.js reaches.
   const results = (page) => {
     page.form = document.querySelector("[data-ok-report-form]");
