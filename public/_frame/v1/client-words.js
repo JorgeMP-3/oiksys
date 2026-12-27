@@ -1,5 +1,6 @@
-// The same catalogue on the server and in the browser. The build supplies only the three public fields.
-import { CLIENT_NOUN } from "../../../src/installation.mjs";
+// The same catalogue on the server and in the browser. The build supplies only the three public fields and the name of the
+// company, that goes in once the word is in its place: what the company writes is never read here.
+import { CLIENT_NOUN, companyText } from "../../../src/installation.mjs";
 
 const feminine = {
   el: "la", al: "a la", del: "de la", un: "una", algún: "alguna", ningún: "ninguna",
@@ -7,7 +8,18 @@ const feminine = {
   los: "las", unos: "unas", algunos: "algunas", estos: "estas", esos: "esas", otros: "otras", nuevos: "nuevas",
   "todos los": "todas las", "ninguno de tus": "ninguna de tus",
 };
-const group = new RegExp(`(?<![\\p{L}\\p{N}_/?#])(?:(${Object.keys(feminine).join("|")}) )?(clientes?)(?: ((?:archivad|activ|cread|invitad|nuev|seleccionad|asignad|eliminad|registrad)os?))?(?![\\p{L}\\p{N}_/=])`, "giu");
+// Nothing inside an address: neither «cliente.example», nor «correo@cliente.example», nor a path.
+const group = new RegExp(`(?<![\\p{L}\\p{N}_/?#@.-])(?:([yo]) (?=cliente)|(${Object.keys(feminine).join("|")}) )?(clientes?)(?: ((?:archivad|activ|cread|invitad|nuev|seleccionad|asignad|eliminad|registrad)os?))?(?![\\p{L}\\p{N}_/=@-]|\\.[\\p{L}\\p{N}])`, "giu");
+// «El aula», «del aula» and «ningún aula», but «la academia», «esta aula» and «las aulas».
+const KEPT = ["el", "al", "del", "un", "algún", "ningún"];
+/** Whether a word begins with an «a» that is said stronger than the rest. */
+function stressedA(noun) {
+  const [word] = noun.split(/[ -]/), syllables = word.match(/[iuü]?[aeo][iuy]?|[iuü]+/g)?.length;
+  if (/[áéíóú]/.test(word)) return /^h?á/.test(word);
+  return /^h?a/.test(word) && syllables === (/[aeions]$/.test(word) ? 2 : 1);
+}
+/** «Trabajo e inquilinos», «obras u oficinas». */
+const joined = (link, word) => (link.toLowerCase() === "y" ? (/^h?[ií](?![aeo])/.test(word) ? "e" : "y") : /^h?[oó]/.test(word) ? "u" : "o");
 function like(original, word) {
   if (original === original.toUpperCase()) return word.toUpperCase();
   return original[0] === original[0].toUpperCase() ? word[0].toUpperCase() + word.slice(1) : word;
@@ -16,11 +28,12 @@ function like(original, word) {
 // Only interface literals go through this function. Never run it on a document, identifier or user input.
 export function clientText(text, noun = CLIENT_NOUN) {
   if (!noun || !/cliente/i.test(text)) return text;
-  const female = noun.gender === "f";
-  return text.replace(group, (_, before, name, after) => {
-    const start = before && female ? like(before, feminine[before.toLowerCase()]) : before;
+  const female = noun.gender === "f", strong = female && stressedA(noun.singular);
+  return text.replace(group, (_, link, before, name, after) => {
+    const word = /s$/i.test(name) ? noun.plural : noun.singular;
+    const start = link ? like(link, joined(link, word)) : before && female && !(strong && KEPT.includes(before.toLowerCase())) ? like(before, feminine[before.toLowerCase()]) : before;
     const end = after && female ? like(after, after.toLowerCase().replace(/o(s?)$/, "a$1")) : after;
-    return [start, like(name, /s$/i.test(name) ? noun.plural : noun.singular), end].filter(Boolean).join(" ");
+    return [start, like(name, word), end].filter(Boolean).join(" ");
   });
 }
 
@@ -34,7 +47,7 @@ export const invited = (client, person, noun = CLIENT_NOUN) => noun ? person : c
 
 export function catalogue(value, noun = CLIENT_NOUN) {
   if (!noun) return value;
-  if (typeof value === "string") return clientText(value, noun);
+  if (typeof value === "string") return companyText(clientText(value, noun));
   if (Array.isArray(value)) return value.map(item => catalogue(item, noun));
   if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, catalogue(item, noun)]));
   return value;

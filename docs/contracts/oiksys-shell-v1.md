@@ -78,7 +78,7 @@ When it does, `marca.js` also gives `globalThis.oiksysWords`: `clientText(text)`
 `phrase` does it in the literal parts of a template, `agree(masculine, feminine)` chooses the form that agrees with it,
 and `invited(client, person)`, the text for a person from outside who signs in. Without a word of its own there is no
 `oiksysWords`, and a module shows its texts as they are. Only the texts of the module go through them, never a name, a
-figure or an identifier.
+figure or an identifier. A text with `{company}` does not either: the build has already written the name there.
 
 ## Variables and components
 
