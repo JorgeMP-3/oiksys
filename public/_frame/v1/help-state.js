@@ -19,20 +19,23 @@ const sentence = (answer) => (answer ? said(answer.status, answer.body, { down: 
  */
 export function createHelp({ read, send, address, drafts, offered, projects = {}, done = null, uuid = () => crypto.randomUUID() }) {
   const listeners = new Set();
-  let state = { ...placeOf(address.search(), offered), list: { kind: "loading", items: [], next: null, pages: 1 }, me: null, admin: null, adminDown: false, team: null, item: null, form: null, done, busy: null, problem: null, focus: null }, run = 0;
+  let state = { ...placeOf(address.search(), offered), list: { kind: "loading", items: [], next: null, pages: 1 }, me: null, admin: null, adminDown: false, team: null, item: null, form: null, done, busy: null, problem: null, picked: null, focus: null }, run = 0;
   const set = (change) => { state = { ...state, ...change }; for (const tell of listeners) tell(); };
   const kindOf = (error) => (error?.status === 403 ? "denied" : "down");
   const nameOf = (repo) => project(repo, projects);
 
   // ── Where the page is ──
-  function go(change, { replace = false } = {}) {
+  /** `told`: it leads to what has just been done, and what the page says of it stays. */
+  function go(change, { replace = false, told = false } = {}) {
     const before = state.open, query = addressOf(address.search(), change);
     if (query !== address.search()) address[replace ? "replace" : "push"](query);
-    const place = placeOf(query, offered);
-    set({ ...place, problem: null, ...(before && !place.open ? { focus: { key: before, at: Date.now() } } : {}) });
+    const place = placeOf(query, offered), onward = place.view !== state.view || (place.open && place.open !== before);
+    set({ ...place, ...leaving(place), ...(onward && !told ? { done: null } : {}), ...(before && !place.open ? { focus: { key: before, at: Date.now() } } : {}) });
     openItem();
   }
-  const moved = () => { closeForm(); set({ ...placeOf(address.search(), offered), problem: null }); openItem(); };
+  /** What is said beside what is open, and the boxes changed there, leave with it. */
+  const leaving = ({ open }) => ({ problem: null, ...(open === state.open ? {} : { picked: null }) });
+  const moved = () => { const place = placeOf(address.search(), offered); closeForm(); set({ ...place, ...leaving(place), done: null }); openItem(); };
 
   // ── The problems ──
   // One reading of the list at a time: «Ver más» and the page that reads again by itself would undo each other.
@@ -48,20 +51,37 @@ export function createHelp({ read, send, address, drafts, offered, projects = {}
     return { items, next };
   }
   const load = (how) => inTurn(() => readList(how));
+  // What the page has read is not of who reads it: it goes as soon as they cannot see it, whatever the rest answers.
+  /** What only who administers sees, the names in what was just done and the boxes changed there included. */
+  const ofAdmin = () => ({ admin: null, team: null, adminDown: false, picked: null, problem: null, ...(state.done && state.done.action !== "tell" ? { done: null } : {}) });
+  /** The open one is not theirs to read: it goes, and an answer that was on its way does not bring it back. */
+  const gone = () => { run++; set({ item: { key: state.open, kind: "gone" } }); };
+  /** `me`: what this person may do now. What it does not include leaves the list and the page. */
+  function may(me) {
+    const own = state.view === "problems" && problemAt(state.open);
+    set({ me, list: { ...state.list, items: state.list.items.filter((item) => canRead(me, item)) }, ...(me.admin ? {} : ofAdmin()) });
+    if (own && !canRead(me, own)) gone();
+  }
   /** `quiet`: a failure takes nothing away. With `sure`, after a long while away, what cannot be read again does not stay either. */
   async function readList({ quiet = false, sure = false } = {}) {
     if (!quiet && state.list.kind === "down") set({ list: { ...state.list, kind: "loading" } });
     try {
-      const me = await read(API + "me"), { pages, items } = state.list, page = me.grants.length ? await pagesInView() : { items: [], next: null };
+      const me = await read(API + "me");
+      may(me);
+      const { items, next, pages } = state.list, page = me.grants.length ? await pagesInView() : { items: [], next: null };
       if (!page && sure) throw new Error("unread");
       // One that GitHub does not give does not take the others away: the list that was there stays, and it is said.
-      set({ me, list: page ? { kind: "ready", ...page, pages } : { ...state.list, kind: "ready", [items.length ? "part" : "unread"]: true } });
+      set({ list: { kind: "ready", pages, ...(page ?? { items, next, [items.length ? "part" : "unread"]: true }) } });
       if (me.admin) await loadAdmin(sure);
-      else if (state.admin) set({ admin: null, team: null });
-      const own = problemAt(state.open);
-      if (state.view === "problems" && own && !canRead(me, own)) set({ item: { key: state.open, kind: "gone" } });
-      else if (!quiet) openItem();
-    } catch (error) { if (!quiet || sure || error?.status === 403) set({ list: { kind: kindOf(error), items: [], next: null, pages: 1 }, me: null, admin: null, team: null, adminDown: false }); }
+      const own = state.view === "problems" && problemAt(state.open), again = state.item?.kind === "gone";
+      if (own ? canRead(state.me, own) && (!quiet || again) : !quiet) openItem();
+    } catch (error) {
+      const denied = error?.status === 403;
+      if (quiet && !sure && !denied) return;
+      set({ list: { kind: kindOf(error), items: [], next: null, pages: 1 }, me: null, ...(denied ? ofAdmin() : { admin: null, team: null, adminDown: false }) });
+      if (denied && state.view === "problems" && problemAt(state.open)) gone();
+      else if (!denied && !quiet && state.item?.kind !== "ready") openItem();
+    }
   }
   const more = () => inTurn(async () => {
     const { next, items, pages } = state.list;
@@ -70,7 +90,8 @@ export function createHelp({ read, send, address, drafts, offered, projects = {}
     set({ list: page ? { kind: "ready", items: joined(items, page.items), next: page.nextOffset, pages: pages + 1 } : { ...state.list, part: true } });
   });
   async function loadAdmin(sure = false) {
-    const admin = await read(API + "admin").catch(() => null);
+    const admin = await read(API + "admin").catch((error) => (error?.status === 403 ? false : null));
+    if (admin === false) return may({ ...state.me, admin: false });
     set({ adminDown: !admin, ...(admin || sure === true ? { admin } : {}) });
     if (admin && !state.team) await loadTeam();
   }
@@ -89,18 +110,22 @@ export function createHelp({ read, send, address, drafts, offered, projects = {}
     if (state.busy && !sure) return;
     if (sure) set({ done: null });
     await load({ quiet: true, sure });
-    if (sure) await openItem();
+    if (sure && state.item?.kind !== "gone") await openItem();
   }
 
   // ── Telling one ──
-  // The same request id goes with each try until it arrives, so that trying again never makes a second one. What is
-  // written while one is on its way, after closing it, is another one: no answer of the first touches it.
-  const going = new Set();
+  // Each one goes with an id, and the module makes one problem of each id: sent again, it says which one it made. With
+  // another text it answers 409, because the one before may have arrived. So the id stays until it is known, with what has
+  // gone with it (`sent`), and the module is asked for that. Only who writes decides to send one more.
+  const anew = () => ({ id: uuid(), sent: [] });
   const keptOf = (kind) => JSON.parse(drafts.get(kind ?? "problem") ?? "null");
+  const store = (kind, draft) => drafts.set(kind ?? "problem", draft && JSON.stringify(draft));
   /** What is written, until it arrives, and whether its form is open. */
-  const keep = ({ kind, title, body, repo, id, page, withPage }, open) => drafts.set(kind ?? "problem", title || body ? JSON.stringify({ title, body, repo, id, ...(page ? { withPage } : {}), open }) : null);
+  const keep = ({ kind, title, body, repo, id, sent, page, withPage }, open) => store(kind, title || body ? { title, body, repo, id, ...(sent.length ? { sent } : {}), ...(page ? { withPage } : {}), open } : null);
+  /** `title`: the words of a search, to begin with. What was left half written goes before them: they are still in their box. */
   function tell({ title = "", page = null, kind = null } = {}) {
-    const { open, ...kept } = (!title && keptOf(kind)) || {}, form = { title, body: "", repo: state.me?.createRepos[0] ?? null, kind, page: kind ? null : page, withPage: Boolean(page) && !kind, id: uuid(), ...kept, problem: null, said: null, sending: false };
+    if (state.form && state.form.kind !== kind) closeForm();
+    const { open, ...kept } = keptOf(kind) ?? {}, form = { title, body: "", repo: state.me?.createRepos[0] ?? null, kind, page: kind ? null : page, withPage: Boolean(page) && !kind, ...anew(), ...kept, problem: null, said: null, before: null, sending: false };
     if (kept.id) keep(form, true);
     set({ form, done: null });
   }
@@ -114,51 +139,80 @@ export function createHelp({ read, send, address, drafts, offered, projects = {}
   function write(change) {
     if (state.form.sending) return;
     const form = { ...state.form, ...change, problem: null, said: null };
-    if (going.has(form.id)) form.id = uuid();
     keep(form, true);
     set({ form });
   }
-  async function submit(line, named = (title) => title) {
-    const { form } = state, own = form.title.trim(), title = own && named(own).slice(0, 200);
-    if (form.sending) return;
-    if (!title) return set({ form: { ...form, problem: "missing" } });
-    const waiting = { ...form, sending: true, problem: null, said: null }, body = [form.body.trim(), form.withPage && line].filter(Boolean).join("\n\n"), key = form.kind ?? "problem";
+  const create = (requestId, what) => send(API + "create", { ...what, requestId }).catch(() => null);
+  const yes = (answer) => answer?.status >= 200 && answer.status < 300;
+  const words = ({ title, body, repo, withPage }) => JSON.stringify([title.trim(), body.trim(), repo, Boolean(withPage)]), alike = (one, two) => JSON.stringify(one) === JSON.stringify(two);
+  /** `line`: the page they come from, as it is told. `named`: the title as it goes. `another`: whether the one before arrived is not known, and they send this one all the same. */
+  async function submit(line, named = (title) => title, another = false) {
+    const own = state.form.title.trim(), title = own && named(own).slice(0, 200);
+    if (state.form.sending) return;
+    if (!title) return set({ form: { ...state.form, problem: "missing" } });
+    const form = another ? { ...state.form, ...anew() } : state.form, { id, kind } = form;
+    const what = { repo: form.repo ?? state.me?.createRepos[0], title, body: [form.body.trim(), form.withPage && line].filter(Boolean).join("\n\n") }, others = form.sent.filter((one) => !alike(one, what));
+    const waiting = { ...form, sent: [what, ...others], sending: true, problem: null, said: null, before: null };
+    keep(waiting, true);
     set({ form: waiting });
-    going.add(form.id);
-    const answer = await send(API + "create", { repo: form.repo ?? state.me?.createRepos[0], title, body, requestId: form.id }).catch(() => null);
-    going.delete(form.id);
-    if (!answer || answer.status < 200 || answer.status > 299) {
-      const problem = !answer ? "unknown" : answer.status === 403 ? "denied" : "failed";
-      if (state.form === waiting) set({ form: { ...form, problem, said: problem === "failed" ? sentence(answer) : null } });
+    let which = what, answer = await create(id, what);
+    // It is also what it answers when their permissions change on the way: asked again, it is of the id.
+    if (answer?.status === 409) answer = await create(id, what);
+    if (answer?.status === 409) for (const one of others) {
+      const receipt = await create(id, one);
+      if (yes(receipt)) { which = one; answer = receipt; break; }
+    }
+    if (!yes(answer)) {
+      // Only a refusal says that it has not arrived. Of a failure of the module, or without an answer, nobody knows.
+      const status = answer?.status ?? 0, problem = status === 403 ? "denied" : status === 409 || (status > 499 && sentence(answer)) ? "unsure" : !status || status > 499 ? "unknown" : "failed";
+      if (state.form === waiting) set({ form: { ...waiting, sending: false, problem, said: problem === "failed" ? sentence(answer) : null } });
       // The permission may have changed while it was being written: the button goes with it.
       return problem === "denied" ? load({ quiet: true }) : undefined;
     }
-    if (keptOf(form.kind)?.id === form.id) drafts.set(key, null);
-    const which = answer.body?.number ? `${nameOf(answer.body.repo)} #${answer.body.number} · ${title}` : title;
-    set({ ...(state.form?.id === form.id ? { form: null } : {}), done: { action: "tell", title: which } });
+    const { repo, number } = answer.body ?? {}, name = number ? `${nameOf(repo)} #${number} · ${which.title}` : which.title;
+    // What is written and is not what arrived is another one from now on.
+    const next = anew(), arrived = (one) => which === what && words(one) === words(form), kept = keptOf(kind), mine = state.form?.id === id ? state.form : null;
+    if (kept?.id === id) store(kind, arrived(kept) ? null : { ...kept, ...next });
+    set({ ...(mine ? { form: arrived(mine) ? null : { ...mine, ...next, sending: false, said: null, ...(mine.sending || mine.problem ? { problem: "arrived", before: { repo, number, name } } : {}) } } : {}), done: { action: "tell", title: name } });
     await load({ quiet: true });
-    if (!state.form && state.view !== "problems") go({ ver: "problemas", abrir: null, buscar: null, tipo: null });
+    if (!state.form && state.view !== "problems") go({ ver: "problemas", abrir: null, buscar: null, tipo: null }, { told: true });
   }
 
   // ── What who administers does ──
   const wentWrong = (answer) => { const problem = problemOf(answer.status, answer.body); return problem.kind === "down" ? { ...problem, said: sentence(answer) } : problem; };
-  async function act(action, path, body, title) {
+  /** `yes`: what is known already from the yes, before it is read again. */
+  async function act(action, path, body, title, yes = () => ({})) {
     if (state.busy) return false;
     set({ busy: action, problem: null, done: null });
     const answer = await send(API + path, body).catch(() => null), ok = answer?.status >= 200 && answer.status < 300;
-    set({ busy: null, ...(ok ? { done: { action, title } } : { problem: { action, of: body, ...(answer ? wentWrong(answer) : { kind: "unknown" }) } }) });
+    set({ busy: null, ...(ok ? { done: { action, title }, ...yes() } : { problem: { action, of: body, ...(answer ? wentWrong(answer) : { kind: "unknown" }) } }) });
     if (ok || answer?.status === 409) await loadAdmin();
+    // The permission has changed: what they may see now is asked.
+    else if (answer?.status === 403) await load({ quiet: true });
     return ok;
   }
   const userOf = (id) => state.admin?.users.find((user) => user.id === id) ?? null;
+  // The boxes of a person: as they are, read again and again, with the ones changed here over them. What somebody else
+  // changes meanwhile is seen, and saving never puts back what they took away.
+  const ENTERS = "active", has = (user, box) => (box === ENTERS ? Boolean(user.active) : user.createRepos.includes(box));
+  const changed = (id) => (state.picked?.id === id ? state.picked.boxes : new Map());
+  const ticked = (id, box = ENTERS) => changed(id).get(box) ?? has(userOf(id), box);
+  function pick(id, on, box = ENTERS) {
+    const boxes = new Map(changed(id));
+    if (on === has(userOf(id), box)) boxes.delete(box); else boxes.set(box, on);
+    set({ picked: { id, boxes } });
+  }
+  function allow(id) {
+    const { label, revision } = userOf(id), { picked } = state, now = { active: ticked(id), createRepos: state.admin.repositories.filter((repo) => ticked(id, repo)) };
+    return act("person", "admin/user", { id, label, revision, ...now }, label, () => ({ admin: state.admin && { ...state.admin, users: state.admin.users.map((user) => (user.id === id ? { ...user, ...now } : user)) }, ...(state.picked === picked ? { picked: null } : {}) }));
+  }
   const grant = (id, item, allow) => { const user = userOf(id); return act(allow ? "grant" : "revoke", "admin/grant", { id, revision: user.revision, repo: item.repo, number: item.number, allow }, `${nameOf(item.repo)} #${item.number}`); };
 
   return {
-    state: () => state, subscribe(tell) { listeners.add(tell); return () => listeners.delete(tell); }, go, moved, load, more, loadAdmin, loadTeam, openItem, fresh, tell, resume, write, submit, userOf, grant, nameOf,
+    state: () => state, subscribe(tell) { listeners.add(tell); return () => listeners.delete(tell); }, go, moved, load, more, loadAdmin, loadTeam, openItem, fresh, tell, resume, write, submit, userOf, ticked, pick, allow, grant, nameOf,
     closeForm, dismiss: () => set({ done: null }), forgive: () => set({ problem: null }),
     share: (id, item, name) => { const user = userOf(id); return act("share", "admin/grant", { id, revision: user.revision, repo: item.repo, number: item.number, allow: true }, name); },
     add: (person) => act("added", "admin/user", { id: person.id, label: person.display_name || person.id, active: false, createRepos: [], revision: 0 }, person.display_name || person.id),
-    allow: (id, change) => { const user = userOf(id); return act("person", "admin/user", { id, label: user.label, revision: user.revision, ...change }, user.label); },
     drop: (email) => act("drop", "admin/pending", { email }, email),
     peek: (item) => read(`${API}issue?repo=${encodeURIComponent(item.repo)}&number=${item.number}`).then(({ title }) => title, () => null),
     /** The open ones. Of a list with more to read, at least those. */

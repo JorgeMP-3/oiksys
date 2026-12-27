@@ -6,7 +6,7 @@ import ICONS from "./icons.js";
 import PAGES from "./pages.js";
 import { menuFor, readableApps } from "./menu-model.js";
 import { menuWithView, toolPathsOf, toolsNeeded } from "./views-model.js";
-import { keepPlace, openSession } from "./session.js";
+import { forget, keepPlace, openSession } from "./session.js";
 import { sessionProblem, signedOut } from "./session-model.js";
 import { el, icon, read } from "./dom.js";
 
@@ -274,6 +274,8 @@ export async function startFrame({ session: known, signal } = {}) {
   const user = session.user;
   if (!written) openSession(sessionEnded);
   working = true;
+  // What another person left half written in this tab is theirs.
+  forget(user.id);
   // A guest has a page of their own (guest.js), with none of this: the mark of the team is never left in their browser.
   if (user.is_guest) { location.replace("/"); return null; }
   // What a page says only where something is on for this session (the written guide: the search box, My view).

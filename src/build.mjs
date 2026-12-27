@@ -14,7 +14,7 @@ import PAGES from "../public/_frame/v1/pages.js";
 import { accessDeniedPage, appsPage, departmentPage, brandLockup, companyLogo, entryPage, frameManifest, installation, notFoundPage, plannerPage, toolsPage, trayPage, profilePage, resultsPage, websPage } from "./render-frame.mjs";
 import { IDENTITY_MODULES, MODULE_PATHS, INSTALLED } from "./modules.mjs";
 import { firstPaintCss, firstPaintPre } from "./frame-first-paint.mjs";
-import { guideTitles, videosManifest } from "./guides.mjs";
+import { videosManifest } from "./guides.mjs";
 import { loadPlugins, DEFAULT_PLUGINS_FILE } from "./plugins-manifest.mjs";
 import { currentSettings } from "./settings.mjs";
 import { architectureModel } from "./architecture.mjs";
@@ -28,7 +28,7 @@ import { guestPage } from "./render-frame-guest.mjs";
 import { frameLibraries } from "./frame-libraries.mjs";
 import { allPage, clientsPage, homePage, toolPage } from "./render-layout.mjs";
 import { localAdminPage } from "./render-local.mjs";
-import { connectionsText, helpPage } from "./render-help.mjs";
+import { connectionsText, guideTitles, helpPage } from "./render-help.mjs";
 import { COMPANY_THEME, INSTALLATION, SERVICES, INSTALLATION_DIR, SITE, installationFile, installationScript, installationText } from "./installation.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");

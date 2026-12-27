@@ -2,7 +2,7 @@
 // problems they tell. `{who}` is who administers, by name; `{give}`, how this person gets a permission; `{clients}`, what
 // this company calls its clients in the menu; `{all}`, `{mine}` and `{arrived}`, the names that the frame and Inicio give
 // to those places (es-work.js). An answer with `when` is only for whoever has that (help-model.js), so nobody reads about
-// something they, or their company, do not have.
+// something they, or their company, do not have. `also`: other words people look for it with, which it does not say.
 const many = (n, one, more) => `${n} ${n === 1 ? one : more}`;
 
 export default {
@@ -20,12 +20,12 @@ export default {
   // [group, title, what it is for, steps, { when, open: [label, page or address] }]
   answers: {
     "primer-dia": ["first", "Tu primer día", "Entrar, moverse y a quién pedir ayuda", ["Entra con tu correo de trabajo. La primera vez te llega un mensaje para crear tu contraseña.", "Empieza por Inicio: en «{mine}» está lo que espera por ti.", "Tu menú tiene lo que más usa tu puesto. Lo demás está en {all}.", "Si falta algo, mira en Mi perfil qué puedes ver. {give}", "Si algo falla, díselo también a {who}."], { points: true, when: "guides", open: ["Abrir Inicio", "home"] }],
-    sitios: ["first", "Qué hay en cada sitio", "Inicio, {clients}, {all} y tu nombre", ["En Inicio está lo que te toca hacer y lo que ha llegado.", "En {clients}, todo lo de cada ficha junto, venga de la aplicación que venga.", "En {all}, lo demás que puedes abrir, aunque no esté en tu menú.", "En tu nombre, el aspecto, tu perfil y la salida."], { points: true }],
+    sitios: ["first", "Qué hay en cada sitio", "Inicio, {clients}, {all} y tu nombre", ["En Inicio está lo que te toca hacer y lo que ha llegado.", "En {clients}, todo lo de cada ficha junto, venga de la aplicación que venga.", "En {all}, lo demás que puedes abrir, aunque no esté en tu menú.", "En tu nombre, el aspecto, tu perfil y la salida."], { points: true, also: "salir cerrar sesión" }],
     buscar: ["first", "Encontrar algo deprisa", "Una página, una ficha o una herramienta", ["Pulsa la lupa, arriba. En el ordenador también vale Ctrl K, o ⌘ K en un Mac.", "Escribe parte del nombre.", "Elige el resultado."], { when: "search" }],
     falta: ["first", "Falta algo que deberías ver", "Una ficha, una aplicación o un botón", ["Abre {all}: ahí está todo lo que puedes abrir.", "Si tampoco sale ahí, puede que no tengas permiso para verlo. {give}"], { open: ["Abrir {all}", "all"] }],
-    problema: ["first", "Contar un problema y seguirlo", "Cuando algo no funciona o no se entiende", ["Pulsa «Contar un problema», arriba. En el móvil es el botón «+».", "Di qué ha pasado. Con una frase basta.", "Lo recibe quien administra. Cuando lo comparta contigo, sigue en «Problemas» en qué queda."], { when: "problems", also: "incidencias" }],
-    iphone: ["first", "Instalarlo en un iPhone", "Con su icono, como otra aplicación", ["Abre esta página en Safari.", "Pulsa Compartir, el cuadrado con la flecha hacia arriba.", "Elige «Añadir a pantalla de inicio».", "Pulsa «Añadir»."]],
-    android: ["first", "Instalarlo en un Android", "Con su icono, como otra aplicación", ["Abre esta página en Chrome.", "Pulsa el menú de los tres puntos, arriba a la derecha.", "Elige «Instalar aplicación» o «Añadir a pantalla de inicio».", "Confírmalo."]],
+    problema: ["first", "Contar un problema y seguirlo", "Cuando algo no funciona o no se entiende", ["Pulsa «Contar un problema», arriba. En el móvil es el botón «+».", "Di qué ha pasado. Con una frase basta.", "Lo recibe quien administra. Cuando lo comparta contigo, sigue en «Problemas» en qué queda."], { when: "problems", also: "incidencias error fallo avisar" }],
+    iphone: ["first", "Instalarlo en un iPhone", "Con su icono, como otra aplicación", ["Abre esta página en Safari.", "Pulsa Compartir, el cuadrado con la flecha hacia arriba.", "Elige «Añadir a pantalla de inicio».", "Pulsa «Añadir»."], { also: "móvil teléfono" }],
+    android: ["first", "Instalarlo en un Android", "Con su icono, como otra aplicación", ["Abre esta página en Chrome.", "Pulsa el menú de los tres puntos, arriba a la derecha.", "Elige «Instalar aplicación» o «Añadir a pantalla de inicio».", "Confírmalo."], { also: "móvil teléfono" }],
     interfaz: ["first", "La interfaz nueva", "Dónde está ahora cada cosa", ["Bandeja está en Inicio, en «{mine}» y «{arrived}».", "Las guías y las noticias están aquí, en Ayuda.", "Las aplicaciones que no salen en tu menú están en {all}."], { points: true, when: "guides", open: ["Abrir {all}", "all"] }],
     inicio: ["work", "Qué sale en Inicio y cuándo se va", "«{mine}» y «{arrived}»", ["«{mine}» es lo que espera por ti: trabajo, decisiones y lo que va mal.", "Sigue ahí hasta que está resuelto.", "«{arrived}» es lo que te cuentan otras personas y las aplicaciones.", "Algunos se van con «Visto»; los demás, cuando los lees donde llegaron."], { points: true, open: ["Abrir Inicio", "home"] }],
     aprobar: ["work", "Aprobar una pieza", "Viéndola antes", ["En Inicio, abre la pieza que espera tu revisión.", "Mírala y pulsa «Aprobar».", "Confírmalo. Se guarda tu nombre.", "Si la has hecho tú, la aprueba otra persona."], { when: "approve", open: ["Abrir Inicio", "home"] }],
@@ -38,7 +38,7 @@ export default {
     "cuenta-plane": ["account", "Conectar tu cuenta de Plane", "Para ver tus tareas y tus avisos", ["Abre Inicio.", "En el aviso de arriba, pulsa «Conectar» y entra con tu cuenta.", "Si no sale ese botón, pídeselo a {who}."], { when: "connect_plane", open: ["Abrir Inicio", "home"] }],
     clave: ["account", "Probar una herramienta con tus datos", "Con un token de 8 horas", ["Abre Mi perfil y baja hasta «Datos reales para herramientas».", "Pulsa «Crear token de 8 horas» y cópialo: no se vuelve a enseñar.", "Puedes revocarlo antes de que caduque."], { when: "keys", open: ["Abrir Mi perfil", "perfil"] }],
     alta: ["admin", "Añadir una ficha en {clients}", "Y decir quién la ve", ["Abre {clients} y pulsa el botón de arriba a la derecha.", "Escribe el nombre y guarda.", "En Administración, en «Permisos», di quién puede verla: añadirla no da permiso a nadie."], { when: "can:clients", open: ["Abrir {clients}", "clients"] }],
-    persona: ["admin", "Dejar entrar a otra persona", "O cambiar lo que puede ver", ["Abre Administración.", "Busca a la persona, o invítala.", "Elige su rol: de él sale casi todo lo que puede ver. Lo demás, en «Permisos»."], { when: "administration", open: ["Abrir Administración", "/equipo/"] }],
+    persona: ["admin", "Dejar entrar a otra persona", "O cambiar lo que puede ver", ["Abre Administración.", "Busca a la persona, o invítala.", "Elige su rol: de él sale casi todo lo que puede ver. Lo demás, en «Permisos»."], { when: "administration", also: "invitar añadir alta usuario", open: ["Abrir Administración", "/equipo/"] }],
   },
 
   problems: {
@@ -56,6 +56,8 @@ export default {
   form: {
     title: "Qué ha pasado", titleHint: "No me deja guardar los cambios", body: "Más detalle, si ayuda", bodyHint: "Qué hacías y qué esperabas que pasara", where: "Dónde", page: (name) => `Decir que estaba en ${name}`, pageLine: (name) => `Página: ${name}`,
     send: "Enviar", missing: "Di qué ha pasado, con una frase.", failed: "No se ha enviado. Lo que has escrito sigue aquí.", unknown: "No se sabe si ha llegado. Puedes enviarlo otra vez: no saldrá dos veces.", denied: "Ya no tienes permiso para contar problemas.",
+    unsure: { own: "No se sabe si ha llegado lo que enviaste. Búscalo en GitHub antes de enviar otro.", ask: "No se sabe si ha llegado lo que enviaste. Pregúntaselo a {who} antes de enviar otro." },
+    arrived: (which) => `Lo que enviaste antes sí llegó: ${which}. Lo que has escrito ahora no se ha enviado.`, see: "Verlo", another: "Enviar como otro",
   },
   admin: {
     share: "Por compartir", shareAbout: "Quien lo contó aún no puede leerlo aquí.", shareWith: (name) => `Compartir con ${name}`, shareShort: "Compartir",
@@ -65,7 +67,7 @@ export default {
     pending: "Sin cuenta enlazada", pendingAbout: "Tenían acceso antes. Añádelas otra vez y quítalas de aquí.", pendingWhy: { "sin-entrada-plane": "Nunca entró con Plane", "sin-vinculo-oiksys": "Su cuenta de Plane no es de nadie de aquí", colision: "Su cuenta choca con la de otra persona" }, pendingOther: "Sin enlazar", could: (list) => `Contaba en ${list}`, didRead: (list) => `leía ${list}`, drop: "Quitar",
     activity: "Actividad", sending: (going, who, where) => (going ? `${who} está enviando un problema de ${where}. Si tarda, búscalo en GitHub antes de repetirlo.` : `No se sabe si llegó el problema de ${where} que envió ${who}. Búscalo en GitHub antes de repetirlo.`),
     actions: { "issue.create.requested": (who) => `${who} empezó a contar un problema`, "issue.created": (who) => `${who} contó un problema`, "issue.grant": (who, to) => `${who} lo compartió con ${to}`, "issue.revoke": (who, to) => `${who} dejó de compartirlo con ${to}`, "user.permissions": (who, to) => `${who} cambió los permisos de ${to}`, "pending.dropped": (who, to) => `${who} quitó el permiso antiguo de ${to}` },
-    person: "Permisos", active: "Puede entrar en Problemas", repos: "Puede contar problemas de", save: "Guardar permisos", readsTitle: "Lo que puede leer", noReads: "Nada todavía.", revoke: "Quitar", revokeOne: (name) => `Quitar ${name}`,
+    person: "Permisos", active: "Puede entrar en Problemas", repos: "Puede contar problemas de", save: "Guardar permisos", changed: "Alguien ha cambiado estos permisos antes. Revisa cómo han quedado y guarda otra vez.", readsTitle: "Lo que puede leer", noReads: "Nada todavía.", revoke: "Quitar", revokeOne: (name) => `Quitar ${name}`,
     grant: "Dar a leer otro", grantProject: "Dónde", grantNumber: "Número", grantCheck: "Comprobar", grantSave: "Dar a leer", grantMissing: "Escribe el número del problema.",
   },
   news: { house: "Aviso", filter: "Buscar en las novedades", noMatch: ["Ninguna novedad con esas palabras", "Prueba con otra, o con el nombre de la aplicación."], none: "Todavía no hay novedades publicadas. Saldrán aquí en cuanto las haya.", months: ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"], unknown: ["Esa novedad ya no está", "Mira las últimas en la lista."] },

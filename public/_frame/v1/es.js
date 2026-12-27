@@ -303,8 +303,8 @@ export default {
     connections: "Cómo se conecta",
     // What a page is also found by: the names it had before (by the id of its entry in the menu).
     also: { guias: "Guías", all: "Aplicaciones Herramientas Galería" },
-    // The views of Ayuda: [the entry that whoever has it needs, name, its `ver`, the name it had before].
-    views: [["guias", "Novedades", "novedades", "Noticias"], ["incidencias", "Problemas", "problemas", "Incidencias"]],
+    // The views of Ayuda: [what there has to be, an entry or news, name, its `ver`, the name it had before].
+    views: [["news", "Novedades", "novedades", "Noticias"], ["incidencias", "Problemas", "problemas", "Incidencias"]],
     sheet: "Ficha de la aplicación",
     guide: "Guía",
     video: "Vídeo",

@@ -63,6 +63,8 @@ for (const { name, launch, context } of browsers()) {
         await page.getByRole("status").getByText(text).waitFor();
         await page.locator(".ok-row", { hasText: "Encontrar algo deprisa" }).waitFor();
       }
+      await page.goto(new URL("/next/todo/", page.url()).href);
+      assert.match(await page.locator("main").getByRole("link", { name: /^Ayuda/ }).innerText(), /^Ayuda\s+Guías\.?$/, "nor does Menú completo say that there are news");
       const menu = await page.locator(".ok-side a, .ok-tabbar a").evaluateAll((all) => [...new Set(all.map((one) => one.getAttribute("href")))]);
       assert.deepEqual([menu.includes(HELP), menu.filter((href) => /noticias|incidencias/.test(href))], [true, []]);
     });

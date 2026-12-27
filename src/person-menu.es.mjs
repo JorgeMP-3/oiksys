@@ -7,6 +7,7 @@ export default {
   correo: "Tu correo en Claude y ChatGPT, con tus reglas.",
   vault: "Las contraseñas del equipo.",
   guias: "Guías y novedades.",
+  onlyGuides: "Guías.",
   incidencias: "Cuenta qué ha fallado.",
   perfil: "Tu cuenta, aspecto y preferencias.",
 };
