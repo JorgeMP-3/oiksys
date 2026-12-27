@@ -149,14 +149,20 @@ for (const { name, launch, context } of browsers().filter(({ name }) => ["chromi
       await press(ui, "Comprobar");
       await ui.getByRole("button", { name: "Comprobar" }).and(page.locator(":enabled")).waitFor();
       assert.deepEqual(await said(), [0, true, true, true]);
-      if (await row.isVisible()) assert.match(await row.innerText(), /Sin confirmar/);
+      // In the list too, and whoever comes back into it, still with no network, reads the same.
+      await ui.getByRole("button", { name: "Cerrar" }).first().click();
+      await page.getByRole("heading", { name: /^Sin confirmar/ }).waitFor();
+      assert.match(await row.innerText(), /Sin confirmar/);
+      await row.locator(".ok-row-main").click();
+      await ui.getByText("No se ha podido leer.").waitFor();
+      assert.equal(await doubt.count(), 1);
       down = false;
       await press(ui, "Comprobar");
       await page.locator(".ok-done").getByText("Aprobada").waitFor();
       assert.deepEqual([await doubt.count(), await ui.getByText("Se entiende a la primera.").count() > 0, saved.length], [0, true, 1]);
     });
 
-    open("an upload, a new web and a key whose answer was lost keep saying so on the page, and are looked for from there", "management", async ({ page, origin }) => {
+    open("an upload, a new web and a key whose answer was lost keep saying so on the page, and are looked for from there", "studio", async ({ page, origin }) => {
       const ui = page.locator(".ok-panel"), box = page.locator("dialog[open]"), press = (where, name) => where.getByRole("button", { name, exact: true }).click();
       const lost = "No se sabe si se ha guardado.", added = [], made = [];
       let down = false;
@@ -164,8 +170,7 @@ for (const { name, launch, context } of browsers().filter(({ name }) => ["chromi
       await answer(page, "/api/webs", (body) => ({ ...body, webs: [...body.webs, ...made] }));
       await page.route("**/api/webs**", (route) => (down || route.request().method() !== "GET" ? (down = true, route.abort()) : route.fallback()));
       await page.goto(origin + "/next/webs/?web=escapada-salina");
-      await press(ui, "Más acciones");
-      await page.getByRole(await page.getByRole("menuitem", { name: "Subir versión" }).count() ? "menuitem" : "button", { name: "Subir versión", exact: true }).last().click();
+      await press(ui, "Subir versión");
       await box.locator("input[type=file]").last().setInputFiles({ name: "index.html", mimeType: "text/html", buffer: Buffer.from("<!doctype html><title>Hotel</title>") });
       const label = await box.getByLabel("Nombre de la versión").inputValue(), looked = () => box.getByRole("button", { name: "Comprobar" }).and(page.locator(":enabled")).waitFor();
       await box.getByLabel("Qué cambia").fill("Con los precios.");
@@ -195,7 +200,7 @@ for (const { name, launch, context } of browsers().filter(({ name }) => ["chromi
 
       // The key: nothing says which one there is, and to make another does no harm.
       await press(ui, "Más acciones");
-      await page.getByRole(await page.getByRole("menuitem", { name: "Clave de publicación" }).count() ? "menuitem" : "button", { name: "Clave de publicación", exact: true }).last().click();
+      await page.getByRole("menuitem", { name: "Clave de publicación" }).or(page.getByRole("button", { name: "Clave de publicación", exact: true })).last().click();
       await press(box, "Generar clave");
       await box.getByText("No se sabe si se ha generado. Genera otra: la anterior deja de valer.").waitFor();
       assert.equal(await box.getByRole("button", { name: "Generar clave" }).isDisabled(), false);

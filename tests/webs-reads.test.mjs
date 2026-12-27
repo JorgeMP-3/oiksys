@@ -320,7 +320,7 @@ test("whoever closes without knowing whether their decision was saved goes on be
     await turn();
     assert.deepEqual([version.state, unsure(version), version.sent.open, webs.settled(web, version)], [saves ? "aprobada" : "propuesta", false, true, false]);
     now.down = false;
-    await webs.fresh();
+    if (saves) assert.equal(await webs.check(web, version), undefined); else await webs.fresh();
     await turn();
     await turn();
     assert.deepEqual([...says(), version.decisions.length], [saves ? "aprobada" : "propuesta", false, false, true, saves ? 1 : 0]);

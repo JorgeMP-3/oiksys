@@ -379,6 +379,8 @@ export function createWebs({ read, send, session, ingest, address, together = TO
   }
   /** Looks what became of it: nothing, if it was saved; "notSaved", or "unknown" while it cannot be read. */
   async function check(web, version, action = version.sent?.action) {
+    // Whoever came into it since, with no network, has none of its versions on screen.
+    if (!web.versions) await again(web);
     await detail(web, version);
     if (web.gone) return "gone";
     if (version.sent) return version.sent.open ? "unknown" : "notSaved";
