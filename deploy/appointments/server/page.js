@@ -263,7 +263,8 @@ async function refresh() {
 }
 host.append(el("p", { class: "ok-loading", role: "status" }, t.loading));
 const before = remembered();
-if (before) { item = before.id; from = monday(before.date); }
+// WebKit would then go back to where the page was, away from what is said.
+if (before) { item = before.id; from = monday(before.date); history.scrollRestoration = "manual"; }
 load(before ? outcome(before) : "", before ? t.unsureUnread : t.unread);
 document.addEventListener("visibilitychange", refresh);
 for (const back of ["focus", "pageshow", "online"]) addEventListener(back, refresh);
