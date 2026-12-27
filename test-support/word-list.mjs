@@ -26,7 +26,7 @@ function collect(path, item) {
     for (const [key, value] of Object.entries(item)) collect(path ? path + "." + key : key, value);
   }
 }
-collect("", { frame, work, help, menu, administration, tabs: TABS.map((tab) => tab.label),
+collect("", { frame, work, help, menu: menu(CLIENT_NOUN), administration, tabs: TABS.map((tab) => tab.label),
   settings: Object.fromEntries(descriptor(MATRIX).map(({ key, label, help: why }) => [key.replaceAll(".", "_"), { label, help: why }])) });
 phrases.userInput = frame.clients.clientTitle("Cliente Nuevo");
 console.log(JSON.stringify(phrases));

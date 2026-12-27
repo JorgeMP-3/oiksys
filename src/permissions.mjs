@@ -6,7 +6,8 @@ import { UUID } from "./roles.mjs";
 import { CLIENT_ID, allowedClients, clientAllowed, registryIndex } from "./clients.mjs";
 
 import { availableName } from "../devkit/modules/application.mjs";
-import { CLIENT_MODULES, APPS, ACTIONS, APP_ACTIONS, AGENT_APPS, ACTION_LABELS, INSTALLED } from "./modules.mjs";
+import { CLIENT_NOUN } from "./installation.mjs";
+import { CLIENT_MODULES, APPS, ACTIONS, APP_ACTIONS, AGENT_APPS, ACTION_LABELS, INSTALLED, namedApps } from "./modules.mjs";
 
 export const PERMISSIONS_SCHEMA = "oiksys.permisos.v1";
 export { APPS, ACTIONS, APP_ACTIONS };
@@ -48,8 +49,8 @@ const REGISTRY = `SELECT c.id, c.state, ARRAY(SELECT o.project_id::text FROM oik
 
 export class PermissionsStore {
   // roles: the RoleStore, which gives each person's current role with the same snapshot as the transaction.
-  constructor(db, matrix, roles, now = Date.now) {
-    this.db = db; this.roles = roles; this.now = now;
+  constructor(db, matrix, roles, now = Date.now, noun = CLIENT_NOUN) {
+    this.db = db; this.roles = roles; this.now = now; this.apps = namedApps(noun);
     // roles.seen withdraws through here what was seeded for somebody who first signs in as a guest.
     if (roles && !roles.permissions) roles.permissions = this;
     this.editable = matrix.roles.filter(r => r.id !== "client").map(r => ({ id: r.id, label: r.label }));
@@ -97,7 +98,7 @@ export class PermissionsStore {
     const publishedNow = registry ? await publishedTools(registry) : null;
     return this.db.tx(async tx => {
       await tx.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY");
-      const body = { schema_version: PERMISSIONS_SCHEMA, version: await this.version(tx), apps: APPS, actions: ACTIONS, app_actions: APP_ACTIONS,
+      const body = { schema_version: PERMISSIONS_SCHEMA, version: await this.version(tx), apps: this.apps, actions: ACTIONS, app_actions: APP_ACTIONS,
         agent_apps: AGENT_APPS, action_labels: ACTION_LABELS,
         roles: this.editable, templates: await this.templates(tx), ...await this.exceptionRows(tx).then(({ tree, invalid }) => ({ exceptions: tree, invalid })) };
       body.agents = await tx.query("SELECT agent_id, name, state FROM agent_subjects WHERE state <> 'deleted' ORDER BY name, agent_id");

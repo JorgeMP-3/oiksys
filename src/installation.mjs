@@ -70,6 +70,13 @@ export function clientNoun(value) {
   return Object.freeze({ singular: value.singular, plural: value.plural, gender: value.gender });
 }
 export const CLIENT_NOUN = clientNoun(SITE.installation?.clientNoun);
+// The pages have the noun written since they were built, and what the server puts in them says the same one: a noun changed
+// in site.json waits for the next build, and until then the portal goes on whole with the one before.
+export const BUILT_NOUN = "client-noun.json";
+export function builtNoun(dist) {
+  const path = join(dist, BUILT_NOUN);
+  return existsSync(path) ? clientNoun(JSON.parse(readFileSync(path, "utf8")) ?? undefined) : null;
+}
 // Whether there is any news to read (news.json, written by src/news.mjs). Samples are not news, and without the file there is none.
 export const NEWS = (() => { try { const { example, items } = JSON.parse(readFileSync(installationFile("news.json"), "utf8")); return example !== true && items.length > 0; } catch { return false; } })();
 // The colours and type of the company are optional: an installation that says nothing of them has the look of OikSys.

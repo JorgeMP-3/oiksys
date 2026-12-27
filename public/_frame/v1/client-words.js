@@ -27,10 +27,10 @@ export function clientText(text, noun = CLIENT_NOUN) {
 // Keys, functions, technical paths and interpolated values keep their original meaning. Use the tag for a
 // template with a noun, and agree for a pronoun referring to it in another sentence.
 export const phrase = (parts, ...values) => parts.map((part, i) => clientText(part) + (i < values.length ? values[i] : "")).join("");
-export const agree = (m, f) => CLIENT_NOUN?.gender === "f" ? f : m;
+export const agree = (m, f, noun = CLIENT_NOUN) => noun?.gender === "f" ? f : m;
 // «Cliente» is sometimes a person from outside who signs in, and the company's word is for what is in its list: a work
 // does not sign in. With a word of its own, a company reads there who that person is.
-export const invited = (client, person) => CLIENT_NOUN ? person : client;
+export const invited = (client, person, noun = CLIENT_NOUN) => noun ? person : client;
 
 export function catalogue(value, noun = CLIENT_NOUN) {
   if (!noun) return value;

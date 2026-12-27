@@ -3,23 +3,24 @@
 // their file and are not changed from the panel, so that there is always somebody to administer.
 import T from "../public/_frame/v1/es.js";
 import { invited } from "../public/_frame/v1/client-words.js";
-import { SERVICES } from "./installation.mjs";
+import { CLIENT_NOUN, SERVICES } from "./installation.mjs";
 import { MATRIX } from "./installation-roles.mjs";
 export const SCHEMA = "oiksys.config.v1";
 export const DEFAULT_ADMIN_ROLES = MATRIX.administrators ?? [];
 
-export function descriptor(matrix) {
+export function descriptor(matrix, noun = CLIENT_NOUN) {
+  const person = (client, other) => invited(client, other, noun);
   const roles = matrix.roles.filter(role => role.id !== "client").map(role => ({ value: role.id, label: role.label }));
   return [
     { key: "administran.roles", type: "roles", label: "Quién administra", default: (matrix.administrators ?? []).filter(id => roles.some(r => r.value === id)),
       help: "Los roles que dan altas y bajas, confirman roles y cambian estos ajustes. Los propietarios administran siempre.", options: roles },
     { key: "mfa.roles", type: "roles", label: "Segundo factor obligatorio por rol", default: [],
       help: "También se exige siempre a quien administra.", options: roles },
-    { key: "personas.incluir_clientes", type: "boolean", label: invited("Clientes en el directorio", "Personas invitadas en el directorio"), default: false, group: "clientes",
-      help: SERVICES.plane ? invited("Si los clientes invitados de Plane aparecen en la lista de personas.", "Si las personas invitadas de Plane aparecen en la lista de personas.") : T.local.directorySetting },
+    { key: "personas.incluir_clientes", type: "boolean", label: person("Clientes en el directorio", "Personas invitadas en el directorio"), default: false, group: "clientes",
+      help: SERVICES.plane ? person("Si los clientes invitados de Plane aparecen en la lista de personas.", "Si las personas invitadas de Plane aparecen en la lista de personas.") : T.local.directorySetting },
     // Clients apart. With false, a guest does not see their data in OikSys; Plane does not change.
-    { key: "clientes.pueden_entrar", type: "boolean", label: invited("Los clientes pueden entrar", "Las personas invitadas pueden entrar"), default: true, group: "clientes",
-      help: SERVICES.plane ? invited("Si los clientes invitados ven sus proyectos en OikSys. Con «no», ven «Tu acceso no está activo»; su cuenta de Plane no cambia.", "Si las personas invitadas ven sus proyectos en OikSys. Con «no», ven «Tu acceso no está activo»; su cuenta de Plane no cambia.") : T.local.guestSetting },
+    { key: "clientes.pueden_entrar", type: "boolean", label: person("Los clientes pueden entrar", "Las personas invitadas pueden entrar"), default: true, group: "clientes",
+      help: SERVICES.plane ? person("Si los clientes invitados ven sus proyectos en OikSys. Con «no», ven «Tu acceso no está activo»; su cuenta de Plane no cambia.", "Si las personas invitadas ven sus proyectos en OikSys. Con «no», ven «Tu acceso no está activo»; su cuenta de Plane no cambia.") : T.local.guestSetting },
     ...(!SERVICES.plane ? [] : [
     // A single button: it is switched on in the release that opens the own sign-in and switched off from
     // here without deploying. With the own sign-in closed it does nothing: the front page goes on with «Entrar con
@@ -43,8 +44,8 @@ function valid(setting, value) {
 }
 
 export class SettingsStore {
-  constructor(db, matrix, now = Date.now) {
-    this.db = db; this.settings = descriptor(matrix); this.now = now;
+  constructor(db, matrix, now = Date.now, noun = CLIENT_NOUN) {
+    this.db = db; this.settings = descriptor(matrix, noun); this.now = now;
   }
   async values(handle = this.db) {
     const rows = await handle.query("SELECT key, value FROM settings");

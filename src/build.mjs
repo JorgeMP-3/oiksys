@@ -30,7 +30,7 @@ import { allPage, clientsPage, homePage, toolPage } from "./render-layout.mjs";
 import { localAdminPage } from "./render-local.mjs";
 import { connectionsText, guideTitles, helpPage } from "./render-help.mjs";
 import { catalogue, clientText, invited } from "../public/_frame/v1/client-words.js";
-import { CLIENT_NOUN, COMPANY_THEME, INSTALLATION, SERVICES, INSTALLATION_DIR, SITE, installationFile, installationScript, installationText } from "./installation.mjs";
+import { BUILT_NOUN, CLIENT_NOUN, COMPANY_THEME, INSTALLATION, SERVICES, INSTALLATION_DIR, SITE, installationFile, installationScript, installationText } from "./installation.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -133,6 +133,7 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
     await writeFile(path, JSON.stringify({ ...manifest, ...(SERVICES.plane ? { description: clientText(manifest.description) } : { start_url: "./next/", short_name: name, description: name }) }));
   }
   await writeFile(join(outDir, "roles.json"), publicRoles(BASE_MATRIX));
+  await writeFile(join(outDir, BUILT_NOUN), JSON.stringify(CLIENT_NOUN));
   await mkdir(join(outDir, "guias"), { recursive: true });
   await writeFile(join(outDir, "guias/videos.json"), JSON.stringify(videosManifest(guides)));
   // Every guide of the page by its title, recorded or not: what the search box finds.
