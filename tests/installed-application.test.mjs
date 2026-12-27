@@ -96,7 +96,8 @@ test("one folder adds and removes a real menu entry, scoped grants, health and a
   const { parsePermissions } = await import("../modulos/equipo/web/admin-model.js");
   const { permissionRows } = await import("../public/_frame/v1/profile-model.js");
   assert.equal(reportPage("/citas/una-persona"), "/citas/");
-  assert.deepEqual(ROUTES, [{ id: "cita", page: true, path: "citas", health: "/api/citas/salud", protected: "/api/citas/v1/lista", timeout: 5 }]);
+  assert.deepEqual(ROUTES, [{ id: "cita", page: true, path: "citas", health: "/api/citas/salud", protected: "/api/citas/v1/lista", timeout: 5,
+    lists: ["/api/citas/v1/inicio", "/api/citas/v1/cliente"] }]);
   for (const name of ["cita", "citas"]) {
     assert.ok(RESERVED_NAMES.has(name));
     assert.ok(installedModules().reserved.has(name));

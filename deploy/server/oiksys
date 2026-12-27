@@ -309,7 +309,8 @@ def check_site(config, timeout=90, route=None):
     deadline = time.monotonic() + timeout
     checks = [("PORTAL", "/auth/metodos", 200), ("LOGIN", "/if/flow/company-login/", 200)]
     if route:
-        checks = [("PORTAL", route["protected"], 401), ("PORTAL", route["health"], 200)]
+        # Through a door that opens nothing: the portal is asked, and refuses.
+        checks = [("PORTAL", "/_app/" + "A" * 80 + route["protected"], 401), ("PORTAL", route["health"], 200)]
     for service, path, status in checks:
         name = config[service]
         while True:
@@ -322,7 +323,7 @@ def check_site(config, timeout=90, route=None):
                     conn.sock = context.wrap_socket(conn.sock, server_hostname=name)
                 if route:
                     conn.sock.settimeout(route["timeout"] + 1)
-                conn.request("GET", path, headers={"Host": name})
+                conn.request("GET", path, headers={"Host": name, "Sec-Fetch-Dest": "empty"})
                 if conn.getresponse().status == status:
                     break
             except (OSError, HTTPException):

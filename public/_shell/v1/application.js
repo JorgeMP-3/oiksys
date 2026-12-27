@@ -1,0 +1,64 @@
+// The page of an installed application, seen inside the portal (docs/contracts/oiksys-shell-v1.md, «An application in its
+// frame»). It is the one script its author links, before their own. Its document has an origin of its own and no other
+// address than its door (docs/application-barrier.md), so by itself the address of the browser would not follow it and
+// going back would not find it after a reload. This tells the page around it, which keeps that history and does it. It
+// gives the application nothing: whatever is said here is only a request, and the portal looks at it as such.
+(() => {
+  const [, door] = /^(\/_app\/[\w-]{80})\//.exec(location.pathname) ?? [], around = globalThis.parent, portal = location.origin;
+  if (!door || around === globalThis) return;
+  const page = Math.random().toString(36).slice(2), tell = (what, more) => around.postMessage({ oiksys: what, page, ...more }, portal);
+  const placeOf = ({ pathname, search, hash }) => pathname.slice(door.length) + search + hash;
+  const mine = (url) => url.origin === portal && url.pathname.startsWith(door + "/") && !url.pathname.startsWith(door + "/api/");
+  const own = Object.fromEntries(["pushState", "replaceState"].map((name) => [name, history[name].bind(history)]));
+
+  // A place of the application is a place in the history of the page around it, and only there: that is what survives a
+  // reload in every browser.
+  history.pushState = (state, unused, url) => { own.replaceState(state, unused, url); tell("push", { at: placeOf(location), state }); };
+  history.replaceState = (state, unused, url) => { own.replaceState(state, unused, url); tell("stay", { at: placeOf(location), state }); };
+  const moved = () => tell("stay", { at: placeOf(location), state: history.state });
+  addEventListener("hashchange", moved);
+  addEventListener("pageshow", ({ persisted }) => persisted && moved());
+
+  addEventListener("message", ({ source, origin, data }) => {
+    if (source !== around || origin !== portal) return;
+    if (data?.oiksys === "look") globalThis.oiksysTheme?.set({ theme: data.theme, mode: data.mode });
+    if (data?.oiksys !== "show" || typeof data.at !== "string" || data.at === placeOf(location)) return;
+    const before = location.href, to = new URL(door + data.at, portal);
+    if (!mine(to)) return;
+    own.replaceState(data.state, "", to.href);
+    dispatchEvent(new PopStateEvent("popstate", { state: data.state }));
+    if (new URL(before).hash !== to.hash) dispatchEvent(new HashChangeEvent("hashchange", { oldURL: before, newURL: to.href }));
+  });
+
+  const plain = (event) => !(event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey);
+  const here = (target) => !target || target.toLowerCase() === "_self";
+  function go(event, to) {
+    if (!mine(to)) {
+      // The page of a client, in the portal. The page around it knows no other address to go to.
+      if (to.origin === portal && !to.pathname.startsWith("/_app/")) { event.preventDefault(); tell("open", { at: to.pathname + to.search }); }
+      return;
+    }
+    event.preventDefault();
+    // Inside the same page the browser goes to the place and says so; it is only one more step of the history.
+    if (to.hash && to.href.split("#")[0] === location.href.split("#")[0]) {
+      const same = to.href === location.href;
+      location.replace(to.href);
+      if (!same) tell("push", { at: placeOf(to), state: null });
+    } else tell("go", { at: placeOf(to) });
+  }
+  addEventListener("click", (event) => {
+    const link = event.composedPath().find((node) => node.localName === "a" && node.hasAttribute?.("href"));
+    if (link && plain(event) && here(link.target) && !link.hasAttribute("download") && /^https?:$/.test(link.protocol)) go(event, new URL(link.href));
+  });
+  // A form that only asks, as a search, is a link that is written.
+  addEventListener("submit", (event) => {
+    const form = event.target, by = event.submitter, of = (name) => by?.getAttribute("form" + name) ?? form.getAttribute(name);
+    if (event.defaultPrevented || (of("method") ?? "get").toLowerCase() !== "get" || !here(of("target"))) return;
+    const to = new URL(of("action") || location.href, document.baseURI);
+    to.search = new URLSearchParams([...new FormData(form, by)].map(([name, value]) => [name, String(value.name ?? value)]));
+    to.hash = "";
+    if (mine(to)) go(event, to);
+  });
+
+  tell("here", { at: placeOf(location) });
+})();

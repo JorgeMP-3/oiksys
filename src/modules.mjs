@@ -33,5 +33,6 @@ const audiences = [...BUILT_INS.filter(m => m.page).toSorted((a, b) => a.audienc
 export const IDENTITY_MODULES = Object.freeze(Object.fromEntries(audiences.map(m => [m.id, Object.freeze(["team"])])));
 
 // The installer supplies upstream addresses. A descriptor can only name paths inside its own namespace.
-export const ROUTES = APPLICATIONS.map(({ id, path, page, health, protected: probe, timeout }) =>
-  ({ id, path, page, health, protected: probe, timeout }));
+// `lists`: the only addresses of an application that the portal's own pages read (docs/application-barrier.md).
+export const ROUTES = APPLICATIONS.map(({ id, path, page, health, protected: probe, timeout, manifest: { interfaz } }) =>
+  ({ id, path, page, health, protected: probe, timeout, lists: [...new Set([interfaz.inicio, interfaz.cliente].filter(Boolean))] }));

@@ -424,8 +424,9 @@ def configure(state, revision):
     services = {"proxy": {"volumes": [f"{rules}:/etc/caddy/applications:ro"]}}
     for route in routes:
         name, path, timeout = route["id"], route["path"], route["timeout"]
-        pages = f" /{path} /{path}/*" if route["page"] else ""
-        lines.append(f"import application {name} {path} {route['health']} {timeout}{pages}\n")
+        # The page is always the portal's. Without lists, a path that nobody has.
+        lists = " ".join(route["lists"] or ["/_none"])
+        lines.append(f"import application {name} {path} {route['health']} {timeout} {lists}\n")
         package = state / "applications" / name
         token = (package / "credential").read_bytes()
         if not re.fullmatch(b"[0-9a-f]{80}", token):

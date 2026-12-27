@@ -26,7 +26,7 @@ import { versionFrameAssets } from "./frame-asset-versions.mjs";
 import { MATRIX, PROFILE_OPTIONS, BASE_MATRIX, publicRoles } from "./installation-roles.mjs";
 import { guestPage } from "./render-frame-guest.mjs";
 import { frameLibraries } from "./frame-libraries.mjs";
-import { allPage, clientsPage, homePage, toolPage } from "./render-layout.mjs";
+import { allPage, applicationPage, clientsPage, homePage, toolPage } from "./render-layout.mjs";
 import { localAdminPage } from "./render-local.mjs";
 import { connectionsText, guideTitles, helpPage } from "./render-help.mjs";
 import { COMPANY_THEME, INSTALLATION, SERVICES, INSTALLATION_DIR, SITE, installationFile, installationScript, installationText } from "./installation.mjs";
@@ -51,7 +51,7 @@ export function guidesWithVideos(guides, hasVideo) {
 
 // The files that the HTML links by a fixed name carry ?v=<hash of their content>: if they change, the browser and
 // Cloudflare ask for the new one instead of serving their cached one.
-export const VERSIONED = ["pre.js", "home.js", "all.js", "tool.js", "tokens.css", "frame.css", "work.css", "entry.css", "guest.css", "webs.css", "frame.js", "page.js", "guides.js", "connect.js", "report.js", "dept.js", "pieces.js", "webs.js", "plan.js", "clients.js", "profile.js", "issues.js", "entry.js", "guest.js", "help.js", "help.css"].map((file) => `/_frame/v1/${file}`)
+export const VERSIONED = ["pre.js", "home.js", "all.js", "tool.js", "application.js", "tokens.css", "frame.css", "work.css", "entry.css", "guest.css", "webs.css", "frame.js", "page.js", "guides.js", "connect.js", "report.js", "dept.js", "pieces.js", "webs.js", "plan.js", "clients.js", "profile.js", "issues.js", "entry.js", "guest.js", "help.js", "help.css"].map((file) => `/_frame/v1/${file}`)
   .concat("/brand/favicon.svg", "/brand/favicon-32.png", "/brand/apple-touch-icon.png");
 
 // A poster that shows the name of the product: an installation made for the versions with two names has one for each.
@@ -140,6 +140,7 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
     "next/index.html": homePage({ ...common, ...(complete ? {} : { guide: null }) }),
     "next/todo/index.html": allPage(common),
     "_frame/v1/tool.html": toolPage(common), // half a page: the BFF puts the tool in it
+    "_frame/v1/application.html": applicationPage(common), // and the same with an installed application
     // Not an address: the BFF serves it to a guest at whatever page they ask for.
     "next/invitado/index.html": guestPage({ ...common, guides }),
     "next/clientes/index.html": clientsPage(common),

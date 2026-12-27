@@ -3,6 +3,7 @@
 // through the internal listener of the proxy, with their service credential; each destination API checks them again.
 import { createHash, timingSafeEqual } from "node:crypto";
 import { UUID } from "./roles.mjs";
+import { searchRateLimit } from "./search-rate-limit.mjs";
 import { CLIENT_ID, allowedClients, clientAllowed, registryIndex } from "./clients.mjs";
 
 import { availableName } from "../devkit/modules/application.mjs";
@@ -547,7 +548,8 @@ function send(req, res, body) {
 }
 
 // services: the Map of parseServices, or null (API off: 404). isProxy(req): the connection comes from the peer «proxy».
-export function createPermissionsService({ store, services, isProxy }) {
+export function createPermissionsService({ store, services, isProxy, now = Date.now }) {
+  const pace = searchRateLimit(now, { burst: 300, perSecond: 100 });
   return async function handlePermissions(req, res) {
     const url = req.url ?? "", path = url.split("?")[0];
     if (path !== PREFIX.slice(0, -1) && !path.startsWith(PREFIX)) return false;
@@ -559,6 +561,9 @@ export function createPermissionsService({ store, services, isProxy }) {
       if (req.method !== "GET" && !(req.method === "PUT" && /^\/internal\/permisos\/v1\/agentes\/ag_[a-z2-7]{20}$/.test(path))) fail(405, "method_not_allowed");
       const service = authenticatedService(services, req.headers.authorization);
       if (!service) fail(401, "invalid_service");
+      // An installed application is somebody unknown's: it does not hold up what the others ask for.
+      const outside = INSTALLED.has(service.name);
+      if (outside && !pace(service.name)) fail(429, "rate_limited");
       const agentId = /^\/internal\/permisos\/v1\/agentes\/(ag_[a-z2-7]{20})$/.exec(path)?.[1];
       if (agentId && req.method === "PUT") {
         if (!service.agentSubjects) fail(403, "forbidden");
@@ -587,7 +592,8 @@ export function createPermissionsService({ store, services, isProxy }) {
         const found = await store.snapshot(tx => store.person(person, tx));
         const permissions = Object.fromEntries(Object.entries(found?.member_type === "team" ? found.permisos : {}).filter(([a]) => service.apps.includes(a)));
         return send(req, res, { schema_version: PERMISSIONS_SCHEMA, user_id: person.toLowerCase(), member_type: found?.member_type ?? null,
-          role: found?.member_type === "team" ? found.role : null, permisos: permissions }), true;
+          // What somebody does in the company is not of its business: it knows what they may do in it.
+          ...(outside ? {} : { role: found?.member_type === "team" ? found.role : null }), permisos: permissions }), true;
       }
       const list = path === PREFIX + "clientes";
       if (!list && path !== PREFIX + "comprobar") fail(404, "not_found");
@@ -606,7 +612,7 @@ export function createPermissionsService({ store, services, isProxy }) {
         ...await store.clients(personId, appId, action) }), true;
       return send(req, res, { schema_version: PERMISSIONS_SCHEMA, ...await store.check(personId, appId, action, client) }), true;
     } catch (error) {
-      const status = [400, 401, 403, 404, 405, 503].includes(error.status) ? error.status : 503;
+      const status = [400, 401, 403, 404, 405, 429, 503].includes(error.status) ? error.status : 503;
       res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "private, no-store" })
         .end(JSON.stringify({ error: { code: status === 503 ? "unavailable" : error.code } }));
       return true;

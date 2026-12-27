@@ -1,8 +1,10 @@
 import T from "../es.mjs";
-import { MODULE_PATHS, CLIENT_MODULES, INSTALLED } from "../modules.mjs";
+import { MODULE_PATHS, CLIENT_MODULES, INSTALLED, ROUTES } from "../modules.mjs";
 import { posix } from 'node:path';
 import { createHash } from 'node:crypto';
 import { equalSecret, safeNext } from '../session-store.mjs';
+import { REFUSED_PAGE, applicationAt, throughDoor } from '../applications.mjs';
+import { searchRateLimit } from '../search-rate-limit.mjs';
 import { IDENTITY_ISSUER, IDENTITY_MODULES } from './jwt.mjs';
 import { INSTALLATION } from '../installation.mjs';
 import { probePerson } from './probe.mjs';
@@ -37,6 +39,22 @@ function runShadow(compute) {
       .finally(() => clearTimeout(timer));
   });
 }
+// What the browser says it wants something of an application for. Its page is only opened in the frame of the portal, and
+// nothing of it is loaded by a page of the portal. A browser that does not say it (before 2023) gets nothing.
+const FROM_A_PAGE = new Set(['empty', 'script', 'style', 'image', 'font', 'audio', 'video', 'track', 'json', 'text']);
+function behindDoor(req, method, uri) {
+  const { origin, 'sec-fetch-dest': dest, 'sec-fetch-site': site } = req.headers, reading = ['GET', 'HEAD'].includes(method);
+  if (dest === 'document' && reading && applicationAt(uri.split('?', 1)[0])) throw Object.assign(new Error('outside_the_frame'), { status: 403, location: uri });
+  if (dest !== 'iframe' && (!FROM_A_PAGE.has(dest) || site === 'same-origin')) fail(403, 'forbidden');
+  // An opaque origin is written «null». Any other page that had found the door out would write its own.
+  if (origin === undefined ? !reading : origin !== 'null') fail(403, 'forbidden');
+}
+// The lists an application gives to Inicio and to the page of a client: the only thing of it the portal asks for with the
+// session of the browser, and only to read it.
+const LISTS = new Map(ROUTES.map(({ id, lists }) => [id, lists]));
+// Everything an application asks for costs the portal work that the others wait for. A person who opens a page with many
+// pieces does not reach these numbers.
+const DOOR_PACE = { burst: 300, perSecond: 50 }, SERVER_PACE = { burst: 300, perSecond: 100 };
 // The only 403 code verify tells apart: the forward_auth of the proxy hands it to the browser as is.
 export const SECOND_FACTOR_REQUIRED = 'second_factor_required';
 const fail = (status, code) => { throw Object.assign(new Error(code), { status, code }); };
@@ -88,7 +106,8 @@ function readIdentity(identity) {
 // session without deleting its row yet (a removal in the map of the own login) counts on the next request.
 // `capabilities(userId)`, if given, returns the current capability reading only the BFF's database: withdrawing
 // the administration counts on the next request, without waiting for the 15 s assertion to expire.
-export function createIdentityHandler({ sessions, signer, authenticate, isInternalRequest, revalidate, secondFactor, secondFactorHolder, capabilities, membership, membershipMode, clientsPanel = '0', panelClients, applicationAllowed, b2, personalTokenActive, now = Date.now }) {
+export function createIdentityHandler({ sessions, signer, authenticate, isInternalRequest, revalidate, secondFactor, secondFactorHolder, capabilities, membership, membershipMode, clientsPanel = '0', panelClients, applicationAllowed, clientNames, b2, personalTokenActive, now = Date.now }) {
+  const doorPace = searchRateLimit(now, DOOR_PACE), serverPace = searchRateLimit(now, SERVER_PACE);
   // `secondFactor(session, userId, hermes)`: false when that person must not enter Agentes from that session without the
   // second factor. Asked on every assertion of the agente audience, fresh or cached; without it, Agentes stays
   // closed. `hermes`: Hermes's panel (/agentes/hermes/), where the proof is required whatever the grant says right now.
@@ -118,7 +137,7 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
     const startedAt = now();
     const sourceMode = membershipMode ? await membershipMode() : null;
     const session = local.tokens?.provider === 'sonda'
-      ? { ...local, user: await probePerson(db, local, now()) } : await authenticate(req, res);
+      ? { ...local, user: await probePerson(db, local, now()) } : await authenticate(req, res, local.behindDoor ? local.id : null);
     if (!session || session.id !== local.id || !UUID.test(session.user?.id)) fail(401, 'authentication_required');
     // An unclassified account may see the guest landing page but cannot obtain a module assertion.
     if (sourceMode === 'local' && membership && await membership(session.user.id) === null) fail(403, 'module_forbidden');
@@ -128,8 +147,8 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
     if (capabilities) value.capabilities.see_clients = value.capabilities.manage_people && (await capabilities(value.user.id)).see_clients === true;
     if (!signer.allowsMember(module, value.user.member_type)) fail(403, 'module_forbidden');
     await checkApplication(module, value.user.id);
-    // Installed applications only get registry IDs, never the person's Plane projects.
-    if (INSTALLED.has(module)) value.clients = [];
+    // Installed applications only get registry IDs, never the person's Plane projects, nor who administers the company.
+    if (INSTALLED.has(module)) Object.assign(value, { clients: [], capabilities: { manage_people: false, see_clients: false } });
     let shadow;
     if (INSTALLED.has(module) || clientsPanel !== '0' || tool?.datos_propios.alcance === 'cliente') {
       const mappedModule = tool?.datos_propios.alcance === 'cliente' ? tool.datos_propios.clientes_de : module;
@@ -175,7 +194,7 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
     const path = req.url?.split('?')[0];
     const target = path?.startsWith(PERSON) ? path.slice(PERSON.length) : null;
     if (![VERIFY, ME, PROBE].includes(path) && target === null) return false;
-    let forbiddenLocation, signInNext;
+    let forbiddenLocation, signInNext, framed = false;
     try {
       if (path === PROBE) {
         if (!LOOPBACK.has(req.socket.remoteAddress)) fail(404, 'not_found');
@@ -188,12 +207,13 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
       if (path === ME || target !== null) {
         // That another module's stopped slot does not resolve cannot bring down this one's /me: it is noted and we go
         // on. Only if nobody matches and some name did not resolve, 503; a failure never permits.
-        let caller = false, unresolved = false;
+        let caller = null, unresolved = false;
         for (const module of signer.modules) {
-          try { if (await isInternalRequest(req, module) === true) { caller = true; break; } }
+          try { if (await isInternalRequest(req, module) === true) { caller = module; break; } }
           catch (error) { if (error.status !== 503) throw error; unresolved = true; }
         }
         if (!caller) fail(unresolved ? 503 : 404, unresolved ? 'identity_unavailable' : 'not_found');
+        if (INSTALLED.has(caller) && !serverPace(caller)) fail(429, 'rate_limited');
         try { claims = signer.verify(req.headers['x-oiksys-identity'], now()); }
         catch { fail(401, 'invalid_identity'); }
       }
@@ -203,6 +223,12 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
       // forward_auth preserves the original query; authority comes only from forwarded URI/session.
       if ((path === ME || target !== null) && req.url !== path) fail(400, 'invalid_request');
       if (target !== null && !UUID.test(target)) fail(400, 'invalid_request');
+      // What comes through a door is counted before anything is asked of the database.
+      const behind = path === VERIFY && INSTALLED.has(req.headers['x-oiksys-module']) && typeof req.headers['x-forwarded-uri'] === 'string'
+        ? throughDoor(req.headers['x-forwarded-uri']) : null;
+      const visitor = behind && sessions.applicationSession(behind.door, req.headers['x-oiksys-module']);
+      framed = Boolean(behind) && req.headers['sec-fetch-dest'] === 'iframe';
+      if (visitor && !doorPace(visitor + ':' + req.headers['x-oiksys-module'])) fail(429, 'rate_limited');
       await prune();
       if (path === VERIFY) {
         const method = req.headers['x-forwarded-method'], uri = req.headers['x-forwarded-uri'];
@@ -211,32 +237,38 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
         if (!own && !signer.modules.includes(module)) fail(403, 'module_forbidden');
         if (!['GET', 'HEAD', 'OPTIONS', 'POST', 'PUT', 'PATCH', 'DELETE'].includes(method)
           || typeof uri !== 'string' || uri.length > 8192 || /[\s\\]/.test(uri) || !uri.startsWith('/') || uri.startsWith('//')) fail(400, 'invalid_request');
-        const target = new URL(uri, IDENTITY_ISSUER);
-        const rawPath = uri.split('?')[0];
+        const asked = behind?.uri ?? uri;
+        if (asked.startsWith('//')) fail(400, 'invalid_request');
+        const target = new URL(asked, IDENTITY_ISSUER);
+        const rawPath = asked.split('?')[0];
         const toolName = own && rawPath === target.pathname && !rawPath.includes('//') && !rawPath.includes('%')
           ? /^\/api\/m\/([a-z][a-z0-9-]{1,30}[a-z0-9])\//.exec(rawPath)?.[1] : null;
         if (target.origin !== IDENTITY_ISSUER || (own ? !toolName || !b2 : !new RegExp(`^/(?:api/)?${Object.hasOwn(MODULE_PATHS, module) ? MODULE_PATHS[module] : module}(?:/|$)`).test(target.pathname))) fail(own ? 404 : 403, own ? 'not_found' : 'module_forbidden');
         if (INSTALLED.has(module) && (rawPath !== target.pathname || /%|\/\//.test(rawPath)
           || (!INSTALLED.get(module).page && !rawPath.startsWith('/api/')))) fail(403, 'module_forbidden');
+        if (behind) behindDoor(req, method, asked);
+        else if (INSTALLED.has(module) && (method !== 'GET' || !LISTS.get(module).includes(rawPath))) fail(404, 'not_found');
         // The raw path first: the URL parser already resolved dot segments that the proxy cleans differently.
         if (module === 'agente' && (rawPath !== target.pathname || agentsPath(rawPath) === null)) fail(400, 'invalid_request');
         const cookies = (req.headers.cookie ?? '').split(';').filter(part => part.slice(0, part.indexOf('=')).trim() === '__Host-nexo');
-        const local = cookies.length === 1 ? await sessions.get(cookies[0].slice(cookies[0].indexOf('=') + 1)) : null;
+        const found = behind ? visitor && await sessions.byId(visitor) : cookies.length === 1 ? await sessions.get(cookies[0].slice(cookies[0].indexOf('=') + 1)) : null;
+        const local = found && behind ? { ...found, behindDoor: true } : found;
         if (local?.tokens?.provider === 'sonda') {
           if (method !== 'GET' || local.tokens.module !== module || !local.tokens.paths?.includes(uri)
             || !await probePerson(db, local, now())) fail(401, 'authentication_required');
         }
         // forward_auth delivers this response directly. A session can also end while issuing or revalidating a pass.
-        if (['GET', 'HEAD'].includes(method) && !target.pathname.startsWith('/api/')) signInNext = safeNext(target.pathname);
+        if (!behind && ['GET', 'HEAD'].includes(method) && !target.pathname.startsWith('/api/')) signInNext = safeNext(target.pathname);
         if (!local || local.expires <= now()) {
-          await authenticate(req, res); // Run the BFF's invalid-session cleanup.
+          if (!behind) await authenticate(req, res); // Run the BFF's invalid-session cleanup.
           fail(401, 'authentication_required');
         }
-        if (Object.hasOwn(IDENTITY_MODULES, module) && ['GET', 'HEAD'].includes(method)
+        if (!behind && Object.hasOwn(IDENTITY_MODULES, module) && ['GET', 'HEAD'].includes(method)
           && !target.pathname.startsWith('/api/')
           && (req.headers['sec-fetch-mode'] === 'navigate' || /(?:^|,)\s*text\/html\s*(?:;|,|$)/i.test(req.headers.accept ?? '')))
           forbiddenLocation = `/_shell/sin-acceso/${module}/`;
-        if (!['GET', 'HEAD', 'OPTIONS'].includes(method)
+        // Behind a door the address itself is what no other page knows, and behindDoor() has looked at who asks.
+        if (!behind && !['GET', 'HEAD', 'OPTIONS'].includes(method)
           && (req.headers.origin !== IDENTITY_ISSUER || !equalSecret(req.headers['x-csrf-token'], local.csrf)
             || (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin'))) fail(403, 'csrf_failed');
         let tool, toolUser;
@@ -274,7 +306,7 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
         }
         // An assertion whose capabilities are no longer the current ones is not reused: another is issued. So what is
         // granted also arrives on the next request (turning on personas.incluir_clientes, for example).
-        if (capabilities) {
+        if (capabilities && !INSTALLED.has(module)) {
           const live = await capabilities(entry.user);
           if (live.manage_people !== entry.capabilities.manage_people
             || (entry.capabilities.manage_people && live.see_clients !== entry.capabilities.see_clients)) { cache.delete(key); entry = await issue(); }
@@ -316,7 +348,9 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
         await checkApplication(claims.aud, claims.sub);
         if (INSTALLED.has(claims.aud) && CLIENT_MODULES.includes(claims.aud)) {
           const live = new Set((await panelClients(claims.sub, claims.aud, [], false, false)).clientes);
-          value.clientes = value.clientes.filter(client => live.has(client.id));
+          // Its page cannot ask the portal for them: the name of a client goes with it when this person sees it in Clientes.
+          const names = await clientNames?.(claims.sub) ?? new Map();
+          value.clientes = value.clientes.filter(client => live.has(client.id)).map(client => ({ ...client, ...(names.has(client.id) ? { nombre: names.get(client.id) } : {}) }));
         }
         if (claims.aud.startsWith('herramienta:')) {
           if (!b2 || !value._tool || claims.aud !== 'herramienta:' + value._tool.id) fail(503, 'identity_unavailable');
@@ -362,6 +396,16 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
         } else json(res, 200, value);
       }
     } catch (error) {
+      // Opened by itself, as a link somebody was sent: the page of the portal with that place in it.
+      if (error.location && !res.headersSent) {
+        res.writeHead(302, { location: error.location, 'cache-control': 'private, no-store' }).end();
+        return true;
+      }
+      if (framed && !res.headersSent) {
+        res.writeHead([400, 401, 403, 404, 429].includes(error.status) ? error.status : 503,
+          { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'private, no-store' }).end(REFUSED_PAGE);
+        return true;
+      }
       if (signInNext && (error.status === 401 || error.code === 'invalid_grant') && !res.headersSent) {
         res.writeHead(302, { location: '/?' + new URLSearchParams({ next: signInNext }), 'cache-control': 'private, no-store' }).end();
         return true;
@@ -370,7 +414,7 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
         res.writeHead(302, { location: forbiddenLocation, 'cache-control': 'private, no-store' }).end();
         return true;
       }
-      const status = [400, 401, 403, 404, 405].includes(error.status) ? error.status : 503;
+      const status = [400, 401, 403, 404, 405, 429].includes(error.status) ? error.status : 503;
       // forward_auth sends the browser's own headers: a page (GET or HEAD asking for HTML, as for «sin acceso») gets the page,
       // any other request the code.
       if (status === 403 && error.code === SECOND_FACTOR_REQUIRED && !res.headersSent
@@ -382,7 +426,7 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
         return true;
       }
       const code = status === 403 && error.code === SECOND_FACTOR_REQUIRED ? SECOND_FACTOR_REQUIRED
-        : ({400:'invalid_request',401:'authentication_required',403:'forbidden',404:'not_found',405:'method_not_allowed'})[status] ?? 'identity_unavailable';
+        : ({400:'invalid_request',401:'authentication_required',403:'forbidden',404:'not_found',405:'method_not_allowed',429:'rate_limited'})[status] ?? 'identity_unavailable';
       if (!res.headersSent) json(res, status, { error: { code } });
       else res.end();
     }

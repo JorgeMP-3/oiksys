@@ -35,6 +35,7 @@ import { CSP, REPORTING_ENDPOINTS, publicAssets, staticResponse } from "./serve.
 import { createIdentityHandler, withdrawClients } from './identity/routes.mjs';
 import { CONFIGURED, publicRoles } from "./installation-roles.mjs";
 import { IDENTITY_MODULES, CLIENT_MODULES, INSTALLED } from './modules.mjs';
+import { DOORS, applicationAt, applicationInFrame, placeInside } from "./applications.mjs";
 import { connect, ready } from "./db.mjs";
 import { OidcError } from "./auth-oidc/client.mjs";
 import { startLogin, finishLogin, FLOW_TTL } from "./auth-oidc/flow.mjs";
@@ -60,7 +61,7 @@ import { createMcpPersonService } from "./identity/mcp-person.mjs";
 import { createDirectoryService } from "./directory.mjs";
 import { JevStore, createJevService } from "./jev.mjs";
 import { EventsStore, createEventsService } from "./events.mjs";
-import { FILE_CSP, NO_LOOKUPS, OPEN_FONT, PublishedTools, readBoxCatalogue, boxConfig, withGuard, admissibleDocument, toolCsp, toolPageCsp, toolPage, toolInFrame, mayUse } from "./tools.mjs";
+import { FILE_CSP, NO_LOOKUPS, OPEN_FONT, framingCsp, PublishedTools, readBoxCatalogue, boxConfig, withGuard, admissibleDocument, toolCsp, toolPageCsp, toolPage, toolInFrame, mayUse } from "./tools.mjs";
 import { INSTALLATION, SERVICES } from "./installation.mjs";
 import { TeamActions } from "./team-actions.mjs";
 
@@ -311,7 +312,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   async function endSession(session, res, clearFlow = false) {
     // If the database fails here, the cookie stays: a passing failure does not close the session.
     if (session) { await retire(session); cache.dropSession(session.id); }
-    res.setHeader("set-cookie", [cookie(COOKIE, "", 0), ...(clearFlow ? [cookie(FLOW, "", 0)] : [])]);
+    res?.setHeader("set-cookie", [cookie(COOKIE, "", 0), ...(clearFlow ? [cookie(FLOW, "", 0)] : [])]);
   }
   async function access(session) {
     let current = session;
@@ -443,8 +444,11 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     try { await checkAnchor(session.tokens); }
     catch (error) { if (error.status === 401) await endSession(session, res); throw error; }
   }
-  async function authenticated(req, res) {
-    const session = await store.get(cookies(req).get(COOKIE));
+  // `behindDoor`: the session a request of an installed application comes with, which carries no cookie. The one this
+  // browser has now may be another, of whoever signed in later: it is neither read nor removed.
+  async function authenticated(req, res, behindDoor = null) {
+    const session = behindDoor ? await store.byId(behindDoor) : await store.get(cookies(req).get(COOKIE));
+    if (behindDoor) res = null;
     if (!session || session.expires <= now()) { await endSession(session, res); throw new OAuthError(401, "authentication_required"); }
     try {
       if (session.tokens.provider === "sonda") {
@@ -643,6 +647,10 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       return reply(status, body);
     } catch { status = 503; return send(status, 'unavailable'); }
   }
+  const applicationAllowed = (app, userId) => permissions.snapshot(async tx => {
+    const person = await permissions.person(userId, tx);
+    return person?.member_type === "team" && Object.hasOwn(person.permisos, app);
+  });
   const identityHandler = config.identity?.signer?.modules?.length ? createIdentityHandler({ sessions: store, signer: config.identity.signer,
     authenticate: authenticated, isInternalRequest: config.identity.isInternalRequest, revalidate: stillAnchored,
     secondFactor: agentsSecondFactor, secondFactorHolder: agentsFactorHolder,
@@ -656,10 +664,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       const [probe] = await db.query('SELECT expires FROM sonda_principales WHERE id=$1', [id]);
       return probe && probe.expires > now() ? false : membership.resolve(id, null, db, false, mode);
     },
-    applicationAllowed: (app, userId) => permissions.snapshot(async tx => {
-      const person = await permissions.person(userId, tx);
-      return person?.member_type === "team" && Object.hasOwn(person.permisos, app);
-    }),
+    applicationAllowed, clientNames: async id => new Map((await myClients(permissions, { id, is_guest: false }, false)).clients.map(client => [client.id, client.name])),
     clientsPanel: config.clientsPanel ?? '0', panelClients: (...args) => permissions.identityClients(...args),
     personalTokenActive: activeToken,
     capabilities: async userId => {
@@ -764,9 +769,9 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       if (!file.startsWith(root + sep)) return res.writeHead(404).end();
       const websRoot = await realpath(webs.directory).catch(() => webs.directory);
       if (file === websRoot || file.startsWith(websRoot + sep)) return res.writeHead(404).end();
-      // The fonts a company's theme may bring and those of the frame, for the frame of a tool (an opaque origin: fonts always go
-      // with CORS). Only the .woff2 of those two folders: nothing else of /_frame/ is opened to another origin.
-      if (publishedTools && OPEN_FONT.test(path)) res.setHeader("Access-Control-Allow-Origin", "*");
+      // The fonts a company's theme may bring and those of the frame, for the frame of a tool or of an installed application (an
+      // opaque origin: fonts always go with CORS). Only the .woff2 of those two folders: nothing else of /_frame/ is opened to another origin.
+      if ((publishedTools || INSTALLED.size) && OPEN_FONT.test(path)) res.setHeader("Access-Control-Allow-Origin", "*");
       const found = assets.get(file), asset = found && team ? { ...found, cache: found.cache.endsWith("no-cache") ? "private, no-cache" : "private, max-age=3600, must-revalidate" } : found;
       // A restart can change the set of installed modules since the static build.
       const dynamicRoles = path === "/roles.json" && CONFIGURED.length;
@@ -854,6 +859,27 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     }
     res.writeHead(200, { "content-type": file.type, "content-length": file.data.length });
     return res.end(req.method === "HEAD" ? undefined : file.data);
+  }
+  // /<path>/…: the page of an installed application, whatever place inside it is asked for. The page is the portal's, with
+  // the menu of whoever is looking, and has the application in a frame, behind the door of this session
+  // (docs/application-barrier.md). Nothing the application sends is ever an answer of this address.
+  async function serveApplication(req, res, url, written, { app, path, folder }) {
+    if (!folder) return res.writeHead(302, { location: `/${path}/` + url.search, "cache-control": "no-store" }).end();
+    if (!placeInside(written)) return errorPage(req, res, 404);
+    const local = await store.get(cookies(req).get(COOKIE)), session = local && local.expires > now() && await pageSession(req, res);
+    if (!session) return res.writeHead(302, { location: "/?" + new URLSearchParams({ next: placeInside(written + url.search) ?? written }) }).end();
+    const page = await pageOf(session);
+    if (!page || !await applicationAllowed(app.id, session.user.id)) {
+      // The page itself, when it is asked again whether it is still for this person, is told so and does not go anywhere.
+      if (!["document", undefined].includes(req.headers["sec-fetch-dest"])) return res.writeHead(403).end();
+      return res.writeHead(302, { location: `/_shell/sin-acceso/${app.id}/`, "cache-control": "no-store" }).end();
+    }
+    const door = store.applicationDoor(session.id, app.id), built = await readFile(join(config.dist, "_frame/v1/application.html"), "utf8");
+    if (!await store.active(session.id)) return res.writeHead(403).end();
+    const html = Buffer.from(renderFrame(applicationInFrame(built, app, door), page));
+    res.setHeader("Content-Security-Policy", framingCsp(CSP, `${PUBLIC_ORIGIN}${DOORS}${door}/`));
+    res.writeHead(200, { "content-type": MIME[".html"], "content-length": html.length, "cache-control": "private, no-store" });
+    return res.end(req.method === "HEAD" ? undefined : html);
   }
   const server = createServer((req, res) => {
     // A request target that cannot be read as a URL (a raw «GET //») is not an address: 400 before any service
@@ -1790,6 +1816,8 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       if (!["GET", "HEAD"].includes(req.method)) throw new OAuthError(405, "method_not_allowed");
       const enM = path.match(/^\/m\/([^/]*)(\/.*)?$/);
       if (publishedTools && (enM || path === "/m")) return await serveTool(req, res, url, enM?.[1] ?? "", enM?.[2] ?? "");
+      const asWritten = (req.url ?? "").split("?", 1)[0], placed = applicationAt(asWritten);
+      if (placed) return await serveApplication(req, res, url, asWritten, placed);
       // It is decided on the path already normalized: «/x/..%2Froles.json» is «/roles.json».
       const clean = posix.normalize(path), local = await store.get(cookies(req).get(COOKIE)), live = Boolean(local && local.expires > now());
       const portalPage = !extname(clean) || extname(clean) === ".html", home = clean === "/" || clean === "/index.html";
@@ -1800,8 +1828,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       // The usual addresses of the pages, which people keep in bookmarks, lead to them. Decided on the request target as
       // it was written, before decoding and normalising: «/x/../noticias/» or «/noticias%2f» are not addresses of the
       // table and go on as before.
-      const written = (req.url ?? "").split("?", 1)[0];
-      const usual = home ? FRAME_ROOT + url.search : frame || written !== clean ? null : usualLocation(written, url.search);
+      const usual = home ? FRAME_ROOT + url.search : frame || asWritten !== clean ? null : usualLocation(asWritten, url.search);
       if (usual) return res.writeHead(302, { location: usual, "cache-control": "no-store" }).end();
       const session = live && portalPage && await pageSession(req, res);
       if (!live || (portalPage && !session)) {
