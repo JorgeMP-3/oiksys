@@ -33,16 +33,16 @@ const kind = (url) => url.pathname + "?" + [...url.searchParams].map(([key, valu
 async function walk(browser, origin, role) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "es-ES", timezoneId: "Europe/Madrid", reducedMotion: "reduce" });
   const wait = [new URL(`/next/?rol=${role}`, origin), new URL("/next/perfil/", origin)], known = new Set(["/next/?", "/next/perfil/?"]), said = [];
-  const page = await context.newPage(), quiet = (timeout) => page.waitForLoadState("networkidle", { timeout }).catch(() => {});
-  const read = async (where) => { for (const text of await page.evaluate(texts)) said.push({ role, where, text }); };
-  for (let url; (url = wait.shift());) {
-    const at = kind(url);
+  /** Until nothing says that it is loading. A source of an example that never answers is not waited for. */
+  const settled = async (page) => { await page.waitForFunction(() => !document.querySelector(".ok-wait, .ok-block-wait, [aria-busy='true']"), null, { timeout: 3_000 }).catch(() => {}); await page.waitForLoadState("networkidle", { timeout: 1_000 }).catch(() => {}); };
+  async function open(page, url) {
+    const at = kind(url), read = async (where) => { for (const text of await page.evaluate(texts)) said.push({ role, where, text }); };
     await page.goto(url.href);
-    // A source of an example that never ends is not waited for: what is there after a moment is what is read.
-    await quiet(4_000);
+    await settled(page);
     await read(at);
-    for (const tab of await page.locator('[role="tab"]:visible').all()) { await tab.click(); await quiet(2_000); await read(at + " " + (await tab.innerText()).trim()); }
-    for (const href of await page.locator("a[href]").evaluateAll((all) => all.map((one) => one.href))) {
+    for (const tab of await page.locator('[role="tab"]:visible').all()) { await tab.click(); await settled(page); await read(at + " " + (await tab.innerText()).trim()); }
+    // A link drawn inside a picture gives its address in another way, and is also in the list beside it.
+    for (const href of await page.locator("a[href]").evaluateAll((all) => all.filter((one) => one instanceof HTMLAnchorElement && URL.canParse(one.href)).map((one) => one.href))) {
       const next = new URL(href);
       next.hash = "";
       if (next.origin !== origin || /^\/(auth|api|m|__)|\.\w+$/.test(next.pathname) || known.has(kind(next))) continue;
@@ -50,6 +50,10 @@ async function walk(browser, origin, role) {
       wait.push(next);
     }
   }
+  // The first one alone: it signs the person in. Then three at a time, each with its own tab.
+  const pages = [await context.newPage(), await context.newPage(), await context.newPage()];
+  await open(pages[0], wait.shift());
+  while (wait.length) await Promise.all(pages.map((page) => { const url = wait.shift(); return url && open(page, url); }));
   await context.close();
   return { pages: known.size, said };
 }
