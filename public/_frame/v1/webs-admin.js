@@ -19,18 +19,33 @@ export const identity = (id) => html`<details class="ok-web-id"><summary>${W.who
 
 export function administration(webs) {
   const { state, draw } = webs;
-  let original, permissions, warning, people, roles, ids, problem, doubt, unnamed, comment, extra, saving, last, failed;
+  // `original`: what the form was filled in with, and what it is saved over. It is the last thing known until somebody writes
+  // (`touched`): from then on the form is theirs until it is saved or closed, whatever is read meanwhile. `draft`: which form it is.
+  let original = null, draft = 0, touched, permissions, warning, people, roles, ids, problem, check, unnamed, comment, extra, person, saving, failed;
+  // How the save of a form that was closed ended, when it was not saved. `loads`: only the last names asked for are shown.
+  let earlier = "", loads = 0;
   function reset(value) {
     original = value;
+    draft++;
     permissions = structuredClone(value.permissions);
     ids = new Set(actions.flatMap((id) => permissions[id].user_ids));
     warning = value.storage_warning_bytes / GB;
-    problem = comment = extra = "";
-    saving = doubt = false;
+    problem = comment = extra = person = "";
+    check = null;
+    saving = touched = false;
+  }
+  /** Whoever closes it leaves what was not saved. */
+  function left() {
+    if (!original) return;
+    original = null;
+    earlier = "";
   }
   async function load() {
-    roles = null;
+    const mine = ++loads;
+    if (failed) roles = null;
+    failed = false;
     const [matrix, directory] = await Promise.all([read("/roles.json").catch(() => null), read("/api/admin/people").catch(() => null)]);
+    if (mine !== loads) return;
     roles = new Map([["*", t.everybody], ["workspace_admin", t.plane], ...(matrix?.roles ?? []).map((r) => [r.id, r.label])]);
     people = new Map((directory?.users ?? []).filter((p) => !p.is_guest).map((p) => [p.id, p.display_name]));
     failed = !matrix?.roles;
@@ -41,6 +56,7 @@ export function administration(webs) {
     if (id === "*") rule.all_internal = on;
     else if (!on) rule[type] = rule[type].filter((v) => v !== id);
     else rule[type].push(id);
+    touched = true;
     draw();
   }
   const who = (id) => roles.get(id) ?? (people.get(id) || (uuid.test(id) ? t.person(id) : id));
@@ -62,70 +78,106 @@ export function administration(webs) {
       <div class="ok-web-when ok-quiet"><span>${longMoment(event.created_at)}</span>${people.get(event.actor_id) ? nothing : identity(event.actor_id)}${event.before_value || event.after_value ? html`<details><summary>${W.details}${icon("down")}</summary><pre>${JSON.stringify({ [W.before]: event.before_value, [W.after]: event.after_value }, null, 2)}</pre></details>` : nothing}</div>
     </li>`;
   }
+  const bytes = () => Math.round(Number(warning) * GB);
+  const same = (after, sent) => { const { changes, warning } = rulesChanged(after, sent); return !changes.length && !warning; };
   async function save(e) {
     e.preventDefault();
     if (saving || failed) return;
-    const bytes = Math.round(Number(warning) * GB);
-    problem = !Number.isSafeInteger(bytes) || bytes < 1 ? t.missing.warning : !comment.trim() ? t.missing.comment : "";
-    doubt = false;
+    problem = !Number.isSafeInteger(bytes()) || bytes() < 1 ? t.missing.warning : !comment.trim() ? t.missing.comment : "";
+    check = null;
     if (problem) return draw();
+    const form = { draft, known: original, comment, sent: { expected_revision: original.revision, permissions: structuredClone(permissions), storage_warning_bytes: bytes(), comment: comment.trim() } };
     saving = true;
+    earlier = "";
     draw();
-    const form = original, mine = last = {};
-    const { value, problem: code } = await webs.write(url, { expected_revision: original.revision, permissions, storage_warning_bytes: bytes, comment: comment.trim() }, "PUT", null);
-    const current = code === "changed" ? await read(url).catch(() => null) : value;
-    // Whoever closes the panel and comes back has it read again, and may write and save again. A late answer to the save
-    // from before takes away neither what has been written since nor what a later revision says.
-    if (mine !== last) return;
-    const again = original !== form, draft = code || again ? comment : "";
+    const { value, problem: code } = await webs.write(url, form.sent, "PUT", null);
+    if (value) webs.learnSettings(value);
+    // Whoever closes the panel and comes back has another form, over what was read then. Nothing of it is touched by the
+    // answer to the one before: it only says that it was not saved.
+    if (!original || form.draft !== draft) {
+      if (code) earlier = code === "unknown" ? t.earlierUnknown : t.earlier;
+      if (code === "unknown") webs.readAdmin();
+      return code || original ? draw() : webs.done("saved");
+    }
+    if (!code) return saved(form, value);
+    if (code === "changed") return compare(form, t.unread);
     saving = false;
-    if (current && !(state.admin?.revision >= current.revision)) { reset(state.admin = current); comment = draft; }
-    else if (!code && again) return draw();
-    if (!code) return webs.done("saved");
-    if (code === "changed" && !current) failed = true;
-    problem = code === "changed" ? t.changed : problemText(code);
-    // Only who does not know whether it was saved has something to check: checking reads all of it again.
-    doubt = code === "unknown";
+    problem = problemText(code);
+    if (code === "unknown") check = () => compare(form, problemText(code));
+    draw();
+  }
+  /** What has been written since it was sent goes on, over what was saved (`from`). */
+  function saved({ comment: written, sent }, from) {
+    if (comment === written) comment = "";
+    if (comment || !same({ permissions, storage_warning_bytes: bytes() }, sent)) { original = from; saving = false; problem = ""; }
+    else reset(state.admin ?? from);
+    webs.done("saved");
+  }
+  /** When somebody saved before, or it is not known whether this was saved: what there is now. Until it can be read (`unread`), nothing is lost. */
+  async function compare(form, unread) {
+    saving = true;
+    check = null;
+    draw();
+    const now = await webs.readAdmin(), { known, sent } = form;
+    if (!original || form.draft !== draft) return;
+    // It had been saved, and it was its answer that did not come.
+    if (now?.audit.some((one) => one.action === "settings_changed" && one.comment === sent.comment && same(one.after_value, sent) && !known.audit.some(({ id }) => id === one.id))) return saved(form, now);
+    saving = false;
+    problem = now ? "" : unread;
+    if (!now) check = () => compare(form, unread);
+    else if (now.revision !== known.revision) {
+      const written = comment;
+      reset(now);
+      comment = written;
+      touched = true;
+      problem = t.changed;
+    }
     draw();
   }
 
   function page(close) {
-    const waiting = state.admin === undefined || state.renewing;
-    if (!waiting && state.admin && original !== state.admin) { reset(state.admin); load(); }
+    const own = original && (touched || saving), waiting = !own && (state.admin === undefined || state.renewing);
+    if (!own && !waiting && state.admin && original !== state.admin) {
+      if (!original) { roles = null; load(); }
+      reset(state.admin);
+    }
     // The title is the same while it is read and afterwards: the keyboard is already there.
     return html`<article class="ok-panel ok-web-panel" aria-busy=${waiting ? "true" : nothing}>
       <header class="ok-client-top"><h2 class="ok-panel-title" tabindex="-1">${t.title}</h2>${closeButton(close)}</header>
-      ${waiting ? loading() : !state.admin ? problemLine(W.failedStorage, button({ label: T.retry, click: webs.start })) : rules()}
+      ${waiting ? loading() : !own && !state.admin ? problemLine(W.failedStorage, button({ label: T.retry, click: webs.start })) : rules()}
     </article>`;
   }
+  const again = () => { load(); draw(); };
   function rules() {
+    const known = state.admin ?? original;
     return html`<p>${t.about} <a href=${PAGES["guia-webs"]}>${W.guide}</a></p>
-      ${storage(state.admin.storage)}
-      ${!roles ? T.loading : failed ? problemLine(W.noRoles, button({ label: T.retry, click: load })) : keyed(original.revision, html`
-        ${unnamed ? problemLine(W.noPeople, button({ label: T.retry, click: load })) : nothing}
+      ${storage(state.admin?.storage)}
+      ${earlier ? problemLine(earlier) : nothing}
+      ${!roles ? T.loading : failed ? problemLine(W.noRoles, button({ label: T.retry, click: again })) : keyed(draft, html`
+        ${unnamed ? problemLine(W.noPeople, button({ label: T.retry, click: again })) : nothing}
         <form class="ok-fill ok-web-form" novalidate @submit=${save}>
           <table class="ok-web-rules">
             <thead><tr><th scope="col">${t.who}</th>${actions.map((key) => html`<th scope="col">${t.acts[key]}</th>`)}</tr></thead>
             <tbody>${[...roles.keys()].map((id) => row(id, "roles"))}${[...ids].map((id) => row(id, "user_ids"))}</tbody>
           </table>
           <label><span>${t.add}</span>
-            <span class="ok-select"><select .value=${extra} @change=${(e) => { extra = e.target.value; if (extra && extra !== "other") { ids.add(extra); extra = ""; e.target.value = ""; } draw(); }}>
+            <span class="ok-select"><select .value=${extra} @change=${(e) => { touched = true; extra = e.target.value; if (extra && extra !== "other") { ids.add(extra); extra = ""; e.target.value = ""; } draw(); }}>
               <option value="">${t.choose}</option>${[...people.keys()].filter((id) => !ids.has(id)).map((id) => html`<option value=${id}>${who(id)}</option>`)}
               <option value="other">${W.other}</option></select></span></label>
-          ${extra === "other" ? html`<label><span>${W.id}</span><input name="person" autocomplete="off"></label>${button({ label: W.add, click: (event) => {
-            const id = event.target.form.elements.person.value.trim();
+          ${extra === "other" ? html`<label><span>${W.id}</span><input name="person" autocomplete="off" .value=${person} @input=${(e) => { touched = true; person = e.target.value; }}></label>${button({ label: W.add, click: () => {
+            const id = person.trim();
             problem = uuid.test(id) ? "" : W.invalidId;
-            doubt = false;
-            if (!problem) { ids.add(id); extra = ""; }
+            check = null;
+            if (!problem) { ids.add(id); extra = person = ""; }
             draw();
           } })}` : nothing}
-          <label><span>${t.warning}</span><input type="number" step="any" min="0.000000001" required .value=${String(warning)} @input=${(e) => { warning = e.target.value; }}></label>
-          <label><span>${t.comment}</span><textarea rows="2" required maxlength=${COMMENT_MAX} .value=${comment} @input=${(e) => { comment = e.target.value; }}></textarea></label>
+          <label><span>${t.warning}</span><input type="number" step="any" min="0.000000001" required .value=${String(warning)} @input=${(e) => { touched = true; warning = e.target.value; }}></label>
+          <label><span>${t.comment}</span><textarea rows="2" required maxlength=${COMMENT_MAX} .value=${comment} @input=${(e) => { touched = true; comment = e.target.value; }}></textarea></label>
           ${JSON.stringify(original.permissions.publish) !== JSON.stringify(permissions.publish) ? html`<p class="ok-note">${t.keys}</p>` : nothing}
-          ${problem ? problemLine(problem, doubt ? button({ label: T.actions.check, click: webs.start }) : nothing) : nothing}
+          ${problem ? problemLine(problem, check ? button({ label: problem === t.unread ? T.retry : T.actions.check, click: check }) : nothing) : nothing}
           <div class="ok-fill-end">${button({ label: saving ? W.saving : t.save, type: "submit", variant: "primary", disabled: saving })}</div>
         </form>
-        <section class="ok-web-history"><h3>${t.history}</h3>${original.audit.length ? html`<ul>${original.audit.map(audit)}</ul>` : t.none}</section>`)}`;
+        <section class="ok-web-history"><h3>${t.history}</h3>${known.audit.length ? html`<ul>${known.audit.map(audit)}</ul>` : t.none}</section>`)}`;
   }
-  return { page };
+  return { page, left };
 }

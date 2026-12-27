@@ -81,7 +81,7 @@ export function mountWebs(host, webs, data) {
     if (!upload && !decide) return version?.state === "propuesta" ? html`<p class="ok-quiet">${W.waits}</p>` : nothing;
     return html`<div class="ok-panel-do">
       ${decisions.map((action) => button({ label: W.acts[action], variant: action === "aprobada" ? "primary" : "quiet",
-        disabled: !version.decisions || !!web.checking, click: () => ask.decide(web, version, action) }))}
+        disabled: !webs.settled(web, version), click: () => ask.decide(web, version, action) }))}
       ${upload && !decide ? button({ label: W.acts.upload, variant: "primary", disabled: !!web.checking, click: () => ask.upload(web) }) : nothing}
     </div>`;
   }
@@ -181,6 +181,7 @@ export function mountWebs(host, webs, data) {
     const { place, caps, kind, done } = state, web = webs.current(), side = place.kind !== "list" && kind === "ready";
     const id = side ? place.web ?? "@admin" : null, changed = last !== id;
     if (changed) { path = ""; large = false; }
+    if (kind === "ready" && !(place.kind === "admin" && caps.can_admin)) admin.left();
     scale.disconnect();
     render(html`<div class="ok-split is-webs" ?data-side=${side}>${list()}
       ${keyed(id, !side ? nothing : place.kind === "admin" && caps.can_admin ? admin.page(closePanel) : web ? panel(web)

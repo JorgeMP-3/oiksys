@@ -17,7 +17,7 @@ export function forms(webs, data) {
   let dialog, live;
   const close = () => { dialog?.close(); dialog = null; };
   addEventListener("pagehide", close);
-  // A form is drawn apart from the page: one that shows what the page is still reading is drawn again when that comes.
+  // A form is drawn apart from the page: one that waits for what the page is reading is drawn again when that comes.
   webs.subscribe(() => { if (live?.active()) live.redraw(); });
 
   /** `box.way`: what else can be done about what went wrong, without closing. `box.waiting`: it cannot be sent until something is read. */
@@ -68,17 +68,20 @@ export function forms(webs, data) {
       box.error = before(box);
       box.redraw();
     }
-    form({ title: t.title[action](W.comparison(web.name, version.label)), confirm: W.acts[action],
-      content: () => html`${quote(other)}<label><span>${t.label[action]}</span>
+    live = form({ title: t.title[action](W.comparison(web.name, version.label)), confirm: W.acts[action],
+      // Nothing is decided while it is not known which version is the last one and what has been decided of this one.
+      content: (box) => { box.waiting = !box.saving && !box.blocked && !webs.settled(web, version); return html`${quote(other)}<label><span>${t.label[action]}</span>
         <textarea data-ok-kept autofocus required rows="4" name="comment" maxlength=${COMMENT_MAX} .value=${text}
-          @input=${(event) => { text = event.target.value; drafts.set(key, text); }}></textarea></label>${note(t.hint[action])}`,
+          @input=${(event) => { text = event.target.value; drafts.set(key, text); }}></textarea></label>${note(t.hint[action])}
+        ${!box.waiting ? nothing : version.failed && !web.checking ? problemLine(W.getHistory, button({ label: T.retry, click: () => webs.detail(web, version) })) : note(T.loading)}`; },
       check: () => webs.detail(web, version),
       save: async (box) => {
         if (!text.trim()) return t.missing[action];
         const problem = box.problem = await webs.decide(web, version, action, text, expected);
         if (!problem) { drafts.set(key, ""); return; }
-        box.blocked = ["denied", "gone", "unknown"].includes(problem);
+        box.blocked = ["denied", "gone", "unknown", "newer"].includes(problem);
         if (problem === "changed") return before(box);
+        if (problem === "newer") return W.newer(webs.chosen().label);
         return problemText(problem);
       } });
   }
@@ -114,10 +117,10 @@ export function forms(webs, data) {
         if (missing) return t.missing[missing];
         const { value, problem } = await webs.write(api(), newWebBody(fields), "POST", null);
         if (problem) { box.problem = problem; return problem === "slug_exists" ? t.exists : problemText(problem); }
+        webs.created(value.web);
         if (!box.active()) return;
         close();
         webs.state.filter = "";
-        webs.start();
         webs.open({ web: value.web.slug });
         if (value.publish_token) secret(value.web, value.publish_token);
       } });
@@ -161,12 +164,12 @@ export function forms(webs, data) {
         if (missing) return missing === "ref" ? t.missing.ref[source] : t.missing[missing];
         const { value, problem } = await webs.write(api(web) + "/ingest?" + uploadQuery(fields), packed.body, "gzip", web);
         if (problem) { box.problem = problem; return problem === "exists" ? t.missing.exists : problemText(problem); }
-        if (!box.active()) return;
-        close();
-        web.versions.unshift(value.version);
-        webs.open({ web: web.slug, version: value.version.label });
+        webs.uploaded(web, value.version);
         // The list says the space in use to whoever administers.
         if (webs.state.caps.can_admin) webs.readAdmin();
+        if (!box.active()) return;
+        close();
+        webs.open({ web: web.slug, version: value.version.label });
         webs.done("upload", W.comparison(web.name, value.version.label));
       } });
   }

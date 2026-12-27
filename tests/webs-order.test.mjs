@@ -1,13 +1,14 @@
 // Webs with its answers in any order. Two people use it at once, and each read and each save reaches the server when it can,
 // and answers when it can, or never does. Whatever happens, what is on screen is never older than something that has
 // already arrived, and no decision is offered over a version that is not the last one there was on coming in.
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { createWebs } from "../public/_frame/v1/webs-state.js";
 import { joinDecisions, joinVersions, laterSettings } from "../public/_frame/v1/webs-model.js";
 
 const ALL = { can_read: true, can_add: true, can_admin: true, can_decide: true, can_upload: true, can_publish: true }, DECIDED = ["aprobada", "descartada"];
-const settle = async () => { for (let i = 0; i < 6; i++) await new Promise(setImmediate); };
+// The clock is that of the test: with a real one, a run would not always be the same.
+const settle = async () => { mock.timers.tick(1); for (let i = 0; i < 6; i++) await new Promise(setImmediate); };
 const failing = (status) => Object.assign(new Error("no"), { status });
 
 /** Webs in the server, as `docs/contracts/nexo-webs-v1.md` says it: nothing is taken away, and each decision has a greater number. */
@@ -24,6 +25,7 @@ function server() {
   function answer(url, body, method) {
     const [, , , slug, , label] = url.split("?")[0].split("/"), site = sites.get(slug);
     if (slug === "admin") { if (method === "PUT") { if (body.expected_revision !== settings.revision) return { status: 409, body: {} }; save(); } return { status: 200, body: administration() }; }
+    if (!slug && method) { const site = { slug: `own${sites.size}`, versions: [], caps: { ...ALL }, open: true }; sites.set(site.slug, site); return { status: 201, body: { web: { id: site.slug, slug: site.slug, name: site.slug, project_id: null } } }; }
     if (!slug) return { status: 200, body: { webs: [...sites.values()].filter((one) => one.open).map(({ slug }) => ({ id: slug, slug, name: slug, project_id: null })), capabilities: ALL } };
     if (!site.open) return { status: 404, body: {} };
     if (method === "gzip") return { status: 201, body: { version: value(upload(site)) } };
@@ -41,10 +43,10 @@ function server() {
 async function story(run, steps) {
   let seed = run * 7919, time = 0, query = "", entered = [];
   const dice = (n) => (seed = (seed * 48271) % 2147483647) % n, one = (list) => list[dice(list.length)];
-  const there = server(), waiting = [], told = [], learnt = { labels: new Map(), counts: new Map(), caps: new Map(), settings: there.administration(), gone: new Set() };
+  const there = server(), waiting = [], told = [], learnt = { labels: new Map(), counts: new Map(), caps: new Map(), settings: there.administration(), gone: new Set(), created: new Set() };
   const ask = (url, body, method) => new Promise((come, fail) => waiting.push({ url, body, method, come, fail, answer: null }));
   const read = async (url) => { const { status, body } = await ask(url); if (status !== 200) throw failing(status); return body; };
-  const webs = createWebs({ read, send: ask, ingest: (url) => ask(url, null, "gzip"), session: async () => ({ user: { projects: [] } }), together: 1, address: { search: () => query, push: (next) => { query = next; }, replace: (next) => { query = next; } } });
+  const webs = createWebs({ read, send: (url, body, method = "POST") => ask(url, body, method), ingest: (url) => ask(url, null, "gzip"), session: async () => ({ user: { projects: [] } }), together: 1, address: { search: () => query, push: (next) => { query = next; }, replace: (next) => { query = next; } } });
 
   const reach = (request) => { request.answer = there.answer(request.url, request.body, request.method); request.at = ++time; };
   async function arrive(request, fails) {
@@ -54,6 +56,7 @@ async function story(run, steps) {
       const { url, answer: { status, body }, at } = request, [, , , slug, , label] = url.split("?")[0].split("/"), key = `${slug}/${label}`;
       const counts = (name, n) => learnt.counts.set(name, Math.max(learnt.counts.get(name) ?? 0, n)), site = there.sites.get(slug);
       if (status === 404) learnt.gone.add(slug);
+      if (status === 201 && body.web) learnt.created.add(body.web.slug);
       if (status < 300 && slug === "admin") learnt.settings = laterSettings(learnt.settings, body);
       else if (status < 300 && slug && !learnt.gone.has(slug)) {
         const labels = learnt.labels.get(slug) ?? learnt.labels.set(slug, new Set()).get(slug);
@@ -68,11 +71,13 @@ async function story(run, steps) {
     }
     await settle();
   }
-  const serve = (request) => { reach(request); const slug = request.url.split("?")[0].split("/")[3], label = request.url.split("/")[5]?.split("?")[0], site = there.sites.get(slug); request.counted = (site?.versions ?? []).filter((version) => !label || version.label === label).map((version) => [version.label, version.decisions.length]); };
+  // An upload and a decision only speak of their own version.
+  const serve = (request) => { reach(request); const slug = request.url.split("?")[0].split("/")[3], label = request.url.split("/")[5]?.split("?")[0] ?? (request.method && request.answer.body.version?.label), site = there.sites.get(slug); request.counted = (site?.versions ?? []).filter((version) => !label || version.label === label).map((version) => [version.label, version.decisions.length]); };
 
   const offered = () => { const web = webs.current(), version = webs.chosen(); return web && version && web.caps.can_decide && webs.settled(web, version) ? { web, version } : null; };
   function check() {
     const where = `run ${run}, after ${told.join(" ")}`;
+    if (webs.state.kind === "ready") for (const slug of learnt.created) assert.ok(learnt.gone.has(slug) || webs.state.webs.some((web) => web.slug === slug), `${where}: ${slug} has just been created`);
     for (const web of webs.state.webs) {
       const site = there.sites.get(web.slug);
       assert.ok(!learnt.gone.has(web.slug), `${where}: a web that was refused is still there`);
@@ -94,13 +99,14 @@ async function story(run, steps) {
     if (now && !webs.state.place.version) for (const label of entered) assert.ok(now.web.versions.some((version) => version.label === label), `${where}: ${label} was there on coming in, and ${now.version.label} is offered`);
   }
   const enter = (where) => { const from = webs.state.place; webs.open(where); if (where?.web && (where.web !== from.web || !where.version)) entered = there.sites.get(where.web).versions.map((version) => version.label); };
-  const site = () => one([...there.sites.values()]);
+  const site = () => one([...there.sites.values()].filter((one) => one.versions.length));
   const acts = {
     opens: () => enter({ web: one(["quick", "slow"]) }), closes: () => webs.open(), looks: () => { const slug = one(["quick", "slow"]); enter({ web: slug, version: one(there.sites.get(slug).versions).label }); }, admin: () => webs.open({ admin: true }),
     again: () => { learnt.gone.clear(); learnt.caps.clear(); entered = webs.state.place.web ? there.sites.get(webs.state.place.web).versions.map((version) => version.label) : []; webs.start(); },
     decides: () => { const now = offered(); if (now) webs.decide(now.web, now.version, now.version.state === "aprobada" ? "descartada" : "aprobada", "Texto", now.version.state); },
     uploads: () => { const web = webs.current(); if (web?.caps.can_upload && web.versions && !web.checking) webs.write(`/api/webs/${web.slug}/ingest`, null, "gzip", web).then(({ value }) => value && webs.uploaded(web, value.version)); },
     saves: () => { const { admin } = webs.state; if (admin) webs.write("/api/webs/admin", { expected_revision: admin.revision }, "PUT", null).then(({ value }) => value && webs.learnSettings(value)); },
+    creates: () => { if (!dice(4)) webs.write("/api/webs", {}, "POST", null).then(({ value }) => value && webs.created(value.web)); },
     "somebody decides": () => { const version = one(site().versions), was = there.state(version); there.decide(version, was === "propuesta" ? one(DECIDED) : DECIDED.find((state) => state !== was), "Otra persona"); },
     "somebody uploads": () => there.upload(site()), "somebody saves": () => there.save(),
     "the rights change": () => { const { caps } = site(), key = one(["can_decide", "can_upload"]); caps[key] = !caps[key]; },
@@ -120,9 +126,9 @@ async function story(run, steps) {
   const calm = async () => { for (let i = 0; waiting.length; i++) { assert.ok(i < 300, `run ${run}: it never stops asking`); const [request] = waiting; if (!request.answer) serve(request); await arrive(request, false); check(); } };
   await calm();
   acts.again();
-  await new Promise((done) => setTimeout(done, 2));
+  await settle();
   await calm();
-  await new Promise((done) => setTimeout(done, 2));
+  await settle();
   webs.open();
   enter({ web: "quick" });
   await calm();
@@ -135,5 +141,6 @@ async function story(run, steps) {
 }
 
 test("whatever the order of the answers, and whichever fail, nothing goes back to what was there before", async () => {
+  mock.timers.enable({ apis: ["setTimeout"] });
   for (let run = 1; run <= 300; run++) await story(run, 60);
 });
