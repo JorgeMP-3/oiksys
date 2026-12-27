@@ -31,7 +31,7 @@ for (const [company, from, noun, least, written, later] of COMPANIES) test(`${co
     // What a company writes itself is read letter by letter: the names of its roles, what each section is for and its news. The walk knows it by its «azul».
     const own = (key, value) => (["label", "description", "body", "title"].includes(key) && typeof value === "string" ? value.replace(/clientes?/gi, "$& azul") : value);
     for (const file of ["roles.json", "news.json"]) await writeFile(join(dir, file), JSON.stringify(JSON.parse(await readFile(join(dir, file), "utf8"), own)));
-  } else await writeSite(dir, { ...OWN, clientNoun: noun });
+  } else await writeSite(dir, { own: { ...OWN, clientNoun: noun } });
   const env = { ...process.env, OIKSYS_INSTALLATION_DIR: dir }, run = (...args) => promisify(execFile)(process.execPath, args, { env, maxBuffer: 2 ** 24 });
   // One of them changes its word when its portal is already built, and turns it on again: until it is built again, all of it goes on with the one before.
   if (later) {

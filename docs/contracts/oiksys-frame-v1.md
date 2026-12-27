@@ -75,7 +75,7 @@ A page that links the shell ([`oiksys-shell.v1`](oiksys-shell-v1.md)), as the to
 
 ### The stand-in pages
 
-«No disponible» and «Sin acceso» are pages of [`oiksys-shell.v1`](oiksys-shell-v1.md), which says their addresses and status codes. Both keep the menu for the team; a guest gets «Sin acceso» without it. «Sin acceso» names who can give the permission when [`oiksys.bff-administrators.v1`](oiksys-bff-administrators-v1.md) answers with names, and keeps a sentence without names otherwise.
+«No disponible» and «Sin acceso» are pages of [`oiksys-shell.v1`](oiksys-shell-v1.md), which says their addresses and status codes. Both keep the menu for the team; a guest gets «Sin acceso» without it. «Sin acceso» names who can give the permission when [`oiksys.bff-administrators.v1`](oiksys-bff-administrators-v1.md) answers with names, and keeps a sentence without names otherwise. In any page, `page.js` puts the names in the sentence of `data-ok-admins-named`, or in that of `data-ok-admins-there` for whoever administers and is not an owner, without their own name. An element with `data-ok-own hidden` is for an owner: they see it instead of that sentence.
 
 ## The end of the session
 

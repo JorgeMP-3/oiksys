@@ -92,7 +92,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
           <span class="ok-client-n is-leads"><i>${t.cols.leads} </i>${count(shown.leads)}<em aria-hidden="true"> leads</em></span>
           <span class="ok-client-n is-cpl"><i>${t.cols.cpl} </i>${valueOf(amount(shown.cpl, shown.currency))}</span>
           <span class="ok-client-n is-change"><i>${t.cols.change} </i>${changeOf(shown.change.leads)}</span>`}
-        ${!next ? nothing : html`<span class="ok-client-next is-work"><i>${t.places[next.place]}: </i><span>${together(next.title)}</span>${next.due ? html`<small ?data-late=${next.late}>${shortDay(next.due)}</small>` : nothing}${rest.length ? html`<small>${t.andMore(rest.length)}</small>` : nothing}</span>`}
+        ${!next ? nothing : html`<span class="ok-client-next is-work"><i>${t.places[next.place]}: </i><span>${together(next.title)}</span>${next.due ? html`<small ?data-late=${next.late}>${shortDay(next.due, next.today)}</small>` : nothing}${rest.length ? html`<small>${t.andMore(rest.length)}</small>` : nothing}</span>`}
       </a>
     </li>`;
   }
@@ -157,7 +157,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
 
   // ── The open client ───────────────────────────────────────────────────────
   /** Whether a block can say anything of this client: some need it to be in Plane. */
-  const fits = ({ id }, one) => !one.directoryOnly && (one.plane || !["studio", "plan", "webs"].includes(id));
+  const fits = ({ id }, one) => (!one.directoryOnly || id.startsWith("app:")) && (one.plane || !["studio", "plan", "webs"].includes(id));
   /** The blocks come out together, so that none pushes another: the ones that take longer than `TOGETHER` hold their place. */
   function allBlocks(one) {
     ui.whole ||= !blocks.some((block) => fits(block, one) && (clients.answer(block.id)?.kind ?? "loading") === "loading");
@@ -167,13 +167,14 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
   }
   /** A block of the client: which application it comes from, what it says, and the way in. It loads alone and fails alone. */
   function blockOf(block, one, alone) {
-    const answer = clients.answer(block.id), { id } = block;
+    const answer = clients.answer(block.id), { id } = block, app = id.startsWith("app:");
     const kind = answer?.kind ?? "loading";
     const ready = !["loading", "down", "big"].includes(kind);
-    const href = block.href && (["ads", "crm"].includes(id) ? `${block.href}?cliente=${encodeURIComponent(one.id)}` : PROJECT_IN[id] && one.plane ? `${block.href}?${PROJECT_IN[id]}=${encodeURIComponent(one.plane)}` : block.href), part = id === "attention", name = part ? t.attention.name : id === "plan" && answer?.month ? t.plan.name(answer.month) : block.label;
+    const href = block.href && (app ? `${block.href}?client=${encodeURIComponent(one.id)}` : ["ads", "crm"].includes(id) ? `${block.href}?cliente=${encodeURIComponent(one.id)}` : PROJECT_IN[id] && one.plane ? `${block.href}?${PROJECT_IN[id]}=${encodeURIComponent(one.plane)}` : block.href), part = id === "attention", name = part ? t.attention.name : id === "plan" && answer?.month ? t.plan.name(answer.month) : block.label;
     const said = () => kind === "loading" ? html`<div class="ok-block-wait" aria-hidden="true"><i></i><i></i></div>`
       : kind === "big" ? quiet(t.plan.big)
       : kind === "down" ? problemLine(t.blockDown(block.label), html`<button type="button" @click=${() => clients.retry(id)}>${T.retry}</button>`)
+      : app ? html`<dl class="ok-about">${answer.items.map((item) => html`<div><dt>${item.label}</dt><dd>${item.text}</dd></div>`)}</dl>`
       : kind === "why" ? quiet(t.crm.why[answer.status]) : kind === "empty" ? quiet(t[id].empty)
       : BLOCKS[id](answer, { retry: () => clients.retry(id), href: block.href, costs: (own) => costs(own, clients.answer("ads")) });
     return html`<section class="ok-block-of" data-block=${id} ?data-alone=${alone} aria-labelledby="ok-b-${id}" aria-busy=${kind === "loading" ? "true" : nothing}>

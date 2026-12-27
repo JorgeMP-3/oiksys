@@ -1,6 +1,6 @@
 // OikSys frame v1 · what waits for this person: one read per source, each with its own permission, and the server says in
 // the page which ones there are. Inicio lists them and Clientes says them beside each client, so the two say the same.
-import { about, agentRows, clientRows, incomingReader, notificationRows, pieceRows, planeLink, signalRows, taskRows } from "./home-model.js";
+import { about, agentRows, applicationRows, clientRows, incomingReader, notificationRows, pieceRows, planeLink, signalRows, taskRows } from "./home-model.js";
 import { parseAgentNotices } from "../../agent-notices.js";
 
 /**
@@ -25,6 +25,23 @@ export function homeReads({ data, read, pages }) {
     // With the `read` of the page, as the others: what is cut because they are leaving is not said to have failed.
     agents: async () => agentRows(parseAgentNotices(await read("/api/agentes/v2/notices?limit=20", { timeout: 10_000 }))),
     clients: async () => clientRows(await read("/api/inicio/avisos")),
+  };
+  // The applications of the installation that send rows: the server says which ones, and where each is asked (oiksys-work-v1.md).
+  for (const app of data.catalogue?.find((group) => group.id === "applications")?.items ?? []) if (app.home) READS["app:" + app.id] = async () => {
+    const rows = applicationRows(await read(app.home), app);
+    // An application may know a client only by its identifier. The portal writes the names of those this person sees.
+    const unnamed = rows.filter(({ client }) => client?.id && !client.name);
+    if (unnamed.length) {
+      const names = new Map((await read("/api/bff/v1/my-clients").catch(() => null))?.clients?.map(({ id, name }) => [id, name]));
+      for (const one of unnamed) {
+        const name = names.get(one.client.id);
+        if (!name) continue;
+        one.client.name = name;
+        // The line under the title is where whose it is can be read, first as in every other row.
+        if (!one.context.includes(name)) one.context = [name, one.context].filter(Boolean).join(" · ");
+      }
+    }
+    return rows;
   };
   return { sources: Object.fromEntries((data.sources ?? []).filter((id) => Object.hasOwn(READS, id)).map((id) => [id, READS[id]])) };
 }

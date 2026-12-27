@@ -1,5 +1,5 @@
 // The order is a preference, never a permission. Only entries in this request's catalogue can be drawn.
-import { CLIENT_NOUN, INSTALLATION, NEWS, SERVICES, SITE } from "./installation.mjs";
+import { CLIENT_NOUN, INSTALLATION, NEWS, SERVICES, SITE, TIME_ZONE } from "./installation.mjs";
 import { CLIENT_MODULES, INSTALLED, MODULE_PAGES } from "./modules.mjs";
 import { sectionName } from "../public/_frame/v1/menu-model.js";
 import PAGES from "../public/_frame/v1/pages.js";
@@ -94,8 +94,19 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
     const { label, href } = index.get(id);
     blocks.push({ id, label, href });
   }
+  // What an application of the installation gives, only to whoever may read it now, by client or not. It checks each read again.
+  for (const item of applications) {
+    const app = INSTALLED.get(item.id);
+    if (!app || !readable.has(item.id)) continue;
+    const { inicio, cliente } = app.manifest.interfaz, id = "app:" + item.id;
+    if (home && inicio) {
+      item.home = inicio;
+      sources.push(id);
+    }
+    if (cliente) blocks.push({ id, label: item.label, href: item.href, endpoint: cliente });
+  }
   const name = user.display_name ?? "";
   return { person: { name, role: role?.label ?? "" }, menu, foot, search: search === true,
-    data: { schema_version: "oiksys-page.v1", person: { id: user.id, name }, plane, workspace: plane ? workspace : null,
+    data: { schema_version: "oiksys-page.v1", person: { id: user.id, name }, plane, workspace: plane ? workspace : null, time_zone: TIME_ZONE,
       sources, can, notes, blocks, ...(SERVICES.plane && SERVICES.correo && SERVICES.vault ? { guides: true } : {}), ...(NEWS ? { news: true } : {}), catalogue: [{ id: "pages", items: pages }, { id: "applications", items: applications }, { id: "tools", items: published }], ...(partial.length ? { partial } : {}) } };
 }

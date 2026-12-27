@@ -210,6 +210,10 @@ export default catalogue({
       text: "Los permisos los da quien administra {marca}. Pídeselo y vuelve a entrar desde el menú.",
       // In the place of `text` once the names of who administers are known ({who}: `admins`).
       named: "Pídeselo a {who} y vuelve a entrar desde el menú.",
+      // For whoever administers: only an owner gives themselves a permission.
+      there: "En Administración, en «Permisos», te lo puede dar {who}.",
+      own: "Dátelo en Administración, en «Permisos», por rol o por persona, y vuelve a entrar desde el menú.",
+      toPermissions: "Abrir Permisos",
     },
     // For a guest, who has no menu and is not told who administers.
     guest: {
