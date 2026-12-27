@@ -5,6 +5,8 @@ import { DENIED_PAGE, DOWN_PAGE, doorPolicy, throughDoor } from "../src/applicat
 
 // The only things of an answer that the browser gets from the application. All the others are the proxy's.
 export const KEPT = ["accept-ranges", "content-disposition", "content-encoding", "content-language", "content-length", "content-range", "content-type", "etag", "last-modified", "retry-after"];
+// The only things of a request that reach the application, besides its pass: its gateway names them (Gatewayfile).
+export const PASSED = ["content-type", "accept"];
 /** What every answer through a door says, also when it is an error. */
 export const always = (at) => ({ "content-security-policy": doorPolicy(at), "access-control-allow-origin": "null", "cache-control": "private, no-store",
   "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "connection-allowlist": "(response-origin)", "x-dns-prefetch-control": "off" });
@@ -38,7 +40,7 @@ export function applicationDoor({ id, path, health, lists = [] }, { portal, appl
     const writes = !["GET", "HEAD"].includes(req.method), chunks = [];
     if (writes) for await (const chunk of req) chunks.push(chunk);
     const answer = await fetch(application + asked, { method: req.method, redirect: "manual", ...(writes ? { body: Buffer.concat(chunks) } : {}),
-      headers: { "accept-encoding": "identity", ...Object.fromEntries(["content-type", "accept"].flatMap((name) => (req.headers[name] ? [[name, req.headers[name]]] : []))), ...(pass ? { "x-oiksys-identity": pass } : {}) } }).catch(() => null);
+      headers: { "accept-encoding": "identity", ...Object.fromEntries(PASSED.flatMap((name) => (req.headers[name] ? [[name, req.headers[name]]] : []))), ...(pass ? { "x-oiksys-identity": pass } : {}) } }).catch(() => null);
     if (alive) { res.writeHead(answer?.status ?? 503, { "cache-control": "private, no-store" }).end(); return true; }
     const framed = req.headers["sec-fetch-dest"] === "iframe", page = { "content-type": "text/html; charset=utf-8" };
     if (!answer || [502, 503, 504].includes(answer.status)) return framed ? send(503, page, DOWN_PAGE) : send(503);
