@@ -129,6 +129,7 @@ A document of the build has marks (`<!--ok:menu-->`, `foot`, `tabs`, `name`, `ro
   the page over what there is now. With a `409` the page reads them again, says so, and keeps what was changed.
   When they cannot be read again, it says that instead, with a way to try once more. An answer is said beside what was pressed; if
   the person is looking at something else when it comes, it says whose it is, and what they have in front does not wait for it.
+  Neither an answer nor a reading that comes late takes the place of what has been read after it.
 - **Coming back to the tab** reads again what the page gives to `returned(tell)`, and the document. Until a minute out of
   sight, what was there stays and is put right. After more, `<body data-ok-covered>` hides all but the frame until `tell(true)`
   ends; what cannot be read then does not come back, and the page offers to try again. `tell` returns its promise. The page of

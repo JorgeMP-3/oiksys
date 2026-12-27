@@ -16,12 +16,13 @@ function page({ items = [], admin = null, search = "", write = () => ({ status: 
   const read = async (url) => {
     const { pathname, searchParams } = new URL(url, "http://example.invalid"), path = pathname.replace("/api/issues/", "");
     asked.push(path);
-    const key = path === "issues" ? `issues ${searchParams.get("offset")}` : path;
+    // What it answers is what there is when it is asked, however long it takes to arrive.
+    const key = path === "issues" ? `issues ${searchParams.get("offset")}` : path, { admin: known } = module;
     await slow.get(key);
     if (broken.has(key)) throw failing(broken.get(key));
     if (path === "me") return { id: "ana", label: "Ana", admin: Boolean(module.admin), createRepos: module.createRepos, grants: module.items.map(({ repo, number }) => ({ repo, number })) };
     if (path === "issues") { const from = Number(searchParams.get("offset")); return { items: module.items.slice(from, from + 20), nextOffset: from + 20 < module.items.length ? from + 20 : null }; }
-    if (path === "admin") return module.admin;
+    if (path === "admin") return known;
     if (path === "/api/admin/people") return { users: [{ id: "ana", display_name: "Ana" }, { id: "luis", display_name: "Luis" }, { id: "fuera", display_name: "De fuera", is_guest: true }] };
     return { ...module.items.find((item) => item.number === Number(searchParams.get("number"))), body: "Texto" };
   };
@@ -325,6 +326,71 @@ test("the answer of one person is never said as if it were of the next, and hold
     await saving;
     assert.deepEqual([said(one.help.state()), one.help.administers()], [[null, null], "denied"]);
   }
+});
+
+test("neither a yes nor a reading that comes late covers what is newer", async () => {
+  const [ONE, TWO, THREE] = [REPO, "ejemplo/plane", "ejemplo/web"], ANA = { id: "ana", label: "Ana", active: true, createRepos: [ONE], grants: [], revision: 1 };
+  const settle = async () => { for (let i = 0; i < 5; i++) await new Promise(setImmediate); };
+  /** The module saves at once what is over the last revision, and its answer waits in `answers`. */
+  const start = async () => {
+    const answers = [], slow = new Map(), made = page({ admin: administration({ users: [ANA], repositories: [ONE, TWO, THREE] }), search: "?ver=problemas&abrir=persona-ana", slow, write: (url, { active, createRepos, revision }) => {
+      const { admin } = made.module, [user] = admin.users, agreed = revision === user.revision;
+      if (agreed) made.module.admin = { ...admin, users: [{ ...user, active, createRepos, revision: revision + 1 }] };
+      return new Promise((arrives) => answers.push(() => arrives(agreed ? { status: 200, body: {} } : { status: 409, body: { error: "Los permisos han cambiado. Recarga el panel." } })));
+    } });
+    await made.help.load();
+    const hold = () => { let free; slow.set("admin", new Promise((go) => { free = go; })); return () => { slow.delete("admin"); free(); }; };
+    return { ...made, answers, slow, hold, shown: () => [made.help.ticked("ana"), ...[ONE, TWO, THREE].filter((repo) => made.help.ticked("ana", repo))], saved: () => { const [{ active, createRepos }] = made.module.admin.users; return [active, ...createRepos]; } };
+  };
+
+  // Saved twice, and the first yes comes last, while they are already changing something else.
+  const twice = await start(), { help } = twice;
+  help.pick("ana", false);
+  const first = help.allow("ana");
+  help.go({ abrir: null });
+  await help.load({ quiet: true });
+  help.go({ abrir: "persona-ana" });
+  help.pick("ana", true, TWO);
+  const second = help.allow("ana");
+  twice.answers[1]();
+  assert.equal(await second, true);
+  help.pick("ana", true, THREE);
+  const free = twice.hold();
+  twice.answers[0]();
+  await settle();
+  assert.deepEqual(twice.shown(), [false, ONE, TWO, THREE], "nothing of what was saved after it goes from the screen");
+  const third = help.allow("ana");
+  free();
+  twice.answers[2]();
+  assert.deepEqual([await first, await third, twice.saved(), twice.shown()], [true, true, [false, ONE, TWO, THREE], [false, ONE, TWO, THREE]], "nor from what is saved");
+
+  // A reading that was asked for before saving arrives after it, whether it could be read again or not.
+  for (const down of [false, true]) {
+    const late = await start(), release = late.hold(), old = late.help.loadAdmin();
+    late.slow.delete("admin");
+    late.help.pick("ana", false);
+    late.help.pick("ana", true, TWO);
+    if (down) late.broken.set("admin", 503);
+    const saving = late.help.allow("ana");
+    late.answers[0]();
+    await saving;
+    late.broken.clear();
+    release();
+    await old;
+    assert.deepEqual([late.shown(), late.help.state().adminDown], [[false, ONE, TWO], down]);
+  }
+
+  // A no asks for what there is now. A reading that was asked for before that, and comes later, does not take its place.
+  const crossed = await start(), go = crossed.hold(), before = crossed.help.loadAdmin();
+  crossed.slow.delete("admin");
+  crossed.module.admin = { ...crossed.module.admin, users: [{ ...ANA, active: false, revision: 2 }] };
+  crossed.help.pick("ana", true, TWO);
+  const refused = crossed.help.allow("ana");
+  crossed.answers[0]();
+  assert.equal(await refused, false);
+  go();
+  await before;
+  assert.deepEqual([crossed.shown(), crossed.help.state().problem.kind], [[false, ONE, TWO], "changed"]);
 });
 
 test("what was saved is what is seen, also when it cannot be read again", async () => {
