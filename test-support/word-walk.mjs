@@ -14,6 +14,7 @@ import { chromium, webkit } from "playwright-core";
 import { CLIENT_NOUN, builtNoun } from "../src/installation.mjs";
 import { disagrees, standsAlone } from "./agreement.mjs";
 import { tempDir } from "./tmp.mjs";
+import { apiOf } from "./work-browser.mjs";
 
 const PEOPLE = { agency: ["admin", "paid", "client", "sin"], workshop: ["admin", "carpentry", "client", "pendiente"], "new-company": ["admin", "member", "client", "pendiente"] };
 // A person of the example has that name; and in «registro del cliente (DCR)» it is what ChatGPT calls itself, not somebody.
@@ -25,7 +26,17 @@ async function start() {
   if (company === "agency") { const { startExample } = await import("../deploy/example/server.mjs"); return startExample({ port: 0, signIn: true, dist: built }); }
   const { startWorkshop } = await import("../deploy/workshop/server.mjs"), { build } = await import("../src/build.mjs"), dist = built ?? await tempDir(t, "word-walk-");
   if (!built) await build(dist);
-  return startWorkshop({ port: 0, dist, justInstalled: company === "new-company" });
+  if (company !== "new-company") return startWorkshop({ port: 0, dist });
+  // This one has Citas too, whose page is another program with texts of its own.
+  const { withAppointments } = await import("./company-with-appointments.mjs");
+  return (await withAppointments((options) => startWorkshop({ port: 0, dist, ...options, justInstalled: true })))();
+}
+/** The owner lets everybody of the team open Citas. Nobody is registered yet: that is what its page says. */
+async function openAppointments(browser, origin) {
+  const context = await browser.newContext(people), page = await context.newPage(), { firstDay } = await import("./company-with-appointments.mjs");
+  await page.goto(enter("admin", origin).href);
+  await (await firstDay(apiOf(page))).put(["admin", "member"].map((role) => ({ kind: "rol", role, app: "appointments", action: "leer", clients: "*" })));
+  await context.close();
 }
 
 const BUSY = ".ok-wait, .ok-block-wait, [aria-busy='true']", WRITTEN = /clientes? azul|cliente\.example/i;
@@ -169,6 +180,7 @@ async function onPhone(browser, origin, { role, worded, narrow }) {
 const noun = built ? builtNoun(built) : CLIENT_NOUN;
 const running = await start(), browser = await chromium.launch(), phone = existsSync(webkit.executablePath()) ? await webkit.launch() : null, asked = PEOPLE[company];
 try {
+  if (company === "new-company") await openAppointments(browser, running.address);
   const walks = await Promise.all(asked.map((role) => walk(browser, running.address, role)));
   if (phone) await Promise.all(walks.map((one) => onPhone(phone, running.address, one)));
   const all = walks.flatMap((one) => one.said), forms = ({ singular, plural }) => `(?:${singular}|${plural})`;

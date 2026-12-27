@@ -31,7 +31,7 @@ for (const [company, from, noun, least, written, later] of COMPANIES) test(`${co
     // What a company writes itself is read letter by letter: the names of its roles, what each section is for and its news. The walk knows it by its «azul».
     const own = (key, value) => (["label", "description", "body", "title"].includes(key) && typeof value === "string" ? value.replace(/clientes?/gi, "$& azul") : value);
     for (const file of ["roles.json", "news.json"]) await writeFile(join(dir, file), JSON.stringify(JSON.parse(await readFile(join(dir, file), "utf8"), own)));
-  } else await writeSite(dir, { own: { ...OWN, clientNoun: noun } });
+  } else await writeSite(dir, { applications: ["appointments"], own: { ...OWN, clientNoun: noun } });
   const env = { ...process.env, OIKSYS_INSTALLATION_DIR: dir }, run = (...args) => promisify(execFile)(process.execPath, args, { env, maxBuffer: 2 ** 24 });
   // One of them changes its word when its portal is already built, and turns it on again: until it is built again, all of it goes on with the one before.
   if (later) {
@@ -52,6 +52,8 @@ for (const [company, from, noun, least, written, later] of COMPANIES) test(`${co
   assert.deepEqual(narrow, []);
   // A company of today has nobody in its list yet: it can only write the first one.
   for (const title of (from ? ["create", "rename", "archive"] : ["create"]).map((one) => ASKS[one](noun))) assert.ok(dialogs.some((one) => title.test(one)), `${title}: ${dialogs.join(" | ")}`);
+  // And the page of an application that lives beside the portal.
+  if (!from) assert.ok(said.includes(`Primero hace falta un ${noun.singular}`), `Citas does not say it: ${said.join(" | ")}`);
   assert.ok(said.length >= least, `the word is read in ${said.length} texts: ${said.join(" | ")}`);
   assert.ok(own.length >= written, `what the company writes with the word in it is read in ${own.length} texts: ${own.join(" | ")}`);
 });

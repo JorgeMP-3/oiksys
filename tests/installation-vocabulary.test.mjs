@@ -118,7 +118,7 @@ test("all directory phrases in both genders, preserving the original default and
 test("every text of ours written with the word agrees with it, also the ones that are hardly ever seen", async () => {
   // The files whose texts get the word, read as they are written: what a page shows only once in a while is here too.
   const files = [...(await readdir("public/_frame/v1")).filter(file => /^es.*\.js$/.test(file)).map(file => "public/_frame/v1/" + file), ...(await readdir("content", { recursive: true })).filter(file => /\.(?:json|md)$/.test(file)).map(file => "content/" + file),
-    ...["admin", "admin-model", "es", "jev-model", "panel-model"].map(file => `modulos/equipo/web/${file}.js`), ...["admin-settings", "connect.es", "es", "modules", "person-menu.es", "render-frame-sheets"].map(file => `src/${file}.mjs`), "deploy/example/app-pages.es.mjs"];
+    ...["admin", "admin-model", "es", "jev-model", "panel-model"].map(file => `modulos/equipo/web/${file}.js`), ...["admin-settings", "connect.es", "es", "modules", "person-menu.es", "render-frame-sheets"].map(file => `src/${file}.mjs`), "deploy/example/app-pages.es.mjs", "deploy/appointments/server/es.mjs"];
   const texts = new Set();
   for (const file of files) for (const [, , inside] of (await readFile(file, "utf8")).replace(/^\s*\/\/.*$/gm, "").matchAll(file.endsWith(".md") ? /()(.+)/g : /(["'`])((?:\\.|(?!\1)[^\\])*)\1/g))
     for (const text of inside.split(/\$\{[^}]*\}/)) if (/(?<![\w./-])clientes?(?![\w./:-])/i.test(text) && /\s/.test(text.trim())) {
@@ -140,7 +140,7 @@ test("a masculine word that stands alone names something else, and not the clien
     import { CLIENT_NOUN } from "./src/installation.mjs";
     import { known, standsAlone, textsOf } from "./test-support/agreement.mjs";
     globalThis.oiksysWords = { clientText, phrase, agree, invited };
-    const files = ["public/_frame/v1/es.js", "public/_frame/v1/es-work.js", "public/_frame/v1/es-help.js", "src/person-menu.es.mjs", "modulos/equipo/web/es.js"], found = { read: 0, left: [] };
+    const files = ["public/_frame/v1/es.js", "public/_frame/v1/es-work.js", "public/_frame/v1/es-help.js", "src/person-menu.es.mjs", "modulos/equipo/web/es.js", "deploy/appointments/server/es.mjs"], found = { read: 0, left: [] };
     for (const file of files) {
       const { default: all } = await import("./" + file);
       // Each page has its part of the catalogue. The ones that never speak of the clients are not looked at.
