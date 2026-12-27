@@ -24,7 +24,7 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, c
   const pageOf = (to) => { const [name, query] = to.split("?"); return /^(\/|https?:)/.test(to) ? to : pages[name] + (query ? "?" + query : ""); };
   const ref = (item) => `${help.nameOf(item.repo)} #${item.number}`;
   /** What went wrong, and what the module itself says of it. */
-  const why = (problem) => (problem.unread ? a.unread : problem.action === "person" && problem.kind === "changed" ? a.changed : [problemText(problem), problem.said].filter(Boolean).join(" "));
+  const why = (problem) => { const said = problem.unread ? a.unread : problem.action === "person" && problem.kind === "changed" ? a.changed : [problemText(problem), problem.said].filter(Boolean).join(" "); return problem.earlier ? a.ofEarlier(said) : said; };
   const again = (click) => html`<button type="button" @click=${click}>${W.retry}</button>`;
   const notDone = (problem) => problemLine(why(problem), problem.unread ? again(() => help.loadAdmin()) : nothing);
   const whom = (sentence) => sentence.replace("{who}", () => who() ?? p.anyone), denied = () => empty(who() === null ? [p.denied[0]] : p.denied.map(whom));
@@ -62,7 +62,8 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, c
     if (list.kind === "loading") return loading();
     if (list.kind === "denied") return denied();
     if (list.kind === "down") return empty(p.down, button({ label: W.retry, click: () => help.load() }));
-    const waiting = admin ? inbox(admin) : [], titleOf = (item) => list.items.find((one) => keyOf(one) === keyOf(item))?.title;
+    // Until the administration is read, nobody knows whether something waits to be shared: that there is nothing is not said yet.
+    const unread = me.admin && !admin, waiting = admin ? inbox(admin) : [], titleOf = (item) => list.items.find((one) => keyOf(one) === keyOf(item))?.title;
     // What waits to be shared is above: it is not said twice.
     const by = (state) => list.items.filter((item) => groupOf(item.state) === state && !waiting.some((one) => keyOf(one) === keyOf(item)));
     const some = (n) => (list.next != null ? T.least(n) : n);
@@ -73,7 +74,7 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, c
       ${waiting.length ? group("share", a.share, waiting.length, repeat(waiting, keyOf, (item) => row({ key: keyOf(item), sign: "later", title: titleOf(item) ?? ref(item), context: [nameOf(item.actor, admin, team ?? []), titleOf(item) ? ref(item) : null], when: shortMoment(item.at),
         problem: wrong("share", (one) => keyOf(one) === keyOf(item)), does: button({ label: a.shareShort, disabled: busy === "share", click: () => help.share(item.actor, item, nameOf(item.actor, admin, team ?? [])) }) })), a.shareAbout) : nothing}
       ${Object.keys(p.groups).map((state) => { const items = by(state); return items.length ? group(state, p.groups[state], some(items.length), repeat(items, keyOf, problem)) : nothing; })}
-      ${list.unread ? empty(p.down, button({ label: W.retry, click: () => help.load() })) : list.items.length || waiting.length ? nothing : empty(!me.admin ? p.noneShared : admin?.activity.some((entry) => entry.action === "issue.created") ? p.noneLeft : p.noneAdmin)}
+      ${list.unread ? empty(p.down, button({ label: W.retry, click: () => help.load() })) : list.items.length || waiting.length ? nothing : unread ? (adminDown ? nothing : loading()) : empty(!me.admin ? p.noneShared : admin?.activity.some((entry) => entry.action === "issue.created") ? p.noneLeft : p.noneAdmin)}
       ${list.next != null ? html`<button class="ok-older" type="button" @click=${help.more}>${p.more}</button>` : nothing}
       ${adminDown ? html`<p class="ok-list-note is-only" role="status">${a.down} ${again(help.loadAdmin)}</p>` : nothing}
       ${admin?.repositories?.length ? people(admin, busy) : nothing}`;
@@ -99,6 +100,7 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, c
   // ── What is open ──────────────────────────────────────────────────────────
   const panel = ({ kind, sign, title, does }, body) =>
     detailPanel({ section: "help", kind, sign, title, actions: does, body, close: () => go(nowhere) });
+  const waiting = () => html`<article class="ok-panel" aria-busy="true">${loading()}</article>`;
   const missing = (said) => html`<article class="ok-panel">${empty(said, button({ label: T.all, click: () => go(nowhere) }))}</article>`;
 
   /** A link to something else of Ayuda: it opens here, and in another tab as any link. */
@@ -110,7 +112,7 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, c
     if (id === MAP && about.connections) return mapPage();
     const groups = guides(), own = groups.find((one) => one.items.some((guide) => guide.id === id)), guide = own?.items.find((one) => one.id === id);
     // Some answers wait for the session to say that they are for this person: until it has, nobody is told that it is gone.
-    if (!guide && about.asked !== true && Object.hasOwn(T.answers, id)) return html`<article class="ok-panel">${about.asked === null ? empty(T.unasked, button({ label: W.retry, click: check })) : loading()}</article>`;
+    if (!guide && about.asked !== true && Object.hasOwn(T.answers, id)) return about.asked === null ? html`<article class="ok-panel">${empty(T.unasked, button({ label: W.retry, click: check }))}</article>` : waiting();
     if (!guide) return missing(T.unknown);
     if (ui.film?.id !== id) ui.film = { id, part: null, down: false };
     const { video } = guide, film = ui.film;
@@ -147,7 +149,7 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, c
   }
   // What a person may tell and read.
   function personPage(id) {
-    const { admin, busy, problem } = help.state(), user = help.userOf(id);
+    const { admin, adminDown, busy, problem } = help.state(), user = help.userOf(id);
     if (!user) return missing(a.unknown);
     if (ui.grant?.id !== id) ui.grant = { id, repo: admin.repositories[0], number: "", said: "" };
     const give = ui.grant, save = (event) => { event.preventDefault(); help.allow(id); };
@@ -156,6 +158,7 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, c
     const grant = async (event) => { event.preventDefault(); if (!give.number) { give.said = a.grantMissing; return draw(); } if (await help.grant(id, asked(), true)) Object.assign(give, { number: "", said: "" }); draw(); };
     return panel({ kind: a.person, sign: "profile", title: user.label }, html`
       ${problem ? notDone(problem) : nothing}
+      ${adminDown && !problem?.unread ? problemLine(a.down, again(() => help.loadAdmin())) : nothing}
       <form class="ok-fill" @submit=${save}>
         <label class="ok-pick"><input type="checkbox" .checked=${help.ticked(id)} @change=${(event) => help.pick(id, event.target.checked)}><span>${a.active}</span></label>
         <fieldset><legend>${a.repos}</legend>${admin.repositories.map((repo) => html`<label class="ok-pick"><input type="checkbox" .checked=${help.ticked(id, repo)} @change=${(event) => help.pick(id, event.target.checked, repo)}><span>${help.nameOf(repo)}</span></label>`)}</fieldset>
@@ -179,7 +182,7 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, c
   /** What only who administers opens: with nothing of it here yet, why. */
   function ofAdmin(body) {
     const is = help.administers();
-    return is === "ready" ? body() : is === "denied" ? missing(a.only) : html`<article class="ok-panel">${is === "loading" ? loading() : empty([a.down], button({ label: W.retry, click: () => help.load() }))}</article>`;
+    return is === "ready" ? body() : is === "denied" ? missing(a.only) : is === "loading" ? waiting() : html`<article class="ok-panel">${empty([a.down], button({ label: W.retry, click: () => help.load() }))}</article>`;
   }
   const opened = ({ view, open }) => (view === "guides" ? guidePage(open) : view === "news" ? newsPage(open) : open === "actividad" ? ofAdmin(activityPage) : open.startsWith("persona-") ? ofAdmin(() => personPage(open.slice(8))) : problemPage(open));
 
@@ -223,9 +226,9 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, c
     // Choosing whom to add is of who administers: the names go with the rest of it.
     if (adding && help.administers() !== "ready") adding.close();
     render(html`<div class="ok-split is-help" ?data-side=${Boolean(open)}>
-      <section class="ok-list-area" aria-label=${T.views[view]} aria-busy=${view === "problems" && state.list.kind === "loading" ? "true" : nothing} @keydown=${walk}>${view === "guides" ? guidesList(state) : view === "news" ? newsList(state) : problemsList(state)}</section>
+      <section class="ok-list-area" aria-label=${T.views[view]} aria-busy=${view === "problems" && (state.list.kind === "loading" || (state.me?.admin && !state.admin && !state.adminDown)) ? "true" : nothing} @keydown=${walk}>${view === "guides" ? guidesList(state) : view === "news" ? newsList(state) : problemsList(state)}</section>
       ${keyed(key, open ? opened(state) : nothing)}
-      ${doneLine({ done, name: done && (done.problem ? a.asked : p.did)[done.action], problem: done?.problem && why(done.problem), undo: null, more: done?.action === "tell" ? p.sent : "", dismiss: help.dismiss })}
+      ${doneLine({ done, name: done && (done.problem ? a.asked[done.action] : done.earlier && done.action === "person" ? a.earlier : p.did[done.action]), problem: done?.problem && why(done.problem), undo: null, more: done?.action === "tell" ? p.sent : "", dismiss: help.dismiss })}
     </div>`, place);
     // On a phone what opens starts at its beginning, and the list comes back where it was. Inside the map there are links
     // to its own places, and going back from one of them is the browser's to do.

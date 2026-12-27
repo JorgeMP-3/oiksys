@@ -8,6 +8,7 @@ import { withNames } from "../../src/product-name.mjs";
 import { brandLockup, outsidePage } from "../../src/render-frame.mjs";
 import { workDocument } from "../../src/render-layout.mjs";
 import TEXT from "./app-pages.es.mjs";
+import { clientText } from "../../public/_frame/v1/client-words.js";
 
 const APPS = { anuncios: ["Anuncios", "ads"], crm: ["CRM", "crm"], tableros: ["Tableros", "boards"], plane: ["Plane", "plane"], reception: ["Recepción", "reception"],
   correo: ["Correo", "aplicaciones"], vault: ["Vaultwarden", "aplicaciones"], cuenta: ["Tu cuenta", "perfil"], mcp: ["MCP de Plane", "conexiones"], github: ["GitHub", "herramientas"] };
@@ -37,10 +38,11 @@ const lockup = brandLockup({ site: SITE, mark: brand("oiksys-mark-small"), wordm
  * The document of the application, with the marks that the server fills for the person (writeFrame).
  * @param {string} [item]  what the link opens there (a task, a piece), as the lists of this person name it
  * @param {{ title: string, sender_display: string, href: string }[]} [waiting]  the conversations of Recepción, each where its link leads
+ * @param {object|null} [noun]  the word for the clients that the portal was built with
  */
-export function appPage(id, item = "", waiting = []) {
+export function appPage(id, item = "", waiting = [], noun = undefined) {
   const [name, current] = APPS[id], sheet = SHEETS.includes(id);
-  return workDocument({ site: SITE, lockup, current, title: name, script: "/_frame/v1/page.js", main: `<div class="ok-none"><b>${item ? esc(item) : TEXT.title(name)}</b><p>${item ? TEXT.item(name) : TEXT.about[id]}</p><p>${TEXT.example}</p>
+  return workDocument({ site: SITE, lockup, current, title: name, script: "/_frame/v1/page.js", main: `<div class="ok-none"><b>${item ? esc(item) : TEXT.title(name)}</b><p>${item ? TEXT.item(name) : clientText(TEXT.about[id], noun)}</p><p>${TEXT.example}</p>
 <div class="ok-none-do">${sheet ? `<a class="ok-btn is-primary" href="/next/apps/${id}/">${TEXT.sheet(name)}</a><a class="ok-btn" href="/next/">${TEXT.home}</a>` : `<a class="ok-btn is-primary" href="/next/">${TEXT.home}</a>`}</div>
 ${waiting.length ? `<ul class="ok-panel-list">${waiting.map(({ title, sender_display, href }) => `<li id="${esc(href.split("#")[1] ?? "")}"><b>${esc(title)}</b><small>${esc(sender_display ?? "")}</small></li>`).join("")}</ul>` : ""}</div>` });
 }

@@ -10,15 +10,15 @@ const REPO = "ejemplo/portal", failing = (status) => Object.assign(new Error("no
 const problem = (number, state = "open") => ({ repo: REPO, number, title: `Problema ${number}`, state, updatedAt: "2026-12-20T10:00:00Z" });
 const administration = (over = {}) => ({ users: [{ id: "ana", label: "Ana", active: true, createRepos: [REPO], grants: [], revision: 1 }], repositories: [REPO], pending: [], requests: [], activity: [], ...over });
 
-/** The module, in memory: what it has, twenty by twenty; `broken`, what does not answer now, and `slow`, what takes long. */
-function page({ items = [], admin = null, search = "", write = () => ({ status: 200, body: {} }), createRepos = [REPO], slow = new Map() } = {}) {
+/** The module, in memory: what it has, twenty by twenty; `broken`, what does not answer now, `slow`, what takes long, and `held`, what waits one by one. */
+function page({ items = [], admin = null, search = "", write = () => ({ status: 200, body: {} }), createRepos = [REPO], slow = new Map(), held = () => null } = {}) {
   const broken = new Map(), asked = [], place = { search }, module = { items, admin, createRepos };
   const read = async (url) => {
     const { pathname, searchParams } = new URL(url, "http://example.invalid"), path = pathname.replace("/api/issues/", "");
     asked.push(path);
     // What it answers is what there is when it is asked, however long it takes to arrive.
     const key = path === "issues" ? `issues ${searchParams.get("offset")}` : path, { admin: known } = module;
-    await slow.get(key);
+    await (slow.get(key) ?? held(path));
     if (broken.has(key)) throw failing(broken.get(key));
     if (path === "me") return { id: "ana", label: "Ana", admin: Boolean(module.admin), createRepos: module.createRepos, grants: module.items.map(({ repo, number }) => ({ repo, number })) };
     if (path === "issues") { const from = Number(searchParams.get("offset")); return { items: module.items.slice(from, from + 20), nextOffset: from + 20 < module.items.length ? from + 20 : null }; }
@@ -393,13 +393,241 @@ test("neither a yes nor a reading that comes late covers what is newer", async (
   assert.deepEqual([crossed.shown(), crossed.help.state().problem.kind], [[false, ONE, TWO], "changed"]);
 });
 
+/** On the page of Ana, whose revision is 1. The module saves at once what is over the last one. Each answer and each reading of who administers waits until it is let go. */
+async function crossing() {
+  const [ONE, TWO] = [REPO, "ejemplo/plane"], ana = () => made.module.admin.users[0], writes = [], reads = [];
+  const saved = new Map([[1, { id: "ana", label: "Ana", active: true, createRepos: [ONE], grants: [], revision: 1 }]]);
+  const change = (over) => { const user = { ...ana(), ...over, revision: ana().revision + 1 }; saved.set(user.revision, user); made.module.admin = { ...made.module.admin, users: [user] }; };
+  const settle = async () => { for (let i = 0; i < 8; i++) await new Promise(setImmediate); };
+  let waits = false;
+  const made = page({ admin: administration({ users: [saved.get(1)], repositories: [ONE, TWO] }), search: "?ver=problemas&abrir=persona-ana",
+    held: (path) => (waits && path === "admin" ? new Promise((resolve, reject) => { const { revision } = ana(); reads.push({ revision, bring: async () => { resolve(); await settle(); }, fail: async () => { reject(failing(503)); await settle(); } }); }) : null),
+    write: (url, { id, label, revision, repo, number, allow, ...boxes }) => new Promise((resolve, reject) => {
+      const agreed = revision === ana().revision, rest = ana().grants.filter((one) => one.number !== number);
+      if (agreed) change(url.endsWith("/grant") ? { grants: allow ? [...rest, { repo, number }] : rest } : boxes);
+      writes.push({ agreed, revision, bring: async () => { resolve(agreed ? { status: 200, body: {} } : { status: 409, body: { error: "Los permisos han cambiado. Recarga el panel." } }); await settle(); }, lose: async () => { reject(new Error("timeout")); await settle(); } });
+    }) });
+  await made.help.load();
+  waits = true;
+  const { help } = made;
+  return { ...made, ONE, TWO, ana, saved, change, settle, writes, reads, seen: () => help.userOf("ana"),
+    /** What was asked is said, and it goes on by itself. */
+    does: async (work) => { work(help); await settle(); },
+    /** Out of the page of Ana and back, with what there is read meanwhile. */
+    async back() { help.go({ abrir: null }); help.load({ quiet: true }); await settle(); await reads.pop().bring(); help.go({ abrir: "persona-ana" }); } };
+}
+const beside = (help) => { const { problem, done } = help.state(); return [problem && [problem.kind, Boolean(problem.earlier)], done && [done.action, done.title, Boolean(done.earlier)]]; };
+
+test("a yes that comes late does not take away a reading that already has what it did", async () => {
+  // Given to read, read, and taken away. The first yes comes last, and the reading it asks for fails.
+  const one = await crossing(), { help } = one, seven = { repo: one.ONE, number: 7 };
+  await one.does(() => help.grant("ana", seven, true));
+  await one.back();
+  assert.deepEqual([one.seen().revision, one.seen().grants], [2, [seven]]);
+  await one.does(() => help.grant("ana", seven, false));
+  await one.writes[1].bring();
+  const [good] = one.reads.splice(0);
+  await one.writes[0].bring();
+  assert.deepEqual([one.seen().grants, beside(help)], [[], [null, ["revoke", "portal #7", false]]], "nobody is told that Ana can read what has just been taken away from her");
+  await one.reads.pop().fail();
+  assert.equal(help.state().adminDown, true);
+  await good.bring();
+  assert.deepEqual([one.seen(), help.state().adminDown], [one.ana(), false], "what is seen is the last that was read");
+  await one.does(() => help.grant("ana", seven, true));
+  assert.equal(one.writes[2].agreed, true, "and the next one goes over it");
+
+  // The boxes of a person, twice. The good reading brings what somebody else changed after the two.
+  for (const other of [false, true]) {
+    const two = await crossing();
+    two.help.pick("ana", false);
+    await two.does(() => two.help.allow("ana"));
+    await two.back();
+    two.help.pick("ana", true, two.TWO);
+    await two.does(() => two.help.allow("ana"));
+    if (other) two.change({ active: true, createRepos: [two.ONE] });
+    await two.writes[1].bring();
+    const [last] = two.reads.splice(0);
+    await two.writes[0].bring();
+    await two.reads.pop().fail();
+    await last.bring();
+    assert.deepEqual([two.seen(), two.help.state().adminDown], [two.saved.get(other ? 4 : 3), false]);
+    two.help.pick("ana", other ? false : true);
+    await two.does(() => two.help.allow("ana"));
+    assert.equal(two.writes[2].agreed, true);
+  }
+});
+
+test("whatever the order of the answers, and whichever fail, a person is seen as they were last known", async () => {
+  // Always the same ones: what fails here can be repeated with its number.
+  for (let run = 1; run <= 400; run++) {
+    let seed = run * 7919;
+    const dice = (n) => (seed = (seed * 48271) % 2147483647) % n, one = await crossing(), { help } = one, told = [];
+    let known = 1;
+    const knows = (revision) => { known = Math.max(known, revision); };
+    for (let step = 0; step < 24; step++) {
+      const next = dice(8), any = (list) => list.splice(dice(list.length), 1)[0];
+      if (next === 0) await one.does(() => help.loadAdmin());
+      else if (next === 1) one.change({ active: !one.ana().active });
+      else if (next === 2) { help.pick("ana", !help.ticked("ana", one.TWO), one.TWO); await one.does(() => help.allow("ana")); }
+      else if (next === 3) await one.does(() => help.grant("ana", { repo: one.ONE, number: 7 }, !one.seen().grants.length));
+      else if (next === 4) { help.go({ abrir: null }); help.go({ abrir: "persona-ana" }); }
+      else if (next === 5 && one.writes.length) { const answer = any(one.writes); if (dice(4)) { if (answer.agreed) knows(answer.revision + 1); await answer.bring(); } else await answer.lose(); }
+      else if (one.reads.length) { const reading = any(one.reads); if (dice(3)) { knows(reading.revision); await reading.bring(); } else await reading.fail(); }
+      told.push(next);
+      assert.equal(one.seen().revision, known, `run ${run}, after ${told}`);
+      assert.deepEqual(one.seen(), one.saved.get(known), `run ${run}, after ${told}`);
+    }
+  }
+});
+
+test("of two savings of one person, each answer says which of them it is of", async () => {
+  // The second goes before what the first did is read: it is refused, and the first yes comes after.
+  const twice = async () => {
+    const one = await crossing();
+    one.help.pick("ana", false);
+    await one.does(() => one.help.allow("ana"));
+    one.help.go({ abrir: null });
+    one.help.go({ abrir: "persona-ana" });
+    one.help.pick("ana", true, one.TWO);
+    await one.does(() => one.help.allow("ana"));
+    return one;
+  };
+  const first = await twice();
+  await first.writes[1].bring();
+  await first.reads.pop().bring();
+  assert.deepEqual(beside(first.help), [["changed", false], null]);
+  await first.writes[0].bring();
+  assert.deepEqual(beside(first.help), [["changed", false], ["person", "Ana", true]]);
+
+  // It is not known whether the first arrived: what is said of the second stays where it is.
+  const lost = await twice();
+  await lost.writes[1].bring();
+  await lost.reads.pop().bring();
+  await lost.writes[0].lose();
+  assert.deepEqual([beside(lost.help), lost.help.state().done.problem.kind], [[["changed", false], ["person", "Ana", true]], "unknown"]);
+
+  // Somebody else had changed it before the first, and the second went over that: both are said.
+  const other = await crossing();
+  other.change({ active: false });
+  other.help.pick("ana", true, other.TWO);
+  await other.does(() => other.help.allow("ana"));
+  await other.back();
+  other.help.pick("ana", true);
+  await other.does(() => other.help.allow("ana"));
+  await other.writes[1].bring();
+  await other.reads.pop().bring();
+  await other.does(() => other.writes[0].bring());
+  await other.reads.pop().bring();
+  assert.deepEqual(beside(other.help), [["changed", true], ["person", "Ana", false]]);
+  assert.equal(T.admin.ofEarlier(T.admin.changed), "Del cambio anterior: alguien ha cambiado estos permisos antes. Revisa cómo han quedado y guarda otra vez.");
+
+  // Back in the page of Ana after pressing something of somebody else, hers is not «the one before».
+  const between = await crossing();
+  between.module.admin = { ...between.module.admin, users: [between.ana(), { ...between.ana(), id: "luis", label: "Luis" }] };
+  await between.back();
+  between.help.pick("ana", false);
+  await between.does(() => between.help.allow("ana"));
+  between.help.go({ abrir: "persona-luis" });
+  between.does(() => between.help.allow("luis"));
+  between.help.go({ abrir: "persona-ana" });
+  await between.writes[0].bring();
+  assert.deepEqual(beside(between.help), [null, ["person", "Ana", false]]);
+});
+
+test("of two readings that cross, the last one asked for says the rest, and whether it could be read", async () => {
+  const one = await crossing(), { help, module } = one, last = () => [help.state().admin.activity.length, help.state().adminDown];
+  await one.does(() => help.loadAdmin());
+  module.admin = { ...module.admin, activity: [{ at: "2026-12-20T10:00:00Z", action: "issue.created", actor: "ana", repo: REPO, number: 7 }] };
+  await one.does(() => help.loadAdmin());
+  await one.does(() => help.loadAdmin());
+  const [first, second, third] = one.reads;
+  await second.bring();
+  assert.deepEqual(last(), [1, false]);
+  await first.bring();
+  assert.deepEqual(last(), [1, false], "what happened is not taken back");
+  await third.fail();
+  assert.deepEqual(last(), [1, true]);
+  // One that fails after a later one has come is not said: what is there is newer.
+  await one.does(() => help.loadAdmin());
+  await one.does(() => help.loadAdmin());
+  const [older, newer] = one.reads.slice(-2);
+  await newer.bring();
+  await older.fail();
+  assert.deepEqual(last(), [1, false]);
+  // The module starts again from a copy, and its revisions are lower: one that is asked for after all that is what there is.
+  one.change({ active: false });
+  await one.does(() => help.loadAdmin());
+  await one.reads.pop().bring();
+  assert.equal(one.seen().revision, 2);
+  module.admin = { ...module.admin, users: [one.saved.get(1)] };
+  await one.does(() => help.loadAdmin());
+  await one.reads.pop().bring();
+  assert.deepEqual(one.seen(), one.saved.get(1));
+});
+
+test("what somebody else changed is said to be unread until a reading that has it comes", async () => {
+  const start = async () => { const one = await crossing(); one.help.pick("ana", true, one.TWO); return one; };
+  const told = ({ help }) => [help.state().problem.kind, Boolean(help.state().problem.unread), help.state().adminDown];
+  // One that was on its way before the other changed it does not have it.
+  const before = await start();
+  await before.does(() => before.help.loadAdmin());
+  before.change({ active: false });
+  await before.does(() => before.help.allow("ana"));
+  await before.writes[0].bring();
+  await before.reads[1].fail();
+  await before.reads[0].bring();
+  assert.deepEqual([told(before), before.seen().revision], [["changed", true, true], 1]);
+  await before.does(() => before.help.loadAdmin());
+  await before.reads.pop().bring();
+  assert.deepEqual([told(before), before.seen().revision], [["changed", false, false], 2]);
+
+  // One that does have it comes before the one of the refusal fails.
+  const after = await start();
+  after.change({ active: false });
+  await after.does(() => after.help.loadAdmin());
+  await after.does(() => after.help.allow("ana"));
+  await after.writes[0].bring();
+  await after.reads[0].bring();
+  await after.reads[1].fail();
+  assert.deepEqual([told(after), after.seen().revision], [["changed", false, true], 2]);
+});
+
+test("a reading that was on its way brings no names to whoever does not administer any more", async () => {
+  const one = await crossing(), names = () => [one.help.state().admin, one.help.state().team, one.help.administers()];
+  await one.does(() => one.help.loadAdmin());
+  one.broken.set("me", 403);
+  await one.help.load({ quiet: true });
+  await one.reads.pop().bring();
+  assert.deepEqual(names(), [null, null, "denied"]);
+  // Nor the names of the team.
+  let free;
+  const slow = new Map([["/api/admin/people", new Promise((go) => { free = go; })]]), two = page({ admin: administration(), slow }), loading = two.help.load();
+  await new Promise((done) => setTimeout(done, 20));
+  two.broken.set("admin", 403);
+  await two.help.loadAdmin();
+  free();
+  await loading;
+  assert.deepEqual([two.help.state().admin, two.help.state().team], [null, null]);
+});
+
 test("what was saved is what is seen, also when it cannot be read again", async () => {
-  const { help, broken } = page({ admin: administration(), search: "?ver=problemas&abrir=persona-ana" });
+  const before = (email) => ({ email, active: true, createRepos: [REPO], grants: [], motivo: "colision" });
+  const { help, broken } = page({ admin: administration({ pending: [before("antes@example.com"), before("otra@example.com")] }), search: "?ver=problemas&abrir=persona-ana" });
   await help.load();
   help.pick("ana", false);
   broken.set("admin", 503);
   assert.equal(await help.allow("ana"), true);
   assert.deepEqual([help.ticked("ana"), help.state().picked, help.state().adminDown], [false, null, true]);
+  // What they may read, whoever was added and whoever was taken off the list, too. The next one goes over it.
+  assert.equal(await help.grant("ana", problem(1), true), true);
+  assert.deepEqual([help.userOf("ana").grants, help.userOf("ana").revision], [[{ repo: REPO, number: 1 }], 3]);
+  await help.grant("ana", problem(1), false);
+  assert.deepEqual(help.userOf("ana").grants, []);
+  help.go({ abrir: null });
+  await help.add({ id: "eva", display_name: "Eva" });
+  assert.deepEqual([help.state().open, help.userOf("eva").active, help.userOf("eva").revision], ["persona-eva", false, 1]);
+  await help.drop("antes@example.com");
+  assert.deepEqual(help.state().admin.pending.map(({ email }) => email), ["otra@example.com"]);
 });
 
 test("a problem goes as soon as it is not theirs to read, whatever the rest answers", async () => {

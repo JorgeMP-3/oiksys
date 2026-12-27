@@ -3,6 +3,7 @@
 // copy of the two guides is written here, on the build's side, so it is not shipped to every page inside es.js.
 import T from "../public/_frame/v1/es.js";
 import PAGES from "../public/_frame/v1/pages.js";
+import { clientText } from "../public/_frame/v1/client-words.js";
 import { GUIDE_OF, frameDocument, framed } from "./render-frame.mjs";
 import { appIcon } from "./icons.mjs";
 import { esc, hostOf, resolveUrl } from "./render.mjs";
@@ -73,7 +74,7 @@ export function websGuidePage({ site, lockup }) {
     body: [
       part("permisos", "Cuatro permisos independientes", ["En Webs, abre «Administrar Webs». Para cada acción puedes permitir a todas las personas internas, elegir roles confirmados o añadir personas concretas por su identificador. Escribe un comentario y confirma. La revisión evita sobrescribir un cambio de otra persona.",
         "Al principio, las personas internas pueden leer y los administradores del workspace de Plane pueden añadir, publicar y decidir. Las propuestas de rol del perfil no conceden permisos. Los invitados no entran. Solo el propietario de {MARCA} puede cambiar estas reglas."]),
-      part("clientes", "Clientes y contenido público", ["Asociar una web a un proyecto de Plane limita su catálogo y sus comentarios a quienes tienen acceso. Los archivos de las vistas previas son públicos y se abren sin sesión: incluye solo contenido que puedas compartir."]),
+      part("clientes", clientText("Clientes y contenido público"), ["Asociar una web a un proyecto de Plane limita su catálogo y sus comentarios a quienes tienen acceso. Los archivos de las vistas previas son públicos y se abren sin sesión: incluye solo contenido que puedas compartir."]),
       part("versiones", "Versiones y decisiones", ["Cada versión conserva sus archivos, etiqueta y enlace. Aprobar o descartar exige un comentario y registra persona, fecha y cambio de estado. Aprobar no publica la web y descartar no borra archivos. El comparador desplaza cada panel por separado."]),
       part("claves", "Publicar y custodiar las claves", ["En cada web, «Publicar versión» admite la web ya construida en un archivo tar.gz de formato ustar, con index.html en la raíz, hasta 25 MiB comprimidos y 100 MiB de tar expandido. Un ZIP o el código fuente no son una web construida.",
         "La clave de publicación sirve solo para esa web. Se muestra una vez: guárdala fuera del repositorio. Generar otra invalida la anterior; revocar la clave impide seguir publicando con ella. Cambiar el permiso de publicación revoca todas las claves existentes. Los gestores autorizados pueden publicar también desde su sesión.",
@@ -97,5 +98,5 @@ ${items(steps, "ol")}
 ${phone("iphone", "iPhone", [`Abre <b>Safari</b> y entra en <b>${esc(INSTALLATION.host)}</b> con tu cuenta.`, "Pulsa el botón <b>Compartir</b> (el cuadrado con la flecha hacia arriba). Si no está a la vista, sale al pulsar los tres puntos, junto a la dirección.", "Baja por la lista y elige <b>Añadir a pantalla de inicio</b>.", "Deja el nombre «{marca}» y pulsa <b>Añadir</b>."])}
 ${phone("android", "Android", [`Abre <b>Chrome</b> y entra en <b>${esc(INSTALLATION.host)}</b> con tu cuenta.`, "Pulsa el menú <b>⋮</b>, arriba a la derecha.", "Elige <b>Instalar aplicación</b> (o <b>Añadir a pantalla de inicio</b>, según la versión).", "Confirma con <b>Instalar</b>."])}
 </div>
-${card("guarda", "Lo que guarda en tu móvil", items(["Solo el diseño de la app: estilos, scripts e iconos, para que abra rápido.", "Tus avisos y los datos de tus clientes se piden cada vez y no se guardan.", "Al pulsar <b>Salir</b>, se borra también lo guardado."]))}` });
+${card("guarda", "Lo que guarda en tu móvil", items(["Solo el diseño de la app: estilos, scripts e iconos, para que abra rápido.", clientText("Tus avisos y los datos de tus clientes se piden cada vez y no se guardan."), "Al pulsar <b>Salir</b>, se borra también lo guardado."]))}` });
 }
