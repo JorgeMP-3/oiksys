@@ -89,7 +89,7 @@ export function createHelp({ read, send, address, drafts, offered, projects = {}
   }
   function write(change) {
     const form = { ...state.form, ...change, problem: null, said: null };
-    drafts.set(form.kind ?? "problem", form.title || form.body ? JSON.stringify({ title: form.title, body: form.body, repo: form.repo, id: form.id, ...(form.app && { app: form.app }) }) : null);
+    drafts.set(form.kind ?? "problem", form.title || form.body ? JSON.stringify({ title: form.title, body: form.body, repo: form.repo, id: form.id, ...(form.app && { app: form.app, ...(form.guessed && { guessed: true }) }) }) : null);
     set({ form });
   }
   async function submit(line, named = (title) => title) {

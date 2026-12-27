@@ -31,6 +31,18 @@ test("one line is enough, and what was written stays when it does not arrive", a
   assert.deepEqual([help.state().form, kept.size, new Set(sent.map(([, body]) => body.requestId)).size], [null, 0, 1]);
 });
 
+test("an application chosen from the title is still a guess when what was half written comes back", async () => {
+  const { help } = page({ write: () => ({ status: 503, body: null }) });
+  await help.load();
+  help.tell();
+  help.write({ title: "CRM no carga", app: "CRM", guessed: true });
+  help.tell();
+  assert.deepEqual([help.state().form.app, help.state().form.guessed], ["CRM", true]);
+  help.write({ app: "Anuncios", guessed: false });
+  help.tell();
+  assert.deepEqual([help.state().form.app, help.state().form.guessed ?? false], ["Anuncios", false], "what they choose themselves is theirs");
+});
+
 test("asking for a tool keeps its own draft and says what it is", async () => {
   const { help, sent } = page({ write: () => ({ status: 201, body: { repo: "a/b", number: 4 } }) });
   await help.load();
