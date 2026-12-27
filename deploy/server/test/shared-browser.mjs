@@ -187,7 +187,9 @@ export async function sharedBrowser(tools) {
   step("two invitations at once: the password typed in the first tab reaches nobody else");
   const one = await newTab(admin), two = await newTab(admin);
   await follow(one, luz);
+  await first(one, luz);
   await follow(two, mar);
+  await first(two, mar);
   await press(one);
   await first(one, luz, true);
   await press(one);
