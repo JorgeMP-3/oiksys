@@ -171,6 +171,33 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       await panel(page).getByText("Movido", { exact: true }).waitFor();
     });
 
+    open("until the administration of the problems is read, its page and the list say that they are loading, and not that there is nothing", "admin", async ({ page, change }) => {
+      const nobody = list(page).getByText("Nadie ha contado ningún problema"), bars = page.locator(".ok-panel .ok-wait i");
+      change("/api/issues/issues", (body) => ({ ...body, items: [], total: 0, nextPage: null }));
+      let letGo;
+      const held = new Promise((done) => { letGo = done; }), administration = "**/api/issues/admin";
+      await page.route(administration, async (route) => { await held; await route.fallback(); });
+      change("/api/issues/admin", (body) => ({ ...body, activity: [], notices: [], requests: [], inbox: [] }));
+      await page.goto(demo.address + "/next/guias/?ver=problemas&abrir=actividad");
+      await page.locator(".ok-list-area[aria-busy] .ok-wait").waitFor({ state: "attached" });
+      await bars.first().waitFor();
+      assert.equal(await panel(page).getAttribute("aria-busy"), "true");
+      // On a computer the panel has a ground of its own.
+      const [bar, ground] = await bars.first().evaluate((own) => [own, own.closest(".ok-panel")].map((one) => getComputedStyle(one).backgroundColor));
+      assert.notEqual(bar, ground);
+      await page.goto(demo.address + "/next/guias/?ver=problemas");
+      await list(page).locator(".ok-wait").waitFor();
+      assert.equal(await nobody.count(), 0);
+      letGo();
+      await nobody.waitFor();
+      assert.equal(await page.locator(".ok-list-area[aria-busy], .ok-wait").count(), 0);
+      // If it cannot be read, that is what is said.
+      change("/api/issues/admin", 503);
+      await page.goto(demo.address + "/next/guias/?ver=problemas");
+      await list(page).getByText("No se ha podido leer quién puede contarlos y leerlos.").waitFor();
+      assert.equal(await nobody.count(), 0);
+    });
+
     open("what could not be read is said, each part by itself and with a way to try again", "admin", async ({ page, change, go }) => {
       change("/api/issues/admin", 503);
       await go("/next/guias/?ver=problemas");
@@ -204,6 +231,7 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       await box.locator(".ok-choices-list button").first().waitFor();
       await box.getByRole("button", { name: "Cerrar" }).click();
       await go("/next/guias/?ver=problemas&abrir=actividad");
+      await panel(page).locator("li").first().waitFor();
       const activity = await panel(page).innerText();
       assert.match(activity, /está enviando un problema de OIKSYS\. Si tarda, búscalo en GitHub antes de repetirlo\. 5 ene/);
       assert.match(activity, /No se sabe si llegó el problema de OIKSYS que envió .+\. Búscalo en GitHub antes de repetirlo\. 4 ene/);
