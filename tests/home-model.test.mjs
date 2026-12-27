@@ -1,9 +1,10 @@
 // The rows of Inicio, from what each source answers: which button each one may have, and in which list it is.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addressOf, agentRows, byClient, countOf, flat, inboxRows, incomingReader, listsOf, nextTo, notificationRows, pieceRows, placeOf, receptionRows, signalRows, taskRows } from "../public/_frame/v1/home-model.js";
+import { addressOf, agentRows, applicationRows, byClient, countOf, flat, inboxRows, incomingReader, listsOf, nextTo, notificationRows, pieceRows, placeOf, receptionRows, signalRows, taskRows } from "../public/_frame/v1/home-model.js";
 import { homeReads } from "../public/_frame/v1/home-reads.js";
 import PAGES from "../public/_frame/v1/pages.js";
+import { longDay, shortDay } from "../public/_frame/v1/work-dates.js";
 import { approvalsOf } from "../public/format-candidates.js";
 import { departmentPage } from "../src/render-frame.mjs";
 import { workDemo } from "../deploy/work-demo.mjs";
@@ -224,4 +225,40 @@ test("a list comes alone or as items, and with another page its count is «at le
 test("Inicio reads the first page of the pieces, and says that there are more to whoever approves them", async () => {
   const read = async (can, more) => (await homeReads({ data: { can, sources: ["pieces"] }, pages: { studio: "/p/" }, read: async () => ({ ...studio(), ...more }) }).sources.pieces()).more, next = { next_cursor: { to_review: "c" } };
   assert.deepEqual([await read(["approve"]), await read(["approve"], next), await read([], next)], [[], [{ id: "pieces", href: "/p/" }], []]);
+});
+
+// The rows of the applications of the installation (oiksys-work.v1, «Installed applications»).
+const VISITS = { id: "visits", label: "Citas", icon: "apps", href: "/visits/", home: "/api/visits/v1/home" }, sentBy = (...items) => applicationRows({ schema_version: "oiksys-work.v1", items }, VISITS);
+test("a row of an application opens in it, goes with its day and is beside its client with the identifier alone", () => {
+  const rows = sentBy({ id: "a/b", title: "09:15 · Clase", due: "2026-12-25", client: { id: "cl_1" }, href: "https://evil.example/", completion: { label: "Ha llegado", past: "Apuntado" }, revision: 0 }, { id: "c", title: "Taller", due: null, client: null });
+  assert.deepEqual(rows.map(({ key, label, href, actions, client, due }) => [key, label, href, actions, client, due]), [["app:visits:a/b", "Citas", "/visits/?item=a%2Fb", ["open"], { id: "cl_1", name: "" }, "2026-12-25"], ["app:visits:c", "Citas", "/visits/?item=c", ["open"], null, null]], "what is done, is done in the application");
+  assert.deepEqual(listsOf(rows, { now }).mine.map((group) => [group.id, group.rows.map((one) => one.title)]), [["today", ["09:15 · Clase"]], ["undated", ["Taller"]]]);
+  assert.deepEqual(byClient(listsOf(rows, { now }), [{ id: "cl_1", name: "Uno" }]).get("cl_1").map((one) => one.title), ["09:15 · Clase"]);
+  // With a field that is not what the contract says, nothing of that answer is believed: a day that does not exist is not «Sin fecha».
+  const good = { id: "a", title: "Clase" };
+  for (const wrong of [{ due: "2026-02-30" }, { due: "28/12/2026" }, { due: "" }, { due: 0 }, { client: "cl_1" }, { client: {} }, { client: { id: 7, name: "Uno" } }, { client: { id: "cl_1", name: 7 } }, { context: 7 }, { text: ["a"] }, { title: " " }, { id: null }])
+    assert.throws(() => sentBy({ id: "b", title: "Taller" }, { ...good, ...wrong }), { status: 502 }, JSON.stringify(wrong));
+  for (const wrong of [null, "a"]) assert.throws(() => sentBy(wrong), { status: 502 });
+  assert.equal(sentBy({ ...good, due: null, client: null, context: "", text: "", other: 7 }, { id: "b", title: "Taller", client: { name: "Uno" } }).length, 2);
+  const long = "🐕".repeat(3000), [one] = sentBy({ id: "a", title: long, context: long, text: long, client: { id: "cl_a", name: long } });
+  assert.deepEqual([one.title, one.context, one.body, one.client.name].map((text) => Array.from(text).length), [200, 120, 2000, 200], "a text that is too long fills no screen");
+});
+
+test("today is the day of the company, and a row says it as its group does", () => {
+  // In Madrid it is already the 28th. In Los Angeles, still the afternoon of the 27th.
+  const late = new Date("2026-12-27T23:30:00Z"), rows = sentBy({ id: "a", title: "Clase", due: "2026-12-28", client: { id: "cl_1" } }), one = { id: "cl_1", name: "Uno" };
+  const said = (timeZone, all = rows) => { const lists = listsOf(all, { now: late, timeZone }), [group] = lists.mine, [row] = group.rows, beside = byClient(lists, [one]).get("cl_1")[0]; return [group.id, shortDay(row.due, row.today), shortDay(beside.due, beside.today), longDay(row.due, row.today)]; };
+  assert.deepEqual(said("Europe/Madrid"), ["today", "hoy", "hoy", "hoy, lunes 28 de diciembre"]);
+  assert.deepEqual(said("America/Los_Angeles").slice(0, 3), ["later", "mañana", "mañana"]);
+  // And the other way: a quarter past seven in the evening of Bogota, read in Tokyo, where that day is already over.
+  const evening = (timeZone) => { const [group] = listsOf([{ ...rows[0], due: "2026-12-26" }], { now: new Date("2026-12-27T00:15:00Z"), timeZone }).mine; return [group.id, shortDay(group.rows[0].due, group.rows[0].today)]; };
+  assert.deepEqual([evening("America/Bogota"), evening("Asia/Tokyo")], [["today", "hoy"], ["late", "ayer"]]);
+  assert.deepEqual(said("America/Los_Angeles", [{ ...rows[0], today: "2026-12-28" }]).slice(0, 3), ["today", "hoy", "hoy"], "a source that says its own day keeps it");
+});
+
+test("an answer with something that cannot be a row is not believed by halves", () => {
+  const good = { id: "ok", title: "Bien" };
+  for (const bad of [null, "x", {}, { title: "Sin nombre" }, { id: 7, title: "Luna" }, { id: "a", title: " " }, { id: "ok", title: "Otra" }]) assert.throws(() => sentBy(good, bad), { status: 502 }, JSON.stringify(bad));
+  for (const value of [null, {}, { schema_version: "oiksys-work.v1" }, { schema_version: "oiksys-work.v2", items: [] }]) assert.throws(() => applicationRows(value, VISITS), { status: 502 });
+  assert.deepEqual(sentBy(), []);
 });

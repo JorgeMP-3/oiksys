@@ -25,8 +25,10 @@ sudo deploy/server/oiksys install portal.workshop.example id.workshop.example \
   "Blue Workshop" owner@workshop.example /root/logo.svg \
   --owner-name "Olga Ejemplo" \
   --smtp-host smtp.workshop.example --smtp-user invitations@workshop.example \
-  --sender invitations@workshop.example
+  --sender invitations@workshop.example --time-zone Atlantic/Canary
 ```
+
+`--time-zone` is where the company's day begins and ends. Inicio and its applications take today from there, wherever each person's phone is. Use the name of the zone in the [IANA database](https://www.iana.org/time-zones), such as `America/Mexico_City`. Without it the company gets `Europe/Madrid`. To change it later, edit `installation.timeZone` in `/var/lib/oiksys/site/site.json` and run `sudo deploy/server/oiksys stop` and then `start`. A name that does not exist stops the command, which says which one it is. If the server has no list to look for it in, the command asks for the package `tzdata`.
 
 `--owner-name` is how the lists of people name the owner. Without it they say **Propietario**. Port 587 is the default. Use `--smtp-port` to change it. Caddy obtains and renews public certificates automatically. The portal and accounts each own a separate database on the private PostgreSQL server. The first start applies hundreds of Authentik migrations. The installer checks both HTTPS names against the local proxy before reporting success. Open each address from outside the server too.
 
@@ -38,6 +40,7 @@ If you later connect agents, check which consent page people will see. The [conn
 
 - Open the invitation in a private browser window. Press **Continuar**, choose a password of at least 12 characters, scan the QR code with the TOTP app and enter a code. Sign in with the invited address, password and a fresh code. The owner administers the portal. The Authentik console is private.
 - Invitations expire in 24 hours. Unopened invitation and recovery links survive a restart of the delivery service. **Continuar** consumes the link. If you close the window before finishing, request a replacement. Before the owner's first sign-in, `sudo deploy/server/oiksys resend` sends a new link and invalidates the old one.
+- Nobody sees a client until somebody gives that permission, not even the owner who registered it. Inicio starts with **Añade tu primer cliente**. Then open **Administración → Permisos** and choose **Clientes → Leer**, by role or by person, for all the clients or some of them.
 - Open **Administración → Altas y bajas** at `/equipo/#altas`. Enter a name, address and the least privileged role needed. Press **Invitar**. The person receives their own single-use invitation. The same second factor is required for every role. Confirm delivery in the invitation list. You can resend or cancel an unfinished invitation.
 - Choose **Invitado** directly for a guest. **Clasificación de personas** changes an existing account between **Equipo** and **Invitada** on its next request.
 - Use **Dar de baja** and confirm. The portal closes the person's sessions and asks Authentik to sign them out and invalidate any unfinished enrolment. If Authentik is unavailable, the portal keeps the person disabled and retries. Reactivation waits for confirmation. It requires a fresh sign-in or, for an unfinished enrolment, a new invitation link. The account and audit history remain.
@@ -125,6 +128,51 @@ filesystem and interrupt the whole installation. Monitor free space and retentio
 `status` reports each installed package's disk use including data and the free space on the installation
 filesystem. Account for backups and retired data separately. Use filesystem quotas where available.
 
+### Citas, the first application
+
+The release brings one application ready to install, in `deploy/appointments`. **Citas** says who comes each day, at what
+time and what for. Its identifier is `appointments` and its page `/citas/`. It has no dependencies outside Node.js.
+Whoever reviews the release reviews this directory with it and records its digest. Then, from the checkout of that release,
+
+```sh
+deploy/server/oiksys review-app deploy/appointments
+sudo deploy/server/oiksys backup /root/before-citas.tar.gz
+printf 'Reviewed digest of Citas? '
+read -r REVIEWED_SHA256
+sudo deploy/server/oiksys add-app deploy/appointments --digest "$REVIEWED_SHA256" --roles admin member
+sudo deploy/server/oiksys status
+```
+
+`--roles` says which roles may be given a permission in it. **At this point nobody can open it**, the owner included.
+Register at least one client, open **Administración → Permisos** and give, to a role or to a person, for all the clients or
+some of them, what each one needs. While the company has no client, whoever has the permission opens Citas and reads that
+one is missing, and who can register it.
+
+| What they do | What to give |
+|---|---|
+| See the appointments in Citas, today's ones in Inicio, and the last and the next one on the page of the client | **Citas → Ver citas** and **Clientes → Leer** |
+| Note them, move them to another day or time and cancel them | Also **Citas → Apuntar y anular citas** |
+| Say that somebody has arrived, on the day of the appointment | Also **Citas → Decir que ha llegado** |
+
+Give the same clients in every row. Citas keeps the identifier of a client and never its name, which the portal adds for
+whoever may read it. **Without «Clientes → Leer», an appointment says «Sin nombre».**
+
+Reload the page as one of them. **Citas** is in the menu. Note an appointment for today with **Nueva cita** and check whose it is
+there and in Inicio. Then sign in as somebody without the permission. Citas is not in their menu, Inicio says nothing of it and
+`/citas/` answers that they have no access. An owner without the permission reads there where they give it to themselves.
+Appointments of more than 730 days ago are deleted. To take the application away, see [Remove an application](#remove-an-application).
+
+**What Citas does not do**, to know it before a company counts on it:
+
+- **It does not say that two appointments clash.** It knows the client, the day and the time, and not who attends, where or for
+  how long. Two at the same time are saved without a warning.
+- **It does not repeat an appointment.** A weekly class is noted once for each week.
+- **It does not divide a client.** Whoever sees the appointments of a client sees all of them, with what each one is for, and
+  «Ha llegado» is also for all. For a part that not everybody may see, register another client.
+
+An installation that already has Citas gets the one of a new release in two steps, and its appointments stay: first
+[`update`](#update-and-return), and then `update-app appointments deploy/appointments`, as [below](#update-an-application).
+
 ### Recover from a full disk
 
 1. Check both space and inodes with `df -h /var/lib/oiksys` and `df -i /var/lib/oiksys`. If an application is
@@ -191,7 +239,7 @@ Services restart after a host reboot unless deliberately stopped. Keep logs, inv
 - **Too many sign-in attempts**. The server allows ten password submissions per source IP in a 60-second interval, across all accounts and browsers. An eleventh attempt ends that login flow. Wait one minute and open the sign-in page again, or use another network. There is no account lock. A shared network shares this allowance. Connect clients directly to Caddy, since an extra proxy could make everyone appear to have the same address. While the services run, `status` reports submissions and addresses over the limit in active intervals, plus failed sign-in events and the number of times a source exceeded its allowance in the last 24 hours. Unknown addresses also use the allowance. Authentik does not create an event for every unknown address.
 - **Wrong mail relay or `iam_unavailable`**. Check `sudo docker logs oiksys-invitations-1`. For `SSLCertVerificationError`, correct the relay's hostname and certificate chain. To replace the relay or password, run the command below. It asks for the new password, restarts delivery and resumes an unfinished installation. If interrupted, run `sudo deploy/server/oiksys start`. The settings and password switch together. Repeating `smtp` with the intended values is safe. Confirm delivery in the recipient's inbox. If the first invitation had already been accepted by SMTP, use `resend` for a new one.
 - **Unavailable HTTPS**. Check `sudo docker logs oiksys-proxy-1`, both A records, the absence of AAAA records, TCP 80/443, the clock and outbound access to the certificate authority. Correct the cause, then run `sudo deploy/server/oiksys stop` followed by `sudo deploy/server/oiksys start` so Caddy retries without waiting for its own timer. For a failed image download, `start` alone retries.
-- **Connection lost during maintenance**. Backup, restore, update and rollback continue without the terminal. Reconnect and run `sudo deploy/server/oiksys status`. If busy, wait and check again. If interrupted, run `sudo deploy/server/oiksys start`. It restores the last confirmed release and rebuilds the portal if needed. Check the revision and the backup destination before retrying. Use a fresh path for a new copy.
+- **Connection lost during maintenance**. Backup, restore, update and rollback continue without the terminal. Reconnect and run `sudo deploy/server/oiksys status`. If busy, it says which step it is in: wait and check again. If interrupted, run `sudo deploy/server/oiksys start`. It restores the last confirmed release and rebuilds the portal if needed. Check the revision and the backup destination before retrying. Use a fresh path for a new copy.
 
 ```sh
 sudo deploy/server/oiksys smtp --smtp-host smtp.workshop.example \
@@ -277,21 +325,86 @@ The answer to a refused upload says which of these it is: `token_waits_for_plane
 
 See the [measured installation, network checks and browser screenshots](installation-rehearsal.md).
 
-Use an empty, isolated Docker host. This mode requires `.test` names. Caddy issues local certificates and a private Mailpit instance receives mail. The inbox has no published port and is cleared when its container is replaced.
+This installs a whole company to try it, with invented names, mail that never leaves the server and a certificate that only you trust. Use an empty Docker host that can be thrown away. **Everything in it is for tests**: put no real person, client or password there.
+
+Two machines take part, and they can be the same one. The **server** runs the installation. The **computer** has the browser.
+
+### 1. Install
+
+On the server, from the root of the repository. `--lab` asks for no mail relay and needs nothing in the public DNS. It accepts two names ending in `.test`, as here, or the name of one machine in Tailscale with two ports. With that one the lab opens on a phone, and its steps are others: [Open a lab on a phone through Tailscale](tailnet-lab.md). The invented company has its logo in the repository.
 
 ```sh
 sudo deploy/server/oiksys install portal.workshop.test id.workshop.test \
-  "Taller Azul" owner@workshop.test deploy/server/test/workshop.svg --lab
+  "Taller Azul" owner@workshop.test deploy/server/test/workshop.svg \
+  --owner-name "Olga Ejemplo" --lab
 sudo python3 deploy/server/test/boundary.py
 ```
 
-To try it by hand, point the two test names at the server in your workstation's hosts file. Trust only the lab's public CA certificate (`/var/lib/oiksys/caddy/caddy/pki/authorities/local/root.crt`) in a disposable browser profile. Leave all private keys on the server. Find the inbox address on the server with `sudo docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' oiksys-mailbox-1`. From your workstation, substitute that address and your SSH destination below.
+Type `owner@workshop.test` again when it asks for the owner's address. It is the only question. The first installation downloads the images and prepares the accounts database, which takes [several minutes](installation-rehearsal.md#resources). The terminal names each step when it begins and, when a step writes nothing for 30 seconds, says «Sigue en marcha». It ends with a line that starts with `Portal https://portal.workshop.test`. The second command checks the certificates, the public routes and the published ports.
+
+### 2. Names
+
+No DNS server knows those names, so the computer needs them in its hosts file: `/etc/hosts` on Linux and macOS, `C:\Windows\System32\drivers\etc\hosts` on Windows. Write the address at which the computer reaches the server, or `127.0.0.1` if they are the same one. Ports 80 and 443 of that address have to be the server's.
+
+```text
+192.0.2.10  portal.workshop.test id.workshop.test
+```
+
+### 3. Certificate
+
+Caddy signs the certificates of the lab with an authority of its own, made during the installation. Copy only its public certificate, which is not secret, and leave everything else of that directory on the server.
+
+```sh
+sudo cat /var/lib/oiksys/caddy/caddy/pki/authorities/local/root.crt > lab-ca.crt
+```
+
+From the computer, check the names and the certificate together before opening the browser. It has to answer `200`.
+
+```sh
+curl --cacert lab-ca.crt -s -o /dev/null -w '%{http_code}\n' https://portal.workshop.test/auth/metodos
+```
+
+Trust it only in a browser profile that you can throw away.
+
+- **Firefox**, on any system: create a profile in `about:profiles`. In its settings, search for **certificates**, open **View Certificates → Authorities → Import**, choose `lab-ca.crt` and tick the option for websites.
+- **Chrome or Chromium on Linux**: `certutil`, in the package `libnss3-tools`, adds it for the current user. `-D` instead of the last three options takes it away again.
+
+  ```sh
+  mkdir -p ~/.pki/nssdb
+  certutil -d sql:$HOME/.pki/nssdb -L >/dev/null 2>&1 || certutil -d sql:$HOME/.pki/nssdb -N --empty-password
+  certutil -d sql:$HOME/.pki/nssdb -n oiksys-lab -A -t C,, -i lab-ca.crt
+  ```
+
+A new installation makes another authority. Take the old one away and repeat this step.
+
+### 4. Mail
+
+Every message of the lab stays in Mailpit, a private inbox on the server with no published port. Stopping the installation or making a backup empties it, so open the links before, or send them again. On the server, read the last message for an address:
+
+```sh
+INBOX=$(sudo docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' oiksys-mailbox-1)
+curl -s "http://$INBOX:8025/view/latest.txt?query=to:owner@workshop.test"
+```
+
+To see the inbox in the browser of the computer instead, open a tunnel with that address and your SSH destination, keep it open and visit <http://127.0.0.1:8025/>.
 
 ```sh
 ssh -N -L 127.0.0.1:8025:INBOX_IP:8025 user@lab-server
 ```
 
-Keep the tunnel open and visit <http://127.0.0.1:8025/> on the workstation. Open the owner's message privately. For an automated run instead, leave the first invitation unused and run the following on the server.
+### 5. People and the first application
+
+Open the owner's link in the prepared browser and follow [First account and invitations](#first-account-and-invitations). Invite the rest of the invented people with other `.test` addresses. Their messages reach the same inbox, one link for each. Use a separate profile or private window for each person, because a browser keeps one session. Any TOTP application works. Without a phone, **Copy Secret**, under the QR code, copies the key for one on the computer.
+
+Then install [Citas](#citas-the-first-application) and try it with somebody who has the permission and somebody who does not.
+
+### 6. Afterwards
+
+`sudo deploy/server/oiksys stop` frees the memory and keeps everything. When you finish, throw the server away and take the names, the certificate and the profile off the computer.
+
+### Automated rehearsals
+
+Instead of the steps from 2 on, a test can go through the whole of it in Chromium. Leave the first invitation unused and run the following on the server.
 
 ```sh
 sudo node deploy/server/test/accounts.mjs --recovery

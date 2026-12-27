@@ -10,9 +10,10 @@ const failed = (status, code) => Object.assign(new Error(code), { status, code }
 /**
  * @param {(url: string, o?: object) => Promise<any>} read  rejects with `status` and `code`
  * @param {(href: unknown) => string | null} link  a link inside this person's Plane, or none
+ * @param {object[]} [blocks]  the blocks of a client this person has, also the ones of the applications of the installation
  * @param {ReturnType<typeof import("./home-reads.js").homeReads>} [work]
  */
-export function clientReads({ read, link, work = { sources: {} }, session = null }) {
+export function clientReads({ read, link, blocks = [], work = { sources: {} }, session = null }) {
   const id = (client) => encodeURIComponent(client.id), waiting = { ...work.sources };
   // Who Anuncios has, once the list has asked for it. An open client asks only for what is its own, and not for this.
   let inAds = null;
@@ -77,6 +78,14 @@ export function clientReads({ read, link, work = { sources: {} }, session = null
     plan: { plane: true, read: plan },
     webs: { plane: true, read: webs },
   };
+  for (const { id: key, endpoint } of blocks) {
+    if (!key.startsWith("app:") || !endpoint) continue;
+    BLOCKS[key] = { read: async (client) => {
+      const body = await read(`${endpoint}?client=${id(client)}`);
+      if (body?.schema_version !== "oiksys-work.v1" || body.client_id !== client.id || !Array.isArray(body.items) || body.items.some((item) => typeof item?.label !== "string" || typeof item.text !== "string")) throw failed(502, "application_invalid");
+      return body.items.length ? { kind: "ready", items: body.items } : { kind: "omit" };
+    } };
+  }
   return {
     clients: async () => { inAds = inHome = null; const body = await read("/api/bff/v1/my-clients"); return { clients: myClientsOf(body), missing: membershipNotice(body, session) }; },
     figures,
