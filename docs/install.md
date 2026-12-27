@@ -162,6 +162,10 @@ there and in Inicio. Then sign in as somebody without the permission. Citas is n
 `/citas/` answers that they have no access. An owner without the permission reads there where they give it to themselves.
 Appointments of more than 730 days ago are deleted. To take the application away, see [Remove an application](#remove-an-application).
 
+**Archiving a client in Clientes does not cancel their appointments.** The ones from today on stay in the agenda, which says over
+the week how many there are and when the first one is. Whoever may note appointments cancels them there. Whoever administers reads
+the name and can bring the client back in **Clientes → Ver archivados**. The rest read «Cliente archivado».
+
 **What Citas does not do**, to know it before a company counts on it:
 
 - **It does not say that two appointments clash.** It knows the client, the day and the time, and not who attends, where or for

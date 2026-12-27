@@ -39,19 +39,23 @@ export function appointments({ app, issuer, jwk, authorization, visits, base = "
     // The clients are the ones of now: the pass may have been made some seconds before the last one was registered.
     const [me, { clientes }] = await Promise.all([portal("identity/v1/me", { "X-Oiksys-Identity": token }, signal), clientsFor(pass.sub, "leer", signal)]);
     if (me.user?.id !== pass.sub || me.user.member_type !== "team" || me.authorization_version !== pass.authorization_version) throw new Refused(403, "forbidden");
-    const reads = new Set(clientes);
-    return { person: pass.sub, reads, waiting: reads.size ? null : await waitsFor(pass.sub, signal) };
+    // Seeing no client is not the same as having no permission: the portal only lists the active ones (docs/contracts/oiksys-work-v1.md).
+    // `company`: there is none, for anybody. `person`: none of the ones this person was given. Without permission, nothing is said.
+    const reads = new Set(clientes), granted = reads.size ? null : await grantedTo(pass.sub, signal);
+    if (!reads.size && !granted.leer) throw new Refused(403, "forbidden");
+    return { person: pass.sub, reads, granted, waiting: reads.size ? null : granted.leer === "*" ? "company" : "person" };
   }
   const clientsFor = (person, action, signal) => portal("permisos/v1/clientes?" + new URLSearchParams([["persona", person], ["app", app], ["accion", action]]), { authorization }, signal);
+  /** What this person was given here, by action: `"*"` or a list of clients, archived or not. */
+  const grantedTo = async (person, signal) => (await portal("permisos/v1/personas/" + person, { authorization }, signal)).permisos[app] ?? {};
   /**
-   * Seeing no client is not the same as having no permission: the portal only lists the active ones (docs/contracts/oiksys-work-v1.md).
-   * `company`: there is none, for anybody. `person`: none of the ones this person was given. Without permission, nothing is said.
+   * The archived clients with an appointment still to come that this person may see, and what they may do with it. The portal does
+   * not list them and still says yes for each one: without this their appointments would leave the week and nobody would know.
    */
-  async function waitsFor(person, signal) {
-    const granted = (await portal("permisos/v1/personas/" + person, { authorization }, signal)).permisos[app]?.leer;
-    if (granted === "*") return "company";
-    if (Array.isArray(granted) && granted.length) return "person";
-    throw new Refused(403, "forbidden");
+  async function archivedOf({ person, reads, granted }, signal) {
+    const others = visits.expected().filter((id) => !reads.has(id)), may = others.length ? granted ?? await grantedTo(person, signal) : {};
+    const [sees, edit, arrive] = ["leer", "editar", "llegada"].map((action) => new Set(others.filter((id) => may[action] === "*" || (Array.isArray(may[action]) && may[action].includes(id)))));
+    return { sees, edit, arrive };
   }
   /** Which clients a person may change, only to draw the buttons: each change asks again for its own. */
   async function drawn(person, signal) {
@@ -69,7 +73,8 @@ export function appointments({ app, issuer, jwk, authorization, visits, base = "
     throw new Refused(422, "invalid_request");
   }
 
-  async function answer(req, url, { person, reads, waiting }, signal) {
+  async function answer(req, url, who, signal) {
+    const { person, reads, waiting } = who;
     const path = url.pathname.slice("/api/citas/v1/".length), reading = req.method === "GET", ask = url.searchParams;
     if (!["lista", "inicio", "cliente", "anular", "mover"].includes(path) || !url.pathname.startsWith("/api/citas/v1/")) throw new Refused(404, "not_found");
     if (reading) {
@@ -81,8 +86,10 @@ export function appointments({ app, issuer, jwk, authorization, visits, base = "
       const can = await drawn(person, signal);
       if (path === "inicio") return [200, visits.home({ reads, can })];
       if (path !== "lista") throw new Refused(405, "method_not_allowed");
-      const item = ask.has("item") ? visits.find(ask.get("item")) : ask.has("client") ? visits.ofClient(ask.get("client")) : null, seen = item && reads.has(item.client) ? item : null;
-      return [200, { ...visits.list({ from: seen?.date ?? ask.get("desde") ?? visits.today(), days: Number(ask.get("dias") ?? 7), reads, can, person }), item: seen?.id ?? null, editable: [...can.edit].filter((id) => reads.has(id)), waiting }];
+      const archived = await archivedOf(who, signal), editable = [...can.edit].filter((id) => reads.has(id));
+      for (const action of ["edit", "arrive"]) for (const id of archived[action]) can[action].add(id);
+      const item = ask.has("item") ? visits.find(ask.get("item")) : ask.has("client") ? visits.ofClient(ask.get("client")) : null, seen = item && (reads.has(item.client) || archived.sees.has(item.client)) ? item : null;
+      return [200, { ...visits.list({ from: seen?.date ?? ask.get("desde") ?? visits.today(), days: Number(ask.get("dias") ?? 7), reads, archived: archived.sees, can, person }), item: seen?.id ?? null, editable, waiting: archived.sees.size ? null : waiting }];
     }
     if (req.method !== "POST" || path === "cliente") throw new Refused(405, "method_not_allowed");
     const body = await bodyOf(req);
@@ -92,7 +99,7 @@ export function appointments({ app, issuer, jwk, authorization, visits, base = "
       return [201, visits.make(body, person)];
     }
     const visit = visits.find(body.id);
-    if (!visit || !reads.has(visit.client)) throw new Refused(404, "not_found");
+    if (!visit || !(reads.has(visit.client) || (await archivedOf(who, signal)).sees.has(visit.client))) throw new Refused(404, "not_found");
     await must(person, path === "inicio" ? "llegada" : "editar", visit.client, signal);
     return [200, path === "inicio" ? visits.arrive(body, person) : path === "mover" ? visits.move(body) : visits.cancel(body)];
   }

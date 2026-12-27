@@ -32,7 +32,7 @@ const outcome = ({ date, time, revision }, saved = false) => (found) => {
   return !saved && found.revision === revision ? t.unmoved(when(found)) : changed(found);
 };
 const LATE = 10_000, AGAIN = 1000, EVERY = 60_000;
-let names = new Map(), week = null, from = params.get("fecha"), item = params.get("item"), csrf = null, reload = null, saving = false, said = "", spoke = null, turn = 0;
+let names = new Map(), manages = false, week = null, from = params.get("fecha"), item = params.get("item"), csrf = null, reload = null, saving = false, said = "", spoke = null, turn = 0;
 
 function el(tag, attributes = {}, ...children) {
   const node = document.createElement(tag);
@@ -72,6 +72,8 @@ function dialog(title, body, foot) {
   return box;
 }
 
+/** Who comes; `inside` a sentence. Only whoever administers reads the name of somebody archived. */
+const nameOf = (visit, inside = false) => names.get(visit?.client) ?? (visit?.archived ? t.archived[inside ? "someone" : "name"] : t.hidden);
 /** With whom this person can note an appointment: they change that client's, and read its name. */
 const offered = () => week.editable.filter((id) => names.has(id)).sort((a, b) => names.get(a).localeCompare(names.get(b), "es"));
 /** A new appointment or, with `visit`, another day or time for that one. */
@@ -127,7 +129,7 @@ function form(visit = null) {
     if (!asked) remember(null);
     look(asked ? (visit ? t.unsureMove : t.unsure) : t.refused[status] ?? t.failed);
   }
-  const box = dialog(visit ? t.moving(names.get(visit.client) ?? t.hidden) : t.make, el("form", { id: "cit-new", class: "ok-dialog-b", onsubmit: submit }, fields, wrong), el("div", { class: "ok-dialog-f" }, leave, send));
+  const box = dialog(visit ? t.moving(nameOf(visit, true)) : t.make, el("form", { id: "cit-new", class: "ok-dialog-b", onsubmit: submit }, fields, wrong), el("div", { class: "ok-dialog-f" }, leave, send));
   look();
   box.addEventListener("close", () => { if (saving) draw(aside(t.onItsWay, "")); else if (asked) search(); });
 }
@@ -142,21 +144,28 @@ async function change(path, body, node) {
   const note = { 200: "", 403: t.denied, 404: (found) => (!found ? t.unknown : path === "anular" ? t.failed : t.otherDay(when(found))), 409: changed }[status] ?? (status === null ? lost : t.failed);
   await load(note, status === 200 ? t.keptUnread : status === null ? t.unsureUnread : t.unread);
 }
-function cancel(visit, name, node) {
-  const box = dialog(t.sure(visit.time, name), el("div", { class: "ok-dialog-b" }, t.sureAbout), el("div", { class: "ok-dialog-f" }, button(t.keep, () => box.close()),
+function cancel(visit, node) {
+  const box = dialog(t.sure(visit.time, nameOf(visit, true)), el("div", { class: "ok-dialog-b" }, t.sureAbout), el("div", { class: "ok-dialog-f" }, button(t.keep, () => box.close()),
     button(t.cancel, () => { box.close(); change("anular", { id: visit.id, revision: visit.revision }, node); }, "is-primary")));
 }
 /** `note`: what is said of this one. */
 function row(visit, note) {
-  const name = names.get(visit.client) ?? t.hidden, may = (what) => visit.can.includes(what);
+  const name = nameOf(visit), known = names.has(visit.client), may = (what) => visit.can.includes(what);
   return el("li", { "data-id": visit.id, "aria-current": visit.id === item ? "true" : null }, note, el("time", { datetime: `${visit.date}T${visit.time}` }, visit.time),
-    el("p", {}, names.has(visit.client) ? el("a", { class: "ok-link", href: "/next/clientes/?cliente=" + encodeURIComponent(visit.client) }, name) : name, el("small", {}, visit.reason)),
-    el("div", { class: "cit-do" }, visit.arrived ? el("span", { class: "ok-badge is-good" }, t.arrived) : null,
+    el("p", {}, known && !visit.archived ? el("a", { class: "ok-link", href: "/next/clientes/?cliente=" + encodeURIComponent(visit.client) }, name) : name, el("small", {}, visit.reason)),
+    el("div", { class: "cit-do" }, visit.archived && known ? el("span", { class: "ok-badge" }, t.archived.badge) : null, visit.arrived ? el("span", { class: "ok-badge is-good" }, t.arrived) : null,
       may("llegada") ? button(visit.arrived ? t.undo : t.arrived, (event) => change("inicio", { id: visit.id, revision: visit.revision, done: !visit.arrived }, event.target), "is-sm", { "aria-label": `${visit.arrived ? t.undo : t.arrived}: ${name}` }) : null,
       may("editar") && !visit.arrived ? button(t.move, () => form(visit), "is-sm is-quiet", { "aria-label": `${t.move}: ${name}, ${visit.time}` }) : null,
-      may("editar") && !visit.arrived ? button(t.cancel, (event) => cancel(visit, name, event.target), "is-sm is-quiet", { "aria-label": `${t.cancel}: ${name}, ${visit.time}` }) : null));
+      may("editar") && !visit.arrived ? button(t.cancel, (event) => cancel(visit, event.target), "is-sm is-quiet", { "aria-label": `${t.cancel}: ${name}, ${visit.time}` }) : null));
 }
 const head = (...body) => host.replaceChildren(el("div", { class: "ok-ph" }, el("div", { class: "ok-ph-main" }, el("h1", { class: "ok-h1" }, t.title))), ...body.filter((one) => one != null));
+/** That there are appointments to come of somebody archived, in this week or in another, and what this person can do about it. */
+function leftOf({ count, can, ...first }) {
+  const says = [t.archived.left(count, when(first)), t.archived.comes(count, manages), can.includes("editar") ? t.archived.cancel(count) : ""], here = monday(first.date) === from;
+  return el("div", { class: "ok-alert is-warn cit-left", role: "note" }, el("span", {}, says.filter(Boolean).join(" ")),
+    here && !manages ? null : el("div", { class: "cit-do" }, here ? null : button(t.archived.see(count), () => { from = monday(first.date); item = first.id; load(); }, "is-sm"),
+      manages ? el("a", { class: "ok-btn is-sm", href: t.waiting.company.href }, t.waiting.company.go) : null));
+}
 /** «21 – 27 de diciembre», and with both months, or with the year, when it is not the one people take for granted. */
 function weekOf(first, last) {
   const years = first.slice(0, 4) !== last.slice(0, 4), written = (day, year) => at(day).toLocaleDateString("es-ES", { timeZone: "UTC", day: "numeric", month: "long", ...(year && { year: "numeric" }) });
@@ -174,7 +183,7 @@ function draw(note = "", id = item) {
   const shown = days.filter((day) => on(day).length || day === week.today), go = (day) => () => { from = day; item = null; load(); };
   head(el("div", { class: "cit-week" }, button("‹", go(move(from, -7)), "is-icon is-quiet", { "aria-label": t.previous }), el("h2", { "aria-live": "polite" }, weekOf(from, days[6])), button("›", go(move(from, 7)), "is-icon is-quiet", { "aria-label": t.next }),
       days.includes(week.today) ? null : button(t.today, go(monday(week.today)), "is-sm"), offered().length && !saving ? button(t.make, () => form(), "is-primary") : null),
-    foot || beside ? null : line,
+    week.left ? leftOf(week.left) : null, foot || beside ? null : line,
     ...shown.map((day) => el("section", { class: "cit-day" }, el("h3", {}, (day === week.today ? t.today + " · " : "") + say(day, { weekday: "long", day: "numeric", month: "long" })),
       on(day).length ? el("ol", {}, ...on(day).map((visit) => row(visit, beside && visit === found ? line : null))) : el("p", { class: "cit-quiet" }, t.noneToday))),
     ...(shown.length ? [] : [el("p", { class: "cit-quiet" }, t.none)]), foot ? line : null);
@@ -196,10 +205,16 @@ async function readWeek(looked = item) {
   const query = new URLSearchParams({ ...(looked && { item: looked }), ...(from ? { desde: from } : !looked && params.has("client") && { client: params.get("client") }) }), [list, mine] = await Promise.all([read(API + "lista?" + query), read("/api/bff/v1/my-clients")]);
   // The week of what was asked for: the first answer says the day of today, or that of the appointment.
   const start = monday(list.from), whole = start === list.from ? list : await read(API + "lista?desde=" + start);
-  return { start, whole, found: list.item, mine: new Map(mine.clients.map(({ id, name }) => [id, name])) };
+  const known = new Map(mine.clients.map(({ id, name }) => [id, name])), archived = new Set(whole.items.filter((visit) => visit.archived).map(({ client }) => client));
+  if (archived.size || whole.left) {
+    // Without any of the two it is the same week, with less said of them.
+    manages = await read("/auth/session").then(({ user }) => user.can_manage_roles === true, () => false);
+    if (manages && archived.size) await read("/api/admin/client-registry").then(({ clients }) => { for (const { id, name } of clients) if (archived.has(id)) known.set(id, name); }, () => {});
+  }
+  return { start, whole, found: list.item, mine: known };
 }
 /** Brings into sight the appointment and what is said of it, or only this if it is not there: whoever asked was perhaps at the end of the week. */
-function show() { for (const one of ["li[aria-current]", ".ok-alert:not([data-foot])"]) host.querySelector(one)?.scrollIntoView({ block: "nearest" }); }
+function show() { for (const one of ["li[aria-current]", ".ok-alert[role=status]:not([data-foot])"]) host.querySelector(one)?.scrollIntoView({ block: "nearest" }); }
 /** `note`: what is said, as in draw(). `unread`: what is said if it cannot be read. */
 async function load(note = "", unread = t.unread) {
   const mine = ++turn;
@@ -229,7 +244,7 @@ async function load(note = "", unread = t.unread) {
 /** What was said before the week was read again, if it is still so. Of an appointment that is not as it was then, how it is now. */
 function still() {
   if (said === OLD || !spoke) return said === OLD ? "" : said;
-  const { id, was } = spoke, found = week.items.find((visit) => visit.id === id), name = names.get((found ?? was)?.client) ?? t.hidden;
+  const { id, was } = spoke, found = week.items.find((visit) => visit.id === id), name = nameOf(found ?? was, true);
   if (!said || JSON.stringify(found) === JSON.stringify(was)) return said;
   if (!found) return aside(t.away(name));
   if (!was) return aside(t.kept(when(found)), "is-good");

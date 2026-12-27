@@ -28,6 +28,13 @@ export default {
   // What was said of an appointment is no longer so when the week is read again.
   since: (name, at) => `La cita de ${name} ha cambiado: ahora es ${at}.`, away: (name) => `La cita de ${name} ya no está en la semana que ves.`,
   retry: "Reintentar", unknown: "Esa cita ya no está.",
+  // Appointments still to come of somebody who was archived: they stay in the week until somebody decides. Whoever does not administer does not read the name.
+  archived: {
+    name: clientText("Cliente archivado"), someone: clientText("un cliente archivado"), badge: agree("Archivado", "Archivada"),
+    left: (count, at) => (count === 1 ? `${clientText("Queda una cita de un cliente archivado")}: es ${at}.` : `Quedan ${count} ${clientText("citas de clientes archivados")}. La primera es ${at}.`),
+    comes: (count, own) => `Si ${count === 1 ? "" : agree("alguno ", "alguna ")}va a venir, ${own ? `${agree("recupéralo", "recupérala")} ${clientText("en Clientes")}` : `pide a quien administra que ${agree("lo", "la")} recupere`}.`,
+    cancel: (count) => (count === 1 ? "Si no, anúlala." : "Si no, anula sus citas."), see: (count) => (count === 1 ? "Ver la cita" : "Ver la primera"),
+  },
   // Who may see appointments and has no client yet: the company has none, or none of this person's is active.
   anyone: "quien administra", another: "otra persona que administra",
   waiting: {

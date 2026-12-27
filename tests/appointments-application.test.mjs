@@ -79,6 +79,21 @@ test("an appointment is moved once to another day or time, and never over what s
   assert.throws(() => app.make(one, ana), refused(409));
 });
 
+test("what is still to come of an archived client stays in the week, and is counted on whatever day it is", () => {
+  const app = visits(), make = (n, client, date, time) => app.make({ id: id(n), client, date, time, reason: "Clase" }, ana);
+  make(1, "cl_a", addDays(TODAY, -1), "10:00"); make(2, "cl_a", TODAY, "17:30"); make(3, "cl_a", addDays(TODAY, 40), "11:00"); make(4, "cl_b", TODAY, "10:00"); make(5, "cl_c", TODAY, "12:00");
+  assert.deepEqual(app.expected().sort(), ["cl_a", "cl_b", "cl_c"]);
+  const seen = (archived, edit = none) => app.list({ from: addDays(TODAY, -1), reads: new Set(["cl_b"]), archived, can: { edit, arrive: none }, person: ana });
+  assert.deepEqual([seen().items.map((one) => one.id), seen().left], [[id(4)], null], "the third client is not theirs and is not spoken of");
+  const { items, left } = seen(new Set(["cl_a"]), new Set(["cl_a"]));
+  assert.deepEqual(items.map((one) => [one.id, one.archived, one.can]), [[id(4), undefined, []], [id(2), true, ["editar"]]], "what is past stays as it was");
+  assert.deepEqual(left, { count: 2, id: id(2), date: TODAY, time: "17:30", can: ["editar"] });
+  app.arrive({ id: id(2), revision: 0, done: true }, ana);
+  assert.deepEqual([seen(new Set(["cl_a"])).items.length, seen(new Set(["cl_a"])).left], [2, { count: 1, id: id(3), date: addDays(TODAY, 40), time: "11:00", can: [] }]);
+  app.cancel({ id: id(3), revision: 0 });
+  assert.equal(seen(new Set(["cl_a"])).left, null);
+});
+
 test("from the page of a client the next appointment is opened, or the last one if there is none to come", () => {
   const app = visits(), visit = (n, days) => app.make({ id: id(n), client: "cl_a", date: addDays(TODAY, days), time: "10:00", reason: "Clase" }, ana);
   assert.equal(app.ofClient("cl_a"), null);

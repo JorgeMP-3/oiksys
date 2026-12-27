@@ -23,6 +23,7 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
   const one = db.prepare("SELECT * FROM visits WHERE id = ?"), wasCancelled = db.prepare("SELECT 1 FROM cancelled WHERE id = ?");
   const between = db.prepare("SELECT * FROM visits WHERE date >= ? AND date <= ? ORDER BY date, time, id");
   const ofClient = db.prepare("SELECT * FROM visits WHERE client = ? ORDER BY date, time, id");
+  const toCome = db.prepare("SELECT * FROM visits WHERE date >= ? ORDER BY date, time, id"), withOne = db.prepare("SELECT DISTINCT client FROM visits WHERE date >= ?");
   const work = (items) => ({ schema_version: "oiksys-work.v1", items });
   const known = (id, revision) => {
     const visit = one.get(String(id));
@@ -37,17 +38,24 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
     find: (id) => one.get(String(id)) ?? null,
     /** Which one is opened from the page of a client: the next one, or the last one they came to. */
     ofClient(client) { const visits = ofClient.all(client); return visits.find((visit) => !came(visit)) ?? visits.at(-1) ?? null; },
+    /** The clients with an appointment for today or later. */
+    expected: () => withOne.all(day()).map(({ client }) => client),
     forget() {
       const last = addDays(day(), -retention);
       db.prepare("DELETE FROM cancelled WHERE date < ?").run(last);
       return db.prepare("DELETE FROM visits WHERE date < ?").run(last).changes;
     },
-    /** `reads`: the clients whose appointments this person sees; `can`: the ones they change, by action. */
-    list({ from, days = 7, reads, can, person }) {
+    /**
+     * `reads`: the clients whose appointments this person sees; `can`: the ones they change, by action. `archived`: the ones they saw
+     * until the client was archived. Theirs stay in the week from today on, and `left` says how many are still to come, on any day.
+     */
+    list({ from, days = 7, reads, can, person, archived = new Set() }) {
       if (!real(from) || !Number.isInteger(days) || days < 1 || days > 31) throw new Refused(422, "invalid_request");
       const today = day();
-      return { today, from, days, items: between.all(from, addDays(from, days - 1)).filter(({ client }) => reads.has(client)).map((visit) => ({
-        id: visit.id, client: visit.client, date: visit.date, time: visit.time, reason: visit.reason, revision: visit.revision, arrived: Boolean(visit.arrived_by),
+      const left = archived.size ? toCome.all(today).filter((visit) => archived.has(visit.client) && !visit.arrived_by) : [], [first] = left;
+      return { today, from, days, left: first ? { count: left.length, id: first.id, date: first.date, time: first.time, can: can.edit.has(first.client) ? ["editar"] : [] } : null,
+        items: between.all(from, addDays(from, days - 1)).filter(({ client, date }) => reads.has(client) || (archived.has(client) && date >= today)).map((visit) => ({
+        id: visit.id, client: visit.client, ...(!reads.has(visit.client) && { archived: true }), date: visit.date, time: visit.time, reason: visit.reason, revision: visit.revision, arrived: Boolean(visit.arrived_by),
         can: [...(can.arrive.has(visit.client) && visit.date === today && mayUndo(visit, person) ? ["llegada"] : []), ...(can.edit.has(visit.client) ? ["editar"] : [])] })) };
     },
     /** The browser names each new one, so asking twice for the same makes one, and none once somebody has cancelled it. */

@@ -509,6 +509,62 @@ for (const { name, launch, context } of browsers()) {
       assert.deepEqual(await page.getByLabel("Quién viene").locator("option").allTextContents(), ["Elige a alguien", "Coral del Puerto"]);
     });
 
+    /** Two clients, or only the first one; it has an appointment today and another in the second week of January, and is then archived. */
+    async function archived({ company, client, put, api }, names, changes) {
+      const clients = [];
+      for (const name of names) clients.push(await client(name));
+      await put(changes(clients.map(({ id: one }) => one)));
+      const make = (n, one, date, time) => company.visits.make({ id: id(n), client: one.id, date, time, reason: "Clase de piano" }, "11111111-1111-4111-8111-111111111111");
+      make(1, clients[0], TODAY, "17:30"); make(2, clients[0], "2027-01-07", "11:00");
+      if (clients[1]) make(3, clients[1], TODAY, "10:00");
+      const state = async (to) => { const one = (await api("/api/admin/client-registry")).body.clients.find((row) => row.id === clients[0].id); assert.equal((await api("/api/admin/client-registry/" + one.id, "PATCH", { version: one.version, state: to })).status, 200); };
+      await state("archived");
+      return { recover: () => state("active") };
+    }
+    const left = (page) => page.locator(".cit-left"), team = [all("leer"), all("editar"), all("llegada"), all("leer", "clientes")];
+
+    open("what is still to come of an archived client is in the agenda, and whoever keeps it reads what to do", async (tools) => {
+      const { page, enter } = tools;
+      await archived(tools, ["Coral del Puerto", "Ajedrez Norte"], () => team);
+      await enter("empleado", "/citas/");
+      await left(page).waitFor();
+      assert.equal(await said(left(page).locator("span")), "Quedan 2 citas de clientes archivados. La primera es el lunes 28 de diciembre a las 17:30. Si alguno va a venir, pide a quien administra que lo recupere. Si no, anula sus citas.");
+      assert.deepEqual([await said(week(page).nth(0)), await said(week(page).nth(1))].map((text) => text.replace(/ Ha llegado.*/, "")), ["10:00 Ajedrez Norte Clase de piano", "17:30 Cliente archivado Clase de piano"]);
+      assert.deepEqual([await week(page).nth(1).getByRole("link").count(), await left(page).getByRole("link").count(), await left(page).getByRole("button").count()], [0, 0, 0]);
+      const cancel = async (time) => { await page.getByRole("button", { name: `Anular: Cliente archivado, ${time}` }).click(); await box(page).getByText(`¿Anular la cita de las ${time} con un cliente archivado?`).waitFor(); await box(page).getByRole("button", { name: "Anular" }).click(); };
+      await cancel("17:30");
+      // The one that is left is in another week, and the way to it is beside what says so.
+      await left(page).getByText("Queda una cita de un cliente archivado: es el jueves 7 de enero a las 11:00.").waitFor();
+      await left(page).getByRole("button", { name: "Ver la cita" }).click();
+      await page.locator("li[aria-current]", { hasText: "11:00" }).waitFor();
+      await cancel("11:00");
+      await left(page).waitFor({ state: "detached" });
+      assert.equal(await page.locator(".cit .ok-alert").count(), 0);
+    });
+
+    open("with its only client archived a company has its agenda, with the name for whoever administers and the way back", async (tools) => {
+      const { page, origin } = tools;
+      const { recover } = await archived(tools, ["Coral del Puerto"], () => [...mine, { ...all("llegada"), role: "admin" }]);
+      await page.goto(origin + "/citas/");
+      await left(page).waitFor();
+      assert.match(await said(left(page).locator("span")), /Si alguno va a venir, recupéralo en Clientes\. Si no, anula sus citas\.$/);
+      assert.match(await said(week(page)), /^17:30 Coral del Puerto Clase de piano Archivado /);
+      assert.deepEqual([await page.getByText("Primero hace falta un cliente").count(), await page.getByRole("button", { name: "Nueva cita" }).count(), await left(page).getByRole("link", { name: "Ir a Clientes" }).getAttribute("href")], [0, 0, "/next/clientes/"]);
+      await recover();
+      await comeBack(page);
+      await week(page).getByRole("link", { name: "Coral del Puerto" }).waitFor();
+      assert.deepEqual([await left(page).count(), await page.getByText("Archivado").count(), await page.getByRole("button", { name: "Nueva cita" }).count()], [0, 0, 1]);
+    });
+
+    open("whoever may only see some clients learns nothing of the archived one of others", async (tools) => {
+      const { page, enter, api } = tools;
+      await archived(tools, ["Coral del Puerto", "Ajedrez Norte"], ([, other]) => [{ ...all("leer"), clients: [other] }, all("editar"), all("leer", "clientes")]);
+      await enter("empleado", "/citas/");
+      await week(page).getByText("Ajedrez Norte").waitFor();
+      const { body } = await api("/api/citas/v1/lista"), refused = await api("/api/citas/v1/anular", "POST", { id: id(1), revision: 0 });
+      assert.deepEqual([body.left, body.items.map(({ time }) => time), await left(page).count(), refused.status], [null, ["10:00"], 0, 404]);
+    });
+
     open("today is the day of the company in Inicio and in Clientes, wherever the phone is", async ({ page, client, put, enter, company }) => {
       const { id } = await client("Coral del Puerto");
       await put([all("leer"), all("leer", "clientes")]);

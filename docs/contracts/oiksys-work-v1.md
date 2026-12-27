@@ -137,6 +137,10 @@ again.** Nothing it sends is taken for HTML, nor for a link.
 
   If it cannot ask, it answers as when any other permission cannot be read: 503, and no page.
 
+- **Archiving a client does not finish what it had pending.** The portal stops listing it, and `comprobar` and `permisos.<nombre>` still
+  say yes. An application that keeps something still to come of an archived client goes on showing it to whoever may see it, and says that
+  the client is archived. Only whoever administers can read its name, in the [registry](oiksys-client-registry-v1.md).
+
   The pass can be some seconds old, and then it lacks a client that has just been registered. Whoever writes about one at once is
   told that it does not exist, unless the application asks [which clients they have now](oiksys-permisos-v1.md#questions-from-a-service).
 
