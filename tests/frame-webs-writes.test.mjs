@@ -72,7 +72,7 @@ test("an unread site is not empty, lost access removes it, and what waits for so
 });
 
 test("the confirmed decision, and only that one, changes the group", async () => {
-  const { app, writes } = await setup({ answers: [{ status: 200, body: { version: { ...v2, state: "aprobada" }, decision: { comment: "Texto" } } }] });
+  const { app, writes } = await setup({ answers: [{ status: 200, body: { version: { ...v2, state: "aprobada" }, decision: { id: 1, from_state: "propuesta", to_state: "aprobada", comment: "Texto" } } }] });
   const result = decide(app);
   assert.equal(app.chosen().state, "propuesta");
   assert.equal(await result, undefined);
@@ -94,11 +94,11 @@ test("a late answer cannot change the site that is now open", async () => {
   const hold = Promise.withResolvers();
   const { app } = await setup({ detail: () => hold.promise });
   app.open({ web: "demo", version: "v1" });
-  hold.resolve({ version: { ...v2, state: "aprobada" }, capabilities: {}, decisions: [] });
+  hold.resolve({ version: { ...v2, state: "aprobada" }, capabilities: can, decisions: [{ id: 1, from_state: "propuesta", to_state: "aprobada", comment: "Texto" }] });
   await new Promise(setImmediate);
   assert.equal(app.chosen().label, "v1");
   assert.ok(app.current().caps.can_decide);
-  assert.equal(stateOf(app.current()), "propuesta");
+  assert.equal(stateOf(app.current()), "aprobada", "and what it says is not lost: the list says it of its last version");
 });
 
 test("slugs, sources, version labels and admin changes keep the Webs contract", () => {

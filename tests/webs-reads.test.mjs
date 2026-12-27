@@ -100,14 +100,14 @@ function meanwhile({ query = "", versions = ["v2", "v1"], ...own } = {}) {
     asked.push(url);
     if (url === "/api/webs") return { webs: names.slice(0, 2), capabilities: own.caps ?? ALL };
     const [, , , , , label] = url.split("/");
-    if (label) return { version: { ...server.versions.find((one) => one.label === label) }, decisions: [{ comment: label }], capabilities: ALL };
+    if (label) return { version: { ...server.versions.find((one) => one.label === label) }, decisions: [], capabilities: ALL };
     if (url === "/api/webs/admin") return null;
     const answer = { versions: structuredClone(server.versions), capabilities: ALL };
     if (server.fails) throw failing(server.fails);
     await server.held?.promise;
     return answer;
   };
-  const send = async (url, body) => { writes.push(url); return { status: 200, body: { version: { label: url.split("/")[5], state: body.state }, decision: { comment: body.comment } } }; };
+  const send = async (url, body) => { writes.push(url); return { status: 200, body: { version: { label: url.split("/")[5], state: body.state }, decision: { id: 1, from_state: body.expected_state, to_state: body.state, comment: body.comment } } }; };
   const webs = createWebs({ read, session: async () => ({ user: { projects: [] } }), send, together: 20, address: { search: () => query, push: (next) => { query = next; }, replace: (next) => { query = next; } } });
   const times = (url) => asked.filter((one) => one === url).length, decide = () => webs.decide(webs.current(), webs.chosen(), "aprobada", "Texto", "propuesta");
   // The browser's own Back: the address has changed already.
@@ -128,7 +128,7 @@ test("a web opened from the list shows the version uploaded since, and nothing i
     assert.equal(await decide(), "denied");
     held.resolve();
     await turn();
-    assert.deepEqual([webs.chosen().label, webs.current().checking, webs.chosen().decisions], [label, null, [{ comment: label }]]);
+    assert.deepEqual([webs.chosen().label, webs.current().checking, webs.chosen().decisions], [label, null, []]);
     webs.open();
   }
   webs.open({ web: "quick" });
@@ -165,15 +165,15 @@ test("a first read that had begun before the web was opened does not say which i
   assert.deepEqual([webs.state.kind, webs.state.webs[0].reading], ["ready", true]);
   // The first read already has v2. Now somebody uploads v3, and only then is the web opened.
   upload("v3");
-  webs.open({ web: "quick" });
   const second = server.held = Promise.withResolvers();
+  webs.open({ web: "quick" });
   first.resolve();
   await turn();
   assert.deepEqual([webs.chosen().label, Boolean(webs.current().checking), times(url)], ["v2", true, 2]);
   assert.equal(await decide(), "denied");
   second.resolve();
   await turn();
-  assert.deepEqual([webs.chosen().label, webs.current().checking, webs.current().old], ["v3", null, false]);
+  assert.deepEqual([webs.chosen().label, webs.current().checking], ["v3", null]);
   assert.equal(await decide(), undefined);
   assert.deepEqual(writes, ["/api/webs/quick/versions/v3/decisions"]);
 });
@@ -210,12 +210,13 @@ for (const first of ["the versions", "the version"]) for (const last of ["the ol
   hold = false;
   const urls = [list, list + "/versions/v2"], older = first === "the versions" ? urls[0] : urls[1], newer = urls.find((url) => url !== older), before = look(older);
   assert.deepEqual([...waiting.keys()].sort(), urls);
-  Object.assign(now, { state: "aprobada", decisions: [{ comment: "Adelante" }], capabilities: { ...ALL, can_upload: false } });
+  const said = [{ id: 1, from_state: "propuesta", to_state: "aprobada", comment: "Adelante" }];
+  Object.assign(now, { state: "aprobada", decisions: said, capabilities: { ...ALL, can_upload: false } });
   const after = look(newer), come = [() => waiting.get(older)(before), () => waiting.get(newer)(after)];
   for (const one of last === "the newer" ? come : come.reverse()) { one(); await turn(); }
   await turn();
   const { state, decisions } = webs.chosen(), { checking, caps } = webs.current();
-  assert.deepEqual([state, decisions, checking, caps.can_upload], ["aprobada", [{ comment: "Adelante" }], null, false]);
+  assert.deepEqual([state, decisions, checking, caps.can_upload], ["aprobada", said, null, false]);
 });
 
 test("if the versions cannot be read again nothing is offered, and a web that may no longer be read goes", async () => {
@@ -246,7 +247,7 @@ test("an answer from before cannot take away the version that has just been uplo
   await turn();
   server.held = null;
   upload("v3");
-  webs.current().versions.unshift({ label: "v3", state: "propuesta" });
+  webs.uploaded(webs.current(), { label: "v3", state: "propuesta" });
   webs.open({ web: "quick", version: "v3" });
   await turn();
   late.resolve();
@@ -258,12 +259,12 @@ test("an answer from before cannot take away the version that has just been uplo
 // decided since, that is what there is.
 for (const later of [null, "descartada"]) test(`the late answer of a decision does not repeat it${later ? ", nor takes away the one that came after" : ""}`, async () => {
   const now = { state: "propuesta", decisions: [] }, answer = Promise.withResolvers(), url = "/api/webs/quick";
-  const act = (state, comment) => { now.state = state; now.decisions.push({ comment }); };
+  const act = (state, comment) => { now.decisions.push({ id: now.decisions.length + 1, from_state: now.state, to_state: state, comment }); now.state = state; };
   const read = async (path) => path === "/api/webs" ? { webs: names.slice(0, 1), capabilities: ALL }
     : path === url ? { versions: [{ label: "v2", state: now.state }], capabilities: ALL } : { version: { label: "v2", state: now.state }, decisions: structuredClone(now.decisions), capabilities: ALL };
   let query = "?web=quick";
   const webs = createWebs({ read, session: async () => ({ user: { projects: [] } }), together: 20, address: { search: () => query, push: (next) => { query = next; }, replace: (next) => { query = next; } },
-    send: async () => { act("aprobada", "Adelante"); await answer.promise; return { status: 200, body: { version: { label: "v2", state: "aprobada" }, decision: { comment: "Adelante" } } }; } });
+    send: async () => { act("aprobada", "Adelante"); await answer.promise; return { status: 200, body: { version: { label: "v2", state: "aprobada" }, decision: now.decisions[0] } }; } });
   await webs.start();
   await turn();
   const saved = webs.decide(webs.current(), webs.chosen(), "aprobada", "Adelante", "propuesta");
@@ -299,7 +300,7 @@ test("the space and the permissions are read with the page, on coming into them 
   webs.open();
   const before = held[url] = Promise.withResolvers();
   webs.open({ admin: true });
-  webs.state.admin = { ...webs.state.admin, revision: 2 };
+  webs.learnSettings({ ...webs.state.admin, revision: 2 });
   before.resolve();
   await turn();
   assert.deepEqual([webs.state.renewing, webs.state.admin.revision], [false, 2]);

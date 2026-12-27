@@ -40,6 +40,19 @@ export function addressOf(search, { web = null, version = null, compare = null, 
   return text ? "?" + text : "";
 }
 
+// What the server says of Webs only grows (docs/contracts/nexo-webs-v1.md): versions and decisions are added and never taken
+// away, and the settings have a revision. So an answer is joined to what is known already, and it takes nothing from it,
+// whatever the order the answers come in.
+/** The decisions of two answers, from the oldest. The number of each one goes up. */
+export const joinDecisions = (known, said) => [...new Map([...known, ...said].map((one) => [one.id, one])).values()].sort((a, b) => a.id - b.id);
+/** The versions, from the newest. Of those of one moment, the ones an answer did not have yet (`since`) came after. */
+export const joinVersions = (since, said) => [...since, ...said].sort((a, b) => (a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0));
+/** Of two answers about the permissions and the space, the one that knows more. */
+export function laterSettings(known, said) {
+  const steps = (one) => [one.revision, one.audit?.length ?? 0, one.storage?.used_bytes ?? 0], [was, is] = [steps(known), steps(said)], at = is.findIndex((step, i) => step !== was[i]);
+  return at >= 0 && is[at] < was[at] ? known : said;
+}
+
 /** The group of a web is the state of its last version; one that came late stays where it was (webs-state.js). */
 export const stateOf = (web) => (web.reading ? "reading" : !web.versions ? "unread" : !web.versions.length ? "empty" : STATES.includes(web.versions[0].state) ? web.versions[0].state : "unread");
 /** What waits for somebody goes first. */
