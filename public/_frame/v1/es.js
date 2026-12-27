@@ -1056,14 +1056,14 @@ export default catalogue({
     noMatch: "Ningún cliente se llama así.",
     retry: "Reintentar",
     states: {
-      empty: ["Todavía no ves ningún cliente", "Aparecen aquí cuando tienes acceso a un cliente en Anuncios, en el CRM o en su proyecto de Plane. Si falta alguno, pídeselo a quien administra {marca}."],
+      empty: ["Todavía no ves ningún cliente", agree("Aparecen aquí cuando tienes acceso a un cliente en Anuncios, en el CRM o en su proyecto de Plane. Si falta alguno, pídeselo a quien administra {marca}.", "Aparecen aquí cuando tienes acceso a un cliente en Anuncios, en el CRM o en su proyecto de Plane. Si falta alguna, pídeselo a quien administra {marca}.")],
       // The same, naming who administers ({who} from `admins`).
-      emptyNamed: "Aparecen aquí cuando tienes acceso a un cliente en Anuncios, en el CRM o en su proyecto de Plane. Si falta alguno, pídeselo a {who}.",
+      emptyNamed: agree("Aparecen aquí cuando tienes acceso a un cliente en Anuncios, en el CRM o en su proyecto de Plane. Si falta alguno, pídeselo a {who}.", "Aparecen aquí cuando tienes acceso a un cliente en Anuncios, en el CRM o en su proyecto de Plane. Si falta alguna, pídeselo a {who}."),
       denied: ["Esta página es del equipo", "Tu cuenta no tiene acceso a la lista de clientes de {marca}. Si la necesitas, pídesela a quien administra {marca}."],
       // The same, naming who administers ({who} from `admins`).
       deniedNamed: "Tu cuenta no tiene acceso a la lista de clientes de {marca}. Si la necesitas, pídesela a {who}.",
       down: ["No podemos cargar tus clientes ahora", "{marca} no responde. Suele volver en unos minutos."],
-      unknown: ["No encontramos ese cliente", "La dirección puede estar mal escrita, o el cliente no está entre los que puedes ver."],
+      unknown: ["No encontramos ese cliente", agree("La dirección puede estar mal escrita, o el cliente no está entre los que puedes ver.", "La dirección puede estar mal escrita, o el cliente no está entre las que puedes ver.")],
       nothing: ["Nada que enseñar de este cliente", "Ninguna aplicación tiene algo suyo que puedas ver ahora."],
     },
     list: "Ver todos los clientes",
@@ -1083,7 +1083,7 @@ export default catalogue({
       tableName: "Resultados del CRM por fuente", cols: { source: "Fuente", leads: "Leads", appointments: "Citas", sales: "Ventas", cpl: "Coste por lead", cpa: "Coste por cita", cps: "Coste por venta" },
       unnamed: "Fuente sin nombre", incomplete: "datos incompletos", noValue: "Sin dato",
       apart: "Cada fuente va por separado: el CRM no garantiza que no se solapen, así que no se suman.",
-      why: { unlinked: "Este cliente aún no está enlazado con el CRM.", no_window: "Sin cuentas de anuncios con este periodo: no hay con qué comparar el CRM.", not_in_crm: "El CRM no tiene a este cliente, o no lo comparte con Anuncios." },
+      why: { unlinked: agree("Este cliente aún no está enlazado con el CRM.", "Este cliente aún no está enlazada con el CRM."), no_window: "Sin cuentas de anuncios con este periodo: no hay con qué comparar el CRM.", not_in_crm: agree("El CRM no tiene a este cliente, o no lo comparte con Anuncios.", "El CRM no tiene a este cliente, o no la comparte con Anuncios.") },
       empty: "El CRM no tiene datos de este cliente en este periodo.", down: "El CRM no responde ahora.", dates: (dates) => dates },
     webs: { title: "Webs", source: "Versiones publicadas en Webs", open: "Abrir Webs", down: "Webs no responde ahora." },
     plan: { title: "Plan", source: (month) => `Campañas de ${month}, según Plane`, open: "Abrir Plan",

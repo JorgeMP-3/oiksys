@@ -81,6 +81,8 @@ test("all directory phrases in both genders, preserving the original default and
       assert.doesNotMatch(m[key], /\bclientes?\b/i, key);
       assert.doesNotMatch(f[key], /\bclientes?\b/i, key);
     }
+    // What agrees with the word in another part of the phrase is not seen by whoever changes the word.
+    if (text !== f[key]) assert.doesNotMatch(f[key], /\b(?:alguno|ninguno|los que|enlazado|lo comparte)\b/i, key);
     if (text !== m[key] || text !== f[key]) lines.push(`| ${key} | ${m[key]} | ${f[key]} |`);
   }
   assert.ok(lines.length > 65);
