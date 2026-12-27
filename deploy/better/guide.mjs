@@ -38,7 +38,7 @@ const small = (one) => `<div class="gd-small">${opened(one)}<label><input type="
 const together = () => `<details id="${all.id}" data-ask="${esc(all.name)}">
       <summary><span class="gd-name">${esc(all.name)}</span><b data-said></b></summary>
       <div class="gd-in">
-        <p>${esc(g.fixesAbout)}</p>
+        <p>${esc([g.fixesAbout, ...fixes.map(({ aloud }) => aloud).filter(Boolean)].join(" "))}</p>
         <div class="gd-list is-in">
     ${fixes.map(small).join("\n    ")}
         </div>${ask(all.id, g.askAll)}
