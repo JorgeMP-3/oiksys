@@ -24,5 +24,6 @@
   "loginStatus": "Intentos de contraseña en los intervalos activos de {seconds} s: {attempts}. Direcciones que han superado el límite: {blocked}. Accesos fallidos registrados en 24 h: {failed}. Veces que se ha superado el límite en 24 h: {incidents}.",
   "noInstall": "No hay ninguna instalación guardada. Repite la orden de instalación o restaura una copia.",
   "detached": "La operación continúa aunque cierres la terminal. Consulta el resultado con oiksys status.",
+  "labUnavailable": "El laboratorio no responde en el puerto local de {name}. Revisa oiksys status y docker logs oiksys-proxy-1.",
   "httpsUnavailable": "No hay conexión HTTPS con {name}. Revisa el DNS, los puertos 80 y 443 y docker logs oiksys-proxy-1. Ejecuta oiksys stop y después oiksys start."
 }

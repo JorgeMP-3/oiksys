@@ -15,7 +15,7 @@ import tarfile
 import tempfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import mock_open, patch
+from unittest.mock import MagicMock, mock_open, patch
 
 
 SERVER = Path(__file__).resolve().parents[1]
@@ -172,6 +172,68 @@ class Installation(unittest.TestCase):
                 self.setup(self.args)
             self.assertFalse(self.state.exists())
 
+    def test_only_the_lab_accepts_a_shared_tailnet_name_and_two_canonical_ports(self):
+        machine = "school.music.ts.net"
+        self.args.portal = machine + ":8451"
+        for login in [machine + suffix for suffix in ("", ":8451", ":08452", ":1023", ":65536", ":8452/path",
+                                                       ":8452#test", ":8452\n", ":8452:8453")] + [
+                "other.music.ts.net:8452", "id.school.test", "https://" + machine + ":8452"]:
+            self.args.login = login
+            with self.subTest(login=login), self.assertRaises(SystemExit):
+                self.setup(self.args)
+        for lab, host in [(False, machine), (True, "school.test"), (True, "bad-.music.ts.net"),
+                          (True, "school.music.ts.net.example"), (True, "school.example")]:
+            self.args.lab = lab
+            self.args.portal, self.args.login = host + ":8451", host + ":8452"
+            with self.subTest(host=host), self.assertRaises(SystemExit):
+                self.setup(self.args)
+        self.confirm.assert_not_called()
+        self.assertFalse(self.state.exists())
+
+    @patch("os.chown")
+    def test_tailnet_keeps_public_https_origins_but_probes_both_loopback_ports(self, _chown):
+        self.args.portal, self.args.login = "school.music.ts.net:8451", "school.music.ts.net:8452"
+        self.setup(self.args)
+        site = json.loads((self.site / "site.json").read_text())["installation"]
+        self.assertEqual(site["origin"], "https://" + self.args.portal)
+        self.assertEqual(site["login"], "https://" + self.args.login)
+        config = json.loads((self.state / "settings.json").read_text())
+        self.assertEqual((config["TLS"], config["SMTP_HOST"]), ("", "mailbox"))
+        with patch("subprocess.run") as run:
+            self.setup.__globals__["revision"] = lambda: "test"
+            self.ops["compose"]("up")
+            command = run.call_args.args[0]
+            self.assertIn("test/lab.yaml", command)
+            self.assertIn("test/tailnet.yaml", command)
+            env = run.call_args.kwargs["env"]
+            self.assertEqual((env["TAILNET_HOST"], env["PORTAL_PORT"], env["LOGIN_PORT"]),
+                             ("school.music.ts.net", "8451", "8452"))
+        connection = MagicMock()
+        with patch.dict(self.setup.__globals__, HTTPConnection=connection):
+            connection.return_value.getresponse.return_value.status = 200
+            self.ops["check_site"](config, timeout=0)
+            self.assertEqual([call.args for call in connection.call_args_list],
+                             [("127.0.0.1", 8451), ("127.0.0.1", 8452)])
+            self.assertEqual([call.kwargs["headers"]["Host"] for call in connection.return_value.request.call_args_list],
+                             [self.args.portal, self.args.login])
+            connection.return_value.getresponse.return_value.status = 404
+            with self.assertRaisesRegex(self.ops["OperatorError"], "puerto local"):
+                self.ops["check_site"](config, timeout=0)
+
+    def test_regular_installations_and_offline_labs_still_check_both_certificates(self):
+        for lab in ("0", "1"):
+            connection = MagicMock()
+            connection.return_value.getresponse.return_value.status = 200
+            config = dict(LAB=lab, PORTAL=self.args.portal, LOGIN=self.args.login)
+            with self.subTest(lab=lab), patch.dict(self.setup.__globals__, HTTPConnection=connection), \
+                    patch("ssl.create_default_context") as context:
+                self.ops["check_site"](config, timeout=0)
+                self.assertEqual([call.args for call in connection.call_args_list], [("127.0.0.1", 443)] * 2)
+                ca = self.state / "caddy/caddy/pki/authorities/local/root.crt" if lab == "1" else None
+                self.assertEqual([call.kwargs["cafile"] for call in context.call_args_list], [ca, ca])
+                sockets = context.return_value.wrap_socket.call_args_list
+                self.assertEqual([call.kwargs["server_hostname"] for call in sockets], [self.args.portal, self.args.login])
+
     def test_bad_name_or_missing_logo_leaves_no_state(self):
         self.args.name = "Muebles Ñandú & Faro"
         with self.assertRaisesRegex(SystemExit, "company name"):
@@ -185,7 +247,7 @@ class Installation(unittest.TestCase):
     @patch("socket.create_connection", side_effect=ConnectionRefusedError)
     def test_missing_public_certificate_fails_setup(self, _connect):
         with self.assertRaisesRegex(self.ops["OperatorError"], "HTTPS.*oiksys-proxy-1.*oiksys stop.*oiksys start"):
-            self.ops["check_https"]({"LAB": "0", "PORTAL": self.args.portal, "LOGIN": self.args.login}, timeout=0)
+            self.ops["check_site"]({"LAB": "0", "PORTAL": self.args.portal, "LOGIN": self.args.login}, timeout=0)
 
     def test_start_recovers_even_between_release_renames(self):
         old = self.state / "recovery"
@@ -263,7 +325,8 @@ class Installation(unittest.TestCase):
         server = release / "deploy/server"
         server.mkdir(parents=True)
         for name in ("compose.yaml", "Caddyfile", "init.sql", "Dockerfile", "bootstrap.mjs", "iam/configure.py",
-                     "iam/invitations.py", "iam/theme.css", "iam/es.json", "test/lab.yaml"):
+                     "iam/invitations.py", "iam/theme.css", "iam/es.json", "test/lab.yaml", "test/tailnet.yaml",
+                     "test/portal.caddy"):
             (server / name).parent.mkdir(exist_ok=True)
             (server / name).write_bytes((SERVER / name).read_bytes())
         (release / "revision").write_text("a" * 40)
@@ -275,6 +338,8 @@ class Installation(unittest.TestCase):
                                                        for file in ("PG_VERSION", "pg_filenode.map"))):
             (cluster / name).parent.mkdir(parents=True, exist_ok=True)
             (cluster / name).write_text("18")
+        if ":" in self.args.portal:
+            return self.state.parent / "copy.tgz"
         caddy = self.state / "caddy/caddy"
         for prefix in ("pki/authorities/local/root", *(f"certificates/local/{name}/{name}"
                                                       for name in (self.args.login, self.args.portal))):
@@ -283,6 +348,32 @@ class Installation(unittest.TestCase):
                 file.parent.mkdir(parents=True, exist_ok=True)
                 file.write_bytes(secrets.token_bytes(32))
         return self.state.parent / "copy.tgz"
+
+    def test_only_tailnet_backups_can_lack_the_caddy_certificates(self):
+        self.args.portal, self.args.login = "school.music.ts.net:8451", "school.music.ts.net:8452"
+        target = self.installation()
+        with redirect_stdout(StringIO()):
+            self.ops["backup"](target)
+        self.state.rename(self.state.parent / "original")
+        self.ops["restore"](target)
+        settings = self.state / "settings.json"
+        config = json.loads(settings.read_text())
+        config.update(PORTAL="portal.school.test", LOGIN="id.school.test")
+        settings.write_text(json.dumps(config))
+        with self.assertRaises(self.ops["OperatorError"]):
+            self.ops["backup"](target.with_name("missing-certs.tgz"))
+
+    def test_tailnet_rollback_rejects_an_older_release_before_taking_the_site_down(self):
+        self.args.portal, self.args.login = "school.music.ts.net:8451", "school.music.ts.net:8452"
+        self.installation()
+        previous = self.state / "previous"
+        shutil.copytree(self.state / "release", previous)
+        (previous / "revision").write_text("b" * 40)
+        (previous / "deploy/server/test/tailnet.yaml").unlink()
+        self.setup.__globals__["compose"] = self.fail
+        with self.assertRaisesRegex(SystemExit, "Tailscale lab"):
+            self.ops["switch"](True)
+        self.assertFalse((self.state / "maintenance").exists())
 
     def test_backup_rejects_missing_state_before_publication(self):
         target = self.installation()
@@ -393,6 +484,8 @@ class Installation(unittest.TestCase):
             if revision == "broken":
                 raise subprocess.CalledProcessError(1, ["docker", "compose", action])
 
+        with patch("os.chown"):
+            self.setup(self.args)
         release(self.state / "release", "previous")
         self.setup.__globals__.update(stage=lambda path: release(path, "broken"),
                                       compose=record, rebuild=lambda: record("start"))
