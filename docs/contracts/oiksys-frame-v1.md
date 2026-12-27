@@ -2,7 +2,7 @@
 
 The look and the menu of OikSys, as the portal publishes them under `/_frame/v1/`. A module links these files and does not copy them, so a change of the look reaches it on the next load, without building it again. A tool gets the same look through the shell.
 
-This is the promise to modules, tools and whoever installs OikSys. How each page of the portal is made inside is not promised: it is in the code and its tests.
+This is the promise to modules, tools and whoever installs OikSys. How each page of the portal is made inside is not promised: it is in the code and its tests. A company can call its clients by another word: the [vocabulary of the installation](installation-vocabulary.md).
 
 [What a page links](#what-a-page-links) · [A page of a module](#a-page-of-a-module) · [The bridge](#the-bridge) · [The end of the session](#the-end-of-the-session) · [Themes and modes](#themes-and-modes) · [Tokens](#tokens) · [Components](#components) · [On paper](#on-paper) · [Addresses](#addresses) · [What the server says](#what-the-server-says) · [Versions](#versions)
 

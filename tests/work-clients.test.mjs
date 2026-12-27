@@ -235,9 +235,10 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.mouse.move(x + 20, y + 8);
       await page.mouse.down();
       arrive();
-      // What waits for each client makes the rows above it taller: it moves down with the finger still there.
+      // What waits for each client makes the rows above it taller: it moves down with the finger still there. The first of what
+      // arrives can take it up less than a pixel before that, so it is waited for until it is lower.
       const until = Date.now() + 20_000;
-      while ((await row.boundingBox()).y === y && Date.now() < until) await page.waitForTimeout(50);
+      while ((await row.boundingBox()).y <= y && Date.now() < until) await page.waitForTimeout(50);
       assert.ok((await row.boundingBox()).y > y, "what arrived is seen without lifting it");
       await page.mouse.up();
     });

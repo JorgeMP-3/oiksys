@@ -53,7 +53,7 @@ export function createHelp({ read, send, address, drafts, offered, projects = {}
   const load = (how) => inTurn(() => readList(how));
   // What the page has read is not of who reads it: it goes as soon as they cannot see it, whatever the rest answers.
   /** What only who administers sees, the names in what was just done and the boxes changed there included. */
-  const ofAdmin = () => ({ admin: null, team: null, adminDown: false, picked: null, problem: null, ...(state.done && state.done.action !== "tell" ? { done: null } : {}) });
+  const ofAdmin = () => (people.clear(), dropped.clear(), { admin: null, team: null, adminDown: false, picked: null, problem: null, ...(state.done && state.done.action !== "tell" ? { done: null } : {}) });
   /** The open one is not theirs to read: it goes, and an answer that was on its way does not bring it back. */
   const gone = () => { run++; set({ item: { key: state.open, kind: "gone" } }); };
   /** `me`: what this person may do now. What it does not include leaves the list and the page. */
@@ -89,23 +89,37 @@ export function createHelp({ read, send, address, drafts, offered, projects = {}
     const page = await read(`${API}issues?offset=${next}`).catch(() => null);
     set({ list: page ? { kind: "ready", items: joined(items, page.items), next: page.nextOffset, pages: pages + 1 } : { ...state.list, part: true } });
   });
-  /** Whoever was told that what somebody else had changed could not be read has it in front from now on. */
-  const nowRead = ({ problem, done } = state) => ({ ...(problem?.unread ? { problem: { ...problem, unread: false } } : {}), ...(done?.problem?.unread ? { done: { ...done, problem: { ...done.problem, unread: false } } } : {}) });
-  // Several of these may be on their way at once: one that was asked for before what is on screen puts nothing over it.
-  let reads = 0, shown = 0, last;
+  // Several readings and savings may be on their way at once, and they arrive in any order. Which one is newer is said by
+  // the revision of each person, that goes up with each change: the greatest known of each of them stays, whether it came
+  // in a reading or in a yes. A reading that was asked for once all of that was known is taken as it comes.
+  const people = new Map(), dropped = new Set();
+  /** `asks`: the readings asked for. `shown`: the last of them that came. `known`: how many had been asked for when something was last known. */
+  let asks = 0, shown = 0, known = 0;
+  const learn = (user) => { if (!(people.get(user.id)?.revision > user.revision)) people.set(user.id, user); known = asks; };
+  /** What was read, with what is known of each person. */
+  const withKnown = (admin) => admin && { ...admin, users: [...people.values()], pending: admin.pending?.filter(({ email }) => !dropped.has(email)) };
+  /** Whoever was told that what somebody else had changed could not be read has it in front once it is not `missing` any more. */
+  const nowRead = (missing, { problem, done } = state) => ({ ...(problem?.unread ? { problem: { ...problem, unread: missing(problem) } } : {}), ...(done?.problem?.unread ? { done: { ...done, problem: { ...done.problem, unread: missing(done.problem) } } } : {}) });
   /** Whether it has been read. */
-  const loadAdmin = (sure) => (last = readAdmin(++reads, sure));
-  async function readAdmin(mine, sure) {
-    const admin = await read(API + "admin").catch((error) => (error?.status === 403 ? false : null));
+  async function loadAdmin(sure) {
+    const mine = ++asks, admin = await read(API + "admin").catch((error) => (error?.status === 403 ? false : null));
     if (admin === false) return may({ ...state.me, admin: false });
-    if (mine < shown) return last;
-    if (admin) shown = mine;
-    set({ adminDown: !admin, ...(admin || sure === true ? { admin } : {}), ...(admin ? nowRead() : {}) });
-    if (admin && !state.team) await loadTeam();
-    return Boolean(admin);
+    // They administered when it was asked for, and do not any more.
+    if (!state.me?.admin) return false;
+    if (!admin) { if (mine > shown) set({ adminDown: true, ...(sure === true ? { admin } : {}) }); return false; }
+    const newest = mine > known, has = (id, revision) => admin.users.some((user) => user.id === id && user.revision >= revision);
+    if (newest) { people.clear(); dropped.clear(); }
+    const missing = ({ of }) => !newest && !has(of.id, of.revision + 1), told = nowRead(missing);
+    // One that lacks something that is known already does not say that all has been read.
+    const whole = [...people.values()].every(({ id, revision }) => has(id, revision)) && !told.problem?.unread && !told.done?.problem.unread;
+    admin.users.forEach(learn);
+    set({ ...told, ...(whole ? { adminDown: false } : {}), admin: withKnown(mine > shown || !state.admin ? admin : state.admin) });
+    shown = Math.max(shown, mine);
+    if (!state.team) await loadTeam();
+    return true;
   }
   /** A team that did not come is not an empty one: it stays `null`, and it is asked for again. */
-  const loadTeam = () => read("/api/admin/people").then(({ users }) => set({ team: users.filter((one) => !one.is_guest) }), () => {});
+  const loadTeam = () => read("/api/admin/people").then(({ users }) => state.me?.admin && set({ team: users.filter((one) => !one.is_guest) }), () => {});
   async function openItem() {
     const own = state.view === "problems" ? problemAt(state.open) : null, key = state.open, mine = ++run;
     if (!own) return state.item && set({ item: null });
@@ -191,24 +205,30 @@ export function createHelp({ read, send, address, drafts, offered, projects = {}
   const wentWrong = (answer) => { const problem = problemOf(answer.status, answer.body); return problem.kind === "down" ? { ...problem, said: sentence(answer) } : problem; };
   const where = () => `${state.view} ${state.open}`;
   let turns = 0;
+  /** The last thing pressed of each person, and whether it has had its yes. */
+  const pressed = new Map();
   /**
    * `yes`: what is known already from the yes, before it is read again. The answer is said where it was asked for. If they
    * are looking at something else when it comes, it goes in the line of what was done, with `whole`: whose it is, so that
-   * nobody takes it for what they have in front.
+   * nobody takes it for what they have in front. If something else of the same person was pressed after it, it says that it
+   * is of the one before (`earlier`), and a yes says nothing once the one after it has had its own.
    */
   async function act(action, path, body, title, { whole = title, yes = () => ({}) } = {}) {
     if (state.busy) return false;
-    const from = where(), turn = ++turns;
+    const from = where(), turn = ++turns, whose = body.id ?? body.email, own = { ok: false };
+    pressed.set(whose, own);
     set({ busy: action, problem: null, done: null });
     const answer = await send(API + path, body).catch(() => null), ok = answer?.status >= 200 && answer.status < 300;
+    // What was being read before the answer may not have what it says.
+    known = asks;
     // Somebody else had changed it: what there is now is read first, and then it is said to look at it. If it cannot be read, that is said.
-    const unread = answer?.status === 409 && !await loadAdmin();
-    const here = where() === from, problem = ok ? null : { action, of: body, ...(answer ? wentWrong(answer) : { kind: "unknown" }), ...(unread ? { unread } : {}) };
-    // What was being read before the yes does not have it.
-    if (ok) shown = reads + 1;
-    // Another one pressed meanwhile is still waiting for its own. Whoever does not administer any more is told no names.
+    const unread = answer?.status === 409 && !await loadAdmin() && !(userOf(body.id)?.revision > body.revision);
+    own.ok = ok;
+    const here = where() === from, after = pressed.get(whose), earlier = after !== own;
+    const problem = ok ? null : { action, of: body, ...(answer ? wentWrong(answer) : { kind: "unknown" }), ...(unread ? { unread } : {}), ...(earlier ? { earlier } : {}) };
+    // Another one pressed meanwhile is still waiting for its own, and what is said of it stays. Whoever does not administer any more is told no names.
     set({ ...(turn === turns ? { busy: null, problem: null } : {}), ...(ok ? yes() : {}),
-      ...(!state.me?.admin ? {} : problem && here ? { problem } : { done: { action, title: here ? title : whole, ...(problem ? { problem } : {}) } }) });
+      ...(!state.me?.admin || (ok && earlier && after.ok) ? {} : problem && here && !(earlier && state.problem) ? { problem } : { done: { action, title: here ? title : whole, ...(earlier ? { earlier } : {}), ...(problem ? { problem } : {}) } }) });
     if (ok) await loadAdmin();
     // The permission has changed: what they may see now is asked.
     else if (answer?.status === 403) await load({ quiet: true });
@@ -225,24 +245,31 @@ export function createHelp({ read, send, address, drafts, offered, projects = {}
     if (on === has(userOf(id), box)) boxes.delete(box); else boxes.set(box, on);
     set({ picked: { id, boxes } });
   }
+  /** What was sent over what there was of a person is, with the yes, the next one of them. What has been read since then has it already. */
+  const agreed = (user, change) => { learn({ ...user, ...change, revision: user.revision + 1 }); return { admin: withKnown(state.admin) }; };
   function allow(id) {
-    const { label, revision } = userOf(id), { picked } = state, now = { active: ticked(id), createRepos: state.admin.repositories.filter((repo) => ticked(id, repo)) };
-    // It is known of the revision it was sent over. What has been read since then has it already, and whatever came after it.
-    return act("person", "admin/user", { id, label, revision, ...now }, label, { yes: () => ({ admin: state.admin && { ...state.admin, users: state.admin.users.map((user) => (user.id === id && user.revision === revision ? { ...user, ...now } : user)) }, ...(state.picked === picked ? { picked: null } : {}) }) });
+    const user = userOf(id), { label, revision } = user, { picked } = state, now = { active: ticked(id), createRepos: state.admin.repositories.filter((repo) => ticked(id, repo)) };
+    return act("person", "admin/user", { id, label, revision, ...now }, label, { yes: () => ({ ...agreed(user, now), ...(state.picked === picked ? { picked: null } : {}) }) });
   }
-  const grant = (id, item, allow) => { const user = userOf(id); return act(allow ? "grant" : "revoke", "admin/grant", { id, revision: user.revision, repo: item.repo, number: item.number, allow }, refOf(item), { whole: `${user.label} · ${refOf(item)}` }); };
+  /** `said`: how it is said in their own page. `whole`: anywhere else, with whose it is. */
+  function reading(action, id, item, allow, said, whole) {
+    const user = userOf(id), { repo, number } = item, others = user.grants.filter((one) => keyOf(one) !== keyOf(item));
+    return act(action, "admin/grant", { id, revision: user.revision, repo, number, allow }, said, { whole, yes: () => agreed(user, { grants: allow ? [...others, { repo, number }] : others }) });
+  }
+  const grant = (id, item, allow) => reading(allow ? "grant" : "revoke", id, item, allow, refOf(item), `${userOf(id).label} · ${refOf(item)}`);
 
   return {
     state: () => state, subscribe(tell) { listeners.add(tell); return () => listeners.delete(tell); }, go, moved, load, more, loadAdmin, loadTeam, openItem, fresh, tell, resume, write, submit, userOf, ticked, pick, allow, grant, nameOf,
     closeForm, dismiss: () => set({ done: null }), forgive: () => set({ problem: null }),
-    share: (id, item, name) => { const user = userOf(id); return act("share", "admin/grant", { id, revision: user.revision, repo: item.repo, number: item.number, allow: true }, name, { whole: `${name} · ${refOf(item)}` }); },
+    share: (id, item, name) => reading("share", id, item, true, name, `${name} · ${refOf(item)}`),
     /** Then what they may do is said in their page, unless whoever added them has gone to do something else. */
     async add(person) {
-      const from = where(), ok = await act("added", "admin/user", { id: person.id, label: person.display_name || person.id, active: false, createRepos: [], revision: 0 }, person.display_name || person.id);
+      const from = where(), one = { id: person.id, label: person.display_name || person.id, active: false, createRepos: [], revision: 0 };
+      const ok = await act("added", "admin/user", one, one.label, { yes: () => agreed({ ...one, grants: [] }) });
       if (ok && where() === from) go({ abrir: `persona-${person.id}` }, { told: true });
       return ok;
     },
-    drop: (email) => act("drop", "admin/pending", { email }, email),
+    drop: (email) => act("drop", "admin/pending", { email }, email, { yes: () => { dropped.add(email); return { admin: withKnown(state.admin) }; } }),
     peek: (item) => read(`${API}issue?repo=${encodeURIComponent(item.repo)}&number=${item.number}`).then(({ title }) => title, () => null),
     /** The open ones. Of a list with more to read, at least those. */
     count: () => { const n = state.list.items.filter((item) => item.state === "open").length; return n && state.list.next != null ? T.least(n) : n; },

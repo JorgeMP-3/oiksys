@@ -1,4 +1,8 @@
-// The Spanish text of Citas: what its page shows and what it puts in Inicio and in the page of a client.
+// The Spanish text of Citas: what its page shows and what it puts in Inicio and in the page of a client. In the page, a company
+// with a word of its own for its clients reads that one (docs/contracts/oiksys-shell-v1.md). What the server says has no such word.
+const { clientText = (text) => text, agree = (masculine) => masculine } = globalThis.oiksysWords ?? {};
+const refused = clientText("Ya no puedes apuntar citas de ese cliente. Lo da quien administra, en Permisos.");
+
 export default {
   title: "Citas", make: "Nueva cita", loading: "Cargando las citas…",
   previous: "Semana anterior", next: "Semana siguiente", today: "Hoy", none: "No hay citas esta semana.", noneToday: "Hoy no hay citas.",
@@ -8,7 +12,7 @@ export default {
   sure: (time, name) => `¿Anular la cita de las ${time} con ${name}?`, sureAbout: "Deja de salir en la agenda y en Inicio.",
   form: { who: "Quién viene", pick: "Elige a alguien", day: "Día", time: "Hora", reason: "Para qué", save: "Guardar cita", move: "Guardar cambio", saving: "Guardando…", close: "Cancelar", leave: "Cerrar" },
   failed: "No se ha podido guardar. Prueba otra vez.",
-  refused: { 403: "Ya no puedes apuntar citas de ese cliente. Lo da quien administra, en Permisos.", 404: "Ya no puedes apuntar citas de ese cliente. Lo da quien administra, en Permisos.", 422: "No se ha guardado. Revisa el día, la hora y para qué es." },
+  refused: { 403: refused, 404: refused, 422: "No se ha guardado. Revisa el día, la hora y para qué es." },
   // Nobody knows whether it was saved: the answer did not come.
   unsure: "No ha llegado la respuesta y no se sabe si la cita se ha guardado. Reintenta: no se apunta dos veces. Si cierras, la agenda te dice si está.",
   unsureMove: "No ha llegado la respuesta y no se sabe si el cambio se ha guardado. Reintenta. Si cierras, la agenda te dice cómo está la cita.",
@@ -26,7 +30,7 @@ export default {
   retry: "Reintentar", unknown: "Esa cita ya no está.",
   // Who may see appointments and has no client yet: the company has none, or none of this person's is active.
   waiting: {
-    company: { title: "Primero hace falta un cliente", about: "Cada cita es con un cliente de la empresa, y no hay ninguno en activo. Los registra quien administra, en Clientes. Después, las citas salen aquí.", go: "Ir a Clientes", href: "/next/clientes/" },
-    person: { title: "No tienes ningún cliente en activo", about: "Los clientes que tienes en Citas ya no están en activo. Si necesitas otros, pídeselos a quien administra." },
+    company: { title: clientText("Primero hace falta un cliente"), about: clientText(agree("Cada cita es con un cliente de la empresa, y no hay ninguno en activo. Los registra quien administra, en Clientes. Después, las citas salen aquí.", "Cada cita es con un cliente de la empresa, y no hay ninguna en activo. Las registra quien administra, en Clientes. Después, las citas salen aquí.")), go: clientText("Ir a Clientes"), href: "/next/clientes/" },
+    person: { title: clientText("No tienes ningún cliente en activo"), about: clientText(agree("Los clientes que tienes en Citas ya no están en activo. Si necesitas otros, pídeselos a quien administra.", "Los clientes que tienes en Citas ya no están en activo. Si necesitas otras, pídeselas a quien administra.")) },
   },
 };

@@ -62,7 +62,7 @@ import { createDirectoryService } from "./directory.mjs";
 import { JevStore, createJevService } from "./jev.mjs";
 import { EventsStore, createEventsService } from "./events.mjs";
 import { FILE_CSP, NO_LOOKUPS, OPEN_FONT, framingCsp, PublishedTools, readBoxCatalogue, boxConfig, withGuard, admissibleDocument, toolCsp, toolPageCsp, toolPage, toolInFrame, mayUse } from "./tools.mjs";
-import { INSTALLATION, SERVICES } from "./installation.mjs";
+import { CLIENT_NOUN, INSTALLATION, SERVICES, builtNoun } from "./installation.mjs";
 import { TeamActions } from "./team-actions.mjs";
 
 const COOKIE = "__Host-nexo", FLOW = "__Host-nexo-flow", MCP_FLOW = "__Host-mcp-connect", OIDC = "oidc";
@@ -151,7 +151,7 @@ const pause = ms => new Promise(done => setTimeout(done, ms));
 const unsent = error => error instanceof OAuthError && error.code === "upstream_unreachable";
 
 export function createBffServer(config, { fetchImpl = fetch, now = Date.now, profileHandler = handleProfile, db: injected, catalogue = packagedCatalogue, toolPermission: toolPermissionOverride, setTimer = setInterval, clearTimer = clearInterval, timingLog, renderFrame = writeFrame } = {}) {
-  const assets = publicAssets(config.dist);
+  const assets = publicAssets(config.dist), noun = builtNoun(config.dist);
   // All the state lives in PostgreSQL: two instances with the same key share sessions, CSRF and flows.
   const cspReports = cspCollector(now);
   const allowSearch = searchRateLimit(now);
@@ -180,15 +180,15 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   const membershipReady = membership.prepare().then(() => true, () => false);
   const store = new SessionStore({ db, key: config.key, now });
   const personalTokens = createPersonalTokens(db, now);
-  const settings = new SettingsStore(db, config.matrix, now);
+  const settings = new SettingsStore(db, config.matrix, now, noun);
   const roles = new RoleStore(db, config.matrix, config.ownerIds, now, settings);
   roles.membership = membership;
   const registry = new ClientRegistry(db, now, Boolean(config.eventsOutbox));
   const sectionAccess = new AccessStore(db, config.matrix, roles, now);
-  const views = new ViewsStore({ db, matrix: config.matrix, roles, access: sectionAccess, now });
+  const views = new ViewsStore({ db, matrix: config.matrix, roles, access: sectionAccess, now, noun });
   // Permissions by person (oiksys.permisos.v1). The API for services only exists with credentials and with the
   // peer «proxy» of the identity of the modules: it arrives through the internal listener.
-  const permissions = new PermissionsStore(db, config.matrix, roles, now);
+  const permissions = new PermissionsStore(db, config.matrix, roles, now, noun);
   const permissionsService = createPermissionsService({ store: permissions, services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
   const planeIdentityService = createPlaneIdentityService({ db, services: config.permissions?.services ?? null,
@@ -755,7 +755,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       () => useViews ? views.menuOrder(user) : undefined);
     return personMenu({ matrix: config.matrix, user, see: id => id === "webs" ? webAccess : roles.canSee(user, id, levels), readable, applications,
       connected: plane_connected, workspace: config.workspace, search, approve: capabilities.format_approvals,
-      events: config.events, gallery: Boolean(publishedTools), ...own });
+      events: config.events, gallery: Boolean(publishedTools), noun, ...own });
   }
   const pageOf = session => pageFor({ user: session.user, plane_connected: planeConnected(session),
     views: config.views, search: config.search,
@@ -1897,12 +1897,13 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   const timer = setTimer(() => { flushRevocations().catch(() => {}); invitations?.drain().catch(() => {}); adoptedResends?.drain().catch(() => {}); if (mfa?.gateway) mfa.drain().catch(() => {});
     events.prune().catch(() => {}); teamActions?.recoverPending().catch(() => {}); homeTimes.tick(); if (consentStore) { consentStore.expireUnassigned().catch(() => {}); consentStore.scrubTerminals().catch(() => {}); } }, 30_000).unref();
   server.on("close", () => { clearTimer(timer); homeTimes.close(); if (!injected) db.close().catch(() => {}); });
-  return Object.assign(server, { db, pageFor, membershipReady, sessionStore: store, roleStore: roles, websStore: webs.store, permisosStore: permissions, flushRevocations });
+  return Object.assign(server, { db, noun, pageFor, membershipReady, sessionStore: store, roleStore: roles, websStore: webs.store, permisosStore: permissions, flushRevocations });
 }
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   process.umask(0o077);
   loadConfig().then(async config => {
     const server = createBffServer(config);
+    if (JSON.stringify(builtNoun(config.dist)) !== JSON.stringify(CLIENT_NOUN)) console.warn("installation.clientNoun has changed since the portal was built: it goes on with the one before until it is built again");
     // It does not listen with a schema older than its own: the migrations go first, with `node src/db.mjs migrar`.
     if (!await ready(server.db) || !await server.membershipReady) { await server.db.close(); throw new Error("schema"); }
     installLastResort();

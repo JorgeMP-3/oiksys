@@ -74,6 +74,15 @@ A module **never writes the product's name by hand**. It writes a template with 
 `tests/brand-modules.test.mjs` fails if a file of `modulos/*/web/` writes the name, leaves a template outside
 `data-oiksys-marca` or loads `marca.js` too late.
 
+## The company's word for its clients
+
+A company may call them something else, “pacientes” or “obras” ([installation vocabulary](installation-vocabulary.md)).
+When it does, `marca.js` also gives `globalThis.oiksysWords`: `clientText(text)` puts the word in a text of the page,
+`phrase` does it in the literal parts of a template, `agree(masculine, feminine)` chooses the form that agrees with it,
+and `invited(client, person)`, the text for a person from outside who signs in. Without a word of its own there is no
+`oiksysWords`, and a module shows its texts as they are. Only the texts of the module go through them, never a name, a
+figure or an identifier. A text with `{company}` does not either: the build has already written the name there.
+
 ## Variables and components
 
 `shell.css` gives them on `body.ox`, in light and in dark. A module uses their **names**; the colours, sizes and shapes
@@ -137,6 +146,8 @@ sees the frame at `/_app/<door>/<path>/…`, and **the server of the application
   the light and the dark work. `pre.js` goes before it. The look is `tokens.css` and `frame.css`
   ([`oiksys-frame.v1`](oiksys-frame-v1.md)), or `styles.css` and `shell.css` of this page, or none. The page around it already shows the title, on the ground
   `var(--ok-surface)`: with the same one behind it and its margins, 1.5rem and 1rem on a phone, nobody sees where the frame begins.
+- **Uses the word of the company for its clients,** if its texts name them: `marca.js`, after `application.js`, gives it as to
+  [any module](#the-companys-word-for-its-clients).
 - **Writes relative addresses.** From `/citas/`, its API is `../api/citas/v1/lista` and its style, `page.css`. An address that
   begins with `/` is of the portal, and only the files above are given. A redirect does begin with its own path:
   `Location: /citas/nueva`, or `/api/citas/…`. Any other is taken away.

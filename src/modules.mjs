@@ -2,6 +2,7 @@ import { APPLICATIONS } from "./installation-roles.mjs";
 import { BUILT_INS as SHARED, RESERVED, CLIENT_MODULES as CLIENTS, ACTION_OWNERS as OWNERS } from "../devkit/modules/catalogue.mjs";
 export { ACTIONS } from "../devkit/modules/catalogue.mjs";
 import { SERVICES } from "./installation.mjs";
+import { clientText } from "../public/_frame/v1/client-words.js";
 
 // Portal-only policy and the historical order of the identities.
 const portal = {
@@ -19,6 +20,8 @@ export const INSTALLED = new Map(APPLICATIONS.map(app => [app.id, app]));
 const modules = [...BUILT_INS, ...APPLICATIONS];
 export const RESERVED_NAMES = new Set([...RESERVED, ...APPLICATIONS.flatMap(m => [m.id, m.path])]);
 export const APPS = modules.filter(m => m.label).map(m => ({ id: m.id, label: m.label, por_cliente: !!m.perClient }));
+/** The same ones as they are read, with the noun of the portal. */
+export const namedApps = (noun) => APPS.map(app => app.id === "clientes" ? { ...app, label: clientText(app.label, noun) } : app);
 // Keep the directory first in standalone installations and preserve the existing order elsewhere.
 if (!SERVICES.plane) APPS.sort((a, b) => Number(b.id === "clientes") - Number(a.id === "clientes"));
 export const APP_ACTIONS = Object.fromEntries(modules.filter(m => m.actions).map(m => [m.id, m.actions]));

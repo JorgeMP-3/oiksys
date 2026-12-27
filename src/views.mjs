@@ -5,7 +5,8 @@
 import T from "./es.mjs";
 import { randomUUID } from "node:crypto";
 import { UUID } from "./roles.mjs";
-import FRAME from "../public/_frame/v1/es.js";
+import { clientText } from "../public/_frame/v1/client-words.js";
+import { CLIENT_NOUN } from "./installation.mjs";
 import { sectionName, TOP, menuAreas } from "../public/_frame/v1/menu-model.js";
 
 export const VIEWS_SCHEMA = "oiksys-views.v1";
@@ -72,7 +73,8 @@ export class ViewsStore {
    * @param {{ db: object, matrix: object, roles: object, access: object, now?: () => number }} o
    *   roles: the RoleStore (who administers); access: the AccessStore (the role's access to each section).
    */
-  constructor({ db, matrix, roles, access, now = Date.now }) {
+  constructor({ db, matrix, roles, access, now = Date.now, noun = CLIENT_NOUN }) {
+    this.text = (text) => clientText(text, noun);
     this.db = db; this.matrix = matrix; this.roles = roles; this.access = access; this.now = now;
     this.roleIds = matrix.roles.map(r => r.id).filter(id => id !== "client");
   }
@@ -85,10 +87,10 @@ export class ViewsStore {
     const ordered = [...order.map(id => visible.find(s => s.id === id)).filter(Boolean),
       ...visible.filter(s => !order.includes(s.id))];
     const entries = ordered.map(s => ({ id: s.id, title: sectionName(this.matrix, s), kind: s.status === "module" ? "module" : "section" }));
-    entries.push({ id: "clients", title: FRAME.frame.entries.clients, kind: "section" });
+    entries.push({ id: "clients", title: this.text("Clientes"), kind: "section" });
     for (const tool of tools) entries.push({ id: `tool:${tool.id}`, title: tool.title, kind: "tool", path: tool.path });
     const seen = new Set(entries.map(e => e.id));
-    const blocks = BLOCKS.filter(b => seen.has(b.section)).filter(b => person.role ? ["full", "partial"].includes(levels?.[b.section]) : ["home", "results", "studio", "paid"].includes(b.section)).map(({ id, title, route }) => (route ? { id, title, route } : { id, title }));
+    const blocks = BLOCKS.filter(b => seen.has(b.section)).filter(b => person.role ? ["full", "partial"].includes(levels?.[b.section]) : ["home", "results", "studio", "paid"].includes(b.section)).map(({ id, title, route }) => ({ id, title: this.text(title), ...(route ? { route } : {}) }));
     const roleMenu = this.matrix.roles.find(role => role.id === person.role)?.menu;
     const builtin = roleMenu?.map(id => id.startsWith("tool:") ? entries.find(e => e.path === "/m/" + id.slice(5) + "/")?.id : id)
       .filter(id => seen.has(id)) ?? [...seen];

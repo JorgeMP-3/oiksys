@@ -12,9 +12,11 @@ import { justInstalled } from "./just-installed.mjs";
 
 const APP = "appointments";
 
-/** Prepares the installation and gives what starts a company in it, as justInstalled(). `day`: today, for its server. */
-export async function companyWithAppointments(t, options = {}) {
-  const start = await justInstalled(t, { ...options, applications: [APP] });
+/** Prepares the installation and gives what starts a company in it, as justInstalled(). */
+export const companyWithAppointments = async (t, options = {}) => withAppointments(await justInstalled(t, { ...options, applications: [APP] }));
+
+/** What starts a company, as `start` does, with Citas beside it. Its installation already has the application. `day`: today, for its server. */
+export async function withAppointments(start) {
   const { createIdentitySigner, IDENTITY_ISSUER } = await import("../src/identity/jwt.mjs"), { parseServices, tokenHash } = await import("../src/permissions.mjs"), { ROUTES } = await import("../src/modules.mjs");
   const { applicationDoor } = await import("./application-door.mjs"), { demoOrigin } = await import("../deploy/demo.mjs");
   return async ({ day = localDay, ...more } = {}) => {
