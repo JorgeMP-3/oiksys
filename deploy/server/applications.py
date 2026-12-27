@@ -39,8 +39,10 @@ def policy(site):
 
 def known_zone(name):
     """Node takes a name it does not know for UTC and says nothing, so it is refused here."""
-    # A minimal server may have no list of zones.
     zones = zoneinfo.available_timezones()
+    # A minimal server may have no list. The zone of an installation that does not name one needs none.
+    if not zones and name != "Europe/Madrid":
+        raise ValueError(f"This server has no list of time zones to look for {name} in. Install tzdata and try again.")
     if not isinstance(name, str) or not name or zones and name not in zones:
         raise ValueError(f"Unknown time zone {name}. Use a name such as Europe/Madrid, "
                          "Atlantic/Canary or America/Mexico_City.")

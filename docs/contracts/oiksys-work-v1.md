@@ -107,7 +107,8 @@ again.** Nothing it sends is taken for HTML, nor for a link.
 
   Each item needs an `id` and a `title`, in text and not empty, and no other item may have that `id`. The rest is optional. `due` is `YYYY-MM-DD` or `null`:
   the day says in which group it goes, by [the day of the company](#data), and without one it is «Sin fecha». The row opens the page of the application with `?item=<id>`. An answer with
-  something else is not believed by halves: Inicio says that the application could not be read. A text that is too long is cut with «…»: 200 characters in
+  something else, such as a `due` that is not a day or a `client` without `id` and `name`, is not believed by halves: Inicio says that
+  the application could not be read. A text that is too long is cut with «…»: 200 characters in
   `title` and in the name, 120 in `context` and 2,000 in `text`.
 - **The name of the client** may be missing. An application of the [standalone server](oiksys-modulo-v1.md#package-for-the-standalone-server)
   only learns identifiers. Inicio then writes it, also first in the line under the title, from the clients

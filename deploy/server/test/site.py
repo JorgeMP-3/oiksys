@@ -190,6 +190,19 @@ class Installation(unittest.TestCase):
                 self.setup(self.args)
             self.assertFalse(self.state.exists())
 
+    @patch("os.chown")
+    def test_a_zone_that_cannot_be_looked_for_is_not_taken_for_a_good_one(self, _chown):
+        with patch("zoneinfo.available_timezones", return_value=set()):
+            for zone in ("Canarias", "Atlantic/Canary"):
+                self.args.time_zone = zone
+                with self.assertRaisesRegex(ValueError, f"no list of time zones to look for {zone} in. Install tzdata"):
+                    self.setup(self.args)
+                self.assertFalse(self.state.exists())
+            # The one that is taken when nobody names another needs no list.
+            self.args.time_zone = "Europe/Madrid"
+            self.setup(self.args)
+        self.assertTrue(self.state.exists())
+
     @patch("socket.create_connection", side_effect=ConnectionRefusedError)
     def test_missing_public_certificate_fails_setup(self, _connect):
         with self.assertRaisesRegex(self.ops["OperatorError"], "HTTPS.*oiksys-proxy-1.*oiksys stop.*oiksys start"):

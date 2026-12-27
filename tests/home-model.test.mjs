@@ -230,10 +230,16 @@ test("Inicio reads the first page of the pieces, and says that there are more to
 // The rows of the applications of the installation (oiksys-work.v1, «Installed applications»).
 const VISITS = { id: "visits", label: "Citas", icon: "apps", href: "/visits/", home: "/api/visits/v1/home" }, sentBy = (...items) => applicationRows({ schema_version: "oiksys-work.v1", items }, VISITS);
 test("a row of an application opens in it, goes with its day and is beside its client with the identifier alone", () => {
-  const rows = sentBy({ id: "a/b", title: "09:15 · Clase", due: "2026-12-25", client: { id: "cl_1" }, href: "https://evil.example/", completion: { label: "Ha llegado", past: "Apuntado" }, revision: 0 }, { id: "c", title: "Taller", due: "2026-02-30", client: "cl_1" });
+  const rows = sentBy({ id: "a/b", title: "09:15 · Clase", due: "2026-12-25", client: { id: "cl_1" }, href: "https://evil.example/", completion: { label: "Ha llegado", past: "Apuntado" }, revision: 0 }, { id: "c", title: "Taller", due: null, client: null });
   assert.deepEqual(rows.map(({ key, label, href, actions, client, due }) => [key, label, href, actions, client, due]), [["app:visits:a/b", "Citas", "/visits/?item=a%2Fb", ["open"], { id: "cl_1", name: "" }, "2026-12-25"], ["app:visits:c", "Citas", "/visits/?item=c", ["open"], null, null]], "what is done, is done in the application");
   assert.deepEqual(listsOf(rows, { now }).mine.map((group) => [group.id, group.rows.map((one) => one.title)]), [["today", ["09:15 · Clase"]], ["undated", ["Taller"]]]);
   assert.deepEqual(byClient(listsOf(rows, { now }), [{ id: "cl_1", name: "Uno" }]).get("cl_1").map((one) => one.title), ["09:15 · Clase"]);
+  // With a field that is not what the contract says, nothing of that answer is believed: a day that does not exist is not «Sin fecha».
+  const good = { id: "a", title: "Clase" };
+  for (const wrong of [{ due: "2026-02-30" }, { due: "28/12/2026" }, { due: "" }, { due: 0 }, { client: "cl_1" }, { client: {} }, { client: { id: 7, name: "Uno" } }, { client: { id: "cl_1", name: 7 } }, { context: 7 }, { text: ["a"] }, { title: " " }, { id: null }])
+    assert.throws(() => sentBy({ id: "b", title: "Taller" }, { ...good, ...wrong }), { status: 502 }, JSON.stringify(wrong));
+  for (const wrong of [null, "a"]) assert.throws(() => sentBy(wrong), { status: 502 });
+  assert.equal(sentBy({ ...good, due: null, client: null, context: "", text: "", other: 7 }, { id: "b", title: "Taller", client: { name: "Uno" } }).length, 2);
   const long = "🐕".repeat(3000), [one] = sentBy({ id: "a", title: long, context: long, text: long, client: { id: "cl_a", name: long } });
   assert.deepEqual([one.title, one.context, one.body, one.client.name].map((text) => Array.from(text).length), [200, 120, 2000, 200], "a text that is too long fills no screen");
 });

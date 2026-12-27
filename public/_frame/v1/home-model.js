@@ -237,12 +237,14 @@ const cut = (value, most) => { const whole = text(value); return whole.length > 
  * that answer is believed: Inicio says that the application could not be read, and not that there is less to do.
  */
 export function applicationRows(value, app) {
-  const source = "app:" + app.id, seen = new Set();
+  const source = "app:" + app.id, seen = new Set(), said = (value) => value == null || typeof value === "string";
+  const right = ({ id, title, due, client, context, text: body }) => text(id) && text(title) && !seen.has(id) && said(context) && said(body) && (due == null || day(due))
+    && (client == null || ((text(client.id) || text(client.name)) && said(client.id) && said(client.name)));
   if (value?.schema_version !== "oiksys-work.v1" || !Array.isArray(value.items)) invalid(source);
   return value.items.map((item) => {
-    if (!text(item?.id) || !text(item.title) || seen.has(item.id)) invalid(source);
+    if (!item || !right(item)) invalid(source);
     seen.add(item.id);
-    const client = text(item.client?.id) || text(item.client?.name) ? { id: text(item.client.id) || null, name: cut(item.client.name, LONG.client) } : null;
+    const client = item.client ? { id: text(item.client.id) || null, name: cut(item.client.name, LONG.client) } : null;
     return row(source, item.id, "decision", { title: cut(item.title, LONG.title), label: app.label, icon: app.icon, client, context: cut(item.context, LONG.context), due: day(item.due), body: cut(item.text, LONG.text),
       href: app.href + "?item=" + encodeURIComponent(item.id), actions: ["open"] });
   });

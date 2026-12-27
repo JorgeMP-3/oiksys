@@ -299,6 +299,18 @@ for (const { name, launch, context } of browsers()) {
       await week(page).getByText("Ajedrez Norte").waitFor();
     });
 
+    open("the first click after registering the first client opens the agenda", async ({ page, client, put, origin }) => {
+      await put([{ ...all("leer"), role: "admin" }, { ...all("editar"), role: "admin" }, { ...all("leer", "clientes"), role: "admin" }]);
+      await page.goto(origin + "/citas/");
+      await page.getByText("Primero hace falta un cliente").waitFor();
+      await page.getByRole("link", { name: "Ir a Clientes" }).click();
+      await page.waitForURL("**/next/clientes/");
+      await client("Coral del Puerto");
+      await page.goto(origin + "/citas/");
+      await page.getByRole("button", { name: "Nueva cita" }).click();
+      await page.getByLabel("Quién viene").selectOption({ label: "Coral del Puerto" });
+    });
+
     open("an owner without the permission reads where they give it to themselves, and anybody else, whom to ask", async ({ page, enter, origin }) => {
       await page.goto(origin + "/citas/");
       await page.waitForURL("**/_shell/sin-acceso/appointments/");
