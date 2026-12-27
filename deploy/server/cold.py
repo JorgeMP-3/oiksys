@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import tarfile
 import applications
+from addresses import tailnet_ports
 
 INVENTORY = ".backup-v1.json"
 CLUSTER = "postgres/18/docker"
@@ -68,12 +69,18 @@ def validate(root):
         check_release(root / "previous")
     if lab:
         require((root / "release/deploy/server/test/lab.yaml").is_file())
+    ports = tailnet_ports(lab, settings["PORTAL"], settings["LOGIN"])
+    if ports:
+        require((root / "release/deploy/server/test/tailnet.yaml").is_file())
+        require((root / "release/deploy/server/test/portal.caddy").is_file())
+    elif lab:
         for name in ("root.crt", "root.key"):
             require((root / "caddy/caddy/pki/authorities/local" / name).stat().st_size)
-    for domain in (settings["LOGIN"], settings["PORTAL"]):
-        certs = root / "caddy/caddy/certificates"
-        require(any((folder / (domain + ".key")).is_file() and (folder / (domain + ".crt")).is_file()
-                    for folder in certs.glob("*/" + domain)))
+    if not ports:
+        for domain in (settings["LOGIN"], settings["PORTAL"]):
+            certs = root / "caddy/caddy/certificates"
+            require(any((folder / (domain + ".key")).is_file() and (folder / (domain + ".crt")).is_file()
+                        for folder in certs.glob("*/" + domain)))
     cluster = root / CLUSTER
     require((cluster / "PG_VERSION").read_text().strip() == "18" and not (cluster / "postmaster.pid").exists())
     for name in ("global/pg_control", "global/pg_filenode.map", "postgresql.conf", "pg_hba.conf"):

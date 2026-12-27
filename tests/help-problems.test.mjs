@@ -10,13 +10,14 @@ const REPO = "ejemplo/portal", failing = (status) => Object.assign(new Error("no
 const problem = (number, state = "open") => ({ repo: REPO, number, title: `Problema ${number}`, state, updatedAt: "2026-12-20T10:00:00Z" });
 const administration = (over = {}) => ({ users: [{ id: "ana", label: "Ana", active: true, createRepos: [REPO], grants: [], revision: 1 }], repositories: [REPO], pending: [], requests: [], activity: [], ...over });
 
-/** The module, in memory: what it has, twenty by twenty, and `broken`, what does not answer now. */
-function page({ items = [], admin = null, search = "", write = () => ({ status: 200, body: {} }), createRepos = [REPO] } = {}) {
+/** The module, in memory: what it has, twenty by twenty; `broken`, what does not answer now, and `slow`, what takes long. */
+function page({ items = [], admin = null, search = "", write = () => ({ status: 200, body: {} }), createRepos = [REPO], slow = new Map() } = {}) {
   const broken = new Map(), asked = [], place = { search }, module = { items, admin, createRepos };
   const read = async (url) => {
     const { pathname, searchParams } = new URL(url, "http://example.invalid"), path = pathname.replace("/api/issues/", "");
     asked.push(path);
     const key = path === "issues" ? `issues ${searchParams.get("offset")}` : path;
+    await slow.get(key);
     if (broken.has(key)) throw failing(broken.get(key));
     if (path === "me") return { id: "ana", label: "Ana", admin: Boolean(module.admin), createRepos: module.createRepos, grants: module.items.map(({ repo, number }) => ({ repo, number })) };
     if (path === "issues") { const from = Number(searchParams.get("offset")); return { items: module.items.slice(from, from + 20), nextOffset: from + 20 < module.items.length ? from + 20 : null }; }
@@ -201,7 +202,10 @@ test("what somebody else changes in the permissions is not undone by saving othe
   await start();
   help.pick("ana", false, REPO);
   elsewhere({ active: false });
+  const seen = [], stop = help.subscribe(() => help.state().problem && seen.push(shown()));
   assert.equal(await help.allow("ana"), false);
+  stop();
+  assert.deepEqual(seen, [[false, false, false]], "it is said to look at them once they are the ones there are now");
   assert.deepEqual([help.state().problem.kind, shown(), now()], ["changed", [false, false, false], { active: false, createRepos: [REPO] }]);
   await help.allow("ana");
   assert.deepEqual(now(), { active: false, createRepos: [] });
@@ -219,6 +223,108 @@ test("what somebody else changes in the permissions is not undone by saving othe
   assert.deepEqual(shown(), [false, true, true]);
   help.go({ abrir: null });
   assert.equal(help.state().picked, null);
+});
+
+test("the answer of one person is never said as if it were of the next, and holds nothing back there", async () => {
+  const person = (id, label) => ({ id, label, active: true, createRepos: [REPO], grants: [], revision: 1 }), CHANGED = { status: 409, body: { error: "Los permisos han cambiado. Recarga el panel." } }, YES = { status: 200, body: {} };
+  const settle = async () => { for (let i = 0; i < 5; i++) await new Promise(setImmediate); };
+  /** On the page of Ana, with what is sent waiting until it is answered, and the reads that `slow` names until they are let go. */
+  const start = async () => {
+    const sent = [], slow = new Map(), made = page({ items: [problem(1), problem(2)], admin: administration({ users: [person("ana", "Ana"), person("luis", "Luis")] }), search: "?ver=problemas&abrir=persona-ana", slow, write: (url, body) => new Promise((answer) => sent.push({ body, answer })) });
+    await made.help.load();
+    return { ...made, sent, slow };
+  };
+  const said = ({ problem: beside, done }) => [beside?.kind ?? null, done && [done.title, done.problem?.kind ?? null]];
+
+  // It says no, and while the page reads what there is now they go to somebody else.
+  let { help, sent, slow } = await start(), free;
+  help.pick("ana", false);
+  const first = help.allow("ana");
+  slow.set("admin", new Promise((go) => { free = go; }));
+  sent[0].answer(CHANGED);
+  await settle();
+  help.go({ abrir: "persona-luis" });
+  assert.equal(help.state().busy, null, "the button of the next one is not waiting for the one before");
+  help.pick("luis", false);
+  slow.clear();
+  const second = help.allow("luis");
+  free();
+  assert.equal(await first, false);
+  assert.deepEqual([said(help.state()), help.state().busy], [[null, ["Ana", "changed"]], "person"], "it says whose it is, and the other one is still being saved");
+  // What was sent is of each of them, and only what was changed in their own page.
+  assert.deepEqual(sent.map(({ body }) => [body.id, body.label, body.active, body.revision]), [["ana", "Ana", false, 1], ["luis", "Luis", false, 1]]);
+  sent[1].answer(YES);
+  assert.equal(await second, true);
+  assert.deepEqual([said(help.state()), help.state().busy], [[null, ["Luis", null]], null]);
+
+  // Whoever stays, or is back there when it comes, reads it beside the button.
+  for (const away of [false, true]) {
+    ({ help, sent } = await start());
+    help.pick("ana", false);
+    const saving = help.allow("ana");
+    if (away) { help.go({ abrir: "persona-luis" }); help.go({ abrir: "persona-ana" }); }
+    sent[0].answer(CHANGED);
+    await saving;
+    assert.deepEqual(said(help.state()), ["changed", null]);
+    help.go({ abrir: "persona-luis" });
+    assert.deepEqual(said(help.state()), [null, null], "and it does not go with them to the next one");
+  }
+
+  // Of a problem that is shared, or given to read: the yes and the no say of whom and which, once they are elsewhere.
+  for (const [does, opened, there, away] of [
+    [(help) => help.share("ana", problem(1), "Ana"), `${REPO}/1`, "Ana", "Ana · portal #1"],
+    [(help) => help.grant("ana", problem(1), true), "persona-ana", "portal #1", "Ana · portal #1"],
+    [(help) => help.grant("ana", problem(1), false), "persona-ana", "portal #1", "Ana · portal #1"],
+  ]) for (const next of [opened, `${REPO}/2`, "persona-luis"]) for (const answer of [YES, CHANGED, { status: 503, body: null }]) {
+    ({ help, sent } = await start());
+    help.go({ abrir: opened });
+    const doing = does(help), kind = answer === YES ? null : answer === CHANGED ? "changed" : "down";
+    help.go({ abrir: next });
+    sent[0].answer(answer);
+    await doing;
+    assert.deepEqual(said(help.state()), next === opened ? (kind ? [kind, null] : [null, [there, null]]) : [null, [away, kind]], `${opened} ${next} ${kind}`);
+  }
+
+  // What there is now cannot be read: nobody is told to look at it until it is, there or wherever they are.
+  for (const next of ["persona-ana", "persona-luis"]) {
+    const one = await start(), unread = () => { const { problem, done } = one.help.state(); return (problem ?? done.problem).unread; };
+    one.help.pick("ana", false);
+    const saving = one.help.allow("ana");
+    one.help.go({ abrir: next });
+    one.broken.set("admin", 503);
+    one.sent[0].answer(CHANGED);
+    await saving;
+    assert.deepEqual([unread(), one.help.state().adminDown], [true, true]);
+    await one.help.loadAdmin();
+    assert.equal(unread(), true);
+    one.broken.clear();
+    one.module.admin = administration({ users: [{ ...person("ana", "Ana"), createRepos: [], revision: 2 }, person("luis", "Luis")] });
+    await one.help.loadAdmin();
+    assert.deepEqual([unread(), said(one.help.state()), one.help.ticked("ana", REPO)], [false, next === "persona-ana" ? ["changed", null] : [null, ["Ana", "changed"]], false]);
+  }
+
+  // Adding somebody leads to their page, but takes nobody out of what they are changing meanwhile.
+  for (const next of [null, "persona-luis"]) {
+    ({ help, sent } = await start());
+    help.go({ abrir: null });
+    const adding = help.add({ id: "eva", display_name: "Eva" });
+    if (next) { help.go({ abrir: next }); help.pick("luis", false); }
+    sent[0].answer(YES);
+    await adding;
+    assert.deepEqual([help.state().open, help.state().picked?.id ?? null, said(help.state())], [next ?? "persona-eva", next && "luis", [null, ["Eva", null]]]);
+  }
+
+  // The reading after the no says that they do not administer any more: nobody is named to them.
+  for (const next of ["persona-ana", "persona-luis"]) {
+    const one = await start();
+    one.help.pick("ana", false);
+    const saving = one.help.allow("ana");
+    one.help.go({ abrir: next });
+    one.broken.set("admin", 403);
+    one.sent[0].answer(CHANGED);
+    await saving;
+    assert.deepEqual([said(one.help.state()), one.help.administers()], [[null, null], "denied"]);
+  }
 });
 
 test("what was saved is what is seen, also when it cannot be read again", async () => {

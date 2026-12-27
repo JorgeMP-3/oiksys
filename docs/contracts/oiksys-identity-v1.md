@@ -17,7 +17,12 @@ Before asking, it deletes every `X-Oiksys-*` header that comes from outside. The
 |---|---|
 | `X-Oiksys-Module` | The module that owns the address, from the table below. Never from the request |
 | `X-Forwarded-Method`, `X-Forwarded-Uri` | The real method and the original address |
-| `Cookie`, `Origin`, `X-CSRF-Token`, `Sec-Fetch-Mode`, `Sec-Fetch-Site`, `Accept` | As they came |
+| `Cookie`, `Origin`, `X-CSRF-Token`, `Sec-Fetch-Mode`, `Sec-Fetch-Site`, `Accept` | As they came, with the cookie names below for the Tailscale lab |
+
+Only in the [Tailscale lab](../tailnet-lab.md), the proxy adds `lab-<portal port>-` after `__Host-` on the
+portal's outgoing cookies, including sign-out. It ignores the ordinary portal session and flow cookies and
+removes this lab's prefix before asking the portal. This keeps the portal's own cookie names and checks
+unchanged. The browser still sends cookies to other HTTPS ports on that host.
 
 | `X-Oiksys-Module` | Addresses, also under `/api/` |
 |---|---|

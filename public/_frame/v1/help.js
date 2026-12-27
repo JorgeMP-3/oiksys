@@ -43,12 +43,14 @@ help.subscribe(show);
 show();
 addEventListener("popstate", help.moved);
 addEventListener("hashchange", () => { const again = meantBy(location.hash, location.search); if (!again) return; help.go({ ver: again.ver, abrir: again.abrir }, { replace: true }); if (again.form) tell("", again.kind); toAdmin(again); });
-const view = mountHelp(place, { help, about, news, data, guides: () => guides, who: () => who, tell, pages: PAGES });
+const view = mountHelp(place, { help, about, news, data, guides: () => guides, who: () => who, tell, check: () => { learn({ asked: false }); ask(); }, pages: PAGES });
 const learn = (what) => { Object.assign(about, what); guides = named(who); view.draw(); };
 wide.addEventListener("change", () => learn({ wide: wide.matches }));
 // Only the session says whether they may put their menu in order (oiksys-views.v1), create a token for their tools, where
 // Mi perfil has a place for it, and invite somebody. Until then, or if it cannot be read, nobody is sent to do it.
-session().then((own) => learn({ views: own.views === true, keys: about.tokens && own.capabilities?.personal_tokens === true, invitations: own.capabilities?.invitations === true, noInvitations: own.capabilities?.invitations !== true })).catch(() => { /* A few answers less. */ });
+// `asked`: whether it has said; `null`, that it could not be read.
+const ask = () => session().then((own) => learn({ views: own.views === true, keys: about.tokens && own.capabilities?.personal_tokens === true, invitations: own.capabilities?.invitations === true, noInvitations: own.capabilities?.invitations !== true, asked: true })).catch(() => learn({ asked: null }));
+ask();
 // Loaded again while a problem was being written: the form is there with it, before anything is read.
 if (about.issues && performance.getEntriesByType("navigation")[0]?.type === "reload") help.resume(from);
 if (about.issues) returned(help.fresh);

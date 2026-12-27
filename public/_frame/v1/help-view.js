@@ -16,7 +16,7 @@ const quiet = (text) => html`<p class="ok-quiet">${text}</p>`;
 const text = (one) => (one.type === "code" ? html`<pre><code>${one.text}</code></pre>` : one.type === "ol" ? html`<ol>${one.items.map((item) => html`<li>${item}</li>`)}</ol>` : one.type === "ul" ? html`<ul>${one.items.map((item) => html`<li>${item}</li>`)}</ul>` : one.type === "h" ? html`<h4>${one.text}</h4>` : html`<p>${one.text}</p>`);
 
 /** @param {Element} place  @param {{ help: object, about: object, news: object[], data: object, guides: () => object[], who: () => string | null, tell: (title?: string) => void, pages: object }} o */
-export function mountHelp(place, { help, about, news, data, guides, who, tell, pages }) {
+export function mountHelp(place, { help, about, news, data, guides, who, tell, check, pages }) {
   const seen = { open: null, focus: null, problem: null }, ui = { grant: null, film: null, who: "", map: null }, height = heights();
   let question = null, adding = null;
   const go = (change, how) => help.go(change, how), nowhere = { abrir: null };
@@ -24,11 +24,13 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
   const pageOf = (to) => { const [name, query] = to.split("?"); return /^(\/|https?:)/.test(to) ? to : pages[name] + (query ? "?" + query : ""); };
   const ref = (item) => `${help.nameOf(item.repo)} #${item.number}`;
   /** What went wrong, and what the module itself says of it. */
-  const why = (problem) => [problemText(problem), problem.said].filter(Boolean).join(" ");
+  const why = (problem) => (problem.unread ? a.unread : problem.action === "person" && problem.kind === "changed" ? a.changed : [problemText(problem), problem.said].filter(Boolean).join(" "));
   const again = (click) => html`<button type="button" @click=${click}>${W.retry}</button>`;
-  const whom = (sentence) => sentence.replace("{who}", () => who() ?? p.anyone), denied = () => empty(p.denied.map(whom));
-  // Who administers the problems lets themselves tell them: nobody is sent to ask themselves.
-  const access = (said) => `${said} ${help.state().me?.admin ? p.give.own : whom(p.give.ask)}`;
+  const notDone = (problem) => problemLine(why(problem), problem.unread ? again(() => help.loadAdmin()) : nothing);
+  const whom = (sentence) => sentence.replace("{who}", () => who() ?? p.anyone), denied = () => empty(who() === null ? [p.denied[0]] : p.denied.map(whom));
+  // Who administers the problems lets themselves tell them, and an owner who is alone has nobody to ask: nobody is sent to
+  // ask themselves.
+  const access = (said) => [said, help.state().me?.admin ? p.give.own : who() === null ? "" : whom(p.give.ask)].filter(Boolean).join(" ");
   const mayNot = () => { const { me, list } = help.state(); return list.kind === "denied" || (me && !me.createRepos.length); };
 
   // ── The list ──────────────────────────────────────────────────────────────
@@ -55,7 +57,7 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
   const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
   /** What went wrong beside what was pressed. With something open, its own page says it. */
-  const wrong = (action, is) => { const { open, problem } = help.state(); return !open && problem?.action === action && is(problem.of) ? problemLine(why(problem)) : nothing; };
+  const wrong = (action, is) => { const { open, problem } = help.state(); return !open && problem?.action === action && is(problem.of) ? notDone(problem) : nothing; };
   function problemsList({ list, me, admin, adminDown, team, busy }) {
     if (list.kind === "loading") return loading();
     if (list.kind === "denied") return denied();
@@ -107,6 +109,8 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
   function guidePage(id) {
     if (id === MAP && about.connections) return mapPage();
     const groups = guides(), own = groups.find((one) => one.items.some((guide) => guide.id === id)), guide = own?.items.find((one) => one.id === id);
+    // Some answers wait for the session to say that they are for this person: until it has, nobody is told that it is gone.
+    if (!guide && about.asked !== true && Object.hasOwn(T.answers, id)) return html`<article class="ok-panel">${about.asked === null ? empty(T.unasked, button({ label: W.retry, click: check })) : loading()}</article>`;
     if (!guide) return missing(T.unknown);
     if (ui.film?.id !== id) ui.film = { id, part: null, down: false };
     const { video } = guide, film = ui.film;
@@ -138,7 +142,7 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
     const said = known.text === undefined ? null : blocks(known.text), mine = known.authorId && known.authorId === data.person?.id;
     return panel({ kind: ref(own), sign: "issues", title: known.title ?? "\u00a0", does }, html`
       <p class="ok-quiet">${known.state ? html`<b class="ok-state-word" data-state=${known.state}>${p.states[known.state] ?? p.states.unavailable}</b>` : nothing}${[mine ? p.mine : known.author ? p.by(known.author) : null, known.updatedAt ? p.updated(longMoment(known.updatedAt)) : null].filter(Boolean).map((one) => html`<span>${one}</span>`)}</p>
-      ${problem?.action === "share" ? problemLine(why(problem)) : nothing}
+      ${problem?.action === "share" ? notDone(problem) : nothing}
       ${said === null ? html`<div class="ok-block-wait" aria-hidden="true"><i></i><i></i></div>` : said.length ? html`<div class="ok-prose ok-help-text">${said.map(text)}</div>` : quiet(p.noText)}`);
   }
   // What a person may tell and read.
@@ -151,7 +155,7 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
     const check = async () => { if (!give.number) { give.said = a.grantMissing; return draw(); } give.said = await help.peek(asked()) ?? p.unread; draw(); };
     const grant = async (event) => { event.preventDefault(); if (!give.number) { give.said = a.grantMissing; return draw(); } if (await help.grant(id, asked(), true)) Object.assign(give, { number: "", said: "" }); draw(); };
     return panel({ kind: a.person, sign: "profile", title: user.label }, html`
-      ${problem ? problemLine(problem.action === "person" && problem.kind === "changed" ? a.changed : why(problem)) : nothing}
+      ${problem ? notDone(problem) : nothing}
       <form class="ok-fill" @submit=${save}>
         <label class="ok-pick"><input type="checkbox" .checked=${help.ticked(id)} @change=${(event) => help.pick(id, event.target.checked)}><span>${a.active}</span></label>
         <fieldset><legend>${a.repos}</legend>${admin.repositories.map((repo) => html`<label class="ok-pick"><input type="checkbox" .checked=${help.ticked(id, repo)} @change=${(event) => help.pick(id, event.target.checked, repo)}><span>${help.nameOf(repo)}</span></label>`)}</fieldset>
@@ -186,7 +190,7 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
     if (problem === "unsure") return [me?.admin ? f.unsure.own : whom(f.unsure.ask), html`<button type="button" @click=${() => submit(true)}>${f.another}</button>`];
     if (problem !== "arrived") return [[f[problem], said].filter(Boolean).join(" "), nothing];
     const see = before.number && canRead(me, before), open = () => { help.closeForm(); go({ ver: VIEWS.problems, abrir: keyOf(before), buscar: null, tipo: null }); };
-    return [[f.arrived(before.name), see ? "" : p.sent].filter(Boolean).join(" "), see ? html`<button type="button" @click=${open}>${f.see}</button>` : nothing];
+    return [f.arrived(before.name, see ? "" : p.sent), see ? html`<button type="button" @click=${open}>${f.see}</button>` : nothing];
   }
   /** Telling a problem: one line is enough. It comes from below on a phone, as every short form. */
   function form(close) {
@@ -206,7 +210,7 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
     const read = async () => { await help.loadTeam(); box.draw(); };
     const box = adding = ask({ title: a.addTitle, closed: () => { adding = null; }, body: (close) => {
       const { team } = help.state(), left = team?.filter((one) => !help.userOf(one.id));
-      return !team ? problemLine(a.teamDown, again(read)) : !left.length ? quiet(a.teamAll) : html`<ul class="ok-choices-list">${left.map((one) => html`<li><button type="button" @click=${async () => { close(); if (await help.add(one)) go({ abrir: `persona-${one.id}` }, { told: true }); }}>${one.display_name || one.id}</button></li>`)}</ul>`;
+      return !team ? problemLine(a.teamDown, again(read)) : !left.length ? quiet(a.teamAll) : html`<ul class="ok-choices-list">${left.map((one) => html`<li><button type="button" @click=${() => { close(); help.add(one); }}>${one.display_name || one.id}</button></li>`)}</ul>`;
     } });
     if (!help.state().team) read();
   }
@@ -221,7 +225,7 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
     render(html`<div class="ok-split is-help" ?data-side=${Boolean(open)}>
       <section class="ok-list-area" aria-label=${T.views[view]} aria-busy=${view === "problems" && state.list.kind === "loading" ? "true" : nothing} @keydown=${walk}>${view === "guides" ? guidesList(state) : view === "news" ? newsList(state) : problemsList(state)}</section>
       ${keyed(key, open ? opened(state) : nothing)}
-      ${doneLine({ done, name: done && p.did[done.action], undo: null, more: done?.action === "tell" ? p.sent : "", dismiss: help.dismiss })}
+      ${doneLine({ done, name: done && (done.problem ? a.asked : p.did)[done.action], problem: done?.problem && why(done.problem), undo: null, more: done?.action === "tell" ? p.sent : "", dismiss: help.dismiss })}
     </div>`, place);
     // On a phone what opens starts at its beginning, and the list comes back where it was. Inside the map there are links
     // to its own places, and going back from one of them is the browser's to do.

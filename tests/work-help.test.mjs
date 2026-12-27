@@ -55,16 +55,40 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.locator(".ok-panel", { hasText: "Resuelto" }).getByText("no hay forma de descargar la tabla").waitFor();
     });
 
+    open("the link to an answer that waits for the session does not say that it is gone before knowing it", "/next/guias/", async ({ page }) => {
+      let letGo;
+      const held = new Promise((done) => { letGo = done; }), gone = page.getByText("Esa guía ya no está"), session = "**/auth/session";
+      await page.route(session, async (route) => { await held; await route.continue(); });
+      await page.goto(new URL("/next/guias/?abrir=menu", page.url()).href);
+      await page.locator(".ok-panel .ok-wait").waitFor();
+      assert.equal(await gone.count(), 0);
+      letGo();
+      await page.locator(".ok-panel-title", { hasText: "Ordenar tu menú" }).waitFor();
+      // One that never existed says so at once. When the session cannot be read, nobody knows whether this one is for them.
+      await page.goto(new URL("/next/guias/?abrir=nada", page.url()).href);
+      await gone.waitFor();
+      await page.unroute(session);
+      await page.route(session, (route) => route.abort());
+      await page.goto(new URL("/next/guias/?abrir=menu", page.url()).href);
+      await page.getByText("No se ha podido comprobar si tienes esa guía").waitFor();
+      assert.equal(await gone.count(), 0);
+      await page.unroute(session);
+      await page.locator(".ok-panel").getByRole("button", { name: "Reintentar" }).click();
+      await page.locator(".ok-panel-title", { hasText: "Ordenar tu menú" }).waitFor();
+    });
+
     open("what is sent carries the token of the session, and when the session has ended nothing of it stays nor is asked for again", "/next/guias/", async ({ page }) => {
       const token = await page.evaluate(async () => (await (await fetch("/auth/session")).json()).csrf_token), sent = [];
-      await page.route("**/api/issues/create", (route) => { sent.push(route.request().headers()["x-csrf-token"]); return route.fulfill({ status: 401, json: { error: "authentication_required" } }); });
+      const over = { status: 401, json: { error: "authentication_required" } };
+      await page.route("**/api/issues/create", (route) => { sent.push(route.request().headers()["x-csrf-token"]); return route.fulfill(over); });
       await page.locator("[data-ok-action]").click();
       await page.getByLabel("Qué ha pasado").fill("No guarda los cambios");
-      await page.route("**/auth/session", (route) => route.fulfill({ status: 401, json: { error: "authentication_required" } }));
+      // The example signs somebody in as soon as they arrive. Here the page, asked for again, is the way in.
+      await page.route("**/auth/session", (route) => route.fulfill(over));
+      await page.route((url) => ["/", "/next/guias/"].includes(url.pathname), (route) => route.fulfill({ contentType: "text/html", body: "<h1>Entrar</h1>" }));
       await page.getByRole("button", { name: "Enviar" }).click();
-      // The way in, with what they were at to come back to.
-      await page.waitForURL((url) => url.pathname === "/");
-      assert.deepEqual([Boolean(token), sent, (await page.locator("body").innerText()).includes("No guarda los cambios")], [true, [token], false]);
+      await page.getByRole("heading", { name: "Entrar" }).waitFor();
+      assert.deepEqual([Boolean(token), sent, (await page.content()).includes("No guarda los cambios")], [true, [token], false]);
     });
 
     open("the form of a problem stays as it is when the menu changes, and the page of now says what was told", "/next/guias/", async ({ page, writes }) => {
@@ -197,10 +221,19 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       change("/api/issues/me", (body) => ({ ...body, grants: [] }));
       await go("/next/guias/?ver=problemas");
       await list(page).getByText("Todavía no hay ninguno que puedas leer").waitFor();
+      const administer = (...names) => change("/api/bff/v1/administrators", (body) => ({ ...body, administrators: names.map((name) => ({ name })) }));
       change("/api/issues/me", 403);
+      administer("Irene Ejemplo");
       await go("/next/guias/?abrir=problema");
-      await panel(page).getByText(/^Tu cuenta no puede contar problemas\. Pide acceso a /).waitFor();
+      await panel(page).getByText("Tu cuenta no puede contar problemas. Pide acceso a Irene Ejemplo.").waitFor();
       assert.equal(await page.locator("[data-ok-action]").isVisible(), false, "and it has no button for it");
+      // An owner who is alone has nobody to ask, and is not sent to ask themselves.
+      administer();
+      for (const at of ["?abrir=problema", "?ver=problemas"]) {
+        await go("/next/guias/" + at);
+        await page.getByText(/^Tu cuenta no puede contar problemas\.?$/).first().waitFor();
+        assert.doesNotMatch(await page.locator("main").innerText(), /Pide acceso|quien administra/);
+      }
     });
 
     open("the filter of the guides of before leads to the answer there is now, and the menu is explained only where it can be put in order", "ok", async ({ page, change, go }) => {
@@ -271,6 +304,20 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       await page.locator(".ok-done", { hasText: "No guarda los cambios de un cliente" }).waitFor();
     });
 
+    open("whoever cannot see yet the one that did arrive is told what comes of it, before what has not been sent", "ok", async ({ page, go }) => {
+      await go("/next/guias/?ver=problemas");
+      await page.locator("[data-ok-action]").click();
+      const box = page.locator("dialog[open]"), field = box.getByLabel("Qué ha pasado"), send = box.getByRole("button", { name: "Enviar", exact: true }), said = box.getByRole("alert");
+      await field.fill("Primero");
+      await page.route("**/api/issues/create", async (route) => { await route.fetch(); return route.abort(); }, { times: 1 });
+      await send.click();
+      await said.waitFor();
+      await field.fill("Segundo");
+      await send.click();
+      await said.getByText(/^Lo que enviaste antes sí llegó: .+ #\d+ · Primero\. Lo recibe quien administra\. Lo verás aquí cuando lo comparta contigo\. Lo que has escrito ahora no se ha enviado\.$/).waitFor();
+      assert.equal(await said.getByRole("button").count(), 0);
+    });
+
     open("when nobody knows whether it arrived, it says whom to ask, and another goes only if they want", "falla", async ({ page, go }) => {
       await go("/next/guias/?ver=problemas");
       await page.locator("[data-ok-action]").click();
@@ -307,6 +354,7 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       };
       await go("/next/guias/?ver=problemas&abrir=persona-p-ana");
       const enters = panel(page).getByLabel("Puede entrar en Problemas"), other = panel(page).getByLabel("OIKSYS", { exact: true }), save = panel(page).getByRole("button", { name: "Guardar permisos" });
+      await enters.waitFor();
       const before = await elsewhere({ active: false }), first = await other.isChecked();
       assert.equal(await enters.isChecked(), true);
       await other.setChecked(!first);
@@ -318,6 +366,41 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       assert.deepEqual([await enters.isChecked(), await other.isChecked()], [false, !first]);
       const after = await elsewhere({ active: before.active, createRepos: before.createRepos });
       assert.deepEqual([after.active, after.createRepos.length], [false, before.createRepos.length + (first ? -1 : 1)]);
+    });
+
+    open("a no that comes late is never read as if it were of the next person", "admin", async ({ page, go }) => {
+      const save = panel(page).getByRole("button", { name: "Guardar permisos" }), notice = "Alguien ha cambiado estos permisos antes. Revisa cómo han quedado y guarda otra vez.", saved = [];
+      const pick = (name) => (wide ? Promise.resolve() : page.locator("[data-ok-back]").click()).then(() => page.locator(".ok-row", { has: page.locator("b", { hasText: new RegExp(`^${name}$`) }) }).locator(".ok-row-main").click()).then(() => panel(page).locator(".ok-panel-title", { hasText: name }).waitFor());
+      await go("/next/guias/?ver=problemas&abrir=persona-p-ana");
+      await save.waitFor();
+      let letGo;
+      const held = new Promise((done) => { letGo = done; });
+      await page.route("**/api/issues/admin", async (route) => { await held; await route.continue(); });
+      // The module says no to what is saved of Ana, and yes to the rest, that is not kept so that it is there for the others.
+      await page.route("**/api/issues/admin/user", (route) => { const body = route.request().postDataJSON(); saved.push(body); return route.fulfill(body.id === "p-ana" ? { status: 409, json: { error: "Los permisos han cambiado. Recarga el panel." } } : { status: 200, json: {} }); });
+      const no = page.waitForResponse("**/api/issues/admin/user");
+      await save.click();
+      await no;
+      await pick("Luis Pardo");
+      assert.equal(await save.isDisabled(), false, "the next one does not wait for the one before");
+      letGo();
+      const line = page.locator(".ok-done", { hasText: notice });
+      await line.waitFor();
+      assert.match(await line.innerText(), /Permisos\s+Ana Nueva/);
+      assert.equal(await panel(page).getByRole("alert").count(), 0, "nothing of it in the page of the other person");
+      await page.unroute("**/api/issues/admin");
+      await save.click();
+      await page.locator(".ok-done", { hasText: "Permisos guardados" }).getByText("Luis Pardo").waitFor();
+      assert.deepEqual(saved.map(({ id, label }) => [id, label]), [["p-ana", "Ana Nueva"], ["p-luis", "Luis Pardo"]]);
+      // What there is now cannot be read either: it says that, and to look at it only once it is there.
+      await pick("Ana Nueva");
+      await page.route("**/api/issues/admin", (route) => route.fulfill({ status: 503, json: { error: "unavailable" } }));
+      await save.click();
+      await panel(page).getByText("Alguien ha cambiado los permisos antes, y no se ha podido leer cómo han quedado.").waitFor();
+      assert.equal(await page.getByText(notice).count(), 0);
+      await page.unroute("**/api/issues/admin");
+      await panel(page).getByRole("button", { name: "Reintentar" }).click();
+      await panel(page).getByText(notice).waitFor();
     });
 
     open("the problem that was open goes when it is not theirs to read, whatever the rest answers", "ok", async ({ page, change, go }) => {

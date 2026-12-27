@@ -5,11 +5,11 @@ import { createHelp } from "../public/_frame/v1/help-state.js";
 import { guidesFor, hasOf, matching, meantBy, placeOf } from "../public/_frame/v1/help-model.js";
 import T from "../public/_frame/v1/es-help.js";
 
-function page({ write, issues = [], kept = new Map(), from = "id" } = {}) {
+function page({ write, issues = [], kept = new Map(), from = "id", admin = false } = {}) {
   const sent = [], place = { search: "" };
   let made = 0;
   const help = createHelp({ offered: ["guides", "problems"], uuid: () => `${from}-${++made}`,
-    read: async (url) => (url.endsWith("/me") ? { grants: issues, createRepos: ["a/b"], admin: false } : { items: issues, nextOffset: null }),
+    read: async (url) => (url.endsWith("/me") ? { grants: issues, createRepos: ["a/b"], admin } : { items: issues, nextOffset: null, users: [] }),
     send: async (url, body) => { sent.push([url, body]); return write(); },
     address: { search: () => place.search, push: (query) => { place.search = query; }, replace: (query) => { place.search = query; } },
     drafts: { get: (key) => kept.get(key) ?? null, set: (key, value) => { value ? kept.set(key, value) : kept.delete(key); } } });
@@ -320,7 +320,7 @@ test("who makes tools has the kit at hand where the installation says where it i
 
 test("what could not be shared or taken away says so beside the one that was pressed", async () => {
   let answer = { status: 503, body: null };
-  const { help } = page({ write: () => { if (!answer) throw new Error("offline"); return answer; } });
+  const { help } = page({ admin: true, write: () => { if (!answer) throw new Error("offline"); return answer; } });
   await help.load();
   assert.equal(await help.drop("one@example.com"), false);
   assert.deepEqual([help.state().problem.action, help.state().problem.of.email, help.state().busy], ["drop", "one@example.com", null]);
