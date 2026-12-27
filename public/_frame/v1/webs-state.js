@@ -66,12 +66,23 @@ export function createWebs({ read, send, session, ingest, address, together = TO
     const said = versions.map((value) => { const version = since.get(value.label) ?? {}; since.delete(value.label); learn(version, value, null, began); return version; });
     web.all = joinVersions([...since.values()], said);
   }
+  /**
+   * What is known of the versions goes on screen. Whoever was looking at the last one (`web.seen`) goes on looking at it when a
+   * newer one comes: its address says from then on which one it is, and the page says that there is a newer one.
+   */
+  function show(web) {
+    const shown = web.seen && web === current() && !state.place.version ? web.versions?.[0] : null;
+    web.versions = web.all;
+    if (!shown || shown === web.all[0]) return;
+    address.replace(href({ web: web.slug, version: shown.label, compare: state.place.compare }));
+    state.place = placeOf(address.search());
+  }
   function uploaded(web, version) {
     if (!web.all?.some(({ label }) => label === version.label)) web.all = joinVersions([{ ...version, learnt: ++clock }], web.all ?? []);
-    if (web.versions) web.versions = web.all;
+    if (web.versions) show(web);
     draw();
   }
-  /** A web that has just been created: in the list from now on, also in one that was asked for before. */
+  /** A web that has just been created, or that is in the list since: in it from now on, also in one that was asked for before. */
   function created(value) {
     const web = known.get(value.slug) ?? {};
     known.set(value.slug, web);
@@ -94,12 +105,9 @@ export function createWebs({ read, send, session, ingest, address, together = TO
     // What had just been done there has its name in it.
     if (state.done?.web === web) state.done = null;
   }
-  /**
-   * The versions of a web. What each answer brings is kept, and only the last one asked for says that it has been read or that it cannot be:
-   * `web.checking`, from when somebody comes in until then, and `web.reading`, until the first one comes.
-   */
-  async function versions(web) {
-    const mine = web.asked = (web.asked ?? 0) + 1, began = clock, last = () => mine === web.asked;
+  /** Every answer with the versions of a web enters here, whoever asks for it: what it brings is joined to what is known. A failure is of whoever asked. */
+  async function join(web) {
+    const began = clock;
     asking(web);
     try {
       const body = await read(api(web));
@@ -107,15 +115,34 @@ export function createWebs({ read, send, session, ingest, address, together = TO
       if (!body.versions.every(versionOf)) throw new Error("invalid_versions");
       learnAll(web, body.versions, began);
       may(web, allowed(body.capabilities), began);
-      if (last() || web.checking && web.reading) Object.assign(web, { reading: false, versions: web.all });
-      else if (web.versions) web.versions = web.all;
-      if (last()) web.checking = null;
-      answered(web, () => again(web));
+      if (web.versions) show(web);
     } catch (error) {
       web.waits--;
       if (unavailable(error)) refused(web);
-      else if (last()) Object.assign(web, { reading: false, checking: null, caps: {}, versions: undefined });
+      throw error;
     }
+  }
+  /**
+   * The versions of a web, to show them. Only the last time they are asked for says that they have been read or that they cannot be:
+   * `web.checking`, from when somebody comes in until then, and `web.reading`, until the first ones come.
+   */
+  async function versions(web) {
+    const mine = web.asked = (web.asked ?? 0) + 1, last = () => mine === web.asked;
+    try {
+      await join(web);
+      if (last() || web.checking && web.reading) { web.reading = false; show(web); }
+      if (last()) Object.assign(web, { checking: null, seen: true });
+      answered(web, () => again(web));
+    } catch (error) {
+      if (!unavailable(error) && last()) Object.assign(web, { reading: false, checking: null, caps: {}, versions: undefined });
+    }
+  }
+  /** Reads the versions again without covering anything. One that fails takes nothing away: nothing is decided without asking first. */
+  async function look(web) {
+    const shown = chosen(web);
+    await join(web).then(() => answered(web, () => again(web)), () => {});
+    draw();
+    if (web === current() && web.versions && (chosen() !== shown || shown?.doubt)) details(web);
   }
   /** Somebody may have uploaded a version since they were read. Until it is known which is the last one, nothing is decided or uploaded. */
   async function again(web) {
@@ -142,17 +169,10 @@ export function createWebs({ read, send, session, ingest, address, together = TO
         return Object.assign(web, value, { caps: {}, versions: undefined, reading: true, checking: null, late: false, gone: web.gone > began && web.gone });
       });
       // The API has no summary. Limit concurrent requests, the web of the address first, and isolate a failed read.
-      const order = [...rows].sort((a, b) => (b.slug === state.place.web) - (a.slug === state.place.web)).values();
-      const worker = async () => {
-        for (const web of order) {
-          await versions(web);
-          if (!now()) return;
-          // The list is already on screen: this one stays where it was, and if it is the open one, it opens now.
-          if (web.late) web === current() ? moved(true) : draw();
-        }
-      };
-      const admin = caps.can_admin ? readAdmin() : null;
-      await atMost(together, Promise.all([mine, admin, ...Array.from({ length: 4 }, worker)]));
+      const order = [...rows].sort((a, b) => (b.slug === state.place.web) - (a.slug === state.place.web));
+      // The list may be already on screen: this one stays where it was, and if it is the open one, it opens now.
+      const all = readAll(order, now, (web) => { if (web.late) web === current() ? moved(true) : draw(); });
+      await atMost(together, Promise.all([mine, caps.can_admin ? readAdmin() : null, all]));
       if (!now()) return;
       for (const web of rows) web.late = web.reading;
       const since = [...known.values()].filter((web) => web.created > began && !rows.includes(web));
@@ -163,6 +183,34 @@ export function createWebs({ read, send, session, ingest, address, together = TO
     } catch (error) {
       if (now()) { state.kind = unavailable(error) ? "denied" : "down"; draw(); }
     }
+  }
+  /** Four at a time, while `now` says that it still counts. */
+  function readAll(webs, now, then) {
+    const order = webs.values(), worker = async () => { for (const web of order) { await versions(web); if (!now()) return; then(web); } };
+    return Promise.all(Array.from({ length: 4 }, worker));
+  }
+  /** What a list says once there is one on screen: what may be done, and which webs there are. */
+  function learnList(list, began) {
+    if (list.capabilities?.can_read !== true) throw Object.assign(new Error(), { status: 403 });
+    may(state, allowed(list.capabilities), began);
+    if (state.kind !== "ready") return;
+    for (const web of state.webs) if (!(web.created > began) && !list.webs.some(({ slug }) => slug === web.slug)) refused(web);
+    for (const value of list.webs) if (SLUG.test(value.slug) && typeof value.name === "string" && !state.webs.some(({ slug }) => slug === value.slug) && !(known.get(value.slug)?.gone > began)) created(value);
+  }
+  /**
+   * Somebody comes back to the page, which may have been open for hours: which webs there are, what may be done and the versions of
+   * the open one are read again. With `sure`, after a long while away, all of it, and what cannot be read again does not stay.
+   */
+  async function fresh(sure = false) {
+    if (state.kind !== "ready") return state.kind === "loading" && !sure ? undefined : start();
+    const ticket = generation, began = clock, now = () => ticket === generation, web = current();
+    const list = async () => {
+      try { const list = await read(api()); if (now()) learnList(list, began); } catch (error) {
+        if (now() && (sure || unavailable(error))) Object.assign(state, { kind: unavailable(error) ? "denied" : "down", webs: [], caps: {}, done: null });
+      }
+      draw();
+    };
+    await atMost(together, Promise.all([list(), web && (sure ? again(web) : look(web)), sure && readAll(state.webs.filter((one) => one !== web), now, draw)]));
   }
   /** One that fails says nothing of those that came before. */
   async function readProjects() {
@@ -222,7 +270,7 @@ export function createWebs({ read, send, session, ingest, address, together = TO
     const web = current();
     // Who comes into a web, or asks for its last version, reads its versions again. A read that had already begun may not
     // have what was uploaded since.
-    if (web && !fresh && (web.slug !== before.web || !state.place.version || web.checking)) again(web);
+    if (web && !fresh && (web.slug !== before.web || !state.place.version || web.checking)) { web.seen = false; again(web); }
     // And who comes into the permissions, the permissions and the space.
     if (state.place.kind === "admin" && before.kind !== "admin" && !fresh && state.caps.can_admin) { state.renewing = true; readAdmin(); }
     draw();
@@ -241,15 +289,14 @@ export function createWebs({ read, send, session, ingest, address, together = TO
   }
   /** Refused: what the person may do has changed, and it is read again, so that no button stays for it. In doubt, no. */
   async function rights(web) {
-    const began = clock, of = (url, no) => read(url).then((body) => allowed(body.capabilities), (error) => { if (unavailable(error)) no?.(); return allowed(); });
+    const began = clock;
     asking(state);
-    if (web) asking(web);
-    const [all, own] = await Promise.all([of(api()), web && of(api(web), () => refused(web))]);
-    may(state, all, began);
-    if (web) may(web, own, began);
+    await Promise.all([
+      read(api()).then((list) => learnList(list, began)).catch(() => may(state, allowed(), began)),
+      web && join(web).then(() => answered(web, () => again(web)), () => may(web, allowed(), began)),
+    ]);
     draw();
     answered(state, () => rights());
-    if (web) answered(web, () => again(web));
   }
   // An absent or unreadable success is uncertain. `web`: whose permission is read again if it is refused (null, that of all). A check reads again, never repeats a write.
   async function write(url, body, method, web) {
@@ -270,25 +317,54 @@ export function createWebs({ read, send, session, ingest, address, together = TO
   const lost = (web) => Boolean(web.gone || (state.kind === "ready" && !state.webs.includes(web)));
   /** Until it is known which version is the last one, and what has been decided of this one, nothing can be decided. */
   const settled = (web, version) => !web.checking && Boolean(version.decisions) && !version.doubt;
-  async function decide(web, version, action, comment, expected) {
+  /** `last`: the label of the last version, as the person has been told. `still`: whether they have not cancelled it meanwhile. */
+  async function decide(web, version, action, comment, expected, { last = web.versions?.[0]?.label, still = () => true } = {}) {
     if (web.gone) return "gone";
     if (!web.caps.can_decide || !settled(web, version) || !DECISIONS.includes(action) || web !== current()) return "denied";
     if (chosen() !== version) return "newer";
     if (!comment.trim() || comment.length > COMMENT_MAX) return "invalid";
-    const began = clock, { value, problem } = await write(api(web, version) + "/decisions", { state: action, expected_state: expected, comment: comment.trim() });
+    // The page may have been open for hours. Whoever decides knows first of any version that was uploaded meanwhile.
+    try { await join(web); answered(web, () => again(web)); } catch { if (!web.gone) return "down"; }
+    draw();
+    if (web.gone) return "gone";
+    // While two answers do not agree, that it is no longer theirs is not known either.
+    if (!web.caps.can_decide) return web.checking ? "down" : "denied";
+    if (web.all[0]?.label !== last) return "newer";
+    // Cancelled while it was looked at: nothing has been sent yet, and nothing is.
+    if (!still()) return "cancelled";
+    const began = clock, sent = { action, comment: comment.trim(), after: version.decisions.at(-1)?.id ?? 0 };
+    const { value, problem } = await write(api(web, version) + "/decisions", { state: action, expected_state: expected, comment: sent.comment });
     if (problem) {
       if (problem === "changed" || problem === "denied") await detail(web, version);
       else if (problem === "gone") { refused(web); draw(); }
+      else if (problem === "unknown") version.sent = sent;
+      // Somebody was first, and it was this person: their answer had been lost.
+      if (problem === "changed" && became(version)) { delete version.sent; return version.state === action ? decided(web, version, action) : decide(web, version, action, comment, version.state, { last, still }); }
       return problem;
     }
-    if (value.version?.label !== version.label || value.version.state !== action || value.decision?.to_state !== action) return "unknown";
+    if (value.version?.label !== version.label || value.version.state !== action || value.decision?.to_state !== action) { version.sent = sent; return "unknown"; }
+    delete version.sent;
     // It may have been read since, with this decision and with a later one: that is what there is, and not this answer.
     learn(version, { state: action }, [value.decision], began);
     const here = web === current() && chosen() === version;
     if (here && version.doubt) await detail(web, version);
-    if (here && version.state === action) done(action, web.name + " · " + version.label, web);
-    else draw();
+    if (here) decided(web, version, action); else draw();
   }
-  return { state, start, readProjects, readAdmin, learnSettings, created, uploaded, current, chosen, detail, settled, lost, open, moved, href, draw, done, write, decide,
+  function decided(web, version, action) {
+    if (version.state === action) done(action, web.name + " · " + version.label, web); else draw();
+  }
+  /** Whether the decision whose answer was lost is among those of the version. */
+  const became = ({ sent, decisions, doubt }) => Boolean(sent && !doubt && decisions?.some(({ id, to_state, comment }) => id > sent.after && to_state === sent.action && comment === sent.comment));
+  /** Looks what became of it: nothing, if it was saved; "notSaved", or "unknown" while it cannot be read. */
+  async function check(web, version) {
+    const { action } = version.sent ?? {};
+    await detail(web, version);
+    if (web.gone) return "gone";
+    if (version.failed || version.doubt) return "unknown";
+    if (!became(version)) return "notSaved";
+    delete version.sent;
+    if (web === current() && chosen() === version) decided(web, version, action);
+  }
+  return { state, start, fresh, readProjects, readAdmin, learnSettings, created, uploaded, current, chosen, detail, settled, lost, open, moved, href, draw, done, write, decide, check,
     dismiss() { state.done = null; draw(); }, subscribe(fn) { listeners.add(fn); } };
 }

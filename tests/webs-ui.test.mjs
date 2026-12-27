@@ -198,6 +198,35 @@ test("Webs: a version that somebody uploads while the list is open is the one of
     await button(ui, "Cerrar").click();
     await ui.waitFor({ state: "detached" });
   }
+  // With the web left open, and with the form left open: whoever decides reads that there is a newer one before anything is
+  // saved. What they were looking at and what they wrote stay, and they may still decide on it.
+  await row.click();
+  await ui.locator(".ok-web-summary b").filter({ hasText: "v3" }).waitFor();
+  const site = await f.server.websStore.get("demo"), states = async () => Object.fromEntries((await f.server.websStore.versions(site)).map(({ label, state }) => [label, state])), text = dialog(page).locator("textarea");
+  for (const [label, newer, first] of [["v3", "v4", "the upload"], ["v4", "v5", "the form"]]) {
+    if (first === "the upload") await upload(newer);
+    await button(ui, "Aprobar").click();
+    await text.fill("Aprobada " + label);
+    if (first === "the form") await upload(newer);
+    await button(dialog(page), "Aprobar").click();
+    await dialog(page).getByText(`Hay una más nueva: ${newer}.`).waitFor();
+    assert.deepEqual([(await states())[label], await text.inputValue(), await button(dialog(page), "Aprobar").isDisabled()], ["propuesta", "Aprobada " + label, true]);
+    await button(dialog(page), "Cancelar").click();
+    await ui.getByText(`Hay una más nueva: ${newer}.`).waitFor();
+    assert.equal(await ui.locator(".ok-web-summary b").textContent(), label);
+    await button(ui, "Aprobar").click();
+    assert.equal(await text.inputValue(), "Aprobada " + label);
+    await button(dialog(page), "Aprobar").click();
+    await page.locator(".ok-done", { hasText: label }).waitFor();
+    assert.deepEqual([(await states())[label], (await states())[newer]], ["aprobada", "propuesta"]);
+    await button(ui, "Verla").click();
+    await ui.locator(".ok-web-summary b").filter({ hasText: newer }).waitFor();
+  }
+  // Whoever comes back to the page reads it without pressing anything.
+  await upload("v6");
+  await page.evaluate(() => dispatchEvent(new Event("focus")));
+  await ui.getByText("Hay una más nueva: v6.").waitFor();
+  assert.equal(await ui.locator(".ok-web-summary b").textContent(), "v5");
   assert.deepEqual([errors, studio.errors], [[], []]);
 });
 

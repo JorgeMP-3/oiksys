@@ -1,6 +1,6 @@
 // Webs in the frame. Only an upload has a body other than JSON.
 import { ask } from "./session.js";
-import { band, csrf, data, read, send, session, startFrame } from "./work-frame.js";
+import { band, csrf, data, read, returned, send, session, startFrame } from "./work-frame.js";
 import { createWebs } from "./webs-state.js";
 import { mountWebs } from "./webs-view.js";
 import W from "./es-webs.js";
@@ -25,4 +25,5 @@ webs.subscribe(() => {
   view.draw();
 });
 addEventListener("popstate", () => { view.close(); webs.moved(); });
+returned(webs.fresh);
 webs.start();

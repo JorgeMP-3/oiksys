@@ -78,6 +78,46 @@ for (const { name, launch, context } of browsers().filter(({ name }) => ["chromi
       assert.deepEqual([await comment.inputValue(), await save.isDisabled(), await page.getByText("Escapada Salina").count()], ["Con el precio en portada se entiende mejor.", true, 0]);
     });
 
+    open("what has just been done does not cover the buttons of the web, and an answer that was lost is looked for", "management", async ({ page, origin }) => {
+      const at = "/api/webs/escapada-salina/versions/v2", ui = page.locator(".ok-panel"), box = page.locator("dialog[open]"), saved = [];
+      const press = (where, name) => where.getByRole("button", { name, exact: true }).click();
+      let arrives = true, answers = true;
+      // Nothing is kept in the example, which is the same for every test.
+      const now = (body) => ({ ...body, version: { ...body.version, state: saved.at(-1)?.to_state ?? body.version.state }, decisions: [...body.decisions, ...saved] });
+      await answer(page, at, now);
+      await answer(page, "/api/webs/escapada-salina", (body) => ({ ...body, versions: body.versions.map((one) => (one.label === "v2" ? { ...one, state: saved.at(-1)?.to_state ?? one.state } : one)) }));
+      await page.route("**" + at + "/decisions", async (route) => {
+        const { state, comment, expected_state: before } = route.request().postDataJSON();
+        if (arrives) saved.push({ id: 1000 + saved.length, actor_id: "00000000-0000-4000-8000-000000000009", created_at: new Date().toISOString(), from_state: before, to_state: state, comment });
+        return answers ? route.fulfill({ json: { version: { label: "v2", state }, decision: saved.at(-1) } }) : route.abort();
+      });
+      await page.goto(origin + "/next/webs/?web=escapada-salina");
+      await press(ui, "Descartar");
+      await box.locator("textarea").fill("Falta el teléfono.");
+      await press(box, "Descartar");
+      const done = page.locator(".ok-done");
+      await done.getByText("Descartada").waitFor();
+      const [line, bar] = [await done.boundingBox(), await ui.locator(".ok-panel-do").boundingBox()];
+      // The line over the buttons is of the notice, as in the other pages.
+      assert.ok(line.y + line.height <= bar.y + 1 || bar.y + bar.height <= line.y, `the notice, ${JSON.stringify(line)}, is over the buttons, ${JSON.stringify(bar)}`);
+      // It never arrived: it is said there, with what was written, and it can be sent again.
+      arrives = answers = false;
+      await press(ui, "Aprobar");
+      await box.locator("textarea").fill("Ya está el teléfono.");
+      await press(box, "Aprobar");
+      await box.getByText("No se sabe si se ha guardado.").waitFor();
+      await press(box, "Comprobar");
+      await box.getByText("No se guardó.").waitFor();
+      assert.equal(await box.locator("textarea").inputValue(), "Ya está el teléfono.");
+      // It arrived, and its answer did not.
+      arrives = true;
+      await press(box, "Aprobar");
+      await box.getByText("No se sabe si se ha guardado.").waitFor();
+      await press(box, "Comprobar");
+      await done.getByText("Aprobada").waitFor();
+      assert.deepEqual([await box.count(), saved.map((one) => one.to_state)], [0, ["descartada", "aprobada"]]);
+    });
+
     open("in the permissions, what is missing does not offer to throw away what was marked", "admin", async ({ page, origin }) => {
       let down = true;
       await page.route("**/api/admin/people", (route) => (down ? route.fulfill({ status: 503, json: { error: { code: "unavailable" } } }) : route.continue()));

@@ -155,7 +155,7 @@ export function mountWebs(host, webs, data) {
     const previous = version && web.versions[web.versions.indexOf(version) + 1];
     const quote = version?.decisions?.at(-1), before = !quote && version?.state === "propuesta" && previous?.decisions?.at(-1);
     const meta = [project(web, state.projects), web.source?.repository].filter(Boolean).join(" · ");
-    return html`<article class="ok-panel ok-web-panel" aria-labelledby="ok-web-title" aria-busy=${web.checking ? "true" : nothing}>
+    return html`<article class="ok-panel ok-web-panel" ?data-do=${Boolean(web.versions && (web.caps.can_upload || (web.caps.can_decide && version)))} aria-labelledby="ok-web-title" aria-busy=${web.checking ? "true" : nothing}>
       <header class="ok-client-top"><h2 class="ok-panel-title" id="ok-web-title" tabindex="-1">${web.name}</h2>
         ${tools(web, version)}${closeButton(closePanel)}</header>
       ${web.reading || (web.checking && !web.versions) ? loading() : !web.versions ? problemLine(W.unread, retry) : html`

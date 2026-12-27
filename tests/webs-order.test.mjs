@@ -1,6 +1,7 @@
 // Webs with its answers in any order. Two people use it at once, and each read and each save reaches the server when it can,
 // and answers when it can, or never does. Whatever happens, what is on screen is never older than something that has
-// already arrived, and no decision is offered over a version that is not the last one there was on coming in.
+// already arrived, no decision is offered over a version that is not the last one there was on coming in, and none is sent
+// before saying that there is a newer one.
 import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { createWebs } from "../public/_frame/v1/webs-state.js";
@@ -44,12 +45,26 @@ async function story(run, steps) {
   let seed = run * 7919, time = 0, query = "", entered = [];
   const dice = (n) => (seed = (seed * 48271) % 2147483647) % n, one = (list) => list[dice(list.length)];
   const there = server(), waiting = [], told = [], learnt = { labels: new Map(), counts: new Map(), caps: new Map(), settings: there.administration(), gone: new Set(), created: new Set() };
-  const ask = (url, body, method) => new Promise((come, fail) => waiting.push({ url, body, method, come, fail, answer: null }));
+  /** Each decision that somebody confirms, by its comment: the versions there were then, and which one the page had said was the last. */
+  let sentBefore = null;
+  const confirmed = new Map(), labelsOf = (slug) => there.sites.get(slug).versions.map((version) => version.label);
+  const ask = (url, body, method) => {
+    const { web, labels, last } = confirmed.get(body?.comment) ?? {};
+    // It is said by `check`: what fails here is for the page an answer that did not come.
+    if (web && (web.all[0].label !== last || labels.some((label) => !web.all.some((version) => version.label === label)))) sentBefore = body.comment;
+    return new Promise((come, fail) => waiting.push({ url, body, method, come, fail, answer: null }));
+  };
   const read = async (url) => { const { status, body } = await ask(url); if (status !== 200) throw failing(status); return body; };
   const webs = createWebs({ read, send: (url, body, method = "POST") => ask(url, body, method), ingest: (url) => ask(url, null, "gzip"), session: async () => ({ user: { projects: [] } }), together: 1, address: { search: () => query, push: (next) => { query = next; }, replace: (next) => { query = next; } } });
 
   const reach = (request) => { request.answer = there.answer(request.url, request.body, request.method); request.at = ++time; };
   async function arrive(request, fails) {
+    const { place } = webs.state, was = webs.current(), looked = was?.seen && webs.chosen();
+    await come(request, fails);
+    // What somebody is looking at does not become another version by itself.
+    if (looked && was === webs.current() && was.versions && place.web === webs.state.place.web) assert.equal(webs.chosen(), looked, `run ${run}, after ${told.join(" ")}: ${looked.label} was on screen`);
+  }
+  async function come(request, fails) {
     waiting.splice(waiting.indexOf(request), 1);
     if (fails) request.method ? request.fail(new Error("offline")) : request.fail(failing(503));
     else {
@@ -77,6 +92,7 @@ async function story(run, steps) {
   const offered = () => { const web = webs.current(), version = webs.chosen(); return web && version && web.caps.can_decide && webs.settled(web, version) ? { web, version } : null; };
   function check() {
     const where = `run ${run}, after ${told.join(" ")}`;
+    assert.equal(sentBefore, null, `${where}: it is sent without saying that there was a newer version`);
     if (webs.state.kind === "ready") for (const slug of learnt.created) assert.ok(learnt.gone.has(slug) || webs.state.webs.some((web) => web.slug === slug), `${where}: ${slug} has just been created`);
     for (const web of webs.state.webs) {
       const site = there.sites.get(web.slug);
@@ -103,7 +119,13 @@ async function story(run, steps) {
   const acts = {
     opens: () => enter({ web: one(["quick", "slow"]) }), closes: () => webs.open(), looks: () => { const slug = one(["quick", "slow"]); enter({ web: slug, version: one(there.sites.get(slug).versions).label }); }, admin: () => webs.open({ admin: true }),
     again: () => { learnt.gone.clear(); learnt.caps.clear(); entered = webs.state.place.web ? there.sites.get(webs.state.place.web).versions.map((version) => version.label) : []; webs.start(); },
-    decides: () => { const now = offered(); if (now) webs.decide(now.web, now.version, now.version.state === "aprobada" ? "descartada" : "aprobada", "Texto", now.version.state); },
+    decides: () => {
+      const now = offered(), comment = `Texto ${confirmed.size}`;
+      if (!now) return;
+      confirmed.set(comment, { web: now.web, labels: labelsOf(now.web.slug), last: now.web.versions[0].label });
+      webs.decide(now.web, now.version, now.version.state === "aprobada" ? "descartada" : "aprobada", comment, now.version.state);
+    },
+    "comes back": () => webs.fresh(), "comes back after long": () => webs.fresh(true),
     uploads: () => { const web = webs.current(); if (web?.caps.can_upload && web.versions && !web.checking) webs.write(`/api/webs/${web.slug}/ingest`, null, "gzip", web).then(({ value }) => value && webs.uploaded(web, value.version)); },
     saves: () => { const { admin } = webs.state; if (admin) webs.write("/api/webs/admin", { expected_revision: admin.revision }, "PUT", null).then(({ value }) => value && webs.learnSettings(value)); },
     creates: () => { if (!dice(4)) webs.write("/api/webs", {}, "POST", null).then(({ value }) => value && webs.created(value.web)); },

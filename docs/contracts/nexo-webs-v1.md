@@ -56,6 +56,9 @@ private and are not stored. Lists go from the newest to the oldest.
   change of the settings; versions, decisions and `audit` are only added to. A page with several requests on their way joins
   the answers by them and never goes back, whatever order they come in. A list says the `state` of a version and not its
   decisions: when it does not agree with what is known, the version is read again before anything is decided.
+- **A decision is accepted on any version, also when there is a newer one,** and the answer does not say so. Whoever offers the
+  decision asks for the versions right before sending it, and says first that there is a newer one. What is uploaded between
+  that question and the decision cannot be told apart.
 - `storage_warning_bytes` only warns, with `storage: {used_bytes, warning_bytes, warning, retention: "keep_all"}`.
 
 ```text

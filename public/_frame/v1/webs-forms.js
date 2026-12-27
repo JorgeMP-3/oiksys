@@ -56,7 +56,9 @@ export function forms(webs, data) {
 
   function decide(web, version, action) {
     const t = W.decide, key = "webs/" + web.slug + "/" + version.label + "/" + action;
+    // `last`: the newest version that the page had said when this was opened.
     let expected = version.state, text = drafts.get(key) ?? "", other;
+    const last = web.versions[0].label;
     /** Somebody decided before. What it is now is only said once it has been read: until then, it can be looked at again. */
     function before(box) {
       const gone = webs.current() !== web, unread = gone || version.failed === true;
@@ -73,20 +75,31 @@ export function forms(webs, data) {
       box.error = before(box);
       box.redraw();
     }
+    /** Nobody knows whether it was saved: it is looked at here, with what they have written still in front. */
+    async function checked(box) {
+      const problem = box.problem = await webs.check(web, version);
+      if (!problem) drafts.set(key, "");
+      if (!box.active()) return;
+      if (!problem) return box.close();
+      box.blocked = problem !== "notSaved";
+      box.way = problem === "unknown" ? button({ label: T.actions.check, click: () => checked(box) }) : null;
+      box.error = problemText(problem);
+      box.redraw();
+    }
     form({ web, title: t.title[action](W.comparison(web.name, version.label)), name: W.acts[action], confirm: W.acts[action],
       // Nothing is decided while it is not known which version is the last one and what has been decided of this one.
       content: (box) => { box.waiting = !box.saving && !box.blocked && !webs.settled(web, version); return html`${box.gone ? nothing : quote(other)}<label><span>${t.label[action]}</span>
         <textarea data-ok-kept autofocus required rows="4" name="comment" maxlength=${COMMENT_MAX} .value=${text}
           @input=${(event) => { text = event.target.value; drafts.set(key, text); }}></textarea></label>${note(t.hint[action])}
         ${!box.waiting ? nothing : version.failed && !web.checking ? problemLine(W.getHistory, button({ label: T.retry, click: () => webs.detail(web, version) })) : note(T.loading)}`; },
-      check: () => webs.detail(web, version),
       save: async (box) => {
         if (!text.trim()) return t.missing[action];
-        const problem = box.problem = await webs.decide(web, version, action, text, expected);
+        const problem = box.problem = await webs.decide(web, version, action, text, expected, { last, still: box.active });
         if (!problem) { drafts.set(key, ""); return; }
         box.blocked = ["denied", "gone", "unknown", "newer"].includes(problem);
         if (problem === "changed") return before(box);
-        if (problem === "newer") return W.newer(webs.chosen().label);
+        if (problem === "newer") { box.way = button({ label: W.seeNewer, click: () => { close(); webs.open({ web: web.slug }); } }); return W.newer(web.all[0].label); }
+        if (problem === "unknown") box.way = button({ label: T.actions.check, click: () => checked(box) });
         return problemText(problem);
       } });
   }
