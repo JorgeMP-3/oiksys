@@ -43,7 +43,7 @@ const HOME = [0, "Inicio, Clientes y Menú"], PIECE = "00000000-0000-4000-8000-0
   rows: { name: "Más tareas a la vista en Inicio", short: "Las filas son más bajas, cada pieza lleva su imagen y tus tareas se acaban con una casilla.", where: ["^/next/($|\\?)"], only: "phone",
     gain: "En el iPhone se ven siete tareas enteras sin bajar. Hoy, cuatro.",
     lose: "Se van los botones de la derecha, como «Revisar» o «Abrir»: se toca el nombre de la tarea. La casilla la acaba al momento, y se puede deshacer.",
-    note: "Con todos los cambios a la vez se ve una menos: los primeros títulos son más largos.",
+    note: "Con todos los cambios a la vez cabe algo menos: los primeros títulos son más largos.",
     base: "En la prueba, el mensaje que más costó encontrar estaba en «Te toca», más abajo de lo que se veía.",
     piece: HOME, go: ["example", "/next/", "Abre una tarea. Después acaba otra con su casilla."] },
   menu: { name: "El menú, en cuadrícula", short: "Casi todas las aplicaciones, a la vista al abrir el menú.", where: ["^/next/todo/"], only: "phone",
