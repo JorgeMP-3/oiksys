@@ -18,8 +18,10 @@
 .cit-fields { min-width: 0; margin: 0; padding: 0; border: 0; }
 .cit-fields:disabled select { border-color: var(--ok-line); background-color: var(--ok-surface-2); color: var(--ok-fg-3); }
 .cit-fields + p { margin: var(--ok-sp-4) 0 0; }
-/* On a phone what is done goes under its appointment: the name keeps the whole line. */
+/* On a phone what is done goes under its appointment: the name keeps the whole line. The week has its own line too, with
+   the arrows under it, always in the same place whatever the week is called. */
 @media (max-width: 37.5rem) {
+  .cit-week h2 { order: -1; flex: 1 0 100%; }
   .cit-day li { grid-template-columns: 3.25rem minmax(0, 1fr); }
   .cit-do { grid-column: 2; justify-content: flex-start; }
 }

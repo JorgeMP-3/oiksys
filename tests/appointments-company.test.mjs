@@ -226,6 +226,9 @@ for (const { name, launch, context } of browsers()) {
       await enter("empleado", "/citas/");
       await page.getByText("Hoy no hay citas.").waitFor();
       assert.equal(await title(page).innerText(), "28 de diciembre de 2026 – 3 de enero de 2027");
+      const arrows = () => Promise.all(["Semana anterior", "Semana siguiente"].map(async (name) => { const { x, y } = await page.getByRole("button", { name }).boundingBox(); return [Math.round(x), Math.round(y)]; }));
+      const [before, next] = await arrows();
+      assert.equal(before[1], next[1], "a long name does not part the arrows");
       await page.getByRole("button", { name: "Semana siguiente" }).click();
       await page.getByRole("button", { name: "Anular: Coral del Puerto, 10:00" }).click();
       await box(page).getByRole("button", { name: "Anular", exact: true }).click();
