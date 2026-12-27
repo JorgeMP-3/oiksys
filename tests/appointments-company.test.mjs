@@ -224,7 +224,15 @@ for (const { name, launch, context } of browsers()) {
     // A day that does not fit on the screen, and what is done is done to its last appointment, at 23:43: nobody should have to
     // look for what came of it, and what was said does not stay when it is no longer so.
     const OTHER = "11111111-1111-4111-8111-111111111111", since = (time) => `La cita de Coral del Puerto ha cambiado: ahora es ${on(time)}.`, AWAY = "La cita de Coral del Puerto ya no está en la semana que ves.";
-    const inSight = (place) => place.evaluate((node) => { const { top, bottom, left, right } = node.getBoundingClientRect(); return [top + 2, bottom - 2].every((y) => node.contains(document.elementFromPoint((left + right) / 2, y))); });
+    /** Whether it can be read without scrolling, or where it is. The week can be drawn again between finding it and looking: then it is found again. */
+    async function inSight(place) {
+      const seen = await place.evaluate((node) => {
+        const { top, bottom, left, right } = node.getBoundingClientRect();
+        if (!node.isConnected) return null;
+        return [top + 2, bottom - 2].every((y) => node.contains(document.elementFromPoint((left + right) / 2, y))) || `from ${top} to ${bottom} of ${innerHeight}, with the page at ${scrollY} of ${document.documentElement.scrollHeight}`;
+      });
+      return seen ?? inSight(place);
+    }
     async function reads(place, text) {
       await place.getByText(text, { exact: true }).waitFor();
       assert.deepEqual([await place.count(), await inSight(place)], [1, true], "in sight: " + text);
@@ -247,7 +255,7 @@ for (const { name, launch, context } of browsers()) {
     /**
      * `act`: what this person does, and `answer`, what becomes of what they send. `first`: what somebody else does just before it
      * arrives. `says`: what they read. `then`: what somebody else does after; `next`: what they read when the week is read again,
-     * or nothing. `fresh`: the appointment is not there before. `path`: where the page is opened.
+     * or nothing. `fresh`: the appointment is not there before. `path`: where the page is opened. `foot`: it is read at the foot.
      */
     const tell = (title, cases) => open(title, async (tools) => {
       const { page, company, enter, origin } = tools, client = await crowded(tools);
@@ -261,7 +269,7 @@ for (const { name, launch, context } of browsers()) {
         return answer ? answer(route) : route.fallback();
       });
       await enter("empleado", "/citas/");
-      for (const [n, { act, first, says, then, next, fresh = false, path = "/citas/", ...one }] of cases.entries()) {
+      for (const [n, { act, first, says, then, next, fresh = false, path = "/citas/", foot = false, ...one }] of cases.entries()) {
         sent = { id: id(100 + n) };
         if (!fresh) others.note();
         await page.goto(origin + path);
@@ -269,7 +277,7 @@ for (const { name, launch, context } of browsers()) {
         answer = first ? (route) => { first(others); return route.fallback(); } : (route) => one.answer(route, others);
         await act(page);
         await reads(note(page), says);
-        const beside = now() ? 1 : 0;
+        const beside = now() && !foot ? 1 : 0;
         assert.deepEqual([await page.locator(`li[data-id="${sent.id}"] .ok-alert`).count(), await page.locator("li .ok-alert").count()], [beside, beside], "beside its appointment, and no other: " + says);
         answer = null;
         then(others);
@@ -285,14 +293,14 @@ for (const { name, launch, context } of browsers()) {
     tell("what came of a change is read where the person is, and does not stay when it is no longer so", [
       { act: closing(change), answer: cut, says: `El cambio no se ha guardado: la cita es ${on("23:43")}.`, then: ({ above }) => above(), next: `El cambio no se ha guardado: la cita es ${on("23:43")}.` },
       { act: closing(change), answer: unheard, says: `El cambio se ha guardado: la cita es ${on("23:50")}.`, then: ({ move }) => move("08:05"), next: since("08:05") },
-      { act: comingBack(change), answer: cut, says: `El cambio no se ha guardado: la cita es ${on("23:43")}.`, then: ({ cancel }) => cancel(), next: AWAY },
+      { act: comingBack(change), foot: true, answer: cut, says: `El cambio no se ha guardado: la cita es ${on("23:43")}.`, then: ({ cancel }) => cancel(), next: AWAY },
       { act: change, first: ({ move }) => move("23:30"), says: `Otra persona ha cambiado esta cita: es ${on("23:30")}.`, then: ({ arrive }) => arrive() },
       { act: change, first: ({ cancel }) => cancel(), says: "Esa cita ya no está.", then: ({ another }) => another(), next: "Esa cita ya no está." },
     ]);
 
     tell("what came of a new appointment is read where the person is, and does not stay when it is no longer so", [
       { act: closing(noteLast), answer: unheard, says: `La cita está guardada: es ${on("23:43")}.`, then: ({ cancel }) => cancel(), next: AWAY },
-      { act: comingBack(noteLast), answer: unheard, says: `La cita está guardada: es ${on("23:43")}.`, then: ({ move }) => move("08:05"), next: since("08:05") },
+      { act: comingBack(noteLast), foot: true, answer: unheard, says: `La cita está guardada: es ${on("23:43")}.`, then: ({ move }) => move("08:05"), next: since("08:05") },
       { act: noteLast, answer: async (route, { cancel }) => { if ((await route.fetch()).status() === 201) cancel(); return route.fallback(); }, says: "La cita se guardó y después alguien la anuló. Ya no está.", then: ({ another }) => another(), next: "La cita se guardó y después alguien la anuló. Ya no está." },
       { act: closing(noteLast), answer: cut, says: "Esa cita no está apuntada.", then: ({ note: late }) => late(), next: `La cita está guardada: es ${on("23:43")}.` },
     ].map((one) => ({ ...one, fresh: true })));

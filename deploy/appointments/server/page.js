@@ -18,7 +18,10 @@ const monday = (day) => move(day, -((at(day).getUTCDay() + 6) % 7));
  */
 const good = (text) => ({ text, look: "is-good" });
 const when = ({ date, time, arrived }) => t.at(at(date).toLocaleDateString("es-ES", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).replace(",", ""), time, arrived);
-/** What comes by itself, and not from something this person has just done, stays in sight at the foot: nothing moves under them. */
+/**
+ * What comes by itself, or when the page is opened again, stays at the foot of the screen: it is read wherever the page is,
+ * which each browser decides after a reload, and nothing moves under this person.
+ */
 const aside = (text, look = "is-warn") => ({ text, look, foot: true }), OLD = aside(t.old);
 const changed = (found) => (found ? t.changed(when(found)) : t.unknown);
 /** What came of what was sent. `saved`: the server said that it was; without it, nobody knew. */
@@ -196,7 +199,7 @@ async function readWeek(looked = item) {
   return { start, whole, found: list.item, mine: new Map(mine.clients.map(({ id, name }) => [id, name])) };
 }
 /** Brings into sight the appointment and what is said of it, or only this if it is not there: whoever asked was perhaps at the end of the week. */
-function show() { for (const one of ["li[aria-current]", ".ok-alert"]) host.querySelector(one)?.scrollIntoView({ block: "nearest" }); }
+function show() { for (const one of ["li[aria-current]", ".ok-alert:not([data-foot])"]) host.querySelector(one)?.scrollIntoView({ block: "nearest" }); }
 /** `note`: what is said, as in draw(). `unread`: what is said if it cannot be read. */
 async function load(note = "", unread = t.unread) {
   const mine = ++turn;
@@ -267,7 +270,7 @@ host.append(el("p", { class: "ok-loading", role: "status" }, t.loading));
 if (!host.classList.contains("ok-sheet")) new MutationObserver((_, watch) => { watch.disconnect(); show(); }).observe(host, { attributeFilter: ["class"] });
 const before = remembered();
 if (before) { item = before.id; from = monday(before.date); }
-load(before ? outcome(before) : "", before ? t.unsureUnread : t.unread);
+load(before ? (found) => { const out = outcome(before)(found); return aside(out.text ?? out, out.look); } : "", before ? t.unsureUnread : t.unread);
 document.addEventListener("visibilitychange", refresh);
 for (const back of ["focus", "pageshow", "online"]) addEventListener(back, refresh);
 setInterval(refresh, EVERY);
