@@ -55,6 +55,32 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.locator(".ok-panel", { hasText: "Resuelto" }).getByText("no hay forma de descargar la tabla").waitFor();
     });
 
+    open("the form of a problem stays as it is when the menu changes, and the page of now says what was told", "/next/guias/", async ({ page, writes }) => {
+      const loads = [], field = page.getByLabel("Qué ha pasado"), own = (url) => url.pathname === "/next/guias/", back = () => page.evaluate(() => dispatchEvent(new Event("focus")));
+      const write = async (text) => { await page.locator("[data-ok-action]").click(); await field.fill(text); };
+      await write("No guarda");
+      page.on("load", () => loads.push(page.url()));
+      await page.route(own, async (route) => { const answer = await route.fetch(); await route.fulfill({ response: answer, body: (await answer.text()).replace('"can":[', '"can":["x",') }); });
+      await back();
+      await page.waitForFunction(() => !document.querySelector(".ok-row"));
+      assert.deepEqual([loads.length, await field.inputValue(), await field.evaluate((one) => document.activeElement === one)], [0, "No guarda", true]);
+      await page.keyboard.type(" los cambios");
+      await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: "Enviar" }).click()]);
+      await page.locator(".ok-done", { hasText: "No guarda los cambios" }).getByText("Lo recibe quien administra").waitFor();
+      assert.deepEqual([writes, await field.count(), new URL(page.url()).searchParams.get("ver")], [["/api/issues/create"], 0, "problemas"]);
+      // Whoever leaves it gets the page of now, with the form closed and what was written in it kept.
+      await page.unroute(own);
+      await write("Otro");
+      await page.route(own, async (route) => { const answer = await route.fetch(); await route.fulfill({ response: answer, body: (await answer.text()).replace('"can":[', '"can":["y",') }); });
+      await back();
+      await page.waitForFunction(() => !document.querySelector(".ok-list-area"));
+      await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: "Cancelar" }).click()]);
+      await page.locator("[data-ok-action]").waitFor();
+      assert.equal(await field.count(), 0);
+      await page.locator("[data-ok-action]").click();
+      assert.equal(await field.inputValue(), "Otro");
+    });
+
     open("the first day and what has changed are told in a few lines that lead to the whole guide", "/next/guias/", async ({ page, origin }) => {
       for (const [name, address, title] of [["Tu primer día", "/next/guias/primer-dia/", "Tu primer día"], ["La interfaz nueva", "/next/guias/interfaz/", "La interfaz nueva"]]) {
         await page.goto(origin + "/next/guias/");

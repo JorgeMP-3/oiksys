@@ -279,6 +279,39 @@ for (const { name, wide, launch, context } of browsers()) {
       [["No se ha podido leer Anu", true, true], ["Hay más tareas que no sa", true, true]]);
     });
 
+    open("what comes late and is already late says so in its line, and only then", "agency", "/next/", async ({ page }) => {
+      await page.removeLocatorHandler(page.locator(".is-late button"));
+      const on = (days) => new Date(Date.now() + days * 864e5).toISOString().slice(0, 10), task = (id, days) => ({ id, title: "Tarea " + id, date: on(days), href: "/demo/browse/" + id, source: { section: "hoy" } });
+      let arrive, items;
+      await nothingBut(page, { summary: () => ({ items: [talk("uno")] }) });
+      await page.route("**/api/sections/plan", async (route) => { await new Promise((done) => { arrive = done; }); await route.fulfill({ json: { schema_version: "nexo-plan.v1", state: "available", sources: {}, more: false, day: on(0), timezone: "Europe/Madrid", items } }); });
+      const line = page.locator(".is-late span");
+      for (const [days, said] of [[[-3, 1, 2], "Hay 3 pendientes más, 1 con retraso"], [[-3, -2, 1], "Hay 3 pendientes más, 2 con retraso"], [[-3, -2], "Hay 2 pendientes más, los 2 con retraso"], [[-3], "Hay 1 pendiente más, con retraso"], [[1, 2], "Hay 2 pendientes más"]]) {
+        items = days.map((one, i) => task("t" + i, one));
+        await page.reload();
+        await page.waitForSelector(".ok-row");
+        arrive();
+        await line.waitFor();
+        assert.equal(await line.innerText(), said);
+      }
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+    });
+
+    open("an offer that is late in the plan and that Anuncios brings afterwards is not counted among what comes late", "agency", "/next/", async ({ page }) => {
+      await page.removeLocatorHandler(page.locator(".is-late button"));
+      let arrive;
+      const day = new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10), offer = "/demo/browse/oferta";
+      await nothingBut(page, { plan: () => ({ items: [{ id: "o1", title: "Oferta de otoño", date: day, href: offer, source: { section: "paid" } }] }) });
+      await page.route("**/api/sections/paid", async (route) => { await new Promise((done) => { arrive = done; }); await route.fulfill({ json: { schema_version: "nexo-paid.v1", alerts: [], offer_alerts: [{ state: "vencida", since: day, active_ads: 2, href: offer, work_item: { id: "o1", name: "Oferta de otoño" } }], ready_to_publish: [{ work_item: { name: "Cartel" } }] } }); });
+      await page.reload();
+      await page.waitForSelector(".ok-row");
+      assert.match(await page.locator(".ok-group").first().innerText(), /Con retraso/i);
+      arrive();
+      const line = page.locator(".is-late span");
+      await line.waitFor();
+      assert.equal(await line.innerText(), "Hay 1 pendiente más");
+    });
+
     open("where the rows have no groups, that line is at the foot, and the first row is seen and pressed", "agency", "/next/", async ({ page }) => {
       await page.removeLocatorHandler(page.locator(".is-late button"));
       let arrive; const slow = new Promise((done) => { arrive = done; });

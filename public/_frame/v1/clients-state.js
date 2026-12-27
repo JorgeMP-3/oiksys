@@ -15,15 +15,17 @@ const REGISTRY = "/api/admin/client-registry";
  * @param {{ search: () => string, push: (query: string) => void, replace: (query: string) => void }} o.address
  * @param {boolean} [o.manages]  whether this person registers the clients
  * @param {boolean} [o.figures]  whether the list has the figures of Anuncios. What waits for this person is in `reads.work`
+ * @param {object | null} [o.done]  what the page was saying of what had been done, when it was loaded again
  */
-export function createClients({ reads, blocks, send, address, manages = false, figures = false }) {
+export function createClients({ reads, blocks, send, address, manages = false, figures = false, done = null }) {
   const { last, track, ended } = onTheWay();
   const listeners = new Set(), answers = new Map(), runs = new Map();
   const place = () => { const search = address.search(); return { chosen: chosenOf(search), period: clientPeriodOf(search) }; };
   const WORK = Object.keys(reads.work ?? {}), unread = () => Object.fromEntries(WORK.map((id) => [id, { kind: "loading", rows: [] }]));
   let beside = new Map();
   let state = { ...place(), filter: listFilterOf(address.search()), list: { kind: "loading", clients: [] }, figures: { kind: figures ? "loading" : "absent", of: new Map() }, work: unread(), together: false, archived: null, registered: null,
-    busy: new Set(), form: null, done: null, focus: null };
+    // Whoever may no longer change it is not offered to take it back.
+    busy: new Set(), form: null, done: done && !manages ? { ...done, undo: null } : done, focus: null };
   const set = (change) => {
     state = { ...state, ...change };
     if (change.work || change.list) beside = byClient(listsOf(Object.values(state.work).flatMap((source) => source.rows)), state.list.clients);
@@ -35,20 +37,26 @@ export function createClients({ reads, blocks, send, address, manages = false, f
 
   // ── The list ──
   const has = (id) => state.list.clients.some((one) => one.id === id);
-  let reason = null;
+  // `owed`: this person has changed something since the last list that came.
+  let reason = null, owed = false;
   /** What the registry had said is of before, also what it has not answered yet. */
   const unsaid = () => { last("registered"); return { registered: null }; };
   /**
    * With `sure`, what cannot be read again is not left on screen either: somebody has just been told no. With `wrote`, this
-   * person has just changed something: the list that was there does not have it, and a list that cannot be read says so.
+   * person has just changed something, and until a list comes the one on screen is of before: whichever read fails says so,
+   * also one that overtook the first. What somebody is writing is theirs, and no failure takes it from them.
    */
   async function readList(sure = false, wrote = false) {
     const still = last("list");
-    if (wrote) set(unsaid());
+    if (wrote) { owed = true; set(unsaid()); }
     try {
       const found = await reads.clients();
       if (!still()) return true;
+      owed = false;
       set({ list: { kind: "ready", ...found } });
+      // Only a list that has answered says that a client is no longer theirs, or its name of now.
+      const { form } = state, about = form?.of && found.clients.find(({ id }) => id === form.of.id);
+      if (form?.of) set({ form: about ? { ...form, of: { id: about.id, name: about.name } } : null });
       settle();
       reason = why();
       return true;
@@ -58,11 +66,13 @@ export function createClients({ reads, blocks, send, address, manages = false, f
       // A list with somebody in it stays. An empty one says that there is nobody, and that is no longer known.
       if (gone || !state.list.clients.length) {
         answers.clear();
-        set({ list: { kind, clients: [] }, ...unsaid(), figures: { kind: "absent", of: new Map() }, work: unread(), archived: null, ...(gone ? { form: null, done: null } : {}) });
-      } else if (wrote) set({ list: { ...state.list, old: true } });
+        set({ list: { kind, clients: [] }, ...unsaid(), figures: { kind: "absent", of: new Map() }, work: unread(), archived: null, ...(gone ? { form: written(kind), done: null } : {}) });
+      } else if (owed) set({ list: { ...state.list, old: true } });
       return false;
     }
   }
+  /** The form as it stays when the list goes. Of a client, only with something written in it: the rest of it is a name this page had read. */
+  const written = (kind) => (state.form?.of && (kind === "denied" || state.form.name === state.form.given) ? null : state.form);
   /**
    * An empty list does not say why: whoever registers the clients may see none of them, and only the registry knows whether
    * there is any. It is asked apart, and what it answers, or does not, changes nothing else: neither the list, nor what has
@@ -117,11 +127,16 @@ export function createClients({ reads, blocks, send, address, manages = false, f
     if (state.list.kind === "loading" && !sure) return Promise.resolve();
     more = true;
     strict ||= sure;
-    return looking ??= (async () => { while (more) { more = false; await look(); } })().finally(() => { looking = null; strict = false; });
+    return looking ??= (async () => {
+      while (more) {
+        more = false;
+        // What was asked for before they left, or done, is answered first: it would put back what this is about to take away.
+        if (strict) await ended();
+        await Promise.all([look(), recheck(strict)]);
+      }
+    })().finally(() => { looking = null; strict = false; });
   }
   async function look() {
-    // What was asked for before they left, or done, is answered first: it would put back what this is about to take away.
-    if (strict) await ended();
     if (state.list.kind !== "ready") {
       if (strict) set({ done: null });
       return start();
@@ -134,8 +149,22 @@ export function createClients({ reads, blocks, send, address, manages = false, f
     const { done } = state;
     if (done?.of && !done.waits && !has(done.of)) set({ done: done.action === "archive" ? { ...done, title: "" } : null });
     for (const key of answers.keys()) if (!state.list.clients.some((one) => key.startsWith(one.id + " "))) answers.delete(key);
-    if (state.form && state.form.kind !== "create" && !client()) set({ form: null });
     await Promise.all([readBlocks(), readBeside(), reason, state.archived && readArchived()]);
+  }
+
+  /**
+   * With a form open, whether they may still save it, and still read the names that a notice in it has from the registry. It
+   * is asked apart from the list, and what they have written is not touched.
+   */
+  async function recheck(sure) {
+    const own = state.form;
+    if (!own || own.saving) return;
+    const status = await reads.registry().then(() => 200, (error) => error?.status ?? 0);
+    const { saving, problem } = state.form ?? {};
+    // That nobody knows whether it was saved is still so.
+    if (!stays(own) || saving || problem?.kind === "unknown") return;
+    if (status === 403) say({ problem: { kind: "denied" } });
+    else if (status !== 200 && sure && problem?.name) say({ problem: own.of ? { kind: "unread" } : null });
   }
 
   // ── The open client ──
@@ -179,23 +208,24 @@ export function createClients({ reads, blocks, send, address, manages = false, f
   /** Whether the form that asked is still the open one: an answer that comes late touches no other. */
   const stays = ({ id }) => state.form?.id === id;
   const versionOf = async (id) => (await reads.registry()).find((one) => one.id === id) ?? null;
-  /** Opens a form. What is sent carries the version the person was seeing, so whoever changed it first is not undone. */
+  /** Opens a form. What is sent carries the version the person was seeing, so whoever changed it first is not undone.
+   * `of`: the client it is about, with the last name it is known by, because the list may go. `given`: what the page wrote in it. */
   async function ask(kind) {
-    const one = client();
-    set({ form: { id: ++forms, kind, name: kind === "rename" ? one.name : "", problem: null, saving: false, version: null }, done: null });
-    if (kind !== "create") await seeNow();
+    const one = kind === "create" ? null : client(), given = kind === "rename" ? one.name : "";
+    set({ form: { id: ++forms, kind, of: one && { id: one.id, name: one.name }, name: given, given, problem: null, saving: false, version: null }, done: null });
+    if (one) await seeNow();
   }
   async function seeNow() {
-    const one = client(), { kind } = state.form, own = state.form;
+    const own = state.form, one = own.of;
     say({ problem: null });
     const now = await versionOf(one.id).catch(() => null);
     if (!stays(own)) return;
     if (now) named(one.id, now.name);
     // What this page was showing is no longer so: it says it before anything is written over it.
     const why = !now ? "unread" : now.state === "archived" ? "archived" : now.name !== one.name ? "renamed" : null;
-    say({ version: now?.version ?? null, ...(why ? { problem: { kind: why, name: now?.name } } : {}), ...(why === "renamed" && state.form.name === one.name ? { name: now.name } : {}) });
+    say({ version: now?.version ?? null, ...(why ? { problem: { kind: why, name: now?.name } } : {}), ...(why === "renamed" && state.form.name === own.given ? { name: now.name, given: now.name } : {}) });
   }
-  const named = (id, name) => set({ list: { ...state.list, clients: state.list.clients.map((other) => (other.id === id ? { ...other, name } : other)) } });
+  const named = (id, name) => set({ list: { ...state.list, clients: state.list.clients.map((other) => (other.id === id ? { ...other, name } : other)) }, ...(state.form?.of?.id === id ? { form: { ...state.form, of: { id, name } } } : {}) });
   const fold = (name) => name.trim().toLocaleLowerCase("es");
   /** Another with this name, before there are two: also what a lost answer may have created. */
   const twinOf = async (name) => { const same = (await reads.registry()).filter((one) => fold(one.name) === fold(name)); return same.find((one) => one.state !== "archived") ?? same[0] ?? null; };
@@ -208,17 +238,18 @@ export function createClients({ reads, blocks, send, address, manages = false, f
     return { kind: now?.state === "archived" ? "archived" : "changed", name: now?.name ?? null, version: now?.version ?? null };
   };
   async function save() {
-    const own = state.form, { kind, version } = own, one = client(), name = state.form.name.trim(), before = state.form.problem;
+    const own = state.form, { kind, version, of: one } = own, name = state.form.name.trim(), before = state.form.problem;
     if (state.form.saving) return;
     if (kind !== "archive" && !name) return say({ problem: { kind: "missing" } });
     if (kind === "rename" && name === one.name) return say({ problem: { kind: "same" } });
     say({ saving: true, problem: null });
     // Whoever has read that there is one and presses again wants another one.
-    const twin = kind === "create" && before?.kind !== "repeated" ? await twinOf(name).catch(() => "unread") : null;
+    let unread = null;
+    const twin = kind === "create" && before?.kind !== "repeated" ? await twinOf(name).catch(({ status }) => { unread = { kind: status === 403 ? "denied" : "down" }; }) : null;
     // Cancelled meanwhile: nothing has been sent yet, and nothing is.
     if (!stays(own)) return;
-    // Without knowing which ones there are, nothing is sent: it could be the second one.
-    if (twin === "unread") return say({ saving: false, problem: before?.kind === "unknown" ? before : { kind: "down" } });
+    // Without knowing which ones there are, nothing is sent: it could be the second one. Whoever may not read them may register none.
+    if (unread) { say({ saving: false, problem: before?.kind === "unknown" ? before : unread }); return refused(unread); }
     if (twin && before?.kind === "unknown" && twin.state === "active") return saved(own, null, twin);
     if (twin) return say({ saving: false, problem: { kind: "repeated", name: twin.name, id: twin.id, archived: twin.state === "archived", version: twin.version } });
     const answer = await (kind === "create" ? send(REGISTRY, { name }) : send(`${REGISTRY}/${encodeURIComponent(one.id)}`, { version: version ?? 0, ...(kind === "rename" ? { name } : { state: "archived" }) }, "PATCH")).catch(() => null);
@@ -228,13 +259,14 @@ export function createClients({ reads, blocks, send, address, manages = false, f
     // It was cancelled when it had already gone: only that nobody knows is worth saying.
     else if (why.kind === "unknown") set({ done: { of: one?.id, action: "unsure", title: name || one.name, undo: null, problem: why } });
     await refused(why);
-    if (kind !== "create" && !client() && stays(own)) set({ form: null });
     if (why.kind === "changed" && why.name) named(one.id, why.name);
   }
   async function saved(own, one, body) {
     const { kind } = own, open_ = stays(own);
     const undo = kind === "create" ? null : { id: one.id, version: body.version, ...(kind === "rename" ? { name: one.name } : { state: "active" }) };
     set({ ...(open_ ? { form: null } : {}), done: { of: one?.id ?? body.id, action: kind, title: body.name ?? one.name, undo, ...(kind === "create" ? { waits: true } : {}) } });
+    // The registry has just said its name: the list may take a while, or not come.
+    if (kind === "rename" && body.name) named(one.id, body.name);
     if (kind === "archive" && state.chosen.id === one.id) { address.replace(query({ cliente: null })); set({ ...place(), focus: { key: null, at: Date.now() } }); }
     await readList(false, true);
     if (kind === "archive" && state.archived) readArchived();
@@ -265,6 +297,7 @@ export function createClients({ reads, blocks, send, address, manages = false, f
     const answer = await send(`${REGISTRY}/${encodeURIComponent(id)}`, change, "PATCH").catch(() => null);
     if (answer?.status !== 200) return set({ done: { ...state.done, undo: { id, ...change }, problem: answer ? problemOf(answer.status, answer.body) : { kind: "unknown" } } });
     set({ done: null });
+    if (change.name && answer.body?.name) named(id, answer.body.name);
     await readList(false, true);
     if (change.state) { if (!state.form && has(id)) open(id); if (state.archived) readArchived(); }
   }
