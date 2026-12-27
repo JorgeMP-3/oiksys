@@ -213,14 +213,15 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.evaluate(() => { const later = setTimeout; window.setTimeout = (run, ms, ...rest) => later(run, ms === 1_000 ? 60_000 : ms, ...rest); });
       await page.mouse.move(x + width / 3, y + 8);
       await page.mouse.down();
-      const read = page.waitForResponse((answer) => /sections\/plan/.test(answer.url()));
+      // The rows grow when all of it has come: until then there would be nothing to hold.
       arrive();
-      await read;
-      await page.waitForTimeout(400);
+      await page.waitForLoadState("networkidle");
       assert.equal(await top(), y, "nothing moves under a finger");
       await page.mouse.up();
       await page.locator("#ok-client-title").getByText("Panadería Calamiga").waitFor();
       await back(page, wide);
+      const until = Date.now() + 20_000;
+      while (await top() <= y && Date.now() < until) await page.waitForTimeout(50);
       assert.ok(await top() > y, "what arrived meanwhile is there afterwards");
     });
 
