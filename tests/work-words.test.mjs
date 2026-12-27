@@ -20,6 +20,9 @@ for (const [company, from, noun, least] of COMPANIES) test(`${company}, with «$
     await cp(from, dir, { recursive: true });
     const settings = JSON.parse(await readFile(join(dir, "site.json"), "utf8"));
     await writeFile(join(dir, "site.json"), JSON.stringify({ ...settings, installation: { ...settings.installation, clientNoun: noun } }));
+    // What a company writes itself keeps its words, and is not looked at here: the names of its roles, what each section is for and its news.
+    const own = (key, value) => (["label", "description", "body", "title"].includes(key) && typeof value === "string" ? value.replace(/clientes?/gi, "ficha") : value);
+    for (const file of ["roles.json", "news.json"]) await writeFile(join(dir, file), JSON.stringify(JSON.parse(await readFile(join(dir, file), "utf8"), own)));
   } else await writeSite(dir, { clientNoun: noun });
   const { stdout } = await promisify(execFile)(process.execPath, ["test-support/word-walk.mjs", company], { env: { ...process.env, OIKSYS_INSTALLATION_DIR: dir }, maxBuffer: 2 ** 24 });
   const { said, left, odd } = JSON.parse(stdout.trim().split("\n").at(-1));

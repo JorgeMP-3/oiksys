@@ -7,8 +7,8 @@ import { CLIENT_NOUN } from "../src/installation.mjs";
 import { tempDir } from "./tmp.mjs";
 
 const PEOPLE = { agency: ["admin", "paid", "client", "sin"], workshop: ["admin", "carpentry", "client", "pendiente"], "new-company": ["admin", "member", "client", "pendiente"] };
-// What the examples bring written: a person with that name, and the role a company names in its own `roles.json`.
-const OWN = /^(Cliente invitado|CI|Cliente)$/;
+// A person of the example has that name.
+const OWN = /^Cliente invitado$/;
 const [company] = process.argv.slice(2), closers = [], t = { after: (fn) => closers.push(fn) };
 
 async function start() {
