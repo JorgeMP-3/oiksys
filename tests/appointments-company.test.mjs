@@ -319,6 +319,33 @@ for (const { name, launch, context } of browsers()) {
       { act: held(noteLast), answer: slowly, says: REFUSED, fresh: true, path: "/citas/?item=" + id(1), then: ({ another }) => another(), next: REFUSED },
     ]);
 
+    open("what is said is in sight also when the frame comes after the week", async (tools) => {
+      const { page, company, enter } = tools;
+      await crowded(tools);
+      company.visits.make({ id: id(99), client: company.visits.find(id(1)).client, date: TODAY, time: "23:43", reason: "Clase" }, OTHER);
+      await enter("empleado", "/citas/");
+      await page.route("**/api/citas/v1/mover", cut);
+      let release;
+      await page.route("**/_frame/v1/frame.json", async (route) => { await new Promise((done) => { release = done; }); await route.fallback(); });
+      const framed = page.locator(".ok-app .cit"), says = `El cambio no se ha guardado: la cita es ${on("23:43")}.`;
+      await change(page);
+      await unsure(page);
+      await page.reload({ waitUntil: "commit" });
+      await reads(note(page), says);
+      assert.equal(await framed.count(), 0);
+      release();
+      await framed.waitFor();
+      await reads(note(page), says);
+      // Opened from the page of its client, the same.
+      await page.goto("about:blank");
+      await page.goto(`${tools.origin}/citas/?item=${id(99)}`, { waitUntil: "commit" });
+      const open = page.locator("li[aria-current]");
+      await open.waitFor();
+      release();
+      await framed.waitFor();
+      assert.equal(await inSight(open), true);
+    });
+
     open("what comes by itself is read at the foot, and nothing moves under whoever is reading", async (tools) => {
       const { page, company, enter } = tools, row = page.locator(`li[data-id="${id(8)}"]`), LIST_READ = "**/api/citas/v1/lista?*";
       await crowded(tools);

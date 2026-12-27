@@ -195,6 +195,8 @@ async function readWeek(looked = item) {
   const start = monday(list.from), whole = start === list.from ? list : await read(API + "lista?desde=" + start);
   return { start, whole, found: list.item, mine: new Map(mine.clients.map(({ id, name }) => [id, name])) };
 }
+/** Brings into sight the appointment and what is said of it, or only this if it is not there: whoever asked was perhaps at the end of the week. */
+function show() { for (const one of ["li[aria-current]", ".ok-alert"]) host.querySelector(one)?.scrollIntoView({ block: "nearest" }); }
 /** `note`: what is said, as in draw(). `unread`: what is said if it cannot be read. */
 async function load(note = "", unread = t.unread) {
   const mine = ++turn;
@@ -208,8 +210,7 @@ async function load(note = "", unread = t.unread) {
     else {
       const found = week.items.find((visit) => visit.id === item);
       draw(note || (item && !found ? t.unknown : ""));
-      // Without the appointment, what is said of it: whoever asked was perhaps at the end of the week.
-      for (const one of ["li[aria-current]", ".ok-alert"]) host.querySelector(one)?.scrollIntoView({ block: "nearest" });
+      show();
       if (!found) item = null;
       if (!saving) remember(null);
     }
@@ -262,9 +263,10 @@ async function refresh() {
   if (row) [...host.querySelectorAll("li[data-id]")].find((one) => one.dataset.id === row.dataset.id)?.querySelectorAll("a, button")[which]?.focus({ preventScroll: true });
 }
 host.append(el("p", { class: "ok-loading", role: "status" }, t.loading));
+// The frame can come once the week is drawn (oiksys-frame-v1: the host is then its sheet), and the page goes back to its beginning.
+if (!host.classList.contains("ok-sheet")) new MutationObserver((_, watch) => { watch.disconnect(); show(); }).observe(host, { attributeFilter: ["class"] });
 const before = remembered();
-// WebKit would then go back to where the page was, away from what is said.
-if (before) { item = before.id; from = monday(before.date); history.scrollRestoration = "manual"; }
+if (before) { item = before.id; from = monday(before.date); }
 load(before ? outcome(before) : "", before ? t.unsureUnread : t.unread);
 document.addEventListener("visibilitychange", refresh);
 for (const back of ["focus", "pageshow", "online"]) addEventListener(back, refresh);
