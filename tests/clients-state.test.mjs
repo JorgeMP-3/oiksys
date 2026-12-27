@@ -539,6 +539,156 @@ test("without an answer it is not known whether it was saved, and it is not sent
   assert.equal(sent.length, 1);
 });
 
+/**
+ * The registry, that saves each change over the last version. `lost`: how the next answers come back once it has saved, or
+ * not come (`null`), or `"before"`, which is lost on its way there and saves nothing. `other(change)`: what somebody else does.
+ */
+function keeping(lost = [], search = "?cliente=" + ID(1)) {
+  const registry = [{ id: ID(1), name: "Uno", state: "active", version: 3 }];
+  let down = false;
+  const made = setup({ search, registry: async () => { if (down) throw Object.assign(new Error("down"), { status: 503 }); return registry.map((one) => ({ ...one })); },
+    send: async (url, body, method = "POST") => {
+      const one = method === "PATCH" ? registry.find(({ id }) => url.endsWith(id)) : { id: ID(9), state: "active", version: 0 }, { version, ...change } = body;
+      if (lost[0] === "before") { lost.shift(); throw new Error("lost"); }
+      if (method === "PATCH" && version !== one.version) return { status: 409, body: { error: { code: "version_conflict" }, version: one.version } };
+      if (method === "POST") registry.push(one);
+      Object.assign(one, change, { version: one.version + 1 });
+      const how = lost.shift();
+      if (how === null) throw new Error("lost");
+      return how ?? { status: method === "POST" ? 201 : 200, body: { ...one } };
+    } });
+  made.list(async () => registry.filter((one) => one.state === "active").map(({ id, name }) => ({ id, name })));
+  return { ...made, registry, one: registry[0], fall: (yes) => { down = yes; }, other: (change) => Object.assign(registry[0], change, { version: registry[0].version + 1 }) };
+}
+const LOST = [{ status: 502, body: null }, { status: 504, body: {} }, { status: 500, body: { error: "request_failed" } }, null];
+const rename = async (clients, name) => { await clients.ask("rename"); clients.type(name); await clients.save(); };
+
+test("what was saved though its answer was lost is not said to be unsaved, nor changed by somebody else", async () => {
+  for (const lost of LOST) {
+    const { clients, one } = keeping([lost]);
+    await clients.start();
+    await rename(clients, "Primero");
+    assert.deepEqual([clients.state().form.problem.kind, one.name], ["unknown", "Primero"], "nobody knows yet");
+    await clients.save();
+    assert.deepEqual([clients.state().form, clients.state().done?.action, clients.state().done?.title, one.version], [null, "rename", "Primero", 4], "it was theirs");
+    await clients.undo();
+    assert.deepEqual([one.name, clients.client().name, clients.state().done], ["Uno", "Uno", null], "and it can be taken back");
+  }
+});
+
+test("after a name whose answer was lost, another one goes over it, also the one it had", async () => {
+  for (const name of ["Segundo", "Uno"]) {
+    const { clients, one } = keeping([null]);
+    await clients.start();
+    await rename(clients, "Primero");
+    clients.type(name);
+    await clients.save();
+    assert.deepEqual([clients.state().form, clients.state().done?.title, one.name], [null, name, name]);
+  }
+  // Lost on its way there: the same, and it is saved once.
+  const { clients, one } = keeping(["before"]);
+  await clients.start();
+  await rename(clients, "Primero");
+  clients.type("Segundo");
+  await clients.save();
+  assert.deepEqual([clients.state().done?.title, one.name, one.version], ["Segundo", "Segundo", 4]);
+});
+
+test("a form opened again finds what this person had changed, and blames nobody", async () => {
+  const { clients, one } = keeping([null]);
+  await clients.start();
+  await rename(clients, "Primero");
+  clients.closeForm();
+  await clients.ask("rename");
+  assert.deepEqual([clients.state().form.problem, clients.state().form.name, clients.client().name], [null, "Primero", "Primero"]);
+  const archived = keeping([null]);
+  await archived.clients.start();
+  await archived.clients.ask("archive");
+  await archived.clients.save();
+  assert.equal(archived.clients.state().form.problem.kind, "unknown");
+  archived.clients.closeForm();
+  await archived.clients.ask("archive");
+  assert.deepEqual([archived.clients.state().form, archived.clients.state().done?.action, archived.one.state, archived.clients.client()], [null, "archive", "archived", null], "it was archived, and by them");
+  assert.equal(one.version, 4);
+});
+
+test("what was archived, taken back or recovered with its answer lost ends the same on the next try", async () => {
+  for (const lost of LOST) {
+    const { clients, one } = keeping([lost, lost]);
+    await clients.start();
+    await clients.ask("archive");
+    await clients.save();
+    await clients.save();
+    assert.deepEqual([clients.state().done?.action, one.state], ["archive", "archived"]);
+    await clients.undo();
+    assert.deepEqual([clients.state().done?.problem.kind, one.state], ["unknown", "active"], "taken back, and nobody knows yet");
+    await clients.undo();
+    assert.deepEqual([clients.state().done, clients.client()?.id, one.version], [null, ID(1), 5]);
+    const other = keeping([lost], "");
+    other.other({ state: "archived" });
+    await other.clients.start();
+    await other.clients.archived(true);
+    const [row] = other.clients.state().archived.rows;
+    await other.clients.recover(row);
+    assert.deepEqual([other.clients.state().done?.action, other.clients.state().done?.problem.kind], ["unsure", "unknown"], "it does not say that it is still archived");
+    await other.clients.recover(row);
+    assert.deepEqual([other.clients.state().done?.action, other.one.version], ["recover", 5]);
+  }
+});
+
+test("a client that was created with its answer lost is not said to be of somebody else", async () => {
+  for (const lost of LOST) {
+    const { clients, registry } = keeping([lost], "");
+    await clients.start();
+    await clients.ask("create");
+    clients.type("Nueve");
+    await clients.save();
+    assert.equal(clients.state().form.problem.kind, "unknown");
+    await clients.save();
+    assert.deepEqual([clients.state().done?.action, registry.length], ["create", 2]);
+  }
+});
+
+test("what somebody else changed is still said, also after an answer that was lost", async () => {
+  for (const [change, kind] of [[{ name: "Otro" }, "changed"], [{ state: "archived" }, "archived"]]) for (const lost of [null, "before"]) {
+    const { clients, one, other } = keeping([lost]);
+    await clients.start();
+    await rename(clients, "Primero");
+    other(change);
+    clients.type("Segundo");
+    await clients.save();
+    assert.deepEqual([clients.state().form?.problem?.kind, one.name], [kind, change.name ?? (lost === null ? "Primero" : "Uno")], "nothing of theirs is written over");
+  }
+  // Once a yes has come, what was lost before it explains nothing any more.
+  const { clients, other } = keeping([null]);
+  await clients.start();
+  await rename(clients, "Primero");
+  clients.type("Segundo");
+  await clients.save();
+  await clients.ask("rename");
+  other({ name: "Primero" });
+  clients.type("Tercero");
+  await clients.save();
+  assert.deepEqual([clients.state().form.problem.kind, clients.state().form.problem.name], ["changed", "Primero"]);
+});
+
+test("without reading what there is now, nobody is blamed for it", async () => {
+  const { clients, fall, one } = keeping([null]);
+  await clients.start();
+  await rename(clients, "Primero");
+  fall(true);
+  await clients.save();
+  assert.equal(clients.state().form.problem.kind, "unknown", "the same name: it may be saved");
+  clients.type("Segundo");
+  await clients.save();
+  assert.equal(clients.state().form.problem.kind, "unread", "another name: that one was refused, and what there is could not be read");
+  fall(false);
+  await clients.again();
+  assert.deepEqual([clients.state().form.problem, clients.state().form.name], [null, "Segundo"]);
+  await clients.save();
+  assert.equal(one.name, "Segundo");
+});
+
 test("the list says what waits for this person from every source, and that something could not be read", async () => {
   const row = (source, id, client) => ({ key: `${source}:${id}`, source, id, kind: "work", title: id, client: { id: ID(client), name: "" }, due: null, actions: [] });
   let answer = async () => [row("tasks", "t1", 1)];

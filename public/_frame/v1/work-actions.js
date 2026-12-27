@@ -34,14 +34,15 @@ export const LEAVES = new Set(["seen", "approve"]);
 
 /**
  * Why it was not done, from the status and the code of the answer. Whoever sends has already asked whether the session is
- * open (`send` in work-frame.js): a 401 that arrives here is of that application alone, and it was not saved.
+ * open (`send` in work-frame.js): a 401 that arrives here is of that application alone, and it was not saved. A failure that
+ * nobody signed is of what is between, a proxy for one, and it may have been saved.
  */
 export function problemOf(status, body) {
   const code = body?.error?.code;
   if (status === 409) return { kind: "changed" };
   if (status === 404) return { kind: "gone" };
   if (status === 403) return { kind: "denied" };
-  if (code === "result_unknown") return { kind: "unknown" };
+  if (code === "result_unknown" || (status >= 500 && typeof code !== "string")) return { kind: "unknown" };
   return { kind: "down" };
 }
 /**
