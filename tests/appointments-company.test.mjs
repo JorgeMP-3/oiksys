@@ -531,7 +531,7 @@ for (const { name, launch, context } of browsers()) {
       assert.equal(await said(left(page).locator("span")), "Quedan 2 citas de clientes archivados. La primera es el lunes 28 de diciembre a las 17:30. Si alguno va a venir, pide a quien administra que lo recupere. Si no, anula sus citas.");
       assert.deepEqual([await said(week(page).nth(0)), await said(week(page).nth(1))].map((text) => text.replace(/ Ha llegado.*/, "")), ["10:00 Ajedrez Norte Clase de piano", "17:30 Cliente archivado Clase de piano"]);
       assert.deepEqual([await week(page).nth(1).getByRole("link").count(), await left(page).getByRole("link").count(), await left(page).getByRole("button").count()], [0, 0, 0]);
-      const cancel = async (time) => { await page.getByRole("button", { name: `Anular: Cliente archivado, ${time}` }).click(); await box(page).getByText(`¿Anular la cita de las ${time} con un cliente archivado?`).waitFor(); await box(page).getByRole("button", { name: "Anular" }).click(); };
+      const cancel = async (time) => { await page.getByRole("button", { name: `Anular: Cliente archivado, ${time}` }).click(); await box(page).getByText(`¿Anular la cita de las ${time} con un cliente archivado?`).waitFor(); await box(page).getByRole("button", { name: "Anular", exact: true }).click(); };
       await cancel("17:30");
       // The one that is left is in another week, and the way to it is beside what says so.
       await left(page).getByText("Queda una cita de un cliente archivado: es el jueves 7 de enero a las 11:00.").waitFor();
