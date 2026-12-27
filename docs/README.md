@@ -10,6 +10,7 @@
 | What is missing, what the owner decides and how to divide the work | [The plan](plan.md) |
 | How good work applications are made, and what serves OikSys | [Interface research](interface-research.md), before the design |
 | How to add an application | [One file per module](one-file-per-module.md) |
+| What an installed application can reach, and what the barrier does not stop | [How an application is kept apart](application-barrier.md) |
 | Why try the kit in the portal, what it costs and what to use if it falls short | [Comparison of interface foundations](interface-foundation.md) |
 | Which screens and actions the interface study proposes | [Interface proposal](interface-plan.md) |
 | Which check protects each operation of the portal, and which test proves it | [Capability authorization](capability-authorization.md) |
