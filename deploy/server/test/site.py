@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import tarfile
 import tempfile
+import time
 from types import SimpleNamespace
 import unittest
 from unittest.mock import MagicMock, mock_open, patch
@@ -31,10 +32,10 @@ class Installation(unittest.TestCase):
         self.ops = runpy.run_path(str(SERVER / "oiksys"))
         self.setup = self.ops["setup"]
         self.setup.__globals__.update(STATE=self.state, SITE=self.site, SETTINGS=self.state / "settings.json",
-                                      RELEASE=self.state / "release")
+                                      RELEASE=self.state / "release", LOCK=Path(work.name) / "lock")
         self.args = SimpleNamespace(lab=True, name="Taller Azul", owner="owner@workshop.test", owner_name="Olmo Ejemplo",
                                     portal="portal.workshop.test", login="id.workshop.test",
-                                    logo=SERVER / "test/workshop.svg")
+                                    logo=SERVER / "test/workshop.svg", time_zone="Atlantic/Canary")
         confirmation = patch("builtins.input", return_value=self.args.owner)
         self.confirm = confirmation.start()
         self.addCleanup(confirmation.stop)
@@ -244,6 +245,26 @@ class Installation(unittest.TestCase):
             self.setup(self.args)
         self.assertFalse(self.state.exists())
 
+    def test_unknown_time_zone_leaves_no_state(self):
+        for wrong in ("Canarias", ""):
+            self.args.time_zone = wrong
+            with self.assertRaisesRegex(ValueError, f"Unknown time zone {wrong}.*Atlantic/Canary"):
+                self.setup(self.args)
+            self.assertFalse(self.state.exists())
+
+    @patch("os.chown")
+    def test_a_zone_that_cannot_be_looked_for_is_not_taken_for_a_good_one(self, _chown):
+        with patch("zoneinfo.available_timezones", return_value=set()):
+            for zone in ("Canarias", "Atlantic/Canary"):
+                self.args.time_zone = zone
+                with self.assertRaisesRegex(ValueError, f"no list of time zones to look for {zone} in. Install tzdata"):
+                    self.setup(self.args)
+                self.assertFalse(self.state.exists())
+            # The one that is taken when nobody names another needs no list.
+            self.args.time_zone = "Europe/Madrid"
+            self.setup(self.args)
+        self.assertTrue(self.state.exists())
+
     @patch("socket.create_connection", side_effect=ConnectionRefusedError)
     def test_missing_public_certificate_fails_setup(self, _connect):
         with self.assertRaisesRegex(self.ops["OperatorError"], "HTTPS.*oiksys-proxy-1.*oiksys stop.*oiksys start"):
@@ -443,6 +464,41 @@ class Installation(unittest.TestCase):
         with patch("sys.argv", ["oiksys", "restore", "copy.tar.gz"]):
             self.ops["main"]()
         self.assertEqual(calls, ["detach", Path("copy.tar.gz")])
+
+    def test_the_operator_reads_each_step_while_the_operation_goes_on(self):
+        self.setup.__globals__["QUIET"] = 0.3
+        read = []
+
+        class Terminal(StringIO):
+            buffer = SimpleNamespace(write=lambda text: read.append((time.monotonic(), text.decode())), flush=lambda: None)
+
+            def write(self, text):
+                read.append((time.monotonic(), text))
+        with tempfile.TemporaryFile() as output:
+            pid = os.fork()
+            if pid == 0:
+                os.dup2(output.fileno(), 1)
+                os.write(1, b"first\n")
+                time.sleep(1)
+                os.write(1, b"last\n")
+                os._exit(3)
+            with redirect_stderr(Terminal()), self.assertRaises(SystemExit) as ended:
+                self.ops["follow"](pid, output)
+        at = {text.strip(): when for when, text in read}
+        self.assertEqual((ended.exception.code, read[0][1], read[-1][1]), (3, "first\n", "last\n"))
+        self.assertGreater(at["last"] - at["first"], 0.5)
+        self.assertTrue(any("Sigue en marcha." in text for text in at), "it says so when what it runs writes nothing")
+
+    @patch("os.getuid", return_value=0)
+    def test_somebody_who_asks_meanwhile_reads_the_step(self, _getuid):
+        self.addCleanup(os.umask, os.umask(0o077))
+        with redirect_stdout(StringIO()) as said:
+            self.ops["say"]("accountsData")
+        step = self.ops["TEXT"]["steps"]["accountsData"]
+        self.assertRegex(said.getvalue(), r"^== \d+:\d\d · " + re.escape(step))
+        with patch("fcntl.flock", side_effect=BlockingIOError), patch("sys.argv", ["oiksys", "status"]), \
+                self.assertRaisesRegex(SystemExit, "Maintenance in progress.*\n" + re.escape(step)):
+            self.ops["main"]()
 
     def test_incomplete_restore_does_not_claim_the_server(self):
         source = self.state.parent / "empty.tgz"
@@ -749,6 +805,15 @@ class Installation(unittest.TestCase):
             self.assertFalse((state / "maintenance").exists())
         self.assertNotIn("revoke", str(calls))
 
+    def test_the_day_of_the_company_is_checked_without_applications_too(self):
+        # The portal takes it from there: with a zone that does not exist it would not start.
+        module, _args = self.application_host()
+        self.assertEqual(module.configure(self.state, "test"), [])
+        file = self.site / "site.json"
+        file.write_text(file.read_text().replace("Atlantic/Canary", "Canarias"))
+        with self.assertRaisesRegex(ValueError, "Unknown time zone Canarias"):
+            module.configure(self.state, "test")
+
     @patch("os.fchown")
     @patch("os.chown")
     def test_application_retry_and_retirement_leave_the_second_service_intact(self, *_):
@@ -782,6 +847,19 @@ class Installation(unittest.TestCase):
         self.ops["cold"].check_applications(state)
         self.assertIn("import application reserve reservas /api/reservas/salud 2\n",
                       (state / "routes/routes.caddy").read_text())
+        started = module.read(state / module.OVERLAY)["services"]
+        self.assertEqual([started["app-" + name]["environment"]["TZ"] for name in ("cuts", "reserve")], ["Atlantic/Canary"] * 2)
+        # A zone somebody wrote badly afterwards is refused before any service stops.
+        file, written = self.site / "site.json", (self.site / "site.json").read_text()
+        file.write_text(written.replace("Atlantic/Canary", "Canarias"))
+        for step in (lambda: module.configure(state, "test"),
+                     lambda: module.prepare(state, "test", SimpleNamespace(action="remove-app", id="cuts"))):
+            with self.assertRaisesRegex(ValueError, "Unknown time zone Canarias"):
+                step()
+        # Installations made before the zone was asked for.
+        file.write_text(written.replace('"timeZone": "Atlantic/Canary", ', ""))
+        self.assertEqual(module.time_zone(self.site), "Europe/Madrid")
+        file.write_text(written)
         services = module.read(keys / "services")
         self.assertEqual(set(services), {"cuts", "reserve"})
         self.assertNotEqual(services["cuts"]["token_sha256"], services["reserve"]["token_sha256"])
@@ -822,7 +900,8 @@ class Installation(unittest.TestCase):
         self.assertEqual(len(values), len(set(values)))
         self.assertTrue(all(len(value) >= 32 for value in values))
         site = json.loads((self.site / "site.json").read_text())
-        self.assertEqual(set(site["installation"]), {"origin", "login", "name", "logo", "theme", "secondFactor"})
+        self.assertEqual(set(site["installation"]), {"origin", "login", "name", "logo", "theme", "timeZone", "secondFactor"})
+        self.assertEqual(site["installation"]["timeZone"], "Atlantic/Canary")
         self.assertIs(site["installation"]["secondFactor"], False)
         self.assertFalse({"mcpUrl", "correoUrl", "vaultUrl", "workspaceSlug"}.intersection(site))
         revision = "a" * 40

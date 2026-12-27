@@ -1,8 +1,10 @@
-// Dates as a person says them: today, tomorrow, a day of this week, or a date. No screen here.
+// Dates as a person says them: today, tomorrow, a day of this week, or a date. No screen here. `now` is a moment, which is
+// read with the clock of this browser, or already a day (YYYY-MM-DD): the one of the company.
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const two = (n) => String(n).padStart(2, "0");
 const local = (date) => `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
-const distance = (day, now) => Math.round((Date.parse(day + "T12:00:00Z") - Date.parse(local(now) + "T12:00:00Z")) / 86400_000);
+const today = (now) => (typeof now === "string" ? now : local(now));
+const distance = (day, now) => Math.round((Date.parse(day + "T12:00:00Z") - Date.parse(today(now) + "T12:00:00Z")) / 86400_000);
 // A formatter takes long to make and little to use, and every row of a list writes its day.
 const made = new Map(), formatter = (options) => { const key = JSON.stringify(options); return made.get(key) ?? made.set(key, new Intl.DateTimeFormat("es-ES", { timeZone: "UTC", ...options })).get(key); };
 const format = (day, options) => formatter(options).format(new Date(day + "T12:00:00Z")).replace(/[.,]/g, "");
@@ -13,7 +15,7 @@ export function shortDay(day, now = new Date()) {
   const days = distance(day, now);
   if (days >= -1 && days <= 1) return ["ayer", "hoy", "mañana"][days + 1];
   if (days > 1 && days < 7) return format(day, { weekday: "short" });
-  return format(day, { day: "numeric", month: "short", ...(day.slice(0, 4) === local(now).slice(0, 4) ? {} : { year: "numeric" }) });
+  return format(day, { day: "numeric", month: "short", ...(day.slice(0, 4) === today(now).slice(0, 4) ? {} : { year: "numeric" }) });
 }
 /** The same, whole: «hoy, viernes 25 de diciembre». */
 export function longDay(day, now = new Date()) {

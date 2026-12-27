@@ -171,6 +171,33 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       await panel(page).getByText("Movido", { exact: true }).waitFor();
     });
 
+    open("until the administration of the problems is read, its page and the list say that they are loading, and not that there is nothing", "admin", async ({ page, change }) => {
+      const nobody = list(page).getByText("Nadie ha contado ningún problema"), bars = page.locator(".ok-panel .ok-wait i");
+      change("/api/issues/issues", (body) => ({ ...body, items: [], total: 0, nextPage: null }));
+      let letGo;
+      const held = new Promise((done) => { letGo = done; }), administration = "**/api/issues/admin";
+      await page.route(administration, async (route) => { await held; await route.fallback(); });
+      change("/api/issues/admin", (body) => ({ ...body, activity: [], notices: [], requests: [], inbox: [] }));
+      await page.goto(demo.address + "/next/guias/?ver=problemas&abrir=actividad");
+      await page.locator(".ok-list-area[aria-busy] .ok-wait").waitFor({ state: "attached" });
+      await bars.first().waitFor();
+      assert.equal(await panel(page).getAttribute("aria-busy"), "true");
+      // On a computer the panel has a ground of its own.
+      const [bar, ground] = await bars.first().evaluate((own) => [own, own.closest(".ok-panel")].map((one) => getComputedStyle(one).backgroundColor));
+      assert.notEqual(bar, ground);
+      await page.goto(demo.address + "/next/guias/?ver=problemas");
+      await list(page).locator(".ok-wait").waitFor();
+      assert.equal(await nobody.count(), 0);
+      letGo();
+      await nobody.waitFor();
+      assert.equal(await page.locator(".ok-list-area[aria-busy], .ok-wait").count(), 0);
+      // If it cannot be read, that is what is said.
+      change("/api/issues/admin", 503);
+      await page.goto(demo.address + "/next/guias/?ver=problemas");
+      await list(page).getByText("No se ha podido leer quién puede contarlos y leerlos.").waitFor();
+      assert.equal(await nobody.count(), 0);
+    });
+
     open("what could not be read is said, each part by itself and with a way to try again", "admin", async ({ page, change, go }) => {
       change("/api/issues/admin", 503);
       await go("/next/guias/?ver=problemas");
@@ -204,6 +231,7 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       await box.locator(".ok-choices-list button").first().waitFor();
       await box.getByRole("button", { name: "Cerrar" }).click();
       await go("/next/guias/?ver=problemas&abrir=actividad");
+      await panel(page).locator("li").first().waitFor();
       const activity = await panel(page).innerText();
       assert.match(activity, /está enviando un problema de OIKSYS\. Si tarda, búscalo en GitHub antes de repetirlo\. 5 ene/);
       assert.match(activity, /No se sabe si llegó el problema de OIKSYS que envió .+\. Búscalo en GitHub antes de repetirlo\. 4 ene/);
@@ -401,6 +429,39 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       await page.unroute("**/api/issues/admin");
       await panel(page).getByRole("button", { name: "Reintentar" }).click();
       await panel(page).getByText(notice).waitFor();
+    });
+
+    open("the page of a person says which of two savings was kept, and that the permissions could not be read", "admin", async ({ page, go }) => {
+      const save = panel(page).getByRole("button", { name: "Guardar permisos" }), other = panel(page).getByLabel("OIKSYS", { exact: true });
+      const pick = async (name) => { if (!wide) await page.locator("[data-ok-back]").click(); await page.locator(".ok-row", { has: page.locator("b", { hasText: new RegExp(`^${name}$`) }) }).locator(".ok-row-main").click(); await panel(page).locator(".ok-panel-title", { hasText: name }).waitFor(); };
+      await go("/next/guias/?ver=problemas&abrir=persona-p-ana");
+      await save.waitFor();
+      const before = await other.isChecked();
+      // The first is kept at once, and its yes arrives after the no of the second.
+      let letGo, arrived, times = 0;
+      const held = new Promise((done) => { letGo = done; }), kept = new Promise((done) => { arrived = done; });
+      await page.route("**/api/issues/admin/user", async (route) => { const first = !times++, response = await route.fetch(); if (first) { arrived(); await held; } await route.fulfill({ response }); });
+      await other.setChecked(!before);
+      await save.click();
+      await kept;
+      await pick("Luis Pardo");
+      await pick("Ana Nueva");
+      await save.click();
+      await panel(page).getByRole("alert").getByText("Alguien ha cambiado estos permisos antes.").waitFor();
+      letGo();
+      await page.locator(".ok-done", { hasText: "Guardado el cambio anterior" }).getByText("Ana Nueva").waitFor();
+      assert.equal(await panel(page).getByRole("alert").getByText("Alguien ha cambiado estos permisos antes.").count(), 1);
+      // As it was, for the rest. It cannot be read again, and the page of the person says it, also where it covers the list.
+      await page.route("**/api/issues/admin", (route) => route.fulfill({ status: 503, json: { error: "unavailable" } }));
+      await other.setChecked(before);
+      await save.click();
+      await page.locator(".ok-done", { hasText: "Permisos guardados" }).waitFor();
+      const unread = panel(page).getByText("No se ha podido leer quién puede contarlos y leerlos.");
+      await unread.waitFor();
+      assert.equal(await other.isChecked(), before);
+      await page.unroute("**/api/issues/admin");
+      await panel(page).getByRole("button", { name: "Reintentar" }).click();
+      await unread.waitFor({ state: "detached" });
     });
 
     open("the problem that was open goes when it is not theirs to read, whatever the rest answers", "ok", async ({ page, change, go }) => {

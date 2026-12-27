@@ -8,7 +8,7 @@ import { cp, mkdir, readFile, readdir, symlink, writeFile } from "node:fs/promis
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { INSTALLATION, installationAddresses, installationScript, installationText } from "../src/installation.mjs";
+import { INSTALLATION, installationAddresses, installationScript, installationText, installationTimeZone } from "../src/installation.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -273,4 +273,26 @@ test("content prose: another installation's build names its own hosts at every p
   for (const words of ["Abre work.example y entra", "Cada persona lo prepara en mail.example:", "Abre mail.example y escribe", "escribe keys.example.",
     "Entra en mail.example con", "se sirven desde previews.example.", "agents.example", "https://acme.example/"])
     assert.ok(all.includes(words) || all.includes(JSON.stringify(words).slice(1, -1)), words);
+});
+
+test("the day of the company ends at its own midnight, and a wrong zone is named before anything starts", async t => {
+  assert.equal(installationTimeZone(site), "Europe/Madrid");
+  for (const timeZone of ["Canarias", "", null, 1]) {
+    assert.throws(() => installationTimeZone({ installation: { timeZone } }), error =>
+      error.message.includes(`timeZone in site.json: ${JSON.stringify(timeZone)}.`) && error.message.includes("Atlantic/Canary"));
+  }
+  const dir = await tempDir(t, "zone-");
+  await cp(join(root, "deploy/workshop"), dir, { recursive: true });
+  // What the portal writes in the pages of a person.
+  const start = async timeZone => {
+    const settings = JSON.parse(await readFile(join(root, "deploy/workshop/site.json"), "utf8"));
+    await writeFile(join(dir, "site.json"), JSON.stringify({ ...settings, installation: { ...settings.installation, timeZone } }));
+    return promisify(execFile)(process.execPath, ["--input-type=module", "-e",
+      `const { personMenu } = await import("./src/person-menu.mjs"), { MATRIX } = await import("./src/installation-roles.mjs");
+       console.log(personMenu({ matrix: MATRIX, user: { id: "1", is_guest: false, role: null }, see: () => false, readable: new Set(), tools: [] }).data.time_zone)`],
+    { cwd: root, env: { ...process.env, OIKSYS_INSTALLATION_DIR: dir } });
+  };
+  const none = await start(undefined), canary = await start("Atlantic/Canary");
+  assert.deepEqual([none, canary].map(run => run.stdout.trim()), ["Europe/Madrid", "Atlantic/Canary"]);
+  await assert.rejects(start("Canarias"), error => error.stderr.includes('Invalid installation timeZone in site.json: "Canarias"'));
 });

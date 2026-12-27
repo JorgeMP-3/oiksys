@@ -78,7 +78,7 @@ When it does, `marca.js` also gives `globalThis.oiksysWords`: `clientText(text)`
 `phrase` does it in the literal parts of a template, `agree(masculine, feminine)` chooses the form that agrees with it,
 and `invited(client, person)`, the text for a person from outside who signs in. Without a word of its own there is no
 `oiksysWords`, and a module shows its texts as they are. Only the texts of the module go through them, never a name, a
-figure or an identifier.
+figure or an identifier. A text with `{company}` does not either: the build has already written the name there.
 
 ## Variables and components
 
@@ -147,3 +147,7 @@ A person who opens the page of a module without permission is taken to `/_shell/
 from there to Inicio. It happens only when the browser is opening a page: `GET` or `HEAD` outside `/api/`, with
 `Sec-Fetch-Mode: navigate` or `Accept: text/html`. Any other request gets the 403 in JSON. A guest sees the page without
 the menu of the team. Without a session, the sign-in comes first and then returns to the page.
+
+It says who can give the permission, and never tells anybody to ask themselves. An owner gives it to themselves, so they read
+where: a link to «Permisos» in Administración. Whoever administers without being an owner reads the place and who can give it
+to them. Anybody else reads whom to ask.

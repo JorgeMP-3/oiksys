@@ -20,7 +20,7 @@ if (matchMedia("(display-mode: standalone)").matches || navigator.standalone ===
 const may = (what) => (data.can ?? []).includes(what);
 const { sources } = homeReads({ data, read, pages: PAGES });
 const address = { search: () => location.search, push: (query) => history.pushState(null, "", location.pathname + query), replace: (query) => history.replaceState(null, "", location.pathname + query) };
-const home = createHome({ sources, send, address });
+const home = createHome({ sources, send, address, timeZone: data.time_zone });
 
 const top = band({ onView: (view) => home.go({ view }), onBack: () => home.go({ open: null }) });
 const show = () => {

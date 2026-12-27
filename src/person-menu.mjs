@@ -1,12 +1,12 @@
 // The order is a preference, never a permission. Only entries in this request's catalogue can be drawn.
-import { INSTALLATION, NEWS, SERVICES, SITE } from "./installation.mjs";
+import { CLIENT_NOUN, INSTALLATION, NEWS, SERVICES, SITE, TIME_ZONE } from "./installation.mjs";
 import { CLIENT_MODULES, INSTALLED, MODULE_PAGES } from "./modules.mjs";
 import { sectionName } from "../public/_frame/v1/menu-model.js";
 import PAGES from "../public/_frame/v1/pages.js";
 import T from "../public/_frame/v1/es.js";
 import W from "../public/_frame/v1/es-work.js";
 import H from "../public/_frame/v1/es-help.js";
-import about from "./person-menu.es.mjs";
+import words from "./person-menu.es.mjs";
 
 // A slow directory or a broken view must not hold up the rest of the page. Both start together and share a deadline.
 export async function preferences(tools, order, ms = 1000) {
@@ -22,10 +22,10 @@ export async function preferences(tools, order, ms = 1000) {
 }
 
 // OikSys owns the pages. A module comes from its installed path and the shared catalogue, never from a saved view.
-export function personMenu({ matrix, user, see, readable, applications: granted = new Set(), connected, workspace, search, approve, events, gallery, tools, order, partial = [] }) {
+export function personMenu({ matrix, user, see, readable, applications: granted = new Set(), connected, workspace, search, approve, events, gallery, tools, order, partial = [], noun = CLIENT_NOUN }) {
   if (user?.is_guest !== false || user.role === "client") return null;
   const role = matrix.roles.find(r => r.id === user.role);
-  const pages = [], applications = [], published = [], daily = [], stable = new Map();
+  const pages = [], applications = [], published = [], daily = [], stable = new Map(), about = words(noun);
   const entry = (id, label, href, icon = id, description, out = false) => ({
     id, label, href, icon, out, about: about[id] ?? description ?? "",
   });
@@ -48,7 +48,7 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
     (module && id !== "administration" ? applications : pages).push(item);
     if (id !== "administration") daily.push(item);
   }
-  const clients = entry("clients", T.frame.entries.clients, PAGES.clients, matrix.clientIcon ?? "clients");
+  const clients = entry("clients", about.clientsName, PAGES.clients, matrix.clientIcon ?? "clients");
   pages.push(clients);
   daily.push(clients);
   const home = see("home");
@@ -94,8 +94,19 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
     const { label, href } = index.get(id);
     blocks.push({ id, label, href });
   }
+  // What an application of the installation gives, only to whoever may read it now, by client or not. It checks each read again.
+  for (const item of applications) {
+    const app = INSTALLED.get(item.id);
+    if (!app || !readable.has(item.id)) continue;
+    const { inicio, cliente } = app.manifest.interfaz, id = "app:" + item.id;
+    if (home && inicio) {
+      item.home = inicio;
+      sources.push(id);
+    }
+    if (cliente) blocks.push({ id, label: item.label, href: item.href, endpoint: cliente });
+  }
   const name = user.display_name ?? "";
   return { person: { name, role: role?.label ?? "" }, menu, foot, search: search === true,
-    data: { schema_version: "oiksys-page.v1", person: { id: user.id, name }, plane, workspace: plane ? workspace : null,
+    data: { schema_version: "oiksys-page.v1", person: { id: user.id, name }, plane, workspace: plane ? workspace : null, time_zone: TIME_ZONE,
       sources, can, notes, blocks, ...(SERVICES.plane && SERVICES.correo && SERVICES.vault ? { guides: true } : {}), ...(NEWS ? { news: true } : {}), catalogue: [{ id: "pages", items: pages }, { id: "applications", items: applications }, { id: "tools", items: published }], ...(partial.length ? { partial } : {}) } };
 }

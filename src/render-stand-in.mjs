@@ -23,12 +23,15 @@ export function unavailablePage({ site, lockup, section }) {
     actions: `<a class="ok-btn is-primary" href="${esc(section.href)}">${esc(u.retry)}</a><a class="ok-btn" href="${PAGES.home}">${esc(t.home)}</a>` });
 }
 
-/** For a person of the team: page.js puts in the sentence the names of who administers, when the BFF knows them. */
+/**
+ * For a person of the team: page.js puts in the sentence the names of who administers, when the BFF knows them, and shows an
+ * owner, who is the one that gives it, where that is.
+ */
 export function forbiddenPage({ site, lockup, section }) {
   const d = t.denied, named = (text) => text.replace("{name}", section.label);
   return page({ site, lockup, title: named(d.title), current: "", heading: named(d.heading),
-    text: [`<p data-ok-admins-named="${esc(d.named)}">${esc(d.text)}</p>`],
-    actions: `<a class="ok-btn is-primary" href="${PAGES.home}">${esc(t.home)}</a>` });
+    text: [`<p data-ok-admins-named="${esc(d.named)}" data-ok-admins-there="${esc(d.there)}">${esc(d.text)}</p>`, `<p data-ok-own hidden>${esc(d.own)}</p>`],
+    actions: `<a class="ok-btn is-primary" href="/equipo/#permisos" data-ok-own hidden>${esc(d.toPermissions)}</a><a class="ok-btn is-primary" href="${PAGES.home}">${esc(t.home)}</a>` });
 }
 
 /** For a guest: static, with their own way back («/», where the BFF gives them the page of their project). */

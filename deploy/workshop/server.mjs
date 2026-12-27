@@ -56,7 +56,8 @@ async function publishCuts(root) {
     "assets/cuts-CmMe1234.css": await file("style.css") });
 }
 
-export async function startWorkshop({ port = 4394, host = "127.0.0.1", dist: built = null, justInstalled = false } = {}) {
+/** `config`: more settings of the portal. `serve`: what answers before it, for what lives beside it, as the gateway does with an application. */
+export async function startWorkshop({ port = 4394, host = "127.0.0.1", dist: built = null, justInstalled = false, config = {}, serve = null } = {}) {
   if (SERVICES.plane) throw new Error("Run pnpm start:workshop with the workshop installation");
   const closers = [], t = { after: fn => closers.push(fn) };
   const root = await tempDir(t, "workshop-"), dist = built ?? join(root, "portal"), dir = join(root, "tools");
@@ -69,14 +70,14 @@ export async function startWorkshop({ port = 4394, host = "127.0.0.1", dist: bui
     key: randomBytes(32), dist, ownerIds: [OWNER], matrix: MATRIX, membershipMode: "1", clientsPanel: "1",
     // The local directory accepts an invitation, without delivering mail to the example address.
     accountsGateway: { send: async order => order === "invitar" ? { subject: randomUUID() } : { ok: true } },
-    search: true, ...(justInstalled ? {} : { tools: { dir } }), oidc: { signIn: true, client: { issuer } },
+    search: true, ...(justInstalled ? {} : { tools: { dir } }), oidc: { signIn: true, client: { issuer } }, ...config,
   }, { db, fetchImpl: async () => { throw new Error("Unexpected external request"); } });
   if (!await server.membershipReady) throw new Error("Could not start the membership directory");
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   t.after(async () => { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); });
   const base = "http://127.0.0.1:" + server.address().port;
-  const { enter, forward } = demoTransport("oiksys-workshop", async person => {
+  const { enter, forward, upstreamCookie } = demoTransport("oiksys-workshop", async person => {
     const { id, name } = person;
     const subject = Object.keys(people).find(key => people[key] === person);
     return (await server.sessionStore.create({ provider: "oidc", issuer, subject, user: { id }, name, mfa: true }, DEMO_SESSION_MS)).cookie;
@@ -85,6 +86,7 @@ export async function startWorkshop({ port = 4394, host = "127.0.0.1", dist: bui
   return listenDemo(async (req, res) => {
     const url = new URL(req.url, "http://localhost");
     if (await enter(req, res, url, { roles, signIn: true, plane: false, person: people.dueno }, people)) return;
+    if (serve && await serve(req, res, { url, base, cookie: upstreamCookie(req.headers.cookie) })) return;
     const { upstream, headers } = await forward(req, base);
     return respond(req, res, url, upstream, headers);
   }, port, host, closers);

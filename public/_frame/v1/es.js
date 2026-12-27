@@ -210,6 +210,10 @@ export default catalogue({
       text: "Los permisos los da quien administra {marca}. Pídeselo y vuelve a entrar desde el menú.",
       // In the place of `text` once the names of who administers are known ({who}: `admins`).
       named: "Pídeselo a {who} y vuelve a entrar desde el menú.",
+      // For whoever administers: only an owner gives themselves a permission.
+      there: "En Administración, en «Permisos», te lo puede dar {who}.",
+      own: "Dátelo en Administración, en «Permisos», por rol o por persona, y vuelve a entrar desde el menú.",
+      toPermissions: "Abrir Permisos",
     },
     // For a guest, who has no menu and is not told who administers.
     guest: {
@@ -504,7 +508,7 @@ export default catalogue({
     type: "Tipo de campaña",
     types: { all: "VN y VO", vn: "VN", vo: "VO" },
     dealer: "Cliente",
-    allDealers: "Todos",
+    allDealers: agree("Todos", "Todas"),
     shows: "Qué piezas",
     brands: "Marca",
     models: "Producto",
@@ -1105,7 +1109,7 @@ export default catalogue({
     clients: "Tus clientes",
     period: "últimos 30 días frente a los 30 anteriores",
     open: "Abrir Anuncios",
-    all: "Ver todos",
+    all: agree("Ver todos", "Ver todas"),
     tableName: "Tus clientes y sus anuncios de los últimos 30 días",
     cols: { client: "Cliente", spend: "Gasto", leads: "Leads", cpl: "Coste por lead", change: "Leads frente al periodo anterior", changeShort: "Cambio en leads" },
     totals: { leads: "Leads", spend: "Inversión", cpl: "Coste por lead" },
@@ -1114,7 +1118,7 @@ export default catalogue({
     synthetic: "Datos de ejemplo.",
     better: "mejor",
     worse: "peor",
-    failed: (names) => `Sin datos ahora de ${names.join(", ")}. Las cifras no ${names.length === 1 ? "lo incluyen" : "los incluyen"}.`,
+    failed: (names) => `Sin datos ahora de ${names.join(", ")}. Las cifras no ${names.length === 1 ? agree("lo", "la") : agree("los", "las")} incluyen.`,
     otherGroups: (n) => `Hay ${n === 1 ? "otro grupo" : `${n} grupos más`} en otra moneda o forma de contar. No ${n === 1 ? "entra" : "entran"} en estas cifras: ${n === 1 ? "míralo" : "míralos"} en Anuncios.`,
     incomplete: (time) => `Incompleto · leído a las ${time}`,
     states: {

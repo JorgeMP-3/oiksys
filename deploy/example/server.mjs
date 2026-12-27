@@ -455,7 +455,7 @@ async function answer(req, res) {
     if (!session) return res.writeHead(302, { location: "/?" + new URLSearchParams({ next: url.pathname }), "cache-control": "no-store" }).end();
     if (page) {
       const summary = app === "reception" ? await self(req, "/api/reception/v1/summary") : null, waiting = summary?.ok ? (await summary.json()).items : [];
-      return send(withOwnAddresses(writePage(appPage(app, await nameOf(req, url.pathname + url.search), waiting), page), demoOrigin(req)));
+      return send(withOwnAddresses(writePage(appPage(app, await nameOf(req, url.pathname + url.search), waiting, f.server.noun), page), demoOrigin(req)));
     }
     // Whoever is not of the team has no menu to write: their project in Plane while it is shared, or their own page.
     if (app === "plane") return send(guestPlanePage(session.user.projects?.find(({ id }) => url.pathname.split("/")[3] === id)?.name));
