@@ -109,7 +109,7 @@ export async function sharedBrowser(tools) {
   const sol = (await invite("Sol Taller", "sol@workshop.test", "member")).email;
   const luz = (await invite("Luz Visita", "luz@workshop.test", "client")).email;
   const mar = (await invite("Mar Taller", "mar@workshop.test", "admin")).email;
-  const nube = (await invite("Nube Taller", "nube@workshop.test", "member")).email;
+  const earlier = (await invite("Nube Taller", "nube@workshop.test", "member")).email;
   known = factors();
   const spent = await invitation(owner);
 
@@ -294,16 +294,16 @@ export async function sharedBrowser(tools) {
   assert.equal((await session(recovery)).role, "admin");
 
   step("a link sent before the enrolment had a single page still opens it, with somebody signed in too");
-  const key = new URL(await invitation(nube)).searchParams.get("invitation_token");
+  const key = new URL(await invitation(earlier)).searchParams.get("invitation_token");
   await recovery.goto(login + "/if/flow/company-start/?" + new URLSearchParams({ next: "/if/flow/company-activate/?flow_token=" + key }));
-  await first(recovery, nube);
+  await first(recovery, earlier);
   await press(recovery);
-  await choose(recovery, nube);
+  await choose(recovery, earlier);
 
   step("a sign-in that another tab replaced says what to do and opens nobody else's portal");
-  password[nube] = secret();
-  await type(recovery, password[nube]);
-  await scan(recovery, nube);
+  password[earlier] = secret();
+  await type(recovery, password[earlier]);
+  await scan(recovery, earlier);
   const phone = await copied(recovery);
   assert.ok(phone === await seedOf(recovery), "The button copied something else");
   // An answer that never came costs a reload, not the account that is already in the app.
@@ -314,16 +314,16 @@ export async function sharedBrowser(tools) {
   await lost.waitFor({ state: "attached" });
   assert.equal(await ours(lost), JSON.stringify(copy.reload));
   await recovery.reload();
-  await scan(recovery, nube);
+  await scan(recovery, earlier);
   assert.ok(phone === await seedOf(recovery), "The page gave another key");
   await confirm(recovery);
   await form(recovery);
-  changed(nube);
+  changed(earlier);
   const last = await newTab(recovery);
   await last.goto(origin + "/auth/oidc/login");
   await form(last);
-  await username(recovery).fill(nube);
-  await passwords(recovery).first().fill(password[nube]);
+  await username(recovery).fill(earlier);
+  await passwords(recovery).first().fill(password[earlier]);
   await press(recovery);
   await recovery.locator("#validation-code-input").waitFor();
   assert.equal(await ours(recovery.locator("#validation-code-help")), JSON.stringify(copy.codeOnce));
@@ -335,10 +335,10 @@ export async function sharedBrowser(tools) {
   await username(last).fill(sol);
   await passwords(last).first().fill(password[sol]);
   await press(last);
-  await last.getByText(copy.whoseSession.replace("{email}", nube)).first().waitFor();
+  await last.getByText(copy.whoseSession.replace("{email}", earlier)).first().waitFor();
   await recovery.locator("[data-ok-login]:visible").click();
   await recovery.waitForURL(url => url.origin === origin && !url.pathname.startsWith("/auth/") && !url.search);
   assert.equal((await session(recovery)).role, "member");
   const { user } = await recovery.evaluate(async () => (await fetch("/auth/session")).json());
-  assert.equal(user.id, database(`SELECT user_id FROM oiksys_identities WHERE subject='${subject(nube)}'`));
+  assert.equal(user.id, database(`SELECT user_id FROM oiksys_identities WHERE subject='${subject(earlier)}'`));
 }
