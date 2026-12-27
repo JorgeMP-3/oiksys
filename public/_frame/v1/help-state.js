@@ -185,8 +185,10 @@ export function createHelp({ read, send, address, drafts, offered, projects = {}
     if (state.busy) return false;
     set({ busy: action, problem: null, done: null });
     const answer = await send(API + path, body).catch(() => null), ok = answer?.status >= 200 && answer.status < 300;
+    // Somebody else had changed it: what there is now is read first, and then it is said to look at it.
+    if (answer?.status === 409) await loadAdmin();
     set({ busy: null, ...(ok ? { done: { action, title }, ...yes() } : { problem: { action, of: body, ...(answer ? wentWrong(answer) : { kind: "unknown" }) } }) });
-    if (ok || answer?.status === 409) await loadAdmin();
+    if (ok) await loadAdmin();
     // The permission has changed: what they may see now is asked.
     else if (answer?.status === 403) await load({ quiet: true });
     return ok;

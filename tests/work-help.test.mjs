@@ -55,16 +55,33 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.locator(".ok-panel", { hasText: "Resuelto" }).getByText("no hay forma de descargar la tabla").waitFor();
     });
 
+    open("the link to an answer that waits for the session does not say that it is gone before knowing it", "/next/guias/", async ({ page }) => {
+      let letGo;
+      const held = new Promise((done) => { letGo = done; }), gone = page.getByText("Esa guía ya no está"), session = "**/auth/session";
+      await page.route(session, async (route) => { await held; await route.continue(); });
+      await page.goto(new URL("/next/guias/?abrir=menu", page.url()).href);
+      await page.locator(".ok-panel .ok-wait").waitFor();
+      assert.equal(await gone.count(), 0);
+      letGo();
+      await page.locator(".ok-panel-title", { hasText: "Ordenar tu menú" }).waitFor();
+      // One that never existed says so at once, and so does this one when the session cannot be read.
+      await page.goto(new URL("/next/guias/?abrir=nada", page.url()).href);
+      await gone.waitFor();
+      await page.unroute(session);
+      await page.route(session, (route) => route.abort());
+      await page.goto(new URL("/next/guias/?abrir=menu", page.url()).href);
+      await gone.waitFor();
+    });
+
     open("what is sent carries the token of the session, and when the session has ended nothing of it stays nor is asked for again", "/next/guias/", async ({ page }) => {
       const token = await page.evaluate(async () => (await (await fetch("/auth/session")).json()).csrf_token), sent = [];
-      await page.route("**/api/issues/create", (route) => { sent.push(route.request().headers()["x-csrf-token"]); return route.fulfill({ status: 401, json: { error: "authentication_required" } }); });
+      page.on("request", (request) => request.url().endsWith("/api/issues/create") && sent.push(request.headers()["x-csrf-token"]));
       await page.locator("[data-ok-action]").click();
       await page.getByLabel("Qué ha pasado").fill("No guarda los cambios");
-      await page.route("**/auth/session", (route) => route.fulfill({ status: 401, json: { error: "authentication_required" } }));
+      await page.context().clearCookies();
       await page.getByRole("button", { name: "Enviar" }).click();
-      // The way in, with what they were at to come back to.
-      await page.waitForURL((url) => url.pathname === "/");
-      assert.deepEqual([Boolean(token), sent, (await page.locator("body").innerText()).includes("No guarda los cambios")], [true, [token], false]);
+      await page.getByRole("heading", { name: "Entrar" }).waitFor();
+      assert.deepEqual([Boolean(token), sent, (await page.content()).includes("No guarda los cambios")], [true, [token], false]);
     });
 
     open("the form of a problem stays as it is when the menu changes, and the page of now says what was told", "/next/guias/", async ({ page, writes }) => {
@@ -307,6 +324,7 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       };
       await go("/next/guias/?ver=problemas&abrir=persona-p-ana");
       const enters = panel(page).getByLabel("Puede entrar en Problemas"), other = panel(page).getByLabel("OIKSYS", { exact: true }), save = panel(page).getByRole("button", { name: "Guardar permisos" });
+      await enters.waitFor();
       const before = await elsewhere({ active: false }), first = await other.isChecked();
       assert.equal(await enters.isChecked(), true);
       await other.setChecked(!first);

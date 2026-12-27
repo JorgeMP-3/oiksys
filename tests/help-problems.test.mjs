@@ -201,7 +201,10 @@ test("what somebody else changes in the permissions is not undone by saving othe
   await start();
   help.pick("ana", false, REPO);
   elsewhere({ active: false });
+  const seen = [], stop = help.subscribe(() => help.state().problem && seen.push(shown()));
   assert.equal(await help.allow("ana"), false);
+  stop();
+  assert.deepEqual(seen, [[false, false, false]], "it is said to look at them once they are the ones there are now");
   assert.deepEqual([help.state().problem.kind, shown(), now()], ["changed", [false, false, false], { active: false, createRepos: [REPO] }]);
   await help.allow("ana");
   assert.deepEqual(now(), { active: false, createRepos: [] });

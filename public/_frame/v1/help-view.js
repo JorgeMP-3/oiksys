@@ -107,7 +107,8 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, p
   function guidePage(id) {
     if (id === MAP && about.connections) return mapPage();
     const groups = guides(), own = groups.find((one) => one.items.some((guide) => guide.id === id)), guide = own?.items.find((one) => one.id === id);
-    if (!guide) return missing(T.unknown);
+    // Some answers wait for the session to say that they are for this person: until then nobody is told that it is gone.
+    if (!guide) return about.asked || !Object.hasOwn(T.answers, id) ? missing(T.unknown) : html`<article class="ok-panel">${loading()}</article>`;
     if (ui.film?.id !== id) ui.film = { id, part: null, down: false };
     const { video } = guide, film = ui.film;
     // The part that is being played, marked among the others.
