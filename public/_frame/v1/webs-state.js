@@ -91,6 +91,8 @@ export function createWebs({ read, send, session, ingest, address, together = TO
   function refused(web) {
     web.gone = ++clock;
     state.webs = state.webs.filter((one) => one !== web);
+    // What had just been done there has its name in it.
+    if (state.done?.web === web) state.done = null;
   }
   /**
    * The versions of a web. What each answer brings is kept, and only the last one asked for says that it has been read or that it cannot be:
@@ -232,8 +234,9 @@ export function createWebs({ read, send, session, ingest, address, together = TO
     for (const web of state.webs) web.late &&= web.reading;
     moved();
   }
-  function done(action, title = "") {
-    state.done = { action, title };
+  /** `web`: the one that `title` names. */
+  function done(action, title = "", web = null) {
+    state.done = { action, title, web };
     draw();
   }
   /** Refused: what the person may do has changed, and it is read again, so that no button stays for it. In doubt, no. */
@@ -261,6 +264,8 @@ export function createWebs({ read, send, session, ingest, address, together = TO
     }
     return answer.body ? { value: answer.body } : { problem: "unknown" };
   }
+  /** A web that this person can no longer see: what the page has read of it goes, also from what is open over the page. */
+  const lost = (web) => Boolean(web.gone || (state.kind === "ready" && !state.webs.includes(web)));
   /** Until it is known which version is the last one, and what has been decided of this one, nothing can be decided. */
   const settled = (web, version) => !web.checking && Boolean(version.decisions) && !version.doubt;
   async function decide(web, version, action, comment, expected) {
@@ -279,9 +284,9 @@ export function createWebs({ read, send, session, ingest, address, together = TO
     learn(version, { state: action }, [value.decision], began);
     const here = web === current() && chosen() === version;
     if (here && version.doubt) await detail(web, version);
-    if (here && version.state === action) done(action, web.name + " · " + version.label);
+    if (here && version.state === action) done(action, web.name + " · " + version.label, web);
     else draw();
   }
-  return { state, start, readProjects, readAdmin, learnSettings, created, uploaded, current, chosen, detail, settled, open, moved, href, draw, done, write, decide,
+  return { state, start, readProjects, readAdmin, learnSettings, created, uploaded, current, chosen, detail, settled, lost, open, moved, href, draw, done, write, decide,
     dismiss() { state.done = null; draw(); }, subscribe(fn) { listeners.add(fn); } };
 }

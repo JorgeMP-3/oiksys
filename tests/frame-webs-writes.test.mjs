@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createWebs } from "../public/_frame/v1/webs-state.js";
-import { addressOf, placeOf, grouped, stateOf, newWebProblem, newWebBody, slugOf, uploadQuery, uploadProblem, nextLabel, matching, problemOf, rulesChanged } from "../public/_frame/v1/webs-model.js";
+import { addressOf, placeOf, grouped, stateOf, newWebProblem, newWebBody, slugOf, uploadQuery, uploadProblem, nextLabel, matching, problemOf, marksOver, rulesChanged } from "../public/_frame/v1/webs-model.js";
 import { packSite, MAX_UPLOAD } from "../public/_frame/v1/webs-pack.js";
 import { parseArchive } from "../src/webs-archive.mjs";
 
@@ -129,4 +129,14 @@ test("a folder packed in the browser is accepted by the real archive reader", as
   assert.deepEqual([...files.keys()], ["index.html", path]);
   for (const [chosen, kind] of [[[file("page.html", "")], "index"], [[{ name: "dist.tgz", size: MAX_UPLOAD + 1 }], "big"], [[{ name: "dist.zip" }], "zip"]])
     await assert.rejects(packSite(chosen), { kind });
+});
+
+test("what somebody marked goes over what another person saved before, and touches nothing else", () => {
+  const rule = (all_internal, roles, user_ids = []) => ({ all_internal, roles, user_ids });
+  const before = { publish: rule(false, ["studio", "accounts"], ["a"]), decide: rule(true, ["management"]) };
+  const marked = { publish: rule(false, ["accounts", "paid"], ["a", "b"]), decide: rule(true, ["management"]) };
+  const now = { publish: rule(true, ["design", "accounts", "studio"], ["c"]), decide: rule(false, ["accounts", "management"]) };
+  assert.deepEqual(marksOver(before, marked, now), { publish: rule(true, ["design", "accounts", "paid"], ["c", "b"]), decide: now.decide });
+  // Another order is another rule for the server, and it would take away every key.
+  assert.deepEqual(marksOver(before, before, now), now);
 });

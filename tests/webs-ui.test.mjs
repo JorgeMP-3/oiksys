@@ -299,11 +299,10 @@ test("Webs: what is written in the permissions stays when a save cannot be compa
   assert.deepEqual(await written(), ["4", "Lo mío"]);
   read = null;
   await button(ui, "Reintentar").click();
-  await ui.getByText("Esto es lo que hay ahora").waitFor();
-  assert.deepEqual(await written(), ["3", "Lo mío"]);
+  await ui.getByText("Esto es lo que hay ahora, con lo tuyo encima").waitFor();
+  assert.deepEqual(await written(), ["4", "Lo mío"]);
   // It is saved, and the answer is lost: checking finds it there, and what was written meanwhile goes on.
   sent = async (route) => { await ask(route.request()); await route.abort(); };
-  await warning.fill("4");
   await save.click();
   await button(ui, "Comprobar").waitFor();
   await why.fill("Lo siguiente");
@@ -370,18 +369,24 @@ test("Webs permissions, admin conflicts, keys and an expired session", { skip: !
   const warning = ui.getByLabel("Avisar al superar");
   await warning.waitFor();
   const settings = await f.server.websStore.administration(owner);
-  await f.server.websStore.configure({ expected_revision: settings.revision, permissions: settings.permissions, storage_warning_bytes: 1, comment: "Umbral externo sintético" }, owner);
+  const { permissions } = settings, mark = (who, what) => ui.getByRole("checkbox", { name: `${who} · ${what}`, exact: true });
+  await f.server.websStore.configure({ expected_revision: settings.revision, permissions: { ...permissions, create: { ...permissions.create, all_internal: true } }, storage_warning_bytes: 1, comment: "Umbral externo sintético" }, owner);
+  await mark("Todo el equipo", "Decidir").check();
+  await mark("Quien administra Plane", "Añadir").uncheck();
   await warning.fill("6.5");
   await ui.getByLabel("Por qué lo cambias").fill("Cambio concurrente desde UI");
   await button(ui, "Guardar permisos").click();
   await ui.getByText("Alguien lo ha cambiado antes", { exact: false }).waitFor();
   assert.equal((await f.server.websStore.administration(owner)).storage_warning_bytes, 1);
-  await warning.fill("6.5");
+  // What the other person saved is there, with what this one had marked and written over it.
+  assert.deepEqual([await mark("Todo el equipo", "Añadir").isChecked(), await mark("Todo el equipo", "Decidir").isChecked(), await mark("Quien administra Plane", "Añadir").isChecked(), await warning.inputValue(), await ui.getByLabel("Por qué lo cambias").inputValue()],
+    [true, true, false, "6.5", "Cambio concurrente desde UI"]);
   await ui.getByLabel("Por qué lo cambias").fill("Ajuste sintético del aviso");
   await button(ui, "Guardar permisos").click();
   await page.getByText("Permisos guardados").waitFor();
   const after = await f.server.websStore.administration(owner);
   assert.equal(after.storage_warning_bytes, 6500000000);
+  assert.deepEqual(after.permissions, { ...permissions, create: { ...permissions.create, all_internal: true, roles: permissions.create.roles.filter((id) => id !== "workspace_admin") }, decide: { ...permissions.decide, all_internal: true } });
   assert.equal(after.audit[0].comment, "Ajuste sintético del aviso");
   await page.locator(".ok-row-main").first().click();
   await more(page, "Clave de publicación");

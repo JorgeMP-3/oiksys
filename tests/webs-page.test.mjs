@@ -65,6 +65,19 @@ for (const { name, launch, context } of browsers().filter(({ name }) => ["chromi
       assert.deepEqual([await form.getByLabel("Nombre de la web").inputValue(), await create.isDisabled(), await form.getByText("Cargando…").count()], ["Página del hotel", false, 0]);
     });
 
+    open("a web that can no longer be seen is not named any more, and the comment that was being written stays", "management", async ({ page, origin }) => {
+      await page.goto(origin + "/next/webs/?web=escapada-salina&version=v2");
+      await page.locator(".ok-panel").getByRole("button", { name: "Aprobar", exact: true }).click();
+      const box = page.locator("dialog[open]"), comment = box.getByLabel("Por qué la apruebas"), save = box.getByRole("button", { name: "Aprobar", exact: true });
+      await box.getByRole("heading", { name: "Aprobar Escapada Salina · v2" }).waitFor();
+      await comment.fill("Con el precio en portada se entiende mejor.");
+      await page.route("**/api/webs/escapada-salina/**", (route) => route.fulfill({ status: 404, json: { error: { code: "not_found" } } }));
+      await save.click();
+      await box.getByRole("heading", { name: "Aprobar", exact: true }).waitFor();
+      await box.getByText("Ya no está, o no es de un cliente en el que estés.").waitFor();
+      assert.deepEqual([await comment.inputValue(), await save.isDisabled(), await page.getByText("Escapada Salina").count()], ["Con el precio en portada se entiende mejor.", true, 0]);
+    });
+
     open("in the permissions, what is missing does not offer to throw away what was marked", "admin", async ({ page, origin }) => {
       let down = true;
       await page.route("**/api/admin/people", (route) => (down ? route.fulfill({ status: 503, json: { error: { code: "unavailable" } } }) : route.continue()));

@@ -318,3 +318,15 @@ test("Ayuda names what Webs has: each button and title it tells somebody to look
   assert.ok(named.length >= 6, named.join(", "));
   assert.deepEqual(named.filter((name) => !said.has(name)), []);
 });
+
+test("what has just been done in a web is no longer said once it can no longer be seen", async () => {
+  const caps = { value: ALL }, { webs } = setup({ query: "?web=quick", caps });
+  await webs.start();
+  const [quick, slow] = ["quick", "slow"].map((slug) => webs.state.webs.find((web) => web.slug === slug));
+  webs.done("upload", "quick · v1", quick);
+  caps.fails = 404;
+  await webs.detail(slow, slow.versions[0]);
+  assert.deepEqual([webs.lost(slow), webs.lost(quick), webs.state.done.title], [true, false, "quick · v1"]);
+  await webs.detail(quick, quick.versions[0]);
+  assert.deepEqual([webs.lost(quick), webs.state.done], [true, null]);
+});

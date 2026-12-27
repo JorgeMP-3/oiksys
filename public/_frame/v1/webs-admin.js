@@ -4,7 +4,7 @@ import { html, nothing } from "./lib/lit-html.js";
 import { keyed } from "./lib/directives/keyed.js";
 import { button, closeButton, icon, loading, problemLine } from "./work-controls.js";
 import { read, T, PAGES } from "./work-frame.js";
-import { formatBytes, rulesChanged, COMMENT_MAX } from "./webs-model.js";
+import { formatBytes, marksOver, rulesChanged, COMMENT_MAX } from "./webs-model.js";
 import { problemText } from "./webs-forms.js";
 import { longMoment } from "./work-dates.js";
 import W from "./es-webs.js";
@@ -126,9 +126,10 @@ export function administration(webs) {
     problem = now ? "" : unread;
     if (!now) check = () => compare(form, unread);
     else if (now.revision !== known.revision) {
-      const written = comment;
+      // What there is now, with what this person has marked and written over it.
+      const own = { permissions: marksOver(known.permissions, permissions, now.permissions), ids: new Set([...actions.flatMap((id) => now.permissions[id].user_ids), ...ids]), comment, extra, person, warning: bytes() === known.storage_warning_bytes ? now.storage_warning_bytes / GB : warning };
       reset(now);
-      comment = written;
+      ({ permissions, ids, comment, extra, person, warning } = own);
       touched = true;
       problem = t.changed;
     }

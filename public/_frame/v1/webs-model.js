@@ -95,6 +95,15 @@ export function problemOf(status, code) {
   return { kind: { 400: "invalid", 403: "denied", 404: "gone", 409: "changed", 413: "big", 415: "invalid_archive" }[status] ?? "down" };
 }
 
+/** What somebody marked in a form filled in with `before`, put over what there is `now`. What they did not touch stays as it is now, also its order. */
+export function marksOver(before, marked, now) {
+  return Object.fromEntries(Object.entries(now).map(([what, rule]) => {
+    const was = before[what], is = marked[what];
+    const list = (type) => [...rule[type].filter((id) => !was[type].includes(id) || is[type].includes(id)), ...is[type].filter((id) => !was[type].includes(id) && !rule[type].includes(id))];
+    return [what, { ...rule, all_internal: is.all_internal === was.all_internal ? rule.all_internal : is.all_internal, roles: list("roles"), user_ids: list("user_ids") }];
+  }));
+}
+
 /** What changed between two settings, as a list of { who, what, on } and the two warnings. */
 export function rulesChanged(before, after) {
   const of = (rule = {}) => new Set([...(rule.all_internal ? ["*"] : []), ...(rule.roles ?? []), ...(rule.user_ids ?? [])]), changes = [];
