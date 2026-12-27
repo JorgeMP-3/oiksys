@@ -277,11 +277,11 @@ The permission is checked **again** on each request, whatever the page had:
 | `403` | «Ya no tienes permiso para esto». It is read again; if that fails too, the row is not kept on screen |
 | `404` | It is read again. If it is no longer in the list, «Esto ya no está pendiente» |
 | `409` | «Alguien lo ha cambiado antes», and the row as it is now |
-| `502`, `503` | With `result_unknown`, «No se sabe si se ha guardado». With any other code, «No se ha guardado» |
+| `5xx` | With `result_unknown`, or without a code, «No se sabe si se ha guardado»: nobody signed that failure, a proxy for one, and what was sent may have been saved. With any other code, «No se ha guardado» |
 
 An approval is the exception, because its route is the one of today: `approval_unavailable` is also what the portal answers when
-Plane has approved and its answer was lost. With it, or with a `5xx` without a code, the page says «No se sabe si se ha
-guardado» and offers to read again. It is never sent twice by itself.
+Plane has approved and its answer was lost. With it too the page says «No se sabe si se ha guardado» and offers to read again.
+It is never sent twice by itself.
 
 ## 4. Clientes
 
@@ -328,6 +328,10 @@ It can be read and copied in «Más acciones», «Copiar referencia»: it tells 
 After creating, the list gives the new name on its next read; after renaming, the page has at once the one the registry answers.
 The `409` of the registry gives the version and not who changed it, so the page says «Alguien». Registering a client gives nobody
 permission to see it: whoever creates one they may not see is told so until a list has it.
+
+**A change whose answer was lost is not somebody else's.** While the page is open it remembers what this person sent about each client
+and got no answer to. When a `409` comes, or a form is opened, the page reads the registry: if the name or the state it has now is one
+of those, it was their own change and it takes it as saved, or puts the new one over it. Otherwise it was another person, and it says so.
 
 **An empty list is not a company without clients.** `my-clients` says which clients this person sees; whether there is any that they do
 not, only the registry, and only to whoever registers them. It is asked apart, and its answer, or its failure, changes nothing else:
