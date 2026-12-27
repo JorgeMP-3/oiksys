@@ -601,10 +601,12 @@ def repair():
 
 
 def detach():
+    global STARTED
     # The operator waits for the result, but the operation owns no terminal or SSH pipes.
     # The child inherits the open file description holding the installation lock.
     signal.signal(signal.SIGHUP, signal.SIG_IGN)
     print(TEXT["detached"], flush=True)
+    STARTED = time.monotonic()
     with tempfile.TemporaryFile() as output:
         pid = os.fork()
         if pid == 0:

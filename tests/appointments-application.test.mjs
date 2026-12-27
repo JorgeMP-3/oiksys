@@ -106,7 +106,7 @@ test("a portal that takes more than two seconds is waited for, and one that does
   const text = [{ alg: "RS256", kid: "test", typ: "oiksys.identity.v1+jwt" }, { sub: ana, aud: "appointments", iss: "test", iat: now, nbf: now, exp: now + 15, member_type: "team", authorization_version: 1 }].map(encoded).join(".");
   const pass = text + "." + sign("RSA-SHA256", Buffer.from(text), privateKey).toString("base64url");
   const listen = async (answer) => { const server = createServer(answer); server.listen(0, "127.0.0.1"); await once(server, "listening"); t.after(() => { server.closeAllConnections(); server.close(); }); return "http://127.0.0.1:" + server.address().port; };
-  const answers = { "/identity/v1/me": { user: { id: ana, member_type: "team" }, authorization_version: 1 }, "/permisos/v1/clientes": { clientes: ["cl_a"] }, "/permisos/v1/comprobar": { permitido: true } };
+  const answers = { "/identity/v1/me": { user: { id: ana, member_type: "team" }, authorization_version: 1, clientes: [{ id: "cl_a", nivel: "read" }] }, "/permisos/v1/clientes": { clientes: ["cl_a"] }, "/permisos/v1/comprobar": { permitido: true } };
   /** One appointment, with a portal whose first answers take `late`; null, they never come. */
   async function noting(late) {
     const app = visits(), portal = await listen((req, res) => { const path = req.url.split("?")[0]; if (late !== null) setTimeout(() => res.end(JSON.stringify(answers[path])), path.endsWith("comprobar") ? 0 : late); });

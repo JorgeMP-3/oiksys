@@ -26,7 +26,7 @@
   "goesOn": "Sigue en marcha.",
   "steps": {
     "build": "Preparando OikSys. La primera vez tarda varios minutos.",
-    "accountsData": "Creando la base de datos de las cuentas. Es lo más largo y no escribe nada mientras tanto.",
+    "accountsData": "Creando la base de datos de las cuentas. Puede tardar varios minutos y escribe poco mientras tanto.",
     "accounts": "Arrancando las cuentas.",
     "pages": "Escribiendo las páginas del portal.",
     "owner": "Comprobando la cuenta del propietario.",
