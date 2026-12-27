@@ -58,7 +58,7 @@ for (const { name, launch, context } of browsers()) test(`the hostile applicatio
   // A client this person sees, so the client page draws the application's block for it. Who administers and someone of the
   // team each get read on it and on the application; neither is granted the «guessed» client the rows ask Inicio to name.
   const client = await new ClientRegistry(company.server.db, Date.now).create(OWNER, { name: "Cliente de prueba" }, async () => true);
-  for (const person of [OWNER, ANA]) { grant(company, person, "intruso", "leer", "*"); grant(company, person, "clientes", "leer", [client.id]); }
+  for (const person of [OWNER, ANA]) { await grant(company, person, "intruso", "leer", "*"); await grant(company, person, "clientes", "leer", [client.id]); }
 
   const browser = await launch();
   t.after(() => browser.close());

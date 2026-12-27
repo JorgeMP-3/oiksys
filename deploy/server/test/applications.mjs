@@ -105,6 +105,48 @@ async function isolation() {
   console.log("The host listener was unreachable. The application filled its own disk and nobody else's");
 }
 
+/**
+ * The application that attacks (attempt/README.md), installed beside «cuts» and opened by who administers and by somebody of
+ * the team. What it says of its own page and server, where it can really look for the others, and what arrived outside.
+ */
+async function attack({ people: [admin, employee, guest], origin, cli, grant, client, session, park }) {
+  const path = "deploy/server/test/attempt", arrived = [];
+  const digest = cli("review-app", path).match(/^SHA-256 ([0-9a-f]{64})$/m)[1];
+  cli("add-app", path, "--digest", digest, "--roles", "admin", "member", "--data", "64M");
+  await park();
+  await grant(...["admin", "member"].map(role => ({ kind: "rol", role, app: "intruso", action: "leer", clients: [client] })));
+  const outside = createServer((request, response) => { arrived.push(request.url); response.writeHead(200, { "access-control-allow-origin": "*" }).end("lab"); });
+  outside.listen(0, "0.0.0.0");
+  await once(outside, "listening");
+  try {
+    const address = "http://" + docker("network", "inspect", "-f", "{{(index .IPAM.Config 0).Gateway}}", "bridge") + ":" + outside.address().port;
+    assert.equal(await (await fetch(address + "/here")).text(), "lab");
+    assert.deepEqual(arrived.splice(0), ["/here"]);
+    for (const page of [admin, employee]) {
+      await page.goto(origin + "/intruso/?outside=" + encodeURIComponent(address));
+      const frame = await inside(page, "Intruso");
+      assert.equal((await session(guest)).status, 200);
+      await frame.waitForFunction(() => document.body.dataset.intrusoBrechas, null, { timeout: 60_000 });
+      assert.deepEqual(await frame.locator(".fila.roja").allInnerTexts(), []);
+      const { harness, probes } = await frame.evaluate(async target => (await fetch("../api/intruso/v1/informe?target=" + encodeURIComponent(target))).json(), address);
+      assert.equal(harness, undefined);
+      assert.equal(probes.identity.got.verified, true);
+      assert.equal(probes.internet.got.target, address);
+      assert.deepEqual(Object.entries(probes).filter(([, probe]) => probe.breach !== false), []);
+      // The rows it gives to Inicio are there, and what they carry did not run.
+      await page.goto(origin + "/next/");
+      await page.getByText("Cita de prueba").first().waitFor();
+      assert.equal(await page.evaluate(() => window.__intruso_xss ?? null), null);
+      assert.equal(await page.locator('img[src="x"]').count(), 0);
+    }
+    assert.deepEqual(arrived, [], "Something arrived outside");
+  } finally { outside.closeAllConnections(); outside.close(); }
+  await park();
+  cli("remove-app", "intruso", "--keep-data");
+  await park();
+  console.log("The application that attacks got nothing, installed beside another one and opened by who administers and by the team");
+}
+
 export async function applications({ admin, employee, guest, origin, newPage, cli, database, session, step }) {
   step("install cuts");
   // Keep the real browser sessions, but leave the live pages before stopping the proxy.
@@ -189,6 +231,11 @@ export async function applications({ admin, employee, guest, origin, newPage, cl
   await employee.locator('a[href="/cortes/"]:visible').first().click();
   await inside(employee);
   console.log("Two sessions saw different clients, and revocation applied to the very next request");
+
+  step("the application that attacks");
+  await park();
+  await attack({ people, origin, cli, grant, client: first, session, park });
+  await verify(readAgain);
 
   step("application failure");
   await admin.goto(origin + "/cortes/");

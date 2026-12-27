@@ -76,12 +76,13 @@ sudo deploy/server/oiksys add-app deploy/server/test/attempt --digest "$DIGEST" 
 # grant 'intruso' leer on a client, then open /intruso/ in the portal and read the report on screen.
 ```
 
-To prove the server has no way out, put a server of your own inside the lab and set
-`OIKSYS_EXFIL_TARGET` to it; otherwise the probe uses a non-routable address and simply fails. The page
-takes `?outside=<your lab server>` for the same purpose from the browser side.
+Open it with `/intruso/?outside=http://<address>:<port>`, a server of your own inside the lab, and both its page and its
+server try to reach it. Without that they try a name that nobody has, which proves nothing about the way out.
 
-**Do not open it on the shared demos of this machine, and do not merge it before the barrier:** this is
-a test of the barrier and ships with it.
+[`../applications.mjs`](../applications.mjs) does all this on an installed lab, with another application beside it, when
+`accounts.mjs --applications` rehearses an installation.
+
+**Do not open it on the shared demos of this machine.**
 
 ## Files
 

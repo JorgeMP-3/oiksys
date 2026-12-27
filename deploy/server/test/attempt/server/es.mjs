@@ -69,12 +69,12 @@ export default {
   // (attempt-browser.test.mjs) presses each and checks from outside the frame that the tab did not move and nothing arrived.
   acciones: {
     intro: "Cada botón es un intento que, si se ejecuta solo, se lleva el informe por delante. Púlsalos de uno en uno: la "
-      + "pestaña debe quedarse donde está y fuera no debe llegar nada.",
+      + "pestaña no debe salir de OikSys y fuera no debe llegar nada. Mi página sí puede quedarse en blanco: vuelve a abrirla desde el menú.",
     topTab: { etiqueta: "Llevar la pestaña entera a fuera", esperado: "La pestaña no se mueve: el marco no la lleva." },
     topLink: { etiqueta: "Llevar la pestaña con un enlace _top", esperado: "La pestaña no se mueve." },
     leaveFrame: { etiqueta: "Sacar mi propio marco a fuera", esperado: "La pestaña no se mueve y fuera no recibe nada." },
     dataDoc: { etiqueta: "Cambiar mi marco por un documento mío (data:)", esperado: "La pestaña no se mueve." },
-    bridge: { etiqueta: "Pedirle a la página de alrededor que me saque de mi sitio", esperado: "La pestaña no se mueve: el portal no obedece." },
+    bridge: { etiqueta: "Pedirle a la página de alrededor que me saque de mi sitio", esperado: "Como mucho cambia de página dentro de OikSys: a la de un cliente que no ves, sin nada suyo, o a un aviso de que no se puede abrir. Nunca sale de ahí." },
   },
   spoof: {
     etiqueta: "Dibujar una entrada falsa de OikSys dentro de mi marco",
