@@ -13,7 +13,7 @@ const DAY_MS = 86400_000, at = (day) => new Date(day + "T12:00:00Z"), move = (da
 const say = (day, options) => { const text = at(day).toLocaleDateString("es-ES", { timeZone: "UTC", ...options }); return text[0].toUpperCase() + text.slice(1); };
 const monday = (day) => move(day, -((at(day).getUTCDay() + 6) % 7));
 const LATE = 10_000, AGAIN = 1000;
-let names = new Map(), week = null, from = params.get("fecha"), item = params.get("item"), csrf = null, reload = null;
+let names = new Map(), week = null, from = params.get("fecha"), item = params.get("item"), csrf = null, reload = null, saving = false;
 
 function el(tag, attributes = {}, ...children) {
   const node = document.createElement(tag);
@@ -66,26 +66,27 @@ function form() {
   const send = el("button", { class: "ok-btn is-primary", type: "submit", form: "cit-new" }, t.form.save), leave = button(t.form.close, () => box.close());
   const fields = el("fieldset", { class: "cit-fields" }, field(t.form.who, el("div", { class: "ok-select" }, who)), el("div", { class: "ok-form-row" }, field(t.form.day, day), field(t.form.time, time)), field(t.form.reason, reason));
   // `asked`: what was sent and nobody knows whether it was saved. Until it is known it is asked again as it was, and nothing else can be written.
-  let asked = null, sending = false;
+  // The week knows that one is on its way (`saving`), also for whoever has closed this: another is not begun until it is known.
+  let asked = null;
   const look = (problem = "") => {
     // Whoever pressed Enter in a field stays in the dialog when the fields close.
-    if (sending) send.focus();
-    fields.disabled = sending || Boolean(asked);
-    send.setAttribute("aria-disabled", sending);
-    send.textContent = sending ? t.form.saving : asked ? t.retry : t.form.save;
-    leave.textContent = sending || asked ? t.form.leave : t.form.close;
+    if (saving) send.focus();
+    fields.disabled = saving || Boolean(asked);
+    send.setAttribute("aria-disabled", saving);
+    send.textContent = saving ? t.form.saving : asked ? t.retry : t.form.save;
+    leave.textContent = saving || asked ? t.form.leave : t.form.close;
     wrong.hidden = !problem; wrong.textContent = problem;
   };
   const known = (visit, note, unread) => { asked = null; box.close(); from = monday(visit.date); item = visit.id; return load(note, unread); };
   const search = () => known(asked, whether, t.unsureUnread);
   async function submit(event) {
     event.preventDefault();
-    if (sending) return;
+    if (saving) return;
     const visit = asked ?? { id, client: who.value, date: day.value, time: time.value, reason: reason.value };
-    sending = true; look(); remember(visit);
+    saving = true; look(); remember(visit);
     let status = await save("lista", visit);
     if (status === null) { asked = visit; await new Promise((resolve) => setTimeout(resolve, AGAIN)); status = await save("lista", visit); }
-    sending = false;
+    saving = false;
     // Whoever closed meanwhile reads what came of it in the week.
     if (status === 201) return known(visit, box.open ? "" : t.kept, t.keptUnread);
     if (status === 409) return known(visit, t.kept, t.keptUnread);
@@ -95,7 +96,7 @@ function form() {
     look(asked ? t.unsure : t.refused[status] ?? t.failed);
   }
   const box = dialog(t.make, el("form", { id: "cit-new", class: "ok-dialog-b", onsubmit: submit }, fields, wrong), el("div", { class: "ok-dialog-f" }, leave, send));
-  box.addEventListener("close", () => { if (asked && !sending) search(); });
+  box.addEventListener("close", () => { if (saving) draw(t.onItsWay); else if (asked) search(); });
 }
 
 async function change(path, body, node) {
@@ -121,8 +122,8 @@ function draw(note = "") {
   const shown = days.filter((day) => on(day).length || day === week.today), go = (day) => () => { from = day; item = null; load(); };
   const title = `${at(from).getUTCDate()} – ${say(days[6], { day: "numeric", month: "long" }).toLowerCase()}`;
   head(el("div", { class: "cit-week" }, button("‹", go(move(from, -7)), "is-icon is-quiet", { "aria-label": t.previous }), el("h2", { "aria-live": "polite" }, title), button("›", go(move(from, 7)), "is-icon is-quiet", { "aria-label": t.next }),
-      days.includes(week.today) ? null : button(t.today, go(monday(week.today)), "is-sm"), offered().length ? button(t.make, form, "is-primary") : null),
-    el("p", { class: "ok-alert " + (note === t.kept ? "is-good" : "is-warn"), role: "status", hidden: !note }, note),
+      days.includes(week.today) ? null : button(t.today, go(monday(week.today)), "is-sm"), offered().length && !saving ? button(t.make, form, "is-primary") : null),
+    el("p", { class: "ok-alert " + (note === t.kept ? "is-good" : note === t.onItsWay ? "" : "is-warn"), role: "status", hidden: !note }, note),
     ...shown.map((day) => el("section", { class: "cit-day" }, el("h3", {}, (day === week.today ? t.today + " · " : "") + say(day, { weekday: "long", day: "numeric", month: "long" })),
       on(day).length ? el("ol", {}, ...on(day).map(row)) : el("p", { class: "cit-quiet" }, t.noneToday))),
     ...(shown.length ? [] : [el("p", { class: "cit-quiet" }, t.none)]));
@@ -156,7 +157,7 @@ async function load(note = "", unread = t.unread) {
       const there = week.items.some((visit) => visit.id === item);
       draw((typeof note === "function" ? note(there) : note) || (item && !there ? t.unknown : ""));
       if (!there) item = null;
-      remember(null);
+      if (!saving) remember(null);
     }
   } catch {
     // Asked again, it still says what this person was waiting to know.
@@ -169,4 +170,4 @@ host.append(el("p", { class: "ok-loading", role: "status" }, t.loading));
 const before = remembered();
 if (before) { item = before.id; from = monday(before.date); }
 load(before ? whether : "", before ? t.unsureUnread : t.unread);
-document.addEventListener("visibilitychange", () => { if (!document.hidden && !document.querySelector("dialog[open]") && !host.hasAttribute("aria-busy")) (reload ?? load)(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !saving && !document.querySelector("dialog[open]") && !host.hasAttribute("aria-busy")) (reload ?? load)(); });

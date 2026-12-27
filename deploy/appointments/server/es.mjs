@@ -11,6 +11,7 @@ export default {
   refused: { 403: "Ya no puedes apuntar citas de ese cliente. Lo da quien administra, en Permisos.", 404: "Ya no puedes apuntar citas de ese cliente. Lo da quien administra, en Permisos.", 422: "No se ha guardado. Revisa el día, la hora y para qué es." },
   // Nobody knows whether it was saved: the answer did not come.
   unsure: "No ha llegado la respuesta y no se sabe si la cita se ha guardado. Reintenta: no se apunta dos veces. Si cierras, la agenda te dice si está.",
+  onItsWay: "Guardando la cita…",
   lost: "No ha llegado la respuesta. Así están las citas ahora.", unsureUnread: "No se sabe si se ha guardado y no se han podido leer las citas.",
   kept: "La cita está guardada. Ya ves cómo ha quedado.", keptUnread: "Se ha guardado, pero no se han podido leer las citas.", missing: "Esa cita no está apuntada.",
   gone: "La cita se guardó y después alguien la anuló. Ya no está.",

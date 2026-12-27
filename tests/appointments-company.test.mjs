@@ -78,6 +78,21 @@ for (const { name, launch, context } of browsers()) {
       assert.deepEqual(kept(company), ["09:00", "10:00"]);
     });
 
+    open("whoever closes before the answer comes cannot write it twice: another is not begun until it is known", async ({ page, company, ...more }) => {
+      await writing({ page, ...more });
+      let times = 0, release;
+      const held = new Promise((done) => { release = done; }), again = page.getByRole("button", { name: "Nueva cita" });
+      await losing(page, async (route) => { if (++times > 1) return undefined; await held; return unheard(route); });
+      await save(page);
+      await box(page).getByRole("button", { name: "Cerrar" }).click();
+      await note(page).getByText("Guardando la cita…").waitFor();
+      assert.deepEqual([await box(page).count(), await again.count()], [0, 0]);
+      release();
+      await note(page).getByText("La cita está guardada. Ya ves cómo ha quedado.").waitFor();
+      await again.waitFor();
+      assert.deepEqual([times, kept(company)], [2, ["09:00"]]);
+    });
+
     open("whoever leaves the page without knowing reads it when they come back, once", async ({ page, company, origin, ...more }) => {
       await writing({ page, ...more });
       await losing(page, unheard);
