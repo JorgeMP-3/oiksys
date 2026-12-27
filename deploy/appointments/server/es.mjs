@@ -13,11 +13,16 @@ export default {
   unsure: "No ha llegado la respuesta y no se sabe si la cita se ha guardado. Reintenta: no se apunta dos veces. Si cierras, la agenda te dice si está.",
   unsureMove: "No ha llegado la respuesta y no se sabe si el cambio se ha guardado. Reintenta. Si cierras, la agenda te dice cómo está la cita.",
   onItsWay: "Guardando la cita…",
-  lost: "No ha llegado la respuesta. Así están las citas ahora.", unsureUnread: "No se sabe si se ha guardado y no se han podido leer las citas.",
-  kept: "La cita está guardada. Ya ves cómo ha quedado.", keptUnread: "Se ha guardado, pero no se han podido leer las citas.", missing: "Esa cita no está apuntada.", unmoved: "El cambio no se ha guardado. Ya ves cómo está la cita ahora.",
+  // What came of it, beside the appointment and with its day: its heading may be out of sight. `at`: day and time, as they are now.
+  at: (day, time, arrived) => `el ${day} a las ${time}${arrived ? ", con la llegada apuntada" : ""}`, unsureUnread: "No se sabe si se ha guardado y no se han podido leer las citas.",
+  kept: (at) => `La cita está guardada: es ${at}.`, moved: (at) => `El cambio se ha guardado: la cita es ${at}.`, keptUnread: "Se ha guardado, pero no se han podido leer las citas.", missing: "Esa cita no está apuntada.", unmoved: (at) => `El cambio no se ha guardado: la cita es ${at}.`,
+  cancelled: "La cita está anulada.", uncancelled: (at) => `La cita no se ha anulado: es ${at}.`,
   gone: "La cita se guardó y después alguien la anuló. Ya no está.",
   old: "No se han podido poner al día las citas. Puede haber cambiado algo.",
-  unread: "No se han podido leer las citas.", changed: "Otra persona ha cambiado esta cita. Ya ves cómo está ahora.",
+  unread: "No se han podido leer las citas.", changed: (at) => `Otra persona ha cambiado esta cita: es ${at}.`,
+  otherDay: (at) => `La llegada se apunta el mismo día, y la cita es ${at}.`, denied: "Ya no tienes permiso para eso. Lo da quien administra, en Permisos.",
+  // What was said of an appointment is no longer so when the week is read again.
+  since: (name, at) => `La cita de ${name} ha cambiado: ahora es ${at}.`, away: (name) => `La cita de ${name} ya no está en la semana que ves.`,
   retry: "Reintentar", unknown: "Esa cita ya no está.",
   // Who may see appointments and has no client yet: the company has none, or none of this person's is active.
   anyone: "quien administra", another: "otra persona que administra",

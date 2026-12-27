@@ -62,7 +62,8 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
     },
     /** Its name stays, without the client or the reason: whoever noted it may still be asking again. */
     cancel({ id, revision }) {
-      const { date } = known(id, revision);
+      const { date, arrived_by } = known(id, revision);
+      if (arrived_by) throw new Refused(409, "version_conflict");
       db.exec("BEGIN IMMEDIATE");
       try {
         db.prepare("INSERT INTO cancelled (id, date) VALUES (?, ?)").run(id, date);

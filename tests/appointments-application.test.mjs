@@ -73,6 +73,8 @@ test("an appointment is moved once to another day or time, and never over what s
   app.move({ ...to, revision: 1, date: TODAY });
   app.arrive({ id: id(1), revision: 2, done: true }, ana);
   assert.throws(() => app.move({ ...to, revision: 3 }), refused(409), "whoever has arrived is not moved");
+  assert.throws(() => app.cancel({ id: id(1), revision: 3 }), refused(409), "nor cancelled");
+  assert.equal(app.find(id(1)).arrived_by, ana);
   // Whoever asks again to note it as it was at first is told that it is there.
   assert.throws(() => app.make(one, ana), refused(409));
 });

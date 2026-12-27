@@ -7,6 +7,9 @@
 .cit-day > ol { margin: 0; padding: 0; list-style: none; }
 .cit-day li { display: grid; grid-template-columns: 3.25rem minmax(0, 1fr) auto; gap: var(--ok-sp-1) var(--ok-sp-3); align-items: center; padding: var(--ok-sp-3) 0; border-bottom: 1px solid var(--ok-line); }
 .cit-day li[aria-current] { box-shadow: inset 3px 0 var(--ok-accent); padding-left: var(--ok-sp-3); }
+.cit-day li, .cit > .ok-alert { scroll-margin: calc(var(--ok-h) + var(--ok-sp-5)) 0 var(--ok-sp-4); }
+.cit-day li > .ok-alert { grid-column: 1 / -1; margin-bottom: var(--ok-sp-2); }
+.cit > .ok-alert[data-foot] { position: sticky; bottom: var(--ok-sp-3); }
 .cit-day time { font-family: var(--ok-font-num); font-variant-numeric: tabular-nums; }
 .cit-day p { margin: 0; overflow-wrap: anywhere; }
 .cit-day small { display: block; color: var(--ok-fg-2); font-size: var(--ok-t-small); }

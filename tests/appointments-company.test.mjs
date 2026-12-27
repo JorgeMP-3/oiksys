@@ -23,7 +23,8 @@ for (const { name, launch, context } of browsers()) {
       });
     });
 
-    const week = (page) => page.locator(".cit-day li"), box = (page) => page.getByRole("dialog"), note = (page) => page.locator(".cit > .ok-alert");
+    const week = (page) => page.locator(".cit-day li"), box = (page) => page.getByRole("dialog"), note = (page) => page.locator(".cit .ok-alert");
+    const on = (time) => `el lunes 28 de diciembre a las ${time}`;
     /** The other person, with a client and everything they need in Citas, writing an appointment at nine. */
     async function writing({ page, client, put, enter }) {
       await client("Coral del Puerto");
@@ -69,8 +70,8 @@ for (const { name, launch, context } of browsers()) {
       await box(page).getByRole("button", { name: "Guardando…" }).waitFor();
       await box(page).getByText(/no se sabe si la cita se ha guardado/).waitFor();
       await box(page).getByRole("button", { name: "Cerrar" }).click();
-      await note(page).getByText("La cita está guardada. Ya ves cómo ha quedado.").waitFor();
-      assert.match(await said(week(page)), /^09:00 Coral del Puerto Primera clase/);
+      await note(page).getByText(`La cita está guardada: es ${on("09:00")}.`).waitFor();
+      assert.match(await said(week(page)), / 09:00 Coral del Puerto Primera clase/);
       down = false;
       await write(page, "10:00");
       await save(page);
@@ -88,7 +89,7 @@ for (const { name, launch, context } of browsers()) {
       await note(page).getByText("Guardando la cita…").waitFor();
       assert.deepEqual([await box(page).count(), await again.count()], [0, 0]);
       release();
-      await note(page).getByText("La cita está guardada. Ya ves cómo ha quedado.").waitFor();
+      await note(page).getByText(`La cita está guardada: es ${on("09:00")}.`).waitFor();
       await again.waitFor();
       assert.deepEqual([times, kept(company)], [2, ["09:00"]]);
     });
@@ -100,7 +101,7 @@ for (const { name, launch, context } of browsers()) {
       await box(page).getByText(/no se sabe si la cita se ha guardado/).waitFor();
       await page.goto(origin + "/next/");
       await page.goto(origin + "/citas/");
-      await note(page).getByText("La cita está guardada. Ya ves cómo ha quedado.").waitFor();
+      await note(page).getByText(`La cita está guardada: es ${on("09:00")}.`).waitFor();
       assert.deepEqual([kept(company), await page.locator(".cit-day li[aria-current]").count()], [["09:00"], 1]);
       await page.reload();
       await week(page).waitFor();
@@ -207,7 +208,7 @@ for (const { name, launch, context } of browsers()) {
         await moving("17:30", TODAY, "12:00");
         await box(page).getByText(/no se sabe si el cambio se ha guardado/).waitFor();
         await leave();
-        await note(page).getByText("El cambio no se ha guardado. Ya ves cómo está la cita ahora.").waitFor();
+        await note(page).getByText("El cambio no se ha guardado: la cita es el martes 5 de enero a las 17:30.").waitFor();
         assert.deepEqual([await title(page).innerText(), on(NEXT)], ["4 – 10 de enero de 2027", ["17:30"]]);
       }
       // Somebody else moved it before.
@@ -216,8 +217,142 @@ for (const { name, launch, context } of browsers()) {
       company.visits.move({ id: id(1), revision: 1, date: NEXT, time: "18:00" });
       await box(page).getByLabel("Hora").fill("19:00");
       await box(page).getByRole("button", { name: "Guardar cambio" }).click();
-      await note(page).getByText("Otra persona ha cambiado esta cita. Ya ves cómo está ahora.").waitFor();
-      assert.match(await said(week(page)), /^18:00/);
+      await note(page).getByText("Otra persona ha cambiado esta cita: es el martes 5 de enero a las 18:00.").waitFor();
+      assert.match(await said(week(page)), / 18:00 Coral del Puerto/);
+    });
+
+    // A day that does not fit on the screen, and what is done is done to its last appointment, at 23:43: nobody should have to
+    // look for what came of it, and what was said does not stay when it is no longer so.
+    const OTHER = "11111111-1111-4111-8111-111111111111", since = (time) => `La cita de Coral del Puerto ha cambiado: ahora es ${on(time)}.`, AWAY = "La cita de Coral del Puerto ya no está en la semana que ves.";
+    const inSight = (place) => place.evaluate((node) => { const { top, bottom, left, right } = node.getBoundingClientRect(); return [top + 2, bottom - 2].every((y) => node.contains(document.elementFromPoint((left + right) / 2, y))); });
+    async function reads(place, text) {
+      await place.getByText(text, { exact: true }).waitFor();
+      assert.deepEqual([await place.count(), await inSight(place)], [1, true], "in sight: " + text);
+    }
+    const crowded = (tools) => booked(tools, ...Array.from({ length: 15 }, (_, n) => [TODAY, String(n + 8).padStart(2, "0") + ":00"]));
+    const press = (page, what) => page.getByRole("button", { name: `${what}: Coral del Puerto, 23:43` }).click();
+    async function change(page) {
+      await press(page, "Mover");
+      await box(page).getByLabel("Hora").fill("23:50");
+      await box(page).getByRole("button", { name: "Guardar cambio" }).click();
+    }
+    async function noteLast(page) { await write(page, "23:43"); await save(page); }
+    async function cancelLast(page) { await press(page, "Anular"); await box(page).getByRole("button", { name: "Anular", exact: true }).click(); }
+    const arrive = (page) => week(page).filter({ hasText: "23:43" }).getByRole("button", { name: "Ha llegado: Coral del Puerto" }).click();
+    /** Whoever closes, or comes back to the page, without knowing what came of it. */
+    const unsure = (page) => reads(box(page).getByRole("alert"), /^No ha llegado la respuesta y no se sabe si (la cita|el cambio) se ha guardado\. Reintenta/);
+    const closing = (act) => async (page) => { await act(page); await unsure(page); await page.keyboard.press("Escape"); };
+    const comingBack = (act) => async (page) => { await act(page); await unsure(page); await page.reload(); };
+    const cut = (route) => route.abort(), refused = (status) => (route) => route.fulfill({ status, json: {} });
+    /**
+     * `act`: what this person does, and `answer`, what becomes of what they send. `first`: what somebody else does just before it
+     * arrives. `says`: what they read. `then`: what somebody else does after; `next`: what they read when the week is read again,
+     * or nothing. `fresh`: the appointment is not there before. `path`: where the page is opened.
+     */
+    const tell = (title, cases) => open(title, async (tools) => {
+      const { page, company, enter, origin } = tools, client = await crowded(tools);
+      let answer = null, sent = null;
+      const now = () => company.visits.find(sent.id), which = () => ({ id: sent.id, revision: now().revision }), others = {
+        move: (time) => company.visits.move({ ...which(), date: TODAY, time }), cancel: () => company.visits.cancel(which()), arrive: (done = true) => company.visits.arrive({ ...which(), done }, OTHER),
+        note: () => company.visits.make({ client, date: TODAY, time: "23:43", reason: "Clase", ...sent }, OTHER), another: (time = "23:55") => company.visits.make({ id: crypto.randomUUID(), client, date: TODAY, time, reason: "Clase" }, OTHER), above: () => ["08:01", "08:02", "08:03", "08:04"].forEach((time) => others.another(time)) };
+      await page.route("**/api/citas/v1/*", (route) => {
+        if (route.request().method() !== "POST") return route.fallback();
+        sent = route.request().postDataJSON();
+        return answer ? answer(route) : route.fallback();
+      });
+      await enter("empleado", "/citas/");
+      for (const [n, { act, first, says, then, next, fresh = false, path = "/citas/", ...one }] of cases.entries()) {
+        sent = { id: id(100 + n) };
+        if (!fresh) others.note();
+        await page.goto(origin + path);
+        await week(page).nth(14).waitFor();
+        answer = first ? (route) => { first(others); return route.fallback(); } : (route) => one.answer(route, others);
+        await act(page);
+        await reads(note(page), says);
+        const beside = now() ? 1 : 0;
+        assert.deepEqual([await page.locator(`li[data-id="${sent.id}"] .ok-alert`).count(), await page.locator("li .ok-alert").count()], [beside, beside], "beside its appointment, and no other: " + says);
+        answer = null;
+        then(others);
+        await comeBack(page);
+        await page.waitForFunction((many) => document.querySelectorAll(".cit-day li").length === many, kept(company).length);
+        if (next) await reads(note(page), next);
+        else await note(page).waitFor({ state: "detached" });
+        if (now()?.arrived_by) others.arrive(false);
+        if (now()) others.cancel();
+      }
+    });
+
+    tell("what came of a change is read where the person is, and does not stay when it is no longer so", [
+      { act: closing(change), answer: cut, says: `El cambio no se ha guardado: la cita es ${on("23:43")}.`, then: ({ above }) => above(), next: `El cambio no se ha guardado: la cita es ${on("23:43")}.` },
+      { act: closing(change), answer: unheard, says: `El cambio se ha guardado: la cita es ${on("23:50")}.`, then: ({ move }) => move("08:05"), next: since("08:05") },
+      { act: comingBack(change), answer: cut, says: `El cambio no se ha guardado: la cita es ${on("23:43")}.`, then: ({ cancel }) => cancel(), next: AWAY },
+      { act: change, first: ({ move }) => move("23:30"), says: `Otra persona ha cambiado esta cita: es ${on("23:30")}.`, then: ({ arrive }) => arrive() },
+      { act: change, first: ({ cancel }) => cancel(), says: "Esa cita ya no está.", then: ({ another }) => another(), next: "Esa cita ya no está." },
+    ]);
+
+    tell("what came of a new appointment is read where the person is, and does not stay when it is no longer so", [
+      { act: closing(noteLast), answer: unheard, says: `La cita está guardada: es ${on("23:43")}.`, then: ({ cancel }) => cancel(), next: AWAY },
+      { act: comingBack(noteLast), answer: unheard, says: `La cita está guardada: es ${on("23:43")}.`, then: ({ move }) => move("08:05"), next: since("08:05") },
+      { act: noteLast, answer: async (route, { cancel }) => { if ((await route.fetch()).status() === 201) cancel(); return route.fallback(); }, says: "La cita se guardó y después alguien la anuló. Ya no está.", then: ({ another }) => another(), next: "La cita se guardó y después alguien la anuló. Ya no está." },
+      { act: closing(noteLast), answer: cut, says: "Esa cita no está apuntada.", then: ({ note: late }) => late(), next: `La cita está guardada: es ${on("23:43")}.` },
+    ].map((one) => ({ ...one, fresh: true })));
+
+    tell("what came of cancelling and of an arrival is read where the person is, and does not stay when it is no longer so", [
+      { act: cancelLast, answer: unheard, says: "La cita está anulada.", then: ({ another }) => another(), next: "La cita está anulada." },
+      { act: cancelLast, answer: cut, says: `La cita no se ha anulado: es ${on("23:43")}.`, then: ({ cancel }) => cancel(), next: AWAY },
+      { act: arrive, answer: cut, says: "No se ha podido guardar. Prueba otra vez.", then: (others) => others.arrive() },
+      { act: arrive, first: (others) => others.arrive(), says: `Otra persona ha cambiado esta cita: es ${on("23:43")}, con la llegada apuntada.`, then: (others) => others.arrive(false) },
+      { act: arrive, answer: refused(404), says: `La llegada se apunta el mismo día, y la cita es ${on("23:43")}.`, then: ({ move }) => move("08:05"), next: since("08:05") },
+      { act: arrive, answer: refused(403), says: "Ya no tienes permiso para eso. Lo da quien administra, en Permisos.", then: ({ cancel }) => cancel(), next: AWAY },
+    ]);
+
+    const REFUSED = "No se ha guardado. Revisa el día, la hora y para qué es.", held = (act) => async (page) => {
+      await act(page);
+      await box(page).getByRole("button", { name: "Guardando…" }).waitFor();
+      await box(page).getByRole("button", { name: "Cerrar" }).click();
+      await reads(note(page), "Guardando la cita…");
+    };
+    // The server takes long enough for whoever closes to read that it is on its way.
+    const slowly = async (route) => { await new Promise((done) => setTimeout(done, 1500)); return refused(422)(route); };
+    tell("what is refused after closing is said beside that appointment, and never beside another", [
+      { act: held(change), answer: slowly, says: REFUSED, then: ({ cancel }) => cancel(), next: AWAY },
+      { act: held(noteLast), answer: slowly, says: REFUSED, fresh: true, path: "/citas/?item=" + id(1), then: ({ another }) => another(), next: REFUSED },
+    ]);
+
+    open("what comes by itself is read at the foot, and nothing moves under whoever is reading", async (tools) => {
+      const { page, company, enter } = tools, row = page.locator(`li[data-id="${id(8)}"]`), LIST_READ = "**/api/citas/v1/lista?*";
+      await crowded(tools);
+      await enter("empleado", "/citas/");
+      await row.waitFor();
+      await row.evaluate((node) => { node.scrollIntoView({ block: "center" }); });
+      const { y } = await row.boundingBox(), same = async () => { const now = (await row.boundingBox()).y; assert.ok(Math.abs(now - y) <= 1, `it was at ${y} and is at ${now}`); };
+      await page.route(LIST_READ, cut);
+      await comeBack(page);
+      await reads(note(page), "No se han podido poner al día las citas. Puede haber cambiado algo.");
+      await same();
+      await page.unroute(LIST_READ);
+      await comeBack(page);
+      await note(page).waitFor({ state: "detached" });
+      await same();
+      // Others note three above, and cancel one: what this person was looking at does not move.
+      const { client: one } = company.visits.find(id(1));
+      for (const n of [1, 2, 3]) company.visits.make({ id: id(50 + n), client: one, date: TODAY, time: "08:1" + n, reason: "Clase" }, OTHER);
+      company.visits.cancel({ id: id(2), revision: 0 });
+      await comeBack(page);
+      await week(page).getByText("08:11").waitFor();
+      await same();
+      // Nobody knows what came of it, nor can the week be read.
+      company.visits.make({ id: id(99), client: one, date: TODAY, time: "23:43", reason: "Clase" }, OTHER);
+      await comeBack(page);
+      await page.route("**/api/citas/v1/*", cut);
+      for (const [act, says] of [[cancelLast, "No se sabe si se ha guardado y no se han podido leer las citas."], [arrive, "No se sabe si se ha guardado y no se han podido leer las citas."]]) {
+        await act(page);
+        await reads(page.locator(".cit .ok-state p"), says);
+        await page.unroute("**/api/citas/v1/*");
+        await comeBack(page);
+        await reads(note(page), act === arrive ? "No se ha podido guardar. Prueba otra vez." : `La cita no se ha anulado: es ${on("23:43")}.`);
+        await page.route("**/api/citas/v1/*", cut);
+      }
     });
 
     open("whoever cancels one of another week stays in that week, and its name says both months", async (tools) => {
