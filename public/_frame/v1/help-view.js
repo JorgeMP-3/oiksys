@@ -24,7 +24,7 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, c
   const pageOf = (to) => { const [name, query] = to.split("?"); return /^(\/|https?:)/.test(to) ? to : pages[name] + (query ? "?" + query : ""); };
   const ref = (item) => `${help.nameOf(item.repo)} #${item.number}`;
   /** What went wrong, and what the module itself says of it. */
-  const why = (problem) => (problem.unread ? a.unread : problem.action === "person" && problem.kind === "changed" ? a.changed : [problemText(problem), problem.said].filter(Boolean).join(" "));
+  const why = (problem) => { const said = problem.unread ? a.unread : problem.action === "person" && problem.kind === "changed" ? a.changed : [problemText(problem), problem.said].filter(Boolean).join(" "); return problem.earlier ? a.ofEarlier(said) : said; };
   const again = (click) => html`<button type="button" @click=${click}>${W.retry}</button>`;
   const notDone = (problem) => problemLine(why(problem), problem.unread ? again(() => help.loadAdmin()) : nothing);
   const whom = (sentence) => sentence.replace("{who}", () => who() ?? p.anyone), denied = () => empty(who() === null ? [p.denied[0]] : p.denied.map(whom));
@@ -147,7 +147,7 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, c
   }
   // What a person may tell and read.
   function personPage(id) {
-    const { admin, busy, problem } = help.state(), user = help.userOf(id);
+    const { admin, adminDown, busy, problem } = help.state(), user = help.userOf(id);
     if (!user) return missing(a.unknown);
     if (ui.grant?.id !== id) ui.grant = { id, repo: admin.repositories[0], number: "", said: "" };
     const give = ui.grant, save = (event) => { event.preventDefault(); help.allow(id); };
@@ -156,6 +156,7 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, c
     const grant = async (event) => { event.preventDefault(); if (!give.number) { give.said = a.grantMissing; return draw(); } if (await help.grant(id, asked(), true)) Object.assign(give, { number: "", said: "" }); draw(); };
     return panel({ kind: a.person, sign: "profile", title: user.label }, html`
       ${problem ? notDone(problem) : nothing}
+      ${adminDown && !problem?.unread ? problemLine(a.down, again(() => help.loadAdmin())) : nothing}
       <form class="ok-fill" @submit=${save}>
         <label class="ok-pick"><input type="checkbox" .checked=${help.ticked(id)} @change=${(event) => help.pick(id, event.target.checked)}><span>${a.active}</span></label>
         <fieldset><legend>${a.repos}</legend>${admin.repositories.map((repo) => html`<label class="ok-pick"><input type="checkbox" .checked=${help.ticked(id, repo)} @change=${(event) => help.pick(id, event.target.checked, repo)}><span>${help.nameOf(repo)}</span></label>`)}</fieldset>
@@ -225,7 +226,7 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, c
     render(html`<div class="ok-split is-help" ?data-side=${Boolean(open)}>
       <section class="ok-list-area" aria-label=${T.views[view]} aria-busy=${view === "problems" && state.list.kind === "loading" ? "true" : nothing} @keydown=${walk}>${view === "guides" ? guidesList(state) : view === "news" ? newsList(state) : problemsList(state)}</section>
       ${keyed(key, open ? opened(state) : nothing)}
-      ${doneLine({ done, name: done && (done.problem ? a.asked : p.did)[done.action], problem: done?.problem && why(done.problem), undo: null, more: done?.action === "tell" ? p.sent : "", dismiss: help.dismiss })}
+      ${doneLine({ done, name: done && (done.problem ? a.asked[done.action] : done.earlier && done.action === "person" ? a.earlier : p.did[done.action]), problem: done?.problem && why(done.problem), undo: null, more: done?.action === "tell" ? p.sent : "", dismiss: help.dismiss })}
     </div>`, place);
     // On a phone what opens starts at its beginning, and the list comes back where it was. Inside the map there are links
     // to its own places, and going back from one of them is the browser's to do.
