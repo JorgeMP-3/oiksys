@@ -178,10 +178,11 @@ The [standalone server](../install.md) brings its own gateway, for its Authentik
   link, so the earlier one stops working when another goes out.
 - **What somebody leaves halfway is of no use to whoever sits down next.** After **Continuar** the enrolment goes on only
   in that browser, for 15 minutes, also after a reload or an answer that was lost. It ends before that if somebody goes on
-  with another link there, signs in, or leaves by «¿No eres tú?» or «Volver al portal». From then on the link, the history and the open tab say that the link no longer
-  works and to ask whoever sent it for another. Nothing of a password or a second factor left halfway remains valid.
-  During those 15 minutes, and if nobody does any of that, whoever uses that browser can go on with it. An invitation that
-  ends this way is still `sent`, so it can be sent again. The same holds for a link of `recover`.
+  with another link there, signs in, or leaves by «¿No eres tú?» or «Volver al portal». From then on the link, the history
+  and the open tab say that the link no longer works and to ask whoever sent it for another. Nothing of a password or a
+  second factor left halfway remains valid. During those 15 minutes, and if nobody does any of that, whoever uses that
+  browser can go on with it. An invitation that ends this way is still `sent`, so it can be sent again. The same holds for
+  a link of `recover`.
 - In the [Tailscale lab](../tailnet-lab.md) the invitation and issuer use the HTTPS sign-in port.
   The return address uses the HTTPS portal port on the same host. Mail stays in the lab inbox.
 - The first owner is linked once, in an empty database. No account is linked by its address.
