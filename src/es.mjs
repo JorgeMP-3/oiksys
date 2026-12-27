@@ -1,4 +1,5 @@
 // Texts that the server and the build write, in Spanish.
+
 export default {
   viewBlocks: {
     notices: "Avisos",

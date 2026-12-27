@@ -12,9 +12,11 @@ import { justInstalled } from "./just-installed.mjs";
 
 const APP = "appointments", MINE = /^\/(?:api\/)?citas(?:\/|$)/;
 
-/** Prepares the installation and gives what starts a company in it, as justInstalled(). `day`: today, for its server. */
-export async function companyWithAppointments(t, options = {}) {
-  const start = await justInstalled(t, { ...options, applications: [APP] });
+/** Prepares the installation and gives what starts a company in it, as justInstalled(). */
+export const companyWithAppointments = async (t, options = {}) => withAppointments(await justInstalled(t, { ...options, applications: [APP] }));
+
+/** What starts a company, as `start` does, with Citas beside it. Its installation already has the application. `day`: today, for its server. */
+export async function withAppointments(start) {
   const { createIdentitySigner, IDENTITY_ISSUER } = await import("../src/identity/jwt.mjs"), { parseServices, tokenHash } = await import("../src/permissions.mjs"), { PUBLIC_ORIGIN } = await import("../src/oauth-client.mjs");
   return async ({ day = localDay, ...more } = {}) => {
     const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 }), signer = createIdentitySigner({ privateKey: privateKey.export({ type: "pkcs8", format: "pem" }), kid: "test-key", modules: { [APP]: ["team"] } });

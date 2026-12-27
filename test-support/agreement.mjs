@@ -1,0 +1,64 @@
+// Whether what is beside the word for the clients agrees with it: «el obra», «la aula», «aulas activos», «y inquilinos».
+// The nouns of the tests, said here by hand, so that the rule of client-words.js is not checked against itself.
+const STRESSED = ["aula", "área", "agua"], MASCULINE = "los|unos|algunos|ningunos|todos|estos|esos|aquellos|otros|nuevos|muchos|cuántos|varios|el|al|del|un|algún|ningún|este|ese|aquel|otro|nuevo|primer|todo";
+const FEMININE = "la|las|una|unas|alguna|algunas|ninguna|esta|estas|esa|esas|aquella|aquellas|otra|otras|nueva|nuevas|primera|muchas|cuántas|varias|toda|todas";
+
+/** @param {{ singular: string, plural: string, gender: "m" | "f" }} noun */
+export function disagrees({ singular, plural, gender }) {
+  const before = (words, noun) => `(?<!\\p{L})(?:${words}) ${noun}(?!\\p{L})`, any = `(?:${singular}|${plural})`, wrong = [];
+  // «Del aula», but «de esta aula» and «las aulas».
+  if (gender === "f" && STRESSED.includes(singular)) wrong.push(before(MASCULINE, plural), before("este|ese|aquel|otro|nuevo|primer|todo|la|una|alguna|ninguna", singular));
+  else wrong.push(before(gender === "f" ? MASCULINE : FEMININE, any));
+  wrong.push(`(?<!\\p{L})${any} \\p{L}+(?:ad|id|iv|uev)${gender === "f" ? "o" : "a"}s?(?!\\p{L})`);
+  if (/^h?[ií](?![aeo])/.test(singular)) wrong.push(before("y", any));
+  if (/^h?[oó]/.test(singular)) wrong.push(before("o", any));
+  const all = new RegExp(wrong.join("|"), "iu");
+  return (text) => all.test(text);
+}
+
+// A masculine word that stands alone: «Todos», «Ver todos», «no lo incluyen», «archivarlo», «Sigue archivado». Nothing beside it
+// says what it names, so with a feminine noun each one has to be known (KNOWN): in «Obra: Todos» it named the works.
+const L = "(?<!\\p{L})", R = "(?!\\p{L})", NOUNS = "(?:módulos?|títulos?|vínculos?|capítulos?|artículos?|cálculos?|símbolos?|resultados?|estados?|lados?|contenidos?|periodos?|sentidos?|pedidos?|demasiados?|cuidado)";
+const END = `(?=$|[.,;:!?»)…]| (?:en|de|con|a|al|que|y|sin|para|por|o|si|cuando|no|se|te|ya|más|desde|hasta|es|está|están|son|sale|salen|ha|han|hay|tiene|tienen|sus?|tus?|el|la|los|las|le|lo)${R})`;
+const ALONE = `(?<!${L}(?:lo|algo|nada|de|lo más) )(?:todos|ninguno|algunos?|otros?|unos?|muchos|varios|cuántos|nuevos?|estos|esos|ellos|primeros?|últimos?|suyos?|tuyos?)${END}|(?<=${L}(?:a|de|con|por|para|en|sin) )(?:él|ellos)${R}`;
+const DONE = `(?!${NOUNS}${R})\\p{L}{2,}(?:ad|id)os?`, STATE = `(?:está|están|estar|esté|sigue|siguen|queda|quedan|ser|es|son|sido) ${DONE}${R}|^${DONE}$`;
+const OBJECT = `(?:no|se|te|me|ya|que|quien|si|cuando|nadie|alguien|solo|pero|todavía|aún|antes|le) los? (?!que|de|más|mismo|demás|necesit)(?=\\p{L}{1,4} \\p{L}+[ao]do|\\p{L}*(?:en|an|es|as|e|a|ó|é)${R})`;
+// «Pídeselo», «inténtalo»: the whole thing, and never one of the list.
+const JOINED = `(?!(?:pídeselo|inténtalo|intentarlo|pregúntaselo|díselo|dilo|preguntarlo|dátelo|dínoslo|cuéntalo|propónlo|confírmalo|pedírselo|${NOUNS})${R})\\p{L}+(?:(?:ar|er|ir|ír|ndo)(?:se|te|me)?|[áéíóú][^áéíóú\\s]{1,3}[aeiou])los?${R}`;
+const LOOSE = new RegExp(`${L}(?:${ALONE}|${STATE}|${OBJECT}|${JOINED})`, "iu");
+export const standsAlone = (text) => LOOSE.test(text);
+
+/** The texts of a catalogue, each with its place in it. A function gives its literals, and both of what it chooses from. */
+export function textsOf(value, place = "") {
+  if (typeof value === "string") return [[place, value]];
+  if (typeof value !== "function") return Object.entries(value ?? {}).flatMap(([key, one]) => textsOf(one, place ? place + "." + key : key));
+  // What goes through `agree` is already said in both ways.
+  const source = value.toString().replace(/agree\("[^"]*", "[^"]*"\)/g, '"…"');
+  return ["$2", "$4"].flatMap((chosen) => {
+    let one = source;
+    for (let deep = 0; deep < 4; deep++) one = one.replace(/\$\{[^"`{}]*\? *(["`])([^"`]*)\1 *: *(["`])([^"`]*)\3\}/g, chosen);
+    return [...one.matchAll(/(["`])((?:\\.|(?!\1)[^\\])*)\1/g)].map((found) => [place, found[2].replace(/\$\{[^}]*\}/g, "…")]);
+  });
+}
+
+// What each one that is read beside a feminine noun does name. A new one is written here only by whoever has looked at what it names.
+const KNOWN = {
+  "an advertisement": ["que lo mires", "que los mires", "Pausados"],
+  "the products": ["Todos los productos"],
+  "the kinds of piece": ["Tipo: Todos", "kinds.all: Todos"],
+  "the formats": ["Cada uno se comprobará en Plane"],
+  "the days": ["Últimos"],
+  "the notices": ["Ver todos en Plane", "Ver todos en «Avisos»"],
+  "the mail and the messages": ["esperan a que alguien los clasifique"],
+  "the month": ["para leerlo aquí"],
+  "other groups of figures": ["en otra moneda o forma de contar"],
+  "the permission or the access": ["Dátelo en Administración", "Accesos del equipo, cada uno", "accesos con el equipo, sin pasarlos", "si lo tienes disponible", "te lo puede dar"],
+  "a role": ["Confirmado", "rol confirmado"],
+  "the menu and its button": ["menú y un", "o en el tuyo si lo has cambiado", "Púlsalo, al pie del menú", "lo que no pongas en él"],
+  "a problem": ["Contar un problema y seguirlo"],
+  "OikSys": ["Instalarlo en un", "Ponerlo en claro o en oscuro"],
+  "the assistants, their connectors and their plugins": ["conectores: cada uno se añade", "conectarlo a", "tres conectores. Cada uno", "Ninguno te pide una clave", "habilitar antes", "habilitado antes", "ve lo mismo que tú", "Añádelo una vez", "ya lo ofrece, elígelo", "Termina de añadirlo", "Para usarlo, escribe", "y elígelo", "Para cortarlo", "actívalo solo", "Añádelo a tu asistente", "sigue conectado", "Instala estos en tu ordenador"],
+  "a change, a plan, a file": ["compártelo con el remoto", "hasta que lo confirmes", "sin descargarlos", "Subirlos es una decisión"],
+  "nothing in particular": ["Entendido", "lo más urgente primero", "lo más reciente primero", "lo más importante primero", "alguien lo haya resuelto", "Verlo en Inicio", "deberías verlo", "puedes verlo", "para consultarlo", "cómo borrarlo", "Lo que está garantizado", "Si lo borras", "Cuando lo haga", "Puedes tocarlo todo", "Primero salen", "publica mientras pueda hacerlo", "Los roles de"],
+};
+export const known = (text) => Object.values(KNOWN).flat().some((part) => text.includes(part));

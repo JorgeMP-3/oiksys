@@ -3,6 +3,7 @@
 // each mark becomes HTML. The menu arrives already decided: only what this person can really open, in their order. This
 // file draws it and decides nothing. The answer that carries it is `private, no-store`.
 import PAGES from "../public/_frame/v1/pages.js";
+import { halves } from "../public/_frame/v1/menu-model.js";
 import T from "../public/_frame/v1/es-work.js";
 import ICONS from "./work-icons.mjs";
 
@@ -10,10 +11,12 @@ const t = T.frame, IN_MENU = 6, IN_TABS = 4;
 const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 export const glyph = (name) => `<svg class="ok-ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] ?? ICONS.apps}</svg>`;
 
-/** One entry. A link that leaves the portal opens beside it, so nobody loses their place. */
-const entry = (current) => ({ id, label, href, icon, out = false, health = "" }) =>
-  `<li><a href="${esc(href)}"${health ? ` data-ok-health="${esc(health)}"` : ""}${id === current ? ' aria-current="page"' : ""}${out ? ' target="_blank" rel="noopener"' : ""}>${glyph(icon)}<span>${esc(label)}</span></a></li>`;
-const entries = (items, current) => (items.length ? `<ul>${items.map(entry(current)).join("")}</ul>` : "");
+/** One entry. A link that leaves the portal opens beside it, so nobody loses their place. `named`: how its name is written. */
+const entry = (current, named = esc) => ({ id, label, href, icon, out = false, health = "" }) =>
+  `<li><a href="${esc(href)}"${health ? ` data-ok-health="${esc(health)}"` : ""}${id === current ? ' aria-current="page"' : ""}${out ? ' target="_blank" rel="noopener"' : ""}>${glyph(icon)}<span>${named(label)}</span></a></li>`;
+const entries = (items, current, named) => (items.length ? `<ul>${items.map(entry(current, named)).join("")}</ul>` : "");
+// In the bar of the phone, each of its two lines ends by itself in «…».
+export const inLines = (label) => halves(label).map((half) => `<span>${esc(half)}</span>`).join(" ");
 export const initialsOf = (name) => String(name).split(/\s+/).filter(Boolean).slice(0, 2).map((part) => [...part][0].toUpperCase()).join("");
 
 // Todo: each group of what this person may open, with one line about each.
@@ -42,7 +45,7 @@ export function writeFrame(html, { person, menu, foot, search = false, data = {}
   const note = late ? `${esc(T.all.toolsDown)} <a href="${esc(all?.href ?? "")}">${esc(T.all.toolsAgain)}</a>` : without ? esc(T.all.noTools) : "";
   const marks = {
     catalogue: catalogue.filter((group) => group.items.length || (group.id === "tools" && (make || note))).map(groupOf(make, note && `<p class="ok-all-note">${note}</p>\n`)).join(""),
-    menu: entries(side, current), foot: entries(foot, underAll ? "all" : current), tabs: entries(tabs, tab),
+    menu: entries(side, current), foot: entries(foot, underAll ? "all" : current), tabs: entries(tabs, tab, inLines),
     name: esc(person.name), role: esc(person.role), initials: esc(initialsOf(person.name)),
     // Data, not a script: the browser never runs this type, and «<» cannot close it.
     data: `<script type="application/json" id="ok-data">${JSON.stringify({ ...data, search }).replaceAll("<", "\\u003c")}</script>`,

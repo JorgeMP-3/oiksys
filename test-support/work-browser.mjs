@@ -11,6 +11,12 @@ export const browsers = (sizes = Object.keys(SIZES)) => [chromium, webkit].flatM
   name: `${engine.name()}, ${size}`, wide: size === "computer", context: { ...SIZES[size], locale: "es-ES", timezoneId: "Europe/Madrid", reducedMotion: "reduce" },
   launch: existsSync(engine.executablePath()) ? () => engine.launch() : null })));
 
+/** What asks the portal as the person of that page does from another tab. */
+export const apiOf = (page) => (url, method = "GET", body) => page.evaluate(async ([to, how, what]) => {
+  const { csrf_token: token } = await (await fetch("/auth/session")).json(), answer = await fetch(to, { method: how, headers: { "content-type": "application/json", "x-csrf-token": token }, body: what && JSON.stringify(what) });
+  return { status: answer.status, body: await answer.json().catch(() => null) };
+}, [url, method, body]);
+
 /**
  * @param {{ browser: object, context: object, origin: string, path: string, ready: string }} o
  * @param {(tools: { page: object, writes: string[], origin: string, focused: () => Promise<string>, api: (url: string, method?: string, body?: object) => Promise<{ status: number, body: any }> }) => Promise<void>} use
@@ -29,11 +35,7 @@ export async function openOn(t, { browser, context, origin, path, ready }, use) 
   await page.waitForSelector(ready, { state: "attached" });
   await use({ page, writes, origin,
     focused: () => page.evaluate(() => document.activeElement?.closest("[data-key]")?.dataset.key ?? document.activeElement?.className ?? ""),
-    // Another tab of the same person.
-    api: (url, method = "GET", body) => page.evaluate(async ([to, how, what]) => {
-      const { csrf_token: token } = await (await fetch("/auth/session")).json(), answer = await fetch(to, { method: how, headers: { "content-type": "application/json", "x-csrf-token": token }, body: what && JSON.stringify(what) });
-      return { status: answer.status, body: await answer.json().catch(() => null) };
-    }, [url, method, body]) });
+    api: apiOf(page) });
   assert.deepEqual(said, [], "the page has no errors");
 }
 
