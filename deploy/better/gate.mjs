@@ -71,6 +71,15 @@ const ROLE = "better-role-" + COMPANY, TRIED = "better-tried", roleOf = (req) =>
 /** The cookies one side gives to that person when they enter. */
 const enter = (side, role) => new Promise((done) => request({ hostname: SIDES[side].hostname, port: SIDES[side].port, path: "/next/?rol=" + encodeURIComponent(role), headers: { accept: "text/html" } }, (from) => { from.resume(); done(from.headers["set-cookie"] ?? []); }).on("error", () => done([])).end());
 
+/** The data of the beginning on both sides, for whoever comes from the guide: what they tried a moment ago would look like a part of the change. */
+const again = () => Promise.all(Object.keys(SIDES).map(async (side) => {
+  try {
+    const cookies = (await enter(side, "admin")).map((one) => one.split(";")[0]).join("; "), at = (path) => new URL(path, SIDES[side]);
+    const { csrf_token: token } = await (await fetch(at("/auth/session"), { headers: { cookie: cookies } })).json();
+    await fetch(at("/demo/restart"), { method: "POST", headers: { cookie: cookies, "content-type": "application/json", "x-csrf-token": token }, body: "{}" });
+  } catch { /* it opens all the same, with the data as they are */ }
+}));
+
 function pass(req, res) {
   const target = SIDES[sideOf(req)], headers = { ...req.headers };
   // What comes back is read and written again here, so it has to come as it is.
@@ -104,8 +113,9 @@ function pass(req, res) {
 createServer(async (req, res) => {
   const url = new URL(req.url, "http://sample"), { pathname: path, searchParams: query } = url;
   if (Object.hasOwn(FILES, path)) return res.writeHead(200, { "content-type": FILES[path][1] + "; charset=utf-8", "cache-control": "no-cache", "x-content-type-options": "nosniff" }).end(await readFile(new URL(FILES[path][0], import.meta.url)));
-  // From the guide to a screen, on the side that was asked for: /better/go?lado=antes&a=/next/&solo=id
+  // From the guide to a screen, on the side that was asked for: /better/go?lado=antes&a=/next/&solo=id&nuevo, with the data of the beginning
   if (path === "/better/go") {
+    if (query.has("nuevo")) await again();
     const to = query.get("a") ?? "/next/", only = query.get("solo"), side = query.get("lado") === "antes" ? "before" : "after", role = only === null ? roleOf(req) : "admin", cookies = [keep(SIDE, side), keep(ROLE, role), ...await enter(side, role)];
     if (only !== null) cookies.push(only === "figures" ? keep(ODD, "1") : `${ODD}=; Path=/; Max-Age=0`);
     if (only !== null) cookies.push(keep(OFF, only && IDS.includes(only) ? IDS.filter((id) => id !== only).join(".") : ""));

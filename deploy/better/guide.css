@@ -15,26 +15,28 @@ header > .gd-than { margin-top: 0.375rem; font-size: 0.875rem; }
 .gd-doors { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-top: 0.5rem; }
 
 .gd-list { margin-top: 0.75rem; }
-.gd-list > details { border-bottom: 1px solid var(--ok-line); }
+:is(.gd-list, .gd-small) > details { border-bottom: 1px solid var(--ok-line); }
 .gd-list > details:first-of-type { border-top: 1px solid var(--ok-line); }
-.gd-list > details > summary { display: flex; align-items: center; gap: 0.5rem; min-height: 2.875rem; padding: 0.375rem 0; list-style: none; cursor: pointer; }
+:is(.gd-list, .gd-small) > details > summary { display: flex; align-items: center; gap: 0.5rem; min-height: 2.875rem; padding: 0.375rem 0; list-style: none; cursor: pointer; }
 summary::-webkit-details-marker { display: none; }
 .gd-name { flex: 1 1 auto; font-weight: 500; line-height: 1.25; }
 [data-said] { flex: none; color: var(--ok-fg-2); font-size: 0.8125rem; font-weight: 600; }
 [data-said="in"] { color: var(--ok-accent); }
-.gd-list > details > summary::after { content: ""; flex: none; width: 0.5rem; height: 0.5rem; margin: 0 0.25rem 0.25rem; border: solid var(--ok-fg-3); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
-.gd-list > details[open] > summary::after { margin: 0.25rem 0.25rem 0; transform: rotate(225deg); }
-.gd-list > details[open] > summary { position: sticky; z-index: 1; top: 0; background: var(--ok-surface); }
-.gd-list > details[open] > summary .gd-name { font-size: 1.125rem; font-weight: 700; }
+:is(.gd-list, .gd-small) > details > summary::after { content: ""; flex: none; width: 0.5rem; height: 0.5rem; margin: 0 0.25rem 0.25rem; border: solid var(--ok-fg-3); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+:is(.gd-list, .gd-small) > details[open] > summary::after { margin: 0.25rem 0.25rem 0; transform: rotate(225deg); }
+:is(.gd-list, .gd-small) > details[open] > summary { position: sticky; z-index: 1; top: 0; background: var(--ok-surface); }
+:is(.gd-list, .gd-small) > details[open] > summary .gd-name { font-size: 1.125rem; font-weight: 700; }
 .gd-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.625rem; padding-bottom: 1.25rem; }
 .gd-in b { font-weight: 650; }
 .gd-pictures { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
 .gd-pictures[data-size="mac"]:not([data-alone]) { display: none; }
 .gd-pictures[data-wide] { grid-template-columns: 1fr; }
-.gd-pictures a { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 0.25rem; color: var(--ok-fg-2); font-size: 0.875rem; font-weight: 600; text-decoration: none; }
+.gd-pictures button { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 0.25rem; min-width: 0; padding: 0; border: 0; background: none; color: var(--ok-fg); font: inherit; font-size: 0.875rem; text-align: left; cursor: zoom-in; }
+.gd-pictures button > span { display: flex; justify-content: space-between; gap: 0.5rem; }
+.gd-pictures i { color: var(--ok-accent); font-style: normal; }
 .gd-pictures img { display: block; width: 100%; height: auto; border: 1px solid var(--ok-line-strong); }
-.gd-touch > p { font-weight: 500; }
-.gd-touch > p > a { display: inline-block; padding: 0.625rem 0; font-weight: 400; }
+.gd-touch { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.75rem; }
+.gd-touch > p > a { display: inline-block; padding: 0.375rem 0; }
 .gd-there { display: none; padding: 0.625rem 0.75rem; background: var(--ok-surface-2); color: var(--ok-fg-2); }
 fieldset { display: grid; grid-template-columns: repeat(3, 1fr); min-width: 0; margin: 0.25rem 0 0; padding: 0; border: 0; }
 legend { margin-bottom: 0.375rem; padding: 0; font-weight: 650; }
@@ -46,13 +48,16 @@ fieldset label:has(:focus-visible) { outline: 2px solid var(--ok-accent); outlin
 .gd-why > summary { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--ok-accent); cursor: pointer; }
 .gd-why > p { color: var(--ok-fg-2); }
 .gd-why > p + p { margin-top: 0.375rem; }
-/* The small ones, inside their box: each one a line, a little narrower. */
-.gd-list.is-in { margin-top: 0; padding-left: 0.75rem; border-left: 2px solid var(--ok-line); }
-.gd-list.is-in > details { scroll-margin-top: 2.875rem; }
-.gd-list.is-in > details:last-of-type { border-bottom: 0; }
-.gd-list.is-in > details:first-of-type { border-top: 0; }
-.gd-list.is-in > details[open] > summary { position: static; }
-.gd-list.is-in > details[open] > summary .gd-name { font-size: 1rem; }
+/* The small ones, inside their box: each one a line, with the mark that says that it goes with the others, before its name and not in it. */
+.gd-list.is-in { margin-top: 0; }
+.gd-small { position: relative; }
+.gd-small > details > summary { padding-left: 2.25rem; }
+.gd-small > label { position: absolute; z-index: 2; top: 0; left: -0.625rem; display: grid; place-items: center; width: 2.75rem; height: 2.875rem; cursor: pointer; }
+.gd-small input { width: 1.375rem; height: 1.375rem; margin: 0; accent-color: var(--ok-action); cursor: pointer; }
+.gd-small:has(> label > :not(:checked)) .gd-name { color: var(--ok-fg-2); }
+.gd-small > details { scroll-margin-top: 2.875rem; }
+.gd-small > details[open] > summary { position: static; }
+.gd-small > details[open] > summary .gd-name { font-size: 1rem; }
 .gd-list > h2 { margin-top: 2rem; }
 .gd-list > h2 + p { margin: 0.25rem 0 0.75rem; color: var(--ok-fg-2); }
 .gd-whole, .gd-left { margin-top: 2rem; }
@@ -67,10 +72,21 @@ footer .gd-btn { flex: 0 0 auto; }
 dialog { width: min(30rem, calc(100% - 2rem)); padding: 1rem; border: 1px solid var(--ok-line-strong); background: var(--ok-surface); color: inherit; }
 dialog::backdrop { background: var(--ok-scrim); }
 dialog textarea { width: 100%; margin: 0.75rem 0; font: inherit; }
+/* A picture as large as the screen: its name stays over it. */
+[data-large] { width: 100%; max-width: 100%; height: 100dvh; max-height: 100dvh; padding: 0; border: 0; }
+[data-large] > header { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: calc(0.375rem + env(safe-area-inset-top)) 1rem 0.375rem; border-bottom: 1px solid var(--ok-line); background: var(--ok-surface); }
+.gd-sides { display: flex; }
+.gd-sides button { min-width: 6rem; min-height: 2.75rem; padding: 0 0.75rem; border: 1px solid var(--ok-line-strong); border-radius: 0; background: none; color: inherit; font: inherit; font-weight: 500; cursor: pointer; }
+.gd-sides button + button { border-left: 0; }
+.gd-sides button[aria-pressed="true"] { border-color: var(--ok-fg); background: var(--ok-fg); color: var(--ok-surface); font-weight: 650; }
+.gd-large { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
+.gd-large img { display: block; width: auto; max-width: 100%; height: auto; margin: 0 auto; }
 
 /* What only changes in the other one can be seen here, and not touched. */
 @media (max-width: 59.99rem) { [data-only="computer"] .gd-touch { display: none; } [data-only="computer"] .gd-there { display: block; } }
+@media (max-width: 44.99rem) { .gd-large img { width: 100%; } }
 @media (min-width: 60rem) {
+  .gd-large img { max-height: calc(100dvh - 4rem); object-fit: contain; }
   main { max-width: 66rem; padding-top: 2rem; }
   header > p { max-width: 40rem; }
   .gd-sizes { display: grid; grid-template-columns: 9rem 9rem; margin-top: 1rem; }

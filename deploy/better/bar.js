@@ -54,7 +54,7 @@ sheet.append(
   make("p", { className: "bt-about", textContent: side === "before" ? t.aboutBefore : some ? t.aboutSome : t.aboutAfter }),
   list(here),
   ...(rest.length ? [make("details", {}, make("summary", { textContent: t.rest.replace("{n}", rest.length) }), list(rest))] : []),
-  make("div", { className: "bt-end" }, who, ...(here.some(({ id }) => id === "kept") ? [menu, make("small", { textContent: t.menuAbout })] : []), ...(here.some(({ id }) => id === "figures") ? [odd, make("small", { textContent: t.oddAbout })] : []), restart, make("a", { href: "/muestra/", textContent: t.guide })), said);
+  make("div", { className: "bt-end" }, who, ...(here.some(({ id }) => id === "kept") ? [menu, make("small", { textContent: t.menuAbout })] : []), ...(here.some(({ id }) => id === "figures") ? [odd, make("small", { textContent: t.oddAbout })] : []), restart), said);
 // Each switch is one change; the page is drawn again once, when the window closes.
 sheet.addEventListener("close", () => { if ("changed" in sheet.dataset) again(); });
 sheet.addEventListener("click", (event) => { if (event.target === sheet) sheet.close(); });
@@ -62,6 +62,7 @@ sheet.addEventListener("click", (event) => { if (event.target === sheet) sheet.c
 sheet.addEventListener("keydown", (event) => event.stopPropagation());
 
 const open = make("button", { type: "button", className: "bt-open", ariaHasPopup: "dialog", onclick: () => sheet.showModal() }, make("span", { textContent: t.what }), make("b", { textContent: some && here.length ? t.some.replace("{on}", on).replace("{n}", here.length) : String(here.length) }));
-bar.append(sides, open, sheet, soon);
+// The way back to the list, that keeps where they were. Another company has it at the door of the first one (gate.mjs).
+bar.append(make("a", { className: "bt-back", href: "/muestra/", ariaLabel: t.backTo, textContent: t.back }), sides, open, sheet, soon);
 // A page kept by the browser may be of the other side.
 addEventListener("pageshow", (event) => { if (event.persisted && (/(?:^|;\s*)better-side=(\w+)/.exec(document.cookie)?.[1] ?? "after") !== side) again(); });

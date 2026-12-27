@@ -1,14 +1,26 @@
 /* The bar of the sample (gate.mjs): black, over the page and not part of it. The height goes in --ok-strip, which the
    frame already leaves free at the top. */
-.ok-work { --ok-strip: 2.5rem; }
-.bt-bar { position: relative; z-index: 45; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; box-sizing: border-box; height: 2.5rem; padding: 0 0.5rem 0 0.75rem; background: #0b0b0f; color: #fff; font: 500 0.8125rem / 1.2 "OK Archivo", system-ui, sans-serif; }
+.ok-work { --ok-strip: 2.5rem; --bt-stay: max(0px, 2.5rem + var(--ok-away)); }
+/* It stays in sight, so that it is always said which side is being seen, and what each page keeps at the top goes under it.
+   With letters so large that the band goes up with the page, this goes up too. */
+.ok-work > .bt-bar { position: sticky; top: calc(max(-2.5rem, var(--ok-away)) + var(--ok-seen-top, 0px)); }
+@media (max-width: 59.99rem) {
+  .ok-work { --ok-head: calc(max(0px, var(--ok-band) + var(--ok-away)) + env(safe-area-inset-top) + var(--bt-stay)); --ok-band-top: calc(var(--ok-away) + env(safe-area-inset-top) + var(--bt-stay)); }
+  :root:has(.bt-bar) { scroll-padding-top: 9.25rem; }
+  :root:has(.bt-bar):has(.ok-own-note.is-late:not([data-foot]), .ok-jump) { scroll-padding-top: 12rem; }
+}
+@media (max-width: 59.99rem) and (pointer: coarse) { .ok-work .ok-crown { top: calc(var(--ok-away) + var(--ok-seen-top, 0px) + var(--bt-stay)); } }
+@media (max-width: 44.99rem) { .ok-work[data-ok-open] { --ok-band-top: var(--bt-stay); } }
+.bt-bar { position: relative; z-index: 45; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; box-sizing: border-box; height: 2.5rem; padding: 0 0.5rem; background: #0b0b0f; color: #fff; font: 500 0.8125rem / 1.2 "OK Archivo", system-ui, sans-serif; }
 [data-ok-mode="dark"] .bt-bar { background: #262932; }
 .bt-bar *, .bt-bar *::before { box-sizing: border-box; }
 .bt-bar :is(button, a, select, summary) { color: inherit; font: inherit; cursor: pointer; }
 .bt-sides { display: flex; height: 1.875rem; padding: 2px; border: 1px solid rgb(255 255 255 / 0.4); }
 .bt-sides button { position: relative; min-width: 4.75rem; padding: 0 0.75rem; border: 0; background: none; }
 /* The room of a finger, over a button that is drawn smaller. */
-.bt-sides button::before, .bt-open::before { content: ""; position: absolute; inset: -0.5rem 0; }
+.bt-back { position: relative; display: flex; align-items: center; gap: 0.375rem; height: 1.875rem; padding: 0 0.375rem; text-decoration: none; }
+.bt-bar > .bt-back::before { content: ""; width: 0.4375rem; height: 0.4375rem; border: solid currentColor; border-width: 0 0 2px 2px; transform: rotate(45deg); }
+.bt-sides button::before, .bt-open::before, .bt-back::after { content: ""; position: absolute; inset: -0.5rem 0; }
 .bt-sides button[aria-pressed="true"] { background: #fff; color: #0b0b0f; font-weight: 650; }
 .bt-open { position: relative; display: flex; white-space: nowrap; align-items: center; gap: 0.5rem; height: 1.875rem; padding: 0 0.5rem; border: 0; background: none; }
 .bt-open b { display: grid; place-items: center; min-width: 1.375rem; height: 1.375rem; padding: 0 0.25rem; background: #0047ff; font-weight: 650; }
@@ -52,10 +64,12 @@
 }
 /* A phone on its side: the bar goes in the line of the brand, which has room at the right. */
 @media (max-width: 59.99rem) and (max-height: 30rem) and (orientation: landscape) {
-  .ok-work { --ok-strip: 0px; }
-  .bt-bar { position: absolute; top: 0; right: calc(4rem + env(safe-area-inset-right)); height: 2.75rem; background: none; }
-  .bt-bar > :is(.bt-sides, .bt-open) { background: #0b0b0f; }
+  .ok-work { --ok-strip: 0px; --bt-stay: 0px; }
+  .ok-work > .bt-bar, .bt-bar { position: absolute; top: 0; right: calc(4rem + env(safe-area-inset-right)); height: 2.75rem; background: none; }
+  .bt-bar > :is(.bt-back, .bt-sides, .bt-open) { background: #0b0b0f; }
   .bt-sheet { inset: 0 0 0 auto; width: 26rem; height: 100dvh; max-height: 100dvh; }
 }
 @media print { .bt-bar { display: none; } }
-@media (max-width: 22rem) { .bt-bar { gap: 0.25rem; padding-inline: 0.5rem; } .bt-bar .bt-open { padding-inline: 0.25rem; gap: 0.375rem; } }
+@media (max-width: 24rem) { .bt-bar { gap: 0.25rem; padding-inline: 0.25rem; } .bt-bar .bt-open { padding-inline: 0.25rem; gap: 0.375rem; } .bt-bar .bt-sides button { min-width: 0; padding-inline: 0.5rem; } }
+/* With very large letters, what changes is only its number. */
+@media (max-width: 17rem) { .bt-bar .bt-open > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
