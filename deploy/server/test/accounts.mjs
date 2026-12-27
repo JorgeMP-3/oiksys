@@ -85,7 +85,8 @@ async function seedOf(page) {
 }
 function watch(page) {
   pages.push(page);
-  page.setDefaultTimeout(20000);
+  // A machine short of memory has taken 20 seconds to answer a password. That is slow, not wrong.
+  page.setDefaultTimeout(60000);
   page.on("pageerror", e => console.warn("Browser exception", e.name));
   page.on("response", r => {
     const url = new URL(r.url());
