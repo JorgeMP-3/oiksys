@@ -6,6 +6,7 @@ import { once } from "node:events";
 import { build } from "../test-support/build.mjs";
 import { createPortalServer } from "../src/serve.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
+import { closeWhole } from "../test-support/close-whole.mjs";
 import { writePages } from "../test-support/written-pages.mjs";
 import matrix from "../content/roles.json" with { type: "json" };
 
@@ -19,7 +20,7 @@ test("it keeps only what has a fingerprint, and signing out empties it", { skip:
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   const { chromium } = await import(browserModule), browser = await chromium.launch({ headless: true }), origin = `http://127.0.0.1:${server.address().port}`;
-  t.after(async () => { await browser.close(); server.closeAllConnections(); await new Promise((resolve) => server.close(resolve)); });
+  t.after(async () => { await Promise.all(browser.contexts().map(closeWhole)); await browser.close(); server.closeAllConnections(); await new Promise((resolve) => server.close(resolve)); });
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   // On the context, so it also answers what goes through the worker.
   await context.route(/\/(?:auth|api)\//, (route) => route.fulfill({ status: 503, json: { error: "request_failed" } }));
