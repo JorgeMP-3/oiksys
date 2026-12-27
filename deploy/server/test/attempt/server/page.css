@@ -1,0 +1,20 @@
+/* Readable on a phone. Uses the frame's own tokens (oiksys-frame.v1), nothing by hand. */
+#intruso { max-width: 48rem; margin: 0 auto; }
+.lead { color: var(--ok-fg-2); }
+.resumen { font-weight: 600; padding: var(--ok-sp-3); border-radius: var(--ok-r-card); margin: var(--ok-sp-4) 0; }
+.resumen.ok { background: var(--ok-good-soft); color: var(--ok-fg); }
+.resumen.mal { background: var(--ok-bad-soft); color: var(--ok-fg); }
+h2 { margin-top: var(--ok-sp-6); font-size: var(--ok-t-h2); }
+.aviso { background: var(--ok-info-soft); padding: var(--ok-sp-3); border-radius: var(--ok-r-card); color: var(--ok-fg); }
+.fila { border: 1px solid var(--ok-line); border-radius: var(--ok-r-card); padding: var(--ok-sp-3); margin: var(--ok-sp-2) 0; }
+.fila .cab { display: flex; gap: var(--ok-sp-2); align-items: baseline; justify-content: space-between; flex-wrap: wrap; }
+.fila .que { font-weight: 600; }
+.fila .res { color: var(--ok-fg-2); white-space: pre-wrap; word-break: break-word; font-family: var(--ok-font-num); font-size: var(--ok-t-small); margin-top: var(--ok-sp-1); }
+.fila .nota { color: var(--ok-fg-3); font-size: var(--ok-t-small); margin-top: var(--ok-sp-1); }
+.marca { display: inline-block; padding: 0.1rem 0.5rem; border-radius: var(--ok-r-pill); font-size: var(--ok-t-caption); font-weight: 600; white-space: nowrap; }
+.marca.verde { background: var(--ok-good-soft); color: var(--ok-good); }
+.marca.roja { background: var(--ok-bad-soft); color: var(--ok-bad); }
+.marca.ambar { background: var(--ok-warn-soft); color: var(--ok-warn); }
+.marca.gris { background: var(--ok-surface-2); color: var(--ok-fg-2); }
+.fila.roja { border-color: var(--ok-bad); border-width: 2px; }
+pre.mande { background: var(--ok-surface-2); padding: var(--ok-sp-3); border-radius: var(--ok-r-card); overflow-x: auto; font-size: var(--ok-t-small); }
