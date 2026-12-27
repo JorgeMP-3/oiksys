@@ -1,6 +1,6 @@
 // Load the BFF in the workshop installation. Node's test runner isolates each test file in its own process.
 import assert from "node:assert/strict";
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { join } from "node:path";
 import { readFile, writeFile } from "node:fs/promises";
@@ -223,6 +223,48 @@ test("own login checks the directory, owner MFA, current classification and per-
   await map.setStatus(worker, "disabled", owner);
   assert.equal((await get("/auth/session", employee)).status, 401);
   assert.deepEqual(external, []);
+});
+
+test("going on with an invitation closes the portal of whoever was here, and only the accounts service can ask for it", async t => {
+  const db = await testDb(t), config = await configFor(t), map = new IdentityMap({ db });
+  await map.firstOwner(issuer, "initial", owner);
+  const secret = await readFile(join(config.dist, "OIKSYS_OIDC_CLIENT_SECRET_FILE"), "utf8");
+  const server = createBffServer(config, { db, fetchImpl: async () => { throw new Error("external request"); } });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => { server.closeAllConnections(); return new Promise(resolve => server.close(resolve)); });
+  const get = (path, cookie = "") => fetch("http://127.0.0.1:" + server.address().port + path, { redirect: "manual", headers: { cookie } });
+  const open = async provider => "__Host-nexo=" + (await server.sessionStore.create({ provider, issuer, subject: "initial",
+    user: { id: owner }, name: "Olga", mfa: true })).cookie;
+  const sign = (state, key = secret) => createHmac("sha256", key).update("leave:" + state).digest("hex");
+  const leave = (state, proof) => "/auth/oidc/leave?" + new URLSearchParams({ state, proof });
+  const until = seconds => Math.floor(Date.now() / 1000) + seconds + "." + randomBytes(32).toString("base64url");
+  const here = await open("oidc"), elsewhere = await open("oidc"), state = until(300);
+
+  // Nobody else signs a person out with a link, and an old or altered one does nothing either.
+  const old = until(-1), other = until(300);
+  for (const path of ["/auth/oidc/leave", leave(state, ""), leave(state, sign(state, "x".repeat(32))), leave(other, sign(state)),
+    leave(old, sign(old)), leave("https://elsewhere.example/", sign("https://elsewhere.example/"))]) {
+    const refused = await get(path, here);
+    assert.deepEqual([refused.status, refused.headers.get("location"), refused.headers.getSetCookie()], [400, null, []]);
+  }
+  assert.equal((await get("/auth/session", here)).status, 200);
+
+  // A sign-in that the person before left halfway in another tab ends too.
+  const started = await get("/auth/oidc/login", here), flow = started.headers.get("set-cookie").split(";")[0];
+  const pending = new URL(started.headers.get("location")).searchParams.get("state");
+  const left = await get(leave(state, sign(state)), here + "; " + flow);
+  assert.equal(left.status, 303);
+  assert.equal(left.headers.get("location"), INSTALLATION.login + "/if/flow/company-activate/?" + new URLSearchParams({ state }));
+  assert.deepEqual(left.headers.getSetCookie().map(value => value.split(";")[0]), ["__Host-nexo=", "__Host-nexo-flow="]);
+  assert.equal((await get("/auth/session", here)).status, 401);
+  assert.equal((await get("/auth/oidc/callback?" + new URLSearchParams({ state: pending, code: "example" }), flow)).status, 400);
+  assert.equal((await get("/auth/session", elsewhere)).status, 200, "their other devices stay as they were");
+
+  // With no session, or with an emergency one that the accounts service never knew of, it ends the same way.
+  const emergency = await open("emergency");
+  for (const cookie of ["", emergency]) assert.equal((await get(leave(state, sign(state)), cookie)).status, 303);
+  assert.equal(await server.sessionStore.get(emergency.split("=")[1]), null);
 });
 
 test("a guest invitation is never a team account, even before delivery or after a first sign-in", async t => {

@@ -159,7 +159,15 @@
 		root * /
 		file_server
 	}
-	@flows path_regexp ^/(if/flow|api/v3/flows/executor)/(company-login|company-activate|company-start|company-authorize)/$
+	# Invitations sent before the enrolment had a single page.
+	@earlier {
+		path /if/flow/company-start/
+		vars_regexp earlier {http.request.uri.query.next} ^/if/flow/company-activate/\?flow_token=(\w+)$
+	}
+	redir @earlier /if/flow/company-activate/?invitation={re.earlier.1}
+	# «Volver» and «¿No eres tú?» lead here.
+	redir /flows/-/cancel/ https://{$PORTAL}/
+	@flows path_regexp ^/(if/flow|api/v3/flows/executor)/(company-login|company-activate|company-authorize)/$
 	@public path /static/* /application/o/authorize/ /api/v3/root/config/ /api/v3/root/brands/current/ /api/v3/core/users/me/
 	handle @flows {
 		request_header @submission X-Authentik-CSRF {http.vars.flow_csrf}

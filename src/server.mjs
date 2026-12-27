@@ -1081,6 +1081,16 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         res.setHeader("set-cookie", cookie(FLOW, store.signFlow({ ...flow, ...(next ? { next } : {}) }), 300));
         return res.writeHead(302, { location }).end();
       }
+      // The standalone accounts service sends here whoever goes on with an invitation, before asking for a password, and
+      // gets them back with the state it gave. Whoever stops there and opens the portal finds the way in, not the session
+      // of the person before.
+      if (signInOpen && !SERVICES.plane && path === "/auth/oidc/leave" && req.method === "GET") {
+        const state = url.searchParams.get("state");
+        if (!config.oidc.client.asksToLeave(state, url.searchParams.get("proof"), now())) throw new OAuthError(400, "invalid_request");
+        await cancelFlow(store.readFlow(cookies(req).get(FLOW)));
+        await endSession(await store.get(cookies(req).get(COOKIE)), res, true);
+        return res.writeHead(303, { location: INSTALLATION.login + "/if/flow/company-activate/?" + new URLSearchParams({ state }) }).end();
+      }
       if (signInOpen && path === "/auth/oidc/callback" && req.method === "GET") {
         const flow = store.readFlow(cookies(req).get(FLOW));
         res.setHeader("set-cookie", cookie(FLOW, "", 0));
