@@ -41,6 +41,14 @@ body, .pf-c-login { background: #eceef2 !important; color: #0b0b0f; }
 }
 .pf-c-login__main, .pf-c-button, .pf-c-button::after, .pf-c-form-control { border-radius: 0 !important; }
 .branding-logo { width: 185px; height: auto; }
+/* Authentik has no Spanish for this button. Its text comes from es.json, and the proxy takes it to the portal. */
+a.pf-c-button[href="/flows/-/cancel/"] { font-size: 0; }
+a.pf-c-button[href="/flows/-/cancel/"]::before { content: "{backToPortal}"; font-size: 1rem; }
+/* On a phone, whose account it is and why a page refuses have to be in sight without scrolling. */
+@media (max-width: 35rem) {
+  .branding-logo { height: 4.5rem; object-fit: contain; }
+  :host(ak-empty-state) i.pf-c-empty-state__icon { display: none; }
+}
 .pf-c-title, h1, input, button, label { font-family: Archivo, sans-serif !important; }
 .pf-c-title, h1 { font-weight: 750; color: #0b0b0f; }
 .pf-c-form-control { background: white; color: #0b0b0f; border: 1px solid #7f8592; }

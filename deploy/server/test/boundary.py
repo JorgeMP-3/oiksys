@@ -83,7 +83,7 @@ for path in ["/internal/auth/v1/verify", "/internal/identity/v1/me", "/healthz",
 for path in ["/", "/if/admin/", "/if/flow/initial-setup/", "/api/v3/flows/executor/initial-setup/",
              "/api/v3/core/users/", "/application/o/token/", "/application/o/oiksys-app/jwks/"]:
     check(login, path, [404])
-# «Volver» in the pages of the accounts service leads to the portal.
+# «Volver al portal» in the pages of the accounts service leads to the portal.
 check(login, "/flows/-/cancel/", [302])
 for path in ["/if/flow/company-login/", "/if/flow/company-activate/", "/static/brand/logo.svg",
              "/static/fonts/archivo-latin-standard-5.3.0.woff2",

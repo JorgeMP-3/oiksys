@@ -286,7 +286,7 @@ def apply():
     brand.branding_title = COMPANY
     brand.branding_logo = brand.branding_favicon = "/static/brand/logo.svg"
     brand.branding_default_flow_background = ""
-    brand.branding_custom_css = Path("/app/theme.css").read_text()
+    brand.branding_custom_css = Path("/app/theme.css").read_text().replace("{backToPortal}", TEXT["backToPortal"])
     brand.attributes = {"settings": {"locale": "es", "theme": "light"}}
     brand.save()
     provider, _ = OAuth2Provider.objects.update_or_create(name=CLIENT, defaults=dict(
