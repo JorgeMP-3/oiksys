@@ -63,7 +63,7 @@ browser profile for another Authentik installation on this name. This mode is on
 
 ## If a rehearsal is interrupted
 
-- **Continuar** consumes the link. A stop and start also empties the temporary inbox. Before the owner's first
+- The same link opens the enrolment until it is finished. A stop and start empties the temporary inbox. Before the owner's first
   sign-in, the operator can send a new invitation with `sudo deploy/server/oiksys resend`. For an unfinished
   team or guest account, resend from **Administración → Altas y bajas**. Use only the newest email.
 - Serve shares one source address across the lab. The first ten password submissions in a 60-second window
@@ -79,6 +79,7 @@ browser profile for another Authentik installation on this name. This mode is on
 On a fresh lab, install the repository's test dependencies and Playwright's WebKit for the test user.
 The browser must be able to reach both HTTPS addresses through Serve. Run
 `sudo node deploy/server/test/accounts.mjs --shared-browser` on the lab server with the first invitation unused.
-The test reads the private inbox directly. It uses the iPhone 13 profile and checks both accounts and sessions
-in PostgreSQL. It also works in a local lab with both `.test` names pointing to the server.
+The test reads the private inbox directly. It uses the iPhone 13 profile and takes several people through one browser:
+two invitations at once, a sign-in and a recovery in the browser of somebody else, stopping at every page. After each
+one it checks in PostgreSQL whose password, device and sessions changed. It also works in a local lab with both `.test` names pointing to the server.
 Run `sudo sh deploy/server/test/headers.sh` to check header and cookie handling in a separate offline container.

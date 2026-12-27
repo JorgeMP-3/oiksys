@@ -8,6 +8,7 @@ import { setTimeout as wait } from "node:timers/promises";
 import { chromium, devices, webkit } from "playwright-core";
 import { firstClient } from "../../../test-support/first-client.mjs";
 import { rehearse } from "./recovery.mjs";
+import { sharedBrowser as walk } from "./shared-browser.mjs";
 import copy from "../iam/es.json" with { type: "json" };
 
 const settings = JSON.parse(await readFile("/var/lib/oiksys/settings.json", "utf8"));
@@ -35,7 +36,7 @@ async function invitation(email) {
     if (latest) {
       const { Text, HTML } = await api("message/" + latest.ID);
       const url = new URL(Text.match(/https:\/\/\S+/)[0]);
-      assert.ok(url.origin === login && url.pathname === "/if/flow/company-start/");
+      assert.ok(url.origin === login && url.pathname === "/if/flow/company-activate/" && url.searchParams.get("invitation"));
       assert.ok(HTML.includes("#0047ff") && HTML.includes(url.href));
       assert.ok(!/<img\b|\bsrc=|url\(/i.test(HTML));
       return url.href;
@@ -46,14 +47,23 @@ async function invitation(email) {
 }
 
 // RFC 6238, using only the seed supplied to this browser during enrolment.
-function code(seed) {
+function code(seed, step) {
   const bits = [...seed.replace(/=+$/, "")].map(letter =>
     "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(letter).toString(2).padStart(5, "0")).join("");
   const key = Buffer.from(bits.match(/.{8}/g).map(s => parseInt(s, 2)));
   const counter = Buffer.alloc(8);
-  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000)));
+  counter.writeBigUInt64BE(BigInt(step));
   const mac = createHmac("sha1", key).update(counter).digest();
   return String((mac.readUInt32BE(mac[19] & 15) & 0x7fffffff) % 1000000).padStart(6, "0");
+}
+
+// A code works once, and the service takes the next one too. Wait for the clock only when both are used.
+const used = new Map();
+async function nextCode(seed) {
+  const step = Math.max(Math.floor((Date.now() + 5000) / 30000), (used.get(seed) ?? 0) + 1);
+  used.set(seed, step);
+  await wait(Math.max(0, (step - 1) * 30000 - Date.now()));
+  return code(seed, step);
 }
 
 const sharedBrowser = process.argv.includes("--shared-browser");
@@ -63,6 +73,29 @@ const browser = sharedBrowser ? await webkit.launch() : await chromium.launch({ 
 let step = "start";
 const pages = [];
 const external = new Set();
+// The last key that the accounts service showed in each page.
+const seeds = new WeakMap();
+async function seedOf(page) {
+  const seed = await seeds.get(page);
+  assert.ok(seed);
+  return seed;
+}
+function watch(page) {
+  pages.push(page);
+  page.setDefaultTimeout(20000);
+  page.on("pageerror", e => console.warn("Browser exception", e.name));
+  page.on("response", r => {
+    const url = new URL(r.url());
+    if (r.status() >= 400 && (url.origin === login || url.pathname.startsWith("/equipo/")))
+      console.warn("Response", url.pathname, r.status());
+    if (url.origin !== login || !url.pathname.includes("/executor/")) return;
+    const previous = seeds.get(page);
+    seeds.set(page, r.json().catch(() => null).then(value =>
+      value?.config_url ? new URL(value.config_url).searchParams.get("secret") : previous));
+  });
+  return page;
+}
+const newTab = async page => watch(await page.context().newPage());
 async function newPage() {
   const context = await browser.newContext({ ignoreHTTPSErrors: !new URL(origin).port, locale: "es-ES",
     ...(sharedBrowser ? devices["iPhone 13"] : { viewport: { width: 1440, height: 960 } }) });
@@ -72,45 +105,30 @@ async function newPage() {
     external.add(target);
     return route.abort();
   });
-  const page = await context.newPage();
-  pages.push(page);
-  page.setDefaultTimeout(20000);
-  page.on("pageerror", e => console.warn("Browser exception", e.name));
-  page.on("response", r => {
-    const url = new URL(r.url());
-    if (r.status() >= 400 && (url.origin === login || url.pathname.startsWith("/equipo/")))
-      console.warn("Response", url.pathname, r.status());
-  });
-  return page;
+  return watch(await context.newPage());
 }
 
 const submit = async page => page.locator('button[type="submit"]:visible').last().click();
 const loginField = page => page.locator('input[name="uidField"]:visible, input[name="uid_field"]:visible, input[autocomplete="username"]:visible').first();
 
-async function enroll(email, page) {
-  page ??= await newPage();
-  const password = randomBytes(24).toString("base64url");
-  let seed;
-  page.on("response", async r => {
-    const url = new URL(r.url());
-    if (url.origin === login && url.pathname.includes("/executor/")) {
-      const value = await r.json().catch(() => null);
-      if (value?.config_url) seed = new URL(value.config_url).searchParams.get("secret");
-    }
-  });
-  step = "open invitation";
+async function follow(page, email) {
   const link = await invitation(email);
-  if (sharedBrowser) {
-    // Click the actual message in this same tab, without publishing the inbox.
-    const message = mailboxOrigin() + "/view/latest.html?query=to:" + email;
-    await page.route(message, route => route.continue(), { times: 1 });
-    await page.goto(message);
-    const button = page.getByRole("link", { name: copy.button });
-    assert.ok(await button.getAttribute("href") === link);
-    await button.click();
-  } else {
-    await page.goto(link);
-  }
+  if (!sharedBrowser) return page.goto(link);
+  // Click the actual message in this same tab, without publishing the inbox.
+  const message = mailboxOrigin() + "/view/latest.html?query=to:" + email;
+  await page.route(message, route => route.continue(), { times: 1 });
+  await page.goto(message);
+  const button = page.getByRole("link", { name: copy.button });
+  assert.ok(await button.getAttribute("href") === link);
+  await button.click();
+}
+
+async function enroll(email) {
+  const page = await newPage();
+  const password = randomBytes(24).toString("base64url");
+  step = "open invitation";
+  await follow(page, email);
+  await page.getByText(copy.account.replace("{email}", email)).waitFor();
   await submit(page);
   step = "choose password";
   const passwords = page.locator('input[type="password"]:visible');
@@ -129,8 +147,8 @@ async function enroll(email, page) {
   step = "enroll factor";
   const otp = page.locator('input[autocomplete="one-time-code"]:visible, input[name="code"]:visible');
   await otp.first().waitFor();
-  assert.ok(seed);
-  await otp.first().fill(code(seed));
+  const seed = await seedOf(page);
+  await otp.first().fill(await nextCode(seed));
   await submit(page);
   await signIn(page, email, password, seed);
   if (sharedBrowser && email === settings.FIRST_ADMIN) {
@@ -180,8 +198,7 @@ async function signIn(page, email, password, seed) {
   await submit(page);
   step = "verify factor";
   await verification.waitFor();
-  await wait(31000 - Date.now() % 30000);
-  await verification.fill(code(seed));
+  await verification.fill(await nextCode(seed));
   await submit(page);
   step = "return to portal";
   await page.waitForURL(url => url.origin === origin && !url.pathname.startsWith("/auth/"));
@@ -400,66 +417,6 @@ async function recover(admin, guest, id) {
   await signOut(again);
 }
 
-// Compare fingerprints in memory. Never print a password hash or a device key.
-function factors() {
-  return JSON.parse(database(`SELECT json_object_agg(u.email, json_build_object(
-      'password', sha256(u.password::bytea),
-      'devices', (SELECT json_agg(sha256(d.key::bytea) ORDER BY d.id)
-        FROM authentik_stages_authenticator_totp_totpdevice d WHERE d.user_id=u.id AND d.confirmed)))
-    FROM authentik_core_user u WHERE u.email <> ''`, "authentik"));
-}
-
-async function checkSharedBrowser(admin, employee) {
-  const owner = settings.FIRST_ADMIN;
-  const original = factors();
-  assert.equal(original[owner].devices.length, 1);
-  assert.ok(original[employee].devices === null);
-  const used = await invitation(owner);
-  const portal = () => database("SELECT sha256(id::bytea) FROM sessions ORDER BY id");
-  const sso = () => database(`SELECT u.email FROM authentik_core_authenticatedsession s
-    JOIN authentik_core_user u ON u.id=s.user_id ORDER BY u.email`, "authentik");
-  const previous = portal();
-  assert.ok(previous && !previous.includes("\n"));
-  assert.equal(sso(), owner);
-  for (const [label, url, message, follow] of [
-    ["previewing a new invitation", await invitation(employee), copy.start, false],
-    ["a used invitation", used, copy.expired, true],
-    ["direct sign-in", login + "/if/flow/company-login/", copy.alreadySignedIn, false],
-  ]) {
-    step = label + " with an active session";
-    await admin.goto(url);
-    if (follow) await submit(admin);
-    await admin.getByText(message).first().waitFor();
-    assert.equal(await admin.locator('input[type="password"]:visible').count(), 0);
-    assert.ok(isDeepStrictEqual(factors(), original));
-    await admin.goto(origin);
-    assert.equal((await session(admin)).owner, true);
-    assert.equal(sso(), owner);
-    assert.ok(portal() === previous);
-    console.log("Spanish guidance, owner still signed in and credentials unchanged for", label);
-  }
-  step = "activate the same invitation in the same window";
-  await enroll(employee, admin);
-  assert.deepEqual(await session(admin), { status: 200, owner: false, role: "member", guest: false });
-  assert.equal(sso(), employee);
-  const current = portal();
-  assert.ok(current && !current.includes("\n") && current !== previous);
-  console.log("Only the invitee is signed in, both previous sessions ended");
-  const after = factors();
-  assert.ok(isDeepStrictEqual(after[owner], original[owner]));
-  assert.ok(after[employee].password !== original[employee].password);
-  assert.equal(after[employee].devices.length, 1);
-  assert.ok(after[employee].devices[0] !== after[owner].devices[0]);
-  console.log("Only the invitee received a new password and a distinct confirmed device in Authentik");
-  await signOut(admin);
-  step = "used invitation after sign-out";
-  await admin.goto(used);
-  await submit(admin);
-  await admin.getByText(copy.expired).first().waitFor();
-  assert.ok(isDeepStrictEqual(factors(), after));
-  console.log("A used invitation explained how to proceed after sign-out");
-}
-
 async function check() {
   if (!sharedBrowser) {
     await checkPasswordPolicy();
@@ -495,8 +452,9 @@ async function check() {
     assert.ok(saved.expires_at > Date.now() && saved.expires_at <= Date.now() + 86400000);
     return saved;
   }
+  if (sharedBrowser) return walk({ admin, origin, login, copy, owner: settings.FIRST_ADMIN, invite, invitation, follow,
+    newPage, newTab, signIn, signOut, session, nextCode, seedOf, database, cli, step: label => { step = label; } });
   const sol = await invite("Sol Taller", "sol@workshop.test", "member");
-  if (sharedBrowser) return checkSharedBrowser(admin, sol.email);
   await invite("Luz Visita", "luz@workshop.test", "client");
   step = "check guest classification before enrolment";
   const membership = admin.getByLabel("Clasificación de Luz Visita", { exact: true });
@@ -578,7 +536,7 @@ try {
   await check();
   assert.equal(external.size, 0, "A page requested an external resource");
 } catch (error) {
-  console.error("Failed at", step, error.name, error.cause?.code ?? "", error.stack?.match(/(?:accounts|applications).mjs:\d+/g)?.join(", "));
+  console.error("Failed at", step, error.name, error.cause?.code ?? "", error.stack?.match(/(?:accounts|applications|shared-browser).mjs:\d+/g)?.join(", "));
   for (const page of pages) {
     if (page.isClosed()) continue;
     console.error(new URL(page.url()).pathname, await page.title());

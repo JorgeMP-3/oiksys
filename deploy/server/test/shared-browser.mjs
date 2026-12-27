@@ -60,14 +60,19 @@ export async function sharedBrowser(tools) {
     await page.getByText(email, { exact: true }).first().waitFor();
   }
   async function confirm(page) {
-    await otp(page).fill(await nextCode(seedOf(page)));
+    await otp(page).fill(await nextCode(await seedOf(page)));
     await press(page);
   }
-  const form = page => page.locator('input[name="uidField"]:visible, input[name="uid_field"]:visible').first().waitFor();
-  // Whoever opens the portal finds the way in, and going in asks for credentials.
-  async function closed(page, enter = false) {
+  const username = page => page.locator('input[name="uidField"]:visible, input[name="uid_field"]:visible').first();
+  const form = page => username(page).waitFor();
+  async function visit(page) {
     const tab = await newTab(page);
     await tab.goto(origin);
+    return tab;
+  }
+  // Whoever opens the portal finds the way in, and going in asks for credentials.
+  async function closed(page, enter = false) {
+    const tab = await visit(page);
     await tab.locator("[data-ok-login]:visible").waitFor();
     assert.equal((await session(tab)).status, 401);
     assert.equal(portals(), 0);
@@ -82,8 +87,9 @@ export async function sharedBrowser(tools) {
   const sol = (await invite("Sol Taller", "sol@workshop.test", "member")).email;
   const luz = (await invite("Luz Visita", "luz@workshop.test", "client")).email;
   const mar = (await invite("Mar Taller", "mar@workshop.test", "admin")).email;
+  const nube = (await invite("Nube Taller", "nube@workshop.test", "member")).email;
   known = factors();
-  const spent = await invitation(owner, true);
+  const spent = await invitation(owner);
 
   for (const [label, url, message] of [
     ["a new invitation", await invitation(sol), copy.start],
@@ -131,7 +137,7 @@ export async function sharedBrowser(tools) {
   await confirm(back);
   await form(back);
   changed(sol);
-  const seeds = { [sol]: seedOf(back) };
+  const seeds = { [sol]: await seedOf(back) };
   step("stopping before signing in leads to the way in, and the mail says what to do");
   await back.close();
   await closed(admin);
@@ -141,6 +147,34 @@ export async function sharedBrowser(tools) {
   await admin.locator("[data-ok-login]:visible").click();
   await signIn(admin, sol, password[sol], seeds[sol]);
   assert.deepEqual(await session(admin), { status: 200, owner: false, role: "member", guest: false });
+
+  step("somebody at the code of the sign-in when an administrator's invitation goes on in another tab");
+  const member = await newPage();
+  await member.goto(origin + "/auth/oidc/login");
+  await username(member).fill(sol);
+  await passwords(member).first().fill(password[sol]);
+  await press(member);
+  const code = member.locator("#validation-code-input");
+  await code.waitFor();
+  const other = await newTab(member);
+  await follow(other, mar);
+  await first(other, mar);
+  await press(other);
+  await choose(other, mar);
+  await code.fill(await nextCode(seeds[sol]));
+  await press(member);
+  await member.getByText(copy.signInAgain).waitFor();
+  assert.equal((await session(await visit(member))).status, 401);
+  await member.getByRole("link", { name: "Volver" }).click();
+  await member.locator("[data-ok-login]:visible").click();
+  await signIn(member, sol, password[sol], seeds[sol]);
+  assert.equal((await session(member)).role, "member");
+  await type(other, secret());
+  await first(other, mar, true);
+  assert.equal((await session(member)).role, "member");
+  changed();
+  await signOut(member);
+  await member.context().close();
 
   step("two invitations at once: the password typed in the first tab reaches nobody else");
   const one = await newTab(admin), two = await newTab(admin);
@@ -178,7 +212,7 @@ export async function sharedBrowser(tools) {
   await confirm(one);
   await form(one);
   changed(luz);
-  seeds[luz] = seedOf(one);
+  seeds[luz] = await seedOf(one);
   await signIn(one, luz, password[luz], seeds[luz]);
   assert.deepEqual(await session(one), { status: 200, owner: false, role: "client", guest: true });
   await type(two, password[mar]);
@@ -192,7 +226,7 @@ export async function sharedBrowser(tools) {
   await confirm(two);
   await form(two);
   changed(mar);
-  seeds[mar] = seedOf(two);
+  seeds[mar] = await seedOf(two);
   await signIn(two, mar, password[mar], seeds[mar]);
   assert.deepEqual(await session(two), { status: 200, owner: false, role: "admin", guest: false });
   const clean = await newPage();
@@ -220,10 +254,12 @@ export async function sharedBrowser(tools) {
   await confirm(recovery);
   await form(recovery);
   changed(luz);
-  await signIn(recovery, luz, password[luz], seedOf(recovery));
+  await signIn(recovery, luz, password[luz], await seedOf(recovery));
   assert.equal((await session(recovery)).guest, true);
   await signOut(recovery);
 
   step("a link sent before the enrolment had a single page still opens it");
-  await invite("Nube Taller", "nube@workshop.test", "member");
+  const key = new URL(await invitation(nube)).searchParams.get("invitation");
+  await recovery.goto(login + "/if/flow/company-start/?" + new URLSearchParams({ next: "/if/flow/company-activate/?flow_token=" + key }));
+  await first(recovery, nube);
 }

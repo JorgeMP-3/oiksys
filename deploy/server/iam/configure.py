@@ -44,6 +44,10 @@ from authentik.events.models import Event
 from authentik.policies.reputation.models import Reputation
 if request.http_request.method != "POST":
     return True
+if "uid_field" not in request.http_request.data:
+    # A code typed for a sign-in that another tab has replaced. The next stage says so and what to do.
+    request.context["flow_plan"].context["deny_message"] = {TEXT["signInAgain"]!r}
+    return False
 with transaction.atomic():
     counters = Reputation.objects.including_expired().select_for_update()
     counter, created = counters.get_or_create(ip=str(ak_client_ip), identifier="")
@@ -107,6 +111,8 @@ message = {TEXT["reopen"]!r} if address.get("state") else {TEXT["expired"]!r}
 if http.user.is_authenticated:
     message += " " + {TEXT["whoseSession"]!r}.format(email=http.user.email)
 plan["deny_message"] = message
+# The plan may be that of another tab. This page is not about its person.
+plan.pop("pending_user", None)
 return True
 """
 # Start this tab again from its first page if the plan belongs to another invitation, if somebody has signed in since

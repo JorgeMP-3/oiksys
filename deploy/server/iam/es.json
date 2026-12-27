@@ -13,6 +13,7 @@
   "again": "Hay que empezar de nuevo. Mientras tanto, en este navegador se ha abierto otra invitación o la página de entrada, y lo último que has escrito no se ha guardado. Si ya habías añadido esta cuenta a tu aplicación de códigos, bórrala allí: ahora saldrá una clave nueva.",
   "alreadySignedIn": "Ya hay una sesión abierta en este navegador. Vuelve al portal para continuar. Para entrar con otra cuenta, pulsa «Salir» en el portal.",
   "whoseSession": "En este navegador está abierta la cuenta de {email}. Si no es la tuya, abre el portal y pulsa «Salir» antes de entrar.",
+  "signInAgain": "Hay que entrar otra vez. Mientras tanto, en este navegador se ha abierto una invitación u otra página de entrada. Pulsa «Volver» para empezar de nuevo.",
   "password": "Contraseña nueva (12 caracteres como mínimo)",
   "tooShort": "La contraseña debe tener al menos 12 caracteres.",
   "repeat": "Repite la contraseña",
