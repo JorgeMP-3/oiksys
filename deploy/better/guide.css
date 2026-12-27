@@ -22,6 +22,7 @@ summary::-webkit-details-marker { display: none; }
 .gd-name { flex: 1 1 auto; font-weight: 500; line-height: 1.25; }
 [data-said] { flex: none; color: var(--ok-fg-2); font-size: 0.8125rem; font-weight: 600; }
 [data-said="in"] { color: var(--ok-accent); }
+[data-said] > [data-said] { display: block; line-height: 1.25; text-align: right; }
 :is(.gd-list, .gd-small) > details > summary::after { content: ""; flex: none; width: 0.5rem; height: 0.5rem; margin: 0 0.25rem 0.25rem; border: solid var(--ok-fg-3); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
 :is(.gd-list, .gd-small) > details[open] > summary::after { margin: 0.25rem 0.25rem 0; transform: rotate(225deg); }
 :is(.gd-list, .gd-small) > details[open] > summary { position: sticky; z-index: 1; top: 0; background: var(--ok-surface); }
@@ -46,6 +47,8 @@ fieldset label { position: relative; display: grid; place-items: center; min-hei
 fieldset label:first-of-type { margin-left: 0; }
 fieldset input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 fieldset label:has(:checked) { z-index: 1; border-color: var(--ok-action); background: var(--ok-action); color: var(--ok-on-action); font-weight: 650; }
+fieldset label:has(:disabled) { cursor: default; }
+fieldset label:has(:disabled:not(:checked)) { color: var(--ok-fg-3); }
 fieldset label:has(:focus-visible) { outline: 2px solid var(--ok-accent); outline-offset: 2px; }
 .gd-why > summary { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--ok-accent); cursor: pointer; }
 .gd-why > p { color: var(--ok-fg-2); }

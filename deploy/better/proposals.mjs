@@ -2,10 +2,10 @@
 // version that is being touched, with that change alone.
 //
 // ORDER are the ones there is something to choose in, asked one by one in this order. FIXES are asked all together, in one
-// box: what goes away with one of them is said in it, and in the box too when it has to be known without opening it. The
-// figures of how much is seen are the ones that can be counted in the picture beside them. Moving an id moves the change
-// everywhere; taking it out takes it out of the guide, of «Qué cambia» and of the new side, where that part is again as it
-// is today.
+// box: what goes away with one of them is said in it, and in the box too what has to be known without opening it. The
+// figures of how much is seen are the ones that can be counted in the picture beside them, and beside them it is said that
+// less fits behind the door. Moving an id moves the change everywhere; taking it out takes it out of the guide, of «Qué
+// cambia» and of the new side, where that part is again as it is today.
 const ORDER = ["write", "client", "plan", "rows", "menu"];
 const FIXES = ["filter", "first", "said", "who", "people", "figures", "find", "where"];
 /** Faults that are being corrected anyway: they can be seen, and nobody is asked about them. */
@@ -15,7 +15,8 @@ export const LEFT = [["Las piezas, en imágenes", "escondía quién hizo cada un
 //   (key)   the name better.js asks for: with it off, that part is as it was
 //   where   the addresses it changes, with the company before when it is only of one. Without it, every page
 //   gain, lose, base   what is won, what goes away and what it leans on
-//   aloud   of one in FIXES: what goes away, for whoever answers the box without opening it
+//   aloud   of one in FIXES: what somebody could not want, for whoever answers the box without opening it
+//   short   what changes, and before the pictures and the door, what somebody would count on and does not work yet
 //   note    what does not really work in the sample, or what somebody could expect and is not so
 //   piece   the one of docs/interface-plan.md, section 6, it would go in: number and name
 //   go      where it is best seen, with it open already: [company, address, what to do there, what is half written: [key, text]];
@@ -37,17 +38,17 @@ const HOME = [0, "Inicio, Clientes y Menú"], PIECE = "00000000-0000-4000-8000-0
     piece: HOME, go: ["example", "/next/clientes/?cliente=" + OPTICIAN, "Se abre la ficha de Óptica Nortelia. Busca qué tiene pendiente."] },
   plan: { name: "Plan, con los cuatro pasos a la vista", short: "Cada campaña enseña sus cuatro pasos: Oferta, Legales (los textos legales), Pieza y Publicación. Con un ✓ está hecho, en azul se está haciendo, en naranja falta algo y en gris aún no le toca.", where: ["example:^/next/planificador/"], only: "phone",
     gain: "Se ve qué está hecho y qué falta sin abrir cada campaña. Hoy, en el iPhone, los cuatro pasos no salen en la lista.",
-    lose: "Cada fila es más alta. Al abrir se ven dos campañas enteras. Hoy, tres. Para ver el resto hay que bajar más.",
+    lose: "Cada fila es más alta. En las imágenes se ven dos campañas enteras al abrir. Hoy, tres. Al probarlo cabe algo menos, porque la franja negra de arriba ocupa sitio. Para ver el resto hay que bajar más.",
     base: "En la prueba, quien usó la de hoy abrió las cinco campañas del hotel, una a una, para decir cómo iban.",
     piece: [6, "Resultados y Plan"], go: ["example", "/next/planificador/", "Busca qué le falta a cada campaña."] },
   rows: { name: "Más tareas a la vista en Inicio", short: "Las filas son más bajas, cada pieza lleva su imagen y tus tareas se acaban con una casilla.", where: ["^/next/($|\\?)"], only: "phone",
-    gain: "En el iPhone se ven siete tareas enteras sin bajar. Hoy, cuatro.",
+    gain: "En las imágenes se ven siete tareas enteras sin bajar. Hoy, cuatro. Al probarlo cabe algo menos, porque la franja negra de arriba ocupa sitio.",
     lose: "Se van los botones de la derecha, como «Revisar» o «Abrir»: se toca el nombre de la tarea. La casilla la acaba al momento, y se puede deshacer.",
     note: "Con todos los cambios a la vez cabe algo menos: los primeros títulos son más largos.",
     base: "En la prueba, el mensaje que más costó encontrar estaba en «Te toca», más abajo de lo que se veía.",
     piece: HOME, go: ["example", "/next/", "Abre una tarea. Después acaba otra con su casilla."] },
   menu: { name: "El menú, en cuadrícula", short: "Casi todas las aplicaciones, a la vista al abrir el menú.", where: ["^/next/todo/"], only: "phone",
-    gain: "Se ven 17 de las 18 entradas sin bajar. Hoy, seis.",
+    gain: "En las imágenes se ven 17 de las 18 entradas sin bajar. Hoy, cinco, y se lee el nombre de una sexta. Al probarlo cabe algo menos, porque la franja negra de arriba ocupa sitio.",
     lose: "La frase que explica cada entrada ya no se lee. El filtro la sigue encontrando. «Crear una herramienta» queda más abajo.",
     base: "En la prueba hubo que bajar para encontrar Administración. En la segunda, sin la frase, Vaultwarden se reconoció por el candado.",
     piece: HOME, go: ["example", "/next/todo/", "Busca «Tableros»."] },
@@ -59,6 +60,7 @@ const HOME = [0, "Inicio, Clientes y Menú"], PIECE = "00000000-0000-4000-8000-0
     piece: HOME, go: ["example", "/next/", "Pulsa «Todos los clientes» y elige el hotel."] },
   first: { name: "Lo que no puede esperar, arriba", short: "Lo atrasado y lo urgente van juntos y primero.", where: ["^/next/($|\\?)"],
     gain: "Hoy, lo urgente puede quedar al final, en «Más adelante».",
+    aloud: "Con «Lo que no puede esperar, arriba», lo urgente de otro día va antes que lo de hoy.",
     note: "Lo urgente va antes que lo de hoy, aunque sea para otro día.",
     base: "En las pruebas se dudó entre «Con retraso» y «Urgente».",
     piece: HOME, go: ["example", "/next/", "Mira el primer grupo."] },
@@ -67,9 +69,9 @@ const HOME = [0, "Inicio, Clientes y Menú"], PIECE = "00000000-0000-4000-8000-0
     note: "Quien ha llegado queda aparte, en «Ya registrado», y no cuenta en «Te toca». En esa misma fila lo deshace quien lo marcó.",
     base: "En las pruebas, al marcar la llegada el paciente desaparecía de Inicio, y se buscó cómo guardar la lista de cortes.",
     piece: [12, "Los ejemplos: clínica y taller"], also: HOME, go: ["clinic", "/next/", "Marca una llegada y mira qué queda."], more: ["workshop", "/m/cortes/", "La lista de cortes del taller"] },
-  who: { name: "A quién se lo pasas, con su puesto", short: "En una tarea abierta, tocas el nombre de quien la lleva para cambiarlo. Y cada persona sale con su puesto.", where: ["^/next/($|\\?|clientes)"],
+  who: { name: "A quién se lo pasas, con su puesto", short: "En una tarea abierta, tocas el nombre de quien la lleva para cambiarlo. OikSys todavía no puede cambiarlo en Plane: en la muestra solo lo parece. Y cada persona sale con su puesto.", where: ["^/next/($|\\?|clientes)"],
     gain: "Se cambia donde se busca, y se sabe quién es quién sin mirarlo en Administración.",
-    note: "OikSys todavía no puede cambiar en Plane quién lleva una tarea: en la muestra lo parece. En una empresa de verdad también falta que cada persona traiga su puesto.",
+    note: "En una empresa de verdad también falta que cada persona traiga su puesto.",
     base: "En las pruebas pensaron en tocar el nombre para cambiarlo, y hoy es solo texto. Uno dudó entre el nombre y el botón de los tres puntos.",
     piece: [9, "«Más tarde» y los pendientes"], go: ["example", "/next/?abre=tasks:t1", "Se abre una tarea atrasada. Toca el nombre que hay en «Lleva»."] },
   people: { name: "Lo que falta de cada persona, en su fila", short: "Dar un puesto o repetir una invitación sin abrir su ficha. Y buscar por puesto.", where: ["^/equipo/"],
@@ -78,9 +80,7 @@ const HOME = [0, "Inicio, Clientes y Menú"], PIECE = "00000000-0000-4000-8000-0
     base: "En la prueba, buscar «Cuentas» respondía «Nadie se llama así», y costó siete toques saber quién era.",
     piece: [3, "Administración y Mi perfil"], go: ["example", "/equipo/", "Pulsa «Dar un puesto». Después busca «Cuentas»."] },
   figures: { name: "Meta y Google, por separado", short: "Cada plataforma con sus cifras y su porcentaje. Y si faltan días, no sale una bajada que quizá no existe.", where: ["example:^/next/resultados/"],
-    gain: "Se lee qué va bien en Meta y qué va mal en Google. Si de un mes solo han llegado siete días, lo dice, en vez de enseñar una caída del 75\u00a0%.",
-    lose: "En la lista de clientes, el hotel tenía un solo porcentaje. Ahora tiene dos, uno de Meta y otro de Google.",
-    aloud: "Con «Meta y Google» se pierde el porcentaje único del hotel.",
+    gain: "Se lee qué va bien en Meta y qué va mal en Google. En la lista de clientes, hoy el hotel solo enseña el porcentaje de Meta, +10,8\u00a0%, sin decir de quién es. Con el cambio sale también el de Google, −72,5\u00a0%. Si de un mes solo han llegado siete días, lo dice, en vez de enseñar una caída del 75\u00a0%.",
     note: "Google y los días que faltan se han puesto para verlo, iguales en el antes y en el después.",
     base: "Es uno de los tres fallos que ya conoces. En la prueba, el titular decía 48 menos y la lista 11 menos, sin explicar la diferencia.",
     piece: [6, "Resultados y Plan"], go: ["example", "/next/resultados/?cliente=" + HOTEL, "Baja hasta «Anuncios». Después sube, cambia el hotel por la panadería y vuelve a mirarlo."] },

@@ -23,7 +23,15 @@ for (const link of $$("a[data-company]")) {
 
 // The marks. Of the small ones, which are answered with one, the ones that somebody has left out go apart.
 const small = $$("[data-with]"), out = new Set(read(LEFT, [])), nameOf = (id) => $("summary .gd-name", document.getElementById(id)).textContent;
-const valueOf = ({ id }) => (Object.hasOwn(words.answers, said[id] ?? "") ? said[id] : ""), missing = () => asked.filter((one) => !valueOf(one)).length;
+const kept = () => small.filter((box) => !out.has(box.dataset.with)).length;
+/** With none of the small ones marked there is nothing left to ask: none of them goes in, whatever was answered before. */
+const none = ({ id }) => id === "fixes" && !kept();
+const valueOf = (one) => (none(one) ? "out" : Object.hasOwn(words.answers, said[one.id] ?? "") ? said[one.id] : ""), missing = () => asked.filter((one) => !valueOf(one)).length;
+/** What the title of a box says, which is what the copied answer will say of it: when the small ones do not go all the same way, how many go each one. */
+function titleOf(one) {
+  const value = valueOf(one), left = one.id === "fixes" ? small.length - kept() : 0;
+  return left && value !== "out" ? [[value, `${words.lines[value]} ${kept()}`], ["out", `${words.lines.out} ${left}`]] : [[value, words.answers[value] ?? ""]];
+}
 /** What is said of a box, and how much of it: of the small ones, the names that go with that answer. */
 function answers() {
   const list = asked.flatMap((one) => {
@@ -36,19 +44,15 @@ function answers() {
 const copy = $("[data-copy]"), box = $("[data-answer]"), copyName = () => (missing() ? words.some.replace("{n}", missing()) : words.copy);
 function draw() {
   for (const one of asked) {
-    const value = valueOf(one), mark = $("summary [data-said]", one);
-    mark.textContent = words.answers[value] ?? "";
-    mark.dataset.said = value;
+    $("summary [data-said]", one).replaceChildren(...titleOf(one).map(([value, text]) => { const part = document.createElement("span"); part.dataset.said = value; part.textContent = text; return part; }));
+    for (const input of document.getElementsByName(one.id)) { input.checked = valueOf(one) === input.value; input.disabled = none(one); }
   }
   for (const box of small) { const left = out.has(box.dataset.with), mark = $("summary [data-said]", document.getElementById(box.dataset.with)); box.checked = !left; mark.textContent = left ? words.answers.out : ""; }
   $("[data-count]").textContent = words.count.replace("{done}", asked.length - missing()).replace("{all}", asked.length);
   copy.textContent = copyName();
 }
 for (const one of asked) {
-  for (const input of document.getElementsByName(one.id)) {
-    input.checked = valueOf(one) === input.value;
-    input.addEventListener("change", () => { said[one.id] = input.value; write(KEY, said); draw(); });
-  }
+  for (const input of document.getElementsByName(one.id)) input.addEventListener("change", () => { said[one.id] = input.value; write(KEY, said); draw(); });
 }
 for (const box of small) box.addEventListener("change", () => { out[box.checked ? "delete" : "add"](box.dataset.with); write(LEFT, [...out]); draw(); });
 draw();
