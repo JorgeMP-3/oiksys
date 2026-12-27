@@ -84,6 +84,13 @@ export async function sharedBrowser(tools) {
     await page.getByText(copy.expired + (inside && " " + copy.whoseSession.replace("{email}", inside)), { exact: true }).waitFor();
     assert.deepEqual([await passwords(page).count(), await otp(page).count()], [0, 0]);
   }
+  // The arrow of the browser, until the page of an invitation.
+  async function goBack(page) {
+    for (let pages = 0; !new URL(page.url()).searchParams.has("invitation_token"); pages++) {
+      assert.ok(pages < 8, "There is no invitation behind");
+      await page.goBack({ waitUntil: "commit" });
+    }
+  }
   // What the page tells them to ask for: the owner sends it again from «Altas y bajas», on another computer.
   async function resend(email) {
     const office = await newPage();
@@ -311,7 +318,7 @@ export async function sharedBrowser(tools) {
   await signIn(recovery, luz, password[luz], await seedOf(recovery));
   assert.equal((await session(recovery)).guest, true);
 
-  step("«¿No eres tú?» ends a recovery that was halfway");
+  step("«¿No eres tú?» ends a recovery that was halfway, and the way back is of no use to whoever signs in next");
   cli("recover", luz);
   known = factors();
   await follow(recovery, luz);
@@ -322,8 +329,16 @@ export async function sharedBrowser(tools) {
   await scan(recovery, luz);
   await recovery.getByText("¿No eres tú?").click();
   await recovery.waitForURL(url => url.origin === origin);
+  await recovery.locator("[data-ok-login]:visible").waitFor();
+  const next = await newTab(recovery);
+  await next.goto(origin + "/auth/oidc/login");
+  await signIn(next, sol, password[sol], seeds[sol]);
+  await goBack(recovery);
+  await dead(recovery, sol);
   await follow(recovery, luz);
-  await dead(recovery);
+  await dead(recovery, sol);
+  assert.equal((await session(next)).role, "member");
+  await next.close();
   changed();
   step("an enrolment left halfway ends by itself");
   cli("recover", luz);
