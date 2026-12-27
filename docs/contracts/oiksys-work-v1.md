@@ -87,7 +87,7 @@ and `data.partial` names what is missing. A page with something missing is not a
 | `notes` | Lines above the list of Inicio: `connect_plane` (the account has no link with Plane), `choose_role` (it can propose its role) | Inicio |
 | `guides` | `true` where the build wrote the sheets of the applications and the guides: with Plane, the mail and the passwords. Ayuda is in every company, and does not say it. Without it the search box offers none of them | All |
 | `news` | `true` where the installation has published news. Without it the search box does not offer that view | All |
-| `partial` | Only when something of this page did not arrive in time: `tools`, `order`. Coming back to the tab does not compare it with a page that lacks something else. Menú completo says it of the tools, with «Reintentar» | All |
+| `partial` | Only when something of this page did not arrive in time: `tools`, `order`. Coming back to the tab does not compare it with a page that lacks something else. Menú completo says it of the tools, with «Reintentar»; Ayuda, of the answer about them, when somebody looks for it | All |
 | `catalogue` | **The whole list, not the six of the menu**, in three groups: `pages`, `applications` and `tools`. Menú completo and the search box use it | All |
 
 The id is `ok-data` and the type, `application/json`: the browser never runs it.

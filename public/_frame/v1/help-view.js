@@ -43,6 +43,13 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, c
   const only = (name) => (!name ? nothing : html`<p class="ok-list-note is-only">${T.only(name)} <button type="button" @click=${() => go({ tipo: null })}>${T.all}</button></p>`);
 
   const field = (name, value, change) => html`<p class="ok-filter"><label><span class="ok-sr">${name}</span><input type="search" .value=${value} maxlength="80" placeholder=${name} autocomplete="off" spellcheck="false" enterkeyhint="search" @input=${(event) => change(event.target.value)}></label></p>`;
+  // Some answers wait for the session to say that they are for this person: until it has, nobody is told that the list is
+  // whole, that there is nothing with those words or that one is gone. `null`: it could not be read.
+  const waits = () => about.asked !== true && about.asked !== null;
+  // The server writes the page without the tools when they take long (`partial`): then nobody knows of the answer about them.
+  const noTools = data.partial?.includes("tools") === true, ofTools = (id) => [T.answers[id][4]?.when ?? []].flat().includes("tool");
+  const unread = (id) => about.asked !== true || (noTools && (!id || ofTools(id)));
+  const unasked = () => empty(T.unasked, button({ label: W.retry, click: noTools ? () => location.reload() : check }));
   const byAddress = (value) => go({ buscar: value }, { replace: true });
   function guidesList({ filter, kind, without }) {
     const all = guides(), name = kindName(kind, all, []), left = matching(all, filter, name ? kind : null), map = about.connections && having([T.connections], filter, (said) => said.join(" ")).length > 0, able = help.state().me?.createRepos.length > 0;
@@ -50,7 +57,7 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, c
       ${without ? html`<p class="ok-list-note" role="status">${without === "news" ? T.news.none : p.notHere}</p>` : nothing}
       ${only(name)}
       ${left.map((one) => group(one.id, one.name, 0, repeat(one.items, (guide) => guide.id, (guide) => row({ key: guide.id, sign: "guides", title: guide.title, context: [guide.about], when: guide.video ? clock(guide.video.seconds) : "" }))))}
-      ${left.length || map ? nothing : empty([T.noMatch, able ? T.noMatchAbout : T.noMatchAsk], able ? button({ label: T.tell, click: () => tell(filter) }) : nothing)}
+      ${left.length || map ? nothing : waits() ? loading() : unread() ? unasked() : empty([T.noMatch, able ? T.noMatchAbout : T.noMatchAsk], able ? button({ label: T.tell, click: () => tell(filter) }) : nothing)}
       <div class="ok-help-end">${who() === null ? nothing : html`<p><b>${T.ask}</b> ${whom(T.askWho)}</p>`}
       ${map ? inPage(MAP, html`${icon("connections")}<span><b>${T.connections[0]}</b><small>${T.connections[1]}</small></span>`) : nothing}</div>`;
   }
@@ -111,8 +118,7 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, c
   function guidePage(id) {
     if (id === MAP && about.connections) return mapPage();
     const groups = guides(), own = groups.find((one) => one.items.some((guide) => guide.id === id)), guide = own?.items.find((one) => one.id === id);
-    // Some answers wait for the session to say that they are for this person: until it has, nobody is told that it is gone.
-    if (!guide && about.asked !== true && Object.hasOwn(T.answers, id)) return about.asked === null ? html`<article class="ok-panel">${empty(T.unasked, button({ label: W.retry, click: check }))}</article>` : waiting();
+    if (!guide && Object.hasOwn(T.answers, id) && unread(id)) return waits() ? waiting() : html`<article class="ok-panel">${unasked()}</article>`;
     if (!guide) return missing(T.unknown);
     if (ui.film?.id !== id) ui.film = { id, part: null, down: false };
     const { video } = guide, film = ui.film;
@@ -226,7 +232,7 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, c
     // Choosing whom to add is of who administers: the names go with the rest of it.
     if (adding && help.administers() !== "ready") adding.close();
     render(html`<div class="ok-split is-help" ?data-side=${Boolean(open)}>
-      <section class="ok-list-area" aria-label=${T.views[view]} aria-busy=${view === "problems" && (state.list.kind === "loading" || (state.me?.admin && !state.admin && !state.adminDown)) ? "true" : nothing} @keydown=${walk}>${view === "guides" ? guidesList(state) : view === "news" ? newsList(state) : problemsList(state)}</section>
+      <section class="ok-list-area" aria-label=${T.views[view]} aria-busy=${(view === "guides" ? waits() : view === "problems" && (state.list.kind === "loading" || (state.me?.admin && !state.admin && !state.adminDown))) ? "true" : nothing} @keydown=${walk}>${view === "guides" ? guidesList(state) : view === "news" ? newsList(state) : problemsList(state)}</section>
       ${keyed(key, open ? opened(state) : nothing)}
       ${doneLine({ done, name: done && (done.problem ? a.asked[done.action] : done.earlier && done.action === "person" ? a.earlier : p.did[done.action]), problem: done?.problem && why(done.problem), undo: null, more: done?.action === "tell" ? p.sent : "", dismiss: help.dismiss })}
     </div>`, place);

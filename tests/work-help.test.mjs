@@ -77,6 +77,55 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.locator(".ok-panel-title", { hasText: "Ordenar tu menú" }).waitFor();
     });
 
+    open("while the session has not said whose some answers are, the list says that it is not whole, and a search does not say that there is nothing", "/next/guias/", async ({ page }) => {
+      let letGo;
+      const held = new Promise((done) => { letGo = done; }), nothing = page.getByText("Nada con esas palabras"), area = page.locator(".ok-list-area"), menu = row(page, "Ordenar tu menú"), session = "**/auth/session";
+      await page.route(session, async (route) => { await held; await route.continue(); });
+      await page.goto(new URL("/next/guias/", page.url()).href);
+      await row(page, "Ponerlo en claro o en oscuro").waitFor();
+      assert.deepEqual([await area.getAttribute("aria-busy"), await menu.count()], ["true", 0]);
+      const search = page.getByRole("searchbox", { name: "Buscar en la ayuda" });
+      await search.fill("ordenar tu menú");
+      await area.locator(".ok-wait").waitFor();
+      assert.equal(await nothing.count(), 0);
+      letGo();
+      await menu.waitFor();
+      assert.deepEqual([await area.getAttribute("aria-busy"), await search.inputValue()], [null, "ordenar tu menú"]);
+      // It could not be read: nobody knows whether that one is for them, and it can be asked for again.
+      await page.unroute(session);
+      await page.route(session, (route) => route.abort());
+      await page.goto(new URL("/next/guias/?buscar=ordenar+tu+men%C3%BA", page.url()).href);
+      await area.getByText("No se ha podido comprobar si tienes esa guía").waitFor();
+      assert.deepEqual([await area.getAttribute("aria-busy"), await nothing.count()], [null, 0]);
+      await page.unroute(session);
+      await area.getByRole("button", { name: "Reintentar" }).click();
+      await menu.waitFor();
+      await search.fill("palabra inventada");
+      await nothing.waitFor();
+    });
+
+    open("when the server has written the page without the tools, nobody is told that the answer about them is gone", "/next/guias/", async ({ page }) => {
+      const at = (query) => new URL("/next/guias/" + query, page.url()).href, unknown = page.getByText("No se ha podido comprobar si tienes esa guía");
+      // As when they have taken more than its second.
+      await page.route((url) => url.pathname === "/next/guias/", async (route) => {
+        const answer = await route.fetch(), body = (await answer.text()).replace(/(id="ok-data">)([^<]+)/, (all, tag, text) => { const own = JSON.parse(text); return tag + JSON.stringify({ ...own, partial: ["tools"], catalogue: own.catalogue.map((group) => (group.id === "tools" ? { ...group, items: [] } : group)) }).replaceAll("<", "\\u003c"); });
+        await route.fulfill({ response: answer, body });
+      });
+      await page.goto(at("?abrir=herramienta"));
+      await unknown.waitFor();
+      await page.goto(at("?buscar=abrir+una+herramienta+del+equipo"));
+      await unknown.waitFor();
+      assert.equal(await page.getByText("Nada con esas palabras").count(), 0);
+      // What does not depend on them is said as always.
+      await page.goto(at("?abrir=nada"));
+      await page.getByText("Esa guía ya no está").waitFor();
+      await page.goto(at("?abrir=herramienta"));
+      await unknown.waitFor();
+      await page.unrouteAll();
+      await page.getByRole("button", { name: "Reintentar" }).click();
+      await page.locator(".ok-panel-title", { hasText: "Abrir una herramienta del equipo" }).waitFor();
+    });
+
     open("what is sent carries the token of the session, and when the session has ended nothing of it stays nor is asked for again", "/next/guias/", async ({ page }) => {
       const token = await page.evaluate(async () => (await (await fetch("/auth/session")).json()).csrf_token), sent = [];
       const over = { status: 401, json: { error: "authentication_required" } };
@@ -268,7 +317,7 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       await go("/next/guias/?tipo=incidencias");
       await panel(page).locator(".ok-panel-title", { hasText: "Contar un problema y seguirlo" }).waitFor();
       assert.equal(new URL(page.url()).search, "?abrir=problema");
-      const menu = row(page, "Ordenar tu menú"), all = async (views) => { change("/auth/session", ({ views: before, ...own }) => ({ ...own, ...(views ? { views } : {}) })); const answered = page.waitForResponse("**/auth/session"); await go("/next/guias/"); await (await answered).finished(); };
+      const menu = row(page, "Ordenar tu menú"), all = async (views) => { change("/auth/session", ({ views: before, ...own }) => ({ ...own, ...(views ? { views } : {}) })); await go("/next/guias/"); await page.locator(".ok-list-area:not([aria-busy])").waitFor(); };
       await all(true);
       await menu.waitFor();
       await all(false);

@@ -145,8 +145,8 @@ const FOLLOW = {
     await (await s.own()).locator(`a[href$="${ADMIN}#altas"]`).click();
     await s.see("Altas y bajas", s.page.getByRole("tab", { name: "Altas y bajas" }).first());
     await s.page.getByLabel(/^Rol de /).first().waitFor();
-    await s.page.waitForLoadState("networkidle");
-    assert.equal(await s.page.getByRole("button", { name: "Invitar", exact: true }).count(), /invítala/.test(s.said) ? 1 : 0);
+    const invite = s.page.getByRole("button", { name: "Invitar", exact: true });
+    if (/invítala/.test(s.said)) await invite.waitFor(); else { await s.page.waitForLoadState("networkidle"); assert.equal(await invite.count(), 0); }
     await s.tab("Permisos");
   },
   // Of the applications, the one whose steps name a button of its own page here.
@@ -174,11 +174,12 @@ for (const { name, wide, launch, context } of browsers().filter(({ name }) => na
     const follow = (title, company, role, { change = () => {}, enter = "", only = null, least }) => test(title, { timeout: 240_000 }, (t) => openOn(t, { browser, context, origin: running[company].address, path: `${HOME}?rol=${role}${enter}`, ready: "main" }, async ({ page, origin }) => {
       page.setDefaultTimeout(12_000);
       await change(page);
-      const go = (path) => page.goto(origin + path);
-      const asked = page.waitForResponse("**/auth/session");
+      // With the machine busy the server may write a page without the tools, and says so: that one is not the page looked at here.
+      const lacking = () => page.evaluate(() => JSON.parse(document.querySelector("#ok-data")?.textContent ?? "{}").partial?.length > 0);
+      const go = async (path) => { let left = 6; do await page.goto(origin + path); while (--left && await lacking()); };
       await go(HELP);
-      await (await asked).finished();
-      await page.waitForLoadState("networkidle");
+      // Some answers wait for the session, and the page says when the list is whole.
+      await page.locator(".ok-list-area:not([aria-busy])").waitFor();
       const ids = await page.locator(".ok-row-main").evaluateAll((all) => all.map((one) => new URL(one.href).searchParams.get("abrir")));
       assert.ok(ids.length >= least, `${ids.length} answers`);
       // First they are read, all in the same page, as going back and forward opens them; and then each one is followed.
