@@ -24,6 +24,7 @@ export async function sharedBrowser(tools) {
   const portals = () => Number(database("SELECT count(*) FROM sessions"));
   const signedIn = () => database(`SELECT coalesce(string_agg(u.email, ',' ORDER BY u.email), '')
     FROM authentik_core_authenticatedsession s JOIN authentik_core_user u ON u.id=s.user_id`, "authentik");
+  const subject = email => database(`SELECT uuid FROM authentik_core_user WHERE email='${email}'`, "authentik");
   // Only these people may have different credentials since the last look.
   let known = factors();
   function changed(...people) {
@@ -280,7 +281,7 @@ export async function sharedBrowser(tools) {
   assert.equal((await session(recovery)).guest, true);
 
   step("somebody without access any more leaves the browser free for the others");
-  database(`DELETE FROM oiksys_identities WHERE subject='${database(`SELECT uuid FROM authentik_core_user WHERE email='${luz}'`, "authentik")}'`);
+  database(`DELETE FROM oiksys_identities WHERE subject='${subject(luz)}'`);
   await recovery.goto(login + "/if/flow/company-login/");
   await recovery.getByText(copy.whoseSession.replace("{email}", luz)).first().waitFor();
   await leave(recovery);
@@ -339,5 +340,5 @@ export async function sharedBrowser(tools) {
   await recovery.waitForURL(url => url.origin === origin && !url.pathname.startsWith("/auth/") && !url.search);
   assert.equal((await session(recovery)).role, "member");
   const { user } = await recovery.evaluate(async () => (await fetch("/auth/session")).json());
-  assert.match(user.name, /^Nube/);
+  assert.equal(user.id, database(`SELECT user_id FROM oiksys_identities WHERE subject='${subject(nube)}'`));
 }
