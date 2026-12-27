@@ -1,4 +1,6 @@
-/* Citas: a week of appointments. Colours, type and controls are those of the frame. */
+/* Citas: a week of appointments. Colours, type and controls are those of the frame, and its ground is that of the page
+   around it, which already has the title in sight. */
+body.ok { background: var(--ok-surface); }
 .cit-week { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ok-sp-2); margin-bottom: var(--ok-sp-4); }
 .cit-week h2 { margin: 0; font: 600 var(--ok-t-lead) / 1.3 var(--ok-font); }
 .cit-week .is-primary { margin-left: auto; }

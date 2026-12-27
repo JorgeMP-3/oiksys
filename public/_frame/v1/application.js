@@ -67,7 +67,7 @@ addEventListener("message", ({ source, data }) => {
   if (what === "denied") return location.replace(`/_shell/sin-acceso/${id}/`);
   // However many times it says it, the portal is asked once and then left alone for a while.
   if (what === "ended") return void (asking ??= ended().finally(() => setTimeout(() => { asking = null; }, 5000)));
-  if (what === "keep") return data.page === page ? keep(data.notes) : undefined;
+  if (what === "keep") return page && data.page === page ? keep(data.notes) : undefined;
   if (what === "open" && typeof data.at === "string" && CLIENT.test(data.at)) return location.assign(data.at);
   if (!at) return;
   if (what === "here") { arrived(at, String(data.page)); frame.contentWindow.postMessage({ oiksys: "look", ...look() }, "*"); }

@@ -151,7 +151,7 @@ function row(visit, note) {
       may("editar") && !visit.arrived ? button(t.move, () => form(visit), "is-sm is-quiet", { "aria-label": `${t.move}: ${name}, ${visit.time}` }) : null,
       may("editar") && !visit.arrived ? button(t.cancel, (event) => cancel(visit, name, event.target), "is-sm is-quiet", { "aria-label": `${t.cancel}: ${name}, ${visit.time}` }) : null));
 }
-const head = (...body) => host.replaceChildren(el("div", { class: "ok-ph" }, el("div", { class: "ok-ph-main" }, el("h1", { class: "ok-h1" }, t.title))), ...body.filter((one) => one != null));
+const head = (...body) => host.replaceChildren(el("h1", { class: "ok-sr" }, t.title), ...body.filter((one) => one != null));
 /** «21 – 27 de diciembre», and with both months, or with the year, when it is not the one people take for granted. */
 function weekOf(first, last) {
   const years = first.slice(0, 4) !== last.slice(0, 4), written = (day, year) => at(day).toLocaleDateString("es-ES", { timeZone: "UTC", day: "numeric", month: "long", ...(year && { year: "numeric" }) });

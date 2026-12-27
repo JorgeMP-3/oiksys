@@ -64,6 +64,8 @@ several ports, the page and the server are kept apart in the same way, because t
   not been given: it has no other way to reach that.
 - **It can hang the tab it is open in,** take the keyboard into its frame, or take the person back a page. Closing the tab is the way out.
 - **It can slow the others down, not stop them.** The machine is one: the disk, the processor and the network are shared.
+  **Measured** in a lab, with its server asking the portal without a pause over 200 connections: 95 of every 100 answers of the portal
+  took 30 ms or less, instead of 8, and none failed. Its own gateway did fall, and started again by itself.
 - **A door in the wrong hands works until the session ends,** and only from that same frame. It is not in the address bar, in the history or in
   the logs of the server. The application can read its own.
 - **A fault in the browser, in Docker or in the kernel** is outside this barrier. Keep the three up to date.

@@ -135,7 +135,8 @@ sees the frame at `/_app/<door>/<path>/…`, and **the server of the application
 
 - **Links `application.js` in every page, before their own scripts.** It is what makes the address, going back, reloading,
   the light and the dark work. `pre.js` goes before it. The look is `tokens.css` and `frame.css`
-  ([`oiksys-frame.v1`](oiksys-frame-v1.md)), or `styles.css` and `shell.css` of this page, or none.
+  ([`oiksys-frame.v1`](oiksys-frame-v1.md)), or `styles.css` and `shell.css` of this page, or none. The page around it already shows the title, on the ground
+  `var(--ok-surface)`: with the same one behind it, nobody sees where the frame begins.
 - **Writes relative addresses.** From `/citas/`, its API is `../api/citas/v1/lista` and its style, `page.css`. An address that
   begins with `/` is of the portal, and only the files above are given. A redirect does begin with its own path:
   `Location: /citas/nueva`, or `/api/citas/…`. Any other is taken away.

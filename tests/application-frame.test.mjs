@@ -156,9 +156,10 @@ for (const { name, launch, context, wide } of browsers()) test(`an honest applic
     await at("/_shell/sin-acceso/cita/");
     await company.grant(ANA, "leer", "*");
     await page.goto(address + "/citas/"); await title("Citas");
-    const other = await own.newPage(), before = application.passes.length;
+    const other = await own.newPage();
     await other.goto(address + "/next/");
     await other.evaluate(async () => { const { csrf_token } = await (await fetch("/auth/session")).json(); await fetch("/auth/logout", { method: "POST", headers: { "content-type": "application/json", "x-csrf-token": csrf_token } }); });
+    const before = application.passes.length;
     assert.equal(await inside.locator("body").evaluate(() => fetch("../api/citas/v1/lista").then((answer) => answer.status)), 401);
     // Its script says so, and the portal, which knows, takes the page to the sign-in.
     await page.waitForURL(/\/(?:next\/)?\?next=%2Fcitas%2F/);
@@ -295,10 +296,13 @@ for (const { name, launch, context } of browsers()) test(`a hostile application 
   // goes without it, its frame never asked the portal for another page, and nothing changed anything.
   assert.deepEqual(asked.filter(({ cookie, url, dest }) => cookie && url.startsWith("/_app/") && dest !== "iframe"), []);
   assert.deepEqual(asked.filter(({ url, dest }) => dest === "iframe" && !url.startsWith("/_app/")), []);
-  assert.deepEqual(asked.filter(({ method }) => !["GET", "HEAD", "OPTIONS"].includes(method)), []);
-  assert.deepEqual(await page.evaluate(() => Object.keys(sessionStorage).filter((key) => key.includes(":app:"))), [], "it left nothing in the portal");
+  // WebKit tells the portal at once what the policy of its page has refused, and the portal only writes it down.
+  assert.deepEqual(asked.filter(({ method, url }) => !["GET", "HEAD", "OPTIONS"].includes(method) && url !== "/api/bff/v1/csp-informes"), []);
+  const mine = `ok:draft:${OWNER}:app:citas`, left = await page.evaluate(() => [sessionStorage, localStorage].flatMap((place) => Object.entries(place)));
+  assert.deepEqual(left.filter(([key, value]) => key !== mine && /ended|yyy|"a"/.test(key + value)), [], "it can only leave a note for itself");
+  assert.ok((left.find(([key]) => key === mine)?.[1] ?? "").length <= 25_000, "and a short one");
   const [kept] = (await own.cookies(address)).filter(({ name }) => name === session.name);
   assert.equal(kept?.value, session.value, "the session is the same one");
   assert.equal((await own.cookies(address)).length, 1);
-  t.diagnostic("downloads that were begun: " + JSON.stringify(given));
+  assert.deepEqual(given, [], "no file came from anywhere else");
 });
