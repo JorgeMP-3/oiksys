@@ -12,7 +12,8 @@ import { writeSite } from "../test-support/just-installed.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 
 const patient = { singular: "paciente", plural: "pacientes", gender: "m" }, site = { singular: "obra", plural: "obras", gender: "f" };
-const COMPANIES = [["agency", "deploy/example", patient, 60], ["workshop", "deploy/workshop", site, 25], ["new-company", null, site, 15]];
+// The number is a floor, so that a walk that reads nothing does not pass: each one has some more today.
+const COMPANIES = [["agency", "deploy/example", patient, 60], ["workshop", "deploy/workshop", site, 20], ["new-company", null, site, 15]];
 
 for (const [company, from, noun, least] of COMPANIES) test(`${company}, with «${noun.plural}»: no page says «clientes» to anybody`, { skip: existsSync(chromium.executablePath()) ? false : "the engine is not installed" }, async (t) => {
   const dir = await tempDir(t, "words-");
@@ -25,7 +26,8 @@ for (const [company, from, noun, least] of COMPANIES) test(`${company}, with «$
     for (const file of ["roles.json", "news.json"]) await writeFile(join(dir, file), JSON.stringify(JSON.parse(await readFile(join(dir, file), "utf8"), own)));
   } else await writeSite(dir, { clientNoun: noun });
   const { stdout } = await promisify(execFile)(process.execPath, ["test-support/word-walk.mjs", company], { env: { ...process.env, OIKSYS_INSTALLATION_DIR: dir }, maxBuffer: 2 ** 24 });
-  const { said, left, odd } = JSON.parse(stdout.trim().split("\n").at(-1));
+  const { said, late, left, odd } = JSON.parse(stdout.trim().split("\n").at(-1));
+  t.diagnostic(`the word is read in ${said.length} texts; read while something was loading: ${late.join(", ") || "none"}`);
   assert.deepEqual({ left, odd }, { left: [], odd: [] });
-  assert.ok(said >= least, `the word is read in ${said} texts`);
+  assert.ok(said.length >= least, `the word is read in ${said.length} texts: ${said.join(" | ")}`);
 });

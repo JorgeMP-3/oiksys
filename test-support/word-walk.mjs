@@ -1,7 +1,8 @@
 // Walks a company that has a word of its own for its clients, as each of its people: it follows the links from Inicio,
 // opens every page and every tab, and lists where «cliente» is still said, in sight or to a screen reader. It is a
 // process of its own because an installation is read once. `node test-support/word-walk.mjs agency|workshop|new-company`
-// prints { pages, said, left, odd } (`odd`: a masculine word beside a feminine noun) and expects the installation, with its `clientNoun`, in OIKSYS_INSTALLATION_DIR.
+// prints { pages, said, late, left, odd } (`said`: the texts with the word; `late`: the pages read while something was still
+// loading; `odd`: a masculine word beside a feminine noun) and expects the installation, with its `clientNoun`, in OIKSYS_INSTALLATION_DIR.
 import { chromium } from "playwright-core";
 import { CLIENT_NOUN } from "../src/installation.mjs";
 import { tempDir } from "./tmp.mjs";
@@ -32,15 +33,15 @@ const kind = (url) => url.pathname + "?" + [...url.searchParams].map(([key, valu
 
 async function walk(browser, origin, role) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "es-ES", timezoneId: "Europe/Madrid", reducedMotion: "reduce" });
-  const wait = [new URL(`/next/?rol=${role}`, origin), new URL("/next/perfil/", origin)], known = new Set(["/next/?", "/next/perfil/?"]), said = [];
+  const wait = [new URL(`/next/?rol=${role}`, origin), new URL("/next/perfil/", origin)], known = new Set(["/next/?", "/next/perfil/?"]), said = [], late = new Set();
   /** Until nothing says that it is loading. A source of an example that never answers is not waited for. */
-  const settled = async (page) => { await page.waitForFunction(() => !document.querySelector(".ok-wait, .ok-block-wait, [aria-busy='true']"), null, { timeout: 3_000 }).catch(() => {}); await page.waitForLoadState("networkidle", { timeout: 1_000 }).catch(() => {}); };
+  const settled = async (page, at) => { await page.waitForFunction(() => !document.querySelector(".ok-wait, .ok-block-wait, [aria-busy='true']"), null, { timeout: 3_000 }).catch(() => late.add(`${role} ${at}`)); await page.waitForLoadState("networkidle", { timeout: 1_000 }).catch(() => {}); };
   async function open(page, url) {
     const at = kind(url), read = async (where) => { for (const text of await page.evaluate(texts)) said.push({ role, where, text }); };
     await page.goto(url.href);
-    await settled(page);
+    await settled(page, at);
     await read(at);
-    for (const tab of await page.locator('[role="tab"]:visible').all()) { await tab.click(); await settled(page); await read(at + " " + (await tab.innerText()).trim()); }
+    for (const tab of await page.locator('[role="tab"]:visible').all()) { await tab.click(); await settled(page, at); await read(at + " " + (await tab.innerText()).trim()); }
     // A link drawn inside a picture gives its address in another way, and is also in the list beside it.
     for (const href of await page.locator("a[href]").evaluateAll((all) => all.filter((one) => one instanceof HTMLAnchorElement && URL.canParse(one.href)).map((one) => one.href))) {
       const next = new URL(href);
@@ -55,7 +56,7 @@ async function walk(browser, origin, role) {
   await open(pages[0], wait.shift());
   while (wait.length) await Promise.all(pages.map((page) => { const url = wait.shift(); return url && open(page, url); }));
   await context.close();
-  return { pages: known.size, said };
+  return { pages: known.size, said, late: [...late] };
 }
 
 const running = await start(), browser = await chromium.launch(), asked = PEOPLE[company];
@@ -64,7 +65,7 @@ try {
   const all = walks.flatMap((one) => one.said), noun = `(?:${CLIENT_NOUN.singular}|${CLIENT_NOUN.plural})\\b`, word = new RegExp("\\b" + noun, "i");
   const masculine = new RegExp(`(?<!\\p{L})(?:el|del|al|los|un|unos|algún|ningún|algunos|este|estos|ese|esos|otro|otros|nuevo|nuevos|primer|muchos|cuántos|varios) ${noun}|\\b${noun} \\p{L}+(?:ad|id|iv|uev)os?(?!\\p{L})`, "iu");
   const list = (wrong) => { const found = new Map(); for (const { role, where, text } of all) if (wrong(text)) found.set(text, [...(found.get(text) ?? []), `${role} ${where}`]); return [...found].map(([text, where]) => ({ text, where: [...new Set(where)].slice(0, 4) })); };
-  console.log(JSON.stringify({ pages: Object.fromEntries(asked.map((role, i) => [role, walks[i].pages])), said: new Set(all.filter(({ text }) => word.test(text)).map(({ text }) => text)).size,
+  console.log(JSON.stringify({ pages: Object.fromEntries(asked.map((role, i) => [role, walks[i].pages])), said: [...new Set(all.filter(({ text }) => word.test(text)).map(({ text }) => text))], late: walks.flatMap((one) => one.late),
     left: list((text) => /\bclientes?\b/i.test(text.replace(OWN, ""))), odd: CLIENT_NOUN.gender === "f" ? list((text) => masculine.test(text)) : [] }, null, process.env.PRETTY ? 1 : 0));
 } finally { await browser.close(); await running.close(); for (const close of closers) await close(); }
 process.exit(0);

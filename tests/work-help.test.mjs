@@ -580,9 +580,9 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       await list(page).locator("section[aria-labelledby=ok-g-share] .ok-row-main").first().click();
       await panel(page).locator(".ok-panel-do").getByRole("button").first().click();
       await done.getByText("Compartido").waitFor();
-      const buttons = panel(page).locator(".ok-panel-do");
-      if (await buttons.count()) assert.ok((await box(done)).bottom <= (await box(buttons)).top + 1);
-      else assert.equal((await box(done)).bottom, foot);
+      // The button goes when the page has read that it is shared: both are measured at once.
+      const [bottom, top] = await page.evaluate(() => [document.querySelector(".ok-done").getBoundingClientRect().bottom, document.querySelector(".ok-panel .ok-panel-do")?.getBoundingClientRect().top ?? null].map((one) => one === null ? null : Math.round(one)));
+      if (top === null) assert.equal(bottom, foot); else assert.ok(bottom <= top + 1);
     });
 
     if (!wide) open("the three views fit on a phone, also when there are more problems to read", "ok", async ({ page, change, go }) => {
