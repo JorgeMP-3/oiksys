@@ -23,7 +23,7 @@
 	header {
 		Referrer-Policy no-referrer
 		X-Content-Type-Options nosniff
-		Strict-Transport-Security max-age=31536000
+		{$HSTS:Strict-Transport-Security max-age=31536000}
 		-Server
 	}
 	request_header -X-Oiksys-*
@@ -78,8 +78,9 @@
 	}
 }
 
-{$PORTAL} {
+{$PORTAL_SITE} {
 	import public
+	import /etc/caddy/portal/*.caddy
 	@private path /internal /internal/* /healthz* /__* /auth/login
 	handle @private {
 		respond 404
@@ -139,7 +140,7 @@
 	}
 }
 
-{$LOGIN} {
+{$LOGIN_SITE} {
 	import public
 	header Cache-Control "private, no-store"
 	@brand path /static/brand/logo.svg /static/fonts/archivo-latin-standard-5.3.0.woff2 /static/fonts/jetbrains-mono-latin-wght-5.3.0.woff2
