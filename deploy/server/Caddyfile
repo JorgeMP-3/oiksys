@@ -77,6 +77,8 @@
 	# None of its headers go on by themselves: copy_response would send them all. Each answer names below what it keeps.
 	header_down -*
 	transport http {
+		# As in Gatewayfile: a write must not leave through a connection that is closing.
+		keepalive off
 		dial_timeout {args[1]}
 		response_header_timeout {args[1]}
 		read_timeout {args[1]}

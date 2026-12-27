@@ -9,6 +9,7 @@ import shutil
 import stat
 import subprocess
 import tempfile
+import zoneinfo
 from durable import flush_directory, flush_filesystem
 import storage
 
@@ -40,6 +41,23 @@ def read(path):
 
 def policy(site):
     return read(site / "roles.json").get("applications", {})
+
+
+def known_zone(name):
+    """Node takes a name it does not know for UTC and says nothing, so it is refused here."""
+    zones = zoneinfo.available_timezones()
+    # A minimal server may have no list. The zone of an installation that does not name one needs none.
+    if not zones and name != "Europe/Madrid":
+        raise ValueError(f"This server has no list of time zones to look for {name} in. Install tzdata and try again.")
+    if not isinstance(name, str) or not name or zones and name not in zones:
+        raise ValueError(f"Unknown time zone {name}. Use a name such as Europe/Madrid, "
+                         "Atlantic/Canary or America/Mexico_City.")
+    return name
+
+
+def time_zone(site):
+    """Where the company's day begins and ends. Installations made before it was asked for are in Madrid."""
+    return known_zone(read(site / "site.json")["installation"].get("timeZone", "Europe/Madrid"))
 
 
 def installed(state):
@@ -204,6 +222,7 @@ def copy_server(source, target):
 def prepare(state, revision, args):
     """Check a complete candidate before interrupting any running service."""
     require_support(state / "release")
+    time_zone(state / "site")
     pending = state / ".application-change"
     if pending.exists():
         shutil.rmtree(pending)
@@ -463,6 +482,8 @@ def identity(state, revision):
 
 def configure(state, revision):
     """Only trusted, validated route fields enter Caddy or Compose. No package supplies deployment code."""
+    # Also without applications: the portal takes its day from there, and does not start with a zone that does not exist.
+    zone = time_zone(state / "site")
     names = installed(state)
     if not names and not policy(state / "site"):
         (state / OVERLAY).unlink(missing_ok=True)
@@ -503,7 +524,7 @@ def configure(state, revision):
         owner = user(package)
         services[app] = {
             "extends": {"file": "application.yaml", "service": "application"},
-            "environment": {"OIKSYS_APPLICATION": name, "OIKSYS_ORIGIN": "https://${PORTAL}"},
+            "environment": {"OIKSYS_APPLICATION": name, "OIKSYS_ORIGIN": "https://${PORTAL}", "TZ": zone},
             "user": f"{owner}:{owner}", "networks": [app], "volumes": mounts,
         }
     services["portal"] = {

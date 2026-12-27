@@ -9,6 +9,9 @@
 (upstream) {
 	header_up -*
 	transport http {
+		# A connection that is kept closes by itself after TIMEOUT without use, or when the application closes it. A
+		# request that leaves at that moment is lost, and a write is not sent again by itself: each one opens its own.
+		keepalive off
 		dial_timeout {$TIMEOUT}
 		response_header_timeout {$TIMEOUT}
 		read_timeout {$TIMEOUT}

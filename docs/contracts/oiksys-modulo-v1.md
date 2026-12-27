@@ -161,7 +161,9 @@ and `dueno` as above, and:
 - An address of the application is `/api/<path>/` and one or more segments of
   `a-z`, `0-9`, `_` and `-`, without a final `/`, 200 characters at most.
 - `interfaz` also takes `inicio` and `cliente`, two such addresses, and `busqueda`, a list of its actions without repeats.
-  They are reserved: the portal reads none of them yet. `cliente` needs `por_cliente`.
+  [Installed applications](oiksys-work-v1.md#installed-applications) says what the first two answer. The portal asks for them only with
+  `"menu": true`, because a row opens the page, and for whoever has an action called `leer`. `cliente` also needs `por_cliente`.
+  `busqueda` is reserved: nothing reads it yet.
 - Neither the name nor the path can be one of the portal's. The title cannot be that of a built-in application or of a
   section of the menu.
 - If two applications want the same name or path, the first valid one of `roles.json` keeps it.
@@ -187,6 +189,7 @@ The standalone server reserves the page path `/source/` for the release archive.
   `/data` directory. Put the application's own database there. Each application implements its declared retention.
   The container has 256 MiB of memory, half a CPU and at most 64 processes or threads. The default installation
   shares disk space with PostgreSQL without a per-application quota.
+- `TZ` is the time zone of the company (`installation.timeZone`): today, on the server, is its day.
 - `OIKSYS_APPLICATION` is the audience and `OIKSYS_ORIGIN` the issuer. Verify the
   [signed pass](oiksys-identity-v1.md#the-pass) with the public JWK in `/run/identity.jwk`.
   The proxy forwards the pass, method, URI, body, content type and Accept. It drops browser credentials and
@@ -194,9 +197,16 @@ The standalone server reserves the page path `/source/` for the release archive.
 - Use `http://proxy:8081/internal/identity/v1/me` with that pass. For
   [permission checks](oiksys-permisos-v1.md#questions-from-a-service) use `http://proxy:8081/internal/permisos/v1/`
   with the bearer credential in `/run/secrets/service`. It covers only this application. Check the exact action
-  and client on each request. Deny when identity or permissions cannot be verified.
+  and client on each request. Deny when identity or permissions cannot be verified. An empty `clientes` is not yet a
+  no: [how to tell it from having no permission](oiksys-work-v1.md#installed-applications).
+- **An application learns the identifier of a client, never its name.** Its rows in Inicio may go
+  [without it](oiksys-work-v1.md#installed-applications), and its page can read the names of the clients that the visitor sees in
+  [`/api/bff/v1/my-clients`](oiksys-bff-my-clients-v1.md). [Citas](../../deploy/appointments) does both.
 - The exact health GET must answer 200 without a pass. Return no private data. The installer checks for 401 without
   a session on the protected address. `timeout_s` limits upstream connection, response header and idle read times.
+  The gateway opens a connection for each request and does not keep it, so that no request leaves through one that is
+  closing. What the application asks the portal to answer one request has to fit in `timeout_s` too: after that whoever asked
+  gets a 504, and does not know what was done.
   During `update-app`, answer the health GET directly on port 8080 with the gateway offline. Return 200 only
   when the server and its data are ready. The startup window is `max(15, timeout_s + 5)` seconds. A failed
   check discards the candidate and its private copy of the data. The installer flushes the new package and

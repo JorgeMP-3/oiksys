@@ -465,15 +465,17 @@ export class PermissionsStore {
     return tx ? read(tx) : this.snapshot(read);
   }
   // One snapshot for the menu, using the same scope reduction as clients(). An unreadable exception denies access.
+  // An installed application whose permissions are not by client is read with a plain `leer`.
   async readableModules(userId) {
     return this.snapshot(async tx => {
       const person = await this.person(userId, tx);
       if (person?.member_type !== "team") return new Set();
       const registry = await tx.query(REGISTRY);
-      return new Set(CLIENT_MODULES.filter(id => {
+      const plain = [...INSTALLED.values()].filter(app => !app.perClient && person.permisos[app.id]?.leer === "*").map(app => app.id);
+      return new Set([...plain, ...CLIENT_MODULES.filter(id => {
         const { todos, clientes } = allowedClients(person.permisos[id]?.leer, registry);
         return todos || clientes.length > 0;
-      }));
+      })]);
     });
   }
 

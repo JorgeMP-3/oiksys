@@ -45,6 +45,15 @@ test("the list is read with what it adds up to, in one read or client by client"
   assert.deepEqual(await reads(() => ({ clients: [] })).figures([{ id: "cl_a" }]), { of: new Map(), totals: null });
 });
 
+test("the block of an application is asked for by client, and is shown only when it is of that client", async () => {
+  const schema_version = "oiksys-work.v1", asked = [], answers = [{ client_id: "a&b", items: [{ label: "Próxima", text: "Lunes" }] }, { client_id: "a&b", items: [] }, { client_id: "other", items: [] }, { client_id: "a&b", items: [{ label: "Próxima", text: 7 }] }, { client_id: "a&b" }];
+  const reads = clientReads({ blocks: [{ id: "app:visits", endpoint: "/api/visits/v1/client" }, { id: "app:none" }], read: async (url) => { asked.push(url); return { schema_version, ...answers.shift() }; } }), { read } = reads.block("app:visits"), client = { id: "a&b" };
+  assert.deepEqual([await read(client), await read(client)], [{ kind: "ready", items: [{ label: "Próxima", text: "Lunes" }] }, { kind: "omit" }]);
+  for (let n = 0; n < 3; n++) await assert.rejects(read(client), { status: 502 });
+  assert.equal(asked[0], "/api/visits/v1/client?client=a%26b");
+  assert.equal(reads.block("app:none"), null);
+});
+
 test("a piece of a client opens in Inicio only when Inicio has it, and where it lives when not", async () => {
   const PROJECT = "/api/sections/studio?project_id=p1", piece = (id) => ({ work_item: { name: id, href: "/demo/" + id }, approval: { execution_id: id } });
   const ask = async (pieces, before = async () => {}) => {

@@ -17,7 +17,7 @@ const t = T.home, a = T.actions;
 const SOURCE_ICON = { tasks: "task", pieces: "piece", reception: "chat", ads: "ads", offers: "signal", notifications: "notice", agents: "agent", clients: "clients", ready: "piece" };
 // The first of these a row admits is its button in the list; the panel has them all.
 const FIRST = ["review", "seen", "see", "open", "openPlane"];
-const dueAt = ({ due, hour }) => [longDay(due), hour].filter(Boolean).join(", ");
+const dueAt = ({ due, hour, today }) => [longDay(due, today), hour].filter(Boolean).join(", ");
 const names = (people) => people.map((person) => person.name).join(", ");
 
 /**
@@ -56,7 +56,9 @@ export function mountHome(place, { home, data, read, notes = [], administrators 
     const registered = await read("/api/admin/client-registry").then((body) => activeIn(body.clients)).catch(() => "down");
     if (!late()) set({ registered });
   }
-  const named = (ids) => new Intl.ListFormat("es").format([...new Set(ids.map((id) => t.missingNames[id === "signals" ? "ads" : id]))]);
+  // A source that is an application of the installation is said by the name that the company reads in the menu.
+  const appOf = (id) => data.catalogue?.flatMap((group) => group.items).find((item) => "app:" + item.id === id);
+  const named = (ids) => new Intl.ListFormat("es").format([...new Set(ids.map((id) => t.missingNames[id === "signals" ? "ads" : id] ?? appOf(id)?.label))]);
   const labelOf = (row) => row.label ?? t.sources[row.source], iconOf = (row) => icon(row.icon ?? SOURCE_ICON[row.source]);
 
   // ── The list ──────────────────────────────────────────────────────────────
@@ -75,7 +77,7 @@ export function mountHome(place, { home, data, read, notes = [], administrators 
   }
   function rowOf(row, view, open) {
     const state = home.state(), busy = state.busy.has(row.key), problem = state.problems.get(row.key), late = row.urgency === "late";
-    const when = row.due ? shortDay(row.due) : row.at ? shortMoment(row.at) : "";
+    const when = row.due ? shortDay(row.due, row.today) : row.at ? shortMoment(row.at) : "";
     return html`<li class="ok-row" data-key=${row.key} ?data-open=${open} ?data-busy=${busy} ?data-new=${row.unread}>
       <span class="ok-row-source" title=${labelOf(row)}>${iconOf(row)}</span>
       <a class="ok-row-main" href=${addressOf(location.search, { view, open: row.key }) || location.pathname} aria-current=${open ? "true" : nothing} @click=${(event) => { if (plain(event)) { event.preventDefault(); home.go({ view, open: open ? null : row.key }); } }}>
@@ -155,7 +157,7 @@ export function mountHome(place, { home, data, read, notes = [], administrators 
       ${problem ? problemOfRow(row, problem) : nothing}
       ${row.blocked && problem?.kind !== row.blocked ? html`<p class="ok-note">${T.problems[row.blocked]}</p>` : nothing}
       ${facts([
-        [t.facts.client, row.client && (row.proposed ? t.proposed(row.client.name) : clientOf(row.client))], [t.facts.due, row.due && (row.urgency === "late" ? t.late(dueAt(row)) : dueAt(row)), row.urgency === "late"],
+        [t.facts.client, row.client?.name && (row.proposed ? t.proposed(row.client.name) : clientOf(row.client))], [t.facts.due, row.due && (row.urgency === "late" ? t.late(dueAt(row)) : dueAt(row)), row.urgency === "late"],
         [t.facts.who, names(row.people) || (row.shared ? t.theTeam : row.kind === "work" ? t.nobody : "")], [t.facts.author, row.author], [t.facts.format, row.format], [row.kind === "signal" ? t.facts.from_ : t.facts.since, row.since && (longDay(row.since) || longMoment(row.since))],
         [t.facts.from, row.sender], [t.facts.channel, row.source === "reception" && row.channel], [t.facts.received, said ? longMoment(row.at) : ""], [t.facts.code, row.code],
       ])}

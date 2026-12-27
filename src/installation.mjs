@@ -55,6 +55,18 @@ export function installationAddresses(site) {
   });
 }
 
+// The time zone in which the day of the company begins and ends. A zone that does not exist stops the build and the
+// portal here, by its name, and not later with an error that does not say where it was written.
+export function installationTimeZone(site) {
+  const settings = site?.installation ?? {}, zone = settings.timeZone;
+  if (!Object.hasOwn(settings, "timeZone")) return "Europe/Madrid";
+  try {
+    if (typeof zone === "string" && new Intl.DateTimeFormat("en", { timeZone: zone })) return zone;
+  } catch { /* invalid below */ }
+  throw new Error(`Invalid installation timeZone in site.json: ${JSON.stringify(zone)}. `
+    + "Use the name of a zone, such as Europe/Madrid, Atlantic/Canary or America/Mexico_City");
+}
+
 // Everything that belongs to the company lives in one directory (deploy/example/README.md). Without
 // OIKSYS_INSTALLATION_DIR it is the invented company of the repository.
 export const INSTALLATION_DIR = process.env.OIKSYS_INSTALLATION_DIR ? resolve(process.env.OIKSYS_INSTALLATION_DIR)
@@ -67,6 +79,7 @@ export const NEWS = (() => { try { const { example, items } = JSON.parse(readFil
 export const COMPANY_THEME = existsSync(installationFile("theme.css"));
 if (SITE.installation?.theme === "company" && !COMPANY_THEME) throw new Error('Invalid installation theme: "company" needs its theme.css');
 export const INSTALLATION = installationAddresses(SITE);
+export const TIME_ZONE = installationTimeZone(SITE);
 export const SERVICES = Object.freeze({ plane: !!INSTALLATION.plane, correo: !!INSTALLATION.correo, vault: !!INSTALLATION.vault });
 
 // The company's name in the texts of the pages: {company}, or {COMPANY} in capitals. It goes into HTML, JSON and

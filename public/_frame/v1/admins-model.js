@@ -53,8 +53,8 @@ export async function readAdministrators(ask = askSite) {
   } catch { return []; }
 }
 
-/** Reads the names and, if there are any, puts the sentence that names them in `node`, as text. Never fails. */
-export async function nameAdministrators(node, template, t, ask) {
-  const sentence = namedSentence(template, await readAdministrators(ask), t);
+/** Reads the names and, if there are any besides `but`, puts the sentence that names them in `node`, as text. Never fails. */
+export async function nameAdministrators(node, template, t, ask, but = null) {
+  const sentence = namedSentence(template, (await readAdministrators(ask)).filter((name) => name !== but), t);
   if (sentence) node.textContent = sentence;
 }
