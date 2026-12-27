@@ -275,17 +275,20 @@ for (const { name, launch, context } of browsers(["computer"])) {
     });
 
     open("going to another page before this one has read everything raises no alarm", "/next/todo/", async ({ page, origin }) => {
-      let cut, arrive, there = false;
-      const pressed = new Promise((done) => { cut = done; }), held = new Promise((done) => { arrive = done; });
-      await page.route((url) => url.pathname.startsWith("/api/"), async (route) => { if (!there) { await pressed; return route.abort(); } return route.continue(); });
+      let cut, arrive, ask, there = false;
+      const pressed = new Promise((done) => { cut = done; }), held = new Promise((done) => { arrive = done; }), asked = new Promise((done) => { ask = done; });
+      await page.route((url) => url.pathname.startsWith("/api/"), async (route) => { if (!there) { ask(); await pressed; return route.abort(); } return route.continue(); });
       await page.route((url) => url.pathname === "/next/clientes/", async (route) => { await held; there = true; return route.continue(); });
       await page.goto(origin + "/next/", { waitUntil: "commit" });
       const link = page.locator('.ok-side .ok-menu a[href="/next/clientes/"]');
       await link.waitFor();
       await page.evaluate(() => { new MutationObserver(() => { if (/No se han? podido leer/.test(document.body.innerText)) sessionStorage.setItem("alarm", "1"); }).observe(document.body, { childList: true, subtree: true }); });
+      // The link is there before the page has asked for anything. What is cut is what it was reading, and the next page takes
+      // longer than Inicio waits to show what it has (`TOGETHER`).
+      await asked;
       await link.click({ noWaitAfter: true });
       cut();
-      setTimeout(arrive, 700);
+      setTimeout(arrive, 2_600);
       await page.waitForURL(/\/next\/clientes\/$/);
       assert.equal(await page.evaluate(() => sessionStorage.getItem("alarm")), null);
     });

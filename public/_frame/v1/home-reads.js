@@ -1,10 +1,10 @@
 // OikSys frame v1 · what waits for this person: one read per source, each with its own permission, and the server says in
 // the page which ones there are. Inicio lists them and Clientes says them beside each client, so the two say the same.
 import { about, agentRows, clientRows, incomingReader, notificationRows, pieceRows, planeLink, signalRows, taskRows } from "./home-model.js";
-import { readAgentNotices } from "../../agent-notices.js";
+import { parseAgentNotices } from "../../agent-notices.js";
 
 /**
- * @param {{ data: object, read: (url: string) => Promise<any>, pages: Record<string, string> }} o
+ * @param {{ data: object, read: (url: string, options?: { timeout?: number }) => Promise<any>, pages: Record<string, string> }} o
  * @returns {{ sources: Record<string, (from?: string) => Promise<object[] & { next?: string }>> }}
  */
 export function homeReads({ data, read, pages }) {
@@ -22,7 +22,8 @@ export function homeReads({ data, read, pages }) {
     reception: incomingReader({ read, link }),
     signals: async () => signalRows(await read("/api/sections/paid"), { offers: inSummary("offer_alerts"), ads: inSummary("alerts"), ready: inSummary("ready"), link }),
     notifications: async () => notificationRows(await read("/api/sections/notifications"), { link }),
-    agents: async () => agentRows(await readAgentNotices()),
+    // With the `read` of the page, as the others: what is cut because they are leaving is not said to have failed.
+    agents: async () => agentRows(parseAgentNotices(await read("/api/agentes/v2/notices?limit=20", { timeout: 10_000 }))),
     clients: async () => clientRows(await read("/api/inicio/avisos")),
   };
   return { sources: Object.fromEntries((data.sources ?? []).filter((id) => Object.hasOwn(READS, id)).map((id) => [id, READS[id]])) };
