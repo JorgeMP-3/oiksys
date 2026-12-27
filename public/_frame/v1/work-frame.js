@@ -3,7 +3,7 @@
 // are already in the document (src/frame-person.mjs); nothing here draws them again.
 import PAGES from "./pages.js";
 import { read as get } from "./dom.js";
-import { ask, keepPlace, openSession } from "./session.js";
+import { ask, draftsOf, forget, keepPlace, openSession } from "./session.js";
 import { signedOut } from "./session-model.js";
 import { sender } from "./work-actions.js";
 import T from "./es-work.js";
@@ -61,13 +61,12 @@ export const csrf = async () => (await session()).csrf_token;
 const write = sender(csrf);
 export const send = async (...asked) => { const answer = await write(...asked); return answer.status === 401 && await ended() ? closed : answer; };
 
-const DRAFTS = "ok:draft:", MINE = `${DRAFTS}${data.person?.id ?? ""}:`;
+const MINE = draftsOf(data.person?.id ?? "");
 /** What is half written, in this tab until it is sent: of this person only, and gone when they sign out. */
 export const drafts = {
   get: (key) => { try { return sessionStorage.getItem(MINE + key); } catch { return null; } },
   set: (key, value) => { try { value ? sessionStorage.setItem(MINE + key, value) : sessionStorage.removeItem(MINE + key); } catch { /* private mode */ } },
 };
-function forget() { try { for (const key of Object.keys(sessionStorage)) if (key.startsWith(DRAFTS)) sessionStorage.removeItem(key); } catch { /* private mode */ } }
 
 // Who is signed in in this browser, as each page notes it: the others know at once, without asking anybody, also a page
 // that nobody is looking at. Empty when they have left, and `null` where the browser keeps nothing.
@@ -113,7 +112,7 @@ function search(own) {
   if (/Mac|iPhone|iPad/.test(navigator.platform)) $("[data-ok-search-keys]", box).textContent = "⌘K";
   const open = () => { box.setAttribute("data-open", ""); input.focus(); };
   $("[data-ok-search-open]", box).addEventListener("click", open);
-  const start = (event) => import("./search.js").then((module) => module.startSearch(box, { from: event.relatedTarget, own, sheets: data.guides === true, menu: Promise.resolve({ catalogue: data.catalogue ?? [] }), groups: T.all.groups }), () => input.addEventListener("focus", start, { once: true }));
+  const start = (event) => import("./search.js").then((module) => module.startSearch(box, { from: event.relatedTarget, own, sheets: data.guides === true, menu: Promise.resolve({ catalogue: data.catalogue ?? [], news: data.news === true }), groups: T.all.groups }), () => input.addEventListener("focus", start, { once: true }));
   input.addEventListener("focus", start, { once: true });
   addEventListener("keydown", (event) => {
     if (event.defaultPrevented || event.altKey || (typing(event.target) && event.target !== input)) return;
@@ -136,7 +135,8 @@ export function guard(signal) {
     if (whose() !== ENDED) forget();
     blank();
   };
-  if (id) sign(id);
+  // What somebody else left half written in this tab is theirs: it goes when another person comes in.
+  if (id) { sign(id); forget(id); }
   // Where the browser keeps nothing, only the server knows: nothing is seen until it answers.
   const own = id ?? whose(), known = whose() === own;
   addEventListener("pagehide", (event) => { if (event.persisted) document.body.hidden = true; }, { signal });

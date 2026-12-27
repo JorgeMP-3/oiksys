@@ -92,6 +92,7 @@ test("Todo lists first what a person uses, and last the administration and their
   assert.deepEqual(pages.items.slice(0, 3).map(item => item.id), ["home", "clients", "studio"]);
   assert.deepEqual(pages.items.slice(-2).map(item => item.id), ["administration", "perfil"]);
   assert.equal(page.data.guides, true, "this company has the sheets and the written guides");
+  assert.equal(page.data.news, true, "and it has published news");
 });
 
 test("only an owner is said to be able to give themselves a permission", () => {

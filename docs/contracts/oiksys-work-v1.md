@@ -84,6 +84,7 @@ and `data.partial` names what is missing. A page with something missing is not a
 | `blocks` | The blocks of a client's page, in order: `ads`, `crm`, `studio`, `plan`, `webs`. `href` is where it is opened whole | Clientes |
 | `notes` | Lines above the list of Inicio: `connect_plane` (the account has no link with Plane), `choose_role` (it can propose its role) | Inicio |
 | `guides` | `true` where the build wrote the sheets of the applications and the guides: with Plane, the mail and the passwords. Ayuda is in every company, and does not say it. Without it the search box offers none of them | All |
+| `news` | `true` where the installation has published news. Without it the search box does not offer that view | All |
 | `partial` | Only when something of this page did not arrive in time: `tools`, `order`. Coming back to the tab does not compare it with a page that lacks something else. Menú completo says it of the tools, with «Reintentar» | All |
 | `catalogue` | **The whole list, not the six of the menu**, in three groups: `pages`, `applications` and `tools`. Menú completo and the search box use it | All |
 
@@ -113,8 +114,19 @@ A document of the build has marks (`<!--ok:menu-->`, `foot`, `tabs`, `name`, `ro
   person there, signing out leaves it empty, and a session that ended by itself, `ended`. A page that sees another value
   there, because the browser tells it or because somebody comes back to it, empties itself at once, its title included,
   without waiting for the server. Where the browser keeps nothing, it shows nothing until `/auth/session` answers.
-- **A problem that is half written** is in `sessionStorage`, in `ok:draft:<person>:`, until it is sent or they sign out, also after
-  closing its form. When the page is loaded again with the form open, the form is there with it, whatever answers.
+- **A problem that is half written** is in `sessionStorage`, in `ok:draft:<person>:`, until it is sent, they sign out or
+  another person comes in, also after closing its form: asking for the form again, from anywhere, brings it back. When the page is loaded again with the form open,
+  the form is there with it, whatever answers.
+- **Sending a problem** is `POST /api/issues/create`, of the module `issues`, with a `requestId` of its own. The module makes one
+  problem of each: the same again answers which one it made, and with another text, or while it is not confirmed, `409`. The page
+  keeps the id until it knows, with what has gone with it, and after a `409` asks for that. Then it says that the one before
+  arrived, with its number. It says «No se ha enviado» only after a refusal; after a failure, or without an answer, that nobody
+  knows. One more goes only when whoever writes presses «Enviar como otro».
+- **What Ayuda has read of the problems** is there while `GET /api/issues/me` includes it. When it does not, it goes at once from
+  the list, from what is open and from the notices, whatever the other reads answer; with a `403`, all of it. What only who
+  administers sees goes when they stop administering.
+- **The permissions of a person in the problems** are saved over the last revision that was read, with only what was changed in
+  the page over what there is now. With a `409` the page reads them again, says so, and keeps what was changed.
 - **Coming back to the tab** reads again what the page gives to `returned(tell)`, and the document. Until a minute out of
   sight, what was there stays and is put right. After more, `<body data-ok-covered>` hides all but the frame until `tell(true)`
   ends; what cannot be read then does not come back, and the page offers to try again. `tell` returns its promise. The page of

@@ -475,8 +475,9 @@ test("the BFF serves Ayuda, with its versioned script and the guides in it", asy
   assert.notEqual((await f.request("/guias/titles.json")).status, 200);
   const titles = await (await f.request("/guias/titles.json", await f.signIn(ANA))).json();
   const written = JSON.parse(/data-ok-help="([^"]*)"/.exec(html)[1].replaceAll("&quot;", '"').replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&#39;", "'").replaceAll("&amp;", "&")).guides.map((one) => one.id);
-  assert.ok(Object.keys(titles).length > Object.keys(videos).length, "the example has guides without a recording");
-  assert.deepEqual(Object.keys(videos).filter((id) => !written.includes(id)), [], "every recorded guide is in Ayuda");
+  assert.ok(Object.values(titles).some((one) => !one.video), "the example has guides without a recording");
+  assert.deepEqual(Object.keys(videos).filter((id) => !written.includes(id)), ["nexo", "incidencias"], "every recorded guide is in Ayuda, but the two that an answer replaced");
+  assert.deepEqual(Object.keys(titles).filter((id) => !written.includes(id)), [], "and nothing is found that is not there");
   for (const [id, { title, video }] of Object.entries(titles)) assert.deepEqual([Boolean(title.trim()), video], [true, Object.hasOwn(videos, id)], id);
   assert.doesNotMatch(await (await f.request("/next/guias/", await f.signIn(GUEST))).text(), /data-ok-menu|id="ok-data"/);
 });
