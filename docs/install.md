@@ -398,7 +398,7 @@ ssh -N -L 127.0.0.1:8025:INBOX_IP:8025 user@lab-server
 
 ### 5. People and the first application
 
-Open the owner's link in the prepared browser and follow [First account and invitations](#first-account-and-invitations). Invite the rest of the invented people with other `.test` addresses. Their messages reach the same inbox, one link for each. Use a separate profile or private window for each person, because a browser keeps one session. Any TOTP application works. Without a phone, **Copy Secret**, under the QR code, copies the key for one on the computer.
+Open the owner's link in the prepared browser and follow [First account and invitations](#first-account-and-invitations). Invite the rest of the invented people with other `.test` addresses. Their messages reach the same inbox, one link for each. Use a separate profile or private window for each person, because a browser keeps one session. Any TOTP application works. Without a phone, **Copiar la clave**, under the QR code, copies the key for one on the computer.
 
 Then install [Citas](#citas-the-first-application) and try it with somebody who has the permission and somebody who does not.
 
