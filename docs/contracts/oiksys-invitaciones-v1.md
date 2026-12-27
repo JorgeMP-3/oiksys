@@ -202,6 +202,9 @@ sends the browser to `GET /auth/oidc/leave?state=<state>&proof=<proof>` of the p
   and answers 303 to `/if/flow/company-activate/?state=<state>` of the accounts service. With no session it answers the same.
 - An absent, altered or expired proof is 400 `invalid_request` and changes nothing.
 - The portal receives neither the link nor whose account it is. The address exists only without Plane.
+- Without Plane, a sign-in that cannot finish because another tab replaced it, this address ended it or five minutes
+  passed answers 303 to `/?aviso=entrada-sin-acabar`, which says to press «Entrar» again. If that browser has a session
+  open, it keeps answering 400 or 401, so nobody is sent to the home page of another person.
 
 #### Recovery by the operator
 

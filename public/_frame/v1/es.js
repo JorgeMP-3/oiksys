@@ -237,6 +237,7 @@ export default {
     notices: {
       "sin-vinculo": "Esta cuenta no tiene acceso a {marca}. Si crees que debería tenerlo, habla con quien administra.",
       "segundo-factor": "Para administrar, vuelve a entrar y confirma tu segundo factor.",
+      "entrada-sin-acabar": "La entrada se ha quedado a medias. Pulsa «Entrar» otra vez.",
       "sesion-terminada": "Tu sesión ha terminado. Al entrar vuelves a esta página.",
       "cuenta-lista": "Tu cuenta de {marca} ya está lista: entra con tu correo y tu contraseña. Si no llegaste a ponerla, pide un enlace nuevo a quien te dio de alta.",
       // The emergency link of an administrator (/#emergencia=…), exchanged by entry.js.

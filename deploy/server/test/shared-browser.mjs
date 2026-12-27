@@ -286,4 +286,33 @@ export async function sharedBrowser(tools) {
   await first(recovery, nube);
   await press(recovery);
   await choose(recovery, nube);
+
+  step("a sign-in that another tab replaced says what to do and opens nobody else's portal");
+  password[nube] = secret();
+  await type(recovery, password[nube]);
+  await scan(recovery, nube);
+  await confirm(recovery);
+  await form(recovery);
+  changed(nube);
+  const last = await newTab(recovery);
+  await last.goto(origin + "/auth/oidc/login");
+  await form(last);
+  await username(recovery).fill(nube);
+  await passwords(recovery).first().fill(password[nube]);
+  await press(recovery);
+  await recovery.locator("#validation-code-input").waitFor();
+  await recovery.locator("#validation-code-input").fill(await nextCode(await seedOf(recovery)));
+  await press(recovery);
+  await recovery.waitForURL(url => url.origin === origin && url.searchParams.get("aviso") === "entrada-sin-acabar");
+  await recovery.locator('[data-ok-notice="entrada-sin-acabar"]').waitFor();
+  assert.equal((await session(recovery)).status, 401);
+  await username(last).fill(sol);
+  await passwords(last).first().fill(password[sol]);
+  await press(last);
+  await last.getByText(copy.whoseSession.replace("{email}", nube)).first().waitFor();
+  await recovery.locator("[data-ok-login]:visible").click();
+  await recovery.waitForURL(url => url.origin === origin && !url.pathname.startsWith("/auth/") && !url.search);
+  assert.equal((await session(recovery)).role, "member");
+  const { user } = await recovery.evaluate(async () => (await fetch("/auth/session")).json());
+  assert.match(user.name, /^Nube/);
 }

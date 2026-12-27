@@ -258,8 +258,20 @@ test("going on with an invitation closes the portal of whoever was here, and onl
   assert.equal(left.headers.get("location"), INSTALLATION.login + "/if/flow/company-activate/?" + new URLSearchParams({ state }));
   assert.deepEqual(left.headers.getSetCookie().map(value => value.split(";")[0]), ["__Host-nexo=", "__Host-nexo-flow="]);
   assert.equal((await get("/auth/session", here)).status, 401);
-  assert.equal((await get("/auth/oidc/callback?" + new URLSearchParams({ state: pending, code: "example" }), flow)).status, 400);
+  const back = "/auth/oidc/callback?" + new URLSearchParams({ state: pending, code: "example" });
   assert.equal((await get("/auth/session", elsewhere)).status, 200, "their other devices stay as they were");
+
+  // Whoever comes back with it, or with one that a second tab replaced, reads what to do. Over somebody's open session
+  // they do not: that page would be the home of the other person.
+  const second = (await get("/auth/oidc/login")).headers.get("set-cookie").split(";")[0];
+  for (const cookie of [flow, second, ""]) {
+    const unfinished = await get(back, cookie);
+    assert.deepEqual([unfinished.status, unfinished.headers.get("location")], [303, "/?aviso=entrada-sin-acabar"]);
+    assert.deepEqual(unfinished.headers.getSetCookie().map(value => value.split(";")[0]), ["__Host-nexo-flow="]);
+  }
+  const over = await get(back, elsewhere + "; " + second);
+  assert.deepEqual([over.status, over.headers.get("location")], [400, null]);
+  assert.equal((await get("/auth/session", elsewhere)).status, 200);
 
   // With no session, or with an emergency one that the accounts service never knew of, it ends the same way.
   const emergency = await open("emergency");
@@ -446,7 +458,9 @@ test("an administrator cannot remove an owner or themselves, and reactivation ca
   assert.deepEqual(suspensions, [id, id, id]);
   const late = await fetch(base + "/auth/oidc/callback?" + new URLSearchParams({ state, code: "example" }),
     { redirect: "manual", headers: { cookie: started.headers.get("set-cookie").split(";")[0] } });
-  assert.equal(late.status, 401, "a sign-in started before the disable cannot finish after reactivation");
+  assert.deepEqual([late.status, late.headers.get("location")], [303, "/?aviso=entrada-sin-acabar"],
+    "a sign-in started before the disable cannot finish after reactivation");
+  assert.ok(!late.headers.getSetCookie().some(value => value.startsWith("__Host-nexo=")));
   for (const previous of [first, second]) {
     assert.equal(await server.sessionStore.active(previous.id), false);
     assert.equal((await inspect(previous)).status, 401);
