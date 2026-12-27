@@ -72,7 +72,7 @@ test("all directory phrases in both genders, preserving the original default and
   // A person from outside who signs in is not one of the list: a work, or a community, does not come in.
   for (const [key, own, person] of [["tabs.2", "Clientes", "Personas invitadas"], ["settings.clientes_pueden_entrar.label", "Los clientes pueden entrar", "Las personas invitadas pueden entrar"]])
     assert.deepEqual([original[key], m[key], f[key]], [own, person, person]);
-  for (const one of [m, f]) assert.match(one["frame.guestPage.connect.first.1"], /^Has entrado con tu cuenta de invitado\./);
+  for (const one of [m, f]) assert.match(one["frame.guestPage.alone.text"], /^Has entrado con tu cuenta de invitado\./);
   assert.equal(f.userInput, "Cliente Nuevo · Comunidades · {marca}");
   const lines = ["| Key | Masculine | Feminine |", "|---|---|---|"];
   for (const [key, text] of Object.entries(original)) {
