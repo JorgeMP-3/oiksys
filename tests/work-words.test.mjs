@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { promisify } from "node:util";
 import { chromium } from "playwright-core";
+import { known } from "../test-support/agreement.mjs";
 import { writeSite } from "../test-support/just-installed.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 
@@ -21,7 +22,7 @@ const ASKS = { create: ({ singular, gender }) => new RegExp(`^Nuev${gender === "
 // The numbers are floors, so that a walk that reads nothing does not pass: how many texts have the word, and how many something of the company.
 const COMPANIES = [["agency", "deploy/example", classroom, 60, 8], ["workshop", "deploy/workshop", site, 20, 3, tenant], ["new-company", null, patient, 15, 3]];
 
-for (const [company, from, noun, least, written, later] of COMPANIES) test(`${company}, with «${noun.plural}»: no page says «clientes» to anybody`, { skip: existsSync(chromium.executablePath()) ? false : "the engine is not installed" }, async (t) => {
+for (const [company, from, noun, least, written, later] of COMPANIES) test(`${company}, with «${noun.plural}»: every page says it, to everybody, and agrees with it`, { skip: existsSync(chromium.executablePath()) ? false : "the engine is not installed" }, async (t) => {
   const dir = await tempDir(t, "words-");
   if (from) {
     await cp(from, dir, { recursive: true });
@@ -40,10 +41,15 @@ for (const [company, from, noun, least, written, later] of COMPANIES) test(`${co
     await writeFile(join(dir, "site.json"), JSON.stringify({ ...settings, installation: { ...settings.installation, clientNoun: later } }));
   }
   const { stdout } = await run("test-support/word-walk.mjs", company);
-  const { said, dialogs, own, late, left, odd, changed, other } = JSON.parse(stdout.trim().split("\n").at(-1));
+  const { engines, onPhone, said, dialogs, own, late, left, odd, changed, other, alone, narrow } = JSON.parse(stdout.trim().split("\n").at(-1));
   t.diagnostic(`the word is read in ${said.length} texts, and something of the company in ${own.length}; read while something was loading: ${late.join(", ") || "none"}`);
+  t.diagnostic(engines === 2 ? `pages with the longest word on an iPhone, of each person: ${onPhone.join(", ")}` : "the engine of the iPhone is not installed: the longest word is only seen in the other one");
   t.diagnostic(`dialogs: ${dialogs.join(" | ")}`);
   assert.deepEqual({ left, odd, changed, other }, { left: [], odd: [], changed: [], other: [] });
+  // «Aula: Todos». The ones that name something else are known (test-support/agreement.mjs).
+  assert.deepEqual(alone.filter(({ text }) => !known(text)), []);
+  // With a word of 40 letters, on a computer and on a phone.
+  assert.deepEqual(narrow, []);
   // A company of today has nobody in its list yet: it can only write the first one.
   for (const title of (from ? ["create", "rename", "archive"] : ["create"]).map((one) => ASKS[one](noun))) assert.ok(dialogs.some((one) => title.test(one)), `${title}: ${dialogs.join(" | ")}`);
   assert.ok(said.length >= least, `the word is read in ${said.length} texts: ${said.join(" | ")}`);

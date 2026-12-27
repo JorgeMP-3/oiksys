@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { promisify } from "node:util";
 import { manifest, put } from "../test-support/appointment-application.mjs";
-import { disagrees } from "../test-support/agreement.mjs";
+import { disagrees, known, standsAlone, textsOf } from "../test-support/agreement.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 import { clientNoun } from "../src/installation.mjs";
 import { catalogue, clientText } from "../public/_frame/v1/client-words.js";
@@ -131,6 +131,34 @@ test("every text of ours written with the word agrees with it, also the ones tha
     const wrong = disagrees(noun);
     assert.deepEqual([...texts].map(text => clientText(text, noun)).filter(wrong), [], noun.plural);
   }
+});
+
+test("a masculine word that stands alone names something else, and not the clients: «Obra: Todas»", async t => {
+  // The pages read with a feminine noun: what was not written with `agree` is left in the masculine.
+  const dir = await installed(t, { clientNoun: community }), found = JSON.parse(await run(dir, "--input-type=module", "-e", `
+    import { agree, clientText, invited, phrase } from "./public/_frame/v1/client-words.js";
+    import { CLIENT_NOUN } from "./src/installation.mjs";
+    import { known, standsAlone, textsOf } from "./test-support/agreement.mjs";
+    globalThis.oiksysWords = { clientText, phrase, agree, invited };
+    const files = ["public/_frame/v1/es.js", "public/_frame/v1/es-work.js", "public/_frame/v1/es-help.js", "src/person-menu.es.mjs", "modulos/equipo/web/es.js"], found = { read: 0, left: [] };
+    for (const file of files) {
+      const { default: all } = await import("./" + file);
+      // Each page has its part of the catalogue. The ones that never speak of the clients are not looked at.
+      for (const [part, value] of Object.entries(typeof all === "function" ? { menu: all(CLIENT_NOUN) } : all)) {
+        const texts = textsOf(value, part);
+        if (!texts.some(([, text]) => /comunidad|cliente/i.test(text))) continue;
+        found.read += texts.length;
+        for (const [place, text] of texts) if (standsAlone(text) && !known(place + ": " + text)) found.left.push(file + " " + place + ": " + text);
+      }
+    }
+    console.log(JSON.stringify(found));
+  `));
+  assert.deepEqual(found.left, []);
+  assert.ok(found.read > 700, `${found.read} texts`);
+  // The three that were wrong, as they were.
+  for (const text of ["Todos", "Ver todos", "Las cifras no lo incluyen."]) assert.ok(standsAlone(text) && !known(text), text);
+  const written = textsOf((names) => `Las cifras no ${names.length === 1 ? "lo incluyen" : "los incluyen"}.`);
+  assert.ok(written.some(([, text]) => standsAlone(text)), JSON.stringify(written));
 });
 
 test("what the company writes is read letter by letter, whatever its word: its name, its addresses, its roles and its news", async t => {
