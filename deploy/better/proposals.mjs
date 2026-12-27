@@ -51,7 +51,7 @@ const HOME = [0, "Inicio, Clientes y Menú"], ALL = {
   filter: { name: "Inicio, por cliente", short: "Eliges un cliente y queda solo lo suyo, con lo que comparte con otros aparte.", where: ["^/next/($|\\?)"],
     gain: "Se sabe cuánto hay de un cliente sin contar las filas una a una.",
     note: "Sale cuando hay más de seis cosas y son de varios clientes. Solo filtra «Te toca».",
-    base: "Contar lo de un cliente es lo que más costó en las cuatro pruebas de anoche.",
+    base: "En las cuatro pruebas hubo que contar las filas del hotel una a una.",
     piece: HOME, go: ["example", "/next/", "Pulsa «Todos los clientes» y elige el hotel."] },
   first: { name: "Lo que no puede esperar, arriba", short: "Lo atrasado y lo urgente van juntos y primero. Y en Piezas, la que más lleva esperando.", where: ["^/next/($|\\?)", "example:^/next/estudio/"],
     gain: "Lo primero de la lista es lo que corre más prisa. Hoy, lo urgente puede quedar al final, en «Más adelante».",
