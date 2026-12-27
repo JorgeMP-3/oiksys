@@ -59,6 +59,10 @@ private and are not stored. Lists go from the newest to the oldest.
 - **A decision is accepted on any version, also when there is a newer one,** and the answer does not say so. Whoever offers the
   decision asks for the versions right before sending it, and says first that there is a newer one. What is uploaded between
   that question and the decision cannot be told apart.
+- **A change whose answer is lost may have been saved,** also when what comes is a failure without a code: it is of what is between.
+  Until something asked for afterwards tells it, whoever sent it says that nobody knows. A decision is recognised by its `comment`
+  and `to_state`, with an `id` above the last one known; a version, by its `label` and `source`; a web, by its `slug` and `name`. **No
+  read says which publication key there is:** another is made or revoked, which does no harm.
 - `storage_warning_bytes` only warns, with `storage: {used_bytes, warning_bytes, warning, retention: "keep_all"}`.
 
 ```text
