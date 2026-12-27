@@ -15,11 +15,18 @@ export const session = moved ? null : await startFrame();
 
 // A sentence that says «ask who administers» (data-ok-admins-named: the same sentence with {who}) names them once the
 // BFF says who they are; until then, and if it cannot, the general sentence stays. Only a page that has one loads the model.
-// The page does not wait for it: its filters work at once.
-const named = session && document.querySelector("[data-ok-admins-named]");
-if (named?.dataset.okAdminsNamed) {
+// The page does not wait for it: its filters work at once. An owner gives the permission: where there is something for them
+// (data-ok-own) they read that instead. Somebody else who administers knows the place, and may not give it to themselves
+// (data-ok-admins-there): nobody is told to ask themselves.
+const named = session && document.querySelector("[data-ok-admins-named]"), own = session?.user?.is_owner === true ? document.querySelectorAll("[data-ok-own]") : [];
+if (own.length) {
+  for (const node of own) node.hidden = false;
+  named?.remove();
+  for (const other of document.querySelectorAll(".ok-standin-actions .is-primary:not([data-ok-own])")) other.classList.remove("is-primary");
+} else if (named?.dataset.okAdminsNamed) {
+  const { okAdminsNamed: sentence, okAdminsThere: there } = named.dataset, { user } = session;
   Promise.all([import("./admins-model.js"), import("./es.js")])
-    .then(([{ nameAdministrators }, { default: T }]) => nameAdministrators(named, named.dataset.okAdminsNamed, T.admins), () => {});
+    .then(([{ nameAdministrators }, { default: T }]) => nameAdministrators(named, (user?.can_manage_roles === true && there) || sentence, T.admins, undefined, user?.display_name), () => {});
 }
 
 // A table written in the document («Cómo se conecta»): in its phone form its box is not a stop of the keyboard.

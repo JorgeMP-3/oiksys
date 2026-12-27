@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Operate one self-contained installation per Docker host."""
 import argparse
+from contextlib import suppress
 import fcntl
 import getpass
 from http.client import HTTPConnection, HTTPException
@@ -32,12 +33,28 @@ REPO = SERVER.parents[1]
 SITE = STATE / "site"
 RELEASE = STATE / "release"
 SETTINGS = STATE / "settings.json"
+# Whoever holds it writes in it what it is doing, for whoever asks from another terminal.
+LOCK = Path("/run/lock/oiksys.lock")
+QUIET = 30
+STARTED = time.monotonic()
 TEXT = json.loads((SERVER / "iam/es.json").read_text())
 HOST = r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}"
 
 
 def run(*args, **kwargs):
     return subprocess.run(args, check=True, **kwargs)
+
+
+def clock():
+    minutes, seconds = divmod(int(time.monotonic() - STARTED), 60)
+    return f"{minutes}:{seconds:02}"
+
+
+def say(step):
+    """Name what begins now. Some steps take minutes, and what they run writes little or nothing meanwhile."""
+    print(f"== {clock()} · {TEXT['steps'][step]}", flush=True)
+    with suppress(OSError):
+        LOCK.write_text(TEXT["steps"][step])
 
 
 def write_json(path, value):
@@ -254,6 +271,7 @@ def first_start(marker):
         staging = STATE / ".release"
         if staging.exists():
             shutil.rmtree(staging)
+        say("build")
         stage(staging, marker.read_text())
         staging.rename(RELEASE)
         flush_directory(STATE)
@@ -268,6 +286,7 @@ def first_start(marker):
             shutil.rmtree(staging)
         staging.mkdir()
         os.chown(staging, 70, 70)
+        say("accountsData")
         compose("up", "-d", "--wait", "--wait-timeout", "720", "login", initializing=True)
         compose("down", initializing=True)
         staging.rename(database)
@@ -350,18 +369,22 @@ def start():
     config = json.loads(SETTINGS.read_text())
     if subprocess.run(["docker", "image", "inspect", "oiksys-local:" + revision()],
                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
+        say("build")
         build()
     routes = applications.configure(STATE, revision())
+    say("accounts")
     compose("up", "-d", "--wait", "--wait-timeout", "720", "invitations",
             *(["mailbox"] if config["LAB"] == "1" else []))
     dist = STATE / "dist"
     if not dist.exists():
+        say("pages")
         with tempfile.TemporaryDirectory(dir=STATE) as folder:
             os.chown(folder, 1000, 1000)
             run("docker", "run", "--rm", "--network=none", "-e", "OIKSYS_SOURCE_REVISION=" + revision(),
                 "-v", f"{SITE}:/site:ro",
                 "-v", f"{folder}:/output", "oiksys-local:" + revision(), "node", "deploy/server/build-site.mjs", "/output/dist")
             (Path(folder) / "dist").rename(dist)
+    say("owner")
     try:
         compose("run", "--rm", "--no-deps", "-T", "-e", "FIRST_ADMIN", "-e", "OWNER_NAME",
                 "portal", "node", "bootstrap.mjs")
@@ -372,6 +395,7 @@ def start():
     # Publish only after the generated pages, routes and identity files, and
     # any package or retired-data moves, have reached the installation disk.
     flush_filesystem(STATE)
+    say("open")
     serve("120", config["LAB"] == "1")
     check_https(config)
     marker.unlink(missing_ok=True)
@@ -591,10 +615,31 @@ def detach():
             os.dup2(output.fileno(), 1)
             os.dup2(output.fileno(), 2)
             return
-        _, status = os.waitpid(pid, 0)
-        output.seek(0)
-        shutil.copyfileobj(output, sys.stderr.buffer)
-        sys.exit(os.waitstatus_to_exitcode(status) if os.WIFEXITED(status) else 1)
+        follow(pid, output)
+
+
+def follow(pid, output):
+    """Show what the operation writes as it is written, and that it goes on when it writes nothing."""
+    # The position is counted here: the one of the open file belongs to whoever writes in it.
+    shown, last, status = 0, time.monotonic(), None
+    while True:
+        text = os.pread(output.fileno(), 65536, shown)
+        if text:
+            shown, last = shown + len(text), time.monotonic()
+            sys.stderr.buffer.write(text)
+            sys.stderr.buffer.flush()
+        elif status is not None:
+            break
+        else:
+            pid_done, state = os.waitpid(pid, os.WNOHANG)
+            if pid_done:
+                status = state
+            elif time.monotonic() - last >= QUIET:
+                last = time.monotonic()
+                print(f"== {clock()} · {TEXT['goesOn']}", file=sys.stderr, flush=True)
+            else:
+                time.sleep(0.2)
+    sys.exit(os.waitstatus_to_exitcode(status) if os.WIFEXITED(status) else 1)
 
 
 def main():
@@ -639,11 +684,16 @@ def main():
     if os.getuid() != 0:
         sys.exit("Run as root.")
     os.umask(0o077)
-    lock = open("/run/lock/oiksys.lock", "w")
+    lock = open(LOCK, "a")
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
-        sys.exit("Maintenance in progress. Wait for it to finish, then run oiksys status.")
+        step = ""
+        with suppress(OSError):
+            step = LOCK.read_text()
+        sys.exit("Maintenance in progress. Wait for it to finish, then run oiksys status." + (f"\n{step}" if step else ""))
+    with suppress(OSError):
+        LOCK.write_text("")
     if args.action in ("install", "update"):
         preflight()
     if args.action not in ("install", "restore") and not SETTINGS.exists():

@@ -31,7 +31,7 @@ class Installation(unittest.TestCase):
         self.ops = runpy.run_path(str(SERVER / "oiksys"))
         self.setup = self.ops["setup"]
         self.setup.__globals__.update(STATE=self.state, SITE=self.site, SETTINGS=self.state / "settings.json",
-                                      RELEASE=self.state / "release")
+                                      RELEASE=self.state / "release", LOCK=Path(work.name) / "lock")
         self.args = SimpleNamespace(lab=True, name="Taller Azul", owner="owner@workshop.test", owner_name="Olmo Ejemplo",
                                     portal="portal.workshop.test", login="id.workshop.test",
                                     logo=SERVER / "test/workshop.svg", time_zone="Atlantic/Canary")

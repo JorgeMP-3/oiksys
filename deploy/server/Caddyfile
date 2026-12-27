@@ -69,6 +69,8 @@
 					copy_response
 				}
 				transport http {
+					# As in Gatewayfile: a write must not leave through a connection that is closing.
+					keepalive off
 					dial_timeout {args[3]}s
 					response_header_timeout {args[3]}s
 					read_timeout {args[3]}s

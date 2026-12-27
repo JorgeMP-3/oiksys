@@ -31,8 +31,12 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
     return visit;
   };
   const mayUndo = (visit, person) => !visit.arrived_by || visit.arrived_by === person;
+  const came = (visit) => visit.date < day() || Boolean(visit.arrived_by);
   return {
+    today: day,
     find: (id) => one.get(String(id)) ?? null,
+    /** Which one is opened from the page of a client: the next one, or the last one they came to. */
+    ofClient(client) { const visits = ofClient.all(client); return visits.find((visit) => !came(visit)) ?? visits.at(-1) ?? null; },
     forget() {
       const last = addDays(day(), -retention);
       db.prepare("DELETE FROM cancelled WHERE date < ?").run(last);
@@ -67,6 +71,15 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
       } catch (error) { db.exec("ROLLBACK"); throw error; }
       return {};
     },
+    /** Another day or another time. Asking twice for the same change makes it once. */
+    move({ id, revision, date, time }) {
+      if (!real(date ?? "") || !TIME.test(time ?? "") || !Number.isSafeInteger(revision)) throw new Refused(422, "invalid_request");
+      const now = one.get(String(id));
+      if (now?.revision === revision + 1 && now.date === date && now.time === time) return { revision: now.revision };
+      if (known(id, revision).arrived_by) throw new Refused(409, "version_conflict");
+      db.prepare("UPDATE visits SET date = ?, time = ?, revision = revision + 1 WHERE id = ?").run(date, time, id);
+      return { revision: revision + 1 };
+    },
     arrive({ id, revision, done }, person) {
       if (typeof done !== "boolean" || !Number.isSafeInteger(revision)) throw new Refused(422, "invalid_request");
       const visit = known(id, revision);
@@ -82,7 +95,7 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
       ...(can.arrive.has(visit.client) && { completion: { label: t.arrived, past: t.registered }, revision: visit.revision }) }))),
     /** The block of a client's page: the last one they came to and the next one. */
     record(client) {
-      const today = day(), visits = ofClient.all(client), came = (visit) => visit.date < today || Boolean(visit.arrived_by);
+      const visits = ofClient.all(client);
       const said = (label, visit) => (visit ? [{ label, text: t.visit(short(visit.date), visit.time, visit.reason) }] : []);
       return { ...work([...said(t.last, visits.findLast(came)), ...said(t.coming, visits.find((visit) => !came(visit)))]), client_id: client };
     },

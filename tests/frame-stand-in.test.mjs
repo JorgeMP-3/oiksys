@@ -34,8 +34,10 @@ test("«sin acceso»: a person of the team reads whom to ask, and a guest gets a
   assert.deepEqual(scripts(team), FRAME);
   assert.match(main(team), /<h1 class="ok-outside-title">No tienes permiso para entrar en CRM<\/h1>/);
   // The sentence with the names, for page.js to put once it knows who administers (tests/frame-admins.test.mjs).
-  assert.match(main(team), /<p data-ok-admins-named="Pídeselo a \{who\} y vuelve a entrar desde el menú\.">Los permisos los da quien administra OikSys\. /);
-  assert.deepEqual(links(team), [["ok-btn is-primary", "/next/", "Volver a Inicio"]]);
+  assert.match(main(team), /<p data-ok-admins-named="Pídeselo a \{who\} y vuelve a entrar desde el menú\." data-ok-admins-there="[^"]+">Los permisos los da quien administra OikSys\. /);
+  // What is only for an owner arrives hidden, and page.js shows it.
+  assert.deepEqual(links(team), [["ok-btn is-primary", "/equipo/#permisos", "Abrir Permisos"], ["ok-btn is-primary", "/next/", "Volver a Inicio"]]);
+  assert.equal(main(team).match(/data-ok-own hidden/g).length, 2);
 
   const answer = await f.request("/_shell/sin-acceso/crm/", await f.signIn(GUEST)), guest = await answer.text();
   assert.equal(answer.status, 200);
