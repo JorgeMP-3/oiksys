@@ -127,6 +127,7 @@ async function follow(page, email) {
   await button.click();
 }
 
+let ownerSignsIn;
 async function enroll(email) {
   const page = await newPage();
   const password = randomBytes(24).toString("base64url");
@@ -156,6 +157,7 @@ async function enroll(email) {
   await submit(page);
   await signIn(page, email, password, seed);
   if (sharedBrowser && email === settings.FIRST_ADMIN) {
+    ownerSignsIn = page => signIn(page, email, password, seed);
     await signOut(page);
     await signIn(page, email, password, seed);
     assert.equal((await session(page)).owner, true);
@@ -462,7 +464,7 @@ async function check() {
     return saved;
   }
   if (sharedBrowser) return walk({ admin, origin, login, copy, owner: settings.FIRST_ADMIN, invite, invitation, follow,
-    newPage, newTab, signIn, signOut, session, nextCode, seedOf, database, cli, step: label => { step = label; } });
+    newPage, newTab, signIn, ownerSignsIn, signOut, session, nextCode, seedOf, database, cli, step: label => { step = label; } });
   const sol = await invite("Sol Taller", "sol@workshop.test", "member");
   await invite("Luz Visita", "luz@workshop.test", "client");
   step = "check guest classification before enrolment";

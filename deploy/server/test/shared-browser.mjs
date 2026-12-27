@@ -1,5 +1,6 @@
 // One browser and several people. Wherever somebody stops, and whichever tab they go back to, what they type goes to the
-// account in front of them, and the portal never opens as somebody else.
+// account in front of them or to none, the portal never opens as somebody else, and what they leave halfway is of no use
+// to whoever sits down next.
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
@@ -7,7 +8,7 @@ import { isDeepStrictEqual } from "node:util";
 const AGAIN = /^Hay que empezar de nuevo/;
 
 export async function sharedBrowser(tools) {
-  const { admin, origin, login, copy, owner, invite, invitation, follow, newPage, newTab, signIn, signOut, session, nextCode,
+  const { admin, origin, login, copy, owner, invite, invitation, follow, newPage, newTab, signIn, ownerSignsIn, signOut, session, nextCode,
     seedOf, database, cli } = tools;
   const step = label => { tools.step(label); console.log("·", label); };
   const passwords = page => page.locator('input[type="password"]:visible');
@@ -78,6 +79,23 @@ export async function sharedBrowser(tools) {
     await otp(page).fill(await nextCode(await seedOf(page)));
     await press(page);
   }
+  // The link was spent and this browser has nothing halfway for it: the page says so, and whose account is open.
+  async function dead(page, inside = "") {
+    await page.getByText(copy.expired + (inside && " " + copy.whoseSession.replace("{email}", inside)), { exact: true }).waitFor();
+    assert.deepEqual([await passwords(page).count(), await otp(page).count()], [0, 0]);
+  }
+  // The owner sends it again from another computer.
+  async function resend({ id }) {
+    const office = await newPage();
+    await office.goto(origin + "/auth/oidc/login");
+    await ownerSignsIn(office);
+    assert.equal(await office.evaluate(async id => {
+      const { csrf_token } = await (await fetch("/auth/session")).json();
+      return (await fetch(`/api/admin/invitations/${id}/resend`, { method: "POST", headers: { "x-csrf-token": csrf_token } })).status;
+    }, id), 202);
+    await signOut(office);
+    await office.context().close();
+  }
   const username = page => page.locator('input[name="uidField"]:visible, input[name="uid_field"]:visible').first();
   const form = page => username(page).waitFor();
   async function visit(page) {
@@ -108,7 +126,8 @@ export async function sharedBrowser(tools) {
 
   const sol = (await invite("Sol Taller", "sol@workshop.test", "member")).email;
   const luz = (await invite("Luz Visita", "luz@workshop.test", "client")).email;
-  const mar = (await invite("Mar Taller", "mar@workshop.test", "admin")).email;
+  const second = await invite("Mar Taller", "mar@workshop.test", "admin"), mar = second.email;
+  const ugo = (await invite("Ugo Taller", "ugo@workshop.test", "admin")).email;
   const earlier = (await invite("Nube Taller", "nube@workshop.test", "member")).email;
   known = factors();
   const spent = await invitation(owner);
@@ -148,8 +167,12 @@ export async function sharedBrowser(tools) {
   const password = { [sol]: secret(), [luz]: secret(), [mar]: secret() };
   await type(tab, password[sol]);
   await scan(tab, sol);
-  step("stopping at the code leads to the way in, and the mail still opens the enrolment");
+  step("stopping at the code leads to the way in, and the mail goes on in this browser and in no other");
   await closed(tab);
+  const elsewhere = await newPage();
+  await follow(elsewhere, sol);
+  await dead(elsewhere);
+  await elsewhere.context().close();
   changed();
   await tab.close();
   const back = await newTab(admin);
@@ -163,7 +186,7 @@ export async function sharedBrowser(tools) {
   await back.close();
   await closed(admin);
   await follow(admin, sol);
-  await admin.getByText(copy.expired, { exact: true }).waitFor();
+  await dead(admin);
   await leave(admin);
   await admin.locator("[data-ok-login]:visible").click();
   await signIn(admin, sol, password[sol], seeds[sol]);
@@ -178,10 +201,10 @@ export async function sharedBrowser(tools) {
   const code = member.locator("#validation-code-input");
   await code.waitFor();
   const other = await newTab(member);
-  await follow(other, mar);
-  await first(other, mar);
+  await follow(other, ugo);
+  await first(other, ugo);
   await press(other);
-  await choose(other, mar);
+  await choose(other, ugo);
   await code.fill(await nextCode(seeds[sol]));
   await press(member);
   await member.getByText(copy.signInAgain).waitFor();
@@ -190,68 +213,73 @@ export async function sharedBrowser(tools) {
   await member.locator("[data-ok-login]:visible").click();
   await signIn(member, sol, password[sol], seeds[sol]);
   assert.equal((await session(member)).role, "member");
+  step("what an administrator left at the password is of no use to whoever signs in after them, nor once they sign out");
   await type(other, secret());
-  await first(other, mar, true);
+  await dead(other, sol);
+  await follow(other, ugo);
+  await dead(other, sol);
   assert.equal((await session(member)).role, "member");
-  changed();
   await signOut(member);
+  await follow(other, ugo);
+  await dead(other);
+  changed();
   await member.context().close();
 
-  step("two invitations at once: the password typed in the first tab reaches nobody else");
+  step("two invitations at once: an administrator stops at the code and another person goes on with theirs");
   const one = await newTab(admin), two = await newTab(admin);
-  await follow(one, luz);
-  await first(one, luz);
-  await follow(two, mar);
-  await first(two, mar);
+  await follow(one, mar);
+  await first(one, mar);
+  await follow(two, luz);
+  await first(two, luz);
   await press(one);
-  await first(one, luz, true);
+  await first(one, mar, true);
   await press(one);
-  await choose(one, luz);
-  await press(two);
-  await first(two, mar, true);
-  await press(two);
-  await choose(two, mar);
+  await choose(one, mar);
   assert.equal((await session(admin)).status, 401);
-  await type(one, password[luz]);
-  await first(one, luz, true);
-  changed();
-  step("two invitations at once: the code typed after the other tab went on reaches nobody else");
-  await press(one);
-  await choose(one, luz);
-  await type(one, password[luz]);
-  await scan(one, luz);
-  await type(two, password[mar]);
-  await first(two, mar, true);
+  await type(one, password[mar]);
+  await scan(one, mar);
   await press(two);
-  await choose(two, mar);
-  await confirm(one);
-  await first(one, luz, true);
-  changed();
-  step("both people finish, each with their own account");
-  await press(one);
-  await choose(one, luz);
-  await type(one, password[luz]);
-  await scan(one, luz);
-  await confirm(one);
-  await form(one);
-  changed(luz);
-  seeds[luz] = await seedOf(one);
-  await signIn(one, luz, password[luz], seeds[luz]);
-  assert.deepEqual(await session(one), { status: 200, owner: false, role: "client", guest: true });
-  await type(two, password[mar]);
-  await first(two, mar, true);
-  assert.equal((await session(one)).guest, true, "Until they go on, the session of the other person stays");
+  await first(two, luz, true);
   await press(two);
-  await choose(two, mar);
-  assert.equal((await session(one)).status, 401);
-  await type(two, password[mar]);
-  await scan(two, mar);
+  await choose(two, luz);
+  step("the code typed in the first tab reaches nobody, and the second person finishes");
+  await confirm(one);
+  await dead(one);
+  changed();
+  await type(two, password[luz]);
+  await first(two, luz, true);
+  await press(two);
+  await choose(two, luz);
+  await type(two, password[luz]);
+  await scan(two, luz);
   await confirm(two);
   await form(two);
+  changed(luz);
+  seeds[luz] = await seedOf(two);
+  await signIn(two, luz, password[luz], seeds[luz]);
+  assert.deepEqual(await session(two), { status: 200, owner: false, role: "client", guest: true });
+  step("what the administrator left at the code is of no use to the person who came after");
+  await follow(one, mar);
+  await dead(one, luz);
+  assert.equal((await session(two)).guest, true);
+  changed();
+  step("the administrator finishes with another link");
+  await resend(second);
+  known = factors();
+  await follow(one, mar);
+  await first(one, mar);
+  assert.equal((await session(two)).guest, true, "Until they go on, the session of the other person stays");
+  await press(one);
+  await choose(one, mar);
+  assert.equal((await session(two)).status, 401);
+  await type(one, password[mar]);
+  await scan(one, mar);
+  await confirm(one);
+  await form(one);
   changed(mar);
-  seeds[mar] = await seedOf(two);
-  await signIn(two, mar, password[mar], seeds[mar]);
-  assert.deepEqual(await session(two), { status: 200, owner: false, role: "admin", guest: false });
+  seeds[mar] = await seedOf(one);
+  await signIn(one, mar, password[mar], seeds[mar]);
+  assert.deepEqual(await session(one), { status: 200, owner: false, role: "admin", guest: false });
   const clean = await newPage();
   await clean.goto(origin + "/auth/oidc/login");
   await signIn(clean, luz, password[luz], seeds[luz]);
@@ -261,10 +289,10 @@ export async function sharedBrowser(tools) {
   step("a recovery in the browser of somebody else closes their portal too");
   cli("recover", luz);
   known = factors();
-  const recovery = await newTab(two);
+  const recovery = await newTab(one);
   await follow(recovery, luz);
   await first(recovery, luz);
-  assert.equal((await session(two)).role, "admin");
+  assert.equal((await session(one)).role, "admin");
   await press(recovery);
   await choose(recovery, luz);
   await closed(recovery, true);
@@ -279,6 +307,34 @@ export async function sharedBrowser(tools) {
   changed(luz);
   await signIn(recovery, luz, password[luz], await seedOf(recovery));
   assert.equal((await session(recovery)).guest, true);
+
+  step("an enrolment left halfway ends by itself");
+  cli("recover", luz);
+  known = factors();
+  const grant = `authentik_core_token WHERE identifier='invite-${subject(luz)}'`;
+  await follow(recovery, luz);
+  await first(recovery, luz);
+  await press(recovery);
+  await choose(recovery, luz);
+  assert.equal(database(`SELECT expires BETWEEN now() + interval '14 minutes' AND now() + interval '15 minutes' FROM ${grant}`, "authentik"), "t");
+  database(`UPDATE ${grant.replace(" WHERE", " SET expires=now() WHERE")}`, "authentik");
+  await type(recovery, secret());
+  await dead(recovery);
+  await follow(recovery, luz);
+  await dead(recovery);
+  changed();
+  cli("recover", luz);
+  known = factors();
+  await follow(recovery, luz);
+  await first(recovery, luz);
+  await press(recovery);
+  await choose(recovery, luz);
+  await type(recovery, password[luz]);
+  await scan(recovery, luz);
+  await confirm(recovery);
+  await form(recovery);
+  changed(luz);
+  await signIn(recovery, luz, password[luz], await seedOf(recovery));
 
   step("somebody without access any more leaves the browser free for the others");
   database(`DELETE FROM oiksys_identities WHERE subject='${subject(luz)}'`);
@@ -297,28 +353,40 @@ export async function sharedBrowser(tools) {
   const key = new URL(await invitation(earlier)).searchParams.get("invitation_token");
   await recovery.goto(login + "/if/flow/company-start/?" + new URLSearchParams({ next: "/if/flow/company-activate/?flow_token=" + key }));
   await first(recovery, earlier);
+  const late = await newPage();
+  await follow(late, earlier);
+  await first(late, earlier);
   await press(recovery);
   await choose(recovery, earlier);
 
-  step("a sign-in that another tab replaced says what to do and opens nobody else's portal");
+  step("an answer that is lost costs a reload, and another browser with the same link cannot undo what was saved");
   password[earlier] = secret();
   await type(recovery, password[earlier]);
   await scan(recovery, earlier);
   const phone = await copied(recovery);
   assert.ok(phone === await seedOf(recovery), "The button copied something else");
-  // An answer that never came costs a reload, not the account that is already in the app.
-  await recovery.route("**/api/v3/flows/executor/**", route => route.fulfill({ status: 503 }), { times: 1 });
-  await otp(recovery).fill(await nextCode(phone));
-  await press(recovery);
-  const lost = recovery.locator("ak-stage-flow-error ak-empty-state > span");
-  await lost.waitFor({ state: "attached" });
-  assert.equal(await ours(lost), JSON.stringify(copy.reload));
+  async function lose(reply) {
+    await recovery.route("**/api/v3/flows/executor/**", reply, { times: 1 });
+    await otp(recovery).fill(await nextCode(phone));
+    await press(recovery);
+    const lost = recovery.locator("ak-stage-flow-error ak-empty-state > span");
+    await lost.waitFor({ state: "attached" });
+    assert.equal(await ours(lost), JSON.stringify(copy.reload));
+  }
+  // First the request does not arrive. Then it does, and what is lost is the answer.
+  await lose(route => route.fulfill({ status: 503 }));
   await recovery.reload();
   await scan(recovery, earlier);
   assert.ok(phone === await seedOf(recovery), "The page gave another key");
-  await confirm(recovery);
+  await lose(async route => { await route.fetch({ maxRedirects: 0 }); await route.fulfill({ status: 503 }); });
+  await press(late);
+  await dead(late);
+  await late.context().close();
+  await recovery.reload();
   await form(recovery);
   changed(earlier);
+
+  step("a sign-in that another tab replaced says what to do and opens nobody else's portal");
   const last = await newTab(recovery);
   await last.goto(origin + "/auth/oidc/login");
   await form(last);

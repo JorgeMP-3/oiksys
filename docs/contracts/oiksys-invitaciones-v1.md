@@ -173,9 +173,14 @@ The [standalone server](../install.md) brings its own gateway, for its Authentik
 
 - **It asks everybody for the second factor**, whatever the role or the person has. `grupo-mfa` is answered and changes
   nothing.
-- Its links last until the person finishes or 24 hours, whichever comes first, and are only in the mail: no log or event
-  keeps them. Until then the same link goes back to the enrolment. Every step looks again at whether the link is still the
-  last one, so the earlier one stops working when another goes out.
+- Its links work once and last 24 hours, and are only in the mail: no log or event keeps them. Opening one spends nothing.
+  **Continuar** spends it, and only one browser can. Every step looks again at whether the enrolment comes from the last
+  link, so the earlier one stops working when another goes out.
+- **What somebody leaves halfway is of no use to whoever sits down next.** After **Continuar** the enrolment goes on only
+  in that browser, for 15 minutes, also after a reload or an answer that was lost. It ends before that if somebody goes on
+  with another link there, or signs in. From then on the link, the history and the open tab say that the link no longer
+  works and to ask whoever sent it for another. Nothing of a password or a second factor left halfway remains valid.
+  During those 15 minutes, and if nobody else does either thing, whoever uses that browser can go on with it.
 - In the [Tailscale lab](../tailnet-lab.md) the invitation and issuer use the HTTPS sign-in port.
   The return address uses the HTTPS portal port on the same host. Mail stays in the lab inbox.
 - The first owner is linked once, in an empty database. No account is linked by its address.
@@ -188,7 +193,8 @@ The [standalone server](../install.md) brings its own gateway, for its Authentik
 - **What somebody types goes to the account of the link in their own tab, or to none.** A browser holds one enrolment or
   sign-in at a time, whatever the tab, so opening another link or the sign-in page replaces the one that was halfway.
   Each step checks, before it shows or saves anything, that the enrolment in progress is the one of the link in that tab
-  and that nobody has signed in since. If not, the tab goes back to its first page, says why and can finish from there.
+  and that nobody has signed in since. If not, it saves nothing. The tab goes back to its first page, says why and can
+  finish from there, unless its link was already spent and the enrolment has ended as above.
 
 #### Leaving the portal before an enrolment
 

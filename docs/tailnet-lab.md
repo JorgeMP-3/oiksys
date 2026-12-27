@@ -75,8 +75,8 @@ browser profile for another Authentik installation on this name. This mode is on
 
 ## If a rehearsal is interrupted
 
-- The same link opens the enrolment until it is finished. A stop and start empties the temporary inbox. Before the owner's first
-  sign-in, the operator can send a new invitation with `sudo deploy/server/oiksys resend`. For an unfinished
+- After **Continuar** there are 15 minutes to finish, in that same browser. Then the link no longer works. A stop and
+  start empties the temporary inbox. Before the owner's first sign-in, the operator can send a new invitation with `sudo deploy/server/oiksys resend`. For an unfinished
   team or guest account, resend from **Administración → Altas y bajas**. Use only the newest email.
 - Serve shares one source address across the lab. The first ten password submissions in a 60-second window
   count across users, including successful attempts. Further attempts must wait until the window ends.

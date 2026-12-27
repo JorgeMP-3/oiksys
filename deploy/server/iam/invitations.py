@@ -98,8 +98,9 @@ def issue(user, request_id, recovery=False):
     flow = Brand.objects.get(default=True).flow_recovery
     if not flow or flow.slug != "company-activate":
         raise RuntimeError("Activation not configured")
-    # The flow reads this link on every step and deletes it at the end. Resuming the plan of a token instead would
-    # spend the link on the first page and add to it whatever plan the browser already had.
+    # The flow reads this grant on every step, gives it another key when the person goes on and deletes it at the end.
+    # Resuming the plan of a token instead would spend the link on the first page and add to it whatever plan the
+    # browser already had.
     token = FlowToken.objects.create(identifier="invite-" + str(user.uuid), user=user, flow=flow, expires=expires,
                                      _plan=FlowToken.pickle(FlowPlan(flow.pk.hex)))
     send(user.email, "https://" + os.environ["LOGIN"] + "/if/flow/company-activate/?invitation_token=" + token.key)

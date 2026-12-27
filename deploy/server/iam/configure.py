@@ -78,6 +78,8 @@ if not user.is_authenticated or request.context.get("application"):
 request.context["flow_plan"].context["deny_message"] = {TEXT["whoseSession"]!r}.format(email=user.email)
 return True
 """
+# Once somebody goes on, how long an enrolment left halfway stays open in that browser. The first page says it too.
+MINUTES = 15
 # All the tabs of a browser share one Authentik session, and a session holds a single plan. Each request carries the
 # address of its own tab, and with it the invitation that the person has in front of them. Every step compares it with
 # the plan before showing or saving anything, so what they type can only reach that account.
@@ -92,7 +94,16 @@ link = address.get("invitation_token")
 # The portal sends the browser back with the state of the plan. It never sees the link.
 if not link and address.get("state") and address["state"] == plan.get("state"):
     link = plan["invitation_token"]
-grant = FlowToken.objects.filter(key=link or "", flow__slug="company-activate", user__is_active=True).first()
+# Going on spends the link: its grant takes another key, which only this browser has. It is in the plan, and in the
+# session in case another tab replaces the plan. Whoever goes on with another link leaves a new session here, and an
+# enrolment left halfway is of no use to anybody who has signed in.
+started = http.session.get("company_started", {})
+if plan.get("key") and plan["invitation_token"] == link:
+    started = http.session["company_started"] = dict(link=link, key=plan["key"])
+elif http.user.is_authenticated:
+    started = {}
+key = started["key"] if link and started.get("link") == link else link
+grant = FlowToken.objects.filter(key=key or "", flow__slug="company-activate", user__is_active=True).first()
 # Finishing deletes the link. The first sign-in ends it even if that last step was lost.
 if grant and grant.user.last_login and (
         grant.user.last_login.timestamp() > grant.user.attributes.get("grant", {}).get("recovery", 0)):
@@ -130,12 +141,23 @@ if http.method == "POST":
     http.session["company_again"] = str(grant.user.uuid)
 return True
 """
-# Nobody has finished with this link, so a factor confirmed here belongs to an attempt that was abandoned.
-LEAVE = TAB + """
+# Spend the link. If two browsers press at once only one changes the key, and the other finds a dead link. Nobody has
+# finished with this grant, so a factor confirmed here belongs to an attempt that was abandoned.
+LEAVE = TAB + f"""
+import secrets
+from datetime import timedelta
+from django.utils.timezone import now
+from authentik.core.models import Token
 from authentik.stages.authenticator_totp.models import TOTPDevice
-if mine:
-    TOTPDevice.objects.filter(user=grant.user).delete()
-return mine
+if not mine:
+    return False
+plan["key"] = secrets.token_urlsafe(48)
+if not Token.objects.filter(pk=grant.pk, key=grant.key).update(
+        key=plan["key"], expires=now() + timedelta(minutes={MINUTES})):
+    del plan["key"]
+    return False
+TOTPDevice.objects.filter(user=grant.user).delete()
+return True
 """
 # The portal keeps its own session in this browser, and only its own address can remove that cookie. Go there and back
 # before asking for a password. The signature stops anybody else's link from signing people out.
