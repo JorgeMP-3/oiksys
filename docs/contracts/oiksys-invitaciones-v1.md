@@ -174,12 +174,12 @@ The [standalone server](../install.md) brings its own gateway, for its Authentik
   nothing.
 - Its links work once and last 24 hours, and are only in the mail. Every step looks again at whether the link is still the
   last one, so the earlier one stops working when another goes out.
-- Opening an invitation or recovery link leaves existing sessions alone. Continuing with a valid grant signs this
-  browser out of Authentik before it can set credentials. Each step requires the recipient of the current grant and
-  a signed-out browser. The invited person signs in with both factors, replacing the previous portal session.
 - The first owner is linked once, in an empty database. No account is linked by its address.
 - `anular` deletes the name, the address, the password and the second factor, and keeps a disabled account with the
   `solicitud`, so that a late retry invites nobody.
+- Opening an invitation or recovery link leaves existing sessions alone. Continuing with a valid grant signs this
+  browser out of Authentik before it can set credentials. Each step requires the recipient of the current grant and
+  a signed-out browser. The invited person signs in with both factors, replacing the previous portal session.
 
 It takes one more order, `recover`, with `{"subject", "email", "solicitud"}`. The portal never sends it: the server's
 operator does, with `oiksys recover <address>`, for somebody who lost their phone or their password.
