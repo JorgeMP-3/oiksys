@@ -24,7 +24,7 @@ export function mountHelp(place, { help, about, news, data, guides, who, tell, c
   const pageOf = (to) => { const [name, query] = to.split("?"); return /^(\/|https?:)/.test(to) ? to : pages[name] + (query ? "?" + query : ""); };
   const ref = (item) => `${help.nameOf(item.repo)} #${item.number}`;
   /** What went wrong, and what the module itself says of it. */
-  const why = (problem) => { const said = problem.unread ? a.unread : problem.action === "person" && problem.kind === "changed" ? a.changed : [problemText(problem), problem.said].filter(Boolean).join(" "); return problem.earlier ? a.ofEarlier(said) : said; };
+  const why = (problem) => { const said = problem.unread ? (problem.mine ? a.mineUnread : a.unread) : problem.mine ? a.mine : problem.action === "person" && problem.kind === "changed" ? a.changed : [problemText(problem), problem.said].filter(Boolean).join(" "); return problem.earlier ? a.ofEarlier(said) : said; };
   const again = (click) => html`<button type="button" @click=${click}>${W.retry}</button>`;
   const notDone = (problem) => problemLine(why(problem), problem.unread ? again(() => help.loadAdmin()) : nothing);
   const whom = (sentence) => sentence.replace("{who}", () => who() ?? p.anyone), denied = () => empty(who() === null ? [p.denied[0]] : p.denied.map(whom));

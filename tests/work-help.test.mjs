@@ -464,6 +464,37 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       await unread.waitFor({ state: "detached" });
     });
 
+    open("what was saved though its answer was lost is not said to be unsaved, nor somebody else's", "admin", async ({ page, go }) => {
+      const save = panel(page).getByRole("button", { name: "Guardar permisos" }), enters = panel(page).getByLabel("Puede entrar en Problemas"), other = panel(page).getByLabel("OIKSYS", { exact: true }), saved = page.locator(".ok-done", { hasText: "Permisos guardados" });
+      const says = (text) => panel(page).getByRole("alert").getByText(text).waitFor();
+      /** The module saves the next one, and what is between answers with a failure. What there is cannot be read either. */
+      const lost = async () => {
+        await page.route("**/api/issues/admin", (route) => route.fulfill({ status: 503, json: { error: "unavailable" } }));
+        await page.route("**/api/issues/admin/user", async (route) => { await route.fetch(); await route.fulfill({ status: 502, body: "" }); }, { times: 1 });
+        await save.click();
+        await says("No se sabe si se ha guardado.");
+      };
+      await go("/next/guias/?ver=problemas&abrir=persona-p-ana");
+      await save.waitFor();
+      const before = await other.isChecked(), entered = await enters.isChecked();
+      await other.setChecked(!before);
+      await lost();
+      await page.unroute("**/api/issues/admin");
+      await save.click();
+      await saved.waitFor();
+      assert.deepEqual([await other.isChecked(), await panel(page).getByRole("alert").count()], [!before, 0]);
+      // Something else is saved after it. It leaves the person as they were, for the rest.
+      await other.setChecked(before);
+      await lost();
+      await enters.setChecked(!entered);
+      await save.click();
+      await says("Puede ser por tu cambio anterior.");
+      await page.unroute("**/api/issues/admin");
+      await panel(page).getByRole("button", { name: "Reintentar" }).click();
+      await says("Se guardó tu cambio anterior, y este no. Mira lo que hay ahora y vuelve a intentarlo.");
+      assert.deepEqual([await other.isChecked(), await enters.isChecked()], [before, !entered]);
+    });
+
     open("the problem that was open goes when it is not theirs to read, whatever the rest answers", "ok", async ({ page, change, go }) => {
       const back = () => page.evaluate(() => { const set = (hidden) => { Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden }); document.dispatchEvent(new Event("visibilitychange")); }; set(true); set(false); });
       const seen = () => page.evaluate(() => /El tablero no guarda|Al mover una columna/.test(document.title + document.body.textContent));
