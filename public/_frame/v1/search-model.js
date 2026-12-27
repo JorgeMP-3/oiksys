@@ -74,7 +74,7 @@ const wordsOf = (text) => fold(text).split(/[^a-z0-9]+/).filter(Boolean);
  * Every page the box can lead to: the entries of this person's menu (so only what they may see), then the
  * views of Ayuda, the list of everything, the person's own page (My profile), the application sheets and written guides of pages.js that have a name in
  * es.js (`search.pages`), and the guides of Guías, recorded or not.
- * @param {object | null} menu  the whole list the server wrote for this person (`catalogue`), what menuFor returned, or
+ * @param {object | null} menu  the whole list the server wrote for this person (`catalogue`, and `news`), what menuFor returned, or
  *   null while it is not known
  * @param {Record<string, string>} pages  pages.js
  * @param {object} t  the `search` words of es.js; @param {object} [groups]  the menu's group titles
@@ -91,7 +91,7 @@ export function pagesOf(menu, pages, t, groups = {}, guides = null) {
   for (const group of menu?.catalogue ?? []) for (const item of group.items) add(item.label, item.href, group.id === "pages" ? "" : groups[group.id] ?? "", t.also?.[item.id]);
   // The views of Ayuda with an address of their own, for who has them, and the list of everything they may open.
   const listed = new Map((menu?.catalogue ?? []).flatMap((group) => group.items.map((item) => [item.id, item]))), help = listed.get("guias");
-  if (help) for (const [id, title, view, also] of t.views ?? []) if (listed.has(id)) add(title, `${help.href}?ver=${view}`, help.label, also);
+  if (help) for (const [id, title, view, also] of t.views ?? []) if (id === "news" ? menu.news === true : listed.has(id)) add(title, `${help.href}?ver=${view}`, help.label, also);
   if (listed.size) { add(t.all, pages?.all, "", t.also?.all); if (help && pages?.conexiones) add(t.connections, `${help.href}?abrir=conexiones`, help.label); }
   for (const item of menu?.top ?? []) add(item.label, item.href);
   for (const area of menu?.areas ?? []) for (const item of area.items) add(item.label, item.href, groups[area.id] ?? "");

@@ -89,16 +89,16 @@ test("the part of who administers says that it could not be read, and is asked f
 });
 
 test("the module's own sentence is said, and a code never is", async () => {
-  let answer = { status: 502, body: { error: "GitHub no ha respondido. Vuelve a intentarlo en unos minutos." } };
+  let answer = { status: 400, body: { error: "Revisa el título y la descripción." } };
   const { help } = page({ items: [problem(1)], admin: administration(), write: () => answer });
   await help.load();
   help.tell({ title: "Algo" });
   await help.submit("");
-  assert.deepEqual([help.state().form.problem, help.state().form.said], ["failed", "GitHub no ha respondido. Vuelve a intentarlo en unos minutos."]);
+  assert.deepEqual([help.state().form.problem, help.state().form.said], ["failed", "Revisa el título y la descripción."]);
   help.write({ title: "Algo más" });
   assert.equal(help.state().form.said, null, "and it leaves when something changes");
   await help.drop("one@example.com");
-  assert.equal(help.state().problem.said, "GitHub no ha respondido. Vuelve a intentarlo en unos minutos.");
+  assert.equal(help.state().problem.said, "Revisa el título y la descripción.");
   answer = { status: 503, body: { error: "unavailable" } };
   await help.submit("");
   await help.drop("one@example.com");
@@ -149,6 +149,120 @@ test("after a long while away nothing stays that could not be read again, but wh
   assert.deepEqual([Boolean(help.state().admin), help.state().adminDown, help.state().done.title], [true, true, "Ana"]);
   await help.fresh(true);
   assert.deepEqual([help.state().admin, help.state().adminDown, help.state().done], [null, true, null]);
+});
+
+test("what somebody else changes in the permissions is not undone by saving others", async () => {
+  const ANA = { id: "ana", label: "Ana", active: true, createRepos: [REPO], grants: [], revision: 1 }, OTHER = "ejemplo/plane", sent = [];
+  let help, module, refuse = false;
+  // The module: it takes only what was decided over the last revision.
+  const write = (url, body) => {
+    sent.push(body);
+    const { users } = module.admin, user = users.find((one) => one.id === body.id);
+    if (refuse) return { status: 503, body: { error: "unavailable" } };
+    if (body.revision !== user.revision) return { status: 409, body: { error: "Los permisos han cambiado. Recarga el panel." } };
+    module.admin = { ...module.admin, users: [{ ...user, active: body.active, createRepos: body.createRepos, revision: user.revision + 1 }] };
+    return { status: 200, body: {} };
+  };
+  const elsewhere = (change) => { const [user] = module.admin.users; module.admin = { ...module.admin, users: [{ ...user, ...change, revision: user.revision + 1 }] }; };
+  const now = () => { const [{ active, createRepos }] = module.admin.users; return { active, createRepos }; }, shown = () => [help.ticked("ana"), help.ticked("ana", REPO), help.ticked("ana", OTHER)];
+  const start = async () => { ({ help, module } = page({ admin: administration({ users: [ANA], repositories: [REPO, OTHER] }), search: "?ver=problemas&abrir=persona-ana", write })); await help.load(); };
+  // Read again meanwhile: what the other took away is seen, and what is changed here stays.
+  await start();
+  help.pick("ana", true, OTHER);
+  elsewhere({ active: false });
+  await help.load({ quiet: true });
+  assert.deepEqual(shown(), [false, true, true]);
+  assert.equal(await help.allow("ana"), true);
+  assert.deepEqual([now(), shown(), help.state().picked], [{ active: false, createRepos: [REPO, OTHER] }, [false, true, true], null]);
+  // Not read again yet: the module says no, and the next time it goes over what there is.
+  await start();
+  help.pick("ana", false, REPO);
+  elsewhere({ active: false });
+  assert.equal(await help.allow("ana"), false);
+  assert.deepEqual([help.state().problem.kind, shown(), now()], ["changed", [false, false, false], { active: false, createRepos: [REPO] }]);
+  await help.allow("ana");
+  assert.deepEqual(now(), { active: false, createRepos: [] });
+  // Ticked and unticked again, it is as it was: what somebody else does with it is seen.
+  await start();
+  help.pick("ana", false);
+  help.pick("ana", true);
+  elsewhere({ active: false });
+  await help.load({ quiet: true });
+  assert.equal(help.ticked("ana"), false);
+  // A failure takes nothing of it, and leaving the person does.
+  help.pick("ana", true, OTHER);
+  refuse = true;
+  await help.allow("ana");
+  assert.deepEqual(shown(), [false, true, true]);
+  help.go({ abrir: null });
+  assert.equal(help.state().picked, null);
+});
+
+test("what was saved is what is seen, also when it cannot be read again", async () => {
+  const { help, broken } = page({ admin: administration(), search: "?ver=problemas&abrir=persona-ana" });
+  await help.load();
+  help.pick("ana", false);
+  broken.set("admin", 503);
+  assert.equal(await help.allow("ana"), true);
+  assert.deepEqual([help.ticked("ana"), help.state().picked, help.state().adminDown], [false, null, true]);
+});
+
+test("a problem goes as soon as it is not theirs to read, whatever the rest answers", async () => {
+  const titles = (help) => JSON.stringify([help.state().list.items, help.state().item, help.state().done]);
+  // Nothing at all is theirs any more; or this one alone, with the list or the page of it not answering.
+  for (const [me, list] of [[403, null], [null, null], [null, 503]]) {
+    const { help, module, broken } = page({ items: [problem(1), problem(2)], search: `?ver=problemas&abrir=${REPO}/1` });
+    await help.load();
+    await help.openItem();
+    assert.match(titles(help), /Problema 1/);
+    if (me) broken.set("me", me); else module.items = [problem(2)];
+    if (list) broken.set("issues 0", list);
+    await help.fresh();
+    assert.equal(help.state().item.kind, "gone", `${me} ${list}`);
+    assert.doesNotMatch(titles(help), /Problema 1/);
+    assert.equal(/Problema 2/.test(titles(help)), !me, "the others stay");
+    // It is theirs again: it comes back by itself.
+    broken.clear();
+    module.items = [problem(1)];
+    await help.fresh();
+    await new Promise(setImmediate);
+    assert.deepEqual([help.state().item.kind, numbers(help)], ["ready", [1]]);
+  }
+});
+
+test("an answer that was on its way does not bring back a problem that is not theirs any more", async () => {
+  const { help, broken } = page({ items: [problem(1)], search: `?ver=problemas&abrir=${REPO}/1` });
+  await help.load();
+  const late = help.openItem();
+  broken.set("me", 403);
+  await help.fresh();
+  await late;
+  assert.equal(help.state().item.kind, "gone");
+});
+
+test("an open problem says that it could not be read when nothing answers, and does not wait for ever", async () => {
+  const { help, broken } = page({ items: [problem(1)], search: `?ver=problemas&abrir=${REPO}/1` });
+  broken.set("me", 503).set("issue", 503);
+  await help.load();
+  await new Promise(setImmediate);
+  assert.deepEqual([help.state().list.kind, help.state().item.kind], ["down", "down"]);
+});
+
+test("a refusal of the administration is that they do not administer any more, and it names nobody after it", async () => {
+  const { help, broken, module } = page({ items: [problem(1)], admin: administration(), search: "?ver=problemas&abrir=persona-ana", write: (url, body) => (body.active === false ? { status: 403, body: { error: "Operación no permitida." } } : { status: 200, body: {} }) });
+  await help.load();
+  await help.share("ana", problem(1), "Ana");
+  broken.set("admin", 403);
+  await help.fresh();
+  const { admin, team, done } = help.state();
+  assert.deepEqual([help.administers(), admin, team, done], ["denied", null, null, null]);
+  // The same when it is what they were doing that is refused.
+  broken.clear();
+  await help.fresh();
+  help.pick("ana", false);
+  module.admin = null;
+  await help.allow("ana");
+  assert.deepEqual([help.administers(), help.state().picked, help.state().problem], ["denied", null, null]);
 });
 
 test("whoever stops administering the problems is left without what only who administers sees", async () => {
