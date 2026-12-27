@@ -110,7 +110,7 @@ again.** Nothing it sends is taken for HTML, nor for a link.
   Each item needs an `id` and a `title`, in text and not empty, and no other item may have that `id`. The rest is optional. `due` is `YYYY-MM-DD` or `null`:
   the day says in which group it goes, by [the day of the company](#data), and without one it is «Sin fecha». The row opens the page of the application with `?item=<id>`. An answer with
   something else, such as a `due` that is not a day or a `client` without `id` and `name`, is not believed by halves: Inicio says that
-  the application could not be read. A text that is too long is cut with «…»: 200 characters in
+  the application could not be read. The same with more than 500 items or 512 KB. A text that is too long is cut with «…»: 200 characters in
   `title` and in the name, 120 in `context` and 2,000 in `text`.
 - **The name of the client** may be missing, and it is better so: an application keeps the identifier. Inicio then writes it, also first in the line under the title, from the clients
   [this person sees](oiksys-bff-my-clients-v1.md). Of any other, or while that list cannot be read, the row is there without a name.
@@ -119,7 +119,7 @@ again.** Nothing it sends is taken for HTML, nor for a link.
   This version reads neither: it is finished in the application.
 - **`interfaz.cliente`** becomes `endpoint` on a block `app:<nombre>`. A GET with `?client=<cl_…>` returns
   `{ "schema_version": "oiksys-work.v1", "client_id": "cl_…", "items": [{ "label": "Próxima cita", "text": "28 dic · 17:30 · Clase de piano" }] }`.
-  With another client than the one asked for it is an error. Without items, or with a 403 or a 404, there is no block. Its link opens the page of the
+  With another client than the one asked for it is an error, and so are more than 50 items or 512 KB. Of each `label` 80 characters are shown, and of each `text`, 500. Without items, or with a 403 or a 404, there is no block. Its link opens the page of the
   application with the same `?client=`, and there the application shows what the block says of that client.
 - **Whoever opens its page without permission gets a page.** The menu has the application for anybody with one of its permissions, also without
   `leer`. The application answers 403 to whoever may not read, and the portal shows [«Sin acceso»](oiksys-shell-v1.md#sin-acceso) in its place.

@@ -42,7 +42,21 @@ function end(session) {
   session.clear();
 }
 
-/** `fetch` for this site with the person's session: the same arguments and the same answer, while the session lasts. */
+/** The body as text, if it does not go over `most` bytes. What is longer is not read to the end. */
+async function short(response, most) {
+  const reader = response.body.getReader(), decoder = new TextDecoder();
+  for (let text = "", size = 0; ;) {
+    const { done, value } = await reader.read();
+    if (done) return text + decoder.decode();
+    if ((size += value.length) > most) { reader.cancel().catch(() => {}); throw Object.assign(new Error("too_large"), { status: 502, code: "too_large" }); }
+    text += decoder.decode(value, { stream: true });
+  }
+}
+
+/**
+ * `fetch` for this site with the person's session: the same arguments and the same answer, while the session lasts. `most`,
+ * how many bytes it may have when whoever answers is an application of the installation, which could send any.
+ */
 export async function ask(url, options = {}) {
   const session = sessionHere(), over = () => session.state === "over";
   // What was asked before the end never arrives: neither the answer nor its failure, which would paint «Reintentar».
@@ -59,6 +73,6 @@ export async function ask(url, options = {}) {
   }
   if (over()) return never;
   // The body arrives later than the status, and the session may end in between.
-  for (const name of ["json", "text"]) if (typeof response?.[name] === "function") { const body = response[name].bind(response); response[name] = () => whileOpen(body()); }
+  for (const name of ["json", "text"]) if (typeof response?.[name] === "function") { const body = options.most ? () => short(response, options.most).then(name === "json" ? JSON.parse : String) : response[name].bind(response); response[name] = () => whileOpen(body()); }
   return response;
 }

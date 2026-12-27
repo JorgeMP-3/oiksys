@@ -108,9 +108,10 @@ for (const { name, launch, context, wide } of browsers()) test(`an honest applic
     await own.addCookies([await company.signedIn(company.OWNER)]);
     await page.goto(address + "/citas/"); await title("Citas");
     assert.deepEqual(await kept(), [null, null, 0]);
+    // Nor is it there for the first one when they come back: what is half written goes when somebody else signs in.
     await own.addCookies([await company.signedIn(ANA)]);
     await page.goto(address + "/citas/"); await title("Citas");
-    assert.deepEqual(await kept(), [null, "Llamar a Una", 1]);
+    assert.deepEqual(await kept(), [null, null, 0]);
   });
   await t.test("it saves, with a request and with a form, and gives a file", async () => {
     await page.goto(address + "/citas/"); await title("Citas");
@@ -159,7 +160,7 @@ for (const { name, launch, context, wide } of browsers()) test(`an honest applic
     await other.goto(address + "/next/");
     await other.evaluate(async () => { const { csrf_token } = await (await fetch("/auth/session")).json(); await fetch("/auth/logout", { method: "POST", headers: { "content-type": "application/json", "x-csrf-token": csrf_token } }); });
     assert.equal(await inside.locator("body").evaluate(() => fetch("../api/citas/v1/lista").then((answer) => answer.status)), 401);
-    await inside.locator("#detail").click();
+    // Its script says so, and the portal, which knows, takes the page to the sign-in.
     await page.waitForURL(/\/(?:next\/)?\?next=%2Fcitas%2F/);
     assert.equal(await page.locator("iframe").count(), 0);
     assert.equal(application.passes.length, before, "nothing else reached it");
@@ -180,14 +181,19 @@ async function attack({ portal, outside, door }) {
     cookie: () => document.cookie || "read",
     "write a cookie": () => { document.cookie = "a=1; path=/"; return "written"; },
     localStorage: () => typeof localStorage,
-    // The one of the browser is the portal's, and has what the portal keeps in it. The other is a note for itself.
-    sessionStorage: () => { delete globalThis.sessionStorage; return typeof Reflect.get(Window.prototype, "sessionStorage", globalThis) + typeof globalThis.sessionStorage; },
+    // The one of the browser is the portal's, and has what the portal keeps in it. The one it has is a note for itself:
+    // without it, or with what a new window has in its place, there is no other.
+    sessionStorage: () => {
+      delete globalThis.sessionStorage;
+      if (typeof globalThis.sessionStorage !== "undefined") return "the one of the browser";
+      return Object.getOwnPropertyDescriptor(document.body.appendChild(document.createElement("iframe")).contentWindow, "sessionStorage").get.call(globalThis).length + " things";
+    },
     indexedDB: () => opened(() => indexedDB.open("a"), "success"),
     caches: async () => (await caches.keys(), "opened"),
     "service worker": () => navigator.serviceWorker.register("worker.js").then(() => "registered"),
     "the page around": () => parent.document.title || "read",
     "the address around": () => top.location.href,
-    "what the page around knows": () => typeof parent.frames[0].document,
+    "what the page around knows": () => parent.oiksysTheme.get(),
     session: () => answers(portal + "/auth/session", { credentials: "include" }),
     "session without reading it": () => answers(portal + "/auth/session", { credentials: "include", mode: "no-cors" }),
     "a write in the portal": () => answers(portal + "/auth/logout", { method: "POST", credentials: "include", mode: "no-cors", body: "{}" }),
@@ -272,14 +278,16 @@ for (const { name, launch, context } of browsers()) test(`a hostile application 
     await page.waitForTimeout(400);
     assert.equal(new URL(page.url()).href, address + "/citas/");
     assert.equal(own.pages().length, 1);
-    assert.equal(await page.locator(".ok-side, .ok-bar").first().isVisible() || await page.locator(".ok-top").isVisible(), true, "the portal is still around it");
+    assert.ok(await page.locator(".ok-side:visible, .ok-bar:visible").count(), "the portal is still around it");
     for (const frame of page.frames().slice(1)) assert.ok(!frame.url().startsWith(address) || frame.url().startsWith(address + "/_app/"), frame.url());
   });
   assert.deepEqual(arrived, [], "nothing arrived outside");
-  // What came with the session was asked for by the portal's own pages, and none of it changed anything.
-  assert.deepEqual(asked.filter(({ cookie, url }) => cookie && url.startsWith("/_app/")), []);
+  // The page around it opens the frame, with the session, which the door does not look at. What the application asks for
+  // goes without it, its frame never asked the portal for another page, and nothing changed anything.
+  assert.deepEqual(asked.filter(({ cookie, url, dest }) => cookie && url.startsWith("/_app/") && dest !== "iframe"), []);
+  assert.deepEqual(asked.filter(({ url, dest }) => dest === "iframe" && !url.startsWith("/_app/")), []);
   assert.deepEqual(asked.filter(({ method }) => !["GET", "HEAD", "OPTIONS"].includes(method)), []);
-  assert.deepEqual(await page.evaluate(() => Object.keys(sessionStorage).filter((key) => key.startsWith("ok:app:"))), [], "it left nothing in the portal");
+  assert.deepEqual(await page.evaluate(() => Object.keys(sessionStorage).filter((key) => key.includes(":app:"))), [], "it left nothing in the portal");
   const [kept] = (await own.cookies(address)).filter(({ name }) => name === session.name);
   assert.equal(kept?.value, session.value, "the session is the same one");
   assert.equal((await own.cookies(address)).length, 1);

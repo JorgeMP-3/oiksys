@@ -230,7 +230,9 @@ export function agentRows(notices) {
 }
 
 const LONG = { title: 200, context: 120, client: 200, text: 2000 };
-const cut = (value, most) => { const whole = text(value); return whole.length > most ? Array.from(whole).slice(0, most - 1).join("").trimEnd() + "…" : whole; };
+/** What an application may send for one list: bytes, and rows. More is not read: it would stop the page for everything else. */
+export const MOST = { bytes: 512 * 1024, rows: 500, about: 50 };
+export const cut = (value, most) => { const whole = text(value); return whole.length > most ? Array.from(whole).slice(0, most - 1).join("").trimEnd() + "…" : whole; };
 /**
  * The rows of an application of the installation (oiksys-work.v1, «Installed applications»): each one opens in it. Its
  * `client` may have only the identifier. One that cannot be a row, or two that a link could not tell apart, and nothing of
@@ -240,7 +242,7 @@ export function applicationRows(value, app) {
   const source = "app:" + app.id, seen = new Set(), said = (value) => value == null || typeof value === "string";
   const right = ({ id, title, due, client, context, text: body }) => text(id) && text(title) && !seen.has(id) && said(context) && said(body) && (due == null || day(due))
     && (client == null || ((text(client.id) || text(client.name)) && said(client.id) && said(client.name)));
-  if (value?.schema_version !== "oiksys-work.v1" || !Array.isArray(value.items)) invalid(source);
+  if (value?.schema_version !== "oiksys-work.v1" || !Array.isArray(value.items) || value.items.length > MOST.rows) invalid(source);
   return value.items.map((item) => {
     if (!item || !right(item)) invalid(source);
     seen.add(item.id);

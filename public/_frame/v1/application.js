@@ -2,7 +2,8 @@
 // application, in a frame of the browser with an origin of its own (docs/application-barrier.md). Somebody unknown wrote
 // what is in there. Nothing it says is believed: it can move inside its own addresses, ask for the page of a client, leave
 // a note for itself and say that something is wrong, which is then asked of the portal.
-import { data as given, ended, startFrame } from "./work-frame.js";
+import { ask } from "./session.js";
+import { drafts, ended, startFrame } from "./work-frame.js";
 import T from "./es-work.js";
 
 const place = document.querySelector("[data-ok-application]");
@@ -14,12 +15,12 @@ function look() {
   const { okTheme: theme, okMode: mode } = document.documentElement.dataset, right = /^[a-z]{1,32}$/.test(theme ?? "") && /^(light|dark)$/.test(mode ?? "");
   return { theme, mode, name: right ? `ok:frame=next;theme=${theme};mode=${mode}` : "" };
 }
-// What the application notes for itself, while this tab is open: of each person, and of nobody else who signs in here.
-const NOTED = `ok:app:${path}:${given.person?.id}`;
-const noted = () => { try { return JSON.parse(sessionStorage.getItem(NOTED)) ?? {}; } catch { return {}; } };
+// What the application notes for itself, while this tab is open: with what this person has half written, and it goes with it.
+const NOTED = "app:" + path;
+const noted = () => { try { return JSON.parse(drafts.get(NOTED)) ?? {}; } catch { return {}; } };
 function keep(notes) {
   const text = notes && typeof notes === "object" ? JSON.stringify(notes) : "";
-  if (given.person?.id && text.length > 1 && text.length <= NOTES) try { sessionStorage.setItem(NOTED, text); } catch { /* private mode */ }
+  if (text.length > 1 && text.length <= NOTES) drafts.set(NOTED, text === "{}" ? "" : text);
 }
 
 /** An address of this application, as the browser would write it, or null. */
@@ -90,7 +91,7 @@ async function wrong(what) {
   frame.remove();
   frame = null;
   if (await ended()) return;
-  const answer = await fetch(location.pathname, { credentials: "same-origin", cache: "no-store" }).catch(() => null);
+  const answer = await ask(location.pathname).catch(() => null);
   if (answer?.status === 403 || answer?.redirected) return location.reload();
   const { title: named, text } = T.application[what], make = (tag, more, ...inside) => { const node = Object.assign(document.createElement(tag), more); node.append(...inside); return node; };
   const again = make("button", { type: "button", className: "ok-btn" }, T.retry), said = make("div", { className: "ok-none" }, make("b", {}, named(title)), make("p", {}, text), make("div", { className: "ok-none-do" }, again));

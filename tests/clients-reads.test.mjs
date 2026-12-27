@@ -52,6 +52,9 @@ test("the block of an application is asked for by client, and is shown only when
   for (let n = 0; n < 3; n++) await assert.rejects(read(client), { status: 502 });
   assert.equal(asked[0], "/api/visits/v1/client?client=a%26b");
   assert.equal(reads.block("app:none"), null);
+  answers.push({ client_id: "a&b", items: [{ label: "x".repeat(200), text: "y".repeat(2000), other: 1 }] }, { client_id: "a&b", items: Array(51).fill({ label: "a", text: "b" }) });
+  assert.deepEqual((await read(client)).items.map((one) => [one.label.length, one.text.length, Object.keys(one).length]), [[80, 500, 2]]);
+  await assert.rejects(read(client), { status: 502 }, "a block is not a list without end");
 });
 
 test("a piece of a client opens in Inicio only when Inicio has it, and where it lives when not", async () => {

@@ -96,6 +96,15 @@ test("a 401 of a module, or of a list that Plane refuses, does not end the sessi
   }
 });
 
+test("an answer longer than what was asked for is not read to the end", async (t) => {
+  let sent = 0, left = false;
+  t.mock.method(globalThis, "fetch", async () => new Response(new ReadableStream({ pull(stream) { sent += 1000; stream.enqueue(new Uint8Array(1000).fill(32)); if (sent >= 1e7) stream.close(); }, cancel() { left = true; } })));
+  await assert.rejects(async () => (await ask("/api/citas/v1/inicio", { most: 5000 })).json(), { status: 502, code: "too_large" });
+  assert.ok(left && sent < 20_000, "it stopped at " + sent);
+  globalThis.fetch.mock.mockImplementation(async () => new Response('{"items":["ñ"]}'));
+  assert.deepEqual(await (await ask("/api/citas/v1/inicio", { most: 5000 })).json(), { items: ["ñ"] });
+});
+
 test("before the page knows who the person is a 401 is an answer, and so is one of a request that was taken back", async (t) => {
   const start = pageOf(t, { known: false }), session = start.ask("/auth/session");
   start.asked[0].answer(401);

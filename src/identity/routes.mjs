@@ -258,7 +258,8 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
             || !await probePerson(db, local, now())) fail(401, 'authentication_required');
         }
         // forward_auth delivers this response directly. A session can also end while issuing or revalidating a pass.
-        if (!behind && ['GET', 'HEAD'].includes(method) && !target.pathname.startsWith('/api/')) signInNext = safeNext(target.pathname);
+        if (['GET', 'HEAD'].includes(method) && !target.pathname.startsWith('/api/')) signInNext = safeNext(target.pathname);
+        if (behind) signInNext = null; // The page around the frame is the one that goes to the sign-in.
         if (!local || local.expires <= now()) {
           if (!behind) await authenticate(req, res); // Run the BFF's invalid-session cleanup.
           fail(401, 'authentication_required');
