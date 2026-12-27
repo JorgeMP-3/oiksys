@@ -87,7 +87,7 @@ test("pages: the menu of the person and the sheets and guides with a name, by th
 test("a page that is now in Ayuda or in Menú completo is found by the name it had, only for who has it", async () => {
   const matrix = JSON.parse(await readFile(new URL("../content/roles.json", import.meta.url), "utf8")), user = { id: "1", is_guest: false, role: "admin" };
   const { catalogue } = personMenu({ matrix, user, see: () => true, readable: new Set(), connected: true, workspace: "demo", tools: [] }).data;
-  const all = pagesOf({ catalogue }, PAGES, T, WORK.all.groups), leads = (text) => pagesFor(all, text).map((page) => [page.title, page.url, page.context]);
+  const all = pagesOf({ catalogue, news: true }, PAGES, T, WORK.all.groups), leads = (text) => pagesFor(all, text).map((page) => [page.title, page.url, page.context]);
   for (const [before, ...found] of [["guías", HELP.title, PAGES.guias, ""], ["noticias", HELP.views.news, `${PAGES.guias}?ver=${VIEWS.news}`, HELP.title], ["incidencias", HELP.views.problems, `${PAGES.guias}?ver=${VIEWS.problems}`, HELP.title],
     ["aplicaciones", WORK.frame.all, PAGES.all, ""], ["galería", WORK.frame.all, PAGES.all, ""], ["cómo se conecta", T.connections, `${PAGES.guias}?abrir=conexiones`, HELP.title]]) assert.deepEqual(leads(before)[0], found, before);
   // By the name they have now as well, and the page keeps its own: the one of before is never what is read.
@@ -95,7 +95,7 @@ test("a page that is now in Ayuda or in Menú completo is found by the name it h
   assert.ok(!all.some((page) => /noticias|incidencias|galería/i.test(page.title)));
   // A company without Plane nor Incidencias (search.js gives it no more addresses) has Ayuda, and none of the sheets.
   const without = pagesOf({ catalogue: catalogue.map((group) => ({ ...group, items: group.items.filter(({ id }) => ["guias", "perfil"].includes(id)) })) }, { perfil: PAGES.perfil, all: PAGES.all }, T, WORK.all.groups);
-  assert.deepEqual(without.map((page) => page.url), [PAGES.guias, PAGES.perfil, `${PAGES.guias}?ver=${VIEWS.news}`, PAGES.all]);
+  assert.deepEqual(without.map((page) => page.url), [PAGES.guias, PAGES.perfil, PAGES.all], "nor the news, where there are none");
 });
 
 test("what is asked: never with fewer than two letters, trimmed, and to the two sources of the contract", () => {

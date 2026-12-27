@@ -4,6 +4,7 @@
 import T from "./es.js";
 import { el, read } from "./dom.js";
 import { guestView } from "./guest-model.js";
+import { forget } from "./session.js";
 import { sessionProblem, signedOut } from "./session-model.js";
 
 const t = T.guestPage, root = document.querySelector("[data-ok-guest]"), $ = (selector) => root.querySelector(selector);
@@ -89,6 +90,7 @@ addEventListener("pageshow", (event) => { if (event.persisted) location.reload()
 try {
   session = await read("/auth/session", { timeout: 65_000 });
   sign(session.user.id);
+  forget(session.user.id);
   known = whose() === session.user.id;
   draw();
 } catch (error) {

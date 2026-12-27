@@ -209,6 +209,8 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.reload();
       await row.waitFor();
       const { x, y, width } = await row.boundingBox();
+      // The page waits for a press one second at most. On a busy machine this one lasts longer than a finger does.
+      await page.evaluate(() => { const later = setTimeout; window.setTimeout = (run, ms, ...rest) => later(run, ms === 1_000 ? 60_000 : ms, ...rest); });
       await page.mouse.move(x + width / 3, y + 8);
       await page.mouse.down();
       const read = page.waitForResponse((answer) => /sections\/plan/.test(answer.url()));
@@ -220,6 +222,23 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.locator("#ok-client-title").getByText("Panadería Calamiga").waitFor();
       await back(page, wide);
       assert.ok(await top() > y, "what arrived meanwhile is there afterwards");
+    });
+
+    open("a press that does not end holds the page back for a moment, and no longer", "/next/clientes/", async ({ page }) => {
+      let arrive;
+      const slow = new Promise((done) => { arrive = done; }), row = client(page, "Panadería Calamiga").getByRole("link");
+      await page.route("**/api/**", async (route) => { if (!/my-clients|client-registry/.test(route.request().url())) await slow; await route.continue(); });
+      await page.reload();
+      await row.waitFor();
+      const { x, y } = await row.boundingBox();
+      await page.mouse.move(x + 20, y + 8);
+      await page.mouse.down();
+      arrive();
+      // What waits for each client makes the rows above it taller: it moves down with the finger still there.
+      const until = Date.now() + 20_000;
+      while ((await row.boundingBox()).y === y && Date.now() < until) await page.waitForTimeout(50);
+      assert.ok((await row.boundingBox()).y > y, "what arrived is seen without lifting it");
+      await page.mouse.up();
     });
 
     open("a new name survives loading the page again, and can be taken back", "/next/clientes/", async ({ page }) => {
