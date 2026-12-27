@@ -302,7 +302,7 @@ test("Webs: what is written in the permissions stays when a save cannot be compa
   await ui.getByText("Esto es lo que hay ahora, con lo tuyo encima").waitFor();
   assert.deepEqual(await written(), ["4", "Lo mío"]);
   // It is saved, and the answer is lost: checking finds it there, and what was written meanwhile goes on.
-  sent = async (route) => { await ask(route.request()); await route.abort(); };
+  sent = async (route) => { await ask(route.request()); await route.fulfill({ status: 502, body: "" }); };
   await save.click();
   await button(ui, "Comprobar").waitFor();
   await why.fill("Lo siguiente");
@@ -311,7 +311,7 @@ test("Webs: what is written in the permissions stays when a save cannot be compa
   assert.deepEqual([await written(), await ui.getByText("Alguien lo ha cambiado antes").count()], [["4", "Lo siguiente"], 0]);
   // Refused after closing: whoever comes back is told that it is of the one before, and nothing of the new one is touched.
   const refused = Promise.withResolvers();
-  sent = async (route) => { await refused.promise; await route.fulfill({ status: 503, json: {} }); };
+  sent = async (route) => { await refused.promise; await route.fulfill({ status: 503, json: { error: { code: "webs_unavailable" } } }); };
   await save.click();
   await page.keyboard.press("Escape");
   await ui.waitFor({ state: "detached" });

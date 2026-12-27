@@ -256,6 +256,8 @@ export function createWebs({ read, send, session, ingest, address, together = TO
     let answer;
     try { answer = await (method === "gzip" ? ingest(url, body) : send(url, body, method)); }
     catch { return { problem: "unknown" }; }
+    // A failure without a code is not of the server of Webs, but of what is between: it may have been saved all the same.
+    if (answer.status >= 500 && typeof answer.body?.error?.code !== "string") return { problem: "unknown" };
     if (answer.status < 200 || answer.status >= 300) {
       const problem = problemOf(answer.status, answer.body?.error?.code).kind;
       if (problem === "denied" && web !== undefined) await rights(web);

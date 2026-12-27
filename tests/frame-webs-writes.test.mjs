@@ -82,8 +82,9 @@ test("the confirmed decision, and only that one, changes the group", async () =>
 });
 
 test("a refusal, conflict, failed or uncertain save never repeats the write", async () => {
-  for (const [status, code] of [[403, "denied"], [409, "changed"], [503, "down"], [200, "unknown"], [null, "unknown"]]) {
-    const { app, writes } = await setup({ answers: status ? [{ status, body: {} }] : [] });
+  // `signed`: the code of the server of Webs. Without it, a failure is of what is between, and it may have been saved.
+  for (const [status, code, signed] of [[403, "denied"], [409, "changed"], [503, "down", "webs_unavailable"], [502, "unknown"], [504, "unknown"], [200, "unknown"], [null, "unknown"]]) {
+    const { app, writes } = await setup({ answers: status ? [{ status, body: signed ? { error: { code: signed } } : status === 504 ? null : {} }] : [] });
     assert.equal(await decide(app), code);
     assert.equal(app.chosen().state, "propuesta");
     assert.equal(writes.length, 1);
