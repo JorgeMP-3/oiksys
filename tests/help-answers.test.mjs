@@ -17,7 +17,8 @@ const OUTSIDE = ["Añadir a pantalla de inicio", "Añadir", "Instalar aplicació
 const THEIRS = { "app-plane": ["ejemplo", "Elementos de trabajo"], "app-vault": ["Accediendo a", "Autoalojado"] };
 
 /** What a person has to find to follow each answer. `s`: { page, go, see, tab, also, found, wide, said }: `see` notes
- * the name it finds, and `also` follows another answer that this one goes through, once for each person. */
+ * the name it finds, and `also` follows another answer that this one goes through, once for each person. `own` opens the
+ * answer at its own address, as a link to it does: for the ones that wait until the session says whose they are. */
 const FOLLOW = {
   "primer-dia": async (s) => { await s.also("inicio"); await s.also("falta"); await s.go(PROFILE); await s.see("Lo que puedes ver y hacer"); },
   sitios: async (s) => {
@@ -121,9 +122,10 @@ const FOLLOW = {
     await who.click();
     for (const name of ["Claro", "Oscuro"]) await s.see(name, s.page.locator(".ok-who-menu:visible").getByRole("button", { name }));
   },
-  menu: async (s) => { await s.also("falta"); await s.go(PROFILE); await s.see("Mi vista"); await s.page.getByRole("button", { name: "Nueva vista" }).waitFor(); },
+  menu: async (s) => { await s.own(); await s.also("falta"); await s.go(PROFILE); await s.see("Mi vista"); await s.page.getByRole("button", { name: "Nueva vista" }).waitFor(); },
   "cuenta-plane": async (s) => { await s.go(HOME); await s.see("Conectar", s.page.getByRole("link", { name: "Conectar" })); },
   clave: async (s) => {
+    await s.own();
     await s.go(PROFILE);
     await s.see("Datos reales para herramientas");
     await s.see("Crear token de 8 horas", s.page.getByRole("button", { name: "Crear token de 8 horas" }));
@@ -140,9 +142,7 @@ const FOLLOW = {
   },
   rol: (s) => FOLLOW.persona(s),
   persona: async (s) => {
-    // From Ayuda, as its button does: from the page itself nothing would be loaded.
-    await s.go(HELP);
-    await s.go(`${ADMIN}#altas`);
+    await (await s.own()).locator(`a[href$="${ADMIN}#altas"]`).click();
     await s.see("Altas y bajas", s.page.getByRole("tab", { name: "Altas y bajas" }).first());
     await s.page.getByLabel(/^Rol de /).first().waitFor();
     await s.page.waitForLoadState("networkidle");
@@ -180,19 +180,20 @@ for (const { name, wide, launch, context } of browsers().filter(({ name }) => na
         await page.evaluate((search) => { history.pushState(null, "", search); dispatchEvent(new PopStateEvent("popstate")); }, `?abrir=${id}`);
         const panel = page.locator(".ok-panel");
         await panel.locator(".ok-panel-title").waitFor();
-        answers.push({ id, said: (await panel.innerText()).replace(/\s+/g, " "), leads: await panel.locator(".ok-panel-do a").evaluateAll((all) => all.map((one) => one.href)) });
+        answers.push({ id, title: await panel.locator(".ok-panel-title").innerText(), said: (await panel.innerText()).replace(/\s+/g, " "), leads: await panel.locator(".ok-panel-do a").evaluateAll((all) => all.map((one) => one.href)) });
       }
       assert.equal(new Set(answers.map(({ said }) => said)).size, answers.length, "each one was open when it was read");
       // Its buttons open something.
       await Promise.all([...new Set(answers.flatMap(({ leads }) => leads))].filter((href) => new URL(href).origin === origin).map(async (href) => { const { status } = await page.evaluate(async (to) => ({ status: (await fetch(to)).status }), href); if (status !== 200) wrong.push(`${href}: ${status}`); }));
       for (const { id, said } of answers) try {
-        const found = new Set(), tools = (names) => {
+        const found = new Set(), tools = (names, which) => {
           const see = async (text, where = page.getByRole("heading", { name: text, exact: true }), press = false) => { await where.first().waitFor(); names.add(text); if (press) await where.first().click(); };
-          return { page, go, wide, said, see, found: names, tab: (label) => see(label, page.getByRole("tab", { name: label, exact: true }), true),
-            also: async (other) => { if (!followed.has(other)) { const own = new Set(); await FOLLOW[other](tools(own)); followed.set(other, own); } for (const name of followed.get(other)) names.add(name); } };
+          const own = async () => { await go(`${HELP}?abrir=${which}`); const panel = page.locator(".ok-panel"); await panel.locator(".ok-panel-title", { hasText: answers.find((one) => one.id === which).title }).waitFor(); return panel; };
+          return { page, go, wide, said, see, own, found: names, tab: (label) => see(label, page.getByRole("tab", { name: label, exact: true }), true),
+            also: async (other) => { if (!followed.has(other)) { const seen = new Set(); await FOLLOW[other](tools(seen, other)); followed.set(other, seen); } for (const name of followed.get(other)) names.add(name); } };
         };
         assert.ok(FOLLOW[id] || !Object.hasOwn(T.answers, id), `nobody follows «${id}» here`);
-        await (FOLLOW[id] ?? guide)(tools(found));
+        await (FOLLOW[id] ?? guide)(tools(found, id));
         const named = [...said.matchAll(/«([^»]+)»/g)].map(([, one]) => one).filter((one) => ![...OUTSIDE, ...(THEIRS[id] ?? [])].includes(one));
         assert.deepEqual([...new Set(named)].filter((one) => !found.has(one)), [], "it names what nobody has looked for");
         // All of them are followed, also after one that fails: who corrects them sees them together.
