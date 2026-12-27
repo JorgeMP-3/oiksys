@@ -9,12 +9,12 @@ import { tempDir } from "./tmp.mjs";
 const ROLES = fileURLToPath(new URL("../deploy/server/roles.json", import.meta.url));
 const LOGO = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><rect width="8" height="8"/></svg>';
 
-/** The folder of the installation, as the installer leaves it. The company is invented. */
-async function writeSite(dir) {
+/** The folder of the installation, as the installer leaves it, with what this company adds to it. The company is invented. */
+export async function writeSite(dir, own = {}) {
   await mkdir(join(dir, "public/brand"), { recursive: true });
   await copyFile(ROLES, join(dir, "roles.json"));
   const site = { title: "{company} {MARCA}", issuesEnabled: false, installation: { origin: "https://portal.example", login: "https://login.example",
-    name: "Gestoría Alameda", logo: "/brand/logo.svg", theme: "oiksys", secondFactor: false } };
+    name: "Gestoría Alameda", logo: "/brand/logo.svg", theme: "oiksys", secondFactor: false, ...own } };
   for (const [file, text] of Object.entries({ "site.json": JSON.stringify(site), "news.json": '{"items":[]}', "theme.css": "", "public/brand/logo.svg": LOGO, "public/brand/favicon.svg": LOGO }))
     await writeFile(join(dir, file), text);
 }

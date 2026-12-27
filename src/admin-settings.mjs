@@ -2,6 +2,7 @@
 // module, but each owner keeps its own: only the BFF's live here. The fixed owners are not a setting: they stay in
 // their file and are not changed from the panel, so that there is always somebody to administer.
 import T from "../public/_frame/v1/es.js";
+import { clientText } from "../public/_frame/v1/client-words.js";
 import { SERVICES } from "./installation.mjs";
 import { MATRIX } from "./installation-roles.mjs";
 export const SCHEMA = "oiksys.config.v1";
@@ -14,11 +15,11 @@ export function descriptor(matrix) {
       help: "Los roles que dan altas y bajas, confirman roles y cambian estos ajustes. Los propietarios administran siempre.", options: roles },
     { key: "mfa.roles", type: "roles", label: "Segundo factor obligatorio por rol", default: [],
       help: "También se exige siempre a quien administra.", options: roles },
-    { key: "personas.incluir_clientes", type: "boolean", label: "Clientes en el directorio", default: false, group: "clientes",
-      help: SERVICES.plane ? "Si los clientes invitados de Plane aparecen en la lista de personas." : T.local.directorySetting },
+    { key: "personas.incluir_clientes", type: "boolean", label: clientText("Clientes en el directorio"), default: false, group: "clientes",
+      help: SERVICES.plane ? clientText("Si los clientes invitados de Plane aparecen en la lista de personas.") : T.local.directorySetting },
     // Clients apart. With false, a guest does not see their data in OikSys; Plane does not change.
-    { key: "clientes.pueden_entrar", type: "boolean", label: "Los clientes pueden entrar", default: true, group: "clientes",
-      help: SERVICES.plane ? "Si los clientes invitados ven sus proyectos en OikSys. Con «no», ven «Tu acceso no está activo»; su cuenta de Plane no cambia." : T.local.guestSetting },
+    { key: "clientes.pueden_entrar", type: "boolean", label: clientText("Los clientes pueden entrar"), default: true, group: "clientes",
+      help: SERVICES.plane ? clientText("Si los clientes invitados ven sus proyectos en OikSys. Con «no», ven «Tu acceso no está activo»; su cuenta de Plane no cambia.") : T.local.guestSetting },
     ...(!SERVICES.plane ? [] : [
     // A single button: it is switched on in the release that opens the own sign-in and switched off from
     // here without deploying. With the own sign-in closed it does nothing: the front page goes on with «Entrar con

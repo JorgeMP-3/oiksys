@@ -1,0 +1,28 @@
+// A clinic reads «pacientes» and a builder «obras» in every page, and not only in the list of clients. Each company is
+// started with its word, and its pages are opened as each of its people (test-support/word-walk.mjs).
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
+import { cp, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { test } from "node:test";
+import { promisify } from "node:util";
+import { chromium } from "playwright-core";
+import { writeSite } from "../test-support/just-installed.mjs";
+import { tempDir } from "../test-support/tmp.mjs";
+
+const patient = { singular: "paciente", plural: "pacientes", gender: "m" }, site = { singular: "obra", plural: "obras", gender: "f" };
+const COMPANIES = [["agency", "deploy/example", patient, 60], ["workshop", "deploy/workshop", site, 25], ["new-company", null, site, 15]];
+
+for (const [company, from, noun, least] of COMPANIES) test(`${company}, with «${noun.plural}»: no page says «clientes» to anybody`, { skip: existsSync(chromium.executablePath()) ? false : "the engine is not installed" }, async (t) => {
+  const dir = await tempDir(t, "words-");
+  if (from) {
+    await cp(from, dir, { recursive: true });
+    const settings = JSON.parse(await readFile(join(dir, "site.json"), "utf8"));
+    await writeFile(join(dir, "site.json"), JSON.stringify({ ...settings, installation: { ...settings.installation, clientNoun: noun } }));
+  } else await writeSite(dir, { clientNoun: noun });
+  const { stdout } = await promisify(execFile)(process.execPath, ["test-support/word-walk.mjs", company], { env: { ...process.env, OIKSYS_INSTALLATION_DIR: dir }, maxBuffer: 2 ** 24 });
+  const { said, left, odd } = JSON.parse(stdout.trim().split("\n").at(-1));
+  assert.deepEqual({ left, odd }, { left: [], odd: [] });
+  assert.ok(said >= least, `the word is read in ${said} texts`);
+});

@@ -29,6 +29,7 @@ import { frameLibraries } from "./frame-libraries.mjs";
 import { allPage, clientsPage, homePage, toolPage } from "./render-layout.mjs";
 import { localAdminPage } from "./render-local.mjs";
 import { connectionsText, helpPage } from "./render-help.mjs";
+import { catalogue, clientText } from "../public/_frame/v1/client-words.js";
 import { CLIENT_NOUN, COMPANY_THEME, INSTALLATION, SERVICES, INSTALLATION_DIR, SITE, installationFile, installationScript, installationText } from "./installation.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -64,8 +65,8 @@ export function versionAssets(html, versions) {
 }
 
 export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = currentSettings().OIKSYS_PLUGINS_FILE ?? DEFAULT_PLUGINS_FILE, installationPublic = join(INSTALLATION_DIR, "public") } = {}) {
-  // The installation's addresses in the prose too, from the same site.json.
-  const contentText = (text) => installationText(withNames(text)), readContent = async (path) => JSON.parse(contentText(await readFile(join(root, path), "utf8")));
+  // The installation's addresses in the prose too, from the same site.json, and its word for the clients.
+  const contentText = (text) => installationText(withNames(text)), readContent = async (path) => catalogue(JSON.parse(contentText(await readFile(join(root, path), "utf8"))));
   // Validate before deleting dist: a missing or invalid input cancels the whole build.
   // An installation without Plane, mail or the password manager has neither the catalogue of applications nor its guides.
   const complete = SERVICES.plane && SERVICES.correo && SERVICES.vault;
@@ -94,7 +95,7 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
     architecture.nodes = architecture.nodes.filter(node => !["issues","github"].includes(node.id));
     architecture.edges = architecture.edges.filter(edge => ![edge.from,edge.to].some(id => ["issues","github"].includes(id)));
   }
-  const architectureSource = contentText(await readFile(join(root, "content/what-lives-where.md"), "utf8"));
+  const architectureSource = clientText(contentText(await readFile(join(root, "content/what-lives-where.md"), "utf8")));
   architectureText(architectureSource); // Validate the public text before altering dist.
 
   await rm(outDir, { recursive: true, force: true });
@@ -107,28 +108,29 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
     const [, video, own] = NAMED_POSTER.exec(file) ?? [];
     if (own === "oiksys") await cp(join(videoDir, file), join(outDir, "guias/video", `${video}.webp`));
   }
+  // The browser gets the noun written in the file that uses it.
+  const words = (await readFile(join(root, "public/_frame/v1/client-words.js"), "utf8")).replace('import { CLIENT_NOUN } from "../../../src/installation.mjs";', () => `const CLIENT_NOUN = ${JSON.stringify(CLIENT_NOUN)};`);
   // The portal's scripts write the names with markers. They are put in place before the versions are added.
   for (const file of await readdir(outDir, { recursive: true })) {
     if (!/\.(?:js|json|webmanifest)$/.test(file)) continue;
-    let source = await readFile(join(outDir, file), "utf8");
+    const before = await readFile(join(outDir, file), "utf8");
+    let source = before;
     // The browser and the BFF validate the same proposals. Ship only the two public lists to the browser.
     if (file === "profile-model.js") source = source.replace('import { PROFILE_OPTIONS } from "../src/installation-roles.mjs";',
       () => `const PROFILE_OPTIONS = ${JSON.stringify(PROFILE_OPTIONS)};`);
-    if (file === "_frame/v1/client-words.js") {
-      await writeFile(join(outDir, file), source.replace('import { CLIENT_NOUN } from "../../../src/installation.mjs";',
-        () => `const CLIENT_NOUN = ${JSON.stringify(CLIENT_NOUN)};`));
-      continue;
-    }
+    if (file === "_frame/v1/client-words.js") { await writeFile(join(outDir, file), words); continue; }
+    // A script outside the frame marks its texts with the company's word, and the page of a module asks marca.js for it.
+    if (file.endsWith(".js")) source = source.replace(/("[^"\\]*")\/\*installation\.clientNoun\*\//g, (_, text) => JSON.stringify(clientText(JSON.parse(text))));
+    if (file === "_shell/v1/marca.js" && CLIENT_NOUN) source += `(() => {\n${words.replaceAll("export ", "")}window.oiksysWords = { clientText, phrase, agree };\n})();\n`;
     // The installation's addresses too, from the same site.json.
     const own = file.endsWith(".js") ? installationScript(source) : source;
     if (/\{(?:marca|MARCA|company|COMPANY)\}/.test(own)) await writeFile(join(outDir, file), withNames(own));
-    else if (file === "profile-model.js" || own !== source) await writeFile(join(outDir, file), own);
+    else if (own !== before) await writeFile(join(outDir, file), own);
   }
-  if (!SERVICES.plane) {
-    // The company's own name for the icon of a phone, and Inicio as the page it opens.
-    const path = join(outDir, "manifest.webmanifest"), manifest = JSON.parse(await readFile(path, "utf8"));
-    await writeFile(path, JSON.stringify({ ...manifest, start_url: "./next/", short_name: site.installation.name,
-      description: site.installation.name }));
+  if (!SERVICES.plane || CLIENT_NOUN) {
+    // Without Plane, the company's own name for the icon of a phone, and Inicio as the page it opens.
+    const path = join(outDir, "manifest.webmanifest"), manifest = JSON.parse(await readFile(path, "utf8")), { name } = site.installation;
+    await writeFile(path, JSON.stringify({ ...manifest, ...(SERVICES.plane ? { description: clientText(manifest.description) } : { start_url: "./next/", short_name: name, description: name }) }));
   }
   await writeFile(join(outDir, "roles.json"), publicRoles(BASE_MATRIX));
   await mkdir(join(outDir, "guias"), { recursive: true });
@@ -175,6 +177,7 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
     await cp(join(root, "modulos/equipo/web"), team, { recursive: true });
     await writeFile(join(team, "installation.js"), `export const LOGIN = ${JSON.stringify(INSTALLATION.login)}, PLANE = null;\n`);
     await writeFile(join(team, "marca.js"), withNames('export const BRAND = "{marca}";\n'));
+    await writeFile(join(team, "words.js"), words);
     pages["equipo/index.html"] = localAdminPage({ ...common, matrix });
   }
   // The sheet of each application and the written guides (src/render-frame-sheets.mjs), one for each of pages.js.

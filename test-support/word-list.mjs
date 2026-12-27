@@ -4,6 +4,14 @@ import frame from "../public/_frame/v1/es.js";
 import work from "../public/_frame/v1/es-work.js";
 import help from "../public/_frame/v1/es-help.js";
 import menu from "../src/person-menu.es.mjs";
+import { agree, clientText, phrase } from "../public/_frame/v1/client-words.js";
+import { CLIENT_NOUN } from "../src/installation.mjs";
+import { descriptor } from "../src/admin-settings.mjs";
+import { MATRIX } from "../src/installation-roles.mjs";
+
+// What /_shell/v1/marca.js gives the page of a module, and only to a company with a word of its own.
+if (CLIENT_NOUN) globalThis.oiksysWords = { clientText, phrase, agree };
+const { default: administration } = await import("../modulos/equipo/web/es.js"), { TABS } = await import("../modulos/equipo/web/admin-model.js");
 
 const phrases = {};
 function collect(path, item) {
@@ -18,6 +26,7 @@ function collect(path, item) {
     for (const [key, value] of Object.entries(item)) collect(path ? path + "." + key : key, value);
   }
 }
-collect("", { frame, work, help, menu });
+collect("", { frame, work, help, menu, administration, tabs: TABS.map((tab) => tab.label),
+  settings: Object.fromEntries(descriptor(MATRIX).map(({ key, label, help: why }) => [key.replaceAll(".", "_"), { label, help: why }])) });
 phrases.userInput = frame.clients.clientTitle("Cliente Nuevo");
 console.log(JSON.stringify(phrases));

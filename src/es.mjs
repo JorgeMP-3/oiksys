@@ -1,4 +1,6 @@
 // Texts that the server and the build write, in Spanish.
+import { clientText } from "../public/_frame/v1/client-words.js";
+
 export default {
   viewBlocks: {
     notices: "Avisos",
@@ -6,7 +8,7 @@ export default {
     today: "Te toca hoy",
     notifications: "Notificaciones",
     organisation: "Mi organización",
-    clients: "Tus clientes",
+    clients: clientText("Tus clientes"),
     unsorted: "Por clasificar",
   },
   events: {
