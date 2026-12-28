@@ -14,7 +14,7 @@ import { testDb } from "../test-support/pg.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 
 const ISSUER = "https://id.test/", ORIGIN = "https://oiksys.example", { token: TOKEN, address: ADDRESS } = AGENTS;
-const AREAS = { plane: "none", anuncios: "none", crm: "none", tableros: "none", context: "none", mcp: "read" };
+const AREAS = { plane: "none", anuncios: "none", crm: "none", tableros: "none", context: "read", mcp: "read" };
 
 async function company(t, { on = true } = {}) {
   const db = await testDb(t), wire = connector(), people = {};
