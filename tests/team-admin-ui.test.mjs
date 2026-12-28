@@ -103,7 +103,7 @@ async function page(browser, { width = 1280, theme = "light", admin = true, addi
         ...(state.registry ? [{ id: "clientes", label: "Clientes", por_cliente: true }] : [])], app_actions: { clientes: ["leer"] },
       actions: ["leer", "editar", "borrar"], roles: [{ id: "admin", label: "Administrador" }, { id: "paid", label: "Paid" }],
       templates: state.registry ? { paid: { clientes: { leer: "*" }, anuncios: { leer: "*" } } } : { paid: { plane: { leer: "*" }, anuncios: { leer: "*", editar: [NORTH, CL_NORTH] }, mcp: { leer: "*" } } },
-      exceptions: { [BEA]: { anuncios: { leer: [], borrar: [] } } }, invalid: [{ user_id: BEA, app: "anuncios", action: "borrar" }],
+      exceptions: state.registry ? {} : { [BEA]: { anuncios: { leer: [], borrar: [] } } }, invalid: state.registry ? [] : [{ user_id: BEA, app: "anuncios", action: "borrar" }],
       ...(state.herramientas ? { herramientas: [{ id: "11111111-1111-4111-8111-111111111111", nombre: "resumen-clientes", titulo: "Resumen de clientes", state: "published" }],
         herramientas_roles: { paid: { "11111111-1111-4111-8111-111111111111": true } }, herramientas_personas: {} } : {}) } });
     if (url.pathname === "/api/admin/audit") {
