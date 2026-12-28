@@ -69,7 +69,8 @@ export function contextView({ context, timeZone, textsOf, nameOf, denied, permis
   }
   function fields(close) {
     const { client, id, version, title, text, problem, theirs, saving } = shown, texts = textsOf(client), before = texts.find((one) => one.id === id), bad = (...kinds) => (kinds.includes(problem?.kind) ? "true" : nothing);
-    const about = before?.confirmed ? K.form.about.confirmed : (before ? before.may?.confirm : texts.some((one) => one.may?.confirm)) ? K.form.about.you : K.form.about.other;
+    // Who may confirm comes with each text: of a client without any, it is not known yet.
+    const about = !texts.length ? K.form.about.first : before?.confirmed ? K.form.about.confirmed : (before ? before.may?.confirm : texts.some((one) => one.may?.confirm)) ? K.form.about.you : K.form.about.other;
     return html`<form class="ok-fill" data-ok-kept novalidate @submit=${(event) => { event.preventDefault(); context.save(); }}>
       <label><span>${K.form.title}</span><input type="text" autocomplete="off" enterkeyhint="next" ?autofocus=${!title} ?readonly=${saving} .value=${title} aria-invalid=${bad("noTitle", "longTitle")} aria-describedby=${problem ? "ok-known-problem" : nothing} @input=${(event) => context.type({ title: event.target.value })}></label>
       <label><span>${K.form.text}</span><textarea rows="6" ?autofocus=${Boolean(title)} ?readonly=${saving} .value=${text} placeholder=${K.form.example} aria-invalid=${bad("noText", "longText")} aria-describedby=${problem ? "ok-known-problem" : nothing} @input=${(event) => context.type({ text: event.target.value })}></textarea></label>
