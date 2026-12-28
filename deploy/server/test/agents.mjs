@@ -71,7 +71,7 @@ export async function signIn(page, email, arrived = inside) {
 
 export async function enroll(browser, email) {
   const page = await (await browser.newContext({ ignoreHTTPSErrors: true, locale: "es-ES", viewport: { width: 1280, height: 900 } })).newPage();
-  page.setDefaultTimeout(20000);
+  page.setDefaultTimeout(60000); // As in accounts.mjs: a busy machine is slow, not wrong.
   const person = { password: randomBytes(24).toString("base64url") };
   page.on("response", async r => {
     if (!r.url().startsWith(login) || !r.url().includes("/executor/")) return;
@@ -98,6 +98,7 @@ export async function enroll(browser, email) {
 export async function approve(page, address, { areas = {}, email } = {}) {
   assert.ok(address.startsWith(door + "/oauth/authorize?"));
   const tab = await page.context().newPage(), steps = [];
+  tab.setDefaultTimeout(60000);
   const names = new Map([[portal, "portal"], [login, "sign-in"], [door, "door"]]);
   tab.on("framenavigated", frame => {
     const url = URL.canParse(frame.url()) ? new URL(frame.url()) : null;
@@ -205,7 +206,7 @@ export class Program {
     const run = { child, output: "" };
     for (const stream of [child.stdout, child.stderr]) stream.on("data", chunk => { run.output += chunk; });
     run.end = new Promise(done => child.on("close", status => done({ status, output: clean(run.output) })));
-    const limit = setTimeout(() => child.kill("SIGKILL"), 90000);
+    const limit = setTimeout(() => child.kill("SIGKILL"), 180000);
     run.end.then(() => clearTimeout(limit));
     return run;
   }
