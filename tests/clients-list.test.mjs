@@ -147,9 +147,15 @@ async function before(db) {
     return row ? read(row.clients, app) : TEAM_DEFAULT[app]?.[action] ?? [];
   };
   return {
-    given,
-    check: (id, app, action, client) => { const value = given(id, app, action); return client === null ? value === "*" : app === "clientes" ? allowedClients(value, registry).clientes.includes(client) : clientAllowed(value, client, index); },
-    list: (id, app, action) => allowedClients(given(id, app, action), registry).clientes,
+    check(id, app, action, client) {
+      const value = given(id, app, action);
+      if (app === "context" && !(client && this.check(id, "clientes", "leer", client))) return false;
+      return client === null ? value === "*" : app === "clientes" ? allowedClients(value, registry).clientes.includes(client) : clientAllowed(value, client, index);
+    },
+    list(id, app, action) {
+      const listed = allowedClients(given(id, app, action), registry).clientes;
+      return app === "context" ? listed.filter(client => this.list(id, "clientes", "leer").includes(client)) : listed;
+    },
   };
 }
 /** The company goes from the version before to this one, up to the moment when the portal starts. */
@@ -158,7 +164,19 @@ async function update(db) {
   assert.deepEqual(await migrate(db), [40]);
 }
 
-for (const seed of [1, 2, 3, 4]) test(`the update changes nothing that somebody reaches: every person, application, action and client (company ${seed})`, async t => {
+test("the update does not open what is known of a client to whoever only reached that client in another application", async t => {
+  const { db, store, may, bakery, workshop } = await company(t), row = (app, action, clients) => db.run("INSERT INTO permisos_persona VALUES ($1,$2,$3,$4,$5,0)", [OTHER, app, action, JSON.stringify(clients), LUIS]);
+  for (const [app, action, clients] of [["clientes", "leer", [bakery]], ["context", "leer", "*"], ["context", "editar", [project(1), workshop]], ["crm", "leer", [workshop]]]) await row(app, action, clients);
+  // The bakery by its project of Plane, as an older list may name it. The role gives the third one for all, with a list of its own.
+  await new ClientRegistry(db).update(LUIS, bakery, { version: 1, plane_project_id: project(1) }, ok);
+  await db.run("INSERT INTO permisos_rol VALUES ('paid','context','confirmar','\"*\"',$1,0), ('paid','crm','leer','\"*\"',$1,0)", [LUIS]);
+  await update(db);
+  assert.equal(await store.prepareList(), true);
+  for (const action of actionsFor("context")) assert.deepEqual([await may("context", action, bakery), await may("context", action, workshop)], [true, false], action);
+  assert.deepEqual([await may("clientes", "leer", workshop), await may("crm", "leer", workshop)], [true, true]);
+});
+
+for (const seed of [1, 2, 3, 4, 6, 7]) test(`the update changes nothing that somebody reaches: every person, application, action and client (company ${seed})`, async t => {
   const db = await testDb(t), { people, asked } = await oldCompany(db, seed), old = await before(db), store = open(db);
   await update(db);
   assert.equal(await store.prepareList(), true);
@@ -168,11 +186,11 @@ for (const seed of [1, 2, 3, 4]) test(`the update changes nothing that somebody 
   const wrong = []; let compared = 0, allowed = 0;
   await store.snapshot(async tx => {
     for (const id of people) for (const { id: app, por_cliente } of APPS) {
-      // It always asked for the list too (oiksys.context.v1), so it opens nothing, and it is compared in its own tests.
-      if (app === "context") continue;
       for (const action of actionsFor(app)) {
         for (const client of por_cliente ? asked : [null]) {
-          const was = old.check(id, app, action, client), is = (await store.check(id, app, action, client, tx)).permitido;
+          const was = old.check(id, app, action, client);
+          // What is known of a client always asked for the list too, as ContextStore.access does, and always about one client.
+          const is = (await store.check(id, app, action, client, tx)).permitido && (app !== "context" || client !== null && (await store.check(id, "clientes", "leer", client, tx)).permitido);
           compared++; allowed += was;
           // The list itself may only grow, and only with what the person reached in some application: below.
           if (app === "clientes" ? was && !is : was !== is) wrong.push([id, app, action, client, was, is].join(" "));

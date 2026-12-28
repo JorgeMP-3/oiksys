@@ -462,10 +462,10 @@ export class PermissionsStore {
       if (!await waiting(tx)) return false;
       const owners = await projectOwners(tx), templates = await this.templates(tx), { tree: exceptions, invalid } = await this.exceptionRows(tx);
       // Until today a list of more than MAX_CLIENTS was not read, and denied. It does not open names now.
-      const read = value => Array.isArray(value) && value.length > MAX_CLIENTS ? [] : value ?? [];
+      const read = value => value === "*" ? value : Array.isArray(value) && value.length <= MAX_CLIENTS ? [...value].sort() : [];
       const reached = (role, given) => {
         const out = new Set();
-        // `context` always asked for the list too: what is outside it was not reached.
+        // `context` always asked for the list too: what is outside it was not reached, and it stays so below.
         for (const { id } of [{ id: "clientes" }, ...LIMITED]) if (id !== "context" && admits(id, role)) for (const action of actionsFor(id)) {
           const value = id === "clientes" ? read(given(id, action)) : given(id, action) ?? [];
           if (value === "*") return "*";
@@ -473,11 +473,20 @@ export class PermissionsStore {
         }
         return [...out].sort();
       };
-      const clean = [], lists = {}, add = (kind, subject, clients) => clean.push({ kind, subject, app: "clientes", action: "leer", clients });
+      // What a scope of `context` gives with that list. The list that is written now can be wider than the one of until today,
+      // and then the scope is cut to the earlier one: nobody reads, writes or confirms about a client that they did not.
+      const within = (value, list) => value === "*" ? list : list === "*" ? value
+        : value.filter(client => list.includes(CLIENT_ID.test(client) ? client : owners.get(client))).sort();
+      const clean = [], lists = {}, known = {}, add = (kind, subject, clients, app = "clientes", action = "leer") => clean.push({ kind, subject, app, action, clients });
       for (const { id: role } of this.editable) {
         const now = templates[role].clientes?.leer ?? [];
         lists[role] = reached(role, (app, action) => templates[role][app]?.[action]);
         if (!same(lists[role], now)) add("rol", role, lists[role]);
+        known[role] = { ...templates[role].context };
+        for (const [action, value] of Object.entries(known[role])) {
+          const had = within(value, read(now));
+          if (!same(had, within(value, lists[role]))) add("rol", role, known[role][action] = had, "context", action);
+        }
       }
       // Whoever has something of their own is counted by itself, whatever their account is today: with only the list of the
       // role, the names of what was taken from them would open.
@@ -486,6 +495,11 @@ export class PermissionsStore {
         const { role } = await this.roles.effective({ id, is_guest: false }, tx), template = role ? templates[role] ?? {} : TEAM_DEFAULT;
         const list = reached(role, (app, action) => own[app]?.[action] ?? template[app]?.[action]);
         if (!same(list, own.clientes?.leer ?? lists[role] ?? [])) add("persona", id, list);
+        const earlier = read(own.clientes?.leer ?? template.clientes?.leer);
+        for (const [action, value] of Object.entries({ ...template.context, ...own.context })) {
+          const had = within(value, earlier);
+          if (!same(had, within(own.context?.[action] ?? known[role]?.[action] ?? value, list))) add("persona", id, had, "context", action);
+        }
       }
       await this.write(tx, LIST_WRITER, clean, templates, exceptions, invalid);
       await tx.run("UPDATE oiksys_clients_list SET done_at=$1", [this.now()]);
