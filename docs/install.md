@@ -345,11 +345,11 @@ sudo deploy/server/oiksys update
 
 **First update from a release before [PR 68](https://github.com/JorgeMP-3/oiksys/pull/68).** The backup restarts the old release, which invalidates unopened links. After updating, resend unfinished invitations from **Administración → Altas y bajas**. For an owner who has never signed in, run `sudo deploy/server/oiksys resend`. Repeat any outstanding `recover` with the registered address. Tell recipients to open only the latest message. A rollback to that older version can invalidate unopened links again.
 
-The image builds before the outage. A startup failure after the switch triggers a return to the previous release. Check sign-in, the revision in the source link and the account list. To return manually, run `sudo deploy/server/oiksys rollback`. It swaps the two releases. **Running rollback twice puts the newer version back.** Updates keep the current and previous image tags of the portal and of the connector. Docker's shared build cache is left alone.
-
-**The door for agents** stays as it was. An update does not open it, and a company installed before it existed goes on with it closed until you run [`open-agents`](#the-door-for-agents). A rollback to a release without the door closes it and says so. When you return to one that has it, the door opens again at its name and everybody connects their agents again.
+The image builds before the outage. A startup failure after the switch triggers a return to the previous release. Check sign-in, the revision in the source link and the account list. To return manually, run `sudo deploy/server/oiksys rollback`. It swaps the two releases. **Running rollback twice puts the newer version back.** Updates keep the current and previous portal image tags. Docker's shared build cache is left alone.
 
 Rollback retains data and additive database migrations. Changes to pinned infrastructure images need a separate migration plan. For an incompatible data change, restore the pre-update archive on an empty server and account for work since the backup.
+
+**The door for agents** stays as it was, and an update disconnects nobody. The images of the connector are kept like those of the portal. An update does not open the door, and a company installed before it existed goes on with it closed until you run [`open-agents`](#the-door-for-agents). A rollback to a release without the door closes it and says so. When you return to one that has it, the door opens again at its name and everybody connects their agents again.
 
 If a migration differs from the recorded database history, setup names the changed SQL file and stops. Restore the original file in the release and put the intended change in a new migration. Leave the database fingerprints intact.
 
