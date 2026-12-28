@@ -24,7 +24,7 @@ Below is how that is carried out. Another agent [tried to prove the first versio
 | Piece | What it does | What it does not do | Today |
 |---|---|---|---|
 | **Portal** | Shows and manages the other eight, on a phone and on a computer | Work that belongs to an application | Inicio, Clientes, Menú and Ayuda have the new design |
-| **People and permissions** | One account each. Who may do what, on which clients | Trust a check made by somebody else | Built. An administrator can still give themselves everything, and taking a client away in one place leaves the permissions of its applications |
+| **People and permissions** | One account each. Who may do what, on which clients | Trust a check made by somebody else | Built. Taking a client away from «Clientes» takes it from every application. An administrator can still give themselves everything |
 | **Clients** | One list, with the company's own word, that every application uses | Be a sales program | Built. Without applications, the page of a client is blank |
 | **Context** | What the company knows, who confirmed it and when | Copy the data of an application | Not started |
 | **Tools** | The list of what can be read or done, which application does it and who may | Do the work itself | A technical catalogue, with no screen. The connector ignores the applications a company installs, such as Citas |
