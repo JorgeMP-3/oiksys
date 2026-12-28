@@ -828,7 +828,7 @@ export default catalogue({
       connect: "Conecta tu agente",
       another: "Conectar otro agente",
       which: "Qué programa usas",
-      paste: (program) => `En el ordenador donde usas ${program}, abre el terminal (en Windows, PowerShell), pega esta línea y pulsa Intro:`,
+      paste: (program) => `Abre esta página en el ordenador donde usas ${program}. Copia esta línea, pégala en el terminal (en Windows, PowerShell) y pulsa Intro:`,
       steps: [
         "Se abre el navegador. Entra con tu cuenta si te lo pide y pulsa «Conectar». Te avisa de que nadie ha comprobado el programa: es normal si acabas de pegar la línea.",
         "Vuelve aquí: tu agente sale en la lista. Para probarlo, pregúntale «¿Quién soy en {company}?».",

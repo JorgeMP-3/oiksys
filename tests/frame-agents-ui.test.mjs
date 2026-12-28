@@ -32,6 +32,7 @@ for (const { name, launch, context } of browsers()) {
           assert.doesNotMatch(await section.innerText(), /Plane|Anuncios|CRM|Tableros|WhatsApp|MCP de|undefined|null|NaN|Invalid/);
           if (!captures) return;
           // As tall as the section: the bar of the phone stays at the foot, and not across the middle.
+          await page.evaluate(() => scrollTo(0, 0));
           const { y, height } = await section.boundingBox();
           await page.setViewportSize({ ...context.viewport, height: Math.max(context.viewport.height, Math.ceil(y + height + 120)) });
           for (const colorScheme of ["light", "dark"]) {
@@ -40,7 +41,9 @@ for (const { name, launch, context } of browsers()) {
           }
           await page.setViewportSize(context.viewport);
         };
-        await use({ ...tools, go, look, section, said, button, settled });
+        // To take a picture, WebKit writes a style that the page does not allow, and says so to the portal. Without pictures nothing may.
+        const sent = () => tools.writes.filter((path) => !captures || path !== "/api/bff/v1/csp-informes");
+        await use({ ...tools, go, look, section, said, button, settled, sent });
       });
     });
 
@@ -52,7 +55,7 @@ for (const { name, launch, context } of browsers()) {
       await look("none");
       await button("Codex").click();
       assert.equal(await line.innerText(), `codex mcp add gestoria-alameda --url ${AGENTS.address}`);
-      assert.match(await section.innerText(), /En el ordenador donde usas Codex/);
+      assert.match(await section.innerText(), /en el ordenador donde usas Codex/);
       await page.evaluate(() => { Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (text) => { window.copied = text; } } }); });
       await button("Copiar").click();
       await button("Copiado").waitFor();
@@ -69,7 +72,7 @@ for (const { name, launch, context } of browsers()) {
       assert.equal(await button(/^Desconectar Codex/).count(), 1);
     });
 
-    open("disconnecting asks once and says what will happen, and it is done when the server has said so", async ({ go, look, section, said, button, writes }) => {
+    open("disconnecting asks once and says what will happen, and it is done when the server has said so", async ({ go, look, section, said, button, sent }) => {
       const mine = await wire.connect(db, OWNER, { created_at: now - DAY, last_used_at: now - 600 }), other = await wire.connect(db, OWNER, { program: "Codex", created_at: now - 2 * DAY });
       const theirs = await wire.connect(db, ANA, { program: "De otra persona" });
       await go();
@@ -80,13 +83,13 @@ for (const { name, launch, context } of browsers()) {
       assert.match(await section.innerText(), /¿Desconectar Claude Code\? Dejará de entrar en OikSys y no se puede deshacer\./);
       await look("asking");
       await button("Cancelar").click();
-      assert.deepEqual([writes, mine.ended_at], [[], null]);
+      assert.deepEqual([sent(), mine.ended_at], [[], null]);
       await button(/^Desconectar Claude Code/).click();
       // Whoever is being asked is not interrupted by a read that nobody asked for.
       await section.page().evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
       await button("Sí, desconectar").click();
       await said.filter({ hasText: "Claude Code está desconectado. Ya no puede entrar en OikSys." }).waitFor();
-      assert.deepEqual([mine.ended_by, other.ended_at, theirs.ended_at, writes.length], ["person", null, null, 1]);
+      assert.deepEqual([mine.ended_by, other.ended_at, theirs.ended_at, sent()], ["person", null, null, ["/api/bff/v1/agents/" + mine.id]]);
       assert.equal(await button(/^Desconectar Claude Code/).count(), 0);
       await section.getByText("Desconectados en los últimos 30 días (1)").click();
       assert.match(await section.innerText(), /Lo desconectaste tú/);
