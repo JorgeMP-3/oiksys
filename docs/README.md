@@ -11,6 +11,7 @@
 | What the Core is and what is an application | [The Core](core.md) |
 | What is known to be missing in each subject | [Open points](open-points.md) |
 | How good work applications are made, and what serves OikSys | [Interface research](interface-research.md), before the design |
+| What exists to read adverts of Meta and Google, and what we would do | [Research on adverts](ads-research.md), waiting for the owner |
 | How to add an application | [One file per module](one-file-per-module.md) |
 | Why try the kit in the portal, what it costs and what to use if it falls short | [Comparison of interface foundations](interface-foundation.md) |
 | Which screens and actions the interface study proposes | [Interface proposal](interface-plan.md) |
