@@ -1,0 +1,77 @@
+// OikSys frame v1 · My profile → «Mi agente», without the DOM: the agents a person has connected (GET
+// /api/bff/v1/agents, oiksys.bff-agents.v1 in docs/contracts/oiksys-agent-connections-v1.md) and the line that connects one.
+// Nothing here guesses: an answer that is not understood is "down", never a list without agents.
+import T from "./es.js";
+import { longMoment } from "./work-dates.js";
+
+export const AGENTS = "/api/bff/v1/agents";
+const t = T.agent.door, LEVELS = ["none", "read", "write"];
+const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+// The address goes in a line that a person pastes in a terminal: nothing that a terminal reads as something else.
+const ADDRESS = /^https:\/\/[a-z0-9.-]+(?::\d+)?\/[\w./~-]*$/i;
+const moment = (value) => value === null || (Number.isSafeInteger(value) && value >= 0);
+
+// Any program can say any name. What cannot be seen in it, or turns the text around it, goes; and a name of nothing else is
+// still an agent that can be disconnected.
+const named = (program) => program.replace(/\s+/g, " ").replace(/\p{C}/gu, "").trim() || t.unnamed;
+
+/** An agent of the answer, or null when it is not as the contract says. */
+export function agentOf(value) {
+  const { id, program, verified, goes_to: goesTo, areas, allow_delete: deletes, created_at: since, last_used_at: used, connected, ended_at: ended, ended_by: by } = value ?? {};
+  const good = UUID.test(id) && typeof program === "string" && typeof verified === "boolean" && (goesTo === null || typeof goesTo === "string")
+    && areas && typeof areas === "object" && Object.values(areas).every((level) => LEVELS.includes(level)) && typeof deletes === "boolean"
+    && Number.isSafeInteger(since) && moment(used) && typeof connected === "boolean" && moment(ended) && (connected ? ended === null : by === null || typeof by === "string");
+  return good ? { id, program: named(program), verified, goesTo, areas, deletes, since, used, connected, ended, by } : null;
+}
+
+/**
+ * What the page shows for a read, { status, body } with status 0 when there was no answer: "hidden" (the door is closed, or
+ * a guest), "down" (it is not known) or "ready", with the ones connected apart from the ones that ended.
+ */
+export function agentsView(read) {
+  if ([403, 404].includes(read?.status)) return { kind: "hidden" };
+  const { schema_version: schema, address, may_connect: may, agents } = read?.status === 200 ? read.body ?? {} : {};
+  if (schema !== "oiksys.bff-agents.v1" || typeof address !== "string" || !ADDRESS.test(address) || typeof may !== "boolean" || !Array.isArray(agents)) return { kind: "down" };
+  const all = agents.map(agentOf);
+  if (all.includes(null)) return { kind: "down" };
+  return { kind: "ready", address, may, connected: all.filter((one) => one.connected), ended: all.filter((one) => !one.connected) };
+}
+
+/** Whether the answer of a DELETE says that this agent has ended. Anything else is not known, and the list is read again. */
+export function endedNow(read, id) {
+  const agent = read?.status === 200 ? agentOf(read.body?.agent) : null;
+  return Boolean(agent) && agent.id === id && !agent.connected;
+}
+
+/**
+ * What an agent may do, in a sentence. The areas are what its person allowed: only the ones allowed are named, so a company
+ * is not told about an application it does not have, and none goes beyond `mcp`, which the connector asks for on every call.
+ * `may`: the person may use agents now.
+ */
+export function mayDo({ areas, deletes }, may = true) {
+  const rank = (area) => LEVELS.indexOf(areas[area] ?? "none"), top = rank("mcp");
+  if (!may) return t.nothing;
+  if (top === 0) return t.notAllowed;
+  const level = (area) => ["none", "read", deletes ? "delete" : "write"][Math.min(rank(area), top)];
+  const apps = Object.keys(areas).filter((area) => area !== "mcp" && rank(area) > 0);
+  if (!apps.length) return t.alone[level("mcp")];
+  return `${apps.map((area) => `${T.permissions.apps[area] ?? area}: ${t.levels[level(area)]}`).join(" · ")}. ${apps.some((area) => level(area) !== "read") ? t.asYou : t.onlyReads}`;
+}
+
+/** When, as a person says it. The contract gives whole seconds. */
+export const when = (seconds, now = new Date()) => longMoment(seconds * 1000, now);
+
+/** The name the program keeps the company under: its own, in letters, digits and hyphens. */
+export function serverName(company) {
+  return String(company ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40).replace(/-$/, "") || "oiksys";
+}
+
+/**
+ * The line of each program, from its own help (Claude Code 2.1.358, Codex 0.180.0). `;` and not `&&`: PowerShell 5 does not
+ * know the second one, and to connect again the first half says that it is already there and the second one goes on.
+ * Claude Code asks for «user» to be in every folder. Codex signs in by itself when it adds one.
+ */
+export const LINES = {
+  claude: ["Claude Code", (name, address) => `claude mcp add --scope user --transport http ${name} ${address}; claude mcp login ${name}`],
+  codex: ["Codex", (name, address) => `codex mcp add ${name} --url ${address}`],
+};
