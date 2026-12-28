@@ -43,7 +43,7 @@ function row(one, open) {
     el("a", { class: "ok-row-main", href: `#${one.id}`, "aria-current": one.id === open ? "true" : null },
       el("b", {}, one.name), el("span", { class: "ads-why" }, why(one, target)),
       el("span", { class: "ads-where" }, one.where, one.missing.length ? ` · ${missingNote(one.missing)}` : "")),
-    spark(one.days, target, DAYS));
+    spark(one, target, DAYS));
 }
 function drawList(open) {
   [big.textContent, under.textContent] = headline(judged);
@@ -92,11 +92,11 @@ panel.append(sayTop, shortPrice, body);
 function drawPanel(id) {
   const one = judged.find(({ id: other }) => other === id);
   sayTop.replaceChildren(
-    el("span", { class: "ok-panel-kind" }, `${one.where} · ${T.period(dayAt(0), dayAt(DAYS - 1))}`),
+    el("span", { class: "ok-panel-kind" }, `${one.where} · ${one.days[0].date > dayAt(0) ? T.since(one.days[0].date) : T.period(dayAt(0), dayAt(DAYS - 1))}`),
     el("h2", { class: "ok-panel-title" }, one.name),
     el("p", { class: "ads-verdict", "data-group": one.group }, icon(one.group), T.verdicts[one.verdict]),
     el("p", { class: "ads-reason" }, why(one, target)), one.missing.length ? el("p", { class: "ads-missing" }, missingNote(one.missing)) : "");
-  body.replaceChildren(chart(one.days, target), el("p", { class: "ads-happened" }, expected(one, target)), el("p", { class: "ads-rule" }, rule(one, target, RULES)),
+  body.replaceChildren(chart(one, target), el("p", { class: "ads-happened" }, expected(one, target)), el("p", { class: "ads-rule" }, rule(one, target, RULES)),
     weeks(one.days), adverts(one), ideas(one));
 }
 

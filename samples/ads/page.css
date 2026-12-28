@@ -51,6 +51,7 @@
 .ads-dot.is-due { fill: var(--ads-due); }
 .ads-unread { fill: var(--ok-line); opacity: 0.55; }
 .ads-tick { fill: var(--ok-fg-3); font: 400 0.75rem var(--ok-font); font-variant-numeric: tabular-nums; }
+.ads-tick.is-week { fill: var(--ok-bad); font-weight: 600; }
 .ads-end { fill: var(--ok-fg); font: 700 0.875rem var(--ok-font); } .ads-end.is-due { fill: var(--ok-fg-3); font-weight: 500; }
 
 .ok-page > .ok-stage .ok-panel { gap: 1rem; outline: none; }

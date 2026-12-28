@@ -17,6 +17,7 @@ export const T = {
   title: "Anuncios", sample: "Muestra", back: "Anuncios",
   dark: "Ver en oscuro", light: "Ver en claro",
   period: (from, to) => `5 semanas, del ${longDay(from)} al ${longDay(to)}`,
+  since: date => `empezó el ${longDay(date)}`,
   target: "Lo máximo que puede costar un contacto",
   targetShort: "Lo máximo por contacto",
   targetHelp: "Un contacto es alguien que escribe o llama por un anuncio. Mueve el precio y mira cómo cambia la lista.",
@@ -27,8 +28,8 @@ export const T = {
   made: "Empresa, campañas y cifras inventadas. Aquí no hay ninguna cuenta de Meta ni de Google.",
   chart: "Contactos: los que tenía que traer y los que ha traído",
   got: "Ha traído", due: "Tenía que traer", upTo: date => `Hasta el ${longDay(date)}`,
-  unread: "sin leer", unreadDay: "Ese día no se pudo leer",
-  weeks: "Semana a semana", week: "Semana", spent: "Gastado", results: "Contactos", each: "Cada uno", none: "ninguno",
+  lastWeek: ["última", "semana"], unread: "sin leer", unreadDay: "Ese día no se pudo leer",
+  weeks: "Semana a semana", week: "Semana", spent: "Gastado", results: "Contactos", each: "Cada uno", none: "—",
   adverts: "Sus anuncios", advertsHelp: "La barra es la parte del dinero que se lleva cada uno.",
   noneYet: "sin contactos", apiece: "cada uno",
   ai: "Por qué puede ser y qué probar",
@@ -83,7 +84,11 @@ export function rule(j, target, rules) {
   return `Con ${rules.minResults} contactos ya se puede decir. Con menos, solo si la diferencia es muy clara.`;
 }
 
-export const expected = (j, target) => `Con ${money(j.spent)}, a ${money(target)} cada uno, tenía que traer ${j.expected < 1 ? "menos de 1 contacto" : `unos ${about(j.expected)}`}. Ha traído ${j.results}.`;
+/** What the money should have brought and what came. Of the last week alone, when that is what went wrong. */
+export function expected(j, target) {
+  const { spent, expected: due, results } = j.verdict === "worse" ? j.recent : j;
+  return `${j.verdict === "worse" ? "La última semana, con" : "Con"} ${money(spent)}, a ${money(target)} cada uno, tenía que traer ${due < 1 ? "menos de 1 contacto" : `unos ${about(due)}`}. Ha traído ${results}.`;
+}
 
 /** Written beforehand, by hand. They speak of the advert and not of figures, which move with the price. */
 export const IDEAS = {
