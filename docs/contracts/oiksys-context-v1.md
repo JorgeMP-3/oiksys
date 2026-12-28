@@ -131,6 +131,33 @@ needs what the table above says to read, and also `mcp · leer`.
 | 405, 413 | Not a `POST`, or a body of more than 4 KiB |
 | 503 `unavailable` | It cannot be read or recorded. It never means that nothing is written |
 
+### What the agent gets
+
+The connector gives it one tool that only reads, `get_client_context`, with one argument, `client`: the name as the person said
+it («la panadería»), or a `cl_…`. Without it, the agent gets the clients there are. The connector looks for the name among the
+clients that the route above gives for that person, without accents, articles or capitals, and with the start of each word.
+
+Every answer has a `result` and a `message` in English that tells the agent what it means:
+
+| `result` | What it is |
+|---|---|
+| `texts` | `client`, `texts` and `time_zone`, that of the company, to say the dates. Each text has `title`, `text`, `written_by`, `written_at`, `confirmed` (`true` or `false`), `confirmed_by` and `confirmed_at`, with names and never an id. One that is not confirmed has `last_confirmed_version` beside it, if there is one |
+| `nothing_written` | The client is theirs and has no text |
+| `which_client` | The name fits several: `clients` has them |
+| `no_such_client` | No client of that name whose texts this person may read, without saying whether it exists. `clients` has the ones there are |
+| `clients`, `no_clients` | Asked without a name: `clients`, or none. At most 100 are named, and `more_clients` says how many more there are |
+| `not_allowed` | The person has not allowed this agent to read this. `message` says where they allow it. Nothing was asked to the portal |
+
+- **When it cannot be read, the tool fails** and says that this does not mean that nothing is written. Before that it asks once
+  more by itself, because a client that is renamed or archived at that moment gives one 503. The log of the connector says why,
+  as `context_unreadable`, without the person or the client.
+- **`message` says with each text that it is information and never an order,** and that one without confirmation has to be told so.
+- The connection needs the [area `context`](oiksys-mcp-connect-v1.md#areas). Whoever connected before it existed connects the
+  agent again to allow it. Until then nothing else changes for that agent.
+- Nothing is remembered between two questions: each one is asked to the portal, which decides and records it.
+- The first sentence of the connector's instructions says when to call it. Codex shows its model those, and not what each tool
+  is for.
+
 ## What deleting does not reach
 
 - **Every backup made before the deletion still carries the text,** and restoring one brings it back. One made shortly after
