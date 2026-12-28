@@ -72,6 +72,9 @@ const ROUTER_LINES = {
   "requests": {
     'const ROUTE = /^\\/api\\/bff\\/v1\\/(?:clients\\/([^/]+)\\/request-areas|requests(?:\\/([^/]+)(?:\\/(draft|approve))?)?)$/;': "One request: extracted by bffRoutes."
   },
+  "requestsAgent": {
+    'const ROUTE = /^\\/internal\\/requests\\/v1\\/([a-z]+)$/;': "One request, for the agent of a person: extracted by bffRoutes."
+  },
   "eventos": {
     "export const RECEIVE_PATH = \"/internal/eventos/v1/recibir\";": "Signed webhook: pending OpenAPI representation."
   }
@@ -126,6 +129,9 @@ function bffRoutes(routers) {
   const does = routers.requests.match(/const DOES = \{ draft: \{([^}]+)\}, approve: \{([^}]+)\}, request: \{([^}]+)\}, list: \{([^}]+)\} \};/); assert.ok(does);
   ['requests/{id}/draft', 'requests/{id}/approve', 'requests/{id}', 'requests'].forEach((route, i) => { for (const m of does[i + 1].matchAll(/([A-Z]+):/g)) add(m[1], '/api/bff/v1/' + route); });
   add('GET', '/api/bff/v1/clients/{client}/request-areas');
+  // The same, for an agent: one address for each action, all of them with the method of the read of the context.
+  const actions = routers.requestsAgent.match(/const ACTIONS = \{\n([\s\S]+?)\n\};/); assert.ok(actions);
+  for (const [, name] of actions[1].matchAll(/^ {2}([a-z]+): \[/gm)) add('POST', '/internal/requests/v1/' + name);
   const capabilitiesService = literal(server, 'match');
   assert.ok(capabilitiesService.test('/internal/capacidades/v1/personas/00000000-0000-4000-8000-000000000001'));
   const serviceStart = code.indexOf('async function capabilitiesService('), serviceEnd = code.indexOf('\n  }', serviceStart);
@@ -226,7 +232,7 @@ function bffRoutes(routers) {
   return found;
 }
 const readRouters = async () => Object.fromEntries(await Promise.all([
-  ['server', 'src/server.mjs'], ['profile', 'src/profile.mjs'], ['permisos', 'src/permissions.mjs'], ['agents', 'src/agents.mjs'], ['context', 'src/context.mjs'], ['requests', 'src/requests.mjs'], ['directorio', 'src/directory.mjs'],
+  ['server', 'src/server.mjs'], ['profile', 'src/profile.mjs'], ['permisos', 'src/permissions.mjs'], ['agents', 'src/agents.mjs'], ['context', 'src/context.mjs'], ['requests', 'src/requests.mjs'], ['requestsAgent', 'src/requests-agent.mjs'], ['directorio', 'src/directory.mjs'],
   ['identity', 'src/identity/resolve-plane.mjs'], ['jev', 'src/jev.mjs'],
   ['identityRoutes', 'src/identity/routes.mjs'], ['eventos', 'src/events.mjs'], ['eventsOutbox', 'src/events-outbox.mjs'], ['webs', 'src/webs.mjs'],
 ].map(async ([name, file]) => [name, await read(file)])));
@@ -391,7 +397,7 @@ test('OpenAPI shows the example catalogue without restricting installations to i
 
 test('the contracts include the errors and the bodies of the existing writes', async () => {
   const spec = JSON.parse(await read('openapi/bff.v1.json'));
-  const excluded = new Set(['context.read', 'context.write', 'context.confirm', 'context.delete', 'context.readForAgent', 'request.areas', 'request.list', 'request.read', 'request.ask', 'request.draft', 'request.discard', 'request.approve', 'request.delete', 'agent.listOwn', 'agent.endOwn', 'agent.listAll', 'agent.endAny', 'personalToken.read', 'personalToken.listOwn', 'personalToken.create', 'personalToken.revokeOwn', 'personalToken.listAll', 'personalToken.revokeAny', 'agent-subject.read', 'agent-subject.write', 'bff.administrators', 'membership.list', 'membership.update', 'identidades.administrar', 'mfa.persona_editar', 'roles.persona_editar', 'invitaciones.crear', 'invitaciones.resend', 'invitaciones.cancel', 'invitaciones.retry', 'capacidades.disponibles', 'herramientas.menu', 'herramientas.acceso', 'csp.recibir', 'csp.consultar', 'readBffEventOutbox', 'search.find', 'adoptedEnrollments.list', 'adoptedEnrollments.resend', 'whatsapp.admin_list', 'whatsapp.admin_update', 'whatsapp.self_read', 'whatsapp.self_update', 'profile.patch_proposal']);
+  const excluded = new Set(['context.read', 'context.write', 'context.confirm', 'context.delete', 'context.readForAgent', 'request.areas', 'request.list', 'request.read', 'request.ask', 'request.draft', 'request.discard', 'request.approve', 'request.delete', 'requestAgent.areas', 'requestAgent.ask', 'requestAgent.list', 'requestAgent.read', 'requestAgent.draft', 'requestAgent.waiting', 'agent.listOwn', 'agent.endOwn', 'agent.listAll', 'agent.endAny', 'personalToken.read', 'personalToken.listOwn', 'personalToken.create', 'personalToken.revokeOwn', 'personalToken.listAll', 'personalToken.revokeAny', 'agent-subject.read', 'agent-subject.write', 'bff.administrators', 'membership.list', 'membership.update', 'identidades.administrar', 'mfa.persona_editar', 'roles.persona_editar', 'invitaciones.crear', 'invitaciones.resend', 'invitaciones.cancel', 'invitaciones.retry', 'capacidades.disponibles', 'herramientas.menu', 'herramientas.acceso', 'csp.recibir', 'csp.consultar', 'readBffEventOutbox', 'search.find', 'adoptedEnrollments.list', 'adoptedEnrollments.resend', 'whatsapp.admin_list', 'whatsapp.admin_update', 'whatsapp.self_read', 'whatsapp.self_update', 'profile.patch_proposal']);
   const requiredBodies = {
     'permisos.administracion_editar': ['version', 'changes'],
     'acceso.administracion_editar': ['version', 'changes'],

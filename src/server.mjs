@@ -54,6 +54,7 @@ import { createPersonalTokens } from "./personal-tokens.mjs";
 import { Agents, agentsRoute, connectorClient, handleAgents } from "./agents.mjs";
 import { ContextError, ContextStore, contextRoute, createContextService, handleContext } from "./context.mjs";
 import { RequestStore, handleRequests, requestsRoute } from "./requests.mjs";
+import { AgentRequests, createRequestsService } from "./requests-agent.mjs";
 import { administrators } from "./administrators.mjs";
 import { createPlaneIdentityService } from "./identity/resolve-plane.mjs";
 import { ConsentBindings, createBindingResolver } from "./mcp-consent-binding.mjs";
@@ -198,6 +199,8 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   const context = new ContextStore(db, permissions, now);
   const requests = new RequestStore(db, permissions, context, permissions.editable, now);
   const contextService = createContextService({ store: context, services: config.permissions?.services ?? null,
+    isProxy: config.identity?.isInternalRequest ?? null });
+  const requestsService = createRequestsService({ store: new AgentRequests(requests), services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
   const agents = config.agents ? new Agents({ db, permissions, address: config.agents.address, now,
     client: connectorClient({ ...config.agents, fetchImpl }) }) : null;
@@ -908,6 +911,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     if (req.url?.split("?")[0] === "/internal/client-registry/v1/clients") return internalRegistry(req, res);
     if (await permissionsService(req, res)) return;
     if (await contextService(req, res)) return;
+    if (await requestsService(req, res)) return;
     if (await directoryService(req, res)) return;
     if (await jevService(req, res)) return;
     if (await outboxService(req, res)) return;

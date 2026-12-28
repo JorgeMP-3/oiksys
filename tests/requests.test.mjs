@@ -521,3 +521,37 @@ test("with several connections: two approvals leave one text, one that waits obe
   await f.db.run("ALTER TABLE oiksys_request_log DROP CONSTRAINT full_disk");
   assert.equal((await f.approve(ANSWERER, other, seen)).status, 200);
 });
+
+test("many at once: the questions of one person do not make the rest wait, and one that waits its turn obeys what is taken away", real, async t => {
+  const f = await agency(t);
+  // Sixty people in the area, so that knowing who may answer costs something.
+  for (let i = 0; i < 60; i++) {
+    const id = `00000000-0000-4000-9000-${String(i).padStart(12, "0")}`;
+    await f.db.run("INSERT INTO oiksys_users VALUES ($1,NULL,'active',0)", [id]); await f.db.run("INSERT INTO local_membership VALUES ($1,'team')", [id]);
+    await f.db.run("INSERT INTO identities VALUES ($1,$2,true)", [id, "Persona " + i]); await f.db.run("INSERT INTO role_assignments VALUES ($1,'paid',$2,0)", [id, OWNER]);
+    await f.db.run("INSERT INTO permisos_persona SELECT $1, app, action, clients, updated_by, 0 FROM permisos_persona WHERE user_id=$2", [id, ANSWERER]);
+  }
+  const took = async work => { const start = performance.now(); assert.equal((await work()).status, 200); return performance.now() - start; };
+  const asks = Array.from({ length: 40 }, () => f.ask(ASKER, randomUUID(), f.bakery));
+  let left = asks.length;
+  for (const one of asks) one.then(() => left--);
+  await asks[0];
+  const waited = await Promise.all([took(() => f.write(WRITER, f.bakery, randomUUID(), 0)), took(() => f.page(READER, f.bakery)), took(() => f.areas(READER, f.bakery))]);
+  // Not a time, which depends on the machine: they get their answer while most of the questions still wait.
+  assert.ok(left > 10, `${left} questions left when the rest had their answer, after ${waited.map(Math.round)} ms`);
+  await f.give(ASKER, f.bakery);
+  const answers = (await Promise.all(asks)).map(one => one.status), kept = await f.db.query("SELECT id FROM oiksys_requests");
+  assert.deepEqual([new Set(answers), answers.filter(status => status === 200).length], [new Set([200, 404]), kept.length]);
+
+  // Who is in the area is read before the lock. What changes between the two counts.
+  await f.give(ASKER, f.bakery, ...READS);
+  await f.drop(ASKER, kept[0].id);
+  let waiting;
+  await f.db.tx(async tx => {
+    await f.server.permisosStore.lock(tx);
+    waiting = f.ask(ASKER, randomUUID(), f.bakery);
+    await new Promise(resolve => setTimeout(resolve, 1500));
+    await tx.run("UPDATE oiksys_users SET status='disabled' WHERE id <> ALL($1)", [[OWNER, ASKER, READER]]);
+  });
+  assert.deepEqual(refused(await waiting), [409, "cannot_be_answered"]);
+});
