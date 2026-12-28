@@ -129,7 +129,7 @@ A write answers 200 with the request as it is now, and deleting with `{"schema_v
 
 | Field | Meaning | Who could know it already |
 |---|---|---|
-| `your_turn` | Whether this person can take it further now: write the answer, approve the draft there is, or say that a text already answers. `false` in `mine` | They, from their own `may` in each request |
+| `your_turn` | Whether this person can take it further now: write the answer, approve the draft there is, throw away a draft that cannot be approved, or say that a text already answers. `false` in `mine`. It does not say which of them: that is in the `may` of the request | They, from their own `may` in each request |
 | `answered` | `null`, or `{"by", "at", "text_id"}`: who approved, when, and the text, `null` when it was deleted since | Whoever sees the request, from its `answer` |
 | `can_answer` | Only in `mine` and with `client`: the `people` of that area, as when asking, or none when it [cannot be answered now](#what-an-area-is) | Whoever may ask about that client, from `request-areas`. Only one thing is new: when whoever wrote the draft is of another area since, the area may not be offered to ask, and who may approve it is still said |
 
@@ -138,7 +138,8 @@ A write answers 200 with the request as it is now, and deleting with `{"schema_v
 
 - **`more_…` says how many come after the ones given,** and counts only what this person may see, as the list does.
 - **`next_…` is how to go on,** or `null` if there are no more. It is sent back as it came, in `?mine_after=…` or
-  `?to_answer_after=…`, or in both. Each list goes on by itself, and without its parameter it starts again. What was answered or
+  `?to_answer_after=…`, or in both. Each list goes on by itself, and without its parameter it starts again. `client` is sent again together
+  with either of them: without it the list goes on with those of every client. What was answered or
   deleted meanwhile neither repeats a request nor skips one. Any other parameter, or one that is not as it came, answers 400.
 
 ## Approving
