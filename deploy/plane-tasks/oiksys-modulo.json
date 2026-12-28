@@ -22,7 +22,8 @@
     ],
     "clave": {
       "de": "persona", "cabecera": "X-Api-Key",
-      "quien": { "ruta": "/api/v1/users/me/", "id": "id", "nombre": "display_name", "correo": "email" },
+      "quien": { "ruta": "/api/v1/users/me/", "id": "id", "nombre": "display_name", "correo": "email",
+        "rechazo": { "detail": "Given API token is not valid" } },
       "crear": "/settings/profile/api-tokens/",
       "pasos": [
         "Abre Plane con el botón de abajo y entra con tu cuenta.",

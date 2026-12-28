@@ -35,7 +35,8 @@ the way out directly, without an application; (S) on an installed server, `deplo
   ],
   "clave": {
     "de": "persona", "cabecera": "X-Api-Key",
-    "quien": { "ruta": "/api/v1/users/me/", "id": "id", "nombre": "display_name", "correo": "email" },
+    "quien": { "ruta": "/api/v1/users/me/", "id": "id", "nombre": "display_name", "correo": "email",
+      "rechazo": { "detail": "Given API token is not valid" } },
     "crear": "/settings/profile/api-tokens/", "pasos": ["…"]
   }
 }
@@ -48,7 +49,7 @@ the way out directly, without an application; (S) on an installed server, `deplo
 | `accion`, `campos` | Each route says which action of the application it needs. A GET has `accion`. Another method has `campos`, the only fields its body may have, each with its own action |
 | `clave.de` | `persona`: one for each person. Nothing else is accepted in v1 |
 | `clave.cabecera` | The header the key goes in. It never goes in an address or in a body |
-| `clave.quien` | A GET that says whose a key is: its address, and the fields with the identifier, the name and the e-mail. Only the way out asks it |
+| `clave.quien` | A GET that says whose a key is: its address, and the fields with the identifier, the name and the e-mail. Only the way out asks it. `rechazo`, optional, is the field and the exact words with which the program itself refuses a key: [what it is for](#7-what-is-still-valid-outside-and-who-finds-out) |
 | `clave.crear`, `clave.pasos` | Where a person makes and deletes a key, and up to six sentences in Spanish that explain it |
 
 The application has to be [by client](oiksys-permisos-v1.md#a-permission), and the actions, its own. As with the rest of the manifest, [`update-app`](../install.md#update-an-application) refuses a version that changes any of it.
@@ -101,6 +102,8 @@ It does not ask `comprobar`. With `"*"`, that one says yes to a project of nobod
 | 10 seconds and 4 MiB for each answer, counted once decompressed | (T) an answer that is small until it is opened |
 | 256 MiB of memory for its container, as an application, and 16 requests outside at a time for everybody. The next ones wait, within their 10 seconds | (S) forty answers of 4 MiB asked at once: it does not fall |
 | Towards the outside go the method, the route, the query, the body, `Accept`, `Content-Type` and the key. Back come the status, the body, `Content-Type` and `Retry-After` | (T) |
+| **An answer with the key in it is none:** 502 `outside_failed`, and nothing of it is passed on. It is looked for in the body, `Content-Type` and `Retry-After`, as it is and as a program writes a text: percent-encoded, in JSON or in base64. Sixteen characters in a row are enough, or all of a key that has fewer than 32. *Not covered:* fewer than those characters, or written in any other way, such as backwards, encrypted or in another character set. It is for an outside that repeats what it receives by accident, like a page of errors, and not for one that wants to give keys away: that one has them already | (T) an outside that repeats it in the three places, cut short, in base64 and at the end of 3 MiB |
+| The key is read again after the wait for a place, just before it goes out | (T) somebody cut while sixteen others are outside: 409 `no_key`, and it does not go out |
 | A change is sent once and never repeated by the way out | (T) a program that closes the connection after receiving |
 | Neither a key, an address, a body nor an error of the outside is written in a log | (S) a marked key is searched for in every log and every file of the server |
 
@@ -142,7 +145,7 @@ Only the container of the way out has them. The installer makes `/var/lib/oiksys
 | Rule | How it is proved |
 |---|---|
 | A file moved to another person, or used with another address, does not open | (T) both |
-| No address gives a key back, whole or in part, to anybody | (T) every answer, with a marked key |
+| No address gives a key back, whole or in part, to anybody, [also if the outside does](#what-goes-out) | (T) every answer, with a marked key |
 | No copy has a key | (S) `backup` run from the checkout before this change, and the nightly copy: both archives, searched for the marked key and for its file |
 
 ## 5. How a key arrives
@@ -218,8 +221,8 @@ where it was made.**
 
 ## 7. What is still valid outside, and who finds out
 
-OikSys can delete its copy, not the key. For each key that it erases it asks `clave.quien` once more, for 3 seconds at most. If the outside
-still accepts it, or does not answer, there is one line in a list: the person, the account, the day and the reason, without the key. The lines are written from the first delivery.
+OikSys can delete its copy, not the key. For each key that it erases it asks `clave.quien` once more, for 3 seconds at most. **There is one line in a list
+unless the program itself says that the key is of no use:** a 401 or 403 with the words of `clave.quien.rechazo`. Any other refusal can be of something in front of it, like a proxy, that refuses everybody, and a manifest without `rechazo` always leaves the line. It says the person, the account, the day and the reason, without the key. The lines are written from the first delivery, and before the file goes.
 
 | Who | How they find out | What they do |
 |---|---|---|
@@ -230,7 +233,7 @@ still accepts it, or does not answer, there is one line in a list: the person, t
 
 *With the second delivery:* the button «Ya la he borrado», which closes a line, and a row in Inicio for whoever administers while there are any. Until then a line stays as long as the record.
 
-*How it is proved:* (T) deleted outside first, and then disconnected: no line. The other way round: one line, for whom it says. (P) the first.
+*How it is proved:* (T) deleted outside first, and then disconnected: no line. The other way round: one line, for whom it says. A 403 with other words: one line. (P) the first.
 
 ## 8. Addresses of the key
 

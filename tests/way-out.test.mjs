@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { generateKeyPairSync, randomUUID, sign } from "node:crypto";
-import { copyFileSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createServer as createSecureServer } from "node:https";
 import { tmpdir } from "node:os";
@@ -12,7 +12,7 @@ import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { gzipSync } from "node:zlib";
 import { DAY, openKeep, RECORD, YEAR } from "../deploy/server/way-out/keep.mjs";
-import { wayOut } from "../deploy/server/way-out/way-out.mjs";
+import { repeated, wayOut } from "../deploy/server/way-out/way-out.mjs";
 import { inventedPlane, listening, task, uuid } from "../test-support/invented-plane.mjs";
 
 const [olga, hugo, ada, guest] = [1, 2, 3, 4].map((n) => uuid(1, n)), [olgaThere, hugoThere, adaThere, botThere] = [1, 2, 3, 4].map((n) => uuid(2, n));
@@ -30,7 +30,7 @@ const DECLARED = {
     { metodo: "GET", ruta: "/api/v1/workspaces/{espacio}/projects/{proyecto}/states/", accion: "terminar" },
     { metodo: "PATCH", ruta: "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/", campos: PATCHES },
   ],
-  clave: { de: "persona", cabecera: "X-Api-Key", quien: { ruta: "/api/v1/users/me/", id: "id", nombre: "display_name", correo: "email" }, crear: "/settings/profile/api-tokens/", pasos: ["Crea una clave.", "Cópiala."] },
+  clave: { de: "persona", cabecera: "X-Api-Key", quien: { ruta: "/api/v1/users/me/", id: "id", nombre: "display_name", correo: "email", rechazo: { detail: "Given API token is not valid" } }, crear: "/settings/profile/api-tokens/", pasos: ["Crea una clave.", "Cópiala."] },
 };
 const LIST = (project) => `/api/v1/workspaces/demo/projects/${project}/work-items/`;
 
@@ -191,11 +191,11 @@ test("each person goes with their own key, also two at once", async (t) => {
   answers.forEach(({ status, body }, n) => assert.deepEqual([status, body?.results.map(({ name }) => name)], [200, [n % 2 ? "De Hugo" : "De Olga"]]));
 });
 
-/** An outside that answers what the test says, and writes down what it gets. */
-async function outsideOf(t, answer, server = createServer) {
+/** An outside that answers what the test says, and writes down what it gets. `who`: whose a key is. */
+async function outsideOf(t, answer, server = createServer, who = () => ({ id: olgaThere, email: "Olga@Example.test" })) {
   const got = [], address = await listening(t, server((req, res) => {
     got.push(req);
-    if (req.url === "/api/v1/users/me/") return res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ id: olgaThere, email: "Olga@Example.test" }));
+    if (req.url === "/api/v1/users/me/") return res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(who(req.headers["x-api-key"])));
     return answer(req, res);
   }));
   return { got, address };
@@ -233,6 +233,52 @@ test("an answer that is too large, too slow or cut is none", async (t) => {
   how = "drip"; assert.equal((await world.out()).status, 504); assert.equal(outside.got.length, count + 1, "nothing is asked twice");
 });
 
+test("an outside that repeats the key it received gives it to nobody", async (t) => {
+  const key = "plane_api_0f1e2d3c4b5a69788796a5b4c3d2e1f0", person = { id: olgaThere, email: "olga@example.test" };
+  let how = () => ({}), asWho = () => person;
+  const outside = await outsideOf(t, (req, res) => {
+    const { status = 200, headers = {}, body = "[]" } = how(req.headers["x-api-key"]);
+    res.writeHead(status, { "content-type": "application/json", ...headers }).end(body);
+  }, createServer, (k) => asWho(k));
+  const world = await installed(t, { address: outside.address });
+  await world.ready(olga, "olga@example.test", key);
+  assert.equal((await world.out()).status, 200);
+  for (const [where, answer] of Object.entries({
+    body: (k) => ({ status: 500, body: "debug: " + JSON.stringify({ "x-api-key": k }) }),
+    "content-type": (k) => ({ headers: { "content-type": "text/plain; k=" + k } }),
+    "retry-after": (k) => ({ status: 429, headers: { "retry-after": k } }),
+    "the end of a large body": (k) => ({ body: JSON.stringify(["x".repeat(3 * 1024 * 1024), k]) }),
+    "cut short": (k) => ({ status: 400, body: "bad key " + k.slice(0, 20) + "…" }),
+    base64: (k) => ({ body: Buffer.from("user:" + k).toString("base64") }),
+  })) {
+    how = answer;
+    const got = await world.out();
+    assert.deepEqual([...said(got), got.text, got.headers.get("content-type"), got.headers.get("retry-after")], [502, "outside_failed", '{"error":{"code":"outside_failed"}}', "application/json", null], where);
+  }
+  // Nor as the account of a person, which the application is told and whoever administers reads. In the rest of that answer it does no harm.
+  how = () => ({});
+  asWho = (k) => ({ ...person, id: k });
+  assert.deepEqual(said(await world.connect(olga, key)), [503, "outside_unavailable"]);
+  assert.equal((await world.ask("/_account")).body.account, olgaThere);
+  asWho = (k) => ({ ...person, token: k });
+  assert.equal((await world.connect(olga, key)).status, 200);
+  // What only looks like it is an answer like any other.
+  asWho = () => person;
+  how = () => ({ body: JSON.stringify(["plane_api_", key.slice(0, 15), key.slice(10, 25)]) });
+  assert.equal((await world.out()).status, 200);
+});
+
+test("a key is found in any piece of an answer, written in the ways a program does", () => {
+  const long = "plane_api_0f1e2d3c4b5a69788796a5b4c3d2e1f0", odd = 'k/1+"2"=ñ'.replace("ñ", "n");
+  const has = (key, ...pieces) => { const look = repeated(key); return pieces.map((piece) => look(piece)).includes(true); };
+  for (let from = 0; from + 16 <= long.length; from++) assert.ok(has(long, "x " + long.slice(from, from + 16) + " y"), "from " + from);
+  for (let at = 0; at <= long.length; at++) assert.ok(has(long, "x" + long.slice(0, at), long.slice(at) + "y"), "cut at " + at);
+  assert.ok(has(long, ...("x" + long)) && has(long, long.toUpperCase()));
+  for (const before of ["", "a", "ab", "abc"]) for (const code of ["base64", "base64url"]) assert.ok(has(long, Buffer.from(before + long + "z").toString(code)), code + before.length);
+  for (const text of [odd, encodeURIComponent(odd), JSON.stringify({ odd })]) assert.ok(has(odd, "x " + text), text);
+  for (const [key, text] of [[long, long.slice(0, 15)], [long, "plane_api_ plane_api_"], [odd, odd.slice(0, -1)]]) assert.ok(!has(key, "x " + text + " y"), text);
+});
+
 test("no more than sixteen go out at a time, and the rest wait their turn", async (t) => {
   const world = await installed(t);
   await world.ready();
@@ -242,6 +288,24 @@ test("no more than sixteen go out at a time, and the rest wait their turn", asyn
   world.plane.before = () => { if (++waiting === 16) setTimeout(go, 100); return together; };
   assert.ok((await Promise.all(Array.from({ length: 60 }, () => world.out()))).every(({ status }) => status === 200));
   assert.equal(world.plane.most, 16);
+});
+
+test("whoever is cut while a request waits its turn does not go out any more", async (t) => {
+  const world = await installed(t);
+  await world.ready(); await world.ready(hugo, "hugo@example.test", "key-hugo");
+  let waiting = 0, go, full;
+  const together = new Promise((resolve) => { go = resolve; }), sixteen = new Promise((resolve) => { full = resolve; });
+  world.plane.before = ({ path }) => { if (path === "/api/v1/users/me/") return undefined; if (++waiting === 16) full(); return together; };
+  const first = Array.from({ length: 16 }, () => world.out(hugo));
+  await sixteen;
+  const last = world.out(olga);
+  // The way out has asked the portal about the last one, and has it waiting.
+  while (!world.asked.some((url) => url.startsWith("/permisos/v1/clientes") && url.includes(olga))) await new Promise((next) => setTimeout(next, 5));
+  await new Promise((next) => setTimeout(next, 100));
+  assert.equal((await world.ask("/api/tareas/_key/people/" + olga, { person: ada, method: "DELETE" })).status, 200);
+  go();
+  assert.ok((await Promise.all(first)).every(({ status }) => status === 200));
+  assert.deepEqual([said(await last), went(world).filter(({ key }) => key === MARKED).length], [[409, "no_key"], 0]);
 });
 
 test("a key does not go to a place that cannot show who it is", async (t) => {
@@ -318,6 +382,8 @@ test("which key is kept when it arrives, and which is not", async (t) => {
   assert.equal((await world.out()).status, 200);
   assert.equal(went(world).at(-1).key, "key-olga-2");
 
+  assert.equal(statSync(join(world.folder, olga)).mode & 0o777, 0o600, "of nobody else in the server");
+
   // The account is of one person, whoever names it.
   assert.deepEqual(said(await world.name(hugo, "olga@example.test")), [409, "account_taken"]);
   assert.deepEqual(said(await world.name(hugo, "not an address")), [422, "invalid_request"]);
@@ -337,6 +403,18 @@ test("of two people who connect the same account at the same moment, one of them
   const both = await Promise.all([world.connect(olga, "first"), world.connect(hugo, "second")]);
   assert.deepEqual(both.map(({ status, code }) => code ?? status).sort(), [200, "account_taken"]);
   assert.equal(world.keys().length, 1);
+});
+
+test("whoever connects two keys at once, or loses the access meanwhile, leaves none that nobody knows of", async (t) => {
+  const world = await installed(t);
+  await world.name(olga, "olga@example.test");
+  world.plane.before = () => new Promise((go) => setTimeout(go, 50));
+  const both = await Promise.all([world.connect(olga, MARKED), world.connect(olga, "key-olga-2")]);
+  assert.deepEqual([both.map(({ status }) => status), world.keys(), world.lines()], [[200, 200], [olga], [[olga, "replaced"]]], "one works, and the other is in the list");
+  // Plane takes a while to say whose a key is, and in the meantime they lose the permission.
+  await world.name(hugo, "hugo@example.test");
+  world.plane.before = () => { world.team.get(hugo).permisos = {}; };
+  assert.deepEqual([said(await world.connect(hugo, "key-hugo")), world.keys()], [[403, "forbidden"], [olga]]);
 });
 
 test("an account is tied to the person the first time, and naming it starts again", async (t) => {
@@ -390,6 +468,18 @@ test("whoever disconnects has no key here, also with Plane down, and knows wheth
   world.plane.fault = () => 500;
   assert.deepEqual([(await world.me(olga, { method: "DELETE" })).status, world.keys(), world.lines().length], [200, [], 2], "nobody knows whether it still works: it is a line");
   assert.deepEqual((await world.me(hugo)).body.pending, [], "the lines of somebody else are not shown");
+  // A refusal of something in front of Plane, which refuses everybody, does not say that the key is dead.
+  world.plane.fault = () => null;
+  await world.connect(olga, MARKED);
+  world.plane.fault = () => 403;
+  assert.deepEqual([(await world.me(olga, { method: "DELETE" })).body.still_works, world.keys(), world.lines().length], [true, [], 3]);
+  // The line is there before the file goes: a cut between them says too much, and never too little.
+  world.plane.fault = () => null;
+  await world.connect(olga, MARKED);
+  const { remove } = world.keep, seen = [];
+  world.keep.remove = (...of) => { seen.push(world.lines().length, existsSync(join(world.folder, olga))); return remove(...of); };
+  await world.me(olga, { method: "DELETE" });
+  assert.deepEqual(seen, [4, true]);
 });
 
 for (const [how, change, back] of [
@@ -479,6 +569,20 @@ test("a key that Plane refuses is not used, and one that it takes again comes ba
   world.clock += 60_000; world.plane.fault = ({ path }) => (path === "/api/v1/users/me/" ? 500 : 403);
   assert.deepEqual([(await world.out()).status, (await world.ask("/_account")).body.state], [403, "connected"]);
   assert.deepEqual(world.keep.record().filter(({ what }) => what === "refused").length, 2);
+  // What Plane says of the key before, once there is another, is not about the new one.
+  world.plane.fault = () => null; world.clock += 60_000;
+  let speak, asked;
+  const held = new Promise((go) => { speak = go; }), arrived = new Promise((go) => { asked = go; });
+  world.plane.dead.add(MARKED);
+  world.plane.before = ({ path, key }) => { if (path !== "/api/v1/users/me/" || key !== MARKED) return undefined; asked(); return held; };
+  const old = world.out();
+  await arrived;
+  world.clock += 1;
+  const connecting = world.connect(olga, "key-olga-2");
+  while (world.keep.row(olga).since !== world.clock) await new Promise((go) => setTimeout(go, 5));
+  speak();
+  await Promise.all([old, connecting]);
+  assert.equal((await world.ask("/_account")).body.state, "connected");
 });
 
 test("a file that does not open goes, and the person connects again", async (t) => {

@@ -28,6 +28,25 @@ function gate(most) {
     try { return await work(); } finally { line.length ? line.shift()() : busy--; }
   };
 }
+/**
+ * Looks for a key in what the outside answers: as it is, or as a program writes a text (in an address, in JSON, in base64). A piece of
+ * sixteen characters is enough, or all of a key that has fewer than 32. Capitals are the same. It is given the answer in pieces, in order.
+ */
+export function repeated(key) {
+  // In base64 it reads in three ways, by what is before it. The characters at both ends that share something else are left out.
+  const coded = (before) => Buffer.from(" ".repeat(before) + key).toString("base64").slice([0, 2, 3][before], Math.floor((before + key.length) * 4 / 3));
+  const written = [key, encodeURIComponent(key), JSON.stringify(key).slice(1, -1), coded(0), coded(1), coded(2)].map((text) => text.toLowerCase());
+  const every = (text, size, step) => Array.from({ length: Math.floor((text.length - size) / step) + 1 }, (_, n) => text.slice(n * step, n * step + size));
+  // Sixteen in a row always have one of these eights whole. It is looked for in one pass, and only then the sixteen, as the start of a key is public.
+  const long = key.length >= 32, eights = new RegExp([...new Set(written.flatMap((text) => (long ? every(text, 8, 8) : [text])))].map(RegExp.escape).join("|"));
+  const pieces = [...new Set(written.flatMap((text) => (long ? every(text, 16, 1) : [text])))], most = Math.max(...written.map(({ length }) => length));
+  let last = "";
+  return (more) => {
+    const text = last + Buffer.from(more).toString("latin1").toLowerCase();
+    last = text.slice(-most);
+    return eights.test(text) && pieces.some((piece) => text.includes(piece));
+  };
+}
 /** What is done to one person goes one after another. */
 function turns() {
   const last = new Map();
@@ -105,27 +124,32 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
 
   async function outside(target, key, time, accept = "application/json") {
     const response = await fetch(origin + target, { redirect: "manual", headers: { accept, [cabecera]: key }, signal: AbortSignal.timeout(time) }), chunks = [];
-    let size = 0;
-    for await (const chunk of response.body ?? []) { if ((size += chunk.length) > MOST) throw Error("too large"); chunks.push(chunk); }
-    return { status: response.status, type: response.headers.get("content-type") ?? "application/octet-stream", later: response.headers.get("retry-after"), body: Buffer.concat(chunks) };
+    const type = response.headers.get("content-type") ?? "application/octet-stream", later = response.headers.get("retry-after"), has = repeated(key);
+    let size = 0, repeats = has(type + "\n" + (later ?? "") + "\n");
+    for await (const chunk of response.body ?? []) { if ((size += chunk.length) > MOST) throw Error("too large"); repeats ||= has(chunk); chunks.push(chunk); }
+    return { status: response.status, type, later, body: Buffer.concat(chunks), repeats };
   }
-  /** Whose a key is: `{ id, email }`; null, the outside does not take it; `undefined`, nobody knows. */
+  /**
+   * Whose a key is: `{ id, email }`, or `{ refused: true }`; `undefined`, nobody knows. `ended`: the outside said it with the words that the
+   * manifest gives, so it is not something in front of it, like a proxy, that refuses everybody.
+   */
   async function whose(key, time) {
     try {
       const { status, body } = await outside(quien.ruta, key, time);
-      if ([401, 403].includes(status)) return null;
+      if ([401, 403].includes(status)) return { refused: true, ended: refusedAs(body) };
       const said = status === 200 ? JSON.parse(body) : {}, id = said[quien.id], email = said[quien.correo];
-      return typeof id === "string" && id && typeof email === "string" && email ? { id, email: email.toLowerCase() } : undefined;
+      return typeof id === "string" && id && typeof email === "string" && email && !repeated(key)(id + "\n" + email) ? { id, email: email.toLowerCase() } : undefined;
     } catch { return undefined; }
   }
+  const refusedAs = (body) => { try { const said = JSON.parse(body); return quien.rechazo !== undefined && Object.entries(quien.rechazo).every(([field, words]) => said[field] === words); } catch { return false; } };
   /** Whether the key of a row still works, asked once a minute at most. What nobody knows changes nothing. */
   function looked(row, key) {
     const last = checked.get(row.person);
     if (last && now() - last.at < MINUTE) return last.answer;
     const answer = whose(key, SHORT).then((said) => {
       if (said === undefined || keep.row(row.person)?.since !== row.since) return keep.row(row.person)?.state;
-      if (said === null && row.state === "connected") keep.note(null, row.person, "refused");
-      keep.state(row.person, said === null ? "refused" : "connected");
+      if (said.refused && row.state === "connected") keep.note(null, row.person, "refused");
+      keep.state(row.person, said.refused ? "refused" : "connected");
       return keep.row(row.person)?.state;
     }).catch(() => row.state);
     checked.set(row.person, { at: now(), answer });
@@ -147,7 +171,7 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
   }
   async function leftBehind(n, key) {
     if (n === null) return false;
-    if (key === null || await whose(key, SHORT) !== null) return true;
+    if (key === null || !(await whose(key, SHORT))?.ended) return true;
     // If this cannot be written, the line stays: it says too much, and never too little.
     try { keep.forgive(n); return false; } catch { return true; }
   }
@@ -187,18 +211,27 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     if (!found) no(403, "not_declared");
     const [{ may, generation }, projects] = await Promise.all([once(pass, "person", () => person(id)), once(pass, "projects " + found.action, () => projectsFor(id, found.action))]);
     if (!may || !projects.has(found.match.groups.project)) no(403, "forbidden");
-    const row = alive(id, generation);
-    if (!["connected", "refused"].includes(row?.state)) no(409, "no_key");
-    const key = keep.keyOf(row);
-    if (key === null) { erase(row, "unreadable"); no(409, "no_key"); }
+    alive(id, generation);
+    const usable = (...states) => {
+      const row = keep.row(id);
+      if (!states.includes(row?.state)) no(409, "no_key");
+      const key = keep.keyOf(row);
+      if (key === null) { erase(row, "unreadable"); no(409, "no_key"); }
+      return [row, key];
+    };
+    let [row, key] = usable("connected", "refused");
     if (row.state === "refused" && await looked(row, key) !== "connected") no(409, "no_key");
     const answer = await room(async () => {
       const left = wait - (now() - began);
       if (left <= 0) no(504, "outside_timeout");
+      // Read again after the wait: a key that was cut meanwhile does not go out.
+      [row, key] = usable("connected");
       return outside(target, key, left, req.headers.accept).catch((error) => no(...(error.name === "TimeoutError" ? [504, "outside_timeout"] : [502, "outside_failed"])));
     });
     // The outside says the same of a dead key and of a project where this person is not. Only it knows which one it is.
     if ([401, 403].includes(answer.status) && await looked(row, key) === "refused") no(409, "no_key");
+    // An outside that repeats what it receives would give the key to the application.
+    if (answer.repeats) no(502, "outside_failed");
     return answer;
   }
 
@@ -224,7 +257,7 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     if (!before || before.state === "ended") no(409, "account_not_named");
     const said = await whose(key, wait), refuse = (status, code) => { keep.note(id, id, "refused_on_arrival", code); no(status, code); };
     if (said === undefined) refuse(503, "outside_unavailable");
-    if (said === null) refuse(422, "key_refused");
+    if (said.refused) refuse(422, "key_refused");
     if (before.account ? said.id !== before.account : said.email !== before.email) refuse(409, "another_account");
     // It has taken a while outside: whoever left meanwhile is not connected.
     const { may, generation } = await person(id);

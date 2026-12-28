@@ -53,7 +53,10 @@ function wayOut(out, actions) {
   check(key.de === "persona", at + ".clave.de");
   check(typeof key.cabecera === "string" && /^[A-Za-z][A-Za-z0-9-]{0,63}$/.test(key.cabecera)
     && !/^(?:accept|connection|content-.*|cookie|expect|host|keep-alive|te|trailer|transfer-encoding|upgrade)$/i.test(key.cabecera), at + ".clave.cabecera");
-  fields(key.quien, at + ".clave.quien", ["ruta", "id", "nombre", "correo"]);
+  // Optional: the words with which the program itself says that a key is of no use, as { field: text }.
+  const { rechazo, ...whose } = key.quien ?? {}, words = rechazo === undefined ? null : object(rechazo) ? Object.entries(rechazo) : [];
+  check(!words || words.length === 1 && field(words[0][0]) && plain(words[0][1], 200), at + ".clave.quien.rechazo");
+  fields(words ? whose : key.quien, at + ".clave.quien", ["ruta", "id", "nombre", "correo"]);
   check(outRoute(key.quien.ruta, true) && [key.quien.id, key.quien.nombre, key.quien.correo].every(field), at + ".clave.quien");
   check(outRoute(key.crear, true), at + ".clave.crear");
   check(unique(key.pasos, step => plain(step, 280), 6) && key.pasos.length, at + ".clave.pasos");

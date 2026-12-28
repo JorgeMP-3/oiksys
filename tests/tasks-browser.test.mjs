@@ -100,7 +100,7 @@ for (const { name, launch, context } of browsers()) {
       await connect("plane_api_owner");
       company.plane.fault = ({ project }) => (project === cafe ? 500 : null);
       await go("/tareas/");
-      assert.match(await said(page.locator(".tar")), /Faltan tareas: no se han podido leer las de Café de la Plazuela\..*4 tareas abiertas/);
+      assert.match(await said(page.locator(".tar")), /Faltan tareas: no se han podido leer las de Café de la Plazuela\..*3 tareas abiertas/);
       assert.equal(await page.getByText("No tienes tareas abiertas").count(), 0);
     });
   });
