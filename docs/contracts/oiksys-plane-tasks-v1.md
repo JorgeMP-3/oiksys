@@ -94,9 +94,10 @@ If any of the three cannot be read: 503, and nothing is asked of Plane. *Proved:
 
 `GET /api/tareas/v1/inicio` gives the rows of [Inicio](oiksys-work-v1.md#installed-applications), and `GET /api/tareas/v1/lista` the same with the state, the priority and what could not be read.
 
-- For each project it reads `work-items/` with `per_page=1000`, `expand=state`, `order_by=-created_at` and only the fields it uses, page by page. The description is not asked for.
+- For each project it reads `work-items/` with `per_page=250`, `expand=state`, `order_by=state__group` and only the fields it uses. The description is not asked for.
+- **That order gives the open tasks first, so nothing is asked for after the first closed one.** Plane goes to its database once for each task, and an old project is mostly closed. The pages of a project are asked one after another.
 - **It keeps the ones that have this account among their `assignees` and are not in a state of the groups `completed` or `cancelled`.** Plane ignores a filter by person in that list, so the application does it.
-- The different identifiers that came have to be as many as `total_count`. If they are not, because something moved between two pages, it reads that project again, once. If they still are not, that project is incomplete. *One gap stays:* in a project of more than one page, if a task that had been read leaves and another comes in during those seconds, the count is the same, and one can be missing until the next reading.
+- A project is whole when no task came twice, Plane counted the same on every page, and an open task never came after a closed one. Otherwise something moved between two pages: it reads that project again, once. If it is not whole then, that project is incomplete. *One gap stays:* in a project with more than 250 open tasks, if one that had been read is closed while the next page is on its way, another one can be missing until the next reading.
 - Six requests at a time, forty at most and 8 seconds for everything. Plane allows 60 a minute to each key.
 - Inicio gets 200 tasks at most, the first ones by day. With more, the row that says that tasks are missing says how many there are, and the page has them all.
 - What was read stays 30 seconds in memory, for that person, and is only used with a permission and a key that have just been asked about. A change made from OikSys

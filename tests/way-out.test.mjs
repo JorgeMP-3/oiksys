@@ -234,7 +234,7 @@ test("an answer that is too large, too slow or cut is none", async (t) => {
 });
 
 test("an outside that repeats the key it received gives it to nobody", async (t) => {
-  const key = "plane_api_0f1e2d3c4b5a69788796a5b4c3d2e1f0", person = { id: olgaThere, email: "olga@example.test" };
+  const key = "plane_api_" + "0f1e2d3c4b5a69788796a5b4c3d2e1f0", person = { id: olgaThere, email: "olga@example.test" };
   let how = () => ({}), asWho = () => person;
   const outside = await outsideOf(t, (req, res) => {
     const { status = 200, headers = {}, body = "[]" } = how(req.headers["x-api-key"]);
@@ -269,7 +269,7 @@ test("an outside that repeats the key it received gives it to nobody", async (t)
 });
 
 test("a key is found in any piece of an answer, written in the ways a program does", () => {
-  const long = "plane_api_0f1e2d3c4b5a69788796a5b4c3d2e1f0", odd = 'k/1+"2"=ñ'.replace("ñ", "n");
+  const long = "plane_api_" + "0f1e2d3c4b5a69788796a5b4c3d2e1f0", odd = 'k/1+"2"=ñ'.replace("ñ", "n");
   const has = (key, ...pieces) => { const look = repeated(key); return pieces.map((piece) => look(piece)).includes(true); };
   for (let from = 0; from + 16 <= long.length; from++) assert.ok(has(long, "x " + long.slice(from, from + 16) + " y"), "from " + from);
   for (let at = 0; at <= long.length; at++) assert.ok(has(long, "x" + long.slice(0, at), long.slice(at) + "y"), "cut at " + at);

@@ -112,21 +112,31 @@ test("the page is told why there is nothing, one case for each row of the contra
   assert.deepEqual([page.status, page.headers.get("location")], [302, "/_shell/sin-acceso/plane-tasks/"]);
 });
 
-test("a large project is read whole, six pages at a time and with one of this person on each", async (t) => {
-  const world = await company(t, { projects: { [mill]: project(largeProject(20_000, [[olgaThere, 20]])) } }), { items, unread } = await world.list(olga);
-  assert.deepEqual([items.length, new Set(items.map(({ id }) => id)).size, unread, world.plane.asked.length], [20, 20, [], 20]);
-  assert.ok(world.plane.most <= 6, `${world.plane.most} at a time`);
+test("of a large project only the open tasks are read, one page after another, and six projects at a time", async (t) => {
+  const world = await company(t, { projects: { [mill]: project(largeProject(20_000, [[olgaThere, 20]], 1_100)) } }), { items, unread } = await world.list(olga);
+  assert.deepEqual([items.length, new Set(items.map(({ id }) => id)).size, unread, world.plane.asked.map(({ page }) => page)], [20, 20, [], [0, 1, 2, 3, 4]]);
   await world.list(olga);
-  assert.equal(world.plane.asked.length, 20, "for thirty seconds it is not read again");
+  assert.equal(world.plane.asked.length, 5, "for thirty seconds it is not read again");
   world.clock += 30_000;
   await world.list(olga);
-  assert.equal(world.plane.asked.length, 40);
+  assert.equal(world.plane.asked.length, 10);
+  // Not one more than there are when the last page is full, and one with nothing in it is only empty.
+  for (const [size, pages] of [[500, 2], [0, 1]]) {
+    world.clock += 61_000; world.plane.asked.length = 0; world.plane.projects[mill] = project(largeProject(size, size ? [[olgaThere, 3]] : []));
+    assert.deepEqual([(await world.list(olga)).unread, world.plane.asked.length], [[], pages], `${size} tasks`);
+  }
+  const many = Array.from({ length: 20 }, (_, n) => [`cl_${n}`, uuid(4, n)]);
+  world.clock += 61_000; world.linked = Object.fromEntries(many); world.can[olga] = many.map(([client]) => client);
+  world.plane.before = () => new Promise((go) => setTimeout(go, 20));
+  for (const [n, [, id]] of many.entries()) world.plane.projects[id] = project([task(1000 + n, { assignees: [olgaThere] })]);
+  assert.equal((await world.list(olga)).items.length, 20);
+  assert.equal(world.plane.most, 6);
 });
 
 test("what could not be read is said, and forty requests are the most", async (t) => {
   const mine = [[olgaThere, 50]], world = await company(t, { can: { [olga]: ["cl_a", "cl_b"] }, projects: { [mill]: project(largeProject(50_000, mine)), [bakery]: project([task(900_001, { name: "Del pan", assignees: [olgaThere] })]) } });
   const huge = await world.list(olga);
-  assert.deepEqual([huge.unread, world.plane.asked.length, huge.items.some(({ title }) => title === "Del pan"), huge.items.length > 30], [["cl_a"], 40, true, true], "the first page of each project goes before the second of any");
+  assert.deepEqual([huge.unread, world.plane.asked.length, huge.items.some(({ title }) => title === "Del pan"), huge.items.length > 5], [["cl_a"], 40, true, true], "the first page of each project goes before the second of any");
   // Nothing at all is a fault and not a day without tasks.
   world.plane.fault = () => 500; world.clock += 61_000;
   assert.deepEqual([(await world.ask("/api/tareas/v1/lista")).status, (await world.ask("/api/tareas/v1/inicio")).status], [503, 503]);
@@ -137,8 +147,8 @@ test("when Plane says that it is too much nothing else is asked, and what does n
   world.plane.fault = ({ page }) => (page === 3 ? 429 : null);
   assert.deepEqual((await world.list(olga)).unread, ["cl_a"]);
   assert.ok(world.plane.asked.length < 15, `${world.plane.asked.length} asked`);
-  for (const wrong of [{ assignees: null }, { state: "Otro" }]) {
-    world.clock += 61_000; world.plane.fault = () => null; world.plane.projects[mill].tasks = [task(1, { ...wrong })];
+  for (const wrong of [[{ assignees: null }], [{ state: "Otro" }], [{ state: "Hecha" }, { state: null }]]) {
+    world.clock += 61_000; world.plane.fault = () => null; world.plane.projects[mill].tasks = wrong.map((one, n) => task(9 - n, one));
     assert.deepEqual((await world.list(olga)).unread, ["cl_a"], JSON.stringify(wrong));
   }
   world.clock += 61_000; world.plane.fault = ({ project: one }) => (one === mill ? "garbage" : null);
@@ -146,18 +156,24 @@ test("when Plane says that it is too much nothing else is asked, and what does n
 });
 
 test("something that moves between two pages is noticed, also when the count stays the same", async (t) => {
-  const start = () => largeProject(2500, [[olgaThere, 5]]), world = await company(t, { projects: { [mill]: project(start()) } });
+  // The last two of the first page are of this person too: they are the ones that come twice.
+  const start = () => { const tasks = largeProject(600, [[olgaThere, 5]]); for (const n of [350, 351]) tasks[n].assignees.push(olgaThere); return tasks; }, world = await company(t, { projects: { [mill]: project(start()) } });
   const moving = (change, times) => { let left = times; world.clock += 61_000; world.plane.projects[mill].tasks = start(); world.plane.asked.length = 0; world.plane.before = ({ page }) => { if (page === 1 && left-- > 0) change(world.plane.projects[mill].tasks); }; };
   const born = (tasks) => tasks.push(task(9000 + tasks.length));
   // One that had not been read leaves and another comes in first: as many as before, and nobody has seen the new one.
   const swapped = (tasks) => { tasks.find(({ archived }) => !archived).archived = true; born(tasks); };
-  for (const [name, change] of [["one is created", born], ["one is archived and another comes in", swapped]]) {
+  // One that was read leaves, and the first one of the next page takes a place that nobody looks at again.
+  const left = (tasks) => { tasks.findLast(({ archived }) => !archived).archived = true; };
+  for (const [name, change] of [["one is created", born], ["one is archived and another comes in", swapped], ["one that was read is archived", left]]) {
     moving(change, 1);
     assert.deepEqual([(await world.list(olga)).unread, world.plane.asked.length], [[], 6], name + ": it is read again");
     moving(change, 2);
     const twice = await world.list(olga);
-    assert.deepEqual([twice.unread, world.plane.asked.length, twice.items.length >= 4], [["cl_a"], 6, true], name + " again: it is incomplete, and what was read is there");
+    assert.deepEqual([twice.unread, world.plane.asked.length, new Set(twice.items.map(({ id }) => id)).size === twice.items.length && twice.items.length >= 5], [["cl_a"], 6, true], name + " again: it is incomplete, and what was read is there");
   }
+  // Plane counts after it reads: one that is created in between is counted and is not there.
+  const [short] = await planeReader().list({ person: olga, account: olgaThere, projects: new Map([["cl_a", mill]]), ask: async () => ({ status: 200, body: { results: [], total_count: 1, next_page_results: false } }) });
+  assert.equal(short.why, "unread");
 });
 
 test("a Plane that does not answer is waited for so long and no longer, and the rest is shown", { timeout: 20_000 }, async (t) => {

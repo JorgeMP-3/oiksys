@@ -8,10 +8,10 @@ const GROUPS = { Pendiente: "backlog", "Por hacer": "unstarted", "En curso": "st
 
 /** A task of Plane with what it has when nobody says otherwise. `state`, by its name. */
 export const task = (n, more = {}) => ({ id: uuid(7, n), name: `Tarea ${n}`, target_date: null, priority: "none", state: "Por hacer", assignees: [], updated_at: "2026-12-28T10:00:00.000000Z", created: n, archived: false, ...more });
-/** A project of any size where each of `mine` ([account, how many]) has some tasks, spread over all of it. */
-export function largeProject(size, mine = []) {
-  const tasks = Array.from({ length: size }, (_, n) => task(n + 1));
-  for (const [account, many] of mine) for (let i = 0; i < many; i++) tasks[Math.floor((i + 0.5) * size / many)].assignees.push(account);
+/** A project of any size, with as many open tasks as it is said, spread over all of it. Each of `mine` ([account, how many]) has some of the open ones. */
+export function largeProject(size, mine = [], open = size) {
+  const part = (n) => Math.floor(n * open / size), tasks = Array.from({ length: size }, (_, n) => task(n + 1, part(n + 1) > part(n) ? {} : { state: "Hecha" })), going = tasks.filter(({ state }) => state !== "Hecha");
+  for (const [account, many] of mine) for (let i = 0; i < many; i++) going[Math.floor((i + 0.5) * open / many)].assignees.push(account);
   return tasks;
 }
 
@@ -42,7 +42,8 @@ export async function inventedPlane(t, { workspace = "demo", people = [], projec
     const per = Number(query.get("per_page") ?? 1000), [size, page = 0] = (query.get("cursor") ?? `${per}:0:0`).split(":").map(Number);
     if (per > 1000 || size > 1000) return [400, { detail: "Invalid per_page value. Cannot exceed 1000." }];
     // It ignores a filter by person, as the real one does.
-    const sorted = [...seen].sort((a, b) => b.created - a.created), results = sorted.slice(page * per, (page + 1) * per), next = sorted.length > (page + 1) * per;
+    const place = ({ state }) => (query.get("order_by") === "state__group" ? [...Object.keys(GROUPS), null].indexOf(state) : 0);
+    const sorted = [...seen].sort((a, b) => place(a) - place(b) || b.created - a.created), results = sorted.slice(page * per, (page + 1) * per), next = sorted.length > (page + 1) * per;
     return [200, { grouped_by: null, sub_grouped_by: null, total_count: sorted.length, next_cursor: `${per}:${page + 1}:0`, prev_cursor: `${per}:${page - 1}:1`, next_page_results: next, prev_page_results: page > 0,
       count: results.length, total_pages: Math.ceil(sorted.length / per), total_results: sorted.length, extra_stats: null, results: results.map(drawn) }];
   }

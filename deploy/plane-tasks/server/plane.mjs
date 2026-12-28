@@ -1,10 +1,10 @@
 // Reads from Plane the open tasks of one person («Seeing», docs/contracts/oiksys-plane-tasks-v1.md). The list of Plane 1.5.1
-// has no filter by person, so each project is read whole, by pages. What could not be read is said, never left out.
+// has no filter by person, so the open tasks of each project are read, whoever has them. What could not be read is said, never left out.
 export class Refused extends Error { constructor(status, code) { super(code); Object.assign(this, { status, code }); } }
 
 const FIELDS = "id,name,target_date,priority,state,assignees,updated_at", QUERY = `expand=state&fields=${FIELDS}`;
 const CLOSED = new Set(["completed", "cancelled"]), DAY = /^\d{4}-\d\d-\d\d$/;
-const PAGE = 1000, AT_ONCE = 6, MOST = 40, TIME = 8000, KEEP = 30_000;
+const PAGE = 250, AT_ONCE = 6, MOST = 40, TIME = 8000, KEEP = 30_000;
 
 /** `why` a page did not come: `unread`, nobody knows what it has; `outside`, this person is not in that project; `no_key`, theirs no longer works. */
 class Missing extends Error { constructor(why) { super(why); this.why = why; } }
@@ -53,27 +53,34 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
     const page = (project, cursor) => limit(async () => {
       if (stopped || end.aborted || asked >= MOST) missing("unread");
       asked++;
-      const answer = await ask(`${project}/work-items/?per_page=${PAGE}&order_by=-created_at&${QUERY}${cursor ? "&cursor=" + cursor : ""}`, end).catch(() => missing("unread"));
+      const answer = await ask(`${project}/work-items/?per_page=${PAGE}&order_by=state__group&${QUERY}${cursor ? "&cursor=" + cursor : ""}`, end).catch(() => missing("unread"));
       // Plane counts what is asked with a key: asking more only makes it last longer.
       if (answer.status === 429) stopped = true;
       const body = bodyOf(answer);
       return Array.isArray(body?.results) && Number.isSafeInteger(body.total_count) ? body : missing("unread");
     });
-    /** Every page once. It is whole when as many different tasks came as Plane counts: one may move between two pages. One that
-     * leaves after it was read, while another comes in, is not noticed until the next reading (the gap of «Seeing», in the contract). */
+    /** The open tasks of a project. They come first, so nothing is asked for after a closed one: Plane goes to its database once for each
+     * task, and an old project is mostly closed. It is whole when none came twice and Plane counted the same every time. One that is
+     * closed after it was read, with more pages to come, moves another one out of sight until the next reading (the gap of «Seeing», in the contract). */
     async function pass(project) {
       const ids = new Set(), counts = new Set(), tasks = [];
-      const take = (body) => { counts.add(body.total_count); for (const one of body.results) { const task = taskOf(one, project, account); if (!ids.has(one.id) && task?.open) tasks.push(task); ids.add(one.id); } };
-      const first = await page(project);
-      take(first);
-      let failed = null;
-      if (first.next_page_results) {
-        const size = String(first.next_cursor).split(":")[0];
-        if (!/^\d+$/.test(size) || !(first.total_pages > 1)) return { tasks, failed: "unread" };
-        const more = Math.min(first.total_pages, MOST + 1) - 1, rest = await Promise.allSettled(Array.from({ length: more }, (_, n) => page(project, `${size}:${n + 1}:0`).then(take)));
-        for (const { reason } of rest) if (reason) failed = reason instanceof Missing ? (failed === "no_key" ? failed : reason.why) : "unread";
+      let rows = 0, closed = false;
+      const take = ({ total_count, results }) => {
+        counts.add(total_count);
+        for (const one of results) {
+          const task = taskOf(one, project, account), over = CLOSED.has(one.state?.group);
+          if (closed && !over) missing("unread");
+          if (task?.open && !ids.has(one.id)) tasks.push(task);
+          closed = over; rows++; ids.add(one.id);
+        }
+      };
+      for (let n = 0, cursor = ""; ; cursor = `${PAGE}:${++n}:0`) {
+        let body;
+        try { take(body = await page(project, cursor)); }
+        catch (error) { if (!n || !(error instanceof Missing)) throw error; return { tasks, failed: error.why }; }
+        if (closed || !body.next_page_results) return { tasks, whole: counts.size === 1 && ids.size === rows && (closed || counts.has(rows)) };
+        if (!body.results.length) return { tasks, failed: "unread" };
       }
-      return { tasks, failed, whole: !failed && counts.size === 1 && counts.has(ids.size) };
     }
     async function read([client, project]) {
       const key = [person, account, project].join(" "), before = kept.get(key);
