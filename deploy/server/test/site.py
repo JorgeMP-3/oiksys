@@ -441,6 +441,12 @@ class Installation(unittest.TestCase):
         self.assertEqual(self.ops["revision"](), "b" * 40)
         self.assertEqual(self.ops["revision"](previous), "a" * 40)
 
+    def test_the_applications_use_the_same_caddy(self):
+        # `update` compares and downloads only the images of compose.yaml, before it closes the company.
+        both = [re.findall(r"image: (caddy:\S+)", (SERVER / name).read_text()) for name in ("compose.yaml", "application.yaml")]
+        self.assertEqual(*both)
+        self.assertEqual(len(both[0]), 1)
+
     def test_backup_rejects_missing_state_before_publication(self):
         target = self.installation()
         for name in ("release/deploy/server/compose.yaml", "secrets/key", "site/public/brand/logo.svg",
