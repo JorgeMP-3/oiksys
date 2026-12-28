@@ -20,6 +20,7 @@ import tempfile
 import time
 import unicodedata
 import uuid
+from xml.etree import ElementTree
 
 SERVER = Path(__file__).resolve().parent
 sys.path.insert(0, str(SERVER))
@@ -168,6 +169,11 @@ def company_logo(path):
         sys.exit("Cannot read the logo. Check the path, permissions and UTF-8 encoding.")
     if not logo.startswith("<svg ") or len(logo) > 250000:
         sys.exit("Supply a trusted, self-contained SVG beginning with <svg .")
+    try:
+        ElementTree.fromstring(logo)
+    except ElementTree.ParseError as error:
+        # The entry would draw it all the same, and the sign-in a broken picture.
+        sys.exit(f"The logo is not a whole SVG: {error}.")
     return logo
 
 
@@ -603,7 +609,8 @@ def return_company():
     """Go back to the company that was open before the change."""
     original = STATE / COMPANY / "original"
     close_company()
-    if original.exists():
+    # A folder that is a relative link leads nowhere from here.
+    if os.path.lexists(original):
         if SITE.exists():
             shutil.rmtree(SITE)
         original.rename(SITE)
@@ -627,6 +634,10 @@ def change_company(args):
     if args.client_noun is not None:
         changes["clientNoun"] = client_noun(args.client_noun)
     logo = company_logo(args.logo) if args.logo else None
+    # The copy has files instead of links: one from outside would publish a file of the server.
+    for path in SITE.rglob("*"):
+        if path.is_symlink() and not (path.exists() and path.resolve().is_relative_to(SITE.resolve())):
+            sys.exit(TEXT["companyLink"].format(path=path))
     detach()
     pending = STATE / COMPANY
     if pending.exists():

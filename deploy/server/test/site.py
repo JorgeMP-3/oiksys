@@ -416,6 +416,46 @@ class Installation(unittest.TestCase):
         self.assertEqual(self.said(), before)
         self.assertFalse((self.state / "maintenance").exists() or (self.state / ".company-change").exists())
 
+    def test_a_folder_of_the_company_that_is_a_relative_link_comes_back(self):
+        args, _calls = self.company(name="Escuela Añil")
+        self.site.rename(self.state / "company-files")
+        self.site.symlink_to("company-files")
+        before, start = self.said(), self.setup.__globals__["start"]
+
+        def fail():
+            start()
+            if self.said() != before:
+                raise self.ops["OperatorError"]("closed")
+
+        self.setup.__globals__["start"] = fail
+        with redirect_stderr(StringIO()), self.assertRaisesRegex(self.ops["OperatorError"], "closed"):
+            self.ops["change_company"](args)
+        self.assertEqual(self.said(), before)
+        self.assertEqual(os.readlink(self.site), "company-files")
+
+    def test_a_link_out_of_the_folder_of_the_company_is_refused_with_its_name(self):
+        args, calls = self.company(name="Escuela Añil")
+        before, outside = self.said(), self.state.parent / "note.svg"
+        outside.write_text("a file of the server")
+        (self.site / "public/looks").mkdir()
+        link = self.site / "public/looks/note.svg"
+        for target in (outside, "../../../../note.svg", "/nowhere", "absent.svg"):
+            link.symlink_to(target)
+            with self.subTest(target=target), self.assertRaisesRegex(SystemExit, "public/looks/note.svg"):
+                self.ops["change_company"](args)
+            link.unlink()
+        self.assertEqual((calls, self.said()), ([], before))
+        self.assertFalse((self.state / ".company-change").exists())
+        link.symlink_to("../brand/logo.svg")
+        self.ops["change_company"](args)
+        self.assertEqual(link.read_text(), (self.site / "public/brand/logo.svg").read_text())
+
+    def test_a_logo_cut_in_half_is_refused(self):
+        logo = self.state.parent / "half.svg"
+        logo.write_text(self.args.logo.read_text().strip().removesuffix("</svg>"))
+        with self.assertRaisesRegex(SystemExit, "not a whole SVG"):
+            self.ops["company_logo"](logo)
+
     def test_start_goes_back_from_a_change_of_the_company_cut_at_any_point(self):
         # A power cut runs no handler: every step that changes the disk is stopped before it and the state is what it was.
         args, calls = self.company(name="Escuela Añil", client_noun=["alumno", "alumnos", "m"])
